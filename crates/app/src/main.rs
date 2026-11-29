@@ -11,18 +11,19 @@ use redlink_engine::{
     Camera, CameraInput, CompatibilityProfile, HeightLimit, MapScene,
     NoclipController, PlayerBody, PlayerCommand, PlayerSpawnError,
     RuntimeLevel, RuntimeMapError, SceneError, SceneMaterialKind, ScenePlane,
-    SceneVertex, SectorMovers, SimulationRate, UseOutcome, build_map_scene,
-    movable_sectors,
+    SceneVertex, SectorMovers, SimulationRate, SurfaceKind, UseOutcome,
+    build_map_scene, movable_sectors,
 };
 use redlink_render::{
     FrameStatus, HeightLimit as RenderHeightLimit, NativeSurfaceTarget,
-    RenderError, Renderer, SceneBatch as RenderSceneBatch,
-    SceneMaterial as RenderSceneMaterial, SceneVertex as RenderSceneVertex,
+    RenderError, Renderer, SceneBatch as RenderSceneBatch, SceneColormap,
+    SceneMaterial as RenderSceneMaterial, SceneUpload,
+    SceneVertex as RenderSceneVertex, SurfaceKind as RenderSurfaceKind,
     SurfaceSize, TextureAnchor as RenderTextureAnchor,
 };
 use redlink_resources::{
-    LumpName, LumpNameError, MountId, Namespace, ResourceError, ResourceStore,
-    RgbaImage,
+    ColormapSet, IndexedImage, LumpName, LumpNameError, MountId, Namespace,
+    Palette, ResourceError, ResourceStore,
 };
 use sdl3::event::{Event, WindowEvent};
 use sdl3::keyboard::{Keycode, Scancode};
@@ -248,6 +249,8 @@ enum AppError {
     PlayerSpawn(PlayerSpawnError),
     #[error("map has too many sectors for the renderer's plane-height table")]
     TooManyRenderPlanes,
+    #[error("COLORMAP has too many tables for the renderer")]
+    TooManyColormaps,
 }
 
 fn run(request: LaunchRequest) -> Result<(), AppError> {
@@ -312,6 +315,10 @@ fn load_startup_scene(
     let palettes = resources.decode_palette_set(palette_id)?;
     let palette =
         palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?;
+    let colormap_id = resources
+        .find(Namespace::Global, LumpName::parse("COLORMAP")?)
+        .ok_or(AppError::MissingStartupResource("COLORMAP"))?;
+    let colormaps = resources.decode_colormaps(colormap_id)?;
     let materials = scene
         .materials
         .iter()
@@ -324,15 +331,65 @@ fn load_startup_scene(
                     .get(material.name)
                     .ok_or(SceneError::MissingFlat(material.name)),
             }
-            .map(|image| image.to_rgba(palette))
+            .map(MaterialTexels::from_image)
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Some(StartupScene { scene, materials, level, player }))
+    let assets = SceneAssets {
+        materials,
+        colormap_rows: u32::try_from(colormaps.maps().len())
+            .map_err(|_| AppError::TooManyColormaps)?,
+        colormap: lit_palette(palette, &colormaps),
+    };
+    Ok(Some(StartupScene { scene, assets, level, player }))
+}
+
+/// A material as the renderer takes it: a palette index and a coverage
+/// byte per texel.
+struct MaterialTexels {
+    width: u16,
+    height: u16,
+    texels: Vec<u8>,
+}
+
+impl MaterialTexels {
+    fn from_image(image: &IndexedImage) -> Self {
+        Self {
+            width: image.width,
+            height: image.height,
+            texels: image
+                .pixels
+                .iter()
+                .zip(&image.coverage)
+                .flat_map(|(index, coverage)| [*index, *coverage])
+                .collect(),
+        }
+    }
+}
+
+/// Renderer inputs decoded from resources for one scene.
+struct SceneAssets {
+    materials: Vec<MaterialTexels>,
+    /// Row-major RGBA8 lit palette, 256 texels per colormap row.
+    colormap: Vec<u8>,
+    colormap_rows: u32,
+}
+
+/// Colours every palette index takes under every colormap, as RGBA8 rows.
+fn lit_palette(palette: &Palette, colormaps: &ColormapSet) -> Vec<u8> {
+    colormaps
+        .maps()
+        .iter()
+        .flatten()
+        .flat_map(|index| {
+            let [red, green, blue] = palette.color(*index);
+            [red, green, blue, 255]
+        })
+        .collect()
 }
 
 struct StartupScene {
     scene: MapScene,
-    materials: Vec<RgbaImage>,
+    assets: SceneAssets,
     level: RuntimeLevel,
     player: PlayerBody,
 }
@@ -571,6 +628,14 @@ fn render_vertex(vertex: &SceneVertex) -> Result<RenderSceneVertex, AppError> {
                 })
             })
             .transpose()?,
+        light_sector: u32::try_from(vertex.light.sector)
+            .map_err(|_| AppError::TooManyRenderPlanes)?,
+        surface: match vertex.light.surface {
+            SurfaceKind::Wall => RenderSurfaceKind::Wall,
+            SurfaceKind::DarkWall => RenderSurfaceKind::DarkWall,
+            SurfaceKind::BrightWall => RenderSurfaceKind::BrightWall,
+            SurfaceKind::Plane => RenderSurfaceKind::Plane,
+        },
     })
 }
 
@@ -645,8 +710,12 @@ fn run_window(
         NativeSurfaceTarget::from_window(&window).map_err(RenderError::from)?;
     let mut renderer = Renderer::new(target, SurfaceSize::new(width, height))?;
     let mut plane_heights = Vec::new();
-    let (scene, materials, mut runtime) = match startup {
+    let mut sector_lights = Vec::new();
+    let (scene, assets, mut runtime) = match startup {
         Some(startup) => {
+            sector_lights.extend(
+                startup.level.sectors().map(|sector| sector.light_level),
+            );
             SectorMovers::new(&startup.level, SimulationRate::DEFAULT)
                 .interpolated_plane_heights(&startup.level, &mut plane_heights);
             let initial_view = startup.scene.camera;
@@ -656,23 +725,23 @@ fn run_window(
                 initial_view,
                 noclip,
             );
-            (Some(startup.scene), Some(startup.materials), Some(runtime))
+            (Some(startup.scene), Some(startup.assets), Some(runtime))
         }
         None => (None, None, None),
     };
-    if let (Some(scene), Some(materials)) = (scene.as_ref(), materials.as_ref())
-    {
+    if let (Some(scene), Some(assets)) = (scene.as_ref(), assets.as_ref()) {
         let vertices = scene
             .vertices
             .iter()
             .map(render_vertex)
             .collect::<Result<Vec<_>, _>>()?;
-        let materials: Vec<_> = materials
+        let materials: Vec<_> = assets
+            .materials
             .iter()
             .map(|material| RenderSceneMaterial {
                 width: u32::from(material.width),
                 height: u32::from(material.height),
-                pixels: &material.pixels,
+                texels: &material.texels,
             })
             .collect();
         let batches: Vec<_> = scene
@@ -684,13 +753,18 @@ fn run_window(
                 index_count: batch.index_count,
             })
             .collect();
-        renderer.set_scene(
-            &vertices,
-            &scene.indices,
-            &materials,
-            &batches,
-            &plane_heights,
-        )?;
+        renderer.set_scene(SceneUpload {
+            vertices: &vertices,
+            indices: &scene.indices,
+            materials: &materials,
+            batches: &batches,
+            plane_heights: &plane_heights,
+            sector_lights: &sector_lights,
+            colormap: SceneColormap {
+                rows: assets.colormap_rows,
+                pixels: &assets.colormap,
+            },
+        })?;
         let camera = runtime
             .as_mut()
             .map(|runtime| runtime.update(CameraInput::default(), false, 0.0))

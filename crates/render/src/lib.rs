@@ -8,9 +8,10 @@ use crate::image::{
     UploadedImage, aspect_fit_viewport, create_bind_group_layout,
     create_pipeline, validate_image_data,
 };
+pub use crate::scene::classic_colormap_row;
 use crate::scene::{
-    DepthTarget, SceneData, UploadedScene, create_camera_layout,
-    create_depth_target, create_material_layout, create_scene_pipeline,
+    DepthTarget, UploadedScene, create_camera_layout, create_depth_target,
+    create_material_layout, create_scene_pipeline,
 };
 use crate::surface_target::create_surface;
 
@@ -73,6 +74,22 @@ pub struct SceneVertex {
     pub height_limit: HeightLimit,
     /// Live vertical texture-coordinate pegging, if any.
     pub texture_anchor: Option<TextureAnchor>,
+    /// Sector-light table index shading the vertex.
+    pub light_sector: u32,
+    /// Classic light falloff of the surface.
+    pub surface: SurfaceKind,
+}
+
+/// Which classic light falloff a surface uses.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SurfaceKind {
+    Wall,
+    /// A wall one light step darker (classic walls along the map X axis).
+    DarkWall,
+    /// A wall one light step brighter (classic walls along the map Y axis).
+    BrightWall,
+    /// A floor or ceiling.
+    Plane,
 }
 
 /// Bound applied to a vertex height from another plane-height entry.
@@ -94,15 +111,44 @@ pub struct TextureAnchor {
     pub texture_height: f32,
 }
 
-/// RGBA8 wall texture supplied during scene upload.
+/// Palette-indexed texture supplied during scene upload.
 #[derive(Clone, Copy, Debug)]
 pub struct SceneMaterial<'a> {
     /// Texture width in pixels.
     pub width: u32,
     /// Texture height in pixels.
     pub height: u32,
-    /// Tightly packed RGBA8 texels.
+    /// Two bytes per texel, row-major: the palette index, then coverage
+    /// (0 is transparent, 255 opaque).
+    pub texels: &'a [u8],
+}
+
+/// Number of palette entries, and so the width of a [`SceneColormap`].
+pub const PALETTE_SIZE: u32 = 256;
+/// Light rows classic shading selects from; a colormap needs at least these.
+pub const LIGHT_ROWS: u32 = 32;
+
+/// Lit palette: the colour of every palette index under every colormap.
+#[derive(Clone, Copy, Debug)]
+pub struct SceneColormap<'a> {
+    /// Number of rows; row 0 is the brightest light level.
+    pub rows: u32,
+    /// Row-major RGBA8, [`PALETTE_SIZE`] texels per row.
     pub pixels: &'a [u8],
+}
+
+/// Borrowed CPU scene data for one upload.
+#[derive(Clone, Copy, Debug)]
+pub struct SceneUpload<'a> {
+    pub vertices: &'a [SceneVertex],
+    pub indices: &'a [u32],
+    pub materials: &'a [SceneMaterial<'a>],
+    pub batches: &'a [SceneBatch],
+    /// `[floor, ceiling]` height of every sector, in sector order.
+    pub plane_heights: &'a [f32],
+    /// Light level of every sector, in sector order.
+    pub sector_lights: &'a [i32],
+    pub colormap: SceneColormap<'a>,
 }
 
 /// Contiguous index range rendered with one material.
@@ -144,14 +190,14 @@ pub enum RenderError {
     EmptyImage,
     /// RGBA data does not contain exactly four bytes for every pixel.
     #[error(
-        "RGBA image data has {actual} bytes; {expected} required for {width}×{height} pixels"
+        "image data has {actual} bytes; {expected} required for {width}×{height} pixels"
     )]
     InvalidImageData {
         /// Image width in pixels.
         width: u32,
         /// Image height in pixels.
         height: u32,
-        /// Required RGBA byte length.
+        /// Required byte length.
         expected: usize,
         /// Supplied byte length.
         actual: usize,
@@ -200,6 +246,15 @@ pub enum RenderError {
     /// A plane height or texture anchor is not a finite usable value.
     #[error("scene plane heights and texture anchors must be finite")]
     InvalidPlaneHeight,
+    /// A vertex references a sector the light table does not have.
+    #[error("scene vertex references light sector {sector} of {sectors}")]
+    InvalidLightReference { sector: u32, sectors: usize },
+    /// A sector-light table is empty or has the wrong length.
+    #[error("sector-light table has {actual} entries; {expected} required")]
+    SectorLightCount { expected: usize, actual: usize },
+    /// The colormap has fewer rows than classic shading selects from.
+    #[error("scene colormap has {rows} rows; at least {required} required")]
+    TooFewColormapRows { rows: u32, required: u32 },
 }
 
 /// Owns GPU state for one native presentation surface.
@@ -344,21 +399,18 @@ impl<'window> Renderer<'window> {
         Ok(())
     }
 
-    /// Uploads an indexed, textured scene with its initial plane heights.
+    /// Uploads an indexed, textured scene with its initial plane heights
+    /// and sector lights.
     pub fn set_scene(
         &mut self,
-        vertices: &[SceneVertex],
-        indices: &[u32],
-        materials: &[SceneMaterial<'_>],
-        batches: &[SceneBatch],
-        plane_heights: &[f32],
+        scene: SceneUpload<'_>,
     ) -> Result<(), RenderError> {
         let scene = UploadedScene::new(
             &self.device,
             &self.queue,
             &self.camera_layout,
             &self.material_layout,
-            SceneData { vertices, indices, materials, batches, plane_heights },
+            scene,
         )?;
         self.scene = Some(scene);
         self.image = None;

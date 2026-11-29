@@ -3,11 +3,12 @@ use crate::TextureAnchor;
 
 #[test]
 fn gpu_vertex_layout_matches_pipeline_attributes() {
-    // position (12) + uv (8) + planes (16) + anchor (8)
-    assert_eq!(std::mem::size_of::<GpuVertex>(), 44);
+    // position (12) + uv (8) + planes (16) + anchor (8) + shade (8)
+    assert_eq!(std::mem::size_of::<GpuVertex>(), 52);
     assert_eq!(std::mem::offset_of!(GpuVertex, uv), 12);
     assert_eq!(std::mem::offset_of!(GpuVertex, planes), 20);
     assert_eq!(std::mem::offset_of!(GpuVertex, anchor), 36);
+    assert_eq!(std::mem::offset_of!(GpuVertex, shade), 44);
     assert_eq!(std::mem::size_of::<CameraUniform>(), 64);
 }
 
@@ -56,21 +57,24 @@ fn vertex() -> SceneVertex {
             offset: 8.0,
             texture_height: 64.0,
         }),
+        light_sector: 1,
+        surface: SurfaceKind::BrightWall,
     }
 }
 
 #[test]
 fn vertices_pack_plane_references_and_anchor() {
-    let packed = gpu_vertex(&vertex(), 4).unwrap();
+    let packed = gpu_vertex(&vertex(), 4, 2).unwrap();
     assert_eq!(packed.planes, [1, 3, LIMIT_AT_MOST, 2]);
     assert_eq!(packed.anchor, [8.0, 1.0 / 64.0]);
+    assert_eq!(packed.shade, [1, SURFACE_BRIGHT_WALL]);
     let flat = SceneVertex {
         height_limit: HeightLimit::None,
         texture_anchor: None,
         ..vertex()
     };
     assert_eq!(
-        gpu_vertex(&flat, 4).unwrap().planes,
+        gpu_vertex(&flat, 4, 2).unwrap().planes,
         [1, 1, LIMIT_NONE, NO_PLANE]
     );
 }
@@ -90,7 +94,7 @@ fn vertices_must_reference_existing_planes() {
         },
     ] {
         assert!(matches!(
-            gpu_vertex(&broken, 4),
+            gpu_vertex(&broken, 4, 2),
             Err(RenderError::InvalidPlaneReference { planes: 4, .. })
         ));
     }
@@ -103,7 +107,7 @@ fn vertices_must_reference_existing_planes() {
         ..vertex()
     };
     assert!(matches!(
-        gpu_vertex(&zero_height, 4),
+        gpu_vertex(&zero_height, 4, 2),
         Err(RenderError::InvalidPlaneHeight)
     ));
 }
@@ -120,4 +124,82 @@ fn plane_height_updates_must_match_the_uploaded_table() {
         validate_plane_heights(&[0.0, f32::NAN], 2),
         Err(RenderError::InvalidPlaneHeight)
     ));
+}
+
+#[test]
+fn vertices_must_reference_an_existing_light_sector() {
+    let stray = SceneVertex { light_sector: 2, ..vertex() };
+    assert!(matches!(
+        gpu_vertex(&stray, 4, 2),
+        Err(RenderError::InvalidLightReference { sector: 2, sectors: 2 })
+    ));
+}
+
+/// Classic `scalelight` (walls, by projection scale index) and `zlight`
+/// (planes, by depth band) tables for an unscaled 320-pixel-wide view,
+/// built with the original fixed-point steps.
+fn classic_light_tables() -> (Vec<[i64; 48]>, Vec<[i64; 128]>) {
+    let start = |light: i64| ((16 - 1 - light) * 2) * 32 / 16;
+    let walls = (0..16)
+        .map(|light| {
+            std::array::from_fn(|scale| {
+                (start(light) - scale as i64 * 320 / 320 / 2).clamp(0, 31)
+            })
+        })
+        .collect();
+    let planes = (0..16)
+        .map(|light| {
+            std::array::from_fn(|band| {
+                let divisor = (band as i64 + 1) << 20;
+                // FixedDiv(160 * FRACUNIT, divisor), then >> LIGHTSCALESHIFT.
+                let scale = (((160_i64 << 16) << 16) / divisor) >> 12;
+                (start(light) - scale / 2).clamp(0, 31)
+            })
+        })
+        .collect();
+    (walls, planes)
+}
+
+#[test]
+fn colormap_rows_reproduce_the_classic_light_tables() {
+    let (walls, planes) = classic_light_tables();
+    for light_level in (-40..300).step_by(7) {
+        let step = |contrast: i32| ((light_level >> 4) + contrast).clamp(0, 15);
+        for depth in [1.0_f32, 7.5, 16.0, 53.4, 54.5, 200.0, 2047.9, 9000.0] {
+            // rw_scale >> LIGHTSCALESHIFT for a projection of 160 / depth.
+            let scale = ((160.0 * 65536.0 / f64::from(depth)) as i64 >> 12)
+                .min(47) as usize;
+            // distance >> LIGHTZSHIFT.
+            let band =
+                (((f64::from(depth) * 65536.0) as i64) >> 20).min(127) as usize;
+            for (surface, contrast) in [
+                (SurfaceKind::Wall, 0),
+                (SurfaceKind::DarkWall, -1),
+                (SurfaceKind::BrightWall, 1),
+            ] {
+                assert_eq!(
+                    i64::from(classic_colormap_row(
+                        light_level,
+                        surface,
+                        depth
+                    )),
+                    walls[step(contrast) as usize][scale],
+                    "{surface:?} light {light_level} depth {depth}"
+                );
+            }
+            assert_eq!(
+                i64::from(classic_colormap_row(
+                    light_level,
+                    SurfaceKind::Plane,
+                    depth
+                )),
+                planes[step(0) as usize][band],
+                "plane light {light_level} depth {depth}"
+            );
+        }
+    }
+    // Full light is the brightest row everywhere; darkness never reaches
+    // past the last light row.
+    assert_eq!(classic_colormap_row(255, SurfaceKind::Wall, 4000.0), 0);
+    assert_eq!(classic_colormap_row(0, SurfaceKind::Plane, 4000.0), 31);
 }

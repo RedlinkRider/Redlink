@@ -121,6 +121,17 @@ pub(super) fn validate_image_data(
     height: u32,
     actual: usize,
 ) -> Result<(), RenderError> {
+    validate_texel_data(width, height, 4, actual)
+}
+
+/// Checks that `actual` bytes hold `width * height` tightly packed texels
+/// of `texel_bytes` bytes each.
+pub(super) fn validate_texel_data(
+    width: u32,
+    height: u32,
+    texel_bytes: usize,
+    actual: usize,
+) -> Result<(), RenderError> {
     if width == 0 || height == 0 {
         return Err(RenderError::EmptyImage);
     }
@@ -131,7 +142,7 @@ pub(super) fn validate_image_data(
                 .ok()
                 .and_then(|height| width.checked_mul(height))
         })
-        .and_then(|pixels| pixels.checked_mul(4))
+        .and_then(|pixels| pixels.checked_mul(texel_bytes))
         .ok_or(RenderError::ImageTooLarge { width, height })?;
     if actual != expected {
         return Err(RenderError::InvalidImageData {

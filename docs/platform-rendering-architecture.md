@@ -183,8 +183,11 @@ that backend-neutral scene into vertex and index buffers plus a per-sector
 plane-height storage buffer that the vertex shader resolves heights and
 pegged texture coordinates from, uses a WebGPU-style
 perspective camera and depth buffer, and draws material batches with composed
-classic wall textures and flats. Materials use sRGB RGBA textures, nearest filtering and
-repeat addressing; transparent composite holes are discarded.
+classic wall textures and flats. Materials are palette-index textures with
+nearest filtering and repeat addressing, shaded through the `COLORMAP` by
+sector light as described in
+[Classic scene rendering](classic-rendering-architecture.md); transparent
+composite holes are discarded.
 
 The application translates physical WASD state and relative mouse movement
 into renderer-neutral command and look values. The normal path advances the
@@ -214,7 +217,8 @@ unbounded instead of becoming a surface in non-playable void. These planes
 provide
 world-aligned, repeating floor and ceiling flats. `F_SKY1` ceilings remain
 omitted until a view-dependent sky pass exists. Two-sided masked middle
-textures, lighting and texture animation remain incremental rendering work.
+textures, animated light specials and texture animation remain incremental
+rendering work.
 Separately, the engine now builds gameplay-owned runtime topology, locates
 sectors through the loaded BSP, rebuilds an overflow-safe collision line grid,
 and simulates player collision, stepping, gravity, wall sliding and grounded

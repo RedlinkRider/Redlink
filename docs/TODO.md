@@ -26,7 +26,9 @@ project owner chooses, the changelog.
 - [ ] Measure scene construction and rendering on representative small and
   large maps before changing batching or upload strategy.
 - [ ] Support two-sided masked middle textures (grates, railings and fences).
-- [ ] Implement classic sector light levels.
+- [ ] Animate classic sector light specials (flicker, strobe, glow).
+- [ ] Apply the weapon-flash light bonus and the invulnerability and
+  radiation-suit palettes.
 - [ ] Implement the sky pass and `F_SKY1` ceiling behavior.
 - [ ] Implement classic wall-texture and flat animation.
 - [ ] Establish renderer performance budgets and aggressively optimize scene
