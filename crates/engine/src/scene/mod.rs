@@ -142,8 +142,12 @@ pub struct SceneDiagnostics {
     pub rejected_bsp_cells: usize,
     pub valid_plane_polygons: usize,
     pub invalid_plane_polygons: usize,
+    /// Subsectors whose segs reference more than one sector; their planes
+    /// use the first seg's sector.
+    pub mixed_sector_subsectors: usize,
     pub rejected_bsp_cell_indices: Vec<usize>,
     pub invalid_plane_polygon_indices: Vec<usize>,
+    pub mixed_sector_subsector_indices: Vec<usize>,
 }
 
 /// Failure while converting decoded map data into a render scene.
@@ -174,8 +178,8 @@ pub enum SceneError {
     /// A declared flat material is absent from the mounted flat namespace.
     #[error("flat {0} is not defined by the mounted resources")]
     MissingFlat(LumpName),
-    /// BSP leaf geometry cannot safely be triangulated.
-    #[error("subsector {0} is not a closed convex polygon")]
+    /// No seg of a BSP leaf resolves to a sector.
+    #[error("subsector {0} does not reference a usable sector")]
     InvalidSubsector(usize),
 }
 
@@ -290,7 +294,6 @@ fn append_line_walls(
                 front_sector,
                 back_sector,
                 line.flags,
-                false,
             )?;
             builder.append_side(
                 end,
@@ -299,16 +302,13 @@ fn append_line_walls(
                 back_sector,
                 front_sector,
                 line.flags,
-                true,
             )?;
         }
         (Some(side), Some(sector), _, _) => {
-            builder
-                .append_middle(start, end, side, sector, line.flags, false)?;
+            builder.append_middle(start, end, side, sector, line.flags)?;
         }
         (_, _, Some(side), Some(sector)) => {
-            builder
-                .append_middle(end, start, side, sector, line.flags, true)?;
+            builder.append_middle(end, start, side, sector, line.flags)?;
         }
         _ => {}
     }
@@ -331,7 +331,6 @@ impl WallBuilder<'_> {
         side: &MapSidedef,
         sector: &MapSector,
         flags: u32,
-        reverse_u: bool,
     ) -> Result<(), SceneError> {
         let Some(material) = side.middle else { return Ok(()) };
         let texture = self.texture(material)?;
@@ -348,14 +347,9 @@ impl WallBuilder<'_> {
             anchor,
             side,
             material,
-            reverse_u,
         )
     }
 
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "wall ownership, geometry and adjacent heights jointly determine one side"
-    )]
     fn append_side(
         &mut self,
         start: redlink_resources::MapVertex,
@@ -364,7 +358,6 @@ impl WallBuilder<'_> {
         sector: &MapSector,
         opposite: &MapSector,
         flags: u32,
-        reverse_u: bool,
     ) -> Result<(), SceneError> {
         if sector.floor_height < opposite.floor_height
             && let Some(material) = side.lower
@@ -383,7 +376,6 @@ impl WallBuilder<'_> {
                 anchor,
                 side,
                 material,
-                reverse_u,
             )?;
         }
         if sector.ceiling_height > opposite.ceiling_height
@@ -403,7 +395,6 @@ impl WallBuilder<'_> {
                 anchor,
                 side,
                 material,
-                reverse_u,
             )?;
         }
         Ok(())
@@ -416,6 +407,12 @@ impl WallBuilder<'_> {
         self.textures.get(name).ok_or(SceneError::MissingWallTexture(name))
     }
 
+    /// Appends one wall quad seen from the right-hand side of `start` to
+    /// `end`.
+    ///
+    /// Callers pass a back side with its endpoints swapped, so `start` is
+    /// always the viewer's left edge and texture columns always advance from
+    /// it. This matches classic Doom, where no side is drawn mirrored.
     #[allow(
         clippy::too_many_arguments,
         reason = "a wall quad requires endpoints, vertical bounds and material mapping inputs"
@@ -429,7 +426,6 @@ impl WallBuilder<'_> {
         anchor: i32,
         side: &MapSidedef,
         material_name: LumpName,
-        reverse_u: bool,
     ) -> Result<(), SceneError> {
         if bottom >= top || (start.x == end.x && start.y == end.y) {
             return Ok(());
@@ -446,13 +442,8 @@ impl WallBuilder<'_> {
         let length = ((x2 - x1).powi(2) + (z2 - z1).powi(2)).sqrt();
         let bottom_f32 = bottom as f32;
         let top_f32 = top as f32;
-        let source_u0 = side.x_offset as f32 / texture_width;
-        let source_u1 = (side.x_offset as f32 + length) / texture_width;
-        let (u0, u1) = if reverse_u {
-            (source_u1, source_u0)
-        } else {
-            (source_u0, source_u1)
-        };
+        let u0 = side.x_offset as f32 / texture_width;
+        let u1 = (side.x_offset as f32 + length) / texture_width;
         let v_bottom = (anchor as f32 - bottom_f32) / texture_height;
         let v_top = (anchor as f32 - top_f32) / texture_height;
         self.vertices.extend([
@@ -570,30 +561,14 @@ fn append_planes(
             continue;
         }
         diagnostics.valid_plane_polygons += 1;
-        let mut sector_index = None;
-        for seg in run {
-            let line = seg
-                .linedef
-                .and_then(|index| lines.get(index))
-                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
-            let side_index = match seg.direction {
-                0 => line.front,
-                1 => line.back,
-                _ => None,
-            }
+        let (sector_index, mixed) = subsector_sector(run, &lines, sidedefs)
             .ok_or(SceneError::InvalidSubsector(subsector_index))?;
-            let side = sidedefs
-                .get(side_index)
-                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
-            if sector_index
-                .replace(side.sector)
-                .is_some_and(|sector| sector != side.sector)
-            {
-                return Err(SceneError::InvalidSubsector(subsector_index));
-            }
+        if mixed {
+            diagnostics.mixed_sector_subsectors += 1;
+            diagnostics.mixed_sector_subsector_indices.push(subsector_index);
         }
-        let sector = sector_index
-            .and_then(|index| sectors.get(index))
+        let sector = sectors
+            .get(sector_index)
             .ok_or(SceneError::InvalidSubsector(subsector_index))?;
         if let Some(name) = sector.floor_flat {
             append_plane(
@@ -625,6 +600,31 @@ fn append_planes(
         }
     }
     Ok(diagnostics)
+}
+
+/// Resolves the sector a subsector's planes belong to, and whether its segs
+/// disagree about it.
+///
+/// The first seg with a resolvable side decides, as in classic Doom and in
+/// [`crate::RuntimeLevel`], so rendering and collision agree. Node builders
+/// emit disagreeing segs for unclosed or self-referencing sectors; those
+/// maps load and play in the original engine.
+fn subsector_sector(
+    run: &[redlink_resources::MapSeg],
+    lines: &[MapLinedef],
+    sidedefs: &[MapSidedef],
+) -> Option<(usize, bool)> {
+    let mut sectors = run.iter().filter_map(|seg| {
+        let line = lines.get(seg.linedef?)?;
+        let side = match seg.direction {
+            0 => line.front,
+            1 => line.back,
+            _ => None,
+        }?;
+        Some(sidedefs.get(side)?.sector)
+    });
+    let first = sectors.next()?;
+    Some((first, sectors.any(|sector| sector != first)))
 }
 
 #[allow(

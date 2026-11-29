@@ -291,8 +291,10 @@ fn load_startup_scene(
         rejected_bsp_cells = scene.diagnostics.rejected_bsp_cells,
         valid_plane_polygons = scene.diagnostics.valid_plane_polygons,
         invalid_plane_polygons = scene.diagnostics.invalid_plane_polygons,
+        mixed_sector_subsectors = scene.diagnostics.mixed_sector_subsectors,
         rejected_bsp_cell_indices = ?scene.diagnostics.rejected_bsp_cell_indices,
         invalid_plane_polygon_indices = ?scene.diagnostics.invalid_plane_polygon_indices,
+        mixed_sector_subsector_indices = ?scene.diagnostics.mixed_sector_subsector_indices,
         "map plane geometry integrity report; this does not establish visual correctness"
     );
     let palette_id = resources

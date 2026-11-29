@@ -220,8 +220,110 @@ fn two_sided_line_emits_only_height_differences() {
     assert_eq!(vertices[2].position.y, 24.0);
     assert_eq!(vertices[4].position.y, 96.0);
     assert_eq!(vertices[6].position.y, 128.0);
-    assert_eq!(vertices[0].uv[0], 1.0);
-    assert_eq!(vertices[1].uv[0], 0.0);
+    // The back side is seen from the line's left, so its left edge is the
+    // line's end vertex and texture columns start there, unmirrored.
+    assert_eq!(vertices[0].uv[0], 0.0);
+    assert_eq!(vertices[1].uv[0], 1.0);
+}
+
+#[test]
+fn back_side_texture_offset_starts_at_the_line_end_vertex() {
+    let wall = LumpName::parse("WALLA").unwrap();
+    let line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: Some(1),
+        flags: 0,
+    };
+    let start = redlink_resources::MapVertex { x: 0.0, y: 0.0 };
+    let end = redlink_resources::MapVertex { x: 32.0, y: 0.0 };
+    let side = |sector, x_offset| MapSidedef {
+        sector,
+        x_offset,
+        y_offset: 0,
+        upper: None,
+        lower: Some(wall),
+        middle: None,
+    };
+    let sector = |floor_height| MapSector {
+        floor_height,
+        ceiling_height: 128,
+        floor_flat: None,
+        ceiling_flat: None,
+    };
+    let lower_wall_u = |front_floor, back_floor| {
+        let mut vertices = Vec::new();
+        append_line_walls(
+            line,
+            start,
+            end,
+            &[side(0, 16), side(1, 16)],
+            &[sector(front_floor), sector(back_floor)],
+            &mut vertices,
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &texture_catalog(),
+        )
+        .unwrap();
+        (
+            [vertices[0].position.x, vertices[1].position.x],
+            [vertices[0].uv[0], vertices[1].uv[0]],
+        )
+    };
+    // Front lower wall: left edge is the start vertex.
+    assert_eq!(lower_wall_u(0, 24), ([0.0, 32.0], [0.25, 0.75]));
+    // Back lower wall: left edge is the end vertex, same column advance.
+    assert_eq!(lower_wall_u(24, 0), ([32.0, 0.0], [0.25, 0.75]));
+}
+
+#[test]
+fn subsector_sector_follows_the_first_resolvable_seg() {
+    use redlink_resources::MapSeg;
+
+    let side = |sector| MapSidedef {
+        sector,
+        x_offset: 0,
+        y_offset: 0,
+        upper: None,
+        lower: None,
+        middle: None,
+    };
+    let sidedefs = [side(4), side(7)];
+    let line =
+        |front, back| MapLinedef { start: 0, end: 1, front, back, flags: 0 };
+    let lines = [line(Some(0), Some(1)), line(Some(1), None)];
+    let seg =
+        |linedef, direction| MapSeg { start: 0, end: 1, linedef, direction };
+
+    assert_eq!(
+        subsector_sector(
+            &[seg(Some(0), 0), seg(Some(0), 0)],
+            &lines,
+            &sidedefs
+        ),
+        Some((4, false))
+    );
+    // Disagreeing segs keep the first sector and are reported as mixed.
+    assert_eq!(
+        subsector_sector(
+            &[seg(Some(0), 1), seg(Some(0), 0)],
+            &lines,
+            &sidedefs
+        ),
+        Some((7, true))
+    );
+    // Segs without a usable side are skipped rather than deciding.
+    assert_eq!(
+        subsector_sector(
+            &[seg(None, 0), seg(Some(1), 1), seg(Some(9), 0), seg(Some(1), 0)],
+            &lines,
+            &sidedefs
+        ),
+        Some((7, false))
+    );
+    assert_eq!(subsector_sector(&[seg(Some(1), 1)], &lines, &sidedefs), None);
 }
 
 #[test]
@@ -277,7 +379,7 @@ fn degenerate_spans_do_not_create_triangles() {
         batches: &mut batches,
         textures: &textures,
     };
-    builder.append_span(point, point, 0, 128, 128, &side, wall, false).unwrap();
+    builder.append_span(point, point, 0, 128, 128, &side, wall).unwrap();
     builder
         .append_span(
             redlink_resources::MapVertex { x: 0.0, y: 0.0 },
@@ -287,7 +389,6 @@ fn degenerate_spans_do_not_create_triangles() {
             64,
             &side,
             wall,
-            false,
         )
         .unwrap();
     assert!(vertices.is_empty());
