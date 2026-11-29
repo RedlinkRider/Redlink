@@ -4,6 +4,10 @@ Redlink strives for architectural clarity and excellent engineering practices. H
 
 All implementation work must also follow the concrete coding, testing, verification, dependency, and documentation requirements in [Engineering standards](engineering-standards.md).
 
+Subsystem work must also follow the relevant architecture documents:
+
+* [Resource and WAD architecture](resource-architecture.md) for WAD/PK3 loading, lump lookup, content decoding and resource ownership.
+
 ## Core principles
 
 * **Rust first.** Build a Rust-native engine rather than engineering practices known from C++ expressed in Rust syntax.

@@ -1,0 +1,127 @@
+# Resource and WAD architecture
+
+This document establishes the initial architecture for loading Doom content. It applies to WAD parsing, future archive formats, lump lookup and the boundary between external data and engine-owned runtime objects.
+
+The design is intentionally incremental. Classic WAD support comes first, but its implementation must not make PK3 resources, UDMF or additional game families require a replacement resource system.
+
+## Decision
+
+Redlink will separate resource resolution from container and content parsing.
+
+The intended dependency direction is:
+
+```text
+redlink-engine, redlink-render, redlink-audio
+                    |
+                    v
+            redlink-resources
+                    |
+                    v
+               crustywad
+```
+
+`redlink-resources` is the engine-facing policy layer. `crustywad` is the implementation for validated WAD parsing and reusable Doom-format decoding. Redlink should not create a second low-level WAD parser without a demonstrated requirement that cannot reasonably be met by contributing to, configuring or wrapping `crustywad`.
+
+This choice does not make `crustywad` responsible for Redlink's runtime architecture. The dependency remains behind the resource boundary so that mount policy, stable identifiers, diagnostics and engine-specific conversion remain under Redlink's control.
+
+The initial implementation uses the released `crustywad` 0.9.6 crate with default features disabled and no optional features enabled. Its Rust 1.94 minimum supported version is within Redlink's Rust 1.100 baseline. It is dual-licensed MIT/Apache-2.0, which is compatible with Redlink's GPL-2.0-only distribution. A path or Git dependency is appropriate only for temporary coordinated development and must follow the dependency requirements in [Engineering standards](engineering-standards.md).
+
+## Current implementation
+
+`crates/resources` contains the initial WAD-only implementation. It accepts a WAD from a path, owned bytes, or a previously validated `crustywad::Wad`, and retains the parsed WAD as the source of raw lump bytes.
+
+`ResourceStore` is an append-only ordered collection of mounts. It assigns a `MountId` at mount time and identifies an entry with a `ResourceId` containing both that mount and its directory index. Handles remain valid for the store's lifetime because mounts are not removed or reordered.
+
+The store currently:
+
+* accepts both IWADs and PWADs; it reports their kind but does not yet enforce a complete game load order;
+* classifies canonical `S`, `F`, `P`, `C`, and `TX` marker ranges, including the `SS`, `FF`, `PP`, and `CC` marker variants;
+* resolves a `(Namespace, LumpName)` to the latest matching non-marker entry, where later directory entries win within a WAD and later mounted WADs win across mounts;
+* retains original directory spelling and exposes every entry, including markers, in original directory order; and
+* returns parser-validated bytes and source-labelled errors.
+
+This is not yet a complete virtual filesystem. PK3s, directories, decoded-resource caches, game-definition loading, map assembly, and runtime conversion are intentionally deferred. Although `crustywad` can expose more typed decoding and optional archive support, Redlink has not enabled or integrated those features yet.
+
+## Responsibilities
+
+### `crustywad`
+
+The parsing library may own:
+
+* WAD header and directory validation.
+* Bounds-checked access to raw lump bytes.
+* Marker-delimited section and map-group discovery.
+* Reusable typed decoders for maps, graphics, audio and metadata.
+* Strict or compatibility-oriented parsing options and resource limits.
+* Container-specific PK3 support when its behavior fits Redlink's requirements.
+
+Parser types are representations of external data. They are not engine state and must not acquire rendering, audio playback or gameplay responsibilities.
+
+### `redlink-resources`
+
+The Redlink resource crate owns:
+
+* Mounting an IWAD and ordered add-on resources.
+* Precedence rules: later mounted resources override earlier resources.
+* Duplicate-name behavior while preserving original directory order.
+* Classic marker namespaces such as sprites, flats, patches and colormaps.
+* Archive-independent, stable resource identifiers.
+* Source-aware errors and warnings identifying the mount, entry and operation.
+* Lookup indexes and decoded-resource caches justified by actual consumers.
+* A future common mounting interface for WADs, PK3s and directories.
+
+Convenience lookup on a single parsed WAD must not define engine-wide override semantics. The resource layer constructs its own ordered index across all mounted sources. `ResourceStore::mount_entries` exposes every entry in directory order, including duplicates and markers, where Doom formats attach meaning to position.
+
+### Engine consumers
+
+Engine, renderer and audio code own conversion into runtime objects, including gameplay map state, render geometry, GPU textures and audio-device buffers. They consume resolved resources or reusable decoded records; they do not parse WAD directories or decide mount precedence.
+
+Presentation and platform crates must not mutate resource policy or gameplay state.
+
+## Core data rules
+
+Classic lump names use the `LumpName` domain type: at most eight ASCII bytes, normalized to uppercase for case-insensitive lookup. The normalized name is intentionally distinct from the original parser-provided spelling; `ResourceStore::original_name` and `ResourceId::entry` preserve the latter for diagnostics and compatibility behavior.
+
+Raw resources remain checked views into `crustywad`'s owned backing buffer. The initial implementation does not enable memory mapping and does not allocate a separate byte vector for every lump. Parsed or decoded data may be cached when reuse or conversion cost justifies it.
+
+All arithmetic involving file offsets, counts and sizes must be checked. External content is untrusted: malformed input, unsupported formats and missing resources return contextual errors rather than panicking. Compatibility recovery must be explicit and must retain warnings; silently accepting corruption is not a compatibility strategy.
+
+Resource identifiers must not be bare vector indexes exposed as globally stable values. They should identify both the mounted source and its entry, or use an equivalent generation-safe representation, so adding mounts and rebuilding indexes cannot accidentally retarget existing handles.
+
+## Loading sequence
+
+The implemented WAD loading flow is:
+
+1. Read an owned source buffer or receive an already parsed WAD.
+2. Parse and validate the WAD with `crustywad`.
+3. Preserve directory order and classify the supported marker namespaces.
+4. Add non-marker entries to the resolution index in mount and directory order.
+5. Return raw bytes for a resolved or directly enumerated entry.
+
+Typed content decoding and conversion to runtime objects are the next separate stages; they are not performed by the initial resource store.
+
+Loading should produce structured diagnostics suitable for a CLI, log or future launcher UI. An error must contain enough context to identify the source and resource without requiring the parser to know about presentation.
+
+## Alternatives considered
+
+### Parse WADs directly in `redlink-engine`
+
+This is initially small, but it couples external-format handling to gameplay and makes tools, headless validation and future resource containers harder to reuse. It is rejected as the default architecture.
+
+### Implement a new `redlink-wad` parser
+
+A dedicated parser crate is a sound boundary in isolation, but it would duplicate an existing safe Rust implementation and its malformed-input, format and corpus work. This remains an option only if concrete Redlink requirements cannot be satisfied cleanly by `crustywad`.
+
+### Put all Doom data handling in one WAD crate
+
+Combining mounting, parsing, game detection, runtime map construction and rendering assets creates an increasingly broad dependency hub. It is rejected. Container parsing, resource policy, reusable content decoding and runtime conversion remain distinct responsibilities even when early implementations are small.
+
+### Generalize every container behind traits immediately
+
+A fully abstract virtual filesystem before a second container exists would be speculative. Start with concrete WAD mounting behind the `redlink-resources` public boundary. Introduce traits or additional backends when PK3 or directory mounting provides real requirements for the abstraction.
+
+## Verification expectations
+
+Resource work should include generated, minimal fixtures for valid and malformed boundaries, duplicate names, zero-sized markers, namespace markers and multi-WAD precedence. Fuzzing should target parser inputs where practical. Freely licensed WAD corpora may supplement these tests; commercial IWADs remain optional contributor-supplied integration inputs as required by [Engineering standards](engineering-standards.md).
+
+Compatibility claims must distinguish container acceptance, correct resource resolution and correct decoded/runtime behavior. Passing one layer does not establish the others.
