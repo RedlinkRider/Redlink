@@ -280,6 +280,9 @@ pub enum RenderError {
     /// A sector-light table is empty or has the wrong length.
     #[error("sector-light table has {actual} entries; {expected} required")]
     SectorLightCount { expected: usize, actual: usize },
+    /// A per-batch material table does not match the uploaded batches.
+    #[error("batch-material table has {actual} entries; {expected} required")]
+    BatchMaterialCount { expected: usize, actual: usize },
     /// The colormap has fewer rows than classic shading selects from.
     #[error("scene colormap has {rows} rows; at least {required} required")]
     TooFewColormapRows { rows: u32, required: u32 },
@@ -453,6 +456,19 @@ impl<'window> Renderer<'window> {
     ) -> Result<(), RenderError> {
         if let Some(scene) = &self.scene {
             scene.update_plane_heights(&self.queue, plane_heights)?;
+        }
+        Ok(())
+    }
+
+    /// Selects the uploaded material each batch is drawn with, by batch
+    /// index, so animated and switched textures need no geometry upload.
+    /// The table must have one entry per uploaded batch.
+    pub fn set_batch_materials(
+        &mut self,
+        batch_materials: &[usize],
+    ) -> Result<(), RenderError> {
+        if let Some(scene) = &mut self.scene {
+            scene.update_batch_materials(batch_materials)?;
         }
         Ok(())
     }
@@ -649,9 +665,10 @@ impl<'window> Renderer<'window> {
                     scene.index_buffer.slice(..),
                     wgpu::IndexFormat::Uint32,
                 );
-                for batch in &scene.batches {
-                    if let Some(material) = scene.materials.get(batch.material)
-                    {
+                for (batch, material) in
+                    scene.batches.iter().zip(&scene.batch_materials)
+                {
+                    if let Some(material) = scene.materials.get(*material) {
                         pass.set_bind_group(1, &material.bind_group, &[]);
                         pass.draw_indexed(
                             batch.first_index

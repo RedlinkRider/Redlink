@@ -282,3 +282,16 @@ fn masked_edges_need_both_sectors_planes_and_a_positive_height() {
         ));
     }
 }
+
+#[test]
+fn batch_material_tables_must_match_batches_and_materials() {
+    assert!(validate_batch_materials(3, 2, &[2, 0]).is_ok());
+    assert!(matches!(
+        validate_batch_materials(3, 2, &[2]),
+        Err(RenderError::BatchMaterialCount { expected: 2, actual: 1 })
+    ));
+    assert!(matches!(
+        validate_batch_materials(3, 2, &[0, 3]),
+        Err(RenderError::InvalidSceneBatch)
+    ));
+}

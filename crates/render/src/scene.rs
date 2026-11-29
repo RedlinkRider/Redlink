@@ -113,6 +113,8 @@ pub(super) struct UploadedScene {
     pub(super) index_buffer: wgpu::Buffer,
     pub(super) materials: Vec<UploadedMaterial>,
     pub(super) batches: Vec<SceneBatch>,
+    /// Material each batch is currently drawn with, by batch index.
+    pub(super) batch_materials: Vec<usize>,
     camera_buffer: wgpu::Buffer,
     plane_buffer: wgpu::Buffer,
     plane_count: usize,
@@ -250,6 +252,10 @@ impl UploadedScene {
             index_buffer,
             materials,
             batches: batches.to_vec(),
+            batch_materials: batches
+                .iter()
+                .map(|batch| batch.material)
+                .collect(),
             camera_buffer,
             plane_buffer,
             plane_count: plane_heights.len(),
@@ -271,6 +277,20 @@ impl UploadedScene {
             0,
             bytemuck::cast_slice(plane_heights),
         );
+        Ok(())
+    }
+
+    pub(super) fn update_batch_materials(
+        &mut self,
+        batch_materials: &[usize],
+    ) -> Result<(), RenderError> {
+        validate_batch_materials(
+            self.materials.len(),
+            self.batches.len(),
+            batch_materials,
+        )?;
+        self.batch_materials.clear();
+        self.batch_materials.extend_from_slice(batch_materials);
         Ok(())
     }
 
@@ -574,6 +594,25 @@ fn masked_vertex(
         anchor: [edge.top_offset, 1.0 / edge.texture_height],
         shade,
     })
+}
+
+/// Checks a per-batch material table against the uploaded scene.
+fn validate_batch_materials(
+    materials: usize,
+    batches: usize,
+    batch_materials: &[usize],
+) -> Result<(), RenderError> {
+    if batch_materials.len() != batches {
+        return Err(RenderError::BatchMaterialCount {
+            expected: batches,
+            actual: batch_materials.len(),
+        });
+    }
+    if batch_materials.iter().all(|material| *material < materials) {
+        Ok(())
+    } else {
+        Err(RenderError::InvalidSceneBatch)
+    }
 }
 
 fn validate_batches(
