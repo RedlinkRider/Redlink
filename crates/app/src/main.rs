@@ -126,6 +126,10 @@ struct Cli {
         ]
     )]
     inspect_iwad: bool,
+
+    /// Build map plane geometry without opening a window.
+    #[arg(long, requires = "iwad", conflicts_with = "inspect_iwad")]
+    inspect_map_geometry: bool,
 }
 
 #[derive(Debug)]
@@ -149,6 +153,7 @@ struct LaunchRequest {
     fast: bool,
     renderer: Option<String>,
     inspect_iwad: bool,
+    inspect_map_geometry: bool,
 }
 
 impl From<Cli> for LaunchRequest {
@@ -173,6 +178,7 @@ impl From<Cli> for LaunchRequest {
             fast: cli.fast,
             renderer: cli.renderer,
             inspect_iwad: cli.inspect_iwad,
+            inspect_map_geometry: cli.inspect_map_geometry,
         }
     }
 }
@@ -231,6 +237,10 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     if request.inspect_iwad {
         return inspect_iwad(&request);
     }
+    if request.inspect_map_geometry {
+        load_startup_scene(&request)?;
+        return Ok(());
+    }
 
     let startup_scene = load_startup_scene(&request)?;
     if request.iwad.is_none() {
@@ -260,6 +270,17 @@ fn load_startup_scene(
     let textures = resources.decode_wall_textures()?;
     let flats = resources.decode_flats()?;
     let scene = build_map_scene(&map, &textures, &flats)?;
+    warn!(
+        total = scene.diagnostics.subsectors_total,
+        closed_seg_chains = scene.diagnostics.closed_seg_chains,
+        bounded_bsp_cells = scene.diagnostics.bounded_bsp_cells,
+        rejected_bsp_cells = scene.diagnostics.rejected_bsp_cells,
+        valid_plane_polygons = scene.diagnostics.valid_plane_polygons,
+        invalid_plane_polygons = scene.diagnostics.invalid_plane_polygons,
+        rejected_bsp_cell_indices = ?scene.diagnostics.rejected_bsp_cell_indices,
+        invalid_plane_polygon_indices = ?scene.diagnostics.invalid_plane_polygon_indices,
+        "map plane geometry integrity report; this does not establish visual correctness"
+    );
     let palette_id = resources
         .find(Namespace::Global, LumpName::parse("PLAYPAL")?)
         .ok_or(AppError::MissingStartupResource("PLAYPAL"))?;

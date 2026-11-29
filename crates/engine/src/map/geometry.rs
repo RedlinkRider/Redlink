@@ -1,45 +1,309 @@
-use redlink_resources::{MapSeg, MapVertex};
+use redlink_resources::{DecodedMap, MapNodeChild, MapSeg, MapVertex};
 
 /// Reconstructs a subsector boundary from its ordered BSP segs.
 ///
-/// BSP subsectors contain boundary edges, including edges introduced by the
-/// partitioning process. They must be followed as an edge chain; constructing
-/// a convex hull from their points can bridge gaps or invent geometry.
+/// A closed run is already sufficient. Runs with implicit BSP partition edges
+/// are left to [`bsp_cell_polygons`] instead of being bridged with a convex hull.
 pub(crate) fn subsector_polygon(
     segs: &[MapSeg],
     vertices: &[MapVertex],
 ) -> Option<Vec<MapVertex>> {
     let first = segs.first()?;
-    let first_vertex = *vertices.get(first.start)?;
     let mut polygon = Vec::with_capacity(segs.len());
-    polygon.push(first_vertex);
-    polygon.push(*vertices.get(first.end)?);
+    polygon.push(*vertices.get(first.start)?);
     let mut expected = first.end;
 
     for seg in segs.iter().skip(1) {
         if seg.start != expected {
             return None;
         }
-        polygon.push(*vertices.get(seg.end)?);
+        polygon.push(*vertices.get(seg.start)?);
         expected = seg.end;
     }
 
-    if expected != first.start || polygon.len() < 4 {
-        return None;
-    }
-    polygon.pop();
-    if signed_area(&polygon) == 0.0 {
-        return None;
-    }
-    Some(polygon)
+    (expected == first.start
+        && polygon.len() >= 3
+        && polygon_area(&polygon) > 0.01)
+        .then_some(polygon)
 }
 
-fn signed_area(polygon: &[MapVertex]) -> f64 {
+/// Reconstructs bounded leaves from BSP partitions and explicit seg boundaries.
+pub(crate) fn bsp_cell_polygons(
+    map: &DecodedMap,
+    vertices: &[MapVertex],
+) -> Vec<Option<Vec<MapVertex>>> {
+    let segs: Vec<_> = map.segs().collect();
+    let subsectors: Vec<_> = map.subsectors().collect();
+    let mut polygons = vec![None; subsectors.len()];
+    let (map_min_x, map_max_x, map_min_y, map_max_y) = vertices.iter().fold(
+        (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY),
+        |(min_x, max_x, min_y, max_y), vertex| {
+            (
+                min_x.min(vertex.x),
+                max_x.max(vertex.x),
+                min_y.min(vertex.y),
+                max_y.max(vertex.y),
+            )
+        },
+    );
+    if !map_min_x.is_finite() {
+        return polygons;
+    }
+    let margin = (map_max_x - map_min_x).max(map_max_y - map_min_y).max(1.0);
+    let seed_min_x = map_min_x - margin;
+    let seed_max_x = map_max_x + margin;
+    let seed_min_y = map_min_y - margin;
+    let seed_max_y = map_max_y + margin;
+    let seed = vec![
+        MapVertex { x: seed_min_x, y: seed_min_y },
+        MapVertex { x: seed_max_x, y: seed_min_y },
+        MapVertex { x: seed_max_x, y: seed_max_y },
+        MapVertex { x: seed_min_x, y: seed_max_y },
+    ];
+    let nodes: Vec<_> = map.nodes().collect();
+    let Some(root) = nodes.len().checked_sub(1) else {
+        return polygons;
+    };
+    split_bsp_cells(&nodes, MapNodeChild::Node(root), seed, &mut polygons);
+
+    for (subsector, polygon) in subsectors.iter().zip(&mut polygons) {
+        let Some(end) = subsector.first_seg.checked_add(subsector.seg_count)
+        else {
+            *polygon = None;
+            continue;
+        };
+        let Some(leaf_segs) = segs.get(subsector.first_seg..end) else {
+            *polygon = None;
+            continue;
+        };
+        let Some(mut clipped) = polygon.take() else {
+            continue;
+        };
+        let mut valid = true;
+        for seg in leaf_segs {
+            let (Some(start), Some(end)) =
+                (vertices.get(seg.start), vertices.get(seg.end))
+            else {
+                valid = false;
+                break;
+            };
+            clipped = clip_polygon_to_line(
+                &clipped,
+                *start,
+                end.x - start.x,
+                end.y - start.y,
+                true,
+            );
+        }
+        let touches_seed = clipped.iter().any(|point| {
+            point.x == seed_min_x
+                || point.x == seed_max_x
+                || point.y == seed_min_y
+                || point.y == seed_max_y
+        });
+        if valid
+            && clipped.len() >= 3
+            && polygon_area(&clipped) > 0.01
+            && !touches_seed
+        {
+            *polygon = Some(clipped);
+        }
+    }
+    polygons
+}
+
+fn polygon_area(polygon: &[MapVertex]) -> f64 {
     polygon
         .iter()
         .zip(polygon.iter().cycle().skip(1))
         .take(polygon.len())
         .map(|(a, b)| a.x * b.y - b.x * a.y)
         .sum::<f64>()
-        * 0.5
+        .abs()
+}
+
+/// Returns whether a polygon can be safely triangulated as a convex fan.
+pub(crate) fn polygon_is_strictly_convex(polygon: &[MapVertex]) -> bool {
+    if polygon.len() < 3
+        || polygon
+            .iter()
+            .any(|point| !point.x.is_finite() || !point.y.is_finite())
+    {
+        return false;
+    }
+    let mut winding = None;
+    for (previous, current, next) in polygon
+        .iter()
+        .cycle()
+        .zip(polygon.iter().cycle().skip(1))
+        .zip(polygon.iter().cycle().skip(2))
+        .take(polygon.len())
+        .map(|((previous, current), next)| (previous, current, next))
+    {
+        let turn = (current.x - previous.x) * (next.y - current.y)
+            - (current.y - previous.y) * (next.x - current.x);
+        if turn.abs() <= 0.000_001 {
+            continue;
+        }
+        let turn_is_positive = turn.is_sign_positive();
+        if winding.is_some_and(|expected| expected != turn_is_positive) {
+            return false;
+        }
+        winding = Some(turn_is_positive);
+    }
+    winding.is_some() && polygon_area(polygon) > 0.01
+}
+
+fn split_bsp_cells(
+    nodes: &[redlink_resources::MapNode],
+    child: MapNodeChild,
+    polygon: Vec<MapVertex>,
+    polygons: &mut [Option<Vec<MapVertex>>],
+) {
+    match child {
+        MapNodeChild::Subsector(index) => {
+            if let Some(cell) = polygons.get_mut(index) {
+                *cell = Some(polygon);
+            }
+        }
+        MapNodeChild::Node(index) => {
+            let Some(node) = nodes.get(index).copied() else {
+                return;
+            };
+            let right = clip_polygon(&polygon, node, true);
+            let left = clip_polygon(&polygon, node, false);
+            split_bsp_cells(nodes, node.right, right, polygons);
+            split_bsp_cells(nodes, node.left, left, polygons);
+        }
+    }
+}
+
+fn clip_polygon(
+    polygon: &[MapVertex],
+    node: redlink_resources::MapNode,
+    positive: bool,
+) -> Vec<MapVertex> {
+    clip_polygon_to_line(
+        polygon,
+        MapVertex { x: f64::from(node.x), y: f64::from(node.y) },
+        f64::from(node.dx),
+        f64::from(node.dy),
+        positive,
+    )
+}
+
+fn clip_polygon_to_line(
+    polygon: &[MapVertex],
+    origin: MapVertex,
+    dx: f64,
+    dy: f64,
+    positive: bool,
+) -> Vec<MapVertex> {
+    if dx == 0.0 && dy == 0.0 {
+        return polygon.to_vec();
+    }
+    let mut result = Vec::new();
+    for (current, next) in
+        polygon.iter().zip(polygon.iter().cycle().skip(1)).take(polygon.len())
+    {
+        let current_side = side(*current, origin, dx, dy);
+        let next_side = side(*next, origin, dx, dy);
+        let current_inside = inside(current_side, positive);
+        let next_inside = inside(next_side, positive);
+        // Preserve the input boundary order. The next clipping pass treats
+        // adjacent output vertices as an edge, so emitting the intersection
+        // before an inside vertex would create a crossed polygon.
+        if current_inside {
+            result.push(*current);
+        }
+        if current_inside != next_inside {
+            let amount = current_side / (current_side - next_side);
+            result.push(MapVertex {
+                x: current.x + (next.x - current.x) * amount,
+                y: current.y + (next.y - current.y) * amount,
+            });
+        }
+    }
+    result
+}
+
+fn inside(value: f64, positive: bool) -> bool {
+    if positive { value >= 0.0 } else { value <= 0.0 }
+}
+
+fn side(point: MapVertex, origin: MapVertex, dx: f64, dy: f64) -> f64 {
+    (point.x - origin.x) * dy - (point.y - origin.y) * dx
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use redlink_resources::MapNode;
+
+    #[test]
+    fn clipping_keeps_boundary_order_for_later_partitions() {
+        let polygon = vec![
+            MapVertex { x: -1.0, y: -1.0 },
+            MapVertex { x: 1.0, y: -1.0 },
+            MapVertex { x: 1.0, y: 1.0 },
+            MapVertex { x: -1.0, y: 1.0 },
+        ];
+        let first = MapNode {
+            x: 0,
+            y: 0,
+            dx: 0,
+            dy: 1,
+            right: MapNodeChild::Subsector(0),
+            left: MapNodeChild::Subsector(1),
+        };
+        let second = MapNode {
+            x: 0,
+            y: 0,
+            dx: -1,
+            dy: 0,
+            right: MapNodeChild::Subsector(0),
+            left: MapNodeChild::Subsector(1),
+        };
+
+        let clipped =
+            clip_polygon(&clip_polygon(&polygon, first, true), second, true);
+
+        assert_eq!(
+            clipped,
+            [
+                MapVertex { x: 1.0, y: 0.0 },
+                MapVertex { x: 1.0, y: 1.0 },
+                MapVertex { x: 0.0, y: 1.0 },
+                MapVertex { x: 0.0, y: 0.0 },
+            ]
+        );
+        assert!(polygon_area(&clipped) > 0.01);
+    }
+
+    #[test]
+    fn bsp_split_produces_disjoint_child_cells() {
+        let seed = vec![
+            MapVertex { x: -1.0, y: -1.0 },
+            MapVertex { x: 1.0, y: -1.0 },
+            MapVertex { x: 1.0, y: 1.0 },
+            MapVertex { x: -1.0, y: 1.0 },
+        ];
+        let nodes = [MapNode {
+            x: 0,
+            y: 0,
+            dx: 0,
+            dy: 1,
+            right: MapNodeChild::Subsector(0),
+            left: MapNodeChild::Subsector(1),
+        }];
+        let mut polygons = vec![None, None];
+
+        split_bsp_cells(&nodes, MapNodeChild::Node(0), seed, &mut polygons);
+
+        let right = polygons[0].as_deref().unwrap();
+        let left = polygons[1].as_deref().unwrap();
+        assert!(right.iter().all(|point| point.x >= 0.0));
+        assert!(left.iter().all(|point| point.x <= 0.0));
+        assert_eq!(polygon_area(right) + polygon_area(left), 8.0);
+    }
 }

@@ -193,9 +193,12 @@ SDL event types remain outside the engine and renderer.
 The scene builder currently supports classic Doom-format maps only. One-sided
 lines use their middle texture, while two-sided lines use lower and upper
 textures for height differences around the opening. Classic offsets and
-upper/lower pegging flags are applied. The engine conservatively forms convex
-subsector planes from explicit seg endpoints. It skips underdetermined leaves
-instead of extending BSP cells into non-playable void. These planes provide
+upper/lower pegging flags are applied. The engine uses an already-closed
+subsector seg chain directly. For leaves with implicit partition edges, it
+clips a map-wide seed through the BSP path and the inward half-planes of the
+leaf's explicit segs. A reconstructed cell that still touches the artificial
+seed is skipped as unbounded instead of becoming a surface in non-playable
+void. These planes provide
 world-aligned, repeating floor and ceiling flats. `F_SKY1` ceilings remain
 omitted until a view-dependent sky pass exists. Two-sided masked middle textures, lighting,
 texture animation, containing-sector floor lookup, collision, actor simulation

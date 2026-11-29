@@ -12,3 +12,8 @@ Full-on compatibility with every IWAD is in order of preference as the order of 
 
 Read and follow `docs/00_START.md` before undertaking any work on Redlink. Consult additional project instruction and architecture documents linked from there when relevant to the task.
 
+## Iterative debugging workflow
+
+Where applicable, use a tight evidence-based loop: establish a baseline diagnostic, make one coherent change, run the narrowest headless check for the changed subsystem, inspect its structured output, and only then make the next change. Where applicable, do not repeatedly change code based only on intuition or compile/test success; compare each iteration against the last measured result and continue until the relevant diagnostic reaches its target.
+
+Run the full `cargo xtask check` after the narrow check is green.

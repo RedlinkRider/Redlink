@@ -395,3 +395,24 @@ fn subsector_polygon_requires_a_closed_seg_chain() {
     let polygon = crate::map::subsector_polygon(&edges, &vertices).unwrap();
     assert_eq!(polygon, [vertices[0], vertices[1], vertices[2], vertices[3]]);
 }
+
+#[test]
+fn subsector_polygon_does_not_bridge_partition_gaps() {
+    use redlink_resources::MapSeg;
+
+    let vertices = [
+        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
+        redlink_resources::MapVertex { x: 0.0, y: 64.0 },
+        redlink_resources::MapVertex { x: 64.0, y: 64.0 },
+        redlink_resources::MapVertex { x: 64.0, y: 32.0 },
+        redlink_resources::MapVertex { x: 64.0, y: 0.0 },
+    ];
+    let edges = [
+        MapSeg { start: 0, end: 1, linedef: Some(0), direction: 0 },
+        MapSeg { start: 1, end: 2, linedef: Some(1), direction: 0 },
+        MapSeg { start: 3, end: 4, linedef: Some(2), direction: 0 },
+        MapSeg { start: 4, end: 0, linedef: Some(3), direction: 0 },
+    ];
+
+    assert!(crate::map::subsector_polygon(&edges, &vertices).is_none());
+}

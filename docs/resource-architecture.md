@@ -59,9 +59,10 @@ Redlink-owned indexed images rather than parser or GPU objects.
 
 Resolved flat entries also form a separate mount-aware catalog. Map snapshots
 expose sector flat names plus renderer-neutral seg, subsector and BSP-node
-snapshots, while keeping the parser graph private. The engine conservatively
-forms planar polygons from explicit subsector seg endpoints and skips leaves
-whose finite boundary cannot yet be recovered.
+snapshots, while keeping the parser graph private. The engine uses closed
+subsector seg chains directly and reconstructs implicit partition edges from
+the BSP path plus the explicit seg half-planes. Leaves that remain unbounded
+are skipped rather than extended to an arbitrary render boundary.
 Zero-length organizational labels and other non-4096-byte entries inside flat
 marker ranges do not enter the classic flat catalog.
 

@@ -1,4 +1,6 @@
-use crate::map::subsector_polygon;
+use crate::map::{
+    bsp_cell_polygons, polygon_is_strictly_convex, subsector_polygon,
+};
 use glam::Vec3;
 use redlink_resources::{
     DecodedMap, FlatCatalog, LumpName, MapFormat, MapLinedef, MapSector,
@@ -127,6 +129,21 @@ pub struct MapScene {
     pub batches: Vec<SceneBatch>,
     /// Initial player view.
     pub camera: Camera,
+    /// Geometry-conversion counts useful for validating map coverage.
+    pub diagnostics: SceneDiagnostics,
+}
+
+/// Integrity report for plane reconstruction, not a rendering-correctness score.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct SceneDiagnostics {
+    pub subsectors_total: usize,
+    pub closed_seg_chains: usize,
+    pub bounded_bsp_cells: usize,
+    pub rejected_bsp_cells: usize,
+    pub valid_plane_polygons: usize,
+    pub invalid_plane_polygons: usize,
+    pub rejected_bsp_cell_indices: Vec<usize>,
+    pub invalid_plane_polygon_indices: Vec<usize>,
 }
 
 /// Failure while converting decoded map data into a render scene.
@@ -206,7 +223,7 @@ pub fn build_map_scene(
         )?;
     }
 
-    append_planes(
+    let diagnostics = append_planes(
         map,
         &vertices,
         &sidedefs,
@@ -237,6 +254,7 @@ pub fn build_map_scene(
         materials,
         batches,
         camera,
+        diagnostics,
     })
 }
 
@@ -519,11 +537,17 @@ fn append_planes(
     indices: &mut Vec<u32>,
     materials: &mut Vec<SceneMaterial>,
     batches: &mut Vec<SceneBatch>,
-) -> Result<(), SceneError> {
+) -> Result<SceneDiagnostics, SceneError> {
     let segs: Vec<_> = map.segs().collect();
     let lines: Vec<_> = map.linedefs().collect();
+    let mut bsp_polygons = bsp_cell_polygons(map, vertices).into_iter();
     let sky = LumpName::parse("F_SKY1").ok();
+    let mut diagnostics = SceneDiagnostics {
+        subsectors_total: map.subsectors().len(),
+        ..SceneDiagnostics::default()
+    };
     for (subsector_index, subsector) in map.subsectors().enumerate() {
+        let bsp_polygon = bsp_polygons.next().flatten();
         let Some(end) = subsector.first_seg.checked_add(subsector.seg_count)
         else {
             return Err(SceneError::InvalidSubsector(subsector_index));
@@ -531,9 +555,21 @@ fn append_planes(
         let Some(run) = segs.get(subsector.first_seg..end) else {
             return Err(SceneError::InvalidSubsector(subsector_index));
         };
-        let Some(polygon) = subsector_polygon(run, vertices) else {
+        if subsector_polygon(run, vertices).is_some() {
+            diagnostics.closed_seg_chains += 1;
+        }
+        let Some(polygon) = bsp_polygon else {
+            diagnostics.rejected_bsp_cells += 1;
+            diagnostics.rejected_bsp_cell_indices.push(subsector_index);
             continue;
         };
+        diagnostics.bounded_bsp_cells += 1;
+        if !polygon_is_strictly_convex(&polygon) {
+            diagnostics.invalid_plane_polygons += 1;
+            diagnostics.invalid_plane_polygon_indices.push(subsector_index);
+            continue;
+        }
+        diagnostics.valid_plane_polygons += 1;
         let mut sector_index = None;
         for seg in run {
             let line = seg
@@ -588,7 +624,7 @@ fn append_planes(
             )?;
         }
     }
-    Ok(())
+    Ok(diagnostics)
 }
 
 #[allow(
@@ -618,7 +654,7 @@ fn append_plane(
         });
     }
     let before = indices.len();
-    for index in 1..polygon.len() - 1 {
+    for index in 1..polygon.len().saturating_sub(1) {
         let middle = base
             + u32::try_from(index).map_err(|_| SceneError::TooManyVertices)?;
         let last = middle + 1;

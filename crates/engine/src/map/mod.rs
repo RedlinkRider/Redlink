@@ -7,4 +7,6 @@
 mod bsp;
 mod geometry;
 
-pub(crate) use geometry::subsector_polygon;
+pub(crate) use geometry::{
+    bsp_cell_polygons, polygon_is_strictly_convex, subsector_polygon,
+};

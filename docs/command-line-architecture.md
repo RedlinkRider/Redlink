@@ -55,6 +55,22 @@ The initial parser reserves these launch concepts:
 * gameplay modifiers with `--no-monsters`, `--respawn` and `--fast`; and
 * renderer selection with `--renderer`.
 
+The developer-only `--inspect-map-geometry` mode is also active. It requires
+`--iwad`, builds the selected map scene, prints subsector and plane-generation
+diagnostics, and exits before SDL or wgpu window initialization. Use it for
+headless map-plane iteration:
+
+```sh
+cargo run -p redlink -- --iwad DOOM1.WAD --inspect-map-geometry
+```
+
+The report is an integrity report, not a visual-correctness score. It records
+closed seg chains, bounded and rejected BSP cells, and convex polygons accepted
+for fan triangulation. It deliberately does not report a “rendered subsector”
+total: emitting triangles does not establish correct sector coverage, absence
+of void slabs, or correct appearance from a player view. Geometry changes must
+still be checked against rendered views or image-based regression fixtures.
+
 `--iwad`, ordered `--file` mounts, and `--warp` are active. `--warp` accepts an
 `E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode and
 map numbers. With no explicit selection, Redlink prefers `E1M1` when present
