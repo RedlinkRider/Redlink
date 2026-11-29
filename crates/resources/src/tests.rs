@@ -382,3 +382,27 @@ fn decoded_map_preserves_wall_material_metadata() {
     assert_eq!(side.lower.unwrap().as_str(), "LOWER");
     assert_eq!(side.middle.unwrap().as_str(), "MIDDLE");
 }
+
+#[test]
+fn flat_catalog_uses_later_mount_precedence() {
+    let mut store = ResourceStore::new();
+    let base = vec![1; 64 * 64];
+    let replacement = vec![9; 64 * 64];
+    store
+        .mount_wad_bytes(
+            "base.wad",
+            wad(&[("F_START", b""), ("FLOOR0", &base), ("F_END", b"")]),
+        )
+        .unwrap();
+    store
+        .mount_wad_bytes(
+            "patch.wad",
+            wad(&[("F_START", b""), ("FLOOR0", &replacement), ("F_END", b"")]),
+        )
+        .unwrap();
+
+    let catalog = store.decode_flats().unwrap();
+    let image = catalog.get(LumpName::parse("FLOOR0").unwrap()).unwrap();
+    assert_eq!(image.pixels[0], 9);
+    assert_eq!((image.width, image.height), (64, 64));
+}

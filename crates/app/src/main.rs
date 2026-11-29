@@ -8,7 +8,8 @@ use std::time::Instant;
 
 use clap::{ArgAction, Parser};
 use redlink_engine::{
-    CameraInput, MapScene, NoclipController, SceneError, build_map_scene,
+    CameraInput, MapScene, NoclipController, SceneError, SceneMaterialKind,
+    build_map_scene,
 };
 use redlink_render::{
     FrameStatus, NativeSurfaceTarget, RenderError, Renderer,
@@ -257,7 +258,8 @@ fn load_startup_scene(
         .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
     let map = resources.decode_map(marker)?;
     let textures = resources.decode_wall_textures()?;
-    let scene = build_map_scene(&map, &textures)?;
+    let flats = resources.decode_flats()?;
+    let scene = build_map_scene(&map, &textures, &flats)?;
     let palette_id = resources
         .find(Namespace::Global, LumpName::parse("PLAYPAL")?)
         .ok_or(AppError::MissingStartupResource("PLAYPAL"))?;
@@ -268,10 +270,15 @@ fn load_startup_scene(
         .materials
         .iter()
         .map(|material| {
-            textures
-                .get(material.name)
-                .ok_or(SceneError::MissingWallTexture(material.name))
-                .map(|image| image.to_rgba(palette))
+            match material.kind {
+                SceneMaterialKind::Wall => textures
+                    .get(material.name)
+                    .ok_or(SceneError::MissingWallTexture(material.name)),
+                SceneMaterialKind::Flat => flats
+                    .get(material.name)
+                    .ok_or(SceneError::MissingFlat(material.name)),
+            }
+            .map(|image| image.to_rgba(palette))
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Some(StartupScene { scene, materials }))

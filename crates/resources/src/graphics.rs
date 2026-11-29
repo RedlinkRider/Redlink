@@ -96,6 +96,19 @@ pub struct WallTextureCatalog {
     textures: HashMap<LumpName, IndexedImage>,
 }
 
+/// Mount-aware collection of decoded classic Doom flats.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct FlatCatalog {
+    flats: HashMap<LumpName, IndexedImage>,
+}
+
+impl FlatCatalog {
+    #[must_use]
+    pub fn get(&self, name: LumpName) -> Option<&IndexedImage> {
+        self.flats.get(&name)
+    }
+}
+
 impl WallTextureCatalog {
     /// Returns the composed texture with this normalized name.
     #[must_use]
@@ -117,6 +130,14 @@ impl WallTextureCatalog {
 }
 
 impl ResourceStore {
+    /// Strictly decodes all resolved entries in the flat namespace.
+    pub fn decode_flats(&self) -> Result<FlatCatalog, ResourceError> {
+        let mut flats = HashMap::new();
+        for (name, id) in self.resolved_in_namespace(Namespace::Flats) {
+            flats.insert(name, self.decode_flat(id)?);
+        }
+        Ok(FlatCatalog { flats })
+    }
     /// Strictly builds the mounted classic Doom wall-texture namespace.
     ///
     /// Each mount's most recent `PNAMES` table applies to that mount's

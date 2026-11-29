@@ -6,5 +6,5 @@ mod scene;
 
 pub use scene::{
     Camera, CameraInput, MapScene, NoclipController, SceneBatch, SceneError,
-    SceneMaterial, SceneVertex, build_map_scene,
+    SceneMaterial, SceneMaterialKind, SceneVertex, build_map_scene,
 };

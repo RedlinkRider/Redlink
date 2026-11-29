@@ -1,7 +1,7 @@
 use glam::Vec3;
 use redlink_resources::{
-    DecodedMap, LumpName, MapFormat, MapLinedef, MapSector, MapSidedef,
-    WallTextureCatalog,
+    DecodedMap, FlatCatalog, LumpName, MapFormat, MapLinedef, MapSector,
+    MapSidedef, WallTextureCatalog,
 };
 use thiserror::Error;
 
@@ -22,6 +22,14 @@ pub struct SceneVertex {
 pub struct SceneMaterial {
     /// Resolved classic texture name.
     pub name: LumpName,
+    /// Resource namespace and mapping policy for this material.
+    pub kind: SceneMaterialKind,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SceneMaterialKind {
+    Wall,
+    Flat,
 }
 
 /// Contiguous index range drawn with one material.
@@ -145,6 +153,12 @@ pub enum SceneError {
     /// A declared wall material is absent from the mounted texture catalog.
     #[error("wall texture {0} is not defined by the mounted resources")]
     MissingWallTexture(LumpName),
+    /// A declared flat material is absent from the mounted flat namespace.
+    #[error("flat {0} is not defined by the mounted resources")]
+    MissingFlat(LumpName),
+    /// BSP leaf geometry cannot safely be triangulated.
+    #[error("subsector {0} is not a closed convex polygon")]
+    InvalidSubsector(usize),
 }
 
 /// Builds textured vertical wall spans and a provisional starting camera.
@@ -157,6 +171,7 @@ pub enum SceneError {
 pub fn build_map_scene(
     map: &DecodedMap,
     textures: &WallTextureCatalog,
+    flats: &FlatCatalog,
 ) -> Result<MapScene, SceneError> {
     if map.format() != MapFormat::Doom {
         return Err(SceneError::UnsupportedMapFormat(map.format()));
@@ -189,6 +204,18 @@ pub fn build_map_scene(
             textures,
         )?;
     }
+
+    append_planes(
+        map,
+        &vertices,
+        &sidedefs,
+        &sectors,
+        flats,
+        &mut scene_vertices,
+        &mut indices,
+        &mut materials,
+        &mut batches,
+    )?;
 
     let start = map
         .things()
@@ -441,11 +468,12 @@ impl WallBuilder<'_> {
     }
 
     fn material_index(&mut self, name: LumpName) -> usize {
+        let key = SceneMaterial { name, kind: SceneMaterialKind::Wall };
         self.materials
             .iter()
-            .position(|material| material.name == name)
+            .position(|material| *material == key)
             .unwrap_or_else(|| {
-                self.materials.push(SceneMaterial { name });
+                self.materials.push(key);
                 self.materials.len() - 1
             })
     }
@@ -474,6 +502,203 @@ impl WallBuilder<'_> {
         });
         Ok(())
     }
+}
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "scene buffers form one explicit conversion boundary"
+)]
+fn append_planes(
+    map: &DecodedMap,
+    vertices: &[redlink_resources::MapVertex],
+    sidedefs: &[MapSidedef],
+    sectors: &[MapSector],
+    flats: &FlatCatalog,
+    scene_vertices: &mut Vec<SceneVertex>,
+    indices: &mut Vec<u32>,
+    materials: &mut Vec<SceneMaterial>,
+    batches: &mut Vec<SceneBatch>,
+) -> Result<(), SceneError> {
+    let segs: Vec<_> = map.segs().collect();
+    let lines: Vec<_> = map.linedefs().collect();
+    let sky = LumpName::parse("F_SKY1").ok();
+    for (subsector_index, subsector) in map.subsectors().enumerate() {
+        let Some(end) = subsector.first_seg.checked_add(subsector.seg_count)
+        else {
+            return Err(SceneError::InvalidSubsector(subsector_index));
+        };
+        let Some(run) = segs.get(subsector.first_seg..end) else {
+            return Err(SceneError::InvalidSubsector(subsector_index));
+        };
+        if run.len() < 3 {
+            return Err(SceneError::InvalidSubsector(subsector_index));
+        }
+        let mut sector_index = None;
+        let mut polygon = Vec::with_capacity(run.len());
+        for (offset, seg) in run.iter().enumerate() {
+            let next = run
+                .get((offset + 1) % run.len())
+                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
+            if seg.end != next.start {
+                return Err(SceneError::InvalidSubsector(subsector_index));
+            }
+            let line = seg
+                .linedef
+                .and_then(|index| lines.get(index))
+                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
+            let side_index = match seg.direction {
+                0 => line.front,
+                1 => line.back,
+                _ => None,
+            }
+            .ok_or(SceneError::InvalidSubsector(subsector_index))?;
+            let side = sidedefs
+                .get(side_index)
+                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
+            if sector_index
+                .replace(side.sector)
+                .is_some_and(|sector| sector != side.sector)
+            {
+                return Err(SceneError::InvalidSubsector(subsector_index));
+            }
+            polygon.push(
+                *vertices
+                    .get(seg.start)
+                    .ok_or(SceneError::InvalidSubsector(subsector_index))?,
+            );
+        }
+        let sector = sector_index
+            .and_then(|index| sectors.get(index))
+            .ok_or(SceneError::InvalidSubsector(subsector_index))?;
+        let area = polygon
+            .iter()
+            .zip(polygon.iter().cycle().skip(1))
+            .map(|(a, b)| a.x * b.y - b.x * a.y)
+            .sum::<f64>();
+        if !area.is_finite() || area.abs() <= f64::EPSILON {
+            return Err(SceneError::InvalidSubsector(subsector_index));
+        }
+        if area < 0.0 {
+            polygon.reverse();
+        }
+        let mut turn_sign = 0.0_f64;
+        for offset in 0..polygon.len() {
+            let a = polygon
+                .get(offset)
+                .copied()
+                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
+            let b = polygon
+                .get((offset + 1) % polygon.len())
+                .copied()
+                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
+            let c = polygon
+                .get((offset + 2) % polygon.len())
+                .copied()
+                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
+            let turn = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+            if turn.abs() > f64::EPSILON {
+                if turn_sign != 0.0 && turn.signum() != turn_sign {
+                    return Err(SceneError::InvalidSubsector(subsector_index));
+                }
+                turn_sign = turn.signum();
+            }
+        }
+        if turn_sign == 0.0 {
+            return Err(SceneError::InvalidSubsector(subsector_index));
+        }
+        if let Some(name) = sector.floor_flat {
+            append_plane(
+                &polygon,
+                sector.floor_height,
+                name,
+                false,
+                flats,
+                scene_vertices,
+                indices,
+                materials,
+                batches,
+            )?;
+        }
+        if let Some(name) =
+            sector.ceiling_flat.filter(|name| Some(*name) != sky)
+        {
+            append_plane(
+                &polygon,
+                sector.ceiling_height,
+                name,
+                true,
+                flats,
+                scene_vertices,
+                indices,
+                materials,
+                batches,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one plane appends to all scene buffers"
+)]
+fn append_plane(
+    polygon: &[redlink_resources::MapVertex],
+    height: i32,
+    name: LumpName,
+    ceiling: bool,
+    flats: &FlatCatalog,
+    vertices: &mut Vec<SceneVertex>,
+    indices: &mut Vec<u32>,
+    materials: &mut Vec<SceneMaterial>,
+    batches: &mut Vec<SceneBatch>,
+) -> Result<(), SceneError> {
+    flats.get(name).ok_or(SceneError::MissingFlat(name))?;
+    let base = u32::try_from(vertices.len())
+        .map_err(|_| SceneError::TooManyVertices)?;
+    for point in polygon {
+        let x = finite_f32("subsector X", point.x)?;
+        let map_y = finite_f32("subsector Y", point.y)?;
+        vertices.push(SceneVertex {
+            position: Vec3::new(x, height as f32, -map_y),
+            uv: [x / 64.0, -map_y / 64.0],
+        });
+    }
+    let before = indices.len();
+    for index in 1..polygon.len() - 1 {
+        let middle = base
+            + u32::try_from(index).map_err(|_| SceneError::TooManyVertices)?;
+        let last = middle + 1;
+        if ceiling {
+            indices.extend([base, last, middle]);
+        } else {
+            indices.extend([base, middle, last]);
+        }
+    }
+    let count = u32::try_from(indices.len() - before)
+        .map_err(|_| SceneError::TooManyVertices)?;
+    let key = SceneMaterial { name, kind: SceneMaterialKind::Flat };
+    let material =
+        materials.iter().position(|item| *item == key).unwrap_or_else(|| {
+            materials.push(key);
+            materials.len() - 1
+        });
+    if let Some(last) =
+        batches.last_mut().filter(|batch| batch.material == material)
+    {
+        last.index_count = last
+            .index_count
+            .checked_add(count)
+            .ok_or(SceneError::TooManyVertices)?;
+    } else {
+        batches.push(SceneBatch {
+            material,
+            first_index: u32::try_from(before)
+                .map_err(|_| SceneError::TooManyVertices)?,
+            index_count: count,
+        });
+    }
+    Ok(())
 }
 
 fn finite_f32(field: &'static str, value: f64) -> Result<f32, SceneError> {

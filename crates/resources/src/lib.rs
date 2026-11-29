@@ -11,12 +11,13 @@ mod map;
 mod store;
 
 pub use graphics::{
-    IndexedImage, Palette, PaletteSet, RgbaImage, WallTextureCatalog,
+    FlatCatalog, IndexedImage, Palette, PaletteSet, RgbaImage,
+    WallTextureCatalog,
 };
 pub use lump_name::{LumpName, LumpNameError};
 pub use map::{
-    DecodedMap, MapFormat, MapLinedef, MapSector, MapSidedef, MapThing,
-    MapVertex,
+    DecodedMap, MapFormat, MapLinedef, MapSector, MapSeg, MapSidedef,
+    MapSubsector, MapThing, MapVertex,
 };
 pub use store::{
     MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore,

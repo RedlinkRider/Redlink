@@ -1,4 +1,4 @@
-use redlink_resources::{LumpName, ResourceStore};
+use redlink_resources::{FlatCatalog, LumpName, ResourceStore};
 
 use super::*;
 
@@ -125,12 +125,16 @@ fn builds_one_sided_wall_and_player_camera() {
     let map = resources.decode_map(id).unwrap();
 
     let textures = resources.decode_wall_textures().unwrap();
-    let scene = build_map_scene(&map, &textures).unwrap();
+    let scene =
+        build_map_scene(&map, &textures, &FlatCatalog::default()).unwrap();
     assert_eq!(scene.vertices.len(), 4);
     assert_eq!(scene.indices, [0, 1, 2, 0, 2, 3]);
     assert_eq!(
         scene.materials,
-        [SceneMaterial { name: LumpName::parse("WALLA").unwrap() }]
+        [SceneMaterial {
+            name: LumpName::parse("WALLA").unwrap(),
+            kind: SceneMaterialKind::Wall,
+        }]
     );
     assert_eq!(
         scene.batches,
@@ -175,8 +179,18 @@ fn two_sided_line_emits_only_height_differences() {
         },
     ];
     let sectors = [
-        MapSector { floor_height: 24, ceiling_height: 96 },
-        MapSector { floor_height: 0, ceiling_height: 128 },
+        MapSector {
+            floor_height: 24,
+            ceiling_height: 96,
+            floor_flat: None,
+            ceiling_flat: None,
+        },
+        MapSector {
+            floor_height: 0,
+            ceiling_height: 128,
+            floor_flat: None,
+            ceiling_flat: None,
+        },
     ];
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
@@ -230,7 +244,11 @@ fn missing_player_start_is_a_scene_error() {
     let map = resources.decode_map(empty_id).unwrap();
 
     assert_eq!(
-        build_map_scene(&map, &WallTextureCatalog::default()),
+        build_map_scene(
+            &map,
+            &WallTextureCatalog::default(),
+            &FlatCatalog::default()
+        ),
         Err(SceneError::MissingPlayerStart)
     );
 }
@@ -293,4 +311,65 @@ fn noclip_controller_moves_and_clamps_pitch() {
     assert!(camera.position.abs_diff_eq(Vec3::new(0.0, 0.0, -50.0), 0.001));
     assert!(camera.forward.y < 1.0);
     assert!(camera.forward.y > 0.99);
+}
+
+#[test]
+fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
+    let flat_name = LumpName::parse("FLOOR0").unwrap();
+    let flat = vec![7; 64 * 64];
+    let mut resources = ResourceStore::new();
+    resources
+        .mount_wad_bytes(
+            "flats.wad",
+            wad(&[("F_START", b""), ("FLOOR0", &flat), ("F_END", b"")]),
+        )
+        .unwrap();
+    let flats = resources.decode_flats().unwrap();
+    let polygon = [
+        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
+        redlink_resources::MapVertex { x: 64.0, y: 0.0 },
+        redlink_resources::MapVertex { x: 64.0, y: 64.0 },
+        redlink_resources::MapVertex { x: 0.0, y: 64.0 },
+    ];
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    let mut materials = Vec::new();
+    let mut batches = Vec::new();
+    append_plane(
+        &polygon,
+        0,
+        flat_name,
+        false,
+        &flats,
+        &mut vertices,
+        &mut indices,
+        &mut materials,
+        &mut batches,
+    )
+    .unwrap();
+    append_plane(
+        &polygon,
+        128,
+        flat_name,
+        true,
+        &flats,
+        &mut vertices,
+        &mut indices,
+        &mut materials,
+        &mut batches,
+    )
+    .unwrap();
+
+    let floor_normal = (vertices[1].position - vertices[0].position)
+        .cross(vertices[2].position - vertices[0].position);
+    let ceiling_normal = (vertices[6].position - vertices[4].position)
+        .cross(vertices[5].position - vertices[4].position);
+    assert!(floor_normal.y > 0.0);
+    assert!(ceiling_normal.y < 0.0);
+    assert_eq!(vertices[2].uv, [1.0, -1.0]);
+    assert_eq!(indices.len(), 12);
+    assert_eq!(
+        materials,
+        [SceneMaterial { name: flat_name, kind: SceneMaterialKind::Flat }]
+    );
 }

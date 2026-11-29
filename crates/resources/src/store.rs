@@ -285,6 +285,15 @@ impl ResourceStore {
             .max_by_key(|id| (id.mount.0, id.entry))
     }
 
+    pub(crate) fn resolved_in_namespace(
+        &self,
+        namespace: Namespace,
+    ) -> impl Iterator<Item = (LumpName, ResourceId)> + '_ {
+        self.resolved.iter().filter_map(move |((candidate, name), id)| {
+            (*candidate == namespace).then_some((*name, *id))
+        })
+    }
+
     /// Returns the newest complete map group with the requested marker name.
     ///
     /// Map replacement is group-based: data lumps are never merged between

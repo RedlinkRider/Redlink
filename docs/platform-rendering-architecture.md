@@ -114,10 +114,10 @@ minimization, temporary surface unavailability, outdated configurations and
 lost-surface recreation have explicit handling.
 
 When an IWAD is supplied, the application selects and strictly decodes a map,
-then converts it into the engine's provisional wall scene. The renderer uploads
+then converts it into the engine's provisional map scene. The renderer uploads
 that backend-neutral scene into vertex and index buffers, uses a WebGPU-style
 perspective camera and depth buffer, and draws material batches with composed
-classic wall textures. Materials use sRGB RGBA textures, nearest filtering and
+classic wall textures and flats. Materials use sRGB RGBA textures, nearest filtering and
 repeat addressing; transparent composite holes are discarded.
 
 The application translates physical WASD, Space and left-Control state plus
@@ -129,8 +129,10 @@ SDL event types remain outside the engine and renderer.
 The scene builder currently supports classic Doom-format maps only. One-sided
 lines use their middle texture, while two-sided lines use lower and upper
 textures for height differences around the opening. Classic offsets and
-upper/lower pegging flags are applied. Two-sided masked middle textures, floors,
-ceilings, skies, lighting, texture animation, containing-sector floor lookup,
-collision, actor simulation and Doom player physics remain incremental work.
+upper/lower pegging flags are applied. Validated convex BSP subsectors provide
+world-aligned, repeating floor and ceiling flats. `F_SKY1` ceilings are omitted
+until a view-dependent sky pass exists. Two-sided masked middle textures,
+lighting, texture animation, containing-sector floor lookup, collision, actor
+simulation and Doom player physics remain incremental work.
 The earlier title-image upload path remains renderer capability but is not the
 current IWAD startup presentation.

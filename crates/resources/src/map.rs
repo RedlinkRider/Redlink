@@ -52,6 +52,26 @@ pub struct MapSector {
     pub floor_height: i32,
     /// Ceiling height in map units.
     pub ceiling_height: i32,
+    /// Floor-flat lump name.
+    pub floor_flat: Option<LumpName>,
+    /// Ceiling-flat lump name.
+    pub ceiling_flat: Option<LumpName>,
+}
+
+/// One BSP seg used to bound a convex subsector.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MapSeg {
+    pub start: usize,
+    pub end: usize,
+    pub linedef: Option<usize>,
+    pub direction: u16,
+}
+
+/// A validated range into [`DecodedMap::segs`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MapSubsector {
+    pub first_seg: usize,
+    pub seg_count: usize,
 }
 
 /// A placed map object relevant to initial scene construction.
@@ -173,6 +193,28 @@ impl DecodedMap {
         self.inner.sectors().iter().map(|sector| MapSector {
             floor_height: sector.floor_height,
             ceiling_height: sector.ceiling_height,
+            floor_flat: classic_texture_name(&sector.floor_flat),
+            ceiling_flat: classic_texture_name(&sector.ceiling_flat),
+        })
+    }
+
+    /// Iterates BSP segs in index order.
+    pub fn segs(&self) -> impl ExactSizeIterator<Item = MapSeg> + '_ {
+        self.inner.segs().iter().map(|seg| MapSeg {
+            start: seg.start.0,
+            end: seg.end.0,
+            linedef: seg.linedef.map(|line| line.0),
+            direction: seg.direction,
+        })
+    }
+
+    /// Iterates BSP subsector ranges in index order.
+    pub fn subsectors(
+        &self,
+    ) -> impl ExactSizeIterator<Item = MapSubsector> + '_ {
+        self.inner.subsectors().iter().map(|subsector| MapSubsector {
+            first_seg: subsector.segs.start,
+            seg_count: subsector.segs.len(),
         })
     }
 
