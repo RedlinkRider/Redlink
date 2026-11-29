@@ -6,6 +6,7 @@ pub(crate) mod map;
 mod player;
 mod rules;
 mod scene;
+mod specials;
 
 pub use map::{
     MapPoint, PlayerStart, RuntimeLevel, RuntimeLine, RuntimeLookupError,
@@ -22,6 +23,10 @@ pub use rules::{
     LineAction, LineSpecial, SectorDamage, SectorSpecial, SectorTarget,
     SuitProtection, TimedDoor, Trigger, translate_line_special,
     translate_sector_special,
+};
+pub use specials::{
+    DoorPhase, SectorMovers, SimulationRate, USE_RANGE, UseOutcome,
+    movable_sectors,
 };
 
 pub use scene::{

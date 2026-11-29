@@ -8,9 +8,9 @@ use std::time::Instant;
 
 use clap::{ArgAction, Parser};
 use redlink_engine::{
-    Camera, CameraInput, MapScene, NoclipController, PlayerBody, PlayerCommand,
-    PlayerSpawnError, RuntimeLevel, RuntimeMapError, SceneError,
-    SceneMaterialKind, build_map_scene,
+    Camera, CameraInput, CompatibilityProfile, MapScene, NoclipController,
+    PlayerBody, PlayerCommand, PlayerSpawnError, RuntimeLevel, RuntimeMapError,
+    SceneError, SceneMaterialKind, build_map_scene,
 };
 use redlink_render::{
     FrameStatus, NativeSurfaceTarget, RenderError, Renderer,
@@ -279,7 +279,10 @@ fn load_startup_scene(
         .find_map(map_name)
         .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
     let map = resources.decode_map(marker)?;
-    let level = RuntimeLevel::from_decoded(&map)?;
+    // Compatibility selection (complevel, per-map detection) is future
+    // work; the default profile admits classic and generalized specials.
+    let profile = CompatibilityProfile::DEFAULT.for_map(&map);
+    let level = RuntimeLevel::from_decoded(&map, profile)?;
     let player = PlayerBody::spawn(&level).map_err(AppError::PlayerSpawn)?;
     let textures = resources.decode_wall_textures()?;
     let flats = resources.decode_flats()?;

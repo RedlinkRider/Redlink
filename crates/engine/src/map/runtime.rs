@@ -1,5 +1,9 @@
 //! Engine-owned gameplay topology converted from a decoded map.
 
+use crate::rules::{
+    CompatibilityProfile, LineSpecial, SectorSpecial, translate_line_special,
+    translate_sector_special,
+};
 use redlink_resources::{DecodedMap, MapNode, MapNodeChild, MapSeg};
 use std::collections::BTreeMap;
 use thiserror::Error;
@@ -17,14 +21,39 @@ pub struct MapPoint {
 }
 
 /// An index into [`RuntimeLevel`]'s mutable sector state.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub struct RuntimeSectorId(usize);
 
-/// Mutable vertical state for one sector.
+impl RuntimeSectorId {
+    /// Sector index in decoded map order.
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self.0
+    }
+}
+
+/// Mutable state for one sector.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RuntimeSector {
     pub floor_height: f64,
     pub ceiling_height: f64,
+    /// Special translated under the level's compatibility profile.
+    pub special: SectorSpecial,
+    /// Tag that tagged line actions select this sector by.
+    pub tag: i32,
+}
+
+impl RuntimeSector {
+    /// A sector with the given heights and no special or tag.
+    #[must_use]
+    pub const fn new(floor_height: f64, ceiling_height: f64) -> Self {
+        Self {
+            floor_height,
+            ceiling_height,
+            special: SectorSpecial::NONE,
+            tag: 0,
+        }
+    }
 }
 
 /// A collision-relevant map boundary.
@@ -38,6 +67,10 @@ pub struct RuntimeLine {
     pub back: Option<RuntimeSectorId>,
     /// Normalized Doom linedef flags. Collision policy interprets these.
     pub flags: u32,
+    /// Action special translated under the level's compatibility profile.
+    pub special: LineSpecial,
+    /// Sector tag that tagged actions on this line select.
+    pub tag: i32,
 }
 
 impl RuntimeLine {
@@ -80,6 +113,7 @@ pub struct RuntimeLevel {
     subsector_sectors: Vec<RuntimeSectorId>,
     nodes: Vec<RuntimeNode>,
     player_one_start: PlayerStart,
+    profile: CompatibilityProfile,
 }
 
 /// Failure while converting validated resource data into gameplay topology.
@@ -131,9 +165,8 @@ impl RuntimeLevel {
     ) -> Self {
         let sectors: Vec<_> = sector_bounds
             .iter()
-            .map(|&(floor_height, ceiling_height)| RuntimeSector {
-                floor_height,
-                ceiling_height,
+            .map(|&(floor_height, ceiling_height)| {
+                RuntimeSector::new(floor_height, ceiling_height)
             })
             .collect();
         let lines: Vec<_> = lines
@@ -144,6 +177,8 @@ impl RuntimeLevel {
                 front: front.map(RuntimeSectorId),
                 back: back.map(RuntimeSectorId),
                 flags,
+                special: LineSpecial::NONE,
+                tag: 0,
             })
             .collect();
         let (line_grid, overflow_lines) = build_line_grid(&lines);
@@ -160,17 +195,94 @@ impl RuntimeLevel {
                 angle_degrees: 0,
                 sector: RuntimeSectorId(0),
             },
+            profile: CompatibilityProfile::DEFAULT,
         }
     }
-    /// Converts resource-owned decoded map records into gameplay state.
-    pub fn from_decoded(map: &DecodedMap) -> Result<Self, RuntimeMapError> {
+    /// Builds a test level whose point lookup follows explicit BSP nodes.
+    ///
+    /// Each node is `(origin, direction, right, left)`; the root is last,
+    /// as in classic maps. `subsector_sectors` maps each leaf to a sector.
+    #[cfg(test)]
+    pub(crate) fn test_level_with_bsp(
+        sector_bounds: &[(f64, f64)],
+        lines: &[TestLine],
+        nodes: &[(MapPoint, MapPoint, MapNodeChild, MapNodeChild)],
+        subsector_sectors: &[usize],
+        start: MapPoint,
+    ) -> Self {
+        let mut level = Self::test_level(sector_bounds, lines, start);
+        level.nodes = nodes
+            .iter()
+            .map(|&(origin, direction, right, left)| RuntimeNode {
+                origin,
+                direction,
+                right,
+                left,
+            })
+            .collect();
+        level.subsector_sectors =
+            subsector_sectors.iter().copied().map(RuntimeSectorId).collect();
+        let sector = level.point_sector(start).unwrap();
+        level.player_one_start.sector = sector;
+        level
+    }
+
+    /// Sets a test sector's tag.
+    #[cfg(test)]
+    pub(crate) fn set_test_sector_tag(&mut self, sector: usize, tag: i32) {
+        self.sectors[sector].tag = tag;
+    }
+
+    /// Replaces the profile and retranslates every line special.
+    #[cfg(test)]
+    pub(crate) fn set_test_profile(&mut self, profile: CompatibilityProfile) {
+        self.profile = profile;
+        for line in &mut self.lines {
+            line.special = translate_line_special(
+                line.special.raw,
+                redlink_resources::MapFormat::Doom,
+                profile,
+            );
+        }
+    }
+
+    /// Assigns a Doom-format special, translated under the level's
+    /// profile, to a test line.
+    #[cfg(test)]
+    pub(crate) fn set_test_line_special(&mut self, line: usize, special: i32) {
+        self.lines[line].special = translate_line_special(
+            special,
+            redlink_resources::MapFormat::Doom,
+            self.profile,
+        );
+    }
+
+    /// Sets a test line's tag.
+    #[cfg(test)]
+    pub(crate) fn set_test_line_tag(&mut self, line: usize, tag: i32) {
+        self.lines[line].tag = tag;
+    }
+
+    /// Converts resource-owned decoded map records into gameplay state,
+    /// interpreting specials under `profile`.
+    pub fn from_decoded(
+        map: &DecodedMap,
+        profile: CompatibilityProfile,
+    ) -> Result<Self, RuntimeMapError> {
         let vertices: Vec<_> = map.vertices().collect();
         let sidedefs: Vec<_> = map.sidedefs().collect();
+        let format = map.format();
         let sectors: Vec<_> = map
             .sectors()
             .map(|sector| RuntimeSector {
                 floor_height: f64::from(sector.floor_height),
                 ceiling_height: f64::from(sector.ceiling_height),
+                special: translate_sector_special(
+                    sector.special,
+                    format,
+                    profile,
+                ),
+                tag: sector.tag,
             })
             .collect();
         let mut lines = Vec::with_capacity(map.linedef_count());
@@ -214,6 +326,8 @@ impl RuntimeLevel {
                 front,
                 back,
                 flags: line.flags,
+                special: translate_line_special(line.special, format, profile),
+                tag: line.tag,
             });
         }
 
@@ -286,7 +400,14 @@ impl RuntimeLevel {
                 angle_degrees: start.angle,
                 sector,
             },
+            profile,
         })
+    }
+
+    /// Rules this level's specials were translated under.
+    #[must_use]
+    pub const fn profile(&self) -> CompatibilityProfile {
+        self.profile
     }
 
     pub fn lines(&self) -> impl ExactSizeIterator<Item = &RuntimeLine> {
@@ -329,12 +450,38 @@ impl RuntimeLevel {
         found
     }
 
+    /// Removes a line's action special, as one-shot activations do.
+    pub(crate) fn clear_line_special(&mut self, index: usize) {
+        if let Some(line) = self.lines.get_mut(index) {
+            line.special = LineSpecial::NONE;
+        }
+    }
+
+    /// Sectors a tagged action on a line with `tag` selects, in sector
+    /// order, following the profile's zero-tag rule.
+    pub fn tagged_sectors(
+        &self,
+        tag: i32,
+    ) -> impl Iterator<Item = RuntimeSectorId> + '_ {
+        let selects =
+            tag != 0 || self.profile.zero_tag_selects_untagged_sectors();
+        self.sectors
+            .iter()
+            .enumerate()
+            .filter(move |(_, sector)| selects && sector.tag == tag)
+            .map(|(index, _)| RuntimeSectorId(index))
+    }
+
     #[must_use]
     pub fn sector(&self, id: RuntimeSectorId) -> Option<&RuntimeSector> {
         self.sectors.get(id.0)
     }
 
-    #[allow(dead_code, reason = "reserved for dynamic sector movers")]
+    /// Iterates mutable sector state in sector index order.
+    pub fn sectors(&self) -> impl ExactSizeIterator<Item = &RuntimeSector> {
+        self.sectors.iter()
+    }
+
     pub(crate) fn sector_mut(
         &mut self,
         id: RuntimeSectorId,
@@ -670,8 +817,8 @@ mod tests {
 
     fn level() -> RuntimeLevel {
         let sectors = vec![
-            RuntimeSector { floor_height: 0.0, ceiling_height: 128.0 },
-            RuntimeSector { floor_height: 24.0, ceiling_height: 128.0 },
+            RuntimeSector::new(0.0, 128.0),
+            RuntimeSector::new(24.0, 128.0),
         ];
         RuntimeLevel {
             lines: vec![],
@@ -691,6 +838,7 @@ mod tests {
                 angle_degrees: 0,
                 sector: RuntimeSectorId(0),
             },
+            profile: CompatibilityProfile::DEFAULT,
         }
     }
 
