@@ -193,16 +193,29 @@ SDL event types remain outside the engine and renderer.
 The scene builder currently supports classic Doom-format maps only. One-sided
 lines use their middle texture, while two-sided lines use lower and upper
 textures for height differences around the opening. Classic offsets and
-upper/lower pegging flags are applied. The engine uses an already-closed
-subsector seg chain directly. For leaves with implicit partition edges, it
-clips a map-wide seed through the BSP path and the inward half-planes of the
-leaf's explicit segs. A reconstructed cell that still touches the artificial
-seed is skipped as unbounded instead of becoming a surface in non-playable
-void. These planes provide
+upper/lower pegging flags are applied. The engine reconstructs every plane
+polygon from the BSP cell: it clips a map-wide seed through the path to the
+leaf, then applies the inward half-planes of the leaf's explicit segs. A
+subsector's seg run is not assumed to be its complete polygon boundary, because
+BSP partition edges are commonly implicit in that run. Closed seg chains are
+recorded only as diagnostic provenance, not as an alternate rendering path. A
+reconstructed cell that still touches the artificial seed is skipped as
+unbounded instead of becoming a surface in non-playable void. These planes
+provide
 world-aligned, repeating floor and ceiling flats. `F_SKY1` ceilings remain
 omitted until a view-dependent sky pass exists. Two-sided masked middle textures, lighting,
 texture animation, containing-sector floor lookup, collision, actor simulation
 and Doom player physics remain incremental work.
+
+The map runtime is deliberately split into BSP traversal and geometry modules,
+but that boundary must not imply that seg fragments alone are exact subsector
+geometry. An earlier implementation made that mistake after the split: it
+required each seg run to close, dropping leaves with implicit partition edges;
+convex-hull fallbacks then invented surfaces across the missing boundaries.
+Plane reconstruction therefore remains owned by the BSP-cell algorithm, with
+ordered polygon clipping as a tested invariant. The headless geometry command
+checks cell boundedness and fan-triangulation validity; rendered or image-based
+checks remain necessary for visual correctness.
 The earlier title-image upload path remains renderer capability but is not the
 current IWAD startup presentation.
 

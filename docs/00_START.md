@@ -9,6 +9,7 @@ Subsystem work must also follow the relevant architecture documents:
 * [Command-line architecture](command-line-architecture.md) for launch options, legacy Doom argument compatibility and application boundaries.
 * [Platform and rendering architecture](platform-rendering-architecture.md) for windows, input, GPU access and presentation ownership.
 * [Resource and WAD architecture](resource-architecture.md) for WAD/PK3 loading, lump lookup, content decoding and resource ownership.
+* [Working TODO](TODO.md) for the mutable development queue.
 * [Changelog policy](changelog-policy.md) for milestone scope, publication
   status and owner-directed changelog maintenance.
 
@@ -66,7 +67,9 @@ The following is an excerpt of potential features required in the future for fea
 * Advanced gameplay customization.
 * Multiple game definitions.
 
-This list is merely an example not fully settled down on for a full roadmap yet.
+These capabilities may appear in the working TODO when they become relevant.
+Their presence there records direction, not an approved design or implementation
+order.
 
 ## Ownership
 
