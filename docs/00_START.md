@@ -10,7 +10,7 @@ Subsystem work must also follow the relevant architecture documents:
 * [Platform and rendering architecture](platform-rendering-architecture.md) for windows, input, GPU access and presentation ownership.
 * [Resource and WAD architecture](resource-architecture.md) for WAD/PK3 loading, lump lookup, content decoding and resource ownership.
 * [Player movement and runtime-level architecture](player-movement-architecture.md) for elapsed-time player simulation, collision and gameplay map ownership.
-* [Classic scene rendering](classic-rendering-architecture.md) for sector lighting, the sky and the other classic software-renderer behaviors reproduced on the GPU.
+* [Classic scene rendering](classic-rendering-architecture.md) for sector lighting, the sky, masked middle textures and the other classic software-renderer behaviors reproduced on the GPU.
 * [Line specials and sector movers](sector-movers-architecture.md) for special translation, compatibility profiles, the use action, doors, fixed-step mover scheduling and GPU plane heights.
 * [Compatibility status](compatibility-status.md) for the evidence required to describe
   IWAD, map, gameplay, renderer, and mod-support behavior accurately.

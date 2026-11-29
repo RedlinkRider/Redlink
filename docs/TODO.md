@@ -25,7 +25,6 @@ project owner chooses, the changelog.
 - [ ] Implement view-dependent visibility/culling.
 - [ ] Measure scene construction and rendering on representative small and
   large maps before changing batching or upload strategy.
-- [ ] Support two-sided masked middle textures (grates, railings and fences).
 - [ ] Apply the weapon-flash light bonus and the invulnerability and
   radiation-suit palettes.
 - [ ] Implement classic wall-texture and flat animation.

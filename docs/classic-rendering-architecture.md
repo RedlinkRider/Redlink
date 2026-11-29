@@ -125,3 +125,50 @@ dedicated handling beyond the rules stated here.
     and inspected by eye, level and looking up; no image is committed.
   * Exclusions: the limitations above and comparison against a reference
     software-renderer image.
+
+## Masked middle textures
+
+A middle texture on a two-sided line (grates, railings, fences, windows) is
+drawn by the classic renderer once, without vertical tiling, in the line's
+opening: between the higher of the two floors and the lower of the two
+ceilings. It hangs from the lower ceiling, or stands on the higher floor when
+the line is lower-unpegged; the side's vertical offset moves it and the opening
+clips it. It tiles horizontally like any wall and is lit like a wall by the
+sector its side faces. Each side draws its own texture, visible from that
+side.
+
+### Decision: an opening-relative vertex form
+
+The texture's edges depend on four planes of two sectors, so they cannot follow
+one plane with one limit like other wall vertices. A masked vertex instead
+names both sectors, the placing rule, the offset of the texture's top and the
+texture height (`MaskedEdge`), and the vertex shader derives the height and
+vertical texture coordinate from the live plane table. A door or, later, a
+lift beside a fence therefore needs no geometry rebuild, and a closed opening
+collapses the texture. `SceneVertex::resolve` is the CPU reference. The GPU
+form reuses the existing plane and anchor slots, so the vertex size is
+unchanged.
+
+Transparent texels are discarded in the fragment shader, which also keeps them
+out of the depth buffer; no sorting is needed because texels are either opaque
+or absent.
+
+Alternative considered: resolving the edges once at load time. That is simpler
+but wrong as soon as either sector moves.
+
+Limitations: classic textures built from several overlapping patches cannot be
+used as masked middle textures in the original (they draw garbage); Redlink
+draws the composed texture. Translucent middle textures of later ports do not
+exist.
+
+### Compatibility status
+
+* **Partial**: classic masked middle textures.
+  * Evidence: scene tests for placement from the ceiling and from the floor,
+    offset clipping, stepped openings, live planes and collapse; renderer
+    tests for the packed form. Freedoom 0.13 `E1M1` and `freedoom2.wad`
+    `MAP01` fences and railings were rendered offscreen through the
+    repository's shader on lavapipe (Vulkan) and inspected by eye; no image
+    is committed.
+  * Exclusions: the limitations above and comparison against a reference
+    software-renderer image.

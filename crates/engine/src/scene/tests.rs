@@ -909,3 +909,110 @@ fn resolving_initial_heights_reproduces_initial_vertices() {
     }
     assert_eq!(scene.vertices[0].resolve(&[]), None);
 }
+
+/// Vertices of a two-sided line between sector 0 and sector 1 whose front
+/// side carries the fixture's 64-unit-high texture as a middle texture.
+fn masked_line(
+    sectors: &[MapSector; 2],
+    flags: u32,
+    y_offset: i32,
+    moving: &BTreeSet<usize>,
+) -> Vec<SceneVertex> {
+    let wall = LumpName::parse("WALLA").unwrap();
+    let side = |sector, middle| MapSidedef {
+        sector,
+        x_offset: 0,
+        y_offset,
+        upper: None,
+        lower: None,
+        middle,
+    };
+    let line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: Some(1),
+        flags,
+        special: 0,
+        tag: 0,
+    };
+    let mut vertices = Vec::new();
+    append_line_walls(
+        line,
+        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
+        redlink_resources::MapVertex { x: 128.0, y: 64.0 },
+        &[side(0, Some(wall)), side(1, None)],
+        sectors,
+        moving,
+        None,
+        &mut vertices,
+        &mut Vec::new(),
+        &mut Vec::new(),
+        &mut Vec::new(),
+        &texture_catalog(),
+    )
+    .unwrap();
+    vertices
+}
+
+/// Bottom and top `(height, v)` of a masked quad at its initial heights.
+fn masked_extent(vertices: &[SceneVertex]) -> [(f32, f32); 2] {
+    assert_eq!(vertices.len(), 4, "one quad, on the side with the texture");
+    assert!(vertices.iter().all(|vertex| vertex.masked.is_some()));
+    [0, 2].map(|corner| (vertices[corner].position.y, vertices[corner].uv[1]))
+}
+
+#[test]
+fn masked_middle_texture_is_drawn_once_inside_the_opening() {
+    let still = BTreeSet::new();
+    let tall = [bounds(0, 200), bounds(0, 200)];
+    // Hung from the lower ceiling: one 64-unit copy, not tiled downwards.
+    assert_eq!(
+        masked_extent(&masked_line(&tall, 0, 0, &still)),
+        [(136.0, 1.0), (200.0, 0.0)]
+    );
+    // Lower unpegged: standing on the higher floor.
+    assert_eq!(
+        masked_extent(&masked_line(&tall, 0x10, 0, &still)),
+        [(0.0, 1.0), (64.0, 0.0)]
+    );
+    // A positive offset pushes the top into the ceiling, which clips it.
+    assert_eq!(
+        masked_extent(&masked_line(&tall, 0, 16, &still)),
+        [(152.0, 1.0), (200.0, 0.25)]
+    );
+    // The opening is between the higher floor and the lower ceiling.
+    let stepped = [bounds(0, 128), bounds(48, 96)];
+    assert_eq!(
+        masked_extent(&masked_line(&stepped, 0, 0, &still)),
+        [(48.0, 0.75), (96.0, 0.0)]
+    );
+    assert_eq!(
+        masked_extent(&masked_line(&stepped, 0x10, 0, &still)),
+        [(48.0, 1.0), (96.0, 0.25)]
+    );
+    // The texture is lit like a wall by the sector its side faces.
+    let vertices = masked_line(&tall, 0, 0, &still);
+    assert!(vertices.iter().all(|vertex| {
+        vertex.light == VertexLight { sector: 0, surface: SurfaceKind::Wall }
+    }));
+}
+
+#[test]
+fn masked_middle_texture_follows_live_planes_and_collapses_when_closed() {
+    let closed = [bounds(0, 128), bounds(0, 0)];
+    assert!(masked_line(&closed, 0, 0, &BTreeSet::new()).is_empty());
+
+    // Beside a sector that can move, the closed opening keeps its quad.
+    let vertices = masked_line(&closed, 0, 0, &BTreeSet::from([1]));
+    assert_eq!(masked_extent(&vertices), [(0.0, 0.0), (0.0, 0.0)]);
+    let resolve = |heights: &[f32; 4]| {
+        [0, 2].map(|corner| vertices[corner].resolve(heights).unwrap())
+    };
+    // [floor, ceiling] of both sectors: the door sector opens to 100.
+    assert_eq!(resolve(&[0.0, 128.0, 0.0, 100.0]), [(36.0, 1.0), (100.0, 0.0)]);
+    assert_eq!(resolve(&[0.0, 128.0, 0.0, 40.0]), [(0.0, 0.625), (40.0, 0.0)]);
+    // Planes that passed each other collapse the texture.
+    assert_eq!(resolve(&[0.0, 128.0, 0.0, -8.0]), [(0.0, 0.0), (0.0, 0.0)]);
+    assert!(vertices[0].resolve(&[0.0, 128.0]).is_none());
+}

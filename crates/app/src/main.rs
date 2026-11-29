@@ -9,14 +9,15 @@ use std::time::{Duration, Instant};
 use clap::{ArgAction, Parser};
 use redlink_engine::{
     Camera, CameraInput, CompatibilityProfile, HeightLimit, MapScene,
-    NoclipController, PlayerBody, PlayerCommand, PlayerSpawnError,
+    NoclipController, PlaneKind, PlayerBody, PlayerCommand, PlayerSpawnError,
     RuntimeLevel, RuntimeMapError, SceneError, SceneMaterialKind, ScenePlane,
     SceneVertex, SectorMovers, SimulationRate, SurfaceKind, UseOutcome,
     build_map_scene, movable_sectors,
 };
 use redlink_render::{
-    FrameStatus, HeightLimit as RenderHeightLimit, NativeSurfaceTarget,
-    RenderError, Renderer, SceneBatch as RenderSceneBatch, SceneColormap,
+    FrameStatus, HeightLimit as RenderHeightLimit,
+    MaskedEdge as RenderMaskedEdge, NativeSurfaceTarget, RenderError, Renderer,
+    SceneBatch as RenderSceneBatch, SceneColormap,
     SceneMaterial as RenderSceneMaterial, SceneUpload,
     SceneVertex as RenderSceneVertex, SurfaceKind as RenderSurfaceKind,
     SurfaceSize, TextureAnchor as RenderTextureAnchor,
@@ -636,7 +637,21 @@ fn render_vertex(vertex: &SceneVertex) -> Result<RenderSceneVertex, AppError> {
                 })
             })
             .transpose()?,
-        masked: None,
+        masked: vertex
+            .masked
+            .map(|edge| {
+                let floor = |sector| {
+                    render_plane(ScenePlane { sector, kind: PlaneKind::Floor })
+                };
+                Ok::<_, AppError>(RenderMaskedEdge {
+                    floors: [floor(edge.sectors[0])?, floor(edge.sectors[1])?],
+                    on_floor: edge.on_floor,
+                    top_offset: edge.top_offset,
+                    texture_height: edge.texture_height,
+                    bottom: edge.bottom,
+                })
+            })
+            .transpose()?,
         light_sector: u32::try_from(vertex.light.sector)
             .map_err(|_| AppError::TooManyRenderPlanes)?,
         surface: match vertex.light.surface {

@@ -30,8 +30,8 @@ pub use specials::{
 };
 
 pub use scene::{
-    Camera, CameraInput, HeightLimit, MapScene, NoclipController, PlaneKind,
-    SceneBatch, SceneDiagnostics, SceneError, SceneMaterial, SceneMaterialKind,
-    ScenePlane, SceneVertex, SurfaceKind, TextureAnchor, VertexHeight,
-    VertexLight, build_map_scene,
+    Camera, CameraInput, HeightLimit, MapScene, MaskedEdge, NoclipController,
+    PlaneKind, SceneBatch, SceneDiagnostics, SceneError, SceneMaterial,
+    SceneMaterialKind, ScenePlane, SceneVertex, SurfaceKind, TextureAnchor,
+    VertexHeight, VertexLight, build_map_scene,
 };
