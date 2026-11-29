@@ -6,8 +6,9 @@ use crate::map::{MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId};
 pub const PLAYER_RADIUS: f64 = 16.0;
 /// Height of the classic player collision cylinder.
 pub const PLAYER_HEIGHT: f64 = 56.0;
-/// Standing eye height above the player's feet.
-pub const PLAYER_EYE_HEIGHT: f64 = 56.0;
+/// Standing eye height above the player's feet, below the top of the body
+/// so the view stays clear of a ceiling the body only just fits under.
+pub const PLAYER_EYE_HEIGHT: f64 = 41.0;
 /// Highest ledge the player can walk up.
 pub const MAX_STEP_HEIGHT: f64 = 24.0;
 
@@ -127,7 +128,9 @@ impl PlayerBody {
             x: self.yaw_radians.cos(),
             y: self.yaw_radians.sin(),
         };
-        let right = PlayerVector { x: -forward.y, y: forward.x };
+        // Map coordinates are counter-clockwise positive, so the body's
+        // right-hand side is its forward direction rotated clockwise.
+        let right = PlayerVector { x: forward.y, y: -forward.x };
         let intent = forward
             .scale(command.forward.clamp(-1.0, 1.0))
             .add(right.scale(command.strafe.clamp(-1.0, 1.0)))
@@ -860,7 +863,9 @@ mod tests {
             assert!((at_30.velocity.x - other.velocity.x).abs() < tolerance);
             assert!((at_30.velocity.y - other.velocity.y).abs() < tolerance);
         }
-        assert!(at_30.velocity.y > at_30.velocity.x);
+        // Facing east, rightward steering accelerates toward negative Y and
+        // outweighs the decaying forward velocity.
+        assert!(-at_30.velocity.y > at_30.velocity.x);
         assert!(at_30.velocity.length() <= MAX_SPEED + tolerance);
     }
     #[test]
@@ -972,6 +977,34 @@ mod tests {
         body.advance(&map, 0.01);
         assert!(body.position.y > 0., "the move must have slid");
         assert!(!body.grounded());
+    }
+    #[test]
+    fn strafe_moves_toward_the_body_right_hand_side() {
+        let map = level(&[]);
+        // Facing east, the right-hand side is south (negative Y).
+        let mut east = PlayerBody::spawn(&map).unwrap();
+        let right = PlayerCommand { strafe: 1.0, ..Default::default() };
+        east.update(&map, right, 0.25);
+        assert!(east.position.y < -1.0);
+        assert!(east.position.x.abs() < 1e-9);
+        // Facing north, the right-hand side is east (positive X).
+        let mut north = PlayerBody::spawn(&map).unwrap();
+        north.yaw_radians = std::f64::consts::FRAC_PI_2;
+        north.update(&map, right, 0.25);
+        assert!(north.position.x > 1.0);
+        let left = PlayerCommand { strafe: -1.0, ..Default::default() };
+        let mut west = PlayerBody::spawn(&map).unwrap();
+        west.yaw_radians = std::f64::consts::FRAC_PI_2;
+        west.update(&map, left, 0.25);
+        assert!(west.position.x < -1.0);
+    }
+    #[test]
+    fn eye_stays_below_the_top_of_the_body() {
+        let map = level(&[]);
+        let body = PlayerBody::spawn(&map).unwrap();
+        let (_, eye_z) = body.eye_position();
+        assert_eq!(eye_z, body.feet_z() + 41.0);
+        assert!(eye_z < body.feet_z() + PLAYER_HEIGHT);
     }
     #[test]
     fn nonfinite_command_and_body_updates_are_unchanged() {
