@@ -13,6 +13,24 @@ a contributor-supplied WAD.
 
 ## Findings
 
+### 2026-11-29 — Cyclic BSP nodes overflowed the stack during scene construction
+
+- Source: generated. Random byte mutations of the map lumps of Freedoom 0.13
+  E1M1 produced `NODES` data in which a node references itself or an ancestor;
+  the map assembler accepts it.
+- Symptom: `build_map_scene` recursed without bound and the process aborted
+  with a stack overflow, which cannot be caught as an error. The application
+  only avoided it because runtime-level conversion, whose BSP validation
+  rejects cycles, happened to run first.
+- Recovery: plane reconstruction and near-to-far ordering traverse with an
+  explicit stack and descend through each node at most once, so any node graph
+  terminates within the node count and depth no longer consumes call stack.
+- Regression: `cyclic_bsp_nodes_terminate_and_keep_reachable_leaves`,
+  `deep_bsp_chains_do_not_exhaust_the_call_stack` and `cyclic_nodes_terminate`.
+  After the change 60000 mutated copies of Freedoom E1M1, E2M2, MAP01 and
+  MAP07 ran through map decoding, scene construction, runtime conversion,
+  spawning and two seconds of movement without a panic or abort.
+
 ### 2026-11-29 — Runtime point lookup used the inverted BSP side
 
 - Observed with every map of Freedoom 0.13 (`freedoom1.wad`, `freedoom2.wad`).
