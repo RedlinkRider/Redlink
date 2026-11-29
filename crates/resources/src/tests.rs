@@ -841,6 +841,20 @@ fn malformed_definition_lumps_are_errors_that_name_the_lump() {
         assert!(error.contains("ANIMATED") && error.contains("boom.wad"));
     }
 
+    // Both lumps refuse more records than any real lump holds.
+    let mut flood = animated_record(0, "NUKAGE3", "NUKAGE1", 8).repeat(4097);
+    flood.push(0xFF);
+    let (store, id) = definition_store("ANIMATED", &flood);
+    assert!(
+        store.decode_animated(id).unwrap_err().to_string().contains("4096")
+    );
+    let mut flood = switch_record("SW1BRCOM", "SW2BRCOM", 1).repeat(4097);
+    flood.extend(switch_record("", "", 0));
+    let (store, id) = definition_store("SWITCHES", &flood);
+    assert!(
+        store.decode_switches(id).unwrap_err().to_string().contains("4096")
+    );
+
     let missing_end = switch_record("SW1BRCOM", "SW2BRCOM", 1);
     let mut short = missing_end.clone();
     short.extend_from_slice(b"SW1");

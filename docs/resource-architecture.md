@@ -144,8 +144,9 @@ Classic palette, colormap, picture, flat and composite wall-texture decoding is
 implemented as an explicit step after lookup. The wall-texture and flat
 catalogs also keep definition order, because classic texture animations name
 a range of consecutive textures or flats by its first and last member. Boom's
-`ANIMATED` and `SWITCHES` definition lumps decode strictly into plain records;
-whether they apply is the engine's decision. Conversion into engine materials
+`ANIMATED` and `SWITCHES` definition lumps decode strictly into plain records,
+at most 4096 each so the per-record work they cause stays bounded; whether
+they apply is the engine's decision. Conversion into engine materials
 and GPU textures remains a separate later stage.
 
 Map discovery and strict assembly are also implemented at this boundary. A

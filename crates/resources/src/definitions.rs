@@ -13,6 +13,14 @@ const ANIMATED_END: u8 = 0xFF;
 /// Bytes of one `SWITCHES` record: two names and a game-version number.
 const SWITCHES_RECORD: usize = 20;
 const NAME_FIELD: usize = 9;
+/// Most records either lump may hold. Scene building and every frame's
+/// animation pass do work per record, so an untrusted lump must not make
+/// that unbounded; real lumps hold a few hundred.
+const MAX_RECORDS: usize = 4096;
+
+fn too_many() -> String {
+    format!("more than {MAX_RECORDS} records")
+}
 
 /// One animated range from an `ANIMATED` lump.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -63,6 +71,9 @@ fn parse_animated(bytes: &[u8]) -> Result<Vec<AnimatedDefinition>, String> {
         ) else {
             return Err("the last record is truncated".to_owned());
         };
+        if definitions.len() == MAX_RECORDS {
+            return Err(too_many());
+        }
         definitions.push(AnimatedDefinition {
             // As in Boom, any nonzero kind is a range of wall textures;
             // later tools use the higher bits as hints.
@@ -91,6 +102,9 @@ fn parse_switches(bytes: &[u8]) -> Result<Vec<SwitchDefinition>, String> {
         // A record with game version 0 ends the list.
         if game_version == 0 {
             return Ok(definitions);
+        }
+        if definitions.len() == MAX_RECORDS {
+            return Err(too_many());
         }
         definitions.push(SwitchDefinition {
             textures: [name_field(first)?, name_field(second)?],
