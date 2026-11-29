@@ -184,11 +184,15 @@ perspective camera and depth buffer, and draws material batches with composed
 classic wall textures and flats. Materials use sRGB RGBA textures, nearest filtering and
 repeat addressing; transparent composite holes are discarded.
 
-The application translates physical WASD, Space and left-Control state plus
-relative mouse movement into semantic noclip camera input. Escape releases the
-mouse before a subsequent Escape exits; clicking the window captures it again,
-and focus loss clears held input. Frame timing uses a bounded real-time delta.
-SDL event types remain outside the engine and renderer.
+The application translates physical WASD state and relative mouse movement
+into renderer-neutral command and look values. The normal path advances the
+engine's physical player with bounded elapsed time and derives the camera from
+its `f64` map-space body; a checked adapter converts finite, representable
+values into the renderer's `f32` coordinates. Pitch remains presentation-only.
+`--noclip` explicitly selects the earlier free-flight camera for development.
+Escape releases the mouse before a subsequent Escape exits; clicking the
+window captures it again, and focus loss clears held input. SDL event types
+remain outside the engine and renderer.
 
 The scene builder currently supports classic Doom-format maps only. One-sided
 lines use their middle texture, while two-sided lines use lower and upper
@@ -203,9 +207,13 @@ reconstructed cell that still touches the artificial seed is skipped as
 unbounded instead of becoming a surface in non-playable void. These planes
 provide
 world-aligned, repeating floor and ceiling flats. `F_SKY1` ceilings remain
-omitted until a view-dependent sky pass exists. Two-sided masked middle textures, lighting,
-texture animation, containing-sector floor lookup, collision, actor simulation
-and Doom player physics remain incremental work.
+omitted until a view-dependent sky pass exists. Two-sided masked middle
+textures, lighting and texture animation remain incremental rendering work.
+Separately, the engine now builds gameplay-owned runtime topology, locates
+sectors through the loaded BSP, rebuilds an overflow-safe collision line grid,
+and simulates player collision, stepping, gravity, wall sliding and grounded
+damping. Actor collision, moving sectors and line/sector specials remain
+unimplemented.
 
 The map runtime is deliberately split into BSP traversal and geometry modules,
 but that boundary must not imply that seg fragments alone are exact subsector

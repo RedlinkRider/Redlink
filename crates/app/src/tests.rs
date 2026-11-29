@@ -109,9 +109,35 @@ fn input_state_translates_held_keys_and_consumes_mouse_delta() {
     input.set_key(Scancode::W, true);
     input.set_key(Scancode::A, true);
     input.look_x = 4.0;
+    input.look_y = -8.0;
     let camera = input.take_camera_input();
     assert_eq!(camera.forward, 1.0);
     assert_eq!(camera.strafe, -1.0);
     assert_eq!(camera.yaw, -0.01);
+    assert_eq!(camera.pitch, 0.02);
     assert_eq!(input.look_x, 0.0);
+    assert_eq!(input.look_y, 0.0);
+}
+
+#[test]
+fn noclip_is_an_explicit_developer_option() {
+    let cli = parse(&["redlink", "--noclip"]).unwrap();
+    assert!(cli.noclip);
+}
+
+#[test]
+fn player_view_pose_uses_the_body_eye_height_for_raised_floors() {
+    let (position, forward) =
+        player_view_pose(12.0, -34.0, 65.0, 0.0, 0.0).expect("renderable pose");
+    assert_eq!(position, [12.0, 65.0, 34.0]);
+    assert_eq!(forward, [1.0, 0.0, 0.0]);
+}
+
+#[test]
+fn player_view_pose_rejects_non_renderable_f64_coordinates() {
+    assert!(player_view_pose(f64::INFINITY, 0.0, 41.0, 0.0, 0.0).is_none());
+    assert!(
+        player_view_pose(f64::from(f32::MAX) * 2.0, 0.0, 41.0, 0.0, 0.0)
+            .is_none()
+    );
 }

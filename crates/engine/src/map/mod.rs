@@ -6,7 +6,13 @@
 )]
 mod bsp;
 mod geometry;
+mod runtime;
 
 pub(crate) use geometry::{
     bsp_cell_polygons, polygon_is_strictly_convex, subsector_polygon,
+};
+
+pub use runtime::{
+    MapPoint, PlayerStart, RuntimeLevel, RuntimeLine, RuntimeLookupError,
+    RuntimeMapError, RuntimeSector, RuntimeSectorId,
 };

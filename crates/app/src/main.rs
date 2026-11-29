@@ -8,8 +8,9 @@ use std::time::Instant;
 
 use clap::{ArgAction, Parser};
 use redlink_engine::{
-    CameraInput, MapScene, NoclipController, SceneError, SceneMaterialKind,
-    build_map_scene,
+    Camera, CameraInput, MapScene, NoclipController, PlayerBody, PlayerCommand,
+    PlayerSpawnError, RuntimeLevel, RuntimeMapError, SceneError,
+    SceneMaterialKind, build_map_scene,
 };
 use redlink_render::{
     FrameStatus, NativeSurfaceTarget, RenderError, Renderer,
@@ -101,6 +102,10 @@ struct Cli {
     #[arg(long, value_name = "BACKEND")]
     renderer: Option<String>,
 
+    /// Use free-flight camera controls instead of player collision.
+    #[arg(long)]
+    noclip: bool,
+
     /// Parse, mount, and report the selected IWAD, then exit.
     #[arg(
         long,
@@ -122,7 +127,8 @@ struct Cli {
             "no_monsters",
             "respawn",
             "fast",
-            "renderer"
+            "renderer",
+            "noclip"
         ]
     )]
     inspect_iwad: bool,
@@ -152,6 +158,7 @@ struct LaunchRequest {
     respawn: bool,
     fast: bool,
     renderer: Option<String>,
+    noclip: bool,
     inspect_iwad: bool,
     inspect_map_geometry: bool,
 }
@@ -177,6 +184,7 @@ impl From<Cli> for LaunchRequest {
             respawn: cli.respawn,
             fast: cli.fast,
             renderer: cli.renderer,
+            noclip: cli.noclip,
             inspect_iwad: cli.inspect_iwad,
             inspect_map_geometry: cli.inspect_map_geometry,
         }
@@ -231,6 +239,10 @@ enum AppError {
     Render(#[from] RenderError),
     #[error(transparent)]
     Scene(#[from] SceneError),
+    #[error(transparent)]
+    RuntimeMap(#[from] RuntimeMapError),
+    #[error("player-one start is not usable: {0:?}")]
+    PlayerSpawn(PlayerSpawnError),
 }
 
 fn run(request: LaunchRequest) -> Result<(), AppError> {
@@ -247,7 +259,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
         report_count(request.files.len(), "--file");
     }
     request.report_placeholders();
-    run_window(startup_scene.as_ref())
+    run_window(startup_scene, request.noclip)
 }
 
 fn load_startup_scene(
@@ -267,6 +279,8 @@ fn load_startup_scene(
         .find_map(map_name)
         .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
     let map = resources.decode_map(marker)?;
+    let level = RuntimeLevel::from_decoded(&map)?;
+    let player = PlayerBody::spawn(&level).map_err(AppError::PlayerSpawn)?;
     let textures = resources.decode_wall_textures()?;
     let flats = resources.decode_flats()?;
     let scene = build_map_scene(&map, &textures, &flats)?;
@@ -302,12 +316,14 @@ fn load_startup_scene(
             .map(|image| image.to_rgba(palette))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Some(StartupScene { scene, materials }))
+    Ok(Some(StartupScene { scene, materials, level, player }))
 }
 
 struct StartupScene {
     scene: MapScene,
     materials: Vec<RgbaImage>,
+    level: RuntimeLevel,
+    player: PlayerBody,
 }
 
 fn select_map_name(
@@ -397,7 +413,112 @@ fn set_mouse_capture(
     input.mouse_captured = captured;
 }
 
-fn run_window(startup: Option<&StartupScene>) -> Result<(), AppError> {
+/// App-owned presentation adapter around either gameplay or developer controls.
+enum RuntimeController {
+    Player {
+        level: Box<RuntimeLevel>,
+        body: PlayerBody,
+        view: Camera,
+        pitch: f32,
+    },
+    Noclip(NoclipController),
+}
+
+impl RuntimeController {
+    fn new(
+        level: RuntimeLevel,
+        body: PlayerBody,
+        initial_view: Camera,
+        noclip: bool,
+    ) -> Self {
+        let initial_view = camera_from_player(body, initial_view, 0.0);
+        if noclip {
+            Self::Noclip(NoclipController::new(initial_view, 320.0))
+        } else {
+            Self::Player {
+                level: Box::new(level),
+                body,
+                view: initial_view,
+                pitch: 0.0,
+            }
+        }
+    }
+
+    fn update(&mut self, input: CameraInput, elapsed_seconds: f32) -> Camera {
+        match self {
+            Self::Noclip(controller) => {
+                controller.update(input, elapsed_seconds);
+                controller.camera()
+            }
+            Self::Player { level, body, view, pitch } => {
+                body.update(
+                    level,
+                    PlayerCommand {
+                        forward: f64::from(input.forward),
+                        strafe: f64::from(input.strafe),
+                        yaw_delta_radians: f64::from(input.yaw),
+                    },
+                    f64::from(elapsed_seconds),
+                );
+                *pitch = (*pitch + input.pitch)
+                    .clamp(-89.0_f32.to_radians(), 89.0_f32.to_radians());
+                *view = camera_from_player(*body, *view, *pitch);
+                *view
+            }
+        }
+    }
+}
+
+fn camera_from_player(
+    body: PlayerBody,
+    mut view: Camera,
+    pitch: f32,
+) -> Camera {
+    let (position, eye_height) = body.eye_position();
+    let Some((camera_position, camera_forward)) = player_view_pose(
+        position.x,
+        position.y,
+        eye_height,
+        body.yaw_radians(),
+        pitch,
+    ) else {
+        return view;
+    };
+    view.position = camera_position.into();
+    view.forward = camera_forward.into();
+    view
+}
+
+fn player_view_pose(
+    map_x: f64,
+    map_y: f64,
+    eye_height: f64,
+    yaw_radians: f64,
+    pitch: f32,
+) -> Option<([f32; 3], [f32; 3])> {
+    let pitch = f64::from(pitch);
+    let horizontal = pitch.cos();
+    Some((
+        [render_f32(map_x)?, render_f32(eye_height)?, render_f32(-map_y)?],
+        [
+            render_f32(yaw_radians.cos() * horizontal)?,
+            render_f32(pitch.sin())?,
+            render_f32(-yaw_radians.sin() * horizontal)?,
+        ],
+    ))
+}
+
+fn render_f32(value: f64) -> Option<f32> {
+    (value.is_finite()
+        && value >= f64::from(f32::MIN)
+        && value <= f64::from(f32::MAX))
+    .then_some(value as f32)
+}
+
+fn run_window(
+    startup: Option<StartupScene>,
+    noclip: bool,
+) -> Result<(), AppError> {
     let sdl = sdl3::init()
         .map_err(|error| platform_error("initialize SDL", error))?;
     let video = sdl
@@ -418,11 +539,21 @@ fn run_window(startup: Option<&StartupScene>) -> Result<(), AppError> {
     let target =
         NativeSurfaceTarget::from_window(&window).map_err(RenderError::from)?;
     let mut renderer = Renderer::new(target, SurfaceSize::new(width, height))?;
-    let scene = startup.map(|startup| &startup.scene);
-    let mut controller =
-        scene.map(|scene| NoclipController::new(scene.camera, 320.0));
-    if let Some(startup) = startup {
-        let scene = &startup.scene;
+    let (scene, materials, mut runtime) = match startup {
+        Some(startup) => {
+            let initial_view = startup.scene.camera;
+            let runtime = RuntimeController::new(
+                startup.level,
+                startup.player,
+                initial_view,
+                noclip,
+            );
+            (Some(startup.scene), Some(startup.materials), Some(runtime))
+        }
+        None => (None, None, None),
+    };
+    if let (Some(scene), Some(materials)) = (scene.as_ref(), materials.as_ref())
+    {
         let vertices: Vec<_> = scene
             .vertices
             .iter()
@@ -431,8 +562,7 @@ fn run_window(startup: Option<&StartupScene>) -> Result<(), AppError> {
                 uv: vertex.uv,
             })
             .collect();
-        let materials: Vec<_> = startup
-            .materials
+        let materials: Vec<_> = materials
             .iter()
             .map(|material| RenderSceneMaterial {
                 width: u32::from(material.width),
@@ -450,9 +580,13 @@ fn run_window(startup: Option<&StartupScene>) -> Result<(), AppError> {
             })
             .collect();
         renderer.set_scene(&vertices, &scene.indices, &materials, &batches)?;
+        let camera = runtime
+            .as_mut()
+            .map(|runtime| runtime.update(CameraInput::default(), 0.0))
+            .unwrap_or(scene.camera);
         renderer.set_camera(
-            scene.camera.position.to_array(),
-            scene.camera.forward.to_array(),
+            camera.position.to_array(),
+            camera.forward.to_array(),
         )?;
     }
     let mouse = sdl.mouse();
@@ -540,9 +674,8 @@ fn run_window(startup: Option<&StartupScene>) -> Result<(), AppError> {
         let now = Instant::now();
         let elapsed = now.duration_since(last_frame).as_secs_f32().min(0.1);
         last_frame = now;
-        if let Some(controller) = &mut controller {
-            controller.update(input.take_camera_input(), elapsed);
-            let camera = controller.camera();
+        if let Some(runtime) = &mut runtime {
+            let camera = runtime.update(input.take_camera_input(), elapsed);
             renderer.set_camera(
                 camera.position.to_array(),
                 camera.forward.to_array(),

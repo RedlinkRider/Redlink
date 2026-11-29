@@ -1,0 +1,800 @@
+//! Player-body movement and collision against a runtime map.
+
+use crate::map::{MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId};
+
+/// Radius of the classic player collision cylinder.
+pub const PLAYER_RADIUS: f64 = 16.0;
+/// Height of the classic player collision cylinder.
+pub const PLAYER_HEIGHT: f64 = 56.0;
+/// Standing eye height above the player's feet.
+pub const PLAYER_EYE_HEIGHT: f64 = 56.0;
+/// Highest ledge the player can walk up.
+pub const MAX_STEP_HEIGHT: f64 = 24.0;
+
+const BLOCKING_LINE: u32 = 0x0001;
+const GRAVITY: f64 = 800.0;
+const MAX_SUBSTEP_DISTANCE: f64 = 8.0;
+const MAX_SUBSTEPS: u32 = 128;
+/// Maximum event-response interval; this is numerical integration, not a simulation tick.
+const MAX_COMMAND_SEGMENT_SECONDS: f64 = 0.001;
+const MAX_ELAPSED_SECONDS: f64 = 0.25;
+const PLAYER_ACCELERATION: f64 = 1_800.0;
+/// Grounded damping; full-strength thrust reaches MAX_SPEED asymptotically.
+const GROUND_DAMPING: f64 = PLAYER_ACCELERATION / MAX_SPEED;
+const MAX_SPEED: f64 = 400.0;
+
+/// A two-dimensional simulation vector in Doom map coordinates.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PlayerVector {
+    pub x: f64,
+    pub y: f64,
+}
+
+impl PlayerVector {
+    const ZERO: Self = Self { x: 0.0, y: 0.0 };
+    fn add(self, other: Self) -> Self {
+        Self { x: self.x + other.x, y: self.y + other.y }
+    }
+    fn scale(self, scalar: f64) -> Self {
+        Self { x: self.x * scalar, y: self.y * scalar }
+    }
+    fn dot(self, other: Self) -> f64 {
+        self.x * other.x + self.y * other.y
+    }
+    fn length(self) -> f64 {
+        self.dot(self).sqrt()
+    }
+    fn finite(self) -> bool {
+        self.x.is_finite() && self.y.is_finite()
+    }
+    fn clamp_length(self, maximum: f64) -> Self {
+        let length = self.length();
+        if length > maximum { self.scale(maximum / length) } else { self }
+    }
+}
+
+/// Intent sampled by the platform layer for one elapsed-time update.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PlayerCommand {
+    pub forward: f64,
+    pub strafe: f64,
+    pub yaw_delta_radians: f64,
+}
+
+/// A physically simulated player body. Coordinates are Doom map coordinates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlayerBody {
+    position: MapPoint,
+    feet_z: f64,
+    velocity: PlayerVector,
+    vertical_velocity: f64,
+    yaw_radians: f64,
+    grounded: bool,
+}
+
+impl PlayerBody {
+    /// Applies player intent and advances collision simulation by elapsed seconds.
+    pub fn update(
+        &mut self,
+        level: &RuntimeLevel,
+        command: PlayerCommand,
+        elapsed_seconds: f64,
+    ) {
+        if !elapsed_seconds.is_finite()
+            || !command.forward.is_finite()
+            || !command.strafe.is_finite()
+            || !command.yaw_delta_radians.is_finite()
+            || !self.is_finite()
+        {
+            return;
+        }
+        let elapsed = elapsed_seconds.clamp(0.0, MAX_ELAPSED_SECONDS);
+        if elapsed == 0.0 {
+            self.yaw_radians += command.yaw_delta_radians;
+            return;
+        }
+        let mut remaining = elapsed;
+        while remaining > 0.0 {
+            let segment = remaining.min(MAX_COMMAND_SEGMENT_SECONDS);
+            self.update_segment(
+                level,
+                command,
+                segment,
+                command.yaw_delta_radians * (segment / elapsed),
+            );
+            remaining -= segment;
+        }
+    }
+
+    fn update_segment(
+        &mut self,
+        level: &RuntimeLevel,
+        command: PlayerCommand,
+        elapsed: f64,
+        yaw_delta: f64,
+    ) {
+        self.yaw_radians += yaw_delta;
+        let forward = PlayerVector {
+            x: self.yaw_radians.cos(),
+            y: self.yaw_radians.sin(),
+        };
+        let right = PlayerVector { x: -forward.y, y: forward.x };
+        let intent = forward
+            .scale(command.forward.clamp(-1.0, 1.0))
+            .add(right.scale(command.strafe.clamp(-1.0, 1.0)))
+            .clamp_length(1.0);
+        let initial_velocity = self.velocity;
+        let displacement = if self.grounded {
+            let terminal = intent.scale(MAX_SPEED);
+            let decay = (-GROUND_DAMPING * elapsed).exp();
+            let difference = initial_velocity.add(terminal.scale(-1.0));
+            self.velocity = terminal.add(difference.scale(decay));
+            terminal
+                .scale(elapsed)
+                .add(difference.scale((1.0 - decay) / GROUND_DAMPING))
+        } else {
+            // Airborne commands do not change horizontal momentum.
+            initial_velocity.scale(elapsed)
+        };
+        self.advance_displacement(level, elapsed, displacement);
+    }
+
+    /// Builds a player at the level's player-one start.
+    pub fn spawn(level: &RuntimeLevel) -> Result<Self, PlayerSpawnError> {
+        let start = level.player_one_start();
+        let sector = level
+            .point_sector(start.position)
+            .map_err(|_| PlayerSpawnError::OutsideLevel)?;
+        let bounds =
+            level.sector(sector).ok_or(PlayerSpawnError::OutsideLevel)?;
+        let feet_z = bounds.floor_height + start.height;
+        let body = Self {
+            position: start.position,
+            feet_z,
+            velocity: PlayerVector::ZERO,
+            vertical_velocity: 0.0,
+            yaw_radians: f64::from(start.angle_degrees).to_radians(),
+            grounded: true,
+        };
+        let check = check_position(level, start.position)
+            .ok_or(PlayerSpawnError::OutsideLevel)?;
+        if check.fits()
+            && check.floor_z <= feet_z
+            && check.ceiling_z - feet_z >= PLAYER_HEIGHT
+        {
+            Ok(body)
+        } else {
+            Err(PlayerSpawnError::InsufficientClearance)
+        }
+    }
+
+    #[must_use]
+    pub fn eye_position(self) -> (MapPoint, f64) {
+        (self.position, self.feet_z + PLAYER_EYE_HEIGHT)
+    }
+    #[must_use]
+    pub const fn position(self) -> MapPoint {
+        self.position
+    }
+    #[must_use]
+    pub const fn feet_z(self) -> f64 {
+        self.feet_z
+    }
+    #[must_use]
+    pub const fn yaw_radians(self) -> f64 {
+        self.yaw_radians
+    }
+    #[must_use]
+    pub const fn grounded(self) -> bool {
+        self.grounded
+    }
+
+    /// Advances the body by elapsed seconds. Long frames use bounded collision substeps.
+    pub fn advance(&mut self, level: &RuntimeLevel, elapsed_seconds: f64) {
+        if !elapsed_seconds.is_finite()
+            || elapsed_seconds <= 0.0
+            || !self.is_finite()
+        {
+            return;
+        }
+        let elapsed = elapsed_seconds.min(MAX_ELAPSED_SECONDS);
+        self.advance_displacement(level, elapsed, self.velocity.scale(elapsed));
+    }
+
+    fn advance_displacement(
+        &mut self,
+        level: &RuntimeLevel,
+        elapsed: f64,
+        horizontal_displacement: PlayerVector,
+    ) {
+        let horizontal_displacement = horizontal_displacement
+            .clamp_length(MAX_SUBSTEP_DISTANCE * f64::from(MAX_SUBSTEPS));
+        let steps = (horizontal_displacement.length() / MAX_SUBSTEP_DISTANCE)
+            .ceil()
+            .max(1.0) as u32;
+        for _ in 0..steps {
+            self.advance_step(
+                level,
+                elapsed / f64::from(steps),
+                horizontal_displacement.scale(1.0 / f64::from(steps)),
+            );
+        }
+    }
+
+    fn advance_step(
+        &mut self,
+        level: &RuntimeLevel,
+        elapsed: f64,
+        horizontal_delta: PlayerVector,
+    ) {
+        let desired = add_point(self.position, horizontal_delta);
+        let check = check_position(level, desired);
+        if let Some(check) = check.filter(|check| self.can_enter(*check)) {
+            self.position = desired;
+            if check.floor_z > self.feet_z {
+                self.feet_z = check.floor_z;
+                self.grounded = true;
+            } else if check.floor_z < self.feet_z {
+                self.grounded = false;
+            }
+        } else {
+            self.slide(
+                level,
+                horizontal_delta,
+                check.and_then(|check| self.constraining_line_for(check)),
+            );
+        }
+        self.vertical_velocity -= GRAVITY * elapsed;
+        let Some(bounds) = check_position(level, self.position) else { return };
+        self.feet_z += self.vertical_velocity * elapsed;
+        if self.feet_z <= bounds.floor_z {
+            self.feet_z = bounds.floor_z;
+            self.vertical_velocity = 0.0;
+            self.grounded = true;
+        }
+        if self.feet_z + PLAYER_HEIGHT > bounds.ceiling_z {
+            self.feet_z = bounds.ceiling_z - PLAYER_HEIGHT;
+            self.vertical_velocity = self.vertical_velocity.min(0.0);
+        }
+    }
+
+    fn can_enter(self, check: PositionCheck) -> bool {
+        check.fits()
+            && check.ceiling_z - self.feet_z.max(check.floor_z) >= PLAYER_HEIGHT
+            && check.floor_z - self.feet_z <= MAX_STEP_HEIGHT
+    }
+
+    fn constraining_line_for(self, check: PositionCheck) -> Option<usize> {
+        if let Some(line) = check.blocking_line {
+            return Some(line);
+        }
+        let destination_feet = self.feet_z.max(check.floor_z);
+        if check.ceiling_z - destination_feet < PLAYER_HEIGHT {
+            return check.ceiling_constraint_line;
+        }
+        if check.floor_z - self.feet_z > MAX_STEP_HEIGHT {
+            return check.floor_constraint_line;
+        }
+        None
+    }
+
+    fn slide(
+        &mut self,
+        level: &RuntimeLevel,
+        horizontal_delta: PlayerVector,
+        line_index: Option<usize>,
+    ) {
+        let Some(line) = line_index.and_then(|index| level.lines().nth(index))
+        else {
+            self.velocity = PlayerVector::ZERO;
+            return;
+        };
+        let tangent = PlayerVector {
+            x: line.end.x - line.start.x,
+            y: line.end.y - line.start.y,
+        };
+        let length = tangent.length();
+        if length == 0.0 {
+            self.velocity = PlayerVector::ZERO;
+            return;
+        }
+        let tangent = tangent.scale(1.0 / length);
+        let projected = tangent.scale(self.velocity.dot(tangent));
+        let candidate = add_point(
+            self.position,
+            tangent.scale(horizontal_delta.dot(tangent)),
+        );
+        if check_position(level, candidate)
+            .is_some_and(|check| self.can_enter(check))
+        {
+            self.position = candidate;
+            self.velocity = projected;
+        } else {
+            self.velocity = PlayerVector::ZERO;
+        }
+    }
+
+    fn is_finite(self) -> bool {
+        self.position.x.is_finite()
+            && self.position.y.is_finite()
+            && self.feet_z.is_finite()
+            && self.velocity.finite()
+            && self.vertical_velocity.is_finite()
+            && self.yaw_radians.is_finite()
+    }
+}
+
+/// Why a [`PositionCheck`] cannot admit the player cylinder.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PositionBlockReason {
+    OneSided,
+    ExplicitlyBlocking,
+    ClosedOpening,
+}
+
+/// Geometry clearance at a potential body location. `blocking_line` is stable in RuntimeLevel line order.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PositionCheck {
+    pub sector: RuntimeSectorId,
+    pub floor_z: f64,
+    pub ceiling_z: f64,
+    pub blocking_line: Option<usize>,
+    pub blocking_reason: Option<PositionBlockReason>,
+    pub floor_constraint_line: Option<usize>,
+    pub ceiling_constraint_line: Option<usize>,
+}
+impl PositionCheck {
+    #[must_use]
+    pub const fn fits(self) -> bool {
+        self.blocking_line.is_none()
+    }
+}
+
+/// Checks collision without changing the level or player. `None` means the destination is outside topology.
+#[must_use]
+pub fn check_position(
+    level: &RuntimeLevel,
+    position: MapPoint,
+) -> Option<PositionCheck> {
+    if !position.x.is_finite() || !position.y.is_finite() {
+        return None;
+    }
+    let candidates = level.line_candidates(
+        MapPoint {
+            x: position.x - PLAYER_RADIUS,
+            y: position.y - PLAYER_RADIUS,
+        },
+        MapPoint {
+            x: position.x + PLAYER_RADIUS,
+            y: position.y + PLAYER_RADIUS,
+        },
+    );
+    check_position_with_lines(level, position, candidates.into_iter())
+}
+
+fn check_position_with_lines<'a>(
+    level: &RuntimeLevel,
+    position: MapPoint,
+    lines: impl Iterator<Item = &'a RuntimeLine>,
+) -> Option<PositionCheck> {
+    let sector = level.point_sector(position).ok()?;
+    let base = level.sector(sector)?;
+    let mut result = PositionCheck {
+        sector,
+        floor_z: base.floor_height,
+        ceiling_z: base.ceiling_height,
+        blocking_line: None,
+        blocking_reason: None,
+        floor_constraint_line: None,
+        ceiling_constraint_line: None,
+    };
+    for line in lines {
+        if point_segment_distance(position, line.start, line.end)
+            > PLAYER_RADIUS
+        {
+            continue;
+        }
+        let index = level
+            .lines()
+            .position(|candidate| std::ptr::eq(candidate, line))?;
+        let (Some(front), Some(back)) = (line.front, line.back) else {
+            result.blocking_line = Some(index);
+            result.blocking_reason = Some(PositionBlockReason::OneSided);
+            return Some(result);
+        };
+        if line.flags & BLOCKING_LINE != 0 {
+            result.blocking_line = Some(index);
+            result.blocking_reason =
+                Some(PositionBlockReason::ExplicitlyBlocking);
+            return Some(result);
+        }
+        let (Some(front), Some(back)) =
+            (level.sector(front), level.sector(back))
+        else {
+            result.blocking_line = Some(index);
+            result.blocking_reason = Some(PositionBlockReason::ClosedOpening);
+            return Some(result);
+        };
+        let floor = front.floor_height.max(back.floor_height);
+        let ceiling = front.ceiling_height.min(back.ceiling_height);
+        if floor > result.floor_z {
+            result.floor_z = floor;
+            result.floor_constraint_line = Some(index);
+        }
+        if ceiling < result.ceiling_z {
+            result.ceiling_z = ceiling;
+            result.ceiling_constraint_line = Some(index);
+        }
+        if ceiling - floor < PLAYER_HEIGHT {
+            result.blocking_line = Some(index);
+            result.blocking_reason = Some(PositionBlockReason::ClosedOpening);
+            return Some(result);
+        }
+    }
+    Some(result)
+}
+
+fn add_point(point: MapPoint, vector: PlayerVector) -> MapPoint {
+    MapPoint { x: point.x + vector.x, y: point.y + vector.y }
+}
+fn point_segment_distance(
+    point: MapPoint,
+    start: MapPoint,
+    end: MapPoint,
+) -> f64 {
+    let segment = PlayerVector { x: end.x - start.x, y: end.y - start.y };
+    let length_squared = segment.dot(segment);
+    if length_squared == 0.0 {
+        return ((point.x - start.x).powi(2) + (point.y - start.y).powi(2))
+            .sqrt();
+    }
+    let relative = PlayerVector { x: point.x - start.x, y: point.y - start.y };
+    let t = (relative.dot(segment) / length_squared).clamp(0.0, 1.0);
+    let nearest = add_point(start, segment.scale(t));
+    ((point.x - nearest.x).powi(2) + (point.y - nearest.y).powi(2)).sqrt()
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PlayerSpawnError {
+    OutsideLevel,
+    InsufficientClearance,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    type Line = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
+    fn p(x: f64, y: f64) -> MapPoint {
+        MapPoint { x, y }
+    }
+    fn level(lines: &[Line]) -> RuntimeLevel {
+        RuntimeLevel::test_level(&[(0., 128.)], lines, p(0., 0.))
+    }
+    fn levels(sectors: &[(f64, f64)], lines: &[Line]) -> RuntimeLevel {
+        RuntimeLevel::test_level(sectors, lines, p(0., 0.))
+    }
+    fn wall(x: f64) -> Line {
+        (p(x, -100.), p(x, 100.), Some(0), None, 0)
+    }
+    #[test]
+    fn f64_large_coordinates_retain_collision_precision() {
+        let map = RuntimeLevel::test_level(
+            &[(0., 128.)],
+            &[wall(1_000_000_001.)],
+            p(1_000_000_000., 0.),
+        );
+        let check = check_position(&map, p(1_000_000_000., 0.)).unwrap();
+        assert!(!check.fits());
+        assert_eq!(check.blocking_line, Some(0));
+    }
+    #[test]
+    fn one_sided_and_blocking_retain_reason() {
+        let a = check_position(&level(&[wall(20.)]), p(20., 0.)).unwrap();
+        assert_eq!(a.blocking_reason, Some(PositionBlockReason::OneSided));
+        let line =
+            (p(20., -100.), p(20., 100.), Some(0), Some(0), BLOCKING_LINE);
+        assert_eq!(
+            check_position(&level(&[line]), p(20., 0.))
+                .unwrap()
+                .blocking_reason,
+            Some(PositionBlockReason::ExplicitlyBlocking)
+        );
+    }
+    #[test]
+    fn spawn_rejects_insufficient_opening() {
+        let line = (p(0., -100.), p(0., 100.), Some(0), Some(1), 0);
+        assert_eq!(
+            PlayerBody::spawn(&levels(&[(0., 128.), (0., 55.)], &[line])),
+            Err(PlayerSpawnError::InsufficientClearance)
+        );
+    }
+    #[test]
+    fn spawn_rejects_one_sided_and_explicitly_blocking_boundaries() {
+        assert_eq!(
+            PlayerBody::spawn(&level(&[(
+                p(0., -100.),
+                p(0., 100.),
+                Some(0),
+                None,
+                0
+            )])),
+            Err(PlayerSpawnError::InsufficientClearance)
+        );
+        assert_eq!(
+            PlayerBody::spawn(&level(&[(
+                p(0., -100.),
+                p(0., 100.),
+                Some(0),
+                Some(0),
+                BLOCKING_LINE,
+            )])),
+            Err(PlayerSpawnError::InsufficientClearance)
+        );
+    }
+    #[test]
+    fn raised_floor_24_with_ceiling_under_80_rejects() {
+        let line = (p(20., -100.), p(20., 100.), Some(0), Some(1), 0);
+        let map = levels(&[(0., 128.), (24., 79.)], &[line]);
+        let mut b = PlayerBody::spawn(&map).unwrap();
+        b.velocity = PlayerVector { x: 200., y: 0. };
+        b.advance(&map, 0.1);
+        assert_eq!(b.position, p(0., 0.));
+    }
+    #[test]
+    fn slide_uses_actual_blocking_line_among_nearby_lines() {
+        let horizontal = (p(-100., 20.), p(100., 20.), Some(0), Some(0), 0);
+        let vertical = wall(20.);
+        let map = level(&[horizontal, vertical]);
+        let mut b = PlayerBody::spawn(&map).unwrap();
+        b.velocity = PlayerVector { x: 100., y: 100. };
+        b.advance(&map, 0.1);
+        assert!(
+            b.position.y > 0.,
+            "must slide along the vertical line that blocked the desired move"
+        );
+    }
+    #[test]
+    fn slide_uses_the_ceiling_constraint_when_floor_and_ceiling_differ() {
+        let floor_constraint =
+            (p(20., -100.), p(20., 100.), Some(0), Some(1), 0);
+        let ceiling_constraint =
+            (p(-100., 20.), p(100., 20.), Some(0), Some(2), 0);
+        let map = levels(
+            &[(0., 128.), (24., 128.), (0., 79.)],
+            &[floor_constraint, ceiling_constraint],
+        );
+        let mut body = PlayerBody::spawn(&map).unwrap();
+        body.velocity = PlayerVector { x: 100., y: 100. };
+        body.advance(&map, 0.1);
+        assert!(body.position.x > 0., "ceiling line tangent is horizontal");
+        assert_eq!(body.position.y, 0.);
+    }
+    #[test]
+    fn ledge_clears_grounded_and_friction_on_release_is_airborne() {
+        let line = (p(20., -100.), p(20., 100.), Some(0), Some(1), 0);
+        let map = levels(&[(0., 128.), (-64., 128.)], &[line]);
+        let mut b = PlayerBody::spawn(&map).unwrap();
+        b.feet_z = 64.0;
+        b.velocity = PlayerVector { x: 200., y: 0. };
+        b.advance(&map, 0.01);
+        assert!(!b.grounded());
+        let before = b.velocity.length();
+        b.update(&map, PlayerCommand::default(), 0.01);
+        assert!(b.velocity.length() > before * 0.9);
+    }
+    #[test]
+    fn active_commands_handle_ledge_departures_and_landings_across_partitions()
+    {
+        let portal = (p(20., -100.), p(20., 100.), Some(0), Some(1), 0);
+        let ledge_map = levels(&[(0., 128.), (-64., 128.)], &[portal]);
+        let command = PlayerCommand { forward: 1.0, ..Default::default() };
+        let ledge_run = |partitions: &[f64], repeats: usize| {
+            let mut body = PlayerBody::spawn(&ledge_map).unwrap();
+            body.feet_z = 64.0;
+            for _ in 0..repeats {
+                for &elapsed in partitions {
+                    body.update(&ledge_map, command, elapsed);
+                }
+            }
+            body
+        };
+        let mut at_144_partitions = [1.0 / 144.0; 15];
+        at_144_partitions[14] = 1.0 / 360.0;
+        let at_30 = ledge_run(&[1.0 / 30.0; 3], 1);
+        let at_60 = ledge_run(&[1.0 / 60.0; 6], 1);
+        let at_144 = ledge_run(&at_144_partitions, 1);
+        let irregular = ledge_run(&[0.04, 0.01, 0.03, 0.02], 1);
+        assert!(!at_30.grounded());
+        for other in [at_60, at_144, irregular] {
+            assert!((at_30.position.x - other.position.x).abs() < 1e-8);
+            assert!((at_30.velocity.x - other.velocity.x).abs() < 1e-8);
+            assert_eq!(at_30.grounded(), other.grounded());
+        }
+
+        let landing_map = level(&[]);
+        let landing_run = |partitions: &[f64], repeats: usize| {
+            let mut body = PlayerBody::spawn(&landing_map).unwrap();
+            body.feet_z = 1.0;
+            body.grounded = false;
+            for _ in 0..repeats {
+                for &elapsed in partitions {
+                    body.update(&landing_map, command, elapsed);
+                }
+            }
+            body
+        };
+        let landed_30 = landing_run(&[1.0 / 30.0; 30], 1);
+        let landed_60 = landing_run(&[1.0 / 60.0; 60], 1);
+        let landed_144 = landing_run(&[1.0 / 144.0; 144], 1);
+        let landed_irregular = landing_run(&[0.071, 0.019, 0.043, 0.067], 5);
+        assert!(landed_30.grounded());
+        // Event response is bounded to one 1 ms command segment.
+        for other in [landed_60, landed_144, landed_irregular] {
+            assert!((landed_30.position.x - other.position.x).abs() < 0.5);
+            assert!((landed_30.velocity.x - other.velocity.x).abs() < 1.0);
+            assert_eq!(landed_30.grounded(), other.grounded());
+        }
+    }
+    #[test]
+    fn huge_speed_and_elapsed_cannot_cross_wall() {
+        let map = level(&[wall(20.)]);
+        let mut b = PlayerBody::spawn(&map).unwrap();
+        b.velocity = PlayerVector { x: 1e12, y: 0. };
+        b.advance(&map, 1e12);
+        assert!(b.position.x < 20.);
+    }
+    #[test]
+    fn update_acceleration_release_friction_speed_cap_elapsed_clamp_and_partition()
+     {
+        let map = level(&[]);
+        let mut b = PlayerBody::spawn(&map).unwrap();
+        b.update(
+            &map,
+            PlayerCommand { forward: 1., ..Default::default() },
+            0.1,
+        );
+        assert!(b.velocity.x > 0.);
+        for _ in 0..10 {
+            b.update(
+                &map,
+                PlayerCommand { forward: 1., ..Default::default() },
+                0.25,
+            );
+        }
+        assert!(b.velocity.length() <= MAX_SPEED);
+        let speed = b.velocity.length();
+        b.update(&map, PlayerCommand::default(), 0.1);
+        assert!(b.velocity.length() < speed);
+        let mut long = PlayerBody::spawn(&map).unwrap();
+        let mut clamped = long;
+        long.update(
+            &map,
+            PlayerCommand { forward: 1., ..Default::default() },
+            10.,
+        );
+        clamped.update(
+            &map,
+            PlayerCommand { forward: 1., ..Default::default() },
+            MAX_ELAPSED_SECONDS,
+        );
+        assert_eq!(long, clamped);
+        let mut whole = PlayerBody::spawn(&map).unwrap();
+        let mut parts = whole;
+        whole.velocity = PlayerVector { x: 100., y: 0. };
+        parts.velocity = whole.velocity;
+        whole.advance(&map, 0.1);
+        for _ in 0..10 {
+            parts.advance(&map, 0.01);
+        }
+        assert!((whole.position.x - parts.position.x).abs() < 1e-9);
+    }
+    #[test]
+    fn command_updates_are_partition_consistent_for_held_and_released_input() {
+        let map = level(&[]);
+        let held = PlayerCommand {
+            forward: 0.75,
+            strafe: -0.25,
+            ..Default::default()
+        };
+        let mut whole = PlayerBody::spawn(&map).unwrap();
+        let mut partitioned = whole;
+        whole.update(&map, held, 0.2);
+        for _ in 0..20 {
+            partitioned.update(&map, held, 0.01);
+        }
+        whole.update(&map, PlayerCommand::default(), 0.05);
+        for _ in 0..5 {
+            partitioned.update(&map, PlayerCommand::default(), 0.01);
+        }
+        let tolerance = 1e-9;
+        assert!((whole.position.x - partitioned.position.x).abs() < tolerance);
+        assert!((whole.position.y - partitioned.position.y).abs() < tolerance);
+        assert!((whole.velocity.x - partitioned.velocity.x).abs() < tolerance);
+        assert!((whole.velocity.y - partitioned.velocity.y).abs() < tolerance);
+    }
+    #[test]
+    fn command_updates_match_30_60_144_hz_and_irregular_partitions() {
+        let map = level(&[]);
+        let held =
+            PlayerCommand { forward: 1.0, strafe: -0.5, ..Default::default() };
+        let run = |partitions: &[f64]| {
+            let mut body = PlayerBody::spawn(&map).unwrap();
+            for &elapsed in partitions {
+                body.update(&map, held, elapsed);
+            }
+            for &elapsed in partitions {
+                body.update(&map, PlayerCommand::default(), elapsed);
+            }
+            body
+        };
+        let at_30 = run(&[1.0 / 30.0; 15]);
+        let at_60 = run(&[1.0 / 60.0; 30]);
+        let at_144 = run(&[1.0 / 144.0; 72]);
+        let irregular = run(&[
+            0.071, 0.019, 0.043, 0.067, 0.031, 0.084, 0.052, 0.061, 0.072,
+        ]);
+        let tolerance = 1e-10;
+        assert!(
+            (at_30.velocity.length()
+                - MAX_SPEED
+                    * (1.0 - (-GROUND_DAMPING * 0.5).exp())
+                    * (-GROUND_DAMPING * 0.5).exp())
+            .abs()
+                < tolerance
+        );
+        for other in [at_60, at_144, irregular] {
+            assert!((at_30.position.x - other.position.x).abs() < tolerance);
+            assert!((at_30.position.y - other.position.y).abs() < tolerance);
+            assert!((at_30.velocity.x - other.velocity.x).abs() < tolerance);
+            assert!((at_30.velocity.y - other.velocity.y).abs() < tolerance);
+        }
+    }
+    #[test]
+    fn saturated_steering_is_partition_independent_and_remains_speed_limited() {
+        let map = level(&[]);
+        let accelerate = PlayerCommand { forward: 1.0, ..Default::default() };
+        let steer = PlayerCommand { strafe: 1.0, ..Default::default() };
+        let run = |partitions: &[f64], repeats: usize| {
+            let mut body = PlayerBody::spawn(&map).unwrap();
+            for _ in 0..20 {
+                body.update(&map, accelerate, 0.25);
+            }
+            assert!((body.velocity.length() - MAX_SPEED).abs() < 1e-7);
+            for _ in 0..repeats {
+                for &elapsed in partitions {
+                    body.update(&map, steer, elapsed);
+                }
+            }
+            body
+        };
+        let at_30 = run(&[1.0 / 30.0; 30], 1);
+        let at_60 = run(&[1.0 / 60.0; 60], 1);
+        let at_144 = run(&[1.0 / 144.0; 144], 1);
+        let irregular = run(
+            &[0.071, 0.019, 0.043, 0.067, 0.031, 0.084, 0.052, 0.061, 0.072],
+            2,
+        );
+        let tolerance = 1e-9;
+        for other in [at_60, at_144, irregular] {
+            assert!((at_30.position.x - other.position.x).abs() < tolerance);
+            assert!((at_30.position.y - other.position.y).abs() < tolerance);
+            assert!((at_30.velocity.x - other.velocity.x).abs() < tolerance);
+            assert!((at_30.velocity.y - other.velocity.y).abs() < tolerance);
+        }
+        assert!(at_30.velocity.y > at_30.velocity.x);
+        assert!(at_30.velocity.length() <= MAX_SPEED + tolerance);
+    }
+    #[test]
+    fn nonfinite_command_and_body_updates_are_unchanged() {
+        let map = level(&[]);
+        let mut b = PlayerBody::spawn(&map).unwrap();
+        let before = b;
+        b.update(
+            &map,
+            PlayerCommand { forward: f64::NAN, ..Default::default() },
+            0.1,
+        );
+        b.update(&map, PlayerCommand::default(), f64::INFINITY);
+        assert_eq!(b, before);
+    }
+}
