@@ -438,6 +438,37 @@ fn decoded_map_preserves_wall_material_metadata() {
 }
 
 #[test]
+fn malformed_optional_blockmap_does_not_reject_map_geometry() {
+    let vertices = [0, 0, 0, 0, 64, 0, 0, 0];
+    let linedefs = [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF];
+    let sidedef = vec![0; 30];
+    let sector = vec![0; 26];
+    let mut blockmap = Vec::new();
+    for word in [0_i16, 0, 1, 1, 5, 0, -23_592, -1] {
+        blockmap.extend_from_slice(&word.to_le_bytes());
+    }
+    let bytes = wad(&[
+        ("MAP29", b""),
+        ("THINGS", b""),
+        ("LINEDEFS", &linedefs),
+        ("SIDEDEFS", &sidedef),
+        ("VERTEXES", &vertices),
+        ("SEGS", b""),
+        ("SSECTORS", b""),
+        ("NODES", b""),
+        ("SECTORS", &sector),
+        ("REJECT", b""),
+        ("BLOCKMAP", &blockmap),
+    ]);
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("large-map.wad", bytes).unwrap();
+    let id = store.find_map(LumpName::parse("MAP29").unwrap()).unwrap();
+
+    let map = store.decode_map(id).unwrap();
+    assert_eq!(map.linedefs().count(), 1);
+}
+
+#[test]
 fn flat_catalog_uses_later_mount_precedence() {
     let mut store = ResourceStore::new();
     let base = vec![1; 64 * 64];

@@ -114,7 +114,9 @@ minimization, temporary surface unavailability, outdated configurations and
 lost-surface recreation have explicit handling.
 
 When an IWAD is supplied, the application selects and strictly decodes a map,
-then converts it into the engine's provisional map scene. The renderer uploads
+then converts it into the engine's provisional map scene. Invalid optional
+`BLOCKMAP` acceleration data is discarded after an otherwise strict decode,
+because rendering does not consume it. The renderer uploads
 that backend-neutral scene into vertex and index buffers, uses a WebGPU-style
 perspective camera and depth buffer, and draws material batches with composed
 classic wall textures and flats. Materials use sRGB RGBA textures, nearest filtering and
@@ -129,11 +131,11 @@ SDL event types remain outside the engine and renderer.
 The scene builder currently supports classic Doom-format maps only. One-sided
 lines use their middle texture, while two-sided lines use lower and upper
 textures for height differences around the opening. Classic offsets and
-upper/lower pegging flags are applied. The engine reconstructs every convex BSP
-leaf by clipping the map bounds through its ancestor partition planes, including
-boundaries that have no explicit seg. These leaves provide world-aligned,
-repeating floor and ceiling flats. `F_SKY1` ceilings remain omitted until a
-view-dependent sky pass exists. Two-sided masked middle textures, lighting,
+upper/lower pegging flags are applied. The engine conservatively forms convex
+subsector planes from explicit seg endpoints. It skips underdetermined leaves
+instead of extending BSP cells into non-playable void. These planes provide
+world-aligned, repeating floor and ceiling flats. `F_SKY1` ceilings remain
+omitted until a view-dependent sky pass exists. Two-sided masked middle textures, lighting,
 texture animation, containing-sector floor lookup, collision, actor simulation
 and Doom player physics remain incremental work.
 The earlier title-image upload path remains renderer capability but is not the

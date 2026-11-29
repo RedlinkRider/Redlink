@@ -59,8 +59,9 @@ Redlink-owned indexed images rather than parser or GPU objects.
 
 Resolved flat entries also form a separate mount-aware catalog. Map snapshots
 expose sector flat names plus renderer-neutral seg, subsector and BSP-node
-snapshots, while keeping the parser graph private. The engine clips map bounds
-through those partitions to recover convex leaf polygons for planar geometry.
+snapshots, while keeping the parser graph private. The engine conservatively
+forms planar polygons from explicit subsector seg endpoints and skips leaves
+whose finite boundary cannot yet be recovered.
 Zero-length organizational labels and other non-4096-byte entries inside flat
 marker ranges do not enter the classic flat catalog.
 
@@ -140,9 +141,12 @@ Classic palette, picture, flat and composite wall-texture decoding is
 implemented as an explicit step after lookup. Conversion into engine materials
 and GPU textures remains a separate later stage.
 
-Map discovery and strict assembly are also implemented at this boundary. A map
-marker resolves to the complete group from the latest mounted WAD containing
-that map; individual map data lumps are never merged across mounts. The public
+Map discovery and strict assembly are also implemented at this boundary. A
+malformed optional `BLOCKMAP` is the narrow exception: Redlink retries lenient
+assembly only for that failure and accepts it only when every recovery warning
+is blockmap-specific. A map marker resolves to the complete group from the
+latest mounted WAD containing that map; individual map data lumps are never
+merged across mounts. The public
 decoded-map wrapper keeps the parser graph private while exposing stable
 metadata, wall texture names and offsets, linedef flags, and normalized geometry records needed by incremental engine
 conversion. It is validated content, not gameplay state or render geometry.

@@ -395,27 +395,3 @@ fn subsector_hull_closes_implicit_partition_gaps() {
     let polygon = convex_subsector(&edges, &vertices).unwrap();
     assert_eq!(polygon, [vertices[0], vertices[4], vertices[2], vertices[1]]);
 }
-
-#[test]
-fn bsp_partition_clipping_closes_both_leaf_polygons() {
-    let bounds = [
-        redlink_resources::MapVertex { x: -64.0, y: -64.0 },
-        redlink_resources::MapVertex { x: 64.0, y: -64.0 },
-        redlink_resources::MapVertex { x: 64.0, y: 64.0 },
-        redlink_resources::MapVertex { x: -64.0, y: 64.0 },
-    ];
-    let node = MapNode {
-        x: 0,
-        y: 0,
-        dx: 0,
-        dy: 128,
-        right: MapNodeChild::Subsector(0),
-        left: MapNodeChild::Subsector(1),
-    };
-
-    let right = clip_to_node_side(&bounds, &node, true);
-    let left = clip_to_node_side(&bounds, &node, false);
-    assert!(right.iter().all(|point| point.x >= 0.0));
-    assert!(left.iter().all(|point| point.x <= 0.0));
-    assert_eq!((right.len(), left.len()), (4, 4));
-}

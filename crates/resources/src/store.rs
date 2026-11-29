@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use crustywad::map::Map;
-use crustywad::{ParseError, Wad};
+use crustywad::map::{Map, MapAssembleError, MapWarning};
+use crustywad::{ParseError, ParseOptions, Wad};
 use thiserror::Error;
-use tracing::debug;
+use tracing::{debug, warn};
 
 use crate::{LumpName, LumpNameError};
 
@@ -310,7 +310,8 @@ impl ResourceStore {
         self.maps.get(&name).copied()
     }
 
-    /// Strictly assembles one discovered map into renderer-neutral data.
+    /// Strictly assembles one discovered map into renderer-neutral data,
+    /// discarding only a malformed optional BLOCKMAP when necessary.
     pub fn decode_map(
         &self,
         id: ResourceId,
@@ -331,7 +332,7 @@ impl ResourceStore {
             .get(id.entry)
             .map(|entry| entry.name)
             .ok_or(ResourceError::InvalidResourceId(id))?;
-        Map::assemble(&mount.wad, &group).map(crate::DecodedMap::from).map_err(
+        assemble_map(&mount.wad, &group).map(crate::DecodedMap::from).map_err(
             |error| ResourceError::MapDecode {
                 source_label: mount.source_label.clone(),
                 entry: id.entry,
@@ -477,6 +478,55 @@ fn marker_start(name: LumpName) -> Option<Namespace> {
         "TX_START" => Some(Namespace::Textures),
         other => numbered_marker_namespace(other, "_START"),
     }
+}
+
+fn assemble_map(
+    wad: &Wad,
+    group: &crustywad::map::MapGroup,
+) -> Result<Map, MapAssembleError> {
+    match Map::assemble(wad, group) {
+        Ok(map) => Ok(map),
+        Err(error) if is_blockmap_error(&error) => {
+            let map = Map::assemble_with_options(
+                wad,
+                group,
+                ParseOptions::lenient(),
+            )?;
+            if map.warnings().iter().all(is_blockmap_warning) {
+                for warning in map.warnings() {
+                    warn!(%warning, "discarded malformed optional map acceleration data");
+                }
+                Ok(map)
+            } else {
+                Err(error)
+            }
+        }
+        Err(error) => Err(error),
+    }
+}
+
+fn is_blockmap_error(error: &MapAssembleError) -> bool {
+    matches!(
+        error,
+        MapAssembleError::MalformedBlockmap { .. }
+            | MapAssembleError::BlockmapBlockOffset { .. }
+            | MapAssembleError::UnterminatedBlockmapList { .. }
+            | MapAssembleError::DanglingReference {
+                referent: "linedef",
+                from: "blockmap block",
+                ..
+            }
+    )
+}
+
+fn is_blockmap_warning(warning: &MapWarning) -> bool {
+    matches!(
+        warning,
+        MapWarning::MalformedBlockmap { .. }
+            | MapWarning::BlockmapBlockOffset { .. }
+            | MapWarning::UnterminatedBlockmapList { .. }
+            | MapWarning::BlockmapListDangling { .. }
+    )
 }
 
 fn marker_end(name: LumpName, namespace: Namespace) -> bool {
