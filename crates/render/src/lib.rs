@@ -351,6 +351,54 @@ pub enum RenderError {
     TooFewColormapRows { rows: u32, required: u32 },
 }
 
+/// Layouts, pipelines and passes that depend only on the device and the
+/// output format. Every pipeline the renderer creates at start-up belongs
+/// here, so the GPU smoke test builds exactly what the renderer builds.
+struct DevicePipelines {
+    image_bind_group_layout: wgpu::BindGroupLayout,
+    image_pipeline: wgpu::RenderPipeline,
+    camera_layout: wgpu::BindGroupLayout,
+    material_layout: wgpu::BindGroupLayout,
+    scene_pipeline: wgpu::RenderPipeline,
+    scene_surface_pipeline: wgpu::RenderPipeline,
+    visibility: VisibilityPass,
+    map: MapRenderer,
+}
+
+impl DevicePipelines {
+    fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+        let image_bind_group_layout = create_bind_group_layout(device);
+        let image_pipeline =
+            create_pipeline(device, &image_bind_group_layout, format);
+        let camera_layout = create_camera_layout(device);
+        let material_layout = create_material_layout(device);
+        let scene_pipeline = create_scene_pipeline(
+            device,
+            &camera_layout,
+            &material_layout,
+            format,
+            false,
+        );
+        let scene_surface_pipeline = create_scene_pipeline(
+            device,
+            &camera_layout,
+            &material_layout,
+            format,
+            true,
+        );
+        Self {
+            image_bind_group_layout,
+            image_pipeline,
+            camera_layout,
+            material_layout,
+            scene_pipeline,
+            scene_surface_pipeline,
+            visibility: VisibilityPass::new(device),
+            map: MapRenderer::new(device, format),
+        }
+    }
+}
+
 /// Owns GPU state for one native presentation surface.
 pub struct Renderer<'window> {
     instance: wgpu::Instance,
@@ -418,30 +466,16 @@ impl<'window> Renderer<'window> {
         let configuration = surface
             .get_default_config(&adapter, initial_width, initial_height)
             .ok_or(RenderError::UnsupportedSurface)?;
-        let image_bind_group_layout = create_bind_group_layout(&device);
-        let image_pipeline = create_pipeline(
-            &device,
-            &image_bind_group_layout,
-            configuration.format,
-        );
-        let camera_layout = create_camera_layout(&device);
-        let material_layout = create_material_layout(&device);
-        let scene_pipeline = create_scene_pipeline(
-            &device,
-            &camera_layout,
-            &material_layout,
-            configuration.format,
-            false,
-        );
-        let scene_surface_pipeline = create_scene_pipeline(
-            &device,
-            &camera_layout,
-            &material_layout,
-            configuration.format,
-            true,
-        );
-        let visibility = VisibilityPass::new(&device);
-        let map = MapRenderer::new(&device, configuration.format);
+        let DevicePipelines {
+            image_bind_group_layout,
+            image_pipeline,
+            camera_layout,
+            material_layout,
+            scene_pipeline,
+            scene_surface_pipeline,
+            visibility,
+            map,
+        } = DevicePipelines::new(&device, configuration.format);
         let depth_target = create_depth_target(
             &device,
             configuration.width,

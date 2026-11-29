@@ -62,6 +62,18 @@ them as opaque, Redlink-defined data. It reads them back asynchronously, and
 the application passes them to an explicit engine operation. The renderer
 never holds or mutates the gameplay state those results inform.
 
+## GPU validation in tests
+
+naga validation in unit tests checks each shader alone. Mismatches between a
+shader and its pipeline or bind-group layout surface only when wgpu creates
+the pipeline. `DevicePipelines` holds every pipeline the renderer creates at
+start-up, and the `tests::gpu` smoke test builds it on any available adapter
+for two output formats; a new start-up pipeline belongs in `DevicePipelines`
+so the test covers it. Without an adapter or device the test prints
+`SKIPPED` and passes; that is an environment limitation and must not be
+reported as a passed GPU check. Draw-time validation (attachment formats,
+bindings set at draw time) is not covered.
+
 ## Dependency configuration
 
 The `sdl3` wrapper has default features disabled and enables only

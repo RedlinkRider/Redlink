@@ -61,3 +61,5 @@ fn image_validation_rejects_empty_or_truncated_images() {
         Err(RenderError::InvalidImageData { expected: 24, actual: 23, .. })
     ));
 }
+
+mod gpu;
