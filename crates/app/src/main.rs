@@ -579,6 +579,14 @@ impl RuntimeController {
             movers.interpolated_plane_heights(level, out);
         }
     }
+
+    /// Writes current sector light levels; noclip leaves them unchanged.
+    fn sector_lights(&self, out: &mut Vec<i32>) {
+        if let Self::Player { level, .. } = self {
+            out.clear();
+            out.extend(level.sectors().map(|sector| sector.light_level));
+        }
+    }
 }
 
 fn report_use(outcome: UseOutcome) {
@@ -781,6 +789,7 @@ fn run_window(
     }
     let mut last_frame = Instant::now();
     let mut frame_heights = Vec::with_capacity(plane_heights.len());
+    let mut frame_lights = Vec::with_capacity(sector_lights.len());
 
     'running: loop {
         for event in event_pump.poll_iter() {
@@ -878,6 +887,11 @@ fn run_window(
             if !frame_heights.is_empty() && frame_heights != plane_heights {
                 renderer.set_plane_heights(&frame_heights)?;
                 std::mem::swap(&mut plane_heights, &mut frame_heights);
+            }
+            runtime.sector_lights(&mut frame_lights);
+            if !frame_lights.is_empty() && frame_lights != sector_lights {
+                renderer.set_sector_lights(&frame_lights)?;
+                std::mem::swap(&mut sector_lights, &mut frame_lights);
             }
         }
 

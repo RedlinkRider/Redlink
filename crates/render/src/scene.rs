@@ -79,7 +79,8 @@ pub(super) struct UploadedScene {
     camera_buffer: wgpu::Buffer,
     plane_buffer: wgpu::Buffer,
     plane_count: usize,
-    _light_buffer: wgpu::Buffer,
+    light_buffer: wgpu::Buffer,
+    light_count: usize,
     _colormap: wgpu::Texture,
     pub(super) camera_bind_group: wgpu::BindGroup,
 }
@@ -214,7 +215,8 @@ impl UploadedScene {
             camera_buffer,
             plane_buffer,
             plane_count: plane_heights.len(),
-            _light_buffer: light_buffer,
+            light_buffer,
+            light_count: sector_lights.len(),
             _colormap: colormap,
             camera_bind_group,
         })
@@ -230,6 +232,25 @@ impl UploadedScene {
             &self.plane_buffer,
             0,
             bytemuck::cast_slice(plane_heights),
+        );
+        Ok(())
+    }
+
+    pub(super) fn update_sector_lights(
+        &self,
+        queue: &wgpu::Queue,
+        sector_lights: &[i32],
+    ) -> Result<(), RenderError> {
+        if sector_lights.len() != self.light_count {
+            return Err(RenderError::SectorLightCount {
+                expected: self.light_count,
+                actual: sector_lights.len(),
+            });
+        }
+        queue.write_buffer(
+            &self.light_buffer,
+            0,
+            bytemuck::cast_slice(sector_lights),
         );
         Ok(())
     }

@@ -55,10 +55,14 @@ resource set without `COLORMAP` cannot start a map.
 
 ### Compatibility status
 
-* **Partial**: static sector light levels on walls and planes.
+* **Partial**: sector light levels on walls and planes, including sectors
+  whose light an effect animates (see
+  [Line specials and sector movers](sector-movers-architecture.md)); a
+  changed light table is uploaded once per frame.
   * Evidence: the table test above; scene tests for the sector and surface
     kind of walls and planes. Freedoom 0.13 `E1M1` was rendered offscreen
     through the repository's shader on lavapipe (Vulkan) and inspected by eye
     for banding, wall contrast and darker sectors; no image is committed.
-  * Exclusions: animated light specials, the limitations listed above, and
-    comparison against a reference software-renderer image.
+  * Exclusions: the limitations listed above, comparison against a
+    reference software-renderer image, and light effects in `--noclip`
+    mode, which runs no simulation.

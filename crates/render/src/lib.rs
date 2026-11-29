@@ -429,6 +429,18 @@ impl<'window> Renderer<'window> {
         Ok(())
     }
 
+    /// Replaces the active scene's sector light levels. The table must
+    /// have the length uploaded with the scene.
+    pub fn set_sector_lights(
+        &mut self,
+        sector_lights: &[i32],
+    ) -> Result<(), RenderError> {
+        if let Some(scene) = &self.scene {
+            scene.update_sector_lights(&self.queue, sector_lights)?;
+        }
+        Ok(())
+    }
+
     /// Updates the active scene's camera.
     pub fn set_camera(
         &mut self,

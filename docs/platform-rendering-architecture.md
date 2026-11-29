@@ -217,8 +217,7 @@ unbounded instead of becoming a surface in non-playable void. These planes
 provide
 world-aligned, repeating floor and ceiling flats. `F_SKY1` ceilings remain
 omitted until a view-dependent sky pass exists. Two-sided masked middle
-textures, animated light specials and texture animation remain incremental
-rendering work.
+textures and texture animation remain incremental rendering work.
 Separately, the engine now builds gameplay-owned runtime topology, locates
 sectors through the loaded BSP, rebuilds an overflow-safe collision line grid,
 and simulates player collision, stepping, gravity, wall sliding and grounded
