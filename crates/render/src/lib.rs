@@ -17,7 +17,7 @@ use crate::scene::{
 pub use crate::scene::{classic_colormap_row, classic_sky_texel};
 use crate::screen::ScreenRenderer;
 pub use crate::screen::virtual_screen_position;
-use crate::surface_target::create_surface;
+use crate::surface_target::{DisplayConnection, create_surface};
 use crate::visibility::{NO_SURFACE, VisibilityPass};
 
 mod adapter;
@@ -474,9 +474,19 @@ impl<'window> Renderer<'window> {
         target: NativeSurfaceTarget<'window>,
         size: SurfaceSize,
     ) -> Result<Self, RenderError> {
-        let instance = wgpu::Instance::new(
-            wgpu::InstanceDescriptor::new_without_display_handle_from_env(),
-        );
+        // GL on Linux needs the window system's display connection when the
+        // instance is created; other backends and platforms do not.
+        let descriptor = match DisplayConnection::of(&target) {
+            Some(display) => {
+                wgpu::InstanceDescriptor::new_with_display_handle_from_env(
+                    Box::new(display),
+                )
+            }
+            None => {
+                wgpu::InstanceDescriptor::new_without_display_handle_from_env()
+            }
+        };
+        let instance = wgpu::Instance::new(descriptor);
         let surface = create_surface(&instance, target)?;
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {

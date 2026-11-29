@@ -5,11 +5,19 @@ These requirements apply to all Redlink-owned code.
 ## Safety and correctness
 
 * Non-test code MUST NOT panic for recoverable failures, malformed external data, or unsupported content.
-* Redlink-owned code MUST NOT use `unsafe` except for the audited
-  native-handle surface creation function in
-  `crates/render/src/surface_target.rs`. That function may pass private,
-  lifetime-bound raw window and display handles to wgpu; it MUST NOT assert
-  thread-safety for a platform window or contain unrelated unsafe operations.
+* Redlink-owned code MUST NOT use `unsafe` except for two audited items in
+  `crates/render/src/surface_target.rs`:
+  * the native-handle surface creation function, which may pass private,
+    lifetime-bound raw window and display handles to wgpu; and
+  * `DisplayConnection`, which borrows the raw display handle of a
+    `NativeSurfaceTarget` for wgpu's GL instance and asserts `Send` and
+    `Sync` for it. It MUST wrap only Wayland and Xlib display connections,
+    whose client libraries support multi-threaded use (Xlib from libX11 1.8,
+    which initializes threading automatically).
+
+  Neither item may assert thread-safety for a platform window or contain
+  unrelated unsafe operations. The owner approved the second item so the GL
+  backend can serve Linux systems without a working Vulkan driver.
   The renderer crate explicitly denies unsafe code so this function-level
   exception remains possible. Every fully safe Redlink crate MUST forbid unsafe
   code at its crate root, making that prohibition impossible to lower locally.

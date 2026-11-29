@@ -3,8 +3,8 @@
 use std::marker::PhantomData;
 
 use raw_window_handle::{
-    HandleError, HasDisplayHandle, HasWindowHandle, RawDisplayHandle,
-    RawWindowHandle,
+    DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle,
+    RawDisplayHandle, RawWindowHandle,
 };
 
 /// Native window handles whose owner is borrowed for the target lifetime.
@@ -53,3 +53,55 @@ pub(super) fn create_surface<'window>(
         })
     }
 }
+
+/// The window system's display connection, which wgpu's GL backend needs
+/// when its instance is created on Linux.
+///
+/// It is created only from a [`NativeSurfaceTarget`] and only for Wayland
+/// and Xlib, whose display connections are thread-safe: libwayland's
+/// `wl_display` is designed for multi-threaded clients, and libX11 1.8 and
+/// later initialize Xlib threading automatically. The renderer owns the
+/// wgpu instance holding it and borrows the window for `'window`, so the
+/// connection outlives every use.
+#[derive(Debug)]
+pub(super) struct DisplayConnection {
+    raw: RawDisplayHandle,
+}
+
+impl DisplayConnection {
+    /// The display connection of `target`, when its window system needs
+    /// one for GL. Other platforms' display handles carry no connection.
+    pub(super) fn of(target: &NativeSurfaceTarget<'_>) -> Option<Self> {
+        Self::from_raw(target.raw_display)
+    }
+
+    fn from_raw(raw: RawDisplayHandle) -> Option<Self> {
+        matches!(raw, RawDisplayHandle::Wayland(_) | RawDisplayHandle::Xlib(_))
+            .then_some(Self { raw })
+    }
+}
+
+#[allow(
+    unsafe_code,
+    reason = "audited Wayland/Xlib display connection; see DisplayConnection"
+)]
+impl HasDisplayHandle for DisplayConnection {
+    fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
+        // SAFETY: `raw` came from a `NativeSurfaceTarget` borrowing a live
+        // window, and the renderer owning this connection cannot outlive
+        // that borrow, so the connection is valid while `self` exists.
+        Ok(unsafe { DisplayHandle::borrow_raw(self.raw) })
+    }
+}
+
+// SAFETY: only Wayland and Xlib connections are wrapped (see
+// `DisplayConnection::from_raw`); both libraries support use of one
+// connection from several threads, as documented on the type.
+#[allow(unsafe_code, reason = "audited Wayland/Xlib display connection")]
+unsafe impl Send for DisplayConnection {}
+// SAFETY: as for `Send`.
+#[allow(unsafe_code, reason = "audited Wayland/Xlib display connection")]
+unsafe impl Sync for DisplayConnection {}
+
+#[cfg(test)]
+mod tests;

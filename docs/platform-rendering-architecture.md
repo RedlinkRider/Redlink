@@ -137,6 +137,16 @@ Direct3D 12 on Windows, and Metal on Apple platforms. Rendering code and WGSL
 shaders must remain backend-neutral; narrowly documented driver workarounds are
 the only intended exception.
 
+wgpu's GL backend needs the window system's display connection when its
+instance is created on Linux, as an owned `Send + Sync + 'static` value that
+neither SDL3 0.22 nor wgpu 30 provides safely. The renderer passes the audited
+`DisplayConnection` (see the unsafe-code rule in the engineering standards)
+for Wayland and Xlib displays; other platforms create the instance without
+one. Verified on Mesa Intel (Tiger Lake GT1): GL and Vulkan each start and
+render under both Wayland and X11 (XWayland). Without it GL could not create
+a surface on Linux, which excluded systems whose GPU supports GL 4.3 or GLES
+3.1 but has no working Vulkan driver.
+
 wgpu's `WGPU_BACKEND` environment variable can constrain development runs, for
 example to `vulkan` or `gl`. Redlink's existing `--renderer` option remains a
 placeholder until it is replaced or refined into a validated
