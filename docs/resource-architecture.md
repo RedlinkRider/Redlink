@@ -28,7 +28,7 @@ The initial implementation uses the released `crustywad` 0.9.6 crate with defaul
 
 ## Current implementation
 
-`crates/resources` contains the initial WAD-only implementation. It accepts a WAD from a path, owned bytes, or a previously validated `crustywad::Wad`, and retains the parsed WAD as the source of raw lump bytes.
+`crates/resources` contains the initial WAD-only implementation. It accepts a WAD from a path or owned bytes and retains the internally parsed WAD as the source of raw lump bytes. Parser-specific types do not appear in its public API.
 
 `ResourceStore` is an append-only ordered collection of mounts. It assigns a `MountId` at mount time and identifies an entry with a `ResourceId` containing both that mount and its directory index. Handles remain valid for the store's lifetime because mounts are not removed or reordered.
 
@@ -92,7 +92,7 @@ Resource identifiers must not be bare vector indexes exposed as globally stable 
 
 The implemented WAD loading flow is:
 
-1. Read an owned source buffer or receive an already parsed WAD.
+1. Read a WAD from a path or receive an owned source buffer.
 2. Parse and validate the WAD with `crustywad`.
 3. Preserve directory order and classify the supported marker namespaces.
 4. Add non-marker entries to the resolution index in mount and directory order.

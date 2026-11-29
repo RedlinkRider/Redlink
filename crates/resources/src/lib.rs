@@ -1,0 +1,13 @@
+//! Ordered Doom resource mounting and lookup.
+//!
+//! This crate owns Redlink's resource-resolution policy. It deliberately does
+//! not turn WAD records into gameplay, rendering, or audio runtime objects.
+
+mod lump_name;
+mod store;
+
+pub use lump_name::{LumpName, LumpNameError};
+pub use store::{MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore, WadKind};
+
+#[cfg(test)]
+mod tests;

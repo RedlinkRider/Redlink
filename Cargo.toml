@@ -10,5 +10,8 @@ edition = "2024"
 rust-version = "1.100"
 license = "GPL-2.0-only"
 
+[workspace.dependencies]
+crustywad = { version = "0.9.6", default-features = false }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
