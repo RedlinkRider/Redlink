@@ -722,4 +722,6 @@ fn flat_sequences_follow_directory_order() {
         Some((3, &[name("FLOOR0")][..]))
     );
     assert_eq!(catalog.sequence(name("NUKAGE3"), name("NUKAGE1")), None);
+    // Also when the last member is the one just before the first.
+    assert_eq!(catalog.sequence(name("NUKAGE2"), name("NUKAGE1")), None);
 }

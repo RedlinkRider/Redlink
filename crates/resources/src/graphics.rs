@@ -152,6 +152,9 @@ fn sequence(
 ) -> Option<(usize, &[LumpName])> {
     let start = order.iter().position(|name| *name == first)?;
     let end = order.iter().position(|name| *name == last)?;
+    if end < start {
+        return None;
+    }
     Some((start, order.get(start..=end)?))
 }
 
