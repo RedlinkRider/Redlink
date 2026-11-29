@@ -462,6 +462,27 @@ fn flat_catalog_uses_later_mount_precedence() {
 }
 
 #[test]
+fn flat_catalog_ignores_empty_organizational_entries() {
+    let flat = vec![5; 64 * 64];
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "organized.wad",
+            wad(&[
+                ("F_START", b""),
+                ("\\QUAKE", b""),
+                ("QFLAT01", &flat),
+                ("F_END", b""),
+            ]),
+        )
+        .unwrap();
+
+    let catalog = store.decode_flats().unwrap();
+    assert!(catalog.get(LumpName::parse("\\QUAKE").unwrap()).is_none());
+    assert!(catalog.get(LumpName::parse("QFLAT01").unwrap()).is_some());
+}
+
+#[test]
 fn numbered_flat_markers_are_not_decoded_as_flats() {
     let flat = vec![3; 64 * 64];
     let mut store = ResourceStore::new();

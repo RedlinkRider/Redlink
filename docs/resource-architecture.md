@@ -61,6 +61,8 @@ Resolved flat entries also form a separate mount-aware catalog. Map snapshots
 expose sector flat names plus renderer-neutral seg, subsector and BSP-node
 snapshots, while keeping the parser graph private. The engine clips map bounds
 through those partitions to recover convex leaf polygons for planar geometry.
+Zero-length organizational labels and other non-4096-byte entries inside flat
+marker ranges do not enter the classic flat catalog.
 
 Classic `PLAYPAL` support is intentionally strict at this stage. A lump must be
 non-empty and contain an exact whole number of 768-byte palettes; every decoded

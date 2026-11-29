@@ -134,6 +134,9 @@ impl ResourceStore {
     pub fn decode_flats(&self) -> Result<FlatCatalog, ResourceError> {
         let mut flats = HashMap::new();
         for (name, id) in self.resolved_in_namespace(Namespace::Flats) {
+            if self.info(id).is_none_or(|info| info.length != 64 * 64) {
+                continue;
+            }
             flats.insert(name, self.decode_flat(id)?);
         }
         Ok(FlatCatalog { flats })

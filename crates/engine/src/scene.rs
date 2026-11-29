@@ -667,14 +667,14 @@ fn clip_to_node_side(
     for current in polygon {
         let current_distance = node_distance(*current, node);
         let previous_inside = if keep_right {
-            previous_distance >= 0.0
-        } else {
             previous_distance <= 0.0
+        } else {
+            previous_distance >= 0.0
         };
         let current_inside = if keep_right {
-            current_distance >= 0.0
-        } else {
             current_distance <= 0.0
+        } else {
+            current_distance >= 0.0
         };
         if previous_inside != current_inside {
             let denominator = previous_distance - current_distance;

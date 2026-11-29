@@ -415,7 +415,7 @@ fn bsp_partition_clipping_closes_both_leaf_polygons() {
 
     let right = clip_to_node_side(&bounds, &node, true);
     let left = clip_to_node_side(&bounds, &node, false);
-    assert!(right.iter().all(|point| point.x <= 0.0));
-    assert!(left.iter().all(|point| point.x >= 0.0));
+    assert!(right.iter().all(|point| point.x >= 0.0));
+    assert!(left.iter().all(|point| point.x <= 0.0));
     assert_eq!((right.len(), left.len()), (4, 4));
 }
