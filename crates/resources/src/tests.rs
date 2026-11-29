@@ -646,3 +646,80 @@ fn numbered_flat_markers_are_not_decoded_as_flats() {
         3
     );
 }
+
+#[test]
+fn texture_sequences_follow_definition_order_across_lumps_and_mounts() {
+    let patch = one_pixel_picture(3);
+    let names = pnames("PATCHA");
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "base.wad",
+            wad(&[
+                ("PNAMES", &names),
+                ("TEXTURE1", &texture_x("FALL1", 1)),
+                ("TEXTURE2", &texture_x("FALL2", 1)),
+                ("P_START", b""),
+                ("PATCHA", &patch),
+                ("P_END", b""),
+            ]),
+        )
+        .unwrap();
+    // A later mount redefines the first texture and adds a third.
+    store
+        .mount_wad_bytes(
+            "more.wad",
+            wad(&[
+                ("TEXTURE1", &texture_x("FALL1", 2)),
+                ("TEXTURE2", &texture_x("FALL3", 1)),
+            ]),
+        )
+        .unwrap();
+    let catalog = store.decode_wall_textures().unwrap();
+    let name = |name| LumpName::parse(name).unwrap();
+    let all = [name("FALL1"), name("FALL2"), name("FALL3")];
+
+    assert_eq!(
+        catalog.sequence(name("FALL1"), name("FALL3")),
+        Some((0, &all[..]))
+    );
+    assert_eq!(
+        catalog.sequence(name("FALL2"), name("FALL3")),
+        Some((1, &all[1..]))
+    );
+    // The redefinition replaced the image but kept the position.
+    assert_eq!(catalog.get(name("FALL1")).unwrap().width, 2);
+    assert_eq!(catalog.sequence(name("FALL3"), name("FALL1")), None);
+    assert_eq!(catalog.sequence(name("FALL1"), name("ABSENT")), None);
+}
+
+#[test]
+fn flat_sequences_follow_directory_order() {
+    let flat = vec![0; 64 * 64];
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "flats.wad",
+            wad(&[
+                ("F_START", b""),
+                ("NUKAGE1", &flat),
+                ("NUKAGE2", &flat),
+                ("NUKAGE3", &flat),
+                ("FLOOR0", &flat),
+                ("F_END", b""),
+            ]),
+        )
+        .unwrap();
+    let catalog = store.decode_flats().unwrap();
+    let name = |name| LumpName::parse(name).unwrap();
+
+    assert_eq!(
+        catalog.sequence(name("NUKAGE1"), name("NUKAGE3")),
+        Some((0, &[name("NUKAGE1"), name("NUKAGE2"), name("NUKAGE3")][..]))
+    );
+    assert_eq!(
+        catalog.sequence(name("FLOOR0"), name("FLOOR0")),
+        Some((3, &[name("FLOOR0")][..]))
+    );
+    assert_eq!(catalog.sequence(name("NUKAGE3"), name("NUKAGE1")), None);
+}

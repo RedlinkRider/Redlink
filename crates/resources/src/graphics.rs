@@ -114,12 +114,16 @@ pub struct RgbaImage {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct WallTextureCatalog {
     textures: HashMap<LumpName, IndexedImage>,
+    /// Names in the order they were first defined.
+    order: Vec<LumpName>,
 }
 
 /// Mount-aware collection of decoded classic Doom flats.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct FlatCatalog {
     flats: HashMap<LumpName, IndexedImage>,
+    /// Names in mount and directory order of the lumps that define them.
+    order: Vec<LumpName>,
 }
 
 impl FlatCatalog {
@@ -127,6 +131,28 @@ impl FlatCatalog {
     pub fn get(&self, name: LumpName) -> Option<&IndexedImage> {
         self.flats.get(&name)
     }
+
+    /// Flats from `first` to `last` inclusive in directory order, with the
+    /// position of `first`. Classic animations name such a range by its
+    /// ends. `None` when either is absent or `last` precedes `first`.
+    #[must_use]
+    pub fn sequence(
+        &self,
+        first: LumpName,
+        last: LumpName,
+    ) -> Option<(usize, &[LumpName])> {
+        sequence(&self.order, first, last)
+    }
+}
+
+fn sequence(
+    order: &[LumpName],
+    first: LumpName,
+    last: LumpName,
+) -> Option<(usize, &[LumpName])> {
+    let start = order.iter().position(|name| *name == first)?;
+    let end = order.iter().position(|name| *name == last)?;
+    Some((start, order.get(start..=end)?))
 }
 
 impl WallTextureCatalog {
@@ -134,6 +160,21 @@ impl WallTextureCatalog {
     #[must_use]
     pub fn get(&self, name: LumpName) -> Option<&IndexedImage> {
         self.textures.get(&name)
+    }
+
+    /// Textures from `first` to `last` inclusive in definition order, with
+    /// the position of `first`. Classic animations name such a range by
+    /// its ends. `None` when either is absent or `last` precedes `first`.
+    ///
+    /// Definition order is `TEXTURE1` then `TEXTURE2` of each mount in
+    /// mount order; a name keeps the position of its first definition.
+    #[must_use]
+    pub fn sequence(
+        &self,
+        first: LumpName,
+        last: LumpName,
+    ) -> Option<(usize, &[LumpName])> {
+        sequence(&self.order, first, last)
     }
 
     /// Number of resolved texture definitions.
@@ -153,13 +194,21 @@ impl ResourceStore {
     /// Strictly decodes all resolved entries in the flat namespace.
     pub fn decode_flats(&self) -> Result<FlatCatalog, ResourceError> {
         let mut flats = HashMap::new();
+        let mut names = HashMap::new();
         for (name, id) in self.resolved_in_namespace(Namespace::Flats) {
             if self.info(id).is_none_or(|info| info.length != 64 * 64) {
                 continue;
             }
             flats.insert(name, self.decode_flat(id)?);
+            names.insert(id, name);
         }
-        Ok(FlatCatalog { flats })
+        let order = self
+            .mount_ids()
+            .filter_map(|mount| self.mount_entries(mount))
+            .flatten()
+            .filter_map(|id| names.get(&id).copied())
+            .collect();
+        Ok(FlatCatalog { flats, order })
     }
     /// Strictly builds the mounted classic Doom wall-texture namespace.
     ///
@@ -173,6 +222,7 @@ impl ResourceStore {
         let options = ParseOptions::default();
         let mut active_pnames: Option<Vec<LumpName>> = None;
         let mut textures = HashMap::new();
+        let mut order = Vec::new();
 
         for mount in self.mount_ids() {
             let Some(entries) = self.mount_entries(mount) else {
@@ -231,12 +281,14 @@ impl ResourceStore {
                         pnames,
                         options.limits.max_composite_pixels,
                     )?;
-                    textures.insert(name, image);
+                    if textures.insert(name, image).is_none() {
+                        order.push(name);
+                    }
                 }
             }
         }
 
-        Ok(WallTextureCatalog { textures })
+        Ok(WallTextureCatalog { textures, order })
     }
 
     /// Strictly decodes a `PLAYPAL` entry without exposing parser types.

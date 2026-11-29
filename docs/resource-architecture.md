@@ -141,7 +141,9 @@ The implemented WAD loading flow is:
 5. Return raw bytes for a resolved or directly enumerated entry.
 
 Classic palette, colormap, picture, flat and composite wall-texture decoding is
-implemented as an explicit step after lookup. Conversion into engine materials
+implemented as an explicit step after lookup. The wall-texture and flat
+catalogs also keep definition order, because classic texture animations name
+a range of consecutive textures or flats by its first and last member. Conversion into engine materials
 and GPU textures remains a separate later stage.
 
 Map discovery and strict assembly are also implemented at this boundary. A
