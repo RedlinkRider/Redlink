@@ -400,6 +400,47 @@ fn malformed_map_errors_identify_its_source_and_marker() {
 }
 
 #[test]
+fn binary_line_and_sector_tags_above_i16_max_still_match() {
+    // Classic engines compare the raw 16-bit tag fields, so a line and a
+    // sector that both store 0xFFFF or 0x8001 select each other.
+    let vertices = [0, 0, 0, 0, 64, 0, 0, 0];
+    let mut linedefs = Vec::new();
+    for tag in [0xFFFF_u16, 0x8001, 7] {
+        linedefs.extend_from_slice(&[0, 0, 1, 0, 0, 0, 63, 0]);
+        linedefs.extend_from_slice(&tag.to_le_bytes());
+        linedefs.extend_from_slice(&[0, 0, 0xFF, 0xFF]);
+    }
+    let mut sectors = Vec::new();
+    for tag in [0xFFFF_u16, 0x8001, 7] {
+        let mut sector = [0; 26];
+        sector[24..26].copy_from_slice(&tag.to_le_bytes());
+        sectors.extend_from_slice(&sector);
+    }
+    let bytes = wad(&[
+        ("MAP01", b""),
+        ("THINGS", b""),
+        ("LINEDEFS", &linedefs),
+        ("SIDEDEFS", &[0; 30]),
+        ("VERTEXES", &vertices),
+        ("SEGS", b""),
+        ("SSECTORS", b""),
+        ("NODES", b""),
+        ("SECTORS", &sectors),
+        ("REJECT", b""),
+        ("BLOCKMAP", b""),
+    ]);
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("map.wad", bytes).unwrap();
+    let id = store.find_map(LumpName::parse("MAP01").unwrap()).unwrap();
+    let map = store.decode_map(id).unwrap();
+
+    let line_tags: Vec<_> = map.linedefs().map(|line| line.tag).collect();
+    let sector_tags: Vec<_> = map.sectors().map(|sector| sector.tag).collect();
+    assert_eq!(line_tags, sector_tags);
+    assert_eq!(line_tags, [0xFFFF, 0x8001, 7]);
+}
+
+#[test]
 fn decoded_map_preserves_wall_material_metadata() {
     let vertices = [0, 0, 0, 0, 64, 0, 0, 0];
     // Special 117 (turbo door) with sector tag 9.

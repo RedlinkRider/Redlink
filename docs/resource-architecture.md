@@ -152,7 +152,10 @@ latest mounted WAD containing that map; individual map data lumps are never
 merged across mounts. The public
 decoded-map wrapper keeps the parser graph private while exposing stable
 metadata, wall texture names and offsets, linedef flags, and normalized geometry records needed by incremental engine
-conversion. It is validated content, not gameplay state or render geometry.
+conversion. It is validated content, not gameplay state or render geometry. Classic
+binary line and sector tags are both exposed as the unsigned 16-bit field
+value, so a tag above 32767 selects the sectors that store the same bits, as
+it does in classic engines.
 
 Loading should produce structured diagnostics suitable for a CLI, log or future launcher UI. An error must contain enough context to identify the source and resource without requiring the parser to know about presentation.
 
