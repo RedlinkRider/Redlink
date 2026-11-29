@@ -1,5 +1,6 @@
 use crate::map::{
-    bsp_cell_polygons, polygon_is_strictly_convex, subsector_polygon,
+    bsp_cell_polygons, player_one_start, polygon_is_strictly_convex,
+    subsector_polygon,
 };
 use glam::Vec3;
 use redlink_resources::{
@@ -8,7 +9,6 @@ use redlink_resources::{
 };
 use thiserror::Error;
 
-const PLAYER_ONE_START: u16 = 1;
 const DOOM_EYE_HEIGHT: f32 = 41.0;
 
 /// One CPU-side vertex ready for renderer upload.
@@ -239,10 +239,7 @@ pub fn build_map_scene(
         &mut batches,
     )?;
 
-    let start = map
-        .things()
-        .find(|thing| thing.type_id == PLAYER_ONE_START)
-        .ok_or(SceneError::MissingPlayerStart)?;
+    let start = player_one_start(map).ok_or(SceneError::MissingPlayerStart)?;
     let x = finite_f32("player X", start.x)?;
     let y = finite_f32("player Y", start.y)?;
     let height = finite_f32("player height", start.height)?;

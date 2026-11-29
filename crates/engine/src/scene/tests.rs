@@ -31,6 +31,10 @@ fn simple_map() -> Vec<u8> {
         1, 0, // player one
         7, 0, // skill flags
     ];
+    simple_map_with_things(&things)
+}
+
+fn simple_map_with_things(things: &[u8]) -> Vec<u8> {
     let vertices = [
         0, 0, 0, 0, // (0, 0)
         64, 0, 0, 0, // (64, 0)
@@ -56,7 +60,7 @@ fn simple_map() -> Vec<u8> {
     let patch = one_pixel_picture();
     wad(&[
         ("E1M1", b""),
-        ("THINGS", &things),
+        ("THINGS", things),
         ("LINEDEFS", &linedefs),
         ("SIDEDEFS", &sidedef),
         ("VERTEXES", &vertices),
@@ -146,6 +150,35 @@ fn builds_one_sided_wall_and_player_camera() {
     assert_eq!(scene.vertices[2].uv, [1.0, 0.0]);
     assert_eq!(scene.camera.position, Vec3::new(16.0, 41.0, -32.0));
     assert!(scene.camera.forward.abs_diff_eq(Vec3::NEG_Z, 0.000_001));
+}
+
+#[test]
+fn the_last_player_one_start_is_the_real_start() {
+    let thing = |x: i16, y: i16, type_id: u16| {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&x.to_le_bytes());
+        bytes.extend_from_slice(&y.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&type_id.to_le_bytes());
+        bytes.extend_from_slice(&7_u16.to_le_bytes());
+        bytes
+    };
+    // An inert duplicate start, the real start, then an unrelated thing.
+    let things =
+        [thing(-512, -512, 1), thing(48, 16, 1), thing(0, 0, 2)].concat();
+    let mut resources = ResourceStore::new();
+    resources
+        .mount_wad_bytes("starts.wad", simple_map_with_things(&things))
+        .unwrap();
+    let id = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let map = resources.decode_map(id).unwrap();
+
+    let start = crate::map::player_one_start(&map).unwrap();
+    assert_eq!((start.x, start.y), (48.0, 16.0));
+    let textures = resources.decode_wall_textures().unwrap();
+    let scene =
+        build_map_scene(&map, &textures, &FlatCatalog::default()).unwrap();
+    assert_eq!(scene.camera.position, Vec3::new(48.0, 41.0, -16.0));
 }
 
 #[test]

@@ -4,7 +4,6 @@ use redlink_resources::{DecodedMap, MapNode, MapNodeChild, MapSeg};
 use std::collections::BTreeMap;
 use thiserror::Error;
 
-const PLAYER_ONE_START: u16 = 1;
 type LineGrid = BTreeMap<(i32, i32), Vec<usize>>;
 const MAX_GRID_CELLS_PER_LINE: i64 = 4_096;
 #[cfg(test)]
@@ -257,9 +256,7 @@ impl RuntimeLevel {
 
         let nodes: Vec<_> = map.nodes().map(runtime_node).collect();
         validate_bsp(&nodes, subsector_sectors.len())?;
-        let start = map
-            .things()
-            .find(|thing| thing.type_id == PLAYER_ONE_START)
+        let start = super::player_one_start(map)
             .ok_or(RuntimeMapError::MissingPlayerStart)?;
         if !start.x.is_finite()
             || !start.y.is_finite()
