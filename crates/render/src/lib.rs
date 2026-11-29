@@ -2,6 +2,13 @@
 
 use thiserror::Error;
 
+use crate::image::{
+    UploadedImage, aspect_fit_viewport, create_bind_group_layout,
+    create_pipeline, validate_image_data,
+};
+
+mod image;
+
 /// Physical dimensions of a presentation surface in pixels.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SurfaceSize {
@@ -58,6 +65,43 @@ pub enum RenderError {
     /// wgpu rejected presentation because renderer state is invalid.
     #[error("wgpu rejected the presentation surface state")]
     SurfaceValidation,
+    /// An uploaded image has a zero width or height.
+    #[error("render images must have non-zero dimensions")]
+    EmptyImage,
+    /// RGBA data does not contain exactly four bytes for every pixel.
+    #[error(
+        "RGBA image data has {actual} bytes; {expected} required for {width}×{height} pixels"
+    )]
+    InvalidImageData {
+        /// Image width in pixels.
+        width: u32,
+        /// Image height in pixels.
+        height: u32,
+        /// Required RGBA byte length.
+        expected: usize,
+        /// Supplied byte length.
+        actual: usize,
+    },
+    /// Image dimensions overflow the addressable RGBA byte length.
+    #[error("RGBA image dimensions {width}×{height} are too large")]
+    ImageTooLarge {
+        /// Image width in pixels.
+        width: u32,
+        /// Image height in pixels.
+        height: u32,
+    },
+    /// Image dimensions exceed the GPU's two-dimensional texture limit.
+    #[error(
+        "RGBA image dimensions {width}×{height} exceed the GPU limit of {maximum} pixels per side"
+    )]
+    ImageExceedsDeviceLimit {
+        /// Image width in pixels.
+        width: u32,
+        /// Image height in pixels.
+        height: u32,
+        /// Maximum supported width or height.
+        maximum: u32,
+    },
 }
 
 /// Owns GPU state for one native presentation surface.
@@ -68,6 +112,9 @@ pub struct Renderer<'window> {
     device: wgpu::Device,
     queue: wgpu::Queue,
     configuration: wgpu::SurfaceConfiguration,
+    image_bind_group_layout: wgpu::BindGroupLayout,
+    image_pipeline: wgpu::RenderPipeline,
+    image: Option<UploadedImage>,
     configured: bool,
 }
 
@@ -112,6 +159,12 @@ impl<'window> Renderer<'window> {
         let configuration = surface
             .get_default_config(&adapter, initial_width, initial_height)
             .ok_or(RenderError::UnsupportedSurface)?;
+        let image_bind_group_layout = create_bind_group_layout(&device);
+        let image_pipeline = create_pipeline(
+            &device,
+            &image_bind_group_layout,
+            configuration.format,
+        );
         let configured = size.is_renderable();
         if configured {
             surface.configure(&device, &configuration);
@@ -124,6 +177,9 @@ impl<'window> Renderer<'window> {
             device,
             queue,
             configuration,
+            image_bind_group_layout,
+            image_pipeline,
+            image: None,
             configured,
         })
     }
@@ -144,8 +200,86 @@ impl<'window> Renderer<'window> {
         if self.configured {
             surface.configure(&self.device, &configuration);
         }
+        if configuration.format != self.configuration.format {
+            self.image_pipeline = create_pipeline(
+                &self.device,
+                &self.image_bind_group_layout,
+                configuration.format,
+            );
+        }
         self.surface = surface;
         self.configuration = configuration;
+        Ok(())
+    }
+
+    /// Uploads one RGBA8 image for aspect-preserving presentation.
+    pub fn set_image_rgba(
+        &mut self,
+        width: u32,
+        height: u32,
+        pixels: &[u8],
+    ) -> Result<(), RenderError> {
+        validate_image_data(width, height, pixels.len())?;
+        let maximum = self.device.limits().max_texture_dimension_2d;
+        if width > maximum || height > maximum {
+            return Err(RenderError::ImageExceedsDeviceLimit {
+                width,
+                height,
+                maximum,
+            });
+        }
+
+        let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Redlink presented image"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        self.queue.write_texture(
+            texture.as_image_copy(),
+            pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(width * 4),
+                rows_per_image: Some(height),
+            },
+            size,
+        );
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let sampler = self.device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("Redlink presented image sampler"),
+            mag_filter: wgpu::FilterMode::Nearest,
+            min_filter: wgpu::FilterMode::Nearest,
+            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            ..Default::default()
+        });
+        let bind_group =
+            self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("Redlink presented image bindings"),
+                layout: &self.image_bind_group_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(&sampler),
+                    },
+                ],
+            });
+        self.image = Some(UploadedImage {
+            _texture: texture,
+            bind_group,
+            width,
+            height,
+        });
         Ok(())
     }
 
@@ -208,7 +342,7 @@ impl<'window> Renderer<'window> {
                     store: wgpu::StoreOp::Store,
                 },
             })];
-            let _clear_pass =
+            let mut pass =
                 encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Redlink clear pass"),
                     color_attachments: &color_attachments,
@@ -217,6 +351,28 @@ impl<'window> Renderer<'window> {
                     occlusion_query_set: None,
                     multiview_mask: None,
                 });
+            if let Some(image) = &self.image {
+                let viewport = aspect_fit_viewport(
+                    SurfaceSize::new(
+                        self.configuration.width,
+                        self.configuration.height,
+                    ),
+                    SurfaceSize::new(image.width, image.height),
+                );
+                if let Some(viewport) = viewport {
+                    pass.set_viewport(
+                        viewport.x as f32,
+                        viewport.y as f32,
+                        viewport.width as f32,
+                        viewport.height as f32,
+                        0.0,
+                        1.0,
+                    );
+                    pass.set_pipeline(&self.image_pipeline);
+                    pass.set_bind_group(0, &image.bind_group, &[]);
+                    pass.draw(0..6, 0..1);
+                }
+            }
         }
         self.queue.submit([encoder.finish()]);
         self.queue.present(frame);

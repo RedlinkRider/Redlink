@@ -48,9 +48,17 @@ be expanded to RGBA8 without depending on wgpu. This conversion deliberately
 accepts a resolved `ResourceId`, so normal cross-mount override policy is applied
 before `crustywad` decodes the selected bytes.
 
+Classic `PLAYPAL` support is intentionally strict at this stage. A lump must be
+non-empty and contain an exact whole number of 768-byte palettes; every decoded
+palette remains available in source order. Normal startup currently selects the
+first palette. Lenient salvage of malformed palettes and Doom 64's different
+graphics family are not implemented by this path. Successful decoding alone
+does not guarantee that every game-specific palette animation or effect has a
+runtime implementation.
+
 This is not yet a complete virtual filesystem. PK3s, directories,
-decoded-resource caches, game-definition loading, map assembly, composite Doom
-textures and GPU conversion are intentionally deferred. Although `crustywad`
+decoded-resource caches, game-definition loading, map assembly and composite
+Doom textures are intentionally deferred. Although `crustywad`
 can expose more typed decoding and optional archive support, Redlink has not
 enabled or integrated those features yet.
 
@@ -111,8 +119,9 @@ The implemented WAD loading flow is:
 5. Return raw bytes for a resolved or directly enumerated entry.
 
 Classic palette, picture and flat decoding is implemented as an explicit step
-after lookup. Texture composition and conversion to engine or GPU runtime
-objects remain separate later stages.
+after lookup. The application can convert the resolved first palette and
+`TITLEPIC` to RGBA8 for renderer upload. Texture composition and conversion to
+engine runtime objects remain separate later stages.
 
 Loading should produce structured diagnostics suitable for a CLI, log or future launcher UI. An error must contain enough context to identify the source and resource without requiring the parser to know about presentation.
 

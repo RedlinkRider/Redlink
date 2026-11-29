@@ -1,4 +1,5 @@
 use super::*;
+use crate::image::Viewport;
 
 #[test]
 fn zero_sized_surfaces_are_not_renderable() {
@@ -9,4 +10,54 @@ fn zero_sized_surfaces_are_not_renderable() {
 #[test]
 fn positive_surface_dimensions_are_renderable() {
     assert!(SurfaceSize::new(1280, 720).is_renderable());
+}
+
+#[test]
+fn aspect_fit_letterboxes_a_wide_surface() {
+    assert_eq!(
+        aspect_fit_viewport(
+            SurfaceSize::new(1280, 720),
+            SurfaceSize::new(320, 200)
+        ),
+        Some(Viewport { x: 64, y: 0, width: 1152, height: 720 })
+    );
+}
+
+#[test]
+fn aspect_fit_letterboxes_a_tall_surface() {
+    assert_eq!(
+        aspect_fit_viewport(
+            SurfaceSize::new(800, 800),
+            SurfaceSize::new(320, 200)
+        ),
+        Some(Viewport { x: 0, y: 150, width: 800, height: 500 })
+    );
+}
+
+#[test]
+fn aspect_fit_rejects_empty_dimensions() {
+    assert_eq!(
+        aspect_fit_viewport(
+            SurfaceSize::new(0, 720),
+            SurfaceSize::new(320, 200)
+        ),
+        None
+    );
+}
+
+#[test]
+fn image_validation_accepts_exact_rgba_length() {
+    assert!(validate_image_data(2, 3, 24).is_ok());
+}
+
+#[test]
+fn image_validation_rejects_empty_or_truncated_images() {
+    assert!(matches!(
+        validate_image_data(0, 3, 0),
+        Err(RenderError::EmptyImage)
+    ));
+    assert!(matches!(
+        validate_image_data(2, 3, 23),
+        Err(RenderError::InvalidImageData { expected: 24, actual: 23, .. })
+    ));
 }

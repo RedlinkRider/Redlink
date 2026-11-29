@@ -112,7 +112,14 @@ device and queue, then clears and presents each frame. Pixel-size changes,
 minimization, temporary surface unavailability, outdated configurations and
 lost-surface recreation have explicit handling.
 
-Input translation beyond Escape-to-quit, render pipelines, depth buffers,
-camera state and WAD-derived drawing are not implemented. Those capabilities
-remain incremental work with non-interactive tests for policy and targeted
-integration checks for platform behavior.
+When an IWAD is supplied, the application resolves its overridden `PLAYPAL` and
+`TITLEPIC` resources, converts the title image to RGBA8, and gives it to the
+renderer for an sRGB texture upload. A backend-neutral WGSL pipeline presents
+the image with nearest filtering and aspect-preserving letterboxing. The source
+image does not impose a fixed render or window resolution.
+
+Input translation beyond Escape-to-quit, 3D render pipelines, depth buffers,
+camera state, composite Doom textures, map geometry and 3D WAD-derived drawing
+are not implemented. Those capabilities remain incremental work with
+non-interactive tests for policy and targeted integration checks for platform
+behavior.

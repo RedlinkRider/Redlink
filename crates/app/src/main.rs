@@ -5,7 +5,10 @@ use std::process::ExitCode;
 
 use clap::{ArgAction, Parser};
 use redlink_render::{FrameStatus, RenderError, Renderer, SurfaceSize};
-use redlink_resources::{MountId, ResourceError, ResourceStore};
+use redlink_resources::{
+    LumpName, LumpNameError, MountId, Namespace, ResourceError, ResourceId,
+    ResourceStore, RgbaImage,
+};
 use sdl3::event::{Event, WindowEvent};
 use sdl3::keyboard::Keycode;
 use thiserror::Error;
@@ -169,8 +172,6 @@ impl From<Cli> for LaunchRequest {
 
 impl LaunchRequest {
     fn report_placeholders(&self) {
-        report_option(self.iwad.is_some(), "--iwad");
-        report_count(self.files.len(), "--file");
         report_option(!self.warp.is_empty(), "--warp");
         report_option(self.skill.is_some(), "--skill");
         report_option(self.config.is_some(), "--config");
@@ -200,6 +201,12 @@ enum AppError {
     MountedIwadUnavailable,
     #[error("resource metadata is unavailable for directory entry {0}")]
     ResourceMetadataUnavailable(usize),
+    #[error("required IWAD resource {0} is missing")]
+    MissingStartupResource(&'static str),
+    #[error("PLAYPAL contains no palettes")]
+    EmptyPaletteSet,
+    #[error("Redlink's built-in lump name is invalid: {0}")]
+    InvalidBuiltInLumpName(#[from] LumpNameError),
     #[error("could not write IWAD report: {0}")]
     ReportOutput(#[from] io::Error),
     #[error("could not {operation}: {message}")]
@@ -213,11 +220,51 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
         return inspect_iwad(&request);
     }
 
+    let startup_image = load_startup_image(&request)?;
+    if request.iwad.is_none() {
+        report_count(request.files.len(), "--file");
+    }
     request.report_placeholders();
-    run_window()
+    run_window(startup_image.as_ref())
 }
 
-fn run_window() -> Result<(), AppError> {
+fn load_startup_image(
+    request: &LaunchRequest,
+) -> Result<Option<RgbaImage>, AppError> {
+    let Some(iwad) = request.iwad.as_deref() else {
+        return Ok(None);
+    };
+
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_path(iwad)?;
+    for file in &request.files {
+        resources.mount_wad_path(file)?;
+    }
+    decode_startup_image(&resources).map(Some)
+}
+
+fn decode_startup_image(
+    resources: &ResourceStore,
+) -> Result<RgbaImage, AppError> {
+    let palette_id = required_global_resource(resources, "PLAYPAL")?;
+    let picture_id = required_global_resource(resources, "TITLEPIC")?;
+    let palettes = resources.decode_palette_set(palette_id)?;
+    let palette =
+        palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?;
+    Ok(resources.decode_picture(picture_id)?.to_rgba(palette))
+}
+
+fn required_global_resource(
+    resources: &ResourceStore,
+    name: &'static str,
+) -> Result<ResourceId, AppError> {
+    let name_value = LumpName::parse(name)?;
+    resources
+        .find(Namespace::Global, name_value)
+        .ok_or(AppError::MissingStartupResource(name))
+}
+
+fn run_window(image: Option<&RgbaImage>) -> Result<(), AppError> {
     let sdl = sdl3::init()
         .map_err(|error| platform_error("initialize SDL", error))?;
     let video = sdl
@@ -237,6 +284,13 @@ fn run_window() -> Result<(), AppError> {
     let (width, height) = window.size_in_pixels();
     let target = SdlWindowSurfaceTarget::new(&window);
     let mut renderer = Renderer::new(target, SurfaceSize::new(width, height))?;
+    if let Some(image) = image {
+        renderer.set_image_rgba(
+            u32::from(image.width),
+            u32::from(image.height),
+            &image.pixels,
+        )?;
+    }
 
     'running: loop {
         for event in event_pump.poll_iter() {

@@ -1,0 +1,145 @@
+use crate::{RenderError, SurfaceSize};
+
+pub(super) struct UploadedImage {
+    pub(super) _texture: wgpu::Texture,
+    pub(super) bind_group: wgpu::BindGroup,
+    pub(super) width: u32,
+    pub(super) height: u32,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct Viewport {
+    pub(super) x: u32,
+    pub(super) y: u32,
+    pub(super) width: u32,
+    pub(super) height: u32,
+}
+
+pub(super) fn create_bind_group_layout(
+    device: &wgpu::Device,
+) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Redlink image bind group layout"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float {
+                        filterable: true,
+                    },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(
+                    wgpu::SamplerBindingType::Filtering,
+                ),
+                count: None,
+            },
+        ],
+    })
+}
+
+pub(super) fn create_pipeline(
+    device: &wgpu::Device,
+    bind_group_layout: &wgpu::BindGroupLayout,
+    surface_format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    let shader = device.create_shader_module(wgpu::include_wgsl!("image.wgsl"));
+    let layout =
+        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Redlink image pipeline layout"),
+            bind_group_layouts: &[Some(bind_group_layout)],
+            immediate_size: 0,
+        });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Redlink image pipeline"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vertex_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[],
+        },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fragment_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: surface_format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+pub(super) fn aspect_fit_viewport(
+    surface: SurfaceSize,
+    image: SurfaceSize,
+) -> Option<Viewport> {
+    if !surface.is_renderable() || !image.is_renderable() {
+        return None;
+    }
+
+    let surface_width = u64::from(surface.width);
+    let surface_height = u64::from(surface.height);
+    let image_width = u64::from(image.width);
+    let image_height = u64::from(image.height);
+    let (width, height) =
+        if surface_width * image_height > surface_height * image_width {
+            (surface_height * image_width / image_height, surface_height)
+        } else {
+            (surface_width, surface_width * image_height / image_width)
+        };
+    let width = u32::try_from(width).ok()?;
+    let height = u32::try_from(height).ok()?;
+    Some(Viewport {
+        x: (surface.width - width) / 2,
+        y: (surface.height - height) / 2,
+        width,
+        height,
+    })
+}
+
+pub(super) fn validate_image_data(
+    width: u32,
+    height: u32,
+    actual: usize,
+) -> Result<(), RenderError> {
+    if width == 0 || height == 0 {
+        return Err(RenderError::EmptyImage);
+    }
+    let expected = usize::try_from(width)
+        .ok()
+        .and_then(|width| {
+            usize::try_from(height)
+                .ok()
+                .and_then(|height| width.checked_mul(height))
+        })
+        .and_then(|pixels| pixels.checked_mul(4))
+        .ok_or(RenderError::ImageTooLarge { width, height })?;
+    if actual != expected {
+        return Err(RenderError::InvalidImageData {
+            width,
+            height,
+            expected,
+            actual,
+        });
+    }
+    Ok(())
+}
