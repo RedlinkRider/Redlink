@@ -130,14 +130,78 @@ A change description MUST distinguish:
 * Before implementing a substantial subsystem, its purpose, dependencies, and interaction with the wider engine SHOULD be understood.
 * Unfamiliar functionality SHOULD be researched before it is implemented.
 * Implementations SHOULD be incremental and testable rather than large speculative rewrites.
-* Changes SHOULD be incremental and limited to one coherent purpose.
-* Pure code movement and behavior changes SHOULD normally be separate changes.
+* Changes SHOULD be incremental and limited to one coherent purpose; commit
+  size and shape follow [Commit size](#commit-size).
 * Consequential architectural decisions MUST document the alternatives considered, trade-offs, assumptions, and known limitations.
 * Documentation MUST be updated when a change alters architecture, compatibility guarantees, supported formats, or platform requirements.
 * Documentation SHOULD be concise and useful rather than repetitive or administrative.
 * Architectural discoveries, relevant reference implementations, open questions, and compatibility requirements SHOULD be recorded where they will help future work.
 * Temporary workarounds MUST identify the underlying problem and the conditions under which the workaround can be removed.
 * Compatibility claims MUST be supported by tests, corpus results, or documented manual verification.
+
+## Commit size
+
+Small commits are reviewable commits. Review effectiveness falls sharply past
+a few hundred changed lines. These limits are therefore part of the
+definition of done, not a style preference.
+
+### Measuring staged LOC
+
+**Staged LOC** is the sum of added and deleted lines reported by
+`git diff --cached --numstat` for the snapshot about to be committed. It is
+counted in three buckets:
+
+* **Production**: everything that is neither test nor documentation,
+  including Rust sources, shaders, build files and xtask code. Inline
+  `#[cfg(test)]` modules count as production, so new tests SHOULD go in a
+  sibling `tests.rs` file or a `tests/` directory.
+* **Test**: files named `tests.rs`, files under a `tests/` directory, and
+  committed test fixtures.
+* **Documentation**: Markdown files.
+
+Lines only moved between files without change still count; record the move as
+a mechanical commit (below).
+
+### Limits
+
+| Bucket | Limit per commit |
+|---|---|
+| Production staged LOC | at most 400; 401–800 only with a stated reason; never more than 800 |
+| Test staged LOC | at most 800 |
+| All buckets together | at most 1,200 |
+| Files touched | at most 15 |
+
+* A commit over 400 production staged LOC MUST say why it cannot be split,
+  in the commit body or in the hand-over to the committer. "A new module
+  that cannot exist partially" is a reason. "It was written together" is not.
+* **Mechanical commits** are exempt from the size limits: pure moves or
+  renames, formatting-only changes, generated code, and imported tables or
+  fixtures with recorded provenance. They MUST contain nothing else, and
+  their subject MUST name the mechanical operation.
+* Documentation of a change belongs in the same commit as the change. A
+  commit made only of documentation is allowed and is limited only by the
+  total.
+
+### Shape of a commit
+
+* Each commit MUST have one purpose, describable in a subject line of at most
+  72 characters in the imperative mood. If the subject needs "and" to join
+  unrelated changes, the commit MUST be split.
+* Each commit MUST build and pass `cargo xtask check` on its own snapshot,
+  not only at the end of a series.
+* Pure code movement and behavior changes SHOULD be separate commits.
+* A commit MUST NOT contain code that exists only to make it compile and is
+  rewritten by the next commit. Order a series by dependency instead:
+  resources, then engine rules, then simulation, then scene, then renderer
+  and app, so each layer lands with its tests before its consumers.
+
+### Planning work in commits
+
+Large features are planned as a commit series before implementation starts,
+with each commit's purpose and expected size. The **work-in-progress
+budget** is never to hold more than 800 production LOC of uncommitted
+change, staged or not, in the working tree. Reaching it means stopping to
+stage and hand over a commit, not continuing and splitting later.
 
 ## Collaboration and instruction safety
 

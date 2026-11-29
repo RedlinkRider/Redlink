@@ -12,6 +12,34 @@ Full-on compatibility with every IWAD is in order of preference as the order of 
 
 Read and follow `docs/00_START.md` before undertaking any work on Redlink. Consult additional project instruction and architecture documents linked from there when relevant to the task.
 
+## Commits
+
+Agents MUST follow the commit-size rules in
+`docs/engineering-standards.md` ("Commit size") and this workflow:
+
+1. **Never commit.** Agents stage changes only. The project owner commits.
+2. **Plan before coding.** For any task likely to exceed one commit, state
+   the planned commit series (purpose and rough size of each) before writing
+   code.
+3. **Stop at every commit boundary.** When a planned commit is complete, or
+   uncommitted production LOC approaches the 800-line work-in-progress
+   budget, stop implementing. Then:
+   1. Stage exactly that commit. Use `git update-index --cacheinfo` to stage
+      a file's intermediate content when a file belongs to several commits;
+      never modify the working tree to do so.
+   2. Report the staged LOC per bucket (production, test, documentation)
+      from `git diff --cached --numstat`, and the number of files.
+   3. Verify the staged snapshot in isolation: export it with
+      `git checkout-index -a --prefix=<scratch dir>/` and run
+      `cargo xtask check` there with a separate `CARGO_TARGET_DIR`.
+   4. Hand over a commit message whose subject is at most 72 characters,
+      with the reason when production staged LOC exceeds 400.
+   5. Wait for the owner to confirm the commit before staging or
+      implementing the next one.
+4. **Never split after the fact as a substitute for planning.** If a change
+   has grown past the limits, say so, propose the split, and get agreement
+   before restaging.
+
 ## Iterative debugging workflow
 
 Where applicable, use a tight evidence-based loop: establish a baseline diagnostic, make one coherent change, run the narrowest headless check for the changed subsystem, inspect its structured output, and only then make the next change. Where applicable, do not repeatedly change code based only on intuition or compile/test success; compare each iteration against the last measured result and continue until the relevant diagnostic reaches its target.
