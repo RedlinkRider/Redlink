@@ -581,20 +581,28 @@ fn classic_sky_texture_follows_episode_and_map_number() {
         assert_eq!(sky(map).as_str(), texture, "{map}");
     }
     // A map whose sky texture is not mounted has no sky surfaces.
-    assert_eq!(Sky::for_map("E1M1", &texture_catalog()), None);
+    assert_eq!(Sky::for_map("E1M1", &texture_catalog(), &[]), None);
 }
 
 /// A sky whose texture is the fixture catalog's only wall texture.
-fn fixture_sky() -> Sky {
+fn fixture_sky(tops: &[Option<usize>]) -> Sky<'_> {
     Sky {
         flat: LumpName::parse(SKY_FLAT).unwrap(),
         texture: LumpName::parse("WALLA").unwrap(),
+        tops,
+    }
+}
+
+fn sky_sector(ceiling_height: i32) -> MapSector {
+    MapSector {
+        ceiling_flat: Some(LumpName::parse(SKY_FLAT).unwrap()),
+        ..bounds(0, ceiling_height)
     }
 }
 
 #[test]
 fn sky_flats_become_sky_surfaces_and_stay_empty_without_a_texture() {
-    let sky = fixture_sky();
+    let sky = fixture_sky(&[]);
     let flats = FlatCatalog::default();
     let sky_material =
         SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Wall };
@@ -617,8 +625,30 @@ fn sky_flats_become_sky_surfaces_and_stay_empty_without_a_texture() {
 }
 
 #[test]
-fn upper_span_between_two_sky_ceilings_shows_the_sky() {
-    let sky = fixture_sky();
+fn connected_sky_sectors_share_their_highest_ceiling() {
+    let sectors = [
+        sky_sector(128),
+        sky_sector(256),
+        bounds(0, 512),
+        sky_sector(64),
+        sky_sector(256),
+    ];
+    // 0-1 and 1-4 are sky to sky; sector 3 touches only the roofed 2.
+    let links = [(0, 1), (1, 2), (2, 3), (4, 1), (9, 0)];
+    assert_eq!(
+        sky_group_tops(&sectors, links.into_iter()),
+        // Of the two equally high sectors the lower index is the top.
+        [Some(1), Some(1), None, Some(3), Some(1)]
+    );
+}
+
+/// Sky quads of the front side of a line from sector 0, as bottom and top
+/// heights, with `back` as its other sector, if any.
+fn sky_quads(
+    sectors: &[MapSector],
+    tops: &[Option<usize>],
+    back: Option<usize>,
+) -> Vec<(f32, f32)> {
     let side = |sector| MapSidedef {
         sector,
         x_offset: 0,
@@ -627,56 +657,80 @@ fn upper_span_between_two_sky_ceilings_shows_the_sky() {
         lower: None,
         middle: None,
     };
-    let sector = |ceiling_height, ceiling_flat| MapSector {
-        ceiling_flat,
-        ..bounds(0, ceiling_height)
+    let line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: back.map(|_| 1),
+        flags: 0,
+        special: 0,
+        tag: 0,
     };
-    let walls = |back_flat| {
-        let line = MapLinedef {
-            start: 0,
-            end: 1,
-            front: Some(0),
-            back: Some(1),
-            flags: 0,
-            special: 0,
-            tag: 0,
-        };
-        let mut vertices = Vec::new();
-        let mut materials = Vec::new();
-        append_line_walls(
-            line,
-            redlink_resources::MapVertex { x: 0.0, y: 0.0 },
-            redlink_resources::MapVertex { x: 64.0, y: 0.0 },
-            &[side(0), side(1)],
-            &[sector(128, Some(sky.flat)), sector(96, back_flat)],
-            &BTreeSet::new(),
-            Some(sky),
-            &mut vertices,
-            &mut Vec::new(),
-            &mut materials,
-            &mut Vec::new(),
-            &texture_catalog(),
-        )
-        .unwrap();
-        (vertices, materials)
-    };
-
-    // No upper texture is named, yet the gap above the lower sky ceiling
-    // is closed by a sky surface on the taller sector's side.
-    let (vertices, materials) = walls(Some(sky.flat));
-    assert_eq!(vertices.len(), 4);
+    let mut vertices = Vec::new();
+    append_line_walls(
+        line,
+        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
+        redlink_resources::MapVertex { x: 64.0, y: 0.0 },
+        &[side(0), side(back.unwrap_or(0))],
+        sectors,
+        &BTreeSet::new(),
+        Some(fixture_sky(tops)),
+        &mut vertices,
+        &mut Vec::new(),
+        &mut Vec::new(),
+        &mut Vec::new(),
+        &texture_catalog(),
+    )
+    .unwrap();
     assert!(
         vertices.iter().all(|vertex| vertex.light.surface == SurfaceKind::Sky)
     );
-    assert_eq!((vertices[0].position.y, vertices[2].position.y), (96.0, 128.0));
-    assert_eq!(
-        materials,
-        [SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Wall }]
-    );
+    vertices
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|quad| (quad[0].position.y, quad[2].position.y))
+        .collect()
+}
 
-    // Against an ordinary ceiling the classic upper-texture rule applies,
-    // and a side without an upper texture emits nothing.
-    assert!(walls(None).0.is_empty());
+#[test]
+fn sky_closes_the_gap_above_everything_that_bounds_a_sky_sector() {
+    // Sector 0 (sky at 128) belongs to a group whose top, sector 2, is at
+    // 256; sector 1 varies.
+    let with = |other: MapSector| [sky_sector(128), other, sky_sector(256)];
+    let tops = |other| [Some(2), other, Some(2)];
+
+    // Above a one-sided wall, from the sector's own ceiling.
+    assert_eq!(
+        sky_quads(&with(bounds(0, 0)), &tops(None), None),
+        [(128.0, 256.0)]
+    );
+    // Above a neighbour without sky, also from the sector's own ceiling.
+    assert_eq!(
+        sky_quads(&with(bounds(0, 300)), &tops(None), Some(1)),
+        [(128.0, 256.0)]
+    );
+    // Above a neighbour with sky, each side closes from the other
+    // sector's ceiling: the front side first, then the back side. The
+    // neighbour may be lower...
+    assert_eq!(
+        sky_quads(&with(sky_sector(96)), &tops(Some(2)), Some(1)),
+        [(96.0, 256.0), (128.0, 256.0)]
+    );
+    // ...or higher, where the view from sector 0 stays open up to it.
+    assert_eq!(
+        sky_quads(&with(sky_sector(200)), &tops(Some(2)), Some(1)),
+        [(200.0, 256.0), (128.0, 256.0)]
+    );
+    // Into the group's highest sector nothing closes the view; seen from
+    // it, the sky reaches down to the lower ceiling.
+    let top_is_other = [sky_sector(128), sky_sector(256)];
+    assert_eq!(
+        sky_quads(&top_is_other, &[Some(1), Some(1)], Some(1)),
+        [(128.0, 256.0)]
+    );
+    // A sky sector that is its own top needs nothing above its walls.
+    assert!(sky_quads(&[sky_sector(128)], &[Some(0)], None).is_empty());
 }
 
 #[test]

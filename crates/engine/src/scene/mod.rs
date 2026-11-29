@@ -413,19 +413,94 @@ const SKY_FLAT: &str = "F_SKY1";
 
 /// The sky flat and the wall texture drawn in its place.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-struct Sky {
+struct Sky<'a> {
     flat: LumpName,
     texture: LumpName,
+    /// For every sector with a sky ceiling, the sector with the highest
+    /// ceiling among the sky sectors it is connected to; see
+    /// [`sky_group_tops`].
+    tops: &'a [Option<usize>],
 }
 
-impl Sky {
+impl<'a> Sky<'a> {
     /// Resolves the sky for a map, or `None` when its texture is absent;
     /// sky planes are then omitted.
-    fn for_map(map_name: &str, textures: &WallTextureCatalog) -> Option<Self> {
+    fn for_map(
+        map_name: &str,
+        textures: &WallTextureCatalog,
+        tops: &'a [Option<usize>],
+    ) -> Option<Self> {
         let texture = classic_sky_texture(map_name)?;
         textures.get(texture)?;
-        Some(Self { flat: LumpName::parse(SKY_FLAT).ok()?, texture })
+        Some(Self { flat: LumpName::parse(SKY_FLAT).ok()?, texture, tops })
     }
+
+    /// Highest sky sector connected to `sector`, when it has a sky ceiling.
+    fn top(&self, sector: usize) -> Option<usize> {
+        self.tops.get(sector).copied().flatten()
+    }
+}
+
+/// For every sector with a sky ceiling, finds the sector with the highest
+/// ceiling among the sky sectors reachable from it across two-sided lines.
+///
+/// Classic Doom leaves the gap above a line between two sky ceilings to the
+/// sky, so a lower sky ceiling never hides what is seen through such a
+/// line. Drawing every sky ceiling of a connected group at the group's
+/// highest ceiling reproduces that with depth-tested geometry. `links` are
+/// the sector pairs of two-sided lines.
+fn sky_group_tops(
+    sectors: &[MapSector],
+    links: impl Iterator<Item = (usize, usize)>,
+) -> Vec<Option<usize>> {
+    let sky_flat = LumpName::parse(SKY_FLAT).ok();
+    let is_sky = |index: usize| {
+        sectors.get(index).is_some_and(|sector| {
+            sky_flat.is_some() && sector.ceiling_flat == sky_flat
+        })
+    };
+    // Union-find over sectors; a root is the highest sector of its group.
+    let mut parent: Vec<usize> = (0..sectors.len()).collect();
+    let find = |parent: &mut Vec<usize>, mut index: usize| {
+        while let Some(&next) = parent.get(index)
+            && next != index
+        {
+            // Halve the path so later lookups are short.
+            let grandparent = parent.get(next).copied().unwrap_or(next);
+            if let Some(slot) = parent.get_mut(index) {
+                *slot = grandparent;
+            }
+            index = grandparent;
+        }
+        index
+    };
+    let height = |index: usize| {
+        sectors.get(index).map_or(i32::MIN, |sector| sector.ceiling_height)
+    };
+    for (first, second) in links {
+        if !is_sky(first) || !is_sky(second) {
+            continue;
+        }
+        let (first, second) =
+            (find(&mut parent, first), find(&mut parent, second));
+        if first == second {
+            continue;
+        }
+        // Ties keep the lower index as the root, for a stable result.
+        let (root, child) = if (height(second), std::cmp::Reverse(second))
+            > (height(first), std::cmp::Reverse(first))
+        {
+            (second, first)
+        } else {
+            (first, second)
+        };
+        if let Some(slot) = parent.get_mut(child) {
+            *slot = root;
+        }
+    }
+    (0..sectors.len())
+        .map(|index| is_sky(index).then(|| find(&mut parent, index)))
+        .collect()
 }
 
 /// Sky texture classic Doom selects from the map name: `SKY1`–`SKY4` by
@@ -476,7 +551,15 @@ pub fn build_map_scene(
     let mut indices = Vec::new();
     let mut materials = Vec::new();
     let mut batches = Vec::new();
-    let sky = Sky::for_map(map.name(), textures);
+    let sky_tops = sky_group_tops(
+        &sectors,
+        map.linedefs().filter_map(|line| {
+            let sector =
+                |side: Option<usize>| Some(sidedefs.get(side?)?.sector);
+            Some((sector(line.front)?, sector(line.back)?))
+        }),
+    );
+    let sky = Sky::for_map(map.name(), textures, &sky_tops);
 
     let mut pending_switches = Vec::new();
     for (line_index, line) in map.linedefs().enumerate() {
@@ -566,7 +649,7 @@ fn append_line_walls(
     sidedefs: &[MapSidedef],
     sectors: &[MapSector],
     moving: &BTreeSet<usize>,
-    sky: Option<Sky>,
+    sky: Option<Sky<'_>>,
     vertices: &mut Vec<SceneVertex>,
     indices: &mut Vec<u32>,
     materials: &mut Vec<SceneMaterial>,
@@ -656,7 +739,7 @@ struct WallBuilder<'a> {
     sectors: &'a [MapSector],
     /// Sectors whose planes can move; their spans exist even when empty.
     moving: &'a BTreeSet<usize>,
-    sky: Option<Sky>,
+    sky: Option<Sky<'a>>,
     /// Part of the side being appended that a switch press changes, with
     /// its replacement texture.
     switch_part: Option<(WallPart, LumpName)>,
@@ -671,7 +754,9 @@ impl WallBuilder<'_> {
         side: &MapSidedef,
         flags: u32,
     ) -> Result<(), SceneError> {
-        let Some(material) = side.middle else { return Ok(()) };
+        let Some(material) = side.middle else {
+            return self.append_sky_above(start, end, side, None);
+        };
         self.texture(material)?;
         let sector = side.sector;
         let lower_unpegged = flags & 0x10 != 0;
@@ -688,7 +773,44 @@ impl WallBuilder<'_> {
             sky: false,
             part: WallPart::Middle,
         };
-        self.append_span(start, end, span, side, material)
+        self.append_span(start, end, span, side, material)?;
+        self.append_sky_above(start, end, side, None)
+    }
+
+    /// Closes the gap between a sky sector's own ceiling and the height
+    /// its sky is drawn at, on one side of a line.
+    ///
+    /// The sky of connected sky sectors is drawn at their highest ceiling
+    /// (see [`sky_group_tops`]). Classic Doom shows sky above everything
+    /// that bounds a sky sector: above a one-sided wall or a neighbour
+    /// without sky from the sector's own ceiling, and above a neighbour
+    /// with sky from that neighbour's ceiling, hiding whatever lies beyond
+    /// above it.
+    fn append_sky_above(
+        &mut self,
+        start: redlink_resources::MapVertex,
+        end: redlink_resources::MapVertex,
+        side: &MapSidedef,
+        opposite: Option<usize>,
+    ) -> Result<(), SceneError> {
+        let Some(sky) = self.sky else { return Ok(()) };
+        let Some(top) = sky.top(side.sector) else { return Ok(()) };
+        let from = opposite
+            .filter(|opposite| sky.top(*opposite).is_some())
+            .unwrap_or(side.sector);
+        let span = WallSpan {
+            bottom: VertexHeight {
+                plane: ScenePlane::ceiling(from),
+                limit: HeightLimit::AtMost(ScenePlane::ceiling(top)),
+            },
+            top: unlimited(ScenePlane::ceiling(top)),
+            anchor: ScenePlane::ceiling(top),
+            anchor_offset: 0,
+            anchor_above_texture: false,
+            sky: true,
+            part: WallPart::Top,
+        };
+        self.append_span(start, end, span, side, sky.texture)
     }
 
     /// Appends the lower and upper spans of one side of a two-sided line.
@@ -724,31 +846,12 @@ impl WallBuilder<'_> {
             };
             self.append_span(start, end, span, side, material)?;
         }
-        let sky_above = self.sky.filter(|sky| {
-            [sector, opposite].iter().all(|index| {
-                self.sectors
-                    .get(*index)
-                    .is_some_and(|sector| sector.ceiling_flat == Some(sky.flat))
-            })
+        let both_sky = self.sky.is_some_and(|sky| {
+            sky.top(sector).is_some() && sky.top(opposite).is_some()
         });
-        if let Some(sky) = sky_above {
-            // Between two sky ceilings classic Doom draws no upper
-            // texture: the sky reaches down to the lower ceiling and hides
-            // whatever lies beyond above it.
-            let span = WallSpan {
-                bottom: VertexHeight {
-                    plane: ScenePlane::ceiling(opposite),
-                    limit: HeightLimit::AtMost(ScenePlane::ceiling(sector)),
-                },
-                top: unlimited(ScenePlane::ceiling(sector)),
-                anchor: ScenePlane::ceiling(sector),
-                anchor_offset: 0,
-                anchor_above_texture: false,
-                sky: true,
-                part: WallPart::Top,
-            };
-            self.append_span(start, end, span, side, sky.texture)?;
-        } else if let Some(material) = side.upper {
+        self.append_sky_above(start, end, side, Some(opposite))?;
+        // Between two sky ceilings classic Doom draws no upper texture.
+        if !both_sky && let Some(material) = side.upper {
             let upper_unpegged = flags & 0x08 != 0;
             let span = WallSpan {
                 bottom: VertexHeight {
@@ -1068,7 +1171,7 @@ fn append_planes(
     sidedefs: &[MapSidedef],
     sectors: &[MapSector],
     flats: &FlatCatalog,
-    sky: Option<Sky>,
+    sky: Option<Sky<'_>>,
     scene_vertices: &mut Vec<SceneVertex>,
     indices: &mut Vec<u32>,
     materials: &mut Vec<SceneMaterial>,
@@ -1132,6 +1235,18 @@ fn append_planes(
             else {
                 continue;
             };
+            // A sky ceiling is drawn at its group's highest ceiling.
+            let group_top = sky
+                .filter(|_| {
+                    surface == SurfaceKind::Sky
+                        && plane.kind == PlaneKind::Ceiling
+                })
+                .and_then(|sky| sky.top(sector_index))
+                .and_then(|top| Some((top, sectors.get(top)?.ceiling_height)));
+            let (plane, height) = match group_top {
+                Some((top, height)) => (ScenePlane::ceiling(top), height),
+                None => (plane, height),
+            };
             append_plane(
                 &polygon,
                 height,
@@ -1153,7 +1268,7 @@ fn append_planes(
 fn plane_surface(
     flat: LumpName,
     kind: PlaneKind,
-    sky: Option<Sky>,
+    sky: Option<Sky<'_>>,
     flats: &FlatCatalog,
 ) -> Result<Option<(SceneMaterial, SurfaceKind)>, SceneError> {
     if let Some(sky) = sky.filter(|sky| sky.flat == flat) {

@@ -89,12 +89,20 @@ reference):
   view direction on the ground rather than against distance. The sky is
   always drawn at full brightness.
 
-Because sky surfaces write depth, they hide what lies beyond them exactly where
-the classic renderer does: geometry above a sky ceiling is cut off at that
-ceiling's height. The classic renderer also draws no upper texture between two
-sectors that both have sky ceilings, letting the sky reach down to the lower
-ceiling; Redlink emits that upper span as a sky surface, whether or not the
-side names an upper texture.
+Sky surfaces write depth, so they hide what lies beyond them. The classic
+renderer hides geometry behind the sky in some places and not in others, and
+Redlink places its sky surfaces to match:
+
+* Between two sectors that both have sky ceilings the original draws no upper
+  texture and leaves the gap to the sky, so a low sky ceiling never cuts off a
+  taller structure seen across such a line. Redlink therefore draws the sky
+  ceilings of every group of sky sectors connected by two-sided lines at the
+  group's highest ceiling (`sky_group_tops`).
+* Above everything that bounds a sky sector the original shows sky. Redlink
+  closes the gap up to the group's height with a sky surface on the sector's
+  side of each line: from the sector's own ceiling above a one-sided wall or
+  a neighbour without sky, and from the neighbour's ceiling above a neighbour
+  with sky, which is where the original clips the view through that line.
 
 The sky texture follows the map name as in the original: `SKY1`–`SKY4` by
 episode for `ExMy` maps, and `SKY1`, `SKY2` or `SKY3` for `MAPxx` below 12,
@@ -112,7 +120,8 @@ Alternatives considered:
 
 Limitations: the original cannot look up or down. Above the top edge of a
 level view the texture continues mirrored, which is a Redlink choice, not
-classic behavior. Sky selection by `MAPINFO`-style lumps, Doom II's
+classic behavior. Sky groups are found when the map loads; a sky ceiling that
+later rises above its group's highest ceiling is not regrouped. Sky selection by `MAPINFO`-style lumps, Doom II's
 no-sky-change-within-an-episode quirks and sky floors seen from above have no
 dedicated handling beyond the rules stated here.
 
@@ -121,8 +130,8 @@ dedicated handling beyond the rules stated here.
 * **Partial**: classic sky ceilings and floors, and upper spans between sky
   ceilings.
   * Evidence: renderer tests for the texel mapping; scene tests for sky
-    texture selection, sky planes, the missing-texture fallback and the upper
-    span between sky ceilings. Freedoom 0.13 `freedoom2.wad` `MAP01` was
+    texture selection, sky planes, the missing-texture fallback, sky groups
+    and the sky surfaces above walls and neighbours. Freedoom 0.13 `freedoom2.wad` `MAP01` was
     rendered offscreen through the repository's shader on lavapipe (Vulkan)
     and inspected by eye, level and looking up; no image is committed.
   * Exclusions: the limitations above and comparison against a reference
@@ -233,7 +242,10 @@ material selection as texture animation, so a press uploads no geometry.
 
 Redlink accepts every listed pair whose two textures exist, where the original
 limits the list by game version. A switch surface exists only when the part is
-drawn and both textures are mounted.
+drawn and both textures are mounted. The part is chosen once, when the
+scene is built, from the textures the map starts with; the original chooses
+again at every press, which differs only for a side that carries both looks of
+one pair on different parts.
 
 ### Compatibility status
 
