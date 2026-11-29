@@ -18,6 +18,7 @@ const SURFACE_WALL: u32 = 0;
 const SURFACE_DARK_WALL: u32 = 1;
 const SURFACE_BRIGHT_WALL: u32 = 2;
 const SURFACE_PLANE: u32 = 3;
+const SURFACE_SKY: u32 = 4;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
@@ -50,6 +51,7 @@ pub fn classic_colormap_row(
     depth: f32,
 ) -> u32 {
     let contrast = match surface {
+        SurfaceKind::Sky => return 0,
         SurfaceKind::DarkWall => -1,
         SurfaceKind::BrightWall => 1,
         SurfaceKind::Wall | SurfaceKind::Plane => 0,
@@ -69,6 +71,38 @@ pub fn classic_colormap_row(
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct CameraUniform {
     view_projection: [[f32; 4]; 4],
+    /// World-space eye position, then the sky rows per unit of view slope.
+    position: [f32; 4],
+}
+
+/// Sky texel `[column, row]` classic Doom shows along a world-space
+/// direction (map X, height, negative map Y). This is the reference for
+/// `sky_texel` in the shader.
+///
+/// The classic sky is a backdrop, not geometry: its column depends only on
+/// the view angle and its row only on the screen row. 1024 columns span a
+/// full turn, counted counterclockwise from map east, so a 256-wide
+/// texture repeats four times and appears mirrored, as in the original.
+/// Row 100 lies on the horizon and row 0 at the top edge of a level view,
+/// as in the classic full-height view, so rows advance by
+/// [`sky_rows_per_slope`] per unit of slope. The original could not look
+/// above that edge; there the texture continues mirrored. Rows below the
+/// texture's bottom wrap through the sampler like the original column.
+#[must_use]
+pub fn classic_sky_texel(direction: [f32; 3]) -> [f32; 2] {
+    let [x, y, z] = direction;
+    let column = (-z).atan2(x) * (1024.0 / std::f32::consts::TAU);
+    let row = 100.0 - sky_rows_per_slope() * y / x.hypot(z);
+    [column, row.abs()]
+}
+
+/// Vertical field of view of the scene camera.
+const VERTICAL_FOV_DEGREES: f32 = 75.0;
+
+/// Sky rows per unit of view slope: 100 rows between the horizon and the
+/// top edge of a level view.
+fn sky_rows_per_slope() -> f32 {
+    100.0 / (VERTICAL_FOV_DEGREES / 2.0).to_radians().tan()
 }
 
 pub(super) struct UploadedScene {
@@ -164,6 +198,7 @@ impl UploadedScene {
                 label: Some("Redlink scene camera"),
                 contents: bytemuck::bytes_of(&CameraUniform {
                     view_projection: Mat4::IDENTITY.to_cols_array_2d(),
+                    position: [0.0; 4],
                 }),
                 usage: wgpu::BufferUsages::UNIFORM
                     | wgpu::BufferUsages::COPY_DST,
@@ -273,7 +308,7 @@ impl UploadedScene {
         }
         let aspect = width.max(1) as f32 / height.max(1) as f32;
         let projection = rh::proj::directx::perspective(
-            75.0_f32.to_radians(),
+            VERTICAL_FOV_DEGREES.to_radians(),
             aspect,
             1.0,
             32_768.0,
@@ -282,6 +317,7 @@ impl UploadedScene {
             rh::view::look_to_mat4(position, forward.normalize(), Vec3::Y);
         let uniform = CameraUniform {
             view_projection: (projection * view).to_cols_array_2d(),
+            position: position.extend(sky_rows_per_slope()).to_array(),
         };
         queue.write_buffer(
             &self.camera_buffer,
@@ -460,6 +496,7 @@ fn gpu_vertex(
         SurfaceKind::DarkWall => SURFACE_DARK_WALL,
         SurfaceKind::BrightWall => SURFACE_BRIGHT_WALL,
         SurfaceKind::Plane => SURFACE_PLANE,
+        SurfaceKind::Sky => SURFACE_SKY,
     };
     let check = |plane: u32| {
         if usize::try_from(plane).is_ok_and(|plane| plane < planes) {
@@ -524,7 +561,9 @@ pub(super) fn create_camera_layout(
         entries: &[
             wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
+                // The fragment stage reads the sky scale.
+                visibility: wgpu::ShaderStages::VERTEX
+                    .union(wgpu::ShaderStages::FRAGMENT),
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,

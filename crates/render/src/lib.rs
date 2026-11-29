@@ -8,11 +8,11 @@ use crate::image::{
     UploadedImage, aspect_fit_viewport, create_bind_group_layout,
     create_pipeline, validate_image_data,
 };
-pub use crate::scene::classic_colormap_row;
 use crate::scene::{
     DepthTarget, UploadedScene, create_camera_layout, create_depth_target,
     create_material_layout, create_scene_pipeline,
 };
+pub use crate::scene::{classic_colormap_row, classic_sky_texel};
 use crate::surface_target::create_surface;
 
 mod image;
@@ -90,6 +90,9 @@ pub enum SurfaceKind {
     BrightWall,
     /// A floor or ceiling.
     Plane,
+    /// Sky backdrop: sampled by view direction at full brightness. The
+    /// texture coordinates and light sector of such a vertex are unused.
+    Sky,
 }
 
 /// Bound applied to a vertex height from another plane-height entry.

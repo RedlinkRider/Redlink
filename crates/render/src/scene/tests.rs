@@ -9,7 +9,7 @@ fn gpu_vertex_layout_matches_pipeline_attributes() {
     assert_eq!(std::mem::offset_of!(GpuVertex, planes), 20);
     assert_eq!(std::mem::offset_of!(GpuVertex, anchor), 36);
     assert_eq!(std::mem::offset_of!(GpuVertex, shade), 44);
-    assert_eq!(std::mem::size_of::<CameraUniform>(), 64);
+    assert_eq!(std::mem::size_of::<CameraUniform>(), 80);
 }
 
 #[test]
@@ -202,4 +202,31 @@ fn colormap_rows_reproduce_the_classic_light_tables() {
     // past the last light row.
     assert_eq!(classic_colormap_row(255, SurfaceKind::Wall, 4000.0), 0);
     assert_eq!(classic_colormap_row(0, SurfaceKind::Plane, 4000.0), 31);
+}
+
+#[test]
+fn sky_texels_follow_view_angle_and_slope() {
+    let close = |actual: [f32; 2], expected: [f32; 2]| {
+        assert!(
+            (actual[0] - expected[0]).abs() < 1e-3
+                && (actual[1] - expected[1]).abs() < 1e-3,
+            "{actual:?} != {expected:?}"
+        );
+    };
+    // East on the horizon is column 0 of row 100; distance is irrelevant.
+    close(classic_sky_texel([1.0, 0.0, 0.0]), [0.0, 100.0]);
+    close(classic_sky_texel([900.0, 0.0, 0.0]), [0.0, 100.0]);
+    // Map north (world -Z) is a quarter turn counterclockwise: 256 columns.
+    close(classic_sky_texel([0.0, 0.0, -1.0]), [256.0, 100.0]);
+    close(classic_sky_texel([0.0, 0.0, 1.0]), [-256.0, 100.0]);
+    // The top edge of a level view shows the top row, and half its slope
+    // the row halfway to the horizon.
+    let edge = (VERTICAL_FOV_DEGREES / 2.0).to_radians().tan();
+    close(classic_sky_texel([1.0, edge, 0.0]), [0.0, 0.0]);
+    close(classic_sky_texel([2.0, edge, 0.0]), [0.0, 50.0]);
+    // Above that edge the texture continues mirrored; below the horizon
+    // rows run on past the texture's bottom.
+    close(classic_sky_texel([1.0, 1.5 * edge, 0.0]), [0.0, 50.0]);
+    close(classic_sky_texel([1.0, -edge, 0.0]), [0.0, 200.0]);
+    assert_eq!(classic_colormap_row(0, SurfaceKind::Sky, 500.0), 0);
 }

@@ -1,5 +1,7 @@
 struct Camera {
     view_projection: mat4x4<f32>,
+    // World-space eye position; w is the sky rows per unit of view slope.
+    position: vec4<f32>,
 };
 
 @group(0) @binding(0)
@@ -21,6 +23,7 @@ var colormap: texture_2d<f32>;
 const SURFACE_DARK_WALL: i32 = 1;
 const SURFACE_BRIGHT_WALL: i32 = 2;
 const SURFACE_PLANE: i32 = 3;
+const SURFACE_SKY: i32 = 4;
 const NO_PLANE: u32 = 0xffffffffu;
 const LIMIT_AT_MOST: u32 = 1u;
 const LIMIT_AT_LEAST: u32 = 2u;
@@ -38,6 +41,8 @@ struct VertexOutput {
     @location(1) depth: f32,
     // Sector light level and surface code.
     @location(2) @interpolate(flat) light: vec2<i32>,
+    // World-space offset from the eye.
+    @location(3) view_offset: vec3<f32>,
 };
 
 // planes: height plane, limit plane, limit mode, texture anchor plane.
@@ -62,8 +67,9 @@ fn vertex_main(
         v = (plane_heights[planes.w] + anchor.x - y) * anchor.y;
     }
     var output: VertexOutput;
-    output.clip_position =
-        camera.view_projection * vec4(position.x, y, position.z, 1.0);
+    let world = vec3(position.x, y, position.z);
+    output.clip_position = camera.view_projection * vec4(world, 1.0);
+    output.view_offset = world - camera.position.xyz;
     output.uv = vec2(uv.x, v);
     output.depth = output.clip_position.w;
     output.light = vec2(sector_lights[shade.x], i32(shade.y));
@@ -90,14 +96,32 @@ fn colormap_row(light_level: i32, surface: i32, depth: f32) -> i32 {
     return clamp(start - fade, 0, 31);
 }
 
+// Sky texel (column, row) seen along a world-space direction. Mirrors
+// `classic_sky_texel` in scene.rs, which documents the derivation.
+fn sky_texel(direction: vec3<f32>) -> vec2<f32> {
+    let column = atan2(-direction.z, direction.x) * (1024.0 / 6.2831853);
+    let slope = direction.y / length(direction.xz);
+    return vec2(column, abs(100.0 - camera.position.w * slope));
+}
+
 @fragment
 fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
+    let sky = input.light.y == SURFACE_SKY;
+    var uv = input.uv;
+    if sky {
+        uv = sky_texel(input.view_offset)
+            / vec2<f32>(textureDimensions(wall_texture));
+    }
     // Red is the palette index and green the coverage of the texel.
-    let texel = textureSample(wall_texture, wall_sampler, input.uv);
+    let texel = textureSample(wall_texture, wall_sampler, uv);
     if texel.g < 0.5 {
         discard;
     }
     let index = i32(texel.r * 255.0 + 0.5);
-    let row = colormap_row(input.light.x, input.light.y, input.depth);
+    // The sky is always drawn at full brightness.
+    var row = 0;
+    if !sky {
+        row = colormap_row(input.light.x, input.light.y, input.depth);
+    }
     return vec4(textureLoad(colormap, vec2(index, row), 0).rgb, 1.0);
 }
