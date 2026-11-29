@@ -710,21 +710,28 @@ fn sky_closes_the_gap_above_everything_that_bounds_a_sky_sector() {
         sky_quads(&with(bounds(0, 300)), &tops(None), Some(1)),
         [(128.0, 256.0)]
     );
-    // Above a neighbour with sky, each side closes from the other
+    // Across a line to a neighbour with sky and the same light level the
+    // view stays open in both directions, whatever the two heights.
+    for neighbour in [96, 128, 200] {
+        let sectors = with(sky_sector(neighbour));
+        assert!(sky_quads(&sectors, &tops(Some(2)), Some(1)).is_empty());
+    }
+    // With a different light level each side clips the view at the other
     // sector's ceiling: the front side first, then the back side. The
     // neighbour may be lower...
+    let dim = |ceiling| MapSector { light_level: 128, ..sky_sector(ceiling) };
     assert_eq!(
-        sky_quads(&with(sky_sector(96)), &tops(Some(2)), Some(1)),
+        sky_quads(&with(dim(96)), &tops(Some(2)), Some(1)),
         [(96.0, 256.0), (128.0, 256.0)]
     );
     // ...or higher, where the view from sector 0 stays open up to it.
     assert_eq!(
-        sky_quads(&with(sky_sector(200)), &tops(Some(2)), Some(1)),
+        sky_quads(&with(dim(200)), &tops(Some(2)), Some(1)),
         [(200.0, 256.0), (128.0, 256.0)]
     );
     // Into the group's highest sector nothing closes the view; seen from
     // it, the sky reaches down to the lower ceiling.
-    let top_is_other = [sky_sector(128), sky_sector(256)];
+    let top_is_other = [sky_sector(128), dim(256)];
     assert_eq!(
         sky_quads(&top_is_other, &[Some(1), Some(1)], Some(1)),
         [(128.0, 256.0)]

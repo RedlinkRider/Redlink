@@ -781,11 +781,13 @@ impl WallBuilder<'_> {
     /// its sky is drawn at, on one side of a line.
     ///
     /// The sky of connected sky sectors is drawn at their highest ceiling
-    /// (see [`sky_group_tops`]). Classic Doom shows sky above everything
-    /// that bounds a sky sector: above a one-sided wall or a neighbour
-    /// without sky from the sector's own ceiling, and above a neighbour
-    /// with sky from that neighbour's ceiling, hiding whatever lies beyond
-    /// above it.
+    /// (see [`sky_group_tops`]). Classic Doom shows sky above a one-sided
+    /// wall and above a neighbour without sky, from the sector's own
+    /// ceiling. Across a line to a neighbour with sky it clips the view at
+    /// that neighbour's ceiling only when the two light levels differ,
+    /// because only then does it start a new ceiling plane there; with
+    /// equal light the view stays open. Light levels are compared as the
+    /// map starts.
     fn append_sky_above(
         &mut self,
         start: redlink_resources::MapVertex,
@@ -795,9 +797,16 @@ impl WallBuilder<'_> {
     ) -> Result<(), SceneError> {
         let Some(sky) = self.sky else { return Ok(()) };
         let Some(top) = sky.top(side.sector) else { return Ok(()) };
-        let from = opposite
-            .filter(|opposite| sky.top(*opposite).is_some())
-            .unwrap_or(side.sector);
+        let light = |sector: usize| {
+            self.sectors.get(sector).map(|sector| sector.light_level)
+        };
+        let from = match opposite.filter(|other| sky.top(*other).is_some()) {
+            Some(other) if light(other) == light(side.sector) => {
+                return Ok(());
+            }
+            Some(other) => other,
+            None => side.sector,
+        };
         let span = WallSpan {
             bottom: VertexHeight {
                 plane: ScenePlane::ceiling(from),
