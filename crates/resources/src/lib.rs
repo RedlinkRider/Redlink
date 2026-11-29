@@ -16,8 +16,8 @@ pub use graphics::{
 };
 pub use lump_name::{LumpName, LumpNameError};
 pub use map::{
-    DecodedMap, MapFormat, MapLinedef, MapSector, MapSeg, MapSidedef,
-    MapSubsector, MapThing, MapVertex,
+    DecodedMap, MapFormat, MapLinedef, MapNode, MapNodeChild, MapSector,
+    MapSeg, MapSidedef, MapSubsector, MapThing, MapVertex,
 };
 pub use store::{
     MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore,

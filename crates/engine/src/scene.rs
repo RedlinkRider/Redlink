@@ -1,7 +1,7 @@
 use glam::Vec3;
 use redlink_resources::{
-    DecodedMap, FlatCatalog, LumpName, MapFormat, MapLinedef, MapSector,
-    MapSidedef, WallTextureCatalog,
+    DecodedMap, FlatCatalog, LumpName, MapFormat, MapLinedef, MapNode,
+    MapNodeChild, MapSector, MapSidedef, WallTextureCatalog,
 };
 use thiserror::Error;
 
@@ -521,6 +521,7 @@ fn append_planes(
 ) -> Result<(), SceneError> {
     let segs: Vec<_> = map.segs().collect();
     let lines: Vec<_> = map.linedefs().collect();
+    let leaf_polygons = bsp_leaf_polygons(map, vertices)?;
     let sky = LumpName::parse("F_SKY1").ok();
     for (subsector_index, subsector) in map.subsectors().enumerate() {
         let Some(end) = subsector.first_seg.checked_add(subsector.seg_count)
@@ -530,7 +531,12 @@ fn append_planes(
         let Some(run) = segs.get(subsector.first_seg..end) else {
             return Err(SceneError::InvalidSubsector(subsector_index));
         };
-        let Some(polygon) = convex_subsector(run, vertices) else {
+        let polygon = leaf_polygons
+            .get(subsector_index)
+            .and_then(Option::as_ref)
+            .cloned()
+            .or_else(|| convex_subsector(run, vertices));
+        let Some(polygon) = polygon else {
             continue;
         };
         let mut sector_index = None;
@@ -588,6 +594,110 @@ fn append_planes(
         }
     }
     Ok(())
+}
+
+fn bsp_leaf_polygons(
+    map: &DecodedMap,
+    vertices: &[redlink_resources::MapVertex],
+) -> Result<Vec<Option<Vec<redlink_resources::MapVertex>>>, SceneError> {
+    let nodes: Vec<_> = map.nodes().collect();
+    let mut leaves = vec![None; map.subsectors().len()];
+    let Some(root_index) = nodes.len().checked_sub(1) else {
+        return Ok(leaves);
+    };
+    let bounds = map_bounds(vertices).ok_or(SceneError::InvalidSubsector(0))?;
+    let mut pending = vec![(MapNodeChild::Node(root_index), bounds)];
+    while let Some((child, polygon)) = pending.pop() {
+        match child {
+            MapNodeChild::Subsector(index) => {
+                let slot = leaves
+                    .get_mut(index)
+                    .ok_or(SceneError::InvalidSubsector(index))?;
+                *slot = Some(polygon);
+            }
+            MapNodeChild::Node(index) => {
+                let node = nodes
+                    .get(index)
+                    .ok_or(SceneError::InvalidSubsector(index))?;
+                let right = clip_to_node_side(&polygon, node, true);
+                let left = clip_to_node_side(&polygon, node, false);
+                if right.len() >= 3 {
+                    pending.push((node.right, right));
+                }
+                if left.len() >= 3 {
+                    pending.push((node.left, left));
+                }
+            }
+        }
+    }
+    Ok(leaves)
+}
+
+fn map_bounds(
+    vertices: &[redlink_resources::MapVertex],
+) -> Option<Vec<redlink_resources::MapVertex>> {
+    let first = *vertices.first()?;
+    let (mut min_x, mut max_x, mut min_y, mut max_y) =
+        (first.x, first.x, first.y, first.y);
+    for point in vertices {
+        min_x = min_x.min(point.x);
+        max_x = max_x.max(point.x);
+        min_y = min_y.min(point.y);
+        max_y = max_y.max(point.y);
+    }
+    [min_x, max_x, min_y, max_y]
+        .iter()
+        .all(|value| value.is_finite())
+        .then_some(vec![
+            redlink_resources::MapVertex { x: min_x - 1.0, y: min_y - 1.0 },
+            redlink_resources::MapVertex { x: max_x + 1.0, y: min_y - 1.0 },
+            redlink_resources::MapVertex { x: max_x + 1.0, y: max_y + 1.0 },
+            redlink_resources::MapVertex { x: min_x - 1.0, y: max_y + 1.0 },
+        ])
+}
+
+fn clip_to_node_side(
+    polygon: &[redlink_resources::MapVertex],
+    node: &MapNode,
+    keep_right: bool,
+) -> Vec<redlink_resources::MapVertex> {
+    let mut output = Vec::new();
+    let Some(mut previous) = polygon.last().copied() else { return output };
+    let mut previous_distance = node_distance(previous, node);
+    for current in polygon {
+        let current_distance = node_distance(*current, node);
+        let previous_inside = if keep_right {
+            previous_distance >= 0.0
+        } else {
+            previous_distance <= 0.0
+        };
+        let current_inside = if keep_right {
+            current_distance >= 0.0
+        } else {
+            current_distance <= 0.0
+        };
+        if previous_inside != current_inside {
+            let denominator = previous_distance - current_distance;
+            if denominator != 0.0 {
+                let amount = previous_distance / denominator;
+                output.push(redlink_resources::MapVertex {
+                    x: previous.x + (current.x - previous.x) * amount,
+                    y: previous.y + (current.y - previous.y) * amount,
+                });
+            }
+        }
+        if current_inside {
+            output.push(*current);
+        }
+        previous = *current;
+        previous_distance = current_distance;
+    }
+    output
+}
+
+fn node_distance(point: redlink_resources::MapVertex, node: &MapNode) -> f64 {
+    f64::from(node.dx) * (point.y - f64::from(node.y))
+        - f64::from(node.dy) * (point.x - f64::from(node.x))
 }
 
 fn convex_subsector(

@@ -285,6 +285,32 @@ fn wall_patch_lookup_ignores_same_named_flats() {
 }
 
 #[test]
+fn wall_textures_can_use_sprite_section_pictures() {
+    let sprite_patch = one_pixel_picture(13);
+    let names = pnames("SPRTA0");
+    let definitions = texture_x("WALLA", 1);
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "sprite-patch.wad",
+            wad(&[
+                ("PNAMES", &names),
+                ("TEXTURE1", &definitions),
+                ("S_START", b""),
+                ("SPRTA0", &sprite_patch),
+                ("S_END", b""),
+            ]),
+        )
+        .unwrap();
+
+    let catalog = store.decode_wall_textures().unwrap();
+    assert_eq!(
+        catalog.get(LumpName::parse("WALLA").unwrap()).unwrap().pixels,
+        [13]
+    );
+}
+
+#[test]
 fn later_wall_texture_definitions_replace_earlier_ones() {
     let patch = one_pixel_picture(4);
     let names = pnames("PATCHA");

@@ -58,9 +58,9 @@ is strict, bounded by `crustywad`'s configured composite-pixel limit, and return
 Redlink-owned indexed images rather than parser or GPU objects.
 
 Resolved flat entries also form a separate mount-aware catalog. Map snapshots
-expose sector flat names plus renderer-neutral seg and subsector ranges, while
-keeping the parser graph private. The engine validates those BSP leaf loops
-before using their convex polygons for planar floor and ceiling geometry.
+expose sector flat names plus renderer-neutral seg, subsector and BSP-node
+snapshots, while keeping the parser graph private. The engine clips map bounds
+through those partitions to recover convex leaf polygons for planar geometry.
 
 Classic `PLAYPAL` support is intentionally strict at this stage. A lump must be
 non-empty and contain an exact whole number of 768-byte palettes; every decoded

@@ -74,6 +74,24 @@ pub struct MapSubsector {
     pub seg_count: usize,
 }
 
+/// Child reference from a classic BSP node.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MapNodeChild {
+    Node(usize),
+    Subsector(usize),
+}
+
+/// One classic BSP partition node.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MapNode {
+    pub x: i32,
+    pub y: i32,
+    pub dx: i32,
+    pub dy: i32,
+    pub right: MapNodeChild,
+    pub left: MapNodeChild,
+}
+
 /// A placed map object relevant to initial scene construction.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MapThing {
@@ -218,6 +236,18 @@ impl DecodedMap {
         })
     }
 
+    /// Iterates classic BSP nodes in index order; the root is last.
+    pub fn nodes(&self) -> impl ExactSizeIterator<Item = MapNode> + '_ {
+        self.inner.nodes().iter().map(|node| MapNode {
+            x: node.x,
+            y: node.y,
+            dx: node.dx,
+            dy: node.dy,
+            right: map_node_child(node.right),
+            left: map_node_child(node.left),
+        })
+    }
+
     /// Iterates placed things in index order.
     pub fn things(&self) -> impl ExactSizeIterator<Item = MapThing> + '_ {
         self.inner.things().iter().map(|thing| MapThing {
@@ -227,6 +257,15 @@ impl DecodedMap {
             angle: thing.angle,
             type_id: thing.type_id,
         })
+    }
+}
+
+fn map_node_child(child: crustywad::map::NodeChild) -> MapNodeChild {
+    match child {
+        crustywad::map::NodeChild::Node(index) => MapNodeChild::Node(index.0),
+        crustywad::map::NodeChild::Subsector(index) => {
+            MapNodeChild::Subsector(index.0)
+        }
     }
 }
 

@@ -283,7 +283,9 @@ impl ResourceStore {
                 (*candidate == name
                     && matches!(
                         namespace,
-                        Namespace::Patches | Namespace::Global
+                        Namespace::Patches
+                            | Namespace::Sprites
+                            | Namespace::Global
                     ))
                 .then_some(*id)
             })
