@@ -8,7 +8,7 @@ Prerequisites:
 * Rust 1.100+
 * SDL3
 
-Graphics are compatible with Vulkan, OpenGL, Metal and DirectX 12.
+Graphics are tested with Vulkan. Supposedly compatible with OpenGL, Metal and DirectX 12, as well.
 
 From the repository root:
 
@@ -34,6 +34,12 @@ For the full set of supported flags, see Help. (TODO: work in progress)
 ## Credits
 
 **RedlinkRider** — project author and maintainer.
+
+**Amir Masri and the [crustywad](https://github.com/masriamir/crustywad) project** — safe, typed Doom WAD and map-format decoding used in the project.
+
+**Technical references:**
+
+**Daniel Olano / [NeuroDoom](https://codeberg.org/olanod/NeuroDoom)** and **Luke Jones / [room4doom](https://gitlab.com/flukejones/room4doom)** — useful references for (among others) player-movement design and edge cases. This project contains no code copied from these projects.
 
 Redlink is an independent project and is not affiliated with or endorsed by id Software.
 

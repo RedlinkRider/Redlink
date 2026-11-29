@@ -25,23 +25,34 @@ project owner chooses, the changelog.
 - [ ] Implement view-dependent visibility/culling.
 - [ ] Measure scene construction and rendering on representative small and
   large maps before changing batching or upload strategy.
-- [ ] Support two-sided masked middle textures.
+- [ ] Support two-sided masked middle textures (grates, railings and fences).
 - [ ] Implement classic sector light levels.
 - [ ] Implement the sky pass and `F_SKY1` ceiling behavior.
 - [ ] Implement classic wall-texture and flat animation.
+- [ ] Establish renderer performance budgets and aggressively optimize scene
+  construction, culling, batching and uploads against representative maps;
+  avoid legacy source-port bottlenecks rather than preserving them for
+  compatibility.
 - [ ] Report selected graphics backend, adapter and driver information in a
   reproducible diagnostic.
 
 ## Next: playable vertical slice
 
-- [ ] Define fixed-rate simulation ticks and render interpolation boundaries.
-- [ ] Convert validated map data into mutable engine-owned runtime map state.
-- [ ] Implement map collision queries.
-- [ ] Implement player spawning and Doom-like movement constraints.
-- [ ] Keep noclip as an explicit developer mode.
+- [ ] Add a generated or freely licensed end-to-end traversal map covering
+  equal-height portals, 24/25-unit steps, low openings, ledges, diagonal walls,
+  corners and narrow corridors.
+- [ ] Validate traversal manually and with recorded diagnostics across a broader
+  contributor-supplied Doom/Doom II and freely licensed map corpus.
+- [ ] Select the appropriate player-start thing for the current game and player
+  context rather than assuming player one.
+- [ ] Add camera interpolation and view bob without changing the collision body.
 - [ ] Load map things into an engine-owned representation.
+- [ ] Extend position queries with actor collision, drop-off information and
+  crossed/contacted lines for pickups and triggers.
 - [ ] Define runtime object identity and thinker/update scheduling when the
   first dynamic actors require them.
+- [ ] Implement moving floor and ceiling updates, including grounded-player
+  following, clearance and crushing behavior.
 - [ ] Render sprites and the player weapon.
 - [ ] Implement one coherent combat slice:
   - [ ] one weapon;
@@ -50,18 +61,19 @@ project owner chooses, the changelog.
   - [ ] one pickup; and
   - [ ] positional sound effects.
 - [ ] Implement use interaction and the first required line/sector action.
+- [ ] Implement classic teleportation, including destination selection,
+  placement validation and player-facing behavior.
 - [ ] Implement map exit, death and restart transitions.
-- [ ] Cover the complete slice with a generated or freely licensed fixture map
-  and headless simulation tests.
 
 ## Later: classic Doom completeness
 
 Expand these into smaller tasks only as their prerequisites become active.
 
 - [ ] Classic actor states, monsters, weapons, pickups and projectiles.
-- [ ] Linedef and sector specials, movers, triggers, teleports and secrets.
+- [ ] Linedef and sector specials, movers, triggers and secrets.
 - [ ] Sound propagation, positional audio, music and volume controls.
-- [ ] Menus, pause, intermission, finale and campaign progression.
+- [ ] Menus and pause UI.
+- [ ] Intermission screen, finale and campaign progression.
 - [ ] Configuration persistence and input binding.
 - [ ] Versioned, validated save and load support.
 - [ ] Activate reserved CLI options as their owning systems are implemented.
@@ -84,6 +96,8 @@ These are directions, not scheduled work. Move an item upward only when a
 concrete need and its prerequisites justify design work.
 
 - [ ] PK3 and directory resources.
+- [ ] Detect loaded mod map formats and activate the appropriate compatibility
+  path (vanilla, limit-removing, Boom, Hexen or UDMF).
 - [ ] DeHackEd support.
 - [ ] UDMF and extended map formats.
 - [ ] Data-driven actors, weapons, states and game definitions.
@@ -103,8 +117,8 @@ concrete need and its prerequisites justify design work.
   renderer batches?
 - [ ] Should the initial visibility system consume WAD BSP data directly or
   build an engine-owned spatial index?
-- [ ] What minimum deterministic behavior is required before actor simulation
-  grows?
+- [ ] What reproducibility guarantees are required before actor simulation
+  grows beyond elapsed-time player movement?
 - [ ] Which freely licensed maps should form the first committed visual and
   gameplay corpus?
 
