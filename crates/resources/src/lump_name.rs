@@ -10,6 +10,10 @@ use thiserror::Error;
 pub struct LumpName([u8; 8]);
 
 impl LumpName {
+    pub(crate) const fn empty() -> Self {
+        Self([0; 8])
+    }
+
     /// Parses an ASCII WAD lump name of at most eight bytes.
     pub fn parse(name: &str) -> Result<Self, LumpNameError> {
         if !name.is_ascii() {

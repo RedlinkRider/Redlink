@@ -40,7 +40,19 @@ The store currently:
 * retains original directory spelling and exposes every entry, including markers, in original directory order; and
 * returns parser-validated bytes and source-labelled errors.
 
-This is not yet a complete virtual filesystem. PK3s, directories, decoded-resource caches, game-definition loading, map assembly, and runtime conversion are intentionally deferred. Although `crustywad` can expose more typed decoding and optional archive support, Redlink has not enabled or integrated those features yet.
+The resource crate also strictly decodes resolved classic graphics entries into
+Redlink-owned, renderer-neutral records. `PLAYPAL` becomes an ordered palette
+set, pictures and sprites become indexed images with signed draw offsets and
+coverage bytes, and flats become opaque 64×64 indexed images. Indexed images can
+be expanded to RGBA8 without depending on wgpu. This conversion deliberately
+accepts a resolved `ResourceId`, so normal cross-mount override policy is applied
+before `crustywad` decodes the selected bytes.
+
+This is not yet a complete virtual filesystem. PK3s, directories,
+decoded-resource caches, game-definition loading, map assembly, composite Doom
+textures and GPU conversion are intentionally deferred. Although `crustywad`
+can expose more typed decoding and optional archive support, Redlink has not
+enabled or integrated those features yet.
 
 ## Responsibilities
 
@@ -98,7 +110,9 @@ The implemented WAD loading flow is:
 4. Add non-marker entries to the resolution index in mount and directory order.
 5. Return raw bytes for a resolved or directly enumerated entry.
 
-Typed content decoding and conversion to runtime objects are the next separate stages; they are not performed by the initial resource store.
+Classic palette, picture and flat decoding is implemented as an explicit step
+after lookup. Texture composition and conversion to engine or GPU runtime
+objects remain separate later stages.
 
 Loading should produce structured diagnostics suitable for a CLI, log or future launcher UI. An error must contain enough context to identify the source and resource without requiring the parser to know about presentation.
 

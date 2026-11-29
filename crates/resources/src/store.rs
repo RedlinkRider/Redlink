@@ -113,6 +113,22 @@ pub enum ResourceError {
     /// A resource ID does not identify an entry in this store.
     #[error("invalid resource ID {mount}:{entry}", mount = .0.mount.0, entry = .0.entry)]
     InvalidResourceId(ResourceId),
+    /// A graphics entry could not be decoded.
+    #[error(
+        "could not decode {format} resource {name} at entry {entry} in WAD `{source_label}`: {detail}"
+    )]
+    GraphicsDecode {
+        /// Mounted source containing the entry.
+        source_label: String,
+        /// Directory entry containing the malformed content.
+        entry: usize,
+        /// Normalized lump name.
+        name: LumpName,
+        /// Classic graphics format expected by the caller.
+        format: &'static str,
+        /// Parser diagnostic without exposing its concrete error type.
+        detail: String,
+    },
     /// More mounts were requested than the store can identify.
     #[error("too many mounted resource sources")]
     TooManyMounts,
@@ -290,6 +306,24 @@ impl ResourceStore {
             .get(mount.0 as usize)
             .filter(|item| item.id == mount)
             .map(|item| item.source_label.as_str())
+    }
+
+    pub(crate) fn graphics_error(
+        &self,
+        id: ResourceId,
+        format: &'static str,
+        error: impl std::fmt::Display,
+    ) -> ResourceError {
+        let source_label =
+            self.mount_source(id.mount).unwrap_or("<invalid mount>").to_owned();
+        let name = self.info(id).map_or_else(LumpName::empty, |info| info.name);
+        ResourceError::GraphicsDecode {
+            source_label,
+            entry: id.entry,
+            name,
+            format,
+            detail: error.to_string(),
+        }
     }
 }
 

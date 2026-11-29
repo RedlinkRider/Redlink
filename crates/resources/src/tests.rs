@@ -73,3 +73,102 @@ fn names_are_ascii_and_eight_bytes_or_less() {
     ));
     assert_eq!(LumpName::parse("é"), Err(LumpNameError::NonAscii));
 }
+
+#[test]
+fn latest_playpal_decodes_into_redlink_palettes() {
+    let mut base_palette = vec![0; 768];
+    base_palette[0..3].copy_from_slice(&[1, 2, 3]);
+    let mut replacement_palette = vec![0; 768];
+    replacement_palette[0..3].copy_from_slice(&[10, 20, 30]);
+    replacement_palette[765..768].copy_from_slice(&[250, 251, 252]);
+
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes("base.wad", wad(&[("PLAYPAL", &base_palette)]))
+        .unwrap();
+    store
+        .mount_wad_bytes(
+            "colors.wad",
+            wad(&[("PLAYPAL", &replacement_palette)]),
+        )
+        .unwrap();
+
+    let id = store
+        .find(Namespace::Global, LumpName::parse("PLAYPAL").unwrap())
+        .unwrap();
+    let palettes = store.decode_palette_set(id).unwrap();
+    let palette = &palettes.palettes()[0];
+    assert_eq!(palette.color(0), [10, 20, 30]);
+    assert_eq!(palette.color(255), [250, 251, 252]);
+}
+
+#[test]
+fn picture_decoding_preserves_offsets_and_transparency() {
+    let picture = [
+        1, 0, // width
+        3, 0, // height
+        0xFE, 0xFF, // left offset: -2
+        4, 0, // top offset
+        12, 0, 0, 0, // column offset
+        1, 1, 0, 7, 0, 0xFF, // one pixel on row 1, then terminator
+    ];
+    let mut playpal = vec![0; 768];
+    playpal[21..24].copy_from_slice(&[10, 20, 30]);
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "picture.wad",
+            wad(&[("PLAYPAL", &playpal), ("TITLEPIC", &picture)]),
+        )
+        .unwrap();
+    let id = store
+        .find(Namespace::Global, LumpName::parse("TITLEPIC").unwrap())
+        .unwrap();
+
+    let image = store.decode_picture(id).unwrap();
+    assert_eq!((image.width, image.height), (1, 3));
+    assert_eq!((image.left_offset, image.top_offset), (-2, 4));
+    assert_eq!(image.pixels, [0, 7, 0]);
+    assert_eq!(image.coverage, [0, 255, 0]);
+
+    let palette_id = store
+        .find(Namespace::Global, LumpName::parse("PLAYPAL").unwrap())
+        .unwrap();
+    let palettes = store.decode_palette_set(palette_id).unwrap();
+    let rgba = image.to_rgba(&palettes.palettes()[0]);
+    assert_eq!(rgba.pixels, [0, 0, 0, 0, 10, 20, 30, 255, 0, 0, 0, 0]);
+}
+
+#[test]
+fn flat_decoding_produces_an_opaque_64_by_64_image() {
+    let flat = vec![42; 4096];
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "flat.wad",
+            wad(&[("F_START", b""), ("FLOOR0_1", &flat), ("F_END", b"")]),
+        )
+        .unwrap();
+    let id = store
+        .find(Namespace::Flats, LumpName::parse("FLOOR0_1").unwrap())
+        .unwrap();
+
+    let image = store.decode_flat(id).unwrap();
+    assert_eq!((image.width, image.height), (64, 64));
+    assert!(image.pixels.iter().all(|pixel| *pixel == 42));
+    assert!(image.coverage.iter().all(|coverage| *coverage == 255));
+}
+
+#[test]
+fn graphics_decode_errors_identify_the_source_and_entry() {
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("broken.wad", wad(&[("TITLEPIC", b"bad")])).unwrap();
+    let id = store
+        .find(Namespace::Global, LumpName::parse("TITLEPIC").unwrap())
+        .unwrap();
+
+    let error = store.decode_picture(id).unwrap_err().to_string();
+    assert!(error.contains("picture resource TITLEPIC"));
+    assert!(error.contains("entry 0"));
+    assert!(error.contains("broken.wad"));
+}

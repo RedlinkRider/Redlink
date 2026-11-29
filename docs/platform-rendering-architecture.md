@@ -84,6 +84,26 @@ application thread. All other Redlink-owned code keeps unsafe denied.
 requests during synchronous application startup. It is not an application
 async runtime.
 
+## Graphics backend selection
+
+Redlink renders through wgpu rather than an API-specific renderer. Automatic
+selection is the default: wgpu chooses a compatible adapter and native backend
+from those compiled for the target. Vulkan and GLES are available on Linux,
+Direct3D 12 on Windows, and Metal on Apple platforms. Rendering code and WGSL
+shaders must remain backend-neutral; narrowly documented driver workarounds are
+the only intended exception.
+
+wgpu's `WGPU_BACKEND` environment variable can constrain development runs, for
+example to `vulkan` or `gl`. Redlink's existing `--renderer` option remains a
+placeholder until it is replaced or refined into a validated
+`--graphics-backend auto|vulkan|gl|dx12|metal` interface. A future diagnostics
+command should report the selected backend, adapter, device type and driver so
+backend problems can be reproduced without adding temporary logging.
+
+The window surface always follows the platform-provided pixel dimensions.
+Backend selection does not impose a fixed rendering resolution; any later
+internal-resolution or scaling policy is a separate renderer decision.
+
 ## Current scope
 
 The application creates a resizable, high-pixel-density SDL3 window and owns its

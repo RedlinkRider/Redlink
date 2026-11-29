@@ -3,9 +3,11 @@
 //! This crate owns Redlink's resource-resolution policy. It deliberately does
 //! not turn WAD records into gameplay, rendering, or audio runtime objects.
 
+mod graphics;
 mod lump_name;
 mod store;
 
+pub use graphics::{IndexedImage, Palette, PaletteSet, RgbaImage};
 pub use lump_name::{LumpName, LumpNameError};
 pub use store::{
     MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore,
