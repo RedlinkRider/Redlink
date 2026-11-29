@@ -85,44 +85,33 @@ fn resource_report_contains_mounted_iwad_entries() {
 }
 
 #[test]
-fn startup_image_uses_the_resolved_palette_and_title_picture() {
-    let mut playpal = vec![0; 768];
-    playpal[15..18].copy_from_slice(&[12, 34, 56]);
-    let picture = [
-        1, 0, // width
-        1, 0, // height
-        0, 0, // left offset
-        0, 0, // top offset
-        12, 0, 0, 0, // column offset
-        0, 1, 0, 5, 0, 0xFF, // one pixel, then terminator
-    ];
-    let bytes = test_wad(&[("PLAYPAL", &playpal), ("TITLEPIC", &picture)]);
-    let mut resources = ResourceStore::new();
-    resources.mount_wad_bytes("test.wad", bytes).unwrap();
-
-    let image = decode_startup_image(&resources).unwrap();
-    assert_eq!((image.width, image.height), (1, 1));
-    assert_eq!(image.pixels, [12, 34, 56, 255]);
+fn warp_names_support_classic_and_commercial_spellings() {
+    let resources = ResourceStore::new();
+    assert_eq!(
+        select_map_name(&resources, &["2".into(), "3".into()])
+            .unwrap()
+            .as_str(),
+        "E2M3"
+    );
+    assert_eq!(
+        select_map_name(&resources, &["7".into()]).unwrap().as_str(),
+        "MAP07"
+    );
+    assert_eq!(
+        select_map_name(&resources, &["map12".into()]).unwrap().as_str(),
+        "MAP12"
+    );
 }
 
-fn test_wad(lumps: &[(&str, &[u8])]) -> Vec<u8> {
-    let mut bytes = b"IWAD".to_vec();
-    bytes.extend_from_slice(&(lumps.len() as i32).to_le_bytes());
-    let directory_offset =
-        12 + lumps.iter().map(|(_, data)| data.len()).sum::<usize>();
-    bytes.extend_from_slice(&(directory_offset as i32).to_le_bytes());
-
-    let mut offset = 12_i32;
-    for (_, data) in lumps {
-        bytes.extend_from_slice(data);
-    }
-    for (name, data) in lumps {
-        bytes.extend_from_slice(&offset.to_le_bytes());
-        bytes.extend_from_slice(&(data.len() as i32).to_le_bytes());
-        let mut encoded_name = [0; 8];
-        encoded_name[..name.len()].copy_from_slice(name.as_bytes());
-        bytes.extend_from_slice(&encoded_name);
-        offset += data.len() as i32;
-    }
-    bytes
+#[test]
+fn input_state_translates_held_keys_and_consumes_mouse_delta() {
+    let mut input = InputState::default();
+    input.set_key(Scancode::W, true);
+    input.set_key(Scancode::A, true);
+    input.look_x = 4.0;
+    let camera = input.take_camera_input();
+    assert_eq!(camera.forward, 1.0);
+    assert_eq!(camera.strafe, -1.0);
+    assert_eq!(camera.yaw, -0.01);
+    assert_eq!(input.look_x, 0.0);
 }

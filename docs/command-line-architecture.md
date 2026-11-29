@@ -55,8 +55,11 @@ The initial parser reserves these launch concepts:
 * gameplay modifiers with `--no-monsters`, `--respawn` and `--fast`; and
 * renderer selection with `--renderer`.
 
-Except for generated help, version reporting and argument validation, these are
-currently placeholders. Supplying one must produce an explicit diagnostic
+`--iwad`, ordered `--file` mounts, and `--warp` are active. `--warp` accepts an
+`E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode and
+map numbers. With no explicit selection, Redlink prefers `E1M1` when present
+and otherwise selects `MAP01`. The remaining options are currently
+placeholders. Supplying one must produce an explicit diagnostic
 rather than silently pretending that its behavior exists. Each option should be
 activated only with the subsystem implementation and tests that establish its
 semantics.

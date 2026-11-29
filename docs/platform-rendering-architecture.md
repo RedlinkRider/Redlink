@@ -113,21 +113,21 @@ device and queue, then clears and presents each frame. Pixel-size changes,
 minimization, temporary surface unavailability, outdated configurations and
 lost-surface recreation have explicit handling.
 
-When an IWAD is supplied, the application resolves its overridden `PLAYPAL` and
-`TITLEPIC` resources, converts the title image to RGBA8, and gives it to the
-renderer for an sRGB texture upload. A backend-neutral WGSL pipeline presents
-the image with nearest filtering and aspect-preserving letterboxing. The source
-image does not impose a fixed render or window resolution.
+When an IWAD is supplied, the application selects and strictly decodes a map,
+then converts it into the engine's provisional wall scene. The renderer uploads
+that backend-neutral scene into vertex and index buffers, uses a WebGPU-style
+perspective camera and depth buffer, and draws the untextured wall spans.
 
-Input translation beyond Escape-to-quit, 3D render pipelines, depth buffers,
-SDL-to-engine movement translation, composite Doom textures and 3D WAD-derived
-drawing are not implemented. The
-engine can now convert a strictly decoded map into an untextured CPU wall mesh:
-one-sided lines close their sector, while two-sided lines emit only lower and
-upper height differences around the opening. It also derives a provisional
-camera from the player-one start. A renderer-independent noclip controller can
-apply frame-time-scaled movement and mouse-style yaw/pitch deltas to that
-camera. Floors, ceilings, containing-sector floor lookup, SDL relative-mouse
-capture, GPU upload and the 3D pipeline remain incremental work with
-non-interactive tests for policy and targeted integration checks for platform
-behavior.
+The application translates physical WASD, Space and left-Control state plus
+relative mouse movement into semantic noclip camera input. Escape releases the
+mouse before a subsequent Escape exits; clicking the window captures it again,
+and focus loss clears held input. Frame timing uses a bounded real-time delta.
+SDL event types remain outside the engine and renderer.
+
+The scene builder currently supports classic Doom-format maps only. One-sided
+lines close their sector, while two-sided lines emit only lower and upper height
+differences around the opening. It derives a provisional camera from the
+player-one start. Floors, ceilings, textures, lighting, containing-sector floor
+lookup, collision, actor simulation and Doom player physics remain incremental
+work. The earlier title-image upload path remains renderer capability but is
+not the current IWAD startup presentation.

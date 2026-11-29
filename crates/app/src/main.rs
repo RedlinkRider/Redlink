@@ -4,17 +4,20 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Instant;
 
 use clap::{ArgAction, Parser};
+use redlink_engine::{
+    CameraInput, MapScene, NoclipController, SceneError, build_map_scene,
+};
 use redlink_render::{
     FrameStatus, NativeSurfaceTarget, RenderError, Renderer, SurfaceSize,
 };
 use redlink_resources::{
-    LumpName, LumpNameError, MountId, Namespace, ResourceError, ResourceId,
-    ResourceStore, RgbaImage,
+    LumpName, LumpNameError, MountId, ResourceError, ResourceStore,
 };
 use sdl3::event::{Event, WindowEvent};
-use sdl3::keyboard::Keycode;
+use sdl3::keyboard::{Keycode, Scancode};
 use thiserror::Error;
 use tracing::{error, warn};
 use tracing_subscriber::fmt::Subscriber;
@@ -172,7 +175,6 @@ impl From<Cli> for LaunchRequest {
 
 impl LaunchRequest {
     fn report_placeholders(&self) {
-        report_option(!self.warp.is_empty(), "--warp");
         report_option(self.skill.is_some(), "--skill");
         report_option(self.config.is_some(), "--config");
         report_option(self.save_dir.is_some(), "--save-dir");
@@ -201,10 +203,10 @@ enum AppError {
     MountedIwadUnavailable,
     #[error("resource metadata is unavailable for directory entry {0}")]
     ResourceMetadataUnavailable(usize),
-    #[error("required IWAD resource {0} is missing")]
-    MissingStartupResource(&'static str),
-    #[error("PLAYPAL contains no palettes")]
-    EmptyPaletteSet,
+    #[error("the selected map {0} is not present in the mounted WADs")]
+    MissingMap(String),
+    #[error("--warp accepts one map value or an episode and map pair")]
+    InvalidWarpArity,
     #[error("Redlink's built-in lump name is invalid: {0}")]
     InvalidBuiltInLumpName(#[from] LumpNameError),
     #[error("could not write IWAD report: {0}")]
@@ -213,6 +215,8 @@ enum AppError {
     Platform { operation: &'static str, message: String },
     #[error(transparent)]
     Render(#[from] RenderError),
+    #[error(transparent)]
+    Scene(#[from] SceneError),
 }
 
 fn run(request: LaunchRequest) -> Result<(), AppError> {
@@ -220,17 +224,17 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
         return inspect_iwad(&request);
     }
 
-    let startup_image = load_startup_image(&request)?;
+    let startup_scene = load_startup_scene(&request)?;
     if request.iwad.is_none() {
         report_count(request.files.len(), "--file");
     }
     request.report_placeholders();
-    run_window(startup_image.as_ref())
+    run_window(startup_scene.as_ref())
 }
 
-fn load_startup_image(
+fn load_startup_scene(
     request: &LaunchRequest,
-) -> Result<Option<RgbaImage>, AppError> {
+) -> Result<Option<MapScene>, AppError> {
     let Some(iwad) = request.iwad.as_deref() else {
         return Ok(None);
     };
@@ -240,31 +244,102 @@ fn load_startup_image(
     for file in &request.files {
         resources.mount_wad_path(file)?;
     }
-    decode_startup_image(&resources).map(Some)
+    let map_name = select_map_name(&resources, &request.warp)?;
+    let marker = resources
+        .find_map(map_name)
+        .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
+    let map = resources.decode_map(marker)?;
+    build_map_scene(&map).map(Some).map_err(AppError::from)
 }
 
-fn decode_startup_image(
+fn select_map_name(
     resources: &ResourceStore,
-) -> Result<RgbaImage, AppError> {
-    let palette_id = required_global_resource(resources, "PLAYPAL")?;
-    let picture_id = required_global_resource(resources, "TITLEPIC")?;
-    let palettes = resources.decode_palette_set(palette_id)?;
-    let palette =
-        palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?;
-    Ok(resources.decode_picture(picture_id)?.to_rgba(palette))
+    warp: &[String],
+) -> Result<LumpName, AppError> {
+    let requested = match warp {
+        [] => {
+            let episode = LumpName::parse("E1M1")?;
+            if resources.find_map(episode).is_some() {
+                return Ok(episode);
+            }
+            "MAP01".to_owned()
+        }
+        [map]
+            if map.to_ascii_uppercase().starts_with('E')
+                || map.to_ascii_uppercase().starts_with("MAP") =>
+        {
+            map.to_ascii_uppercase()
+        }
+        [map] => match map.parse::<u8>() {
+            Ok(number) => format!("MAP{number:02}"),
+            Err(_) => map.to_ascii_uppercase(),
+        },
+        [episode, map] => format!("E{episode}M{map}"),
+        _ => return Err(AppError::InvalidWarpArity),
+    };
+    LumpName::parse(&requested).map_err(AppError::from)
 }
 
-fn required_global_resource(
-    resources: &ResourceStore,
-    name: &'static str,
-) -> Result<ResourceId, AppError> {
-    let name_value = LumpName::parse(name)?;
-    resources
-        .find(Namespace::Global, name_value)
-        .ok_or(AppError::MissingStartupResource(name))
+#[derive(Debug, Default)]
+struct InputState {
+    forward: bool,
+    backward: bool,
+    left: bool,
+    right: bool,
+    up: bool,
+    down: bool,
+    look_x: f32,
+    look_y: f32,
+    mouse_captured: bool,
 }
 
-fn run_window(image: Option<&RgbaImage>) -> Result<(), AppError> {
+impl InputState {
+    fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    fn set_key(&mut self, scancode: Scancode, pressed: bool) {
+        match scancode {
+            Scancode::W => self.forward = pressed,
+            Scancode::S => self.backward = pressed,
+            Scancode::A => self.left = pressed,
+            Scancode::D => self.right = pressed,
+            Scancode::Space => self.up = pressed,
+            Scancode::LCtrl => self.down = pressed,
+            _ => {}
+        }
+    }
+
+    fn take_camera_input(&mut self) -> CameraInput {
+        let input = CameraInput {
+            forward: axis(self.forward, self.backward),
+            strafe: axis(self.right, self.left),
+            vertical: axis(self.up, self.down),
+            yaw: -self.look_x * 0.0025,
+            pitch: -self.look_y * 0.0025,
+        };
+        self.look_x = 0.0;
+        self.look_y = 0.0;
+        input
+    }
+}
+
+fn axis(positive: bool, negative: bool) -> f32 {
+    f32::from(u8::from(positive)) - f32::from(u8::from(negative))
+}
+
+fn set_mouse_capture(
+    mouse: &sdl3::mouse::MouseUtil,
+    window: &sdl3::video::Window,
+    input: &mut InputState,
+    captured: bool,
+) {
+    mouse.set_relative_mouse_mode(window, captured);
+    mouse.show_cursor(!captured);
+    input.mouse_captured = captured;
+}
+
+fn run_window(scene: Option<&MapScene>) -> Result<(), AppError> {
     let sdl = sdl3::init()
         .map_err(|error| platform_error("initialize SDL", error))?;
     let video = sdl
@@ -285,13 +360,26 @@ fn run_window(image: Option<&RgbaImage>) -> Result<(), AppError> {
     let target =
         NativeSurfaceTarget::from_window(&window).map_err(RenderError::from)?;
     let mut renderer = Renderer::new(target, SurfaceSize::new(width, height))?;
-    if let Some(image) = image {
-        renderer.set_image_rgba(
-            u32::from(image.width),
-            u32::from(image.height),
-            &image.pixels,
+    let mut controller =
+        scene.map(|scene| NoclipController::new(scene.camera, 320.0));
+    if let Some(scene) = scene {
+        let positions: Vec<_> = scene
+            .vertices
+            .iter()
+            .map(|vertex| vertex.position.to_array())
+            .collect();
+        renderer.set_scene(&positions, &scene.indices)?;
+        renderer.set_camera(
+            scene.camera.position.to_array(),
+            scene.camera.forward.to_array(),
         )?;
     }
+    let mouse = sdl.mouse();
+    let mut input = InputState::default();
+    if scene.is_some() {
+        set_mouse_capture(&mouse, &window, &mut input, true);
+    }
+    let mut last_frame = Instant::now();
 
     'running: loop {
         for event in event_pump.poll_iter() {
@@ -301,7 +389,36 @@ fn run_window(image: Option<&RgbaImage>) -> Result<(), AppError> {
                     keycode: Some(Keycode::Escape),
                     repeat: false,
                     ..
+                } if input.mouse_captured => {
+                    set_mouse_capture(&mouse, &window, &mut input, false);
+                }
+                Event::KeyDown {
+                    keycode: Some(Keycode::Escape),
+                    repeat: false,
+                    ..
                 } => break 'running,
+                Event::KeyDown {
+                    window_id,
+                    scancode: Some(scancode),
+                    repeat: false,
+                    ..
+                } if window_id == window.id() => input.set_key(scancode, true),
+                Event::KeyUp {
+                    window_id, scancode: Some(scancode), ..
+                } if window_id == window.id() => input.set_key(scancode, false),
+                Event::MouseMotion { window_id, xrel, yrel, .. }
+                    if window_id == window.id() && input.mouse_captured =>
+                {
+                    input.look_x += xrel;
+                    input.look_y += yrel;
+                }
+                Event::MouseButtonDown { window_id, .. }
+                    if window_id == window.id()
+                        && scene.is_some()
+                        && !input.mouse_captured =>
+                {
+                    set_mouse_capture(&mouse, &window, &mut input, true);
+                }
                 Event::Window {
                     window_id,
                     win_event: WindowEvent::CloseRequested,
@@ -319,8 +436,36 @@ fn run_window(image: Option<&RgbaImage>) -> Result<(), AppError> {
                     let (width, height) = window.size_in_pixels();
                     renderer.resize(SurfaceSize::new(width, height));
                 }
+                Event::Window {
+                    window_id,
+                    win_event: WindowEvent::FocusLost,
+                    ..
+                } if window_id == window.id() => {
+                    input.clear();
+                    set_mouse_capture(&mouse, &window, &mut input, false);
+                    last_frame = Instant::now();
+                }
+                Event::Window {
+                    window_id,
+                    win_event: WindowEvent::FocusGained,
+                    ..
+                } if window_id == window.id() => {
+                    last_frame = Instant::now();
+                }
                 _ => {}
             }
+        }
+
+        let now = Instant::now();
+        let elapsed = now.duration_since(last_frame).as_secs_f32().min(0.1);
+        last_frame = now;
+        if let Some(controller) = &mut controller {
+            controller.update(input.take_camera_input(), elapsed);
+            let camera = controller.camera();
+            renderer.set_camera(
+                camera.position.to_array(),
+                camera.forward.to_array(),
+            )?;
         }
 
         if renderer.draw()? == FrameStatus::Lost {

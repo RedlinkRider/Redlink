@@ -8,9 +8,14 @@ use crate::image::{
     UploadedImage, aspect_fit_viewport, create_bind_group_layout,
     create_pipeline, validate_image_data,
 };
+use crate::scene::{
+    DepthTarget, UploadedScene, create_camera_layout, create_depth_target,
+    create_scene_pipeline,
+};
 use crate::surface_target::create_surface;
 
 mod image;
+mod scene;
 mod surface_target;
 
 pub use crate::surface_target::NativeSurfaceTarget;
@@ -111,6 +116,18 @@ pub enum RenderError {
         /// Maximum supported width or height.
         maximum: u32,
     },
+    /// A scene has no drawable triangles.
+    #[error("scene must contain vertices and triangle indices")]
+    EmptyScene,
+    /// A scene index does not reference an uploaded vertex.
+    #[error("scene index {index} references only {vertices} vertices")]
+    InvalidSceneIndex { index: u32, vertices: usize },
+    /// Camera vectors contain non-finite values or no usable direction.
+    #[error("camera position and direction must be finite and non-zero")]
+    InvalidCamera,
+    /// The scene contains more indices than the GPU draw API can address.
+    #[error("scene has too many indices")]
+    TooManySceneIndices,
 }
 
 /// Owns GPU state for one native presentation surface.
@@ -124,6 +141,10 @@ pub struct Renderer<'window> {
     image_bind_group_layout: wgpu::BindGroupLayout,
     image_pipeline: wgpu::RenderPipeline,
     image: Option<UploadedImage>,
+    camera_layout: wgpu::BindGroupLayout,
+    scene_pipeline: wgpu::RenderPipeline,
+    scene: Option<UploadedScene>,
+    depth_target: DepthTarget,
     configured: bool,
 }
 
@@ -174,6 +195,17 @@ impl<'window> Renderer<'window> {
             &image_bind_group_layout,
             configuration.format,
         );
+        let camera_layout = create_camera_layout(&device);
+        let scene_pipeline = create_scene_pipeline(
+            &device,
+            &camera_layout,
+            configuration.format,
+        );
+        let depth_target = create_depth_target(
+            &device,
+            configuration.width,
+            configuration.height,
+        );
         let configured = size.is_renderable();
         if configured {
             surface.configure(&device, &configuration);
@@ -189,6 +221,10 @@ impl<'window> Renderer<'window> {
             image_bind_group_layout,
             image_pipeline,
             image: None,
+            camera_layout,
+            scene_pipeline,
+            scene: None,
+            depth_target,
             configured,
         })
     }
@@ -215,9 +251,54 @@ impl<'window> Renderer<'window> {
                 &self.image_bind_group_layout,
                 configuration.format,
             );
+            self.scene_pipeline = create_scene_pipeline(
+                &self.device,
+                &self.camera_layout,
+                configuration.format,
+            );
         }
         self.surface = surface;
         self.configuration = configuration;
+        self.depth_target = create_depth_target(
+            &self.device,
+            self.configuration.width,
+            self.configuration.height,
+        );
+        Ok(())
+    }
+
+    /// Uploads an indexed, untextured wall scene.
+    pub fn set_scene(
+        &mut self,
+        positions: &[[f32; 3]],
+        indices: &[u32],
+    ) -> Result<(), RenderError> {
+        let scene = UploadedScene::new(
+            &self.device,
+            &self.camera_layout,
+            positions,
+            indices,
+        )?;
+        self.scene = Some(scene);
+        self.image = None;
+        Ok(())
+    }
+
+    /// Updates the active scene's camera.
+    pub fn set_camera(
+        &mut self,
+        position: [f32; 3],
+        forward: [f32; 3],
+    ) -> Result<(), RenderError> {
+        if let Some(scene) = &self.scene {
+            scene.update_camera(
+                &self.queue,
+                position,
+                forward,
+                self.configuration.width,
+                self.configuration.height,
+            )?;
+        }
         Ok(())
     }
 
@@ -302,6 +383,11 @@ impl<'window> Renderer<'window> {
         self.configuration.width = size.width;
         self.configuration.height = size.height;
         self.surface.configure(&self.device, &self.configuration);
+        self.depth_target = create_depth_target(
+            &self.device,
+            self.configuration.width,
+            self.configuration.height,
+        );
     }
 
     /// Clears and presents one frame when the surface is drawable.
@@ -351,16 +437,35 @@ impl<'window> Renderer<'window> {
                     store: wgpu::StoreOp::Store,
                 },
             })];
+            let depth_attachment = self.scene.as_ref().map(|_| {
+                wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.depth_target.view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }
+            });
             let mut pass =
                 encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Redlink clear pass"),
                     color_attachments: &color_attachments,
-                    depth_stencil_attachment: None,
+                    depth_stencil_attachment: depth_attachment,
                     timestamp_writes: None,
                     occlusion_query_set: None,
                     multiview_mask: None,
                 });
-            if let Some(image) = &self.image {
+            if let Some(scene) = &self.scene {
+                pass.set_pipeline(&self.scene_pipeline);
+                pass.set_bind_group(0, &scene.camera_bind_group, &[]);
+                pass.set_vertex_buffer(0, scene.vertex_buffer.slice(..));
+                pass.set_index_buffer(
+                    scene.index_buffer.slice(..),
+                    wgpu::IndexFormat::Uint32,
+                );
+                pass.draw_indexed(0..scene.index_count, 0, 0..1);
+            } else if let Some(image) = &self.image {
                 let viewport = aspect_fit_viewport(
                     SurfaceSize::new(
                         self.configuration.width,

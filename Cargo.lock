@@ -762,6 +762,7 @@ name = "redlink"
 version = "0.0.1"
 dependencies = [
  "clap",
+ "redlink-engine",
  "redlink-render",
  "redlink-resources",
  "sdl3",
@@ -783,6 +784,8 @@ dependencies = [
 name = "redlink-render"
 version = "0.0.1"
 dependencies = [
+ "bytemuck",
+ "glam",
  "pollster",
  "raw-window-handle",
  "thiserror",

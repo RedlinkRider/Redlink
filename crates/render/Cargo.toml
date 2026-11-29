@@ -9,6 +9,8 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+bytemuck.workspace = true
+glam.workspace = true
 pollster.workspace = true
 raw-window-handle.workspace = true
 thiserror.workspace = true
