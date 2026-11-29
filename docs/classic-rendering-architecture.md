@@ -83,9 +83,11 @@ reference):
 * 1024 texture columns span a full turn, counted counterclockwise from map
   east, so a 256-wide sky repeats four times and appears mirrored, as in the
   original.
-* Row 100 lies on the horizon and row 0 at the top edge of a level view, which
-  matches the classic full-height view. The sky is always drawn at full
-  brightness.
+* Row 100 lies on the horizon and row 0 on the top edge of a level view, which
+  matches the classic full-height view. A row is a screen row of a level
+  view, straight across the screen, so it is measured against depth along the
+  view direction on the ground rather than against distance. The sky is
+  always drawn at full brightness.
 
 Because sky surfaces write depth, they hide what lies beyond them exactly where
 the classic renderer does: geometry above a sky ceiling is cut off at that

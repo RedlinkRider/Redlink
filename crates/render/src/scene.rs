@@ -76,27 +76,36 @@ struct CameraUniform {
     view_projection: [[f32; 4]; 4],
     /// World-space eye position, then the sky rows per unit of view slope.
     position: [f32; 4],
+    /// Unit view direction projected on the ground, in the first and third
+    /// components; the others are unused.
+    forward: [f32; 4],
 }
 
 /// Sky texel `[column, row]` classic Doom shows along a world-space
 /// direction (map X, height, negative map Y). This is the reference for
 /// `sky_texel` in the shader.
 ///
+/// `forward` is the unit view direction projected on the ground, as map X
+/// and negative map Y.
+///
 /// The classic sky is a backdrop, not geometry: its column depends only on
 /// the view angle and its row only on the screen row. 1024 columns span a
 /// full turn, counted counterclockwise from map east, so a 256-wide
 /// texture repeats four times and appears mirrored, as in the original.
-/// Row 100 lies on the horizon and row 0 at the top edge of a level view,
-/// as in the classic full-height view, so rows advance by
-/// [`sky_rows_per_slope`] per unit of slope. The original could not look
-/// above that edge; there the texture continues mirrored. Rows below the
-/// texture's bottom wrap through the sampler like the original column.
+/// Row 100 lies on the horizon and row 0 on the top edge of a level view,
+/// as in the classic full-height view. A screen row of a level view is a
+/// constant slope against depth along `forward`, not against distance, so
+/// rows advance by [`sky_rows_per_slope`] per unit of that slope and are
+/// straight across the screen. The original could not look above the top
+/// edge; there the texture continues mirrored. Rows below the texture's
+/// bottom wrap through the sampler like the original column.
 #[must_use]
-pub fn classic_sky_texel(direction: [f32; 3]) -> [f32; 2] {
+pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
     let [x, y, z] = direction;
     let column = (-z).atan2(x) * (1024.0 / std::f32::consts::TAU);
-    let row = 100.0 - sky_rows_per_slope() * y / x.hypot(z);
-    [column, row.abs()]
+    let length = (x * x + y * y + z * z).sqrt();
+    let depth = (x * forward[0] + z * forward[1]).max(0.001 * length);
+    [column, (100.0 - sky_rows_per_slope() * y / depth).abs()]
 }
 
 /// Vertical field of view of the scene camera.
@@ -204,6 +213,7 @@ impl UploadedScene {
                 contents: bytemuck::bytes_of(&CameraUniform {
                     view_projection: Mat4::IDENTITY.to_cols_array_2d(),
                     position: [0.0; 4],
+                    forward: [1.0, 0.0, 0.0, 0.0],
                 }),
                 usage: wgpu::BufferUsages::UNIFORM
                     | wgpu::BufferUsages::COPY_DST,
@@ -341,6 +351,11 @@ impl UploadedScene {
         let uniform = CameraUniform {
             view_projection: (projection * view).to_cols_array_2d(),
             position: position.extend(sky_rows_per_slope()).to_array(),
+            forward: Vec3::new(forward.x, 0.0, forward.z)
+                .try_normalize()
+                .unwrap_or(Vec3::X)
+                .extend(0.0)
+                .to_array(),
         };
         queue.write_buffer(
             &self.camera_buffer,

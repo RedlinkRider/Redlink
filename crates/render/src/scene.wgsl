@@ -2,6 +2,9 @@ struct Camera {
     view_projection: mat4x4<f32>,
     // World-space eye position; w is the sky rows per unit of view slope.
     position: vec4<f32>,
+    // Unit view direction projected on the ground in x and z; y and w are
+    // unused.
+    forward: vec4<f32>,
 };
 
 @group(0) @binding(0)
@@ -123,8 +126,13 @@ fn colormap_row(light_level: i32, surface: i32, depth: f32) -> i32 {
 // `classic_sky_texel` in scene.rs, which documents the derivation.
 fn sky_texel(direction: vec3<f32>) -> vec2<f32> {
     let column = atan2(-direction.z, direction.x) * (1024.0 / 6.2831853);
-    let slope = direction.y / length(direction.xz);
-    return vec2(column, abs(100.0 - camera.position.w * slope));
+    // Depth along the level view direction, so a row is a screen row of
+    // a level view; kept positive for views pitched far up or down.
+    let depth = max(
+        dot(direction.xz, camera.forward.xz),
+        0.001 * length(direction),
+    );
+    return vec2(column, abs(100.0 - camera.position.w * direction.y / depth));
 }
 
 @fragment
