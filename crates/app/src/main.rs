@@ -5,6 +5,8 @@ use std::process::ExitCode;
 
 use clap::{ArgAction, Parser};
 use redlink_resources::{MountId, ResourceError, ResourceStore};
+// Dependency anchor until the platform boundary initializes SDL3 directly.
+use sdl3 as _;
 use thiserror::Error;
 use tracing::{error, warn};
 use tracing_subscriber::fmt::Subscriber;

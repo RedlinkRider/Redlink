@@ -1,0 +1,82 @@
+# Platform and rendering architecture
+
+This document defines Redlink's platform and graphics boundaries. It applies to
+window creation, operating-system events, user input, GPU access and frame
+presentation.
+
+## Dependency direction
+
+The current dependency direction is:
+
+```text
+redlink application
+        |
+        +----------> SDL3
+        |
+        v
+redlink-render ----> wgpu
+```
+
+The application owns process lifetime and the platform event loop. The render
+crate owns GPU resources and rendering implementation. Neither layer owns
+gameplay policy.
+
+SDL3 is the platform boundary for native windows, display information and input
+events. Redlink uses the `sdl3` Rust bindings with raw-window-handle integration
+enabled. SDL types remain at the application/platform boundary; engine and
+renderer APIs use Redlink-owned types where information must cross that
+boundary.
+
+`redlink-render` uses `wgpu` for GPU device access, command submission and
+presentation. SDL's rendering and GPU APIs are not part of the renderer. An SDL
+window supplies the raw window and display handles required to create a wgpu
+surface, while rendering policy and GPU resource ownership remain in
+`redlink-render`.
+
+## Responsibilities
+
+The application/platform layer owns:
+
+* SDL initialization and shutdown;
+* window creation, resizing, fullscreen state and high-DPI information;
+* event pumping and conversion into Redlink-owned input and window events;
+* relative mouse mode, input capture and controller discovery; and
+* coordinating surface recreation with the renderer.
+
+The render crate owns:
+
+* wgpu instance, adapter, device, queue and surface state;
+* surface format, present mode and capability selection;
+* render pipelines, shaders, GPU buffers, textures and samplers;
+* frame acquisition, command encoding, submission and presentation; and
+* recovery from documented surface errors without changing gameplay state.
+
+The engine owns simulation state and gameplay interpretation of input. Platform
+events do not directly mutate game state, and rendering consumes snapshots or
+explicit render data rather than owning simulation objects.
+
+## Dependency configuration
+
+The `sdl3` wrapper has default features disabled and enables only
+`raw-window-handle`. The underlying bindings locate SDL3 through the supported
+native discovery mechanisms. Development environments therefore need a
+compatible SDL3 development library until Redlink defines a distribution and
+bundling policy.
+
+The wgpu dependency has default features disabled and explicitly enables the
+DX12, Metal, Vulkan, GLES and WebGPU backends together with WGSL, standard
+library support and its recommended locking implementation. Backend availability
+still depends on the compilation target and runtime graphics drivers. Supporting
+a backend in the dependency graph is not a claim that Redlink has implemented
+or tested that target.
+
+Both dependencies contain platform-specific and unsafe implementation code.
+The prohibition on unsafe Redlink-owned code remains unchanged; platform
+unsafety stays encapsulated in maintained dependencies.
+
+## Current scope
+
+The dependencies and ownership boundaries are established, but window creation,
+event translation, surface creation and frame rendering are not implemented.
+Those capabilities must be added incrementally with non-interactive tests for
+policy and targeted integration checks for platform behavior.
