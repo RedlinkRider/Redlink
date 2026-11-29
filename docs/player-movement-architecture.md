@@ -34,9 +34,21 @@ state, not renderer mesh construction or SDL event handling.
   an excessive number of grid cells use a safe full-line fallback. Tests
   compare indexed results with an all-linedef oracle.
 * The implemented player cylinder has radius 16, height 56 and maximum step 24
-  map units. The camera derives its map position and yaw from the body while
-  pitch remains presentation-only. These choices do not promise historical
-  fixed-point arithmetic or demo playback.
+  map units, with the eye 41 units above the feet. The camera derives its map
+  position and yaw from the body while pitch remains presentation-only. These
+  choices do not promise historical fixed-point arithmetic or demo playback.
+* A line touches the body only when it is nearer than the radius less a
+  1/64-unit contact margin. Classic Doom lets a body rest exactly flush
+  against a line, which keeps passages exactly as wide as the body usable;
+  floating-point positions are never exactly flush, so that guarantee needs an
+  explicit margin.
+* Point lookup descends into a BSP node's right child for points strictly on
+  the partition's right-hand side and into its left child otherwise, including
+  points on the partition. Geometry reconstruction clips with the same
+  orientation.
+* The player starts at the last player-one start in thing order. Classic Doom
+  leaves control with the last body it spawns, and maps depend on the earlier
+  duplicates staying inert.
 
 ## Runtime ownership and data flow
 
@@ -66,9 +78,10 @@ camera pitch does not affect collision, while body yaw drives movement.
 `check_position(level, destination)` is a pure query for the current player
 cylinder. It examines the destination radius, obtains containing-sector bounds,
 and considers grid-selected line candidates. It returns whether the body fits,
-the effective floor and ceiling, a stable blocking line and reason, and the
-lines that imposed floor or ceiling constraints. Drop-off and crossed-line
-reporting for actors and specials remain future work.
+the effective floor and ceiling over every touched two-sided line, the nearest
+blocking line and its reason, and the lines that imposed floor or ceiling
+constraints. Equally near blocking lines resolve to the lowest line index.
+Drop-off and crossed-line reporting for actors and specials remain future work.
 
 One-sided lines, explicitly blocking lines, closed portals and openings below
 body height reject movement. For each traversable two-sided contact, the
@@ -78,12 +91,24 @@ making the renderer responsible for collision.
 
 Horizontal movement applies damped grounded thrust and release friction, then
 tries bounded displacement substeps. Airborne commands preserve horizontal
-momentum. A rejected displacement projects velocity and displacement onto the
-actual constraining line so the body slides along it; a blocked projected move
-stops the body. Successful movement may step the feet upward only when the rise
-is at most 24 units and the body still fits. Walking off a ledge is valid:
-gravity moves the body until it lands. Vertical movement clamps at floors and
-ceilings.
+momentum. Successful movement may step the feet upward only when the rise is at
+most 24 units and the body still fits. Walking off a ledge is valid: gravity
+moves the body until it lands. Vertical movement clamps at floors and ceilings,
+and the grounded state is derived from the resolved position after every
+substep.
+
+A rejected displacement slides. The constraint is the blocking line, or
+otherwise the line that raised the floor beyond a step, or the line that
+lowered the ceiling below body height; an unreachable floor is considered
+before a low ceiling because the ceiling test assumes the body stands on the
+destination floor. The slide removes the displacement and velocity components
+that point from the body toward the nearest point of that line's segment.
+Contact with a segment end therefore slides around the corner rather than
+along the segment, and because a segment is convex the slide never moves the
+body closer to the same line. One substep may slide along up to four
+constraints. It stops, and the body loses its horizontal velocity, when no
+responsible line opposes the displacement or when sliding along one
+constraint would re-enter an earlier one, which is a concave corner.
 
 Acceleration, grounded damping, gravity, speed, elapsed-time limits and
 substep bounds are engine gameplay parameters with focused tests. Changing
@@ -114,16 +139,26 @@ must not make `MapScene` gameplay state.
 
 ## Verification
 
-Headless tests currently cover BSP point lookup and validation, mutable sector
-state, collision-grid equivalence and overflow fallback, large-coordinate
-precision, spawn clearance, blocking reasons, portal bounds, raised-floor
-headroom interaction, wall sliding, ledge departure, gravity and landing, long-frame
-anti-tunnelling, grounded acceleration and release friction, elapsed-time
-clamping, non-finite inputs, speed limits, and equivalent command streams at
-30, 60, 144 Hz and irregular frame partitions. Application tests cover
-`--noclip` and checked player-camera conversion. Broader generated-map and
-contributor-supplied IWAD traversal checks remain required before broader Doom
-compatibility claims.
+Headless tests currently cover BSP point lookup orientation and validation,
+mutable sector state, collision-grid equivalence and overflow fallback,
+large-coordinate precision, spawn clearance, flush contact, nearest-blocker
+reporting, blocking reasons, portal bounds, raised-floor headroom interaction,
+wall sliding, sliding around a segment end, exact-width doorways, step and
+ceiling constraint selection, concave corners, ledge departure, gravity and
+landing, long-frame anti-tunnelling, grounded acceleration and release
+friction, strafe direction, eye height, elapsed-time clamping, non-finite
+inputs, speed limits, and equivalent command streams at 30, 60, 144 Hz and
+irregular frame partitions. Application tests cover `--noclip` and checked
+player-camera conversion.
+
+The collision response was additionally measured, not committed as a test,
+with a headless random walk over all 68 maps of Freedoom 0.13: held forward
+input with a random heading each second, eight 30-second episodes per map. It
+recorded no body trapped in every direction, no frame with the body overlapping
+a blocking line or outside its floor and ceiling, and 11 of 16320 seconds
+without progress while an enterable position lay ahead; the inspected cases
+were concave corners. Contributor-supplied IWAD traversal checks remain
+required before broader Doom compatibility claims.
 
 ## References and provenance
 

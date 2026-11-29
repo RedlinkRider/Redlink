@@ -6,8 +6,9 @@ use crate::map::{MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId};
 pub const PLAYER_RADIUS: f64 = 16.0;
 /// Height of the classic player collision cylinder.
 pub const PLAYER_HEIGHT: f64 = 56.0;
-/// Standing eye height above the player's feet.
-pub const PLAYER_EYE_HEIGHT: f64 = 56.0;
+/// Standing eye height above the player's feet, below the top of the body
+/// so the view stays clear of a ceiling the body only just fits under.
+pub const PLAYER_EYE_HEIGHT: f64 = 41.0;
 /// Highest ledge the player can walk up.
 pub const MAX_STEP_HEIGHT: f64 = 24.0;
 
@@ -15,6 +16,15 @@ const BLOCKING_LINE: u32 = 0x0001;
 const GRAVITY: f64 = 800.0;
 const MAX_SUBSTEP_DISTANCE: f64 = 8.0;
 const MAX_SUBSTEPS: u32 = 128;
+/// Margin by which a line may overlap the nominal radius without touching.
+///
+/// Classic Doom treats a body resting exactly flush against a line as not
+/// touching it, which keeps passages exactly as wide as the body usable.
+/// Floating-point positions are never exactly flush, so the same passages
+/// need a small explicit margin.
+const CONTACT_TOLERANCE: f64 = 1.0 / 64.0;
+/// Constraints one displacement substep may slide along before stopping.
+const MAX_SLIDE_PASSES: usize = 4;
 /// Maximum event-response interval; this is numerical integration, not a simulation tick.
 const MAX_COMMAND_SEGMENT_SECONDS: f64 = 0.001;
 const MAX_ELAPSED_SECONDS: f64 = 0.25;
@@ -118,7 +128,9 @@ impl PlayerBody {
             x: self.yaw_radians.cos(),
             y: self.yaw_radians.sin(),
         };
-        let right = PlayerVector { x: -forward.y, y: forward.x };
+        // Map coordinates are counter-clockwise positive, so the body's
+        // right-hand side is its forward direction rotated clockwise.
+        let right = PlayerVector { x: forward.y, y: -forward.x };
         let intent = forward
             .scale(command.forward.clamp(-1.0, 1.0))
             .add(right.scale(command.strafe.clamp(-1.0, 1.0)))
@@ -227,35 +239,71 @@ impl PlayerBody {
         elapsed: f64,
         horizontal_delta: PlayerVector,
     ) {
-        let desired = add_point(self.position, horizontal_delta);
-        let check = check_position(level, desired);
-        if let Some(check) = check.filter(|check| self.can_enter(*check)) {
-            self.position = desired;
-            if check.floor_z > self.feet_z {
-                self.feet_z = check.floor_z;
-                self.grounded = true;
-            } else if check.floor_z < self.feet_z {
-                self.grounded = false;
-            }
-        } else {
-            self.slide(
-                level,
-                horizontal_delta,
-                check.and_then(|check| self.constraining_line_for(check)),
-            );
-        }
+        self.move_horizontally(level, horizontal_delta);
         self.vertical_velocity -= GRAVITY * elapsed;
         let Some(bounds) = check_position(level, self.position) else { return };
         self.feet_z += self.vertical_velocity * elapsed;
         if self.feet_z <= bounds.floor_z {
             self.feet_z = bounds.floor_z;
             self.vertical_velocity = 0.0;
-            self.grounded = true;
         }
         if self.feet_z + PLAYER_HEIGHT > bounds.ceiling_z {
             self.feet_z = bounds.ceiling_z - PLAYER_HEIGHT;
             self.vertical_velocity = self.vertical_velocity.min(0.0);
         }
+        // Derived from the resolved position so every horizontal path,
+        // including a slide off a ledge, agrees on support.
+        self.grounded = self.feet_z <= bounds.floor_z;
+    }
+
+    /// Moves by `delta`, sliding along each constraint that rejects the
+    /// remaining displacement. A fully blocked body keeps its position and
+    /// loses its horizontal velocity.
+    fn move_horizontally(&mut self, level: &RuntimeLevel, delta: PlayerVector) {
+        let tolerance = delta.length() * 1e-9;
+        let mut remaining = delta;
+        let mut normals = [PlayerVector::ZERO; MAX_SLIDE_PASSES];
+        for pass in 0..=MAX_SLIDE_PASSES {
+            let attempted = add_point(self.position, remaining);
+            let check = check_position(level, attempted);
+            if let Some(check) = check.filter(|check| self.can_enter(*check)) {
+                self.position = attempted;
+                // Entering was limited to MAX_STEP_HEIGHT by `can_enter`.
+                self.feet_z = self.feet_z.max(check.floor_z);
+                return;
+            }
+            // Slide along the first responsible line the displacement
+            // actually moves into. A rejection without such a line means
+            // the body already overlaps its constraint, which sliding
+            // cannot resolve.
+            let Some((normal, into)) = check.and_then(|check| {
+                self.constraining_lines_for(check)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|line| self.constraint_normal(level, line))
+                    .map(|normal| (normal, remaining.dot(normal)))
+                    .find(|(_, into)| *into < 0.0)
+            }) else {
+                break;
+            };
+            let Some(slot) = normals.get_mut(pass) else { break };
+            remaining = remaining.add(normal.scale(-into));
+            *slot = normal;
+            // Sliding along this constraint must not re-enter an earlier
+            // one; that is a corner the body cannot leave in this direction.
+            if normals
+                .iter()
+                .take(pass)
+                .any(|earlier| remaining.dot(*earlier) < -tolerance)
+            {
+                break;
+            }
+            let velocity_into = self.velocity.dot(normal);
+            if velocity_into < 0.0 {
+                self.velocity = self.velocity.add(normal.scale(-velocity_into));
+            }
+        }
+        self.velocity = PlayerVector::ZERO;
     }
 
     fn can_enter(self, check: PositionCheck) -> bool {
@@ -264,54 +312,70 @@ impl PlayerBody {
             && check.floor_z - self.feet_z <= MAX_STEP_HEIGHT
     }
 
-    fn constraining_line_for(self, check: PositionCheck) -> Option<usize> {
+    /// Lines that may be responsible for rejecting `check`, most likely
+    /// first.
+    ///
+    /// A floor that is too high to step onto is reported before a ceiling
+    /// that is too low: the ceiling test assumes the body stands on the
+    /// destination floor, which is meaningless when that floor is out of
+    /// reach. Both are returned because a combined floor and ceiling can
+    /// reject a destination whose individual lines are passable.
+    fn constraining_lines_for(
+        self,
+        check: PositionCheck,
+    ) -> [Option<usize>; 2] {
         if let Some(line) = check.blocking_line {
-            return Some(line);
+            return [Some(line), None];
+        }
+        if check.floor_z - self.feet_z > MAX_STEP_HEIGHT {
+            return [
+                check.floor_constraint_line,
+                check.ceiling_constraint_line,
+            ];
         }
         let destination_feet = self.feet_z.max(check.floor_z);
         if check.ceiling_z - destination_feet < PLAYER_HEIGHT {
-            return check.ceiling_constraint_line;
+            return [
+                check.ceiling_constraint_line,
+                check.floor_constraint_line,
+            ];
         }
-        if check.floor_z - self.feet_z > MAX_STEP_HEIGHT {
-            return check.floor_constraint_line;
-        }
-        None
+        [None, None]
     }
 
-    fn slide(
-        &mut self,
+    /// Unit direction from a constraining line toward the body's current
+    /// position.
+    ///
+    /// The direction comes from the nearest point of the segment, so contact
+    /// with a segment end slides around that corner instead of along the
+    /// segment's own direction. Because a segment is convex, displacement
+    /// perpendicular to this direction never brings the body closer to the
+    /// same line.
+    fn constraint_normal(
+        self,
         level: &RuntimeLevel,
-        horizontal_delta: PlayerVector,
-        line_index: Option<usize>,
-    ) {
-        let Some(line) = line_index.and_then(|index| level.lines().nth(index))
-        else {
-            self.velocity = PlayerVector::ZERO;
-            return;
-        };
-        let tangent = PlayerVector {
-            x: line.end.x - line.start.x,
-            y: line.end.y - line.start.y,
-        };
-        let length = tangent.length();
-        if length == 0.0 {
-            self.velocity = PlayerVector::ZERO;
-            return;
+        line_index: usize,
+    ) -> Option<PlayerVector> {
+        let line = level.line(line_index)?;
+        let along = offset_between(line.start, line.end);
+        let length = along.length();
+        let amount = segment_amount(self.position, line.start, line.end);
+        let nearest = add_point(line.start, along.scale(amount));
+        let offset = offset_between(nearest, self.position);
+        if length == 0.0 || amount <= 0.0 || amount >= 1.0 {
+            let distance = offset.length();
+            return (distance > 0.0).then(|| offset.scale(1.0 / distance));
         }
-        let tangent = tangent.scale(1.0 / length);
-        let projected = tangent.scale(self.velocity.dot(tangent));
-        let candidate = add_point(
-            self.position,
-            tangent.scale(horizontal_delta.dot(tangent)),
-        );
-        if check_position(level, candidate)
-            .is_some_and(|check| self.can_enter(check))
-        {
-            self.position = candidate;
-            self.velocity = projected;
-        } else {
-            self.velocity = PlayerVector::ZERO;
+        // Contact inside the segment uses its exact perpendicular, so
+        // sliding along an axis-aligned wall leaves the distance to that
+        // wall bit-for-bit unchanged.
+        let perpendicular =
+            PlayerVector { x: -along.y, y: along.x }.scale(1.0 / length);
+        let side = offset.dot(perpendicular);
+        if side == 0.0 {
+            return None;
         }
+        Some(if side < 0.0 { perpendicular.scale(-1.0) } else { perpendicular })
     }
 
     fn is_finite(self) -> bool {
@@ -332,7 +396,12 @@ pub enum PositionBlockReason {
     ClosedOpening,
 }
 
-/// Geometry clearance at a potential body location. `blocking_line` is stable in RuntimeLevel line order.
+/// Geometry clearance at a potential body location.
+///
+/// `floor_z` and `ceiling_z` combine the containing sector with every
+/// touched two-sided line, whether or not the body fits. `blocking_line` is
+/// the nearest touched line that rejects the body outright; equally near
+/// lines resolve to the lowest [`RuntimeLevel`] line index.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PositionCheck {
     pub sector: RuntimeSectorId,
@@ -372,10 +441,10 @@ pub fn check_position(
     check_position_with_lines(level, position, candidates.into_iter())
 }
 
-fn check_position_with_lines<'a>(
+fn check_position_with_lines(
     level: &RuntimeLevel,
     position: MapPoint,
-    lines: impl Iterator<Item = &'a RuntimeLine>,
+    lines: impl Iterator<Item = usize>,
 ) -> Option<PositionCheck> {
     let sector = level.point_sector(position).ok()?;
     let base = level.sector(sector)?;
@@ -388,70 +457,83 @@ fn check_position_with_lines<'a>(
         floor_constraint_line: None,
         ceiling_constraint_line: None,
     };
-    for line in lines {
-        if point_segment_distance(position, line.start, line.end)
-            > PLAYER_RADIUS
-        {
+    let mut nearest_blocking = f64::INFINITY;
+    for index in lines {
+        let line = level.line(index)?;
+        let distance = point_segment_distance(position, line.start, line.end);
+        if distance >= PLAYER_RADIUS - CONTACT_TOLERANCE {
             continue;
         }
-        let index = level
-            .lines()
-            .position(|candidate| std::ptr::eq(candidate, line))?;
-        let (Some(front), Some(back)) = (line.front, line.back) else {
-            result.blocking_line = Some(index);
-            result.blocking_reason = Some(PositionBlockReason::OneSided);
-            return Some(result);
+        let reason = match line_opening(level, line) {
+            Err(reason) => Some(reason),
+            Ok((floor, ceiling)) => {
+                if floor > result.floor_z {
+                    result.floor_z = floor;
+                    result.floor_constraint_line = Some(index);
+                }
+                if ceiling < result.ceiling_z {
+                    result.ceiling_z = ceiling;
+                    result.ceiling_constraint_line = Some(index);
+                }
+                (ceiling - floor < PLAYER_HEIGHT)
+                    .then_some(PositionBlockReason::ClosedOpening)
+            }
         };
-        if line.flags & BLOCKING_LINE != 0 {
+        if let Some(reason) = reason
+            && distance < nearest_blocking
+        {
+            nearest_blocking = distance;
             result.blocking_line = Some(index);
-            result.blocking_reason =
-                Some(PositionBlockReason::ExplicitlyBlocking);
-            return Some(result);
-        }
-        let (Some(front), Some(back)) =
-            (level.sector(front), level.sector(back))
-        else {
-            result.blocking_line = Some(index);
-            result.blocking_reason = Some(PositionBlockReason::ClosedOpening);
-            return Some(result);
-        };
-        let floor = front.floor_height.max(back.floor_height);
-        let ceiling = front.ceiling_height.min(back.ceiling_height);
-        if floor > result.floor_z {
-            result.floor_z = floor;
-            result.floor_constraint_line = Some(index);
-        }
-        if ceiling < result.ceiling_z {
-            result.ceiling_z = ceiling;
-            result.ceiling_constraint_line = Some(index);
-        }
-        if ceiling - floor < PLAYER_HEIGHT {
-            result.blocking_line = Some(index);
-            result.blocking_reason = Some(PositionBlockReason::ClosedOpening);
-            return Some(result);
+            result.blocking_reason = Some(reason);
         }
     }
     Some(result)
 }
 
+/// Vertical opening `(floor, ceiling)` through a line, or why none exists.
+fn line_opening(
+    level: &RuntimeLevel,
+    line: &RuntimeLine,
+) -> Result<(f64, f64), PositionBlockReason> {
+    let (Some(front), Some(back)) = (line.front, line.back) else {
+        return Err(PositionBlockReason::OneSided);
+    };
+    if line.flags & BLOCKING_LINE != 0 {
+        return Err(PositionBlockReason::ExplicitlyBlocking);
+    }
+    let (Some(front), Some(back)) = (level.sector(front), level.sector(back))
+    else {
+        return Err(PositionBlockReason::ClosedOpening);
+    };
+    Ok((
+        front.floor_height.max(back.floor_height),
+        front.ceiling_height.min(back.ceiling_height),
+    ))
+}
+
 fn add_point(point: MapPoint, vector: PlayerVector) -> MapPoint {
     MapPoint { x: point.x + vector.x, y: point.y + vector.y }
+}
+fn offset_between(from: MapPoint, to: MapPoint) -> PlayerVector {
+    PlayerVector { x: to.x - from.x, y: to.y - from.y }
+}
+/// Position of the segment point nearest to `point`, as a `0..=1` fraction.
+fn segment_amount(point: MapPoint, start: MapPoint, end: MapPoint) -> f64 {
+    let segment = offset_between(start, end);
+    let length_squared = segment.dot(segment);
+    if length_squared == 0.0 {
+        return 0.0;
+    }
+    (offset_between(start, point).dot(segment) / length_squared).clamp(0.0, 1.0)
 }
 fn point_segment_distance(
     point: MapPoint,
     start: MapPoint,
     end: MapPoint,
 ) -> f64 {
-    let segment = PlayerVector { x: end.x - start.x, y: end.y - start.y };
-    let length_squared = segment.dot(segment);
-    if length_squared == 0.0 {
-        return ((point.x - start.x).powi(2) + (point.y - start.y).powi(2))
-            .sqrt();
-    }
-    let relative = PlayerVector { x: point.x - start.x, y: point.y - start.y };
-    let t = (relative.dot(segment) / length_squared).clamp(0.0, 1.0);
-    let nearest = add_point(start, segment.scale(t));
-    ((point.x - nearest.x).powi(2) + (point.y - nearest.y).powi(2)).sqrt()
+    let amount = segment_amount(point, start, end);
+    let nearest = add_point(start, offset_between(start, end).scale(amount));
+    offset_between(nearest, point).length()
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -781,8 +863,148 @@ mod tests {
             assert!((at_30.velocity.x - other.velocity.x).abs() < tolerance);
             assert!((at_30.velocity.y - other.velocity.y).abs() < tolerance);
         }
-        assert!(at_30.velocity.y > at_30.velocity.x);
+        // Facing east, rightward steering accelerates toward negative Y and
+        // outweighs the decaying forward velocity.
+        assert!(-at_30.velocity.y > at_30.velocity.x);
         assert!(at_30.velocity.length() <= MAX_SPEED + tolerance);
+    }
+    #[test]
+    fn flush_contact_is_not_a_collision() {
+        // A body resting exactly one radius from a wall fits, as in classic
+        // Doom; anything measurably closer does not.
+        assert!(
+            check_position(&level(&[wall(16.)]), p(0., 0.)).unwrap().fits()
+        );
+        assert!(
+            !check_position(&level(&[wall(15.9)]), p(0., 0.)).unwrap().fits()
+        );
+    }
+    #[test]
+    fn nearest_blocking_line_is_reported_with_complete_bounds() {
+        let far_wall = wall(12.);
+        let near_wall = (p(-100., 4.), p(100., 4.), Some(0), None, 0);
+        let portal = (p(-100., -8.), p(100., -8.), Some(0), Some(1), 0);
+        let map =
+            levels(&[(0., 128.), (16., 96.)], &[far_wall, near_wall, portal]);
+        let check = check_position(&map, p(0., 0.)).unwrap();
+        assert_eq!(check.blocking_line, Some(1));
+        assert_eq!(check.blocking_reason, Some(PositionBlockReason::OneSided));
+        // The portal is listed after both walls and still contributes.
+        assert_eq!((check.floor_z, check.ceiling_z), (16., 96.));
+        assert_eq!(check.floor_constraint_line, Some(2));
+        assert_eq!(check.ceiling_constraint_line, Some(2));
+    }
+    #[test]
+    fn body_slides_around_a_wall_end_instead_of_along_the_wall() {
+        // The wall ends at (20, 0). A body below and left of that corner,
+        // moving up and right, must round the corner rather than stop.
+        let map = level(&[(p(20., 0.), p(20., 1000.), Some(0), None, 0)]);
+        let mut body = PlayerBody::spawn(&map).unwrap();
+        body.position = p(0., -20.);
+        body.yaw_radians = 60.0_f64.to_radians();
+        let command = PlayerCommand { forward: 1.0, ..Default::default() };
+        for _ in 0..60 {
+            body.update(&map, command, 1.0 / 60.0);
+        }
+        assert!(body.position.y > 40., "stopped at {:?}", body.position);
+        assert!(check_position(&map, body.position).unwrap().fits());
+        assert!(body.position.x < 20., "ended at {:?}", body.position);
+    }
+    #[test]
+    fn doorway_exactly_as_wide_as_the_body_is_passable_off_center() {
+        let left_jamb = (p(-100., 0.), p(-16., 0.), Some(0), None, 0);
+        let right_jamb = (p(16., 0.), p(100., 0.), Some(0), None, 0);
+        let map = level(&[left_jamb, right_jamb]);
+        for start_x in [-9.0, -0.5, 0.0, 3.0, 12.0] {
+            let mut body = PlayerBody::spawn(&map).unwrap();
+            body.position = p(start_x, -40.);
+            body.yaw_radians = std::f64::consts::FRAC_PI_2;
+            let command = PlayerCommand { forward: 1.0, ..Default::default() };
+            for _ in 0..120 {
+                body.update(&map, command, 1.0 / 60.0);
+            }
+            assert!(
+                body.position.y > 40.,
+                "start x {start_x} stopped at {:?}",
+                body.position
+            );
+        }
+    }
+    #[test]
+    fn unreachable_step_is_the_constraint_even_under_a_passable_low_ceiling() {
+        // The body already touches a passable low-ceiling portal (north) and
+        // then reaches a 160-unit step (east). It must slide north along
+        // the step instead of treating the ceiling portal as the obstacle.
+        let low_ceiling = (p(768., 480.), p(896., 480.), Some(0), Some(1), 0);
+        let tall_step = (p(896., 480.), p(896., 448.), Some(0), Some(2), 0);
+        let step_below = (p(896., 448.), p(896., 384.), Some(0), Some(2), 0);
+        let map = RuntimeLevel::test_level(
+            &[(-128., 128.), (-128., 0.), (32., 128.)],
+            &[low_ceiling, tall_step, step_below],
+            p(880.0155, 464.0154),
+        );
+        let mut body = PlayerBody::spawn(&map).unwrap();
+        body.yaw_radians = 76.0_f64.to_radians();
+        let command = PlayerCommand { forward: 1.0, ..Default::default() };
+        for _ in 0..30 {
+            body.update(&map, command, 1.0 / 60.0);
+        }
+        assert!(body.position.y > 480., "stopped at {:?}", body.position);
+        assert_eq!(body.feet_z, -128.);
+    }
+    #[test]
+    fn concave_corner_stops_the_body_without_entering_either_wall() {
+        let east = wall(20.);
+        let north = (p(-100., 20.), p(100., 20.), Some(0), None, 0);
+        let map = level(&[east, north]);
+        let mut body = PlayerBody::spawn(&map).unwrap();
+        body.yaw_radians = std::f64::consts::FRAC_PI_4;
+        let command = PlayerCommand { forward: 1.0, ..Default::default() };
+        for _ in 0..120 {
+            body.update(&map, command, 1.0 / 60.0);
+            assert!(check_position(&map, body.position).unwrap().fits());
+        }
+        let reach = 20. - (PLAYER_RADIUS - CONTACT_TOLERANCE);
+        assert!((body.position.x - reach).abs() < 0.01);
+        assert!((body.position.y - reach).abs() < 0.01);
+    }
+    #[test]
+    fn sliding_while_unsupported_clears_grounded() {
+        let map = level(&[wall(20.)]);
+        let mut body = PlayerBody::spawn(&map).unwrap();
+        body.feet_z = 64.0;
+        body.velocity = PlayerVector { x: 500., y: 100. };
+        body.advance(&map, 0.01);
+        assert!(body.position.y > 0., "the move must have slid");
+        assert!(!body.grounded());
+    }
+    #[test]
+    fn strafe_moves_toward_the_body_right_hand_side() {
+        let map = level(&[]);
+        // Facing east, the right-hand side is south (negative Y).
+        let mut east = PlayerBody::spawn(&map).unwrap();
+        let right = PlayerCommand { strafe: 1.0, ..Default::default() };
+        east.update(&map, right, 0.25);
+        assert!(east.position.y < -1.0);
+        assert!(east.position.x.abs() < 1e-9);
+        // Facing north, the right-hand side is east (positive X).
+        let mut north = PlayerBody::spawn(&map).unwrap();
+        north.yaw_radians = std::f64::consts::FRAC_PI_2;
+        north.update(&map, right, 0.25);
+        assert!(north.position.x > 1.0);
+        let left = PlayerCommand { strafe: -1.0, ..Default::default() };
+        let mut west = PlayerBody::spawn(&map).unwrap();
+        west.yaw_radians = std::f64::consts::FRAC_PI_2;
+        west.update(&map, left, 0.25);
+        assert!(west.position.x < -1.0);
+    }
+    #[test]
+    fn eye_stays_below_the_top_of_the_body() {
+        let map = level(&[]);
+        let body = PlayerBody::spawn(&map).unwrap();
+        let (_, eye_z) = body.eye_position();
+        assert_eq!(eye_z, body.feet_z() + 41.0);
+        assert!(eye_z < body.feet_z() + PLAYER_HEIGHT);
     }
     #[test]
     fn nonfinite_command_and_body_updates_are_unchanged() {

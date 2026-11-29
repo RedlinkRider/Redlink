@@ -29,7 +29,8 @@ fn visit_child(
             let Some(node) = nodes.get(index) else { return };
             let side = (point.0 - f64::from(node.x)) * f64::from(node.dy)
                 - (point.1 - f64::from(node.y)) * f64::from(node.dx);
-            let (near, far) = if side <= 0.0 {
+            // Positive is the partition's right-hand (front) side.
+            let (near, far) = if side > 0.0 {
                 (node.right, node.left)
             } else {
                 (node.left, node.right)

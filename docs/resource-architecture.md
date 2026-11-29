@@ -36,6 +36,7 @@ The store currently:
 
 * accepts both IWADs and PWADs; it reports their kind but does not yet enforce a complete game load order;
 * classifies canonical `S`, `F`, `P`, `C`, and `TX` marker ranges, including the `SS`, `FF`, `PP`, and `CC` marker variants;
+* keeps such a range open across the numbered ranges IWADs nest inside it, for example `F1_START`..`F1_END` within `F_START`..`F_END`;
 * resolves a `(Namespace, LumpName)` to the latest matching non-marker entry, where later directory entries win within a WAD and later mounted WADs win across mounts;
 * retains original directory spelling and exposes every entry, including markers, in original directory order; and
 * returns parser-validated bytes and source-labelled errors.
