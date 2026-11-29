@@ -230,6 +230,22 @@ impl RuntimeLevel {
         level
     }
 
+    /// Sets a test sector's light level and Doom-format special.
+    #[cfg(test)]
+    pub(crate) fn set_test_sector_light(
+        &mut self,
+        sector: usize,
+        light_level: i32,
+        special: i32,
+    ) {
+        self.sectors[sector].light_level = light_level;
+        self.sectors[sector].special = translate_sector_special(
+            special,
+            redlink_resources::MapFormat::Doom,
+            self.profile,
+        );
+    }
+
     /// Sets a test sector's tag.
     #[cfg(test)]
     pub(crate) fn set_test_sector_tag(&mut self, sector: usize, tag: i32) {
@@ -474,6 +490,11 @@ impl RuntimeLevel {
             .enumerate()
             .filter(move |(_, sector)| selects && sector.tag == tag)
             .map(|(index, _)| RuntimeSectorId(index))
+    }
+
+    /// Identifier of the sector at `index` in decoded map order.
+    pub(crate) fn sector_id(&self, index: usize) -> Option<RuntimeSectorId> {
+        (index < self.sectors.len()).then_some(RuntimeSectorId(index))
     }
 
     #[must_use]

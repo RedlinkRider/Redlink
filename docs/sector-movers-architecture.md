@@ -172,8 +172,41 @@ say: classic raise doors reverse, and Boom generalized doors ignore the use.
 A classic open-and-stay use restarts the active door as an open-and-stay door,
 where classic engines start a second, competing mover.
 
+## Sector light effects
+
+Sector types that animate light start an effect when `SectorMovers` is
+created, and the effects advance in the same fixed steps as movers. They
+write `RuntimeSector::light_level`; rendering reads the live value (see
+[Classic scene rendering](classic-rendering-architecture.md)).
+
+* **Random flicker** (type 1) alternates between the sector's light and its
+  darkest neighbour's: bright for 1 or 65 tics, dark for 1 to 8.
+* **Strobes** (types 2, 3, 4, 12, 13) stay dark for 15 (fast) or 35 (slow)
+  tics and bright for 5. Synchronized types start together; the others start
+  after 1 to 8 tics. A strobe with no darker neighbour blinks to black.
+* **Glow** (type 8) ramps at 280 light units per second between the two
+  lights and turns around before a step that would reach either.
+* **Fire flicker** (type 17) every 4 tics dims the full light by 0, 16, 32 or
+  48, bounded below by the darkest neighbour plus 16.
+
+Tic durations are converted to seconds and rounded to whole steps, so they are
+exact at the default 70 Hz and at any multiple of 35 Hz; at other rates a
+one-tic duration can be off by up to half a step. Random timing comes from a
+generator private to the level's lights, not from a reproduction of the
+classic random table, so the sequence differs from the original while the
+distribution of durations is the same.
+
 ## Compatibility status
 
+* **Partial**: classic sector light effects (types 1, 2, 3, 4, 8, 12, 13 and
+  17, and the same effects in Boom generalized sector types).
+  * Evidence: `crates/engine/src/specials/light/tests.rs` covers strobe
+    timing at three rates, the black fallback, the random start window, the
+    glow trace at the classic rate and its bounds at a finer one, flicker
+    durations, fire-flicker values and interval, and frame-partition
+    independence.
+  * Exclusions: line specials that change light (12, 13, 17, 35, 79–81, 104,
+    138, 139) and the original's exact random sequence.
 * **Partial**: classic Doom line-special translation (1–141) and sector types
   (1–17) under the Doom family.
   * Evidence: `rules/translate/tests.rs` checks that every classic number
