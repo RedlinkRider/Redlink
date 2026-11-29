@@ -37,6 +37,8 @@ impl RuntimeSectorId {
 pub struct RuntimeSector {
     pub floor_height: f64,
     pub ceiling_height: f64,
+    /// Light level; classic shading uses `0..=255` and clamps the rest.
+    pub light_level: i32,
     /// Special translated under the level's compatibility profile.
     pub special: SectorSpecial,
     /// Tag that tagged line actions select this sector by.
@@ -44,12 +46,13 @@ pub struct RuntimeSector {
 }
 
 impl RuntimeSector {
-    /// A sector with the given heights and no special or tag.
+    /// A fully lit sector with the given heights and no special or tag.
     #[must_use]
     pub const fn new(floor_height: f64, ceiling_height: f64) -> Self {
         Self {
             floor_height,
             ceiling_height,
+            light_level: 255,
             special: SectorSpecial::NONE,
             tag: 0,
         }
@@ -277,6 +280,7 @@ impl RuntimeLevel {
             .map(|sector| RuntimeSector {
                 floor_height: f64::from(sector.floor_height),
                 ceiling_height: f64::from(sector.ceiling_height),
+                light_level: sector.light_level,
                 special: translate_sector_special(
                     sector.special,
                     format,

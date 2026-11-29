@@ -78,6 +78,31 @@ pub struct TextureAnchor {
     pub texture_height: f32,
 }
 
+/// Which classic light falloff a surface uses.
+///
+/// Classic Doom darkens walls running along the map X axis by one light
+/// step and brightens walls along the Y axis by one, and fades planes
+/// with distance by a slightly different table than walls.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SurfaceKind {
+    /// A wall along neither map axis.
+    Wall,
+    /// A wall along the map X axis, one light step darker.
+    DarkWall,
+    /// A wall along the map Y axis, one light step brighter.
+    BrightWall,
+    /// A floor or ceiling.
+    Plane,
+}
+
+/// Sector whose live light level shades a vertex, and how it fades.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct VertexLight {
+    /// Sector index in decoded map order.
+    pub sector: usize,
+    pub surface: SurfaceKind,
+}
+
 /// One CPU-side vertex ready for renderer upload.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneVertex {
@@ -91,6 +116,8 @@ pub struct SceneVertex {
     /// Plane pegging the live vertical texture coordinate; `None` keeps
     /// `uv[1]` unchanged, as for world-aligned flats.
     pub texture_anchor: Option<TextureAnchor>,
+    /// Sector light and falloff shading this vertex.
+    pub light: VertexLight,
 }
 
 impl SceneVertex {
@@ -606,11 +633,22 @@ impl WallBuilder<'_> {
             offset: anchor_offset as f32,
             texture_height,
         });
+        let light = VertexLight {
+            sector: side.sector,
+            surface: if start.y == end.y {
+                SurfaceKind::DarkWall
+            } else if start.x == end.x {
+                SurfaceKind::BrightWall
+            } else {
+                SurfaceKind::Wall
+            },
+        };
         let vertex = |x, z, y, u, v, height| SceneVertex {
             position: Vec3::new(x, y, z),
             uv: [u, v],
             height,
             texture_anchor,
+            light,
         };
         self.vertices.extend([
             vertex(x1, z1, bottom_f32, u0, v_bottom, span.bottom),
@@ -807,6 +845,10 @@ fn append_plane(
             uv: [x / 64.0, -map_y / 64.0],
             height: unlimited(plane),
             texture_anchor: None,
+            light: VertexLight {
+                sector: plane.sector,
+                surface: SurfaceKind::Plane,
+            },
         });
     }
     let before = indices.len();

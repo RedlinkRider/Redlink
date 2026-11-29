@@ -499,6 +499,62 @@ fn noclip_controller_moves_and_clamps_pitch() {
 }
 
 #[test]
+fn walls_are_lit_by_their_own_sector_with_classic_axis_contrast() {
+    let wall = LumpName::parse("WALLA").unwrap();
+    let side = |sector| MapSidedef {
+        sector,
+        x_offset: 0,
+        y_offset: 0,
+        upper: Some(wall),
+        lower: Some(wall),
+        middle: Some(wall),
+    };
+    // Each side has one visible span: the front a lower, the back an upper.
+    let sectors = [bounds(0, 96), bounds(32, 128)];
+    let textures = texture_catalog();
+    let lights = |end: (f64, f64), back: Option<usize>| {
+        let line = MapLinedef {
+            start: 0,
+            end: 1,
+            front: Some(0),
+            back,
+            flags: 0,
+            special: 0,
+            tag: 0,
+        };
+        let mut vertices = Vec::new();
+        append_line_walls(
+            line,
+            redlink_resources::MapVertex { x: 0.0, y: 0.0 },
+            redlink_resources::MapVertex { x: end.0, y: end.1 },
+            &[side(0), side(1)],
+            &sectors,
+            &BTreeSet::new(),
+            &mut vertices,
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &textures,
+        )
+        .unwrap();
+        let mut lights: Vec<_> =
+            vertices.iter().map(|vertex| vertex.light).collect();
+        lights.dedup();
+        lights
+    };
+    let light = |sector, surface| VertexLight { sector, surface };
+
+    assert_eq!(lights((64., 0.), None), [light(0, SurfaceKind::DarkWall)]);
+    assert_eq!(lights((0., 64.), None), [light(0, SurfaceKind::BrightWall)]);
+    assert_eq!(lights((64., 64.), None), [light(0, SurfaceKind::Wall)]);
+    // Each side of a two-sided line is lit by the sector it faces.
+    assert_eq!(
+        lights((64., 64.), Some(1)),
+        [light(0, SurfaceKind::Wall), light(1, SurfaceKind::Wall)]
+    );
+}
+
+#[test]
 fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
     let flat_name = LumpName::parse("FLOOR0").unwrap();
     let flat = vec![7; 64 * 64];
@@ -553,6 +609,9 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
     assert!(ceiling_normal.y < 0.0);
     assert_eq!(vertices[2].uv, [1.0, -1.0]);
     assert_eq!(indices.len(), 12);
+    assert!(vertices.iter().all(|vertex| {
+        vertex.light == VertexLight { sector: 0, surface: SurfaceKind::Plane }
+    }));
     assert_eq!(
         materials,
         [SceneMaterial { name: flat_name, kind: SceneMaterialKind::Flat }]
