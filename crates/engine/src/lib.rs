@@ -10,8 +10,8 @@ mod scene;
 mod specials;
 
 pub use automap::{
-    AutomapCheat, AutomapLine, AutomapLineStyle, AutomapState, AutomapView,
-    AutomapViewInput, player_arrow,
+    AUTOMAP_MARK_SLOTS, AutomapCheat, AutomapLine, AutomapLineStyle,
+    AutomapMarks, AutomapState, AutomapView, AutomapViewInput, player_arrow,
 };
 pub use map::{
     MapPoint, PlayerStart, RuntimeLevel, RuntimeLine, RuntimeLookupError,

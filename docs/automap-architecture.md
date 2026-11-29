@@ -79,12 +79,25 @@ before gameplay input and maps styles to the classic `PLAYPAL` indices.
 | `=` / `-` (or keypad `+` / `-`) | zoom in / out while held |
 | `0` | toggle the whole-map view |
 | G | toggle the grid |
+| M | mark the view centre with the next digit |
+| C | clear every mark |
 | Arrow keys | pan while follow mode is off |
 
 The game keeps running while the map is open, as in classic Doom. Level lines
 are reclassified and uploaded when the map opens and whenever sector plane
 heights change; only the player arrow is uploaded every frame. The automap is
 available only with a simulated player, not in noclip mode.
+
+### Marks
+
+`AutomapMarks` keeps the classic ten slots: each mark takes the next slot in
+turn, overwriting the oldest, and is drawn as that slot's `AMMNUM0`–`9`
+picture with its top-left at the mark, less the picture offsets. Marks start
+empty with each level. The application draws them on the virtual screen
+(see [Virtual screen graphics](platform-rendering-architecture.md#virtual-screen-graphics)).
+Classic Doom skips a mark whose digit would cross the map frame's edge;
+Redlink lets the frame clip it. Classic Doom also shows a "Marked Spot"
+message, which waits for HUD messages.
 
 ## Line mapping
 
@@ -164,7 +177,7 @@ Known limitations:
 | Line rendering (renderer) | implemented, layout and shader tested |
 | Input and application wiring | implemented, not visually verified |
 | Grid | implemented, not visually verified |
-| Marks | not implemented; needs a screen-space patch pipeline for the `AMMNUM` digits |
+| Marks | implemented, unit-tested; rendering checked once by screenshot (Freedoom 2 MAP01) |
 | Things display (cheat) | not implemented |
 | GPU visible-surface sampling (renderer) | implemented, smoke-tested |
 | Line mapping from visible surfaces | implemented, unit-tested and probed; not compared with classic marking |

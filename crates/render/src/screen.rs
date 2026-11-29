@@ -291,6 +291,21 @@ fn transform(width: u32, height: u32) -> ScreenUniform {
     }
 }
 
+/// Converts device coordinates of a `width` by `height` frame to virtual
+/// screen pixels, the inverse of the placement used to draw sprites.
+#[must_use]
+pub fn virtual_screen_position(
+    device: [f32; 2],
+    width: u32,
+    height: u32,
+) -> [f32; 2] {
+    let transform = transform(width, height);
+    [
+        (device[0] - transform.origin[0]) / transform.scale[0],
+        (device[1] - transform.origin[1]) / transform.scale[1],
+    ]
+}
+
 /// Packs images into shelves, tallest first. Returns each image's atlas
 /// rectangle in input order and the atlas size, or `None` when the atlas
 /// would exceed `maximum` texels per side.

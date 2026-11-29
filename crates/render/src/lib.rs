@@ -15,6 +15,7 @@ use crate::scene::{
 };
 pub use crate::scene::{classic_colormap_row, classic_sky_texel};
 use crate::screen::ScreenRenderer;
+pub use crate::screen::virtual_screen_position;
 use crate::surface_target::create_surface;
 use crate::visibility::{NO_SURFACE, VisibilityPass};
 

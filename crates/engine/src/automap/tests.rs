@@ -275,3 +275,27 @@ fn unknown_surfaces_are_ignored() {
     assert!(!state.mark_visible(&level, &visible));
     assert_eq!(state, AutomapState::new(&level));
 }
+
+#[test]
+fn marks_take_slots_in_turn_and_overwrite_the_oldest() {
+    let mut marks = AutomapMarks::default();
+    for index in 0..AUTOMAP_MARK_SLOTS {
+        assert_eq!(marks.add(p(index as f64, 0.0)), index);
+    }
+    assert_eq!(marks.add(p(99.0, 0.0)), 0);
+    let set: Vec<_> = marks.iter().collect();
+    assert_eq!(set.len(), AUTOMAP_MARK_SLOTS);
+    assert_eq!(set[0], (0, p(99.0, 0.0)));
+    assert_eq!(set[1], (1, p(1.0, 0.0)));
+}
+
+#[test]
+fn clearing_marks_restarts_at_the_first_slot() {
+    let mut marks = AutomapMarks::default();
+    marks.add(p(1.0, 2.0));
+    marks.add(p(3.0, 4.0));
+    marks.clear();
+    assert_eq!(marks.iter().count(), 0);
+    assert_eq!(marks.add(p(5.0, 6.0)), 0);
+    assert_eq!(marks.iter().collect::<Vec<_>>(), [(0, p(5.0, 6.0))]);
+}

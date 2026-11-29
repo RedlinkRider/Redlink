@@ -4,8 +4,10 @@
 //! Classification follows linuxdoom-1.10 `am_map.c` (GPL-2.0). Colours are
 //! presentation policy; this module reports semantic [`AutomapLineStyle`]s.
 
+mod marks;
 mod view;
 
+pub use marks::{AUTOMAP_MARK_SLOTS, AutomapMarks};
 pub use view::{AutomapView, AutomapViewInput};
 
 use crate::map::{MapPoint, RuntimeLevel, RuntimeLine};

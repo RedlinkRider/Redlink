@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod automap;
+mod screen;
 
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -8,7 +9,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use automap::AutomapController;
+use automap::{AutomapController, MARK_DIGITS};
 use clap::{ArgAction, Parser};
 use redlink_engine::{
     Camera, CameraInput, CompatibilityProfile, HeightLimit, MapScene,
@@ -349,12 +350,18 @@ fn load_startup_scene(
             .map_err(|_| AppError::TooManyColormaps)?,
         colormap: lit_palette(palette, &colormaps),
     };
+    let picture_names = MARK_DIGITS
+        .iter()
+        .map(|name| LumpName::parse(name))
+        .collect::<Result<Vec<_>, _>>()?;
+    let pictures = screen::DecodedPictures::load(&resources, &picture_names);
     Ok(Some(StartupScene {
         scene,
         assets,
         level,
         player,
         palette: palette.clone(),
+        pictures,
     }))
 }
 
@@ -436,6 +443,8 @@ struct StartupScene {
     level: RuntimeLevel,
     player: PlayerBody,
     palette: Palette,
+    /// Virtual-screen pictures, uploaded once the renderer exists.
+    pictures: screen::DecodedPictures,
 }
 
 fn select_map_name(
@@ -819,8 +828,19 @@ fn run_window(
                 initial_view,
                 noclip,
             );
+            let pictures =
+                startup.pictures.upload(&mut renderer, &startup.palette)?;
+            let digits = MARK_DIGITS.map(|name| {
+                LumpName::parse(name).ok().and_then(|name| pictures.get(name))
+            });
             let automap = runtime.player().and_then(|(level, body)| {
-                AutomapController::new(level, body, aspect, startup.palette)
+                AutomapController::new(
+                    level,
+                    body,
+                    aspect,
+                    startup.palette,
+                    digits,
+                )
             });
             (Some(startup.scene), Some(startup.assets), Some(runtime), automap)
         }
@@ -881,6 +901,9 @@ fn run_window(
     }
     let mut last_frame = Instant::now();
     let mut frame_heights = Vec::with_capacity(plane_heights.len());
+    // Virtual-screen pictures placed last frame and this frame.
+    let mut screen_sprites = Vec::new();
+    let mut frame_sprites = Vec::new();
     let mut frame_lights = Vec::with_capacity(sector_lights.len());
     let mut batch_materials: Vec<usize> = scene
         .iter()
@@ -1006,9 +1029,10 @@ fn run_window(
                 automap.update(
                     level,
                     body,
-                    window_aspect(&window),
+                    window.size_in_pixels(),
                     f64::from(elapsed),
                     &mut renderer,
+                    &mut frame_sprites,
                 )?;
             }
             if let Some(scene) = &scene {
@@ -1028,6 +1052,12 @@ fn run_window(
                 std::mem::swap(&mut sector_lights, &mut frame_lights);
             }
         }
+
+        if frame_sprites != screen_sprites {
+            renderer.set_screen_sprites(&frame_sprites)?;
+            std::mem::swap(&mut screen_sprites, &mut frame_sprites);
+        }
+        frame_sprites.clear();
 
         let status = renderer.draw()?;
         if status == FrameStatus::Lost {

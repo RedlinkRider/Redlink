@@ -2,12 +2,16 @@
 //! colours and renderer uploads.
 
 use redlink_engine::{
-    AutomapLine, AutomapLineStyle, AutomapState, AutomapView, AutomapViewInput,
-    MapPoint, PlayerBody, RuntimeLevel, player_arrow,
+    AUTOMAP_MARK_SLOTS, AutomapLine, AutomapLineStyle, AutomapMarks,
+    AutomapState, AutomapView, AutomapViewInput, MapPoint, PlayerBody,
+    RuntimeLevel, player_arrow,
 };
 use redlink_render::{
-    MapGrid, MapLine, MapLineSet, MapView, RenderError, Renderer,
+    MapGrid, MapLine, MapLineSet, MapView, RenderError, Renderer, ScreenSprite,
+    virtual_screen_position,
 };
+
+use crate::screen::ScreenPicture;
 use redlink_resources::Palette;
 use sdl3::keyboard::Scancode;
 
@@ -26,6 +30,12 @@ const fn palette_index(style: AutomapLineStyle) -> u8 {
         AutomapLineStyle::Player => 209,
     }
 }
+
+/// Classic pictures of the mark digits, by mark slot.
+pub(crate) const MARK_DIGITS: [&str; AUTOMAP_MARK_SLOTS] = [
+    "AMMNUM0", "AMMNUM1", "AMMNUM2", "AMMNUM3", "AMMNUM4", "AMMNUM5",
+    "AMMNUM6", "AMMNUM7", "AMMNUM8", "AMMNUM9",
+];
 
 const BACKGROUND_INDEX: u8 = 0;
 const GRID_INDEX: u8 = 104;
@@ -66,6 +76,9 @@ pub(crate) struct AutomapController {
     level_lines: Vec<MapLine>,
     /// Reused buffer for visible-surface bitsets from the renderer.
     visible_surfaces: Vec<u32>,
+    marks: AutomapMarks,
+    /// Digit picture of every mark slot, when the IWAD provides it.
+    digits: [Option<ScreenPicture>; AUTOMAP_MARK_SLOTS],
 }
 
 impl AutomapController {
@@ -74,6 +87,7 @@ impl AutomapController {
         body: &PlayerBody,
         aspect: f64,
         palette: Palette,
+        digits: [Option<ScreenPicture>; AUTOMAP_MARK_SLOTS],
     ) -> Option<Self> {
         let view = AutomapView::new(level, body.position(), aspect)?;
         let state = AutomapState::new(level);
@@ -87,6 +101,8 @@ impl AutomapController {
             dirty: true,
             level_lines: Vec::new(),
             visible_surfaces: Vec::new(),
+            marks: AutomapMarks::default(),
+            digits,
         })
     }
 
@@ -110,6 +126,10 @@ impl AutomapController {
         match scancode {
             Scancode::F if pressed => self.view.toggle_follow(),
             Scancode::G if pressed => self.view.toggle_grid(),
+            Scancode::M if pressed => {
+                self.marks.add(self.view.center());
+            }
+            Scancode::C if pressed => self.marks.clear(),
             Scancode::_0 | Scancode::Kp0 if pressed => {
                 self.view.toggle_whole_map();
             }
@@ -121,7 +141,12 @@ impl AutomapController {
             Scancode::Right if panning => self.keys.right = pressed,
             Scancode::Up if panning => self.keys.up = pressed,
             Scancode::Down if panning => self.keys.down = pressed,
-            Scancode::F | Scancode::G | Scancode::_0 | Scancode::Kp0 => {}
+            Scancode::F
+            | Scancode::G
+            | Scancode::M
+            | Scancode::C
+            | Scancode::_0
+            | Scancode::Kp0 => {}
             _ => return false,
         }
         true
@@ -132,14 +157,17 @@ impl AutomapController {
         self.dirty = true;
     }
 
-    /// Advances the view and updates the renderer for this frame.
+    /// Advances the view and updates the renderer for this frame, adding
+    /// the automap's virtual-screen pictures to `sprites`. `frame` is the
+    /// frame size in pixels.
     pub(crate) fn update(
         &mut self,
         level: &RuntimeLevel,
         body: &PlayerBody,
-        aspect: f64,
+        frame: (u32, u32),
         elapsed_seconds: f64,
         renderer: &mut Renderer<'_>,
+        sprites: &mut Vec<ScreenSprite>,
     ) -> Result<(), RenderError> {
         // Lines are mapped from what the 3D view showed, map open or not.
         if renderer.take_visible_surfaces(&mut self.visible_surfaces)
@@ -154,7 +182,8 @@ impl AutomapController {
             }
             return Ok(());
         }
-        self.view.set_aspect(aspect);
+        self.view
+            .set_aspect(f64::from(frame.0.max(1)) / f64::from(frame.1.max(1)));
         self.view.update(self.keys.input(), body.position(), elapsed_seconds);
         if self.dirty || !self.shown {
             self.level_lines.clear();
@@ -186,7 +215,32 @@ impl AutomapController {
             }),
         }))?;
         self.shown = true;
+        self.add_mark_sprites(frame, sprites);
         Ok(())
+    }
+
+    /// Places each mark's digit where the mark is, offset as classic
+    /// pictures are.
+    fn add_mark_sprites(
+        &self,
+        (width, height): (u32, u32),
+        sprites: &mut Vec<ScreenSprite>,
+    ) {
+        for (slot, point) in self.marks.iter() {
+            let Some(digit) = self.digits.get(slot).copied().flatten() else {
+                continue;
+            };
+            let [x, y] = self.view.to_frame(point);
+            let [x, y] =
+                virtual_screen_position([x as f32, y as f32], width, height);
+            sprites.push(ScreenSprite {
+                image: digit.image,
+                position: [
+                    x - f32::from(digit.offset[0]),
+                    y - f32::from(digit.offset[1]),
+                ],
+            });
+        }
     }
 }
 

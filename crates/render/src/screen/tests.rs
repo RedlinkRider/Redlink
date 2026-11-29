@@ -79,3 +79,19 @@ fn packing_rejects_atlases_beyond_the_device_limit() {
     assert!(pack(&[[1024, 600], [1024, 600]], 1024).is_none());
     assert!(pack(&[], 1024).is_some());
 }
+
+#[test]
+fn virtual_positions_invert_the_sprite_placement() {
+    let uniform = transform(1920, 1080);
+    for point in [[0.0, 0.0], [160.0, 100.0], [-30.0, 250.0]] {
+        let device = [
+            uniform.origin[0] + point[0] * uniform.scale[0],
+            uniform.origin[1] + point[1] * uniform.scale[1],
+        ];
+        let back = virtual_screen_position(device, 1920, 1080);
+        assert!(
+            (back[0] - point[0]).abs() < 1e-3
+                && (back[1] - point[1]).abs() < 1e-3
+        );
+    }
+}
