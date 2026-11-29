@@ -38,6 +38,37 @@ fn classic_map(name: &str, vertexes: &[u8]) -> Vec<u8> {
     ])
 }
 
+fn one_pixel_picture(index: u8) -> Vec<u8> {
+    vec![1, 0, 1, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 1, 0, index, 0, 0xFF]
+}
+
+fn pnames(name: &str) -> Vec<u8> {
+    let mut bytes = 1_i32.to_le_bytes().to_vec();
+    let mut encoded = [0; 8];
+    encoded[..name.len()].copy_from_slice(name.as_bytes());
+    bytes.extend_from_slice(&encoded);
+    bytes
+}
+
+fn texture_x(name: &str, width: i16) -> Vec<u8> {
+    let mut bytes = 1_i32.to_le_bytes().to_vec();
+    bytes.extend_from_slice(&8_i32.to_le_bytes());
+    let mut encoded = [0; 8];
+    encoded[..name.len()].copy_from_slice(name.as_bytes());
+    bytes.extend_from_slice(&encoded);
+    bytes.extend_from_slice(&0_i32.to_le_bytes());
+    bytes.extend_from_slice(&width.to_le_bytes());
+    bytes.extend_from_slice(&1_i16.to_le_bytes());
+    bytes.extend_from_slice(&0_i32.to_le_bytes());
+    bytes.extend_from_slice(&1_i16.to_le_bytes());
+    bytes.extend_from_slice(&0_i16.to_le_bytes());
+    bytes.extend_from_slice(&0_i16.to_le_bytes());
+    bytes.extend_from_slice(&0_i16.to_le_bytes());
+    bytes.extend_from_slice(&0_i16.to_le_bytes());
+    bytes.extend_from_slice(&0_i16.to_le_bytes());
+    bytes
+}
+
 #[test]
 fn later_mount_overrides_earlier_mount() {
     let mut store = ResourceStore::new();
@@ -187,6 +218,72 @@ fn graphics_decode_errors_identify_the_source_and_entry() {
     assert!(error.contains("picture resource TITLEPIC"));
     assert!(error.contains("entry 0"));
     assert!(error.contains("broken.wad"));
+}
+
+#[test]
+fn wall_textures_resolve_patches_across_mounts() {
+    let base_patch = one_pixel_picture(3);
+    let replacement_patch = one_pixel_picture(9);
+    let names = pnames("PATCHA");
+    let definitions = texture_x("WALLA", 1);
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "base.wad",
+            wad(&[
+                ("PNAMES", &names),
+                ("TEXTURE1", &definitions),
+                ("P_START", b""),
+                ("PATCHA", &base_patch),
+                ("P_END", b""),
+            ]),
+        )
+        .unwrap();
+    store
+        .mount_wad_bytes(
+            "patch.wad",
+            wad(&[
+                ("P_START", b""),
+                ("PATCHA", &replacement_patch),
+                ("P_END", b""),
+            ]),
+        )
+        .unwrap();
+
+    let catalog = store.decode_wall_textures().unwrap();
+    let texture = catalog.get(LumpName::parse("WALLA").unwrap()).unwrap();
+    assert_eq!(texture.pixels, [9]);
+    assert_eq!(texture.coverage, [255]);
+}
+
+#[test]
+fn later_wall_texture_definitions_replace_earlier_ones() {
+    let patch = one_pixel_picture(4);
+    let names = pnames("PATCHA");
+    let first = texture_x("WALLA", 1);
+    let replacement = texture_x("WALLA", 2);
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "base.wad",
+            wad(&[
+                ("PNAMES", &names),
+                ("TEXTURE1", &first),
+                ("P_START", b""),
+                ("PATCHA", &patch),
+                ("P_END", b""),
+            ]),
+        )
+        .unwrap();
+    store
+        .mount_wad_bytes("textures.wad", wad(&[("TEXTURE1", &replacement)]))
+        .unwrap();
+
+    let catalog = store.decode_wall_textures().unwrap();
+    let texture = catalog.get(LumpName::parse("WALLA").unwrap()).unwrap();
+    assert_eq!((texture.width, texture.height), (2, 1));
+    assert_eq!(texture.pixels, [4, 0]);
+    assert_eq!(texture.coverage, [255, 0]);
 }
 
 #[test]

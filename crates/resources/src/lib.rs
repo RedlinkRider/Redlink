@@ -10,7 +10,9 @@ mod lump_name;
 mod map;
 mod store;
 
-pub use graphics::{IndexedImage, Palette, PaletteSet, RgbaImage};
+pub use graphics::{
+    IndexedImage, Palette, PaletteSet, RgbaImage, WallTextureCatalog,
+};
 pub use lump_name::{LumpName, LumpNameError};
 pub use map::{
     DecodedMap, MapFormat, MapLinedef, MapSector, MapSidedef, MapThing,

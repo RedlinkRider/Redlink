@@ -181,6 +181,12 @@ pub struct ResourceStore {
 }
 
 impl ResourceStore {
+    pub(crate) fn mount_ids(
+        &self,
+    ) -> impl ExactSizeIterator<Item = MountId> + '_ {
+        self.mounts.iter().map(|mount| mount.id)
+    }
+
     /// Creates an empty resource store.
     #[must_use]
     pub fn new() -> Self {

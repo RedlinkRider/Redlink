@@ -1,7 +1,9 @@
 use crustywad::ParseOptions;
-use crustywad::gfx::{Flat, Picture, Playpal};
+use std::collections::HashMap;
 
-use crate::{ResourceError, ResourceId, ResourceStore};
+use crustywad::gfx::{Flat, Picture, Playpal, Pnames, TextureDef, TextureX};
+
+use crate::{LumpName, Namespace, ResourceError, ResourceId, ResourceStore};
 
 /// One 256-color RGB palette decoded from a Doom `PLAYPAL` lump.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -84,7 +86,115 @@ pub struct RgbaImage {
     pub pixels: Vec<u8>,
 }
 
+/// Mount-aware collection of composed classic Doom wall textures.
+///
+/// Later texture definitions replace earlier definitions with the same name.
+/// Patch pictures resolve through the final mounted resource namespace, so a
+/// PWAD can reference or replace an IWAD patch without merging WAD bytes.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct WallTextureCatalog {
+    textures: HashMap<LumpName, IndexedImage>,
+}
+
+impl WallTextureCatalog {
+    /// Returns the composed texture with this normalized name.
+    #[must_use]
+    pub fn get(&self, name: LumpName) -> Option<&IndexedImage> {
+        self.textures.get(&name)
+    }
+
+    /// Number of resolved texture definitions.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.textures.len()
+    }
+
+    /// Whether no texture definitions were found.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.textures.is_empty()
+    }
+}
+
 impl ResourceStore {
+    /// Strictly builds the mounted classic Doom wall-texture namespace.
+    ///
+    /// Each mount's most recent `PNAMES` table applies to that mount's
+    /// `TEXTURE1` and `TEXTURE2` definitions. When a mount omits `PNAMES`, the
+    /// most recent earlier table remains active. Texture definitions and patch
+    /// pictures follow normal later-mount override precedence.
+    pub fn decode_wall_textures(
+        &self,
+    ) -> Result<WallTextureCatalog, ResourceError> {
+        let options = ParseOptions::default();
+        let mut active_pnames: Option<Vec<LumpName>> = None;
+        let mut textures = HashMap::new();
+
+        for mount in self.mount_ids() {
+            let Some(entries) = self.mount_entries(mount) else {
+                continue;
+            };
+            let entries: Vec<_> = entries.collect();
+            if let Some(id) = entries.iter().copied().rev().find(|id| {
+                self.info(*id).is_some_and(|info| {
+                    info.namespace == Namespace::Global
+                        && info.name.as_str() == "PNAMES"
+                })
+            }) {
+                let parsed = Pnames::parse(self.bytes(id)?, &options).map_err(
+                    |error| self.graphics_error(id, "PNAMES", error),
+                )?;
+                let names = parsed
+                    .names()
+                    .iter()
+                    .map(|name| LumpName::parse(name))
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(|error| {
+                        self.graphics_error(id, "PNAMES", error)
+                    })?;
+                active_pnames = Some(names);
+            }
+
+            for id in entries {
+                let Some(info) = self.info(id) else {
+                    return Err(ResourceError::InvalidResourceId(id));
+                };
+                if info.namespace != Namespace::Global
+                    || !matches!(info.name.as_str(), "TEXTURE1" | "TEXTURE2")
+                {
+                    continue;
+                }
+                let pnames = active_pnames.as_deref().ok_or_else(|| {
+                    self.graphics_error(
+                        id,
+                        "wall textures",
+                        "TEXTUREx is present without PNAMES",
+                    )
+                })?;
+                let parsed = TextureX::parse(self.bytes(id)?, &options)
+                    .map_err(|error| {
+                        self.graphics_error(id, "TEXTUREx", error)
+                    })?;
+                for definition in parsed.textures() {
+                    let name =
+                        LumpName::parse(&definition.name).map_err(|error| {
+                            self.graphics_error(id, "texture name", error)
+                        })?;
+                    let image = compose_wall_texture(
+                        self,
+                        id,
+                        definition,
+                        pnames,
+                        options.limits.max_composite_pixels,
+                    )?;
+                    textures.insert(name, image);
+                }
+            }
+        }
+
+        Ok(WallTextureCatalog { textures })
+    }
+
     /// Strictly decodes a `PLAYPAL` entry without exposing parser types.
     pub fn decode_palette_set(
         &self,
@@ -139,6 +249,157 @@ impl ResourceStore {
             pixels: image.pixels,
             coverage: coverage_bytes(&image.mask),
         })
+    }
+}
+
+fn compose_wall_texture(
+    store: &ResourceStore,
+    definition_id: ResourceId,
+    definition: &TextureDef,
+    pnames: &[LumpName],
+    max_pixels: usize,
+) -> Result<IndexedImage, ResourceError> {
+    let width = u16::try_from(definition.width).map_err(|_| {
+        store.graphics_error(
+            definition_id,
+            "wall texture",
+            format!(
+                "{} has invalid width {}",
+                definition.name, definition.width
+            ),
+        )
+    })?;
+    let height = u16::try_from(definition.height).map_err(|_| {
+        store.graphics_error(
+            definition_id,
+            "wall texture",
+            format!(
+                "{} has invalid height {}",
+                definition.name, definition.height
+            ),
+        )
+    })?;
+    let pixel_count = usize::from(width)
+        .checked_mul(usize::from(height))
+        .filter(|count| *count > 0 && *count <= max_pixels)
+        .ok_or_else(|| {
+            store.graphics_error(
+                definition_id,
+                "wall texture",
+                format!(
+                    "{} dimensions {width}x{height} exceed limits",
+                    definition.name
+                ),
+            )
+        })?;
+    let mut pixels = vec![0; pixel_count];
+    let mut coverage = vec![0; pixel_count];
+
+    for placement in &definition.patches {
+        let patch_index = usize::try_from(placement.patch).map_err(|_| {
+            store.graphics_error(
+                definition_id,
+                "wall texture",
+                format!(
+                    "{} has negative PNAMES index {}",
+                    definition.name, placement.patch
+                ),
+            )
+        })?;
+        let patch_name = pnames.get(patch_index).copied().ok_or_else(|| {
+            store.graphics_error(
+                definition_id,
+                "wall texture",
+                format!(
+                    "{} references PNAMES index {}, but only {} names exist",
+                    definition.name,
+                    placement.patch,
+                    pnames.len()
+                ),
+            )
+        })?;
+        let patch_id = store
+            .find(Namespace::Patches, patch_name)
+            .or_else(|| store.find(Namespace::Global, patch_name))
+            .ok_or_else(|| {
+                store.graphics_error(
+                    definition_id,
+                    "wall texture",
+                    format!(
+                        "{} references missing patch {}",
+                        definition.name,
+                        patch_name.as_str()
+                    ),
+                )
+            })?;
+        let patch = store.decode_picture(patch_id)?;
+        composite_patch(
+            &mut pixels,
+            &mut coverage,
+            width,
+            height,
+            &patch,
+            i32::from(placement.origin_x),
+            i32::from(placement.origin_y),
+        );
+    }
+
+    Ok(IndexedImage {
+        width,
+        height,
+        left_offset: 0,
+        top_offset: 0,
+        pixels,
+        coverage,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn composite_patch(
+    target_pixels: &mut [u8],
+    target_coverage: &mut [u8],
+    target_width: u16,
+    target_height: u16,
+    patch: &IndexedImage,
+    origin_x: i32,
+    origin_y: i32,
+) {
+    let target_width_usize = usize::from(target_width);
+    for patch_y in 0..usize::from(patch.height) {
+        for patch_x in 0..usize::from(patch.width) {
+            let patch_at = patch_y * usize::from(patch.width) + patch_x;
+            if patch.coverage.get(patch_at).copied().unwrap_or(0) == 0 {
+                continue;
+            }
+            let Ok(patch_x_i32) = i32::try_from(patch_x) else {
+                continue;
+            };
+            let Ok(patch_y_i32) = i32::try_from(patch_y) else {
+                continue;
+            };
+            let x = origin_x + patch_x_i32;
+            let y = origin_y + patch_y_i32;
+            if x < 0
+                || y < 0
+                || x >= i32::from(target_width)
+                || y >= i32::from(target_height)
+            {
+                continue;
+            }
+            let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y))
+            else {
+                continue;
+            };
+            let target_at = y * target_width_usize + x;
+            if let (Some(target_pixel), Some(target_alpha), Some(patch_pixel)) = (
+                target_pixels.get_mut(target_at),
+                target_coverage.get_mut(target_at),
+                patch.pixels.get(patch_at),
+            ) {
+                *target_pixel = *patch_pixel;
+                *target_alpha = 255;
+            }
+        }
     }
 }
 

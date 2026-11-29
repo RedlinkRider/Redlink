@@ -48,6 +48,15 @@ be expanded to RGBA8 without depending on wgpu. This conversion deliberately
 accepts a resolved `ResourceId`, so normal cross-mount override policy is applied
 before `crustywad` decodes the selected bytes.
 
+Classic `PNAMES` plus `TEXTURE1`/`TEXTURE2` definitions are composed into a
+mount-aware wall-texture catalog. Later definitions replace earlier definitions
+with the same name, while patch pictures resolve through the final mounted
+namespace. This permits a PWAD texture to reuse or override an IWAD patch without
+synthesizing a merged WAD. A mount's latest `PNAMES` table applies to its texture
+definitions; a mount without one inherits the last earlier table. Composition
+is strict, bounded by `crustywad`'s configured composite-pixel limit, and returns
+Redlink-owned indexed images rather than parser or GPU objects.
+
 Classic `PLAYPAL` support is intentionally strict at this stage. A lump must be
 non-empty and contain an exact whole number of 768-byte palettes; every decoded
 palette remains available in source order. Normal startup currently selects the
@@ -57,8 +66,10 @@ does not guarantee that every game-specific palette animation or effect has a
 runtime implementation.
 
 This is not yet a complete virtual filesystem. PK3s, directories,
-decoded-resource caches, game-definition loading and composite Doom textures
-are intentionally deferred. Although `crustywad`
+decoded-resource caches and game-definition loading are intentionally deferred.
+Wall texture composition does not yet cover modern `TX` textures, namespace
+mixing rules from advanced ports, animated textures or renderer material
+creation. Although `crustywad`
 can expose more typed decoding and optional archive support, Redlink has not
 enabled or integrated those features yet.
 
@@ -118,10 +129,9 @@ The implemented WAD loading flow is:
 4. Add non-marker entries to the resolution index in mount and directory order.
 5. Return raw bytes for a resolved or directly enumerated entry.
 
-Classic palette, picture and flat decoding is implemented as an explicit step
-after lookup. The application can convert the resolved first palette and
-`TITLEPIC` to RGBA8 for renderer upload. Texture composition and conversion to
-engine runtime objects remain separate later stages.
+Classic palette, picture, flat and composite wall-texture decoding is
+implemented as an explicit step after lookup. Conversion into engine materials
+and GPU textures remains a separate later stage.
 
 Map discovery and strict assembly are also implemented at this boundary. A map
 marker resolves to the complete group from the latest mounted WAD containing
