@@ -120,6 +120,20 @@ fn input_state_translates_held_keys_and_consumes_mouse_delta() {
 }
 
 #[test]
+fn use_keys_request_one_use_per_press() {
+    let mut input = InputState::default();
+    assert!(!input.take_use_request());
+    input.set_key(Scancode::E, true);
+    assert!(input.take_use_request());
+    // Holding the key does not repeat the use.
+    assert!(!input.take_use_request());
+    input.set_key(Scancode::E, false);
+    input.set_key(Scancode::Space, true);
+    assert!(input.take_use_request());
+    assert!(input.up);
+}
+
+#[test]
 fn noclip_is_an_explicit_developer_option() {
     let cli = parse(&["redlink", "--noclip"]).unwrap();
     assert!(cli.noclip);

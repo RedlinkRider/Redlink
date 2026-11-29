@@ -49,10 +49,10 @@ project owner chooses, the changelog.
 - [ ] Load map things into an engine-owned representation.
 - [ ] Extend position queries with actor collision, drop-off information and
   crossed/contacted lines for pickups and triggers.
-- [ ] Define runtime object identity and thinker/update scheduling when the
-  first dynamic actors require them.
-- [ ] Implement moving floor and ceiling updates, including grounded-player
-  following, clearance and crushing behavior.
+- [ ] Define runtime object identity when the first dynamic actors require it,
+  and decide whether actors and the player join the fixed mover step.
+- [ ] Implement moving floors (lifts) with grounded-player following, and
+  crushing ceilings; door ceilings already move and reopen on occupants.
 - [ ] Render sprites and the player weapon.
 - [ ] Implement one coherent combat slice:
   - [ ] one weapon;
@@ -60,7 +60,16 @@ project owner chooses, the changelog.
   - [ ] attacks, damage and death;
   - [ ] one pickup; and
   - [ ] positional sound effects.
-- [ ] Implement use interaction and the first required line/sector action.
+- [ ] Add key inventory and the locked manual doors (26–28, 32–34).
+- [ ] Add crossed-line reporting and walk-over and gun-triggered specials;
+  tagged door effects already exist.
+- [ ] Change switch textures when switch specials fire.
+- [ ] Tabulate Boom and MBF numbered extended specials (85, 142 onwards) and
+  MBF21 additions in the semantic special model.
+- [ ] Select the compatibility profile from a `-complevel` option, a
+  `COMPLVL` lump, UMAPINFO or IWAD identification, instead of the fixed
+  default.
+- [ ] Verify door motion and pegging visually against a rendered oracle.
 - [ ] Implement classic teleportation, including destination selection,
   placement validation and player-facing behavior.
 - [ ] Implement map exit, death and restart transitions.

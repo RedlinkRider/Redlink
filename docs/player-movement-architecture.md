@@ -61,10 +61,13 @@ decoded WAD map --> RuntimeLevel --> PlayerBody update --> camera adapter
 
 `RuntimeLevel` holds linedefs with front/back sector references, validated BSP
 nodes and subsector-to-sector associations for point lookup, mutable
-floor/ceiling heights, the player-one start and the rebuilt line grid. Sector
-planes are mutable from the outset even though player movement currently treats
-them as static; the mutation API is reserved for later lifts, doors and
-crushers.
+floor/ceiling heights, the player-one start and the rebuilt line grid. Lines and
+sectors carry specials and tags translated under the level's compatibility
+profile. Sector movers change plane heights through
+fixed-step engine operations described in
+[Line specials and sector movers](sector-movers-architecture.md); collision
+reads the current heights on every query, so an opening door admits the body
+without further coupling.
 
 The application owns the active `RuntimeLevel` and `PlayerBody`, but gameplay
 state changes through the engine player's update operation. SDL input is
@@ -122,8 +125,9 @@ landing, wall response, renderer-derived camera placement and explicit
 `--noclip` free flight. The ordinary launch path uses the physical player.
 
 It excludes jumping, crouching, slopes, 3D floors, portals, polyobjects,
-actor-to-actor collision, pickups, line specials, moving sectors, combat, and
-historical demo synchronization. Pitch may remain a presentation feature, but
+actor-to-actor collision, pickups, combat, and historical demo
+synchronization. Of line specials and moving sectors, only manual doors exist;
+grounded bodies do not yet follow a moving floor. Pitch may remain a presentation feature, but
 must not change body movement. Noclip is a developer mode, not the normal
 player controller.
 

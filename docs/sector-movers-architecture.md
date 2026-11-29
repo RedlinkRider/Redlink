@@ -1,0 +1,249 @@
+# Line specials and sector movers
+
+This document records how Redlink interprets line and sector specials across
+games and compatibility generations, the player's use action, and the doors it
+operates. It covers how sector movers are
+scheduled, how moving planes reach the renderer, and what is deliberately left
+out.
+
+## Decisions
+
+### Fixed-step movers at a configurable rate
+
+Sector movers advance in whole fixed steps. The step rate is a
+`SimulationRate`, which defaults to 70 Hz and accepts 10–1000 Hz. Mover behavior is
+defined in seconds and map units per second, not in steps or Doom tics. Classic
+values are converted once at the special-definition boundary (`2 units/tic`
+becomes 70 units/s; a 150-tic wait becomes 150/35 s). The default is twice
+Doom's 35 Hz, so every classic duration is a whole number of steps while step
+latency halves. It is a resolution choice, not a gameplay constant.
+
+For a given rate, results do not depend on frame timing. Elapsed frame time
+enters a step accumulator that accepts at most 0.25 s per frame. The
+renderer receives plane heights interpolated between the last two steps by
+the accumulator's remainder. The player body keeps its existing elapsed-time
+integration; see [Player movement](player-movement-architecture.md).
+
+Alternatives considered:
+
+* **Classic 35 Hz with tic-denominated values.** This is UZDoom's and
+  Doom's model, and it is the most direct to compare against. It bakes the tic
+  rate into data and code, which the project owner chose to move away from.
+* **Pure elapsed time like the player.** This needs no interpolation, but the
+  order of discrete events (a door reaching a body, a wait expiring) would vary
+  slightly with frame partition. That weakens the reproducibility that later
+  actors, saves and Redlink-defined demos will need.
+
+Known limitation: collision reads the latest step while the view shows
+interpolated heights, up to one step behind. Mixed timing between the player
+(elapsed) and movers (fixed) is a transitional state. Whether actors join the
+fixed step remains an open question in the [Working TODO](TODO.md).
+
+### Plane heights live on the GPU
+
+Scene vertices no longer bake final heights. Each `SceneVertex` names the
+sector plane it follows (`VertexHeight`). An optional limit from another plane
+makes a wall span collapse rather than invert when planes pass each other. An
+optional `TextureAnchor` describes classic pegging: `v = (anchor height +
+offset - y) / texture height`. The renderer uploads a `[floor, ceiling]` table
+for every sector to a read-only storage buffer and resolves height and `v` in
+the vertex shader. A frame whose table changed costs one small buffer write.
+Unchanged frames upload nothing. `SceneVertex::resolve` is the CPU reference
+for the shader and is unit-tested.
+
+Spans with no height at load time are normally omitted. They are emitted when
+a bounding plane belongs to a sector an implemented special can move, such as
+a closed door's tracks. This keeps static maps' geometry unchanged.
+
+Alternatives considered: rebuilding and re-uploading the whole scene on any
+change (simplest, but its cost grows with map size), or rewriting per-sector
+vertex ranges (adds bookkeeping without removing CPU work). The table also
+fits later lifts, crushers and floor movers without changing the vertex format.
+
+Requirement: vertex-stage storage buffers. These are part of wgpu's default
+limits on every currently selected native backend; a downlevel WebGL2 target
+would need a uniform or texture fallback.
+
+### Specials translate into a typed semantic model
+
+A special number means different things in different rule sets. Doom 1.2
+lacks 99–141, Boom adds generalized bit-field specials and numbered extended
+specials, MBF and MBF21 add more, and Heretic, Hexen, Strife and the UDMF
+namespaces each number specials differently. Redlink therefore never
+dispatches on raw numbers in gameplay code. When `RuntimeLevel` is built,
+each line and sector special is translated once into a format-independent
+model in `crates/engine/src/rules`:
+
+* `LineSpecial` keeps the raw number for diagnostics. It adds a `Trigger`
+  (walk, switch, manual use, or gun; once or repeatable; whether players or
+  monsters may fire it) and a `LineAction`.
+* `LineAction::Door(DoorAction)` is fully typed: target (back sector or the
+  line's tag), kind, speed in units/s, wait in seconds, key lock, and what
+  using an active door does. Other actions are `Recognized(ActionFamily)`
+  until they are modelled, and numbers the active rules do not define are
+  `Unknown` and have no effect.
+* `SectorSpecial` describes light effect, damage (amount, radiation-suit
+  protection, level exit), secret, timed door, Boom friction and pushers,
+  and whether the value is recognized at all.
+
+Each numbering scheme has its own translator. Today that is classic Doom
+(`translate/doom.rs`) and Boom generalized specials (`translate/boom.rs`).
+Movers and triggers consume only the model, so one door implementation serves
+classic manual doors, classic switch doors and Boom generalized doors alike.
+
+Alternatives considered:
+
+* **Dispatch on raw numbers per scheme**, as classic engines and PrBoom do.
+  This is simplest for one scheme, but every effect would be reimplemented
+  or branched per numbering, and compatibility differences would be spread
+  across gameplay code.
+* **Translate everything into ZDoom/Hexen-style parameterized specials**, as
+  GZDoom does with its translation tables. This is mature and aligns with UDMF
+  namespaces that use ZDoom numbering. But it makes a third-party numbering
+  Redlink's internal API, and its untyped integer arguments give up
+  exhaustive matching. A ZDoom-namespace translator can still target the typed
+  model later.
+
+### Compatibility profiles
+
+`CompatibilityProfile` has two axes:
+
+* **`GameFamily`**: Doom, Heretic, Hexen or Strife. This decides which
+  numbering exists at all. Doom, Doom II, Final Doom, Freedoom and Chex Quest
+  share one line-special numbering, so IWAD differences inside the Doom family
+  are not special-table differences. Map-specific scripted behavior, such as
+  boss-death tag 666 actions, belongs to future game-mission rules.
+* **`CompatLevel`**: an ordered generation using the familiar complevel names
+  (Doom 1.2, 1.666, 1.9, Ultimate Doom, Final Doom, Boom, MBF, MBF21).
+
+Behavior that differs between generations is asked of the profile through a
+named predicate, never by comparing levels at the call site. Implemented
+predicates are:
+
+* `has_doom_1666_specials`: 99–141 exist.
+* `has_generalized_specials`: Boom bit-field specials exist.
+* `zero_tag_selects_untagged_sectors`: classic engines apply a tagged action on
+  a tag-0 line to every untagged sector; Boom made such lines inert.
+
+The default is the Doom family at MBF21, so maps for any generation load
+without user choice. Its known limitation is that a vanilla map relying on
+zero-tag behavior gets the Boom result. `for_map` switches to Strife when the
+parser identifies Strife data. Hexen-format and UDMF maps translate to
+`Unknown` until their translators exist. Choosing the level from a
+`-complevel` option, a `COMPLVL` lump, UMAPINFO or IWAD identification is
+future work; none of these is detected yet.
+
+## Use action
+
+`SectorMovers::use_line` traces 64 map units from the body's centre along its
+yaw. Lines are visited nearest first, with ties going to the lower index. A line
+without a special ends the trace when it leaves no opening (one-sided, or a
+closed two-sided opening). The first line with any special, known or not,
+ends the trace whether or not it can be used. Only use-activated triggers
+(switch and manual) fire, and only from the line's front side, where the body
+is strictly right of start→end. These rules follow classic behavior. A
+one-shot special is consumed only when its action started something. Holding
+the use key does not repeat it. The app binds E and Space.
+
+## Doors
+
+Implemented door paths:
+
+* **Manual doors** act on the line's back sector: classic 1, 31, 117 and 118,
+  and Boom generalized doors with push triggers.
+* **Switch doors** act on every idle sector carrying the line's tag: classic
+  29, 42, 50, 61, 63, 103 and 111–116, and Boom generalized switch doors. The
+  switch texture does not change yet.
+
+Classic doors travel at 70 units/s, or 280 units/s for blazing doors. They
+wait 150/35 s; close-then-open doors wait 30 s. Boom generalized doors decode
+their own speed (2, 4, 8 or 16 units per tic) and delay (1, 4, 9 or 30 s).
+Opening doors rise to the lowest ceiling among sectors sharing a two-sided
+line with them, less 4 units. Reaching past the target snaps to it, including
+when the target is below the current ceiling. Close-wait-open doors return to
+their starting ceiling.
+
+A closing door that would leave a body less than its height of room restores
+its previous height. Close-only doors then hold; every other kind reopens.
+Doors never crush. Using an active manual door does what its source rules
+say: classic raise doors reverse, and Boom generalized doors ignore the use.
+A classic open-and-stay use restarts the active door as an open-and-stay door,
+where classic engines start a second, competing mover.
+
+## Compatibility status
+
+* **Partial**: classic Doom line-special translation (1–141) and sector types
+  (1–17) under the Doom family.
+  * Evidence: `rules/translate/tests.rs` checks that every classic number
+    except the unused 78 and 85 is defined; that Doom 1.2 lacks 99–141;
+    triggers and monster permissions against the released source; door
+    targets, speeds, waits and every key colour; and sector effects.
+  * Measured (not committed) by translating every map of DOOM1.WAD
+    (contributor-supplied shareware) and Freedoom 0.13 `freedoom2.wad`: 427 and
+    3,256 special lines, with zero unknown line specials and zero unrecognized
+    sector specials. Every map's scene built with the movable-sector set.
+  * Exclusions: everything outside doors is translated to a family only and
+    has no effect.
+* **Partial**: Boom generalized line specials (0x2F80–0x7FFF) and generalized
+  sector bits.
+  * Generalized doors and locked doors decode completely. Other generalized
+    families decode their trigger and monster permission only.
+  * Boom's and MBF's numbered extended specials (85 and 142 onwards) are not
+    tabulated and translate to `Unknown`. Translating the Ancient Aliens maps
+    found them, for example 242, 260, 271 and 272, as its only unknown line
+    specials.
+* **Partial**: manual and switch-activated doors as listed above.
+  * Evidence: `crates/engine/src/specials/tests.rs` covers target height,
+    cycle timing at three rates, frame-partition independence, reopening on
+    an occupant, passage, reach, blocking, back-side use, reverse and ignore
+    reuse, consumption, blazing speed, tagged switches, busy targets, the
+    vanilla and Boom zero-tag difference, decoded generalized parameters and
+    close-wait-open doors. Scene tests cover spans that exist only for movers,
+    live pegging and collapse limits.
+  * Measured (not committed) with a headless probe against every classic
+    manual door line in DOOM1.WAD and Freedoom 0.13 `freedoom2.wad`. The probe
+    used each door from 24 units in front, ran the movers for 2 s, then held
+    forward for 1 s:
+    * DOOM1: 110 of 110 doors opened. 109 opened tall enough for the body and
+      were crossed.
+    * Freedoom: 480 of 491 opened. In the other 11, the probe's start position
+      hit a different line first. 471 opened tall enough. 456 were crossed;
+      12 of the remaining 15 started the body overlapping a wall. The doors
+      that do not open tall enough follow the classic lowest-neighbouring-ceiling
+      rule; for example, Freedoom MAP11 has neighbours only 4 units above the
+      door floor.
+  * Exclusions: sounds, switch texture changes, monster use, keys (locked
+    doors report `Locked` and do nothing), walk-over and gun triggers, and
+    timed sector doors.
+  * Visual door motion has not been verified against a rendered oracle. The
+    shader is validated by naga, and the app was confirmed to start E1M1
+    without wgpu validation errors.
+* **Unsupported**: Heretic, Hexen, Strife and UDMF special numbering. Their
+  specials translate to `Unknown`.
+
+## Future pressure
+
+Natural next steps are the Boom and MBF numbered extended-special table, then
+walk-over triggers. Walk-over triggers need crossed-line reporting from
+movement, and their tagged doors need nothing new. Lifts, floor movers and
+crushers need grounded bodies to follow a moving floor and need crush damage.
+Classic engines also let only one floor mover and one ceiling mover own a
+sector at a time, while Boom separates floor, ceiling and lighting slots; that
+ownership should become a profile predicate when the second mover kind
+arrives. Keys need inventory. Actors will need to join the occupant check
+that currently takes one optional player body. Sound hooks belong at door
+start, reversal and stop.
+
+## References and provenance
+
+* Classic triggers, monster permissions, door speeds, waits, key colours and
+  sector types were derived from id Software's released Doom source
+  (linuxdoom-1.10, GPL-2.0, the same licence as Redlink) by reading its special
+  dispatch functions.
+* Doom 1.2 versus 1.666 availability comes from the Unofficial Doom Specs 1.666.
+  Its trigger columns contain known errors (for example 105 and 111, and the
+  manual target of 46), so the source was preferred where they disagree.
+* Boom generalized bit layouts and parameters come from the prboom-plus
+  sources (GPL-2.0-or-later).
+
+Only facts were used; no code was copied or translated.

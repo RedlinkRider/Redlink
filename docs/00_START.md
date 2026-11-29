@@ -10,6 +10,7 @@ Subsystem work must also follow the relevant architecture documents:
 * [Platform and rendering architecture](platform-rendering-architecture.md) for windows, input, GPU access and presentation ownership.
 * [Resource and WAD architecture](resource-architecture.md) for WAD/PK3 loading, lump lookup, content decoding and resource ownership.
 * [Player movement and runtime-level architecture](player-movement-architecture.md) for elapsed-time player simulation, collision and gameplay map ownership.
+* [Line specials and sector movers](sector-movers-architecture.md) for special translation, compatibility profiles, the use action, doors, fixed-step mover scheduling and GPU plane heights.
 * [Compatibility status](compatibility-status.md) for the evidence required to describe
   IWAD, map, gameplay, renderer, and mod-support behavior accurately.
 * [Working TODO](TODO.md) for the mutable development queue.

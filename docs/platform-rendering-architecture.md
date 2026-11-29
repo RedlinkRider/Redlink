@@ -179,7 +179,9 @@ When an IWAD is supplied, the application selects and strictly decodes a map,
 then converts it into the engine's provisional map scene. Invalid optional
 `BLOCKMAP` acceleration data is discarded after an otherwise strict decode,
 because rendering does not consume it. The renderer uploads
-that backend-neutral scene into vertex and index buffers, uses a WebGPU-style
+that backend-neutral scene into vertex and index buffers plus a per-sector
+plane-height storage buffer that the vertex shader resolves heights and
+pegged texture coordinates from, uses a WebGPU-style
 perspective camera and depth buffer, and draws material batches with composed
 classic wall textures and flats. Materials use sRGB RGBA textures, nearest filtering and
 repeat addressing; transparent composite holes are discarded.
@@ -212,7 +214,9 @@ textures, lighting and texture animation remain incremental rendering work.
 Separately, the engine now builds gameplay-owned runtime topology, locates
 sectors through the loaded BSP, rebuilds an overflow-safe collision line grid,
 and simulates player collision, stepping, gravity, wall sliding and grounded
-damping. Actor collision, moving sectors and line/sector specials remain
+damping. The use action and classic manual doors move sector ceilings in fixed
+steps; see [Line specials and sector movers](sector-movers-architecture.md).
+Actor collision, other moving sectors and other line/sector specials remain
 unimplemented.
 
 The map runtime is deliberately split into BSP traversal and geometry modules,

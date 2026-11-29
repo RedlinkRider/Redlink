@@ -2,15 +2,33 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, camera::rh};
 use wgpu::util::DeviceExt;
 
-use crate::{RenderError, SceneBatch, SceneMaterial, SceneVertex};
+use crate::{HeightLimit, RenderError, SceneBatch, SceneMaterial, SceneVertex};
 
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
+/// Marks a vertex without a texture anchor; must match `scene.wgsl`.
+const NO_PLANE: u32 = u32::MAX;
+const LIMIT_NONE: u32 = 0;
+const LIMIT_AT_MOST: u32 = 1;
+const LIMIT_AT_LEAST: u32 = 2;
 
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 struct GpuVertex {
     position: [f32; 3],
     uv: [f32; 2],
+    /// Height plane, limit plane, limit mode, anchor plane.
+    planes: [u32; 4],
+    /// Anchor offset and reciprocal texture height.
+    anchor: [f32; 2],
+}
+
+/// Borrowed CPU scene data for one upload.
+pub(super) struct SceneData<'a, 'm> {
+    pub(super) vertices: &'a [SceneVertex],
+    pub(super) indices: &'a [u32],
+    pub(super) materials: &'a [SceneMaterial<'m>],
+    pub(super) batches: &'a [SceneBatch],
+    pub(super) plane_heights: &'a [f32],
 }
 
 #[repr(C)]
@@ -25,6 +43,8 @@ pub(super) struct UploadedScene {
     pub(super) materials: Vec<UploadedMaterial>,
     pub(super) batches: Vec<SceneBatch>,
     camera_buffer: wgpu::Buffer,
+    plane_buffer: wgpu::Buffer,
+    plane_count: usize,
     pub(super) camera_bind_group: wgpu::BindGroup,
 }
 
@@ -34,20 +54,15 @@ pub(super) struct UploadedMaterial {
 }
 
 impl UploadedScene {
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "GPU upload requires device state plus four parallel scene slices"
-    )]
     pub(super) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         camera_layout: &wgpu::BindGroupLayout,
         material_layout: &wgpu::BindGroupLayout,
-        vertices: &[SceneVertex],
-        indices: &[u32],
-        materials: &[SceneMaterial<'_>],
-        batches: &[SceneBatch],
+        data: SceneData<'_, '_>,
     ) -> Result<Self, RenderError> {
+        let SceneData { vertices, indices, materials, batches, plane_heights } =
+            data;
         if vertices.is_empty()
             || indices.is_empty()
             || !indices.len().is_multiple_of(3)
@@ -65,13 +80,11 @@ impl UploadedScene {
                 vertices: vertices.len(),
             });
         }
-        let vertices: Vec<_> = vertices
+        validate_plane_heights(plane_heights, plane_heights.len())?;
+        let vertices = vertices
             .iter()
-            .map(|vertex| GpuVertex {
-                position: vertex.position,
-                uv: vertex.uv,
-            })
-            .collect();
+            .map(|vertex| gpu_vertex(vertex, plane_heights.len()))
+            .collect::<Result<Vec<_>, _>>()?;
         let vertex_buffer =
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Redlink scene vertices"),
@@ -93,14 +106,27 @@ impl UploadedScene {
                 usage: wgpu::BufferUsages::UNIFORM
                     | wgpu::BufferUsages::COPY_DST,
             });
+        let plane_buffer =
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Redlink scene plane heights"),
+                contents: bytemuck::cast_slice(plane_heights),
+                usage: wgpu::BufferUsages::STORAGE
+                    | wgpu::BufferUsages::COPY_DST,
+            });
         let camera_bind_group =
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("Redlink scene camera bindings"),
                 layout: camera_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: camera_buffer.as_entire_binding(),
-                }],
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: camera_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: plane_buffer.as_entire_binding(),
+                    },
+                ],
             });
         let materials = materials
             .iter()
@@ -115,8 +141,24 @@ impl UploadedScene {
             materials,
             batches: batches.to_vec(),
             camera_buffer,
+            plane_buffer,
+            plane_count: plane_heights.len(),
             camera_bind_group,
         })
+    }
+
+    pub(super) fn update_plane_heights(
+        &self,
+        queue: &wgpu::Queue,
+        plane_heights: &[f32],
+    ) -> Result<(), RenderError> {
+        validate_plane_heights(plane_heights, self.plane_count)?;
+        queue.write_buffer(
+            &self.plane_buffer,
+            0,
+            bytemuck::cast_slice(plane_heights),
+        );
+        Ok(())
     }
 
     pub(super) fn update_camera(
@@ -228,6 +270,66 @@ fn upload_material(
     Ok(UploadedMaterial { _texture: texture, bind_group })
 }
 
+fn validate_plane_heights(
+    plane_heights: &[f32],
+    expected: usize,
+) -> Result<(), RenderError> {
+    // Plane indices are u32, and NO_PLANE is reserved.
+    let addressable = usize::try_from(NO_PLANE).unwrap_or(usize::MAX);
+    if plane_heights.is_empty()
+        || plane_heights.len() != expected
+        || plane_heights.len() >= addressable
+    {
+        return Err(RenderError::PlaneHeightCount {
+            expected,
+            actual: plane_heights.len(),
+        });
+    }
+    if plane_heights.iter().all(|height| height.is_finite()) {
+        Ok(())
+    } else {
+        Err(RenderError::InvalidPlaneHeight)
+    }
+}
+
+/// Packs a vertex after checking every plane it references exists.
+fn gpu_vertex(
+    vertex: &SceneVertex,
+    planes: usize,
+) -> Result<GpuVertex, RenderError> {
+    let check = |plane: u32| {
+        if usize::try_from(plane).is_ok_and(|plane| plane < planes) {
+            Ok(plane)
+        } else {
+            Err(RenderError::InvalidPlaneReference { plane, planes })
+        }
+    };
+    let height_plane = check(vertex.height_plane)?;
+    let (limit_plane, limit_mode) = match vertex.height_limit {
+        HeightLimit::None => (height_plane, LIMIT_NONE),
+        HeightLimit::AtMost(plane) => (check(plane)?, LIMIT_AT_MOST),
+        HeightLimit::AtLeast(plane) => (check(plane)?, LIMIT_AT_LEAST),
+    };
+    let (anchor_plane, anchor) = match vertex.texture_anchor {
+        None => (NO_PLANE, [0.0, 0.0]),
+        Some(anchor) => {
+            if !anchor.offset.is_finite()
+                || !anchor.texture_height.is_finite()
+                || anchor.texture_height == 0.0
+            {
+                return Err(RenderError::InvalidPlaneHeight);
+            }
+            (check(anchor.plane)?, [anchor.offset, 1.0 / anchor.texture_height])
+        }
+    };
+    Ok(GpuVertex {
+        position: vertex.position,
+        uv: vertex.uv,
+        planes: [height_plane, limit_plane, limit_mode, anchor_plane],
+        anchor,
+    })
+}
+
 fn validate_batches(
     index_len: usize,
     material_len: usize,
@@ -254,16 +356,28 @@ pub(super) fn create_camera_layout(
 ) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Redlink scene camera layout"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::VERTEX,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
             },
-            count: None,
-        }],
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+        ],
     })
 }
 
@@ -330,6 +444,16 @@ pub(super) fn create_scene_pipeline(
                         format: wgpu::VertexFormat::Float32x2,
                         offset: 12,
                         shader_location: 1,
+                    },
+                    wgpu::VertexAttribute {
+                        format: wgpu::VertexFormat::Uint32x4,
+                        offset: 20,
+                        shader_location: 2,
+                    },
+                    wgpu::VertexAttribute {
+                        format: wgpu::VertexFormat::Float32x2,
+                        offset: 36,
+                        shader_location: 3,
                     },
                 ],
             })],

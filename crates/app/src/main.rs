@@ -8,14 +8,17 @@ use std::time::Instant;
 
 use clap::{ArgAction, Parser};
 use redlink_engine::{
-    Camera, CameraInput, CompatibilityProfile, MapScene, NoclipController,
-    PlayerBody, PlayerCommand, PlayerSpawnError, RuntimeLevel, RuntimeMapError,
-    SceneError, SceneMaterialKind, build_map_scene, movable_sectors,
+    Camera, CameraInput, CompatibilityProfile, HeightLimit, MapScene,
+    NoclipController, PlayerBody, PlayerCommand, PlayerSpawnError,
+    RuntimeLevel, RuntimeMapError, SceneError, SceneMaterialKind, ScenePlane,
+    SceneVertex, SectorMovers, SimulationRate, UseOutcome, build_map_scene,
+    movable_sectors,
 };
 use redlink_render::{
-    FrameStatus, NativeSurfaceTarget, RenderError, Renderer,
-    SceneBatch as RenderSceneBatch, SceneMaterial as RenderSceneMaterial,
-    SceneVertex as RenderSceneVertex, SurfaceSize,
+    FrameStatus, HeightLimit as RenderHeightLimit, NativeSurfaceTarget,
+    RenderError, Renderer, SceneBatch as RenderSceneBatch,
+    SceneMaterial as RenderSceneMaterial, SceneVertex as RenderSceneVertex,
+    SurfaceSize, TextureAnchor as RenderTextureAnchor,
 };
 use redlink_resources::{
     LumpName, LumpNameError, MountId, Namespace, ResourceError, ResourceStore,
@@ -243,6 +246,8 @@ enum AppError {
     RuntimeMap(#[from] RuntimeMapError),
     #[error("player-one start is not usable: {0:?}")]
     PlayerSpawn(PlayerSpawnError),
+    #[error("map has too many sectors for the renderer's plane-height table")]
+    TooManyRenderPlanes,
 }
 
 fn run(request: LaunchRequest) -> Result<(), AppError> {
@@ -368,6 +373,8 @@ struct InputState {
     right: bool,
     up: bool,
     down: bool,
+    /// A use press not yet consumed; holding the key does not repeat it.
+    use_requested: bool,
     look_x: f32,
     look_y: f32,
     mouse_captured: bool,
@@ -384,10 +391,18 @@ impl InputState {
             Scancode::S => self.backward = pressed,
             Scancode::A => self.left = pressed,
             Scancode::D => self.right = pressed,
-            Scancode::Space => self.up = pressed,
+            Scancode::Space => {
+                self.up = pressed;
+                self.use_requested |= pressed;
+            }
+            Scancode::E => self.use_requested |= pressed,
             Scancode::LCtrl => self.down = pressed,
             _ => {}
         }
+    }
+
+    fn take_use_request(&mut self) -> bool {
+        std::mem::take(&mut self.use_requested)
     }
 
     fn take_camera_input(&mut self) -> CameraInput {
@@ -423,6 +438,7 @@ fn set_mouse_capture(
 enum RuntimeController {
     Player {
         level: Box<RuntimeLevel>,
+        movers: Box<SectorMovers>,
         body: PlayerBody,
         view: Camera,
         pitch: f32,
@@ -441,8 +457,10 @@ impl RuntimeController {
         if noclip {
             Self::Noclip(NoclipController::new(initial_view, 320.0))
         } else {
+            let movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
             Self::Player {
                 level: Box::new(level),
+                movers: Box::new(movers),
                 body,
                 view: initial_view,
                 pitch: 0.0,
@@ -450,13 +468,19 @@ impl RuntimeController {
         }
     }
 
-    fn update(&mut self, input: CameraInput, elapsed_seconds: f32) -> Camera {
+    fn update(
+        &mut self,
+        input: CameraInput,
+        use_requested: bool,
+        elapsed_seconds: f32,
+    ) -> Camera {
         match self {
             Self::Noclip(controller) => {
                 controller.update(input, elapsed_seconds);
                 controller.camera()
             }
-            Self::Player { level, body, view, pitch } => {
+            Self::Player { level, movers, body, view, pitch } => {
+                let elapsed = f64::from(elapsed_seconds);
                 body.update(
                     level,
                     PlayerCommand {
@@ -464,8 +488,12 @@ impl RuntimeController {
                         strafe: f64::from(input.strafe),
                         yaw_delta_radians: f64::from(input.yaw),
                     },
-                    f64::from(elapsed_seconds),
+                    elapsed,
                 );
+                if use_requested {
+                    report_use(movers.use_line(level, body));
+                }
+                movers.advance(level, Some(body), elapsed);
                 *pitch = (*pitch + input.pitch)
                     .clamp(-89.0_f32.to_radians(), 89.0_f32.to_radians());
                 *view = camera_from_player(*body, *view, *pitch);
@@ -473,6 +501,63 @@ impl RuntimeController {
             }
         }
     }
+
+    /// Writes current render plane heights; noclip leaves them unchanged.
+    fn plane_heights(&self, out: &mut Vec<f32>) {
+        if let Self::Player { level, movers, .. } = self {
+            movers.interpolated_plane_heights(level, out);
+        }
+    }
+}
+
+fn report_use(outcome: UseOutcome) {
+    match outcome {
+        UseOutcome::Locked { line } => {
+            warn!(line, "keyed doors are not implemented yet");
+        }
+        UseOutcome::Unsupported { line, special } => {
+            warn!(line, special, "line special is not implemented yet");
+        }
+        UseOutcome::Unknown { line, special } => {
+            warn!(
+                line,
+                special, "line special is not defined by the active rules"
+            );
+        }
+        _ => {}
+    }
+}
+
+fn render_plane(plane: ScenePlane) -> Result<u32, AppError> {
+    u32::try_from(plane.height_index())
+        .map_err(|_| AppError::TooManyRenderPlanes)
+}
+
+fn render_vertex(vertex: &SceneVertex) -> Result<RenderSceneVertex, AppError> {
+    Ok(RenderSceneVertex {
+        position: vertex.position.to_array(),
+        uv: vertex.uv,
+        height_plane: render_plane(vertex.height.plane)?,
+        height_limit: match vertex.height.limit {
+            HeightLimit::None => RenderHeightLimit::None,
+            HeightLimit::AtMost(plane) => {
+                RenderHeightLimit::AtMost(render_plane(plane)?)
+            }
+            HeightLimit::AtLeast(plane) => {
+                RenderHeightLimit::AtLeast(render_plane(plane)?)
+            }
+        },
+        texture_anchor: vertex
+            .texture_anchor
+            .map(|anchor| {
+                Ok::<_, AppError>(RenderTextureAnchor {
+                    plane: render_plane(anchor.plane)?,
+                    offset: anchor.offset,
+                    texture_height: anchor.texture_height,
+                })
+            })
+            .transpose()?,
+    })
 }
 
 fn camera_from_player(
@@ -545,8 +630,11 @@ fn run_window(
     let target =
         NativeSurfaceTarget::from_window(&window).map_err(RenderError::from)?;
     let mut renderer = Renderer::new(target, SurfaceSize::new(width, height))?;
+    let mut plane_heights = Vec::new();
     let (scene, materials, mut runtime) = match startup {
         Some(startup) => {
+            SectorMovers::new(&startup.level, SimulationRate::DEFAULT)
+                .interpolated_plane_heights(&startup.level, &mut plane_heights);
             let initial_view = startup.scene.camera;
             let runtime = RuntimeController::new(
                 startup.level,
@@ -560,14 +648,11 @@ fn run_window(
     };
     if let (Some(scene), Some(materials)) = (scene.as_ref(), materials.as_ref())
     {
-        let vertices: Vec<_> = scene
+        let vertices = scene
             .vertices
             .iter()
-            .map(|vertex| RenderSceneVertex {
-                position: vertex.position.to_array(),
-                uv: vertex.uv,
-            })
-            .collect();
+            .map(render_vertex)
+            .collect::<Result<Vec<_>, _>>()?;
         let materials: Vec<_> = materials
             .iter()
             .map(|material| RenderSceneMaterial {
@@ -585,10 +670,16 @@ fn run_window(
                 index_count: batch.index_count,
             })
             .collect();
-        renderer.set_scene(&vertices, &scene.indices, &materials, &batches)?;
+        renderer.set_scene(
+            &vertices,
+            &scene.indices,
+            &materials,
+            &batches,
+            &plane_heights,
+        )?;
         let camera = runtime
             .as_mut()
-            .map(|runtime| runtime.update(CameraInput::default(), 0.0))
+            .map(|runtime| runtime.update(CameraInput::default(), false, 0.0))
             .unwrap_or(scene.camera);
         renderer.set_camera(
             camera.position.to_array(),
@@ -601,6 +692,7 @@ fn run_window(
         set_mouse_capture(&mouse, &window, &mut input, true);
     }
     let mut last_frame = Instant::now();
+    let mut frame_heights = Vec::with_capacity(plane_heights.len());
 
     'running: loop {
         for event in event_pump.poll_iter() {
@@ -681,11 +773,21 @@ fn run_window(
         let elapsed = now.duration_since(last_frame).as_secs_f32().min(0.1);
         last_frame = now;
         if let Some(runtime) = &mut runtime {
-            let camera = runtime.update(input.take_camera_input(), elapsed);
+            let use_requested = input.take_use_request();
+            let camera = runtime.update(
+                input.take_camera_input(),
+                use_requested,
+                elapsed,
+            );
             renderer.set_camera(
                 camera.position.to_array(),
                 camera.forward.to_array(),
             )?;
+            runtime.plane_heights(&mut frame_heights);
+            if !frame_heights.is_empty() && frame_heights != plane_heights {
+                renderer.set_plane_heights(&frame_heights)?;
+                std::mem::swap(&mut plane_heights, &mut frame_heights);
+            }
         }
 
         if renderer.draw()? == FrameStatus::Lost {

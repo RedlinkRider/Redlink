@@ -9,8 +9,8 @@ use crate::image::{
     create_pipeline, validate_image_data,
 };
 use crate::scene::{
-    DepthTarget, UploadedScene, create_camera_layout, create_depth_target,
-    create_material_layout, create_scene_pipeline,
+    DepthTarget, SceneData, UploadedScene, create_camera_layout,
+    create_depth_target, create_material_layout, create_scene_pipeline,
 };
 use crate::surface_target::create_surface;
 
@@ -57,12 +57,41 @@ pub enum FrameStatus {
 }
 
 /// Renderer-facing textured scene vertex.
+///
+/// The horizontal position is fixed. The live height is read from the
+/// scene's plane-height table, so moving sectors need no vertex re-upload.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneVertex {
-    /// World-space position.
+    /// World-space position; `position[1]` is ignored at draw time.
     pub position: [f32; 3],
-    /// Repeating normalized texture coordinates.
+    /// Repeating normalized texture coordinates; `uv[1]` is used only
+    /// without a [`TextureAnchor`].
     pub uv: [f32; 2],
+    /// Plane-height table index giving the vertex height.
+    pub height_plane: u32,
+    /// Bound applied to the vertex height.
+    pub height_limit: HeightLimit,
+    /// Live vertical texture-coordinate pegging, if any.
+    pub texture_anchor: Option<TextureAnchor>,
+}
+
+/// Bound applied to a vertex height from another plane-height entry.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HeightLimit {
+    None,
+    AtMost(u32),
+    AtLeast(u32),
+}
+
+/// Vertical texture coordinate `(height[plane] + offset - y) / texture_height`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TextureAnchor {
+    /// Plane-height table index.
+    pub plane: u32,
+    /// Map-unit offset added to the anchor plane height.
+    pub offset: f32,
+    /// Texture height in map units.
+    pub texture_height: f32,
 }
 
 /// RGBA8 wall texture supplied during scene upload.
@@ -162,6 +191,15 @@ pub enum RenderError {
     /// A material batch has an invalid range or material index.
     #[error("scene contains an invalid material batch")]
     InvalidSceneBatch,
+    /// A vertex references a plane-height entry the table does not have.
+    #[error("scene vertex references plane height {plane} of {planes}")]
+    InvalidPlaneReference { plane: u32, planes: usize },
+    /// A plane-height table is empty, too large, or has the wrong length.
+    #[error("plane-height table has {actual} entries; {expected} required")]
+    PlaneHeightCount { expected: usize, actual: usize },
+    /// A plane height or texture anchor is not a finite usable value.
+    #[error("scene plane heights and texture anchors must be finite")]
+    InvalidPlaneHeight,
 }
 
 /// Owns GPU state for one native presentation surface.
@@ -306,26 +344,36 @@ impl<'window> Renderer<'window> {
         Ok(())
     }
 
-    /// Uploads an indexed, untextured wall scene.
+    /// Uploads an indexed, textured scene with its initial plane heights.
     pub fn set_scene(
         &mut self,
         vertices: &[SceneVertex],
         indices: &[u32],
         materials: &[SceneMaterial<'_>],
         batches: &[SceneBatch],
+        plane_heights: &[f32],
     ) -> Result<(), RenderError> {
         let scene = UploadedScene::new(
             &self.device,
             &self.queue,
             &self.camera_layout,
             &self.material_layout,
-            vertices,
-            indices,
-            materials,
-            batches,
+            SceneData { vertices, indices, materials, batches, plane_heights },
         )?;
         self.scene = Some(scene);
         self.image = None;
+        Ok(())
+    }
+
+    /// Replaces the active scene's plane heights. The table must have the
+    /// length uploaded with the scene.
+    pub fn set_plane_heights(
+        &mut self,
+        plane_heights: &[f32],
+    ) -> Result<(), RenderError> {
+        if let Some(scene) = &self.scene {
+            scene.update_plane_heights(&self.queue, plane_heights)?;
+        }
         Ok(())
     }
 
