@@ -1,0 +1,81 @@
+//! Pressed state of switch lines.
+//!
+//! A press exchanges the switch texture of a line. A repeatable switch
+//! changes back after one second; a one-shot switch stays as it is. The
+//! timing is a fact from id Software's released Doom source
+//! (`p_switch.c`, GPL-2.0).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::clock::SimulationRate;
+
+/// A repeatable switch shows its pressed texture for 35 tics.
+const BUTTON_SECONDS: f64 = 1.0;
+
+/// A pending change back to the texture shown before a press.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Button {
+    remaining_steps: u32,
+    /// Whether the line was toggled before the press that started this.
+    restore_toggled: bool,
+}
+
+/// Lines whose switch texture is exchanged, and pending changes back.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Switches {
+    toggled: BTreeSet<usize>,
+    buttons: BTreeMap<usize, Button>,
+}
+
+impl Switches {
+    /// Whether `line` currently shows its other switch texture.
+    pub(crate) fn is_toggled(&self, line: usize) -> bool {
+        self.toggled.contains(&line)
+    }
+
+    /// Exchanges the texture of `line`. A repeatable switch returns to
+    /// the texture it showed before this press after one second; as in
+    /// the original, a press during that second exchanges the texture
+    /// again without starting a second timer.
+    pub(crate) fn press(
+        &mut self,
+        line: usize,
+        repeatable: bool,
+        rate: SimulationRate,
+    ) {
+        let was_toggled = self.is_toggled(line);
+        self.set(line, !was_toggled);
+        if repeatable {
+            self.buttons.entry(line).or_insert(Button {
+                remaining_steps: rate.steps_for(BUTTON_SECONDS).max(1),
+                restore_toggled: was_toggled,
+            });
+        }
+    }
+
+    /// Advances pending changes back by one fixed step.
+    pub(crate) fn step(&mut self) {
+        let mut expired = Vec::new();
+        for (line, button) in &mut self.buttons {
+            button.remaining_steps = button.remaining_steps.saturating_sub(1);
+            if button.remaining_steps == 0 {
+                expired.push((*line, button.restore_toggled));
+            }
+        }
+        for (line, restore_toggled) in expired {
+            self.buttons.remove(&line);
+            self.set(line, restore_toggled);
+        }
+    }
+
+    fn set(&mut self, line: usize, toggled: bool) {
+        if toggled {
+            self.toggled.insert(line);
+        } else {
+            self.toggled.remove(&line);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -67,7 +67,7 @@ project owner chooses, the changelog.
 - [ ] Add key inventory and the locked manual doors (26–28, 32–34).
 - [ ] Add crossed-line reporting and walk-over and gun-triggered specials;
   tagged door effects already exist.
-- [ ] Change switch textures when switch specials fire.
+- [ ] Read Boom's `SWITCHES` lump for additional switch textures.
 - [ ] Tabulate Boom and MBF numbered extended specials (85, 142 onwards) and
   MBF21 additions in the semantic special model.
 - [ ] Select the compatibility profile from a `-complevel` option, a

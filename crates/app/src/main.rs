@@ -589,6 +589,14 @@ impl RuntimeController {
         }
     }
 
+    /// Whether a press has exchanged the switch texture of a linedef.
+    fn switch_toggled(&self, line: usize) -> bool {
+        match self {
+            Self::Player { movers, .. } => movers.switch_toggled(line),
+            Self::Noclip(_) => false,
+        }
+    }
+
     /// Writes current sector light levels; noclip leaves them unchanged.
     fn sector_lights(&self, out: &mut Vec<i32>) {
         if let Self::Player { level, .. } = self {
@@ -921,6 +929,7 @@ fn run_window(
             if let Some(scene) = &scene {
                 scene.batch_materials(
                     runtime.level_seconds(),
+                    |line| runtime.switch_toggled(line),
                     &mut frame_materials,
                 );
                 if frame_materials != batch_materials {

@@ -1,6 +1,9 @@
 mod animation;
+mod switches;
 
 pub use animation::SceneAnimation;
+pub use switches::SceneSwitch;
+use switches::{WallPart, isolate_batches, switch_part};
 
 use crate::map::{
     bsp_cell_polygons, player_one_start, polygon_is_strictly_convex,
@@ -316,6 +319,8 @@ pub struct MapScene {
     pub batches: Vec<SceneBatch>,
     /// Classic animated ranges among [`Self::materials`].
     pub animations: Vec<SceneAnimation>,
+    /// Surfaces whose texture a switch press exchanges.
+    pub switches: Vec<SceneSwitch>,
     /// Initial player view.
     pub camera: Camera,
     /// Geometry-conversion counts useful for validating map coverage.
@@ -324,18 +329,32 @@ pub struct MapScene {
 
 impl MapScene {
     /// Writes the material each batch shows `level_seconds` into the level,
-    /// by batch index. Animated textures and flats advance; every other
-    /// batch keeps its own material.
-    pub fn batch_materials(&self, level_seconds: f64, out: &mut Vec<usize>) {
+    /// by batch index. Animated textures and flats advance, a switch
+    /// surface whose line `switch_toggled` reports shows its other
+    /// texture, and every other batch keeps its own material.
+    pub fn batch_materials(
+        &self,
+        level_seconds: f64,
+        switch_toggled: impl Fn(usize) -> bool,
+        out: &mut Vec<usize>,
+    ) {
         let mut shown: Vec<usize> = (0..self.materials.len()).collect();
         let step = animation::animation_step(level_seconds);
         for animation in &self.animations {
             animation.apply(step, &mut shown);
         }
         out.clear();
-        out.extend(self.batches.iter().map(|batch| {
-            shown.get(batch.material).copied().unwrap_or(batch.material)
-        }));
+        out.extend(self.batches.iter().map(|batch| batch.material));
+        for switch in &self.switches {
+            if let Some(material) = out.get_mut(switch.batch)
+                && switch_toggled(switch.line)
+            {
+                *material = switch.toggled_material;
+            }
+        }
+        for material in out.iter_mut() {
+            *material = shown.get(*material).copied().unwrap_or(*material);
+        }
     }
 }
 
@@ -459,14 +478,15 @@ pub fn build_map_scene(
     let mut batches = Vec::new();
     let sky = Sky::for_map(map.name(), textures);
 
-    for line in map.linedefs() {
+    let mut pending_switches = Vec::new();
+    for (line_index, line) in map.linedefs().enumerate() {
         let Some(start) = vertices.get(line.start).copied() else {
             continue;
         };
         let Some(end) = vertices.get(line.end).copied() else {
             continue;
         };
-        append_line_walls(
+        let switch = append_line_walls(
             line,
             start,
             end,
@@ -480,6 +500,7 @@ pub fn build_map_scene(
             &mut batches,
             textures,
         )?;
+        pending_switches.extend(switch.map(|switch| (line_index, switch)));
     }
 
     let diagnostics = append_planes(
@@ -496,6 +517,21 @@ pub fn build_map_scene(
     )?;
 
     let animations = animation::add_animations(&mut materials, textures, flats);
+    let ranges: Vec<_> = pending_switches
+        .iter()
+        .map(|(_, switch)| (switch.first_index, QUAD_INDICES))
+        .collect();
+    let switches = isolate_batches(&mut batches, &ranges)
+        .into_iter()
+        .zip(&pending_switches)
+        .filter_map(|(batch, (line, switch))| {
+            Some(SceneSwitch {
+                line: *line,
+                batch: batch?,
+                toggled_material: switch.toggled_material,
+            })
+        })
+        .collect();
 
     let start = player_one_start(map).ok_or(SceneError::MissingPlayerStart)?;
     let x = finite_f32("player X", start.x)?;
@@ -513,6 +549,7 @@ pub fn build_map_scene(
         materials,
         batches,
         animations,
+        switches,
         camera,
         diagnostics,
     })
@@ -535,7 +572,7 @@ fn append_line_walls(
     materials: &mut Vec<SceneMaterial>,
     batches: &mut Vec<SceneBatch>,
     textures: &WallTextureCatalog,
-) -> Result<(), SceneError> {
+) -> Result<Option<PendingSwitch>, SceneError> {
     let mut builder = WallBuilder {
         vertices,
         indices,
@@ -545,6 +582,8 @@ fn append_line_walls(
         sectors,
         moving,
         sky,
+        switch_part: None,
+        pending_switch: None,
     };
     let front = line
         .front
@@ -555,9 +594,15 @@ fn append_line_walls(
         .and_then(|index| sidedefs.get(index))
         .filter(|side| side.sector < sectors.len());
 
+    // A press changes a texture of the line's front side only.
+    builder.switch_part = front.and_then(|side| {
+        switch_part(side.upper, side.middle, side.lower)
+            .filter(|(_, other)| textures.get(*other).is_some())
+    });
     match (front, back) {
         (Some(front), Some(back)) => {
             builder.append_side(start, end, front, back.sector, line.flags)?;
+            builder.switch_part = None;
             builder.append_side(end, start, back, front.sector, line.flags)?;
         }
         (Some(side), None) => {
@@ -568,7 +613,18 @@ fn append_line_walls(
         }
         (None, None) => {}
     }
-    Ok(())
+    Ok(builder.pending_switch)
+}
+
+/// Indices of one wall quad.
+const QUAD_INDICES: u32 = 6;
+
+/// A switch surface found while its line's walls were appended.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct PendingSwitch {
+    /// First index of the surface's quad.
+    first_index: u32,
+    toggled_material: usize,
 }
 
 /// Vertical extent and texture pegging of one wall quad.
@@ -583,6 +639,8 @@ struct WallSpan {
     anchor_above_texture: bool,
     /// Whether the span shows the sky instead of its texture's pixels.
     sky: bool,
+    /// Which texture of its side the span shows.
+    part: WallPart,
 }
 
 const fn unlimited(plane: ScenePlane) -> VertexHeight {
@@ -599,6 +657,10 @@ struct WallBuilder<'a> {
     /// Sectors whose planes can move; their spans exist even when empty.
     moving: &'a BTreeSet<usize>,
     sky: Option<Sky>,
+    /// Part of the side being appended that a switch press changes, with
+    /// its replacement texture.
+    switch_part: Option<(WallPart, LumpName)>,
+    pending_switch: Option<PendingSwitch>,
 }
 
 impl WallBuilder<'_> {
@@ -624,6 +686,7 @@ impl WallBuilder<'_> {
             anchor_offset: side.y_offset,
             anchor_above_texture: lower_unpegged,
             sky: false,
+            part: WallPart::Middle,
         };
         self.append_span(start, end, span, side, material)
     }
@@ -657,6 +720,7 @@ impl WallBuilder<'_> {
                 anchor_offset: side.y_offset,
                 anchor_above_texture: false,
                 sky: false,
+                part: WallPart::Bottom,
             };
             self.append_span(start, end, span, side, material)?;
         }
@@ -681,6 +745,7 @@ impl WallBuilder<'_> {
                 anchor_offset: 0,
                 anchor_above_texture: false,
                 sky: true,
+                part: WallPart::Top,
             };
             self.append_span(start, end, span, side, sky.texture)?;
         } else if let Some(material) = side.upper {
@@ -699,6 +764,7 @@ impl WallBuilder<'_> {
                 anchor_offset: side.y_offset,
                 anchor_above_texture: !upper_unpegged,
                 sky: false,
+                part: WallPart::Top,
             };
             self.append_span(start, end, span, side, material)?;
         }
@@ -819,6 +885,8 @@ impl WallBuilder<'_> {
                 vertex(x1, z1, top_f32, u0, v_top, span.top),
             ],
             material_name,
+            // The sky replaces the upper texture, so no switch shows there.
+            (!span.sky).then_some(span.part),
         )
     }
 
@@ -901,18 +969,30 @@ impl WallBuilder<'_> {
                 vertex(x1, z1, top, u0, false),
             ],
             material_name,
+            Some(WallPart::Middle),
         )
     }
 
     /// Appends a quad given as bottom-left, bottom-right, top-right and
-    /// top-left corners.
+    /// top-left corners. `part` is the side texture it shows, if any; the
+    /// quad of the side's switch part becomes the line's switch surface.
     fn push_quad(
         &mut self,
         corners: [SceneVertex; 4],
         material_name: LumpName,
+        part: Option<WallPart>,
     ) -> Result<(), SceneError> {
         let base = u32::try_from(self.vertices.len())
             .map_err(|_| SceneError::TooManyVertices)?;
+        if let Some((switch_part, other)) = self.switch_part
+            && part == Some(switch_part)
+        {
+            self.pending_switch = Some(PendingSwitch {
+                first_index: u32::try_from(self.indices.len())
+                    .map_err(|_| SceneError::TooManyVertices)?,
+                toggled_material: self.material_index(other),
+            });
+        }
         self.vertices.extend(corners);
         self.indices.extend([
             base,
@@ -923,7 +1003,7 @@ impl WallBuilder<'_> {
             base + 3,
         ]);
         let material = self.material_index(material_name);
-        self.push_batch(material, 6)
+        self.push_batch(material, QUAD_INDICES)
     }
 
     fn material_index(&mut self, name: LumpName) -> usize {

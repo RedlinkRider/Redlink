@@ -152,8 +152,10 @@ Implemented door paths:
 * **Manual doors** act on the line's back sector: classic 1, 31, 117 and 118,
   and Boom generalized doors with push triggers.
 * **Switch doors** act on every idle sector carrying the line's tag: classic
-  29, 42, 50, 61, 63, 103 and 111–116, and Boom generalized switch doors. The
-  switch texture does not change yet.
+  29, 42, 50, 61, 63, 103 and 111–116, and Boom generalized switch doors. A
+  switch that starts something exchanges its texture, and a repeatable one
+  changes back after one second; see
+  [Classic scene rendering](classic-rendering-architecture.md).
 
 Classic doors travel at 70 units/s, or 280 units/s for blazing doors. They
 wait 150/35 s; close-then-open doors wait 30 s. Boom generalized doors decode
@@ -247,7 +249,7 @@ distribution of durations is the same.
       that do not open tall enough follow the classic lowest-neighbouring-ceiling
       rule; for example, Freedoom MAP11 has neighbours only 4 units above the
       door floor.
-  * Exclusions: sounds, switch texture changes, monster use, keys (locked
+  * Exclusions: sounds, monster use, keys (locked
     doors report `Locked` and do nothing), walk-over and gun triggers, and
     timed sector doors.
   * Visual door motion has not been verified against a rendered oracle. The

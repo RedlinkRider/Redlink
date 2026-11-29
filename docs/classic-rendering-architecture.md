@@ -210,3 +210,40 @@ classic textures do not offer, and it is unnecessary at 35/8 changes a second.
   * Exclusions: Boom's `ANIMATED` lump, scrolling walls (line special 48),
     animation in `--noclip` mode, and visual comparison of an animating view;
     only still frames were inspected.
+
+## Switch textures
+
+Classic switches come in pairs: `SW1X` is the released look and `SW2X` the
+pressed look, for a fixed list of 40 names. When a switch special starts
+something, the classic engine exchanges the switch texture on the line's front
+side. It walks its list and, for each entry, tests the top, middle and bottom
+texture in that order; the first hit changes and nothing else does. A
+repeatable switch changes back after 35 tics; a one-shot switch stays. A press
+during that second exchanges the texture again without starting a second
+timer.
+
+The scene builder marks that one surface as the line's switch surface
+(`SceneSwitch`), gives it a batch of its own and adds its other texture to the
+scene's materials. `SectorMovers` keeps which lines are exchanged and runs the
+change back in its fixed steps; `MapScene::batch_materials` shows the other
+material on the batch of every exchanged line. This uses the same per-batch
+material selection as texture animation, so a press uploads no geometry.
+
+Redlink accepts every listed pair whose two textures exist, where the original
+limits the list by game version. A switch surface exists only when the part is
+drawn and both textures are mounted.
+
+### Compatibility status
+
+* **Partial**: classic switch textures on use-activated door switches.
+  * Evidence: scene tests for part selection, batch isolation, the switch
+    surface and the shown material; mover tests for one-shot and repeatable
+    switches, a press during the second, switches without effect and manual
+    doors. Building every Freedoom 0.13 map headlessly found 880 switch
+    surfaces, each a single-quad batch of a switch texture whose other
+    texture is shown when its line is reported exchanged.
+  * Exclusions: switch specials whose action is not implemented do nothing
+    and so change no texture; gun-activated switches; Boom's `SWITCHES` lump
+    (Ancient Aliens' own switch textures are therefore not recognized); the
+    switch sound; and visual inspection of a pressed switch in the running
+    application.

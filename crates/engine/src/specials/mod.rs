@@ -9,6 +9,7 @@
 mod clock;
 mod door;
 mod light;
+mod switch;
 mod use_line;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -21,6 +22,7 @@ use crate::rules::{
 use clock::FixedStepClock;
 use door::{Door, DoorStatus};
 use light::SectorLights;
+use switch::Switches;
 use use_line::{UseTarget, find_use_target};
 
 pub use clock::SimulationRate;
@@ -92,6 +94,7 @@ pub struct SectorMovers {
     clock: FixedStepClock,
     doors: BTreeMap<RuntimeSectorId, Door>,
     lights: SectorLights,
+    switches: Switches,
     /// Fixed steps taken since the level started.
     steps: u64,
     /// `[floor, ceiling]` for every sector before the latest step.
@@ -105,6 +108,7 @@ impl SectorMovers {
             clock: FixedStepClock::new(rate),
             doors: BTreeMap::new(),
             lights: SectorLights::new(level, rate),
+            switches: Switches::default(),
             steps: 0,
             previous_planes: level
                 .sectors()
@@ -123,6 +127,13 @@ impl SectorMovers {
     #[must_use]
     pub fn level_seconds(&self) -> f64 {
         self.steps as f64 * self.clock.rate().step_seconds()
+    }
+
+    /// Whether a press has exchanged the switch texture of `line`, a
+    /// linedef index. Repeatable switches change back after one second.
+    #[must_use]
+    pub fn switch_toggled(&self, line: usize) -> bool {
+        self.switches.is_toggled(line)
     }
 
     /// Number of movers currently changing sector state.
@@ -197,6 +208,11 @@ impl SectorMovers {
         );
         if activated && !trigger.repeatable {
             level.clear_line_special(line);
+        }
+        // As in the original, only a switch whose action started something
+        // changes its texture; manual doors have none to change.
+        if activated && trigger.activation == Activation::Switch {
+            self.switches.press(line, trigger.repeatable, self.clock.rate());
         }
         outcome
     }
@@ -282,6 +298,7 @@ impl SectorMovers {
                 door.step(level, sector, body, rate) == DoorStatus::Active
             });
             self.lights.step(level, rate);
+            self.switches.step();
             self.steps = self.steps.saturating_add(1);
         }
     }

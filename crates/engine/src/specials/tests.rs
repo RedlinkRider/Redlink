@@ -603,3 +603,50 @@ fn opening_snap_downwards_that_leaves_room_is_kept() {
     run_steps(&mut movers, &mut level, Some(&body), 2);
     assert_eq!(door_ceiling(&level), 92.);
 }
+
+#[test]
+fn a_switch_that_starts_something_changes_its_texture() {
+    // 103 is a one-shot switch: its texture stays changed.
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_sector_tag(DOOR, 5);
+    let body = facing_switch(&mut level, SWITCH_OPEN_STAY, 5);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert!(!movers.switch_toggled(WEST_WALL));
+    movers.use_line(&mut level, &body);
+    run_seconds(&mut movers, &mut level, Some(&body), 5.0);
+    assert!(movers.switch_toggled(WEST_WALL));
+
+    // 63 is a repeatable switch door: it changes back after a second.
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_sector_tag(DOOR, 5);
+    let body = facing_switch(&mut level, 63, 5);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    movers.use_line(&mut level, &body);
+    run_seconds(&mut movers, &mut level, Some(&body), 0.9);
+    assert!(movers.switch_toggled(WEST_WALL));
+    run_seconds(&mut movers, &mut level, Some(&body), 0.2);
+    assert!(!movers.switch_toggled(WEST_WALL));
+}
+
+#[test]
+fn switches_without_effect_and_manual_doors_keep_their_texture() {
+    // No sector carries the switch's tag, so nothing starts.
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    let body = facing_switch(&mut level, SWITCH_OPEN_STAY, 9);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert_eq!(
+        movers.use_line(&mut level, &body),
+        UseOutcome::NoEffect { line: WEST_WALL }
+    );
+    assert!(!movers.switch_toggled(WEST_WALL));
+
+    // A manual door opens without a switch texture to change.
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    let body = body_at(0., p(-17., 0.), 0.);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert!(matches!(
+        movers.use_line(&mut level, &body),
+        UseOutcome::DoorStarted { line: WEST_DOOR_LINE, .. }
+    ));
+    assert!(!movers.switch_toggled(WEST_DOOR_LINE));
+}
