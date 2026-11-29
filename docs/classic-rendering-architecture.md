@@ -102,10 +102,12 @@ Redlink places its sky surfaces to match:
   sky. Redlink closes that gap, from the sector's own ceiling up to the
   group's height, with a sky surface on the sector's side of the line.
 * Across a line between two sky sectors the original clips the view at the
-  other sector's ceiling only when their light levels differ, because only
-  then does it start a new ceiling plane at that line; with equal light the
-  view stays open. Redlink emits a sky surface from the neighbour's ceiling
-  to the group's height in the first case and nothing in the second.
+  other sector's ceiling when their light levels differ, because only then
+  does it start a new ceiling plane at that line, and when the opening is
+  closed: the other floor at or above this ceiling, or the other ceiling at
+  or below this floor. Otherwise the view stays open. Redlink emits a sky
+  surface from the neighbour's ceiling to the group's height in the first
+  two cases and nothing in the last.
 
 The sky texture follows the map name as in the original: `SKY1`–`SKY4` by
 episode for `ExMy` maps, and `SKY1`, `SKY2` or `SKY3` for `MAPxx` below 12,
@@ -123,8 +125,8 @@ Alternatives considered:
 
 Limitations: the original cannot look up or down. Above the top edge of a
 level view the texture continues mirrored, which is a Redlink choice, not
-classic behavior. Sky groups and the light comparison across sky lines are
-fixed when the map loads; a sky ceiling that later rises above its group's
+classic behavior. Sky groups and the light and height comparisons across sky
+lines are fixed when the map loads; a sky ceiling that later rises above its group's
 highest ceiling is not regrouped, and a light effect that makes two sky
 sectors' lights differ or agree does not change the clipping. Sky selection by `MAPINFO`-style lumps, Doom II's
 no-sky-change-within-an-episode quirks and sky floors seen from above have no

@@ -723,6 +723,14 @@ fn sky_closes_the_gap_above_everything_that_bounds_a_sky_sector() {
         let sectors = with(sky_sector(neighbour));
         assert!(sky_quads(&sectors, &tops(Some(2)), Some(1)).is_empty());
     }
+    // A closed opening clips even with equal light: here the neighbour's
+    // floor is at this sector's ceiling, and from the neighbour's side
+    // this sector's ceiling is at its floor.
+    let plateau = MapSector { floor_height: 128, ..sky_sector(200) };
+    assert_eq!(
+        sky_quads(&with(plateau), &tops(Some(2)), Some(1)),
+        [(200.0, 256.0), (128.0, 256.0)]
+    );
     // With a different light level each side clips the view at the other
     // sector's ceiling: the front side first, then the back side. The
     // neighbour may be lower...

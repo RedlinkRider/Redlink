@@ -855,8 +855,10 @@ impl WallBuilder<'_> {
     /// ceiling. Across a line to a neighbour with sky it clips the view at
     /// that neighbour's ceiling only when the two light levels differ,
     /// because only then does it start a new ceiling plane there; with
-    /// equal light the view stays open. Light levels are compared as the
-    /// map starts.
+    /// equal light the view stays open. It also clips where the opening
+    /// is closed: the neighbour's floor at or above this ceiling, or its
+    /// ceiling at or below this floor. Light levels and heights are
+    /// compared as the map starts.
     fn append_sky_above(
         &mut self,
         start: redlink_resources::MapVertex,
@@ -866,14 +868,20 @@ impl WallBuilder<'_> {
     ) -> Result<(), SceneError> {
         let Some(sky) = self.sky else { return Ok(()) };
         let Some(top) = sky.top(side.sector) else { return Ok(()) };
-        let light = |sector: usize| {
-            self.sectors.get(sector).map(|sector| sector.light_level)
-        };
         let from = match opposite.filter(|other| sky.top(*other).is_some()) {
-            Some(other) if light(other) == light(side.sector) => {
-                return Ok(());
+            Some(other) => {
+                let (Some(here), Some(there)) =
+                    (self.sectors.get(side.sector), self.sectors.get(other))
+                else {
+                    return Ok(());
+                };
+                let closed = there.floor_height >= here.ceiling_height
+                    || there.ceiling_height <= here.floor_height;
+                if here.light_level == there.light_level && !closed {
+                    return Ok(());
+                }
+                other
             }
-            Some(other) => other,
             None => side.sector,
         };
         let span = WallSpan {
