@@ -120,7 +120,11 @@ the image with nearest filtering and aspect-preserving letterboxing. The source
 image does not impose a fixed render or window resolution.
 
 Input translation beyond Escape-to-quit, 3D render pipelines, depth buffers,
-camera state, composite Doom textures, map geometry and 3D WAD-derived drawing
-are not implemented. Those capabilities remain incremental work with
+composite Doom textures and 3D WAD-derived drawing are not implemented. The
+engine can now convert a strictly decoded map into an untextured CPU wall mesh:
+one-sided lines close their sector, while two-sided lines emit only lower and
+upper height differences around the opening. It also derives a provisional
+camera from the player-one start. Floors, ceilings, containing-sector floor
+lookup, GPU upload and the 3D pipeline remain incremental work with
 non-interactive tests for policy and targeted integration checks for platform
 behavior.

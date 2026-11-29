@@ -12,7 +12,10 @@ mod store;
 
 pub use graphics::{IndexedImage, Palette, PaletteSet, RgbaImage};
 pub use lump_name::{LumpName, LumpNameError};
-pub use map::{DecodedMap, MapFormat};
+pub use map::{
+    DecodedMap, MapFormat, MapLinedef, MapSector, MapSidedef, MapThing,
+    MapVertex,
+};
 pub use store::{
     MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore,
     WadKind,

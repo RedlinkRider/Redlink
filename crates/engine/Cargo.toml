@@ -9,3 +9,6 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+glam.workspace = true
+redlink-resources = { path = "../resources" }
+thiserror.workspace = true

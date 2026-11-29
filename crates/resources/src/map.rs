@@ -2,6 +2,59 @@
 
 use crustywad::map::Map;
 
+/// A point in the map's horizontal coordinate plane.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MapVertex {
+    /// East/west map coordinate.
+    pub x: f64,
+    /// North/south map coordinate.
+    pub y: f64,
+}
+
+/// A map boundary and its optional front and back sides.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MapLinedef {
+    /// Start vertex index.
+    pub start: usize,
+    /// End vertex index.
+    pub end: usize,
+    /// Front/right sidedef index.
+    pub front: Option<usize>,
+    /// Back/left sidedef index.
+    pub back: Option<usize>,
+}
+
+/// One side of a map line.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MapSidedef {
+    /// Sector faced by this side.
+    pub sector: usize,
+}
+
+/// Vertical bounds of a Doom sector.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MapSector {
+    /// Floor height in map units.
+    pub floor_height: i32,
+    /// Ceiling height in map units.
+    pub ceiling_height: i32,
+}
+
+/// A placed map object relevant to initial scene construction.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MapThing {
+    /// East/west map coordinate.
+    pub x: f64,
+    /// North/south map coordinate.
+    pub y: f64,
+    /// Height above the containing floor.
+    pub height: f64,
+    /// Doom facing angle in degrees.
+    pub angle: u16,
+    /// Doom editor number; `1` is the player-one start.
+    pub type_id: u16,
+}
+
 /// Source representation used by an assembled map.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
@@ -68,6 +121,51 @@ impl DecodedMap {
     #[must_use]
     pub fn thing_count(&self) -> usize {
         self.inner.things().len()
+    }
+
+    /// Iterates map vertices in index order.
+    pub fn vertices(&self) -> impl ExactSizeIterator<Item = MapVertex> + '_ {
+        self.inner
+            .vertices()
+            .iter()
+            .map(|vertex| MapVertex { x: vertex.x, y: vertex.y })
+    }
+
+    /// Iterates map lines in index order.
+    pub fn linedefs(&self) -> impl ExactSizeIterator<Item = MapLinedef> + '_ {
+        self.inner.linedefs().iter().map(|line| MapLinedef {
+            start: line.start.0,
+            end: line.end.0,
+            front: line.right.map(|side| side.0),
+            back: line.left.map(|side| side.0),
+        })
+    }
+
+    /// Iterates map sides in index order.
+    pub fn sidedefs(&self) -> impl ExactSizeIterator<Item = MapSidedef> + '_ {
+        self.inner
+            .sidedefs()
+            .iter()
+            .map(|side| MapSidedef { sector: side.sector.0 })
+    }
+
+    /// Iterates sectors in index order.
+    pub fn sectors(&self) -> impl ExactSizeIterator<Item = MapSector> + '_ {
+        self.inner.sectors().iter().map(|sector| MapSector {
+            floor_height: sector.floor_height,
+            ceiling_height: sector.ceiling_height,
+        })
+    }
+
+    /// Iterates placed things in index order.
+    pub fn things(&self) -> impl ExactSizeIterator<Item = MapThing> + '_ {
+        self.inner.things().iter().map(|thing| MapThing {
+            x: thing.x,
+            y: thing.y,
+            height: thing.height,
+            angle: thing.angle,
+            type_id: thing.type_id,
+        })
     }
 }
 
