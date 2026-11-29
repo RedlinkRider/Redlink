@@ -71,12 +71,13 @@ a backend in the dependency graph is not a claim that Redlink has implemented
 or tested that target.
 
 Both dependencies contain platform-specific and unsafe implementation code.
-Redlink additionally contains one audited unsafe adapter at
-`crates/app/src/surface_target.rs`: SDL3 deliberately keeps `Window` from being
-`Send` or `Sync`, while wgpu's safe surface API requires its retained native
-handle provider to implement both traits. The adapter asserts those traits only
-for an opaque, lifetime-bound wrapper that forwards raw-handle queries. It does
-not expose the SDL window or permit SDL operations on another thread. SDL
+Redlink additionally contains one audited unsafe surface-creation function in
+`crates/render/src/surface_target.rs`. SDL3 deliberately keeps `Window` from
+being `Send` or `Sync`, so Redlink does not claim either property. Instead, the
+application safely captures its raw window and display handles in a private
+renderer-owned target whose lifetime borrows the SDL window. The audited
+function passes those handles to wgpu's explicit raw-handle API, and the
+resulting surface retains that lifetime so it cannot outlive the window. SDL
 creation, event handling, window access and destruction remain on the
 application thread. All other Redlink-owned code keeps unsafe denied.
 

@@ -10,7 +10,6 @@ workspace = true
 
 [dependencies]
 clap.workspace = true
-raw-window-handle.workspace = true
 redlink-render = { path = "../render" }
 redlink-resources = { path = "../resources" }
 sdl3.workspace = true

@@ -21,8 +21,8 @@ tracing-subscriber = { version = "0.3.22", default-features = false, features = 
 wgpu = { version = "30.0.2", default-features = false, features = ["dx12", "gles", "metal", "parking_lot", "std", "vulkan", "webgpu", "wgsl"] }
 
 [workspace.lints.rust]
-# Unsafe is denied by default. The documented SDL3/wgpu adapter is the sole
-# module permitted to lower this lint for its audited Send/Sync assertions.
+# Unsafe is denied by default. The documented native surface adapter is the
+# sole function permitted to lower this lint for audited surface creation.
 unsafe_code = "deny"
 
 [workspace.lints.clippy]

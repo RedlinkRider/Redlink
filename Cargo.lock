@@ -756,7 +756,6 @@ name = "redlink"
 version = "0.0.1"
 dependencies = [
  "clap",
- "raw-window-handle",
  "redlink-render",
  "redlink-resources",
  "sdl3",
@@ -774,6 +773,7 @@ name = "redlink-render"
 version = "0.0.1"
 dependencies = [
  "pollster",
+ "raw-window-handle",
  "thiserror",
  "wgpu",
 ]

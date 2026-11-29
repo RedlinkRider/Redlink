@@ -6,8 +6,12 @@ use crate::image::{
     UploadedImage, aspect_fit_viewport, create_bind_group_layout,
     create_pipeline, validate_image_data,
 };
+use crate::surface_target::create_surface;
 
 mod image;
+mod surface_target;
+
+pub use crate::surface_target::NativeSurfaceTarget;
 
 /// Physical dimensions of a presentation surface in pixels.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -48,6 +52,9 @@ pub enum FrameStatus {
 /// Failure while initializing or driving the GPU presentation surface.
 #[derive(Debug, Error)]
 pub enum RenderError {
+    /// The platform window did not provide usable native handles.
+    #[error("could not obtain native window handles: {0}")]
+    WindowHandle(#[from] raw_window_handle::HandleError),
     /// The native window could not be connected to wgpu.
     #[error("could not create the GPU presentation surface: {0}")]
     CreateSurface(#[from] wgpu::CreateSurfaceError),
@@ -119,22 +126,22 @@ pub struct Renderer<'window> {
 }
 
 impl<'window> Renderer<'window> {
-    /// Initializes wgpu for a safe native window-handle provider.
+    /// Initializes wgpu for a lifetime-bound native window target.
     pub fn new(
-        target: impl Into<wgpu::SurfaceTarget<'window>>,
+        target: NativeSurfaceTarget<'window>,
         size: SurfaceSize,
     ) -> Result<Self, RenderError> {
         pollster::block_on(Self::new_async(target, size))
     }
 
     async fn new_async(
-        target: impl Into<wgpu::SurfaceTarget<'window>>,
+        target: NativeSurfaceTarget<'window>,
         size: SurfaceSize,
     ) -> Result<Self, RenderError> {
         let instance = wgpu::Instance::new(
             wgpu::InstanceDescriptor::new_without_display_handle_from_env(),
         );
-        let surface = instance.create_surface(target)?;
+        let surface = create_surface(&instance, target)?;
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
@@ -187,9 +194,9 @@ impl<'window> Renderer<'window> {
     /// Replaces a lost surface using another handle provider for the same window.
     pub fn recreate_surface(
         &mut self,
-        target: impl Into<wgpu::SurfaceTarget<'window>>,
+        target: NativeSurfaceTarget<'window>,
     ) -> Result<(), RenderError> {
-        let surface = self.instance.create_surface(target)?;
+        let surface = create_surface(&self.instance, target)?;
         let configuration = surface
             .get_default_config(
                 &self.adapter,

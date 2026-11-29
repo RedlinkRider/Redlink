@@ -6,12 +6,12 @@ These requirements apply to all Redlink-owned code.
 
 * Non-test code MUST NOT panic for recoverable failures, malformed external data, or unsupported content.
 * Redlink-owned code MUST NOT use `unsafe` except for the audited
-  SDL3-to-wgpu surface-target adapter in
-  `crates/app/src/surface_target.rs`. That module may assert `Send` and `Sync`
-  for its opaque, lifetime-bound native-handle provider; it MUST NOT expose the
-  SDL window, perform SDL operations off the application thread, or contain
-  unrelated unsafe code. Every other Redlink-owned module remains subject to
-  the workspace `unsafe_code = "deny"` lint without an exception.
+  native-handle surface creation function in
+  `crates/render/src/surface_target.rs`. That function may pass private,
+  lifetime-bound raw window and display handles to wgpu; it MUST NOT assert
+  thread-safety for a platform window or contain unrelated unsafe operations.
+  Every other Redlink-owned function remains subject to the workspace
+  `unsafe_code = "deny"` lint without an exception.
 * Parsers and loaders MUST treat external files, save data, and mod content as untrusted input.
 * A crash fix SHOULD add its triggering input to a hostile-input or regression corpus.
 * Invariants SHOULD be represented through domain-specific types where practical.
@@ -49,7 +49,7 @@ The workspace SHOULD enforce at least:
 
 ```toml
 [workspace.lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 
 [workspace.lints.clippy]
 cognitive_complexity = "deny"

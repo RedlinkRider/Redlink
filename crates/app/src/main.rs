@@ -4,7 +4,9 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{ArgAction, Parser};
-use redlink_render::{FrameStatus, RenderError, Renderer, SurfaceSize};
+use redlink_render::{
+    FrameStatus, NativeSurfaceTarget, RenderError, Renderer, SurfaceSize,
+};
 use redlink_resources::{
     LumpName, LumpNameError, MountId, Namespace, ResourceError, ResourceId,
     ResourceStore, RgbaImage,
@@ -14,10 +16,6 @@ use sdl3::keyboard::Keycode;
 use thiserror::Error;
 use tracing::{error, warn};
 use tracing_subscriber::fmt::Subscriber;
-
-use crate::surface_target::SdlWindowSurfaceTarget;
-
-mod surface_target;
 
 #[derive(Debug, Parser)]
 #[command(name = "redlink", version, about = "A modern Doom source port")]
@@ -282,7 +280,8 @@ fn run_window(image: Option<&RgbaImage>) -> Result<(), AppError> {
         .event_pump()
         .map_err(|error| platform_error("create the SDL event pump", error))?;
     let (width, height) = window.size_in_pixels();
-    let target = SdlWindowSurfaceTarget::new(&window);
+    let target =
+        NativeSurfaceTarget::from_window(&window).map_err(RenderError::from)?;
     let mut renderer = Renderer::new(target, SurfaceSize::new(width, height))?;
     if let Some(image) = image {
         renderer.set_image_rgba(
@@ -323,7 +322,9 @@ fn run_window(image: Option<&RgbaImage>) -> Result<(), AppError> {
         }
 
         if renderer.draw()? == FrameStatus::Lost {
-            renderer.recreate_surface(SdlWindowSurfaceTarget::new(&window))?;
+            let target = NativeSurfaceTarget::from_window(&window)
+                .map_err(RenderError::from)?;
+            renderer.recreate_surface(target)?;
         }
     }
 
