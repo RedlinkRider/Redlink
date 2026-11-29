@@ -97,7 +97,9 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Linedef and sector specials, movers, triggers and secrets.
 - [ ] Sound propagation, positional audio, music and volume controls.
 - [ ] Menus and pause UI.
-- [ ] Status bar, HUD messages and the automap.
+- [ ] Status bar and HUD messages.
+- [ ] Automap: rendering and input, grid and marks, cheat things display
+  and GPU line mapping, per [Automap architecture](automap-architecture.md).
 - [ ] Classic cheat codes.
 - [ ] Intermission screen, finale and campaign progression.
 - [ ] Configuration persistence and input binding.

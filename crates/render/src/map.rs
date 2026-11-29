@@ -1,0 +1,274 @@
+//! Map-space line drawing for the automap.
+//!
+//! Lines stay in map coordinates on the GPU. The view is a uniform, so
+//! panning and zooming upload nothing, and the vertex shader expands each
+//! line instance into a quad of constant screen thickness.
+
+use bytemuck::{Pod, Zeroable};
+
+use crate::{MapLine, MapLineSet, MapView, RenderError};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+struct GpuMapLine {
+    start: [f32; 2],
+    end: [f32; 2],
+    color: [u8; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+struct MapUniform {
+    center: [f32; 2],
+    scale: [f32; 2],
+    half_width: [f32; 2],
+    linear_output: u32,
+    padding: u32,
+}
+
+/// A growable instance buffer for one line set.
+#[derive(Default)]
+struct LineBuffer {
+    buffer: Option<wgpu::Buffer>,
+    capacity: usize,
+    count: u32,
+}
+
+pub(super) struct MapRenderer {
+    layout: wgpu::BindGroupLayout,
+    pipeline: wgpu::RenderPipeline,
+    uniform_buffer: wgpu::Buffer,
+    bind_group: wgpu::BindGroup,
+    level: LineBuffer,
+    markers: LineBuffer,
+}
+
+impl MapRenderer {
+    pub(super) fn new(
+        device: &wgpu::Device,
+        surface_format: wgpu::TextureFormat,
+    ) -> Self {
+        let layout =
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("Redlink map view layout"),
+                entries: &[wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            });
+        let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Redlink map view"),
+            size: std::mem::size_of::<MapUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Redlink map view bindings"),
+            layout: &layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: uniform_buffer.as_entire_binding(),
+            }],
+        });
+        let pipeline = create_pipeline(device, &layout, surface_format);
+        Self {
+            layout,
+            pipeline,
+            uniform_buffer,
+            bind_group,
+            level: LineBuffer::default(),
+            markers: LineBuffer::default(),
+        }
+    }
+
+    /// Rebuilds the pipeline for a new surface format.
+    pub(super) fn set_surface_format(
+        &mut self,
+        device: &wgpu::Device,
+        surface_format: wgpu::TextureFormat,
+    ) {
+        self.pipeline = create_pipeline(device, &self.layout, surface_format);
+    }
+
+    pub(super) fn set_lines(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        set: MapLineSet,
+        lines: &[MapLine],
+    ) -> Result<(), RenderError> {
+        let lines = gpu_lines(lines)?;
+        let count = u32::try_from(lines.len())
+            .map_err(|_| RenderError::TooManyMapLines)?;
+        let target = match set {
+            MapLineSet::Level => &mut self.level,
+            MapLineSet::Markers => &mut self.markers,
+        };
+        if lines.len() > target.capacity {
+            let capacity = lines.len().next_power_of_two();
+            target.buffer =
+                Some(device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("Redlink map lines"),
+                    size: (capacity * std::mem::size_of::<GpuMapLine>()) as u64,
+                    usage: wgpu::BufferUsages::VERTEX
+                        | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                }));
+            target.capacity = capacity;
+        }
+        if let Some(buffer) = &target.buffer
+            && !lines.is_empty()
+        {
+            queue.write_buffer(buffer, 0, bytemuck::cast_slice(&lines));
+        }
+        target.count = count;
+        Ok(())
+    }
+
+    /// Uploads the view for a frame of `width` by `height` pixels.
+    pub(super) fn set_view(
+        &self,
+        queue: &wgpu::Queue,
+        view: &MapView,
+        format: wgpu::TextureFormat,
+        width: u32,
+        height: u32,
+    ) {
+        queue.write_buffer(
+            &self.uniform_buffer,
+            0,
+            bytemuck::bytes_of(&map_uniform(view, format, width, height)),
+        );
+    }
+
+    pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.bind_group, &[]);
+        for lines in [&self.level, &self.markers] {
+            if let Some(buffer) = &lines.buffer
+                && lines.count > 0
+            {
+                pass.set_vertex_buffer(0, buffer.slice(..));
+                pass.draw(0..6, 0..lines.count);
+            }
+        }
+    }
+}
+
+fn gpu_lines(lines: &[MapLine]) -> Result<Vec<GpuMapLine>, RenderError> {
+    lines
+        .iter()
+        .map(|line| {
+            if line.start.iter().chain(&line.end).all(|value| value.is_finite())
+            {
+                Ok(GpuMapLine {
+                    start: line.start,
+                    end: line.end,
+                    color: line.color,
+                })
+            } else {
+                Err(RenderError::InvalidMapLine)
+            }
+        })
+        .collect()
+}
+
+fn map_uniform(
+    view: &MapView,
+    format: wgpu::TextureFormat,
+    width: u32,
+    height: u32,
+) -> MapUniform {
+    let aspect = width.max(1) as f32 / height.max(1) as f32;
+    let half_width = view.line_width.max(0.0);
+    MapUniform {
+        center: view.center,
+        scale: [view.scale * 2.0 / aspect, view.scale * 2.0],
+        // A floor of one pixel keeps lines visible at any size.
+        half_width: [
+            half_width.max(1.0 / height.max(1) as f32) / aspect,
+            half_width.max(1.0 / height.max(1) as f32),
+        ],
+        linear_output: u32::from(format.is_srgb()),
+        padding: 0,
+    }
+}
+
+/// Converts an sRGB-encoded clear colour for the target format.
+pub(super) fn clear_color(
+    color: [u8; 4],
+    format: wgpu::TextureFormat,
+) -> wgpu::Color {
+    let channel = |value: u8| {
+        let value = f64::from(value) / 255.0;
+        if !format.is_srgb() {
+            value
+        } else if value <= 0.04045 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    wgpu::Color {
+        r: channel(color[0]),
+        g: channel(color[1]),
+        b: channel(color[2]),
+        a: f64::from(color[3]) / 255.0,
+    }
+}
+
+fn create_pipeline(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    surface_format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    let shader = device.create_shader_module(wgpu::include_wgsl!("map.wgsl"));
+    let pipeline_layout =
+        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Redlink map pipeline layout"),
+            bind_group_layouts: &[Some(layout)],
+            immediate_size: 0,
+        });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Redlink map line pipeline"),
+        layout: Some(&pipeline_layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vertex_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<GpuMapLine>() as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x2,
+                    1 => Float32x2,
+                    2 => Unorm8x4,
+                ],
+            })],
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fragment_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: surface_format,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+#[cfg(test)]
+mod tests;

@@ -8,6 +8,7 @@ use crate::image::{
     UploadedImage, aspect_fit_viewport, create_bind_group_layout,
     create_pipeline, validate_image_data,
 };
+use crate::map::{MapRenderer, clear_color};
 use crate::scene::{
     DepthTarget, SceneData, UploadedScene, create_camera_layout,
     create_depth_target, create_material_layout, create_scene_pipeline,
@@ -15,6 +16,7 @@ use crate::scene::{
 use crate::surface_target::create_surface;
 
 mod image;
+mod map;
 mod scene;
 mod surface_target;
 
@@ -117,6 +119,37 @@ pub struct SceneBatch {
 }
 
 /// Failure while initializing or driving the GPU presentation surface.
+/// One automap line in map coordinates with an sRGB colour.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MapLine {
+    pub start: [f32; 2],
+    pub end: [f32; 2],
+    pub color: [u8; 4],
+}
+
+/// Independently uploaded groups of map lines.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MapLineSet {
+    /// Level lines; upload only when their classification changes.
+    Level,
+    /// Small, frequently changing lines such as the player arrow.
+    Markers,
+}
+
+/// How the map is viewed. Lengths are in frame heights, so the view does not
+/// depend on the output resolution.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MapView {
+    /// Map point at the frame centre.
+    pub center: [f32; 2],
+    /// Frame heights per map unit.
+    pub scale: f32,
+    /// Line thickness in frame heights; at least one pixel is drawn.
+    pub line_width: f32,
+    /// sRGB background colour.
+    pub background: [u8; 4],
+}
+
 #[derive(Debug, Error)]
 pub enum RenderError {
     /// The platform window did not provide usable native handles.
@@ -195,6 +228,12 @@ pub enum RenderError {
     #[error("scene vertex references plane height {plane} of {planes}")]
     InvalidPlaneReference { plane: u32, planes: usize },
     /// A plane-height table is empty, too large, or has the wrong length.
+    #[error("map line coordinates must be finite")]
+    InvalidMapLine,
+    #[error("too many map lines")]
+    TooManyMapLines,
+    #[error("map view centre, scale and line width must be finite")]
+    InvalidMapView,
     #[error("plane-height table has {actual} entries; {expected} required")]
     PlaneHeightCount { expected: usize, actual: usize },
     /// A plane height or texture anchor is not a finite usable value.
@@ -217,6 +256,9 @@ pub struct Renderer<'window> {
     material_layout: wgpu::BindGroupLayout,
     scene_pipeline: wgpu::RenderPipeline,
     scene: Option<UploadedScene>,
+    map: MapRenderer,
+    /// When set, the map replaces the scene.
+    map_view: Option<MapView>,
     depth_target: DepthTarget,
     configured: bool,
 }
@@ -276,6 +318,7 @@ impl<'window> Renderer<'window> {
             &material_layout,
             configuration.format,
         );
+        let map = MapRenderer::new(&device, configuration.format);
         let depth_target = create_depth_target(
             &device,
             configuration.width,
@@ -300,6 +343,8 @@ impl<'window> Renderer<'window> {
             material_layout,
             scene_pipeline,
             scene: None,
+            map,
+            map_view: None,
             depth_target,
             configured,
         })
@@ -333,6 +378,7 @@ impl<'window> Renderer<'window> {
                 &self.material_layout,
                 configuration.format,
             );
+            self.map.set_surface_format(&self.device, configuration.format);
         }
         self.surface = surface;
         self.configuration = configuration;
@@ -392,6 +438,32 @@ impl<'window> Renderer<'window> {
                 self.configuration.height,
             )?;
         }
+        Ok(())
+    }
+
+    /// Replaces one set of map lines.
+    pub fn set_map_lines(
+        &mut self,
+        set: MapLineSet,
+        lines: &[MapLine],
+    ) -> Result<(), RenderError> {
+        self.map.set_lines(&self.device, &self.queue, set, lines)
+    }
+
+    /// Shows the map with `view` instead of the scene, or the scene again
+    /// when `view` is `None`.
+    pub fn set_map_view(
+        &mut self,
+        view: Option<MapView>,
+    ) -> Result<(), RenderError> {
+        if let Some(view) = &view
+            && !(view.center.iter().all(|value| value.is_finite())
+                && view.scale.is_finite()
+                && view.line_width.is_finite())
+        {
+            return Err(RenderError::InvalidMapView);
+        }
+        self.map_view = view;
         Ok(())
     }
 
@@ -510,6 +582,21 @@ impl<'window> Renderer<'window> {
         };
         let view =
             frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let format = self.configuration.format;
+        let background = match &self.map_view {
+            Some(map_view) => {
+                self.map.set_view(
+                    &self.queue,
+                    map_view,
+                    format,
+                    self.configuration.width,
+                    self.configuration.height,
+                );
+                clear_color(map_view.background, format)
+            }
+            None => wgpu::Color { r: 0.025, g: 0.035, b: 0.055, a: 1.0 },
+        };
+        let scene = self.scene.as_ref().filter(|_| self.map_view.is_none());
         let mut encoder = self.device.create_command_encoder(
             &wgpu::CommandEncoderDescriptor {
                 label: Some("Redlink frame encoder"),
@@ -521,25 +608,19 @@ impl<'window> Renderer<'window> {
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.025,
-                        g: 0.035,
-                        b: 0.055,
-                        a: 1.0,
-                    }),
+                    load: wgpu::LoadOp::Clear(background),
                     store: wgpu::StoreOp::Store,
                 },
             })];
-            let depth_attachment = self.scene.as_ref().map(|_| {
-                wgpu::RenderPassDepthStencilAttachment {
+            let depth_attachment =
+                scene.map(|_| wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_target.view,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(1.0),
                         store: wgpu::StoreOp::Store,
                     }),
                     stencil_ops: None,
-                }
-            });
+                });
             let mut pass =
                 encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Redlink clear pass"),
@@ -549,7 +630,9 @@ impl<'window> Renderer<'window> {
                     occlusion_query_set: None,
                     multiview_mask: None,
                 });
-            if let Some(scene) = &self.scene {
+            if self.map_view.is_some() {
+                self.map.draw(&mut pass);
+            } else if let Some(scene) = scene {
                 pass.set_pipeline(&self.scene_pipeline);
                 pass.set_bind_group(0, &scene.camera_bind_group, &[]);
                 pass.set_vertex_buffer(0, scene.vertex_buffer.slice(..));

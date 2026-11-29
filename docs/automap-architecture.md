@@ -21,6 +21,18 @@ the planned GPU-assisted line mapping.
   `AutomapLineStyle`s; the application maps them to palette colours.
 * The renderer draws lines it is given and knows nothing about the level.
 
+## Rendering
+
+`redlink-render` draws the map in place of the scene while a `MapView` is
+set. Lines stay in map coordinates on the GPU, in two independently uploaded
+sets: `Level`, re-uploaded only when classification changes, and `Markers`
+for small per-frame lines such as the player arrow. The view (centre, scale,
+line width) is a uniform, so panning and zooming upload nothing. Each line is
+one instance that the vertex shader expands into a square-capped quad of
+constant screen thickness, at least one pixel wide. Colours are sRGB and are
+linearized in the shader for sRGB targets. Line width is given in frame
+heights; the application uses one classic pixel (1/200 of the frame height).
+
 ## Classic behavior
 
 Source: id Software's linuxdoom-1.10 `am_map.c` (GPL-2.0, compatible with
@@ -95,7 +107,8 @@ GPU line mapping is connected.
 | Line classification and mapped state | implemented, unit-tested |
 | View zoom, pan, follow and whole-map toggle | implemented, unit-tested |
 | Player arrow | implemented, unit-tested |
-| Rendering and input | not implemented |
+| Line rendering (renderer) | implemented, layout and shader tested |
+| Input and application wiring | not implemented |
 | Grid and marks | not implemented |
 | Things display (cheat) | not implemented |
 | GPU line mapping | not implemented |
