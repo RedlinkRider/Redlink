@@ -373,3 +373,25 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
         [SceneMaterial { name: flat_name, kind: SceneMaterialKind::Flat }]
     );
 }
+
+#[test]
+fn subsector_hull_closes_implicit_partition_gaps() {
+    use redlink_resources::MapSeg;
+
+    let vertices = [
+        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
+        redlink_resources::MapVertex { x: 0.0, y: 64.0 },
+        redlink_resources::MapVertex { x: 64.0, y: 64.0 },
+        redlink_resources::MapVertex { x: 64.0, y: 32.0 },
+        redlink_resources::MapVertex { x: 64.0, y: 0.0 },
+    ];
+    let edges = [
+        MapSeg { start: 0, end: 1, linedef: Some(0), direction: 0 },
+        MapSeg { start: 1, end: 2, linedef: Some(1), direction: 0 },
+        MapSeg { start: 3, end: 4, linedef: Some(2), direction: 0 },
+        MapSeg { start: 4, end: 0, linedef: Some(3), direction: 0 },
+    ];
+
+    let polygon = convex_subsector(&edges, &vertices).unwrap();
+    assert_eq!(polygon, [vertices[0], vertices[4], vertices[2], vertices[1]]);
+}

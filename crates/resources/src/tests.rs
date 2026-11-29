@@ -257,6 +257,34 @@ fn wall_textures_resolve_patches_across_mounts() {
 }
 
 #[test]
+fn wall_patch_lookup_ignores_same_named_flats() {
+    let patch = one_pixel_picture(11);
+    let flat = vec![7; 64 * 64];
+    let names = pnames("PATCHA");
+    let definitions = texture_x("WALLA", 1);
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "collision.wad",
+            wad(&[
+                ("PNAMES", &names),
+                ("TEXTURE1", &definitions),
+                ("P_START", b""),
+                ("PATCHA", &patch),
+                ("P_END", b""),
+                ("F_START", b""),
+                ("PATCHA", &flat),
+                ("F_END", b""),
+            ]),
+        )
+        .unwrap();
+
+    let catalog = store.decode_wall_textures().unwrap();
+    let texture = catalog.get(LumpName::parse("WALLA").unwrap()).unwrap();
+    assert_eq!(texture.pixels, [11]);
+}
+
+#[test]
 fn later_wall_texture_definitions_replace_earlier_ones() {
     let patch = one_pixel_picture(4);
     let names = pnames("PATCHA");
@@ -405,4 +433,23 @@ fn flat_catalog_uses_later_mount_precedence() {
     let image = catalog.get(LumpName::parse("FLOOR0").unwrap()).unwrap();
     assert_eq!(image.pixels[0], 9);
     assert_eq!((image.width, image.height), (64, 64));
+}
+
+#[test]
+fn numbered_flat_markers_are_not_decoded_as_flats() {
+    let flat = vec![3; 64 * 64];
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "doom1-style.wad",
+            wad(&[("F1_START", b""), ("FLOOR0", &flat), ("F1_END", b"")]),
+        )
+        .unwrap();
+
+    let catalog = store.decode_flats().unwrap();
+    assert!(catalog.get(LumpName::parse("F1_START").unwrap()).is_none());
+    assert_eq!(
+        catalog.get(LumpName::parse("FLOOR0").unwrap()).unwrap().pixels[0],
+        3
+    );
 }

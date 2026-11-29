@@ -129,10 +129,12 @@ SDL event types remain outside the engine and renderer.
 The scene builder currently supports classic Doom-format maps only. One-sided
 lines use their middle texture, while two-sided lines use lower and upper
 textures for height differences around the opening. Classic offsets and
-upper/lower pegging flags are applied. Validated convex BSP subsectors provide
-world-aligned, repeating floor and ceiling flats. `F_SKY1` ceilings are omitted
-until a view-dependent sky pass exists. Two-sided masked middle textures,
-lighting, texture animation, containing-sector floor lookup, collision, actor
-simulation and Doom player physics remain incremental work.
+upper/lower pegging flags are applied. BSP subsectors whose convex outline can
+be recovered from their seg endpoints provide world-aligned, repeating floor
+and ceiling flats. Leaves bounded primarily by implicit BSP partition planes
+are skipped until node-plane clipping is implemented. `F_SKY1` ceilings are
+also omitted until a view-dependent sky pass exists. Two-sided masked middle
+textures, lighting, texture animation, containing-sector floor lookup,
+collision, actor simulation and Doom player physics remain incremental work.
 The earlier title-image upload path remains renderer capability but is not the
 current IWAD startup presentation.

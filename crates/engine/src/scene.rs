@@ -530,18 +530,11 @@ fn append_planes(
         let Some(run) = segs.get(subsector.first_seg..end) else {
             return Err(SceneError::InvalidSubsector(subsector_index));
         };
-        if run.len() < 3 {
-            return Err(SceneError::InvalidSubsector(subsector_index));
-        }
+        let Some(polygon) = convex_subsector(run, vertices) else {
+            continue;
+        };
         let mut sector_index = None;
-        let mut polygon = Vec::with_capacity(run.len());
-        for (offset, seg) in run.iter().enumerate() {
-            let next = run
-                .get((offset + 1) % run.len())
-                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
-            if seg.end != next.start {
-                return Err(SceneError::InvalidSubsector(subsector_index));
-            }
+        for seg in run {
             let line = seg
                 .linedef
                 .and_then(|index| lines.get(index))
@@ -561,51 +554,10 @@ fn append_planes(
             {
                 return Err(SceneError::InvalidSubsector(subsector_index));
             }
-            polygon.push(
-                *vertices
-                    .get(seg.start)
-                    .ok_or(SceneError::InvalidSubsector(subsector_index))?,
-            );
         }
         let sector = sector_index
             .and_then(|index| sectors.get(index))
             .ok_or(SceneError::InvalidSubsector(subsector_index))?;
-        let area = polygon
-            .iter()
-            .zip(polygon.iter().cycle().skip(1))
-            .map(|(a, b)| a.x * b.y - b.x * a.y)
-            .sum::<f64>();
-        if !area.is_finite() || area.abs() <= f64::EPSILON {
-            return Err(SceneError::InvalidSubsector(subsector_index));
-        }
-        if area < 0.0 {
-            polygon.reverse();
-        }
-        let mut turn_sign = 0.0_f64;
-        for offset in 0..polygon.len() {
-            let a = polygon
-                .get(offset)
-                .copied()
-                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
-            let b = polygon
-                .get((offset + 1) % polygon.len())
-                .copied()
-                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
-            let c = polygon
-                .get((offset + 2) % polygon.len())
-                .copied()
-                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
-            let turn = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-            if turn.abs() > f64::EPSILON {
-                if turn_sign != 0.0 && turn.signum() != turn_sign {
-                    return Err(SceneError::InvalidSubsector(subsector_index));
-                }
-                turn_sign = turn.signum();
-            }
-        }
-        if turn_sign == 0.0 {
-            return Err(SceneError::InvalidSubsector(subsector_index));
-        }
         if let Some(name) = sector.floor_flat {
             append_plane(
                 &polygon,
@@ -636,6 +588,62 @@ fn append_planes(
         }
     }
     Ok(())
+}
+
+fn convex_subsector(
+    segs: &[redlink_resources::MapSeg],
+    vertices: &[redlink_resources::MapVertex],
+) -> Option<Vec<redlink_resources::MapVertex>> {
+    let mut points = Vec::with_capacity(segs.len().checked_mul(2)?);
+    for seg in segs {
+        points.push(*vertices.get(seg.start)?);
+        points.push(*vertices.get(seg.end)?);
+    }
+    if points.iter().any(|point| !point.x.is_finite() || !point.y.is_finite()) {
+        return None;
+    }
+    points.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+    points.dedup_by(|a, b| a.x == b.x && a.y == b.y);
+    if points.len() < 3 {
+        return None;
+    }
+
+    let mut lower = Vec::with_capacity(points.len());
+    for point in &points {
+        while lower.len() >= 2 {
+            let b = *lower.last()?;
+            let a = *lower.get(lower.len() - 2)?;
+            if cross(a, b, *point) > 0.0 {
+                break;
+            }
+            lower.pop();
+        }
+        lower.push(*point);
+    }
+    let mut upper = Vec::with_capacity(points.len());
+    for point in points.iter().rev() {
+        while upper.len() >= 2 {
+            let b = *upper.last()?;
+            let a = *upper.get(upper.len() - 2)?;
+            if cross(a, b, *point) > 0.0 {
+                break;
+            }
+            upper.pop();
+        }
+        upper.push(*point);
+    }
+    lower.pop();
+    upper.pop();
+    lower.extend(upper);
+    (lower.len() >= 3).then_some(lower)
+}
+
+fn cross(
+    a: redlink_resources::MapVertex,
+    b: redlink_resources::MapVertex,
+    c: redlink_resources::MapVertex,
+) -> f64 {
+    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 }
 
 #[allow(

@@ -339,9 +339,8 @@ fn compose_wall_texture(
                 ),
             )
         })?;
-        let patch_id = store
-            .find_latest_in_any_namespace(patch_name)
-            .ok_or_else(|| {
+        let patch_id =
+            store.find_latest_patch(patch_name).ok_or_else(|| {
                 store.graphics_error(
                     definition_id,
                     "wall texture",

@@ -273,14 +273,19 @@ impl ResourceStore {
         self.resolved.get(&(namespace, name)).copied()
     }
 
-    pub(crate) fn find_latest_in_any_namespace(
+    pub(crate) fn find_latest_patch(
         &self,
         name: LumpName,
     ) -> Option<ResourceId> {
         self.resolved
             .iter()
-            .filter_map(|((_, candidate), id)| {
-                (*candidate == name).then_some(*id)
+            .filter_map(|((namespace, candidate), id)| {
+                (*candidate == name
+                    && matches!(
+                        namespace,
+                        Namespace::Patches | Namespace::Global
+                    ))
+                .then_some(*id)
             })
             .max_by_key(|id| (id.mount.0, id.entry))
     }
@@ -468,7 +473,7 @@ fn marker_start(name: LumpName) -> Option<Namespace> {
         "P_START" | "PP_START" => Some(Namespace::Patches),
         "C_START" | "CC_START" => Some(Namespace::Colormaps),
         "TX_START" => Some(Namespace::Textures),
-        _ => None,
+        other => numbered_marker_namespace(other, "_START"),
     }
 }
 
@@ -480,5 +485,22 @@ fn marker_end(name: LumpName, namespace: Namespace) -> bool {
             | ("P_END" | "PP_END", Namespace::Patches)
             | ("C_END" | "CC_END", Namespace::Colormaps)
             | ("TX_END", Namespace::Textures)
-    )
+    ) || numbered_marker_namespace(name.as_str(), "_END") == Some(namespace)
+}
+
+fn numbered_marker_namespace(name: &str, suffix: &str) -> Option<Namespace> {
+    let prefix = name.strip_suffix(suffix)?;
+    let [family, digit] = prefix.as_bytes() else {
+        return None;
+    };
+    if !digit.is_ascii_digit() {
+        return None;
+    }
+    match family {
+        b'S' => Some(Namespace::Sprites),
+        b'F' => Some(Namespace::Flats),
+        b'P' => Some(Namespace::Patches),
+        b'C' => Some(Namespace::Colormaps),
+        _ => None,
+    }
 }
