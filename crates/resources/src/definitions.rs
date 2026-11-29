@@ -64,8 +64,9 @@ fn parse_animated(bytes: &[u8]) -> Result<Vec<AnimatedDefinition>, String> {
             return Err("the last record is truncated".to_owned());
         };
         definitions.push(AnimatedDefinition {
-            // Bit 0 selects wall textures; other bits are editor hints.
-            wall_texture: kind & 1 != 0,
+            // As in Boom, any nonzero kind is a range of wall textures;
+            // later tools use the higher bits as hints.
+            wall_texture: kind != 0,
             first: name_field(first)?,
             last: name_field(last)?,
             tics: i32::from_le_bytes(speed),

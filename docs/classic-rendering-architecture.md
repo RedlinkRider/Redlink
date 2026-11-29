@@ -243,8 +243,9 @@ classic textures do not offer, and it is unnecessary at 35/8 changes a second.
     only under Boom rules. Building the 32 maps of Ancient Aliens v1.2
     headlessly with its lump found 364 animated ranges in use over all 32
     maps, against 38 over 19 maps with the classic list.
-  * Exclusions: the lump's editor-hint bit, and the same exclusions as the
-    classic list.
+  * Exclusions: the hint bits later tools store in a range's kind, which
+    are read only as "wall texture", and the same exclusions as the classic
+    list.
 
 ## Switch textures
 

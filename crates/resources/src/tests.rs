@@ -780,8 +780,8 @@ fn definition_store(name: &str, bytes: &[u8]) -> (ResourceStore, ResourceId) {
 #[test]
 fn animated_lump_decodes_ranges_until_its_end_marker() {
     let mut bytes = animated_record(0, "NUKAGE3", "NUKAGE1", 8);
-    // Kind 3 is a wall texture with an editor hint in bit 1.
-    bytes.extend(animated_record(3, "wfall4", "wfall1", 2));
+    // Any nonzero kind is a wall texture; later tools set hint bits.
+    bytes.extend(animated_record(2, "wfall4", "wfall1", 2));
     bytes.push(0xFF);
     // Anything after the end marker is ignored.
     bytes.extend(animated_record(0, "IGNORED2", "IGNORED1", 8));
