@@ -1,3 +1,4 @@
+use crate::map::subsector_polygon;
 use glam::Vec3;
 use redlink_resources::{
     DecodedMap, FlatCatalog, LumpName, MapFormat, MapLinedef, MapSector,
@@ -530,7 +531,7 @@ fn append_planes(
         let Some(run) = segs.get(subsector.first_seg..end) else {
             return Err(SceneError::InvalidSubsector(subsector_index));
         };
-        let Some(polygon) = convex_subsector(run, vertices) else {
+        let Some(polygon) = subsector_polygon(run, vertices) else {
             continue;
         };
         let mut sector_index = None;
@@ -588,62 +589,6 @@ fn append_planes(
         }
     }
     Ok(())
-}
-
-fn convex_subsector(
-    segs: &[redlink_resources::MapSeg],
-    vertices: &[redlink_resources::MapVertex],
-) -> Option<Vec<redlink_resources::MapVertex>> {
-    let mut points = Vec::with_capacity(segs.len().checked_mul(2)?);
-    for seg in segs {
-        points.push(*vertices.get(seg.start)?);
-        points.push(*vertices.get(seg.end)?);
-    }
-    if points.iter().any(|point| !point.x.is_finite() || !point.y.is_finite()) {
-        return None;
-    }
-    points.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
-    points.dedup_by(|a, b| a.x == b.x && a.y == b.y);
-    if points.len() < 3 {
-        return None;
-    }
-
-    let mut lower = Vec::with_capacity(points.len());
-    for point in &points {
-        while lower.len() >= 2 {
-            let b = *lower.last()?;
-            let a = *lower.get(lower.len() - 2)?;
-            if cross(a, b, *point) > 0.0 {
-                break;
-            }
-            lower.pop();
-        }
-        lower.push(*point);
-    }
-    let mut upper = Vec::with_capacity(points.len());
-    for point in points.iter().rev() {
-        while upper.len() >= 2 {
-            let b = *upper.last()?;
-            let a = *upper.get(upper.len() - 2)?;
-            if cross(a, b, *point) > 0.0 {
-                break;
-            }
-            upper.pop();
-        }
-        upper.push(*point);
-    }
-    lower.pop();
-    upper.pop();
-    lower.extend(upper);
-    (lower.len() >= 3).then_some(lower)
-}
-
-fn cross(
-    a: redlink_resources::MapVertex,
-    b: redlink_resources::MapVertex,
-    c: redlink_resources::MapVertex,
-) -> f64 {
-    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 }
 
 #[allow(
