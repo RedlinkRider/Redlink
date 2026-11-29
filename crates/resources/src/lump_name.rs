@@ -27,9 +27,13 @@ impl LumpName {
     /// Returns the unpadded, normalized name.
     #[must_use]
     pub fn as_str(&self) -> &str {
-        let end = self.0.iter().position(|byte| *byte == 0).unwrap_or(self.0.len());
+        let end =
+            self.0.iter().position(|byte| *byte == 0).unwrap_or(self.0.len());
         // `parse` only permits ASCII and this type has no public constructor.
-        self.0.get(..end).and_then(|bytes| std::str::from_utf8(bytes).ok()).unwrap_or("")
+        self.0
+            .get(..end)
+            .and_then(|bytes| std::str::from_utf8(bytes).ok())
+            .unwrap_or("")
     }
 }
 
@@ -55,7 +59,9 @@ impl fmt::Display for LumpNameError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonAscii => formatter.write_str("lump names must be ASCII"),
-            Self::TooLong { length } => write!(formatter, "lump name is {length} bytes; maximum is 8"),
+            Self::TooLong { length } => {
+                write!(formatter, "lump name is {length} bytes; maximum is 8")
+            }
         }
     }
 }

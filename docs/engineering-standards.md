@@ -75,7 +75,13 @@ todo = "warn"
 
 ## Required verification
 
-Changes SHOULD run the checks relevant to the crates and targets they affect:
+Run the complete required check suite from the workspace root with:
+
+```sh
+cargo xtask check
+```
+
+The command stops at the first failure and runs these checks in order:
 
 ```sh
 cargo fmt --all --check
@@ -83,6 +89,10 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo build --workspace
 ```
+
+These commands remain documented individually so a failing check can be reproduced
+directly. Changes SHOULD run the complete suite unless a check is not relevant or
+cannot be run in the development environment.
 
 A change description MUST distinguish:
 

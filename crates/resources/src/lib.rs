@@ -7,7 +7,10 @@ mod lump_name;
 mod store;
 
 pub use lump_name::{LumpName, LumpNameError};
-pub use store::{MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore, WadKind};
+pub use store::{
+    MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore,
+    WadKind,
+};
 
 #[cfg(test)]
 mod tests;
