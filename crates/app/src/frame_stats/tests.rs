@@ -48,3 +48,18 @@ fn summaries_print_rates_and_milliseconds() {
          p95 20.00, p99 25.50, max 31.25"
     );
 }
+
+#[test]
+fn gpu_reports_list_each_pass_or_unsupported() {
+    assert_eq!(gpu_report(None), "GPU timing unsupported by this device");
+    let timings = GpuTimings {
+        main: PassTime { total_ms: 3.0, frames: 2 },
+        visibility: PassTime { total_ms: 0.25, frames: 1 },
+        ..GpuTimings::default()
+    };
+    assert_eq!(
+        gpu_report(Some(timings)),
+        "GPU ms per timed frame: main 1.500 (n=2) main+IDs - visibility \
+         0.250 (n=1) screen -"
+    );
+}

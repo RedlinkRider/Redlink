@@ -86,6 +86,18 @@ graphics look about 17% squatter than intended) and integer-only scaling
 * Not yet supported: per-image scaling, translucency, colour translation and
   palette effects such as damage flashes.
 
+## GPU pass timing
+
+`crates/render/src/timing.rs` times passes with timestamp queries when the
+adapter offers `TIMESTAMP_QUERY`, which the renderer then requests. A timed
+frame writes timestamps at the beginning and end of each pass through the
+pass descriptors (core WebGPU, no in-pass queries), resolves them, and reads
+them back asynchronously with one readback in flight; frames in between are
+not timed. Results are accumulated per pass and taken by `--frame-stats`. On
+the GL backend timing is disabled: Mesa GL timestamps were observed running
+backwards between passes. Measurements apply to the system and scene
+measured and are not benchmarks.
+
 ## GPU validation in tests
 
 naga validation in unit tests checks each shader alone. Mismatches between a

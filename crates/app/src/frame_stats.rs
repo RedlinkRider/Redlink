@@ -1,7 +1,10 @@
 //! Frame-time statistics for `--frame-stats` measurement runs.
 
 use std::fmt;
+use std::fmt::Write as _;
 use std::time::{Duration, Instant};
+
+use redlink_render::{GpuTimings, PassTime};
 
 /// Collects frame times and summarizes them once per interval.
 #[derive(Debug)]
@@ -64,6 +67,31 @@ impl fmt::Display for FrameSummary {
             self.max,
         )
     }
+}
+
+/// Describes mean GPU time per pass, or that the device cannot time.
+pub(crate) fn gpu_report(timings: Option<GpuTimings>) -> String {
+    let Some(timings) = timings else {
+        return "GPU timing unsupported by this device".to_owned();
+    };
+    let mut report = String::from("GPU ms per timed frame:");
+    for (name, pass) in [
+        ("main", timings.main),
+        ("main+IDs", timings.main_with_ids),
+        ("visibility", timings.visibility),
+        ("screen", timings.screen),
+    ] {
+        let PassTime { frames, .. } = pass;
+        match pass.mean_ms() {
+            Some(mean) => {
+                let _ = write!(report, " {name} {mean:.3} (n={frames})");
+            }
+            None => {
+                let _ = write!(report, " {name} -");
+            }
+        }
+    }
+    report
 }
 
 /// Summarizes frame times with nearest-rank percentiles; `None` without

@@ -837,6 +837,7 @@ fn run_window(
     info!(adapter = %renderer.adapter(), "graphics adapter selected");
     // Measurements need frames that are not paced by the display.
     renderer.set_vsync(!measure_frames);
+    renderer.set_gpu_timing(measure_frames);
     let mut frame_stats = measure_frames
         .then(|| FrameStats::new(Instant::now(), FRAME_STATS_INTERVAL));
     let mut visibility_samples = 0;
@@ -1040,8 +1041,9 @@ fn run_window(
             let samples = renderer.visibility_samples();
             writeln!(
                 io::stdout().lock(),
-                "frame stats: {summary}; visibility samples: {}",
-                samples - visibility_samples
+                "frame stats: {summary}; visibility samples: {}\n  {}",
+                samples - visibility_samples,
+                frame_stats::gpu_report(renderer.take_gpu_timings()),
             )?;
             visibility_samples = samples;
         }

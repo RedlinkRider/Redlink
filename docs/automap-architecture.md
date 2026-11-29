@@ -167,8 +167,12 @@ Known limitations:
   with sampling, mean frame 2.17–2.54 ms and p95 3.57–3.88 ms; with sampling
   disabled, mean 2.10–2.20 ms and p95 2.73–2.79 ms. One frame in three was
   sampled (130–150 per second), so a sampled frame costs roughly 1–1.3 ms
-  here. Sampling that often is unnecessary for the automap and should be
-  rate-limited.
+  here. GPU timestamps on the same setup split that cost: the scene pass
+  took 1.82 ms on plain frames and 2.09 ms while writing surface IDs
+  (+0.27 ms), and the compute reduction took 1.15–1.18 ms. The reduction
+  over the full-resolution ID target dominates, so it is the part to
+  optimize (for example a lower-resolution reduction or per-workgroup
+  deduplication), together with rate-limiting how often frames sample.
 * Classic Doom marks segs its renderer processes even behind masked or
   transparent texels; Redlink marks only what is visible after depth testing
   and alpha discard.

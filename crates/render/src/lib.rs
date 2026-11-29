@@ -18,6 +18,8 @@ pub use crate::scene::{classic_colormap_row, classic_sky_texel};
 use crate::screen::ScreenRenderer;
 pub use crate::screen::virtual_screen_position;
 use crate::surface_target::{DisplayConnection, create_surface};
+use crate::timing::{FramePasses, GpuTimer, TimedPass};
+pub use crate::timing::{GpuTimings, PassTime};
 use crate::visibility::{NO_SURFACE, VisibilityPass};
 
 mod adapter;
@@ -26,6 +28,7 @@ mod map;
 mod scene;
 mod screen;
 mod surface_target;
+mod timing;
 mod visibility;
 
 pub use crate::surface_target::NativeSurfaceTarget;
@@ -452,6 +455,8 @@ pub struct Renderer<'window> {
     scene: Option<UploadedScene>,
     visibility: VisibilityPass,
     visibility_enabled: bool,
+    /// Per-pass GPU timing, when the device supports timestamps.
+    timer: Option<GpuTimer>,
     map: MapRenderer,
     /// When set, the map replaces the scene.
     map_view: Option<MapView>,
@@ -499,7 +504,10 @@ impl<'window> Renderer<'window> {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("Redlink GPU device"),
-                required_features: wgpu::Features::empty(),
+                // Timestamps are optional; timing is reported unsupported
+                // without them.
+                required_features: adapter.features()
+                    & wgpu::Features::TIMESTAMP_QUERY,
                 required_limits: wgpu::Limits::default(),
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 memory_hints: wgpu::MemoryHints::Performance,
@@ -528,6 +536,13 @@ impl<'window> Renderer<'window> {
             configuration.width,
             configuration.height,
         );
+        // GL timestamps were observed running backwards between passes
+        // (Mesa, wgpu 30), so GL reports timing as unsupported rather than
+        // misleading numbers.
+        let timer =
+            (device.features().contains(wgpu::Features::TIMESTAMP_QUERY)
+                && adapter.get_info().backend != wgpu::Backend::Gl)
+                .then(|| GpuTimer::new(&device, &queue));
         let configured = size.is_renderable();
         if configured {
             surface.configure(&device, &configuration);
@@ -550,6 +565,7 @@ impl<'window> Renderer<'window> {
             scene: None,
             visibility,
             visibility_enabled: false,
+            timer,
             map,
             map_view: None,
             screen,
@@ -576,6 +592,21 @@ impl<'window> Renderer<'window> {
     #[must_use]
     pub const fn visibility_samples(&self) -> u64 {
         self.visibility.samples()
+    }
+
+    /// Times each pass on the GPU while `enabled`. Returns whether the
+    /// device supports timing.
+    pub fn set_gpu_timing(&mut self, enabled: bool) -> bool {
+        if let Some(timer) = &mut self.timer {
+            timer.set_enabled(enabled);
+        }
+        self.timer.is_some()
+    }
+
+    /// GPU time per pass since the last call, or `None` when the device
+    /// supports no timing. Results lag the frames they describe.
+    pub fn take_gpu_timings(&mut self) -> Option<GpuTimings> {
+        self.timer.as_mut().map(GpuTimer::take)
     }
 
     /// The adapter this renderer draws with.
@@ -925,10 +956,16 @@ impl<'window> Renderer<'window> {
                 label: Some("Redlink frame encoder"),
             },
         );
+        if let Some(timer) = &mut self.timer {
+            timer.collect(&self.device);
+            timer.begin_frame();
+        }
+        let timer = self.timer.as_ref();
         let surface_ids = match scene {
             Some(_) => self.visibility.begin_frame(),
             None => None,
         };
+        let wrote_ids = surface_ids.is_some();
         {
             let color = Some(wgpu::RenderPassColorAttachment {
                 view: &view,
@@ -976,7 +1013,8 @@ impl<'window> Renderer<'window> {
                     label: Some("Redlink clear pass"),
                     color_attachments,
                     depth_stencil_attachment: depth_attachment,
-                    timestamp_writes: None,
+                    timestamp_writes: timer
+                        .and_then(|timer| timer.render_writes(TimedPass::Main)),
                     occlusion_query_set: None,
                     multiview_mask: None,
                 });
@@ -1046,7 +1084,9 @@ impl<'window> Renderer<'window> {
                         },
                     )],
                     depth_stencil_attachment: None,
-                    timestamp_writes: None,
+                    timestamp_writes: timer.and_then(|timer| {
+                        timer.render_writes(TimedPass::Screen)
+                    }),
                     occlusion_query_set: None,
                     multiview_mask: None,
                 });
@@ -1057,9 +1097,21 @@ impl<'window> Renderer<'window> {
                 self.configuration.height,
             );
         }
-        self.visibility.record(&mut encoder);
+        let passes = FramePasses {
+            wrote_ids,
+            visibility: self
+                .visibility
+                .record(&mut encoder, timer.and_then(GpuTimer::compute_writes)),
+            screen: self.screen.has_sprites(),
+        };
+        if let Some(timer) = &mut self.timer {
+            timer.resolve(&mut encoder, passes);
+        }
         self.queue.submit([encoder.finish()]);
         self.visibility.end_frame();
+        if let Some(timer) = &mut self.timer {
+            timer.end_frame();
+        }
         self.queue.present(frame);
         if reconfigure_after_present {
             self.surface.configure(&self.device, &self.configuration);

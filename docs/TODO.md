@@ -24,11 +24,16 @@ project owner chooses, the changelog.
   - [ ] Document the selected ownership and dependency boundaries.
 - [ ] Implement view-dependent visibility/culling.
 - [ ] Measure scene construction and rendering on representative small and
-  large maps before changing batching or upload strategy; `--frame-stats`
-  reports CPU frame times, per-pass GPU timings are still missing.
-- [ ] Rate-limit visible-surface sampling for the automap (measured at
-  roughly 1–1.3 ms per sampled frame on an integrated GPU while one frame in
-  three is sampled; see [Automap architecture](automap-architecture.md)).
+  large maps before changing batching or upload strategy, using
+  `--frame-stats` (CPU frame times and per-pass GPU timings).
+- [ ] Cut the cost of visible-surface sampling for the automap: the compute
+  reduction takes about 1.2 ms per sampled frame on an integrated GPU and
+  one frame in three is sampled. Reduce at lower resolution or deduplicate
+  per workgroup, and rate-limit sampling; see
+  [Automap architecture](automap-architecture.md).
+- [ ] Investigate why the GL backend renders about 2.7 times slower than
+  Vulkan on the same scene (7.0 ms against 2.5 ms per frame on Freedoom 2
+  MAP01, Intel UHD Tiger Lake GT1).
 - [ ] Apply the weapon-flash light bonus and the invulnerability and
   radiation-suit palettes.
 - [ ] Establish renderer performance budgets and aggressively optimize scene

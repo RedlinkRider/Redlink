@@ -207,17 +207,22 @@ impl VisibilityPass {
     }
 
     /// Records the reduction and readback copy after the scene pass.
-    pub(super) fn record(&self, encoder: &mut wgpu::CommandEncoder) {
+    /// Returns whether this frame sampled, so the pass ran.
+    pub(super) fn record(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
+    ) -> bool {
         let Some(state) = self.state.as_ref().filter(|state| state.sampling)
         else {
-            return;
+            return false;
         };
         encoder.clear_buffer(&state.bits, 0, None);
         {
             let mut pass =
                 encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                     label: Some("Redlink visibility pass"),
-                    timestamp_writes: None,
+                    timestamp_writes: timestamps,
                 });
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &state.bind_group, &[]);
@@ -228,6 +233,7 @@ impl VisibilityPass {
             );
         }
         encoder.copy_buffer_to_buffer(&state.bits, 0, &state.staging, 0, None);
+        true
     }
 
     /// Starts the asynchronous readback of a sampled frame after submission.

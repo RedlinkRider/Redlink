@@ -80,8 +80,13 @@ adapter it selected at info level.
 The developer-only `--frame-stats` option runs the game normally with vsync
 off and prints, every five seconds, the frame count and rate, mean, p50, p95,
 p99 and maximum frame times, and how many frames sampled visible surfaces.
-Frame time is measured between iterations of the main loop on the CPU; it
-includes waiting for the GPU but does not split time per pass. Results are
+Frame time is measured between iterations of the main loop on the CPU and
+includes waiting for the GPU. Where the device supports timestamp queries, a
+second line gives the mean GPU time per pass over the frames it timed: the
+scene or automap pass (separately for frames that wrote surface IDs), the
+visibility reduction and the virtual-screen pass. The GL backend reports GPU
+timing as unsupported, because its timestamps were observed running
+backwards between passes. Results are
 measurements of one system and scene, not benchmarks:
 
 ```sh
