@@ -230,6 +230,7 @@ fn two_sided_line_emits_only_height_differences() {
             ceiling_height: 96,
             floor_flat: None,
             ceiling_flat: None,
+            light_level: 255,
             special: 0,
             tag: 0,
         },
@@ -238,6 +239,7 @@ fn two_sided_line_emits_only_height_differences() {
             ceiling_height: 128,
             floor_flat: None,
             ceiling_flat: None,
+            light_level: 255,
             special: 0,
             tag: 0,
         },
@@ -304,6 +306,7 @@ fn back_side_texture_offset_starts_at_the_line_end_vertex() {
         ceiling_height: 128,
         floor_flat: None,
         ceiling_flat: None,
+        light_level: 255,
         special: 0,
         tag: 0,
     };
@@ -441,6 +444,7 @@ fn degenerate_spans_do_not_create_triangles() {
         ceiling_height: 64,
         floor_flat: None,
         ceiling_flat: None,
+        light_level: 255,
         special: 0,
         tag: 0,
     }];
@@ -616,6 +620,7 @@ fn bounds(floor_height: i32, ceiling_height: i32) -> MapSector {
         ceiling_height,
         floor_flat: None,
         ceiling_flat: None,
+        light_level: 255,
         special: 0,
         tag: 0,
     }

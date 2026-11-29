@@ -63,6 +63,9 @@ pub struct MapSector {
     pub floor_flat: Option<LumpName>,
     /// Ceiling-flat lump name.
     pub ceiling_flat: Option<LumpName>,
+    /// Light level as stored; classic maps use `0..=255`, but the field is
+    /// not range-checked.
+    pub light_level: i32,
     /// Sector special number; its meaning depends on the map's rules.
     pub special: i32,
     /// Sector tag referenced by tagged line actions. A classic Doom tag is
@@ -237,6 +240,7 @@ impl DecodedMap {
             ceiling_height: sector.ceiling_height,
             floor_flat: classic_texture_name(&sector.floor_flat),
             ceiling_flat: classic_texture_name(&sector.ceiling_flat),
+            light_level: sector.light,
             special: sector.special,
             tag: source_tag(sector.tag, classic),
         })

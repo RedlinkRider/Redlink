@@ -452,6 +452,7 @@ fn decoded_map_preserves_wall_material_metadata() {
     sidedef[12..17].copy_from_slice(b"LOWER");
     sidedef[20..26].copy_from_slice(b"MIDDLE");
     let mut sector = vec![0; 26];
+    sector[20..22].copy_from_slice(&144_i16.to_le_bytes());
     sector[22..24].copy_from_slice(&9_i16.to_le_bytes());
     sector[24..26].copy_from_slice(&7_i16.to_le_bytes());
     let bytes = wad(&[
@@ -478,6 +479,7 @@ fn decoded_map_preserves_wall_material_metadata() {
     assert_eq!((line.special, line.tag), (117, 9));
     let sector = map.sectors().next().unwrap();
     assert_eq!((sector.special, sector.tag), (9, 7));
+    assert_eq!(sector.light_level, 144);
     assert!(!map.is_strife());
     assert_eq!((side.x_offset, side.y_offset), (12, -7));
     assert_eq!(side.upper.unwrap().as_str(), "UPPER");
