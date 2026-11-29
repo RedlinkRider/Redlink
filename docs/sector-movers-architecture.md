@@ -160,7 +160,9 @@ wait 150/35 s; close-then-open doors wait 30 s. Boom generalized doors decode
 their own speed (2, 4, 8 or 16 units per tic) and delay (1, 4, 9 or 30 s).
 Opening doors rise to the lowest ceiling among sectors sharing a two-sided
 line with them, less 4 units. Reaching past the target snaps to it, including
-when the target is below the current ceiling. Close-wait-open doors return to
+when the target is below the current ceiling. A snap downwards that would
+leave an occupant less than its height of room is undone, and the door carries
+on as if it had arrived, as the classic mover does. Close-wait-open doors return to
 their starting ceiling.
 
 A closing door that would leave a body less than its height of room restores
@@ -195,7 +197,7 @@ where classic engines start a second, competing mover.
 * **Partial**: manual and switch-activated doors as listed above.
   * Evidence: `crates/engine/src/specials/tests.rs` covers target height,
     cycle timing at three rates, frame-partition independence, reopening on
-    an occupant, passage, reach, blocking, back-side use, reverse and ignore
+    an occupant, an undone downward snap onto an occupant, passage, reach, blocking, back-side use, reverse and ignore
     reuse, consumption, blazing speed, tagged switches, busy targets, the
     vanilla and Boom zero-tag difference, decoded generalized parameters and
     close-wait-open doors. Scene tests cover spans that exist only for movers,

@@ -82,6 +82,14 @@ impl Door {
                 let next =
                     if reached { self.open_height } else { ceiling + travel };
                 set_ceiling(level, sector, next);
+                // A snap downwards is undone when it leaves an occupant no
+                // room; the door still counts as arrived, as in the
+                // classic mover.
+                if next < ceiling
+                    && body.is_some_and(|body| !body_fits(level, body))
+                {
+                    set_ceiling(level, sector, ceiling);
+                }
                 if !reached {
                     return DoorStatus::Active;
                 }
