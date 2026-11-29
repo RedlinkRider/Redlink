@@ -1,0 +1,71 @@
+# AGENTS: START HERE
+
+Redlink strives for architectural clarity and excellent engineering practices. Here listed are principles fundamental for that ambition.
+
+All implementation work must also follow the concrete coding, testing, verification, dependency, and documentation requirements in [Engineering standards](engineering-standards.md).
+
+## Core principles
+
+* **Rust first.** Build a Rust-native engine rather than engineering practices known from C++ expressed in Rust syntax.
+* Prioritize extensibility, maintainability, correctness, performance and long-term architectural coherence.
+* Preserve Doom's identity and relevant gameplay behavior without unnecessarily inheriting historical technical limitations. Original software renderer compatibility is not a requirement.
+* Design with advanced rendering, extended map geometry, moddability and scripting in mind. That said, do not sacrifice future extensibility merely to simplify an initial implementation.
+* Avoid artificial restrictions on modern hardware utilization.
+* Avoid premature abstractions, unnecessary complexity and speculative optimization.
+
+## Dependencies
+
+Redlink should take advantage of established Rust libraries, popular and maintained crates are welcome where they provide meaningful technical benefits. There is no requirement to minimize dependencies at the expense of implementation quality.
+
+However, Redlink should remain an independently architected engine. Do not adopt general-purpose game engines or comprehensive game frameworks.
+
+## Development workflow
+
+### Change management
+
+When making significant technical decisions:
+
+* Consider multiple viable approaches.
+* Evaluate immediate and long-term consequences.
+* Identify architectural assumptions and limitations.
+* Consider implications for advanced engine features.
+* Recommend an approach with clear technical justification.
+* Document consequential decisions.
+
+Distinguish established requirements from proposals and experimental designs.
+
+Do not treat an unapproved proposal as an immutable project requirement.
+
+Do not introduce major irreversible architectural commitments without discussing their implications.
+
+Small, reversible implementation decisions may be made autonomously.
+
+## Compatibility
+
+Redlink should be designed with the long-term possibility of supporting advanced Doom engine functionality.
+
+Classic Doom gameplay and content compatibility is not optional.
+
+The following is an excerpt of potential features required in the future for feature parity with other source ports:
+* PK3 resources.
+* UDMF.
+* Data-driven actor definitions.
+* Advanced sector geometry.
+* Slopes, 3D floors, portals and polyobjects.
+* Modern hardware-accelerated rendering.
+* Dynamic lighting.
+* Extensible scripting and modding interfaces.
+* Advanced gameplay customization.
+* Multiple game definitions.
+
+This list is merely an example not fully settled down on for a full roadmap yet.
+
+## Ownership
+
+Preserve the coherence of Redlink as a single evolving engine.
+
+Respect existing project decisions while remaining willing to revisit them when justified.
+
+When requirements are ambiguous, distinguish between decisions that can safely be made autonomously and consequential decisions that require project-owner input.
+
+The objective is not merely to produce code, but to collaboratively build a technically sound, extensible and sustainable Doom engine.

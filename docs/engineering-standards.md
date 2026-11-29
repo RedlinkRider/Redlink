@@ -1,0 +1,122 @@
+# Coding and technical requirements
+
+These requirements apply to all Redlink-owned code.
+
+## Safety and correctness
+
+* Non-test code MUST NOT panic for recoverable failures, malformed external data, or unsupported content.
+* Redlink-owned code MUST NOT use `unsafe`.
+* Parsers and loaders MUST treat external files, save data, and mod content as untrusted input.
+* A crash fix SHOULD add its triggering input to a hostile-input or regression corpus.
+* Invariants SHOULD be represented through domain-specific types where practical.
+* Errors MUST retain enough context to identify the failed resource and operation without exposing secrets or personal information.
+
+## Architecture
+
+* Every crate MUST declare:
+
+  ```toml
+  [lints]
+  workspace = true
+  ```
+
+* Crate dependencies MUST follow a documented dependency direction. Automated checks SHOULD enforce it.
+* Rendering, input, audio, and platform code MUST NOT own gameplay policy.
+* Game state SHOULD change through explicit engine operations rather than direct mutation from presentation or platform code.
+* Reusable parsers, codecs, and data models SHOULD remain separate from game-specific policy.
+* Unsupported, partial, placeholder, and experimental behavior MUST be identified as such. It MUST NOT be presented as complete compatibility.
+* Significant gameplay behavior SHOULD be testable without an interactive window or renderer.
+
+## Dependencies and portability
+
+* New dependencies MUST be evaluated for maintenance, licensing, portability, performance, and architectural impact.
+* Distributed dependencies, assets, and fixtures MUST have compatible licenses.
+* Asset and fixture provenance MUST be recorded.
+* Code, assets, and wording from incompatible or uncertain sources MUST NOT be copied into Redlink.
+* Git dependencies SHOULD be pinned to immutable revisions.
+* Default dependency features SHOULD be disabled when they add unused functionality, unnecessary platform requirements, or substantial build cost.
+* A dependency that prevents a supported target from compiling MUST NOT be introduced without an explicit decision to narrow platform support.
+
+## Lints and code quality
+
+The workspace SHOULD enforce at least:
+
+```toml
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+cognitive_complexity = "deny"
+too_many_arguments = "deny"
+wildcard_imports = "deny"
+dbg_macro = "warn"
+todo = "warn"
+```
+
+* Code SHOULD be corrected when a lint reports a defect or maintainability problem.
+* A lint exception MUST be narrow and accompanied by a comment explaining why it is necessary.
+* Production code SHOULD avoid `unwrap`, `expect`, unchecked indexing, and deliberate panics when failure can result from runtime state or external input.
+* Tests MAY use these operations when failure unambiguously indicates a test failure.
+* Code SHOULD prefer explicit ownership and borrowing over unnecessary shared ownership and interior mutability.
+* Code SHOULD prefer composition over inheritance-like patterns.
+* Code SHOULD avoid unnecessary cloning, heap allocation, and synchronization.
+* Code SHOULD prefer static dispatch where appropriate, without excluding justified dynamic dispatch.
+* Established Rust conventions SHOULD be followed unless there is a documented technical reason to deviate.
+
+## Testing
+
+* Tests SHOULD protect observable behavior or important invariants that plausible changes could break.
+* Tests SHOULD assert behavior and relationships instead of incidental implementation details.
+* Bug fixes SHOULD include regression tests unless the correction is trivial to verify by inspection.
+* Tests MUST NOT be deleted, weakened, ignored, or conditionally skipped merely to make checks pass.
+* Parsers and compatibility-sensitive systems SHOULD have malformed-input, boundary, and corpus tests.
+* Performance-sensitive changes SHOULD be measured before and after.
+* Unmeasured performance claims MUST NOT be presented as established results.
+
+## Required verification
+
+Changes SHOULD run the checks relevant to the crates and targets they affect:
+
+```sh
+cargo fmt --all --check
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo build --workspace
+```
+
+A change description MUST distinguish:
+
+* checks that passed;
+* checks that failed;
+* checks that were not run;
+* known failures that also occur on the main branch.
+
+## Change discipline and documentation
+
+* Before implementing a substantial subsystem, its purpose, dependencies, and interaction with the wider engine SHOULD be understood.
+* Unfamiliar functionality SHOULD be researched before it is implemented.
+* Implementations SHOULD be incremental and testable rather than large speculative rewrites.
+* Changes SHOULD be incremental and limited to one coherent purpose.
+* Pure code movement and behavior changes SHOULD normally be separate changes.
+* Consequential architectural decisions MUST document the alternatives considered, trade-offs, assumptions, and known limitations.
+* Documentation MUST be updated when a change alters architecture, compatibility guarantees, supported formats, or platform requirements.
+* Documentation SHOULD be concise and useful rather than repetitive or administrative.
+* Architectural discoveries, relevant reference implementations, open questions, and compatibility requirements SHOULD be recorded where they will help future work.
+* Temporary workarounds MUST identify the underlying problem and the conditions under which the workaround can be removed.
+* Compatibility claims MUST be supported by tests, corpus results, or documented manual verification.
+
+## Source and asset provenance
+
+Redlink is (and is strictly expected to be) an independently architected Rust implementation, not a mechanical translation of another Doom source port.
+
+* Contributors MUST respect the licenses of all referenced code, dependencies, assets, and test data.
+* Code MUST NOT be copied or translated from a source whose license is incompatible with Redlink.
+* Contributions based on another implementation SHOULD identify that implementation and its license.
+* Prefer public specifications, documented behavior, and original design over copying another port’s internal structure.
+* Commercial IWADs and other proprietary game data MUST NOT be committed, bundled, redistributed, or downloaded automatically.
+* Tests SHOULD use generated or freely licensed WADs. Tests that require commercial data MUST be optional and use a contributor-supplied local copy.
+* Every committed asset and binary fixture MUST have known provenance and a compatible license.
+* Proprietary artwork, maps, textures, sprites, sounds, music, fonts, story text, and marketing material MUST NOT be copied, traced, extracted, or closely recreated.
+* Reverse engineering MUST NOT involve leaked material, access-control circumvention, or unlawfully obtained data.
+* AI tools MUST NOT be given code or assets that the contributor lacks permission to use.
+* When provenance or licensing is unclear, leave the material out until it is resolved.
