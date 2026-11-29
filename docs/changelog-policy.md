@@ -1,0 +1,57 @@
+# Changelog policy
+
+The changelog is a permanent project record, but it is not a transcript of
+every commit. An `Unreleased` section is maintained selectively for major,
+coherent development chunks; small implementation details do not each receive
+an entry.
+
+The project owner decides when a chunk is significant enough to record, when a
+milestone is cut and whether that milestone is private or public. Version
+numbers, dates and publication status must not be inferred from implementation
+progress alone. Every version step receives a Git tag, but tags are not pushed
+or published without explicit owner direction.
+
+## Version entry format
+
+Every completed version uses this opening:
+
+```markdown
+## v[major].[minor].[patch]
+
+Released on [date].
+
+[Short summary.]
+```
+
+The date is the milestone date even when the milestone remains private. Keep
+the summary short. Use only the categories that carry meaningful information,
+normally `Features`, `Fixed bugs`, `Architecture` and `Breaking changes`.
+Another focused category, such as `Known limitations`, is appropriate when it
+materially qualifies the milestone.
+
+## Diff scope
+
+Summaries describe code changes since the previous version boundary of the same
+scope:
+
+- A patch version compares against the previous patch in the same major/minor
+  line.
+- A minor version compares against the previous minor boundary in the same
+  major line, incorporating notable intervening patch work without repeating
+  every patch detail.
+- A major version compares against the previous major boundary, incorporating
+  only the significant changes across its minor and patch releases.
+
+When no earlier boundary of that scope exists, use the nearest applicable
+version boundary or the beginning of the project. Determine the entry from the
+complete relevant Git diff and history, not from memory or only the latest
+commit subjects.
+
+Changelog text must remain factual and must not overstate compatibility,
+performance, completeness or release readiness. Organize the relevant diff for
+a reader rather than copying commit subjects. Important limitations belong in
+the same entry as the capability they qualify.
+
+Routine commits do not require immediate changelog edits. Changelog maintenance
+is performed perpetually at owner-selected major development boundaries so
+entries remain useful instead of becoming administrative noise.

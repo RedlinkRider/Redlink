@@ -11,3 +11,4 @@ Reproduction of historical engine quirks and limitations is preferred but not st
 Full-on compatibility with every IWAD is in order of preference as the order of their release date. Strife compatibility has the lowest preference.
 
 Read and follow `docs/00_START.md` before undertaking any work on Redlink. Consult additional project instruction and architecture documents linked from there when relevant to the task.
+

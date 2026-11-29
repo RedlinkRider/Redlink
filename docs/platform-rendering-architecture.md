@@ -105,6 +105,68 @@ The window surface always follows the platform-provided pixel dimensions.
 Backend selection does not impose a fixed rendering resolution; any later
 internal-resolution or scaling policy is a separate renderer decision.
 
+## Deferred distribution and target decisions
+
+Native SDL3 distribution is an unresolved release concern, not merely a local
+development detail. Before Redlink publishes binaries, it must choose and test
+a policy for every supported target. The viable policies include requiring a
+system SDL3 installation, shipping the SDL3 shared library, or building and
+statically linking a pinned SDL3 release. That decision must account for:
+
+* reproducible local, CI and cross-compilation builds;
+* discovery of the development library versus loading the runtime library;
+* installation layout, runtime search paths and platform packaging rules;
+* SDL version compatibility and responsibility for security updates;
+* the extra native build toolchain and system dependencies needed when SDL is
+  built from source; and
+* license notices and other obligations for every distributed binary and
+  library.
+
+The current system-library configuration is suitable for development, but is
+not yet a distribution policy or a portability guarantee. Static and shared
+release builds require explicit testing rather than an assumption that a
+successful development build covers them.
+
+Redlink will not support WebAssembly or browser targets. This is a final scope
+decision, not a provisional omission or deferred roadmap item. The enabled
+wgpu `webgpu` feature records backend capability only; it is not a commitment
+to compile for or distribute a browser build. Redlink will retain its native
+SDL3 platform boundary and will not maintain a separate browser event-loop,
+input, filesystem, audio, packaging or testing path.
+
+The locked web-rendering Rust dependency closure inspected for this decision
+contained no Apache-2.0-only crate: wgpu and its browser-side dependencies were
+available under MIT-compatible options. That did not change the scope decision.
+Separately, the unconditional SDL3 application dependency failed to compile for
+`wasm32-unknown-unknown`, confirming that browser support would have required a
+separate target-specific platform boundary.
+
+## Deferred supporting dependencies
+
+Supporting crates are introduced when the subsystem that owns their use is
+implemented, rather than being added as unused workspace dependencies.
+
+* `glam` is the preferred math crate for camera, transform, projection and
+  render-geometry work. Add it with the first code that consumes those types,
+  and keep gameplay-domain units and invariants explicit at API boundaries.
+* `bytemuck` is the preferred conversion layer for Redlink-owned GPU vertex,
+  index and uniform representations when buffer uploads are implemented. It is
+  not a parser for untrusted WAD bytes; external content continues through
+  validated `crustywad` decoding before conversion to GPU data.
+* `bitflags` is appropriate when the engine first models combinable map,
+  gameplay, input or renderer flags. Flag types must preserve unknown external
+  bits where compatibility requires them.
+* `slotmap` is reserved for dynamic objects that need deletion-safe,
+  generation-checked handles, such as runtime entities or transient render
+  objects. The append-only resource store does not currently need it.
+* `byteorder` is not planned as a direct dependency. Standard integer byte
+  conversions cover isolated fields, while structured Doom-format decoding is
+  already owned by `crustywad` and its parsing stack.
+
+This order reflects expected implementation pressure: `glam` and `bytemuck`
+arrive with real rendering data, `bitflags` with map or gameplay semantics, and
+`slotmap` only when dynamic lifetime management demonstrates the need.
+
 ## Current scope
 
 The application creates a resizable, high-pixel-density SDL3 window and owns its

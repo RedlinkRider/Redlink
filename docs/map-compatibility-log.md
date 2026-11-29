@@ -1,5 +1,7 @@
 # Map compatibility log
 
+*Note: delete this file once its content becomes outdated.*
+
 This log records malformed map data, parser limitations and map-geometry
 interpretation failures found during development. Keep an entry even after the
 problem is fixed so later parser, resource and engine changes retain the reason

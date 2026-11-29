@@ -9,6 +9,8 @@ Subsystem work must also follow the relevant architecture documents:
 * [Command-line architecture](command-line-architecture.md) for launch options, legacy Doom argument compatibility and application boundaries.
 * [Platform and rendering architecture](platform-rendering-architecture.md) for windows, input, GPU access and presentation ownership.
 * [Resource and WAD architecture](resource-architecture.md) for WAD/PK3 loading, lump lookup, content decoding and resource ownership.
+* [Changelog policy](changelog-policy.md) for milestone scope, publication
+  status and owner-directed changelog maintenance.
 
 ## Core principles
 

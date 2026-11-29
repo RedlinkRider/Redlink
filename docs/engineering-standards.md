@@ -80,7 +80,7 @@ narrow as possible.
 
 * Tests SHOULD protect observable behavior or important invariants that plausible changes could break.
 * Tests SHOULD assert behavior and relationships instead of incidental implementation details.
-* Bug fixes SHOULD include regression tests unless the correction is trivial to verify by inspection.
+* Bugfixes SHOULD include regression tests unless the correction is trivial to verify by inspection.
 * Tests MUST NOT be deleted, weakened, ignored, or conditionally skipped merely to make checks pass.
 * Parsers and compatibility-sensitive systems SHOULD have malformed-input, boundary, and corpus tests.
 * Performance-sensitive changes SHOULD be measured before and after.
@@ -141,5 +141,8 @@ Redlink is (and is strictly expected to be) an independently architected Rust im
 * Every committed asset and binary fixture MUST have known provenance and a compatible license.
 * Proprietary artwork, maps, textures, sprites, sounds, music, fonts, story text, and marketing material MUST NOT be copied, traced, extracted, or closely recreated.
 * Reverse engineering MUST NOT involve leaked material, access-control circumvention, or unlawfully obtained data.
-* AI tools MUST NOT be given code or assets that the contributor lacks permission to use.
+* AI-assisted research, design, implementation, testing, debugging, and documentation are explicitly permitted and encouraged.
+* Contributors MUST ensure that material supplied to AI tools is lawfully accessible and that its use complies with applicable licensing, confidentiality, privacy, and contractual obligations.
+* AI-assisted contributions are subject to the same licensing, provenance, correctness, and quality requirements as all other contributions.
+* AI-assisted rewriting, translation, refactoring, or paraphrasing of external code MUST NOT be used to circumvent licensing or attribution requirements.
 * When provenance or licensing is unclear, leave the material out until it is resolved.
