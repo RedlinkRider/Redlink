@@ -3,8 +3,9 @@ use crate::TextureAnchor;
 
 #[test]
 fn gpu_vertex_layout_matches_pipeline_attributes() {
-    // position (12) + uv (8) + planes (16) + anchor (8)
-    assert_eq!(std::mem::size_of::<GpuVertex>(), 44);
+    // position (12) + uv (8) + planes (16) + anchor (8) + surface (4)
+    assert_eq!(std::mem::size_of::<GpuVertex>(), 48);
+    assert_eq!(std::mem::offset_of!(GpuVertex, surface), 44);
     assert_eq!(std::mem::offset_of!(GpuVertex, uv), 12);
     assert_eq!(std::mem::offset_of!(GpuVertex, planes), 20);
     assert_eq!(std::mem::offset_of!(GpuVertex, anchor), 36);
@@ -56,6 +57,7 @@ fn vertex() -> SceneVertex {
             offset: 8.0,
             texture_height: 64.0,
         }),
+        surface: Some(9),
     }
 }
 
@@ -64,15 +66,16 @@ fn vertices_pack_plane_references_and_anchor() {
     let packed = gpu_vertex(&vertex(), 4).unwrap();
     assert_eq!(packed.planes, [1, 3, LIMIT_AT_MOST, 2]);
     assert_eq!(packed.anchor, [8.0, 1.0 / 64.0]);
+    assert_eq!(packed.surface, 9);
     let flat = SceneVertex {
         height_limit: HeightLimit::None,
         texture_anchor: None,
+        surface: None,
         ..vertex()
     };
-    assert_eq!(
-        gpu_vertex(&flat, 4).unwrap().planes,
-        [1, 1, LIMIT_NONE, NO_PLANE]
-    );
+    let packed = gpu_vertex(&flat, 4).unwrap();
+    assert_eq!(packed.planes, [1, 1, LIMIT_NONE, NO_PLANE]);
+    assert_eq!(packed.surface, NO_SURFACE);
 }
 
 #[test]

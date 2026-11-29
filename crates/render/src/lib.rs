@@ -14,11 +14,13 @@ use crate::scene::{
     create_depth_target, create_material_layout, create_scene_pipeline,
 };
 use crate::surface_target::create_surface;
+use crate::visibility::{NO_SURFACE, VisibilityPass};
 
 mod image;
 mod map;
 mod scene;
 mod surface_target;
+mod visibility;
 
 pub use crate::surface_target::NativeSurfaceTarget;
 
@@ -75,6 +77,9 @@ pub struct SceneVertex {
     pub height_limit: HeightLimit,
     /// Live vertical texture-coordinate pegging, if any.
     pub texture_anchor: Option<TextureAnchor>,
+    /// Opaque ID reported by visible-surface sampling. The renderer does not
+    /// interpret it; `u32::MAX` is reserved.
+    pub surface: Option<u32>,
 }
 
 /// Bound applied to a vertex height from another plane-height entry.
@@ -241,6 +246,10 @@ pub enum RenderError {
     #[error("scene vertex references plane height {plane} of {planes}")]
     InvalidPlaneReference { plane: u32, planes: usize },
     /// A plane-height table is empty, too large, or has the wrong length.
+    #[error("surface ID u32::MAX is reserved")]
+    InvalidSurfaceId,
+    #[error("surface IDs exceed the GPU storage buffer limit")]
+    TooManySurfaces,
     #[error("map line coordinates must be finite")]
     InvalidMapLine,
     #[error("too many map lines")]
@@ -270,7 +279,11 @@ pub struct Renderer<'window> {
     camera_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
     scene_pipeline: wgpu::RenderPipeline,
+    /// The scene pipeline that also writes surface IDs.
+    scene_surface_pipeline: wgpu::RenderPipeline,
     scene: Option<UploadedScene>,
+    visibility: VisibilityPass,
+    visibility_enabled: bool,
     map: MapRenderer,
     /// When set, the map replaces the scene.
     map_view: Option<MapView>,
@@ -332,7 +345,16 @@ impl<'window> Renderer<'window> {
             &camera_layout,
             &material_layout,
             configuration.format,
+            false,
         );
+        let scene_surface_pipeline = create_scene_pipeline(
+            &device,
+            &camera_layout,
+            &material_layout,
+            configuration.format,
+            true,
+        );
+        let visibility = VisibilityPass::new(&device);
         let map = MapRenderer::new(&device, configuration.format);
         let depth_target = create_depth_target(
             &device,
@@ -357,7 +379,10 @@ impl<'window> Renderer<'window> {
             camera_layout,
             material_layout,
             scene_pipeline,
+            scene_surface_pipeline,
             scene: None,
+            visibility,
+            visibility_enabled: false,
             map,
             map_view: None,
             depth_target,
@@ -392,6 +417,14 @@ impl<'window> Renderer<'window> {
                 &self.camera_layout,
                 &self.material_layout,
                 configuration.format,
+                false,
+            );
+            self.scene_surface_pipeline = create_scene_pipeline(
+                &self.device,
+                &self.camera_layout,
+                &self.material_layout,
+                configuration.format,
+                true,
             );
             self.map.set_surface_format(&self.device, configuration.format);
         }
@@ -402,6 +435,7 @@ impl<'window> Renderer<'window> {
             self.configuration.width,
             self.configuration.height,
         );
+        self.configure_visibility();
         Ok(())
     }
 
@@ -423,7 +457,37 @@ impl<'window> Renderer<'window> {
         )?;
         self.scene = Some(scene);
         self.image = None;
+        self.configure_visibility();
         Ok(())
+    }
+
+    /// Enables or disables visible-surface sampling. While enabled, frames
+    /// that draw the scene periodically report the surface IDs they show
+    /// through [`Self::take_visible_surfaces`].
+    pub fn set_surface_visibility(&mut self, enabled: bool) {
+        self.visibility_enabled = enabled;
+        self.configure_visibility();
+    }
+
+    /// Copies the newest completed visible-surface bitset into `out`
+    /// without blocking: bit `id % 32` of word `id / 32` is set for each
+    /// visible surface ID. Returns `false` when no new result is ready;
+    /// results lag the frames they describe.
+    pub fn take_visible_surfaces(&mut self, out: &mut Vec<u32>) -> bool {
+        self.visibility.collect(&self.device, out)
+    }
+
+    fn configure_visibility(&mut self) {
+        let words = self
+            .scene
+            .as_ref()
+            .filter(|_| self.visibility_enabled)
+            .map(|scene| scene.surface_words);
+        self.visibility.configure(
+            &self.device,
+            words,
+            (self.configuration.width, self.configuration.height),
+        );
     }
 
     /// Replaces the active scene's plane heights. The table must have the
@@ -573,6 +637,7 @@ impl<'window> Renderer<'window> {
             self.configuration.width,
             self.configuration.height,
         );
+        self.configure_visibility();
     }
 
     /// Clears and presents one frame when the surface is drawable.
@@ -622,8 +687,12 @@ impl<'window> Renderer<'window> {
                 label: Some("Redlink frame encoder"),
             },
         );
+        let surface_ids = match scene {
+            Some(_) => self.visibility.begin_frame(),
+            None => None,
+        };
         {
-            let color_attachments = [Some(wgpu::RenderPassColorAttachment {
+            let color = Some(wgpu::RenderPassColorAttachment {
                 view: &view,
                 depth_slice: None,
                 resolve_target: None,
@@ -631,7 +700,30 @@ impl<'window> Renderer<'window> {
                     load: wgpu::LoadOp::Clear(background),
                     store: wgpu::StoreOp::Store,
                 },
-            })];
+            });
+            let with_ids = surface_ids.map(|ids| {
+                [
+                    color.clone(),
+                    Some(wgpu::RenderPassColorAttachment {
+                        view: ids,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color {
+                                r: f64::from(NO_SURFACE),
+                                g: 0.0,
+                                b: 0.0,
+                                a: 0.0,
+                            }),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    }),
+                ]
+            });
+            let color_attachments = match &with_ids {
+                Some(attachments) => attachments.as_slice(),
+                None => std::slice::from_ref(&color),
+            };
             let depth_attachment =
                 scene.map(|_| wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_target.view,
@@ -644,7 +736,7 @@ impl<'window> Renderer<'window> {
             let mut pass =
                 encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Redlink clear pass"),
-                    color_attachments: &color_attachments,
+                    color_attachments,
                     depth_stencil_attachment: depth_attachment,
                     timestamp_writes: None,
                     occlusion_query_set: None,
@@ -653,7 +745,11 @@ impl<'window> Renderer<'window> {
             if self.map_view.is_some() {
                 self.map.draw(&mut pass);
             } else if let Some(scene) = scene {
-                pass.set_pipeline(&self.scene_pipeline);
+                pass.set_pipeline(if with_ids.is_some() {
+                    &self.scene_surface_pipeline
+                } else {
+                    &self.scene_pipeline
+                });
                 pass.set_bind_group(0, &scene.camera_bind_group, &[]);
                 pass.set_vertex_buffer(0, scene.vertex_buffer.slice(..));
                 pass.set_index_buffer(
@@ -695,7 +791,9 @@ impl<'window> Renderer<'window> {
                 }
             }
         }
+        self.visibility.record(&mut encoder);
         self.queue.submit([encoder.finish()]);
+        self.visibility.end_frame();
         self.queue.present(frame);
         if reconfigure_after_present {
             self.surface.configure(&self.device, &self.configuration);

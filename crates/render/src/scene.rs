@@ -2,6 +2,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, camera::rh};
 use wgpu::util::DeviceExt;
 
+use crate::visibility::{ID_FORMAT, NO_SURFACE, surface_words};
 use crate::{HeightLimit, RenderError, SceneBatch, SceneMaterial, SceneVertex};
 
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
@@ -20,6 +21,8 @@ struct GpuVertex {
     planes: [u32; 4],
     /// Anchor offset and reciprocal texture height.
     anchor: [f32; 2],
+    /// Opaque surface ID, or `NO_SURFACE`.
+    surface: u32,
 }
 
 /// Borrowed CPU scene data for one upload.
@@ -46,6 +49,8 @@ pub(super) struct UploadedScene {
     plane_buffer: wgpu::Buffer,
     plane_count: usize,
     pub(super) camera_bind_group: wgpu::BindGroup,
+    /// Bitset words covering the largest surface ID; zero without IDs.
+    pub(super) surface_words: u32,
 }
 
 pub(super) struct UploadedMaterial {
@@ -81,6 +86,12 @@ impl UploadedScene {
             });
         }
         validate_plane_heights(plane_heights, plane_heights.len())?;
+        let surface_words =
+            surface_words(vertices.iter().map(|vertex| vertex.surface))?;
+        let max_bytes = device.limits().max_storage_buffer_binding_size;
+        if u64::from(surface_words) * 4 > max_bytes {
+            return Err(RenderError::TooManySurfaces);
+        }
         let vertices = vertices
             .iter()
             .map(|vertex| gpu_vertex(vertex, plane_heights.len()))
@@ -144,6 +155,7 @@ impl UploadedScene {
             plane_buffer,
             plane_count: plane_heights.len(),
             camera_bind_group,
+            surface_words,
         })
     }
 
@@ -327,6 +339,7 @@ fn gpu_vertex(
         uv: vertex.uv,
         planes: [height_plane, limit_plane, limit_mode, anchor_plane],
         anchor,
+        surface: vertex.surface.unwrap_or(NO_SURFACE),
     })
 }
 
@@ -416,8 +429,24 @@ pub(super) fn create_scene_pipeline(
     camera_layout: &wgpu::BindGroupLayout,
     material_layout: &wgpu::BindGroupLayout,
     surface_format: wgpu::TextureFormat,
+    surface_ids: bool,
 ) -> wgpu::RenderPipeline {
     let shader = device.create_shader_module(wgpu::include_wgsl!("scene.wgsl"));
+    let color = Some(wgpu::ColorTargetState {
+        format: surface_format,
+        blend: None,
+        write_mask: wgpu::ColorWrites::ALL,
+    });
+    let with_ids = [
+        color.clone(),
+        Some(wgpu::ColorTargetState {
+            format: ID_FORMAT,
+            blend: None,
+            write_mask: wgpu::ColorWrites::ALL,
+        }),
+    ];
+    let targets: &[Option<wgpu::ColorTargetState>] =
+        if surface_ids { &with_ids } else { std::slice::from_ref(&color) };
     let layout =
         device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Redlink scene pipeline layout"),
@@ -455,6 +484,11 @@ pub(super) fn create_scene_pipeline(
                         offset: 36,
                         shader_location: 3,
                     },
+                    wgpu::VertexAttribute {
+                        format: wgpu::VertexFormat::Uint32,
+                        offset: 44,
+                        shader_location: 4,
+                    },
                 ],
             })],
         },
@@ -474,13 +508,13 @@ pub(super) fn create_scene_pipeline(
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: &shader,
-            entry_point: Some("fragment_main"),
+            entry_point: Some(if surface_ids {
+                "fragment_with_surface"
+            } else {
+                "fragment_main"
+            }),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: surface_format,
-                blend: None,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
+            targets,
         }),
         multiview_mask: None,
         cache: None,

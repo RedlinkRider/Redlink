@@ -104,6 +104,20 @@ interprets them.
   their upper side, which show no wall pixels.
 * The renderer never holds or mutates the mapped state.
 
+Renderer implementation (`crates/render/src/visibility.rs`):
+
+* Sampling is opt-in (`Renderer::set_surface_visibility`). Only one readback
+  is in flight. A frame writes surface IDs only when the previous result has
+  been collected, through a second scene pipeline with an `R32Uint` target;
+  other frames use the plain pipeline and pay nothing extra.
+* The compute pass reads each pixel's ID and sets its bit with `atomicOr`,
+  reading the word first to avoid contended writes.
+* `Renderer::take_visible_surfaces` polls the device without blocking and
+  copies the newest bitset into a caller-owned buffer.
+* A throwaway probe on Freedoom 2 with `1024cla2.wad` MAP01 (Vulkan, debug
+  build) collected 84 results in about five seconds, roughly every second or
+  third frame. This is a smoke result, not a performance measurement.
+
 Alternatives considered:
 
 * A CPU front-to-back BSP walk with angular occlusion, like the classic seg
@@ -136,5 +150,6 @@ GPU line mapping is connected.
 | Grid | implemented, not visually verified |
 | Marks | not implemented; needs a screen-space patch pipeline for the `AMMNUM` digits |
 | Things display (cheat) | not implemented |
-| GPU line mapping | not implemented |
+| GPU visible-surface sampling (renderer) | implemented, smoke-tested |
+| Surface IDs on scene vertices, engine marking | not implemented |
 | Rotate mode, overlay mode | not planned yet |

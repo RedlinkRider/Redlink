@@ -575,6 +575,7 @@ fn render_vertex(vertex: &SceneVertex) -> Result<RenderSceneVertex, AppError> {
                 })
             })
             .transpose()?,
+        surface: None,
     })
 }
 
