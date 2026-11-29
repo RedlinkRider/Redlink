@@ -4,4 +4,7 @@
 
 mod scene;
 
-pub use scene::{Camera, MapScene, SceneError, SceneVertex, build_map_scene};
+pub use scene::{
+    Camera, CameraInput, MapScene, NoclipController, SceneError, SceneVertex,
+    build_map_scene,
+};

@@ -23,6 +23,67 @@ pub struct Camera {
     pub forward: Vec3,
 }
 
+/// Semantic movement and look input for one update.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CameraInput {
+    /// Forward/backward axis in `-1..=1`.
+    pub forward: f32,
+    /// Right/left strafe axis in `-1..=1`.
+    pub strafe: f32,
+    /// Up/down noclip axis in `-1..=1`.
+    pub vertical: f32,
+    /// Horizontal look delta in radians.
+    pub yaw: f32,
+    /// Vertical look delta in radians.
+    pub pitch: f32,
+}
+
+/// Temporary free-flight controller used before Doom player physics exists.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NoclipController {
+    camera: Camera,
+    yaw: f32,
+    pitch: f32,
+    speed: f32,
+}
+
+impl NoclipController {
+    /// Creates a controller from the map's initial view.
+    #[must_use]
+    pub fn new(camera: Camera, speed: f32) -> Self {
+        let yaw = (-camera.forward.z).atan2(camera.forward.x);
+        let pitch = camera.forward.y.asin();
+        Self { camera, yaw, pitch, speed }
+    }
+
+    /// Advances the camera using elapsed real time and semantic input.
+    pub fn update(&mut self, input: CameraInput, elapsed_seconds: f32) {
+        self.yaw += input.yaw;
+        self.pitch = (self.pitch + input.pitch)
+            .clamp(-89.0_f32.to_radians(), 89.0_f32.to_radians());
+        let horizontal = self.pitch.cos();
+        self.camera.forward = Vec3::new(
+            self.yaw.cos() * horizontal,
+            self.pitch.sin(),
+            -self.yaw.sin() * horizontal,
+        );
+        let flat_forward = Vec3::new(self.yaw.cos(), 0.0, -self.yaw.sin());
+        let right = Vec3::new(-flat_forward.z, 0.0, flat_forward.x);
+        let movement = flat_forward * input.forward
+            + right * input.strafe
+            + Vec3::Y * input.vertical;
+        self.camera.position += movement.normalize_or_zero()
+            * self.speed
+            * elapsed_seconds.max(0.0);
+    }
+
+    /// Current renderer-facing camera.
+    #[must_use]
+    pub const fn camera(self) -> Camera {
+        self.camera
+    }
+}
+
 /// Static proof-of-concept scene derived from a validated map.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapScene {

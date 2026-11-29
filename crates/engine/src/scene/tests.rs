@@ -155,3 +155,22 @@ fn degenerate_spans_do_not_create_triangles() {
     assert!(vertices.is_empty());
     assert!(indices.is_empty());
 }
+
+#[test]
+fn noclip_controller_moves_and_clamps_pitch() {
+    let camera = Camera { position: Vec3::ZERO, forward: Vec3::X };
+    let mut controller = NoclipController::new(camera, 100.0);
+    controller.update(
+        CameraInput {
+            forward: 1.0,
+            yaw: 90.0_f32.to_radians(),
+            pitch: 180.0_f32.to_radians(),
+            ..CameraInput::default()
+        },
+        0.5,
+    );
+    let camera = controller.camera();
+    assert!(camera.position.abs_diff_eq(Vec3::new(0.0, 0.0, -50.0), 0.001));
+    assert!(camera.forward.y < 1.0);
+    assert!(camera.forward.y > 0.99);
+}
