@@ -4,7 +4,6 @@ use redlink_resources::{DecodedMap, MapNode, MapNodeChild, MapSeg};
 use std::collections::BTreeMap;
 use thiserror::Error;
 
-const PLAYER_ONE_START: u16 = 1;
 type LineGrid = BTreeMap<(i32, i32), Vec<usize>>;
 const MAX_GRID_CELLS_PER_LINE: i64 = 4_096;
 #[cfg(test)]
@@ -257,9 +256,7 @@ impl RuntimeLevel {
 
         let nodes: Vec<_> = map.nodes().map(runtime_node).collect();
         validate_bsp(&nodes, subsector_sectors.len())?;
-        let start = map
-            .things()
-            .find(|thing| thing.type_id == PLAYER_ONE_START)
+        let start = super::player_one_start(map)
             .ok_or(RuntimeMapError::MissingPlayerStart)?;
         if !start.x.is_finite()
             || !start.y.is_finite()
@@ -296,47 +293,40 @@ impl RuntimeLevel {
         self.lines.iter()
     }
 
-    /// Returns linedef candidates overlapping an axis-aligned query box.
-    /// Results are deduplicated and retain original linedef order.
+    /// Returns one linedef by its stable index in [`Self::lines`] order.
+    #[must_use]
+    pub fn line(&self, index: usize) -> Option<&RuntimeLine> {
+        self.lines.get(index)
+    }
+
+    /// Returns indices of linedef candidates overlapping an axis-aligned
+    /// query box. Results are deduplicated and in ascending linedef order.
     pub(crate) fn line_candidates(
         &self,
         min: MapPoint,
         max: MapPoint,
-    ) -> Vec<&RuntimeLine> {
+    ) -> Vec<usize> {
         let Some((min_x, max_x, min_y, max_y)) = grid_bounds(min, max) else {
-            return self.lines.iter().collect();
+            return (0..self.lines.len()).collect();
         };
         let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
         else {
-            return self.lines.iter().collect();
+            return (0..self.lines.len()).collect();
         };
         if cell_count > MAX_GRID_CELLS_PER_LINE {
-            return self.lines.iter().collect();
+            return (0..self.lines.len()).collect();
         }
-        let mut found = vec![false; self.lines.len()];
-        for &index in &self.overflow_lines {
-            if let Some(entry) = found.get_mut(index) {
-                *entry = true;
-            }
-        }
+        let mut found = self.overflow_lines.clone();
         for x in min_x..=max_x {
             for y in min_y..=max_y {
                 if let Some(indices) = self.line_grid.get(&(x, y)) {
-                    for &index in indices {
-                        if let Some(found) = found.get_mut(index) {
-                            *found = true;
-                        }
-                    }
+                    found.extend_from_slice(indices);
                 }
             }
         }
-        self.lines
-            .iter()
-            .enumerate()
-            .filter_map(|(index, line)| {
-                found.get(index).copied().unwrap_or(false).then_some(line)
-            })
-            .collect()
+        found.sort_unstable();
+        found.dedup();
+        found
     }
 
     #[must_use]
@@ -581,9 +571,13 @@ fn point_subsector(
                 let node = nodes
                     .get(index)
                     .ok_or(RuntimeLookupError::InvalidBspTraversal)?;
+                // Positive is the partition's right-hand (front) side, the
+                // same orientation geometry reconstruction clips with. A
+                // point exactly on the partition belongs to the back child,
+                // as in classic Doom.
                 let side = (point.x - node.origin.x) * node.direction.y
                     - (point.y - node.origin.y) * node.direction.x;
-                child = if side <= 0.0 { node.right } else { node.left };
+                child = if side > 0.0 { node.right } else { node.left };
             }
         }
     }
@@ -664,7 +658,8 @@ mod tests {
                         y: point.y + PLAYER_RADIUS,
                     },
                 )
-                .into_iter(),
+                .into_iter()
+                .map(|index| level.line(index).unwrap()),
         );
         assert_eq!(
             indexed,
@@ -691,7 +686,7 @@ mod tests {
                 left: MapNodeChild::Subsector(1),
             }],
             player_one_start: PlayerStart {
-                position: MapPoint { x: -1.0, y: 0.0 },
+                position: MapPoint { x: 1.0, y: 0.0 },
                 height: 0.0,
                 angle_degrees: 0,
                 sector: RuntimeSectorId(0),
@@ -701,13 +696,19 @@ mod tests {
 
     #[test]
     fn point_lookup_uses_classic_bsp_sides() {
+        // The fixture partition points north, so east is its right side.
         let level = level();
         assert_eq!(
-            level.point_sector(MapPoint { x: -1.0, y: 5.0 }),
+            level.point_sector(MapPoint { x: 1.0, y: 5.0 }),
             Ok(RuntimeSectorId(0))
         );
         assert_eq!(
-            level.point_sector(MapPoint { x: 1.0, y: 5.0 }),
+            level.point_sector(MapPoint { x: -1.0, y: 5.0 }),
+            Ok(RuntimeSectorId(1))
+        );
+        // A point on the partition itself resolves to the back child.
+        assert_eq!(
+            level.point_sector(MapPoint { x: 0.0, y: 5.0 }),
             Ok(RuntimeSectorId(1))
         );
     }
@@ -859,8 +860,11 @@ mod tests {
             MapPoint { x: -16.0, y: -16.0 },
             MapPoint { x: 16.0, y: 16.0 },
         );
-        assert_eq!(candidates.len(), 1);
-        assert!(candidates.len() < level.lines().len());
-        assert_eq!(candidates[0].start, lines[0].0);
+        assert_eq!(candidates, [0]);
+        let far = level.line_candidates(
+            MapPoint { x: 500.0, y: -16.0 },
+            MapPoint { x: 780.0, y: 16.0 },
+        );
+        assert_eq!(far, [2, 3]);
     }
 }

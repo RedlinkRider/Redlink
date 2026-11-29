@@ -438,6 +438,10 @@ fn classify_entries(
     wad: &Wad,
 ) -> Result<Vec<Entry>, ResourceError> {
     let mut namespace = Namespace::Global;
+    // Namespace opened by an unnumbered start marker. IWADs nest numbered
+    // ranges such as `F1_START`..`F1_END` inside it; those inner end
+    // markers must not close the enclosing range.
+    let mut enclosing = None;
     wad.lumps()
         .iter()
         .enumerate()
@@ -450,18 +454,31 @@ fn classify_entries(
                     error,
                 }
             })?;
-            let start = marker_start(name);
-            if let Some(next) = start {
+            let range_start = range_marker_start(name);
+            let numbered_start =
+                numbered_marker_namespace(name.as_str(), "_START");
+            if let Some(next) = range_start {
+                namespace = next;
+                enclosing = Some(next);
+            } else if let Some(next) = numbered_start {
                 namespace = next;
             }
-            let end = marker_end(name, namespace);
+            let range_end = range_marker_end(name, namespace);
+            let numbered_end = numbered_marker_namespace(name.as_str(), "_END")
+                == Some(namespace);
             let entry = Entry {
                 name,
                 original_name,
                 namespace,
-                is_marker: start.is_some() || end,
+                is_marker: range_start.is_some()
+                    || numbered_start.is_some()
+                    || range_end
+                    || numbered_end,
             };
-            if end {
+            if range_end {
+                namespace = Namespace::Global;
+                enclosing = None;
+            } else if numbered_end && enclosing != Some(namespace) {
                 namespace = Namespace::Global;
             }
             Ok(entry)
@@ -469,14 +486,14 @@ fn classify_entries(
         .collect()
 }
 
-fn marker_start(name: LumpName) -> Option<Namespace> {
+fn range_marker_start(name: LumpName) -> Option<Namespace> {
     match name.as_str() {
         "S_START" | "SS_START" => Some(Namespace::Sprites),
         "F_START" | "FF_START" => Some(Namespace::Flats),
         "P_START" | "PP_START" => Some(Namespace::Patches),
         "C_START" | "CC_START" => Some(Namespace::Colormaps),
         "TX_START" => Some(Namespace::Textures),
-        other => numbered_marker_namespace(other, "_START"),
+        _ => None,
     }
 }
 
@@ -529,7 +546,7 @@ fn is_blockmap_warning(warning: &MapWarning) -> bool {
     )
 }
 
-fn marker_end(name: LumpName, namespace: Namespace) -> bool {
+fn range_marker_end(name: LumpName, namespace: Namespace) -> bool {
     matches!(
         (name.as_str(), namespace),
         ("S_END" | "SS_END", Namespace::Sprites)
@@ -537,7 +554,7 @@ fn marker_end(name: LumpName, namespace: Namespace) -> bool {
             | ("P_END" | "PP_END", Namespace::Patches)
             | ("C_END" | "CC_END", Namespace::Colormaps)
             | ("TX_END", Namespace::Textures)
-    ) || numbered_marker_namespace(name.as_str(), "_END") == Some(namespace)
+    )
 }
 
 fn numbered_marker_namespace(name: &str, suffix: &str) -> Option<Namespace> {

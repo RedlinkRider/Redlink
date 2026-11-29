@@ -95,6 +95,7 @@ pub(crate) fn bsp_cell_polygons(
                 true,
             );
         }
+        remove_coincident_vertices(&mut clipped);
         let touches_seed = clipped.iter().any(|point| {
             point.x == seed_min_x
                 || point.x == seed_max_x
@@ -110,6 +111,32 @@ pub(crate) fn bsp_cell_polygons(
         }
     }
     polygons
+}
+
+/// Largest separation at which two boundary vertices are the same point.
+const COINCIDENT_VERTEX_DISTANCE: f64 = 1.0e-6;
+
+/// Drops boundary vertices that repeat their predecessor.
+///
+/// Clipping emits a vertex lying exactly on a clip line once as an inside
+/// vertex and again as the crossing point, and successive clips recompute
+/// the same corner with rounding differences. Enough repeats leave no three
+/// consecutive vertices that turn, which makes a sound polygon look
+/// degenerate.
+fn remove_coincident_vertices(polygon: &mut Vec<MapVertex>) {
+    let coincident = |a: &MapVertex, b: &MapVertex| {
+        (a.x - b.x).abs() <= COINCIDENT_VERTEX_DISTANCE
+            && (a.y - b.y).abs() <= COINCIDENT_VERTEX_DISTANCE
+    };
+    polygon.dedup_by(|current, previous| coincident(current, previous));
+    while polygon.len() > 1
+        && polygon
+            .first()
+            .zip(polygon.last())
+            .is_some_and(|(first, last)| coincident(first, last))
+    {
+        polygon.pop();
+    }
 }
 
 fn polygon_area(polygon: &[MapVertex]) -> f64 {
@@ -278,6 +305,67 @@ mod tests {
             ]
         );
         assert!(polygon_area(&clipped) > 0.01);
+    }
+
+    #[test]
+    fn clipping_through_vertices_repeats_them_until_cleaned() {
+        let square = vec![
+            MapVertex { x: 0.0, y: 0.0 },
+            MapVertex { x: 64.0, y: 0.0 },
+            MapVertex { x: 64.0, y: 64.0 },
+            MapVertex { x: 0.0, y: 64.0 },
+        ];
+        // The diagonal passes exactly through two corners.
+        let mut clipped = clip_polygon_to_line(
+            &square,
+            MapVertex { x: 0.0, y: 0.0 },
+            64.0,
+            64.0,
+            true,
+        );
+        assert_eq!(clipped.len(), 5);
+
+        remove_coincident_vertices(&mut clipped);
+
+        assert_eq!(clipped, [square[0], square[1], square[2]]);
+    }
+
+    #[test]
+    fn repeated_vertices_do_not_invalidate_a_convex_cell() {
+        // With every corner repeated, no three consecutive vertices turn.
+        let corners = [
+            MapVertex { x: 96.0, y: -32.0 },
+            MapVertex { x: 96.0, y: 136.0 },
+            MapVertex { x: 0.0, y: 160.0 },
+        ];
+        let mut polygon: Vec<_> =
+            corners.iter().flat_map(|corner| [*corner, *corner]).collect();
+        assert!(!polygon_is_strictly_convex(&polygon));
+
+        remove_coincident_vertices(&mut polygon);
+
+        assert_eq!(polygon, corners);
+        assert!(polygon_is_strictly_convex(&polygon));
+    }
+
+    #[test]
+    fn coincident_vertex_removal_wraps_and_keeps_distinct_corners() {
+        let mut polygon = vec![
+            MapVertex { x: 0.0, y: 0.0 },
+            MapVertex { x: 64.0, y: 0.0 },
+            MapVertex { x: 64.0, y: 1.0e-9 },
+            MapVertex { x: 64.0, y: 64.0 },
+            MapVertex { x: 1.0e-9, y: 0.0 },
+        ];
+        remove_coincident_vertices(&mut polygon);
+        assert_eq!(
+            polygon,
+            [
+                MapVertex { x: 0.0, y: 0.0 },
+                MapVertex { x: 64.0, y: 0.0 },
+                MapVertex { x: 64.0, y: 64.0 },
+            ]
+        );
     }
 
     #[test]

@@ -13,6 +13,50 @@ a contributor-supplied WAD.
 
 ## Findings
 
+### 2026-11-29 — Runtime point lookup used the inverted BSP side
+
+- Observed with every map of Freedoom 0.13 (`freedoom1.wad`, `freedoom2.wad`).
+- Symptom: the player was resolved to an unrelated sector, so floor and
+  ceiling bounds changed arbitrarily while walking and 25 of 68 maps rejected
+  their player start. Probing half a unit to either side of every linedef
+  midpoint returned the wrong sector for 238529 of 238619 probes.
+- Cause: point lookup descended into a node's right child for points on the
+  partition's left side. Geometry reconstruction used the classic orientation,
+  so rendering looked correct while collision did not.
+- Recovery: descend right only for points strictly on the right-hand side; a
+  point on the partition belongs to the left child. The same probe now reports
+  10 mismatches, which have not been examined individually.
+- Regression: `point_lookup_uses_classic_bsp_sides`.
+
+### 2026-11-29 — Subsectors whose segs reference different sectors
+
+- Observed with Freedoom 0.13 E4M1, E4M6, E4M7, MAP07, MAP10, MAP13, MAP14
+  and MAP25; one to six subsectors per map.
+- Symptom: scene construction failed for the whole map.
+- Interpretation: node builders emit such leaves for unclosed or
+  self-referencing sectors. The original engine assigns a subsector the sector
+  of its first seg and plays these maps.
+- Recovery: plane construction uses the first seg with a resolvable side, the
+  rule runtime-level conversion already applied, and reports the affected
+  subsectors as `mixed_sector_subsectors` in the integrity report.
+- Regression: `subsector_sector_follows_the_first_resolvable_seg`.
+
+### 2026-11-29 — Repeated clip vertices made convex cells look degenerate
+
+- Observed with Freedoom 0.13 MAP11, MAP15, MAP19, MAP20, MAP26, E3M7, E4M1
+  and E4M7; ten subsectors in total.
+- Symptom: a sound triangle or quad was reported as an invalid plane polygon
+  and its floor and ceiling were missing.
+- Cause: clipping emits a vertex lying exactly on the clip line once as an
+  inside vertex and again as the crossing point, and later cuts recompute the
+  same corner with rounding differences. With every corner repeated, no three
+  consecutive vertices turn.
+- Recovery: remove coincident consecutive vertices before validating a
+  reconstructed cell. The 16 cells still rejected in the same corpus are
+  single-seg leaves whose BSP cell has no area.
+- Regression: `clipping_through_vertices_repeats_them_until_cleaned` and
+  `repeated_vertices_do_not_invalidate_a_convex_cell`.
+
 ### 2026-11-29 — Ancient Aliens v1.2 MAP29 malformed BLOCKMAP
 
 - Source combination: `freedoom2.wad` with `aaliens_v1_2.wad` mounted as a PWAD.
