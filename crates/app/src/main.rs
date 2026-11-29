@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use clap::{ArgAction, Parser};
 use redlink_engine::{
@@ -807,14 +807,38 @@ fn run_window(
             }
         }
 
-        if renderer.draw()? == FrameStatus::Lost {
+        let status = renderer.draw()?;
+        if status == FrameStatus::Lost {
             let target = NativeSurfaceTarget::from_window(&window)
                 .map_err(RenderError::from)?;
             renderer.recreate_surface(target)?;
         }
+        if let Some(delay) = idle_frame_delay(status) {
+            std::thread::sleep(delay);
+        }
     }
 
     Ok(())
+}
+
+/// Pause between frames that could not be presented.
+const IDLE_FRAME_DELAY: Duration = Duration::from_millis(16);
+
+/// Returns how long to wait before the next frame when this one did not
+/// reach the display.
+///
+/// Presentation normally paces the loop. A minimized, hidden or otherwise
+/// unavailable surface returns immediately instead, and without a pause the
+/// loop would spin a processor core for as long as the window stays that way.
+fn idle_frame_delay(status: FrameStatus) -> Option<Duration> {
+    match status {
+        FrameStatus::Suspended | FrameStatus::Unavailable => {
+            Some(IDLE_FRAME_DELAY)
+        }
+        FrameStatus::Presented
+        | FrameStatus::Reconfigured
+        | FrameStatus::Lost => None,
+    }
 }
 
 fn platform_error(

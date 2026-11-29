@@ -195,8 +195,10 @@ values into the renderer's `f32` coordinates. Pitch remains presentation-only.
 Escape releases the mouse before a subsequent Escape exits, and clicking the
 window captures it again. Focus loss clears held input and releases the mouse;
 a capture dropped that way resumes when focus returns, while a mouse released
-with Escape stays released. SDL event types remain outside the engine and
-renderer.
+with Escape stays released. A frame that cannot be presented because the
+surface is suspended or unavailable is followed by a short pause so the loop
+does not spin while the window is minimized or hidden. SDL event types remain
+outside the engine and renderer.
 
 The scene builder currently supports classic Doom-format maps only. One-sided
 lines use their middle texture, while two-sided lines use lower and upper
