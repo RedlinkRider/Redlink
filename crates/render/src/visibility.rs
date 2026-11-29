@@ -16,6 +16,20 @@ use crate::RenderError;
 pub(super) const NO_SURFACE: u32 = u32::MAX;
 pub(super) const ID_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Uint;
 const WORKGROUP_SIZE: u32 = 8;
+/// The reduction samples a grid of at least this many rows; must match
+/// `visibility.wgsl`.
+const SAMPLE_ROWS: u32 = 240;
+
+/// Distance in pixels between sampled pixels of a target `height` pixels
+/// high, in both directions.
+///
+/// Reading every pixel dominated the reduction's cost. Classic Doom marks
+/// lines at 320x200, so a grid of at least 240 rows, as fine as or finer
+/// than the classic screen in both directions, keeps every surface classic
+/// rendering would mark while reading far fewer pixels.
+fn sample_stride(height: u32) -> u32 {
+    (height / SAMPLE_ROWS).max(1)
+}
 
 const IDLE: u8 = 0;
 const MAPPING: u8 = 1;
@@ -226,9 +240,10 @@ impl VisibilityPass {
                 });
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &state.bind_group, &[]);
+            let stride = sample_stride(state.size.1.max(1));
             pass.dispatch_workgroups(
-                state.size.0.max(1).div_ceil(WORKGROUP_SIZE),
-                state.size.1.max(1).div_ceil(WORKGROUP_SIZE),
+                state.size.0.max(1).div_ceil(stride).div_ceil(WORKGROUP_SIZE),
+                state.size.1.max(1).div_ceil(stride).div_ceil(WORKGROUP_SIZE),
                 1,
             );
         }

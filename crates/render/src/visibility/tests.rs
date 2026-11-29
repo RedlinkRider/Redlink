@@ -34,3 +34,17 @@ fn readback_words_are_little_endian() {
     decode_words(&[1, 0, 0, 0, 0, 0, 0, 0x80], &mut words);
     assert_eq!(words, [1, 0x8000_0000]);
 }
+
+#[test]
+fn sampling_stays_at_least_as_fine_as_the_classic_screen() {
+    assert_eq!(sample_stride(200), 1);
+    assert_eq!(sample_stride(479), 1);
+    assert_eq!(sample_stride(1080), 4);
+    assert_eq!(sample_stride(2160), 9);
+    // At least 240 sampled rows and, at 16:9, at least 320 columns.
+    for height in [240, 480, 720, 1080, 1440, 2160, 4320] {
+        let stride = sample_stride(height);
+        assert!(height.div_ceil(stride) >= SAMPLE_ROWS, "{height}");
+        assert!((height * 16 / 9).div_ceil(stride) >= 320, "{height}");
+    }
+}

@@ -140,8 +140,17 @@ Renderer implementation (`crates/render/src/visibility.rs`):
   is in flight. A frame writes surface IDs only when the previous result has
   been collected, through a second scene pipeline with an `R32Uint` target;
   other frames use the plain pipeline and pay nothing extra.
-* The compute pass reads each pixel's ID and sets its bit with `atomicOr`,
-  reading the word first to avoid contended writes.
+* The compute pass reads IDs on a grid of at least 240 rows (every fourth
+  pixel each way at 1080p), at least as fine as the classic 320x200 screen,
+  and sets each ID's bit with `atomicOr`, reading the word first to avoid
+  contended writes. Reading every pixel dominated the pass's cost.
+* Measured A/B (release build, Freedoom 2 MAP01 start, Vulkan, Intel UHD
+  Tiger Lake GT1, second 5 s window of three alternating runs): the
+  reduction took 0.96–1.63 ms reading every pixel and 0.21–0.28 ms on the
+  grid, against a 0.21–0.44 ms floor for a shader that reads nothing. From
+  the starting views of MAP01, MAP02 and MAP05 the first sample mapped 111,
+  195 and 15 lines reading every pixel and 110, 195 and 15 on the grid.
+  Making each row run of one surface record once did not measurably help.
 * `Renderer::take_visible_surfaces` polls the device without blocking and
   copies the newest bitset into a caller-owned buffer.
 * A throwaway probe on Freedoom 2 with `1024cla2.wad` MAP01 (Vulkan, debug
@@ -169,10 +178,10 @@ Known limitations:
   sampled (130–150 per second), so a sampled frame costs roughly 1–1.3 ms
   here. GPU timestamps on the same setup split that cost: the scene pass
   took 1.82 ms on plain frames and 2.09 ms while writing surface IDs
-  (+0.27 ms), and the compute reduction took 1.15–1.18 ms. The reduction
-  over the full-resolution ID target dominates, so it is the part to
-  optimize (for example a lower-resolution reduction or per-workgroup
-  deduplication), together with rate-limiting how often frames sample.
+  (+0.27 ms), and the compute reduction took 1.15–1.18 ms when it read
+  every pixel; it now samples a grid (see the renderer implementation
+  above). Sampling every free frame remains more often than the automap
+  needs.
 * Classic Doom marks segs its renderer processes even behind masked or
   transparent texels; Redlink marks only what is visible after depth testing
   and alpha discard.
