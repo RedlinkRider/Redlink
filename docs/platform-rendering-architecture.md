@@ -62,6 +62,30 @@ them as opaque, Redlink-defined data. It reads them back asynchronously, and
 the application passes them to an explicit engine operation. The renderer
 never holds or mutates the gameplay state those results inform.
 
+## Virtual screen graphics
+
+Classic on-screen graphics (status bar, HUD, menus, automap mark digits) are
+placed on a 320x200 virtual screen drawn by `crates/render/src/screen.rs`.
+
+Decision (project owner): the virtual screen keeps its original 4:3 display
+shape, so virtual pixels are 1.2 times taller than wide, as on CRT displays.
+It fits the frame height and is centred; a frame narrower than 4:3 fits its
+width instead. Alternatives considered were square pixels (simpler, but
+graphics look about 17% squatter than intended) and integer-only scaling
+(crisp, but bordered at most window sizes).
+
+* Images use the scene's two-byte texel format (palette index, coverage) and
+  are packed once into one shelf-packed atlas with a 256-colour palette
+  texture. A screen-image set beyond one device texture is rejected.
+* Each placed image is one instance of one draw. The fragment shader fetches
+  exact texels without filtering, so pixel art stays crisp and atlas
+  neighbours cannot bleed.
+* Placed images are drawn in order in a colour-only pass after the scene or
+  automap, so one pipeline serves both and frames without placed images pay
+  nothing.
+* Not yet supported: per-image scaling, translucency, colour translation and
+  palette effects such as damage flashes.
+
 ## GPU validation in tests
 
 naga validation in unit tests checks each shader alone. Mismatches between a

@@ -1,0 +1,81 @@
+use super::*;
+
+#[test]
+fn gpu_sprite_layout_matches_pipeline_attributes() {
+    assert_eq!(std::mem::size_of::<GpuSprite>(), 24);
+    assert_eq!(std::mem::offset_of!(GpuSprite, rect), 8);
+    assert_eq!(std::mem::size_of::<ScreenUniform>(), 16);
+}
+
+#[test]
+fn screen_shader_is_valid_wgsl() {
+    use wgpu::naga::{front::wgsl, valid};
+    let module = wgsl::parse_str(include_str!("../screen.wgsl")).unwrap();
+    valid::Validator::new(
+        valid::ValidationFlags::all(),
+        valid::Capabilities::empty(),
+    )
+    .validate(&module)
+    .unwrap();
+}
+
+fn to_pixels(
+    uniform: ScreenUniform,
+    [x, y]: [f32; 2],
+    [width, height]: [f32; 2],
+) -> [f32; 2] {
+    let device = [
+        uniform.origin[0] + x * uniform.scale[0],
+        uniform.origin[1] + y * uniform.scale[1],
+    ];
+    [(device[0] + 1.0) / 2.0 * width, (1.0 - device[1]) / 2.0 * height]
+}
+
+#[test]
+fn a_wide_frame_shows_a_centred_4_3_screen_of_full_height() {
+    let uniform = transform(1920, 1080);
+    let size = [1920.0, 1080.0];
+    // 1080 high and 1440 wide, starting 240 pixels in.
+    assert_eq!(to_pixels(uniform, [0.0, 0.0], size), [240.0, 0.0]);
+    assert_eq!(to_pixels(uniform, [320.0, 200.0], size), [1680.0, 1080.0]);
+    // Virtual pixels are 1.2 times taller than wide.
+    assert!(
+        (uniform.scale[1] / uniform.scale[0] * 1080.0 / 1920.0 + 1.2).abs()
+            < 1e-6
+    );
+}
+
+#[test]
+fn a_tall_frame_fits_the_screen_to_its_width() {
+    let uniform = transform(600, 1000);
+    let size = [600.0, 1000.0];
+    assert_eq!(to_pixels(uniform, [0.0, 0.0], size), [0.0, 275.0]);
+    assert_eq!(to_pixels(uniform, [320.0, 200.0], size), [600.0, 725.0]);
+}
+
+#[test]
+fn packing_places_images_without_overlap_inside_the_atlas() {
+    let sizes = [[600, 10], [500, 40], [30, 40], [8, 8]];
+    let (rects, [width, height]) = pack(&sizes, 4096).unwrap();
+    assert_eq!(width, 1024);
+    for (rect, size) in rects.iter().zip(&sizes) {
+        assert_eq!([rect[2], rect[3]], *size);
+        assert!(rect[0] + rect[2] <= width && rect[1] + rect[3] <= height);
+    }
+    for (i, a) in rects.iter().enumerate() {
+        for b in &rects[i + 1..] {
+            let apart = a[0] + a[2] <= b[0]
+                || b[0] + b[2] <= a[0]
+                || a[1] + a[3] <= b[1]
+                || b[1] + b[3] <= a[1];
+            assert!(apart, "{a:?} overlaps {b:?}");
+        }
+    }
+}
+
+#[test]
+fn packing_rejects_atlases_beyond_the_device_limit() {
+    assert!(pack(&[[2000, 8]], 1024).is_none());
+    assert!(pack(&[[1024, 600], [1024, 600]], 1024).is_none());
+    assert!(pack(&[], 1024).is_some());
+}

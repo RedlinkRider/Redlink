@@ -14,12 +14,14 @@ use crate::scene::{
     create_material_layout, create_scene_pipeline,
 };
 pub use crate::scene::{classic_colormap_row, classic_sky_texel};
+use crate::screen::ScreenRenderer;
 use crate::surface_target::create_surface;
 use crate::visibility::{NO_SURFACE, VisibilityPass};
 
 mod image;
 mod map;
 mod scene;
+mod screen;
 mod surface_target;
 mod visibility;
 
@@ -215,6 +217,25 @@ pub enum MapLineSet {
     Markers,
 }
 
+/// A paletted image drawn on the classic 320x200 virtual screen.
+#[derive(Clone, Copy, Debug)]
+pub struct ScreenImage<'a> {
+    pub width: u32,
+    pub height: u32,
+    /// Two bytes per texel, row-major: the palette index, then coverage
+    /// (below 128 is transparent).
+    pub texels: &'a [u8],
+}
+
+/// One uploaded [`ScreenImage`] placed on the virtual screen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScreenSprite {
+    /// Index into the images passed to [`Renderer::set_screen_images`].
+    pub image: u32,
+    /// Top-left corner in virtual pixels; may lie off screen.
+    pub position: [f32; 2],
+}
+
 /// How the map is viewed. Lengths are in frame heights, so the view does not
 /// depend on the output resolution.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -332,6 +353,14 @@ pub enum RenderError {
         "map view centre, scale, line width and grid must be finite, with a positive grid spacing"
     )]
     InvalidMapView,
+    #[error("screen palette must have 256 RGBA8 colours")]
+    InvalidScreenPalette,
+    #[error("screen images must be non-empty with two bytes per texel")]
+    InvalidScreenImage,
+    #[error("screen images do not fit in one GPU texture")]
+    ScreenAtlasTooLarge,
+    #[error("screen sprite references an unknown image or is not finite")]
+    InvalidScreenSprite,
     #[error("plane-height table has {actual} entries; {expected} required")]
     PlaneHeightCount { expected: usize, actual: usize },
     /// A plane height or texture anchor is not a finite usable value.
@@ -363,6 +392,7 @@ struct DevicePipelines {
     scene_surface_pipeline: wgpu::RenderPipeline,
     visibility: VisibilityPass,
     map: MapRenderer,
+    screen: ScreenRenderer,
 }
 
 impl DevicePipelines {
@@ -395,6 +425,7 @@ impl DevicePipelines {
             scene_surface_pipeline,
             visibility: VisibilityPass::new(device),
             map: MapRenderer::new(device, format),
+            screen: ScreenRenderer::new(device, format),
         }
     }
 }
@@ -421,6 +452,8 @@ pub struct Renderer<'window> {
     map: MapRenderer,
     /// When set, the map replaces the scene.
     map_view: Option<MapView>,
+    /// Images on the virtual screen, drawn over the scene or map.
+    screen: ScreenRenderer,
     depth_target: DepthTarget,
     configured: bool,
 }
@@ -475,6 +508,7 @@ impl<'window> Renderer<'window> {
             scene_surface_pipeline,
             visibility,
             map,
+            screen,
         } = DevicePipelines::new(&device, configuration.format);
         let depth_target = create_depth_target(
             &device,
@@ -505,6 +539,7 @@ impl<'window> Renderer<'window> {
             visibility_enabled: false,
             map,
             map_view: None,
+            screen,
             depth_target,
             configured,
         })
@@ -547,6 +582,7 @@ impl<'window> Renderer<'window> {
                 true,
             );
             self.map.set_surface_format(&self.device, configuration.format);
+            self.screen.set_surface_format(&self.device, configuration.format);
         }
         self.surface = surface;
         self.configuration = configuration;
@@ -691,6 +727,26 @@ impl<'window> Renderer<'window> {
         }
         self.map_view = view;
         Ok(())
+    }
+
+    /// Replaces every screen image and the 256-colour RGBA8 palette they
+    /// are drawn with, packing the images into one atlas. Placed sprites
+    /// are cleared.
+    pub fn set_screen_images(
+        &mut self,
+        images: &[ScreenImage<'_>],
+        palette: &[u8],
+    ) -> Result<(), RenderError> {
+        self.screen.set_images(&self.device, &self.queue, images, palette)
+    }
+
+    /// Replaces the images placed on the virtual screen, drawn over the
+    /// scene or map in order.
+    pub fn set_screen_sprites(
+        &mut self,
+        sprites: &[ScreenSprite],
+    ) -> Result<(), RenderError> {
+        self.screen.set_sprites(&self.device, &self.queue, sprites)
     }
 
     /// Uploads one RGBA8 image for aspect-preserving presentation.
@@ -933,6 +989,33 @@ impl<'window> Renderer<'window> {
                     pass.draw(0..6, 0..1);
                 }
             }
+        }
+        if self.screen.has_sprites() {
+            let mut pass =
+                encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("Redlink screen pass"),
+                    color_attachments: &[Some(
+                        wgpu::RenderPassColorAttachment {
+                            view: &view,
+                            depth_slice: None,
+                            resolve_target: None,
+                            ops: wgpu::Operations {
+                                load: wgpu::LoadOp::Load,
+                                store: wgpu::StoreOp::Store,
+                            },
+                        },
+                    )],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+            self.screen.draw(
+                &self.queue,
+                &mut pass,
+                self.configuration.width,
+                self.configuration.height,
+            );
         }
         self.visibility.record(&mut encoder);
         self.queue.submit([encoder.finish()]);

@@ -1,0 +1,72 @@
+// Paletted images on the 320x200 virtual screen: one instance per image,
+// texels fetched exactly from an atlas so pixel art stays crisp.
+
+struct Screen {
+    // Device coordinates of the virtual screen's top-left corner.
+    origin: vec2<f32>,
+    // Device units per virtual pixel; y is negative because virtual y
+    // grows downwards.
+    scale: vec2<f32>,
+};
+
+@group(0) @binding(0)
+var<uniform> screen: Screen;
+
+// Red is the palette index and green the coverage of the texel.
+@group(0) @binding(1)
+var atlas: texture_2d<f32>;
+
+// One row of 256 palette colours.
+@group(0) @binding(2)
+var palette: texture_2d<f32>;
+
+struct SpriteInput {
+    // Top-left corner in virtual pixels.
+    @location(0) position: vec2<f32>,
+    // Atlas rectangle: x, y, width, height in texels.
+    @location(1) rect: vec4<u32>,
+};
+
+struct VertexOutput {
+    @builtin(position) position: vec4<f32>,
+    // Position inside the image, in texels.
+    @location(0) local: vec2<f32>,
+    @location(1) @interpolate(flat) rect: vec4<u32>,
+};
+
+@vertex
+fn vertex_main(
+    @builtin(vertex_index) vertex_index: u32,
+    sprite: SpriteInput,
+) -> VertexOutput {
+    let corners = array(
+        vec2(0.0, 0.0),
+        vec2(1.0, 0.0),
+        vec2(1.0, 1.0),
+        vec2(0.0, 0.0),
+        vec2(1.0, 1.0),
+        vec2(0.0, 1.0),
+    );
+    let local = corners[vertex_index] * vec2<f32>(sprite.rect.zw);
+    var output: VertexOutput;
+    output.position = vec4(
+        screen.origin + (sprite.position + local) * screen.scale,
+        0.0,
+        1.0,
+    );
+    output.local = local;
+    output.rect = sprite.rect;
+    return output;
+}
+
+@fragment
+fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
+    let texel = input.rect.xy
+        + min(vec2<u32>(max(input.local, vec2(0.0))), input.rect.zw - 1u);
+    let sample = textureLoad(atlas, texel, 0);
+    if sample.g < 0.5 {
+        discard;
+    }
+    let index = u32(sample.r * 255.0 + 0.5);
+    return vec4(textureLoad(palette, vec2(index, 0u), 0).rgb, 1.0);
+}
