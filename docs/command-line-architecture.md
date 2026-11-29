@@ -1,0 +1,77 @@
+# Command-line architecture
+
+This document establishes the initial command-line design for Redlink. The
+interface should be familiar to Doom players without making historical argument
+parsing conventions part of the engine architecture.
+
+## Decision
+
+The `redlink` executable uses `clap` for typed argument parsing, generated help
+and input validation. `clap` is used under its MIT license option. Its default
+features are disabled; Redlink enables only the features required for derives,
+help, usage and useful parse errors.
+
+Command-line parsing belongs to the application boundary. Parser-owned values
+are converted into a Redlink-owned launch request before engine initialization.
+Engine, resource and rendering crates must not depend on `clap` or inspect
+process arguments.
+
+Redlink uses conventional long options such as `--iwad` as the canonical
+spelling. A small compatibility layer normalizes recognized, established Doom
+spellings such as `-iwad`, `-file`, `-warp` and `-skill`. Unknown options remain
+errors. This provides familiar launch commands without copying another port's
+parser or accepting an unbounded compatibility language.
+
+## Initial option surface
+
+The initial parser reserves these launch concepts:
+
+* base data selection with `--iwad`;
+* ordered add-on loading with `--file`;
+* initial map and skill selection with `--warp` and `--skill`;
+* configuration and save locations with `--config` and `--save-dir`;
+* audio controls with `--no-sound` and `--no-music`;
+* diagnostic verbosity with `--verbose`;
+* DeHackEd input with `--deh`;
+* response files with `--response`;
+* demo recording and playback with `--record` and `--play-demo`;
+* save loading with `--load-game`;
+* gameplay modifiers with `--no-monsters`, `--respawn` and `--fast`; and
+* renderer selection with `--renderer`.
+
+Except for generated help, version reporting and argument validation, these are
+currently placeholders. Supplying one must produce an explicit diagnostic
+rather than silently pretending that its behavior exists. Each option should be
+activated only with the subsystem implementation and tests that establish its
+semantics.
+
+Ordered resource arguments must retain user-supplied order because later mounts
+can override earlier mounts. Paths are represented with `PathBuf`; they must not
+be forced through UTF-8 conversion.
+
+## Compatibility guidance
+
+The common `-iwad`, `-file`, `-warp` and `-skill` vocabulary is documented and
+used across established ports including Chocolate Doom, DSDA-Doom and the
+ZDoom family. Redlink follows those recognizable concepts, but its internal
+types and validation remain independently designed.
+
+Do not introduce GZDoom-style `+command` processing until a real console or
+configuration-variable system defines its ownership and semantics. Do not
+silently ignore unknown arguments. Response-file expansion, IWAD search paths
+and automatic game detection require separate designs because they involve
+filesystem policy rather than only syntax.
+
+## Alternatives considered
+
+Hand-written parsing would make single-dash compatibility easy, but would
+duplicate help generation, validation and error reporting. It is rejected.
+
+Exposing only historical single-dash options would preserve familiar spelling
+at the cost of surprising modern CLI behavior. Redlink instead documents
+double-dash options and accepts a finite set of legacy aliases.
+
+Adding a `run` subcommand would organize future tooling, but it diverges from
+the direct launch shape expected of Doom source ports. The game executable
+therefore has no required subcommand. Separate developer tools may use their
+own subcommands.

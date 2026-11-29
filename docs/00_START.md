@@ -6,6 +6,7 @@ All implementation work must also follow the concrete coding, testing, verificat
 
 Subsystem work must also follow the relevant architecture documents:
 
+* [Command-line architecture](command-line-architecture.md) for launch options, legacy Doom argument compatibility and application boundaries.
 * [Resource and WAD architecture](resource-architecture.md) for WAD/PK3 loading, lump lookup, content decoding and resource ownership.
 
 ## Core principles
