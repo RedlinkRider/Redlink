@@ -581,9 +581,13 @@ fn point_subsector(
                 let node = nodes
                     .get(index)
                     .ok_or(RuntimeLookupError::InvalidBspTraversal)?;
+                // Positive is the partition's right-hand (front) side, the
+                // same orientation geometry reconstruction clips with. A
+                // point exactly on the partition belongs to the back child,
+                // as in classic Doom.
                 let side = (point.x - node.origin.x) * node.direction.y
                     - (point.y - node.origin.y) * node.direction.x;
-                child = if side <= 0.0 { node.right } else { node.left };
+                child = if side > 0.0 { node.right } else { node.left };
             }
         }
     }
@@ -691,7 +695,7 @@ mod tests {
                 left: MapNodeChild::Subsector(1),
             }],
             player_one_start: PlayerStart {
-                position: MapPoint { x: -1.0, y: 0.0 },
+                position: MapPoint { x: 1.0, y: 0.0 },
                 height: 0.0,
                 angle_degrees: 0,
                 sector: RuntimeSectorId(0),
@@ -701,13 +705,19 @@ mod tests {
 
     #[test]
     fn point_lookup_uses_classic_bsp_sides() {
+        // The fixture partition points north, so east is its right side.
         let level = level();
         assert_eq!(
-            level.point_sector(MapPoint { x: -1.0, y: 5.0 }),
+            level.point_sector(MapPoint { x: 1.0, y: 5.0 }),
             Ok(RuntimeSectorId(0))
         );
         assert_eq!(
-            level.point_sector(MapPoint { x: 1.0, y: 5.0 }),
+            level.point_sector(MapPoint { x: -1.0, y: 5.0 }),
+            Ok(RuntimeSectorId(1))
+        );
+        // A point on the partition itself resolves to the back child.
+        assert_eq!(
+            level.point_sector(MapPoint { x: 0.0, y: 5.0 }),
             Ok(RuntimeSectorId(1))
         );
     }
