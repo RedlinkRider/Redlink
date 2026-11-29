@@ -4,6 +4,7 @@
 
 pub(crate) mod map;
 mod player;
+mod rules;
 mod scene;
 
 pub use map::{
@@ -14,6 +15,13 @@ pub use player::{
     MAX_STEP_HEIGHT, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS,
     PlayerBody, PlayerCommand, PlayerSpawnError, PlayerVector,
     PositionBlockReason, PositionCheck, check_position,
+};
+pub use rules::{
+    ActionFamily, Activation, ActiveDoorUse, CompatLevel, CompatibilityProfile,
+    DoorAction, DoorKind, GameFamily, KeyColor, KeyItem, KeyLock, LightEffect,
+    LineAction, LineSpecial, SectorDamage, SectorSpecial, SectorTarget,
+    SuitProtection, TimedDoor, Trigger, translate_line_special,
+    translate_sector_special,
 };
 
 pub use scene::{

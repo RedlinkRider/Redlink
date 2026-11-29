@@ -1,0 +1,181 @@
+//! Boom generalized line and sector specials.
+//!
+//! Bit layouts and parameters follow Boom's generalized-special definitions
+//! as published in the prboom-plus sources (`p_spec.h`, `p_genlin.c`,
+//! GPL-2.0-or-later). Only the documented facts are used.
+
+use super::{
+    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, KeyColor,
+    KeyItem, KeyLock, LineAction, LineSpecial, SectorDamage, SectorSpecial,
+    SectorTarget, SuitProtection, Trigger, tics,
+};
+
+const CRUSHER_BASE: i32 = 0x2F80;
+const STAIRS_BASE: i32 = 0x3000;
+const LIFT_BASE: i32 = 0x3400;
+const LOCKED_BASE: i32 = 0x3800;
+const DOOR_BASE: i32 = 0x3C00;
+const CEILING_BASE: i32 = 0x4000;
+const FLOOR_BASE: i32 = 0x6000;
+const GENERALIZED_END: i32 = 0x8000;
+
+/// Classic door travel per tic, which generalized speeds multiply.
+const DOOR_SPEED_PER_TIC: f64 = 2.0;
+const DOOR_WAIT_TICS: u32 = 150;
+
+/// Whether `raw` lies in the generalized line-special range.
+pub(super) const fn is_generalized_line(raw: i32) -> bool {
+    raw >= CRUSHER_BASE && raw < GENERALIZED_END
+}
+
+/// Decodes the trigger field shared by every generalized family.
+fn trigger(raw: i32, monsters: bool) -> Trigger {
+    let (activation, repeatable) = match raw & 0x7 {
+        0 => (Activation::Walk, false),
+        1 => (Activation::Walk, true),
+        2 => (Activation::Switch, false),
+        3 => (Activation::Switch, true),
+        4 => (Activation::Gun, false),
+        5 => (Activation::Gun, true),
+        6 => (Activation::Manual, false),
+        _ => (Activation::Manual, true),
+    };
+    Trigger { activation, repeatable, players: true, monsters }
+}
+
+/// Speed field (bits 3–4) as a multiple of the classic door speed.
+fn door_speed(raw: i32) -> f64 {
+    DOOR_SPEED_PER_TIC * f64::from(1 << ((raw >> 3) & 0x3)) * 35.0
+}
+
+fn door_target(trigger: Trigger) -> SectorTarget {
+    if trigger.activation == Activation::Manual {
+        SectorTarget::BackSector
+    } else {
+        SectorTarget::Tagged
+    }
+}
+
+/// Translates a special already known to be in the generalized range.
+pub(super) fn line_special(raw: i32) -> LineSpecial {
+    let family = |family, monster_bit: i32| LineSpecial {
+        raw,
+        trigger: Some(trigger(raw, raw & monster_bit != 0)),
+        action: LineAction::Recognized(family),
+    };
+    match raw {
+        CRUSHER_BASE..STAIRS_BASE => family(ActionFamily::Crusher, 0x20),
+        STAIRS_BASE..LIFT_BASE => family(ActionFamily::Stairs, 0x20),
+        LIFT_BASE..LOCKED_BASE => family(ActionFamily::Lift, 0x20),
+        LOCKED_BASE..DOOR_BASE => locked_door(raw),
+        DOOR_BASE..CEILING_BASE => door(raw),
+        CEILING_BASE..FLOOR_BASE => plane(raw, ActionFamily::Ceiling),
+        _ => plane(raw, ActionFamily::Floor),
+    }
+}
+
+/// Floors and ceilings admit monsters only when they change nothing and
+/// the model bit, reused as the monster bit, is set.
+fn plane(raw: i32, family: ActionFamily) -> LineSpecial {
+    let changes = raw & 0x0C00 != 0;
+    LineSpecial {
+        raw,
+        trigger: Some(trigger(raw, !changes && raw & 0x20 != 0)),
+        action: LineAction::Recognized(family),
+    }
+}
+
+fn door(raw: i32) -> LineSpecial {
+    let trigger = trigger(raw, raw & 0x80 != 0);
+    let kind = match (raw >> 5) & 0x3 {
+        0 => DoorKind::OpenWaitClose,
+        1 => DoorKind::OpenStay,
+        2 => DoorKind::CloseWaitOpen,
+        _ => DoorKind::CloseStay,
+    };
+    let wait = match (raw >> 8) & 0x3 {
+        0 => 35,
+        1 => DOOR_WAIT_TICS,
+        2 => 2 * DOOR_WAIT_TICS,
+        _ => 7 * DOOR_WAIT_TICS,
+    };
+    LineSpecial {
+        raw,
+        trigger: Some(trigger),
+        action: LineAction::Door(DoorAction {
+            target: door_target(trigger),
+            kind,
+            speed: door_speed(raw),
+            wait_seconds: tics(wait),
+            lock: None,
+            reuse: ActiveDoorUse::Ignore,
+        }),
+    }
+}
+
+fn locked_door(raw: i32) -> LineSpecial {
+    let trigger = trigger(raw, false);
+    // With bit 9 set, a card and a skull of one colour are interchangeable.
+    let by_color = raw & 0x200 != 0;
+    let color = |color, item| KeyLock::Color {
+        color,
+        item: if by_color { KeyItem::Either } else { item },
+    };
+    let lock = match (raw >> 6) & 0x7 {
+        0 => KeyLock::Any,
+        1 => color(KeyColor::Red, KeyItem::Card),
+        2 => color(KeyColor::Blue, KeyItem::Card),
+        3 => color(KeyColor::Yellow, KeyItem::Card),
+        4 => color(KeyColor::Red, KeyItem::Skull),
+        5 => color(KeyColor::Blue, KeyItem::Skull),
+        6 => color(KeyColor::Yellow, KeyItem::Skull),
+        _ => KeyLock::All { by_color },
+    };
+    LineSpecial {
+        raw,
+        trigger: Some(trigger),
+        action: LineAction::Door(DoorAction {
+            target: door_target(trigger),
+            kind: if raw & 0x20 != 0 {
+                DoorKind::OpenStay
+            } else {
+                DoorKind::OpenWaitClose
+            },
+            speed: door_speed(raw),
+            wait_seconds: tics(DOOR_WAIT_TICS),
+            lock: Some(lock),
+            reuse: ActiveDoorUse::Ignore,
+        }),
+    }
+}
+
+/// Translates a sector special at or above 32 under Boom rules.
+///
+/// Bits 0–4 select a classic light or timed-door effect, bits 5–6 the
+/// damage (5, 10 or 20), bit 7 a secret, bit 8 friction and bit 9 pushers.
+/// Classic damage and secret meanings of the low bits do not apply; type 4
+/// in the low bits sets 20-point damage, as Boom does at level start.
+pub(super) fn sector_special(raw: i32) -> SectorSpecial {
+    let low = super::doom::sector_special(raw & 0x1F);
+    let damage = if raw & 0x1F == 4 { 3 } else { (raw >> 5) & 0x3 };
+    SectorSpecial {
+        raw,
+        light: low.light,
+        timed_door: low.timed_door,
+        damage: match damage {
+            1 => Some((5, SuitProtection::Full)),
+            2 => Some((10, SuitProtection::Full)),
+            3 => Some((20, SuitProtection::Partial)),
+            _ => None,
+        }
+        .map(|(amount, suit)| SectorDamage {
+            amount,
+            suit,
+            ends_level: false,
+        }),
+        secret: raw & 0x80 != 0,
+        friction: raw & 0x100 != 0,
+        pushers: raw & 0x200 != 0,
+        recognized: low.recognized && raw < 0x400,
+    }
+}

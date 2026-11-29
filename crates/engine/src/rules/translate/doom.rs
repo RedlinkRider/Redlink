@@ -1,0 +1,277 @@
+//! Classic Doom line and sector special numbering.
+//!
+//! Facts are taken from id Software's released Doom source (linuxdoom-1.10,
+//! GPL-2.0): trigger classes from `P_CrossSpecialLine`, `P_ShootSpecialLine`
+//! and `P_UseSpecialLine`; monster permissions from their monster checks;
+//! door speeds and waits from `p_doors.c`; sector types from
+//! `P_SpawnSpecials` and `P_PlayerInSpecialSector`. Version availability
+//! follows the Unofficial Doom Specs, which mark 99–141 as new in 1.666.
+//! Only facts are used; no code is copied or translated.
+
+use super::{
+    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, KeyColor,
+    KeyItem, KeyLock, LightEffect, LineAction, LineSpecial, SectorDamage,
+    SectorSpecial, SectorTarget, SuitProtection, TimedDoor, Trigger, tics,
+};
+use crate::rules::CompatibilityProfile;
+
+/// Classic door travel: 2 map units per tic.
+const DOOR_SPEED: f64 = 2.0 * 35.0;
+/// Classic blazing door travel: 8 map units per tic.
+const BLAZING_DOOR_SPEED: f64 = 8.0 * 35.0;
+const DOOR_WAIT_TICS: u32 = 150;
+const CLOSE_THEN_OPEN_WAIT_TICS: u32 = 30 * 35;
+
+#[derive(Clone, Copy)]
+enum Class {
+    W1,
+    WR,
+    S1,
+    SR,
+    G1,
+    GR,
+    /// Manual use, once.
+    D1,
+    /// Manual use, repeatable.
+    DR,
+}
+
+const fn trigger(class: Class, monsters: bool) -> Trigger {
+    let (activation, repeatable) = match class {
+        Class::W1 => (Activation::Walk, false),
+        Class::WR => (Activation::Walk, true),
+        Class::S1 => (Activation::Switch, false),
+        Class::SR => (Activation::Switch, true),
+        Class::G1 => (Activation::Gun, false),
+        Class::GR => (Activation::Gun, true),
+        Class::D1 => (Activation::Manual, false),
+        Class::DR => (Activation::Manual, true),
+    };
+    Trigger { activation, repeatable, players: true, monsters }
+}
+
+fn special(raw: i32, trigger: Trigger, action: LineAction) -> LineSpecial {
+    LineSpecial { raw, trigger: Some(trigger), action }
+}
+
+fn family(raw: i32, class: Class, family: ActionFamily) -> LineSpecial {
+    special(raw, trigger(class, false), LineAction::Recognized(family))
+}
+
+#[derive(Clone, Copy)]
+enum Door {
+    /// Opens, waits and closes (`normal`).
+    Raise,
+    Open,
+    Close,
+    CloseThenOpen,
+}
+
+fn door(
+    raw: i32,
+    class: Class,
+    door: Door,
+    blazing: bool,
+    lock: Option<KeyColor>,
+) -> LineSpecial {
+    let manual = matches!(class, Class::D1 | Class::DR);
+    let (kind, wait) = match door {
+        Door::Raise => (DoorKind::OpenWaitClose, DOOR_WAIT_TICS),
+        Door::Open => (DoorKind::OpenStay, DOOR_WAIT_TICS),
+        Door::Close => (DoorKind::CloseStay, DOOR_WAIT_TICS),
+        Door::CloseThenOpen => {
+            (DoorKind::CloseWaitOpen, CLOSE_THEN_OPEN_WAIT_TICS)
+        }
+    };
+    // Classic manual raise doors reverse when used again. A second use of
+    // a manual open-stay door starts a competing mover in classic engines;
+    // Redlink restarts the active door instead.
+    let reuse = match (manual, kind) {
+        (true, DoorKind::OpenWaitClose) => ActiveDoorUse::Reverse,
+        (true, _) => ActiveDoorUse::Restart,
+        (false, _) => ActiveDoorUse::Ignore,
+    };
+    let monsters = lock.is_none() && matches!(raw, 1 | 4);
+    let action = DoorAction {
+        target: if manual {
+            SectorTarget::BackSector
+        } else {
+            SectorTarget::Tagged
+        },
+        kind,
+        speed: if blazing { BLAZING_DOOR_SPEED } else { DOOR_SPEED },
+        wait_seconds: tics(wait),
+        lock: lock.map(|color| KeyLock::Color { color, item: KeyItem::Either }),
+        reuse,
+    };
+    special(raw, trigger(class, monsters), LineAction::Door(action))
+}
+
+/// Translates a classic Doom line special.
+pub(super) fn line_special(
+    raw: i32,
+    profile: CompatibilityProfile,
+) -> LineSpecial {
+    if raw >= 99 && !profile.has_doom_1666_specials() {
+        return LineSpecial::unknown(raw);
+    }
+    use ActionFamily as F;
+    use Class::{D1, DR, G1, GR, S1, SR, W1, WR};
+    use KeyColor::{Blue, Red, Yellow};
+    match raw {
+        // Manual doors act on the line's back sector.
+        1 => door(raw, DR, Door::Raise, false, None),
+        26 => door(raw, DR, Door::Raise, false, Some(Blue)),
+        27 => door(raw, DR, Door::Raise, false, Some(Yellow)),
+        28 => door(raw, DR, Door::Raise, false, Some(Red)),
+        31 => door(raw, D1, Door::Open, false, None),
+        32 => door(raw, D1, Door::Open, false, Some(Blue)),
+        33 => door(raw, D1, Door::Open, false, Some(Red)),
+        34 => door(raw, D1, Door::Open, false, Some(Yellow)),
+        117 => door(raw, DR, Door::Raise, true, None),
+        118 => door(raw, D1, Door::Open, true, None),
+        // Tagged doors.
+        2 => door(raw, W1, Door::Open, false, None),
+        3 => door(raw, W1, Door::Close, false, None),
+        4 => door(raw, W1, Door::Raise, false, None),
+        16 => door(raw, W1, Door::CloseThenOpen, false, None),
+        29 => door(raw, S1, Door::Raise, false, None),
+        42 => door(raw, SR, Door::Close, false, None),
+        46 => door(raw, GR, Door::Open, false, None),
+        50 => door(raw, S1, Door::Close, false, None),
+        61 => door(raw, SR, Door::Open, false, None),
+        63 => door(raw, SR, Door::Raise, false, None),
+        75 => door(raw, WR, Door::Close, false, None),
+        76 => door(raw, WR, Door::CloseThenOpen, false, None),
+        86 => door(raw, WR, Door::Open, false, None),
+        90 => door(raw, WR, Door::Raise, false, None),
+        103 => door(raw, S1, Door::Open, false, None),
+        105 => door(raw, WR, Door::Raise, true, None),
+        106 => door(raw, WR, Door::Open, true, None),
+        107 => door(raw, WR, Door::Close, true, None),
+        108 => door(raw, W1, Door::Raise, true, None),
+        109 => door(raw, W1, Door::Open, true, None),
+        110 => door(raw, W1, Door::Close, true, None),
+        111 => door(raw, S1, Door::Raise, true, None),
+        112 => door(raw, S1, Door::Open, true, None),
+        113 => door(raw, S1, Door::Close, true, None),
+        114 => door(raw, SR, Door::Raise, true, None),
+        115 => door(raw, SR, Door::Open, true, None),
+        116 => door(raw, SR, Door::Close, true, None),
+        99 => door(raw, SR, Door::Open, true, Some(Blue)),
+        133 => door(raw, S1, Door::Open, true, Some(Blue)),
+        134 => door(raw, SR, Door::Open, true, Some(Red)),
+        135 => door(raw, S1, Door::Open, true, Some(Red)),
+        136 => door(raw, SR, Door::Open, true, Some(Yellow)),
+        137 => door(raw, S1, Door::Open, true, Some(Yellow)),
+        // Floors, including platform movers that change floor textures.
+        5 | 19 | 22 | 30 | 36 | 37 | 38 | 56 | 58 | 59 | 119 | 130 => {
+            family(raw, W1, F::Floor)
+        }
+        14 | 15 | 18 | 20 | 23 | 55 | 71 | 101 | 102 | 131 | 140 => {
+            family(raw, S1, F::Floor)
+        }
+        45 | 60 | 64 | 65 | 66 | 67 | 68 | 69 | 70 | 132 => {
+            family(raw, SR, F::Floor)
+        }
+        82 | 83 | 84 | 91 | 92 | 93 | 94 | 95 | 96 | 98 | 128 | 129 => {
+            family(raw, WR, F::Floor)
+        }
+        24 | 47 => family(raw, G1, F::Floor),
+        // Lifts and perpetual platforms; 10 and 88 admit monsters.
+        10 => special(raw, trigger(W1, true), LineAction::Recognized(F::Lift)),
+        88 => special(raw, trigger(WR, true), LineAction::Recognized(F::Lift)),
+        53 | 54 | 121 => family(raw, W1, F::Lift),
+        87 | 89 | 120 => family(raw, WR, F::Lift),
+        21 | 122 => family(raw, S1, F::Lift),
+        62 | 123 => family(raw, SR, F::Lift),
+        // Type 40 raises the ceiling and also lowers the floor.
+        40 | 44 => family(raw, W1, F::Ceiling),
+        41 => family(raw, S1, F::Ceiling),
+        43 => family(raw, SR, F::Ceiling),
+        72 => family(raw, WR, F::Ceiling),
+        6 | 25 | 57 | 141 => family(raw, W1, F::Crusher),
+        49 => family(raw, S1, F::Crusher),
+        73 | 74 | 77 => family(raw, WR, F::Crusher),
+        8 | 100 => family(raw, W1, F::Stairs),
+        7 | 127 => family(raw, S1, F::Stairs),
+        9 => family(raw, S1, F::Donut),
+        12 | 13 | 17 | 35 | 104 => family(raw, W1, F::Light),
+        79..=81 => family(raw, WR, F::Light),
+        138 | 139 => family(raw, SR, F::Light),
+        11 | 51 => family(raw, S1, F::Exit),
+        // Walk-over exits never clear their special; the level ends.
+        52 | 124 => family(raw, WR, F::Exit),
+        39 => {
+            special(raw, trigger(W1, true), LineAction::Recognized(F::Teleport))
+        }
+        97 => {
+            special(raw, trigger(WR, true), LineAction::Recognized(F::Teleport))
+        }
+        125 | 126 => special(
+            raw,
+            Trigger {
+                players: false,
+                ..trigger(if raw == 125 { W1 } else { WR }, true)
+            },
+            LineAction::Recognized(F::Teleport),
+        ),
+        48 => LineSpecial {
+            raw,
+            trigger: None,
+            action: LineAction::Recognized(F::Effect),
+        },
+        _ => LineSpecial::unknown(raw),
+    }
+}
+
+/// Translates a classic sector type. Values outside 1–17 are undefined;
+/// classic engines abort when a player enters some of them.
+pub(super) fn sector_special(raw: i32) -> SectorSpecial {
+    let damage =
+        |amount, suit| Some(SectorDamage { amount, suit, ends_level: false });
+    let base = SectorSpecial { raw, ..SectorSpecial::NONE };
+    match raw {
+        0 => SectorSpecial::NONE,
+        1 => SectorSpecial { light: Some(LightEffect::Flicker), ..base },
+        2 => SectorSpecial { light: Some(LightEffect::StrobeFast), ..base },
+        3 => SectorSpecial { light: Some(LightEffect::StrobeSlow), ..base },
+        4 => SectorSpecial {
+            light: Some(LightEffect::StrobeFast),
+            damage: damage(20, SuitProtection::Partial),
+            ..base
+        },
+        5 => SectorSpecial { damage: damage(10, SuitProtection::Full), ..base },
+        7 => SectorSpecial { damage: damage(5, SuitProtection::Full), ..base },
+        8 => SectorSpecial { light: Some(LightEffect::Glow), ..base },
+        9 => SectorSpecial { secret: true, ..base },
+        10 => SectorSpecial {
+            timed_door: Some(TimedDoor::CloseAfter30Seconds),
+            ..base
+        },
+        11 => SectorSpecial {
+            damage: Some(SectorDamage {
+                amount: 20,
+                suit: SuitProtection::None,
+                ends_level: true,
+            }),
+            ..base
+        },
+        12 => {
+            SectorSpecial { light: Some(LightEffect::SyncStrobeSlow), ..base }
+        }
+        13 => {
+            SectorSpecial { light: Some(LightEffect::SyncStrobeFast), ..base }
+        }
+        14 => SectorSpecial {
+            timed_door: Some(TimedDoor::RaiseAfter5Minutes),
+            ..base
+        },
+        16 => SectorSpecial {
+            damage: damage(20, SuitProtection::Partial),
+            ..base
+        },
+        17 => SectorSpecial { light: Some(LightEffect::FireFlicker), ..base },
+        _ => SectorSpecial { recognized: false, ..base },
+    }
+}

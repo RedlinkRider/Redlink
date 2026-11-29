@@ -1,0 +1,259 @@
+use super::*;
+use crate::rules::CompatLevel;
+
+fn line(raw: i32, level: CompatLevel) -> LineSpecial {
+    translate_line_special(
+        raw,
+        MapFormat::Doom,
+        CompatibilityProfile::new(GameFamily::Doom, level),
+    )
+}
+
+fn sector(raw: i32, level: CompatLevel) -> SectorSpecial {
+    translate_sector_special(
+        raw,
+        MapFormat::Doom,
+        CompatibilityProfile::new(GameFamily::Doom, level),
+    )
+}
+
+fn door(special: LineSpecial) -> DoorAction {
+    match special.action {
+        LineAction::Door(door) => door,
+        other => panic!("{} is not a door: {other:?}", special.raw),
+    }
+}
+
+fn trigger(special: LineSpecial) -> (Activation, bool) {
+    let trigger = special.trigger.unwrap();
+    (trigger.activation, trigger.repeatable)
+}
+
+#[test]
+fn every_classic_special_except_the_unused_two_is_defined() {
+    assert_eq!(line(0, CompatLevel::Doom19), LineSpecial::NONE);
+    for raw in 1..=141 {
+        let unknown =
+            line(raw, CompatLevel::Doom19).action == LineAction::Unknown;
+        assert_eq!(unknown, matches!(raw, 78 | 85), "special {raw}");
+    }
+    assert_eq!(line(142, CompatLevel::Doom19).action, LineAction::Unknown);
+}
+
+#[test]
+fn doom_1_2_lacks_the_specials_added_in_1_666() {
+    for raw in 1..=141 {
+        let old = line(raw, CompatLevel::Doom12);
+        let new = line(raw, CompatLevel::Doom1666);
+        if raw >= 99 {
+            assert_eq!(old.action, LineAction::Unknown, "special {raw}");
+        } else {
+            assert_eq!(old, new, "special {raw}");
+        }
+    }
+}
+
+#[test]
+fn classic_triggers_follow_the_released_source() {
+    use Activation::{Gun, Manual, Switch, Walk};
+    let cases = [
+        (1, Manual, true),
+        (31, Manual, false),
+        (2, Walk, false),
+        (105, Walk, true),
+        (108, Walk, false),
+        (111, Switch, false),
+        (114, Switch, true),
+        (46, Gun, true),
+        (24, Gun, false),
+        (52, Walk, true),
+        (99, Switch, true),
+        (133, Switch, false),
+    ];
+    for (raw, activation, repeatable) in cases {
+        assert_eq!(
+            trigger(line(raw, CompatLevel::Doom19)),
+            (activation, repeatable),
+            "special {raw}"
+        );
+    }
+    let monsters =
+        |raw| line(raw, CompatLevel::Doom19).trigger.unwrap().monsters;
+    assert!(monsters(1) && monsters(4) && monsters(10) && monsters(39));
+    assert!(!monsters(26) && !monsters(29) && !monsters(31));
+    let teleport = line(125, CompatLevel::Doom19).trigger.unwrap();
+    assert!(teleport.monsters && !teleport.players);
+}
+
+#[test]
+fn classic_doors_carry_their_target_speed_wait_and_lock() {
+    let normal = door(line(1, CompatLevel::Doom19));
+    assert_eq!(normal.target, SectorTarget::BackSector);
+    assert_eq!(normal.kind, DoorKind::OpenWaitClose);
+    assert_eq!(normal.speed, 70.0);
+    assert_eq!(normal.wait_seconds, 150.0 / 35.0);
+    assert_eq!(normal.reuse, ActiveDoorUse::Reverse);
+    assert_eq!(door(line(117, CompatLevel::Doom19)).speed, 280.0);
+    assert_eq!(
+        door(line(31, CompatLevel::Doom19)).reuse,
+        ActiveDoorUse::Restart
+    );
+
+    let timed = door(line(16, CompatLevel::Doom19));
+    assert_eq!(timed.kind, DoorKind::CloseWaitOpen);
+    assert_eq!(timed.wait_seconds, 30.0);
+    assert_eq!(timed.target, SectorTarget::Tagged);
+    assert_eq!(
+        door(line(46, CompatLevel::Doom19)).target,
+        SectorTarget::Tagged
+    );
+
+    let lock = |raw| door(line(raw, CompatLevel::Doom19)).lock;
+    let either = |color| Some(KeyLock::Color { color, item: KeyItem::Either });
+    assert_eq!(lock(26), either(KeyColor::Blue));
+    assert_eq!(lock(27), either(KeyColor::Yellow));
+    assert_eq!(lock(28), either(KeyColor::Red));
+    assert_eq!(lock(32), either(KeyColor::Blue));
+    assert_eq!(lock(33), either(KeyColor::Red));
+    assert_eq!(lock(34), either(KeyColor::Yellow));
+    assert_eq!(lock(99), either(KeyColor::Blue));
+    assert_eq!(lock(135), either(KeyColor::Red));
+    assert_eq!(lock(137), either(KeyColor::Yellow));
+}
+
+#[test]
+fn generalized_specials_exist_only_from_boom() {
+    // Push-many (DR), fast, open-wait-close, 4 s delay, monsters allowed.
+    let raw = 0x3C00 | (1 << 8) | 0x80 | (2 << 3) | 7;
+    assert_eq!(line(raw, CompatLevel::FinalDoom).action, LineAction::Unknown);
+    let special = line(raw, CompatLevel::Boom);
+    assert_eq!(trigger(special), (Activation::Manual, true));
+    assert!(special.trigger.unwrap().monsters);
+    let action = door(special);
+    assert_eq!(action.target, SectorTarget::BackSector);
+    assert_eq!(action.kind, DoorKind::OpenWaitClose);
+    assert_eq!(action.speed, 8.0 * 35.0);
+    assert_eq!(action.wait_seconds, 150.0 / 35.0);
+    assert_eq!(action.reuse, ActiveDoorUse::Ignore);
+
+    // Switch-once, slow, close-wait-open, 30 s delay.
+    let close = door(line(0x3C00 | (3 << 8) | (2 << 5) | 2, CompatLevel::Boom));
+    assert_eq!(close.kind, DoorKind::CloseWaitOpen);
+    assert_eq!(close.target, SectorTarget::Tagged);
+    assert_eq!(close.wait_seconds, 30.0);
+    assert_eq!(close.speed, 70.0);
+}
+
+#[test]
+fn generalized_locks_distinguish_skulls_unless_told_otherwise() {
+    let blue_skull = 0x3800 | (5 << 6) | 0x20 | 2;
+    let strict = door(line(blue_skull, CompatLevel::Boom));
+    assert_eq!(strict.kind, DoorKind::OpenStay);
+    assert_eq!(
+        strict.lock,
+        Some(KeyLock::Color { color: KeyColor::Blue, item: KeyItem::Skull })
+    );
+    let lenient = door(line(blue_skull | 0x200, CompatLevel::Boom));
+    assert_eq!(
+        lenient.lock,
+        Some(KeyLock::Color { color: KeyColor::Blue, item: KeyItem::Either })
+    );
+    assert_eq!(
+        door(line(0x3800 | (7 << 6), CompatLevel::Boom)).lock,
+        Some(KeyLock::All { by_color: false })
+    );
+    assert_eq!(door(line(0x3800, CompatLevel::Boom)).lock, Some(KeyLock::Any));
+}
+
+#[test]
+fn generalized_families_decode_triggers_and_monster_permission() {
+    let floor = line(0x6000 | 0x20 | 1, CompatLevel::Mbf21);
+    assert_eq!(floor.action, LineAction::Recognized(ActionFamily::Floor));
+    assert_eq!(trigger(floor), (Activation::Walk, true));
+    assert!(floor.trigger.unwrap().monsters);
+    // A floor that changes textures never admits monsters.
+    let changer = line(0x6000 | 0x400 | 0x20, CompatLevel::Mbf21);
+    assert!(!changer.trigger.unwrap().monsters);
+    for (raw, family) in [
+        (0x2F80, ActionFamily::Crusher),
+        (0x3000, ActionFamily::Stairs),
+        (0x3400, ActionFamily::Lift),
+        (0x4000, ActionFamily::Ceiling),
+        (0x7FFF, ActionFamily::Floor),
+    ] {
+        assert_eq!(
+            line(raw, CompatLevel::Boom).action,
+            LineAction::Recognized(family)
+        );
+    }
+}
+
+#[test]
+fn classic_sector_types_translate_their_effects() {
+    let secret = sector(9, CompatLevel::Doom19);
+    assert!(secret.secret && secret.recognized);
+    let slime = sector(4, CompatLevel::Doom19);
+    assert_eq!(slime.light, Some(LightEffect::StrobeFast));
+    assert_eq!(
+        slime.damage,
+        Some(SectorDamage {
+            amount: 20,
+            suit: SuitProtection::Partial,
+            ends_level: false
+        })
+    );
+    assert!(sector(11, CompatLevel::Doom19).damage.unwrap().ends_level);
+    assert_eq!(
+        sector(14, CompatLevel::Doom19).timed_door,
+        Some(TimedDoor::RaiseAfter5Minutes)
+    );
+    assert!(!sector(18, CompatLevel::Doom19).recognized);
+    assert!(!sector(0xC1, CompatLevel::Doom19).recognized);
+}
+
+#[test]
+fn boom_sector_bits_add_damage_secret_friction_and_pushers() {
+    // Flicker light, 10-point damage, secret.
+    let mixed = sector(0x80 | (2 << 5) | 1, CompatLevel::Boom);
+    assert!(mixed.recognized && mixed.secret);
+    assert_eq!(mixed.light, Some(LightEffect::Flicker));
+    assert_eq!(mixed.damage.map(|damage| damage.amount), Some(10));
+    // Values below 32 keep their classic meaning.
+    assert!(sector(9, CompatLevel::Boom).secret);
+    // Above 32, low type 9 is not a secret without bit 7.
+    assert!(!sector(32 | 9, CompatLevel::Boom).secret);
+    // Low type 4 always carries 20-point damage.
+    assert_eq!(
+        sector(32 | 4, CompatLevel::Boom).damage.map(|d| d.amount),
+        Some(20)
+    );
+    let movers = sector(0x100 | 0x200, CompatLevel::Boom);
+    assert!(movers.friction && movers.pushers);
+}
+
+#[test]
+fn other_games_and_formats_have_no_translator_yet() {
+    let strife =
+        CompatibilityProfile::new(GameFamily::Strife, CompatLevel::Doom19);
+    assert_eq!(
+        translate_line_special(1, MapFormat::Doom, strife).action,
+        LineAction::Unknown
+    );
+    assert_eq!(
+        translate_line_special(
+            1,
+            MapFormat::Hexen,
+            CompatibilityProfile::DEFAULT
+        )
+        .action,
+        LineAction::Unknown
+    );
+    assert!(
+        !translate_sector_special(
+            9,
+            MapFormat::Udmf,
+            CompatibilityProfile::DEFAULT
+        )
+        .recognized
+    );
+}
