@@ -10,6 +10,8 @@ Subsystem work must also follow the relevant architecture documents:
 * [Platform and rendering architecture](platform-rendering-architecture.md) for windows, input, GPU access and presentation ownership.
 * [Resource and WAD architecture](resource-architecture.md) for WAD/PK3 loading, lump lookup, content decoding and resource ownership.
 * [Player movement and runtime-level architecture](player-movement-architecture.md) for elapsed-time player simulation, collision and gameplay map ownership.
+* [Compatibility status](compatibility-status.md) for the evidence required to describe
+  IWAD, map, gameplay, renderer, and mod-support behavior accurately.
 * [Working TODO](TODO.md) for the mutable development queue.
 * [Changelog policy](changelog-policy.md) for milestone scope, publication
   status and owner-directed changelog maintenance.
@@ -71,6 +73,12 @@ The following is an excerpt of potential features required in the future for fea
 These capabilities may appear in the working TODO when they become relevant.
 Their presence there records direction, not an approved design or implementation
 order.
+
+Compatibility is a claim about a defined input, behavior, and evidence; it is
+not established by a successful launch alone. Record implemented, partial,
+unsupported, untested, and blocked behavior according to
+[Compatibility status](compatibility-status.md). Do not describe a planned or
+untested capability as compatible.
 
 ## Ownership
 

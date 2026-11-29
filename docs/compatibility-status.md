@@ -1,0 +1,93 @@
+# Compatibility status
+
+Redlink's compatibility goal is broad and staged. This document defines how
+documentation, issues, and change descriptions report its current state
+without turning an aspiration or a successful launch into an unsupported
+compatibility claim.
+
+## Scope
+
+Record compatibility at the narrowest useful scope. Examples include:
+
+* a named IWAD and release, episode, map, or demo-independent gameplay path;
+* a map feature such as a malformed `BLOCKMAP`, linedef special, or sector
+  layout;
+* a resource or mod-loading behavior, including mount ordering and overrides;
+* a gameplay behavior, save/load path, input path, or audio behavior; and
+* a renderer/backend/platform combination, including the visual oracle used.
+
+An entry must not imply results for other IWADs, maps, mods, platforms, or
+renderers unless its evidence covers them. Commercial IWADs and PWADs must not
+be committed or redistributed; identify a contributor-supplied input only as
+far as provenance and licensing permit. Prefer generated or freely licensed
+fixtures for automated regression coverage.
+
+## Status vocabulary
+
+Use one of these statuses in compatibility-facing documents and change
+descriptions:
+
+| Status | Meaning |
+|---|---|
+| **Implemented** | Defined behavior is present and supported by automated evidence, or by recorded manual verification where automation is not practical. |
+| **Partial** | Some defined cases work, but listed limitations, inputs, platforms, or interactions do not. State both the covered and excluded scope. |
+| **Unsupported** | The behavior is intentionally unavailable or rejected. State the observable diagnostic or fallback where relevant. |
+| **Untested** | No adequate evidence establishes the behavior. Do not infer support from nearby work or from a successful launch. |
+| **Blocked** | Verification or implementation cannot proceed because a required environment, licensed local input, dependency, or decision is unavailable. State the blocker and what would unblock it. |
+| **Regression** | Previously evidenced behavior now fails. Link the evidence, affected scope, and tracking work; do not downgrade the claim silently. |
+
+"Planned", "target", and TODO items describe direction, not a compatibility
+status. Experimental behavior may be listed as **Partial** only when its
+working and non-working scope is explicit; otherwise it is **Untested**.
+
+## Evidence standard
+
+Every **Implemented**, **Partial**, or **Regression** entry must retain enough
+evidence for another contributor to evaluate the claim:
+
+* input identity and provenance (or a reproducible generated fixture);
+* Redlink revision, platform, and renderer/backend when relevant;
+* setup and exact action or command;
+* expected and observed behavior;
+* the automated test, corpus result, image comparison, or manual-verification
+  record that supports the result; and
+* limitations, fallback behavior, and known deviations.
+
+Use behavior-oriented assertions. For visual or renderer work, a valid scene
+construction or emitted geometry count is an integrity signal, not proof of
+correct appearance; retain a rendered-view or image-based oracle where visual
+correctness is claimed. Performance claims require a recorded measurement,
+machine context, and workload; unmeasured claims must remain unproven.
+
+## Where to record evidence
+
+* Record malformed-map and recovery-policy findings in
+  [Map compatibility log](map-compatibility-log.md), with generated regression
+  coverage where possible.
+* Keep mutable planned work in [Working TODO](TODO.md), without marking it
+  compatible merely because it is listed.
+* Put lasting architecture or policy decisions in their applicable architecture
+  document, including alternatives, limitations, and why the chosen scope is
+  safe.
+* Put focused regression tests beside the subsystem. Record external/manual
+  evidence in the relevant issue, change description, or a focused document;
+  identify inputs without committing proprietary content.
+
+When a feature becomes more compatible, update the established status record
+in the same change. Do not erase limitations just because the happy path now
+works.
+
+## Review checklist
+
+Before describing compatibility, ask:
+
+1. What exact input, behavior, platform, and renderer does this claim cover?
+2. What evidence supports it, and can another contributor reproduce or inspect
+   that evidence lawfully?
+3. Which nearby inputs or interactions remain untested, partial, or unsupported?
+4. Does the wording distinguish a parser/integrity pass from gameplay and
+   rendered visual correctness?
+5. Are fallback paths, diagnostics, and data-loss or crash risks disclosed?
+
+If any answer is absent, use **Untested**, **Partial**, or **Blocked** rather
+than implying complete compatibility.
