@@ -1,0 +1,90 @@
+//! Frame-time statistics for `--frame-stats` measurement runs.
+
+use std::fmt;
+use std::time::{Duration, Instant};
+
+/// Collects frame times and summarizes them once per interval.
+#[derive(Debug)]
+pub(crate) struct FrameStats {
+    interval: Duration,
+    started: Instant,
+    /// Frame times of the current interval, in milliseconds.
+    frames: Vec<f64>,
+}
+
+impl FrameStats {
+    pub(crate) fn new(now: Instant, interval: Duration) -> Self {
+        Self { interval, started: now, frames: Vec::new() }
+    }
+
+    /// Records one frame that took `frame`. Returns the interval's summary
+    /// and starts the next interval once `interval` has passed.
+    pub(crate) fn record(
+        &mut self,
+        now: Instant,
+        frame: Duration,
+    ) -> Option<FrameSummary> {
+        self.frames.push(frame.as_secs_f64() * 1000.0);
+        let seconds = now.duration_since(self.started);
+        if seconds < self.interval {
+            return None;
+        }
+        self.started = now;
+        let summary = summarize(&mut self.frames, seconds.as_secs_f64());
+        self.frames.clear();
+        summary
+    }
+}
+
+/// Frame times over one interval, in milliseconds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct FrameSummary {
+    pub(crate) frames: usize,
+    pub(crate) seconds: f64,
+    pub(crate) mean: f64,
+    pub(crate) p50: f64,
+    pub(crate) p95: f64,
+    pub(crate) p99: f64,
+    pub(crate) max: f64,
+}
+
+impl fmt::Display for FrameSummary {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{} frames in {:.1} s ({:.0} fps); frame ms: mean {:.2}, \
+             p50 {:.2}, p95 {:.2}, p99 {:.2}, max {:.2}",
+            self.frames,
+            self.seconds,
+            self.frames as f64 / self.seconds.max(f64::EPSILON),
+            self.mean,
+            self.p50,
+            self.p95,
+            self.p99,
+            self.max,
+        )
+    }
+}
+
+/// Summarizes frame times with nearest-rank percentiles; `None` without
+/// frames.
+fn summarize(frames: &mut [f64], seconds: f64) -> Option<FrameSummary> {
+    frames.sort_by(f64::total_cmp);
+    let count = frames.len();
+    let rank = |percent: usize| {
+        let index = (count * percent).div_ceil(100).saturating_sub(1);
+        frames.get(index).copied()
+    };
+    Some(FrameSummary {
+        frames: count,
+        seconds,
+        mean: frames.iter().sum::<f64>() / count as f64,
+        p50: rank(50)?,
+        p95: rank(95)?,
+        p99: rank(99)?,
+        max: *frames.last()?,
+    })
+}
+
+#[cfg(test)]
+mod tests;

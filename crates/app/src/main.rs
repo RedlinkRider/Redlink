@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod automap;
+mod frame_stats;
 mod screen;
 
 use std::ffi::OsString;
@@ -11,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use automap::{AutomapController, MARK_DIGITS};
 use clap::{ArgAction, Parser};
+use frame_stats::FrameStats;
 use redlink_engine::{
     Camera, CameraInput, CompatibilityProfile, HeightLimit, MapScene,
     NoclipController, PlaneKind, PlayerBody, PlayerCommand, PlayerSpawnError,
@@ -146,6 +148,10 @@ struct Cli {
     #[arg(long, requires = "iwad", conflicts_with = "inspect_iwad")]
     inspect_map_geometry: bool,
 
+    /// Print frame-time statistics every five seconds, with vsync off.
+    #[arg(long, conflicts_with_all = ["inspect_iwad", "inspect_map_geometry"])]
+    frame_stats: bool,
+
     /// Report the graphics adapters available without a window, then exit.
     #[arg(long, conflicts_with_all = ["inspect_iwad", "inspect_map_geometry"])]
     inspect_gpu: bool,
@@ -175,6 +181,7 @@ struct LaunchRequest {
     inspect_iwad: bool,
     inspect_map_geometry: bool,
     inspect_gpu: bool,
+    frame_stats: bool,
 }
 
 impl From<Cli> for LaunchRequest {
@@ -202,6 +209,7 @@ impl From<Cli> for LaunchRequest {
             inspect_iwad: cli.inspect_iwad,
             inspect_map_geometry: cli.inspect_map_geometry,
             inspect_gpu: cli.inspect_gpu,
+            frame_stats: cli.frame_stats,
         }
     }
 }
@@ -286,7 +294,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
         report_count(request.files.len(), "--file");
     }
     request.report_placeholders();
-    run_window(startup_scene, request.noclip)
+    run_window(startup_scene, request.noclip, request.frame_stats)
 }
 
 fn load_startup_scene(
@@ -804,6 +812,7 @@ fn render_f32(value: f64) -> Option<f32> {
 fn run_window(
     startup: Option<StartupScene>,
     noclip: bool,
+    measure_frames: bool,
 ) -> Result<(), AppError> {
     let sdl = sdl3::init()
         .map_err(|error| platform_error("initialize SDL", error))?;
@@ -826,6 +835,11 @@ fn run_window(
         NativeSurfaceTarget::from_window(&window).map_err(RenderError::from)?;
     let mut renderer = Renderer::new(target, SurfaceSize::new(width, height))?;
     info!(adapter = %renderer.adapter(), "graphics adapter selected");
+    // Measurements need frames that are not paced by the display.
+    renderer.set_vsync(!measure_frames);
+    let mut frame_stats = measure_frames
+        .then(|| FrameStats::new(Instant::now(), FRAME_STATS_INTERVAL));
+    let mut visibility_samples = 0;
     let mut plane_heights = Vec::new();
     let aspect = window_aspect(&window);
     let mut sector_lights = Vec::new();
@@ -1017,8 +1031,20 @@ fn run_window(
         }
 
         let now = Instant::now();
-        let elapsed = now.duration_since(last_frame).as_secs_f32().min(0.1);
+        let frame_time = now.duration_since(last_frame);
+        let elapsed = frame_time.as_secs_f32().min(0.1);
         last_frame = now;
+        if let Some(summary) =
+            frame_stats.as_mut().and_then(|stats| stats.record(now, frame_time))
+        {
+            let samples = renderer.visibility_samples();
+            writeln!(
+                io::stdout().lock(),
+                "frame stats: {summary}; visibility samples: {}",
+                samples - visibility_samples
+            )?;
+            visibility_samples = samples;
+        }
         if let Some(runtime) = &mut runtime {
             let use_requested = input.take_use_request();
             let camera = runtime.update(
@@ -1087,6 +1113,9 @@ fn run_window(
 
     Ok(())
 }
+
+/// How often `--frame-stats` prints a summary.
+const FRAME_STATS_INTERVAL: Duration = Duration::from_secs(5);
 
 /// Frame width divided by height, or 1 for an empty window.
 fn window_aspect(window: &sdl3::video::Window) -> f64 {

@@ -161,8 +161,14 @@ Known limitations:
 * Lines appear on the automap a frame or two after they become visible.
 * Seeing any part of a large subsector marks all of its lines, slightly more
   than classic marking.
-* A sampled frame costs one extra 4-byte write per pixel and a compute pass;
-  this has not been measured.
+* A sampled frame costs one extra 4-byte write per pixel and a compute pass.
+  Measured with `--frame-stats` (release build, Freedoom 2 MAP01 start,
+  Vulkan, Intel UHD Tiger Lake GT1, vsync off, two runs of two 5 s windows):
+  with sampling, mean frame 2.17–2.54 ms and p95 3.57–3.88 ms; with sampling
+  disabled, mean 2.10–2.20 ms and p95 2.73–2.79 ms. One frame in three was
+  sampled (130–150 per second), so a sampled frame costs roughly 1–1.3 ms
+  here. Sampling that often is unnecessary for the automap and should be
+  rate-limited.
 * Classic Doom marks segs its renderer processes even behind masked or
   transparent texels; Redlink marks only what is visible after depth testing
   and alpha discard.

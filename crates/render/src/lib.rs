@@ -558,6 +558,26 @@ impl<'window> Renderer<'window> {
         })
     }
 
+    /// Waits for the display's refresh between frames when `enabled`, the
+    /// default; otherwise presents as fast as frames are drawn, as frame
+    /// measurements need.
+    pub fn set_vsync(&mut self, enabled: bool) {
+        self.configuration.present_mode = if enabled {
+            wgpu::PresentMode::AutoVsync
+        } else {
+            wgpu::PresentMode::AutoNoVsync
+        };
+        if self.configured {
+            self.surface.configure(&self.device, &self.configuration);
+        }
+    }
+
+    /// Frames so far that recorded visible surfaces for a readback.
+    #[must_use]
+    pub const fn visibility_samples(&self) -> u64 {
+        self.visibility.samples()
+    }
+
     /// The adapter this renderer draws with.
     #[must_use]
     pub fn adapter(&self) -> AdapterReport {
@@ -570,13 +590,14 @@ impl<'window> Renderer<'window> {
         target: NativeSurfaceTarget<'window>,
     ) -> Result<(), RenderError> {
         let surface = create_surface(&self.instance, target)?;
-        let configuration = surface
+        let mut configuration = surface
             .get_default_config(
                 &self.adapter,
                 self.configuration.width,
                 self.configuration.height,
             )
             .ok_or(RenderError::UnsupportedSurface)?;
+        configuration.present_mode = self.configuration.present_mode;
         if self.configured {
             surface.configure(&self.device, &configuration);
         }

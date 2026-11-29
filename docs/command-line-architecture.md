@@ -77,6 +77,17 @@ WGPU_BACKEND=gl cargo run -p redlink -- --inspect-gpu
 A window surface can narrow the choice, so the running game also logs the
 adapter it selected at info level.
 
+The developer-only `--frame-stats` option runs the game normally with vsync
+off and prints, every five seconds, the frame count and rate, mean, p50, p95,
+p99 and maximum frame times, and how many frames sampled visible surfaces.
+Frame time is measured between iterations of the main loop on the CPU; it
+includes waiting for the GPU but does not split time per pass. Results are
+measurements of one system and scene, not benchmarks:
+
+```sh
+cargo run --release -p redlink -- --iwad DOOM1.WAD --frame-stats
+```
+
 The report is an integrity report, not a visual-correctness score. It records
 closed seg chains, bounded and rejected BSP cells, and convex polygons accepted
 for fan triangulation. It deliberately does not report a “rendered subsector”

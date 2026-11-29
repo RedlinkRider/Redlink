@@ -24,15 +24,17 @@ project owner chooses, the changelog.
   - [ ] Document the selected ownership and dependency boundaries.
 - [ ] Implement view-dependent visibility/culling.
 - [ ] Measure scene construction and rendering on representative small and
-  large maps before changing batching or upload strategy.
+  large maps before changing batching or upload strategy; `--frame-stats`
+  reports CPU frame times, per-pass GPU timings are still missing.
+- [ ] Rate-limit visible-surface sampling for the automap (measured at
+  roughly 1–1.3 ms per sampled frame on an integrated GPU while one frame in
+  three is sampled; see [Automap architecture](automap-architecture.md)).
 - [ ] Apply the weapon-flash light bonus and the invulnerability and
   radiation-suit palettes.
 - [ ] Establish renderer performance budgets and aggressively optimize scene
   construction, culling, batching and uploads against representative maps;
   avoid legacy source-port bottlenecks rather than preserving them for
   compatibility.
-- [ ] Report selected graphics backend, adapter and driver information in a
-  reproducible diagnostic.
 
 ## Next: playable vertical slice
 
@@ -95,8 +97,8 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Sound propagation, positional audio, music and volume controls.
 - [ ] Menus and pause UI.
 - [ ] Status bar and HUD messages.
-- [ ] Automap: marks (needs a screen-space patch pipeline), cheat things
-  display, and a comparison of GPU line mapping with classic marking, per
+- [ ] Automap: cheat things display, mark messages, and a comparison of GPU
+  line mapping with classic marking, per
   [Automap architecture](automap-architecture.md).
 - [ ] Classic cheat codes.
 - [ ] Intermission screen, finale and campaign progression.

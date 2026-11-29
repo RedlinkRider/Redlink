@@ -48,6 +48,8 @@ pub(super) struct VisibilityPass {
     layout: wgpu::BindGroupLayout,
     pipeline: wgpu::ComputePipeline,
     state: Option<VisibilityState>,
+    /// Frames that recorded surface IDs for a readback.
+    samples: u64,
 }
 
 /// Resources sized for one scene and surface.
@@ -112,7 +114,7 @@ impl VisibilityPass {
                 ),
                 cache: None,
             });
-        Self { layout, pipeline, state: None }
+        Self { layout, pipeline, state: None, samples: 0 }
     }
 
     /// Sizes resources for `words` bitset words and a target of `size`
@@ -235,12 +237,17 @@ impl VisibilityPass {
             return;
         };
         state.sampling = false;
+        self.samples += 1;
         state.staging_state.store(MAPPING, Ordering::Release);
         let flag = Arc::clone(&state.staging_state);
         state.staging.map_async(wgpu::MapMode::Read, .., move |result| {
             let next = if result.is_ok() { READY } else { FAILED };
             flag.store(next, Ordering::Release);
         });
+    }
+
+    pub(super) const fn samples(&self) -> u64 {
+        self.samples
     }
 
     /// Copies a completed result into `out` without blocking. Returns
