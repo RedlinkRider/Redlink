@@ -15,6 +15,7 @@ fn styles_use_the_classic_palette_indices() {
     for (style, index) in expected {
         assert_eq!(palette_index(style), index, "{style:?}");
     }
+    assert_eq!((BACKGROUND_INDEX, GRID_INDEX), (0, 104));
 }
 
 #[test]

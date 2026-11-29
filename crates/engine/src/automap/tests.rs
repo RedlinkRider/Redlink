@@ -217,3 +217,13 @@ fn frame_coordinates_span_one_frame_height_per_unit_scale() {
     let [x, y] = view.to_frame(p(500.0, 250.0 + half_height));
     assert!(x.abs() < 1e-12 && (y - 1.0).abs() < 1e-12);
 }
+
+#[test]
+fn the_grid_toggles_and_aligns_to_the_classic_blockmap_origin() {
+    let mut view = view();
+    assert_eq!(view.grid(), None);
+    view.toggle_grid();
+    assert_eq!(view.grid(), Some((p(-8.0, -8.0), 128.0)));
+    view.toggle_grid();
+    assert_eq!(view.grid(), None);
+}

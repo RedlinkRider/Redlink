@@ -148,6 +148,19 @@ pub struct MapView {
     pub line_width: f32,
     /// sRGB background colour.
     pub background: [u8; 4],
+    /// A square grid drawn beneath the lines, when set.
+    pub grid: Option<MapGrid>,
+}
+
+/// A square map grid with lines as thick as map lines.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MapGrid {
+    /// A map point that grid lines pass through.
+    pub origin: [f32; 2],
+    /// Distance between grid lines in map units.
+    pub spacing: f32,
+    /// sRGB colour.
+    pub color: [u8; 4],
 }
 
 #[derive(Debug, Error)]
@@ -232,7 +245,9 @@ pub enum RenderError {
     InvalidMapLine,
     #[error("too many map lines")]
     TooManyMapLines,
-    #[error("map view centre, scale and line width must be finite")]
+    #[error(
+        "map view centre, scale, line width and grid must be finite, with a positive grid spacing"
+    )]
     InvalidMapView,
     #[error("plane-height table has {actual} entries; {expected} required")]
     PlaneHeightCount { expected: usize, actual: usize },
@@ -459,7 +474,12 @@ impl<'window> Renderer<'window> {
         if let Some(view) = &view
             && !(view.center.iter().all(|value| value.is_finite())
                 && view.scale.is_finite()
-                && view.line_width.is_finite())
+                && view.line_width.is_finite()
+                && view.grid.is_none_or(|grid| {
+                    grid.origin.iter().all(|value| value.is_finite())
+                        && grid.spacing.is_finite()
+                        && grid.spacing > 0.0
+                }))
         {
             return Err(RenderError::InvalidMapView);
         }

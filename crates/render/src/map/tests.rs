@@ -6,6 +6,7 @@ fn view(scale: f32, line_width: f32) -> MapView {
         scale,
         line_width,
         background: [0, 0, 0, 255],
+        grid: None,
     }
 }
 
@@ -14,7 +15,11 @@ fn gpu_line_layout_matches_pipeline_attributes() {
     // start (8) + end (8) + colour (4)
     assert_eq!(std::mem::size_of::<GpuMapLine>(), 20);
     assert_eq!(std::mem::offset_of!(GpuMapLine, color), 16);
-    assert_eq!(std::mem::size_of::<MapUniform>(), 32);
+    // Offsets must match the WGSL uniform layout.
+    assert_eq!(std::mem::offset_of!(MapUniform, frame_size), 32);
+    assert_eq!(std::mem::offset_of!(MapUniform, grid_color), 48);
+    assert_eq!(std::mem::offset_of!(MapUniform, grid_spacing), 64);
+    assert_eq!(std::mem::size_of::<MapUniform>(), 80);
 }
 
 #[test]
@@ -43,7 +48,11 @@ fn the_view_spans_frame_heights_independently_of_resolution() {
     let format = wgpu::TextureFormat::Bgra8Unorm;
     let small = map_uniform(&view(0.01, 0.005), format, 640, 400);
     let large = map_uniform(&view(0.01, 0.005), format, 2560, 1600);
-    assert_eq!(small, large);
+    assert_eq!(
+        (small.scale, small.half_width),
+        (large.scale, large.half_width)
+    );
+    assert_eq!(large.frame_size, [2560.0, 1600.0]);
     // Vertically, one frame height is two device units.
     assert_eq!(small.scale[1], 0.02);
     assert_eq!(small.scale[0], 0.02 / 1.6);
@@ -68,4 +77,18 @@ fn colours_are_linearized_only_for_srgb_targets() {
     assert!((clear_color(grey, plain).r - 128.0 / 255.0).abs() < 1e-9);
     assert!((clear_color(grey, srgb).r - 0.2158605).abs() < 1e-6);
     assert_eq!(clear_color(grey, srgb).a, 1.0);
+}
+
+#[test]
+fn the_grid_is_passed_through_with_normalized_colour() {
+    let grid = MapGrid {
+        origin: [-8.0, -8.0],
+        spacing: 128.0,
+        color: [255, 0, 51, 255],
+    };
+    let view = MapView { grid: Some(grid), ..view(0.01, 0.005) };
+    let uniform = map_uniform(&view, wgpu::TextureFormat::Bgra8Unorm, 320, 200);
+    assert_eq!(uniform.grid_origin, [-8.0, -8.0]);
+    assert_eq!(uniform.grid_spacing, 128.0);
+    assert_eq!(uniform.grid_color, [1.0, 0.0, 0.2, 1.0]);
 }

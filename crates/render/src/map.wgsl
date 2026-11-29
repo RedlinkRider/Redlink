@@ -10,6 +10,13 @@ struct MapView {
     // Non-zero when the target encodes sRGB, so colours must be linear.
     linear_output: u32,
     _padding: u32,
+    // Frame size in pixels.
+    frame_size: vec2<f32>,
+    grid_origin: vec2<f32>,
+    // sRGB grid colour.
+    grid_color: vec4<f32>,
+    // Grid spacing in map units.
+    grid_spacing: f32,
 };
 
 @group(0) @binding(0)
@@ -59,12 +66,39 @@ fn vertex_main(
 
     var output: VertexOutput;
     output.position = vec4(point * view.half_width, 0.0, 1.0);
-    if view.linear_output != 0u {
-        output.color = vec4(srgb_to_linear(line.color.rgb), line.color.a);
-    } else {
-        output.color = line.color;
-    }
+    output.color = output_color(line.color);
     return output;
+}
+
+fn output_color(color: vec4<f32>) -> vec4<f32> {
+    if view.linear_output != 0u {
+        return vec4(srgb_to_linear(color.rgb), color.a);
+    }
+    return color;
+}
+
+// A full-screen triangle; the grid is computed per pixel.
+@vertex
+fn grid_vertex(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<f32> {
+    let positions = array(vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+    return vec4(positions[vertex_index], 0.0, 1.0);
+}
+
+@fragment
+fn grid_fragment(@builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> {
+    let device = vec2(
+        pixel.x / view.frame_size.x * 2.0 - 1.0,
+        1.0 - pixel.y / view.frame_size.y * 2.0,
+    );
+    let offset = view.center + device / view.scale - view.grid_origin;
+    let nearest = abs(offset - round(offset / view.grid_spacing) * view.grid_spacing);
+    // Map units to pixels, and the line's half width in pixels, per axis.
+    let pixels_per_unit = view.scale * view.frame_size * 0.5;
+    let half_width = view.half_width * view.frame_size * 0.5;
+    if all(nearest * pixels_per_unit >= half_width) {
+        discard;
+    }
+    return output_color(view.grid_color);
 }
 
 @fragment

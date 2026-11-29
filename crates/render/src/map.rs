@@ -6,6 +6,8 @@
 
 use bytemuck::{Pod, Zeroable};
 
+#[cfg(test)]
+use crate::MapGrid;
 use crate::{MapLine, MapLineSet, MapView, RenderError};
 
 #[repr(C)]
@@ -24,6 +26,11 @@ struct MapUniform {
     half_width: [f32; 2],
     linear_output: u32,
     padding: u32,
+    frame_size: [f32; 2],
+    grid_origin: [f32; 2],
+    grid_color: [f32; 4],
+    grid_spacing: f32,
+    grid_padding: [f32; 3],
 }
 
 /// A growable instance buffer for one line set.
@@ -37,6 +44,8 @@ struct LineBuffer {
 pub(super) struct MapRenderer {
     layout: wgpu::BindGroupLayout,
     pipeline: wgpu::RenderPipeline,
+    grid_pipeline: wgpu::RenderPipeline,
+    grid_visible: bool,
     uniform_buffer: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
     level: LineBuffer,
@@ -53,7 +62,7 @@ impl MapRenderer {
                 label: Some("Redlink map view layout"),
                 entries: &[wgpu::BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX,
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                     ty: wgpu::BindingType::Buffer {
                         ty: wgpu::BufferBindingType::Uniform,
                         has_dynamic_offset: false,
@@ -76,10 +85,13 @@ impl MapRenderer {
                 resource: uniform_buffer.as_entire_binding(),
             }],
         });
-        let pipeline = create_pipeline(device, &layout, surface_format);
+        let (pipeline, grid_pipeline) =
+            create_pipelines(device, &layout, surface_format);
         Self {
             layout,
             pipeline,
+            grid_pipeline,
+            grid_visible: false,
             uniform_buffer,
             bind_group,
             level: LineBuffer::default(),
@@ -93,7 +105,8 @@ impl MapRenderer {
         device: &wgpu::Device,
         surface_format: wgpu::TextureFormat,
     ) {
-        self.pipeline = create_pipeline(device, &self.layout, surface_format);
+        (self.pipeline, self.grid_pipeline) =
+            create_pipelines(device, &self.layout, surface_format);
     }
 
     pub(super) fn set_lines(
@@ -133,13 +146,14 @@ impl MapRenderer {
 
     /// Uploads the view for a frame of `width` by `height` pixels.
     pub(super) fn set_view(
-        &self,
+        &mut self,
         queue: &wgpu::Queue,
         view: &MapView,
         format: wgpu::TextureFormat,
         width: u32,
         height: u32,
     ) {
+        self.grid_visible = view.grid.is_some();
         queue.write_buffer(
             &self.uniform_buffer,
             0,
@@ -148,8 +162,12 @@ impl MapRenderer {
     }
 
     pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.bind_group, &[]);
+        if self.grid_visible {
+            pass.set_pipeline(&self.grid_pipeline);
+            pass.draw(0..3, 0..1);
+        }
+        pass.set_pipeline(&self.pipeline);
         for lines in [&self.level, &self.markers] {
             if let Some(buffer) = &lines.buffer
                 && lines.count > 0
@@ -197,6 +215,13 @@ fn map_uniform(
         ],
         linear_output: u32::from(format.is_srgb()),
         padding: 0,
+        frame_size: [width.max(1) as f32, height.max(1) as f32],
+        grid_origin: view.grid.map_or([0.0; 2], |grid| grid.origin),
+        grid_color: view.grid.map_or([0.0; 4], |grid| {
+            grid.color.map(|value| f32::from(value) / 255.0)
+        }),
+        grid_spacing: view.grid.map_or(1.0, |grid| grid.spacing),
+        grid_padding: [0.0; 3],
     }
 }
 
@@ -223,11 +248,12 @@ pub(super) fn clear_color(
     }
 }
 
-fn create_pipeline(
+/// Creates the line and grid pipelines.
+fn create_pipelines(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     surface_format: wgpu::TextureFormat,
-) -> wgpu::RenderPipeline {
+) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
     let shader = device.create_shader_module(wgpu::include_wgsl!("map.wgsl"));
     let pipeline_layout =
         device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -235,39 +261,65 @@ fn create_pipeline(
             bind_group_layouts: &[Some(layout)],
             immediate_size: 0,
         });
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("Redlink map line pipeline"),
+    let targets = [Some(wgpu::ColorTargetState {
+        format: surface_format,
+        blend: None,
+        write_mask: wgpu::ColorWrites::ALL,
+    })];
+    let lines =
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Redlink map line pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vertex_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(
+                ),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<GpuMapLine>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x2,
+                        1 => Float32x2,
+                        2 => Unorm8x4,
+                    ],
+                })],
+            },
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fragment_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(
+                ),
+                targets: &targets,
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+    let grid = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Redlink map grid pipeline"),
         layout: Some(&pipeline_layout),
         vertex: wgpu::VertexState {
             module: &shader,
-            entry_point: Some("vertex_main"),
+            entry_point: Some("grid_vertex"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: std::mem::size_of::<GpuMapLine>() as u64,
-                step_mode: wgpu::VertexStepMode::Instance,
-                attributes: &wgpu::vertex_attr_array![
-                    0 => Float32x2,
-                    1 => Float32x2,
-                    2 => Unorm8x4,
-                ],
-            })],
+            buffers: &[],
         },
         primitive: wgpu::PrimitiveState::default(),
         depth_stencil: None,
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: &shader,
-            entry_point: Some("fragment_main"),
+            entry_point: Some("grid_fragment"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: surface_format,
-                blend: None,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
+            targets: &targets,
         }),
         multiview_mask: None,
         cache: None,
-    })
+    });
+    (lines, grid)
 }
 
 #[cfg(test)]

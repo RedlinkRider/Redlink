@@ -15,6 +15,11 @@ const CLASSIC_TICS_PER_SECOND: f64 = 35.0;
 const PAN_FRAME_HEIGHTS_PER_SECOND: f64 = 4.0 / 168.0 * CLASSIC_TICS_PER_SECOND;
 /// The classic initial scale is the whole-map scale divided by this.
 const INITIAL_ZOOM_OUT: f64 = 0.7;
+/// Classic grid spacing: one 128-unit blockmap block.
+const GRID_SPACING: f64 = 128.0;
+/// Classic node builders place the blockmap origin this far below and left
+/// of the map bounds; the grid aligns to it.
+const BLOCKMAP_MARGIN: f64 = 8.0;
 
 /// Continuous automap controls for one frame, each in `-1.0..=1.0`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -38,6 +43,7 @@ pub struct AutomapView {
     /// Frame width divided by frame height.
     aspect: f64,
     follow: bool,
+    grid: bool,
     /// Scale and centre saved while the whole map is shown.
     saved: Option<(MapPoint, f64)>,
 }
@@ -69,6 +75,7 @@ impl AutomapView {
             scale: 0.0,
             aspect,
             follow: true,
+            grid: false,
             saved: None,
         };
         view.scale = view.clamp_scale(view.min_scale() / INITIAL_ZOOM_OUT);
@@ -98,6 +105,22 @@ impl AutomapView {
             self.aspect = aspect;
             self.scale = self.clamp_scale(self.scale);
         }
+    }
+
+    pub fn toggle_grid(&mut self) {
+        self.grid = !self.grid;
+    }
+
+    /// The grid's origin and spacing when the grid is shown. Classic Doom
+    /// aligns it to the `BLOCKMAP` origin; Redlink does not keep that lump
+    /// and uses the usual node-builder origin instead.
+    #[must_use]
+    pub fn grid(&self) -> Option<(MapPoint, f64)> {
+        let origin = MapPoint {
+            x: self.min.x - BLOCKMAP_MARGIN,
+            y: self.min.y - BLOCKMAP_MARGIN,
+        };
+        self.grid.then_some((origin, GRID_SPACING))
     }
 
     pub fn toggle_follow(&mut self) {

@@ -30,7 +30,9 @@ for small per-frame lines such as the player arrow. The view (centre, scale,
 line width) is a uniform, so panning and zooming upload nothing. Each line is
 one instance that the vertex shader expands into a square-capped quad of
 constant screen thickness, at least one pixel wide. Colours are sRGB and are
-linearized in the shader for sRGB targets. Line width is given in frame
+linearized in the shader for sRGB targets. The grid is a full-screen pass
+whose fragment shader tests each pixel's map position against the grid, so it
+costs no CPU work or uploads. Line width is given in frame
 heights; the application uses one classic pixel (1/200 of the frame height).
 
 ## Classic behavior
@@ -61,6 +63,9 @@ Redlink's GPL-2.0-only license). Facts, not code, are taken from it.
   the map bounds.
 * The player arrow is the classic seven-segment arrow scaled by
   `8 * player radius / 7`.
+* The grid has 128-unit blocks in palette colour 104. Classic Doom aligns it
+  to the `BLOCKMAP` origin. Redlink discards that lump and aligns the grid to
+  the map bounds less 8 units, where common node builders put the origin.
 
 ## Application controls
 
@@ -73,6 +78,7 @@ before gameplay input and maps styles to the classic `PLAYPAL` indices.
 | F | toggle follow mode |
 | `=` / `-` (or keypad `+` / `-`) | zoom in / out while held |
 | `0` | toggle the whole-map view |
+| G | toggle the grid |
 | Arrow keys | pan while follow mode is off |
 
 The game keeps running while the map is open, as in classic Doom. Level lines
@@ -127,7 +133,8 @@ GPU line mapping is connected.
 | Player arrow | implemented, unit-tested |
 | Line rendering (renderer) | implemented, layout and shader tested |
 | Input and application wiring | implemented, not visually verified |
-| Grid and marks | not implemented |
+| Grid | implemented, not visually verified |
+| Marks | not implemented; needs a screen-space patch pipeline for the `AMMNUM` digits |
 | Things display (cheat) | not implemented |
 | GPU line mapping | not implemented |
 | Rotate mode, overlay mode | not planned yet |

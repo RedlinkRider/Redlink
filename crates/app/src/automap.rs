@@ -5,7 +5,9 @@ use redlink_engine::{
     AutomapLine, AutomapLineStyle, AutomapState, AutomapView, AutomapViewInput,
     MapPoint, PlayerBody, RuntimeLevel, player_arrow,
 };
-use redlink_render::{MapLine, MapLineSet, MapView, RenderError, Renderer};
+use redlink_render::{
+    MapGrid, MapLine, MapLineSet, MapView, RenderError, Renderer,
+};
 use redlink_resources::Palette;
 use sdl3::keyboard::Scancode;
 
@@ -26,6 +28,7 @@ const fn palette_index(style: AutomapLineStyle) -> u8 {
 }
 
 const BACKGROUND_INDEX: u8 = 0;
+const GRID_INDEX: u8 = 104;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct PanKeys {
@@ -106,6 +109,7 @@ impl AutomapController {
         let panning = !self.view.follows_player();
         match scancode {
             Scancode::F if pressed => self.view.toggle_follow(),
+            Scancode::G if pressed => self.view.toggle_grid(),
             Scancode::_0 | Scancode::Kp0 if pressed => {
                 self.view.toggle_whole_map();
             }
@@ -117,7 +121,7 @@ impl AutomapController {
             Scancode::Right if panning => self.keys.right = pressed,
             Scancode::Up if panning => self.keys.up = pressed,
             Scancode::Down if panning => self.keys.down = pressed,
-            Scancode::F | Scancode::_0 | Scancode::Kp0 => {}
+            Scancode::F | Scancode::G | Scancode::_0 | Scancode::Kp0 => {}
             _ => return false,
         }
         true
@@ -166,6 +170,14 @@ impl AutomapController {
             scale: self.view.scale() as f32,
             line_width: LINE_WIDTH,
             background: [r, g, b, 255],
+            grid: self.view.grid().map(|(origin, spacing)| {
+                let [r, g, b] = self.palette.color(GRID_INDEX);
+                MapGrid {
+                    origin: [origin.x as f32, origin.y as f32],
+                    spacing: spacing as f32,
+                    color: [r, g, b, 255],
+                }
+            }),
         }))?;
         self.shown = true;
         Ok(())
