@@ -74,6 +74,10 @@ pub struct SceneVertex {
     pub height_limit: HeightLimit,
     /// Live vertical texture-coordinate pegging, if any.
     pub texture_anchor: Option<TextureAnchor>,
+    /// Edge of a masked middle texture. When set, it decides the height and
+    /// vertical texture coordinate; `height_plane`, `height_limit` and
+    /// `texture_anchor` are ignored.
+    pub masked: Option<MaskedEdge>,
     /// Sector-light table index shading the vertex.
     pub light_sector: u32,
     /// Classic light falloff of the surface.
@@ -101,6 +105,27 @@ pub enum HeightLimit {
     None,
     AtMost(u32),
     AtLeast(u32),
+}
+
+/// Edge of a texture hung once, without tiling, in the opening between two
+/// sectors: from the higher floor to the lower ceiling.
+///
+/// The texture's top is `top_offset` above the lower ceiling, or above the
+/// higher floor when `on_floor` is set. The edge is the texture's top, or
+/// its bottom one texture height below, clamped into the opening.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MaskedEdge {
+    /// Plane-height table indices of the two sectors' floors; each
+    /// ceiling is the next entry.
+    pub floors: [u32; 2],
+    /// Whether the texture is placed from the higher floor.
+    pub on_floor: bool,
+    /// Map units from the placing plane up to the texture's top.
+    pub top_offset: f32,
+    /// Texture height in map units.
+    pub texture_height: f32,
+    /// Whether this is the texture's bottom edge.
+    pub bottom: bool,
 }
 
 /// Vertical texture coordinate `(height[plane] + offset - y) / texture_height`.

@@ -27,6 +27,8 @@ const SURFACE_SKY: i32 = 4;
 const NO_PLANE: u32 = 0xffffffffu;
 const LIMIT_AT_MOST: u32 = 1u;
 const LIMIT_AT_LEAST: u32 = 2u;
+// Masked-edge modes start here: +1 placed from the floor, +2 bottom edge.
+const MODE_MASKED: u32 = 4u;
 
 @group(1) @binding(0)
 var wall_texture: texture_2d<f32>;
@@ -57,14 +59,35 @@ fn vertex_main(
     @location(4) shade: vec2<u32>,
 ) -> VertexOutput {
     var y = plane_heights[planes.x];
-    if planes.z == LIMIT_AT_MOST {
-        y = min(y, plane_heights[planes.y]);
-    } else if planes.z == LIMIT_AT_LEAST {
-        y = max(y, plane_heights[planes.y]);
-    }
     var v = uv.y;
-    if planes.w != NO_PLANE {
-        v = (plane_heights[planes.w] + anchor.x - y) * anchor.y;
+    if planes.z >= MODE_MASKED {
+        // An edge of a texture hung once in the opening between two
+        // sectors; planes.xy are their floors, each ceiling one entry on.
+        let low = max(y, plane_heights[planes.y]);
+        let high = max(
+            low,
+            min(plane_heights[planes.x + 1u], plane_heights[planes.y + 1u]),
+        );
+        let code = planes.z - MODE_MASKED;
+        var top = high + anchor.x;
+        if (code & 1u) != 0u {
+            top = low + anchor.x;
+        }
+        y = top;
+        if (code & 2u) != 0u {
+            y = top - 1.0 / anchor.y;
+        }
+        y = clamp(y, low, high);
+        v = (top - y) * anchor.y;
+    } else {
+        if planes.z == LIMIT_AT_MOST {
+            y = min(y, plane_heights[planes.y]);
+        } else if planes.z == LIMIT_AT_LEAST {
+            y = max(y, plane_heights[planes.y]);
+        }
+        if planes.w != NO_PLANE {
+            v = (plane_heights[planes.w] + anchor.x - y) * anchor.y;
+        }
     }
     var output: VertexOutput;
     let world = vec3(position.x, y, position.z);

@@ -636,6 +636,7 @@ fn render_vertex(vertex: &SceneVertex) -> Result<RenderSceneVertex, AppError> {
                 })
             })
             .transpose()?,
+        masked: None,
         light_sector: u32::try_from(vertex.light.sector)
             .map_err(|_| AppError::TooManyRenderPlanes)?,
         surface: match vertex.light.surface {

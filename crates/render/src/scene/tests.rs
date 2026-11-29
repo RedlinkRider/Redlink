@@ -1,5 +1,5 @@
 use super::*;
-use crate::TextureAnchor;
+use crate::{MaskedEdge, TextureAnchor};
 
 #[test]
 fn gpu_vertex_layout_matches_pipeline_attributes() {
@@ -57,6 +57,7 @@ fn vertex() -> SceneVertex {
             offset: 8.0,
             texture_height: 64.0,
         }),
+        masked: None,
         light_sector: 1,
         surface: SurfaceKind::BrightWall,
     }
@@ -229,4 +230,55 @@ fn sky_texels_follow_view_angle_and_slope() {
     close(classic_sky_texel([1.0, 1.5 * edge, 0.0]), [0.0, 50.0]);
     close(classic_sky_texel([1.0, -edge, 0.0]), [0.0, 200.0]);
     assert_eq!(classic_colormap_row(0, SurfaceKind::Sky, 500.0), 0);
+}
+
+fn masked(edge: MaskedEdge) -> SceneVertex {
+    SceneVertex { masked: Some(edge), ..vertex() }
+}
+
+#[test]
+fn masked_edges_pack_floor_indices_mode_and_texture_placement() {
+    let edge = MaskedEdge {
+        floors: [0, 2],
+        on_floor: false,
+        top_offset: -8.0,
+        texture_height: 128.0,
+        bottom: false,
+    };
+    let packed = gpu_vertex(&masked(edge), 4, 2).unwrap();
+    assert_eq!(packed.planes, [0, 2, MODE_MASKED, NO_PLANE]);
+    assert_eq!(packed.anchor, [-8.0, 1.0 / 128.0]);
+    assert_eq!(packed.shade, [1, SURFACE_BRIGHT_WALL]);
+    let mode = |on_floor, bottom| {
+        let edge = MaskedEdge { on_floor, bottom, ..edge };
+        gpu_vertex(&masked(edge), 4, 2).unwrap().planes[2]
+    };
+    assert_eq!(mode(true, false), MODE_MASKED + 1);
+    assert_eq!(mode(false, true), MODE_MASKED + 2);
+    assert_eq!(mode(true, true), MODE_MASKED + 3);
+}
+
+#[test]
+fn masked_edges_need_both_sectors_planes_and_a_positive_height() {
+    let edge = MaskedEdge {
+        floors: [0, 2],
+        on_floor: true,
+        top_offset: 0.0,
+        texture_height: 64.0,
+        bottom: true,
+    };
+    // The second sector's ceiling would be entry 3 of a 3-entry table.
+    assert!(matches!(
+        gpu_vertex(&masked(edge), 3, 2),
+        Err(RenderError::InvalidPlaneReference { plane: 2, planes: 3 })
+    ));
+    for broken in [
+        MaskedEdge { texture_height: 0.0, ..edge },
+        MaskedEdge { top_offset: f32::NAN, ..edge },
+    ] {
+        assert!(matches!(
+            gpu_vertex(&masked(broken), 4, 2),
+            Err(RenderError::InvalidPlaneHeight)
+        ));
+    }
 }

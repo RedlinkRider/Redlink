@@ -3,7 +3,7 @@ use glam::{Mat4, Vec3, camera::rh};
 use wgpu::util::DeviceExt;
 
 use crate::{
-    HeightLimit, LIGHT_ROWS, PALETTE_SIZE, RenderError, SceneBatch,
+    HeightLimit, LIGHT_ROWS, MaskedEdge, PALETTE_SIZE, RenderError, SceneBatch,
     SceneColormap, SceneMaterial, SceneUpload, SceneVertex, SurfaceKind,
 };
 
@@ -13,6 +13,9 @@ const NO_PLANE: u32 = u32::MAX;
 const LIMIT_NONE: u32 = 0;
 const LIMIT_AT_MOST: u32 = 1;
 const LIMIT_AT_LEAST: u32 = 2;
+/// First of four masked-edge modes: add 1 when placed from the floor and
+/// 2 for the bottom edge. Must match `scene.wgsl`.
+const MODE_MASKED: u32 = 4;
 /// Surface codes; must match `scene.wgsl`.
 const SURFACE_WALL: u32 = 0;
 const SURFACE_DARK_WALL: u32 = 1;
@@ -505,6 +508,9 @@ fn gpu_vertex(
             Err(RenderError::InvalidPlaneReference { plane, planes })
         }
     };
+    if let Some(edge) = vertex.masked {
+        return masked_vertex(vertex, edge, planes, [light_sector, surface]);
+    }
     let height_plane = check(vertex.height_plane)?;
     let (limit_plane, limit_mode) = match vertex.height_limit {
         HeightLimit::None => (height_plane, LIMIT_NONE),
@@ -529,6 +535,44 @@ fn gpu_vertex(
         planes: [height_plane, limit_plane, limit_mode, anchor_plane],
         anchor,
         shade: [light_sector, surface],
+    })
+}
+
+/// Packs an edge of a masked middle texture. Its plane slots hold the two
+/// floor indices and its anchor the top offset and reciprocal height.
+fn masked_vertex(
+    vertex: &SceneVertex,
+    edge: MaskedEdge,
+    planes: usize,
+    shade: [u32; 2],
+) -> Result<GpuVertex, RenderError> {
+    for floor in edge.floors {
+        // The ceiling entry follows the floor entry.
+        let ceiling = floor.checked_add(1);
+        if !ceiling
+            .and_then(|plane| usize::try_from(plane).ok())
+            .is_some_and(|plane| plane < planes)
+        {
+            return Err(RenderError::InvalidPlaneReference {
+                plane: floor,
+                planes,
+            });
+        }
+    }
+    if !edge.top_offset.is_finite()
+        || !edge.texture_height.is_finite()
+        || edge.texture_height <= 0.0
+    {
+        return Err(RenderError::InvalidPlaneHeight);
+    }
+    let mode =
+        MODE_MASKED + u32::from(edge.on_floor) + 2 * u32::from(edge.bottom);
+    Ok(GpuVertex {
+        position: vertex.position,
+        uv: vertex.uv,
+        planes: [edge.floors[0], edge.floors[1], mode, NO_PLANE],
+        anchor: [edge.top_offset, 1.0 / edge.texture_height],
+        shade,
     })
 }
 
