@@ -1,6 +1,6 @@
 //! Player-body movement and collision against a runtime map.
 
-use crate::map::{MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId};
+use crate::map::{MapPoint, RuntimeLevel, RuntimeSectorId};
 
 /// Radius of the classic player collision cylinder.
 pub const PLAYER_RADIUS: f64 = 16.0;
@@ -284,8 +284,7 @@ impl PlayerBody {
         horizontal_delta: PlayerVector,
         line_index: Option<usize>,
     ) {
-        let Some(line) = line_index.and_then(|index| level.lines().nth(index))
-        else {
+        let Some(line) = line_index.and_then(|index| level.line(index)) else {
             self.velocity = PlayerVector::ZERO;
             return;
         };
@@ -372,10 +371,10 @@ pub fn check_position(
     check_position_with_lines(level, position, candidates.into_iter())
 }
 
-fn check_position_with_lines<'a>(
+fn check_position_with_lines(
     level: &RuntimeLevel,
     position: MapPoint,
-    lines: impl Iterator<Item = &'a RuntimeLine>,
+    lines: impl Iterator<Item = usize>,
 ) -> Option<PositionCheck> {
     let sector = level.point_sector(position).ok()?;
     let base = level.sector(sector)?;
@@ -388,15 +387,13 @@ fn check_position_with_lines<'a>(
         floor_constraint_line: None,
         ceiling_constraint_line: None,
     };
-    for line in lines {
+    for index in lines {
+        let line = level.line(index)?;
         if point_segment_distance(position, line.start, line.end)
             > PLAYER_RADIUS
         {
             continue;
         }
-        let index = level
-            .lines()
-            .position(|candidate| std::ptr::eq(candidate, line))?;
         let (Some(front), Some(back)) = (line.front, line.back) else {
             result.blocking_line = Some(index);
             result.blocking_reason = Some(PositionBlockReason::OneSided);

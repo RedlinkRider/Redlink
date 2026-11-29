@@ -296,47 +296,40 @@ impl RuntimeLevel {
         self.lines.iter()
     }
 
-    /// Returns linedef candidates overlapping an axis-aligned query box.
-    /// Results are deduplicated and retain original linedef order.
+    /// Returns one linedef by its stable index in [`Self::lines`] order.
+    #[must_use]
+    pub fn line(&self, index: usize) -> Option<&RuntimeLine> {
+        self.lines.get(index)
+    }
+
+    /// Returns indices of linedef candidates overlapping an axis-aligned
+    /// query box. Results are deduplicated and in ascending linedef order.
     pub(crate) fn line_candidates(
         &self,
         min: MapPoint,
         max: MapPoint,
-    ) -> Vec<&RuntimeLine> {
+    ) -> Vec<usize> {
         let Some((min_x, max_x, min_y, max_y)) = grid_bounds(min, max) else {
-            return self.lines.iter().collect();
+            return (0..self.lines.len()).collect();
         };
         let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
         else {
-            return self.lines.iter().collect();
+            return (0..self.lines.len()).collect();
         };
         if cell_count > MAX_GRID_CELLS_PER_LINE {
-            return self.lines.iter().collect();
+            return (0..self.lines.len()).collect();
         }
-        let mut found = vec![false; self.lines.len()];
-        for &index in &self.overflow_lines {
-            if let Some(entry) = found.get_mut(index) {
-                *entry = true;
-            }
-        }
+        let mut found = self.overflow_lines.clone();
         for x in min_x..=max_x {
             for y in min_y..=max_y {
                 if let Some(indices) = self.line_grid.get(&(x, y)) {
-                    for &index in indices {
-                        if let Some(found) = found.get_mut(index) {
-                            *found = true;
-                        }
-                    }
+                    found.extend_from_slice(indices);
                 }
             }
         }
-        self.lines
-            .iter()
-            .enumerate()
-            .filter_map(|(index, line)| {
-                found.get(index).copied().unwrap_or(false).then_some(line)
-            })
-            .collect()
+        found.sort_unstable();
+        found.dedup();
+        found
     }
 
     #[must_use]
@@ -668,7 +661,8 @@ mod tests {
                         y: point.y + PLAYER_RADIUS,
                     },
                 )
-                .into_iter(),
+                .into_iter()
+                .map(|index| level.line(index).unwrap()),
         );
         assert_eq!(
             indexed,
@@ -869,8 +863,11 @@ mod tests {
             MapPoint { x: -16.0, y: -16.0 },
             MapPoint { x: 16.0, y: 16.0 },
         );
-        assert_eq!(candidates.len(), 1);
-        assert!(candidates.len() < level.lines().len());
-        assert_eq!(candidates[0].start, lines[0].0);
+        assert_eq!(candidates, [0]);
+        let far = level.line_candidates(
+            MapPoint { x: 500.0, y: -16.0 },
+            MapPoint { x: 780.0, y: 16.0 },
+        );
+        assert_eq!(far, [2, 3]);
     }
 }
