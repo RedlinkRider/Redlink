@@ -192,9 +192,11 @@ engine's physical player with bounded elapsed time and derives the camera from
 its `f64` map-space body; a checked adapter converts finite, representable
 values into the renderer's `f32` coordinates. Pitch remains presentation-only.
 `--noclip` explicitly selects the earlier free-flight camera for development.
-Escape releases the mouse before a subsequent Escape exits; clicking the
-window captures it again, and focus loss clears held input. SDL event types
-remain outside the engine and renderer.
+Escape releases the mouse before a subsequent Escape exits, and clicking the
+window captures it again. Focus loss clears held input and releases the mouse;
+a capture dropped that way resumes when focus returns, while a mouse released
+with Escape stays released. SDL event types remain outside the engine and
+renderer.
 
 The scene builder currently supports classic Doom-format maps only. One-sided
 lines use their middle texture, while two-sided lines use lower and upper

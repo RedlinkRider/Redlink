@@ -378,11 +378,25 @@ struct InputState {
     look_x: f32,
     look_y: f32,
     mouse_captured: bool,
+    /// Focus was lost while the mouse was captured, so capture resumes when
+    /// focus returns. Releasing the mouse with Escape does not set this.
+    resume_capture: bool,
 }
 
 impl InputState {
-    fn clear(&mut self) {
-        *self = Self::default();
+    /// Drops held keys and pending look input for a focus loss, remembering
+    /// whether the mouse was captured. The caller releases the capture.
+    fn focus_lost(&mut self) {
+        *self = Self {
+            mouse_captured: self.mouse_captured,
+            resume_capture: self.resume_capture || self.mouse_captured,
+            ..Self::default()
+        };
+    }
+
+    /// Reports, once, whether a capture dropped by focus loss should resume.
+    fn focus_gained(&mut self) -> bool {
+        std::mem::take(&mut self.resume_capture)
     }
 
     fn set_key(&mut self, scancode: Scancode, pressed: bool) {
@@ -754,7 +768,7 @@ fn run_window(
                     win_event: WindowEvent::FocusLost,
                     ..
                 } if window_id == window.id() => {
-                    input.clear();
+                    input.focus_lost();
                     set_mouse_capture(&mouse, &window, &mut input, false);
                     last_frame = Instant::now();
                 }
@@ -763,6 +777,9 @@ fn run_window(
                     win_event: WindowEvent::FocusGained,
                     ..
                 } if window_id == window.id() => {
+                    if input.focus_gained() {
+                        set_mouse_capture(&mouse, &window, &mut input, true);
+                    }
                     last_frame = Instant::now();
                 }
                 _ => {}
