@@ -11,6 +11,7 @@ pub use view::{AutomapView, AutomapViewInput};
 use crate::map::{MapPoint, RuntimeLevel, RuntimeLine};
 use crate::player::PLAYER_RADIUS;
 use crate::rules::{ActionFamily, LineAction};
+use crate::scene::SurfaceOwner;
 
 /// Linedef flag: the line is drawn as a one-sided wall on the automap.
 const SECRET_LINE: u32 = 0x0020;
@@ -99,11 +100,57 @@ impl AutomapState {
 
     /// Records that a line has been seen. Out-of-range indices are ignored.
     pub fn mark_mapped(&mut self, line: usize) {
-        if line < self.line_count
-            && let Some(word) = self.mapped.get_mut(line / 64)
-        {
-            *word |= 1 << (line % 64);
+        self.map_line(line);
+    }
+
+    /// Maps a line and returns whether it was not mapped before.
+    fn map_line(&mut self, line: usize) -> bool {
+        if line >= self.line_count {
+            return false;
         }
+        let Some(word) = self.mapped.get_mut(line / 64) else {
+            return false;
+        };
+        let bit = 1 << (line % 64);
+        let new = *word & bit == 0;
+        *word |= bit;
+        new
+    }
+
+    /// Maps lines from a visible-surface bitset (bit `id % 32` of word
+    /// `id / 32`) whose IDs follow [`SurfaceOwner::id`]. A visible wall
+    /// maps its line. A visible floor or ceiling maps every line of its
+    /// subsector's segs, as the classic renderer marks segs it processes
+    /// even when they show no wall. Returns whether any line became mapped.
+    pub fn mark_visible(
+        &mut self,
+        level: &RuntimeLevel,
+        words: &[u32],
+    ) -> bool {
+        let mut changed = false;
+        for (index, &word) in words.iter().enumerate() {
+            // Words past the u32 ID range cannot hold surface IDs.
+            let Some(base) = u32::try_from(index)
+                .ok()
+                .and_then(|index| index.checked_mul(32))
+            else {
+                break;
+            };
+            let mut bits = word;
+            while bits != 0 {
+                let id = base + bits.trailing_zeros();
+                bits &= bits - 1;
+                match SurfaceOwner::from_id(id) {
+                    SurfaceOwner::Line(line) => changed |= self.map_line(line),
+                    SurfaceOwner::Subsector(subsector) => {
+                        for line in level.subsector_lines(subsector) {
+                            changed |= self.map_line(line);
+                        }
+                    }
+                }
+            }
+        }
+        changed
     }
 
     /// Records every line as seen.

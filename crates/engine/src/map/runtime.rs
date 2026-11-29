@@ -6,6 +6,7 @@ use crate::rules::{
 };
 use redlink_resources::{DecodedMap, MapNode, MapNodeChild, MapSeg};
 use std::collections::BTreeMap;
+use std::ops::Range;
 use thiserror::Error;
 
 type LineGrid = BTreeMap<(i32, i32), Vec<usize>>;
@@ -114,6 +115,10 @@ pub struct RuntimeLevel {
     overflow_lines: Vec<usize>,
     sectors: Vec<RuntimeSector>,
     subsector_sectors: Vec<RuntimeSectorId>,
+    /// Linedef of every seg in seg order; `None` for a seg without one.
+    seg_lines: Vec<Option<usize>>,
+    /// Seg range of every subsector.
+    subsector_segs: Vec<Range<usize>>,
     nodes: Vec<RuntimeNode>,
     player_one_start: PlayerStart,
     profile: CompatibilityProfile,
@@ -191,6 +196,8 @@ impl RuntimeLevel {
             overflow_lines,
             sectors,
             subsector_sectors: vec![RuntimeSectorId(0)],
+            seg_lines: Vec::new(),
+            subsector_segs: Vec::new(),
             nodes: Vec::new(),
             player_one_start: PlayerStart {
                 position: start,
@@ -244,6 +251,18 @@ impl RuntimeLevel {
             redlink_resources::MapFormat::Doom,
             self.profile,
         );
+    }
+
+    /// Assigns each test subsector the lines of its segs.
+    #[cfg(test)]
+    pub(crate) fn set_test_subsector_lines(&mut self, subsectors: &[&[usize]]) {
+        self.seg_lines.clear();
+        self.subsector_segs.clear();
+        for lines in subsectors {
+            let first = self.seg_lines.len();
+            self.seg_lines.extend(lines.iter().copied().map(Some));
+            self.subsector_segs.push(first..self.seg_lines.len());
+        }
     }
 
     /// Sets a test sector's tag.
@@ -354,6 +373,7 @@ impl RuntimeLevel {
         let segs: Vec<_> = map.segs().collect();
         let subsectors: Vec<_> = map.subsectors().collect();
         let mut subsector_sectors = Vec::with_capacity(subsectors.len());
+        let mut subsector_segs = Vec::with_capacity(subsectors.len());
         for (subsector_index, subsector) in subsectors.iter().enumerate() {
             if subsector.seg_count == 0 {
                 return Err(RuntimeMapError::EmptySubsector {
@@ -386,7 +406,11 @@ impl RuntimeLevel {
                     seg: subsector.first_seg,
                 })?;
             subsector_sectors.push(sector);
+            let first = subsector.first_seg.min(segs.len());
+            let end = first.saturating_add(subsector.seg_count).min(segs.len());
+            subsector_segs.push(first..end);
         }
+        let seg_lines = segs.iter().map(|seg| seg.linedef).collect();
 
         let nodes: Vec<_> = map.nodes().map(runtime_node).collect();
         validate_bsp(&nodes, subsector_sectors.len())?;
@@ -413,6 +437,8 @@ impl RuntimeLevel {
             overflow_lines,
             sectors,
             subsector_sectors,
+            seg_lines,
+            subsector_segs,
             nodes,
             player_one_start: PlayerStart {
                 position: start_position,
@@ -512,6 +538,20 @@ impl RuntimeLevel {
         id: RuntimeSectorId,
     ) -> Option<&mut RuntimeSector> {
         self.sectors.get_mut(id.0)
+    }
+
+    /// Linedefs of a subsector's segs, in seg order; empty for an unknown
+    /// subsector.
+    pub fn subsector_lines(
+        &self,
+        subsector: usize,
+    ) -> impl Iterator<Item = usize> + '_ {
+        self.subsector_segs
+            .get(subsector)
+            .and_then(|segs| self.seg_lines.get(segs.clone()))
+            .into_iter()
+            .flatten()
+            .filter_map(|line| *line)
     }
 
     #[must_use]
@@ -851,6 +891,8 @@ mod tests {
             overflow_lines: vec![],
             sectors,
             subsector_sectors: vec![RuntimeSectorId(0), RuntimeSectorId(1)],
+            seg_lines: vec![],
+            subsector_segs: vec![],
             nodes: vec![RuntimeNode {
                 origin: MapPoint { x: 0.0, y: 0.0 },
                 direction: MapPoint { x: 0.0, y: 1.0 },

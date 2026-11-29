@@ -64,6 +64,8 @@ pub(crate) struct AutomapController {
     /// Whether level lines must be reclassified and uploaded.
     dirty: bool,
     level_lines: Vec<MapLine>,
+    /// Reused buffer for visible-surface bitsets from the renderer.
+    visible_surfaces: Vec<u32>,
 }
 
 impl AutomapController {
@@ -74,10 +76,7 @@ impl AutomapController {
         palette: Palette,
     ) -> Option<Self> {
         let view = AutomapView::new(level, body.position(), aspect)?;
-        let mut state = AutomapState::new(level);
-        // Temporary until GPU line mapping reports seen lines: every line
-        // counts as mapped. See docs/automap-architecture.md.
-        state.mark_all_mapped();
+        let state = AutomapState::new(level);
         Some(Self {
             state,
             view,
@@ -87,6 +86,7 @@ impl AutomapController {
             shown: false,
             dirty: true,
             level_lines: Vec::new(),
+            visible_surfaces: Vec::new(),
         })
     }
 
@@ -141,6 +141,12 @@ impl AutomapController {
         elapsed_seconds: f64,
         renderer: &mut Renderer<'_>,
     ) -> Result<(), RenderError> {
+        // Lines are mapped from what the 3D view showed, map open or not.
+        if renderer.take_visible_surfaces(&mut self.visible_surfaces)
+            && self.state.mark_visible(level, &self.visible_surfaces)
+        {
+            self.dirty = true;
+        }
         if !self.open {
             if self.shown {
                 renderer.set_map_view(None)?;

@@ -95,8 +95,9 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Sound propagation, positional audio, music and volume controls.
 - [ ] Menus and pause UI.
 - [ ] Status bar and HUD messages.
-- [ ] Automap: rendering and input, grid and marks, cheat things display
-  and GPU line mapping, per [Automap architecture](automap-architecture.md).
+- [ ] Automap: marks (needs a screen-space patch pipeline), cheat things
+  display, and a comparison of GPU line mapping with classic marking, per
+  [Automap architecture](automap-architecture.md).
 - [ ] Classic cheat codes.
 - [ ] Intermission screen, finale and campaign progression.
 - [ ] Configuration persistence and input binding.

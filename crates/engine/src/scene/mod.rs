@@ -1,7 +1,9 @@
 mod animation;
+mod owner;
 mod switches;
 
 pub use animation::{AnimatedRange, SceneAnimation};
+pub use owner::SurfaceOwner;
 pub use switches::SceneSwitch;
 use switches::{WallPart, isolate_batches, switch_part};
 
@@ -242,6 +244,8 @@ pub struct SceneVertex {
     pub masked: Option<MaskedEdge>,
     /// Sector light and falloff shading this vertex.
     pub light: VertexLight,
+    /// Map element the surface belongs to, for visible-surface reporting.
+    pub owner: SurfaceOwner,
 }
 
 impl SceneVertex {
@@ -632,7 +636,7 @@ pub fn build_map_scene(
             continue;
         };
         let switch = append_line_walls(
-            line,
+            (line_index, line),
             start,
             end,
             &sidedefs,
@@ -711,7 +715,7 @@ pub fn build_map_scene(
     reason = "map graph inputs and scene outputs are kept explicit at this conversion boundary"
 )]
 fn append_line_walls(
-    line: MapLinedef,
+    (line_index, line): (usize, MapLinedef),
     start: redlink_resources::MapVertex,
     end: redlink_resources::MapVertex,
     sidedefs: &[MapSidedef],
@@ -734,6 +738,7 @@ fn append_line_walls(
         sectors,
         moving,
         sky,
+        line: line_index,
         switch_part: None,
         pending_switch: None,
     };
@@ -809,6 +814,8 @@ struct WallBuilder<'a> {
     /// Sectors whose planes can move; their spans exist even when empty.
     moving: &'a BTreeSet<usize>,
     sky: Option<Sky<'a>>,
+    /// Linedef whose walls are being appended.
+    line: usize,
     /// Part of the side being appended that a switch press changes, with
     /// its replacement texture.
     switch_part: Option<(WallPart, LumpName)>,
@@ -1065,6 +1072,7 @@ impl WallBuilder<'_> {
             texture_anchor,
             masked: None,
             light,
+            owner: SurfaceOwner::Line(self.line),
         };
         self.push_quad(
             [
@@ -1149,6 +1157,7 @@ impl WallBuilder<'_> {
             texture_anchor: None,
             masked: Some(edge(is_bottom)),
             light,
+            owner: SurfaceOwner::Line(self.line),
         };
         self.push_quad(
             [
@@ -1335,6 +1344,7 @@ fn append_planes(
             };
             append_plane(
                 &polygon,
+                subsector_index,
                 height,
                 plane,
                 material,
@@ -1401,6 +1411,7 @@ fn subsector_sector(
 )]
 fn append_plane(
     polygon: &[redlink_resources::MapVertex],
+    subsector: usize,
     height: i32,
     plane: ScenePlane,
     key: SceneMaterial,
@@ -1422,6 +1433,7 @@ fn append_plane(
             texture_anchor: None,
             masked: None,
             light: VertexLight { sector: plane.sector, surface },
+            owner: SurfaceOwner::Subsector(subsector),
         });
     }
     let before = indices.len();

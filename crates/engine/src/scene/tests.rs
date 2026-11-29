@@ -253,7 +253,7 @@ fn two_sided_line_emits_only_height_differences() {
     let textures = texture_catalog();
 
     append_line_walls(
-        line,
+        (0, line),
         start,
         end,
         &sides,
@@ -317,7 +317,7 @@ fn back_side_texture_offset_starts_at_the_line_end_vertex() {
     let lower_wall_u = |front_floor, back_floor| {
         let mut vertices = Vec::new();
         append_line_walls(
-            line,
+            (0, line),
             start,
             end,
             &[side(0, 16), side(1, 16)],
@@ -465,6 +465,7 @@ fn degenerate_spans_do_not_create_triangles() {
         sectors: &sectors,
         moving: &moving,
         sky: None,
+        line: 0,
         switch_part: None,
         pending_switch: None,
     };
@@ -536,7 +537,7 @@ fn walls_are_lit_by_their_own_sector_with_classic_axis_contrast() {
         };
         let mut vertices = Vec::new();
         append_line_walls(
-            line,
+            (0, line),
             redlink_resources::MapVertex { x: 0.0, y: 0.0 },
             redlink_resources::MapVertex { x: end.0, y: end.1 },
             &[side(0), side(1)],
@@ -674,7 +675,7 @@ fn sky_quads(
     };
     let mut vertices = Vec::new();
     append_line_walls(
-        line,
+        (0, line),
         redlink_resources::MapVertex { x: 0.0, y: 0.0 },
         redlink_resources::MapVertex { x: 64.0, y: 0.0 },
         &[side(0), side(back.unwrap_or(0))],
@@ -770,6 +771,7 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
     let mut batches = Vec::new();
     append_plane(
         &polygon,
+        7,
         0,
         ScenePlane::floor(0),
         SceneMaterial { name: flat_name, kind: SceneMaterialKind::Flat },
@@ -782,6 +784,7 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
     .unwrap();
     append_plane(
         &polygon,
+        7,
         128,
         ScenePlane::ceiling(0),
         SceneMaterial { name: flat_name, kind: SceneMaterialKind::Flat },
@@ -804,6 +807,11 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
     assert!(vertices.iter().all(|vertex| {
         vertex.light == VertexLight { sector: 0, surface: SurfaceKind::Plane }
     }));
+    assert!(
+        vertices
+            .iter()
+            .all(|vertex| vertex.owner == SurfaceOwner::Subsector(7))
+    );
     assert_eq!(
         materials,
         [SceneMaterial { name: flat_name, kind: SceneMaterialKind::Flat }]
@@ -908,9 +916,9 @@ fn closed_door_walls(moving: &BTreeSet<usize>) -> Vec<SceneVertex> {
     ];
     let sectors = [bounds(0, 128), bounds(0, 0)];
     let mut vertices = Vec::new();
-    for line in [door_line, track] {
+    for (index, line) in [door_line, track].into_iter().enumerate() {
         append_line_walls(
-            line,
+            (index, line),
             start,
             end,
             &sides,
@@ -940,6 +948,9 @@ fn spans_beside_moving_sectors_exist_while_empty_and_follow_live_planes() {
     let vertices = closed_door_walls(&BTreeSet::from([1]));
     assert_eq!(vertices.len(), 8, "door track must exist while closed");
     let (upper, track) = vertices.split_at(4);
+    // Each wall reports the line it belongs to.
+    assert!(upper.iter().all(|vertex| vertex.owner == SurfaceOwner::Line(0)));
+    assert!(track.iter().all(|vertex| vertex.owner == SurfaceOwner::Line(1)));
 
     // Live table: room floor, room ceiling, door floor, door ceiling.
     let opened = [0.0, 128.0, 0.0, 72.0];
@@ -1019,7 +1030,7 @@ fn masked_line(
     };
     let mut vertices = Vec::new();
     append_line_walls(
-        line,
+        (0, line),
         redlink_resources::MapVertex { x: 0.0, y: 0.0 },
         redlink_resources::MapVertex { x: 128.0, y: 64.0 },
         &[side(0, Some(wall)), side(1, None)],
@@ -1334,7 +1345,7 @@ fn a_switch_wall_becomes_a_switch_surface_that_shows_the_other_texture() {
     let mut materials = Vec::new();
     let mut indices = vec![0; 12];
     let pending = append_line_walls(
-        line,
+        (0, line),
         redlink_resources::MapVertex { x: 0.0, y: 0.0 },
         redlink_resources::MapVertex { x: 64.0, y: 0.0 },
         &[side],
@@ -1361,7 +1372,7 @@ fn a_switch_wall_becomes_a_switch_surface_that_shows_the_other_texture() {
     // A line whose pressed texture is not mounted has no switch surface.
     let lonely = texture_catalog_with(&["WALLA", "SW1BRCOM"]);
     let pending = append_line_walls(
-        line,
+        (0, line),
         redlink_resources::MapVertex { x: 0.0, y: 0.0 },
         redlink_resources::MapVertex { x: 64.0, y: 0.0 },
         &[side],

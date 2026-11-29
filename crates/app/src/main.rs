@@ -728,7 +728,7 @@ fn render_vertex(vertex: &SceneVertex) -> Result<RenderSceneVertex, AppError> {
             SurfaceKind::Plane => RenderSurfaceKind::Plane,
             SurfaceKind::Sky => RenderSurfaceKind::Sky,
         },
-        surface_id: None,
+        surface_id: vertex.owner.id(),
     })
 }
 
@@ -862,6 +862,9 @@ fn run_window(
                 pixels: &assets.colormap,
             },
         })?;
+        // Visible surfaces map automap lines; only a simulated player has
+        // an automap.
+        renderer.set_surface_visibility(automap.is_some());
         let camera = runtime
             .as_mut()
             .map(|runtime| runtime.update(CameraInput::default(), false, 0.0))

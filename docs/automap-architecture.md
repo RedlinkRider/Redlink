@@ -104,6 +104,23 @@ interprets them.
   their upper side, which show no wall pixels.
 * The renderer never holds or mutates the mapped state.
 
+Engine and application implementation:
+
+* `SurfaceOwner` (`crates/engine/src/scene/owner.rs`) records the map element
+  of every scene vertex: the linedef for walls and masked middle textures,
+  the subsector for floors, ceilings and sky planes. IDs interleave the two
+  (line `i` is `2i`, subsector `i` is `2i + 1`), so the bitset stays about
+  as small as the map.
+* `RuntimeLevel` keeps every subsector's seg lines in two flat tables, and
+  `AutomapState::mark_visible` expands visible subsectors through them.
+* The application enables sampling whenever a simulated player exists. It
+  feeds every completed bitset to `mark_visible` (even while the map is
+  closed) and reclassifies the map's lines only when a line was newly mapped.
+* A throwaway probe at the Freedoom 2 MAP01 start (Vulkan, debug build)
+  mapped 110 of 1,274 lines from the first sample. The mouse was not
+  controlled during the probe. This is not yet compared against the lines
+  classic Doom maps from the same view.
+
 Renderer implementation (`crates/render/src/visibility.rs`):
 
 * Sampling is opt-in (`Renderer::set_surface_visibility`). Only one readback
@@ -131,12 +148,11 @@ Known limitations:
 * Lines appear on the automap a frame or two after they become visible.
 * Seeing any part of a large subsector marks all of its lines, slightly more
   than classic marking.
-* The ID target costs one extra 4-byte write per pixel and a compute pass per
-  frame; this must be measured when implemented.
-
-Until the visibility pass lands, the application marks every line as mapped
-(`AutomapState::mark_all_mapped`). This temporary behavior is removed when
-GPU line mapping is connected.
+* A sampled frame costs one extra 4-byte write per pixel and a compute pass;
+  this has not been measured.
+* Classic Doom marks segs its renderer processes even behind masked or
+  transparent texels; Redlink marks only what is visible after depth testing
+  and alpha discard.
 
 ## Status
 
@@ -151,5 +167,5 @@ GPU line mapping is connected.
 | Marks | not implemented; needs a screen-space patch pipeline for the `AMMNUM` digits |
 | Things display (cheat) | not implemented |
 | GPU visible-surface sampling (renderer) | implemented, smoke-tested |
-| Surface IDs on scene vertices, engine marking | not implemented |
+| Line mapping from visible surfaces | implemented, unit-tested and probed; not compared with classic marking |
 | Rotate mode, overlay mode | not planned yet |
