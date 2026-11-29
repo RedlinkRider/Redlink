@@ -1,7 +1,9 @@
 use crustywad::ParseOptions;
 use std::collections::HashMap;
 
-use crustywad::gfx::{Flat, Picture, Playpal, Pnames, TextureDef, TextureX};
+use crustywad::gfx::{
+    Colormap, Flat, Picture, Playpal, Pnames, TextureDef, TextureX,
+};
 
 use crate::{LumpName, Namespace, ResourceError, ResourceId, ResourceStore};
 
@@ -34,6 +36,24 @@ impl PaletteSet {
     #[must_use]
     pub fn palettes(&self) -> &[Palette] {
         &self.palettes
+    }
+}
+
+/// Palette-index remapping tables decoded from a Doom `COLORMAP` lump.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ColormapSet {
+    maps: Vec<[u8; 256]>,
+}
+
+impl ColormapSet {
+    /// Returns the tables in source order, at least 32 of them.
+    ///
+    /// Classic lumps hold 34: light levels from brightest (0) to darkest
+    /// (31), the invulnerability map and an all-black map. Each table maps
+    /// a palette index to the index drawn in its place.
+    #[must_use]
+    pub fn maps(&self) -> &[[u8; 256]] {
+        &self.maps
     }
 }
 
@@ -235,6 +255,17 @@ impl ResourceStore {
             })
             .collect();
         Ok(PaletteSet { palettes })
+    }
+
+    /// Strictly decodes a `COLORMAP` entry without exposing parser types.
+    pub fn decode_colormaps(
+        &self,
+        id: ResourceId,
+    ) -> Result<ColormapSet, ResourceError> {
+        let bytes = self.bytes(id)?;
+        let colormap = Colormap::parse(bytes, &ParseOptions::default())
+            .map_err(|error| self.graphics_error(id, "COLORMAP", error))?;
+        Ok(ColormapSet { maps: colormap.tables().to_vec() })
     }
 
     /// Strictly decodes a classic Doom picture or sprite entry.

@@ -140,7 +140,7 @@ The implemented WAD loading flow is:
 4. Add non-marker entries to the resolution index in mount and directory order.
 5. Return raw bytes for a resolved or directly enumerated entry.
 
-Classic palette, picture, flat and composite wall-texture decoding is
+Classic palette, colormap, picture, flat and composite wall-texture decoding is
 implemented as an explicit step after lookup. Conversion into engine materials
 and GPU textures remains a separate later stage.
 

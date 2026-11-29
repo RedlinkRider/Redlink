@@ -11,7 +11,7 @@ mod map;
 mod store;
 
 pub use graphics::{
-    FlatCatalog, IndexedImage, Palette, PaletteSet, RgbaImage,
+    ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet, RgbaImage,
     WallTextureCatalog,
 };
 pub use lump_name::{LumpName, LumpNameError};

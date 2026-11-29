@@ -122,6 +122,30 @@ fn names_are_ascii_and_eight_bytes_or_less() {
 }
 
 #[test]
+fn colormap_decodes_every_table_and_rejects_a_short_lump() {
+    let mut bytes = Vec::new();
+    for table in 0..34_u8 {
+        bytes.extend((0..=255_u8).map(|index| index.wrapping_add(table)));
+    }
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("maps.wad", wad(&[("COLORMAP", &bytes)])).unwrap();
+    let name = LumpName::parse("COLORMAP").unwrap();
+    let id = store.find(Namespace::Global, name).unwrap();
+    let colormaps = store.decode_colormaps(id).unwrap();
+    assert_eq!(colormaps.maps().len(), 34);
+    assert_eq!(colormaps.maps()[0][7], 7);
+    assert_eq!(colormaps.maps()[33][250], 27);
+
+    let mut short = ResourceStore::new();
+    short
+        .mount_wad_bytes("short.wad", wad(&[("COLORMAP", &bytes[..4096])]))
+        .unwrap();
+    let id = short.find(Namespace::Global, name).unwrap();
+    let error = short.decode_colormaps(id).unwrap_err().to_string();
+    assert!(error.contains("COLORMAP") && error.contains("short.wad"));
+}
+
+#[test]
 fn latest_playpal_decodes_into_redlink_palettes() {
     let mut base_palette = vec![0; 768];
     base_palette[0..3].copy_from_slice(&[1, 2, 3]);
