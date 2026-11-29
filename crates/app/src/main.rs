@@ -1,11 +1,14 @@
 #![forbid(unsafe_code)]
 
+mod automap;
+
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
+use automap::AutomapController;
 use clap::{ArgAction, Parser};
 use redlink_engine::{
     Camera, CameraInput, CompatibilityProfile, HeightLimit, MapScene,
@@ -21,8 +24,8 @@ use redlink_render::{
     SurfaceSize, TextureAnchor as RenderTextureAnchor,
 };
 use redlink_resources::{
-    LumpName, LumpNameError, MountId, Namespace, ResourceError, ResourceStore,
-    RgbaImage,
+    LumpName, LumpNameError, MountId, Namespace, Palette, ResourceError,
+    ResourceStore, RgbaImage,
 };
 use sdl3::event::{Event, WindowEvent};
 use sdl3::keyboard::{Keycode, Scancode};
@@ -327,7 +330,13 @@ fn load_startup_scene(
             .map(|image| image.to_rgba(palette))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Some(StartupScene { scene, materials, level, player }))
+    Ok(Some(StartupScene {
+        scene,
+        materials,
+        level,
+        player,
+        palette: palette.clone(),
+    }))
 }
 
 struct StartupScene {
@@ -335,6 +344,7 @@ struct StartupScene {
     materials: Vec<RgbaImage>,
     level: RuntimeLevel,
     player: PlayerBody,
+    palette: Palette,
 }
 
 fn select_map_name(
@@ -502,6 +512,14 @@ impl RuntimeController {
         }
     }
 
+    /// The level and player body, when a player is simulated.
+    fn player(&self) -> Option<(&RuntimeLevel, &PlayerBody)> {
+        match self {
+            Self::Player { level, body, .. } => Some((level, body)),
+            Self::Noclip(_) => None,
+        }
+    }
+
     /// Writes current render plane heights; noclip leaves them unchanged.
     fn plane_heights(&self, out: &mut Vec<f32>) {
         if let Self::Player { level, movers, .. } = self {
@@ -631,7 +649,8 @@ fn run_window(
         NativeSurfaceTarget::from_window(&window).map_err(RenderError::from)?;
     let mut renderer = Renderer::new(target, SurfaceSize::new(width, height))?;
     let mut plane_heights = Vec::new();
-    let (scene, materials, mut runtime) = match startup {
+    let aspect = window_aspect(&window);
+    let (scene, materials, mut runtime, mut automap) = match startup {
         Some(startup) => {
             SectorMovers::new(&startup.level, SimulationRate::DEFAULT)
                 .interpolated_plane_heights(&startup.level, &mut plane_heights);
@@ -642,9 +661,17 @@ fn run_window(
                 initial_view,
                 noclip,
             );
-            (Some(startup.scene), Some(startup.materials), Some(runtime))
+            let automap = runtime.player().and_then(|(level, body)| {
+                AutomapController::new(level, body, aspect, startup.palette)
+            });
+            (
+                Some(startup.scene),
+                Some(startup.materials),
+                Some(runtime),
+                automap,
+            )
         }
-        None => (None, None, None),
+        None => (None, None, None, None),
     };
     if let (Some(scene), Some(materials)) = (scene.as_ref(), materials.as_ref())
     {
@@ -715,10 +742,22 @@ fn run_window(
                     scancode: Some(scancode),
                     repeat: false,
                     ..
-                } if window_id == window.id() => input.set_key(scancode, true),
+                } if window_id == window.id() => {
+                    if !automap
+                        .as_mut()
+                        .is_some_and(|automap| automap.set_key(scancode, true))
+                    {
+                        input.set_key(scancode, true);
+                    }
+                }
                 Event::KeyUp {
                     window_id, scancode: Some(scancode), ..
-                } if window_id == window.id() => input.set_key(scancode, false),
+                } if window_id == window.id() => {
+                    if let Some(automap) = &mut automap {
+                        automap.set_key(scancode, false);
+                    }
+                    input.set_key(scancode, false);
+                }
                 Event::MouseMotion { window_id, xrel, yrel, .. }
                     if window_id == window.id() && input.mouse_captured =>
                 {
@@ -787,6 +826,20 @@ fn run_window(
             if !frame_heights.is_empty() && frame_heights != plane_heights {
                 renderer.set_plane_heights(&frame_heights)?;
                 std::mem::swap(&mut plane_heights, &mut frame_heights);
+                if let Some(automap) = &mut automap {
+                    automap.mark_dirty();
+                }
+            }
+            if let (Some(automap), Some((level, body))) =
+                (&mut automap, runtime.player())
+            {
+                automap.update(
+                    level,
+                    body,
+                    window_aspect(&window),
+                    f64::from(elapsed),
+                    &mut renderer,
+                )?;
             }
         }
 
@@ -798,6 +851,16 @@ fn run_window(
     }
 
     Ok(())
+}
+
+/// Frame width divided by height, or 1 for an empty window.
+fn window_aspect(window: &sdl3::video::Window) -> f64 {
+    let (width, height) = window.size_in_pixels();
+    if width == 0 || height == 0 {
+        1.0
+    } else {
+        f64::from(width) / f64::from(height)
+    }
 }
 
 fn platform_error(

@@ -1,0 +1,186 @@
+//! Application adapter for the engine automap: key handling, palette
+//! colours and renderer uploads.
+
+use redlink_engine::{
+    AutomapLine, AutomapLineStyle, AutomapState, AutomapView, AutomapViewInput,
+    MapPoint, PlayerBody, RuntimeLevel, player_arrow,
+};
+use redlink_render::{MapLine, MapLineSet, MapView, RenderError, Renderer};
+use redlink_resources::Palette;
+use sdl3::keyboard::Scancode;
+
+/// One classic pixel of the 200-line screen, in frame heights.
+const LINE_WIDTH: f32 = 1.0 / 200.0;
+
+/// Classic automap palette indices (linuxdoom-1.10 `am_map.c`).
+const fn palette_index(style: AutomapLineStyle) -> u8 {
+    match style {
+        AutomapLineStyle::Wall | AutomapLineStyle::Secret => 176,
+        AutomapLineStyle::Teleporter => 184,
+        AutomapLineStyle::FloorStep => 64,
+        AutomapLineStyle::CeilingStep => 231,
+        AutomapLineStyle::Unchanged => 96,
+        AutomapLineStyle::Unmapped => 99,
+        AutomapLineStyle::Player => 209,
+    }
+}
+
+const BACKGROUND_INDEX: u8 = 0;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct PanKeys {
+    left: bool,
+    right: bool,
+    up: bool,
+    down: bool,
+    zoom_in: bool,
+    zoom_out: bool,
+}
+
+impl PanKeys {
+    fn input(self) -> AutomapViewInput {
+        let axis = |positive: bool, negative: bool| {
+            f64::from(u8::from(positive)) - f64::from(u8::from(negative))
+        };
+        AutomapViewInput {
+            pan_x: axis(self.right, self.left),
+            pan_y: axis(self.up, self.down),
+            zoom: axis(self.zoom_in, self.zoom_out),
+        }
+    }
+}
+
+pub(crate) struct AutomapController {
+    state: AutomapState,
+    view: AutomapView,
+    palette: Palette,
+    keys: PanKeys,
+    open: bool,
+    /// Whether the renderer currently shows the map.
+    shown: bool,
+    /// Whether level lines must be reclassified and uploaded.
+    dirty: bool,
+    level_lines: Vec<MapLine>,
+}
+
+impl AutomapController {
+    pub(crate) fn new(
+        level: &RuntimeLevel,
+        body: &PlayerBody,
+        aspect: f64,
+        palette: Palette,
+    ) -> Option<Self> {
+        let view = AutomapView::new(level, body.position(), aspect)?;
+        let mut state = AutomapState::new(level);
+        // Temporary until GPU line mapping reports seen lines: every line
+        // counts as mapped. See docs/automap-architecture.md.
+        state.mark_all_mapped();
+        Some(Self {
+            state,
+            view,
+            palette,
+            keys: PanKeys::default(),
+            open: false,
+            shown: false,
+            dirty: true,
+            level_lines: Vec::new(),
+        })
+    }
+
+    /// Handles a key change. Returns `true` when the automap consumed it.
+    pub(crate) fn set_key(
+        &mut self,
+        scancode: Scancode,
+        pressed: bool,
+    ) -> bool {
+        if scancode == Scancode::Tab {
+            if pressed {
+                self.open = !self.open;
+                self.keys = PanKeys::default();
+            }
+            return true;
+        }
+        if !self.open {
+            return false;
+        }
+        let panning = !self.view.follows_player();
+        match scancode {
+            Scancode::F if pressed => self.view.toggle_follow(),
+            Scancode::_0 | Scancode::Kp0 if pressed => {
+                self.view.toggle_whole_map();
+            }
+            Scancode::Equals | Scancode::KpPlus => self.keys.zoom_in = pressed,
+            Scancode::Minus | Scancode::KpMinus => {
+                self.keys.zoom_out = pressed;
+            }
+            Scancode::Left if panning => self.keys.left = pressed,
+            Scancode::Right if panning => self.keys.right = pressed,
+            Scancode::Up if panning => self.keys.up = pressed,
+            Scancode::Down if panning => self.keys.down = pressed,
+            Scancode::F | Scancode::_0 | Scancode::Kp0 => {}
+            _ => return false,
+        }
+        true
+    }
+
+    /// Requests reclassification, for example after sector heights moved.
+    pub(crate) fn mark_dirty(&mut self) {
+        self.dirty = true;
+    }
+
+    /// Advances the view and updates the renderer for this frame.
+    pub(crate) fn update(
+        &mut self,
+        level: &RuntimeLevel,
+        body: &PlayerBody,
+        aspect: f64,
+        elapsed_seconds: f64,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), RenderError> {
+        if !self.open {
+            if self.shown {
+                renderer.set_map_view(None)?;
+                self.shown = false;
+            }
+            return Ok(());
+        }
+        self.view.set_aspect(aspect);
+        self.view.update(self.keys.input(), body.position(), elapsed_seconds);
+        if self.dirty || !self.shown {
+            self.level_lines.clear();
+            self.level_lines.extend(
+                self.state
+                    .lines(level)
+                    .map(|line| map_line(line, &self.palette)),
+            );
+            renderer.set_map_lines(MapLineSet::Level, &self.level_lines)?;
+            self.dirty = false;
+        }
+        let arrow = player_arrow(body.position(), body.yaw_radians())
+            .map(|line| map_line(line, &self.palette));
+        renderer.set_map_lines(MapLineSet::Markers, &arrow)?;
+        let center = self.view.center();
+        let [r, g, b] = self.palette.color(BACKGROUND_INDEX);
+        renderer.set_map_view(Some(MapView {
+            center: [center.x as f32, center.y as f32],
+            scale: self.view.scale() as f32,
+            line_width: LINE_WIDTH,
+            background: [r, g, b, 255],
+        }))?;
+        self.shown = true;
+        Ok(())
+    }
+}
+
+fn map_line(line: AutomapLine, palette: &Palette) -> MapLine {
+    let [r, g, b] = palette.color(palette_index(line.style));
+    let point = |point: MapPoint| [point.x as f32, point.y as f32];
+    MapLine {
+        start: point(line.start),
+        end: point(line.end),
+        color: [r, g, b, 255],
+    }
+}
+
+#[cfg(test)]
+mod tests;

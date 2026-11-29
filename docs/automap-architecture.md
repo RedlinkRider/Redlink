@@ -62,6 +62,24 @@ Redlink's GPL-2.0-only license). Facts, not code, are taken from it.
 * The player arrow is the classic seven-segment arrow scaled by
   `8 * player radius / 7`.
 
+## Application controls
+
+The application (`crates/app/src/automap.rs`) routes keys to the automap
+before gameplay input and maps styles to the classic `PLAYPAL` indices.
+
+| Key | Action |
+|---|---|
+| Tab | open or close the map |
+| F | toggle follow mode |
+| `=` / `-` (or keypad `+` / `-`) | zoom in / out while held |
+| `0` | toggle the whole-map view |
+| Arrow keys | pan while follow mode is off |
+
+The game keeps running while the map is open, as in classic Doom. Level lines
+are reclassified and uploaded when the map opens and whenever sector plane
+heights change; only the player arrow is uploaded every frame. The automap is
+available only with a simulated player, not in noclip mode.
+
 ## Line mapping
 
 Classic Doom marks a line as mapped when its software renderer draws one of
@@ -108,7 +126,7 @@ GPU line mapping is connected.
 | View zoom, pan, follow and whole-map toggle | implemented, unit-tested |
 | Player arrow | implemented, unit-tested |
 | Line rendering (renderer) | implemented, layout and shader tested |
-| Input and application wiring | not implemented |
+| Input and application wiring | implemented, not visually verified |
 | Grid and marks | not implemented |
 | Things display (cheat) | not implemented |
 | GPU line mapping | not implemented |
