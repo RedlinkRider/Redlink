@@ -26,6 +26,11 @@ pub struct MapLinedef {
     pub back: Option<usize>,
     /// Normalized Doom linedef flags.
     pub flags: u32,
+    /// Action special number as stored by the source format. Its meaning
+    /// depends on [`DecodedMap::format`]; `0` means no action.
+    pub special: i32,
+    /// Sector tag (Doom) or first special argument (Hexen and UDMF).
+    pub tag: i32,
 }
 
 /// One side of a map line.
@@ -56,6 +61,10 @@ pub struct MapSector {
     pub floor_flat: Option<LumpName>,
     /// Ceiling-flat lump name.
     pub ceiling_flat: Option<LumpName>,
+    /// Sector special number; its meaning depends on the map's rules.
+    pub special: i32,
+    /// Sector tag referenced by tagged line actions.
+    pub tag: i32,
 }
 
 /// One BSP seg used to bound a convex subsector.
@@ -139,6 +148,13 @@ impl DecodedMap {
         self.inner.name()
     }
 
+    /// Whether the parser identified Strife data, whose maps share the
+    /// classic Doom layout but not its special numbering.
+    #[must_use]
+    pub fn is_strife(&self) -> bool {
+        self.inner.game() == Some(crustywad::WadGame::Strife)
+    }
+
     /// Source map representation detected during assembly.
     #[must_use]
     pub fn format(&self) -> MapFormat {
@@ -191,6 +207,8 @@ impl DecodedMap {
             front: line.right.map(|side| side.0),
             back: line.left.map(|side| side.0),
             flags: line.flags,
+            special: line.special.special,
+            tag: line.special.args[0],
         })
     }
 
@@ -213,6 +231,8 @@ impl DecodedMap {
             ceiling_height: sector.ceiling_height,
             floor_flat: classic_texture_name(&sector.floor_flat),
             ceiling_flat: classic_texture_name(&sector.ceiling_flat),
+            special: sector.special,
+            tag: sector.tag,
         })
     }
 

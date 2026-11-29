@@ -190,6 +190,8 @@ fn two_sided_line_emits_only_height_differences() {
         front: Some(0),
         back: Some(1),
         flags: 0,
+        special: 0,
+        tag: 0,
     };
     let start = redlink_resources::MapVertex { x: 0.0, y: 0.0 };
     let end = redlink_resources::MapVertex { x: 64.0, y: 0.0 };
@@ -217,12 +219,16 @@ fn two_sided_line_emits_only_height_differences() {
             ceiling_height: 96,
             floor_flat: None,
             ceiling_flat: None,
+            special: 0,
+            tag: 0,
         },
         MapSector {
             floor_height: 0,
             ceiling_height: 128,
             floor_flat: None,
             ceiling_flat: None,
+            special: 0,
+            tag: 0,
         },
     ];
     let mut vertices = Vec::new();
@@ -268,6 +274,8 @@ fn back_side_texture_offset_starts_at_the_line_end_vertex() {
         front: Some(0),
         back: Some(1),
         flags: 0,
+        special: 0,
+        tag: 0,
     };
     let start = redlink_resources::MapVertex { x: 0.0, y: 0.0 };
     let end = redlink_resources::MapVertex { x: 32.0, y: 0.0 };
@@ -284,6 +292,8 @@ fn back_side_texture_offset_starts_at_the_line_end_vertex() {
         ceiling_height: 128,
         floor_flat: None,
         ceiling_flat: None,
+        special: 0,
+        tag: 0,
     };
     let lower_wall_u = |front_floor, back_floor| {
         let mut vertices = Vec::new();
@@ -324,8 +334,15 @@ fn subsector_sector_follows_the_first_resolvable_seg() {
         middle: None,
     };
     let sidedefs = [side(4), side(7)];
-    let line =
-        |front, back| MapLinedef { start: 0, end: 1, front, back, flags: 0 };
+    let line = |front, back| MapLinedef {
+        start: 0,
+        end: 1,
+        front,
+        back,
+        flags: 0,
+        special: 0,
+        tag: 0,
+    };
     let lines = [line(Some(0), Some(1)), line(Some(1), None)];
     let seg =
         |linedef, direction| MapSeg { start: 0, end: 1, linedef, direction };

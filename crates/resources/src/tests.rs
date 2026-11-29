@@ -402,14 +402,17 @@ fn malformed_map_errors_identify_its_source_and_marker() {
 #[test]
 fn decoded_map_preserves_wall_material_metadata() {
     let vertices = [0, 0, 0, 0, 64, 0, 0, 0];
-    let linedefs = [0, 0, 1, 0, 0x18, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF];
+    // Special 117 (turbo door) with sector tag 9.
+    let linedefs = [0, 0, 1, 0, 0x18, 0, 117, 0, 9, 0, 0, 0, 0xFF, 0xFF];
     let mut sidedef = vec![0; 30];
     sidedef[0..2].copy_from_slice(&12_i16.to_le_bytes());
     sidedef[2..4].copy_from_slice(&(-7_i16).to_le_bytes());
     sidedef[4..9].copy_from_slice(b"UPPER");
     sidedef[12..17].copy_from_slice(b"LOWER");
     sidedef[20..26].copy_from_slice(b"MIDDLE");
-    let sector = vec![0; 26];
+    let mut sector = vec![0; 26];
+    sector[22..24].copy_from_slice(&9_i16.to_le_bytes());
+    sector[24..26].copy_from_slice(&7_i16.to_le_bytes());
     let bytes = wad(&[
         ("MAP01", b""),
         ("THINGS", b""),
@@ -431,6 +434,10 @@ fn decoded_map_preserves_wall_material_metadata() {
     let side = map.sidedefs().next().unwrap();
 
     assert_eq!(line.flags, 0x18);
+    assert_eq!((line.special, line.tag), (117, 9));
+    let sector = map.sectors().next().unwrap();
+    assert_eq!((sector.special, sector.tag), (9, 7));
+    assert!(!map.is_strife());
     assert_eq!((side.x_offset, side.y_offset), (12, -7));
     assert_eq!(side.upper.unwrap().as_str(), "UPPER");
     assert_eq!(side.lower.unwrap().as_str(), "LOWER");
