@@ -10,8 +10,9 @@ These requirements apply to all Redlink-owned code.
   `crates/render/src/surface_target.rs`. That function may pass private,
   lifetime-bound raw window and display handles to wgpu; it MUST NOT assert
   thread-safety for a platform window or contain unrelated unsafe operations.
-  Every other Redlink-owned function remains subject to the workspace
-  `unsafe_code = "deny"` lint without an exception.
+  The renderer crate explicitly denies unsafe code so this function-level
+  exception remains possible. Every fully safe Redlink crate MUST forbid unsafe
+  code at its crate root, making that prohibition impossible to lower locally.
 * Parsers and loaders MUST treat external files, save data, and mod content as untrusted input.
 * A crash fix SHOULD add its triggering input to a hostile-input or regression corpus.
 * Invariants SHOULD be represented through domain-specific types where practical.
@@ -58,6 +59,12 @@ wildcard_imports = "deny"
 dbg_macro = "warn"
 todo = "warn"
 ```
+
+The workspace uses `deny` only to support the renderer's audited exception.
+Crates without an approved unsafe boundary MUST additionally declare
+`#![forbid(unsafe_code)]` at their root. A crate containing an approved boundary
+MUST explicitly declare `#![deny(unsafe_code)]` and keep every exception as
+narrow as possible.
 
 * Code SHOULD be corrected when a lint reports a defect or maintainability problem.
 * A lint exception MUST be narrow and accompanied by a comment explaining why it is necessary.

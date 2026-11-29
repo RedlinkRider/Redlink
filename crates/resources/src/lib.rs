@@ -3,6 +3,8 @@
 //! This crate owns Redlink's resource-resolution policy. It deliberately does
 //! not turn WAD records into gameplay, rendering, or audio runtime objects.
 
+#![forbid(unsafe_code)]
+
 mod graphics;
 mod lump_name;
 mod store;

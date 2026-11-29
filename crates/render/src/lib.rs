@@ -1,5 +1,7 @@
 //! Rendering infrastructure for Redlink.
 
+#![deny(unsafe_code)]
+
 use thiserror::Error;
 
 use crate::image::{

@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::PathBuf;
