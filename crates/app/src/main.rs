@@ -10,7 +10,7 @@ use clap::{ArgAction, Parser};
 use redlink_engine::{
     Camera, CameraInput, CompatibilityProfile, MapScene, NoclipController,
     PlayerBody, PlayerCommand, PlayerSpawnError, RuntimeLevel, RuntimeMapError,
-    SceneError, SceneMaterialKind, build_map_scene,
+    SceneError, SceneMaterialKind, build_map_scene, movable_sectors,
 };
 use redlink_render::{
     FrameStatus, NativeSurfaceTarget, RenderError, Renderer,
@@ -286,7 +286,8 @@ fn load_startup_scene(
     let player = PlayerBody::spawn(&level).map_err(AppError::PlayerSpawn)?;
     let textures = resources.decode_wall_textures()?;
     let flats = resources.decode_flats()?;
-    let scene = build_map_scene(&map, &textures, &flats)?;
+    let scene =
+        build_map_scene(&map, &textures, &flats, &movable_sectors(&level))?;
     warn!(
         total = scene.diagnostics.subsectors_total,
         closed_seg_chains = scene.diagnostics.closed_seg_chains,

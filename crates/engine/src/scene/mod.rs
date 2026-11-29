@@ -7,17 +7,113 @@ use redlink_resources::{
     DecodedMap, FlatCatalog, LumpName, MapFormat, MapLinedef, MapSector,
     MapSidedef, WallTextureCatalog,
 };
+use std::collections::BTreeSet;
 use thiserror::Error;
 
 const DOOM_EYE_HEIGHT: f32 = 41.0;
 
+/// A horizontal surface of a sector.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PlaneKind {
+    Floor,
+    Ceiling,
+}
+
+/// One sector plane whose live height is supplied at render time.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ScenePlane {
+    /// Sector index in decoded map order.
+    pub sector: usize,
+    pub kind: PlaneKind,
+}
+
+impl ScenePlane {
+    /// Index into a plane-height table holding `[floor, ceiling]` for every
+    /// sector in sector order, as written by
+    /// [`crate::SectorMovers::interpolated_plane_heights`].
+    #[must_use]
+    pub const fn height_index(self) -> usize {
+        self.sector * 2
+            + match self.kind {
+                PlaneKind::Floor => 0,
+                PlaneKind::Ceiling => 1,
+            }
+    }
+
+    const fn floor(sector: usize) -> Self {
+        Self { sector, kind: PlaneKind::Floor }
+    }
+
+    const fn ceiling(sector: usize) -> Self {
+        Self { sector, kind: PlaneKind::Ceiling }
+    }
+}
+
+/// Bound applied to a vertex height so a wall span never inverts when
+/// adjacent sectors move past each other.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HeightLimit {
+    None,
+    AtMost(ScenePlane),
+    AtLeast(ScenePlane),
+}
+
+/// How a vertex height follows sector planes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct VertexHeight {
+    pub plane: ScenePlane,
+    pub limit: HeightLimit,
+}
+
+/// Plane that pegs a wall's vertical texture coordinate.
+///
+/// The live coordinate is `(anchor height + offset - vertex height) /
+/// texture_height`, so a texture pegged to a moving plane moves with it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TextureAnchor {
+    pub plane: ScenePlane,
+    /// Constant map-unit offset added to the anchor plane height.
+    pub offset: f32,
+    /// Texture height in map units.
+    pub texture_height: f32,
+}
+
 /// One CPU-side vertex ready for renderer upload.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneVertex {
-    /// Right-handed world position: map X, height, negative map Y.
+    /// Right-handed world position: map X, height, negative map Y. The
+    /// height is resolved from the map's initial sector heights.
     pub position: Vec3,
-    /// Repeating normalized wall-texture coordinates.
+    /// Repeating normalized texture coordinates at the initial heights.
     pub uv: [f32; 2],
+    /// Sector planes the live vertex height follows.
+    pub height: VertexHeight,
+    /// Plane pegging the live vertical texture coordinate; `None` keeps
+    /// `uv[1]` unchanged, as for world-aligned flats.
+    pub texture_anchor: Option<TextureAnchor>,
+}
+
+impl SceneVertex {
+    /// Resolves the live height and vertical texture coordinate from a
+    /// plane-height table. This is the reference for the renderer's shader.
+    #[must_use]
+    pub fn resolve(&self, heights: &[f32]) -> Option<(f32, f32)> {
+        let height = |plane: ScenePlane| heights.get(plane.height_index());
+        let mut y = *height(self.height.plane)?;
+        match self.height.limit {
+            HeightLimit::None => {}
+            HeightLimit::AtMost(plane) => y = y.min(*height(plane)?),
+            HeightLimit::AtLeast(plane) => y = y.max(*height(plane)?),
+        }
+        let v = match self.texture_anchor {
+            None => self.uv[1],
+            Some(anchor) => {
+                (height(anchor.plane)? + anchor.offset - y)
+                    / anchor.texture_height
+            }
+        };
+        Some((y, v))
+    }
 }
 
 /// One wall material referenced by scene batches.
@@ -185,6 +281,10 @@ pub enum SceneError {
 
 /// Builds textured vertical wall spans and a provisional starting camera.
 ///
+/// `moving` lists sectors whose planes can move (see
+/// [`crate::movable_sectors`]); spans bounded by them are kept even when
+/// they have no height at load time.
+///
 /// One-sided lines produce a floor-to-ceiling wall. Two-sided lines produce
 /// lower and upper spans only where adjacent sector heights differ, preserving
 /// the opening between them. Classic texture offsets and upper/lower pegging
@@ -194,6 +294,7 @@ pub fn build_map_scene(
     map: &DecodedMap,
     textures: &WallTextureCatalog,
     flats: &FlatCatalog,
+    moving: &BTreeSet<usize>,
 ) -> Result<MapScene, SceneError> {
     if map.format() != MapFormat::Doom {
         return Err(SceneError::UnsupportedMapFormat(map.format()));
@@ -219,6 +320,7 @@ pub fn build_map_scene(
             end,
             &sidedefs,
             &sectors,
+            moving,
             &mut scene_vertices,
             &mut indices,
             &mut materials,
@@ -269,47 +371,61 @@ fn append_line_walls(
     end: redlink_resources::MapVertex,
     sidedefs: &[MapSidedef],
     sectors: &[MapSector],
+    moving: &BTreeSet<usize>,
     vertices: &mut Vec<SceneVertex>,
     indices: &mut Vec<u32>,
     materials: &mut Vec<SceneMaterial>,
     batches: &mut Vec<SceneBatch>,
     textures: &WallTextureCatalog,
 ) -> Result<(), SceneError> {
-    let mut builder =
-        WallBuilder { vertices, indices, materials, batches, textures };
-    let front = line.front.and_then(|index| sidedefs.get(index));
-    let back = line.back.and_then(|index| sidedefs.get(index));
-    let front_sector = front.and_then(|side| sectors.get(side.sector));
-    let back_sector = back.and_then(|side| sectors.get(side.sector));
+    let mut builder = WallBuilder {
+        vertices,
+        indices,
+        materials,
+        batches,
+        textures,
+        sectors,
+        moving,
+    };
+    let front = line
+        .front
+        .and_then(|index| sidedefs.get(index))
+        .filter(|side| side.sector < sectors.len());
+    let back = line
+        .back
+        .and_then(|index| sidedefs.get(index))
+        .filter(|side| side.sector < sectors.len());
 
-    match (front, front_sector, back, back_sector) {
-        (Some(front), Some(front_sector), Some(back), Some(back_sector)) => {
-            builder.append_side(
-                start,
-                end,
-                front,
-                front_sector,
-                back_sector,
-                line.flags,
-            )?;
-            builder.append_side(
-                end,
-                start,
-                back,
-                back_sector,
-                front_sector,
-                line.flags,
-            )?;
+    match (front, back) {
+        (Some(front), Some(back)) => {
+            builder.append_side(start, end, front, back.sector, line.flags)?;
+            builder.append_side(end, start, back, front.sector, line.flags)?;
         }
-        (Some(side), Some(sector), _, _) => {
-            builder.append_middle(start, end, side, sector, line.flags)?;
+        (Some(side), None) => {
+            builder.append_middle(start, end, side, line.flags)?;
         }
-        (_, _, Some(side), Some(sector)) => {
-            builder.append_middle(end, start, side, sector, line.flags)?;
+        (None, Some(side)) => {
+            builder.append_middle(end, start, side, line.flags)?;
         }
-        _ => {}
+        (None, None) => {}
     }
     Ok(())
+}
+
+/// Vertical extent and texture pegging of one wall quad.
+#[derive(Clone, Copy, Debug)]
+struct WallSpan {
+    bottom: VertexHeight,
+    top: VertexHeight,
+    anchor: ScenePlane,
+    /// Map units added to the anchor plane height.
+    anchor_offset: i32,
+    /// Whether the texture height is also added, once the texture is known.
+    anchor_above_texture: bool,
+}
+
+const fn unlimited(plane: ScenePlane) -> VertexHeight {
+    VertexHeight { plane, limit: HeightLimit::None }
 }
 
 struct WallBuilder<'a> {
@@ -318,6 +434,9 @@ struct WallBuilder<'a> {
     materials: &'a mut Vec<SceneMaterial>,
     batches: &'a mut Vec<SceneBatch>,
     textures: &'a WallTextureCatalog,
+    sectors: &'a [MapSector],
+    /// Sectors whose planes can move; their spans exist even when empty.
+    moving: &'a BTreeSet<usize>,
 }
 
 impl WallBuilder<'_> {
@@ -326,73 +445,74 @@ impl WallBuilder<'_> {
         start: redlink_resources::MapVertex,
         end: redlink_resources::MapVertex,
         side: &MapSidedef,
-        sector: &MapSector,
         flags: u32,
     ) -> Result<(), SceneError> {
         let Some(material) = side.middle else { return Ok(()) };
-        let texture = self.texture(material)?;
-        let anchor = if flags & 0x10 != 0 {
-            sector.floor_height + i32::from(texture.height)
-        } else {
-            sector.ceiling_height
-        } + side.y_offset;
-        self.append_span(
-            start,
-            end,
-            sector.floor_height,
-            sector.ceiling_height,
-            anchor,
-            side,
-            material,
-        )
+        self.texture(material)?;
+        let sector = side.sector;
+        let lower_unpegged = flags & 0x10 != 0;
+        let span = WallSpan {
+            bottom: unlimited(ScenePlane::floor(sector)),
+            top: unlimited(ScenePlane::ceiling(sector)),
+            anchor: if lower_unpegged {
+                ScenePlane::floor(sector)
+            } else {
+                ScenePlane::ceiling(sector)
+            },
+            anchor_offset: side.y_offset,
+            anchor_above_texture: lower_unpegged,
+        };
+        self.append_span(start, end, span, side, material)
     }
 
+    /// Appends the lower and upper spans of one side of a two-sided line.
+    ///
+    /// Each span runs between this side's plane and the opposite sector's
+    /// plane, limited so it collapses instead of inverting when the
+    /// opposite plane passes this one.
     fn append_side(
         &mut self,
         start: redlink_resources::MapVertex,
         end: redlink_resources::MapVertex,
         side: &MapSidedef,
-        sector: &MapSector,
-        opposite: &MapSector,
+        opposite: usize,
         flags: u32,
     ) -> Result<(), SceneError> {
-        if sector.floor_height < opposite.floor_height
-            && let Some(material) = side.lower
-        {
-            self.texture(material)?;
-            let anchor = if flags & 0x10 != 0 {
-                sector.ceiling_height
-            } else {
-                opposite.floor_height
-            } + side.y_offset;
-            self.append_span(
-                start,
-                end,
-                sector.floor_height,
-                opposite.floor_height,
-                anchor,
-                side,
-                material,
-            )?;
+        let sector = side.sector;
+        if let Some(material) = side.lower {
+            let span = WallSpan {
+                bottom: unlimited(ScenePlane::floor(sector)),
+                top: VertexHeight {
+                    plane: ScenePlane::floor(opposite),
+                    limit: HeightLimit::AtLeast(ScenePlane::floor(sector)),
+                },
+                anchor: if flags & 0x10 != 0 {
+                    ScenePlane::ceiling(sector)
+                } else {
+                    ScenePlane::floor(opposite)
+                },
+                anchor_offset: side.y_offset,
+                anchor_above_texture: false,
+            };
+            self.append_span(start, end, span, side, material)?;
         }
-        if sector.ceiling_height > opposite.ceiling_height
-            && let Some(material) = side.upper
-        {
-            let texture = self.texture(material)?;
-            let anchor = if flags & 0x08 != 0 {
-                sector.ceiling_height
-            } else {
-                opposite.ceiling_height + i32::from(texture.height)
-            } + side.y_offset;
-            self.append_span(
-                start,
-                end,
-                opposite.ceiling_height,
-                sector.ceiling_height,
-                anchor,
-                side,
-                material,
-            )?;
+        if let Some(material) = side.upper {
+            let upper_unpegged = flags & 0x08 != 0;
+            let span = WallSpan {
+                bottom: VertexHeight {
+                    plane: ScenePlane::ceiling(opposite),
+                    limit: HeightLimit::AtMost(ScenePlane::ceiling(sector)),
+                },
+                top: unlimited(ScenePlane::ceiling(sector)),
+                anchor: if upper_unpegged {
+                    ScenePlane::ceiling(sector)
+                } else {
+                    ScenePlane::ceiling(opposite)
+                },
+                anchor_offset: side.y_offset,
+                anchor_above_texture: !upper_unpegged,
+            };
+            self.append_span(start, end, span, side, material)?;
         }
         Ok(())
     }
@@ -404,32 +524,70 @@ impl WallBuilder<'_> {
         self.textures.get(name).ok_or(SceneError::MissingWallTexture(name))
     }
 
+    /// Initial map height of a plane.
+    fn plane_height(&self, plane: ScenePlane) -> i32 {
+        self.sectors.get(plane.sector).map_or(0, |sector| match plane.kind {
+            PlaneKind::Floor => sector.floor_height,
+            PlaneKind::Ceiling => sector.ceiling_height,
+        })
+    }
+
+    fn vertex_height(&self, height: VertexHeight) -> i32 {
+        let value = self.plane_height(height.plane);
+        match height.limit {
+            HeightLimit::None => value,
+            HeightLimit::AtMost(plane) => value.min(self.plane_height(plane)),
+            HeightLimit::AtLeast(plane) => value.max(self.plane_height(plane)),
+        }
+    }
+
+    fn may_move(&self, span: WallSpan) -> bool {
+        [span.bottom, span.top].iter().any(|height| {
+            let limit = match height.limit {
+                HeightLimit::None => None,
+                HeightLimit::AtMost(plane) | HeightLimit::AtLeast(plane) => {
+                    Some(plane.sector)
+                }
+            };
+            self.moving.contains(&height.plane.sector)
+                || limit.is_some_and(|sector| self.moving.contains(&sector))
+        })
+    }
+
     /// Appends one wall quad seen from the right-hand side of `start` to
     /// `end`.
     ///
     /// Callers pass a back side with its endpoints swapped, so `start` is
     /// always the viewer's left edge and texture columns always advance from
     /// it. This matches classic Doom, where no side is drawn mirrored.
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "a wall quad requires endpoints, vertical bounds and material mapping inputs"
-    )]
+    ///
+    /// A span with no height at load time is kept only when an adjacent
+    /// sector can move; the renderer resolves its live height.
     fn append_span(
         &mut self,
         start: redlink_resources::MapVertex,
         end: redlink_resources::MapVertex,
-        bottom: i32,
-        top: i32,
-        anchor: i32,
+        span: WallSpan,
         side: &MapSidedef,
         material_name: LumpName,
     ) -> Result<(), SceneError> {
-        if bottom >= top || (start.x == end.x && start.y == end.y) {
+        let bottom = self.vertex_height(span.bottom);
+        let top = self.vertex_height(span.top);
+        if (bottom >= top && !self.may_move(span))
+            || (start.x == end.x && start.y == end.y)
+        {
             return Ok(());
         }
         let texture = self.texture(material_name)?;
         let texture_width = f32::from(texture.width);
         let texture_height = f32::from(texture.height);
+        let anchor_offset = span.anchor_offset
+            + if span.anchor_above_texture {
+                i32::from(texture.height)
+            } else {
+                0
+            };
+        let anchor = self.plane_height(span.anchor) + anchor_offset;
         let base = u32::try_from(self.vertices.len())
             .map_err(|_| SceneError::TooManyVertices)?;
         let x1 = finite_f32("vertex X", start.x)?;
@@ -443,23 +601,22 @@ impl WallBuilder<'_> {
         let u1 = (side.x_offset as f32 + length) / texture_width;
         let v_bottom = (anchor as f32 - bottom_f32) / texture_height;
         let v_top = (anchor as f32 - top_f32) / texture_height;
+        let texture_anchor = Some(TextureAnchor {
+            plane: span.anchor,
+            offset: anchor_offset as f32,
+            texture_height,
+        });
+        let vertex = |x, z, y, u, v, height| SceneVertex {
+            position: Vec3::new(x, y, z),
+            uv: [u, v],
+            height,
+            texture_anchor,
+        };
         self.vertices.extend([
-            SceneVertex {
-                position: Vec3::new(x1, bottom_f32, z1),
-                uv: [u0, v_bottom],
-            },
-            SceneVertex {
-                position: Vec3::new(x2, bottom_f32, z2),
-                uv: [u1, v_bottom],
-            },
-            SceneVertex {
-                position: Vec3::new(x2, top_f32, z2),
-                uv: [u1, v_top],
-            },
-            SceneVertex {
-                position: Vec3::new(x1, top_f32, z1),
-                uv: [u0, v_top],
-            },
+            vertex(x1, z1, bottom_f32, u0, v_bottom, span.bottom),
+            vertex(x2, z2, bottom_f32, u1, v_bottom, span.bottom),
+            vertex(x2, z2, top_f32, u1, v_top, span.top),
+            vertex(x1, z1, top_f32, u0, v_top, span.top),
         ]);
         self.indices.extend([
             base,
@@ -571,8 +728,8 @@ fn append_planes(
             append_plane(
                 &polygon,
                 sector.floor_height,
+                ScenePlane::floor(sector_index),
                 name,
-                false,
                 flats,
                 scene_vertices,
                 indices,
@@ -586,8 +743,8 @@ fn append_planes(
             append_plane(
                 &polygon,
                 sector.ceiling_height,
+                ScenePlane::ceiling(sector_index),
                 name,
-                true,
                 flats,
                 scene_vertices,
                 indices,
@@ -631,8 +788,8 @@ fn subsector_sector(
 fn append_plane(
     polygon: &[redlink_resources::MapVertex],
     height: i32,
+    plane: ScenePlane,
     name: LumpName,
-    ceiling: bool,
     flats: &FlatCatalog,
     vertices: &mut Vec<SceneVertex>,
     indices: &mut Vec<u32>,
@@ -648,6 +805,8 @@ fn append_plane(
         vertices.push(SceneVertex {
             position: Vec3::new(x, height as f32, -map_y),
             uv: [x / 64.0, -map_y / 64.0],
+            height: unlimited(plane),
+            texture_anchor: None,
         });
     }
     let before = indices.len();
@@ -655,7 +814,7 @@ fn append_plane(
         let middle = base
             + u32::try_from(index).map_err(|_| SceneError::TooManyVertices)?;
         let last = middle + 1;
-        if ceiling {
+        if plane.kind == PlaneKind::Ceiling {
             indices.extend([base, last, middle]);
         } else {
             indices.extend([base, middle, last]);

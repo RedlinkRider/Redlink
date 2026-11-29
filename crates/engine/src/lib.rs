@@ -30,7 +30,7 @@ pub use specials::{
 };
 
 pub use scene::{
-    Camera, CameraInput, MapScene, NoclipController, SceneBatch,
-    SceneDiagnostics, SceneError, SceneMaterial, SceneMaterialKind,
-    SceneVertex, build_map_scene,
+    Camera, CameraInput, HeightLimit, MapScene, NoclipController, PlaneKind,
+    SceneBatch, SceneDiagnostics, SceneError, SceneMaterial, SceneMaterialKind,
+    ScenePlane, SceneVertex, TextureAnchor, VertexHeight, build_map_scene,
 };

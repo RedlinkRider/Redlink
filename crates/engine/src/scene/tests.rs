@@ -1,4 +1,5 @@
 use redlink_resources::{FlatCatalog, LumpName, ResourceStore};
+use std::collections::BTreeSet;
 
 use super::*;
 
@@ -129,8 +130,13 @@ fn builds_one_sided_wall_and_player_camera() {
     let map = resources.decode_map(id).unwrap();
 
     let textures = resources.decode_wall_textures().unwrap();
-    let scene =
-        build_map_scene(&map, &textures, &FlatCatalog::default()).unwrap();
+    let scene = build_map_scene(
+        &map,
+        &textures,
+        &FlatCatalog::default(),
+        &BTreeSet::new(),
+    )
+    .unwrap();
     assert_eq!(scene.vertices.len(), 4);
     assert_eq!(scene.indices, [0, 1, 2, 0, 2, 3]);
     assert_eq!(
@@ -176,8 +182,13 @@ fn the_last_player_one_start_is_the_real_start() {
     let start = crate::map::player_one_start(&map).unwrap();
     assert_eq!((start.x, start.y), (48.0, 16.0));
     let textures = resources.decode_wall_textures().unwrap();
-    let scene =
-        build_map_scene(&map, &textures, &FlatCatalog::default()).unwrap();
+    let scene = build_map_scene(
+        &map,
+        &textures,
+        &FlatCatalog::default(),
+        &BTreeSet::new(),
+    )
+    .unwrap();
     assert_eq!(scene.camera.position, Vec3::new(48.0, 41.0, -16.0));
 }
 
@@ -243,6 +254,7 @@ fn two_sided_line_emits_only_height_differences() {
         end,
         &sides,
         &sectors,
+        &BTreeSet::new(),
         &mut vertices,
         &mut indices,
         &mut materials,
@@ -303,6 +315,7 @@ fn back_side_texture_offset_starts_at_the_line_end_vertex() {
             end,
             &[side(0, 16), side(1, 16)],
             &[sector(front_floor), sector(back_floor)],
+            &BTreeSet::new(),
             &mut vertices,
             &mut Vec::new(),
             &mut Vec::new(),
@@ -399,7 +412,8 @@ fn missing_player_start_is_a_scene_error() {
         build_map_scene(
             &map,
             &WallTextureCatalog::default(),
-            &FlatCatalog::default()
+            &FlatCatalog::default(),
+            &BTreeSet::new()
         ),
         Err(SceneError::MissingPlayerStart)
     );
@@ -422,21 +436,37 @@ fn degenerate_spans_do_not_create_triangles() {
         middle: None,
     };
     let wall = LumpName::parse("WALLA").unwrap();
+    let sectors = [MapSector {
+        floor_height: 64,
+        ceiling_height: 64,
+        floor_flat: None,
+        ceiling_flat: None,
+        special: 0,
+        tag: 0,
+    }];
+    let moving = BTreeSet::new();
     let mut builder = WallBuilder {
         vertices: &mut vertices,
         indices: &mut indices,
         materials: &mut materials,
         batches: &mut batches,
         textures: &textures,
+        sectors: &sectors,
+        moving: &moving,
     };
-    builder.append_span(point, point, 0, 128, 128, &side, wall).unwrap();
+    let span = WallSpan {
+        bottom: unlimited(ScenePlane::floor(0)),
+        top: unlimited(ScenePlane::ceiling(0)),
+        anchor: ScenePlane::ceiling(0),
+        anchor_offset: 0,
+        anchor_above_texture: false,
+    };
+    builder.append_span(point, point, span, &side, wall).unwrap();
     builder
         .append_span(
             redlink_resources::MapVertex { x: 0.0, y: 0.0 },
             redlink_resources::MapVertex { x: 1.0, y: 0.0 },
-            64,
-            64,
-            64,
+            span,
             &side,
             wall,
         )
@@ -489,8 +519,8 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
     append_plane(
         &polygon,
         0,
+        ScenePlane::floor(0),
         flat_name,
-        false,
         &flats,
         &mut vertices,
         &mut indices,
@@ -501,8 +531,8 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
     append_plane(
         &polygon,
         128,
+        ScenePlane::ceiling(0),
         flat_name,
-        true,
         &flats,
         &mut vertices,
         &mut indices,
@@ -566,4 +596,138 @@ fn subsector_polygon_does_not_bridge_partition_gaps() {
     ];
 
     assert!(crate::map::subsector_polygon(&edges, &vertices).is_none());
+}
+
+fn door_side(sector: usize, upper: bool, middle: bool) -> MapSidedef {
+    let wall = LumpName::parse("WALLA").unwrap();
+    MapSidedef {
+        sector,
+        x_offset: 0,
+        y_offset: 0,
+        upper: upper.then_some(wall),
+        lower: None,
+        middle: middle.then_some(wall),
+    }
+}
+
+fn bounds(floor_height: i32, ceiling_height: i32) -> MapSector {
+    MapSector {
+        floor_height,
+        ceiling_height,
+        floor_flat: None,
+        ceiling_flat: None,
+        special: 0,
+        tag: 0,
+    }
+}
+
+/// Builds walls for a room (sector 0, 0..128) beside a closed door
+/// (sector 1, 0..0): the room's upper wall over the door line, and one
+/// lower-unpegged door track inside the door sector.
+fn closed_door_walls(moving: &BTreeSet<usize>) -> Vec<SceneVertex> {
+    let start = redlink_resources::MapVertex { x: 0.0, y: 0.0 };
+    let end = redlink_resources::MapVertex { x: 64.0, y: 0.0 };
+    let door_line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: Some(1),
+        flags: 0,
+        special: 1,
+        tag: 0,
+    };
+    let track = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(2),
+        back: None,
+        flags: 0x10,
+        special: 0,
+        tag: 0,
+    };
+    let sides = [
+        door_side(0, true, false),
+        door_side(1, false, false),
+        door_side(1, false, true),
+    ];
+    let sectors = [bounds(0, 128), bounds(0, 0)];
+    let mut vertices = Vec::new();
+    for line in [door_line, track] {
+        append_line_walls(
+            line,
+            start,
+            end,
+            &sides,
+            &sectors,
+            moving,
+            &mut vertices,
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &texture_catalog(),
+        )
+        .unwrap();
+    }
+    vertices
+}
+
+#[test]
+fn empty_spans_of_static_sectors_are_still_omitted() {
+    // Only the room's upper wall has height while the door is closed.
+    assert_eq!(closed_door_walls(&BTreeSet::new()).len(), 4);
+}
+
+#[test]
+fn spans_beside_moving_sectors_exist_while_empty_and_follow_live_planes() {
+    let vertices = closed_door_walls(&BTreeSet::from([1]));
+    assert_eq!(vertices.len(), 8, "door track must exist while closed");
+    let (upper, track) = vertices.split_at(4);
+
+    // Live table: room floor, room ceiling, door floor, door ceiling.
+    let opened = [0.0, 128.0, 0.0, 72.0];
+    let resolved = |vertex: &SceneVertex| vertex.resolve(&opened).unwrap();
+    // The upper wall's bottom edge rides on the door ceiling, and its
+    // pegged texture moves with it rather than sliding over the wall.
+    assert_eq!(resolved(&upper[0]), (72.0, 1.0));
+    assert_eq!(resolved(&upper[3]).0, 128.0);
+    assert_eq!(upper[0].uv[1], 1.0);
+    // The lower-unpegged track grows with the door and stays anchored to
+    // the floor.
+    assert_eq!(resolved(&track[0]), (0.0, 1.0));
+    assert_eq!(resolved(&track[3]).0, 72.0);
+    assert!((resolved(&track[3]).1 - (64.0 - 72.0) / 64.0).abs() < 1e-6);
+
+    // A door ceiling above the room ceiling collapses the upper wall
+    // instead of inverting it.
+    let overshoot = [0.0, 128.0, 0.0, 200.0];
+    assert_eq!(upper[0].resolve(&overshoot).unwrap().0, 128.0);
+}
+
+#[test]
+fn resolving_initial_heights_reproduces_initial_vertices() {
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("scene.wad", simple_map()).unwrap();
+    let id = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let map = resources.decode_map(id).unwrap();
+    let textures = resources.decode_wall_textures().unwrap();
+    let scene = build_map_scene(
+        &map,
+        &textures,
+        &FlatCatalog::default(),
+        &BTreeSet::new(),
+    )
+    .unwrap();
+    let heights: Vec<f32> = map
+        .sectors()
+        .flat_map(|sector| {
+            [sector.floor_height as f32, sector.ceiling_height as f32]
+        })
+        .collect();
+    for vertex in &scene.vertices {
+        assert_eq!(
+            vertex.resolve(&heights),
+            Some((vertex.position.y, vertex.uv[1]))
+        );
+    }
+    assert_eq!(scene.vertices[0].resolve(&[]), None);
 }
