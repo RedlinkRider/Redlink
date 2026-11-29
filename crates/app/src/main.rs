@@ -1,9 +1,12 @@
 use std::ffi::OsString;
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{ArgAction, Parser};
-use tracing::warn;
+use redlink_resources::{MountId, ResourceError, ResourceStore};
+use thiserror::Error;
+use tracing::{error, warn};
 use tracing_subscriber::fmt::Subscriber;
 
 #[derive(Debug, Parser)]
@@ -80,6 +83,32 @@ struct Cli {
     /// Select a rendering backend.
     #[arg(long, value_name = "BACKEND")]
     renderer: Option<String>,
+
+    /// Parse, mount, and report the selected IWAD, then exit.
+    #[arg(
+        long,
+        requires = "iwad",
+        conflicts_with_all = [
+            "file",
+            "warp",
+            "skill",
+            "config",
+            "save_dir",
+            "no_sound",
+            "no_music",
+            "verbose",
+            "deh",
+            "response",
+            "record",
+            "play_demo",
+            "load_game",
+            "no_monsters",
+            "respawn",
+            "fast",
+            "renderer"
+        ]
+    )]
+    inspect_iwad: bool,
 }
 
 #[derive(Debug)]
@@ -102,6 +131,7 @@ struct LaunchRequest {
     respawn: bool,
     fast: bool,
     renderer: Option<String>,
+    inspect_iwad: bool,
 }
 
 impl From<Cli> for LaunchRequest {
@@ -125,6 +155,7 @@ impl From<Cli> for LaunchRequest {
             respawn: cli.respawn,
             fast: cli.fast,
             renderer: cli.renderer,
+            inspect_iwad: cli.inspect_iwad,
         }
     }
 }
@@ -151,6 +182,80 @@ impl LaunchRequest {
         report_option(self.renderer.is_some(), "--renderer");
         warn!("game startup is not implemented yet");
     }
+}
+
+#[derive(Debug, Error)]
+enum AppError {
+    #[error(transparent)]
+    Resource(#[from] ResourceError),
+    #[error("--inspect-iwad requires an IWAD path")]
+    MissingIwad,
+    #[error("the newly mounted IWAD is unavailable in the resource store")]
+    MountedIwadUnavailable,
+    #[error("resource metadata is unavailable for directory entry {0}")]
+    ResourceMetadataUnavailable(usize),
+    #[error("could not write IWAD report: {0}")]
+    ReportOutput(#[from] io::Error),
+}
+
+fn run(request: LaunchRequest) -> Result<(), AppError> {
+    if request.inspect_iwad {
+        inspect_iwad(&request)?;
+    } else {
+        request.report_placeholders();
+    }
+    Ok(())
+}
+
+fn inspect_iwad(request: &LaunchRequest) -> Result<(), AppError> {
+    let path = request.iwad.as_deref().ok_or(AppError::MissingIwad)?;
+    let mut resources = ResourceStore::new();
+    let mount = resources.mount_wad_path(path)?;
+    let stdout = io::stdout();
+    let mut output = stdout.lock();
+    write_resource_report(&resources, mount, &mut output)
+}
+
+fn write_resource_report(
+    resources: &ResourceStore,
+    mount: MountId,
+    mut output: impl Write,
+) -> Result<(), AppError> {
+    let source = resources
+        .mount_source(mount)
+        .ok_or(AppError::MountedIwadUnavailable)?;
+    let kind =
+        resources.mount_kind(mount).ok_or(AppError::MountedIwadUnavailable)?;
+    let entries = resources
+        .mount_entries(mount)
+        .ok_or(AppError::MountedIwadUnavailable)?;
+    let entry_count = entries.len();
+
+    writeln!(output, "Redlink IWAD resource report")?;
+    writeln!(output, "source\t{source:?}")?;
+    writeln!(output, "kind\t{kind:?}")?;
+    writeln!(output, "entries\t{entry_count}")?;
+    writeln!(output, "index\tnamespace\tname\toriginal_name\tbytes")?;
+
+    for id in entries {
+        let entry = id.entry();
+        let info = resources
+            .info(id)
+            .ok_or(AppError::ResourceMetadataUnavailable(entry))?;
+        let original_name = resources
+            .original_name(id)
+            .ok_or(AppError::ResourceMetadataUnavailable(entry))?;
+        writeln!(
+            output,
+            "{}\t{:?}\t{:?}\t{:?}\t{}",
+            entry,
+            info.namespace,
+            info.name.as_str(),
+            original_name,
+            info.length
+        )?;
+    }
+    Ok(())
 }
 
 fn report_option(requested: bool, option: &'static str) {
@@ -216,54 +321,14 @@ fn main() -> ExitCode {
         }
     };
 
-    LaunchRequest::from(cli).report_placeholders();
-    ExitCode::SUCCESS
+    match run(LaunchRequest::from(cli)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(run_error) => {
+            error!(error = %run_error, "Redlink could not complete the request");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn parse(arguments: &[&str]) -> Result<Cli, clap::Error> {
-        Cli::try_parse_from(normalize_legacy_args(
-            arguments.iter().map(OsString::from),
-        ))
-    }
-
-    #[test]
-    fn accepts_familiar_doom_spellings_and_preserves_file_order() {
-        let cli = parse(&[
-            "redlink",
-            "-iwad",
-            "doom2.wad",
-            "-file",
-            "first.wad",
-            "second.wad",
-            "-warp",
-            "12",
-            "-skill",
-            "4",
-        ])
-        .unwrap();
-
-        assert_eq!(cli.iwad, Some(PathBuf::from("doom2.wad")));
-        assert_eq!(
-            cli.file,
-            [PathBuf::from("first.wad"), PathBuf::from("second.wad")]
-        );
-        assert_eq!(cli.warp, ["12"]);
-        assert_eq!(cli.skill, Some(4));
-    }
-
-    #[test]
-    fn rejects_skill_outside_the_classic_range() {
-        let error = parse(&["redlink", "--skill", "6"]).unwrap_err();
-        assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation);
-    }
-
-    #[test]
-    fn rejects_unknown_legacy_options() {
-        let error = parse(&["redlink", "-unknown"]).unwrap_err();
-        assert_eq!(error.kind(), clap::error::ErrorKind::UnknownArgument);
-    }
-}
+mod tests;

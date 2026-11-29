@@ -10,5 +10,7 @@ workspace = true
 
 [dependencies]
 clap.workspace = true
+redlink-resources = { path = "../resources" }
+thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

@@ -158,6 +158,8 @@ name = "redlink"
 version = "0.0.1"
 dependencies = [
  "clap",
+ "redlink-resources",
+ "thiserror",
  "tracing",
  "tracing-subscriber",
 ]

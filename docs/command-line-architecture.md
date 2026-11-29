@@ -16,6 +16,22 @@ are converted into a Redlink-owned launch request before engine initialization.
 Engine, resource and rendering crates must not depend on `clap` or inspect
 process arguments.
 
+The current command-line dependency direction is:
+
+```text
+redlink application
+        |
+        v
+redlink-resources
+        |
+        v
+   crustywad
+```
+
+The application may coordinate resource mounting and present resource
+diagnostics. Resource and parser crates must not depend on the application or
+own command-line presentation policy.
+
 Redlink uses conventional long options such as `--iwad` as the canonical
 spelling. A small compatibility layer normalizes recognized, established Doom
 spellings such as `-iwad`, `-file`, `-warp` and `-skill`. Unknown options remain
