@@ -217,7 +217,8 @@ unbounded instead of becoming a surface in non-playable void. These planes
 provide
 world-aligned, repeating floor and ceiling flats. `F_SKY1` planes are drawn
 as the classic sky backdrop, and two-sided middle textures once in their
-opening. Texture animation remains incremental rendering work.
+opening. Classic animated textures and flats change through a per-batch
+material table.
 Separately, the engine now builds gameplay-owned runtime topology, locates
 sectors through the loaded BSP, rebuilds an overflow-safe collision line grid,
 and simulates player collision, stepping, gravity, wall sliding and grounded

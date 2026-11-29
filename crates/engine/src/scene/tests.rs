@@ -1016,3 +1016,102 @@ fn masked_middle_texture_follows_live_planes_and_collapses_when_closed() {
     assert_eq!(resolve(&[0.0, 128.0, 0.0, -8.0]), [(0.0, 0.0), (0.0, 0.0)]);
     assert!(vertices[0].resolve(&[0.0, 128.0]).is_none());
 }
+
+fn flat_catalog(names: &[&str]) -> FlatCatalog {
+    let flat = vec![0; 64 * 64];
+    let mut lumps: Vec<(&str, &[u8])> = vec![("F_START", b"")];
+    lumps.extend(names.iter().map(|name| (*name, flat.as_slice())));
+    lumps.push(("F_END", b""));
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("flats.wad", wad(&lumps)).unwrap();
+    resources.decode_flats().unwrap()
+}
+
+fn flat_material(name: &str) -> SceneMaterial {
+    SceneMaterial {
+        name: LumpName::parse(name).unwrap(),
+        kind: SceneMaterialKind::Flat,
+    }
+}
+
+fn scene_with(
+    materials: Vec<SceneMaterial>,
+    batch_materials: &[usize],
+    animations: Vec<SceneAnimation>,
+) -> MapScene {
+    MapScene {
+        vertices: Vec::new(),
+        indices: Vec::new(),
+        materials,
+        batches: batch_materials
+            .iter()
+            .map(|material| SceneBatch {
+                material: *material,
+                first_index: 0,
+                index_count: 0,
+            })
+            .collect(),
+        animations,
+        camera: Camera { position: Vec3::ZERO, forward: Vec3::X },
+        diagnostics: SceneDiagnostics::default(),
+    }
+}
+
+#[test]
+fn animated_ranges_in_use_bring_all_their_frames() {
+    // The range is whatever lies between its ends in directory order.
+    let flats =
+        flat_catalog(&["FLOOR0", "NUKAGE1", "EXTRA", "NUKAGE3", "BLOOD1"]);
+    let mut materials = vec![flat_material("FLOOR0"), flat_material("EXTRA")];
+    let animations =
+        animation::add_animations(&mut materials, &texture_catalog(), &flats);
+
+    assert_eq!(
+        materials,
+        [
+            flat_material("FLOOR0"),
+            flat_material("EXTRA"),
+            flat_material("NUKAGE1"),
+            flat_material("NUKAGE3"),
+        ]
+    );
+    assert_eq!(
+        animations,
+        [SceneAnimation { frames: vec![2, 1, 3], first_position: 1 }]
+    );
+
+    // A range no material uses, or with a missing end, adds nothing.
+    let mut unused = vec![flat_material("FLOOR0")];
+    assert!(
+        animation::add_animations(&mut unused, &texture_catalog(), &flats)
+            .is_empty()
+    );
+    assert_eq!(unused.len(), 1);
+}
+
+#[test]
+fn animated_batches_advance_every_eight_tics_from_their_own_frame() {
+    let materials =
+        ["FLOOR0", "NUKAGE1", "NUKAGE2", "NUKAGE3"].map(flat_material).to_vec();
+    let animation = SceneAnimation { frames: vec![1, 2, 3], first_position: 0 };
+    let scene = scene_with(materials, &[0, 1, 2, 3, 1], vec![animation]);
+    let shown = |tics: f64| {
+        let mut out = Vec::new();
+        scene.batch_materials(tics / 35.0, &mut out);
+        out
+    };
+
+    assert_eq!(shown(0.0), [0, 1, 2, 3, 1]);
+    assert_eq!(shown(7.9), [0, 1, 2, 3, 1]);
+    assert_eq!(shown(8.0), [0, 2, 3, 1, 2]);
+    assert_eq!(shown(16.0), [0, 3, 1, 2, 3]);
+    assert_eq!(shown(24.0), [0, 1, 2, 3, 1]);
+
+    // Classic frame selection counts from the range's position among all
+    // definitions, which shifts the phase of the whole range.
+    let shifted = SceneAnimation { frames: vec![1, 2, 3], first_position: 4 };
+    let scene = scene_with(scene.materials.clone(), &[1, 2, 3], vec![shifted]);
+    let mut out = Vec::new();
+    scene.batch_materials(0.0, &mut out);
+    assert_eq!(out, [2, 3, 1]);
+}

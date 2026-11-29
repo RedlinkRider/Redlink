@@ -27,7 +27,7 @@ project owner chooses, the changelog.
   large maps before changing batching or upload strategy.
 - [ ] Apply the weapon-flash light bonus and the invulnerability and
   radiation-suit palettes.
-- [ ] Implement classic wall-texture and flat animation.
+- [ ] Scroll walls with line special 48 and read Boom's `ANIMATED` lump.
 - [ ] Establish renderer performance budgets and aggressively optimize scene
   construction, culling, batching and uploads against representative maps;
   avoid legacy source-port bottlenecks rather than preserving them for

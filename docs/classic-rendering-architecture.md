@@ -172,3 +172,41 @@ exist.
     is committed.
   * Exclusions: the limitations above and comparison against a reference
     software-renderer image.
+
+## Texture and flat animation
+
+Classic Doom animates a fixed list of flats (nukage, water, lava, blood,
+slime, `RROCK05`–`RROCK08`) and wall textures (blood and slime falls, fire
+walls, waterfalls and others). Each entry names a first and a last member; the
+animation is every flat or texture defined between them, in lump order for
+flats and `TEXTURE1`/`TEXTURE2` order for textures, whatever the names in
+between. A frame lasts 8 tics. Each member shows the members in turn starting
+from its own position, so adjacent members stay one frame apart, and the phase
+counts from the range's position among all definitions.
+
+### Decision: per-batch material selection
+
+Geometry never changes for an animation. The scene builder adds every member
+of a range that the map uses to the scene's materials, so all frames are
+uploaded once, and records the range (`SceneAnimation`). Each frame the
+application asks `MapScene::batch_materials` which material every batch shows
+at the current level time and, when the answer changed, hands the table to the
+renderer, which binds that material for the batch. Level time is the movers'
+fixed-step time, so animation is independent of frame rate and stops where the
+simulation stops.
+
+Alternative considered: texture arrays with a per-vertex layer. That removes
+the per-batch table but needs equal-sized layers or atlas packing, which
+classic textures do not offer, and it is unnecessary at 35/8 changes a second.
+
+### Compatibility status
+
+* **Partial**: the classic animated flats and wall textures.
+  * Evidence: scene tests for range discovery, frame timing, per-member
+    offsets and the definition-order phase; resource tests for range lookup.
+    Every Freedoom 0.13 map was built headlessly: 67 of 68 maps use at least
+    one range, and advancing one frame changes the material of thousands of
+    batches without an out-of-range material.
+  * Exclusions: Boom's `ANIMATED` lump, scrolling walls (line special 48),
+    animation in `--noclip` mode, and visual comparison of an animating view;
+    only still frames were inspected.

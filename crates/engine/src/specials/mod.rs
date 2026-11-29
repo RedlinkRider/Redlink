@@ -92,6 +92,8 @@ pub struct SectorMovers {
     clock: FixedStepClock,
     doors: BTreeMap<RuntimeSectorId, Door>,
     lights: SectorLights,
+    /// Fixed steps taken since the level started.
+    steps: u64,
     /// `[floor, ceiling]` for every sector before the latest step.
     previous_planes: Vec<[f64; 2]>,
 }
@@ -103,6 +105,7 @@ impl SectorMovers {
             clock: FixedStepClock::new(rate),
             doors: BTreeMap::new(),
             lights: SectorLights::new(level, rate),
+            steps: 0,
             previous_planes: level
                 .sectors()
                 .map(|sector| [sector.floor_height, sector.ceiling_height])
@@ -113,6 +116,13 @@ impl SectorMovers {
     #[must_use]
     pub const fn rate(&self) -> SimulationRate {
         self.clock.rate()
+    }
+
+    /// Simulated time since the level started, in whole fixed steps.
+    /// Classic texture animation is timed by it.
+    #[must_use]
+    pub fn level_seconds(&self) -> f64 {
+        self.steps as f64 * self.clock.rate().step_seconds()
     }
 
     /// Number of movers currently changing sector state.
@@ -272,6 +282,7 @@ impl SectorMovers {
                 door.step(level, sector, body, rate) == DoorStatus::Active
             });
             self.lights.step(level, rate);
+            self.steps = self.steps.saturating_add(1);
         }
     }
 

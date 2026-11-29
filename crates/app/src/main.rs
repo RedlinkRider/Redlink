@@ -581,6 +581,14 @@ impl RuntimeController {
         }
     }
 
+    /// Simulated level time; noclip runs no simulation and stays at zero.
+    fn level_seconds(&self) -> f64 {
+        match self {
+            Self::Player { movers, .. } => movers.level_seconds(),
+            Self::Noclip(_) => 0.0,
+        }
+    }
+
     /// Writes current sector light levels; noclip leaves them unchanged.
     fn sector_lights(&self, out: &mut Vec<i32>) {
         if let Self::Player { level, .. } = self {
@@ -807,6 +815,11 @@ fn run_window(
     let mut last_frame = Instant::now();
     let mut frame_heights = Vec::with_capacity(plane_heights.len());
     let mut frame_lights = Vec::with_capacity(sector_lights.len());
+    let mut batch_materials: Vec<usize> = scene
+        .iter()
+        .flat_map(|scene| scene.batches.iter().map(|batch| batch.material))
+        .collect();
+    let mut frame_materials = Vec::with_capacity(batch_materials.len());
 
     'running: loop {
         for event in event_pump.poll_iter() {
@@ -904,6 +917,16 @@ fn run_window(
             if !frame_heights.is_empty() && frame_heights != plane_heights {
                 renderer.set_plane_heights(&frame_heights)?;
                 std::mem::swap(&mut plane_heights, &mut frame_heights);
+            }
+            if let Some(scene) = &scene {
+                scene.batch_materials(
+                    runtime.level_seconds(),
+                    &mut frame_materials,
+                );
+                if frame_materials != batch_materials {
+                    renderer.set_batch_materials(&frame_materials)?;
+                    std::mem::swap(&mut batch_materials, &mut frame_materials);
+                }
             }
             runtime.sector_lights(&mut frame_lights);
             if !frame_lights.is_empty() && frame_lights != sector_lights {

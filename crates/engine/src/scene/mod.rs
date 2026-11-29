@@ -1,3 +1,7 @@
+mod animation;
+
+pub use animation::SceneAnimation;
+
 use crate::map::{
     bsp_cell_polygons, player_one_start, polygon_is_strictly_convex,
     subsector_polygon,
@@ -310,10 +314,29 @@ pub struct MapScene {
     pub materials: Vec<SceneMaterial>,
     /// Contiguous material draw ranges.
     pub batches: Vec<SceneBatch>,
+    /// Classic animated ranges among [`Self::materials`].
+    pub animations: Vec<SceneAnimation>,
     /// Initial player view.
     pub camera: Camera,
     /// Geometry-conversion counts useful for validating map coverage.
     pub diagnostics: SceneDiagnostics,
+}
+
+impl MapScene {
+    /// Writes the material each batch shows `level_seconds` into the level,
+    /// by batch index. Animated textures and flats advance; every other
+    /// batch keeps its own material.
+    pub fn batch_materials(&self, level_seconds: f64, out: &mut Vec<usize>) {
+        let mut shown: Vec<usize> = (0..self.materials.len()).collect();
+        let step = animation::animation_step(level_seconds);
+        for animation in &self.animations {
+            animation.apply(step, &mut shown);
+        }
+        out.clear();
+        out.extend(self.batches.iter().map(|batch| {
+            shown.get(batch.material).copied().unwrap_or(batch.material)
+        }));
+    }
 }
 
 /// Integrity report for plane reconstruction, not a rendering-correctness score.
@@ -472,6 +495,8 @@ pub fn build_map_scene(
         &mut batches,
     )?;
 
+    let animations = animation::add_animations(&mut materials, textures, flats);
+
     let start = player_one_start(map).ok_or(SceneError::MissingPlayerStart)?;
     let x = finite_f32("player X", start.x)?;
     let y = finite_f32("player Y", start.y)?;
@@ -487,6 +512,7 @@ pub fn build_map_scene(
         indices,
         materials,
         batches,
+        animations,
         camera,
         diagnostics,
     })
