@@ -50,8 +50,9 @@ const WALL_RANGES: [(&str, &str); 13] = [
 pub struct SceneAnimation {
     /// Material indices of the range's members, in definition order.
     pub frames: Vec<usize>,
-    /// Position of the first member in its catalog's definition order.
-    /// Classic frame selection counts from it.
+    /// Classic number of the first member, which frame selection counts
+    /// from: a texture's position in definition order, or a flat's classic
+    /// flat number.
     pub first_position: usize,
 }
 

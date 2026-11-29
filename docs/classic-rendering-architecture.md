@@ -198,7 +198,8 @@ animation is every flat or texture defined between them, in lump order for
 flats and `TEXTURE1`/`TEXTURE2` order for textures, whatever the names in
 between. A frame lasts 8 tics. Each member shows the members in turn starting
 from its own position, so adjacent members stay one frame apart, and the phase
-counts from the range's position among all definitions.
+counts from the classic number of the range's first member: a texture's
+position among all definitions, or a flat's count of lumps since `F_START`.
 
 ### Decision: per-batch material selection
 
@@ -219,7 +220,8 @@ classic textures do not offer, and it is unnecessary at 35/8 changes a second.
 
 * **Partial**: the classic animated flats and wall textures.
   * Evidence: scene tests for range discovery, frame timing, per-member
-    offsets and the definition-order phase; resource tests for range lookup.
+    offsets and the phase from the first member's number; resource tests for
+    range lookup and classic flat numbers.
     Every Freedoom 0.13 map was built headlessly: 67 of 68 maps use at least
     one range, and advancing one frame changes the material of thousands of
     batches without an out-of-range material.

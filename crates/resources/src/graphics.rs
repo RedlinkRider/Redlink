@@ -125,7 +125,8 @@ pub struct FlatCatalog {
     /// Names in mount and directory order of the lumps that define them.
     order: Vec<LumpName>,
     /// Classic flat number of each flat: the lumps between its mount's
-    /// `F_START` and the flat, nested markers included.
+    /// `F_START` and the flat, nested markers included. A flat of a mount
+    /// without `F_START` gets its position in `order` instead.
     numbers: HashMap<LumpName, usize>,
 }
 
@@ -137,7 +138,10 @@ impl FlatCatalog {
 
     /// Flats from `first` to `last` inclusive in directory order, with the
     /// classic flat number of `first`: the count of lumps between its
-    /// mount's `F_START` and it, nested markers included. Classic
+    /// mount's `F_START` and it, nested markers included. A mount that
+    /// marks its flats only with `FF_START`, which the original cannot
+    /// load, has no such count; its flats report their position among all
+    /// flats, which shifts only the frame an animation starts on. Classic
     /// animations name such a range by its ends. `None` when either is
     /// absent or `last` precedes `first`.
     #[must_use]
