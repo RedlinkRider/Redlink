@@ -22,6 +22,22 @@ fn wad(lumps: &[(&str, &[u8])]) -> Vec<u8> {
     bytes
 }
 
+fn classic_map(name: &str, vertexes: &[u8]) -> Vec<u8> {
+    wad(&[
+        (name, b""),
+        ("THINGS", b""),
+        ("LINEDEFS", b""),
+        ("SIDEDEFS", b""),
+        ("VERTEXES", vertexes),
+        ("SEGS", b""),
+        ("SSECTORS", b""),
+        ("NODES", b""),
+        ("SECTORS", b""),
+        ("REJECT", b""),
+        ("BLOCKMAP", b""),
+    ])
+}
+
 #[test]
 fn later_mount_overrides_earlier_mount() {
     let mut store = ResourceStore::new();
@@ -171,4 +187,63 @@ fn graphics_decode_errors_identify_the_source_and_entry() {
     assert!(error.contains("picture resource TITLEPIC"));
     assert!(error.contains("entry 0"));
     assert!(error.contains("broken.wad"));
+}
+
+#[test]
+fn later_mount_replaces_a_complete_map_group() {
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes("base.wad", classic_map("E1M1", &[1, 0, 2, 0]))
+        .unwrap();
+    let replacement = store
+        .mount_wad_bytes(
+            "episode.wad",
+            classic_map("E1M1", &[3, 0, 4, 0, 5, 0, 6, 0]),
+        )
+        .unwrap();
+
+    let id = store.find_map(LumpName::parse("e1m1").unwrap()).unwrap();
+    let map = store.decode_map(id).unwrap();
+    assert_eq!(id.mount(), replacement);
+    assert_eq!(map.name(), "E1M1");
+    assert_eq!(map.format(), MapFormat::Doom);
+    assert_eq!(map.vertex_count(), 2);
+    assert_eq!(map.linedef_count(), 0);
+    assert_eq!(map.sector_count(), 0);
+    assert_eq!(map.thing_count(), 0);
+}
+
+#[test]
+fn map_data_is_not_merged_across_mounts() {
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes("base.wad", classic_map("E1M1", &[1, 0, 2, 0]))
+        .unwrap();
+    store
+        .mount_wad_bytes("other.wad", classic_map("E1M2", &[3, 0, 4, 0]))
+        .unwrap();
+
+    let first = store
+        .decode_map(store.find_map(LumpName::parse("E1M1").unwrap()).unwrap())
+        .unwrap();
+    let second = store
+        .decode_map(store.find_map(LumpName::parse("E1M2").unwrap()).unwrap())
+        .unwrap();
+    assert_eq!(first.name(), "E1M1");
+    assert_eq!(second.name(), "E1M2");
+}
+
+#[test]
+fn malformed_map_errors_identify_its_source_and_marker() {
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes("broken-map.wad", classic_map("MAP01", &[0]))
+        .unwrap();
+    let id = store.find_map(LumpName::parse("MAP01").unwrap()).unwrap();
+
+    let error = store.decode_map(id).unwrap_err().to_string();
+    assert!(error.contains("map MAP01"));
+    assert!(error.contains("entry 0"));
+    assert!(error.contains("broken-map.wad"));
+    assert!(error.contains("VERTEXES"));
 }

@@ -57,8 +57,8 @@ does not guarantee that every game-specific palette animation or effect has a
 runtime implementation.
 
 This is not yet a complete virtual filesystem. PK3s, directories,
-decoded-resource caches, game-definition loading, map assembly and composite
-Doom textures are intentionally deferred. Although `crustywad`
+decoded-resource caches, game-definition loading and composite Doom textures
+are intentionally deferred. Although `crustywad`
 can expose more typed decoding and optional archive support, Redlink has not
 enabled or integrated those features yet.
 
@@ -122,6 +122,13 @@ Classic palette, picture and flat decoding is implemented as an explicit step
 after lookup. The application can convert the resolved first palette and
 `TITLEPIC` to RGBA8 for renderer upload. Texture composition and conversion to
 engine runtime objects remain separate later stages.
+
+Map discovery and strict assembly are also implemented at this boundary. A map
+marker resolves to the complete group from the latest mounted WAD containing
+that map; individual map data lumps are never merged across mounts. The public
+decoded-map wrapper keeps the parser graph private while exposing stable
+metadata needed by incremental engine conversion. It is validated content, not
+gameplay state or render geometry.
 
 Loading should produce structured diagnostics suitable for a CLI, log or future launcher UI. An error must contain enough context to identify the source and resource without requiring the parser to know about presentation.
 

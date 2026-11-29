@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use crustywad::map::Map;
 use crustywad::{ParseError, Wad};
 use thiserror::Error;
 use tracing::debug;
@@ -129,6 +130,23 @@ pub enum ResourceError {
         /// Parser diagnostic without exposing its concrete error type.
         detail: String,
     },
+    /// A resource ID identifies an entry, but not a discovered map marker.
+    #[error("resource {0:?} is not a map marker")]
+    NotMap(ResourceId),
+    /// A discovered map could not be assembled.
+    #[error(
+        "could not decode map {name} at entry {entry} in WAD `{source_label}`: {detail}"
+    )]
+    MapDecode {
+        /// Mounted source containing the map.
+        source_label: String,
+        /// Directory entry containing the map marker.
+        entry: usize,
+        /// Normalized map marker name.
+        name: LumpName,
+        /// Parser diagnostic without exposing its concrete error type.
+        detail: String,
+    },
     /// More mounts were requested than the store can identify.
     #[error("too many mounted resource sources")]
     TooManyMounts,
@@ -159,6 +177,7 @@ struct Entry {
 pub struct ResourceStore {
     mounts: Vec<Mount>,
     resolved: HashMap<(Namespace, LumpName), ResourceId>,
+    maps: HashMap<LumpName, ResourceId>,
 }
 
 impl ResourceStore {
@@ -204,6 +223,7 @@ impl ResourceStore {
                 .map_err(|_| ResourceError::TooManyMounts)?,
         );
         let entries = classify_entries(&source_label, &wad)?;
+        let map_groups = wad.map_groups();
 
         for (entry, item) in entries.iter().enumerate() {
             if !item.is_marker {
@@ -212,6 +232,17 @@ impl ResourceStore {
                     ResourceId { mount, entry },
                 );
             }
+        }
+        for group in map_groups {
+            let name = entries
+                .get(group.marker_index)
+                .map(|entry| entry.name)
+                .ok_or(ResourceError::InvalidResourceId(ResourceId {
+                    mount,
+                    entry: group.marker_index,
+                }))?;
+            self.maps
+                .insert(name, ResourceId { mount, entry: group.marker_index });
         }
 
         let kind = wad.kind().into();
@@ -234,6 +265,46 @@ impl ResourceStore {
         name: LumpName,
     ) -> Option<ResourceId> {
         self.resolved.get(&(namespace, name)).copied()
+    }
+
+    /// Returns the newest complete map group with the requested marker name.
+    ///
+    /// Map replacement is group-based: data lumps are never merged between
+    /// mounted WADs.
+    #[must_use]
+    pub fn find_map(&self, name: LumpName) -> Option<ResourceId> {
+        self.maps.get(&name).copied()
+    }
+
+    /// Strictly assembles one discovered map into renderer-neutral data.
+    pub fn decode_map(
+        &self,
+        id: ResourceId,
+    ) -> Result<crate::DecodedMap, ResourceError> {
+        let mount = self
+            .mounts
+            .get(id.mount.0 as usize)
+            .filter(|mount| mount.id == id.mount)
+            .ok_or(ResourceError::InvalidResourceId(id))?;
+        let group = mount
+            .wad
+            .map_groups()
+            .into_iter()
+            .find(|group| group.marker_index == id.entry)
+            .ok_or(ResourceError::NotMap(id))?;
+        let name = mount
+            .entries
+            .get(id.entry)
+            .map(|entry| entry.name)
+            .ok_or(ResourceError::InvalidResourceId(id))?;
+        Map::assemble(&mount.wad, &group).map(crate::DecodedMap::from).map_err(
+            |error| ResourceError::MapDecode {
+                source_label: mount.source_label.clone(),
+                entry: id.entry,
+                name,
+                detail: error.to_string(),
+            },
+        )
     }
 
     /// Returns metadata for one resource entry.
