@@ -38,6 +38,11 @@ project owner chooses, the changelog.
 
 ## Next: playable vertical slice
 
+- [ ] Decide and document the simulation tick model before actors arrive:
+  whether actors run on the fixed mover step with durations defined in
+  classic tics and converted at the data boundary, whether the player moves
+  from elapsed time onto the same step for classic thrust, friction and bob,
+  and how classic random-number behavior is reproduced.
 - [ ] Add a generated or freely licensed end-to-end traversal map covering
   equal-height portals, 24/25-unit steps, low openings, ledges, diagonal walls,
   corners and narrow corridors.
@@ -46,11 +51,11 @@ project owner chooses, the changelog.
 - [ ] Select the appropriate player-start thing for the current game and player
   context rather than assuming player one.
 - [ ] Add camera interpolation and view bob without changing the collision body.
-- [ ] Load map things into an engine-owned representation.
+- [ ] Load map things into an engine-owned representation, filtered by skill
+  level and single-player/multiplayer flags.
 - [ ] Extend position queries with actor collision, drop-off information and
   crossed/contacted lines for pickups and triggers.
-- [ ] Define runtime object identity when the first dynamic actors require it,
-  and decide whether actors and the player join the fixed mover step.
+- [ ] Define runtime object identity when the first dynamic actors require it.
 - [ ] Implement moving floors (lifts) with grounded-player following, and
   crushing ceilings; door ceilings already move and reopen on occupants.
 - [ ] Render sprites and the player weapon.
@@ -73,15 +78,27 @@ project owner chooses, the changelog.
 - [ ] Implement classic teleportation, including destination selection,
   placement validation and player-facing behavior.
 - [ ] Implement map exit, death and restart transitions.
+- [ ] Add minimal player state (health, armor and damage) required by
+  damaging sectors and exits before combat exists.
+- [ ] Implement the remaining classic movers: ceilings, stairs and donuts.
+- [ ] Implement light-change line specials and the animated sector light
+  effects (flicker, strobe, glow and fire flicker).
+- [ ] Implement sector damage, secrets and the timed sector doors (types 10
+  and 14).
+- [ ] Implement the scrolling-wall effect (line special 48).
 
 ## Later: classic Doom completeness
 
 Expand these into smaller tasks only as their prerequisites become active.
 
 - [ ] Classic actor states, monsters, weapons, pickups and projectiles.
+- [ ] Derive the classic state and object tables as data, recording their
+  provenance from id Software's released GPL-2.0 source.
 - [ ] Linedef and sector specials, movers, triggers and secrets.
 - [ ] Sound propagation, positional audio, music and volume controls.
 - [ ] Menus and pause UI.
+- [ ] Status bar, HUD messages and the automap.
+- [ ] Classic cheat codes.
 - [ ] Intermission screen, finale and campaign progression.
 - [ ] Configuration persistence and input binding.
 - [ ] Versioned, validated save and load support.
