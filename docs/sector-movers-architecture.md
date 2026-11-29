@@ -124,6 +124,9 @@ predicates are:
 * `has_generalized_specials`: Boom bit-field specials exist.
 * `zero_tag_selects_untagged_sectors`: classic engines apply a tagged action on
   a tag-0 line to every untagged sector; Boom made such lines inert.
+* `has_texture_definition_lumps`: Boom's `ANIMATED` and `SWITCHES` lumps
+  replace the built-in animated ranges and switch pairs; see
+  [Classic scene rendering](classic-rendering-architecture.md).
 
 The default is the Doom family at MBF21, so maps for any generation load
 without user choice. Its known limitation is that a vanilla map relying on

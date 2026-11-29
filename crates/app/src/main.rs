@@ -300,7 +300,7 @@ fn load_startup_scene(
         &textures,
         &flats,
         &movable_sectors(&level),
-        &TextureRules::classic(),
+        &texture_rules(&resources, profile)?,
     )?;
     warn!(
         total = scene.diagnostics.subsectors_total,
@@ -347,6 +347,34 @@ fn load_startup_scene(
         colormap: lit_palette(palette, &colormaps),
     };
     Ok(Some(StartupScene { scene, assets, level, player }))
+}
+
+/// Animated ranges and switch pairs for `profile`: Boom's definition lumps
+/// where the profile reads them and they are mounted, else the classic
+/// lists.
+fn texture_rules(
+    resources: &ResourceStore,
+    profile: CompatibilityProfile,
+) -> Result<TextureRules, AppError> {
+    if !profile.has_texture_definition_lumps() {
+        return Ok(TextureRules::classic());
+    }
+    let find = |name| {
+        Ok::<_, AppError>(
+            resources.find(Namespace::Global, LumpName::parse(name)?),
+        )
+    };
+    let animated = find("ANIMATED")?
+        .map(|id| resources.decode_animated(id))
+        .transpose()?;
+    let switches = find("SWITCHES")?
+        .map(|id| resources.decode_switches(id))
+        .transpose()?;
+    Ok(TextureRules::for_profile(
+        profile,
+        animated.as_deref(),
+        switches.as_deref(),
+    ))
 }
 
 /// A material as the renderer takes it: a palette index and a coverage

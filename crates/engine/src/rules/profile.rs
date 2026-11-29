@@ -67,6 +67,13 @@ impl CompatibilityProfile {
         self.level < CompatLevel::Boom
     }
 
+    /// Whether Boom's `ANIMATED` and `SWITCHES` lumps, when present,
+    /// replace the built-in animated ranges and switch pairs.
+    #[must_use]
+    pub fn has_texture_definition_lumps(self) -> bool {
+        self.level >= CompatLevel::Boom
+    }
+
     /// Whether Boom generalized line and sector specials exist.
     #[must_use]
     pub fn has_generalized_specials(self) -> bool {

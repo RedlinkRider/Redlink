@@ -23,16 +23,57 @@ impl TextureRules {
             switches: switches::classic_pairs(),
         }
     }
+
+    /// The rules for a map under `profile`, given the decoded `ANIMATED`
+    /// and `SWITCHES` lumps of the mounted resources, if any.
+    ///
+    /// Where the profile reads these lumps, each one that is present
+    /// replaces the corresponding built-in list completely, as in Boom,
+    /// whose own lumps repeat the classic entries. Otherwise, and for a
+    /// lump that is absent, the classic list applies. Switch pairs of
+    /// every game version are accepted, like the classic pairs.
+    #[must_use]
+    pub fn for_profile(
+        profile: CompatibilityProfile,
+        animated: Option<&[AnimatedDefinition]>,
+        switches: Option<&[SwitchDefinition]>,
+    ) -> Self {
+        let mut rules = Self::classic();
+        if !profile.has_texture_definition_lumps() {
+            return rules;
+        }
+        if let Some(animated) = animated {
+            rules.animations = animated
+                .iter()
+                .map(|definition| AnimatedRange {
+                    kind: if definition.wall_texture {
+                        SceneMaterialKind::Wall
+                    } else {
+                        SceneMaterialKind::Flat
+                    },
+                    first: definition.first,
+                    last: definition.last,
+                    seconds_per_frame: f64::from(definition.tics) / 35.0,
+                })
+                .collect();
+        }
+        if let Some(switches) = switches {
+            rules.switches =
+                switches.iter().map(|pair| pair.textures).collect();
+        }
+        rules
+    }
 }
 
 use crate::map::{
     bsp_cell_polygons, player_one_start, polygon_is_strictly_convex,
     subsector_polygon,
 };
+use crate::rules::CompatibilityProfile;
 use glam::Vec3;
 use redlink_resources::{
-    DecodedMap, FlatCatalog, LumpName, MapFormat, MapLinedef, MapSector,
-    MapSidedef, WallTextureCatalog,
+    AnimatedDefinition, DecodedMap, FlatCatalog, LumpName, MapFormat,
+    MapLinedef, MapSector, MapSidedef, SwitchDefinition, WallTextureCatalog,
 };
 use std::collections::BTreeSet;
 use thiserror::Error;

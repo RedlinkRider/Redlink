@@ -201,6 +201,13 @@ from its own position, so adjacent members stay one frame apart, and the phase
 counts from the classic number of the range's first member: a texture's
 position among all definitions, or a flat's count of lumps since `F_START`.
 
+Boom moved the list into an `ANIMATED` lump, with a frame time per range.
+Under a compatibility profile that reads it (`has_texture_definition_lumps`,
+Boom and later), a mounted `ANIMATED` lump replaces the built-in list
+completely, as in Boom, whose own lump repeats the classic entries; without
+the lump, or under an older profile, the classic list applies. Both arrive at
+the scene builder as one table (`TextureRules`).
+
 ### Decision: per-batch material selection
 
 Geometry never changes for an animation. The scene builder adds every member
@@ -225,9 +232,17 @@ classic textures do not offer, and it is unnecessary at 35/8 changes a second.
     Every Freedoom 0.13 map was built headlessly: 67 of 68 maps use at least
     one range, and advancing one frame changes the material of thousands of
     batches without an out-of-range material.
-  * Exclusions: Boom's `ANIMATED` lump, scrolling walls (line special 48),
-    animation in `--noclip` mode, and visual comparison of an animating view;
-    only still frames were inspected.
+  * Exclusions: scrolling walls (line special 48), animation in `--noclip`
+    mode, and visual comparison of an animating view; only still frames were
+    inspected.
+* **Partial**: Boom's `ANIMATED` lump.
+  * Evidence: resource tests for decoding and malformed lumps; scene tests
+    for per-range frame times and for the lump replacing the classic list
+    only under Boom rules. Building the 32 maps of Ancient Aliens v1.2
+    headlessly with its lump found 364 animated ranges in use over all 32
+    maps, against 38 over 19 maps with the classic list.
+  * Exclusions: the lump's editor-hint bit, and the same exclusions as the
+    classic list.
 
 ## Switch textures
 
@@ -247,6 +262,10 @@ change back in its fixed steps; `MapScene::batch_materials` shows the other
 material on the batch of every exchanged line. This uses the same per-batch
 material selection as texture animation, so a press uploads no geometry.
 
+Boom moved the list into a `SWITCHES` lump of arbitrary name pairs. It is
+applied under the same rule as `ANIMATED`: a mounted lump replaces the
+built-in list under a profile that reads it.
+
 Redlink accepts every listed pair whose two textures exist, where the original
 limits the list by game version. A switch surface exists only when the part is
 drawn and both textures are mounted. The part is chosen once, when the
@@ -264,7 +283,14 @@ one pair on different parts.
     surfaces, each a single-quad batch of a switch texture whose other
     texture is shown when its line is reported exchanged.
   * Exclusions: switch specials whose action is not implemented do nothing
-    and so change no texture; gun-activated switches; Boom's `SWITCHES` lump
-    (Ancient Aliens' own switch textures are therefore not recognized); the
-    switch sound; and visual inspection of a pressed switch in the running
-    application.
+    and so change no texture; gun-activated switches; the switch sound; and
+    visual inspection of a pressed switch in the running application.
+* **Partial**: Boom's `SWITCHES` lump.
+  * Evidence: resource tests for decoding and malformed lumps; scene tests
+    for pairs without the classic naming and for the lump replacing the
+    classic list only under Boom rules. Building the 32 maps of Ancient
+    Aliens v1.2 headlessly with its lump found 505 switch surfaces, against
+    23 with the classic list.
+  * Exclusions: as for classic switches. Most of those surfaces belong to
+    switches whose action is not implemented, so pressing them changes
+    nothing yet.
