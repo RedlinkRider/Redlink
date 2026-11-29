@@ -124,6 +124,9 @@ pub struct FlatCatalog {
     flats: HashMap<LumpName, IndexedImage>,
     /// Names in mount and directory order of the lumps that define them.
     order: Vec<LumpName>,
+    /// Classic flat number of each flat: the lumps between its mount's
+    /// `F_START` and the flat, nested markers included.
+    numbers: HashMap<LumpName, usize>,
 }
 
 impl FlatCatalog {
@@ -133,15 +136,18 @@ impl FlatCatalog {
     }
 
     /// Flats from `first` to `last` inclusive in directory order, with the
-    /// position of `first`. Classic animations name such a range by its
-    /// ends. `None` when either is absent or `last` precedes `first`.
+    /// classic flat number of `first`: the count of lumps between its
+    /// mount's `F_START` and it, nested markers included. Classic
+    /// animations name such a range by its ends. `None` when either is
+    /// absent or `last` precedes `first`.
     #[must_use]
     pub fn sequence(
         &self,
         first: LumpName,
         last: LumpName,
     ) -> Option<(usize, &[LumpName])> {
-        sequence(&self.order, first, last)
+        let (_, names) = sequence(&self.order, first, last)?;
+        Some((*self.numbers.get(&first)?, names))
     }
 }
 
@@ -205,13 +211,30 @@ impl ResourceStore {
             flats.insert(name, self.decode_flat(id)?);
             names.insert(id, name);
         }
-        let order = self
-            .mount_ids()
-            .filter_map(|mount| self.mount_entries(mount))
-            .flatten()
-            .filter_map(|id| names.get(&id).copied())
-            .collect();
-        Ok(FlatCatalog { flats, order })
+        let mut order = Vec::new();
+        let mut numbers = HashMap::new();
+        for mount in self.mount_ids() {
+            let Some(entries) = self.mount_entries(mount) else { continue };
+            // Lumps seen since this mount's `F_START`, once it was seen.
+            let mut since_start = None;
+            for id in entries {
+                let starts_flats = self
+                    .info(id)
+                    .is_some_and(|info| info.name.as_str() == "F_START");
+                if starts_flats {
+                    since_start = Some(0_usize);
+                    continue;
+                }
+                if let Some(name) = names.get(&id) {
+                    numbers.insert(*name, since_start.unwrap_or(order.len()));
+                    order.push(*name);
+                }
+                if let Some(count) = since_start.as_mut() {
+                    *count += 1;
+                }
+            }
+        }
+        Ok(FlatCatalog { flats, order, numbers })
     }
     /// Strictly builds the mounted classic Doom wall-texture namespace.
     ///

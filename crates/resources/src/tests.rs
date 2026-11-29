@@ -722,6 +722,27 @@ fn flat_sequences_follow_directory_order() {
         Some((3, &[name("FLOOR0")][..]))
     );
     assert_eq!(catalog.sequence(name("NUKAGE3"), name("NUKAGE1")), None);
+    // Classic flat numbers count nested markers and other lumps too.
+    let mut nested = ResourceStore::new();
+    nested
+        .mount_wad_bytes(
+            "nested.wad",
+            wad(&[
+                ("F_START", b""),
+                ("F1_START", b""),
+                ("FLOOR0", &flat),
+                ("NUKAGE1", &flat),
+                ("NUKAGE2", &flat),
+                ("F1_END", b""),
+                ("F_END", b""),
+            ]),
+        )
+        .unwrap();
+    let nested = nested.decode_flats().unwrap();
+    assert_eq!(
+        nested.sequence(name("NUKAGE1"), name("NUKAGE2")),
+        Some((2, &[name("NUKAGE1"), name("NUKAGE2")][..]))
+    );
     // Also when the last member is the one just before the first.
     assert_eq!(catalog.sequence(name("NUKAGE2"), name("NUKAGE1")), None);
 }
