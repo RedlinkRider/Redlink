@@ -273,6 +273,18 @@ impl ResourceStore {
         self.resolved.get(&(namespace, name)).copied()
     }
 
+    pub(crate) fn find_latest_in_any_namespace(
+        &self,
+        name: LumpName,
+    ) -> Option<ResourceId> {
+        self.resolved
+            .iter()
+            .filter_map(|((_, candidate), id)| {
+                (*candidate == name).then_some(*id)
+            })
+            .max_by_key(|id| (id.mount.0, id.entry))
+    }
+
     /// Returns the newest complete map group with the requested marker name.
     ///
     /// Map replacement is group-based: data lumps are never merged between

@@ -10,7 +10,7 @@ use crate::image::{
 };
 use crate::scene::{
     DepthTarget, UploadedScene, create_camera_layout, create_depth_target,
-    create_scene_pipeline,
+    create_material_layout, create_scene_pipeline,
 };
 use crate::surface_target::create_surface;
 
@@ -54,6 +54,37 @@ pub enum FrameStatus {
     Reconfigured,
     /// The native surface was lost and must be recreated from its window.
     Lost,
+}
+
+/// Renderer-facing textured scene vertex.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SceneVertex {
+    /// World-space position.
+    pub position: [f32; 3],
+    /// Repeating normalized texture coordinates.
+    pub uv: [f32; 2],
+}
+
+/// RGBA8 wall texture supplied during scene upload.
+#[derive(Clone, Copy, Debug)]
+pub struct SceneMaterial<'a> {
+    /// Texture width in pixels.
+    pub width: u32,
+    /// Texture height in pixels.
+    pub height: u32,
+    /// Tightly packed RGBA8 texels.
+    pub pixels: &'a [u8],
+}
+
+/// Contiguous index range rendered with one material.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SceneBatch {
+    /// Material index.
+    pub material: usize,
+    /// First index in the scene index buffer.
+    pub first_index: u32,
+    /// Number of indices to draw.
+    pub index_count: u32,
 }
 
 /// Failure while initializing or driving the GPU presentation surface.
@@ -128,6 +159,9 @@ pub enum RenderError {
     /// The scene contains more indices than the GPU draw API can address.
     #[error("scene has too many indices")]
     TooManySceneIndices,
+    /// A material batch has an invalid range or material index.
+    #[error("scene contains an invalid material batch")]
+    InvalidSceneBatch,
 }
 
 /// Owns GPU state for one native presentation surface.
@@ -142,6 +176,7 @@ pub struct Renderer<'window> {
     image_pipeline: wgpu::RenderPipeline,
     image: Option<UploadedImage>,
     camera_layout: wgpu::BindGroupLayout,
+    material_layout: wgpu::BindGroupLayout,
     scene_pipeline: wgpu::RenderPipeline,
     scene: Option<UploadedScene>,
     depth_target: DepthTarget,
@@ -196,9 +231,11 @@ impl<'window> Renderer<'window> {
             configuration.format,
         );
         let camera_layout = create_camera_layout(&device);
+        let material_layout = create_material_layout(&device);
         let scene_pipeline = create_scene_pipeline(
             &device,
             &camera_layout,
+            &material_layout,
             configuration.format,
         );
         let depth_target = create_depth_target(
@@ -222,6 +259,7 @@ impl<'window> Renderer<'window> {
             image_pipeline,
             image: None,
             camera_layout,
+            material_layout,
             scene_pipeline,
             scene: None,
             depth_target,
@@ -254,6 +292,7 @@ impl<'window> Renderer<'window> {
             self.scene_pipeline = create_scene_pipeline(
                 &self.device,
                 &self.camera_layout,
+                &self.material_layout,
                 configuration.format,
             );
         }
@@ -270,14 +309,20 @@ impl<'window> Renderer<'window> {
     /// Uploads an indexed, untextured wall scene.
     pub fn set_scene(
         &mut self,
-        positions: &[[f32; 3]],
+        vertices: &[SceneVertex],
         indices: &[u32],
+        materials: &[SceneMaterial<'_>],
+        batches: &[SceneBatch],
     ) -> Result<(), RenderError> {
         let scene = UploadedScene::new(
             &self.device,
+            &self.queue,
             &self.camera_layout,
-            positions,
+            &self.material_layout,
+            vertices,
             indices,
+            materials,
+            batches,
         )?;
         self.scene = Some(scene);
         self.image = None;
@@ -464,7 +509,18 @@ impl<'window> Renderer<'window> {
                     scene.index_buffer.slice(..),
                     wgpu::IndexFormat::Uint32,
                 );
-                pass.draw_indexed(0..scene.index_count, 0, 0..1);
+                for batch in &scene.batches {
+                    if let Some(material) = scene.materials.get(batch.material)
+                    {
+                        pass.set_bind_group(1, &material.bind_group, &[]);
+                        pass.draw_indexed(
+                            batch.first_index
+                                ..batch.first_index + batch.index_count,
+                            0,
+                            0..1,
+                        );
+                    }
+                }
             } else if let Some(image) = &self.image {
                 let viewport = aspect_fit_viewport(
                     SurfaceSize::new(

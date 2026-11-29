@@ -1,6 +1,7 @@
 use glam::Vec3;
 use redlink_resources::{
-    DecodedMap, MapFormat, MapLinedef, MapSector, MapSidedef,
+    DecodedMap, LumpName, MapFormat, MapLinedef, MapSector, MapSidedef,
+    WallTextureCatalog,
 };
 use thiserror::Error;
 
@@ -12,6 +13,26 @@ const DOOM_EYE_HEIGHT: f32 = 41.0;
 pub struct SceneVertex {
     /// Right-handed world position: map X, height, negative map Y.
     pub position: Vec3,
+    /// Repeating normalized wall-texture coordinates.
+    pub uv: [f32; 2],
+}
+
+/// One wall material referenced by scene batches.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SceneMaterial {
+    /// Resolved classic texture name.
+    pub name: LumpName,
+}
+
+/// Contiguous index range drawn with one material.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SceneBatch {
+    /// Index into [`MapScene::materials`].
+    pub material: usize,
+    /// First index in [`MapScene::indices`].
+    pub first_index: u32,
+    /// Number of indices in this batch.
+    pub index_count: u32,
 }
 
 /// Initial camera derived from the player-one map start.
@@ -84,13 +105,17 @@ impl NoclipController {
     }
 }
 
-/// Static proof-of-concept scene derived from a validated map.
+/// Static textured-wall proof-of-concept scene derived from a validated map.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapScene {
     /// Wall vertices.
     pub vertices: Vec<SceneVertex>,
     /// Triangle indices into [`Self::vertices`].
     pub indices: Vec<u32>,
+    /// Wall materials used by this scene.
+    pub materials: Vec<SceneMaterial>,
+    /// Contiguous material draw ranges.
+    pub batches: Vec<SceneBatch>,
     /// Initial player view.
     pub camera: Camera,
 }
@@ -117,15 +142,22 @@ pub enum SceneError {
     /// The generated mesh exceeds the renderer's u32 index range.
     #[error("map wall mesh has too many vertices")]
     TooManyVertices,
+    /// A declared wall material is absent from the mounted texture catalog.
+    #[error("wall texture {0} is not defined by the mounted resources")]
+    MissingWallTexture(LumpName),
 }
 
-/// Builds untextured vertical wall spans and a provisional starting camera.
+/// Builds textured vertical wall spans and a provisional starting camera.
 ///
 /// One-sided lines produce a floor-to-ceiling wall. Two-sided lines produce
 /// lower and upper spans only where adjacent sector heights differ, preserving
-/// the opening between them. Floors, ceilings and texture selection remain
-/// later scene-building phases.
-pub fn build_map_scene(map: &DecodedMap) -> Result<MapScene, SceneError> {
+/// the opening between them. Classic texture offsets and upper/lower pegging
+/// flags determine repeating UV coordinates. Two-sided middle textures,
+/// floors and ceilings remain later scene-building phases.
+pub fn build_map_scene(
+    map: &DecodedMap,
+    textures: &WallTextureCatalog,
+) -> Result<MapScene, SceneError> {
     if map.format() != MapFormat::Doom {
         return Err(SceneError::UnsupportedMapFormat(map.format()));
     }
@@ -134,6 +166,8 @@ pub fn build_map_scene(map: &DecodedMap) -> Result<MapScene, SceneError> {
     let sectors: Vec<_> = map.sectors().collect();
     let mut scene_vertices = Vec::new();
     let mut indices = Vec::new();
+    let mut materials = Vec::new();
+    let mut batches = Vec::new();
 
     for line in map.linedefs() {
         let Some(start) = vertices.get(line.start).copied() else {
@@ -150,6 +184,9 @@ pub fn build_map_scene(map: &DecodedMap) -> Result<MapScene, SceneError> {
             &sectors,
             &mut scene_vertices,
             &mut indices,
+            &mut materials,
+            &mut batches,
+            textures,
         )?;
     }
 
@@ -166,9 +203,19 @@ pub fn build_map_scene(map: &DecodedMap) -> Result<MapScene, SceneError> {
         forward: Vec3::new(angle.cos(), 0.0, -angle.sin()),
     };
 
-    Ok(MapScene { vertices: scene_vertices, indices, camera })
+    Ok(MapScene {
+        vertices: scene_vertices,
+        indices,
+        materials,
+        batches,
+        camera,
+    })
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "map graph inputs and scene outputs are kept explicit at this conversion boundary"
+)]
 fn append_line_walls(
     line: MapLinedef,
     start: redlink_resources::MapVertex,
@@ -177,93 +224,256 @@ fn append_line_walls(
     sectors: &[MapSector],
     vertices: &mut Vec<SceneVertex>,
     indices: &mut Vec<u32>,
+    materials: &mut Vec<SceneMaterial>,
+    batches: &mut Vec<SceneBatch>,
+    textures: &WallTextureCatalog,
 ) -> Result<(), SceneError> {
+    let mut builder =
+        WallBuilder { vertices, indices, materials, batches, textures };
     let front = line.front.and_then(|index| sidedefs.get(index));
     let back = line.back.and_then(|index| sidedefs.get(index));
     let front_sector = front.and_then(|side| sectors.get(side.sector));
     let back_sector = back.and_then(|side| sectors.get(side.sector));
 
-    match (front_sector, back_sector) {
-        (Some(first), Some(second)) => {
-            if first.floor_height < second.floor_height {
-                append_span(
-                    start,
-                    end,
-                    first.floor_height,
-                    second.floor_height,
-                    vertices,
-                    indices,
-                )?;
-            } else {
-                append_span(
-                    end,
-                    start,
-                    second.floor_height,
-                    first.floor_height,
-                    vertices,
-                    indices,
-                )?;
-            }
-            if first.ceiling_height > second.ceiling_height {
-                append_span(
-                    start,
-                    end,
-                    second.ceiling_height,
-                    first.ceiling_height,
-                    vertices,
-                    indices,
-                )?;
-            } else {
-                append_span(
-                    end,
-                    start,
-                    first.ceiling_height,
-                    second.ceiling_height,
-                    vertices,
-                    indices,
-                )?;
-            }
+    match (front, front_sector, back, back_sector) {
+        (Some(front), Some(front_sector), Some(back), Some(back_sector)) => {
+            builder.append_side(
+                start,
+                end,
+                front,
+                front_sector,
+                back_sector,
+                line.flags,
+                false,
+            )?;
+            builder.append_side(
+                end,
+                start,
+                back,
+                back_sector,
+                front_sector,
+                line.flags,
+                true,
+            )?;
         }
-        (Some(sector), None) | (None, Some(sector)) => append_span(
-            start,
-            end,
-            sector.floor_height,
-            sector.ceiling_height,
-            vertices,
-            indices,
-        )?,
-        (None, None) => {}
+        (Some(side), Some(sector), _, _) => {
+            builder
+                .append_middle(start, end, side, sector, line.flags, false)?;
+        }
+        (_, _, Some(side), Some(sector)) => {
+            builder
+                .append_middle(end, start, side, sector, line.flags, true)?;
+        }
+        _ => {}
     }
     Ok(())
 }
 
-fn append_span(
-    start: redlink_resources::MapVertex,
-    end: redlink_resources::MapVertex,
-    bottom: i32,
-    top: i32,
-    vertices: &mut Vec<SceneVertex>,
-    indices: &mut Vec<u32>,
-) -> Result<(), SceneError> {
-    if bottom >= top || (start.x == end.x && start.y == end.y) {
-        return Ok(());
+struct WallBuilder<'a> {
+    vertices: &'a mut Vec<SceneVertex>,
+    indices: &'a mut Vec<u32>,
+    materials: &'a mut Vec<SceneMaterial>,
+    batches: &'a mut Vec<SceneBatch>,
+    textures: &'a WallTextureCatalog,
+}
+
+impl WallBuilder<'_> {
+    fn append_middle(
+        &mut self,
+        start: redlink_resources::MapVertex,
+        end: redlink_resources::MapVertex,
+        side: &MapSidedef,
+        sector: &MapSector,
+        flags: u32,
+        reverse_u: bool,
+    ) -> Result<(), SceneError> {
+        let Some(material) = side.middle else { return Ok(()) };
+        let texture = self.texture(material)?;
+        let anchor = if flags & 0x10 != 0 {
+            sector.floor_height + i32::from(texture.height)
+        } else {
+            sector.ceiling_height
+        } + side.y_offset;
+        self.append_span(
+            start,
+            end,
+            sector.floor_height,
+            sector.ceiling_height,
+            anchor,
+            side,
+            material,
+            reverse_u,
+        )
     }
-    let base = u32::try_from(vertices.len())
-        .map_err(|_| SceneError::TooManyVertices)?;
-    let x1 = finite_f32("vertex X", start.x)?;
-    let z1 = -finite_f32("vertex Y", start.y)?;
-    let x2 = finite_f32("vertex X", end.x)?;
-    let z2 = -finite_f32("vertex Y", end.y)?;
-    let bottom = bottom as f32;
-    let top = top as f32;
-    vertices.extend([
-        SceneVertex { position: Vec3::new(x1, bottom, z1) },
-        SceneVertex { position: Vec3::new(x2, bottom, z2) },
-        SceneVertex { position: Vec3::new(x2, top, z2) },
-        SceneVertex { position: Vec3::new(x1, top, z1) },
-    ]);
-    indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
-    Ok(())
+
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "wall ownership, geometry and adjacent heights jointly determine one side"
+    )]
+    fn append_side(
+        &mut self,
+        start: redlink_resources::MapVertex,
+        end: redlink_resources::MapVertex,
+        side: &MapSidedef,
+        sector: &MapSector,
+        opposite: &MapSector,
+        flags: u32,
+        reverse_u: bool,
+    ) -> Result<(), SceneError> {
+        if sector.floor_height < opposite.floor_height
+            && let Some(material) = side.lower
+        {
+            self.texture(material)?;
+            let anchor = if flags & 0x10 != 0 {
+                sector.ceiling_height
+            } else {
+                opposite.floor_height
+            } + side.y_offset;
+            self.append_span(
+                start,
+                end,
+                sector.floor_height,
+                opposite.floor_height,
+                anchor,
+                side,
+                material,
+                reverse_u,
+            )?;
+        }
+        if sector.ceiling_height > opposite.ceiling_height
+            && let Some(material) = side.upper
+        {
+            let texture = self.texture(material)?;
+            let anchor = if flags & 0x08 != 0 {
+                sector.ceiling_height
+            } else {
+                opposite.ceiling_height + i32::from(texture.height)
+            } + side.y_offset;
+            self.append_span(
+                start,
+                end,
+                opposite.ceiling_height,
+                sector.ceiling_height,
+                anchor,
+                side,
+                material,
+                reverse_u,
+            )?;
+        }
+        Ok(())
+    }
+
+    fn texture(
+        &self,
+        name: LumpName,
+    ) -> Result<&redlink_resources::IndexedImage, SceneError> {
+        self.textures.get(name).ok_or(SceneError::MissingWallTexture(name))
+    }
+
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a wall quad requires endpoints, vertical bounds and material mapping inputs"
+    )]
+    fn append_span(
+        &mut self,
+        start: redlink_resources::MapVertex,
+        end: redlink_resources::MapVertex,
+        bottom: i32,
+        top: i32,
+        anchor: i32,
+        side: &MapSidedef,
+        material_name: LumpName,
+        reverse_u: bool,
+    ) -> Result<(), SceneError> {
+        if bottom >= top || (start.x == end.x && start.y == end.y) {
+            return Ok(());
+        }
+        let texture = self.texture(material_name)?;
+        let texture_width = f32::from(texture.width);
+        let texture_height = f32::from(texture.height);
+        let base = u32::try_from(self.vertices.len())
+            .map_err(|_| SceneError::TooManyVertices)?;
+        let x1 = finite_f32("vertex X", start.x)?;
+        let z1 = -finite_f32("vertex Y", start.y)?;
+        let x2 = finite_f32("vertex X", end.x)?;
+        let z2 = -finite_f32("vertex Y", end.y)?;
+        let length = ((x2 - x1).powi(2) + (z2 - z1).powi(2)).sqrt();
+        let bottom_f32 = bottom as f32;
+        let top_f32 = top as f32;
+        let source_u0 = side.x_offset as f32 / texture_width;
+        let source_u1 = (side.x_offset as f32 + length) / texture_width;
+        let (u0, u1) = if reverse_u {
+            (source_u1, source_u0)
+        } else {
+            (source_u0, source_u1)
+        };
+        let v_bottom = (anchor as f32 - bottom_f32) / texture_height;
+        let v_top = (anchor as f32 - top_f32) / texture_height;
+        self.vertices.extend([
+            SceneVertex {
+                position: Vec3::new(x1, bottom_f32, z1),
+                uv: [u0, v_bottom],
+            },
+            SceneVertex {
+                position: Vec3::new(x2, bottom_f32, z2),
+                uv: [u1, v_bottom],
+            },
+            SceneVertex {
+                position: Vec3::new(x2, top_f32, z2),
+                uv: [u1, v_top],
+            },
+            SceneVertex {
+                position: Vec3::new(x1, top_f32, z1),
+                uv: [u0, v_top],
+            },
+        ]);
+        self.indices.extend([
+            base,
+            base + 1,
+            base + 2,
+            base,
+            base + 2,
+            base + 3,
+        ]);
+        let material = self.material_index(material_name);
+        self.push_batch(material, 6)?;
+        Ok(())
+    }
+
+    fn material_index(&mut self, name: LumpName) -> usize {
+        self.materials
+            .iter()
+            .position(|material| material.name == name)
+            .unwrap_or_else(|| {
+                self.materials.push(SceneMaterial { name });
+                self.materials.len() - 1
+            })
+    }
+
+    fn push_batch(
+        &mut self,
+        material: usize,
+        count: u32,
+    ) -> Result<(), SceneError> {
+        if let Some(last) = self.batches.last_mut()
+            && last.material == material
+        {
+            last.index_count = last
+                .index_count
+                .checked_add(count)
+                .ok_or(SceneError::TooManyVertices)?;
+            return Ok(());
+        }
+        let first_index = u32::try_from(self.indices.len())
+            .map_err(|_| SceneError::TooManyVertices)?
+            - count;
+        self.batches.push(SceneBatch {
+            material,
+            first_index,
+            index_count: count,
+        });
+        Ok(())
+    }
 }
 
 fn finite_f32(field: &'static str, value: f64) -> Result<f32, SceneError> {

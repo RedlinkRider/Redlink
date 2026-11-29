@@ -45,11 +45,15 @@ fn simple_map() -> Vec<u8> {
         0xFF, 0xFF, // no back sidedef
     ];
     let mut sidedef = vec![0; 30];
+    sidedef[20..25].copy_from_slice(b"WALLA");
     sidedef[28..30].copy_from_slice(&0_u16.to_le_bytes());
     let mut sector = vec![0; 26];
     sector[0..2].copy_from_slice(&0_i16.to_le_bytes());
     sector[2..4].copy_from_slice(&128_i16.to_le_bytes());
 
+    let names = pnames();
+    let definitions = texture_x();
+    let patch = one_pixel_picture();
     wad(&[
         ("E1M1", b""),
         ("THINGS", &things),
@@ -62,7 +66,55 @@ fn simple_map() -> Vec<u8> {
         ("SECTORS", &sector),
         ("REJECT", b""),
         ("BLOCKMAP", b""),
+        ("PNAMES", &names),
+        ("TEXTURE1", &definitions),
+        ("P_START", b""),
+        ("PATCHA", &patch),
+        ("P_END", b""),
     ])
+}
+
+fn one_pixel_picture() -> Vec<u8> {
+    vec![1, 0, 1, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 1, 0, 3, 0, 0xFF]
+}
+
+fn pnames() -> Vec<u8> {
+    let mut bytes = 1_i32.to_le_bytes().to_vec();
+    bytes.extend_from_slice(b"PATCHA\0\0");
+    bytes
+}
+
+fn texture_x() -> Vec<u8> {
+    let mut bytes = 1_i32.to_le_bytes().to_vec();
+    bytes.extend_from_slice(&8_i32.to_le_bytes());
+    bytes.extend_from_slice(b"WALLA\0\0\0");
+    bytes.extend_from_slice(&0_i32.to_le_bytes());
+    bytes.extend_from_slice(&64_i16.to_le_bytes());
+    bytes.extend_from_slice(&64_i16.to_le_bytes());
+    bytes.extend_from_slice(&0_i32.to_le_bytes());
+    bytes.extend_from_slice(&1_i16.to_le_bytes());
+    bytes.extend_from_slice(&[0; 10]);
+    bytes
+}
+
+fn texture_catalog() -> WallTextureCatalog {
+    let names = pnames();
+    let definitions = texture_x();
+    let patch = one_pixel_picture();
+    let mut resources = ResourceStore::new();
+    resources
+        .mount_wad_bytes(
+            "textures.wad",
+            wad(&[
+                ("PNAMES", &names),
+                ("TEXTURE1", &definitions),
+                ("P_START", b""),
+                ("PATCHA", &patch),
+                ("P_END", b""),
+            ]),
+        )
+        .unwrap();
+    resources.decode_wall_textures().unwrap()
 }
 
 #[test]
@@ -72,27 +124,65 @@ fn builds_one_sided_wall_and_player_camera() {
     let id = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
     let map = resources.decode_map(id).unwrap();
 
-    let scene = build_map_scene(&map).unwrap();
+    let textures = resources.decode_wall_textures().unwrap();
+    let scene = build_map_scene(&map, &textures).unwrap();
     assert_eq!(scene.vertices.len(), 4);
     assert_eq!(scene.indices, [0, 1, 2, 0, 2, 3]);
+    assert_eq!(
+        scene.materials,
+        [SceneMaterial { name: LumpName::parse("WALLA").unwrap() }]
+    );
+    assert_eq!(
+        scene.batches,
+        [SceneBatch { material: 0, first_index: 0, index_count: 6 }]
+    );
     assert_eq!(scene.vertices[0].position, Vec3::new(0.0, 0.0, 0.0));
     assert_eq!(scene.vertices[2].position, Vec3::new(64.0, 128.0, 0.0));
+    assert_eq!(scene.vertices[0].uv, [0.0, 2.0]);
+    assert_eq!(scene.vertices[2].uv, [1.0, 0.0]);
     assert_eq!(scene.camera.position, Vec3::new(16.0, 41.0, -32.0));
     assert!(scene.camera.forward.abs_diff_eq(Vec3::NEG_Z, 0.000_001));
 }
 
 #[test]
 fn two_sided_line_emits_only_height_differences() {
-    let line = MapLinedef { start: 0, end: 1, front: Some(0), back: Some(1) };
+    let wall = LumpName::parse("WALLA").unwrap();
+    let line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: Some(1),
+        flags: 0,
+    };
     let start = redlink_resources::MapVertex { x: 0.0, y: 0.0 };
     let end = redlink_resources::MapVertex { x: 64.0, y: 0.0 };
-    let sides = [MapSidedef { sector: 0 }, MapSidedef { sector: 1 }];
+    let sides = [
+        MapSidedef {
+            sector: 0,
+            x_offset: 0,
+            y_offset: 0,
+            upper: Some(wall),
+            lower: Some(wall),
+            middle: None,
+        },
+        MapSidedef {
+            sector: 1,
+            x_offset: 0,
+            y_offset: 0,
+            upper: Some(wall),
+            lower: Some(wall),
+            middle: None,
+        },
+    ];
     let sectors = [
         MapSector { floor_height: 24, ceiling_height: 96 },
         MapSector { floor_height: 0, ceiling_height: 128 },
     ];
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
+    let mut materials = Vec::new();
+    let mut batches = Vec::new();
+    let textures = texture_catalog();
 
     append_line_walls(
         line,
@@ -102,6 +192,9 @@ fn two_sided_line_emits_only_height_differences() {
         &sectors,
         &mut vertices,
         &mut indices,
+        &mut materials,
+        &mut batches,
+        &textures,
     )
     .unwrap();
 
@@ -113,6 +206,8 @@ fn two_sided_line_emits_only_height_differences() {
     assert_eq!(vertices[2].position.y, 24.0);
     assert_eq!(vertices[4].position.y, 96.0);
     assert_eq!(vertices[6].position.y, 128.0);
+    assert_eq!(vertices[0].uv[0], 1.0);
+    assert_eq!(vertices[1].uv[0], 0.0);
 }
 
 #[test]
@@ -134,7 +229,10 @@ fn missing_player_start_is_a_scene_error() {
         resources.find_map(LumpName::parse("E1M2").unwrap()).unwrap();
     let map = resources.decode_map(empty_id).unwrap();
 
-    assert_eq!(build_map_scene(&map), Err(SceneError::MissingPlayerStart));
+    assert_eq!(
+        build_map_scene(&map, &WallTextureCatalog::default()),
+        Err(SceneError::MissingPlayerStart)
+    );
 }
 
 #[test]
@@ -142,16 +240,38 @@ fn degenerate_spans_do_not_create_triangles() {
     let point = redlink_resources::MapVertex { x: 5.0, y: 5.0 };
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
-    append_span(point, point, 0, 128, &mut vertices, &mut indices).unwrap();
-    append_span(
-        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
-        redlink_resources::MapVertex { x: 1.0, y: 0.0 },
-        64,
-        64,
-        &mut vertices,
-        &mut indices,
-    )
-    .unwrap();
+    let mut materials = Vec::new();
+    let mut batches = Vec::new();
+    let textures = texture_catalog();
+    let side = MapSidedef {
+        sector: 0,
+        x_offset: 0,
+        y_offset: 0,
+        upper: None,
+        lower: None,
+        middle: None,
+    };
+    let wall = LumpName::parse("WALLA").unwrap();
+    let mut builder = WallBuilder {
+        vertices: &mut vertices,
+        indices: &mut indices,
+        materials: &mut materials,
+        batches: &mut batches,
+        textures: &textures,
+    };
+    builder.append_span(point, point, 0, 128, 128, &side, wall, false).unwrap();
+    builder
+        .append_span(
+            redlink_resources::MapVertex { x: 0.0, y: 0.0 },
+            redlink_resources::MapVertex { x: 1.0, y: 0.0 },
+            64,
+            64,
+            64,
+            &side,
+            wall,
+            false,
+        )
+        .unwrap();
     assert!(vertices.is_empty());
     assert!(indices.is_empty());
 }

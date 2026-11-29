@@ -1,6 +1,8 @@
 //! Renderer-neutral access to strictly assembled Doom maps.
 
-use crustywad::map::Map;
+use crustywad::map::{Map, TextureRef};
+
+use crate::LumpName;
 
 /// A point in the map's horizontal coordinate plane.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -22,6 +24,8 @@ pub struct MapLinedef {
     pub front: Option<usize>,
     /// Back/left sidedef index.
     pub back: Option<usize>,
+    /// Normalized Doom linedef flags.
+    pub flags: u32,
 }
 
 /// One side of a map line.
@@ -29,6 +33,16 @@ pub struct MapLinedef {
 pub struct MapSidedef {
     /// Sector faced by this side.
     pub sector: usize,
+    /// Horizontal texture offset in map units.
+    pub x_offset: i32,
+    /// Vertical texture offset in map units.
+    pub y_offset: i32,
+    /// Upper-wall texture, if present and representable as a classic name.
+    pub upper: Option<LumpName>,
+    /// Lower-wall texture, if present and representable as a classic name.
+    pub lower: Option<LumpName>,
+    /// Middle-wall texture, if present and representable as a classic name.
+    pub middle: Option<LumpName>,
 }
 
 /// Vertical bounds of a Doom sector.
@@ -138,15 +152,20 @@ impl DecodedMap {
             end: line.end.0,
             front: line.right.map(|side| side.0),
             back: line.left.map(|side| side.0),
+            flags: line.flags,
         })
     }
 
     /// Iterates map sides in index order.
     pub fn sidedefs(&self) -> impl ExactSizeIterator<Item = MapSidedef> + '_ {
-        self.inner
-            .sidedefs()
-            .iter()
-            .map(|side| MapSidedef { sector: side.sector.0 })
+        self.inner.sidedefs().iter().map(|side| MapSidedef {
+            sector: side.sector.0,
+            x_offset: side.x_offset,
+            y_offset: side.y_offset,
+            upper: classic_texture_name(&side.upper),
+            lower: classic_texture_name(&side.lower),
+            middle: classic_texture_name(&side.middle),
+        })
     }
 
     /// Iterates sectors in index order.
@@ -167,6 +186,13 @@ impl DecodedMap {
             type_id: thing.type_id,
         })
     }
+}
+
+fn classic_texture_name(reference: &TextureRef) -> Option<LumpName> {
+    reference
+        .as_name()
+        .filter(|name| !name.is_empty() && *name != "-")
+        .and_then(|name| LumpName::parse(name).ok())
 }
 
 impl From<Map> for DecodedMap {

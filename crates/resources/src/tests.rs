@@ -344,3 +344,41 @@ fn malformed_map_errors_identify_its_source_and_marker() {
     assert!(error.contains("broken-map.wad"));
     assert!(error.contains("VERTEXES"));
 }
+
+#[test]
+fn decoded_map_preserves_wall_material_metadata() {
+    let vertices = [0, 0, 0, 0, 64, 0, 0, 0];
+    let linedefs = [0, 0, 1, 0, 0x18, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF];
+    let mut sidedef = vec![0; 30];
+    sidedef[0..2].copy_from_slice(&12_i16.to_le_bytes());
+    sidedef[2..4].copy_from_slice(&(-7_i16).to_le_bytes());
+    sidedef[4..9].copy_from_slice(b"UPPER");
+    sidedef[12..17].copy_from_slice(b"LOWER");
+    sidedef[20..26].copy_from_slice(b"MIDDLE");
+    let sector = vec![0; 26];
+    let bytes = wad(&[
+        ("MAP01", b""),
+        ("THINGS", b""),
+        ("LINEDEFS", &linedefs),
+        ("SIDEDEFS", &sidedef),
+        ("VERTEXES", &vertices),
+        ("SEGS", b""),
+        ("SSECTORS", b""),
+        ("NODES", b""),
+        ("SECTORS", &sector),
+        ("REJECT", b""),
+        ("BLOCKMAP", b""),
+    ]);
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("map.wad", bytes).unwrap();
+    let id = store.find_map(LumpName::parse("MAP01").unwrap()).unwrap();
+    let map = store.decode_map(id).unwrap();
+    let line = map.linedefs().next().unwrap();
+    let side = map.sidedefs().next().unwrap();
+
+    assert_eq!(line.flags, 0x18);
+    assert_eq!((side.x_offset, side.y_offset), (12, -7));
+    assert_eq!(side.upper.unwrap().as_str(), "UPPER");
+    assert_eq!(side.lower.unwrap().as_str(), "LOWER");
+    assert_eq!(side.middle.unwrap().as_str(), "MIDDLE");
+}

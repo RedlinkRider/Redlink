@@ -116,7 +116,9 @@ lost-surface recreation have explicit handling.
 When an IWAD is supplied, the application selects and strictly decodes a map,
 then converts it into the engine's provisional wall scene. The renderer uploads
 that backend-neutral scene into vertex and index buffers, uses a WebGPU-style
-perspective camera and depth buffer, and draws the untextured wall spans.
+perspective camera and depth buffer, and draws material batches with composed
+classic wall textures. Materials use sRGB RGBA textures, nearest filtering and
+repeat addressing; transparent composite holes are discarded.
 
 The application translates physical WASD, Space and left-Control state plus
 relative mouse movement into semantic noclip camera input. Escape releases the
@@ -125,9 +127,10 @@ and focus loss clears held input. Frame timing uses a bounded real-time delta.
 SDL event types remain outside the engine and renderer.
 
 The scene builder currently supports classic Doom-format maps only. One-sided
-lines close their sector, while two-sided lines emit only lower and upper height
-differences around the opening. It derives a provisional camera from the
-player-one start. Floors, ceilings, textures, lighting, containing-sector floor
-lookup, collision, actor simulation and Doom player physics remain incremental
-work. The earlier title-image upload path remains renderer capability but is
-not the current IWAD startup presentation.
+lines use their middle texture, while two-sided lines use lower and upper
+textures for height differences around the opening. Classic offsets and
+upper/lower pegging flags are applied. Two-sided masked middle textures, floors,
+ceilings, skies, lighting, texture animation, containing-sector floor lookup,
+collision, actor simulation and Doom player physics remain incremental work.
+The earlier title-image upload path remains renderer capability but is not the
+current IWAD startup presentation.

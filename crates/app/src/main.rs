@@ -11,10 +11,13 @@ use redlink_engine::{
     CameraInput, MapScene, NoclipController, SceneError, build_map_scene,
 };
 use redlink_render::{
-    FrameStatus, NativeSurfaceTarget, RenderError, Renderer, SurfaceSize,
+    FrameStatus, NativeSurfaceTarget, RenderError, Renderer,
+    SceneBatch as RenderSceneBatch, SceneMaterial as RenderSceneMaterial,
+    SceneVertex as RenderSceneVertex, SurfaceSize,
 };
 use redlink_resources::{
-    LumpName, LumpNameError, MountId, ResourceError, ResourceStore,
+    LumpName, LumpNameError, MountId, Namespace, ResourceError, ResourceStore,
+    RgbaImage,
 };
 use sdl3::event::{Event, WindowEvent};
 use sdl3::keyboard::{Keycode, Scancode};
@@ -205,6 +208,10 @@ enum AppError {
     ResourceMetadataUnavailable(usize),
     #[error("the selected map {0} is not present in the mounted WADs")]
     MissingMap(String),
+    #[error("required IWAD resource {0} is missing")]
+    MissingStartupResource(&'static str),
+    #[error("PLAYPAL contains no palettes")]
+    EmptyPaletteSet,
     #[error("--warp accepts one map value or an episode and map pair")]
     InvalidWarpArity,
     #[error("Redlink's built-in lump name is invalid: {0}")]
@@ -234,7 +241,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
 
 fn load_startup_scene(
     request: &LaunchRequest,
-) -> Result<Option<MapScene>, AppError> {
+) -> Result<Option<StartupScene>, AppError> {
     let Some(iwad) = request.iwad.as_deref() else {
         return Ok(None);
     };
@@ -249,7 +256,30 @@ fn load_startup_scene(
         .find_map(map_name)
         .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
     let map = resources.decode_map(marker)?;
-    build_map_scene(&map).map(Some).map_err(AppError::from)
+    let textures = resources.decode_wall_textures()?;
+    let scene = build_map_scene(&map, &textures)?;
+    let palette_id = resources
+        .find(Namespace::Global, LumpName::parse("PLAYPAL")?)
+        .ok_or(AppError::MissingStartupResource("PLAYPAL"))?;
+    let palettes = resources.decode_palette_set(palette_id)?;
+    let palette =
+        palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?;
+    let materials = scene
+        .materials
+        .iter()
+        .map(|material| {
+            textures
+                .get(material.name)
+                .ok_or(SceneError::MissingWallTexture(material.name))
+                .map(|image| image.to_rgba(palette))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Some(StartupScene { scene, materials }))
+}
+
+struct StartupScene {
+    scene: MapScene,
+    materials: Vec<RgbaImage>,
 }
 
 fn select_map_name(
@@ -339,7 +369,7 @@ fn set_mouse_capture(
     input.mouse_captured = captured;
 }
 
-fn run_window(scene: Option<&MapScene>) -> Result<(), AppError> {
+fn run_window(startup: Option<&StartupScene>) -> Result<(), AppError> {
     let sdl = sdl3::init()
         .map_err(|error| platform_error("initialize SDL", error))?;
     let video = sdl
@@ -360,15 +390,38 @@ fn run_window(scene: Option<&MapScene>) -> Result<(), AppError> {
     let target =
         NativeSurfaceTarget::from_window(&window).map_err(RenderError::from)?;
     let mut renderer = Renderer::new(target, SurfaceSize::new(width, height))?;
+    let scene = startup.map(|startup| &startup.scene);
     let mut controller =
         scene.map(|scene| NoclipController::new(scene.camera, 320.0));
-    if let Some(scene) = scene {
-        let positions: Vec<_> = scene
+    if let Some(startup) = startup {
+        let scene = &startup.scene;
+        let vertices: Vec<_> = scene
             .vertices
             .iter()
-            .map(|vertex| vertex.position.to_array())
+            .map(|vertex| RenderSceneVertex {
+                position: vertex.position.to_array(),
+                uv: vertex.uv,
+            })
             .collect();
-        renderer.set_scene(&positions, &scene.indices)?;
+        let materials: Vec<_> = startup
+            .materials
+            .iter()
+            .map(|material| RenderSceneMaterial {
+                width: u32::from(material.width),
+                height: u32::from(material.height),
+                pixels: &material.pixels,
+            })
+            .collect();
+        let batches: Vec<_> = scene
+            .batches
+            .iter()
+            .map(|batch| RenderSceneBatch {
+                material: batch.material,
+                first_index: batch.first_index,
+                index_count: batch.index_count,
+            })
+            .collect();
+        renderer.set_scene(&vertices, &scene.indices, &materials, &batches)?;
         renderer.set_camera(
             scene.camera.position.to_array(),
             scene.camera.forward.to_array(),

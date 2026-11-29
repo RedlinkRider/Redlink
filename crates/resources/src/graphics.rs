@@ -319,8 +319,7 @@ fn compose_wall_texture(
             )
         })?;
         let patch_id = store
-            .find(Namespace::Patches, patch_name)
-            .or_else(|| store.find(Namespace::Global, patch_name))
+            .find_latest_in_any_namespace(patch_name)
             .ok_or_else(|| {
                 store.graphics_error(
                     definition_id,

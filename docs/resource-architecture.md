@@ -137,7 +137,7 @@ Map discovery and strict assembly are also implemented at this boundary. A map
 marker resolves to the complete group from the latest mounted WAD containing
 that map; individual map data lumps are never merged across mounts. The public
 decoded-map wrapper keeps the parser graph private while exposing stable
-metadata and normalized geometry records needed by incremental engine
+metadata, wall texture names and offsets, linedef flags, and normalized geometry records needed by incremental engine
 conversion. It is validated content, not gameplay state or render geometry.
 
 Loading should produce structured diagnostics suitable for a CLI, log or future launcher UI. An error must contain enough context to identify the source and resource without requiring the parser to know about presentation.
