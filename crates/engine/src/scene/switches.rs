@@ -10,7 +10,8 @@ use super::SceneBatch;
 /// Name stems of the classic switch textures. Each stem `X` pairs the
 /// released look `SW1X` with the pressed look `SW2X`. Classic Doom limits
 /// the list by game version; Redlink accepts every pair whose two
-/// textures exist.
+/// textures exist. A pair in which both looks are the same texture is
+/// found as its first look.
 const SWITCH_STEMS: [&str; 40] = [
     "BRCOM", "BRN1", "BRN2", "BRNGN", "BROWN", "COMM", "COMP", "DIRT", "EXIT",
     "GRAY", "GRAY1", "METAL", "PIPE", "SLAD", "STARG", "STON1", "STON2",
@@ -39,18 +40,30 @@ pub struct SceneSwitch {
     pub toggled_material: usize,
 }
 
-/// Position of a switch texture in the classic list and the texture that
-/// replaces it. Either look of a pair may be the one a map starts with.
-fn switch_pair(name: LumpName) -> Option<(usize, LumpName)> {
-    let text = name.as_str();
-    let (pressed, stem) = if let Some(stem) = text.strip_prefix("SW1") {
-        (false, stem)
-    } else {
-        (true, text.strip_prefix("SW2")?)
-    };
-    let index = SWITCH_STEMS.iter().position(|candidate| *candidate == stem)?;
-    let other = format!("SW{}{stem}", if pressed { 1 } else { 2 });
-    Some((index * 2 + usize::from(pressed), LumpName::parse(&other).ok()?))
+/// The switch texture pairs of classic Doom, in list order.
+pub(super) fn classic_pairs() -> Vec<[LumpName; 2]> {
+    SWITCH_STEMS
+        .iter()
+        .filter_map(|stem| {
+            Some([
+                LumpName::parse(&format!("SW1{stem}")).ok()?,
+                LumpName::parse(&format!("SW2{stem}")).ok()?,
+            ])
+        })
+        .collect()
+}
+
+/// Position of a switch texture in the list of `pairs` and the texture
+/// that replaces it. Either look of a pair may be the one a map starts
+/// with.
+fn switch_pair(
+    name: LumpName,
+    pairs: &[[LumpName; 2]],
+) -> Option<(usize, LumpName)> {
+    pairs.iter().enumerate().find_map(|(index, pair)| {
+        let look = pair.iter().position(|texture| *texture == name)?;
+        Some((index * 2 + look, *pair.get(1 - look)?))
+    })
 }
 
 /// The part of a side that a press changes, and its replacement texture.
@@ -62,6 +75,7 @@ pub(super) fn switch_part(
     top: Option<LumpName>,
     middle: Option<LumpName>,
     bottom: Option<LumpName>,
+    pairs: &[[LumpName; 2]],
 ) -> Option<(WallPart, LumpName)> {
     [
         (WallPart::Top, top),
@@ -70,7 +84,7 @@ pub(super) fn switch_part(
     ]
     .into_iter()
     .filter_map(|(part, name)| {
-        let (position, other) = switch_pair(name?)?;
+        let (position, other) = switch_pair(name?, pairs)?;
         Some((position, part, other))
     })
     // `min_by_key` keeps the first of equal keys: top, middle, bottom.

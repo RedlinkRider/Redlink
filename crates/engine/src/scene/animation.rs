@@ -8,7 +8,35 @@ use redlink_resources::{FlatCatalog, LumpName, WallTextureCatalog};
 use super::{SceneMaterial, SceneMaterialKind};
 
 /// Every classic animation shows a frame for 8 tics.
-const FRAME_SECONDS: f64 = 8.0 / 35.0;
+const CLASSIC_FRAME_SECONDS: f64 = 8.0 / 35.0;
+
+/// A range of textures or flats that animates: every one defined between
+/// `first` and `last`, each shown for `seconds_per_frame`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AnimatedRange {
+    /// Whether the members are wall textures or flats.
+    pub kind: SceneMaterialKind,
+    pub first: LumpName,
+    pub last: LumpName,
+    pub seconds_per_frame: f64,
+}
+
+/// The animated ranges of classic Doom.
+pub(super) fn classic_ranges() -> Vec<AnimatedRange> {
+    WALL_RANGES
+        .iter()
+        .map(|range| (SceneMaterialKind::Wall, range))
+        .chain(FLAT_RANGES.iter().map(|range| (SceneMaterialKind::Flat, range)))
+        .filter_map(|(kind, (first, last))| {
+            Some(AnimatedRange {
+                kind,
+                first: LumpName::parse(first).ok()?,
+                last: LumpName::parse(last).ok()?,
+                seconds_per_frame: CLASSIC_FRAME_SECONDS,
+            })
+        })
+        .collect()
+}
 
 /// Classic animated flats, each named by its first and last member.
 const FLAT_RANGES: [(&str, &str); 9] = [
@@ -46,7 +74,7 @@ const WALL_RANGES: [(&str, &str); 13] = [
 /// member, whatever their names. Each member shows the members in turn,
 /// starting from its own position, so neighbours in the range are always
 /// one frame apart.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SceneAnimation {
     /// Material indices of the range's members, in definition order.
     pub frames: Vec<usize>,
@@ -54,6 +82,8 @@ pub struct SceneAnimation {
     /// from: a texture's position in definition order, or a flat's classic
     /// flat number.
     pub first_position: usize,
+    /// How long each frame is shown.
+    pub seconds_per_frame: f64,
 }
 
 impl SceneAnimation {
@@ -67,8 +97,10 @@ impl SceneAnimation {
         self.frames.get(frame).copied()
     }
 
-    /// Redirects this range's members in a material-to-material table.
-    pub(super) fn apply(&self, step: usize, shown: &mut [usize]) {
+    /// Redirects this range's members in a material-to-material table to
+    /// the frames shown `level_seconds` into the level.
+    pub(super) fn apply(&self, level_seconds: f64, shown: &mut [usize]) {
+        let step = animation_step(level_seconds, self.seconds_per_frame);
         for (member, material) in self.frames.iter().enumerate() {
             if let (Some(slot), Some(frame)) =
                 (shown.get_mut(*material), self.displayed(member, step))
@@ -79,32 +111,29 @@ impl SceneAnimation {
     }
 }
 
-/// Animation step shown `level_seconds` into a level.
-pub(super) fn animation_step(level_seconds: f64) -> usize {
+/// Animation step shown `level_seconds` into a level when a frame lasts
+/// `seconds_per_frame`.
+fn animation_step(level_seconds: f64, seconds_per_frame: f64) -> usize {
     // The margin keeps a time that is a whole number of frames, as fixed
     // steps produce, from rounding down into the previous frame.
-    let step = (level_seconds.max(0.0) / FRAME_SECONDS + 1e-6).floor();
+    let step = (level_seconds.max(0.0) / seconds_per_frame + 1e-6).floor();
     if step.is_finite() { step as usize } else { 0 }
 }
 
-/// Finds the classic animated ranges that `materials` uses and appends
-/// their missing members, so every frame is available to the renderer.
+/// Finds the animated `ranges` that `materials` uses and appends their
+/// missing members, so every frame is available to the renderer.
 pub(super) fn add_animations(
     materials: &mut Vec<SceneMaterial>,
     textures: &WallTextureCatalog,
     flats: &FlatCatalog,
+    ranges: &[AnimatedRange],
 ) -> Vec<SceneAnimation> {
     let mut animations = Vec::new();
-    let ranges =
-        WALL_RANGES.iter().map(|range| (SceneMaterialKind::Wall, range)).chain(
-            FLAT_RANGES.iter().map(|range| (SceneMaterialKind::Flat, range)),
-        );
-    for (kind, (first, last)) in ranges {
-        let (Ok(first), Ok(last)) =
-            (LumpName::parse(first), LumpName::parse(last))
-        else {
+    for &AnimatedRange { kind, first, last, seconds_per_frame } in ranges {
+        // A frame time that is not positive cannot be stepped.
+        if seconds_per_frame.is_nan() || seconds_per_frame <= 0.0 {
             continue;
-        };
+        }
         let sequence = match kind {
             SceneMaterialKind::Wall => textures.sequence(first, last),
             SceneMaterialKind::Flat => flats.sequence(first, last),
@@ -134,7 +163,11 @@ pub(super) fn add_animations(
                     })
             })
             .collect();
-        animations.push(SceneAnimation { frames, first_position });
+        animations.push(SceneAnimation {
+            frames,
+            first_position,
+            seconds_per_frame,
+        });
     }
     animations
 }

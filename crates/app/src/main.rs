@@ -11,8 +11,8 @@ use redlink_engine::{
     Camera, CameraInput, CompatibilityProfile, HeightLimit, MapScene,
     NoclipController, PlaneKind, PlayerBody, PlayerCommand, PlayerSpawnError,
     RuntimeLevel, RuntimeMapError, SceneError, SceneMaterialKind, ScenePlane,
-    SceneVertex, SectorMovers, SimulationRate, SurfaceKind, UseOutcome,
-    build_map_scene, movable_sectors,
+    SceneVertex, SectorMovers, SimulationRate, SurfaceKind, TextureRules,
+    UseOutcome, build_map_scene, movable_sectors,
 };
 use redlink_render::{
     FrameStatus, HeightLimit as RenderHeightLimit,
@@ -295,8 +295,13 @@ fn load_startup_scene(
     let player = PlayerBody::spawn(&level).map_err(AppError::PlayerSpawn)?;
     let textures = resources.decode_wall_textures()?;
     let flats = resources.decode_flats()?;
-    let scene =
-        build_map_scene(&map, &textures, &flats, &movable_sectors(&level))?;
+    let scene = build_map_scene(
+        &map,
+        &textures,
+        &flats,
+        &movable_sectors(&level),
+        &TextureRules::classic(),
+    )?;
     warn!(
         total = scene.diagnostics.subsectors_total,
         closed_seg_chains = scene.diagnostics.closed_seg_chains,

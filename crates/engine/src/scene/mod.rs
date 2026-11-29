@@ -1,9 +1,29 @@
 mod animation;
 mod switches;
 
-pub use animation::SceneAnimation;
+pub use animation::{AnimatedRange, SceneAnimation};
 pub use switches::SceneSwitch;
 use switches::{WallPart, isolate_batches, switch_part};
+
+/// Which textures animate and which are switches in a scene.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextureRules {
+    /// Animated ranges of wall textures and flats.
+    pub animations: Vec<AnimatedRange>,
+    /// Switch texture pairs, in the order a press searches them.
+    pub switches: Vec<[LumpName; 2]>,
+}
+
+impl TextureRules {
+    /// The animated ranges and switch pairs built into classic Doom.
+    #[must_use]
+    pub fn classic() -> Self {
+        Self {
+            animations: animation::classic_ranges(),
+            switches: switches::classic_pairs(),
+        }
+    }
+}
 
 use crate::map::{
     bsp_cell_polygons, player_one_start, polygon_is_strictly_convex,
@@ -339,9 +359,8 @@ impl MapScene {
         out: &mut Vec<usize>,
     ) {
         let mut shown: Vec<usize> = (0..self.materials.len()).collect();
-        let step = animation::animation_step(level_seconds);
         for animation in &self.animations {
-            animation.apply(step, &mut shown);
+            animation.apply(level_seconds, &mut shown);
         }
         out.clear();
         out.extend(self.batches.iter().map(|batch| batch.material));
@@ -527,7 +546,8 @@ fn classic_sky_texture(map_name: &str) -> Option<LumpName> {
 ///
 /// `moving` lists sectors whose planes can move (see
 /// [`crate::movable_sectors`]); spans bounded by them are kept even when
-/// they have no height at load time.
+/// they have no height at load time. `rules` names the textures that
+/// animate and the switch pairs.
 ///
 /// One-sided lines produce a floor-to-ceiling wall. Two-sided lines produce
 /// lower and upper spans only where adjacent sector heights differ, preserving
@@ -540,6 +560,7 @@ pub fn build_map_scene(
     textures: &WallTextureCatalog,
     flats: &FlatCatalog,
     moving: &BTreeSet<usize>,
+    rules: &TextureRules,
 ) -> Result<MapScene, SceneError> {
     if map.format() != MapFormat::Doom {
         return Err(SceneError::UnsupportedMapFormat(map.format()));
@@ -577,6 +598,7 @@ pub fn build_map_scene(
             &sectors,
             moving,
             sky,
+            &rules.switches,
             &mut scene_vertices,
             &mut indices,
             &mut materials,
@@ -599,7 +621,12 @@ pub fn build_map_scene(
         &mut batches,
     )?;
 
-    let animations = animation::add_animations(&mut materials, textures, flats);
+    let animations = animation::add_animations(
+        &mut materials,
+        textures,
+        flats,
+        &rules.animations,
+    );
     let ranges: Vec<_> = pending_switches
         .iter()
         .map(|(_, switch)| (switch.first_index, QUAD_INDICES))
@@ -650,6 +677,7 @@ fn append_line_walls(
     sectors: &[MapSector],
     moving: &BTreeSet<usize>,
     sky: Option<Sky<'_>>,
+    switches: &[[LumpName; 2]],
     vertices: &mut Vec<SceneVertex>,
     indices: &mut Vec<u32>,
     materials: &mut Vec<SceneMaterial>,
@@ -679,7 +707,7 @@ fn append_line_walls(
 
     // A press changes a texture of the line's front side only.
     builder.switch_part = front.and_then(|side| {
-        switch_part(side.upper, side.middle, side.lower)
+        switch_part(side.upper, side.middle, side.lower, switches)
             .filter(|(_, other)| textures.get(*other).is_some())
     });
     match (front, back) {

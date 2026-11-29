@@ -135,6 +135,7 @@ fn builds_one_sided_wall_and_player_camera() {
         &textures,
         &FlatCatalog::default(),
         &BTreeSet::new(),
+        &TextureRules::classic(),
     )
     .unwrap();
     assert_eq!(scene.vertices.len(), 4);
@@ -187,6 +188,7 @@ fn the_last_player_one_start_is_the_real_start() {
         &textures,
         &FlatCatalog::default(),
         &BTreeSet::new(),
+        &TextureRules::classic(),
     )
     .unwrap();
     assert_eq!(scene.camera.position, Vec3::new(48.0, 41.0, -16.0));
@@ -258,6 +260,7 @@ fn two_sided_line_emits_only_height_differences() {
         &sectors,
         &BTreeSet::new(),
         None,
+        &TextureRules::classic().switches,
         &mut vertices,
         &mut indices,
         &mut materials,
@@ -321,6 +324,7 @@ fn back_side_texture_offset_starts_at_the_line_end_vertex() {
             &[sector(front_floor), sector(back_floor)],
             &BTreeSet::new(),
             None,
+            &TextureRules::classic().switches,
             &mut vertices,
             &mut Vec::new(),
             &mut Vec::new(),
@@ -418,7 +422,8 @@ fn missing_player_start_is_a_scene_error() {
             &map,
             &WallTextureCatalog::default(),
             &FlatCatalog::default(),
-            &BTreeSet::new()
+            &BTreeSet::new(),
+            &TextureRules::classic()
         ),
         Err(SceneError::MissingPlayerStart)
     );
@@ -538,6 +543,7 @@ fn walls_are_lit_by_their_own_sector_with_classic_axis_contrast() {
             &sectors,
             &BTreeSet::new(),
             None,
+            &TextureRules::classic().switches,
             &mut vertices,
             &mut Vec::new(),
             &mut Vec::new(),
@@ -675,6 +681,7 @@ fn sky_quads(
         sectors,
         &BTreeSet::new(),
         Some(fixture_sky(tops)),
+        &TextureRules::classic().switches,
         &mut vertices,
         &mut Vec::new(),
         &mut Vec::new(),
@@ -902,6 +909,7 @@ fn closed_door_walls(moving: &BTreeSet<usize>) -> Vec<SceneVertex> {
             &sectors,
             moving,
             None,
+            &TextureRules::classic().switches,
             &mut vertices,
             &mut Vec::new(),
             &mut Vec::new(),
@@ -957,6 +965,7 @@ fn resolving_initial_heights_reproduces_initial_vertices() {
         &textures,
         &FlatCatalog::default(),
         &BTreeSet::new(),
+        &TextureRules::classic(),
     )
     .unwrap();
     let heights: Vec<f32> = map
@@ -1009,6 +1018,7 @@ fn masked_line(
         sectors,
         moving,
         None,
+        &TextureRules::classic().switches,
         &mut vertices,
         &mut Vec::new(),
         &mut Vec::new(),
@@ -1128,8 +1138,12 @@ fn animated_ranges_in_use_bring_all_their_frames() {
     let flats =
         flat_catalog(&["FLOOR0", "NUKAGE1", "EXTRA", "NUKAGE3", "BLOOD1"]);
     let mut materials = vec![flat_material("FLOOR0"), flat_material("EXTRA")];
-    let animations =
-        animation::add_animations(&mut materials, &texture_catalog(), &flats);
+    let animations = animation::add_animations(
+        &mut materials,
+        &texture_catalog(),
+        &flats,
+        &TextureRules::classic().animations,
+    );
 
     assert_eq!(
         materials,
@@ -1142,14 +1156,23 @@ fn animated_ranges_in_use_bring_all_their_frames() {
     );
     assert_eq!(
         animations,
-        [SceneAnimation { frames: vec![2, 1, 3], first_position: 1 }]
+        [SceneAnimation {
+            frames: vec![2, 1, 3],
+            first_position: 1,
+            seconds_per_frame: 8.0 / 35.0
+        }]
     );
 
     // A range no material uses, or with a missing end, adds nothing.
     let mut unused = vec![flat_material("FLOOR0")];
     assert!(
-        animation::add_animations(&mut unused, &texture_catalog(), &flats)
-            .is_empty()
+        animation::add_animations(
+            &mut unused,
+            &texture_catalog(),
+            &flats,
+            &TextureRules::classic().animations
+        )
+        .is_empty()
     );
     assert_eq!(unused.len(), 1);
 }
@@ -1158,7 +1181,11 @@ fn animated_ranges_in_use_bring_all_their_frames() {
 fn animated_batches_advance_every_eight_tics_from_their_own_frame() {
     let materials =
         ["FLOOR0", "NUKAGE1", "NUKAGE2", "NUKAGE3"].map(flat_material).to_vec();
-    let animation = SceneAnimation { frames: vec![1, 2, 3], first_position: 0 };
+    let animation = SceneAnimation {
+        frames: vec![1, 2, 3],
+        first_position: 0,
+        seconds_per_frame: 8.0 / 35.0,
+    };
     let scene = scene_with(materials, &[0, 1, 2, 3, 1], vec![animation]);
     let shown = |tics: f64| {
         let mut out = Vec::new();
@@ -1174,7 +1201,11 @@ fn animated_batches_advance_every_eight_tics_from_their_own_frame() {
 
     // Classic frame selection counts from the range's position among all
     // definitions, which shifts the phase of the whole range.
-    let shifted = SceneAnimation { frames: vec![1, 2, 3], first_position: 4 };
+    let shifted = SceneAnimation {
+        frames: vec![1, 2, 3],
+        first_position: 4,
+        seconds_per_frame: 8.0 / 35.0,
+    };
     let scene = scene_with(scene.materials.clone(), &[1, 2, 3], vec![shifted]);
     let mut out = Vec::new();
     scene.batch_materials(0.0, |_| false, &mut out);
@@ -1220,7 +1251,7 @@ fn texture_catalog_with(names: &[&str]) -> WallTextureCatalog {
 fn switch_part_follows_the_classic_list_then_top_middle_bottom() {
     let name = |name| Some(LumpName::parse(name).unwrap());
     let part = |top, middle, bottom| {
-        switch_part(top, middle, bottom)
+        switch_part(top, middle, bottom, &TextureRules::classic().switches)
             .map(|(part, other)| (part, other.as_str().to_owned()))
     };
     let found = |part, other: &str| Some((part, other.to_owned()));
@@ -1302,6 +1333,7 @@ fn a_switch_wall_becomes_a_switch_surface_that_shows_the_other_texture() {
         &[bounds(0, 128)],
         &BTreeSet::new(),
         None,
+        &TextureRules::classic().switches,
         &mut Vec::new(),
         &mut indices,
         &mut materials,
@@ -1328,6 +1360,7 @@ fn a_switch_wall_becomes_a_switch_surface_that_shows_the_other_texture() {
         &[bounds(0, 128)],
         &BTreeSet::new(),
         None,
+        &TextureRules::classic().switches,
         &mut Vec::new(),
         &mut Vec::new(),
         &mut Vec::new(),
@@ -1358,4 +1391,50 @@ fn toggled_switch_batches_show_their_other_material() {
     // Only the switch surface changes, not other walls with its texture.
     assert_eq!(shown(Some(7)), [2, 1, 0]);
     assert_eq!(shown(Some(8)), [2, 0, 0]);
+}
+
+#[test]
+fn texture_rules_decide_what_animates_how_fast_and_which_pairs_switch() {
+    // A range the classic list does not have, at 2 tics a frame.
+    let flats = flat_catalog(&["GLOW1", "GLOW2", "NUKAGE1", "NUKAGE2"]);
+    let range = AnimatedRange {
+        kind: SceneMaterialKind::Flat,
+        first: LumpName::parse("GLOW1").unwrap(),
+        last: LumpName::parse("GLOW2").unwrap(),
+        seconds_per_frame: 2.0 / 35.0,
+    };
+    let stopped = AnimatedRange { seconds_per_frame: 0.0, ..range };
+    let mut materials = vec![flat_material("GLOW1"), flat_material("NUKAGE1")];
+    let animations = animation::add_animations(
+        &mut materials,
+        &texture_catalog(),
+        &flats,
+        &[stopped, range],
+    );
+    // Only the listed range animates, and one without a frame time is
+    // left out.
+    assert_eq!(
+        animations,
+        [SceneAnimation {
+            frames: vec![0, 2],
+            first_position: 0,
+            seconds_per_frame: 2.0 / 35.0,
+        }]
+    );
+    let scene = scene_with(materials, &[0], animations);
+    let shown = |tics: f64| {
+        let mut out = Vec::new();
+        scene.batch_materials(tics / 35.0, |_| false, &mut out);
+        out
+    };
+    assert_eq!([shown(0.0), shown(2.0), shown(4.0)], [[0], [2], [0]]);
+
+    // Switch pairs need not follow the classic naming.
+    let name = |name| LumpName::parse(name).unwrap();
+    let pairs = [[name("LEVERUP"), name("LEVERDN")]];
+    assert_eq!(
+        switch_part(None, Some(name("LEVERDN")), None, &pairs),
+        Some((WallPart::Middle, name("LEVERUP")))
+    );
+    assert_eq!(switch_part(None, Some(name("SW1EXIT")), None, &pairs), None);
 }
