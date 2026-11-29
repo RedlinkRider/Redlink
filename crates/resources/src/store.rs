@@ -1,8 +1,9 @@
 use std::collections::HashMap;
-use std::fmt;
 use std::path::Path;
 
 use crustywad::{ParseError, Wad};
+use thiserror::Error;
+use tracing::debug;
 
 use crate::{LumpName, LumpNameError};
 
@@ -85,63 +86,36 @@ pub struct ResourceInfo {
 }
 
 /// An error while mounting or accessing a resource.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum ResourceError {
     /// The WAD parser rejected the source.
+    #[error("could not parse WAD `{source_label}`: {error}")]
     Parse {
         /// User-facing source label supplied for the mount attempt.
         source_label: String,
         /// The parser's detailed failure.
+        #[source]
         error: ParseError,
     },
     /// A parsed WAD contains a name that Redlink cannot represent.
+    #[error(
+        "WAD `{source_label}` has an invalid name at directory entry {entry}: {error}"
+    )]
     InvalidLumpName {
         /// User-facing source label supplied for the mount attempt.
         source_label: String,
         /// Directory entry containing the invalid name.
         entry: usize,
         /// The name validation failure.
+        #[source]
         error: LumpNameError,
     },
     /// A resource ID does not identify an entry in this store.
+    #[error("invalid resource ID {mount}:{entry}", mount = .0.mount.0, entry = .0.entry)]
     InvalidResourceId(ResourceId),
     /// More mounts were requested than the store can identify.
+    #[error("too many mounted resource sources")]
     TooManyMounts,
-}
-
-impl fmt::Display for ResourceError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Parse { source_label, error } => write!(
-                formatter,
-                "could not parse WAD `{source_label}`: {error}"
-            ),
-            Self::InvalidLumpName { source_label, entry, error } => {
-                write!(
-                    formatter,
-                    "WAD `{source_label}` has an invalid name at directory entry {entry}: {error}"
-                )
-            }
-            Self::InvalidResourceId(id) => write!(
-                formatter,
-                "invalid resource ID {}:{}",
-                id.mount.0, id.entry
-            ),
-            Self::TooManyMounts => {
-                formatter.write_str("too many mounted resource sources")
-            }
-        }
-    }
-}
-
-impl std::error::Error for ResourceError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Parse { error, .. } => Some(error),
-            Self::InvalidLumpName { error, .. } => Some(error),
-            Self::InvalidResourceId(_) | Self::TooManyMounts => None,
-        }
-    }
 }
 
 struct Mount {
@@ -224,13 +198,15 @@ impl ResourceStore {
             }
         }
 
-        self.mounts.push(Mount {
-            id: mount,
-            kind: wad.kind().into(),
-            source_label,
-            wad,
-            entries,
-        });
+        let kind = wad.kind().into();
+        let entry_count = entries.len();
+        self.mounts.push(Mount { id: mount, kind, source_label, wad, entries });
+        debug!(
+            mount_id = mount.0,
+            ?kind,
+            entry_count,
+            "mounted WAD resource source"
+        );
         Ok(mount)
     }
 

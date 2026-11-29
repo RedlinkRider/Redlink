@@ -2,6 +2,9 @@ use std::env;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
+use tracing::{error, info};
+use tracing_subscriber::fmt::Subscriber;
+
 const REQUIRED_CHECKS: &[(&str, &[&str])] = &[
     ("formatting", &["fmt", "--all", "--check"]),
     ("tests", &["test", "--workspace"]),
@@ -13,13 +16,24 @@ const REQUIRED_CHECKS: &[(&str, &[&str])] = &[
 ];
 
 fn main() -> ExitCode {
+    if Subscriber::builder()
+        .with_max_level(tracing::Level::INFO)
+        .without_time()
+        .with_target(false)
+        .try_init()
+        .is_err()
+    {
+        eprintln!("could not initialize diagnostics");
+        return ExitCode::FAILURE;
+    }
+
     let mut arguments = env::args_os().skip(1);
     let subcommand = arguments.next();
 
     if subcommand.as_deref() != Some("check".as_ref())
         || arguments.next().is_some()
     {
-        eprintln!("usage: cargo xtask check");
+        error!("usage: cargo xtask check");
         return ExitCode::FAILURE;
     }
 
@@ -30,7 +44,7 @@ fn run_required_checks() -> ExitCode {
     let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
 
     for (name, arguments) in REQUIRED_CHECKS {
-        eprintln!("Checking {name}...");
+        info!(check = name, "running workspace check");
 
         match Command::new("cargo")
             .args(*arguments)
@@ -39,16 +53,16 @@ fn run_required_checks() -> ExitCode {
         {
             Ok(status) if status.success() => {}
             Ok(status) => {
-                eprintln!("{name} check failed with {status}");
+                error!(check = name, %status, "workspace check failed");
                 return ExitCode::FAILURE;
             }
             Err(error) => {
-                eprintln!("could not run {name} check: {error}");
+                error!(check = name, %error, "could not run workspace check");
                 return ExitCode::FAILURE;
             }
         }
     }
 
-    eprintln!("All required checks passed.");
+    info!("all required checks passed");
     ExitCode::SUCCESS
 }

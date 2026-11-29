@@ -1,5 +1,7 @@
 use std::fmt;
 
+use thiserror::Error;
+
 /// A normalized classic WAD lump name.
 ///
 /// Names are limited to the eight ASCII bytes available in a WAD directory
@@ -44,26 +46,15 @@ impl fmt::Display for LumpName {
 }
 
 /// An invalid classic lump name.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
 pub enum LumpNameError {
     /// WAD lump names are ASCII.
+    #[error("lump names must be ASCII")]
     NonAscii,
     /// A WAD directory name cannot exceed eight bytes.
+    #[error("lump name is {length} bytes; maximum is 8")]
     TooLong {
         /// Input length in bytes.
         length: usize,
     },
 }
-
-impl fmt::Display for LumpNameError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NonAscii => formatter.write_str("lump names must be ASCII"),
-            Self::TooLong { length } => {
-                write!(formatter, "lump name is {length} bytes; maximum is 8")
-            }
-        }
-    }
-}
-
-impl std::error::Error for LumpNameError {}
