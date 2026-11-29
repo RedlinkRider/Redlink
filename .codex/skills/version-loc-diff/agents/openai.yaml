@@ -1,0 +1,4 @@
+interface:
+  display_name: "Version LOC Diff"
+  short_description: "Report line diffs between Git revisions."
+  default_prompt: "Use $version-loc-diff to report the LOC diff from v0.0.1 to the current working tree."
