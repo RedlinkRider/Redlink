@@ -93,6 +93,9 @@ pub enum SurfaceKind {
     BrightWall,
     /// A floor or ceiling.
     Plane,
+    /// Sky backdrop, drawn by view direction at full brightness; texture
+    /// coordinates and light sector are unused.
+    Sky,
 }
 
 /// Sector whose live light level shades a vertex, and how it fades.
@@ -306,6 +309,46 @@ pub enum SceneError {
     InvalidSubsector(usize),
 }
 
+/// Flat that marks a plane as open sky.
+const SKY_FLAT: &str = "F_SKY1";
+
+/// The sky flat and the wall texture drawn in its place.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Sky {
+    flat: LumpName,
+    texture: LumpName,
+}
+
+impl Sky {
+    /// Resolves the sky for a map, or `None` when its texture is absent;
+    /// sky planes are then omitted.
+    fn for_map(map_name: &str, textures: &WallTextureCatalog) -> Option<Self> {
+        let texture = classic_sky_texture(map_name)?;
+        textures.get(texture)?;
+        Some(Self { flat: LumpName::parse(SKY_FLAT).ok()?, texture })
+    }
+}
+
+/// Sky texture classic Doom selects from the map name: `SKY1`–`SKY4` by
+/// episode for `ExMy`, and `SKY1`, `SKY2` or `SKY3` for `MAPxx` below 12,
+/// below 21, and from 21. Other names use `SKY1`.
+fn classic_sky_texture(map_name: &str) -> Option<LumpName> {
+    let name = match map_name.as_bytes() {
+        [b'E', b'2', b'M', ..] => "SKY2",
+        [b'E', b'3', b'M', ..] => "SKY3",
+        [b'E', b'4', b'M', ..] => "SKY4",
+        [b'M', b'A', b'P', tens @ b'0'..=b'9', ones @ b'0'..=b'9', ..] => {
+            match (tens - b'0') * 10 + (ones - b'0') {
+                0..12 => "SKY1",
+                12..21 => "SKY2",
+                _ => "SKY3",
+            }
+        }
+        _ => "SKY1",
+    };
+    LumpName::parse(name).ok()
+}
+
 /// Builds textured vertical wall spans and a provisional starting camera.
 ///
 /// `moving` lists sectors whose planes can move (see
@@ -315,8 +358,9 @@ pub enum SceneError {
 /// One-sided lines produce a floor-to-ceiling wall. Two-sided lines produce
 /// lower and upper spans only where adjacent sector heights differ, preserving
 /// the opening between them. Classic texture offsets and upper/lower pegging
-/// flags determine repeating UV coordinates. Two-sided middle textures,
-/// floors and ceilings remain later scene-building phases.
+/// flags determine repeating UV coordinates. Planes whose flat is `F_SKY1`,
+/// and upper spans between two such ceilings, become sky surfaces.
+/// Two-sided middle textures remain a later scene-building phase.
 pub fn build_map_scene(
     map: &DecodedMap,
     textures: &WallTextureCatalog,
@@ -333,6 +377,7 @@ pub fn build_map_scene(
     let mut indices = Vec::new();
     let mut materials = Vec::new();
     let mut batches = Vec::new();
+    let sky = Sky::for_map(map.name(), textures);
 
     for line in map.linedefs() {
         let Some(start) = vertices.get(line.start).copied() else {
@@ -348,6 +393,7 @@ pub fn build_map_scene(
             &sidedefs,
             &sectors,
             moving,
+            sky,
             &mut scene_vertices,
             &mut indices,
             &mut materials,
@@ -362,6 +408,7 @@ pub fn build_map_scene(
         &sidedefs,
         &sectors,
         flats,
+        sky,
         &mut scene_vertices,
         &mut indices,
         &mut materials,
@@ -399,6 +446,7 @@ fn append_line_walls(
     sidedefs: &[MapSidedef],
     sectors: &[MapSector],
     moving: &BTreeSet<usize>,
+    sky: Option<Sky>,
     vertices: &mut Vec<SceneVertex>,
     indices: &mut Vec<u32>,
     materials: &mut Vec<SceneMaterial>,
@@ -413,6 +461,7 @@ fn append_line_walls(
         textures,
         sectors,
         moving,
+        sky,
     };
     let front = line
         .front
@@ -449,6 +498,8 @@ struct WallSpan {
     anchor_offset: i32,
     /// Whether the texture height is also added, once the texture is known.
     anchor_above_texture: bool,
+    /// Whether the span shows the sky instead of its texture's pixels.
+    sky: bool,
 }
 
 const fn unlimited(plane: ScenePlane) -> VertexHeight {
@@ -464,6 +515,7 @@ struct WallBuilder<'a> {
     sectors: &'a [MapSector],
     /// Sectors whose planes can move; their spans exist even when empty.
     moving: &'a BTreeSet<usize>,
+    sky: Option<Sky>,
 }
 
 impl WallBuilder<'_> {
@@ -488,6 +540,7 @@ impl WallBuilder<'_> {
             },
             anchor_offset: side.y_offset,
             anchor_above_texture: lower_unpegged,
+            sky: false,
         };
         self.append_span(start, end, span, side, material)
     }
@@ -520,10 +573,34 @@ impl WallBuilder<'_> {
                 },
                 anchor_offset: side.y_offset,
                 anchor_above_texture: false,
+                sky: false,
             };
             self.append_span(start, end, span, side, material)?;
         }
-        if let Some(material) = side.upper {
+        let sky_above = self.sky.filter(|sky| {
+            [sector, opposite].iter().all(|index| {
+                self.sectors
+                    .get(*index)
+                    .is_some_and(|sector| sector.ceiling_flat == Some(sky.flat))
+            })
+        });
+        if let Some(sky) = sky_above {
+            // Between two sky ceilings classic Doom draws no upper
+            // texture: the sky reaches down to the lower ceiling and hides
+            // whatever lies beyond above it.
+            let span = WallSpan {
+                bottom: VertexHeight {
+                    plane: ScenePlane::ceiling(opposite),
+                    limit: HeightLimit::AtMost(ScenePlane::ceiling(sector)),
+                },
+                top: unlimited(ScenePlane::ceiling(sector)),
+                anchor: ScenePlane::ceiling(sector),
+                anchor_offset: 0,
+                anchor_above_texture: false,
+                sky: true,
+            };
+            self.append_span(start, end, span, side, sky.texture)?;
+        } else if let Some(material) = side.upper {
             let upper_unpegged = flags & 0x08 != 0;
             let span = WallSpan {
                 bottom: VertexHeight {
@@ -538,6 +615,7 @@ impl WallBuilder<'_> {
                 },
                 anchor_offset: side.y_offset,
                 anchor_above_texture: !upper_unpegged,
+                sky: false,
             };
             self.append_span(start, end, span, side, material)?;
         }
@@ -635,7 +713,9 @@ impl WallBuilder<'_> {
         });
         let light = VertexLight {
             sector: side.sector,
-            surface: if start.y == end.y {
+            surface: if span.sky {
+                SurfaceKind::Sky
+            } else if start.y == end.y {
                 SurfaceKind::DarkWall
             } else if start.x == end.x {
                 SurfaceKind::BrightWall
@@ -716,6 +796,7 @@ fn append_planes(
     sidedefs: &[MapSidedef],
     sectors: &[MapSector],
     flats: &FlatCatalog,
+    sky: Option<Sky>,
     scene_vertices: &mut Vec<SceneVertex>,
     indices: &mut Vec<u32>,
     materials: &mut Vec<SceneMaterial>,
@@ -724,7 +805,6 @@ fn append_planes(
     let segs: Vec<_> = map.segs().collect();
     let lines: Vec<_> = map.linedefs().collect();
     let mut bsp_polygons = bsp_cell_polygons(map, vertices).into_iter();
-    let sky = LumpName::parse("F_SKY1").ok();
     let mut diagnostics = SceneDiagnostics {
         subsectors_total: map.subsectors().len(),
         ..SceneDiagnostics::default()
@@ -762,28 +842,30 @@ fn append_planes(
         let sector = sectors
             .get(sector_index)
             .ok_or(SceneError::InvalidSubsector(subsector_index))?;
-        if let Some(name) = sector.floor_flat {
-            append_plane(
-                &polygon,
-                sector.floor_height,
+        for (plane, height, flat) in [
+            (
                 ScenePlane::floor(sector_index),
-                name,
-                flats,
-                scene_vertices,
-                indices,
-                materials,
-                batches,
-            )?;
-        }
-        if let Some(name) =
-            sector.ceiling_flat.filter(|name| Some(*name) != sky)
-        {
+                sector.floor_height,
+                sector.floor_flat,
+            ),
+            (
+                ScenePlane::ceiling(sector_index),
+                sector.ceiling_height,
+                sector.ceiling_flat,
+            ),
+        ] {
+            let Some(flat) = flat else { continue };
+            let Some((material, surface)) =
+                plane_surface(flat, plane.kind, sky, flats)?
+            else {
+                continue;
+            };
             append_plane(
                 &polygon,
-                sector.ceiling_height,
-                ScenePlane::ceiling(sector_index),
-                name,
-                flats,
+                height,
+                plane,
+                material,
+                surface,
                 scene_vertices,
                 indices,
                 materials,
@@ -792,6 +874,27 @@ fn append_planes(
         }
     }
     Ok(diagnostics)
+}
+
+/// Material and surface kind of a plane drawn with `flat`, or `None` when
+/// the plane is not drawn: an open-sky ceiling without a sky texture.
+fn plane_surface(
+    flat: LumpName,
+    kind: PlaneKind,
+    sky: Option<Sky>,
+    flats: &FlatCatalog,
+) -> Result<Option<(SceneMaterial, SurfaceKind)>, SceneError> {
+    if let Some(sky) = sky.filter(|sky| sky.flat == flat) {
+        let material =
+            SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Wall };
+        return Ok(Some((material, SurfaceKind::Sky)));
+    }
+    if kind == PlaneKind::Ceiling && flat.as_str() == SKY_FLAT {
+        return Ok(None);
+    }
+    flats.get(flat).ok_or(SceneError::MissingFlat(flat))?;
+    let material = SceneMaterial { name: flat, kind: SceneMaterialKind::Flat };
+    Ok(Some((material, SurfaceKind::Plane)))
 }
 
 /// Resolves the sector a subsector's planes belong to, and whether its segs
@@ -827,14 +930,13 @@ fn append_plane(
     polygon: &[redlink_resources::MapVertex],
     height: i32,
     plane: ScenePlane,
-    name: LumpName,
-    flats: &FlatCatalog,
+    key: SceneMaterial,
+    surface: SurfaceKind,
     vertices: &mut Vec<SceneVertex>,
     indices: &mut Vec<u32>,
     materials: &mut Vec<SceneMaterial>,
     batches: &mut Vec<SceneBatch>,
 ) -> Result<(), SceneError> {
-    flats.get(name).ok_or(SceneError::MissingFlat(name))?;
     let base = u32::try_from(vertices.len())
         .map_err(|_| SceneError::TooManyVertices)?;
     for point in polygon {
@@ -845,10 +947,7 @@ fn append_plane(
             uv: [x / 64.0, -map_y / 64.0],
             height: unlimited(plane),
             texture_anchor: None,
-            light: VertexLight {
-                sector: plane.sector,
-                surface: SurfaceKind::Plane,
-            },
+            light: VertexLight { sector: plane.sector, surface },
         });
     }
     let before = indices.len();
@@ -864,7 +963,6 @@ fn append_plane(
     }
     let count = u32::try_from(indices.len() - before)
         .map_err(|_| SceneError::TooManyVertices)?;
-    let key = SceneMaterial { name, kind: SceneMaterialKind::Flat };
     let material =
         materials.iter().position(|item| *item == key).unwrap_or_else(|| {
             materials.push(key);

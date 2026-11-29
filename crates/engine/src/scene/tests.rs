@@ -257,6 +257,7 @@ fn two_sided_line_emits_only_height_differences() {
         &sides,
         &sectors,
         &BTreeSet::new(),
+        None,
         &mut vertices,
         &mut indices,
         &mut materials,
@@ -319,6 +320,7 @@ fn back_side_texture_offset_starts_at_the_line_end_vertex() {
             &[side(0, 16), side(1, 16)],
             &[sector(front_floor), sector(back_floor)],
             &BTreeSet::new(),
+            None,
             &mut vertices,
             &mut Vec::new(),
             &mut Vec::new(),
@@ -457,6 +459,7 @@ fn degenerate_spans_do_not_create_triangles() {
         textures: &textures,
         sectors: &sectors,
         moving: &moving,
+        sky: None,
     };
     let span = WallSpan {
         bottom: unlimited(ScenePlane::floor(0)),
@@ -464,6 +467,7 @@ fn degenerate_spans_do_not_create_triangles() {
         anchor: ScenePlane::ceiling(0),
         anchor_offset: 0,
         anchor_above_texture: false,
+        sky: false,
     };
     builder.append_span(point, point, span, &side, wall).unwrap();
     builder
@@ -530,6 +534,7 @@ fn walls_are_lit_by_their_own_sector_with_classic_axis_contrast() {
             &[side(0), side(1)],
             &sectors,
             &BTreeSet::new(),
+            None,
             &mut vertices,
             &mut Vec::new(),
             &mut Vec::new(),
@@ -555,17 +560,125 @@ fn walls_are_lit_by_their_own_sector_with_classic_axis_contrast() {
 }
 
 #[test]
-fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
-    let flat_name = LumpName::parse("FLOOR0").unwrap();
-    let flat = vec![7; 64 * 64];
-    let mut resources = ResourceStore::new();
-    resources
-        .mount_wad_bytes(
-            "flats.wad",
-            wad(&[("F_START", b""), ("FLOOR0", &flat), ("F_END", b"")]),
+fn classic_sky_texture_follows_episode_and_map_number() {
+    let sky = |map| classic_sky_texture(map).unwrap();
+    for (map, texture) in [
+        ("E1M1", "SKY1"),
+        ("E2M9", "SKY2"),
+        ("E3M4", "SKY3"),
+        ("E4M2", "SKY4"),
+        ("MAP01", "SKY1"),
+        ("MAP11", "SKY1"),
+        ("MAP12", "SKY2"),
+        ("MAP20", "SKY2"),
+        ("MAP21", "SKY3"),
+        ("MAP32", "SKY3"),
+        ("START", "SKY1"),
+    ] {
+        assert_eq!(sky(map).as_str(), texture, "{map}");
+    }
+    // A map whose sky texture is not mounted has no sky surfaces.
+    assert_eq!(Sky::for_map("E1M1", &texture_catalog()), None);
+}
+
+/// A sky whose texture is the fixture catalog's only wall texture.
+fn fixture_sky() -> Sky {
+    Sky {
+        flat: LumpName::parse(SKY_FLAT).unwrap(),
+        texture: LumpName::parse("WALLA").unwrap(),
+    }
+}
+
+#[test]
+fn sky_flats_become_sky_surfaces_and_stay_empty_without_a_texture() {
+    let sky = fixture_sky();
+    let flats = FlatCatalog::default();
+    let sky_material =
+        SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Wall };
+    for kind in [PlaneKind::Floor, PlaneKind::Ceiling] {
+        assert_eq!(
+            plane_surface(sky.flat, kind, Some(sky), &flats),
+            Ok(Some((sky_material, SurfaceKind::Sky)))
+        );
+    }
+    assert_eq!(
+        plane_surface(sky.flat, PlaneKind::Ceiling, None, &flats),
+        Ok(None)
+    );
+    // An ordinary flat is still required to exist.
+    let other = LumpName::parse("FLOOR0").unwrap();
+    assert_eq!(
+        plane_surface(other, PlaneKind::Floor, Some(sky), &flats),
+        Err(SceneError::MissingFlat(other))
+    );
+}
+
+#[test]
+fn upper_span_between_two_sky_ceilings_shows_the_sky() {
+    let sky = fixture_sky();
+    let side = |sector| MapSidedef {
+        sector,
+        x_offset: 0,
+        y_offset: 0,
+        upper: None,
+        lower: None,
+        middle: None,
+    };
+    let sector = |ceiling_height, ceiling_flat| MapSector {
+        ceiling_flat,
+        ..bounds(0, ceiling_height)
+    };
+    let walls = |back_flat| {
+        let line = MapLinedef {
+            start: 0,
+            end: 1,
+            front: Some(0),
+            back: Some(1),
+            flags: 0,
+            special: 0,
+            tag: 0,
+        };
+        let mut vertices = Vec::new();
+        let mut materials = Vec::new();
+        append_line_walls(
+            line,
+            redlink_resources::MapVertex { x: 0.0, y: 0.0 },
+            redlink_resources::MapVertex { x: 64.0, y: 0.0 },
+            &[side(0), side(1)],
+            &[sector(128, Some(sky.flat)), sector(96, back_flat)],
+            &BTreeSet::new(),
+            Some(sky),
+            &mut vertices,
+            &mut Vec::new(),
+            &mut materials,
+            &mut Vec::new(),
+            &texture_catalog(),
         )
         .unwrap();
-    let flats = resources.decode_flats().unwrap();
+        (vertices, materials)
+    };
+
+    // No upper texture is named, yet the gap above the lower sky ceiling
+    // is closed by a sky surface on the taller sector's side.
+    let (vertices, materials) = walls(Some(sky.flat));
+    assert_eq!(vertices.len(), 4);
+    assert!(
+        vertices.iter().all(|vertex| vertex.light.surface == SurfaceKind::Sky)
+    );
+    assert_eq!((vertices[0].position.y, vertices[2].position.y), (96.0, 128.0));
+    assert_eq!(
+        materials,
+        [SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Wall }]
+    );
+
+    // Against an ordinary ceiling the classic upper-texture rule applies,
+    // and a side without an upper texture emits nothing.
+    assert!(walls(None).0.is_empty());
+}
+
+#[test]
+fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
+    let flat_name = LumpName::parse("FLOOR0").unwrap();
     let polygon = [
         redlink_resources::MapVertex { x: 0.0, y: 0.0 },
         redlink_resources::MapVertex { x: 64.0, y: 0.0 },
@@ -580,8 +693,8 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
         &polygon,
         0,
         ScenePlane::floor(0),
-        flat_name,
-        &flats,
+        SceneMaterial { name: flat_name, kind: SceneMaterialKind::Flat },
+        SurfaceKind::Plane,
         &mut vertices,
         &mut indices,
         &mut materials,
@@ -592,8 +705,8 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
         &polygon,
         128,
         ScenePlane::ceiling(0),
-        flat_name,
-        &flats,
+        SceneMaterial { name: flat_name, kind: SceneMaterialKind::Flat },
+        SurfaceKind::Plane,
         &mut vertices,
         &mut indices,
         &mut materials,
@@ -724,6 +837,7 @@ fn closed_door_walls(moving: &BTreeSet<usize>) -> Vec<SceneVertex> {
             &sides,
             &sectors,
             moving,
+            None,
             &mut vertices,
             &mut Vec::new(),
             &mut Vec::new(),

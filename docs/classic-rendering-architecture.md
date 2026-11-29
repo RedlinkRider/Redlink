@@ -66,3 +66,62 @@ resource set without `COLORMAP` cannot start a map.
   * Exclusions: the limitations listed above, comparison against a
     reference software-renderer image, and light effects in `--noclip`
     mode, which runs no simulation.
+
+## Sky
+
+### Decision: sky surfaces with depth, sampled by view direction
+
+A plane whose flat is `F_SKY1` is open sky. The classic renderer fills its
+screen area with a backdrop: the texture column depends only on the view angle
+and the row only on the screen row, so the sky never shows perspective and
+does not move as the viewer walks. Redlink emits such planes as ordinary
+geometry with a sky surface kind. The fragment shader ignores their texture
+coordinates and samples the map's sky texture from the direction between the
+eye and the fragment (`redlink_render::classic_sky_texel` is the CPU
+reference):
+
+* 1024 texture columns span a full turn, counted counterclockwise from map
+  east, so a 256-wide sky repeats four times and appears mirrored, as in the
+  original.
+* Row 100 lies on the horizon and row 0 at the top edge of a level view, which
+  matches the classic full-height view. The sky is always drawn at full
+  brightness.
+
+Because sky surfaces write depth, they hide what lies beyond them exactly where
+the classic renderer does: geometry above a sky ceiling is cut off at that
+ceiling's height. The classic renderer also draws no upper texture between two
+sectors that both have sky ceilings, letting the sky reach down to the lower
+ceiling; Redlink emits that upper span as a sky surface, whether or not the
+side names an upper texture.
+
+The sky texture follows the map name as in the original: `SKY1`–`SKY4` by
+episode for `ExMy` maps, and `SKY1`, `SKY2` or `SKY3` for `MAPxx` below 12,
+below 21 and from 21. When that texture is not mounted, sky ceilings stay
+empty as before.
+
+Alternatives considered:
+
+* **A separate full-screen sky pass behind the scene**, with sky planes
+  omitted or drawn depth-only. Leaving them out exposes distant geometry that
+  the original hides; a depth-only prepass adds a second pipeline and draw
+  ordering for the same picture.
+* **A sky dome or box.** It gives a plausible sky for free look, but it shows
+  perspective and parallax the original does not have.
+
+Limitations: the original cannot look up or down. Above the top edge of a
+level view the texture continues mirrored, which is a Redlink choice, not
+classic behavior. Sky selection by `MAPINFO`-style lumps, Doom II's
+no-sky-change-within-an-episode quirks and sky floors seen from above have no
+dedicated handling beyond the rules stated here.
+
+### Compatibility status
+
+* **Partial**: classic sky ceilings and floors, and upper spans between sky
+  ceilings.
+  * Evidence: renderer tests for the texel mapping; scene tests for sky
+    texture selection, sky planes, the missing-texture fallback and the upper
+    span between sky ceilings. Freedoom 0.13 `freedoom2.wad` `MAP01` was
+    rendered offscreen through the repository's shader on lavapipe (Vulkan)
+    and inspected by eye, level and looking up; no image is committed.
+  * Exclusions: the limitations above and comparison against a reference
+    software-renderer image.

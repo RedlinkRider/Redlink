@@ -643,6 +643,7 @@ fn render_vertex(vertex: &SceneVertex) -> Result<RenderSceneVertex, AppError> {
             SurfaceKind::DarkWall => RenderSurfaceKind::DarkWall,
             SurfaceKind::BrightWall => RenderSurfaceKind::BrightWall,
             SurfaceKind::Plane => RenderSurfaceKind::Plane,
+            SurfaceKind::Sky => RenderSurfaceKind::Sky,
         },
     })
 }

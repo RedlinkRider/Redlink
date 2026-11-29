@@ -28,7 +28,6 @@ project owner chooses, the changelog.
 - [ ] Support two-sided masked middle textures (grates, railings and fences).
 - [ ] Apply the weapon-flash light bonus and the invulnerability and
   radiation-suit palettes.
-- [ ] Implement the sky pass and `F_SKY1` ceiling behavior.
 - [ ] Implement classic wall-texture and flat animation.
 - [ ] Establish renderer performance budgets and aggressively optimize scene
   construction, culling, batching and uploads against representative maps;
