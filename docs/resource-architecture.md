@@ -153,6 +153,12 @@ conversion. It is validated content, not gameplay state or render geometry.
 
 Loading should produce structured diagnostics suitable for a CLI, log or future launcher UI. An error must contain enough context to identify the source and resource without requiring the parser to know about presentation.
 
+New malformed-map discoveries, parser limitations and map-geometry
+interpretation failures must also be recorded in the
+[map compatibility log](map-compatibility-log.md). Runtime recovery must emit a
+contextual warning or error so a tolerated defect still leaves an execution
+trace.
+
 ## Alternatives considered
 
 ### Parse WADs directly in `redlink-engine`

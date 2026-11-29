@@ -140,3 +140,18 @@ texture animation, containing-sector floor lookup, collision, actor simulation
 and Doom player physics remain incremental work.
 The earlier title-image upload path remains renderer capability but is not the
 current IWAD startup presentation.
+
+The current map-to-scene and scene-rendering pipeline is an early proof of
+concept, not a scalability baseline. It produces missing plane triangles and
+has shown qualitative performance problems on Ancient Aliens MAP29, whose
+approximate scale is 19,500 vertices, 23,000 linedefs, 40,000 sidedefs and 3,500
+sectors. These figures record the observed workload, not a controlled benchmark
+or an acceptable upper limit. Redlink is intended to support maps substantially
+larger than this.
+
+No Redlink BSP construction, traversal, visibility or culling algorithm has
+been selected yet. Reading a WAD's node records and temporarily using subsector
+data for geometry must not be mistaken for an established BSP architecture.
+Future work must revisit plane reconstruction, spatial indexing, visibility,
+batching, GPU uploads and profiling together; it must not optimize around MAP29
+as a maximum-size target.
