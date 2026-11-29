@@ -4,6 +4,7 @@
 
 use thiserror::Error;
 
+pub use crate::adapter::{AdapterProbe, AdapterReport, probe_adapters};
 use crate::image::{
     UploadedImage, aspect_fit_viewport, create_bind_group_layout,
     create_pipeline, validate_image_data,
@@ -19,6 +20,7 @@ pub use crate::screen::virtual_screen_position;
 use crate::surface_target::create_surface;
 use crate::visibility::{NO_SURFACE, VisibilityPass};
 
+mod adapter;
 mod image;
 mod map;
 mod scene;
@@ -544,6 +546,12 @@ impl<'window> Renderer<'window> {
             depth_target,
             configured,
         })
+    }
+
+    /// The adapter this renderer draws with.
+    #[must_use]
+    pub fn adapter(&self) -> AdapterReport {
+        self.adapter.get_info().into()
     }
 
     /// Replaces a lost surface using another handle provider for the same window.

@@ -64,6 +64,19 @@ headless map-plane iteration:
 cargo run -p redlink -- --iwad DOOM1.WAD --inspect-map-geometry
 ```
 
+The developer-only `--inspect-gpu` mode needs no IWAD. It lists the graphics
+adapters wgpu finds for the compiled backends (honoring `WGPU_BACKEND`) with
+their backend, device type, driver and PCI identifiers, names the adapter
+automatic selection picks, and exits without opening a window:
+
+```sh
+cargo run -p redlink -- --inspect-gpu
+WGPU_BACKEND=gl cargo run -p redlink -- --inspect-gpu
+```
+
+A window surface can narrow the choice, so the running game also logs the
+adapter it selected at info level.
+
 The report is an integrity report, not a visual-correctness score. It records
 closed seg chains, bounded and rejected BSP cells, and convex polygons accepted
 for fan triangulation. It deliberately does not report a “rendered subsector”

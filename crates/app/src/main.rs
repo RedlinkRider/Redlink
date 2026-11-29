@@ -19,12 +19,12 @@ use redlink_engine::{
     UseOutcome, build_map_scene, movable_sectors,
 };
 use redlink_render::{
-    FrameStatus, HeightLimit as RenderHeightLimit,
+    AdapterProbe, FrameStatus, HeightLimit as RenderHeightLimit,
     MaskedEdge as RenderMaskedEdge, NativeSurfaceTarget, RenderError, Renderer,
     SceneBatch as RenderSceneBatch, SceneColormap,
     SceneMaterial as RenderSceneMaterial, SceneUpload,
     SceneVertex as RenderSceneVertex, SurfaceKind as RenderSurfaceKind,
-    SurfaceSize, TextureAnchor as RenderTextureAnchor,
+    SurfaceSize, TextureAnchor as RenderTextureAnchor, probe_adapters,
 };
 use redlink_resources::{
     ColormapSet, IndexedImage, LumpName, LumpNameError, MountId, Namespace,
@@ -33,7 +33,7 @@ use redlink_resources::{
 use sdl3::event::{Event, WindowEvent};
 use sdl3::keyboard::{Keycode, Scancode};
 use thiserror::Error;
-use tracing::{error, warn};
+use tracing::{error, info, warn};
 use tracing_subscriber::fmt::Subscriber;
 
 #[derive(Debug, Parser)]
@@ -145,6 +145,10 @@ struct Cli {
     /// Build map plane geometry without opening a window.
     #[arg(long, requires = "iwad", conflicts_with = "inspect_iwad")]
     inspect_map_geometry: bool,
+
+    /// Report the graphics adapters available without a window, then exit.
+    #[arg(long, conflicts_with_all = ["inspect_iwad", "inspect_map_geometry"])]
+    inspect_gpu: bool,
 }
 
 #[derive(Debug)]
@@ -170,6 +174,7 @@ struct LaunchRequest {
     noclip: bool,
     inspect_iwad: bool,
     inspect_map_geometry: bool,
+    inspect_gpu: bool,
 }
 
 impl From<Cli> for LaunchRequest {
@@ -196,6 +201,7 @@ impl From<Cli> for LaunchRequest {
             noclip: cli.noclip,
             inspect_iwad: cli.inspect_iwad,
             inspect_map_geometry: cli.inspect_map_geometry,
+            inspect_gpu: cli.inspect_gpu,
         }
     }
 }
@@ -259,6 +265,14 @@ enum AppError {
 }
 
 fn run(request: LaunchRequest) -> Result<(), AppError> {
+    if request.inspect_gpu {
+        let backends = std::env::var("WGPU_BACKEND").ok();
+        return write_gpu_report(
+            &probe_adapters(),
+            backends.as_deref(),
+            io::stdout().lock(),
+        );
+    }
     if request.inspect_iwad {
         return inspect_iwad(&request);
     }
@@ -811,6 +825,7 @@ fn run_window(
     let target =
         NativeSurfaceTarget::from_window(&window).map_err(RenderError::from)?;
     let mut renderer = Renderer::new(target, SurfaceSize::new(width, height))?;
+    info!(adapter = %renderer.adapter(), "graphics adapter selected");
     let mut plane_heights = Vec::new();
     let aspect = window_aspect(&window);
     let mut sector_lights = Vec::new();
@@ -1117,6 +1132,34 @@ fn inspect_iwad(request: &LaunchRequest) -> Result<(), AppError> {
     let stdout = io::stdout();
     let mut output = stdout.lock();
     write_resource_report(&resources, mount, &mut output)
+}
+
+/// Writes the adapters a headless probe finds and the automatic choice.
+fn write_gpu_report(
+    probe: &AdapterProbe,
+    backends: Option<&str>,
+    mut output: impl Write,
+) -> Result<(), AppError> {
+    writeln!(
+        output,
+        "Graphics adapters (WGPU_BACKEND={}):",
+        backends.unwrap_or("unset")
+    )?;
+    if probe.adapters.is_empty() {
+        writeln!(output, "  none found")?;
+    }
+    for (index, adapter) in probe.adapters.iter().enumerate() {
+        writeln!(output, "  [{index}] {adapter}")?;
+    }
+    match probe.selected {
+        Some(index) => writeln!(output, "Automatic selection: [{index}]")?,
+        None => writeln!(output, "Automatic selection: no usable adapter")?,
+    }
+    writeln!(
+        output,
+        "A window surface can narrow the choice; the game logs its adapter."
+    )?;
+    Ok(())
 }
 
 fn write_resource_report(

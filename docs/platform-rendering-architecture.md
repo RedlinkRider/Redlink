@@ -140,9 +140,10 @@ the only intended exception.
 wgpu's `WGPU_BACKEND` environment variable can constrain development runs, for
 example to `vulkan` or `gl`. Redlink's existing `--renderer` option remains a
 placeholder until it is replaced or refined into a validated
-`--graphics-backend auto|vulkan|gl|dx12|metal` interface. A future diagnostics
-command should report the selected backend, adapter, device type and driver so
-backend problems can be reproduced without adding temporary logging.
+`--graphics-backend auto|vulkan|gl|dx12|metal` interface. The
+`--inspect-gpu` command reports the available adapters, their backend, device
+type and driver, and the automatic choice, so backend problems can be
+reproduced without adding temporary logging.
 
 The window surface always follows the platform-provided pixel dimensions.
 Backend selection does not impose a fixed rendering resolution; any later

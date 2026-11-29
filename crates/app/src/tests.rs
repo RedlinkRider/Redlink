@@ -1,4 +1,5 @@
 use super::*;
+use redlink_render::AdapterReport;
 
 fn parse(arguments: &[&str]) -> Result<Cli, clap::Error> {
     Cli::try_parse_from(normalize_legacy_args(
@@ -186,5 +187,53 @@ fn player_view_pose_rejects_non_renderable_f64_coordinates() {
     assert!(
         player_view_pose(f64::from(f32::MAX) * 2.0, 0.0, 41.0, 0.0, 0.0)
             .is_none()
+    );
+}
+
+fn adapter(name: &str) -> AdapterReport {
+    AdapterReport {
+        name: name.to_owned(),
+        backend: "vulkan".to_owned(),
+        device_type: "discrete GPU".to_owned(),
+        driver: String::new(),
+        driver_info: "1.2".to_owned(),
+        vendor_id: 0x10de,
+        device_id: 0x2684,
+    }
+}
+
+#[test]
+fn gpu_report_lists_adapters_and_the_automatic_choice() {
+    let probe = AdapterProbe {
+        adapters: vec![adapter("First"), adapter("Second")],
+        selected: Some(1),
+    };
+    let mut output = Vec::new();
+    write_gpu_report(&probe, Some("vulkan"), &mut output).unwrap();
+    let report = String::from_utf8(output).unwrap();
+    assert!(report.starts_with("Graphics adapters (WGPU_BACKEND=vulkan):\n"));
+    assert!(report.contains(
+        "  [0] First (discrete GPU) via vulkan; driver unknown 1.2; \
+         vendor 0x10de, device 0x2684\n"
+    ));
+    assert!(report.contains("Automatic selection: [1]\n"));
+}
+
+#[test]
+fn gpu_report_states_when_nothing_is_usable() {
+    let mut output = Vec::new();
+    write_gpu_report(&AdapterProbe::default(), None, &mut output).unwrap();
+    let report = String::from_utf8(output).unwrap();
+    assert!(report.contains("WGPU_BACKEND=unset"));
+    assert!(report.contains("  none found\n"));
+    assert!(report.contains("Automatic selection: no usable adapter\n"));
+}
+
+#[test]
+fn gpu_inspection_needs_no_iwad_and_excludes_other_inspections() {
+    assert!(parse(&["redlink", "--inspect-gpu"]).unwrap().inspect_gpu);
+    assert!(
+        parse(&["redlink", "--inspect-gpu", "--inspect-iwad", "--iwad", "x"])
+            .is_err()
     );
 }
