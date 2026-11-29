@@ -108,6 +108,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Maintain a licensed compatibility corpus with layer-specific results.
 - [ ] Complete documented Doom and Doom II campaign smoke checks using
   contributor-supplied IWADs.
+- [ ] Serious efforts at optimization, in the future, are going to be necessary.
 
 ## Later: distribution
 
