@@ -2,12 +2,17 @@
 
 #![forbid(unsafe_code)]
 
+mod automap;
 pub(crate) mod map;
 mod player;
 mod rules;
 mod scene;
 mod specials;
 
+pub use automap::{
+    AutomapCheat, AutomapLine, AutomapLineStyle, AutomapState, AutomapView,
+    AutomapViewInput, player_arrow,
+};
 pub use map::{
     MapPoint, PlayerStart, RuntimeLevel, RuntimeLine, RuntimeLookupError,
     RuntimeMapError, RuntimeSector, RuntimeSectorId,

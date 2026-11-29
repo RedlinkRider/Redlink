@@ -1,0 +1,219 @@
+use super::*;
+
+fn p(x: f64, y: f64) -> MapPoint {
+    MapPoint { x, y }
+}
+
+const WALL: usize = 0;
+const FLOOR_STEP: usize = 1;
+const CEILING_STEP: usize = 2;
+const UNCHANGED: usize = 3;
+const SECRET: usize = 4;
+const NEVER_DRAWN: usize = 5;
+const TELEPORTER: usize = 6;
+
+/// One line of each classification, inside a 1000 by 500 bounding box.
+fn level() -> RuntimeLevel {
+    let mut level = RuntimeLevel::test_level(
+        &[(0.0, 128.0), (24.0, 128.0), (0.0, 96.0)],
+        &[
+            (p(0.0, 0.0), p(1000.0, 0.0), Some(0), None, 0),
+            (p(100.0, 0.0), p(100.0, 100.0), Some(0), Some(1), 0),
+            (p(200.0, 0.0), p(200.0, 100.0), Some(0), Some(2), 0),
+            (p(300.0, 0.0), p(300.0, 100.0), Some(0), Some(0), 0),
+            (p(400.0, 0.0), p(400.0, 100.0), Some(0), Some(1), SECRET_LINE),
+            (p(0.0, 500.0), p(1000.0, 500.0), Some(0), None, NEVER_DRAWN_LINE),
+            (p(600.0, 0.0), p(600.0, 100.0), Some(0), Some(0), 0),
+        ],
+        p(500.0, 250.0),
+    );
+    level.set_test_line_special(TELEPORTER, 39);
+    level
+}
+
+fn styles(
+    state: &AutomapState,
+    level: &RuntimeLevel,
+) -> Vec<(usize, AutomapLineStyle)> {
+    let mut found: Vec<_> = state
+        .lines(level)
+        .map(|line| {
+            let index = level
+                .lines()
+                .position(|candidate| candidate.start == line.start)
+                .unwrap();
+            (index, line.style)
+        })
+        .collect();
+    found.sort_by_key(|&(index, _)| index);
+    found
+}
+
+#[test]
+fn unmapped_lines_are_not_drawn() {
+    let level = level();
+    assert!(styles(&AutomapState::new(&level), &level).is_empty());
+}
+
+#[test]
+fn mapped_lines_follow_classic_classification() {
+    let level = level();
+    let mut state = AutomapState::new(&level);
+    state.mark_all_mapped();
+    assert_eq!(
+        styles(&state, &level),
+        [
+            (WALL, AutomapLineStyle::Wall),
+            (FLOOR_STEP, AutomapLineStyle::FloorStep),
+            (CEILING_STEP, AutomapLineStyle::CeilingStep),
+            (SECRET, AutomapLineStyle::Wall),
+            (TELEPORTER, AutomapLineStyle::Teleporter),
+        ]
+    );
+}
+
+#[test]
+fn the_cheat_reveals_hidden_and_unchanged_lines() {
+    let level = level();
+    let mut state = AutomapState::new(&level);
+    state.cheat = AutomapCheat::Lines;
+    let found = styles(&state, &level);
+    assert!(found.contains(&(UNCHANGED, AutomapLineStyle::Unchanged)));
+    assert!(found.contains(&(SECRET, AutomapLineStyle::Secret)));
+    assert!(found.contains(&(NEVER_DRAWN, AutomapLineStyle::Wall)));
+    assert_eq!(found.len(), level.lines().len());
+}
+
+#[test]
+fn the_computer_map_shows_unmapped_lines_except_never_drawn_ones() {
+    let level = level();
+    let mut state = AutomapState::new(&level);
+    state.computer_map = true;
+    state.mark_mapped(WALL);
+    let found = styles(&state, &level);
+    assert_eq!(found[0], (WALL, AutomapLineStyle::Wall));
+    assert!(
+        found[1..]
+            .iter()
+            .all(|&(_, style)| style == AutomapLineStyle::Unmapped)
+    );
+    assert!(!found.iter().any(|&(index, _)| index == NEVER_DRAWN));
+}
+
+#[test]
+fn classification_follows_current_sector_heights() {
+    let mut level = level();
+    let mut state = AutomapState::new(&level);
+    state.mark_mapped(FLOOR_STEP);
+    let step = level.line(FLOOR_STEP).and_then(|line| line.back).unwrap();
+    level.sector_mut(step).unwrap().floor_height = 0.0;
+    assert!(styles(&state, &level).is_empty());
+    level.sector_mut(step).unwrap().ceiling_height = 64.0;
+    assert_eq!(
+        styles(&state, &level),
+        [(FLOOR_STEP, AutomapLineStyle::CeilingStep)]
+    );
+}
+
+#[test]
+fn mapping_ignores_out_of_range_lines() {
+    let level = level();
+    let mut state = AutomapState::new(&level);
+    state.mark_mapped(64);
+    state.mark_mapped(usize::MAX);
+    assert_eq!(state, AutomapState::new(&level));
+}
+
+#[test]
+fn the_cheat_cycles_through_its_three_states() {
+    let cheat = AutomapCheat::Off.next();
+    assert_eq!(cheat, AutomapCheat::Lines);
+    assert_eq!(cheat.next(), AutomapCheat::LinesAndThings);
+    assert_eq!(cheat.next().next(), AutomapCheat::Off);
+}
+
+#[test]
+fn the_player_arrow_points_along_the_yaw() {
+    let arrow = player_arrow(p(10.0, 20.0), std::f64::consts::FRAC_PI_2);
+    let tip = arrow[0].end;
+    let radius = 8.0 * PLAYER_RADIUS / 7.0;
+    assert!((tip.x - 10.0).abs() < 1e-9);
+    assert!((tip.y - (20.0 + radius)).abs() < 1e-9);
+    assert!(arrow.iter().all(|line| line.style == AutomapLineStyle::Player));
+}
+
+fn view() -> AutomapView {
+    AutomapView::new(&level(), p(500.0, 250.0), 2.0).unwrap()
+}
+
+const fn input(pan_x: f64, pan_y: f64, zoom: f64) -> AutomapViewInput {
+    AutomapViewInput { pan_x, pan_y, zoom }
+}
+
+#[test]
+fn the_initial_scale_is_the_classic_zoom_out_of_the_whole_map() {
+    // The 1000-unit-wide map fills a 2:1 frame's width at 1/500.
+    assert!((view().scale() - 1.0 / 500.0 / 0.7).abs() < 1e-12);
+}
+
+#[test]
+fn zooming_in_for_a_second_matches_35_classic_tics() {
+    let mut view = view();
+    let before = view.scale();
+    view.update(input(0.0, 0.0, 1.0), p(500.0, 250.0), 1.0);
+    assert!((view.scale() / before - 1.02_f64.powi(35)).abs() < 1e-9);
+}
+
+#[test]
+fn zoom_is_clamped_between_whole_map_and_two_player_radii() {
+    let mut view = view();
+    view.update(input(0.0, 0.0, 1.0), p(500.0, 250.0), 60.0);
+    assert!((view.scale() - 1.0 / 32.0).abs() < 1e-12);
+    view.update(input(0.0, 0.0, -1.0), p(500.0, 250.0), 60.0);
+    assert!((view.scale() - 1.0 / 500.0).abs() < 1e-12);
+}
+
+#[test]
+fn following_centres_on_the_player_and_ignores_pan() {
+    let mut view = view();
+    view.update(input(1.0, 1.0, 0.0), p(120.0, 80.0), 1.0);
+    assert_eq!(view.center(), p(120.0, 80.0));
+    assert_eq!(view.to_frame(p(120.0, 80.0)), [0.0, 0.0]);
+}
+
+#[test]
+fn panning_moves_a_classic_distance_in_frame_heights() {
+    let mut view = view();
+    view.toggle_follow();
+    let scale = view.scale();
+    view.update(input(-1.0, 0.0, 0.0), p(0.0, 0.0), 0.5);
+    let moved = 500.0 - view.center().x;
+    assert!((moved * scale - 4.0 / 168.0 * 35.0 * 0.5).abs() < 1e-9);
+}
+
+#[test]
+fn the_centre_stays_within_the_map_bounds() {
+    let mut view = view();
+    view.update(AutomapViewInput::default(), p(-5000.0, 9000.0), 0.1);
+    assert_eq!(view.center(), p(0.0, 500.0));
+}
+
+#[test]
+fn the_whole_map_toggle_restores_the_previous_view() {
+    let mut view = view();
+    view.toggle_follow();
+    let before = view;
+    view.toggle_whole_map();
+    assert!((view.scale() - 1.0 / 500.0).abs() < 1e-12);
+    assert_eq!(view.to_frame(p(1000.0, 250.0)), [1.0, 0.0]);
+    view.toggle_whole_map();
+    assert_eq!(view, before);
+}
+
+#[test]
+fn frame_coordinates_span_one_frame_height_per_unit_scale() {
+    let view = view();
+    let half_height = 0.5 / view.scale();
+    let [x, y] = view.to_frame(p(500.0, 250.0 + half_height));
+    assert!(x.abs() < 1e-12 && (y - 1.0).abs() < 1e-12);
+}

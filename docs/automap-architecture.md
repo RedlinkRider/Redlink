@@ -1,0 +1,102 @@
+# Automap architecture
+
+The automap is a map-space view of the current level drawn instead of the 3D
+view. This document records ownership, the classic behavior it follows and
+the planned GPU-assisted line mapping.
+
+## Ownership
+
+* `redlink-engine::automap` owns gameplay-relevant automap state:
+  * which lines are mapped,
+  * the computer area map flag,
+  * the map-reveal cheat state,
+  * line classification against current sector heights.
+
+  This state belongs with the level and its future save data.
+* The engine also owns the automap view (`AutomapView`): zoom, pan, follow
+  mode and the whole-map toggle. It is pure map-space math so it can be
+  tested headlessly. The view is expressed in frame heights per map unit and
+  outputs normalized device coordinates, so it is independent of resolution.
+* Colours are presentation policy. The engine reports semantic
+  `AutomapLineStyle`s; the application maps them to palette colours.
+* The renderer draws lines it is given and knows nothing about the level.
+
+## Classic behavior
+
+Source: id Software's linuxdoom-1.10 `am_map.c` (GPL-2.0, compatible with
+Redlink's GPL-2.0-only license). Facts, not code, are taken from it.
+
+| Case | Style | Classic colour |
+|---|---|---|
+| One-sided line | `Wall` | red (palette 176) |
+| Teleporter | `Teleporter` | red range middle (184) |
+| Secret flag (0x20) | `Wall`; `Secret` with the cheat | red |
+| Floor heights differ | `FloorStep` | brown (64) |
+| Only ceiling heights differ | `CeilingStep` | yellow (231) |
+| No height change | `Unchanged`, cheat only | grey (96) |
+| Unmapped, computer map held | `Unmapped` | grey (99) |
+| Never-drawn flag (0x80) | hidden unless cheating | — |
+
+* Classification is evaluated against current sector heights, so a closed
+  door reads as a ceiling step and changes as it moves.
+* Classic Doom colours only special 39 as a teleporter. Redlink colours
+  every special whose semantic family is teleport. This is a deliberate,
+  visible deviation.
+* View rates are defined per 35 Hz tic and converted to seconds: zoom is
+  1.02 per tic, pan is 4 pixels per tic over a 168-pixel frame height, the
+  initial scale is the whole-map scale divided by 0.7, and the closest zoom
+  fits two player radii in the frame height. The view centre is kept inside
+  the map bounds.
+* The player arrow is the classic seven-segment arrow scaled by
+  `8 * player radius / 7`.
+
+## Line mapping
+
+Classic Doom marks a line as mapped when its software renderer draws one of
+its segs. Redlink renders on the GPU, so it needs another source.
+
+Decision: a GPU visibility pass reports visible surfaces, and the engine
+interprets them.
+
+* Each scene vertex carries an opaque surface ID. The scene pass writes it to
+  an integer colour target; after depth testing only visible surfaces remain.
+* A compute pass reduces that target to a bitset of visible IDs, read back
+  asynchronously with a few frames of latency.
+* The application passes the bitset to an explicit engine operation. Wall
+  IDs map to their line. Floor and ceiling IDs map to a subsector, whose seg
+  lines are all marked. This reproduces classic marking of steps seen from
+  their upper side, which show no wall pixels.
+* The renderer never holds or mutates the mapped state.
+
+Alternatives considered:
+
+* A CPU front-to-back BSP walk with angular occlusion, like the classic seg
+  clipper. It is faithful and headless, but duplicates visibility work the GPU
+  already does and costs CPU time that scales with the map.
+* Revealing all lines permanently. It is simple but loses classic
+  exploration behavior.
+
+Known limitations:
+
+* Lines appear on the automap a frame or two after they become visible.
+* Seeing any part of a large subsector marks all of its lines, slightly more
+  than classic marking.
+* The ID target costs one extra 4-byte write per pixel and a compute pass per
+  frame; this must be measured when implemented.
+
+Until the visibility pass lands, the application marks every line as mapped
+(`AutomapState::mark_all_mapped`). This temporary behavior is removed when
+GPU line mapping is connected.
+
+## Status
+
+| Area | Status |
+|---|---|
+| Line classification and mapped state | implemented, unit-tested |
+| View zoom, pan, follow and whole-map toggle | implemented, unit-tested |
+| Player arrow | implemented, unit-tested |
+| Rendering and input | not implemented |
+| Grid and marks | not implemented |
+| Things display (cheat) | not implemented |
+| GPU line mapping | not implemented |
+| Rotate mode, overlay mode | not planned yet |
