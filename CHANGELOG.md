@@ -4,6 +4,90 @@
 
 No major unreleased changes recorded yet.
 
+## v0.1.0
+
+Released on 2026-11-30.
+
+Technical-alpha milestone advancing Redlink from collision-constrained map
+viewing to an interactive classic-map slice with doors, animated materials and
+lighting, an automap and expanded GPU diagnostics.
+
+### Features
+
+- Added a typed Doom and Boom compatibility-rule layer for classic linedef and
+  sector specials, including tags, trigger modes and actor permissions.
+- Added the use action, fixed-step manual and switch-activated doors, live
+  sector ceilings, switch texture changes and classic animated sector light
+  effects. Implemented door paths include classic and Boom generalized doors.
+- Added classic palette-indexed `COLORMAP` lighting with sector levels, wall
+  contrast and distance falloff, plus live light updates from sector effects.
+- Added partial classic sky rendering, two-sided masked middle textures,
+  animated flats and wall textures, and switch textures. Boom `ANIMATED` and
+  `SWITCHES` lumps replace the built-in definitions under Boom rules.
+- Added a full-screen automap with classic line colours, panning, zooming, a
+  grid, classic mark digits and line discovery from asynchronously sampled GPU
+  surface visibility.
+- Added a 4:3-corrected virtual-screen pipeline for paletted graphics and a GPU
+  smoke test that constructs every renderer pipeline.
+- Added `--inspect-gpu` adapter and driver reporting and `--frame-stats`
+  frame-time percentiles with GPU pass timing where timestamp queries are
+  available.
+- Added Linux GL surface creation for Wayland and Xlib display connections,
+  alongside the existing Vulkan path.
+
+### Fixed bugs
+
+- Corrected BSP side selection, mirrored strafing and back-side wall textures;
+  restored the classic eye height and last player-one start selection.
+- Improved collision response around segment ends, concave corners, ledges and
+  exact-width gaps, with stable nearest-blocker and floor/ceiling constraints.
+- Recovered valid planes with repeated boundary vertices and allowed
+  mixed-sector subsectors using the first seg's sector, so every Freedoom 0.13
+  map builds a scene in the recorded headless survey.
+- Kept enclosing flat and sprite marker ranges active across nested numbered
+  ranges and corrected classic flat numbering used for animation phase.
+- Made scene BSP traversal iterative and cycle-bounded so malformed node graphs
+  cannot overflow the process stack.
+- Corrected signed tag matching, occupant handling at a door's destination,
+  and the actor permission for gun-activated door special 46.
+- Corrected sky row mapping and several sky-sector clipping cases, and hardened
+  Boom animation and switch definitions against malformed or excessive data.
+- Restored mouse capture after focus returns and prevented an unpresentable or
+  suspended surface from making the application loop spin without pacing.
+
+### Architecture
+
+- Separated decoded special numbers, compatibility translation and engine
+  actions so simulation consumes typed behavior rather than format-specific
+  numeric policy.
+- Kept sector motion and lighting in engine-owned runtime state while GPU
+  storage tables update plane heights, material selection and light levels
+  without rebuilding scene geometry.
+- Added opaque surface identifiers and asynchronous GPU readback so visibility
+  can inform engine automap state without transferring gameplay ownership to
+  the renderer.
+- Added reproducible compatibility-claim requirements, map-corpus findings,
+  workspace source statistics and a repository-local revision LOC-diff tool.
+
+### Contributions
+
+- [#1](https://github.com/RedlinkRider/Redlink/pull/1) by `budavarimark`
+  corrected BSP orientation, player movement and map/resource edge cases.
+- [#2](https://github.com/RedlinkRider/Redlink/pull/2) by `budavarimark`
+  added the classic and Boom rendering-compatibility work for sector lights,
+  skies, masked textures, animations and switches.
+
+### Known limitations
+
+- Line and sector specials are only partially implemented: doors and animated
+  sector lights work, while lifts, crushers, stairs, teleports, damaging
+  sectors, secrets and most non-door actions remain absent.
+- Classic rendering remains partial. Weapon flashes, palette effects, dynamic
+  sky regrouping and reference-image validation are outstanding, and GPU
+  visibility sampling does not yet cull scene rendering.
+- Distribution targets, backend support guarantees, configuration, saves,
+  menus and release packaging remain undefined.
+
 ## v0.0.2
 
 Released on 2026-11-29.

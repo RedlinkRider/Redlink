@@ -33,7 +33,10 @@ For the full set of supported flags, see Help. (TODO: work in progress)
 
 ## Credits
 
-**RedlinkRider** — project author and maintainer.
+**[RedlinkRider](https://github.com/redlinkrider)** — project author and maintainer.
+
+**Budavári Márk / [budavarimark](https://github.com/budavarimark)** — BSP and player-movement
+corrections, & classic and Boom rendering-compatibility contributions.
 
 **Amir Masri and the [crustywad](https://github.com/masriamir/crustywad) project** — safe, typed Doom WAD and map-format decoding used in the project.
 
