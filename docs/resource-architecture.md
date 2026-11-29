@@ -140,8 +140,13 @@ The implemented WAD loading flow is:
 4. Add non-marker entries to the resolution index in mount and directory order.
 5. Return raw bytes for a resolved or directly enumerated entry.
 
-Classic palette, picture, flat and composite wall-texture decoding is
-implemented as an explicit step after lookup. Conversion into engine materials
+Classic palette, colormap, picture, flat and composite wall-texture decoding is
+implemented as an explicit step after lookup. The wall-texture and flat
+catalogs also keep definition order, because classic texture animations name
+a range of consecutive textures or flats by its first and last member. Boom's
+`ANIMATED` and `SWITCHES` definition lumps decode strictly into plain records,
+at most 4096 each so the per-record work they cause stays bounded; whether
+they apply is the engine's decision. Conversion into engine materials
 and GPU textures remains a separate later stage.
 
 Map discovery and strict assembly are also implemented at this boundary. A
@@ -152,7 +157,10 @@ latest mounted WAD containing that map; individual map data lumps are never
 merged across mounts. The public
 decoded-map wrapper keeps the parser graph private while exposing stable
 metadata, wall texture names and offsets, linedef flags, and normalized geometry records needed by incremental engine
-conversion. It is validated content, not gameplay state or render geometry.
+conversion. It is validated content, not gameplay state or render geometry. Classic
+binary line and sector tags are both exposed as the unsigned 16-bit field
+value, so a tag above 32767 selects the sectors that store the same bits, as
+it does in classic engines.
 
 Loading should produce structured diagnostics suitable for a CLI, log or future launcher UI. An error must contain enough context to identify the source and resource without requiring the parser to know about presentation.
 

@@ -25,10 +25,8 @@ project owner chooses, the changelog.
 - [ ] Implement view-dependent visibility/culling.
 - [ ] Measure scene construction and rendering on representative small and
   large maps before changing batching or upload strategy.
-- [ ] Support two-sided masked middle textures (grates, railings and fences).
-- [ ] Implement classic sector light levels.
-- [ ] Implement the sky pass and `F_SKY1` ceiling behavior.
-- [ ] Implement classic wall-texture and flat animation.
+- [ ] Apply the weapon-flash light bonus and the invulnerability and
+  radiation-suit palettes.
 - [ ] Establish renderer performance budgets and aggressively optimize scene
   construction, culling, batching and uploads against representative maps;
   avoid legacy source-port bottlenecks rather than preserving them for
@@ -68,7 +66,6 @@ project owner chooses, the changelog.
 - [ ] Add key inventory and the locked manual doors (26–28, 32–34).
 - [ ] Add crossed-line reporting and walk-over and gun-triggered specials;
   tagged door effects already exist.
-- [ ] Change switch textures when switch specials fire.
 - [ ] Tabulate Boom and MBF numbered extended specials (85, 142 onwards) and
   MBF21 additions in the semantic special model.
 - [ ] Select the compatibility profile from a `-complevel` option, a
@@ -81,8 +78,8 @@ project owner chooses, the changelog.
 - [ ] Add minimal player state (health, armor and damage) required by
   damaging sectors and exits before combat exists.
 - [ ] Implement the remaining classic movers: ceilings, stairs and donuts.
-- [ ] Implement light-change line specials and the animated sector light
-  effects (flicker, strobe, glow and fire flicker).
+- [ ] Implement light-change line specials; the animated sector light
+  effects (flicker, strobe, glow and fire flicker) already run.
 - [ ] Implement sector damage, secrets and the timed sector doors (types 10
   and 14).
 - [ ] Implement the scrolling-wall effect (line special 48).

@@ -181,26 +181,42 @@ pub(crate) fn polygon_is_strictly_convex(polygon: &[MapVertex]) -> bool {
     winding.is_some() && polygon_area(polygon) > 0.01
 }
 
+/// Assigns every reachable leaf the part of `polygon` its partitions leave.
+///
+/// Decoded BSP data is untrusted: it may be arbitrarily deep or reference a
+/// node from its own subtree. Traversal therefore uses an explicit stack and
+/// splits each node at most once, so it always terminates within the node
+/// count.
 fn split_bsp_cells(
     nodes: &[redlink_resources::MapNode],
-    child: MapNodeChild,
+    root: MapNodeChild,
     polygon: Vec<MapVertex>,
     polygons: &mut [Option<Vec<MapVertex>>],
 ) {
-    match child {
-        MapNodeChild::Subsector(index) => {
-            if let Some(cell) = polygons.get_mut(index) {
-                *cell = Some(polygon);
+    let mut split = vec![false; nodes.len()];
+    let mut pending = vec![(root, polygon)];
+    while let Some((child, polygon)) = pending.pop() {
+        match child {
+            MapNodeChild::Subsector(index) => {
+                if let Some(cell) = polygons.get_mut(index) {
+                    *cell = Some(polygon);
+                }
             }
-        }
-        MapNodeChild::Node(index) => {
-            let Some(node) = nodes.get(index).copied() else {
-                return;
-            };
-            let right = clip_polygon(&polygon, node, true);
-            let left = clip_polygon(&polygon, node, false);
-            split_bsp_cells(nodes, node.right, right, polygons);
-            split_bsp_cells(nodes, node.left, left, polygons);
+            MapNodeChild::Node(index) => {
+                let (Some(node), Some(already_split)) =
+                    (nodes.get(index).copied(), split.get_mut(index))
+                else {
+                    continue;
+                };
+                if std::mem::replace(already_split, true) {
+                    continue;
+                }
+                let right = clip_polygon(&polygon, node, true);
+                let left = clip_polygon(&polygon, node, false);
+                // The right subtree is popped, and so assigned, first.
+                pending.push((node.left, left));
+                pending.push((node.right, right));
+            }
         }
     }
 }
@@ -366,6 +382,79 @@ mod tests {
                 MapVertex { x: 64.0, y: 64.0 },
             ]
         );
+    }
+
+    #[test]
+    fn cyclic_bsp_nodes_terminate_and_keep_reachable_leaves() {
+        let seed = vec![
+            MapVertex { x: -1.0, y: -1.0 },
+            MapVertex { x: 1.0, y: -1.0 },
+            MapVertex { x: 1.0, y: 1.0 },
+            MapVertex { x: -1.0, y: 1.0 },
+        ];
+        // Node 1 is the root; node 0 references both itself and the root.
+        let nodes = [
+            MapNode {
+                x: 0,
+                y: 0,
+                dx: 1,
+                dy: 0,
+                right: MapNodeChild::Node(0),
+                left: MapNodeChild::Node(1),
+            },
+            MapNode {
+                x: 0,
+                y: 0,
+                dx: 0,
+                dy: 1,
+                right: MapNodeChild::Subsector(0),
+                left: MapNodeChild::Node(0),
+            },
+        ];
+        let mut polygons = vec![None];
+
+        split_bsp_cells(&nodes, MapNodeChild::Node(1), seed, &mut polygons);
+
+        let right = polygons[0].as_deref().unwrap();
+        assert!(right.iter().all(|point| point.x >= 0.0));
+        assert_eq!(polygon_area(right), 4.0);
+    }
+
+    #[test]
+    fn deep_bsp_chains_do_not_exhaust_the_call_stack() {
+        // A degenerate tree: every node keeps its right side as a leaf and
+        // descends left, deeper than recursion on a test thread could go.
+        let depth = 200_000;
+        let nodes: Vec<_> = (0..depth)
+            .map(|index| MapNode {
+                x: 0,
+                y: 0,
+                dx: 0,
+                dy: 1,
+                right: MapNodeChild::Subsector(1),
+                left: match index {
+                    0 => MapNodeChild::Subsector(0),
+                    _ => MapNodeChild::Node(index - 1),
+                },
+            })
+            .collect();
+        let seed = vec![
+            MapVertex { x: -1.0, y: -1.0 },
+            MapVertex { x: 1.0, y: -1.0 },
+            MapVertex { x: 1.0, y: 1.0 },
+            MapVertex { x: -1.0, y: 1.0 },
+        ];
+        let mut polygons = vec![None, None];
+
+        split_bsp_cells(
+            &nodes,
+            MapNodeChild::Node(depth - 1),
+            seed,
+            &mut polygons,
+        );
+
+        let innermost = polygons[0].as_deref().unwrap();
+        assert!(innermost.iter().all(|point| point.x <= 0.0));
     }
 
     #[test]

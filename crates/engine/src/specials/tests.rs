@@ -523,3 +523,130 @@ fn walk_triggers_and_locked_doors_are_not_movable_by_use() {
         UseOutcome::NotUseActivated { line: WEST_DOOR_LINE }
     );
 }
+
+/// A door sector already open to 128 between a 128-high room and a room
+/// whose ceiling is `low_ceiling`; the south track is a tagged open-stay
+/// switch, and the body stands inside the door sector facing it.
+fn open_door_with_low_neighbour(
+    low_ceiling: f64,
+) -> (RuntimeLevel, PlayerBody) {
+    let north = p(0., 1.);
+    let lines = [
+        (p(0., 32.), p(0., -32.), Some(ROOM_A), Some(DOOR), 0),
+        (p(16., -32.), p(16., 32.), Some(ROOM_B), Some(DOOR), 0),
+        (p(16., -32.), p(0., -32.), Some(DOOR), None, 0),
+        (p(0., 32.), p(16., 32.), Some(DOOR), None, 0),
+    ];
+    let mut level = RuntimeLevel::test_level_with_bsp(
+        &[(0., 128.), (0., 128.), (0., low_ceiling)],
+        &lines,
+        &[
+            (
+                p(0., 0.),
+                north,
+                MapNodeChild::Subsector(1),
+                MapNodeChild::Subsector(0),
+            ),
+            (
+                p(16., 0.),
+                north,
+                MapNodeChild::Subsector(2),
+                MapNodeChild::Node(0),
+            ),
+        ],
+        &[ROOM_A, DOOR, ROOM_B],
+        p(8., 0.),
+    );
+    level.set_test_sector_tag(DOOR, 5);
+    level.set_test_line_tag(2, 5);
+    level.set_test_line_special(2, 103);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    body.update(
+        &level,
+        PlayerCommand {
+            yaw_delta_radians: (-90.0_f64).to_radians(),
+            ..Default::default()
+        },
+        0.0,
+    );
+    (level, body)
+}
+
+#[test]
+fn opening_snap_downwards_is_undone_when_it_would_squeeze_the_occupant() {
+    // The lowest neighbouring ceiling is 58, so the open height is 54:
+    // below the standing body's 56.
+    let (mut level, body) = open_door_with_low_neighbour(58.);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert!(matches!(
+        movers.use_line(&mut level, &body),
+        UseOutcome::DoorsStarted { count: 1, .. }
+    ));
+    run_steps(&mut movers, &mut level, Some(&body), 2);
+    assert_eq!(door_ceiling(&level), 128.);
+    // The door still counts as arrived, so an open-stay door is done.
+    assert_eq!(movers.active_count(), 0);
+
+    // Without an occupant the classic snap happens.
+    let (mut level, body) = open_door_with_low_neighbour(58.);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    movers.use_line(&mut level, &body);
+    run_steps(&mut movers, &mut level, None, 2);
+    assert_eq!(door_ceiling(&level), 54.);
+}
+
+#[test]
+fn opening_snap_downwards_that_leaves_room_is_kept() {
+    let (mut level, body) = open_door_with_low_neighbour(96.);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    movers.use_line(&mut level, &body);
+    run_steps(&mut movers, &mut level, Some(&body), 2);
+    assert_eq!(door_ceiling(&level), 92.);
+}
+
+#[test]
+fn a_switch_that_starts_something_changes_its_texture() {
+    // 103 is a one-shot switch: its texture stays changed.
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_sector_tag(DOOR, 5);
+    let body = facing_switch(&mut level, SWITCH_OPEN_STAY, 5);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert!(!movers.switch_toggled(WEST_WALL));
+    movers.use_line(&mut level, &body);
+    run_seconds(&mut movers, &mut level, Some(&body), 5.0);
+    assert!(movers.switch_toggled(WEST_WALL));
+
+    // 63 is a repeatable switch door: it changes back after a second.
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_sector_tag(DOOR, 5);
+    let body = facing_switch(&mut level, 63, 5);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    movers.use_line(&mut level, &body);
+    run_seconds(&mut movers, &mut level, Some(&body), 0.9);
+    assert!(movers.switch_toggled(WEST_WALL));
+    run_seconds(&mut movers, &mut level, Some(&body), 0.2);
+    assert!(!movers.switch_toggled(WEST_WALL));
+}
+
+#[test]
+fn switches_without_effect_and_manual_doors_keep_their_texture() {
+    // No sector carries the switch's tag, so nothing starts.
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    let body = facing_switch(&mut level, SWITCH_OPEN_STAY, 9);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert_eq!(
+        movers.use_line(&mut level, &body),
+        UseOutcome::NoEffect { line: WEST_WALL }
+    );
+    assert!(!movers.switch_toggled(WEST_WALL));
+
+    // A manual door opens without a switch texture to change.
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    let body = body_at(0., p(-17., 0.), 0.);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert!(matches!(
+        movers.use_line(&mut level, &body),
+        UseOutcome::DoorStarted { line: WEST_DOOR_LINE, .. }
+    ));
+    assert!(!movers.switch_toggled(WEST_DOOR_LINE));
+}

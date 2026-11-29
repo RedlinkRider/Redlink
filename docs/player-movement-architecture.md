@@ -161,8 +161,20 @@ input with a random heading each second, eight 30-second episodes per map. It
 recorded no body trapped in every direction, no frame with the body overlapping
 a blocking line or outside its floor and ceiling, and 11 of 16320 seconds
 without progress while an enterable position lay ahead; the inspected cases
-were concave corners. Contributor-supplied IWAD traversal checks remain
+were concave corners. The same walk over the 32 maps of Ancient Aliens v1.2
+mounted on `freedoom2.wad` also recorded no trapped body and no overlap, with
+8 of 7680 such seconds. Contributor-supplied IWAD traversal checks remain
 required before broader Doom compatibility claims.
+
+Collision rejects a whole displacement substep instead of advancing to the
+point of contact, so the distance at which a body comes to rest against a line
+varies by up to one substep and depends on how elapsed time was partitioned.
+Replaying one timed command stream over the Freedoom maps at 30, 144 and 240
+Hz against 60 Hz gave a median end-position difference of 0.11 map units after
+four seconds and 1.1 units at the 90th percentile; larger differences occurred
+where a slightly different path passed a corner or ledge on the other side.
+Turns were applied between frames for that comparison, because a turn supplied
+with a frame is spread over that frame's duration.
 
 ## References and provenance
 

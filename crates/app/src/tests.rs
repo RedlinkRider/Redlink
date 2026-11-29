@@ -134,6 +134,39 @@ fn use_keys_request_one_use_per_press() {
 }
 
 #[test]
+fn focus_loss_drops_held_input_and_resumes_only_a_dropped_capture() {
+    let mut input = InputState::default();
+    input.set_key(Scancode::W, true);
+    input.look_x = 4.0;
+    input.mouse_captured = true;
+
+    input.focus_lost();
+    assert_eq!(input.take_camera_input(), CameraInput::default());
+    // A second loss before focus returns must not forget the capture.
+    input.mouse_captured = false;
+    input.focus_lost();
+    assert!(input.focus_gained());
+    assert!(!input.focus_gained(), "capture resumes once per focus loss");
+
+    // The mouse was released on purpose before focus was lost.
+    let mut released = InputState::default();
+    released.focus_lost();
+    assert!(!released.focus_gained());
+}
+
+#[test]
+fn only_frames_that_did_not_present_wait_before_the_next_one() {
+    for status in [FrameStatus::Suspended, FrameStatus::Unavailable] {
+        assert_eq!(idle_frame_delay(status), Some(IDLE_FRAME_DELAY));
+    }
+    for status in
+        [FrameStatus::Presented, FrameStatus::Reconfigured, FrameStatus::Lost]
+    {
+        assert_eq!(idle_frame_delay(status), None);
+    }
+}
+
+#[test]
 fn noclip_is_an_explicit_developer_option() {
     let cli = parse(&["redlink", "--noclip"]).unwrap();
     assert!(cli.noclip);

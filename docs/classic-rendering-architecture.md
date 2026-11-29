@@ -1,0 +1,299 @@
+# Classic scene rendering
+
+This document records how Redlink reproduces the look of classic Doom's
+software renderer on a GPU: what is drawn from the original data, which
+decisions were taken, and what is still missing. It complements
+[Platform and rendering architecture](platform-rendering-architecture.md),
+which owns windows, GPU access and presentation.
+
+## Sector lighting
+
+### Decision: palette indices and the COLORMAP on the GPU
+
+Classic Doom never darkens colours arithmetically. A surface is drawn through
+one of the 32 light rows of the `COLORMAP` lump, which remaps every palette
+index to the index of a darker colour chosen by the artists. Redlink keeps that
+model. Materials are uploaded as palette indices with a coverage byte
+(`Rg8Unorm`, nearest filtering), the application composes a lit palette
+texture (256 palette colours by one row per colormap), and the fragment
+shader picks the row and looks the colour up. The result is the original
+palette and its banding, not an interpolation.
+
+The row follows the classic tables:
+
+* A sector light level becomes one of 16 light steps (`level >> 4`); each step
+  starts four rows darker than the next.
+* A wall along the map X axis is one step darker and a wall along the Y axis
+  one step brighter, as in the original.
+* Nearby surfaces are brighter. Walls and planes use the two classic tables
+  (`scalelight` and `zlight`) for an unscaled 320-pixel-wide view, expressed as
+  functions of the distance along the view direction, so shading does not
+  change with window size or field of view.
+
+`redlink_render::classic_colormap_row` is the CPU reference for the shader. Its
+unit test rebuilds both original tables with their fixed-point steps and
+compares every light step at several depths.
+
+The light level of every sector is a storage-buffer table read in the vertex
+stage, like plane heights, and each vertex names its sector and surface kind.
+A wall is lit by the sector its side faces. Light changes therefore need one
+small buffer write and no vertex upload.
+
+Alternatives considered:
+
+* **Multiply RGB textures by a brightness factor.** This keeps RGBA materials
+  and is the usual hardware approach, but it yields colours outside the
+  palette and loses the hand-tuned darkening ramps that define the classic
+  look.
+* **Bake the row or light level into vertices.** This avoids the table but
+  requires a vertex re-upload for every flickering or glowing sector.
+
+Limitations: the weapon-flash light bonus and the invulnerability and
+radiation-suit palettes are not applied. Light is constant across a surface in
+depth bands exactly as in the original, so there is no smooth falloff. A
+resource set without `COLORMAP` cannot start a map.
+
+### Compatibility status
+
+* **Partial**: sector light levels on walls and planes, including sectors
+  whose light an effect animates (see
+  [Line specials and sector movers](sector-movers-architecture.md)); a
+  changed light table is uploaded once per frame.
+  * Evidence: the table test above; scene tests for the sector and surface
+    kind of walls and planes. Freedoom 0.13 `E1M1` was rendered offscreen
+    through the repository's shader on lavapipe (Vulkan) and inspected by eye
+    for banding, wall contrast and darker sectors; no image is committed.
+  * Exclusions: the limitations listed above, comparison against a
+    reference software-renderer image, and light effects in `--noclip`
+    mode, which runs no simulation.
+
+## Sky
+
+### Decision: sky surfaces with depth, sampled by view direction
+
+A plane whose flat is `F_SKY1` is open sky. The classic renderer fills its
+screen area with a backdrop: the texture column depends only on the view angle
+and the row only on the screen row, so the sky never shows perspective and
+does not move as the viewer walks. Redlink emits such planes as ordinary
+geometry with a sky surface kind. The fragment shader ignores their texture
+coordinates and samples the map's sky texture from the direction between the
+eye and the fragment (`redlink_render::classic_sky_texel` is the CPU
+reference):
+
+* 1024 texture columns span a full turn, counted counterclockwise from map
+  east, so a 256-wide sky repeats four times and appears mirrored, as in the
+  original.
+* Row 100 lies on the horizon and row 0 on the top edge of a level view, which
+  matches the classic full-height view. A row is a screen row of a level
+  view, straight across the screen, so it is measured against depth along the
+  view direction on the ground rather than against distance. The sky is
+  always drawn at full brightness.
+
+Sky surfaces write depth, so they hide what lies beyond them. The classic
+renderer hides geometry behind the sky in some places and not in others, and
+Redlink places its sky surfaces to match:
+
+* Between two sectors that both have sky ceilings the original draws no upper
+  texture and leaves the gap to the sky, so a low sky ceiling does not by
+  itself cut off a taller structure seen across such a line. Redlink
+  therefore draws the sky ceilings of every group of sky sectors connected by
+  two-sided lines at the group's highest ceiling (`sky_group_tops`).
+* Above a one-sided wall and above a neighbour without sky the original shows
+  sky. Redlink closes that gap, from the sector's own ceiling up to the
+  group's height, with a sky surface on the sector's side of the line.
+* Across a line between two sky sectors the original clips the view at the
+  other sector's ceiling when their light levels differ, because only then
+  does it start a new ceiling plane at that line, and when the opening is
+  closed: the other floor at or above this ceiling, or the other ceiling at
+  or below this floor. Otherwise the view stays open. Redlink emits a sky
+  surface from the neighbour's ceiling to the group's height in the first
+  two cases and nothing in the last.
+
+The sky texture follows the map name as in the original: `SKY1`–`SKY4` by
+episode for `ExMy` maps, and `SKY1`, `SKY2` or `SKY3` for `MAPxx` below 12,
+below 21 and from 21. When that texture is not mounted, sky ceilings stay
+empty as before.
+
+Alternatives considered:
+
+* **A separate full-screen sky pass behind the scene**, with sky planes
+  omitted or drawn depth-only. Leaving them out exposes distant geometry that
+  the original hides; a depth-only prepass adds a second pipeline and draw
+  ordering for the same picture.
+* **A sky dome or box.** It gives a plausible sky for free look, but it shows
+  perspective and parallax the original does not have.
+
+Limitations: the original cannot look up or down. Above the top edge of a
+level view the texture continues mirrored, which is a Redlink choice, not
+classic behavior. Sky groups and the light and height comparisons across sky
+lines are fixed when the map loads; a sky ceiling that later rises above its group's
+highest ceiling is not regrouped, and a light effect that makes two sky
+sectors' lights differ or agree does not change the clipping. Sky selection by `MAPINFO`-style lumps, Doom II's
+no-sky-change-within-an-episode quirks and sky floors seen from above have no
+dedicated handling beyond the rules stated here.
+
+### Compatibility status
+
+* **Partial**: classic sky ceilings and floors, and upper spans between sky
+  ceilings.
+  * Evidence: renderer tests for the texel mapping; scene tests for sky
+    texture selection, sky planes, the missing-texture fallback, sky groups
+    and the sky surfaces above walls and neighbours. Freedoom 0.13 `freedoom2.wad` `MAP01` was
+    rendered offscreen through the repository's shader on lavapipe (Vulkan)
+    and inspected by eye, level and looking up; no image is committed.
+  * Exclusions: the limitations above and comparison against a reference
+    software-renderer image.
+
+## Masked middle textures
+
+A middle texture on a two-sided line (grates, railings, fences, windows) is
+drawn by the classic renderer once, without vertical tiling, in the line's
+opening: between the higher of the two floors and the lower of the two
+ceilings. It hangs from the lower ceiling, or stands on the higher floor when
+the line is lower-unpegged; the side's vertical offset moves it and the opening
+clips it. It tiles horizontally like any wall and is lit like a wall by the
+sector its side faces. Each side draws its own texture, visible from that
+side.
+
+### Decision: an opening-relative vertex form
+
+The texture's edges depend on four planes of two sectors, so they cannot follow
+one plane with one limit like other wall vertices. A masked vertex instead
+names both sectors, the placing rule, the offset of the texture's top and the
+texture height (`MaskedEdge`), and the vertex shader derives the height and
+vertical texture coordinate from the live plane table. A door or, later, a
+lift beside a fence therefore needs no geometry rebuild, and a closed opening
+collapses the texture. `SceneVertex::resolve` is the CPU reference. The GPU
+form reuses the existing plane and anchor slots, so the vertex size is
+unchanged.
+
+Transparent texels are discarded in the fragment shader, which also keeps them
+out of the depth buffer; no sorting is needed because texels are either opaque
+or absent.
+
+Alternative considered: resolving the edges once at load time. That is simpler
+but wrong as soon as either sector moves.
+
+Limitations: classic textures built from several overlapping patches cannot be
+used as masked middle textures in the original (they draw garbage); Redlink
+draws the composed texture. Translucent middle textures of later ports do not
+exist.
+
+### Compatibility status
+
+* **Partial**: classic masked middle textures.
+  * Evidence: scene tests for placement from the ceiling and from the floor,
+    offset clipping, stepped openings, live planes and collapse; renderer
+    tests for the packed form. Freedoom 0.13 `E1M1` and `freedoom2.wad`
+    `MAP01` fences and railings were rendered offscreen through the
+    repository's shader on lavapipe (Vulkan) and inspected by eye; no image
+    is committed.
+  * Exclusions: the limitations above and comparison against a reference
+    software-renderer image.
+
+## Texture and flat animation
+
+Classic Doom animates a fixed list of flats (nukage, water, lava, blood,
+slime, `RROCK05`–`RROCK08`) and wall textures (blood and slime falls, fire
+walls, waterfalls and others). Each entry names a first and a last member; the
+animation is every flat or texture defined between them, in lump order for
+flats and `TEXTURE1`/`TEXTURE2` order for textures, whatever the names in
+between. A frame lasts 8 tics. Each member shows the members in turn starting
+from its own position, so adjacent members stay one frame apart, and the phase
+counts from the classic number of the range's first member: a texture's
+position among all definitions, or a flat's count of lumps since `F_START`.
+
+Boom moved the list into an `ANIMATED` lump, with a frame time per range.
+Under a compatibility profile that reads it (`has_texture_definition_lumps`,
+Boom and later), a mounted `ANIMATED` lump replaces the built-in list
+completely, as in Boom, whose own lump repeats the classic entries; without
+the lump, or under an older profile, the classic list applies. Both arrive at
+the scene builder as one table (`TextureRules`).
+
+### Decision: per-batch material selection
+
+Geometry never changes for an animation. The scene builder adds every member
+of a range that the map uses to the scene's materials, so all frames are
+uploaded once, and records the range (`SceneAnimation`). Each frame the
+application asks `MapScene::batch_materials` which material every batch shows
+at the current level time and, when the answer changed, hands the table to the
+renderer, which binds that material for the batch. Level time is the movers'
+fixed-step time, so animation is independent of frame rate and stops where the
+simulation stops.
+
+Alternative considered: texture arrays with a per-vertex layer. That removes
+the per-batch table but needs equal-sized layers or atlas packing, which
+classic textures do not offer, and it is unnecessary at 35/8 changes a second.
+
+### Compatibility status
+
+* **Partial**: the classic animated flats and wall textures.
+  * Evidence: scene tests for range discovery, frame timing, per-member
+    offsets and the phase from the first member's number; resource tests for
+    range lookup and classic flat numbers.
+    Every Freedoom 0.13 map was built headlessly: 67 of 68 maps use at least
+    one range, and advancing one frame changes the material of thousands of
+    batches without an out-of-range material.
+  * Exclusions: scrolling walls (line special 48), animation in `--noclip`
+    mode, and visual comparison of an animating view; only still frames were
+    inspected.
+* **Partial**: Boom's `ANIMATED` lump.
+  * Evidence: resource tests for decoding and malformed lumps; scene tests
+    for per-range frame times and for the lump replacing the classic list
+    only under Boom rules. Building the 32 maps of Ancient Aliens v1.2
+    headlessly with its lump found 364 animated ranges in use over all 32
+    maps, against 38 over 19 maps with the classic list.
+  * Exclusions: the hint bits later tools store in a range's kind, which
+    are read only as "wall texture", and the same exclusions as the classic
+    list.
+
+## Switch textures
+
+Classic switches come in pairs: `SW1X` is the released look and `SW2X` the
+pressed look, for a fixed list of 40 names. When a switch special starts
+something, the classic engine exchanges the switch texture on the line's front
+side. It walks its list and, for each entry, tests the top, middle and bottom
+texture in that order; the first hit changes and nothing else does. A
+repeatable switch changes back after 35 tics; a one-shot switch stays. A press
+during that second exchanges the texture again without starting a second
+timer.
+
+The scene builder marks that one surface as the line's switch surface
+(`SceneSwitch`), gives it a batch of its own and adds its other texture to the
+scene's materials. `SectorMovers` keeps which lines are exchanged and runs the
+change back in its fixed steps; `MapScene::batch_materials` shows the other
+material on the batch of every exchanged line. This uses the same per-batch
+material selection as texture animation, so a press uploads no geometry.
+
+Boom moved the list into a `SWITCHES` lump of arbitrary name pairs. It is
+applied under the same rule as `ANIMATED`: a mounted lump replaces the
+built-in list under a profile that reads it.
+
+Redlink accepts every listed pair whose two textures exist, where the original
+limits the list by game version. A switch surface exists only when the part is
+drawn and both textures are mounted. The part is chosen once, when the
+scene is built, from the textures the map starts with; the original chooses
+again at every press, which differs only for a side that carries both looks of
+one pair on different parts.
+
+### Compatibility status
+
+* **Partial**: classic switch textures on use-activated door switches.
+  * Evidence: scene tests for part selection, batch isolation, the switch
+    surface and the shown material; mover tests for one-shot and repeatable
+    switches, a press during the second, switches without effect and manual
+    doors. Building every Freedoom 0.13 map headlessly found 880 switch
+    surfaces, each a single-quad batch of a switch texture whose other
+    texture is shown when its line is reported exchanged.
+  * Exclusions: switch specials whose action is not implemented do nothing
+    and so change no texture; gun-activated switches; the switch sound; and
+    visual inspection of a pressed switch in the running application.
+* **Partial**: Boom's `SWITCHES` lump.
+  * Evidence: resource tests for decoding and malformed lumps; scene tests
+    for pairs without the classic naming and for the lump replacing the
+    classic list only under Boom rules. Building the 32 maps of Ancient
+    Aliens v1.2 headlessly with its lump found 505 switch surfaces, against
+    23 with the classic list.
+  * Exclusions: as for classic switches. Most of those surfaces belong to
+    switches whose action is not implemented, so pressing them changes
+    nothing yet.

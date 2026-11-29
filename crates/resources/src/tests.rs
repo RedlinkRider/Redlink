@@ -122,6 +122,30 @@ fn names_are_ascii_and_eight_bytes_or_less() {
 }
 
 #[test]
+fn colormap_decodes_every_table_and_rejects_a_short_lump() {
+    let mut bytes = Vec::new();
+    for table in 0..34_u8 {
+        bytes.extend((0..=255_u8).map(|index| index.wrapping_add(table)));
+    }
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("maps.wad", wad(&[("COLORMAP", &bytes)])).unwrap();
+    let name = LumpName::parse("COLORMAP").unwrap();
+    let id = store.find(Namespace::Global, name).unwrap();
+    let colormaps = store.decode_colormaps(id).unwrap();
+    assert_eq!(colormaps.maps().len(), 34);
+    assert_eq!(colormaps.maps()[0][7], 7);
+    assert_eq!(colormaps.maps()[33][250], 27);
+
+    let mut short = ResourceStore::new();
+    short
+        .mount_wad_bytes("short.wad", wad(&[("COLORMAP", &bytes[..4096])]))
+        .unwrap();
+    let id = short.find(Namespace::Global, name).unwrap();
+    let error = short.decode_colormaps(id).unwrap_err().to_string();
+    assert!(error.contains("COLORMAP") && error.contains("short.wad"));
+}
+
+#[test]
 fn latest_playpal_decodes_into_redlink_palettes() {
     let mut base_palette = vec![0; 768];
     base_palette[0..3].copy_from_slice(&[1, 2, 3]);
@@ -400,6 +424,47 @@ fn malformed_map_errors_identify_its_source_and_marker() {
 }
 
 #[test]
+fn binary_line_and_sector_tags_above_i16_max_still_match() {
+    // Classic engines compare the raw 16-bit tag fields, so a line and a
+    // sector that both store 0xFFFF or 0x8001 select each other.
+    let vertices = [0, 0, 0, 0, 64, 0, 0, 0];
+    let mut linedefs = Vec::new();
+    for tag in [0xFFFF_u16, 0x8001, 7] {
+        linedefs.extend_from_slice(&[0, 0, 1, 0, 0, 0, 63, 0]);
+        linedefs.extend_from_slice(&tag.to_le_bytes());
+        linedefs.extend_from_slice(&[0, 0, 0xFF, 0xFF]);
+    }
+    let mut sectors = Vec::new();
+    for tag in [0xFFFF_u16, 0x8001, 7] {
+        let mut sector = [0; 26];
+        sector[24..26].copy_from_slice(&tag.to_le_bytes());
+        sectors.extend_from_slice(&sector);
+    }
+    let bytes = wad(&[
+        ("MAP01", b""),
+        ("THINGS", b""),
+        ("LINEDEFS", &linedefs),
+        ("SIDEDEFS", &[0; 30]),
+        ("VERTEXES", &vertices),
+        ("SEGS", b""),
+        ("SSECTORS", b""),
+        ("NODES", b""),
+        ("SECTORS", &sectors),
+        ("REJECT", b""),
+        ("BLOCKMAP", b""),
+    ]);
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("map.wad", bytes).unwrap();
+    let id = store.find_map(LumpName::parse("MAP01").unwrap()).unwrap();
+    let map = store.decode_map(id).unwrap();
+
+    let line_tags: Vec<_> = map.linedefs().map(|line| line.tag).collect();
+    let sector_tags: Vec<_> = map.sectors().map(|sector| sector.tag).collect();
+    assert_eq!(line_tags, sector_tags);
+    assert_eq!(line_tags, [0xFFFF, 0x8001, 7]);
+}
+
+#[test]
 fn decoded_map_preserves_wall_material_metadata() {
     let vertices = [0, 0, 0, 0, 64, 0, 0, 0];
     // Special 117 (turbo door) with sector tag 9.
@@ -411,6 +476,7 @@ fn decoded_map_preserves_wall_material_metadata() {
     sidedef[12..17].copy_from_slice(b"LOWER");
     sidedef[20..26].copy_from_slice(b"MIDDLE");
     let mut sector = vec![0; 26];
+    sector[20..22].copy_from_slice(&144_i16.to_le_bytes());
     sector[22..24].copy_from_slice(&9_i16.to_le_bytes());
     sector[24..26].copy_from_slice(&7_i16.to_le_bytes());
     let bytes = wad(&[
@@ -437,6 +503,7 @@ fn decoded_map_preserves_wall_material_metadata() {
     assert_eq!((line.special, line.tag), (117, 9));
     let sector = map.sectors().next().unwrap();
     assert_eq!((sector.special, sector.tag), (9, 7));
+    assert_eq!(sector.light_level, 144);
     assert!(!map.is_strife());
     assert_eq!((side.x_offset, side.y_offset), (12, -7));
     assert_eq!(side.upper.unwrap().as_str(), "UPPER");
@@ -578,4 +645,222 @@ fn numbered_flat_markers_are_not_decoded_as_flats() {
         catalog.get(LumpName::parse("FLOOR0").unwrap()).unwrap().pixels[0],
         3
     );
+}
+
+#[test]
+fn texture_sequences_follow_definition_order_across_lumps_and_mounts() {
+    let patch = one_pixel_picture(3);
+    let names = pnames("PATCHA");
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "base.wad",
+            wad(&[
+                ("PNAMES", &names),
+                ("TEXTURE1", &texture_x("FALL1", 1)),
+                ("TEXTURE2", &texture_x("FALL2", 1)),
+                ("P_START", b""),
+                ("PATCHA", &patch),
+                ("P_END", b""),
+            ]),
+        )
+        .unwrap();
+    // A later mount redefines the first texture and adds a third.
+    store
+        .mount_wad_bytes(
+            "more.wad",
+            wad(&[
+                ("TEXTURE1", &texture_x("FALL1", 2)),
+                ("TEXTURE2", &texture_x("FALL3", 1)),
+            ]),
+        )
+        .unwrap();
+    let catalog = store.decode_wall_textures().unwrap();
+    let name = |name| LumpName::parse(name).unwrap();
+    let all = [name("FALL1"), name("FALL2"), name("FALL3")];
+
+    assert_eq!(
+        catalog.sequence(name("FALL1"), name("FALL3")),
+        Some((0, &all[..]))
+    );
+    assert_eq!(
+        catalog.sequence(name("FALL2"), name("FALL3")),
+        Some((1, &all[1..]))
+    );
+    // The redefinition replaced the image but kept the position.
+    assert_eq!(catalog.get(name("FALL1")).unwrap().width, 2);
+    assert_eq!(catalog.sequence(name("FALL3"), name("FALL1")), None);
+    assert_eq!(catalog.sequence(name("FALL1"), name("ABSENT")), None);
+}
+
+#[test]
+fn flat_sequences_follow_directory_order() {
+    let flat = vec![0; 64 * 64];
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "flats.wad",
+            wad(&[
+                ("F_START", b""),
+                ("NUKAGE1", &flat),
+                ("NUKAGE2", &flat),
+                ("NUKAGE3", &flat),
+                ("FLOOR0", &flat),
+                ("F_END", b""),
+            ]),
+        )
+        .unwrap();
+    let catalog = store.decode_flats().unwrap();
+    let name = |name| LumpName::parse(name).unwrap();
+
+    assert_eq!(
+        catalog.sequence(name("NUKAGE1"), name("NUKAGE3")),
+        Some((0, &[name("NUKAGE1"), name("NUKAGE2"), name("NUKAGE3")][..]))
+    );
+    assert_eq!(
+        catalog.sequence(name("FLOOR0"), name("FLOOR0")),
+        Some((3, &[name("FLOOR0")][..]))
+    );
+    assert_eq!(catalog.sequence(name("NUKAGE3"), name("NUKAGE1")), None);
+    // Classic flat numbers count nested markers and other lumps too.
+    let mut nested = ResourceStore::new();
+    nested
+        .mount_wad_bytes(
+            "nested.wad",
+            wad(&[
+                ("F_START", b""),
+                ("F1_START", b""),
+                ("FLOOR0", &flat),
+                ("NUKAGE1", &flat),
+                ("NUKAGE2", &flat),
+                ("F1_END", b""),
+                ("F_END", b""),
+            ]),
+        )
+        .unwrap();
+    let nested = nested.decode_flats().unwrap();
+    assert_eq!(
+        nested.sequence(name("NUKAGE1"), name("NUKAGE2")),
+        Some((2, &[name("NUKAGE1"), name("NUKAGE2")][..]))
+    );
+    // Also when the last member is the one just before the first.
+    assert_eq!(catalog.sequence(name("NUKAGE2"), name("NUKAGE1")), None);
+}
+
+/// A NUL-padded nine-byte name field of a Boom definition lump.
+fn definition_name(name: &str) -> [u8; 9] {
+    let mut field = [0; 9];
+    field[..name.len()].copy_from_slice(name.as_bytes());
+    field
+}
+
+fn animated_record(kind: u8, last: &str, first: &str, tics: i32) -> Vec<u8> {
+    let mut record = vec![kind];
+    record.extend_from_slice(&definition_name(last));
+    record.extend_from_slice(&definition_name(first));
+    record.extend_from_slice(&tics.to_le_bytes());
+    record
+}
+
+fn switch_record(first: &str, second: &str, game_version: i16) -> Vec<u8> {
+    let mut record = definition_name(first).to_vec();
+    record.extend_from_slice(&definition_name(second));
+    record.extend_from_slice(&game_version.to_le_bytes());
+    record
+}
+
+fn definition_store(name: &str, bytes: &[u8]) -> (ResourceStore, ResourceId) {
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("boom.wad", wad(&[(name, bytes)])).unwrap();
+    let id =
+        store.find(Namespace::Global, LumpName::parse(name).unwrap()).unwrap();
+    (store, id)
+}
+
+#[test]
+fn animated_lump_decodes_ranges_until_its_end_marker() {
+    let mut bytes = animated_record(0, "NUKAGE3", "NUKAGE1", 8);
+    // Any nonzero kind is a wall texture; later tools set hint bits.
+    bytes.extend(animated_record(2, "wfall4", "wfall1", 2));
+    bytes.push(0xFF);
+    // Anything after the end marker is ignored.
+    bytes.extend(animated_record(0, "IGNORED2", "IGNORED1", 8));
+    let (store, id) = definition_store("ANIMATED", &bytes);
+    let name = |name| LumpName::parse(name).unwrap();
+
+    assert_eq!(
+        store.decode_animated(id).unwrap(),
+        [
+            AnimatedDefinition {
+                wall_texture: false,
+                first: name("NUKAGE1"),
+                last: name("NUKAGE3"),
+                tics: 8,
+            },
+            AnimatedDefinition {
+                wall_texture: true,
+                first: name("WFALL1"),
+                last: name("WFALL4"),
+                tics: 2,
+            },
+        ]
+    );
+}
+
+#[test]
+fn switches_lump_decodes_pairs_until_its_end_record() {
+    let mut bytes = switch_record("SW1BRCOM", "SW2BRCOM", 1);
+    bytes.extend(switch_record("ZTARSWT1", "ZTARSWT2", 3));
+    bytes.extend(switch_record("", "", 0));
+    let (store, id) = definition_store("SWITCHES", &bytes);
+    let name = |name| LumpName::parse(name).unwrap();
+
+    assert_eq!(
+        store.decode_switches(id).unwrap(),
+        [
+            SwitchDefinition {
+                textures: [name("SW1BRCOM"), name("SW2BRCOM")],
+                game_version: 1,
+            },
+            SwitchDefinition {
+                textures: [name("ZTARSWT1"), name("ZTARSWT2")],
+                game_version: 3,
+            },
+        ]
+    );
+}
+
+#[test]
+fn malformed_definition_lumps_are_errors_that_name_the_lump() {
+    let unterminated = animated_record(0, "NUKAGE3", "NUKAGE1", 8);
+    let mut truncated = unterminated.clone();
+    truncated.extend_from_slice(&[1, b'A', b'B']);
+    for bytes in [&unterminated[..], &truncated[..], &[][..]] {
+        let (store, id) = definition_store("ANIMATED", bytes);
+        let error = store.decode_animated(id).unwrap_err().to_string();
+        assert!(error.contains("ANIMATED") && error.contains("boom.wad"));
+    }
+
+    // Both lumps refuse more records than any real lump holds.
+    let mut flood = animated_record(0, "NUKAGE3", "NUKAGE1", 8).repeat(4097);
+    flood.push(0xFF);
+    let (store, id) = definition_store("ANIMATED", &flood);
+    assert!(
+        store.decode_animated(id).unwrap_err().to_string().contains("4096")
+    );
+    let mut flood = switch_record("SW1BRCOM", "SW2BRCOM", 1).repeat(4097);
+    flood.extend(switch_record("", "", 0));
+    let (store, id) = definition_store("SWITCHES", &flood);
+    assert!(
+        store.decode_switches(id).unwrap_err().to_string().contains("4096")
+    );
+
+    let missing_end = switch_record("SW1BRCOM", "SW2BRCOM", 1);
+    let mut short = missing_end.clone();
+    short.extend_from_slice(b"SW1");
+    for bytes in [&missing_end[..], &short[..], &[][..]] {
+        let (store, id) = definition_store("SWITCHES", bytes);
+        let error = store.decode_switches(id).unwrap_err().to_string();
+        assert!(error.contains("SWITCHES") && error.contains("boom.wad"));
+    }
 }
