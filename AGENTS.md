@@ -6,6 +6,8 @@ Primary goal: implementing the feature set of 1993 first-person shooter Doom. Id
 
 Secondary goal: compatibility with the advanced feature set commonly supported by modern Doom source ports. This is a very ambitious, long-term vision only, and is not meant to hinder the development of more fundamental or urgent needs.
 
+Redlink aims to be very performant. GPU optimizations are strongly warranted; follow the "Performance" section of `docs/engineering-standards.md`.
+
 Reproduction of historical engine quirks and limitations is preferred but not strived for. Demo playback compatibility is not intended.
 
 Full-on compatibility with every IWAD is in order of preference as the order of their release date. Strife compatibility has the lowest preference.

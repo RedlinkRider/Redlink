@@ -55,6 +55,13 @@ The engine owns simulation state and gameplay interpretation of input. Platform
 events do not directly mutate game state, and rendering consumes snapshots or
 explicit render data rather than owning simulation objects.
 
+The renderer is expected to do as much work as the GPU can do well (see
+[Performance](engineering-standards.md#performance)). When GPU results feed
+gameplay, such as which surfaces were visible this frame, the renderer reports
+them as opaque, Redlink-defined data. It reads them back asynchronously, and
+the application passes them to an explicit engine operation. The renderer
+never holds or mutates the gameplay state those results inform.
+
 ## Dependency configuration
 
 The `sdl3` wrapper has default features disabled and enables only

@@ -24,7 +24,8 @@ Subsystem work must also follow the relevant architecture documents:
 * Preserve Doom's identity and relevant gameplay behavior without unnecessarily inheriting historical technical limitations. Original software renderer compatibility is not a requirement.
 * Design with advanced rendering, extended map geometry, moddability and scripting in mind. That said, do not sacrifice future extensibility merely to simplify an initial implementation.
 * Avoid artificial restrictions on modern hardware utilization.
-* Avoid premature abstractions, unnecessary complexity and speculative optimization.
+* **Performance is a primary goal.** Redlink aims to be a very performant source port. GPU optimizations are strongly warranted: move work to the GPU wherever it measurably reduces CPU cost or frame time, without letting the renderer own gameplay state. See [Performance](engineering-standards.md#performance).
+* Avoid premature abstractions and unnecessary complexity. Optimization is not speculative when it follows a measurement or a known workload; it is speculative when it complicates code without either.
 
 ## Dependencies
 

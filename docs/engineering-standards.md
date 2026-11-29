@@ -125,6 +125,28 @@ A change description MUST distinguish:
 * checks that were not run;
 * known failures that also occur on the main branch.
 
+## Performance
+
+Redlink aims to be a very performant source port, so performance work is part
+of the engine's purpose rather than a late polish step.
+
+* GPU optimizations are strongly warranted. Work that is data-parallel or
+  per-pixel, per-vertex or per-surface (plane animation, culling, visibility,
+  batching, lighting, post-processing) SHOULD run on the GPU when that
+  measurably reduces CPU cost or frame time.
+* GPU work MUST respect ownership: the renderer may compute and report results
+  (for example, visible-surface sets), but the engine interprets them and owns
+  any gameplay state derived from them, through explicit engine operations.
+* GPU-to-CPU readback SHOULD be asynchronous and tolerate frames of latency;
+  it MUST NOT stall the frame waiting for results.
+* CPU-side hot paths SHOULD avoid per-frame allocation, redundant uploads and
+  work proportional to the whole map when only a changed or visible part
+  matters.
+* Designs SHOULD scale to maps much larger than the classic IWADs; classic
+  limits are not performance targets.
+* Optimizations follow the testing rules above: measure before and after, and
+  do not present unmeasured gains as results.
+
 ## Change discipline and documentation
 
 * Before implementing a substantial subsystem, its purpose, dependencies, and interaction with the wider engine SHOULD be understood.
