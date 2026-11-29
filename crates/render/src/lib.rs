@@ -10,9 +10,10 @@ use crate::image::{
 };
 use crate::map::{MapRenderer, clear_color};
 use crate::scene::{
-    DepthTarget, SceneData, UploadedScene, create_camera_layout,
-    create_depth_target, create_material_layout, create_scene_pipeline,
+    DepthTarget, UploadedScene, create_camera_layout, create_depth_target,
+    create_material_layout, create_scene_pipeline,
 };
+pub use crate::scene::{classic_colormap_row, classic_sky_texel};
 use crate::surface_target::create_surface;
 use crate::visibility::{NO_SURFACE, VisibilityPass};
 
@@ -77,9 +78,32 @@ pub struct SceneVertex {
     pub height_limit: HeightLimit,
     /// Live vertical texture-coordinate pegging, if any.
     pub texture_anchor: Option<TextureAnchor>,
+    /// Edge of a masked middle texture. When set, it decides the height and
+    /// vertical texture coordinate; `height_plane`, `height_limit` and
+    /// `texture_anchor` are ignored.
+    pub masked: Option<MaskedEdge>,
+    /// Sector-light table index shading the vertex.
+    pub light_sector: u32,
+    /// Classic light falloff of the surface.
+    pub surface: SurfaceKind,
     /// Opaque ID reported by visible-surface sampling. The renderer does not
     /// interpret it; `u32::MAX` is reserved.
-    pub surface: Option<u32>,
+    pub surface_id: Option<u32>,
+}
+
+/// Which classic light falloff a surface uses.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SurfaceKind {
+    Wall,
+    /// A wall one light step darker (classic walls along the map X axis).
+    DarkWall,
+    /// A wall one light step brighter (classic walls along the map Y axis).
+    BrightWall,
+    /// A floor or ceiling.
+    Plane,
+    /// Sky backdrop: sampled by view direction at full brightness. The
+    /// texture coordinates and light sector of such a vertex are unused.
+    Sky,
 }
 
 /// Bound applied to a vertex height from another plane-height entry.
@@ -88,6 +112,27 @@ pub enum HeightLimit {
     None,
     AtMost(u32),
     AtLeast(u32),
+}
+
+/// Edge of a texture hung once, without tiling, in the opening between two
+/// sectors: from the higher floor to the lower ceiling.
+///
+/// The texture's top is `top_offset` above the lower ceiling, or above the
+/// higher floor when `on_floor` is set. The edge is the texture's top, or
+/// its bottom one texture height below, clamped into the opening.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MaskedEdge {
+    /// Plane-height table indices of the two sectors' floors; each
+    /// ceiling is the next entry.
+    pub floors: [u32; 2],
+    /// Whether the texture is placed from the higher floor.
+    pub on_floor: bool,
+    /// Map units from the placing plane up to the texture's top.
+    pub top_offset: f32,
+    /// Texture height in map units.
+    pub texture_height: f32,
+    /// Whether this is the texture's bottom edge.
+    pub bottom: bool,
 }
 
 /// Vertical texture coordinate `(height[plane] + offset - y) / texture_height`.
@@ -101,15 +146,44 @@ pub struct TextureAnchor {
     pub texture_height: f32,
 }
 
-/// RGBA8 wall texture supplied during scene upload.
+/// Palette-indexed texture supplied during scene upload.
 #[derive(Clone, Copy, Debug)]
 pub struct SceneMaterial<'a> {
     /// Texture width in pixels.
     pub width: u32,
     /// Texture height in pixels.
     pub height: u32,
-    /// Tightly packed RGBA8 texels.
+    /// Two bytes per texel, row-major: the palette index, then coverage
+    /// (0 is transparent, 255 opaque).
+    pub texels: &'a [u8],
+}
+
+/// Number of palette entries, and so the width of a [`SceneColormap`].
+pub const PALETTE_SIZE: u32 = 256;
+/// Light rows classic shading selects from; a colormap needs at least these.
+pub const LIGHT_ROWS: u32 = 32;
+
+/// Lit palette: the colour of every palette index under every colormap.
+#[derive(Clone, Copy, Debug)]
+pub struct SceneColormap<'a> {
+    /// Number of rows; row 0 is the brightest light level.
+    pub rows: u32,
+    /// Row-major RGBA8, [`PALETTE_SIZE`] texels per row.
     pub pixels: &'a [u8],
+}
+
+/// Borrowed CPU scene data for one upload.
+#[derive(Clone, Copy, Debug)]
+pub struct SceneUpload<'a> {
+    pub vertices: &'a [SceneVertex],
+    pub indices: &'a [u32],
+    pub materials: &'a [SceneMaterial<'a>],
+    pub batches: &'a [SceneBatch],
+    /// `[floor, ceiling]` height of every sector, in sector order.
+    pub plane_heights: &'a [f32],
+    /// Light level of every sector, in sector order.
+    pub sector_lights: &'a [i32],
+    pub colormap: SceneColormap<'a>,
 }
 
 /// Contiguous index range rendered with one material.
@@ -195,14 +269,14 @@ pub enum RenderError {
     EmptyImage,
     /// RGBA data does not contain exactly four bytes for every pixel.
     #[error(
-        "RGBA image data has {actual} bytes; {expected} required for {width}×{height} pixels"
+        "image data has {actual} bytes; {expected} required for {width}×{height} pixels"
     )]
     InvalidImageData {
         /// Image width in pixels.
         width: u32,
         /// Image height in pixels.
         height: u32,
-        /// Required RGBA byte length.
+        /// Required byte length.
         expected: usize,
         /// Supplied byte length.
         actual: usize,
@@ -263,6 +337,18 @@ pub enum RenderError {
     /// A plane height or texture anchor is not a finite usable value.
     #[error("scene plane heights and texture anchors must be finite")]
     InvalidPlaneHeight,
+    /// A vertex references a sector the light table does not have.
+    #[error("scene vertex references light sector {sector} of {sectors}")]
+    InvalidLightReference { sector: u32, sectors: usize },
+    /// A sector-light table is empty or has the wrong length.
+    #[error("sector-light table has {actual} entries; {expected} required")]
+    SectorLightCount { expected: usize, actual: usize },
+    /// A per-batch material table does not match the uploaded batches.
+    #[error("batch-material table has {actual} entries; {expected} required")]
+    BatchMaterialCount { expected: usize, actual: usize },
+    /// The colormap has fewer rows than classic shading selects from.
+    #[error("scene colormap has {rows} rows; at least {required} required")]
+    TooFewColormapRows { rows: u32, required: u32 },
 }
 
 /// Owns GPU state for one native presentation surface.
@@ -439,21 +525,18 @@ impl<'window> Renderer<'window> {
         Ok(())
     }
 
-    /// Uploads an indexed, textured scene with its initial plane heights.
+    /// Uploads an indexed, textured scene with its initial plane heights
+    /// and sector lights.
     pub fn set_scene(
         &mut self,
-        vertices: &[SceneVertex],
-        indices: &[u32],
-        materials: &[SceneMaterial<'_>],
-        batches: &[SceneBatch],
-        plane_heights: &[f32],
+        scene: SceneUpload<'_>,
     ) -> Result<(), RenderError> {
         let scene = UploadedScene::new(
             &self.device,
             &self.queue,
             &self.camera_layout,
             &self.material_layout,
-            SceneData { vertices, indices, materials, batches, plane_heights },
+            scene,
         )?;
         self.scene = Some(scene);
         self.image = None;
@@ -498,6 +581,31 @@ impl<'window> Renderer<'window> {
     ) -> Result<(), RenderError> {
         if let Some(scene) = &self.scene {
             scene.update_plane_heights(&self.queue, plane_heights)?;
+        }
+        Ok(())
+    }
+
+    /// Selects the uploaded material each batch is drawn with, by batch
+    /// index, so animated and switched textures need no geometry upload.
+    /// The table must have one entry per uploaded batch.
+    pub fn set_batch_materials(
+        &mut self,
+        batch_materials: &[usize],
+    ) -> Result<(), RenderError> {
+        if let Some(scene) = &mut self.scene {
+            scene.update_batch_materials(batch_materials)?;
+        }
+        Ok(())
+    }
+
+    /// Replaces the active scene's sector light levels. The table must
+    /// have the length uploaded with the scene.
+    pub fn set_sector_lights(
+        &mut self,
+        sector_lights: &[i32],
+    ) -> Result<(), RenderError> {
+        if let Some(scene) = &self.scene {
+            scene.update_sector_lights(&self.queue, sector_lights)?;
         }
         Ok(())
     }
@@ -756,9 +864,10 @@ impl<'window> Renderer<'window> {
                     scene.index_buffer.slice(..),
                     wgpu::IndexFormat::Uint32,
                 );
-                for batch in &scene.batches {
-                    if let Some(material) = scene.materials.get(batch.material)
-                    {
+                for (batch, material) in
+                    scene.batches.iter().zip(&scene.batch_materials)
+                {
+                    if let Some(material) = scene.materials.get(*material) {
                         pass.set_bind_group(1, &material.bind_group, &[]);
                         pass.draw_indexed(
                             batch.first_index

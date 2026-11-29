@@ -190,8 +190,11 @@ that backend-neutral scene into vertex and index buffers plus a per-sector
 plane-height storage buffer that the vertex shader resolves heights and
 pegged texture coordinates from, uses a WebGPU-style
 perspective camera and depth buffer, and draws material batches with composed
-classic wall textures and flats. Materials use sRGB RGBA textures, nearest filtering and
-repeat addressing; transparent composite holes are discarded.
+classic wall textures and flats. Materials are palette-index textures with
+nearest filtering and repeat addressing, shaded through the `COLORMAP` by
+sector light as described in
+[Classic scene rendering](classic-rendering-architecture.md); transparent
+composite holes are discarded.
 
 The application translates physical WASD state and relative mouse movement
 into renderer-neutral command and look values. The normal path advances the
@@ -199,9 +202,13 @@ engine's physical player with bounded elapsed time and derives the camera from
 its `f64` map-space body; a checked adapter converts finite, representable
 values into the renderer's `f32` coordinates. Pitch remains presentation-only.
 `--noclip` explicitly selects the earlier free-flight camera for development.
-Escape releases the mouse before a subsequent Escape exits; clicking the
-window captures it again, and focus loss clears held input. SDL event types
-remain outside the engine and renderer.
+Escape releases the mouse before a subsequent Escape exits, and clicking the
+window captures it again. Focus loss clears held input and releases the mouse;
+a capture dropped that way resumes when focus returns, while a mouse released
+with Escape stays released. A frame that cannot be presented because the
+surface is suspended or unavailable is followed by a short pause so the loop
+does not spin while the window is minimized or hidden. SDL event types remain
+outside the engine and renderer.
 
 The scene builder currently supports classic Doom-format maps only. One-sided
 lines use their middle texture, while two-sided lines use lower and upper
@@ -215,9 +222,10 @@ recorded only as diagnostic provenance, not as an alternate rendering path. A
 reconstructed cell that still touches the artificial seed is skipped as
 unbounded instead of becoming a surface in non-playable void. These planes
 provide
-world-aligned, repeating floor and ceiling flats. `F_SKY1` ceilings remain
-omitted until a view-dependent sky pass exists. Two-sided masked middle
-textures, lighting and texture animation remain incremental rendering work.
+world-aligned, repeating floor and ceiling flats. `F_SKY1` planes are drawn
+as the classic sky backdrop, and two-sided middle textures once in their
+opening. Classic animated textures and flats change through a per-batch
+material table.
 Separately, the engine now builds gameplay-owned runtime topology, locates
 sectors through the loaded BSP, rebuilds an overflow-safe collision line grid,
 and simulates player collision, stepping, gravity, wall sliding and grounded

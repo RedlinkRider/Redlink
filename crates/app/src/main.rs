@@ -6,26 +6,28 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use automap::AutomapController;
 use clap::{ArgAction, Parser};
 use redlink_engine::{
     Camera, CameraInput, CompatibilityProfile, HeightLimit, MapScene,
-    NoclipController, PlayerBody, PlayerCommand, PlayerSpawnError,
+    NoclipController, PlaneKind, PlayerBody, PlayerCommand, PlayerSpawnError,
     RuntimeLevel, RuntimeMapError, SceneError, SceneMaterialKind, ScenePlane,
-    SceneVertex, SectorMovers, SimulationRate, UseOutcome, build_map_scene,
-    movable_sectors,
+    SceneVertex, SectorMovers, SimulationRate, SurfaceKind, TextureRules,
+    UseOutcome, build_map_scene, movable_sectors,
 };
 use redlink_render::{
-    FrameStatus, HeightLimit as RenderHeightLimit, NativeSurfaceTarget,
-    RenderError, Renderer, SceneBatch as RenderSceneBatch,
-    SceneMaterial as RenderSceneMaterial, SceneVertex as RenderSceneVertex,
+    FrameStatus, HeightLimit as RenderHeightLimit,
+    MaskedEdge as RenderMaskedEdge, NativeSurfaceTarget, RenderError, Renderer,
+    SceneBatch as RenderSceneBatch, SceneColormap,
+    SceneMaterial as RenderSceneMaterial, SceneUpload,
+    SceneVertex as RenderSceneVertex, SurfaceKind as RenderSurfaceKind,
     SurfaceSize, TextureAnchor as RenderTextureAnchor,
 };
 use redlink_resources::{
-    LumpName, LumpNameError, MountId, Namespace, Palette, ResourceError,
-    ResourceStore, RgbaImage,
+    ColormapSet, IndexedImage, LumpName, LumpNameError, MountId, Namespace,
+    Palette, ResourceError, ResourceStore,
 };
 use sdl3::event::{Event, WindowEvent};
 use sdl3::keyboard::{Keycode, Scancode};
@@ -251,6 +253,8 @@ enum AppError {
     PlayerSpawn(PlayerSpawnError),
     #[error("map has too many sectors for the renderer's plane-height table")]
     TooManyRenderPlanes,
+    #[error("COLORMAP has too many tables for the renderer")]
+    TooManyColormaps,
 }
 
 fn run(request: LaunchRequest) -> Result<(), AppError> {
@@ -294,8 +298,13 @@ fn load_startup_scene(
     let player = PlayerBody::spawn(&level).map_err(AppError::PlayerSpawn)?;
     let textures = resources.decode_wall_textures()?;
     let flats = resources.decode_flats()?;
-    let scene =
-        build_map_scene(&map, &textures, &flats, &movable_sectors(&level))?;
+    let scene = build_map_scene(
+        &map,
+        &textures,
+        &flats,
+        &movable_sectors(&level),
+        &texture_rules(&resources, profile)?,
+    )?;
     warn!(
         total = scene.diagnostics.subsectors_total,
         closed_seg_chains = scene.diagnostics.closed_seg_chains,
@@ -315,6 +324,10 @@ fn load_startup_scene(
     let palettes = resources.decode_palette_set(palette_id)?;
     let palette =
         palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?;
+    let colormap_id = resources
+        .find(Namespace::Global, LumpName::parse("COLORMAP")?)
+        .ok_or(AppError::MissingStartupResource("COLORMAP"))?;
+    let colormaps = resources.decode_colormaps(colormap_id)?;
     let materials = scene
         .materials
         .iter()
@@ -327,21 +340,99 @@ fn load_startup_scene(
                     .get(material.name)
                     .ok_or(SceneError::MissingFlat(material.name)),
             }
-            .map(|image| image.to_rgba(palette))
+            .map(MaterialTexels::from_image)
         })
         .collect::<Result<Vec<_>, _>>()?;
+    let assets = SceneAssets {
+        materials,
+        colormap_rows: u32::try_from(colormaps.maps().len())
+            .map_err(|_| AppError::TooManyColormaps)?,
+        colormap: lit_palette(palette, &colormaps),
+    };
     Ok(Some(StartupScene {
         scene,
-        materials,
+        assets,
         level,
         player,
         palette: palette.clone(),
     }))
 }
 
+/// Animated ranges and switch pairs for `profile`: Boom's definition lumps
+/// where the profile reads them and they are mounted, else the classic
+/// lists.
+fn texture_rules(
+    resources: &ResourceStore,
+    profile: CompatibilityProfile,
+) -> Result<TextureRules, AppError> {
+    if !profile.has_texture_definition_lumps() {
+        return Ok(TextureRules::classic());
+    }
+    let find = |name| {
+        Ok::<_, AppError>(
+            resources.find(Namespace::Global, LumpName::parse(name)?),
+        )
+    };
+    let animated = find("ANIMATED")?
+        .map(|id| resources.decode_animated(id))
+        .transpose()?;
+    let switches = find("SWITCHES")?
+        .map(|id| resources.decode_switches(id))
+        .transpose()?;
+    Ok(TextureRules::for_profile(
+        profile,
+        animated.as_deref(),
+        switches.as_deref(),
+    ))
+}
+
+/// A material as the renderer takes it: a palette index and a coverage
+/// byte per texel.
+struct MaterialTexels {
+    width: u16,
+    height: u16,
+    texels: Vec<u8>,
+}
+
+impl MaterialTexels {
+    fn from_image(image: &IndexedImage) -> Self {
+        Self {
+            width: image.width,
+            height: image.height,
+            texels: image
+                .pixels
+                .iter()
+                .zip(&image.coverage)
+                .flat_map(|(index, coverage)| [*index, *coverage])
+                .collect(),
+        }
+    }
+}
+
+/// Renderer inputs decoded from resources for one scene.
+struct SceneAssets {
+    materials: Vec<MaterialTexels>,
+    /// Row-major RGBA8 lit palette, 256 texels per colormap row.
+    colormap: Vec<u8>,
+    colormap_rows: u32,
+}
+
+/// Colours every palette index takes under every colormap, as RGBA8 rows.
+fn lit_palette(palette: &Palette, colormaps: &ColormapSet) -> Vec<u8> {
+    colormaps
+        .maps()
+        .iter()
+        .flatten()
+        .flat_map(|index| {
+            let [red, green, blue] = palette.color(*index);
+            [red, green, blue, 255]
+        })
+        .collect()
+}
+
 struct StartupScene {
     scene: MapScene,
-    materials: Vec<RgbaImage>,
+    assets: SceneAssets,
     level: RuntimeLevel,
     player: PlayerBody,
     palette: Palette,
@@ -388,11 +479,25 @@ struct InputState {
     look_x: f32,
     look_y: f32,
     mouse_captured: bool,
+    /// Focus was lost while the mouse was captured, so capture resumes when
+    /// focus returns. Releasing the mouse with Escape does not set this.
+    resume_capture: bool,
 }
 
 impl InputState {
-    fn clear(&mut self) {
-        *self = Self::default();
+    /// Drops held keys and pending look input for a focus loss, remembering
+    /// whether the mouse was captured. The caller releases the capture.
+    fn focus_lost(&mut self) {
+        *self = Self {
+            mouse_captured: self.mouse_captured,
+            resume_capture: self.resume_capture || self.mouse_captured,
+            ..Self::default()
+        };
+    }
+
+    /// Reports, once, whether a capture dropped by focus loss should resume.
+    fn focus_gained(&mut self) -> bool {
+        std::mem::take(&mut self.resume_capture)
     }
 
     fn set_key(&mut self, scancode: Scancode, pressed: bool) {
@@ -526,6 +631,30 @@ impl RuntimeController {
             movers.interpolated_plane_heights(level, out);
         }
     }
+
+    /// Simulated level time; noclip runs no simulation and stays at zero.
+    fn level_seconds(&self) -> f64 {
+        match self {
+            Self::Player { movers, .. } => movers.level_seconds(),
+            Self::Noclip(_) => 0.0,
+        }
+    }
+
+    /// Whether a press has exchanged the switch texture of a linedef.
+    fn switch_toggled(&self, line: usize) -> bool {
+        match self {
+            Self::Player { movers, .. } => movers.switch_toggled(line),
+            Self::Noclip(_) => false,
+        }
+    }
+
+    /// Writes current sector light levels; noclip leaves them unchanged.
+    fn sector_lights(&self, out: &mut Vec<i32>) {
+        if let Self::Player { level, .. } = self {
+            out.clear();
+            out.extend(level.sectors().map(|sector| sector.light_level));
+        }
+    }
 }
 
 fn report_use(outcome: UseOutcome) {
@@ -575,7 +704,31 @@ fn render_vertex(vertex: &SceneVertex) -> Result<RenderSceneVertex, AppError> {
                 })
             })
             .transpose()?,
-        surface: None,
+        masked: vertex
+            .masked
+            .map(|edge| {
+                let floor = |sector| {
+                    render_plane(ScenePlane { sector, kind: PlaneKind::Floor })
+                };
+                Ok::<_, AppError>(RenderMaskedEdge {
+                    floors: [floor(edge.sectors[0])?, floor(edge.sectors[1])?],
+                    on_floor: edge.on_floor,
+                    top_offset: edge.top_offset,
+                    texture_height: edge.texture_height,
+                    bottom: edge.bottom,
+                })
+            })
+            .transpose()?,
+        light_sector: u32::try_from(vertex.light.sector)
+            .map_err(|_| AppError::TooManyRenderPlanes)?,
+        surface: match vertex.light.surface {
+            SurfaceKind::Wall => RenderSurfaceKind::Wall,
+            SurfaceKind::DarkWall => RenderSurfaceKind::DarkWall,
+            SurfaceKind::BrightWall => RenderSurfaceKind::BrightWall,
+            SurfaceKind::Plane => RenderSurfaceKind::Plane,
+            SurfaceKind::Sky => RenderSurfaceKind::Sky,
+        },
+        surface_id: None,
     })
 }
 
@@ -651,8 +804,12 @@ fn run_window(
     let mut renderer = Renderer::new(target, SurfaceSize::new(width, height))?;
     let mut plane_heights = Vec::new();
     let aspect = window_aspect(&window);
-    let (scene, materials, mut runtime, mut automap) = match startup {
+    let mut sector_lights = Vec::new();
+    let (scene, assets, mut runtime, mut automap) = match startup {
         Some(startup) => {
+            sector_lights.extend(
+                startup.level.sectors().map(|sector| sector.light_level),
+            );
             SectorMovers::new(&startup.level, SimulationRate::DEFAULT)
                 .interpolated_plane_heights(&startup.level, &mut plane_heights);
             let initial_view = startup.scene.camera;
@@ -665,28 +822,23 @@ fn run_window(
             let automap = runtime.player().and_then(|(level, body)| {
                 AutomapController::new(level, body, aspect, startup.palette)
             });
-            (
-                Some(startup.scene),
-                Some(startup.materials),
-                Some(runtime),
-                automap,
-            )
+            (Some(startup.scene), Some(startup.assets), Some(runtime), automap)
         }
         None => (None, None, None, None),
     };
-    if let (Some(scene), Some(materials)) = (scene.as_ref(), materials.as_ref())
-    {
+    if let (Some(scene), Some(assets)) = (scene.as_ref(), assets.as_ref()) {
         let vertices = scene
             .vertices
             .iter()
             .map(render_vertex)
             .collect::<Result<Vec<_>, _>>()?;
-        let materials: Vec<_> = materials
+        let materials: Vec<_> = assets
+            .materials
             .iter()
             .map(|material| RenderSceneMaterial {
                 width: u32::from(material.width),
                 height: u32::from(material.height),
-                pixels: &material.pixels,
+                texels: &material.texels,
             })
             .collect();
         let batches: Vec<_> = scene
@@ -698,13 +850,18 @@ fn run_window(
                 index_count: batch.index_count,
             })
             .collect();
-        renderer.set_scene(
-            &vertices,
-            &scene.indices,
-            &materials,
-            &batches,
-            &plane_heights,
-        )?;
+        renderer.set_scene(SceneUpload {
+            vertices: &vertices,
+            indices: &scene.indices,
+            materials: &materials,
+            batches: &batches,
+            plane_heights: &plane_heights,
+            sector_lights: &sector_lights,
+            colormap: SceneColormap {
+                rows: assets.colormap_rows,
+                pixels: &assets.colormap,
+            },
+        })?;
         let camera = runtime
             .as_mut()
             .map(|runtime| runtime.update(CameraInput::default(), false, 0.0))
@@ -721,6 +878,12 @@ fn run_window(
     }
     let mut last_frame = Instant::now();
     let mut frame_heights = Vec::with_capacity(plane_heights.len());
+    let mut frame_lights = Vec::with_capacity(sector_lights.len());
+    let mut batch_materials: Vec<usize> = scene
+        .iter()
+        .flat_map(|scene| scene.batches.iter().map(|batch| batch.material))
+        .collect();
+    let mut frame_materials = Vec::with_capacity(batch_materials.len());
 
     'running: loop {
         for event in event_pump.poll_iter() {
@@ -794,7 +957,7 @@ fn run_window(
                     win_event: WindowEvent::FocusLost,
                     ..
                 } if window_id == window.id() => {
-                    input.clear();
+                    input.focus_lost();
                     set_mouse_capture(&mouse, &window, &mut input, false);
                     last_frame = Instant::now();
                 }
@@ -803,6 +966,9 @@ fn run_window(
                     win_event: WindowEvent::FocusGained,
                     ..
                 } if window_id == window.id() => {
+                    if input.focus_gained() {
+                        set_mouse_capture(&mouse, &window, &mut input, true);
+                    }
                     last_frame = Instant::now();
                 }
                 _ => {}
@@ -842,12 +1008,32 @@ fn run_window(
                     &mut renderer,
                 )?;
             }
+            if let Some(scene) = &scene {
+                scene.batch_materials(
+                    runtime.level_seconds(),
+                    |line| runtime.switch_toggled(line),
+                    &mut frame_materials,
+                );
+                if frame_materials != batch_materials {
+                    renderer.set_batch_materials(&frame_materials)?;
+                    std::mem::swap(&mut batch_materials, &mut frame_materials);
+                }
+            }
+            runtime.sector_lights(&mut frame_lights);
+            if !frame_lights.is_empty() && frame_lights != sector_lights {
+                renderer.set_sector_lights(&frame_lights)?;
+                std::mem::swap(&mut sector_lights, &mut frame_lights);
+            }
         }
 
-        if renderer.draw()? == FrameStatus::Lost {
+        let status = renderer.draw()?;
+        if status == FrameStatus::Lost {
             let target = NativeSurfaceTarget::from_window(&window)
                 .map_err(RenderError::from)?;
             renderer.recreate_surface(target)?;
+        }
+        if let Some(delay) = idle_frame_delay(status) {
+            std::thread::sleep(delay);
         }
     }
 
@@ -861,6 +1047,26 @@ fn window_aspect(window: &sdl3::video::Window) -> f64 {
         1.0
     } else {
         f64::from(width) / f64::from(height)
+    }
+}
+
+/// Pause between frames that could not be presented.
+const IDLE_FRAME_DELAY: Duration = Duration::from_millis(16);
+
+/// Returns how long to wait before the next frame when this one did not
+/// reach the display.
+///
+/// Presentation normally paces the loop. A minimized, hidden or otherwise
+/// unavailable surface returns immediately instead, and without a pause the
+/// loop would spin a processor core for as long as the window stays that way.
+fn idle_frame_delay(status: FrameStatus) -> Option<Duration> {
+    match status {
+        FrameStatus::Suspended | FrameStatus::Unavailable => {
+            Some(IDLE_FRAME_DELAY)
+        }
+        FrameStatus::Presented
+        | FrameStatus::Reconfigured
+        | FrameStatus::Lost => None,
     }
 }
 

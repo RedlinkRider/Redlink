@@ -1,7 +1,9 @@
 use crustywad::ParseOptions;
 use std::collections::HashMap;
 
-use crustywad::gfx::{Flat, Picture, Playpal, Pnames, TextureDef, TextureX};
+use crustywad::gfx::{
+    Colormap, Flat, Picture, Playpal, Pnames, TextureDef, TextureX,
+};
 
 use crate::{LumpName, Namespace, ResourceError, ResourceId, ResourceStore};
 
@@ -34,6 +36,24 @@ impl PaletteSet {
     #[must_use]
     pub fn palettes(&self) -> &[Palette] {
         &self.palettes
+    }
+}
+
+/// Palette-index remapping tables decoded from a Doom `COLORMAP` lump.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ColormapSet {
+    maps: Vec<[u8; 256]>,
+}
+
+impl ColormapSet {
+    /// Returns the tables in source order, at least 32 of them.
+    ///
+    /// Classic lumps hold 34: light levels from brightest (0) to darkest
+    /// (31), the invulnerability map and an all-black map. Each table maps
+    /// a palette index to the index drawn in its place.
+    #[must_use]
+    pub fn maps(&self) -> &[[u8; 256]] {
+        &self.maps
     }
 }
 
@@ -94,12 +114,20 @@ pub struct RgbaImage {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct WallTextureCatalog {
     textures: HashMap<LumpName, IndexedImage>,
+    /// Names in the order they were first defined.
+    order: Vec<LumpName>,
 }
 
 /// Mount-aware collection of decoded classic Doom flats.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct FlatCatalog {
     flats: HashMap<LumpName, IndexedImage>,
+    /// Names in mount and directory order of the lumps that define them.
+    order: Vec<LumpName>,
+    /// Classic flat number of each flat: the lumps between its mount's
+    /// `F_START` and the flat, nested markers included. A flat of a mount
+    /// without `F_START` gets its position in `order` instead.
+    numbers: HashMap<LumpName, usize>,
 }
 
 impl FlatCatalog {
@@ -107,6 +135,37 @@ impl FlatCatalog {
     pub fn get(&self, name: LumpName) -> Option<&IndexedImage> {
         self.flats.get(&name)
     }
+
+    /// Flats from `first` to `last` inclusive in directory order, with the
+    /// classic flat number of `first`: the count of lumps between its
+    /// mount's `F_START` and it, nested markers included. A mount that
+    /// marks its flats only with `FF_START`, which the original cannot
+    /// load, has no such count; its flats report their position among all
+    /// flats, which shifts only the frame an animation starts on. Classic
+    /// animations name such a range by its ends. `None` when either is
+    /// absent or `last` precedes `first`.
+    #[must_use]
+    pub fn sequence(
+        &self,
+        first: LumpName,
+        last: LumpName,
+    ) -> Option<(usize, &[LumpName])> {
+        let (_, names) = sequence(&self.order, first, last)?;
+        Some((*self.numbers.get(&first)?, names))
+    }
+}
+
+fn sequence(
+    order: &[LumpName],
+    first: LumpName,
+    last: LumpName,
+) -> Option<(usize, &[LumpName])> {
+    let start = order.iter().position(|name| *name == first)?;
+    let end = order.iter().position(|name| *name == last)?;
+    if end < start {
+        return None;
+    }
+    Some((start, order.get(start..=end)?))
 }
 
 impl WallTextureCatalog {
@@ -114,6 +173,21 @@ impl WallTextureCatalog {
     #[must_use]
     pub fn get(&self, name: LumpName) -> Option<&IndexedImage> {
         self.textures.get(&name)
+    }
+
+    /// Textures from `first` to `last` inclusive in definition order, with
+    /// the position of `first`. Classic animations name such a range by
+    /// its ends. `None` when either is absent or `last` precedes `first`.
+    ///
+    /// Definition order is `TEXTURE1` then `TEXTURE2` of each mount in
+    /// mount order; a name keeps the position of its first definition.
+    #[must_use]
+    pub fn sequence(
+        &self,
+        first: LumpName,
+        last: LumpName,
+    ) -> Option<(usize, &[LumpName])> {
+        sequence(&self.order, first, last)
     }
 
     /// Number of resolved texture definitions.
@@ -133,13 +207,38 @@ impl ResourceStore {
     /// Strictly decodes all resolved entries in the flat namespace.
     pub fn decode_flats(&self) -> Result<FlatCatalog, ResourceError> {
         let mut flats = HashMap::new();
+        let mut names = HashMap::new();
         for (name, id) in self.resolved_in_namespace(Namespace::Flats) {
             if self.info(id).is_none_or(|info| info.length != 64 * 64) {
                 continue;
             }
             flats.insert(name, self.decode_flat(id)?);
+            names.insert(id, name);
         }
-        Ok(FlatCatalog { flats })
+        let mut order = Vec::new();
+        let mut numbers = HashMap::new();
+        for mount in self.mount_ids() {
+            let Some(entries) = self.mount_entries(mount) else { continue };
+            // Lumps seen since this mount's `F_START`, once it was seen.
+            let mut since_start = None;
+            for id in entries {
+                let starts_flats = self
+                    .info(id)
+                    .is_some_and(|info| info.name.as_str() == "F_START");
+                if starts_flats {
+                    since_start = Some(0_usize);
+                    continue;
+                }
+                if let Some(name) = names.get(&id) {
+                    numbers.insert(*name, since_start.unwrap_or(order.len()));
+                    order.push(*name);
+                }
+                if let Some(count) = since_start.as_mut() {
+                    *count += 1;
+                }
+            }
+        }
+        Ok(FlatCatalog { flats, order, numbers })
     }
     /// Strictly builds the mounted classic Doom wall-texture namespace.
     ///
@@ -153,6 +252,7 @@ impl ResourceStore {
         let options = ParseOptions::default();
         let mut active_pnames: Option<Vec<LumpName>> = None;
         let mut textures = HashMap::new();
+        let mut order = Vec::new();
 
         for mount in self.mount_ids() {
             let Some(entries) = self.mount_entries(mount) else {
@@ -211,12 +311,14 @@ impl ResourceStore {
                         pnames,
                         options.limits.max_composite_pixels,
                     )?;
-                    textures.insert(name, image);
+                    if textures.insert(name, image).is_none() {
+                        order.push(name);
+                    }
                 }
             }
         }
 
-        Ok(WallTextureCatalog { textures })
+        Ok(WallTextureCatalog { textures, order })
     }
 
     /// Strictly decodes a `PLAYPAL` entry without exposing parser types.
@@ -235,6 +337,17 @@ impl ResourceStore {
             })
             .collect();
         Ok(PaletteSet { palettes })
+    }
+
+    /// Strictly decodes a `COLORMAP` entry without exposing parser types.
+    pub fn decode_colormaps(
+        &self,
+        id: ResourceId,
+    ) -> Result<ColormapSet, ResourceError> {
+        let bytes = self.bytes(id)?;
+        let colormap = Colormap::parse(bytes, &ParseOptions::default())
+            .map_err(|error| self.graphics_error(id, "COLORMAP", error))?;
+        Ok(ColormapSet { maps: colormap.tables().to_vec() })
     }
 
     /// Strictly decodes a classic Doom picture or sprite entry.

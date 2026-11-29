@@ -1,12 +1,15 @@
-//! Line specials and the sector movers they start.
+//! Line specials, the sector movers they start, and sector light effects.
 //!
-//! Movers advance in fixed steps at a configurable [`SimulationRate`] while
+//! Movers and lights advance in fixed steps at a configurable
+//! [`SimulationRate`] while
 //! the player body keeps elapsed-time integration. Presentation reads plane
 //! heights interpolated between the last two steps, so motion is smooth at
 //! any frame rate without making rendering part of the simulation.
 
 mod clock;
 mod door;
+mod light;
+mod switch;
 mod use_line;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,6 +21,8 @@ use crate::rules::{
 };
 use clock::FixedStepClock;
 use door::{Door, DoorStatus};
+use light::SectorLights;
+use switch::Switches;
 use use_line::{UseTarget, find_use_target};
 
 pub use clock::SimulationRate;
@@ -88,6 +93,10 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
 pub struct SectorMovers {
     clock: FixedStepClock,
     doors: BTreeMap<RuntimeSectorId, Door>,
+    lights: SectorLights,
+    switches: Switches,
+    /// Fixed steps taken since the level started.
+    steps: u64,
     /// `[floor, ceiling]` for every sector before the latest step.
     previous_planes: Vec<[f64; 2]>,
 }
@@ -98,6 +107,9 @@ impl SectorMovers {
         Self {
             clock: FixedStepClock::new(rate),
             doors: BTreeMap::new(),
+            lights: SectorLights::new(level, rate),
+            switches: Switches::default(),
+            steps: 0,
             previous_planes: level
                 .sectors()
                 .map(|sector| [sector.floor_height, sector.ceiling_height])
@@ -108,6 +120,20 @@ impl SectorMovers {
     #[must_use]
     pub const fn rate(&self) -> SimulationRate {
         self.clock.rate()
+    }
+
+    /// Simulated time since the level started, in whole fixed steps.
+    /// Classic texture animation is timed by it.
+    #[must_use]
+    pub fn level_seconds(&self) -> f64 {
+        self.steps as f64 * self.clock.rate().step_seconds()
+    }
+
+    /// Whether a press has exchanged the switch texture of `line`, a
+    /// linedef index. Repeatable switches change back after one second.
+    #[must_use]
+    pub fn switch_toggled(&self, line: usize) -> bool {
+        self.switches.is_toggled(line)
     }
 
     /// Number of movers currently changing sector state.
@@ -183,6 +209,11 @@ impl SectorMovers {
         if activated && !trigger.repeatable {
             level.clear_line_special(line);
         }
+        // As in the original, only a switch whose action started something
+        // changes its texture; manual doors have none to change.
+        if activated && trigger.activation == Activation::Switch {
+            self.switches.press(line, trigger.repeatable, self.clock.rate());
+        }
         outcome
     }
 
@@ -245,7 +276,8 @@ impl SectorMovers {
         }
     }
 
-    /// Advances movers by the fixed steps that fit in `elapsed_seconds`.
+    /// Advances movers and light effects by the fixed steps that fit in
+    /// `elapsed_seconds`.
     ///
     /// `body`, when present, is the occupant that stops closing doors.
     pub fn advance(
@@ -265,6 +297,9 @@ impl SectorMovers {
             self.doors.retain(|&sector, door| {
                 door.step(level, sector, body, rate) == DoorStatus::Active
             });
+            self.lights.step(level, rate);
+            self.switches.step();
+            self.steps = self.steps.saturating_add(1);
         }
     }
 

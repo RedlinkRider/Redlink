@@ -37,6 +37,8 @@ impl RuntimeSectorId {
 pub struct RuntimeSector {
     pub floor_height: f64,
     pub ceiling_height: f64,
+    /// Light level; classic shading uses `0..=255` and clamps the rest.
+    pub light_level: i32,
     /// Special translated under the level's compatibility profile.
     pub special: SectorSpecial,
     /// Tag that tagged line actions select this sector by.
@@ -44,12 +46,13 @@ pub struct RuntimeSector {
 }
 
 impl RuntimeSector {
-    /// A sector with the given heights and no special or tag.
+    /// A fully lit sector with the given heights and no special or tag.
     #[must_use]
     pub const fn new(floor_height: f64, ceiling_height: f64) -> Self {
         Self {
             floor_height,
             ceiling_height,
+            light_level: 255,
             special: SectorSpecial::NONE,
             tag: 0,
         }
@@ -227,6 +230,22 @@ impl RuntimeLevel {
         level
     }
 
+    /// Sets a test sector's light level and Doom-format special.
+    #[cfg(test)]
+    pub(crate) fn set_test_sector_light(
+        &mut self,
+        sector: usize,
+        light_level: i32,
+        special: i32,
+    ) {
+        self.sectors[sector].light_level = light_level;
+        self.sectors[sector].special = translate_sector_special(
+            special,
+            redlink_resources::MapFormat::Doom,
+            self.profile,
+        );
+    }
+
     /// Sets a test sector's tag.
     #[cfg(test)]
     pub(crate) fn set_test_sector_tag(&mut self, sector: usize, tag: i32) {
@@ -277,6 +296,7 @@ impl RuntimeLevel {
             .map(|sector| RuntimeSector {
                 floor_height: f64::from(sector.floor_height),
                 ceiling_height: f64::from(sector.ceiling_height),
+                light_level: sector.light_level,
                 special: translate_sector_special(
                     sector.special,
                     format,
@@ -470,6 +490,11 @@ impl RuntimeLevel {
             .enumerate()
             .filter(move |(_, sector)| selects && sector.tag == tag)
             .map(|(index, _)| RuntimeSectorId(index))
+    }
+
+    /// Identifier of the sector at `index` in decoded map order.
+    pub(crate) fn sector_id(&self, index: usize) -> Option<RuntimeSectorId> {
+        (index < self.sectors.len()).then_some(RuntimeSectorId(index))
     }
 
     #[must_use]

@@ -5,13 +5,15 @@
 
 #![forbid(unsafe_code)]
 
+mod definitions;
 mod graphics;
 mod lump_name;
 mod map;
 mod store;
 
+pub use definitions::{AnimatedDefinition, SwitchDefinition};
 pub use graphics::{
-    FlatCatalog, IndexedImage, Palette, PaletteSet, RgbaImage,
+    ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet, RgbaImage,
     WallTextureCatalog,
 };
 pub use lump_name::{LumpName, LumpNameError};

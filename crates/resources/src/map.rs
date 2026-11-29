@@ -29,7 +29,9 @@ pub struct MapLinedef {
     /// Action special number as stored by the source format. Its meaning
     /// depends on [`DecodedMap::format`]; `0` means no action.
     pub special: i32,
-    /// Sector tag (Doom) or first special argument (Hexen and UDMF).
+    /// Sector tag (Doom) or first special argument (Hexen and UDMF). A
+    /// classic Doom tag is the unsigned 16-bit field value, as for
+    /// [`MapSector::tag`].
     pub tag: i32,
 }
 
@@ -61,9 +63,14 @@ pub struct MapSector {
     pub floor_flat: Option<LumpName>,
     /// Ceiling-flat lump name.
     pub ceiling_flat: Option<LumpName>,
+    /// Light level as stored; classic maps use `0..=255`, but the field is
+    /// not range-checked.
+    pub light_level: i32,
     /// Sector special number; its meaning depends on the map's rules.
     pub special: i32,
-    /// Sector tag referenced by tagged line actions.
+    /// Sector tag referenced by tagged line actions. A classic Doom tag is
+    /// the unsigned 16-bit field value, so it equals the [`MapLinedef::tag`]
+    /// that stores the same bits.
     pub tag: i32,
 }
 
@@ -201,14 +208,15 @@ impl DecodedMap {
 
     /// Iterates map lines in index order.
     pub fn linedefs(&self) -> impl ExactSizeIterator<Item = MapLinedef> + '_ {
-        self.inner.linedefs().iter().map(|line| MapLinedef {
+        let classic = self.format() == MapFormat::Doom;
+        self.inner.linedefs().iter().map(move |line| MapLinedef {
             start: line.start.0,
             end: line.end.0,
             front: line.right.map(|side| side.0),
             back: line.left.map(|side| side.0),
             flags: line.flags,
             special: line.special.special,
-            tag: line.special.args[0],
+            tag: source_tag(line.special.args[0], classic),
         })
     }
 
@@ -226,13 +234,15 @@ impl DecodedMap {
 
     /// Iterates sectors in index order.
     pub fn sectors(&self) -> impl ExactSizeIterator<Item = MapSector> + '_ {
-        self.inner.sectors().iter().map(|sector| MapSector {
+        let classic = self.format() == MapFormat::Doom;
+        self.inner.sectors().iter().map(move |sector| MapSector {
             floor_height: sector.floor_height,
             ceiling_height: sector.ceiling_height,
             floor_flat: classic_texture_name(&sector.floor_flat),
             ceiling_flat: classic_texture_name(&sector.ceiling_flat),
+            light_level: sector.light,
             special: sector.special,
-            tag: sector.tag,
+            tag: source_tag(sector.tag, classic),
         })
     }
 
@@ -287,6 +297,16 @@ fn map_node_child(child: crustywad::map::NodeChild) -> MapNodeChild {
             MapNodeChild::Subsector(index.0)
         }
     }
+}
+
+/// Reads a tag so that a line and a sector storing the same bits agree.
+///
+/// Classic engines compare the raw 16-bit tag fields. The parser widens a
+/// classic line tag as unsigned but a sector tag as signed, so values above
+/// `i16::MAX` would otherwise never match; both become `0..=65535` here.
+/// Other formats keep the parser's value.
+fn source_tag(tag: i32, classic: bool) -> i32 {
+    if classic { tag.rem_euclid(0x1_0000) } else { tag }
 }
 
 fn classic_texture_name(reference: &TextureRef) -> Option<LumpName> {

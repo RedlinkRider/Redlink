@@ -3,7 +3,10 @@ use glam::{Mat4, Vec3, camera::rh};
 use wgpu::util::DeviceExt;
 
 use crate::visibility::{ID_FORMAT, NO_SURFACE, surface_words};
-use crate::{HeightLimit, RenderError, SceneBatch, SceneMaterial, SceneVertex};
+use crate::{
+    HeightLimit, LIGHT_ROWS, MaskedEdge, PALETTE_SIZE, RenderError, SceneBatch,
+    SceneColormap, SceneMaterial, SceneUpload, SceneVertex, SurfaceKind,
+};
 
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
 /// Marks a vertex without a texture anchor; must match `scene.wgsl`.
@@ -11,6 +14,15 @@ const NO_PLANE: u32 = u32::MAX;
 const LIMIT_NONE: u32 = 0;
 const LIMIT_AT_MOST: u32 = 1;
 const LIMIT_AT_LEAST: u32 = 2;
+/// First of four masked-edge modes: add 1 when placed from the floor and
+/// 2 for the bottom edge. Must match `scene.wgsl`.
+const MODE_MASKED: u32 = 4;
+/// Surface codes; must match `scene.wgsl`.
+const SURFACE_WALL: u32 = 0;
+const SURFACE_DARK_WALL: u32 = 1;
+const SURFACE_BRIGHT_WALL: u32 = 2;
+const SURFACE_PLANE: u32 = 3;
+const SURFACE_SKY: u32 = 4;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
@@ -21,23 +33,91 @@ struct GpuVertex {
     planes: [u32; 4],
     /// Anchor offset and reciprocal texture height.
     anchor: [f32; 2],
+    /// Light sector and surface code.
+    shade: [u32; 2],
     /// Opaque surface ID, or `NO_SURFACE`.
-    surface: u32,
+    surface_id: u32,
 }
 
-/// Borrowed CPU scene data for one upload.
-pub(super) struct SceneData<'a, 'm> {
-    pub(super) vertices: &'a [SceneVertex],
-    pub(super) indices: &'a [u32],
-    pub(super) materials: &'a [SceneMaterial<'m>],
-    pub(super) batches: &'a [SceneBatch],
-    pub(super) plane_heights: &'a [f32],
+/// Colormap row classic Doom draws a surface with: 0 is the brightest of
+/// [`LIGHT_ROWS`]. This is the reference for `colormap_row` in the shader.
+///
+/// `depth` is the distance along the view direction in map units. Classic
+/// rendering turns a sector light level into one of 16 light steps, each
+/// starting four rows darker than the next, and brightens nearby surfaces.
+/// A wall brightens by half its projection scale index (`2560 / depth`,
+/// at most 47); a plane by half of `160 / (band + 1)`, where a band is 16
+/// map units of depth, at most 127 bands. Both are the classic lookup
+/// tables for an unscaled 320-pixel-wide view, so shading does not depend
+/// on the window size or field of view.
+#[must_use]
+pub fn classic_colormap_row(
+    light_level: i32,
+    surface: SurfaceKind,
+    depth: f32,
+) -> u32 {
+    let contrast = match surface {
+        SurfaceKind::Sky => return 0,
+        SurfaceKind::DarkWall => -1,
+        SurfaceKind::BrightWall => 1,
+        SurfaceKind::Wall | SurfaceKind::Plane => 0,
+    };
+    let step = ((light_level >> 4).saturating_add(contrast)).clamp(0, 15);
+    let start = (15 - step) * 4;
+    let fade = if surface == SurfaceKind::Plane {
+        let band = ((depth.max(0.0) / 16.0) as i32).min(127);
+        (160 / (band + 1)) / 2
+    } else {
+        ((2560.0 / depth.max(1.0)) as i32).min(47) / 2
+    };
+    u32::try_from((start - fade).clamp(0, 31)).unwrap_or(0)
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct CameraUniform {
     view_projection: [[f32; 4]; 4],
+    /// World-space eye position, then the sky rows per unit of view slope.
+    position: [f32; 4],
+    /// Unit view direction projected on the ground, in the first and third
+    /// components; the others are unused.
+    forward: [f32; 4],
+}
+
+/// Sky texel `[column, row]` classic Doom shows along a world-space
+/// direction (map X, height, negative map Y). This is the reference for
+/// `sky_texel` in the shader.
+///
+/// `forward` is the unit view direction projected on the ground, as map X
+/// and negative map Y.
+///
+/// The classic sky is a backdrop, not geometry: its column depends only on
+/// the view angle and its row only on the screen row. 1024 columns span a
+/// full turn, counted counterclockwise from map east, so a 256-wide
+/// texture repeats four times and appears mirrored, as in the original.
+/// Row 100 lies on the horizon and row 0 on the top edge of a level view,
+/// as in the classic full-height view. A screen row of a level view is a
+/// constant slope against depth along `forward`, not against distance, so
+/// rows advance by [`sky_rows_per_slope`] per unit of that slope and are
+/// straight across the screen. The original could not look above the top
+/// edge; there the texture continues mirrored. Rows below the texture's
+/// bottom wrap through the sampler like the original column.
+#[must_use]
+pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
+    let [x, y, z] = direction;
+    let column = (-z).atan2(x) * (1024.0 / std::f32::consts::TAU);
+    let length = (x * x + y * y + z * z).sqrt();
+    let depth = (x * forward[0] + z * forward[1]).max(0.001 * length);
+    [column, (100.0 - sky_rows_per_slope() * y / depth).abs()]
+}
+
+/// Vertical field of view of the scene camera.
+const VERTICAL_FOV_DEGREES: f32 = 75.0;
+
+/// Sky rows per unit of view slope: 100 rows between the horizon and the
+/// top edge of a level view.
+fn sky_rows_per_slope() -> f32 {
+    100.0 / (VERTICAL_FOV_DEGREES / 2.0).to_radians().tan()
 }
 
 pub(super) struct UploadedScene {
@@ -45,9 +125,14 @@ pub(super) struct UploadedScene {
     pub(super) index_buffer: wgpu::Buffer,
     pub(super) materials: Vec<UploadedMaterial>,
     pub(super) batches: Vec<SceneBatch>,
+    /// Material each batch is currently drawn with, by batch index.
+    pub(super) batch_materials: Vec<usize>,
     camera_buffer: wgpu::Buffer,
     plane_buffer: wgpu::Buffer,
     plane_count: usize,
+    light_buffer: wgpu::Buffer,
+    light_count: usize,
+    _colormap: wgpu::Texture,
     pub(super) camera_bind_group: wgpu::BindGroup,
     /// Bitset words covering the largest surface ID; zero without IDs.
     pub(super) surface_words: u32,
@@ -64,10 +149,17 @@ impl UploadedScene {
         queue: &wgpu::Queue,
         camera_layout: &wgpu::BindGroupLayout,
         material_layout: &wgpu::BindGroupLayout,
-        data: SceneData<'_, '_>,
+        data: SceneUpload<'_>,
     ) -> Result<Self, RenderError> {
-        let SceneData { vertices, indices, materials, batches, plane_heights } =
-            data;
+        let SceneUpload {
+            vertices,
+            indices,
+            materials,
+            batches,
+            plane_heights,
+            sector_lights,
+            colormap,
+        } = data;
         if vertices.is_empty()
             || indices.is_empty()
             || !indices.len().is_multiple_of(3)
@@ -87,15 +179,33 @@ impl UploadedScene {
         }
         validate_plane_heights(plane_heights, plane_heights.len())?;
         let surface_words =
-            surface_words(vertices.iter().map(|vertex| vertex.surface))?;
+            surface_words(vertices.iter().map(|vertex| vertex.surface_id))?;
         let max_bytes = device.limits().max_storage_buffer_binding_size;
         if u64::from(surface_words) * 4 > max_bytes {
             return Err(RenderError::TooManySurfaces);
         }
         let vertices = vertices
             .iter()
-            .map(|vertex| gpu_vertex(vertex, plane_heights.len()))
+            .map(|vertex| {
+                gpu_vertex(vertex, plane_heights.len(), sector_lights.len())
+            })
             .collect::<Result<Vec<_>, _>>()?;
+        if sector_lights.is_empty() {
+            return Err(RenderError::SectorLightCount {
+                expected: plane_heights.len() / 2,
+                actual: 0,
+            });
+        }
+        let light_buffer =
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Redlink scene sector lights"),
+                contents: bytemuck::cast_slice(sector_lights),
+                usage: wgpu::BufferUsages::STORAGE
+                    | wgpu::BufferUsages::COPY_DST,
+            });
+        let colormap = upload_colormap(device, queue, colormap)?;
+        let colormap_view =
+            colormap.create_view(&wgpu::TextureViewDescriptor::default());
         let vertex_buffer =
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Redlink scene vertices"),
@@ -113,6 +223,8 @@ impl UploadedScene {
                 label: Some("Redlink scene camera"),
                 contents: bytemuck::bytes_of(&CameraUniform {
                     view_projection: Mat4::IDENTITY.to_cols_array_2d(),
+                    position: [0.0; 4],
+                    forward: [1.0, 0.0, 0.0, 0.0],
                 }),
                 usage: wgpu::BufferUsages::UNIFORM
                     | wgpu::BufferUsages::COPY_DST,
@@ -137,6 +249,16 @@ impl UploadedScene {
                         binding: 1,
                         resource: plane_buffer.as_entire_binding(),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: light_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::TextureView(
+                            &colormap_view,
+                        ),
+                    },
                 ],
             });
         let materials = materials
@@ -151,9 +273,16 @@ impl UploadedScene {
             index_buffer,
             materials,
             batches: batches.to_vec(),
+            batch_materials: batches
+                .iter()
+                .map(|batch| batch.material)
+                .collect(),
             camera_buffer,
             plane_buffer,
             plane_count: plane_heights.len(),
+            light_buffer,
+            light_count: sector_lights.len(),
+            _colormap: colormap,
             camera_bind_group,
             surface_words,
         })
@@ -169,6 +298,39 @@ impl UploadedScene {
             &self.plane_buffer,
             0,
             bytemuck::cast_slice(plane_heights),
+        );
+        Ok(())
+    }
+
+    pub(super) fn update_batch_materials(
+        &mut self,
+        batch_materials: &[usize],
+    ) -> Result<(), RenderError> {
+        validate_batch_materials(
+            self.materials.len(),
+            self.batches.len(),
+            batch_materials,
+        )?;
+        self.batch_materials.clear();
+        self.batch_materials.extend_from_slice(batch_materials);
+        Ok(())
+    }
+
+    pub(super) fn update_sector_lights(
+        &self,
+        queue: &wgpu::Queue,
+        sector_lights: &[i32],
+    ) -> Result<(), RenderError> {
+        if sector_lights.len() != self.light_count {
+            return Err(RenderError::SectorLightCount {
+                expected: self.light_count,
+                actual: sector_lights.len(),
+            });
+        }
+        queue.write_buffer(
+            &self.light_buffer,
+            0,
+            bytemuck::cast_slice(sector_lights),
         );
         Ok(())
     }
@@ -191,7 +353,7 @@ impl UploadedScene {
         }
         let aspect = width.max(1) as f32 / height.max(1) as f32;
         let projection = rh::proj::directx::perspective(
-            75.0_f32.to_radians(),
+            VERTICAL_FOV_DEGREES.to_radians(),
             aspect,
             1.0,
             32_768.0,
@@ -200,6 +362,12 @@ impl UploadedScene {
             rh::view::look_to_mat4(position, forward.normalize(), Vec3::Y);
         let uniform = CameraUniform {
             view_projection: (projection * view).to_cols_array_2d(),
+            position: position.extend(sky_rows_per_slope()).to_array(),
+            forward: Vec3::new(forward.x, 0.0, forward.z)
+                .try_normalize()
+                .unwrap_or(Vec3::X)
+                .extend(0.0)
+                .to_array(),
         };
         queue.write_buffer(
             &self.camera_buffer,
@@ -216,10 +384,11 @@ fn upload_material(
     layout: &wgpu::BindGroupLayout,
     material: &SceneMaterial<'_>,
 ) -> Result<UploadedMaterial, RenderError> {
-    crate::image::validate_image_data(
+    crate::image::validate_texel_data(
         material.width,
         material.height,
-        material.pixels.len(),
+        2,
+        material.texels.len(),
     )?;
     let maximum = device.limits().max_texture_dimension_2d;
     if material.width > maximum || material.height > maximum {
@@ -240,17 +409,17 @@ fn upload_material(
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        format: wgpu::TextureFormat::Rg8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING
             | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     });
     queue.write_texture(
         texture.as_image_copy(),
-        material.pixels,
+        material.texels,
         wgpu::TexelCopyBufferLayout {
             offset: 0,
-            bytes_per_row: Some(material.width * 4),
+            bytes_per_row: Some(material.width * 2),
             rows_per_image: Some(material.height),
         },
         size,
@@ -282,6 +451,60 @@ fn upload_material(
     Ok(UploadedMaterial { _texture: texture, bind_group })
 }
 
+/// Uploads the lit palette the fragment shader resolves colours from.
+fn upload_colormap(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    colormap: SceneColormap<'_>,
+) -> Result<wgpu::Texture, RenderError> {
+    if colormap.rows < LIGHT_ROWS {
+        return Err(RenderError::TooFewColormapRows {
+            rows: colormap.rows,
+            required: LIGHT_ROWS,
+        });
+    }
+    crate::image::validate_image_data(
+        PALETTE_SIZE,
+        colormap.rows,
+        colormap.pixels.len(),
+    )?;
+    let maximum = device.limits().max_texture_dimension_2d;
+    if colormap.rows > maximum {
+        return Err(RenderError::ImageExceedsDeviceLimit {
+            width: PALETTE_SIZE,
+            height: colormap.rows,
+            maximum,
+        });
+    }
+    let size = wgpu::Extent3d {
+        width: PALETTE_SIZE,
+        height: colormap.rows,
+        depth_or_array_layers: 1,
+    };
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Redlink scene colormap"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    queue.write_texture(
+        texture.as_image_copy(),
+        colormap.pixels,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(PALETTE_SIZE * 4),
+            rows_per_image: Some(colormap.rows),
+        },
+        size,
+    );
+    Ok(texture)
+}
+
 fn validate_plane_heights(
     plane_heights: &[f32],
     expected: usize,
@@ -304,11 +527,27 @@ fn validate_plane_heights(
     }
 }
 
-/// Packs a vertex after checking every plane it references exists.
+/// Packs a vertex after checking every plane and sector it references
+/// exists.
 fn gpu_vertex(
     vertex: &SceneVertex,
     planes: usize,
+    sectors: usize,
 ) -> Result<GpuVertex, RenderError> {
+    let light_sector = vertex.light_sector;
+    if usize::try_from(light_sector).map_or(true, |sector| sector >= sectors) {
+        return Err(RenderError::InvalidLightReference {
+            sector: light_sector,
+            sectors,
+        });
+    }
+    let surface = match vertex.surface {
+        SurfaceKind::Wall => SURFACE_WALL,
+        SurfaceKind::DarkWall => SURFACE_DARK_WALL,
+        SurfaceKind::BrightWall => SURFACE_BRIGHT_WALL,
+        SurfaceKind::Plane => SURFACE_PLANE,
+        SurfaceKind::Sky => SURFACE_SKY,
+    };
     let check = |plane: u32| {
         if usize::try_from(plane).is_ok_and(|plane| plane < planes) {
             Ok(plane)
@@ -316,6 +555,9 @@ fn gpu_vertex(
             Err(RenderError::InvalidPlaneReference { plane, planes })
         }
     };
+    if let Some(edge) = vertex.masked {
+        return masked_vertex(vertex, edge, planes, [light_sector, surface]);
+    }
     let height_plane = check(vertex.height_plane)?;
     let (limit_plane, limit_mode) = match vertex.height_limit {
         HeightLimit::None => (height_plane, LIMIT_NONE),
@@ -339,8 +581,67 @@ fn gpu_vertex(
         uv: vertex.uv,
         planes: [height_plane, limit_plane, limit_mode, anchor_plane],
         anchor,
-        surface: vertex.surface.unwrap_or(NO_SURFACE),
+        shade: [light_sector, surface],
+        surface_id: vertex.surface_id.unwrap_or(NO_SURFACE),
     })
+}
+
+/// Packs an edge of a masked middle texture. Its plane slots hold the two
+/// floor indices and its anchor the top offset and reciprocal height.
+fn masked_vertex(
+    vertex: &SceneVertex,
+    edge: MaskedEdge,
+    planes: usize,
+    shade: [u32; 2],
+) -> Result<GpuVertex, RenderError> {
+    for floor in edge.floors {
+        // The ceiling entry follows the floor entry.
+        let ceiling = floor.checked_add(1);
+        if !ceiling
+            .and_then(|plane| usize::try_from(plane).ok())
+            .is_some_and(|plane| plane < planes)
+        {
+            return Err(RenderError::InvalidPlaneReference {
+                plane: floor,
+                planes,
+            });
+        }
+    }
+    if !edge.top_offset.is_finite()
+        || !edge.texture_height.is_finite()
+        || edge.texture_height <= 0.0
+    {
+        return Err(RenderError::InvalidPlaneHeight);
+    }
+    let mode =
+        MODE_MASKED + u32::from(edge.on_floor) + 2 * u32::from(edge.bottom);
+    Ok(GpuVertex {
+        position: vertex.position,
+        uv: vertex.uv,
+        planes: [edge.floors[0], edge.floors[1], mode, NO_PLANE],
+        anchor: [edge.top_offset, 1.0 / edge.texture_height],
+        shade,
+        surface_id: vertex.surface_id.unwrap_or(NO_SURFACE),
+    })
+}
+
+/// Checks a per-batch material table against the uploaded scene.
+fn validate_batch_materials(
+    materials: usize,
+    batches: usize,
+    batch_materials: &[usize],
+) -> Result<(), RenderError> {
+    if batch_materials.len() != batches {
+        return Err(RenderError::BatchMaterialCount {
+            expected: batches,
+            actual: batch_materials.len(),
+        });
+    }
+    if batch_materials.iter().all(|material| *material < materials) {
+        Ok(())
+    } else {
+        Err(RenderError::InvalidSceneBatch)
+    }
 }
 
 fn validate_batches(
@@ -372,7 +673,9 @@ pub(super) fn create_camera_layout(
         entries: &[
             wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
+                // The fragment stage reads the sky scale.
+                visibility: wgpu::ShaderStages::VERTEX
+                    .union(wgpu::ShaderStages::FRAGMENT),
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
@@ -387,6 +690,28 @@ pub(super) fn create_camera_layout(
                     ty: wgpu::BufferBindingType::Storage { read_only: true },
                     has_dynamic_offset: false,
                     min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float {
+                        filterable: true,
+                    },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
                 },
                 count: None,
             },
@@ -485,9 +810,14 @@ pub(super) fn create_scene_pipeline(
                         shader_location: 3,
                     },
                     wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Uint32,
+                        format: wgpu::VertexFormat::Uint32x2,
                         offset: 44,
                         shader_location: 4,
+                    },
+                    wgpu::VertexAttribute {
+                        format: wgpu::VertexFormat::Uint32,
+                        offset: 52,
+                        shader_location: 5,
                     },
                 ],
             })],

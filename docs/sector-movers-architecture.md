@@ -124,6 +124,9 @@ predicates are:
 * `has_generalized_specials`: Boom bit-field specials exist.
 * `zero_tag_selects_untagged_sectors`: classic engines apply a tagged action on
   a tag-0 line to every untagged sector; Boom made such lines inert.
+* `has_texture_definition_lumps`: Boom's `ANIMATED` and `SWITCHES` lumps
+  replace the built-in animated ranges and switch pairs; see
+  [Classic scene rendering](classic-rendering-architecture.md).
 
 The default is the Doom family at MBF21, so maps for any generation load
 without user choice. Its known limitation is that a vanilla map relying on
@@ -152,15 +155,19 @@ Implemented door paths:
 * **Manual doors** act on the line's back sector: classic 1, 31, 117 and 118,
   and Boom generalized doors with push triggers.
 * **Switch doors** act on every idle sector carrying the line's tag: classic
-  29, 42, 50, 61, 63, 103 and 111–116, and Boom generalized switch doors. The
-  switch texture does not change yet.
+  29, 42, 50, 61, 63, 103 and 111–116, and Boom generalized switch doors. A
+  switch that starts something exchanges its texture, and a repeatable one
+  changes back after one second; see
+  [Classic scene rendering](classic-rendering-architecture.md).
 
 Classic doors travel at 70 units/s, or 280 units/s for blazing doors. They
 wait 150/35 s; close-then-open doors wait 30 s. Boom generalized doors decode
 their own speed (2, 4, 8 or 16 units per tic) and delay (1, 4, 9 or 30 s).
 Opening doors rise to the lowest ceiling among sectors sharing a two-sided
 line with them, less 4 units. Reaching past the target snaps to it, including
-when the target is below the current ceiling. Close-wait-open doors return to
+when the target is below the current ceiling. A snap downwards that would
+leave an occupant less than its height of room is undone, and the door carries
+on as if it had arrived, as the classic mover does. Close-wait-open doors return to
 their starting ceiling.
 
 A closing door that would leave a body less than its height of room restores
@@ -170,8 +177,41 @@ say: classic raise doors reverse, and Boom generalized doors ignore the use.
 A classic open-and-stay use restarts the active door as an open-and-stay door,
 where classic engines start a second, competing mover.
 
+## Sector light effects
+
+Sector types that animate light start an effect when `SectorMovers` is
+created, and the effects advance in the same fixed steps as movers. They
+write `RuntimeSector::light_level`; rendering reads the live value (see
+[Classic scene rendering](classic-rendering-architecture.md)).
+
+* **Random flicker** (type 1) alternates between the sector's light and its
+  darkest neighbour's: bright for 1 or 65 tics, dark for 1 to 8.
+* **Strobes** (types 2, 3, 4, 12, 13) stay dark for 15 (fast) or 35 (slow)
+  tics and bright for 5. Synchronized types start together; the others start
+  after 1 to 8 tics. A strobe with no darker neighbour blinks to black.
+* **Glow** (type 8) ramps at 280 light units per second between the two
+  lights and turns around before a step that would reach either.
+* **Fire flicker** (type 17) every 4 tics dims the full light by 0, 16, 32 or
+  48, bounded below by the darkest neighbour plus 16.
+
+Tic durations are converted to seconds and rounded to whole steps, so they are
+exact at the default 70 Hz and at any multiple of 35 Hz; at other rates a
+one-tic duration can be off by up to half a step. Random timing comes from a
+generator private to the level's lights, not from a reproduction of the
+classic random table, so the sequence differs from the original while the
+distribution of durations is the same.
+
 ## Compatibility status
 
+* **Partial**: classic sector light effects (types 1, 2, 3, 4, 8, 12, 13 and
+  17, and the same effects in Boom generalized sector types).
+  * Evidence: `crates/engine/src/specials/light/tests.rs` covers strobe
+    timing at three rates, the black fallback, the random start window, the
+    glow trace at the classic rate and its bounds at a finer one, flicker
+    durations, fire-flicker values and interval, and frame-partition
+    independence.
+  * Exclusions: line specials that change light (12, 13, 17, 35, 79–81, 104,
+    138, 139) and the original's exact random sequence.
 * **Partial**: classic Doom line-special translation (1–141) and sector types
   (1–17) under the Doom family.
   * Evidence: `rules/translate/tests.rs` checks that every classic number
@@ -195,7 +235,7 @@ where classic engines start a second, competing mover.
 * **Partial**: manual and switch-activated doors as listed above.
   * Evidence: `crates/engine/src/specials/tests.rs` covers target height,
     cycle timing at three rates, frame-partition independence, reopening on
-    an occupant, passage, reach, blocking, back-side use, reverse and ignore
+    an occupant, an undone downward snap onto an occupant, passage, reach, blocking, back-side use, reverse and ignore
     reuse, consumption, blazing speed, tagged switches, busy targets, the
     vanilla and Boom zero-tag difference, decoded generalized parameters and
     close-wait-open doors. Scene tests cover spans that exist only for movers,
@@ -212,7 +252,7 @@ where classic engines start a second, competing mover.
       that do not open tall enough follow the classic lowest-neighbouring-ceiling
       rule; for example, Freedoom MAP11 has neighbours only 4 units above the
       door floor.
-  * Exclusions: sounds, switch texture changes, monster use, keys (locked
+  * Exclusions: sounds, monster use, keys (locked
     doors report `Locked` and do nothing), walk-over and gun triggers, and
     timed sector doors.
   * Visual door motion has not been verified against a rendered oracle. The

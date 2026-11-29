@@ -91,7 +91,8 @@ fn door(
         (true, _) => ActiveDoorUse::Restart,
         (false, _) => ActiveDoorUse::Ignore,
     };
-    let monsters = lock.is_none() && matches!(raw, 1 | 4);
+    // Monsters use manual door 1, cross door 4 and shoot door 46.
+    let monsters = lock.is_none() && matches!(raw, 1 | 4 | 46);
     let action = DoorAction {
         target: if manual {
             SectorTarget::BackSector
