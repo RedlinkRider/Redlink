@@ -514,6 +514,47 @@ fn flat_catalog_ignores_empty_organizational_entries() {
 }
 
 #[test]
+fn numbered_ranges_nest_inside_an_enclosing_marker_range() {
+    let flat = |value| vec![value; 64 * 64];
+    let (first, between, second) = (flat(1), flat(2), flat(3));
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "iwad-style.wad",
+            wad(&[
+                ("F_START", b""),
+                ("F1_START", b""),
+                ("FIRST", &first),
+                ("F1_END", b""),
+                ("BETWEEN", &between),
+                ("F2_START", b""),
+                ("SECOND", &second),
+                ("F2_END", b""),
+                ("F_END", b""),
+                ("AFTER", b"global"),
+            ]),
+        )
+        .unwrap();
+
+    let catalog = store.decode_flats().unwrap();
+    for (name, value) in [("FIRST", 1), ("BETWEEN", 2), ("SECOND", 3)] {
+        let name = LumpName::parse(name).unwrap();
+        assert_eq!(catalog.get(name).unwrap().pixels[0], value);
+    }
+    // The enclosing end marker closes the range and resolves as no lump.
+    for marker in ["F_END", "F1_END", "F2_START"] {
+        let marker = LumpName::parse(marker).unwrap();
+        assert!(store.find(Namespace::Global, marker).is_none());
+        assert!(store.find(Namespace::Flats, marker).is_none());
+    }
+    assert!(
+        store
+            .find(Namespace::Global, LumpName::parse("AFTER").unwrap())
+            .is_some()
+    );
+}
+
+#[test]
 fn numbered_flat_markers_are_not_decoded_as_flats() {
     let flat = vec![3; 64 * 64];
     let mut store = ResourceStore::new();
