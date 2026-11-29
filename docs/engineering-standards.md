@@ -5,7 +5,13 @@ These requirements apply to all Redlink-owned code.
 ## Safety and correctness
 
 * Non-test code MUST NOT panic for recoverable failures, malformed external data, or unsupported content.
-* Redlink-owned code MUST NOT use `unsafe`.
+* Redlink-owned code MUST NOT use `unsafe` except for the audited
+  SDL3-to-wgpu surface-target adapter in
+  `crates/app/src/surface_target.rs`. That module may assert `Send` and `Sync`
+  for its opaque, lifetime-bound native-handle provider; it MUST NOT expose the
+  SDL window, perform SDL operations off the application thread, or contain
+  unrelated unsafe code. Every other Redlink-owned module remains subject to
+  the workspace `unsafe_code = "deny"` lint without an exception.
 * Parsers and loaders MUST treat external files, save data, and mod content as untrusted input.
 * A crash fix SHOULD add its triggering input to a hostile-input or regression corpus.
 * Invariants SHOULD be represented through domain-specific types where practical.

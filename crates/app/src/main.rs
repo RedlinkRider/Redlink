@@ -4,12 +4,17 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{ArgAction, Parser};
+use redlink_render::{FrameStatus, RenderError, Renderer, SurfaceSize};
 use redlink_resources::{MountId, ResourceError, ResourceStore};
-// Dependency anchor until the platform boundary initializes SDL3 directly.
-use sdl3 as _;
+use sdl3::event::{Event, WindowEvent};
+use sdl3::keyboard::Keycode;
 use thiserror::Error;
 use tracing::{error, warn};
 use tracing_subscriber::fmt::Subscriber;
+
+use crate::surface_target::SdlWindowSurfaceTarget;
+
+mod surface_target;
 
 #[derive(Debug, Parser)]
 #[command(name = "redlink", version, about = "A modern Doom source port")]
@@ -182,7 +187,6 @@ impl LaunchRequest {
         report_option(self.respawn, "--respawn");
         report_option(self.fast, "--fast");
         report_option(self.renderer.is_some(), "--renderer");
-        warn!("game startup is not implemented yet");
     }
 }
 
@@ -198,15 +202,85 @@ enum AppError {
     ResourceMetadataUnavailable(usize),
     #[error("could not write IWAD report: {0}")]
     ReportOutput(#[from] io::Error),
+    #[error("could not {operation}: {message}")]
+    Platform { operation: &'static str, message: String },
+    #[error(transparent)]
+    Render(#[from] RenderError),
 }
 
 fn run(request: LaunchRequest) -> Result<(), AppError> {
     if request.inspect_iwad {
-        inspect_iwad(&request)?;
-    } else {
-        request.report_placeholders();
+        return inspect_iwad(&request);
     }
+
+    request.report_placeholders();
+    run_window()
+}
+
+fn run_window() -> Result<(), AppError> {
+    let sdl = sdl3::init()
+        .map_err(|error| platform_error("initialize SDL", error))?;
+    let video = sdl
+        .video()
+        .map_err(|error| platform_error("initialize SDL video", error))?;
+    let window = video
+        .window("Redlink", 1280, 720)
+        .position_centered()
+        .resizable()
+        .high_pixel_density()
+        .metal_view()
+        .build()
+        .map_err(|error| platform_error("create the Redlink window", error))?;
+    let mut event_pump = sdl
+        .event_pump()
+        .map_err(|error| platform_error("create the SDL event pump", error))?;
+    let (width, height) = window.size_in_pixels();
+    let target = SdlWindowSurfaceTarget::new(&window);
+    let mut renderer = Renderer::new(target, SurfaceSize::new(width, height))?;
+
+    'running: loop {
+        for event in event_pump.poll_iter() {
+            match event {
+                Event::Quit { .. } => break 'running,
+                Event::KeyDown {
+                    keycode: Some(Keycode::Escape),
+                    repeat: false,
+                    ..
+                } => break 'running,
+                Event::Window {
+                    window_id,
+                    win_event: WindowEvent::CloseRequested,
+                    ..
+                } if window_id == window.id() => break 'running,
+                Event::Window {
+                    window_id,
+                    win_event:
+                        WindowEvent::PixelSizeChanged(_, _)
+                        | WindowEvent::Resized(_, _)
+                        | WindowEvent::Maximized
+                        | WindowEvent::Restored,
+                    ..
+                } if window_id == window.id() => {
+                    let (width, height) = window.size_in_pixels();
+                    renderer.resize(SurfaceSize::new(width, height));
+                }
+                _ => {}
+            }
+        }
+
+        if renderer.draw()? == FrameStatus::Lost {
+            renderer.recreate_surface(SdlWindowSurfaceTarget::new(&window))?;
+        }
+    }
+
     Ok(())
+}
+
+fn platform_error(
+    operation: &'static str,
+    error: impl std::fmt::Display,
+) -> AppError {
+    AppError::Platform { operation, message: error.to_string() }
 }
 
 fn inspect_iwad(request: &LaunchRequest) -> Result<(), AppError> {

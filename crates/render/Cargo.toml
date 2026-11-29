@@ -9,4 +9,6 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+pollster.workspace = true
+thiserror.workspace = true
 wgpu.workspace = true

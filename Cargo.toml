@@ -12,6 +12,8 @@ license = "GPL-2.0-only"
 [workspace.dependencies]
 clap = { version = "4.6.0", default-features = false, features = ["derive", "error-context", "help", "std", "suggestions", "usage"] }
 crustywad = { version = "0.9.6", default-features = false }
+pollster = { version = "1.0.1", default-features = false }
+raw-window-handle = { version = "0.6.2", default-features = false }
 sdl3 = { version = "0.22.1", default-features = false, features = ["raw-window-handle"] }
 thiserror = { version = "2.0.21", default-features = false }
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
@@ -19,7 +21,9 @@ tracing-subscriber = { version = "0.3.22", default-features = false, features = 
 wgpu = { version = "30.0.2", default-features = false, features = ["dx12", "gles", "metal", "parking_lot", "std", "vulkan", "webgpu", "wgsl"] }
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+# Unsafe is denied by default. The documented SDL3/wgpu adapter is the sole
+# module permitted to lower this lint for its audited Send/Sync assertions.
+unsafe_code = "deny"
 
 [workspace.lints.clippy]
 cognitive_complexity = "deny"

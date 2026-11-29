@@ -71,12 +71,28 @@ a backend in the dependency graph is not a claim that Redlink has implemented
 or tested that target.
 
 Both dependencies contain platform-specific and unsafe implementation code.
-The prohibition on unsafe Redlink-owned code remains unchanged; platform
-unsafety stays encapsulated in maintained dependencies.
+Redlink additionally contains one audited unsafe adapter at
+`crates/app/src/surface_target.rs`: SDL3 deliberately keeps `Window` from being
+`Send` or `Sync`, while wgpu's safe surface API requires its retained native
+handle provider to implement both traits. The adapter asserts those traits only
+for an opaque, lifetime-bound wrapper that forwards raw-handle queries. It does
+not expose the SDL window or permit SDL operations on another thread. SDL
+creation, event handling, window access and destruction remain on the
+application thread. All other Redlink-owned code keeps unsafe denied.
+
+`pollster` is used only to complete wgpu's asynchronous adapter and device
+requests during synchronous application startup. It is not an application
+async runtime.
 
 ## Current scope
 
-The dependencies and ownership boundaries are established, but window creation,
-event translation, surface creation and frame rendering are not implemented.
-Those capabilities must be added incrementally with non-interactive tests for
-policy and targeted integration checks for platform behavior.
+The application creates a resizable, high-pixel-density SDL3 window and owns its
+event loop. `redlink-render` creates and configures the wgpu surface, adapter,
+device and queue, then clears and presents each frame. Pixel-size changes,
+minimization, temporary surface unavailability, outdated configurations and
+lost-surface recreation have explicit handling.
+
+Input translation beyond Escape-to-quit, render pipelines, depth buffers,
+camera state and WAD-derived drawing are not implemented. Those capabilities
+remain incremental work with non-interactive tests for policy and targeted
+integration checks for platform behavior.
