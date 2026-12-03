@@ -1,2 +1,10 @@
 [alias]
 xtask = "run --package xtask --"
+check-mutations = [
+    "mutants",
+    "--package", "redlink-resources",
+    "--package", "redlink-engine",
+    "--file", "crates/resources/src/definitions.rs",
+    "--file", "crates/engine/src/specials/clock.rs",
+    "--output", "target",
+]

@@ -141,6 +141,23 @@ Every dependency addition or update MUST pass the dependency policy in
 `deny.toml` before commit. The check uses the committed dependency resolution
 in `Cargo.lock`.
 
+### Mutation testing
+
+After `cargo xtask check` passes, use mutation testing when reviewing changes
+to resource decoding or gameplay rules. Run the focused check at release
+milestones and record any surviving mutations or timeouts. Install it with
+`cargo install --locked cargo-mutants` and run the focused check:
+
+```sh
+cargo check-mutations
+```
+
+This checks the Boom definition decoders and the sector mover clock. Review
+surviving mutations in `target/mutants.out/` for missing assertions or
+behaviorally equivalent changes. Use `cargo mutants --package <crate> --file
+<path> --output target` to investigate other code. Mutation testing is an
+explicit validation step because it rebuilds and reruns tests for each mutation.
+
 These commands remain documented individually so a failing check can be reproduced
 directly. Changes SHOULD run the complete suite unless a check is not relevant or
 cannot be run in the development environment.
