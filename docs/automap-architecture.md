@@ -117,9 +117,9 @@ resolves them to level lines.
   their upper side, which show no wall pixels.
 * The renderer never holds or mutates the mapped state.
 
-Engine and application implementation:
+Scene, engine, and application implementation:
 
-* `SurfaceOwner` (`crates/engine/src/scene/owner.rs`) records the map element
+* `SurfaceOwner` (`crates/render/src/scene/mesh/owner.rs`) records the map element
   of every scene vertex: the linedef for walls and masked middle textures,
   the subsector for floors, ceilings and sky planes. IDs interleave the two
   (line `i` is `2i`, subsector `i` is `2i + 1`), so the bitset stays about

@@ -1446,7 +1446,6 @@ dependencies = [
 name = "redlink-engine"
 version = "0.2.0"
 dependencies = [
- "glam",
  "redlink-resources",
  "thiserror 2.0.21",
 ]
@@ -1459,6 +1458,7 @@ dependencies = [
  "glam",
  "pollster",
  "raw-window-handle",
+ "redlink-resources",
  "thiserror 2.0.21",
  "wgpu",
 ]

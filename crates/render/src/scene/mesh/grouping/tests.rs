@@ -40,7 +40,7 @@ fn every_index_is_kept() {
 }
 
 fn vertex_at(x: f32, z: f32) -> SceneVertex {
-    use crate::scene::{
+    use crate::mesh::{
         PlaneKind, ScenePlane, SurfaceKind, SurfaceOwner, VertexLight,
         unlimited,
     };

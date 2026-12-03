@@ -5,7 +5,6 @@
     reason = "BSP ordering is introduced before camera visibility consumes it"
 )]
 mod bsp;
-mod geometry;
 mod runtime;
 
 use redlink_resources::{DecodedMap, MapThing};
@@ -21,10 +20,6 @@ const PLAYER_ONE_START: u16 = 1;
 pub(crate) fn player_one_start(map: &DecodedMap) -> Option<MapThing> {
     map.things().filter(|thing| thing.type_id == PLAYER_ONE_START).last()
 }
-
-pub(crate) use geometry::{
-    bsp_cell_polygons, polygon_is_strictly_convex, subsector_polygon,
-};
 
 pub use runtime::{
     MapPoint, PlayerStart, RuntimeLevel, RuntimeLine, RuntimeLookupError,

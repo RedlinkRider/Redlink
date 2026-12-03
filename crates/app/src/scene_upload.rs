@@ -1,7 +1,7 @@
 //! The startup scene in the renderer's terms: vertex and plane conversion
 //! and the one-time scene upload.
 
-use redlink_engine::{
+use redlink_render::mesh::{
     HeightLimit, MapScene, PlaneKind, ScenePlane, SceneVertex, SurfaceKind,
 };
 use redlink_render::{

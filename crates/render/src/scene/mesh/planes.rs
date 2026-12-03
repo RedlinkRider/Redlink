@@ -5,13 +5,13 @@ use redlink_resources::{
     DecodedMap, FlatCatalog, LumpName, MapLinedef, MapSector, MapSidedef,
 };
 
+use super::geometry::{
+    bsp_cell_polygons, polygon_is_strictly_convex, subsector_polygon,
+};
 use super::{
     PlaneKind, SKY_FLAT, SceneBatch, SceneDiagnostics, SceneError,
     SceneMaterial, SceneMaterialKind, ScenePlane, SceneVertex, Sky,
     SurfaceKind, SurfaceOwner, VertexLight, finite_f32, unlimited,
-};
-use crate::level::{
-    bsp_cell_polygons, polygon_is_strictly_convex, subsector_polygon,
 };
 #[allow(
     clippy::too_many_arguments,

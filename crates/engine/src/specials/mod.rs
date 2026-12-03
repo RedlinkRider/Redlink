@@ -122,7 +122,7 @@ pub enum UseOutcome {
 ///
 /// Render geometry must exist for every configuration these sectors can
 /// reach, including spans that have zero height when the map loads; pass
-/// this set to [`crate::build_map_scene`].
+/// this set to the renderer when building the map mesh.
 #[must_use]
 pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
     let mut moving = BTreeSet::new();

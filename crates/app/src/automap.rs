@@ -4,8 +4,9 @@
 use redlink_engine::{
     AUTOMAP_MARK_SLOTS, AutomapLine, AutomapLineStyle, AutomapMarks,
     AutomapState, AutomapView, AutomapViewInput, MapPoint, PlayerBody,
-    RuntimeLevel, SurfaceOwner, player_arrow,
+    RuntimeLevel, player_arrow,
 };
+use redlink_render::mesh::SurfaceOwner;
 use redlink_render::{
     MapGrid, MapLine, MapLineSet, MapView, RenderError, Renderer, ScreenSprite,
     virtual_screen_position,

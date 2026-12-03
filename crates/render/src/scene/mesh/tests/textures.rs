@@ -351,8 +351,7 @@ fn texture_rules_decide_what_animates_how_fast_and_which_pairs_switch() {
 }
 
 #[test]
-fn boom_definition_lumps_replace_the_classic_lists_only_under_boom_rules() {
-    use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
+fn supplied_definition_lumps_replace_the_classic_lists() {
     let name = |name| LumpName::parse(name).unwrap();
     let animated = [AnimatedDefinition {
         wall_texture: true,
@@ -364,14 +363,8 @@ fn boom_definition_lumps_replace_the_classic_lists_only_under_boom_rules() {
         textures: [name("LEVERUP"), name("LEVERDN")],
         game_version: 3,
     }];
-    let rules = |level, animated, switches| {
-        let profile = CompatibilityProfile::new(GameFamily::Doom, level);
-        TextureRules::for_profile(profile, animated, switches)
-    };
     let classic = TextureRules::classic();
-
-    let boom =
-        rules(CompatLevel::Boom, Some(&animated[..]), Some(&switches[..]));
+    let boom = TextureRules::with_definitions(Some(&animated), Some(&switches));
     assert_eq!(
         boom.animations,
         [AnimatedRange {
@@ -384,13 +377,9 @@ fn boom_definition_lumps_replace_the_classic_lists_only_under_boom_rules() {
     assert_eq!(boom.switches, [[name("LEVERUP"), name("LEVERDN")]]);
 
     // A lump that is absent leaves its classic list in place.
-    let only_switches = rules(CompatLevel::Mbf21, None, Some(&switches[..]));
+    let only_switches = TextureRules::with_definitions(None, Some(&switches));
     assert_eq!(only_switches.animations, classic.animations);
     assert_eq!(only_switches.switches, boom.switches);
 
-    // Before Boom the lumps are not read at all.
-    assert_eq!(
-        rules(CompatLevel::Doom19, Some(&animated[..]), Some(&switches[..])),
-        classic
-    );
+    assert_eq!(TextureRules::with_definitions(None, None), classic);
 }

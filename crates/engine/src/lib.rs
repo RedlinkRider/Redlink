@@ -6,7 +6,6 @@ mod automap;
 mod compat;
 pub(crate) mod level;
 mod player;
-mod scene;
 mod specials;
 
 pub use automap::{
@@ -32,12 +31,4 @@ pub use specials::{
 pub use specials::{
     DoorPhase, SectorMovers, SimulationRate, USE_RANGE, UseOutcome,
     movable_sectors,
-};
-
-pub use scene::{
-    AnimatedRange, HeightLimit, MapScene, MaskedEdge, PlaneKind,
-    SceneAnimation, SceneBatch, SceneCluster, SceneDiagnostics, SceneError,
-    SceneMaterial, SceneMaterialKind, ScenePlane, SceneSwitch, SceneVertex,
-    SurfaceKind, SurfaceOwner, TextureAnchor, TextureRules, VertexHeight,
-    VertexLight, build_map_scene,
 };

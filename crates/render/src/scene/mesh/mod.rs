@@ -1,4 +1,7 @@
+//! CPU construction of a renderable mesh from decoded map geometry.
+
 mod animation;
+mod geometry;
 mod grouping;
 mod owner;
 mod planes;
@@ -33,24 +36,13 @@ impl TextureRules {
         }
     }
 
-    /// The rules for a map under `profile`, given the decoded `ANIMATED`
-    /// and `SWITCHES` lumps of the mounted resources, if any.
-    ///
-    /// Where the profile reads these lumps, each one that is present
-    /// replaces the corresponding built-in list completely, as in Boom,
-    /// whose own lumps repeat the classic entries. Otherwise, and for a
-    /// lump that is absent, the classic list applies. Switch pairs of
-    /// every game version are accepted, like the classic pairs.
+    /// Replaces each supplied classic definition list with decoded overrides.
     #[must_use]
-    pub fn for_profile(
-        profile: CompatibilityProfile,
+    pub fn with_definitions(
         animated: Option<&[AnimatedDefinition]>,
         switches: Option<&[SwitchDefinition]>,
     ) -> Self {
         let mut rules = Self::classic();
-        if !profile.has_texture_definition_lumps() {
-            return rules;
-        }
         if let Some(animated) = animated {
             rules.animations = animated
                 .iter()
@@ -74,7 +66,6 @@ impl TextureRules {
     }
 }
 
-use crate::compat::CompatibilityProfile;
 use glam::Vec3;
 use redlink_resources::{
     AnimatedDefinition, DecodedMap, FlatCatalog, LumpName, MapFormat,

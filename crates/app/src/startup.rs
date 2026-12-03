@@ -1,8 +1,10 @@
 //! Loading the startup map: resources, scene, level and player.
 
 use redlink_engine::{
-    CompatibilityProfile, MapScene, PlayerBody, RuntimeLevel, SceneError,
-    SceneMaterialKind, TextureRules, build_map_scene, movable_sectors,
+    CompatibilityProfile, PlayerBody, RuntimeLevel, movable_sectors,
+};
+use redlink_render::mesh::{
+    MapScene, SceneError, SceneMaterialKind, TextureRules, build_map_scene,
 };
 use std::time::Instant;
 
@@ -134,11 +136,7 @@ fn texture_rules(
     let switches = find("SWITCHES")?
         .map(|id| resources.decode_switches(id))
         .transpose()?;
-    Ok(TextureRules::for_profile(
-        profile,
-        animated.as_deref(),
-        switches.as_deref(),
-    ))
+    Ok(TextureRules::with_definitions(animated.as_deref(), switches.as_deref()))
 }
 
 /// A material as the renderer takes it: a palette index and a coverage

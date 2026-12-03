@@ -15,10 +15,12 @@ redlink application
         |
         v
 redlink-render ----> wgpu
+        |
+        +----------> redlink-resources
 ```
 
 The application owns process lifetime and the platform event loop. The render
-crate owns GPU resources and rendering implementation. Neither layer owns
+crate owns CPU scene construction, GPU resources, and rendering implementation. Neither layer owns
 gameplay policy.
 
 Winit owns native window integration and delivers input and window events to
@@ -42,6 +44,7 @@ The application/platform layer owns:
 
 The render crate owns:
 
+* CPU scene geometry, materials, and surface IDs derived from decoded maps;
 * wgpu instance, adapter, device, queue and surface state;
 * surface format, present mode and capability selection;
 * render pipelines, shaders, GPU buffers, textures and samplers;
@@ -56,7 +59,7 @@ The renderer is expected to do as much work as the GPU can do well (see
 [Performance](engineering-standards.md#performance)). When GPU results feed
 gameplay, such as which surfaces were visible this frame, the renderer reports
 them as opaque, Redlink-defined data. It reads them back asynchronously, and
-the application passes them to an explicit engine operation. The renderer
+the application resolves them to level line indices for the automap. The renderer
 never holds or mutates the gameplay state those results inform.
 
 ## Virtual screen graphics
@@ -122,7 +125,7 @@ format) and FrozenT.wad MAP01 (a PNG sky) could not be measured: the scene
 builder rejects Hexen maps and the undecodable sky stops startup.
 
 The scene builder now orders geometry by material
-(`crates/engine/src/scene/grouping.rs`), so each material is one batch;
+(`crates/render/src/scene/mesh/grouping.rs`), so each material is one batch;
 only switch surfaces keep batches of their own. Measured A/B on the same
 setup (second 5 s window, alternating runs):
 
@@ -305,7 +308,7 @@ minimization, temporary surface unavailability, outdated configurations and
 lost-surface recreation have explicit handling.
 
 When an IWAD is supplied, the application selects and strictly decodes a map,
-then converts it into the engine's provisional map scene. Invalid optional
+then builds the map scene in the render crate. Invalid optional
 `BLOCKMAP` acceleration data is discarded after an otherwise strict decode,
 because rendering does not consume it. The renderer uploads
 that backend-neutral scene into vertex and index buffers plus a per-sector

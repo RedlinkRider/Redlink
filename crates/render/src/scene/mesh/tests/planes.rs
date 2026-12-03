@@ -137,7 +137,8 @@ fn subsector_polygon_requires_a_closed_seg_chain() {
         MapSeg { start: 3, end: 0, linedef: Some(3), direction: 0 },
     ];
 
-    let polygon = crate::level::subsector_polygon(&edges, &vertices).unwrap();
+    let polygon =
+        super::super::geometry::subsector_polygon(&edges, &vertices).unwrap();
     assert_eq!(polygon, [vertices[0], vertices[1], vertices[2], vertices[3]]);
 }
 
@@ -159,5 +160,7 @@ fn subsector_polygon_does_not_bridge_partition_gaps() {
         MapSeg { start: 4, end: 0, linedef: Some(3), direction: 0 },
     ];
 
-    assert!(crate::level::subsector_polygon(&edges, &vertices).is_none());
+    assert!(
+        super::super::geometry::subsector_polygon(&edges, &vertices).is_none()
+    );
 }

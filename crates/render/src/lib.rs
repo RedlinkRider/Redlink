@@ -10,6 +10,7 @@ use crate::image::{
     validate_image_data,
 };
 use crate::map::{MapRenderer, clear_color};
+pub use crate::scene::mesh;
 use crate::scene::{
     DepthTarget, ScenePipelines, UploadedScene, create_camera_layout,
     create_depth_target, create_material_layout, create_scene_pipelines,

@@ -6,18 +6,18 @@ crate to its direct workspace dependencies.
 
 ```text
 redlink ───► redlink-engine ───► redlink-resources
-    ├──────────────────────────► redlink-resources
-    └──────► redlink-render
+    ├──────► redlink-render ───► redlink-resources
+    └──────────────────────────► redlink-resources
 
 xtask
 ```
 
 | Crate | Ownership |
 | --- | --- |
-| [`redlink`](../crates/app/src/main.rs) | Owns process and window lifetime. Translates input, coordinates the libraries, and adapts engine and resource data for the renderer. |
+| [`redlink`](../crates/app/src/main.rs) | Owns process and window lifetime, camera controls, and coordination between the libraries. |
 | [`redlink-resources`](../crates/resources/src/lib.rs) | Owns WAD mounts, lookup, and decoded content. Keeps parser types behind its public API. |
-| [`redlink-engine`](../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level and automap. Builds the CPU-side scene. |
-| [`redlink-render`](../crates/render/src/lib.rs) | Owns GPU resources, drawing, and presentation. Accepts explicit upload data through its own types. |
+| [`redlink-engine`](../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, specials, and automap. |
+| [`redlink-render`](../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
 | [`xtask`](../xtask/src/main.rs) | Runs workspace checks and counts Rust source lines. |
 
 ## Startup and frame flow
@@ -27,11 +27,11 @@ xtask
    decode the content. [Launch request](command-line-architecture.md#decision) ·
    [Resource loading sequence](resource-architecture.md#loading-sequence) ·
    [Startup loader](../crates/app/src/startup.rs)
-2. The decoded map feeds two engine paths. `RuntimeLevel` carries the map
-   used for gameplay, while `MapScene` describes what can be drawn. The app
+2. The decoded map feeds the engine and renderer. The engine builds
+   `RuntimeLevel` for gameplay. The renderer builds `MapScene` for drawing. The app
    combines the scene and decoded assets into the renderer's upload types
    when it opens a session. [Runtime ownership](player-movement-architecture.md#runtime-ownership-and-data-flow) ·
-   [CPU scene builder](../crates/engine/src/scene/mod.rs) ·
+   [CPU scene builder](../crates/render/src/scene/mesh/mod.rs) ·
    [Scene upload adapter](../crates/app/src/scene_upload.rs)
 3. On redraw, the app turns input and elapsed time into engine operations.
    The session sends the renderer the camera and current drawing data, such
@@ -50,7 +50,7 @@ xtask
 | Movement and collision | `redlink-engine::player` and `level` | [Collision contract](player-movement-architecture.md#collision-and-movement-contract) |
 | Special definitions, decoding, and sector behavior | `redlink-engine::specials` | [Typed special translation](sector-movers-architecture.md#specials-translate-into-a-typed-semantic-model) · [Compatibility status](sector-movers-architecture.md#compatibility-status) |
 | Compatibility profile selection and predicates | `redlink-engine::compat` | [Compatibility profiles](sector-movers-architecture.md#compatibility-profiles) |
-| CPU geometry and surface ownership | `redlink-engine::scene` | [Scene source](../crates/engine/src/scene/mod.rs) · [Height-dependent wall geometry](classic-rendering-architecture.md#decision-an-opening-relative-vertex-form) |
+| CPU geometry and surface ownership | `redlink-render::mesh` | [Scene source](../crates/render/src/scene/mesh/mod.rs) · [Height-dependent wall geometry](classic-rendering-architecture.md#decision-an-opening-relative-vertex-form) |
 | GPU uploads, culling, shading, or presentation | `redlink-render` | [Renderer responsibilities](platform-rendering-architecture.md#responsibilities) · [Palette and colormap shading](classic-rendering-architecture.md#decision-palette-indices-and-the-colormap-on-the-gpu) |
 | Automap semantics, controls, or drawing | Engine, app, or renderer according to the responsibility | [Automap ownership](automap-architecture.md#ownership) · [Controls](automap-architecture.md#application-controls) · [Rendering](automap-architecture.md#rendering) |
 | Launch, input, window events, or conversions between crates | `redlink` | [Launch options](command-line-architecture.md#initial-option-surface) · [Platform boundary](platform-rendering-architecture.md#dependency-direction) |
@@ -58,8 +58,8 @@ xtask
 
 ## Headless entry points
 
-Run `cargo test -p redlink-resources` or `cargo test -p redlink-engine` to
-exercise decoding, simulation, and CPU scene construction without a window.
+The resources and engine tests exercise decoding and simulation without a
+window. Run `cargo test -p redlink-render scene::mesh` for CPU scene tests.
 The app's `--inspect-iwad`, `--inspect-map-geometry`, and `--inspect-gpu`
 flags inspect resources, CPU scene geometry, and adapters respectively.
 Renderer tests can also exercise pipelines when a GPU adapter is available.

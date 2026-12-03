@@ -1,3 +1,4 @@
+pub mod mesh;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, camera::rh};
 use wgpu::util::DeviceExt;

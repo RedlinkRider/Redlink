@@ -5,7 +5,8 @@
 use std::io::{self, Write};
 use std::time::Instant;
 
-use redlink_engine::{MapScene, SectorMovers, SimulationRate};
+use redlink_engine::{SectorMovers, SimulationRate};
+use redlink_render::mesh::MapScene;
 use redlink_render::{Renderer, ScreenSprite};
 use redlink_resources::LumpName;
 
