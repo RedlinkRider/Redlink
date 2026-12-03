@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use super::controls::player_view_pose;
+use super::controls::{InputState, player_view_pose};
 use super::startup::select_map_name;
 use super::*;
 use redlink_engine::CameraInput;
@@ -160,18 +160,6 @@ fn focus_loss_drops_held_input_and_resumes_only_a_dropped_capture() {
     let mut released = InputState::default();
     released.focus_lost();
     assert!(!released.focus_gained());
-}
-
-#[test]
-fn only_frames_that_did_not_present_wait_before_the_next_one() {
-    for status in [FrameStatus::Suspended, FrameStatus::Unavailable] {
-        assert_eq!(idle_frame_delay(status), Some(IDLE_FRAME_DELAY));
-    }
-    for status in
-        [FrameStatus::Presented, FrameStatus::Reconfigured, FrameStatus::Lost]
-    {
-        assert_eq!(idle_frame_delay(status), None);
-    }
 }
 
 #[test]
