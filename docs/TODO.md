@@ -24,8 +24,14 @@ project owner chooses, the changelog.
     MAP29's 2.28 ms main pass and 0.3 ms on 1024cla2 MAP25 (see
     platform-rendering-architecture).
   - [ ] Compare use of loaded WAD nodes with engine-owned spatial structures.
+    Frustum culling uses engine-owned map-cell clusters; occlusion culling
+    (WAD nodes or otherwise) is still open.
   - [ ] Document the selected ownership and dependency boundaries.
-- [ ] Implement view-dependent visibility/culling.
+- [x] Cull scene clusters outside the view frustum.
+- [ ] Find what dominates Ancient Aliens MAP29's main pass when culling
+  leaves about 5% of its geometry (2.1 ms; see
+  platform-rendering-architecture).
+- [ ] Cull geometry hidden behind nearer walls.
 - [ ] Decode PNG pictures, and do not abort startup when one picture cannot
   be decoded (FrozenT.wad's PNG `SKY1`).
 - [ ] Find where the GL backend's remaining 1.4–1.8 times longer frames go

@@ -2,6 +2,8 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, camera::rh};
 use wgpu::util::DeviceExt;
 
+use culling::SceneCulling;
+
 use crate::visibility::{ID_FORMAT, NO_SURFACE, surface_words};
 use crate::{
     HeightLimit, LIGHT_ROWS, MaskedEdge, PALETTE_SIZE, RenderError, SceneBatch,
@@ -258,6 +260,7 @@ pub(super) struct UploadedScene {
     pub(super) batches: Vec<SceneBatch>,
     /// Material each batch is currently drawn with, by batch index.
     pub(super) batch_materials: Vec<usize>,
+    culling: SceneCulling,
     camera_buffer: wgpu::Buffer,
     plane_buffer: wgpu::Buffer,
     plane_count: usize,
@@ -278,8 +281,9 @@ pub(super) struct UploadedMaterial {
 }
 
 impl UploadedScene {
-    /// Draws every batch with its current material: opaque materials
-    /// first, then masked ones, each with its pipeline.
+    /// Draws the parts of every batch that may be in view with its current
+    /// material: opaque materials first, then masked ones, each with its
+    /// pipeline.
     pub(super) fn draw(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
@@ -295,8 +299,8 @@ impl UploadedScene {
         {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &self.camera_bind_group, &[]);
-            for (batch, material) in
-                self.batches.iter().zip(&self.batch_materials)
+            for (index, (batch, material)) in
+                self.batches.iter().zip(&self.batch_materials).enumerate()
             {
                 let Some(material) = self
                     .materials
@@ -305,12 +309,14 @@ impl UploadedScene {
                 else {
                     continue;
                 };
-                pass.set_bind_group(1, &material.bind_group, &[]);
-                pass.draw_indexed(
-                    batch.first_index..batch.first_index + batch.index_count,
-                    0,
-                    0..1,
-                );
+                let mut bound = false;
+                self.culling.visible_ranges(index, batch, |range| {
+                    if !bound {
+                        pass.set_bind_group(1, &material.bind_group, &[]);
+                        bound = true;
+                    }
+                    pass.draw_indexed(range, 0, 0..1);
+                });
             }
         }
     }
@@ -327,6 +333,7 @@ impl UploadedScene {
             indices,
             materials,
             batches,
+            clusters,
             plane_heights,
             sector_lights,
             colormap,
@@ -450,6 +457,7 @@ impl UploadedScene {
             })
             .collect::<Result<Vec<_>, _>>()?;
         validate_batches(indices.len(), materials.len(), batches)?;
+        let culling = SceneCulling::new(batches, clusters, plane_heights)?;
         Ok(Self {
             vertex_buffer,
             index_buffer,
@@ -459,6 +467,7 @@ impl UploadedScene {
                 .iter()
                 .map(|batch| batch.material)
                 .collect(),
+            culling,
             camera_buffer,
             plane_buffer,
             plane_count: plane_heights.len(),
@@ -471,11 +480,12 @@ impl UploadedScene {
     }
 
     pub(super) fn update_plane_heights(
-        &self,
+        &mut self,
         queue: &wgpu::Queue,
         plane_heights: &[f32],
     ) -> Result<(), RenderError> {
         validate_plane_heights(plane_heights, self.plane_count)?;
+        self.culling.set_plane_heights(plane_heights);
         queue.write_buffer(
             &self.plane_buffer,
             0,
@@ -518,7 +528,7 @@ impl UploadedScene {
     }
 
     pub(super) fn update_camera(
-        &self,
+        &mut self,
         queue: &wgpu::Queue,
         position: [f32; 3],
         forward: [f32; 3],
@@ -542,8 +552,10 @@ impl UploadedScene {
         );
         let view =
             rh::view::look_to_mat4(position, forward.normalize(), Vec3::Y);
+        let view_projection = projection * view;
+        self.culling.set_view_projection(view_projection);
         let uniform = CameraUniform {
-            view_projection: (projection * view).to_cols_array_2d(),
+            view_projection: view_projection.to_cols_array_2d(),
             position: position.extend(sky_rows_per_slope()).to_array(),
             forward: Vec3::new(forward.x, 0.0, forward.z)
                 .try_normalize()
@@ -1121,6 +1133,8 @@ pub(super) fn create_depth_target(
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     DepthTarget { _texture: texture, view }
 }
+
+mod culling;
 
 #[cfg(test)]
 mod tests;

@@ -1,0 +1,172 @@
+//! View culling of scene clusters: each frame, clusters whose bounds lie
+//! outside the view frustum are skipped, and neighbouring visible clusters
+//! of a batch are drawn as one range.
+
+use std::ops::Range;
+
+use glam::{Mat4, Vec3, Vec4};
+
+use crate::RenderError;
+use crate::upload::{SceneBatch, SceneCluster};
+
+/// The side, top, bottom and near planes of a view, facing inwards.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Frustum {
+    planes: [Vec4; 5],
+}
+
+impl Frustum {
+    /// Planes of a view-projection matrix whose clip depth is `0..=1`.
+    pub(super) fn from_view_projection(matrix: Mat4) -> Self {
+        let [x, y, z, w] = [0, 1, 2, 3].map(|row| matrix.row(row));
+        Self { planes: [w + x, w - x, w + y, w - y, z] }
+    }
+
+    /// Whether any part of the box from `min` to `max` may be in view.
+    pub(super) fn may_see(&self, min: Vec3, max: Vec3) -> bool {
+        self.planes.iter().all(|plane| {
+            // The box corner furthest along the plane's normal.
+            let corner =
+                Vec3::select(plane.truncate().cmpge(Vec3::ZERO), max, min);
+            plane.truncate().dot(corner) + plane.w >= 0.0
+        })
+    }
+}
+
+/// The clusters of every batch, with what view culling needs each frame.
+#[derive(Debug, Default)]
+pub(super) struct SceneCulling {
+    clusters: Vec<SceneCluster>,
+    /// Range of `clusters` belonging to each batch; empty for a batch
+    /// drawn whole.
+    batch_clusters: Vec<Range<usize>>,
+    /// Lowest and highest live plane height, bounding every surface.
+    heights: [f32; 2],
+    /// Current view; `None` draws everything.
+    frustum: Option<Frustum>,
+}
+
+impl SceneCulling {
+    /// Checks that `clusters` are grouped by batch in batch order and that
+    /// the clusters of a batch follow each other in index order and cover
+    /// it exactly.
+    pub(super) fn new(
+        batches: &[SceneBatch],
+        clusters: &[SceneCluster],
+        plane_heights: &[f32],
+    ) -> Result<Self, RenderError> {
+        let mut batch_clusters = vec![0..0; batches.len()];
+        let mut previous: Option<&SceneCluster> = None;
+        for (index, cluster) in clusters.iter().enumerate() {
+            let batch = batches
+                .get(cluster.batch)
+                .ok_or(RenderError::InvalidSceneCluster)?;
+            let end = cluster
+                .first_index
+                .checked_add(cluster.index_count)
+                .ok_or(RenderError::InvalidSceneCluster)?;
+            let start = match previous {
+                Some(previous) if previous.batch == cluster.batch => {
+                    previous.first_index + previous.index_count
+                }
+                Some(previous) if previous.batch > cluster.batch => {
+                    return Err(RenderError::InvalidSceneCluster);
+                }
+                _ => batch.first_index,
+            };
+            if cluster.first_index != start
+                || end > batch.first_index + batch.index_count
+                || !cluster.index_count.is_multiple_of(3)
+            {
+                return Err(RenderError::InvalidSceneCluster);
+            }
+            let range = batch_clusters
+                .get_mut(cluster.batch)
+                .ok_or(RenderError::InvalidSceneCluster)?;
+            if range.start == range.end {
+                *range = index..index;
+            }
+            range.end = index + 1;
+            previous = Some(cluster);
+        }
+        for (batch, range) in batches.iter().zip(&batch_clusters) {
+            let covered =
+                match clusters.get(range.clone()).and_then(<[_]>::last) {
+                    Some(last) => last.first_index + last.index_count,
+                    None => continue,
+                };
+            if covered != batch.first_index + batch.index_count {
+                return Err(RenderError::InvalidSceneCluster);
+            }
+        }
+        let mut culling = Self {
+            clusters: clusters.to_vec(),
+            batch_clusters,
+            heights: [0.0; 2],
+            frustum: None,
+        };
+        culling.set_plane_heights(plane_heights);
+        Ok(culling)
+    }
+
+    pub(super) fn set_plane_heights(&mut self, plane_heights: &[f32]) {
+        let [low, high] = plane_heights
+            .iter()
+            .fold([f32::INFINITY, f32::NEG_INFINITY], |[low, high], height| {
+                [low.min(*height), high.max(*height)]
+            });
+        self.heights = [low, high];
+    }
+
+    pub(super) fn set_view_projection(&mut self, matrix: Mat4) {
+        self.frustum = Some(Frustum::from_view_projection(matrix));
+    }
+
+    /// Calls `draw` with each index range of `batch` to draw: the whole
+    /// batch when it has no clusters or no view is set, otherwise its
+    /// visible clusters, neighbours merged.
+    pub(super) fn visible_ranges(
+        &self,
+        batch_index: usize,
+        batch: &SceneBatch,
+        mut draw: impl FnMut(Range<u32>),
+    ) {
+        let clusters = self
+            .batch_clusters
+            .get(batch_index)
+            .and_then(|range| self.clusters.get(range.clone()))
+            .unwrap_or_default();
+        let Some(frustum) = self.frustum.filter(|_| !clusters.is_empty())
+        else {
+            draw(batch.first_index..batch.first_index + batch.index_count);
+            return;
+        };
+        let [low, high] = self.heights;
+        let mut pending: Option<Range<u32>> = None;
+        for cluster in clusters {
+            let min = Vec3::new(cluster.min[0], low, cluster.min[1]);
+            let max = Vec3::new(cluster.max[0], high, cluster.max[1]);
+            if !frustum.may_see(min, max) {
+                continue;
+            }
+            let range =
+                cluster.first_index..cluster.first_index + cluster.index_count;
+            pending = match pending {
+                Some(open) if open.end == range.start => {
+                    Some(open.start..range.end)
+                }
+                Some(open) => {
+                    draw(open);
+                    Some(range)
+                }
+                None => Some(range),
+            };
+        }
+        if let Some(open) = pending {
+            draw(open);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -171,7 +171,22 @@ clusters that are neighbours in index order tend to be neighbours on the
 map, and visible ones can be merged into one draw. Cluster counts: 425 on
 1024cla2 MAP25, 1,472 on Freedoom 2 MAP12 and 2,703 on Ancient Aliens MAP29.
 Splitting adds a few milliseconds to MAP29's 40–46 ms scene build, within
-run-to-run noise. The renderer does not use clusters yet.
+run-to-run noise.
+
+Each frame the renderer then tests every cluster's bounds against the view
+frustum (`crates/render/src/scene/culling.rs`) and draws the visible
+clusters of a batch, merging neighbours in index order into one draw. The
+vertical extent of every cluster is the lowest to highest live plane height
+of the map, so moving sectors and pitched views stay conservative. Start
+views face across most of their maps, so culling drew 86% of the indices of
+Ancient Aliens MAP29, 94% on 1024cla2 MAP25 and 66% on Freedoom 2 MAP12;
+over eight view directions from the MAP29 start it drew 1–90%, 37% on
+average. Measured A/B, two alternating runs each, main pass at the start
+view: 2.39 → 2.28 ms on MAP29, 1.40 → 1.39 ms on MAP25 and 0.96 → 0.92 ms
+on MAP12. With the view turned on MAP29 (a temporary probe; the machine
+was slower in this session, so only the pairs compare): 2.70 → 2.11 ms at
+90° and 2.85 → 2.12 ms at 180°. That 2.1 ms with about 5% of the geometry
+left is not geometry work and is still to be explained.
 
 ## GPU validation in tests
 

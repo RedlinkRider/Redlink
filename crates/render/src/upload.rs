@@ -119,6 +119,10 @@ pub struct SceneUpload<'a> {
     pub indices: &'a [u32],
     pub materials: &'a [SceneMaterial<'a>],
     pub batches: &'a [SceneBatch],
+    /// Parts of batches culled by view, grouped by batch in batch order;
+    /// the clusters of a batch tile it in index order. A batch without
+    /// clusters is always drawn whole.
+    pub clusters: &'a [SceneCluster],
     /// `[floor, ceiling]` height of every sector, in sector order.
     pub plane_heights: &'a [f32],
     /// Light level of every sector, in sector order.
@@ -135,6 +139,21 @@ pub struct SceneBatch {
     pub first_index: u32,
     /// Number of indices to draw.
     pub index_count: u32,
+}
+
+/// Part of a batch with the horizontal world bounds of its vertices.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SceneCluster {
+    /// Index of the batch this cluster belongs to.
+    pub batch: usize,
+    /// First index in the scene index buffer.
+    pub first_index: u32,
+    /// Number of indices in this cluster.
+    pub index_count: u32,
+    /// Smallest world X and Z of the cluster's vertices.
+    pub min: [f32; 2],
+    /// Largest world X and Z of the cluster's vertices.
+    pub max: [f32; 2],
 }
 
 /// Failure while initializing or driving the GPU presentation surface.

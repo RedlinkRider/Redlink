@@ -76,6 +76,9 @@ pub enum RenderError {
     /// A material batch has an invalid range or material index.
     #[error("scene contains an invalid material batch")]
     InvalidSceneBatch,
+    /// Scene clusters are out of batch order or do not tile their batch.
+    #[error("scene clusters do not tile their batches")]
+    InvalidSceneCluster,
     /// A vertex references a plane-height entry the table does not have.
     #[error("scene vertex references plane height {plane} of {planes}")]
     InvalidPlaneReference { plane: u32, planes: usize },

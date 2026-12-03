@@ -6,8 +6,8 @@ use redlink_engine::{
 };
 use redlink_render::{
     HeightLimit as RenderHeightLimit, MaskedEdge as RenderMaskedEdge, Renderer,
-    SceneBatch as RenderSceneBatch, SceneColormap,
-    SceneMaterial as RenderSceneMaterial, SceneUpload,
+    SceneBatch as RenderSceneBatch, SceneCluster as RenderSceneCluster,
+    SceneColormap, SceneMaterial as RenderSceneMaterial, SceneUpload,
     SceneVertex as RenderSceneVertex, SurfaceKind as RenderSurfaceKind,
     TextureAnchor as RenderTextureAnchor,
 };
@@ -47,11 +47,23 @@ pub(super) fn upload_scene(
             index_count: batch.index_count,
         })
         .collect();
+    let clusters: Vec<_> = scene
+        .clusters
+        .iter()
+        .map(|cluster| RenderSceneCluster {
+            batch: cluster.batch,
+            first_index: cluster.first_index,
+            index_count: cluster.index_count,
+            min: cluster.min,
+            max: cluster.max,
+        })
+        .collect();
     renderer.set_scene(SceneUpload {
         vertices: &vertices,
         indices: &scene.indices,
         materials: &materials,
         batches: &batches,
+        clusters: &clusters,
         plane_heights,
         sector_lights,
         colormap: SceneColormap {

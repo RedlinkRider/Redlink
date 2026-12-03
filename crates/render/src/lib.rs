@@ -40,8 +40,9 @@ pub use crate::error::RenderError;
 pub use crate::surface_target::NativeSurfaceTarget;
 pub use crate::upload::{
     HeightLimit, LIGHT_ROWS, MapGrid, MapLine, MapLineSet, MapView, MaskedEdge,
-    PALETTE_SIZE, SceneBatch, SceneColormap, SceneMaterial, SceneUpload,
-    SceneVertex, ScreenImage, ScreenSprite, SurfaceKind, TextureAnchor,
+    PALETTE_SIZE, SceneBatch, SceneCluster, SceneColormap, SceneMaterial,
+    SceneUpload, SceneVertex, ScreenImage, ScreenSprite, SurfaceKind,
+    TextureAnchor,
 };
 
 /// Physical dimensions of a presentation surface in pixels.
@@ -428,7 +429,7 @@ impl<'window> Renderer<'window> {
         &mut self,
         plane_heights: &[f32],
     ) -> Result<(), RenderError> {
-        if let Some(scene) = &self.scene {
+        if let Some(scene) = &mut self.scene {
             scene.update_plane_heights(&self.queue, plane_heights)?;
         }
         Ok(())
@@ -465,7 +466,7 @@ impl<'window> Renderer<'window> {
         position: [f32; 3],
         forward: [f32; 3],
     ) -> Result<(), RenderError> {
-        if let Some(scene) = &self.scene {
+        if let Some(scene) = &mut self.scene {
             scene.update_camera(
                 &self.queue,
                 position,
