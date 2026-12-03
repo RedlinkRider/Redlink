@@ -151,6 +151,11 @@ is strictly right of start→end. These rules follow classic behavior. A
 one-shot special is consumed only when its action started something. Holding
 the use key does not repeat it. The app binds E and Space.
 
+The activation code separates trigger eligibility, typed effect dispatch, and
+the feedback applied afterward. The use path clears a successful one-shot and
+changes a successful switch texture. Other activation paths can apply their
+own feedback rules to the same effect dispatcher.
+
 ## Doors
 
 Implemented door paths:

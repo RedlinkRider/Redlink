@@ -7,6 +7,7 @@
 //! any frame rate without making rendering part of the simulation.
 
 mod action;
+mod activation;
 mod boom;
 mod clock;
 mod doom;
@@ -218,63 +219,9 @@ impl SectorMovers {
             UseTarget::Nothing => UseOutcome::Nothing,
             UseTarget::Blocked { line } => UseOutcome::Blocked { line },
             UseTarget::Special { line, front_side } => {
-                self.use_special(level, line, front_side)
+                self.activate_use(level, line, front_side)
             }
         }
-    }
-
-    fn use_special(
-        &mut self,
-        level: &mut RuntimeLevel,
-        line: usize,
-        front_side: bool,
-    ) -> UseOutcome {
-        let Some(special) = level.line(line).map(|line| line.special) else {
-            return UseOutcome::Nothing;
-        };
-        let raw = special.raw;
-        let Some(trigger) = special.trigger else {
-            return match special.action {
-                LineAction::Unknown => {
-                    UseOutcome::Unknown { line, special: raw }
-                }
-                _ => UseOutcome::NotUseActivated { line },
-            };
-        };
-        if !trigger.activation.by_use() || !trigger.players {
-            return UseOutcome::NotUseActivated { line };
-        }
-        if !front_side {
-            return UseOutcome::WrongSide { line };
-        }
-        let LineAction::Door(door) = special.action else {
-            return UseOutcome::Unsupported { line, special: raw };
-        };
-        if door.lock.is_some() {
-            return UseOutcome::Locked { line };
-        }
-        let outcome = match (trigger.activation, door.target) {
-            (Activation::Manual, SectorTarget::BackSector) => {
-                self.use_manual_door(level, line, door)
-            }
-            (Activation::Switch, SectorTarget::Tagged) => {
-                self.start_tagged_doors(level, line, door)
-            }
-            _ => return UseOutcome::Unsupported { line, special: raw },
-        };
-        let activated = !matches!(
-            outcome,
-            UseOutcome::NoEffect { .. } | UseOutcome::InvalidDoor { .. }
-        );
-        if activated && !trigger.repeatable {
-            level.clear_line_special(line);
-        }
-        // As in the original, only a switch whose action started something
-        // changes its texture; manual doors have none to change.
-        if activated && trigger.activation == Activation::Switch {
-            self.switches.press(line, trigger.repeatable, self.clock.rate());
-        }
-        outcome
     }
 
     fn use_manual_door(
