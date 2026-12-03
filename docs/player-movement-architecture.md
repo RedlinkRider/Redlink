@@ -3,7 +3,7 @@
 This document records the implemented first playable locomotion slice: a player
 can traverse static classic Doom geometry with body collision, steps, floors,
 ceilings and falling. It applies to engine-owned simulation and map runtime
-state, not renderer mesh construction or SDL event handling.
+state, not renderer mesh construction or window event handling.
 
 ## Decisions
 
@@ -17,9 +17,8 @@ state, not renderer mesh construction or SDL event handling.
   frame partitions. These segments are numerical integration, not a fixed
   simulation tick. Collision displacement is independently split into bounded
   map-space distances with a finite substep count.
-* The engine owns gameplay state. SDL converts physical input into semantic
-  player commands; the renderer consumes a derived view and never moves the
-  player.
+* The engine owns gameplay state. The application converts winit input into
+  player commands. The renderer consumes a view derived from the player state.
 * Simulation and collision use `f64` Doom map coordinates `(x, y, z)`. The
   application performs checked, finite, in-range conversion to the renderer's
   `f32` coordinate space at the final camera adapter. An unrepresentable pose
@@ -56,7 +55,7 @@ state, not renderer mesh construction or SDL event handling.
 decoded WAD map --> RuntimeLevel --> PlayerBody update --> camera adapter
        |                |                  ^                 |
        +--> MapScene ---+                  |                 v
-                                  PlayerCommand <--- SDL   renderer
+                                  PlayerCommand <--- app   renderer
 ```
 
 `RuntimeLevel` holds linedefs with front/back sector references, validated BSP
@@ -70,7 +69,7 @@ reads the current heights on every query, so an opening door admits the body
 without further coupling.
 
 The application owns the active `RuntimeLevel` and `PlayerBody`, but gameplay
-state changes through the engine player's update operation. SDL input is
+state changes through the engine player's update operation. Window input is
 reduced to `PlayerCommand` axes and yaw before it reaches the engine. The body
 stores its feet position, horizontal and vertical velocity, yaw and grounded
 state. The application derives a renderer camera from the body's eye position;

@@ -57,8 +57,8 @@ The initial parser reserves these launch concepts:
 
 The developer-only `--inspect-map-geometry` mode is also active. It requires
 `--iwad`, builds the selected map scene, prints subsector and plane-generation
-diagnostics, and exits before SDL or wgpu window initialization. Use it for
-headless map-plane iteration:
+diagnostics, and exits before initializing winit or creating a wgpu surface.
+Use this mode to iterate on map planes headlessly:
 
 ```sh
 cargo run -p redlink -- --iwad DOOM1.WAD --inspect-map-geometry

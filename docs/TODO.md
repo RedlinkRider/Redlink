@@ -138,7 +138,6 @@ Expand these into smaller tasks only as their prerequisites become active.
 ## Later: distribution
 
 - [ ] Choose supported native targets and graphics backends.
-- [ ] Choose an SDL3 distribution policy for each supported target.
 - [ ] Add CI and reproducible release builds for the supported matrix.
 - [ ] Define platform paths for configuration, saves, logs and resources.
 - [ ] Audit distributed dependencies, assets, licenses and notices.
