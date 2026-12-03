@@ -249,6 +249,38 @@ impl ScreenRenderer {
     }
 
     /// Whether any image is placed; an empty screen needs no pass.
+    /// Records the screen pass over `view`, keeping what earlier passes
+    /// drew; nothing without sprites to draw.
+    pub(super) fn record_pass(
+        &self,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        (width, height): (u32, u32),
+        timestamp_writes: Option<wgpu::RenderPassTimestampWrites<'_>>,
+    ) {
+        if !self.has_sprites() {
+            return;
+        }
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Redlink screen pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        self.draw(queue, &mut pass, width, height);
+    }
+
     pub(super) fn has_sprites(&self) -> bool {
         self.sprite_count > 0 && self.atlas.is_some()
     }

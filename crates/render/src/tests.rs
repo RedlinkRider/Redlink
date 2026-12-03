@@ -1,5 +1,5 @@
 use super::*;
-use crate::image::Viewport;
+use crate::image::{Viewport, aspect_fit_viewport};
 
 #[test]
 fn zero_sized_surfaces_are_not_renderable() {

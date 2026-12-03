@@ -212,6 +212,32 @@ pub(super) struct UploadedMaterial {
 }
 
 impl UploadedScene {
+    /// Draws every batch with its current material.
+    pub(super) fn draw(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        pipeline: &wgpu::RenderPipeline,
+    ) {
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, &self.camera_bind_group, &[]);
+        pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+        pass.set_index_buffer(
+            self.index_buffer.slice(..),
+            wgpu::IndexFormat::Uint32,
+        );
+        for (batch, material) in self.batches.iter().zip(&self.batch_materials)
+        {
+            if let Some(material) = self.materials.get(*material) {
+                pass.set_bind_group(1, &material.bind_group, &[]);
+                pass.draw_indexed(
+                    batch.first_index..batch.first_index + batch.index_count,
+                    0,
+                    0..1,
+                );
+            }
+        }
+    }
+
     pub(super) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,

@@ -7,6 +7,35 @@ pub(super) struct UploadedImage {
     pub(super) height: u32,
 }
 
+impl UploadedImage {
+    /// Draws the image aspect-fitted and centred on a surface of `surface`
+    /// size; nothing when no viewport fits.
+    pub(super) fn draw(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        pipeline: &wgpu::RenderPipeline,
+        surface: SurfaceSize,
+    ) {
+        let viewport = aspect_fit_viewport(
+            surface,
+            SurfaceSize::new(self.width, self.height),
+        );
+        if let Some(viewport) = viewport {
+            pass.set_viewport(
+                viewport.x as f32,
+                viewport.y as f32,
+                viewport.width as f32,
+                viewport.height as f32,
+                0.0,
+                1.0,
+            );
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, &self.bind_group, &[]);
+            pass.draw(0..6, 0..1);
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct Viewport {
     pub(super) x: u32,

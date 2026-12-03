@@ -2,10 +2,12 @@
 
 #![deny(unsafe_code)]
 
+use std::ops::ControlFlow;
+
 pub use crate::adapter::{AdapterProbe, AdapterReport, probe_adapters};
 use crate::image::{
-    UploadedImage, aspect_fit_viewport, create_bind_group_layout,
-    create_pipeline, validate_image_data,
+    UploadedImage, create_bind_group_layout, create_pipeline,
+    validate_image_data,
 };
 use crate::map::{MapRenderer, clear_color};
 use crate::scene::{
@@ -607,24 +609,9 @@ impl<'window> Renderer<'window> {
             return Ok(FrameStatus::Suspended);
         }
 
-        let (frame, reconfigure_after_present) = match self
-            .surface
-            .get_current_texture()
-        {
-            wgpu::CurrentSurfaceTexture::Success(frame) => (frame, false),
-            wgpu::CurrentSurfaceTexture::Suboptimal(frame) => (frame, true),
-            wgpu::CurrentSurfaceTexture::Outdated => {
-                self.surface.configure(&self.device, &self.configuration);
-                return Ok(FrameStatus::Reconfigured);
-            }
-            wgpu::CurrentSurfaceTexture::Lost => return Ok(FrameStatus::Lost),
-            wgpu::CurrentSurfaceTexture::Timeout
-            | wgpu::CurrentSurfaceTexture::Occluded => {
-                return Ok(FrameStatus::Unavailable);
-            }
-            wgpu::CurrentSurfaceTexture::Validation => {
-                return Err(RenderError::SurfaceValidation);
-            }
+        let (frame, reconfigure_after_present) = match self.acquire_frame()? {
+            ControlFlow::Continue(frame) => frame,
+            ControlFlow::Break(status) => return Ok(status),
         };
         let view =
             frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -713,82 +700,32 @@ impl<'window> Renderer<'window> {
             if self.map_view.is_some() {
                 self.map.draw(&mut pass);
             } else if let Some(scene) = scene {
-                pass.set_pipeline(if with_ids.is_some() {
-                    &self.scene_surface_pipeline
-                } else {
-                    &self.scene_pipeline
-                });
-                pass.set_bind_group(0, &scene.camera_bind_group, &[]);
-                pass.set_vertex_buffer(0, scene.vertex_buffer.slice(..));
-                pass.set_index_buffer(
-                    scene.index_buffer.slice(..),
-                    wgpu::IndexFormat::Uint32,
+                scene.draw(
+                    &mut pass,
+                    if with_ids.is_some() {
+                        &self.scene_surface_pipeline
+                    } else {
+                        &self.scene_pipeline
+                    },
                 );
-                for (batch, material) in
-                    scene.batches.iter().zip(&scene.batch_materials)
-                {
-                    if let Some(material) = scene.materials.get(*material) {
-                        pass.set_bind_group(1, &material.bind_group, &[]);
-                        pass.draw_indexed(
-                            batch.first_index
-                                ..batch.first_index + batch.index_count,
-                            0,
-                            0..1,
-                        );
-                    }
-                }
             } else if let Some(image) = &self.image {
-                let viewport = aspect_fit_viewport(
+                image.draw(
+                    &mut pass,
+                    &self.image_pipeline,
                     SurfaceSize::new(
                         self.configuration.width,
                         self.configuration.height,
                     ),
-                    SurfaceSize::new(image.width, image.height),
                 );
-                if let Some(viewport) = viewport {
-                    pass.set_viewport(
-                        viewport.x as f32,
-                        viewport.y as f32,
-                        viewport.width as f32,
-                        viewport.height as f32,
-                        0.0,
-                        1.0,
-                    );
-                    pass.set_pipeline(&self.image_pipeline);
-                    pass.set_bind_group(0, &image.bind_group, &[]);
-                    pass.draw(0..6, 0..1);
-                }
             }
         }
-        if self.screen.has_sprites() {
-            let mut pass =
-                encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("Redlink screen pass"),
-                    color_attachments: &[Some(
-                        wgpu::RenderPassColorAttachment {
-                            view: &view,
-                            depth_slice: None,
-                            resolve_target: None,
-                            ops: wgpu::Operations {
-                                load: wgpu::LoadOp::Load,
-                                store: wgpu::StoreOp::Store,
-                            },
-                        },
-                    )],
-                    depth_stencil_attachment: None,
-                    timestamp_writes: timer.and_then(|timer| {
-                        timer.render_writes(TimedPass::Screen)
-                    }),
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
-            self.screen.draw(
-                &self.queue,
-                &mut pass,
-                self.configuration.width,
-                self.configuration.height,
-            );
-        }
+        self.screen.record_pass(
+            &self.queue,
+            &mut encoder,
+            &view,
+            (self.configuration.width, self.configuration.height),
+            timer.and_then(|timer| timer.render_writes(TimedPass::Screen)),
+        );
         let passes = FramePasses {
             wrote_ids,
             visibility: self
@@ -811,6 +748,39 @@ impl<'window> Renderer<'window> {
         } else {
             Ok(FrameStatus::Presented)
         }
+    }
+
+    /// Acquires the surface texture to draw into, with whether the surface
+    /// must be reconfigured once it is presented, or the status to report
+    /// without drawing.
+    fn acquire_frame(
+        &mut self,
+    ) -> Result<
+        ControlFlow<FrameStatus, (wgpu::SurfaceTexture, bool)>,
+        RenderError,
+    > {
+        Ok(match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(frame) => {
+                ControlFlow::Continue((frame, false))
+            }
+            wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                ControlFlow::Continue((frame, true))
+            }
+            wgpu::CurrentSurfaceTexture::Outdated => {
+                self.surface.configure(&self.device, &self.configuration);
+                ControlFlow::Break(FrameStatus::Reconfigured)
+            }
+            wgpu::CurrentSurfaceTexture::Lost => {
+                ControlFlow::Break(FrameStatus::Lost)
+            }
+            wgpu::CurrentSurfaceTexture::Timeout
+            | wgpu::CurrentSurfaceTexture::Occluded => {
+                ControlFlow::Break(FrameStatus::Unavailable)
+            }
+            wgpu::CurrentSurfaceTexture::Validation => {
+                return Err(RenderError::SurfaceValidation);
+            }
+        })
     }
 }
 
