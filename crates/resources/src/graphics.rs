@@ -1,6 +1,7 @@
 use crustywad::ParseOptions;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::sync::OnceLock;
 
 use crustywad::gfx::{
     Colormap, Flat, Picture, Playpal, Pnames, TextureDef, TextureX,
@@ -107,16 +108,69 @@ pub struct RgbaImage {
     pub pixels: Vec<u8>,
 }
 
-/// Mount-aware collection of composed classic Doom wall textures.
+/// Mount-aware collection of classic Doom wall textures.
 ///
 /// Later texture definitions replace earlier definitions with the same name.
 /// Patch pictures resolve through the final mounted resource namespace, so a
 /// PWAD can reference or replace an IWAD patch without merging WAD bytes.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+///
+/// Definitions are validated and their patches decoded when the catalog is
+/// built; a texture is composed the first time it is requested, since a map
+/// uses only some of the textures its WADs define.
+#[derive(Clone, Debug, Default)]
 pub struct WallTextureCatalog {
-    textures: HashMap<LumpName, IndexedImage>,
+    textures: HashMap<LumpName, WallTexture>,
+    /// Decoded patches, shared by the textures that place them.
+    patches: Vec<IndexedImage>,
     /// Names in the order they were first defined.
     order: Vec<LumpName>,
+}
+
+/// A validated wall texture definition and, once requested, its image.
+#[derive(Clone, Debug)]
+struct WallTexture {
+    width: u16,
+    height: u16,
+    placements: Vec<PatchPlacement>,
+    image: OnceLock<IndexedImage>,
+}
+
+/// One patch of a wall texture: an index into the catalog's patches and
+/// the patch's top-left corner in the texture.
+#[derive(Clone, Copy, Debug)]
+struct PatchPlacement {
+    patch: usize,
+    x: i32,
+    y: i32,
+}
+
+impl WallTexture {
+    fn compose(&self, patches: &[IndexedImage]) -> IndexedImage {
+        let pixel_count = usize::from(self.width) * usize::from(self.height);
+        let mut pixels = vec![0; pixel_count];
+        let mut coverage = vec![0; pixel_count];
+        for placement in &self.placements {
+            if let Some(patch) = patches.get(placement.patch) {
+                composite_patch(
+                    &mut pixels,
+                    &mut coverage,
+                    self.width,
+                    self.height,
+                    patch,
+                    placement.x,
+                    placement.y,
+                );
+            }
+        }
+        IndexedImage {
+            width: self.width,
+            height: self.height,
+            left_offset: 0,
+            top_offset: 0,
+            pixels,
+            coverage,
+        }
+    }
 }
 
 /// Mount-aware collection of decoded classic Doom flats.
@@ -170,10 +224,12 @@ fn sequence(
 }
 
 impl WallTextureCatalog {
-    /// Returns the composed texture with this normalized name.
+    /// Returns the composed texture with this normalized name, composing
+    /// it on first request.
     #[must_use]
     pub fn get(&self, name: LumpName) -> Option<&IndexedImage> {
-        self.textures.get(&name)
+        let texture = self.textures.get(&name)?;
+        Some(texture.image.get_or_init(|| texture.compose(&self.patches)))
     }
 
     /// Textures from `first` to `last` inclusive in definition order, with
@@ -255,7 +311,8 @@ impl ResourceStore {
         let mut textures = HashMap::new();
         let mut order = Vec::new();
         // Patches are shared between textures; decode each once.
-        let mut patches = HashMap::new();
+        let mut patches = Vec::new();
+        let mut patch_slots = HashMap::new();
 
         for mount in self.mount_ids() {
             let Some(entries) = self.mount_entries(mount) else {
@@ -307,22 +364,22 @@ impl ResourceStore {
                         LumpName::parse(&definition.name).map_err(|error| {
                             self.graphics_error(id, "texture name", error)
                         })?;
-                    let image = compose_wall_texture(
+                    let texture = wall_texture(
                         self,
                         id,
                         definition,
                         pnames,
-                        &mut patches,
+                        (&mut patches, &mut patch_slots),
                         options.limits.max_composite_pixels,
                     )?;
-                    if textures.insert(name, image).is_none() {
+                    if textures.insert(name, texture).is_none() {
                         order.push(name);
                     }
                 }
             }
         }
 
-        Ok(WallTextureCatalog { textures, order })
+        Ok(WallTextureCatalog { textures, patches, order })
     }
 
     /// Strictly decodes a `PLAYPAL` entry without exposing parser types.
@@ -393,14 +450,16 @@ impl ResourceStore {
     }
 }
 
-fn compose_wall_texture(
+/// Validates a texture definition, decoding the patches it places into
+/// `patches` unless `slots` already maps them to a position there.
+fn wall_texture(
     store: &ResourceStore,
     definition_id: ResourceId,
     definition: &TextureDef,
     pnames: &[LumpName],
-    patches: &mut HashMap<ResourceId, IndexedImage>,
+    (patches, slots): (&mut Vec<IndexedImage>, &mut HashMap<ResourceId, usize>),
     max_pixels: usize,
-) -> Result<IndexedImage, ResourceError> {
+) -> Result<WallTexture, ResourceError> {
     let width = u16::try_from(definition.width).map_err(|_| {
         store.graphics_error(
             definition_id,
@@ -421,7 +480,7 @@ fn compose_wall_texture(
             ),
         )
     })?;
-    let pixel_count = usize::from(width)
+    usize::from(width)
         .checked_mul(usize::from(height))
         .filter(|count| *count > 0 && *count <= max_pixels)
         .ok_or_else(|| {
@@ -434,9 +493,7 @@ fn compose_wall_texture(
                 ),
             )
         })?;
-    let mut pixels = vec![0; pixel_count];
-    let mut coverage = vec![0; pixel_count];
-
+    let mut placements = Vec::with_capacity(definition.patches.len());
     for placement in &definition.patches {
         let patch_index = usize::try_from(placement.patch).map_err(|_| {
             store.graphics_error(
@@ -472,31 +529,21 @@ fn compose_wall_texture(
                     ),
                 )
             })?;
-        let patch = match patches.entry(patch_id) {
-            Entry::Occupied(entry) => entry.into_mut(),
+        let patch = match slots.entry(patch_id) {
+            Entry::Occupied(entry) => *entry.get(),
             Entry::Vacant(entry) => {
-                entry.insert(store.decode_picture(patch_id)?)
+                patches.push(store.decode_picture(patch_id)?);
+                *entry.insert(patches.len() - 1)
             }
         };
-        composite_patch(
-            &mut pixels,
-            &mut coverage,
-            width,
-            height,
+        placements.push(PatchPlacement {
             patch,
-            i32::from(placement.origin_x),
-            i32::from(placement.origin_y),
-        );
+            x: i32::from(placement.origin_x),
+            y: i32::from(placement.origin_y),
+        });
     }
 
-    Ok(IndexedImage {
-        width,
-        height,
-        left_offset: 0,
-        top_offset: 0,
-        pixels,
-        coverage,
-    })
+    Ok(WallTexture { width, height, placements, image: OnceLock::new() })
 }
 
 #[allow(clippy::too_many_arguments)]

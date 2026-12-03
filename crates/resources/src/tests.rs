@@ -309,6 +309,33 @@ fn textures_sharing_a_patch_both_compose_it() {
 }
 
 #[test]
+fn a_texture_is_composed_once_and_then_reused() {
+    let names = pnames("PATCHA");
+    let definitions = texture_x("WALLA", 1);
+    let patch = one_pixel_picture(4);
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "once.wad",
+            wad(&[
+                ("PNAMES", &names),
+                ("TEXTURE1", &definitions),
+                ("P_START", b""),
+                ("PATCHA", &patch),
+                ("P_END", b""),
+            ]),
+        )
+        .unwrap();
+
+    let catalog = store.decode_wall_textures().unwrap();
+    let name = LumpName::parse("WALLA").unwrap();
+    let first = catalog.get(name).unwrap();
+    assert_eq!(first.pixels, [4]);
+    assert!(std::ptr::eq(first, catalog.get(name).unwrap()));
+    assert!(catalog.get(LumpName::parse("WALLB").unwrap()).is_none());
+}
+
+#[test]
 fn wall_patch_lookup_ignores_same_named_flats() {
     let patch = one_pixel_picture(11);
     let flat = vec![7; 64 * 64];

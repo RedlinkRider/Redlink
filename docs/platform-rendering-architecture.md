@@ -111,9 +111,10 @@ Startup is dominated by composing every wall texture in the mounted WADs,
 although a map uses only some of them; flats take about 1 ms. Resolving each
 patch name by key instead of scanning every lump, and decoding each patch
 once, cut composing from 67 to 47 ms (Freedoom 2) and from 138 to 93 ms
-(with 1024cla2); the rest is writing 13–14 million texels. Creating the
-window and
-renderer took a further 48–72 ms. Building the scene takes a few
+(with 1024cla2). Composing each texture on first use instead cut texture
+loading to 21 ms and 42 ms, most of it decoding every patch, with 1–2 ms more
+in building the scene, which now composes the textures it uses. Creating the
+window and renderer took a further 48–72 ms. Building the scene takes a few
 milliseconds. Each batch is one draw call, and batches merge only
 consecutive geometry of one material in map order, so the scene has 50 to 80
 times more batches than materials; the main pass time grows with them. The
