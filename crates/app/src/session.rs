@@ -5,13 +5,13 @@
 use std::io::{self, Write};
 use std::time::Instant;
 
-use redlink_engine::{CameraInput, MapScene, SectorMovers, SimulationRate};
+use redlink_engine::{MapScene, SectorMovers, SimulationRate};
 use redlink_render::{Renderer, ScreenSprite};
 use redlink_resources::LumpName;
 
 use crate::AppError;
 use crate::automap::{AutomapController, MARK_DIGITS};
-use crate::controls::{InputState, RuntimeController};
+use crate::controls::{CameraInput, InputState, RuntimeController};
 use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
 use crate::scene_upload::upload_scene;
@@ -50,13 +50,11 @@ impl Session {
                         &startup.level,
                         &mut plane_heights,
                     );
-                let initial_view = startup.scene.camera;
                 let runtime = RuntimeController::new(
                     startup.level,
                     startup.player,
-                    initial_view,
                     noclip,
-                );
+                )?;
                 let pictures =
                     startup.pictures.upload(renderer, &startup.palette)?;
                 let digits = MARK_DIGITS.map(|name| {
@@ -106,16 +104,13 @@ impl Session {
             // Visible surfaces map automap lines; only a simulated player has
             // an automap.
             renderer.set_surface_visibility(automap.is_some());
-            let camera = runtime
-                .as_mut()
-                .map(|runtime| {
-                    runtime.update(CameraInput::default(), false, 0.0)
-                })
-                .unwrap_or(scene.camera);
-            renderer.set_camera(
-                camera.position.to_array(),
-                camera.forward.to_array(),
-            )?;
+            if let Some(runtime) = runtime.as_mut() {
+                let camera = runtime.update(CameraInput::default(), false, 0.0);
+                renderer.set_camera(
+                    camera.position.to_array(),
+                    camera.forward.to_array(),
+                )?;
+            }
         }
         Ok(Self {
             plane_heights: FrameValue::new(plane_heights),

@@ -134,7 +134,7 @@ fn texture_catalog() -> WallTextureCatalog {
 }
 
 #[test]
-fn builds_one_sided_wall_and_player_camera() {
+fn builds_one_sided_wall() {
     let mut resources = ResourceStore::new();
     resources.mount_wad_bytes("scene.wad", simple_map()).unwrap();
     let id = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
@@ -166,33 +166,16 @@ fn builds_one_sided_wall_and_player_camera() {
     assert_eq!(scene.vertices[2].position, Vec3::new(64.0, 128.0, 0.0));
     assert_eq!(scene.vertices[0].uv, [0.0, 2.0]);
     assert_eq!(scene.vertices[2].uv, [1.0, 0.0]);
-    assert_eq!(scene.camera.position, Vec3::new(16.0, 41.0, -32.0));
-    assert!(scene.camera.forward.abs_diff_eq(Vec3::NEG_Z, 0.000_001));
 }
 
 #[test]
-fn the_last_player_one_start_is_the_real_start() {
-    let thing = |x: i16, y: i16, type_id: u16| {
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(&x.to_le_bytes());
-        bytes.extend_from_slice(&y.to_le_bytes());
-        bytes.extend_from_slice(&0_u16.to_le_bytes());
-        bytes.extend_from_slice(&type_id.to_le_bytes());
-        bytes.extend_from_slice(&7_u16.to_le_bytes());
-        bytes
-    };
-    // An inert duplicate start, the real start, then an unrelated thing.
-    let things =
-        [thing(-512, -512, 1), thing(48, 16, 1), thing(0, 0, 2)].concat();
+fn builds_scene_without_a_player_start() {
     let mut resources = ResourceStore::new();
     resources
-        .mount_wad_bytes("starts.wad", simple_map_with_things(&things))
+        .mount_wad_bytes("scene.wad", simple_map_with_things(&[]))
         .unwrap();
     let id = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
     let map = resources.decode_map(id).unwrap();
-
-    let start = crate::level::player_one_start(&map).unwrap();
-    assert_eq!((start.x, start.y), (48.0, 16.0));
     let textures = resources.decode_wall_textures().unwrap();
     let scene = build_map_scene(
         &map,
@@ -202,57 +185,7 @@ fn the_last_player_one_start_is_the_real_start() {
         &TextureRules::classic(),
     )
     .unwrap();
-    assert_eq!(scene.camera.position, Vec3::new(48.0, 41.0, -16.0));
-}
-
-#[test]
-fn missing_player_start_is_a_scene_error() {
-    let mut resources = ResourceStore::new();
-    let empty = wad(&[
-        ("E1M2", b""),
-        ("THINGS", b""),
-        ("LINEDEFS", b""),
-        ("SIDEDEFS", b""),
-        ("VERTEXES", b""),
-        ("SEGS", b""),
-        ("SSECTORS", b""),
-        ("NODES", b""),
-        ("SECTORS", b""),
-    ]);
-    resources.mount_wad_bytes("empty.wad", empty).unwrap();
-    let empty_id =
-        resources.find_map(LumpName::parse("E1M2").unwrap()).unwrap();
-    let map = resources.decode_map(empty_id).unwrap();
-
-    assert_eq!(
-        build_map_scene(
-            &map,
-            &WallTextureCatalog::default(),
-            &FlatCatalog::default(),
-            &BTreeSet::new(),
-            &TextureRules::classic()
-        ),
-        Err(SceneError::MissingPlayerStart)
-    );
-}
-
-#[test]
-fn noclip_controller_moves_and_clamps_pitch() {
-    let camera = Camera { position: Vec3::ZERO, forward: Vec3::X };
-    let mut controller = NoclipController::new(camera, 100.0);
-    controller.update(
-        CameraInput {
-            forward: 1.0,
-            yaw: 90.0_f32.to_radians(),
-            pitch: 180.0_f32.to_radians(),
-            ..CameraInput::default()
-        },
-        0.5,
-    );
-    let camera = controller.camera();
-    assert!(camera.position.abs_diff_eq(Vec3::new(0.0, 0.0, -50.0), 0.001));
-    assert!(camera.forward.y < 1.0);
-    assert!(camera.forward.y > 0.99);
+    assert_eq!(scene.vertices.len(), 4);
 }
 
 fn bounds(floor_height: i32, ceiling_height: i32) -> MapSector {

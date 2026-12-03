@@ -39,7 +39,6 @@ fn scene_with(
         clusters: Vec::new(),
         animations,
         switches: Vec::new(),
-        camera: Camera { position: Vec3::ZERO, forward: Vec3::X },
         diagnostics: SceneDiagnostics::default(),
     }
 }

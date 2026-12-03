@@ -75,7 +75,6 @@ impl TextureRules {
 }
 
 use crate::compat::CompatibilityProfile;
-use crate::level::player_one_start;
 use glam::Vec3;
 use redlink_resources::{
     AnimatedDefinition, DecodedMap, FlatCatalog, LumpName, MapFormat,
@@ -83,8 +82,6 @@ use redlink_resources::{
 };
 use std::collections::BTreeSet;
 use thiserror::Error;
-
-const DOOM_EYE_HEIGHT: f32 = 41.0;
 
 /// A horizontal surface of a sector.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -322,76 +319,6 @@ pub struct SceneCluster {
     pub max: [f32; 2],
 }
 
-/// Initial camera derived from the player-one map start.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Camera {
-    /// Provisional eye position in world space.
-    pub position: Vec3,
-    /// Unit direction in the horizontal plane.
-    pub forward: Vec3,
-}
-
-/// Semantic movement and look input for one update.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct CameraInput {
-    /// Forward/backward axis in `-1..=1`.
-    pub forward: f32,
-    /// Right/left strafe axis in `-1..=1`.
-    pub strafe: f32,
-    /// Up/down noclip axis in `-1..=1`.
-    pub vertical: f32,
-    /// Horizontal look delta in radians.
-    pub yaw: f32,
-    /// Vertical look delta in radians.
-    pub pitch: f32,
-}
-
-/// Temporary free-flight controller used before Doom player physics exists.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NoclipController {
-    camera: Camera,
-    yaw: f32,
-    pitch: f32,
-    speed: f32,
-}
-
-impl NoclipController {
-    /// Creates a controller from the map's initial view.
-    #[must_use]
-    pub fn new(camera: Camera, speed: f32) -> Self {
-        let yaw = (-camera.forward.z).atan2(camera.forward.x);
-        let pitch = camera.forward.y.asin();
-        Self { camera, yaw, pitch, speed }
-    }
-
-    /// Advances the camera using elapsed real time and semantic input.
-    pub fn update(&mut self, input: CameraInput, elapsed_seconds: f32) {
-        self.yaw += input.yaw;
-        self.pitch = (self.pitch + input.pitch)
-            .clamp(-89.0_f32.to_radians(), 89.0_f32.to_radians());
-        let horizontal = self.pitch.cos();
-        self.camera.forward = Vec3::new(
-            self.yaw.cos() * horizontal,
-            self.pitch.sin(),
-            -self.yaw.sin() * horizontal,
-        );
-        let flat_forward = Vec3::new(self.yaw.cos(), 0.0, -self.yaw.sin());
-        let right = Vec3::new(-flat_forward.z, 0.0, flat_forward.x);
-        let movement = flat_forward * input.forward
-            + right * input.strafe
-            + Vec3::Y * input.vertical;
-        self.camera.position += movement.normalize_or_zero()
-            * self.speed
-            * elapsed_seconds.max(0.0);
-    }
-
-    /// Current renderer-facing camera.
-    #[must_use]
-    pub const fn camera(self) -> Camera {
-        self.camera
-    }
-}
-
 /// Static textured-wall proof-of-concept scene derived from a validated map.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapScene {
@@ -409,8 +336,6 @@ pub struct MapScene {
     pub animations: Vec<SceneAnimation>,
     /// Surfaces whose texture a switch press exchanges.
     pub switches: Vec<SceneSwitch>,
-    /// Initial player view.
-    pub camera: Camera,
     /// Geometry-conversion counts useful for validating map coverage.
     pub diagnostics: SceneDiagnostics,
 }
@@ -468,9 +393,6 @@ pub enum SceneError {
     /// This proof-of-concept builder currently supports classic Doom maps.
     #[error("map format {0:?} is not supported by the scene builder")]
     UnsupportedMapFormat(MapFormat),
-    /// The map has no player-one start thing.
-    #[error("map has no player-one start")]
-    MissingPlayerStart,
     /// A coordinate cannot be represented by the renderer's f32 world space.
     #[error(
         "map contains a non-finite or out-of-range {field} coordinate: {value}"
@@ -599,16 +521,6 @@ pub fn build_map_scene(
     let clusters =
         grouping::cluster_by_cell(&mut indices, &batches, &scene_vertices);
 
-    let start = player_one_start(map).ok_or(SceneError::MissingPlayerStart)?;
-    let x = finite_f32("player X", start.x)?;
-    let y = finite_f32("player Y", start.y)?;
-    let height = finite_f32("player height", start.height)?;
-    let angle = f32::from(start.angle).to_radians();
-    let camera = Camera {
-        position: Vec3::new(x, height + DOOM_EYE_HEIGHT, -y),
-        forward: Vec3::new(angle.cos(), 0.0, -angle.sin()),
-    };
-
     Ok(MapScene {
         vertices: scene_vertices,
         indices,
@@ -617,7 +529,6 @@ pub fn build_map_scene(
         clusters,
         animations,
         switches,
-        camera,
         diagnostics,
     })
 }

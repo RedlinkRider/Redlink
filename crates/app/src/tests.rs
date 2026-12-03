@@ -1,10 +1,12 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use super::controls::{InputState, player_view_pose};
+use super::controls::{
+    Camera, CameraInput, InputState, NoclipController, player_view_pose,
+};
 use super::startup::select_map_name;
 use super::*;
-use redlink_engine::CameraInput;
+use glam::Vec3;
 use redlink_render::AdapterReport;
 use winit::keyboard::KeyCode;
 
@@ -231,4 +233,23 @@ fn gpu_inspection_needs_no_iwad_and_excludes_other_inspections() {
         parse(&["redlink", "--inspect-gpu", "--inspect-iwad", "--iwad", "x"])
             .is_err()
     );
+}
+
+#[test]
+fn noclip_controller_moves_and_clamps_pitch() {
+    let camera = Camera { position: Vec3::ZERO, forward: Vec3::X };
+    let mut controller = NoclipController::new(camera, 100.0);
+    controller.update(
+        CameraInput {
+            forward: 1.0,
+            yaw: 90.0_f32.to_radians(),
+            pitch: 180.0_f32.to_radians(),
+            ..CameraInput::default()
+        },
+        0.5,
+    );
+    let camera = controller.camera();
+    assert!(camera.position.abs_diff_eq(Vec3::new(0.0, 0.0, -50.0), 0.001));
+    assert!(camera.forward.y < 1.0);
+    assert!(camera.forward.y > 0.99);
 }

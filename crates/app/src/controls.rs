@@ -1,12 +1,84 @@
 //! Player controls: held keys, mouse capture, and the player or noclip
 //! camera they drive.
 
+use glam::Vec3;
 use redlink_engine::{
-    Camera, CameraInput, NoclipController, PlayerBody, PlayerCommand,
-    RuntimeLevel, SectorMovers, SimulationRate, UseOutcome,
+    PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers, SimulationRate,
+    UseOutcome,
 };
+use redlink_render::RenderError;
 use tracing::warn;
 use winit::keyboard::KeyCode;
+
+/// View pose sent to the renderer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Camera {
+    /// Provisional eye position in world space.
+    pub position: Vec3,
+    /// Unit direction in the horizontal plane.
+    pub forward: Vec3,
+}
+
+/// Semantic movement and look input for one update.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct CameraInput {
+    /// Forward/backward axis in `-1..=1`.
+    pub forward: f32,
+    /// Right/left strafe axis in `-1..=1`.
+    pub strafe: f32,
+    /// Up/down noclip axis in `-1..=1`.
+    pub vertical: f32,
+    /// Horizontal look delta in radians.
+    pub yaw: f32,
+    /// Vertical look delta in radians.
+    pub pitch: f32,
+}
+
+/// Free-flight camera controlled directly by application input.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct NoclipController {
+    camera: Camera,
+    yaw: f32,
+    pitch: f32,
+    speed: f32,
+}
+
+impl NoclipController {
+    /// Creates a controller from the map's initial view.
+    #[must_use]
+    pub fn new(camera: Camera, speed: f32) -> Self {
+        let yaw = (-camera.forward.z).atan2(camera.forward.x);
+        let pitch = camera.forward.y.asin();
+        Self { camera, yaw, pitch, speed }
+    }
+
+    /// Advances the camera using elapsed real time and semantic input.
+    pub fn update(&mut self, input: CameraInput, elapsed_seconds: f32) {
+        self.yaw += input.yaw;
+        self.pitch = (self.pitch + input.pitch)
+            .clamp(-89.0_f32.to_radians(), 89.0_f32.to_radians());
+        let horizontal = self.pitch.cos();
+        self.camera.forward = Vec3::new(
+            self.yaw.cos() * horizontal,
+            self.pitch.sin(),
+            -self.yaw.sin() * horizontal,
+        );
+        let flat_forward = Vec3::new(self.yaw.cos(), 0.0, -self.yaw.sin());
+        let right = Vec3::new(-flat_forward.z, 0.0, flat_forward.x);
+        let movement = flat_forward * input.forward
+            + right * input.strafe
+            + Vec3::Y * input.vertical;
+        self.camera.position += movement.normalize_or_zero()
+            * self.speed
+            * elapsed_seconds.max(0.0);
+    }
+
+    /// Current renderer-facing camera.
+    #[must_use]
+    pub const fn camera(self) -> Camera {
+        self.camera
+    }
+}
 
 #[derive(Debug, Default)]
 pub(super) struct InputState {
@@ -96,11 +168,11 @@ impl RuntimeController {
     pub(super) fn new(
         level: RuntimeLevel,
         body: PlayerBody,
-        initial_view: Camera,
         noclip: bool,
-    ) -> Self {
-        let initial_view = camera_from_player(body, initial_view, 0.0);
-        if noclip {
+    ) -> Result<Self, RenderError> {
+        let initial_view =
+            camera_from_player(body, 0.0).ok_or(RenderError::InvalidCamera)?;
+        Ok(if noclip {
             Self::Noclip(NoclipController::new(initial_view, 320.0))
         } else {
             let movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
@@ -111,7 +183,7 @@ impl RuntimeController {
                 view: initial_view,
                 pitch: 0.0,
             }
-        }
+        })
     }
 
     pub(super) fn update(
@@ -142,7 +214,9 @@ impl RuntimeController {
                 movers.advance(level, Some(body), elapsed);
                 *pitch = (*pitch + input.pitch)
                     .clamp(-89.0_f32.to_radians(), 89.0_f32.to_radians());
-                *view = camera_from_player(*body, *view, *pitch);
+                if let Some(camera) = camera_from_player(*body, *pitch) {
+                    *view = camera;
+                }
                 *view
             }
         }
@@ -206,24 +280,16 @@ fn report_use(outcome: UseOutcome) {
     }
 }
 
-fn camera_from_player(
-    body: PlayerBody,
-    mut view: Camera,
-    pitch: f32,
-) -> Camera {
+fn camera_from_player(body: PlayerBody, pitch: f32) -> Option<Camera> {
     let (position, eye_height) = body.eye_position();
-    let Some((camera_position, camera_forward)) = player_view_pose(
+    let (position, forward) = player_view_pose(
         position.x,
         position.y,
         eye_height,
         body.yaw_radians(),
         pitch,
-    ) else {
-        return view;
-    };
-    view.position = camera_position.into();
-    view.forward = camera_forward.into();
-    view
+    )?;
+    Some(Camera { position: position.into(), forward: forward.into() })
 }
 
 pub(super) fn player_view_pose(
