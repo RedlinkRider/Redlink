@@ -218,6 +218,15 @@ generator private to the level's lights, not from a reproduction of the
 classic random table, so the sequence differs from the original while the
 distribution of durations is the same.
 
+## Floor movement
+
+Classic special 58 raises each idle tagged floor by 24 map units at 35 units
+per second. The floor uses the same fixed steps and render height table as
+doors. A successful step carries a body standing on the effective floor,
+including where the body overlaps a portal. A step that would leave less
+than standing clearance is undone. Classic profiles share a mover slot per
+sector. Boom and later profiles allow a floor and door to own separate planes.
+
 ## Linedef lighting
 
 Classic specials 12 and 80 set tagged sectors to the brightest adjacent
@@ -231,6 +240,10 @@ without an active mover and clears that sector's special. Existing animated
 effects and linedef lighting both write the live sector light.
 
 ## Compatibility status
+
+* **Implemented**: classic floor raise 58 for a player crossing. Engine tests
+  cover speed and grounded following at three step rates, obstruction and
+  retry, and classic versus Boom sector ownership.
 
 * **Partial**: classic sector light effects (types 1, 2, 3, 4, 8, 12, 13 and
   17, and the same effects in Boom generalized sector types).
@@ -253,8 +266,8 @@ effects and linedef lighting both write the live sector light.
     (contributor-supplied shareware) and Freedoom 0.13 `freedoom2.wad`: 427 and
     3,256 special lines, with zero unknown line specials and zero unrecognized
     sector specials. Every map's scene built with the movable-sector set.
-  * Exclusions: actions outside doors and lights decode to a family only
-    and have no runtime effect.
+  * Other effects range from typed and active to recognized by family. See
+    the [action inventory](linedef-action-reference.md) for the current boundary.
 * **Partial**: Boom generalized line specials (0x2F80–0x7FFF) and generalized
   sector bits.
   * Generalized doors and locked doors decode completely. Other generalized

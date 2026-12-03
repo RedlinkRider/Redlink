@@ -134,6 +134,12 @@ pub struct DoorAction {
     pub reuse: ActiveDoorUse,
 }
 
+/// A floor movement applied to sectors selected by the linedef tag.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FloorAction {
+    RaiseBy { units: u16 },
+}
+
 /// A light change applied to sectors selected by the linedef tag.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LightAction {
@@ -164,6 +170,7 @@ pub enum LineAction {
     /// No special.
     None,
     Door(DoorAction),
+    Floor(FloorAction),
     Light(LightAction),
     /// Advances the front sidedef offset at the given rate.
     ScrollWall {

@@ -262,6 +262,24 @@ impl PlayerBody {
         self.grounded
     }
 
+    /// Updates feet after an accepted change to the effective floor.
+    pub(crate) fn follow_floor(
+        &mut self,
+        previous: f64,
+        opening: PositionCheck,
+    ) {
+        if (self.grounded && self.feet_z <= previous)
+            || self.feet_z <= opening.floor_z
+        {
+            self.feet_z = opening.floor_z;
+            self.vertical_velocity = 0.0;
+            self.grounded = true;
+        } else if self.feet_z + PLAYER_HEIGHT > opening.ceiling_z {
+            self.feet_z = opening.ceiling_z - PLAYER_HEIGHT;
+            self.vertical_velocity = self.vertical_velocity.min(0.0);
+        }
+    }
+
     /// Advances the body by elapsed seconds. Long frames use bounded collision substeps.
     pub fn advance(&mut self, mut level: &RuntimeLevel, elapsed_seconds: f64) {
         if !elapsed_seconds.is_finite()

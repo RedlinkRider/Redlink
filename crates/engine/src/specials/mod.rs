@@ -12,6 +12,7 @@ mod boom;
 mod clock;
 mod doom;
 mod door;
+mod floor;
 mod light;
 mod switch;
 mod use_line;
@@ -23,16 +24,17 @@ use crate::level::{RuntimeLevel, RuntimeSectorId};
 use crate::player::PlayerBody;
 use clock::FixedStepClock;
 use door::{Door, DoorStatus};
+use floor::FloorMover;
 use light::SectorLights;
 use redlink_resources::MapFormat;
 use switch::Switches;
 use use_line::{UseTarget, find_use_target};
 
 pub use action::{
-    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, KeyColor,
-    KeyItem, KeyLock, LightAction, LightEffect, LineAction, LineSpecial,
-    SectorDamage, SectorSpecial, SectorTarget, SuitProtection, TimedDoor,
-    Trigger,
+    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, FloorAction,
+    KeyColor, KeyItem, KeyLock, LightAction, LightEffect, LineAction,
+    LineSpecial, SectorDamage, SectorSpecial, SectorTarget, SuitProtection,
+    TimedDoor, Trigger,
 };
 pub use clock::SimulationRate;
 pub use door::DoorPhase;
@@ -104,6 +106,8 @@ pub enum UseOutcome {
     DoorReversed { line: usize, sector: RuntimeSectorId },
     /// A switch started doors in `count` tagged sectors.
     DoorsStarted { line: usize, count: usize },
+    /// An action started floors in `count` tagged sectors.
+    FloorsStarted { line: usize, count: usize },
     /// An eligible light action ran, including a switch with no targets.
     LightActionTriggered { line: usize },
     /// The action applied but every target was busy, absent or unusable.
@@ -131,11 +135,16 @@ pub enum UseOutcome {
 pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
     let mut moving = BTreeSet::new();
     for line in level.lines() {
-        let (Some(trigger), LineAction::Door(door)) =
-            (line.special.trigger, line.special.action)
-        else {
+        let Some(trigger) = line.special.trigger else { continue };
+        if let LineAction::Floor(_) = line.special.action {
+            if trigger.by_classic_player_crossing() {
+                moving.extend(
+                    level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
+                );
+            }
             continue;
-        };
+        }
+        let LineAction::Door(door) = line.special.action else { continue };
         if door.lock.is_some() {
             continue;
         }
@@ -164,6 +173,7 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
 pub struct SectorMovers {
     clock: FixedStepClock,
     doors: BTreeMap<RuntimeSectorId, Door>,
+    floors: BTreeMap<RuntimeSectorId, FloorMover>,
     lights: SectorLights,
     switches: Switches,
     /// Fixed steps taken since the level started.
@@ -178,6 +188,7 @@ impl SectorMovers {
         Self {
             clock: FixedStepClock::new(rate),
             doors: BTreeMap::new(),
+            floors: BTreeMap::new(),
             lights: SectorLights::new(level, rate),
             switches: Switches::default(),
             steps: 0,
@@ -216,7 +227,7 @@ impl SectorMovers {
     /// Number of movers currently changing sector state.
     #[must_use]
     pub fn active_count(&self) -> usize {
-        self.doors.len()
+        self.doors.len() + self.floors.len()
     }
 
     /// Phase of the door moving `sector`, if one is active.
@@ -249,6 +260,11 @@ impl SectorMovers {
         let Some(sector) = level.line(line).and_then(|line| line.back) else {
             return UseOutcome::InvalidDoor { line };
         };
+        if level.profile().shares_sector_mover_slot()
+            && self.floors.contains_key(&sector)
+        {
+            return UseOutcome::NoEffect { line };
+        }
         if let Some(door) = self.doors.get_mut(&sector) {
             match action.reuse {
                 ActiveDoorUse::Reverse => door.reverse(),
@@ -284,7 +300,10 @@ impl SectorMovers {
         let tag = level.line(line).map_or(0, |line| line.tag);
         let mut count = 0;
         for sector in level.tagged_sectors(tag) {
-            if self.doors.contains_key(&sector) {
+            if self.doors.contains_key(&sector)
+                || (level.profile().shares_sector_mover_slot()
+                    && self.floors.contains_key(&sector))
+            {
                 continue;
             }
             if let Some(door) = Door::start(level, sector, action) {
@@ -302,11 +321,11 @@ impl SectorMovers {
     /// Advances movers and light effects by the fixed steps that fit in
     /// `elapsed_seconds`.
     ///
-    /// `body`, when present, is the occupant that stops closing doors.
+    /// The occupant can stop a closing door or be carried by a moving floor.
     pub fn advance(
         &mut self,
         level: &mut RuntimeLevel,
-        body: Option<&PlayerBody>,
+        mut body: Option<&mut PlayerBody>,
         elapsed_seconds: f64,
     ) {
         let rate = self.clock.rate();
@@ -318,7 +337,11 @@ impl SectorMovers {
                     .map(|sector| [sector.floor_height, sector.ceiling_height]),
             );
             self.doors.retain(|&sector, door| {
-                door.step(level, sector, body, rate) == DoorStatus::Active
+                door.step(level, sector, body.as_deref(), rate)
+                    == DoorStatus::Active
+            });
+            self.floors.retain(|&sector, mover| {
+                mover.step(level, sector, body.as_deref_mut(), rate)
             });
             self.lights.step(level, rate);
             self.switches.step();

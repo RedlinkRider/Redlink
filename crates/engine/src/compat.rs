@@ -67,6 +67,12 @@ impl CompatibilityProfile {
         self.level < CompatLevel::Boom
     }
 
+    /// Classic sectors share one owner slot across floor and ceiling movers.
+    #[must_use]
+    pub fn shares_sector_mover_slot(self) -> bool {
+        self.level < CompatLevel::Boom
+    }
+
     /// Whether Boom's `ANIMATED` and `SWITCHES` lumps, when present,
     /// replace the built-in animated ranges and switch pairs.
     #[must_use]

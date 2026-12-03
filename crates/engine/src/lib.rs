@@ -23,10 +23,10 @@ pub use player::{
     PositionBlockReason, PositionCheck, check_position,
 };
 pub use specials::{
-    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, KeyColor,
-    KeyItem, KeyLock, LightAction, LightEffect, LineAction, LineSpecial,
-    SectorDamage, SectorSpecial, SectorTarget, SuitProtection, TimedDoor,
-    Trigger, decode_line_special, decode_sector_special,
+    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, FloorAction,
+    KeyColor, KeyItem, KeyLock, LightAction, LightEffect, LineAction,
+    LineSpecial, SectorDamage, SectorSpecial, SectorTarget, SuitProtection,
+    TimedDoor, Trigger, decode_line_special, decode_sector_special,
 };
 pub use specials::{
     DoorPhase, SectorMovers, SimulationRate, USE_RANGE, UseOutcome,

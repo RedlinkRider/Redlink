@@ -10,10 +10,10 @@
 
 use super::action::TriggerRules;
 use super::{
-    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, KeyColor,
-    KeyItem, KeyLock, LightAction, LightEffect, LineAction, LineSpecial,
-    SectorDamage, SectorSpecial, SectorTarget, SuitProtection, TimedDoor,
-    Trigger, tics,
+    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, FloorAction,
+    KeyColor, KeyItem, KeyLock, LightAction, LightEffect, LineAction,
+    LineSpecial, SectorDamage, SectorSpecial, SectorTarget, SuitProtection,
+    TimedDoor, Trigger, tics,
 };
 use crate::compat::CompatibilityProfile;
 
@@ -179,8 +179,13 @@ pub(super) fn line_special(
         135 => door(raw, S1, Door::Open, true, Some(Red)),
         136 => door(raw, SR, Door::Open, true, Some(Yellow)),
         137 => door(raw, S1, Door::Open, true, Some(Yellow)),
+        58 => special(
+            raw,
+            trigger(W1, false),
+            LineAction::Floor(FloorAction::RaiseBy { units: 24 }),
+        ),
         // Floors, including platform movers that change floor textures.
-        5 | 19 | 22 | 30 | 36 | 37 | 38 | 56 | 58 | 59 | 119 | 130 => {
+        5 | 19 | 22 | 30 | 36 | 37 | 38 | 56 | 59 | 119 | 130 => {
             family(raw, W1, F::Floor)
         }
         14 | 15 | 18 | 20 | 23 | 55 | 71 | 101 | 102 | 131 | 140 => {

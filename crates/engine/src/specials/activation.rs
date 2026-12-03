@@ -56,7 +56,7 @@ impl SectorMovers {
             LineAction::Door(door)
                 if door.target == SectorTarget::Tagged
                     && door.lock.is_none() => {}
-            LineAction::Light(_) => {}
+            LineAction::Light(_) | LineAction::Floor(_) => {}
             _ => return,
         }
         self.run_action(level, line, special, Activation::Walk);
@@ -73,6 +73,14 @@ impl SectorMovers {
         special: LineSpecial,
         activation: Activation,
     ) -> UseOutcome {
+        if let LineAction::Floor(action) = special.action {
+            let count = self.start_tagged_floors(level, line, action);
+            return if count == 0 {
+                UseOutcome::NoEffect { line }
+            } else {
+                UseOutcome::FloorsStarted { line, count }
+            };
+        }
         if let LineAction::Light(action) = special.action {
             self.apply_light(level, line, action);
             return UseOutcome::LightActionTriggered { line };
@@ -125,7 +133,9 @@ impl SectorMovers {
                         .fold(current, i32::min)
                 }
                 LightAction::StartSlowStrobe => {
-                    if !self.doors.contains_key(&id) {
+                    if !self.doors.contains_key(&id)
+                        && !self.floors.contains_key(&id)
+                    {
                         self.lights.start_slow_strobe(
                             level,
                             id,
@@ -153,6 +163,7 @@ impl SectorMovers {
             UseOutcome::DoorStarted { .. }
                 | UseOutcome::DoorReversed { .. }
                 | UseOutcome::DoorsStarted { .. }
+                | UseOutcome::FloorsStarted { .. }
                 | UseOutcome::LightActionTriggered { .. }
         );
         if started && !trigger.repeatable {
