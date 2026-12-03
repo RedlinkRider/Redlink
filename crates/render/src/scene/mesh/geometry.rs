@@ -1,4 +1,7 @@
-use redlink_resources::{DecodedMap, MapNodeChild, MapSeg, MapVertex};
+use redlink_resources::{
+    DecodedMap, MapLinedef, MapNode, MapNodeChild, MapSeg, MapVertex,
+};
+use std::collections::HashMap;
 
 /// Reconstructs a subsector boundary from its ordered BSP segs.
 ///
@@ -60,7 +63,9 @@ pub(crate) fn bsp_cell_polygons(
         MapVertex { x: seed_max_x, y: seed_max_y },
         MapVertex { x: seed_min_x, y: seed_max_y },
     ];
-    let nodes: Vec<_> = map.nodes().collect();
+    let lines: Vec<_> = map.linedefs().collect();
+    let mut nodes: Vec<_> = map.nodes().collect();
+    repair_bsp_partitions(&mut nodes, &segs, &lines, vertices);
     let Some(root) = nodes.len().checked_sub(1) else {
         return polygons;
     };
@@ -81,8 +86,17 @@ pub(crate) fn bsp_cell_polygons(
         };
         let mut valid = true;
         for seg in leaf_segs {
+            let (start_index, end_index) = seg
+                .linedef
+                .and_then(|line_index| lines.get(line_index))
+                .and_then(|line| match seg.direction {
+                    0 => Some((line.start, line.end)),
+                    1 => Some((line.end, line.start)),
+                    _ => None,
+                })
+                .unwrap_or((seg.start, seg.end));
             let (Some(start), Some(end)) =
-                (vertices.get(seg.start), vertices.get(seg.end))
+                (vertices.get(start_index), vertices.get(end_index))
             else {
                 valid = false;
                 break;
@@ -111,6 +125,189 @@ pub(crate) fn bsp_cell_polygons(
         }
     }
     polygons
+}
+
+/// Maximum offset allowed when a partition's rounded SEG endpoints identify
+/// their authored linedef carrier.
+const MAX_CARRIER_OFFSET: f64 = 1.42;
+
+/// Maps one rounded SEG endpoint and its canonical direction to the authored
+/// linedef that generated it. Conflicting carriers are deliberately ambiguous.
+type CarrierKey = (i64, i64, i64, i64);
+
+/// Replaces a rounded partition with an authored linedef only when a SEG
+/// endpoint and direction identify one unambiguous carrier.
+fn repair_bsp_partitions(
+    nodes: &mut [MapNode],
+    segs: &[MapSeg],
+    lines: &[MapLinedef],
+    vertices: &[MapVertex],
+) {
+    let mut support = HashMap::<CarrierKey, Option<usize>>::new();
+    for seg in segs {
+        let Some(line_index) = seg.linedef.filter(|index| *index < lines.len())
+        else {
+            // Minisegs have no authored carrier.
+            continue;
+        };
+        let (Some(start), Some(end)) =
+            (vertices.get(seg.start), vertices.get(seg.end))
+        else {
+            continue;
+        };
+        let (Some(start), Some(end)) =
+            (integer_point(*start), integer_point(*end))
+        else {
+            // Preserve fractional vertices for formats with different node
+            // semantics; the exact carrier index is for classic Doom data.
+            continue;
+        };
+        let Some(direction) =
+            canonical_direction(end.0 - start.0, end.1 - start.1)
+        else {
+            continue;
+        };
+        for point in [start, end] {
+            let key = (point.0, point.1, direction.0, direction.1);
+            support
+                .entry(key)
+                .and_modify(|carrier| {
+                    if carrier.is_some_and(|existing| existing != line_index) {
+                        *carrier = None;
+                    }
+                })
+                .or_insert(Some(line_index));
+        }
+    }
+
+    for node in nodes {
+        let Some(direction) =
+            canonical_direction(i64::from(node.dx), i64::from(node.dy))
+        else {
+            continue;
+        };
+        let start = (i64::from(node.x), i64::from(node.y));
+        let end = (start.0 + i64::from(node.dx), start.1 + i64::from(node.dy));
+        let keys = [
+            (start.0, start.1, direction.0, direction.1),
+            (end.0, end.1, direction.0, direction.1),
+        ];
+        let mut carrier = None;
+        let mut ambiguous = false;
+        for key in keys {
+            match support.get(&key) {
+                Some(Some(line_index)) => {
+                    if carrier.is_some_and(|existing| existing != *line_index) {
+                        ambiguous = true;
+                    }
+                    carrier = Some(*line_index);
+                }
+                Some(None) => ambiguous = true,
+                None => {}
+            }
+        }
+        let Some(line_index) = carrier.filter(|_| !ambiguous) else {
+            continue;
+        };
+        let Some(line) = lines.get(line_index).copied() else {
+            continue;
+        };
+        let (Some(carrier_start), Some(carrier_end)) = (
+            vertices.get(line.start).copied(),
+            vertices.get(line.end).copied(),
+        ) else {
+            continue;
+        };
+        let (Some(carrier_start_i), Some(carrier_end_i)) =
+            (integer_point(carrier_start), integer_point(carrier_end))
+        else {
+            continue;
+        };
+        let carrier_dx = carrier_end_i.0 - carrier_start_i.0;
+        let carrier_dy = carrier_end_i.1 - carrier_start_i.1;
+        let carrier_length = (carrier_dx as f64).hypot(carrier_dy as f64);
+        let node_length = f64::from(node.dx).hypot(f64::from(node.dy));
+        if carrier_length == 0.0 || node_length == 0.0 {
+            continue;
+        }
+        let dot = f64::from(node.dx) * carrier_dx as f64
+            + f64::from(node.dy) * carrier_dy as f64;
+        let alignment = dot.abs() / (node_length * carrier_length);
+        if alignment < 0.98 {
+            continue;
+        }
+        let carrier_origin = MapVertex {
+            x: carrier_start_i.0 as f64,
+            y: carrier_start_i.1 as f64,
+        };
+        let distance = |point: (i64, i64)| {
+            side(
+                MapVertex { x: point.0 as f64, y: point.1 as f64 },
+                carrier_origin,
+                carrier_dx as f64,
+                carrier_dy as f64,
+            )
+            .abs()
+                / carrier_length
+        };
+        let start_distance = distance(start);
+        let end_distance = distance(end);
+        if start_distance > MAX_CARRIER_OFFSET
+            || end_distance > MAX_CARRIER_OFFSET
+            || (start_distance == 0.0 && end_distance == 0.0)
+        {
+            continue;
+        }
+
+        let sign = if dot >= 0.0 { 1 } else { -1 };
+        let Some(x) = i32::try_from(carrier_start_i.0).ok() else {
+            continue;
+        };
+        let Some(y) = i32::try_from(carrier_start_i.1).ok() else {
+            continue;
+        };
+        let Some(dx) = i32::try_from(carrier_dx * sign).ok() else {
+            continue;
+        };
+        let Some(dy) = i32::try_from(carrier_dy * sign).ok() else {
+            continue;
+        };
+        node.x = x;
+        node.y = y;
+        node.dx = dx;
+        node.dy = dy;
+    }
+}
+
+/// Returns integer map coordinates only when a point is exactly integral.
+fn integer_point(point: MapVertex) -> Option<(i64, i64)> {
+    fn integer(value: f64) -> Option<i64> {
+        (value.is_finite()
+            && value.fract() == 0.0
+            && value >= f64::from(i32::MIN)
+            && value <= f64::from(i32::MAX))
+        .then_some(value as i64)
+    }
+
+    Some((integer(point.x)?, integer(point.y)?))
+}
+
+/// Returns an undirected, GCD-reduced direction for integer map coordinates.
+fn canonical_direction(dx: i64, dy: i64) -> Option<(i64, i64)> {
+    if dx == 0 && dy == 0 {
+        return None;
+    }
+    let (mut x, mut y) = (dx.unsigned_abs(), dy.unsigned_abs());
+    while y != 0 {
+        (x, y) = (y, x % y);
+    }
+    let divisor = i64::try_from(x).ok()?;
+    let (mut dx, mut dy) = (dx / divisor, dy / divisor);
+    if dx < 0 || (dx == 0 && dy < 0) {
+        dx = -dx;
+        dy = -dy;
+    }
+    Some((dx, dy))
 }
 
 /// Largest separation at which two boundary vertices are the same point.
@@ -484,3 +681,7 @@ mod tests {
         assert_eq!(polygon_area(right) + polygon_area(left), 8.0);
     }
 }
+
+#[cfg(test)]
+#[path = "tests/carriers.rs"]
+mod carrier_tests;

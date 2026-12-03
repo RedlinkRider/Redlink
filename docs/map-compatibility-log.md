@@ -13,6 +13,39 @@ a contributor-supplied WAD.
 
 ## Findings
 
+### 2026-12-03 — Rounded BSP partitions exposed gaps at authored linedefs
+
+- Observed with contributor-supplied Eternal Doom MAP01, MAP05 and MAP25,
+  mounted over `freedoom2.wad` for the offscreen renderer probe.
+- Symptom: line-focused views exposed uncovered pixels where the plane edge
+  reconstructed from BSP partition coordinates did not meet the authored
+  linedef. In the targeted probes, MAP01 linedef 1191 changed from 2048
+  uncovered pixels to zero, MAP05 linedef 381 from 883 to zero, and MAP25
+  linedef 2325's reverse-side view from 2389 to zero.
+- Cause: node-builder split vertices are rounded, while SEG records also retain
+  the authored linedef and side. Reconstructing the partition only from its
+  rounded SEG/NODES geometry can shift the plane edge away from the wall.
+- Recovery: use the authored linedef for line-backed SEG constraints, and
+  correct a BSP partition only when a rounded SEG endpoint plus its canonical
+  direction identify one carrier within the supported rounding tolerance.
+  Preserve the partition's child-side orientation. Ambiguous carriers,
+  unsupported coordinates and minisegs keep the original partition. Do not
+  fill leaves rejected as degenerate or unbounded.
+- Regression: `authored_carrier_repair_closes_the_plane_seam` demonstrates a
+  generated area gap and its closure; sibling tests cover ambiguous carriers,
+  minisegs, zero-length support, idempotence and partition direction.
+- Scope: an offscreen wgpu probe rendered 48 Ancient Aliens MAP01 poses and
+  20/43/40 Eternal Doom MAP01/MAP05/MAP25 poses at 1024×768: eight compass
+  headings plus generated line, step and seam views. The adapter was Mesa
+  OpenGL llvmpipe with LLVM 23.1.4. Most large residuals in the generated
+  poses are outside authored sectors. Three generated MAP25 views
+  (`up1577-1`, `seam4114--1`, `low3017-1`) retain 68,929, 32,460 and 12,429
+  uncovered pixels; follow-up ray inspection found the sampled views on or
+  near one-sided boundaries, looking out of the map. They do not establish
+  in-sector holes. The selected line-focused views support only the narrow
+  seam correction; broader rendered-view and gameplay coverage remain
+  untested.
+
 ### 2026-11-29 — Cyclic BSP nodes overflowed the stack during scene construction
 
 - Source: generated. Random byte mutations of the map lumps of Freedoom 0.13

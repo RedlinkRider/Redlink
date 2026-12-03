@@ -72,12 +72,15 @@ fails with its resource and column identified. This conversion stays in
 texture patches and standalone pictures use the same decoder.
 
 Resolved flat entries also form a separate mount-aware catalog. Map snapshots
-expose sector flat names plus renderer-neutral seg, subsector and BSP-node
-snapshots, while keeping the parser graph private. The engine reconstructs
-plane polygons from the BSP path plus the explicit seg half-planes; it does
-not assume a subsector's seg run includes every partition edge or forms a
-closed polygon. Leaves that remain unbounded are skipped rather than extended
-to an arbitrary render boundary.
+expose sector flat names plus renderer-neutral linedef, seg, subsector and
+BSP-node snapshots, while keeping the parser graph private. The renderer
+reconstructs plane polygons from the BSP path plus the explicit seg
+half-planes, resolving rounded segs to their unique authored linedef when
+supported. It does not assume a subsector's seg run includes every partition
+edge or forms a closed polygon. Leaves that remain unbounded are skipped
+rather than extended to an arbitrary render boundary. See
+[BSP partition and SEG rounding](classic-rendering-architecture.md#bsp-partition-and-seg-rounding)
+for the geometry policy.
 Zero-length organizational labels and other non-4096-byte entries inside flat
 marker ranges do not enter the classic flat catalog.
 

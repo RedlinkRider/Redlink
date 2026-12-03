@@ -342,9 +342,10 @@ unpaced presentation where the graphics backend supports it.
 The scene builder currently supports classic Doom-format maps only. One-sided
 lines use their middle texture, while two-sided lines use lower and upper
 textures for height differences around the opening. Classic offsets and
-upper/lower pegging flags are applied. The engine reconstructs every plane
+upper/lower pegging flags are applied. The renderer reconstructs every plane
 polygon from the BSP cell: it clips a map-wide seed through the path to the
-leaf, then applies the inward half-planes of the leaf's explicit segs. A
+leaf, then applies the inward half-planes of the leaf's explicit segs, using
+the authored linedef where a rounded seg has a unique, supported carrier. A
 subsector's seg run is not assumed to be its complete polygon boundary, because
 BSP partition edges are commonly implicit in that run. Closed seg chains are
 recorded only as diagnostic provenance, not as an alternate rendering path. A
@@ -371,7 +372,9 @@ convex-hull fallbacks then invented surfaces across the missing boundaries.
 Plane reconstruction therefore remains owned by the BSP-cell algorithm, with
 ordered polygon clipping as a tested invariant. The headless geometry command
 checks cell boundedness and fan-triangulation validity; rendered or image-based
-checks remain necessary for visual correctness.
+checks remain necessary for visual correctness. See
+[BSP partition and SEG rounding](classic-rendering-architecture.md#bsp-partition-and-seg-rounding)
+for the carrier identity, direction-preservation and fallback rules.
 The earlier title-image upload path remains renderer capability but is not the
 current IWAD startup presentation.
 

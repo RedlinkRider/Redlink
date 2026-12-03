@@ -184,6 +184,31 @@ The upper-tier camera at (928, −258, 49) faced linedef 2742 along
 from 183,340 to zero in the lower view and from 159,547 to one in the
 upper view. Software-renderer pixel equivalence remains untested.
 
+## BSP partition and SEG rounding
+
+Classic map SEGs retain the authored linedef and side while referring to
+integer vertices created by the node builder. Rounding those split vertices
+can move a SEG's line slightly away from the authored wall. Plane construction
+uses the original linedef for a linedef-backed SEG, oriented by its side, so
+the wall and plane boundary share the same source geometry.
+
+BSP partition records can carry the same rounding drift. Redlink indexes
+linedef-backed SEGs by their rounded endpoint and canonical undirected SEG
+direction. It repairs a partition only when that key identifies one authored
+carrier, the carrier remains within the supported 1.42-unit rounding tolerance,
+and its direction agrees with the partition. It preserves the node's right
+and left orientation. Ambiguous keys, unsupported fractional coordinates,
+invalid source lines and minisegs keep the original partition. This correction
+is limited to exact, uniquely supported classic Doom geometry; it does not
+infer polygons from convex hulls or fill rejected BSP leaves.
+
+The generated seam fixture uses a rounded partition slope of 0.1 and its
+authored carrier slope of 0.2. With the source-linedef edge constraint, the
+unaligned cells cover 95 of 100 map-area units; after the unique carrier snap,
+they cover all 100. Separate tests keep ambiguous carriers, minisegs and
+zero-length support from changing the partition, and verify that a reversed
+carrier does not reverse the node's child sides.
+
 ## Masked middle textures
 
 A middle texture on a two-sided line (grates, railings, fences, windows) is
