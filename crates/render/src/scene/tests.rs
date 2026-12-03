@@ -242,27 +242,35 @@ fn sky_texels_follow_view_angle_and_slope() {
 }
 
 #[test]
-fn sky_fades_into_its_cap_above_the_top_edge() {
+fn sky_fades_into_its_cap_across_the_top_edge() {
     let east = [1.0, 0.0];
     let edge = (VERTICAL_FOV_DEGREES / 2.0).to_radians().tan();
-    // A slope that puts the unmirrored row `rows` above the top edge.
-    let above = |rows: f32| [1.0, edge * (1.0 + rows / 100.0), 0.0];
-    // Up to the top edge, the horizon included, the texture is unchanged.
+    // A slope that shows the unmirrored row `row`; negative is above the
+    // top edge.
+    let at_row = |row: f32| [1.0, edge * (1.0 - row / 100.0), 0.0];
+    // Up to the start of the fade, the horizon included, the texture is
+    // unchanged.
     assert_eq!(sky_cap_weight([1.0, 0.0, 0.0], east), 0.0);
-    assert_eq!(sky_cap_weight(above(0.0), east), 0.0);
-    // The fade is smooth: halfway at half the fade, complete at its end.
-    let half = sky_cap_weight(above(SKY_CAP_FADE_ROWS / 2.0), east);
+    assert_eq!(sky_cap_weight(at_row(SKY_CAP_FADE_START), east), 0.0);
+    // The fade is smooth and centred on the top edge, so the mirrored rows
+    // above it are at least half cap; it is complete at its end.
+    let half = sky_cap_weight(at_row(0.0), east);
     assert!((half - 0.5).abs() < 1e-3, "{half}");
-    assert!(sky_cap_weight(above(SKY_CAP_FADE_ROWS), east) > 0.999);
+    let end = at_row(SKY_CAP_FADE_START - SKY_CAP_FADE_ROWS);
+    assert!(sky_cap_weight(end, east) > 0.999);
     // Straight up, where rows run without bound, only the cap shows.
     assert_eq!(sky_cap_weight([0.0, 1.0, 0.0], east), 1.0);
     // Looking down never shows the cap.
     assert_eq!(sky_cap_weight([0.0, -1.0, 0.0], east), 0.0);
     // The shader fades over the same rows.
     let shader = include_str!("../scene.wgsl");
-    assert!(shader.contains(&format!(
-        "const SKY_CAP_FADE_ROWS: f32 = {SKY_CAP_FADE_ROWS:?};"
-    )));
+    for (name, value) in [
+        ("SKY_CAP_FADE_START", SKY_CAP_FADE_START),
+        ("SKY_CAP_FADE_ROWS", SKY_CAP_FADE_ROWS),
+    ] {
+        let constant = format!("const {name}: f32 = {value:?};");
+        assert!(shader.contains(&constant), "{constant}");
+    }
 }
 
 #[test]

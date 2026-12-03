@@ -44,7 +44,8 @@ var wall_sampler: sampler;
 @group(1) @binding(2)
 var<uniform> sky_cap: vec4<f32>;
 
-// Must match `SKY_CAP_FADE_ROWS` in scene.rs.
+// Must match `SKY_CAP_FADE_START` and `SKY_CAP_FADE_ROWS` in scene.rs.
+const SKY_CAP_FADE_START: f32 = 32.0;
 const SKY_CAP_FADE_ROWS: f32 = 64.0;
 
 struct VertexOutput {
@@ -160,7 +161,11 @@ fn sky_texel(direction: vec3<f32>) -> vec2<f32> {
 
 // Weight of the cap colour; mirrors `sky_cap_weight` in scene.rs.
 fn sky_cap_weight(direction: vec3<f32>) -> f32 {
-    return smoothstep(0.0, SKY_CAP_FADE_ROWS, -sky_row(direction));
+    return smoothstep(
+        0.0,
+        SKY_CAP_FADE_ROWS,
+        SKY_CAP_FADE_START - sky_row(direction),
+    );
 }
 
 fn lit_color(input: VertexOutput) -> vec4<f32> {

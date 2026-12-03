@@ -110,21 +110,28 @@ pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
     [column, sky_row(direction, forward).abs()]
 }
 
-/// Sky rows above the texture's top edge over which the sky fades into its
-/// cap colour; must match `SKY_CAP_FADE_ROWS` in `scene.wgsl`.
+/// Texture row at which the sky starts fading into its cap colour; must
+/// match `SKY_CAP_FADE_START` in `scene.wgsl`.
+pub const SKY_CAP_FADE_START: f32 = 32.0;
+/// Rows over which the sky fades into its cap colour, from
+/// [`SKY_CAP_FADE_START`] up past the top edge; must match
+/// `SKY_CAP_FADE_ROWS` in `scene.wgsl`.
 pub const SKY_CAP_FADE_ROWS: f32 = 64.0;
 
 /// Weight of the cap colour in the sky seen along a direction, as for
 /// [`classic_sky_texel`]. This is the reference for `sky_cap_weight` in the
 /// shader.
 ///
-/// The weight is 0 up to the top edge of the texture and rises smoothly to 1
-/// over [`SKY_CAP_FADE_ROWS`] rows above it. Rows advance without bound
+/// The weight is 0 below row [`SKY_CAP_FADE_START`] and rises smoothly to 1
+/// over [`SKY_CAP_FADE_ROWS`] rows from there. The fade starts below the
+/// top edge so that the mirrored rows above it are already half cap and do
+/// not show as a reflection of the texture. Rows advance without bound
 /// toward the zenith, so without the cap a view pitched up would show the
 /// texture repeated in ever thinner bands.
 #[must_use]
 pub fn sky_cap_weight(direction: [f32; 3], forward: [f32; 2]) -> f32 {
-    let t = (-sky_row(direction, forward) / SKY_CAP_FADE_ROWS).clamp(0.0, 1.0);
+    let rows = SKY_CAP_FADE_START - sky_row(direction, forward);
+    let t = (rows / SKY_CAP_FADE_ROWS).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 

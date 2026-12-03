@@ -88,10 +88,13 @@ reference):
   view, straight across the screen, so it is measured against depth along the
   view direction on the ground rather than against distance. The sky is
   always drawn at full brightness.
-* Above the texture's top edge the texture continues mirrored and fades,
-  over `SKY_CAP_FADE_ROWS` (64) rows, into a cap colour: the average linear
-  colour of the texture's top row at full brightness
-  (`redlink_render::sky_cap_weight` is the CPU reference). Rows advance
+* Above the texture's top edge the texture continues mirrored. From row 32
+  (`SKY_CAP_FADE_START`) the sky fades over 64 rows (`SKY_CAP_FADE_ROWS`),
+  centred on the top edge, into a cap colour: the average linear colour of
+  the texture's top row at full brightness (`redlink_render::sky_cap_weight`
+  is the CPU reference). Starting the fade below the top edge keeps the
+  mirrored rows at least half cap, so they do not read as a reflection; the
+  price is that the top rows of a level view are tinted toward the cap. Rows advance
   without bound toward the zenith, so without the cap a view pitched up shows
   the texture repeated in ever thinner bands. Modern source ports cap the sky
   for free look in the same way.
