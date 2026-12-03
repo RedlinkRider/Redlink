@@ -87,7 +87,8 @@ graphics look about 17% squatter than intended) and integer-only scaling
   and lays out strings as ordinary screen sprites. `ScreenFont` uses each
   glyph's width and draw offset, supports spaces, tabs, line breaks and
   lowercase input. `ScreenTextLayer` adds, updates, hides, shows and removes
-  independent text overlays; the renderer only draws their sprite batches.
+  independent left- or right-aligned text overlays; the renderer only draws
+  their sprite batches.
 * Not yet supported: per-image scaling, translucency, colour translation and
   palette effects such as damage flashes.
 
@@ -331,7 +332,9 @@ into renderer-neutral command and look values. The normal path advances the
 engine's physical player with bounded elapsed time and derives the camera from
 its `f64` map-space body; a checked adapter converts finite, representable
 values into the renderer's `f32` coordinates. Pitch remains presentation-only.
-`--noclip` explicitly selects the earlier free-flight camera for development.
+`--noclip` starts in free flight, and `N` toggles between free flight and
+physical player control during a session. Returning to physical control
+resumes the player's saved position.
 Escape releases the mouse before a subsequent Escape exits, and clicking the
 window captures it again. Focus loss clears held input and releases the mouse;
 a capture dropped that way resumes when focus returns, while a mouse released

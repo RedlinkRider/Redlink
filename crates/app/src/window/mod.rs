@@ -14,7 +14,7 @@ use winit::window::{Window, WindowId};
 
 use crate::AppError;
 use crate::controls::InputState;
-use crate::frame_stats::{self, FrameStats, StartupPhases};
+use crate::frame_stats::{self, FpsCounter, FrameStats, StartupPhases};
 use crate::session::Session;
 use crate::startup::StartupScene;
 
@@ -131,6 +131,7 @@ struct WindowSession {
     last_frame: Instant,
     retry_at: Option<Instant>,
     frame_stats: Option<FrameStats>,
+    fps_counter: FpsCounter,
     visibility_samples: u64,
 }
 
@@ -193,6 +194,7 @@ impl WindowSession {
             input,
             focused,
             frame_stats,
+            fps_counter: FpsCounter::default(),
             last_frame: Instant::now(),
             retry_at: None,
             visibility_samples: 0,
@@ -241,6 +243,9 @@ impl WindowSession {
         let now = Instant::now();
         let frame_time = now.duration_since(self.last_frame);
         self.last_frame = now;
+        if let Some(fps) = self.fps_counter.record(frame_time) {
+            self.session.set_fps(fps);
+        }
         if let Some(summary) = self
             .frame_stats
             .as_mut()

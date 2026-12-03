@@ -11,6 +11,12 @@ project owner chooses, the changelog.
 
 ## Now: dependable map rendering
 
+- [ ] **Blocker before advanced features:** render original 1993–1997 Doom
+  levels without wall or plane holes. Prioritize a broad variety of vanilla
+  maps within Doom's seg limits. Find and fix the systemic causes in level
+  assembly and rendering, then verify the fixes across a representative
+  vanilla map corpus with durable coverage checks. Do not advance to modern
+  features while these original levels still have holes.
 - [ ] Add deterministic regression fixtures for wall and plane geometry.
   - [ ] Closed subsector seg chain.
   - [ ] Open subsector reconstructed from BSP and seg half-planes.
@@ -82,8 +88,8 @@ project owner chooses, the changelog.
 - [ ] Extend position queries with actor collision, drop-off information and
   crossed/contacted lines for pickups and triggers.
 - [ ] Define runtime object identity when the first dynamic actors require it.
-- [ ] Implement moving floors (lifts) with grounded-player following, and
-  crushing ceilings; door ceilings already move and reopen on occupants.
+- [ ] Implement actor collision and stable runtime actor identity so player
+  movement, movers and hitscan attacks can query every occupant.
 - [ ] Render sprites and the player weapon.
 - [ ] Implement one coherent combat slice:
   - [ ] one weapon;
@@ -91,21 +97,31 @@ project owner chooses, the changelog.
   - [ ] attacks, damage and death;
   - [ ] one pickup; and
   - [ ] positional sound effects.
-- [ ] Add key inventory and the locked manual doors (26–28, 32–34).
-- [ ] Extend classic walk-over activations beyond doors and implement gun
-  triggers.
+- [ ] Connect weapon input to hitscan tracing and the engine's shot-action
+  entry point. Test actions 24, 46 and 47 in a playable map, including switch
+  feedback and the monster-attack exception for 46.
+- [ ] Exercise all six card and skull pickups and all six color-locked doors
+  (26–28, 32–34) in gameplay. Cover either card or skull opening each color,
+  missing keys, pickup reach, inventory retention after teleport, and feedback.
+- [ ] Test player teleports 39 and 97 in maps with multiple tagged destinations,
+  blocked or undersized destinations, front and back crossings, one-shot and
+  repeatable behavior, and the 18-tic movement hold. Monster-only teleports
+  125 and 126 await actor simulation.
+- [ ] Add player health and actor damage, then test sector damage, protection,
+  damage intervals, death, and damaging floor and ceiling crushers against
+  living and dead occupants.
+- [ ] Connect normal and secret exit requests (11, 51, 52, 124) to map
+  transitions, and test the completed route in a campaign.
+- [ ] Run an end-to-end linedef action map that exercises floors, lifts,
+  stairs, donuts, ceilings, lights, scrolling, keys, teleports, shot actions,
+  crushers and exits through player controls. Compare observed behavior with
+  the [action reference](linedef-action-reference.md).
 - [ ] Tabulate Boom and MBF numbered extended specials (85, 142 onwards) and
   MBF21 additions in the semantic special model.
 - [ ] Select the compatibility profile from a `-complevel` option, a
   `COMPLVL` lump, UMAPINFO or IWAD identification, instead of the fixed
   default.
 - [ ] Verify door motion and pegging visually against a rendered oracle.
-- [ ] Implement classic teleportation, including destination selection,
-  placement validation and player-facing behavior.
-- [ ] Implement map exit, death and restart transitions.
-- [ ] Add minimal player state (health, armor and damage) required by
-  damaging sectors and exits before combat exists.
-- [ ] Implement the remaining classic movers: ceilings, stairs and donuts.
 - [ ] Implement sector damage, secrets and the timed sector doors (types 10
   and 14).
 
@@ -126,6 +142,11 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Classic cheat codes.
 - [ ] Intermission screen, finale and campaign progression.
 - [ ] Configuration persistence and input binding.
+- [ ] Implement compatibility with notable engine bugs:
+  - [ ] ghost monsters;
+  - [ ] invulnerability colormap bug;
+  - [ ] lost soul limit;
+  - [ ] any other later proven to be matter of interest.
 - [ ] Make the field of view configurable: degrees horizontal at 4:3
   (default 90) and a widescreen mode, either Hor+ (today's fixed 75° vertical
   view), a fixed 90° horizontal view as in the original, or a 4:3 pillarbox.
@@ -137,7 +158,6 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Complete documented Doom and Doom II campaign smoke checks using
   contributor-supplied IWADs.
 - [ ] Serious efforts at optimization, in the future, are going to be necessary.
-- [ ]
 
 ## Later: distribution
 
@@ -161,6 +181,7 @@ concrete need and its prerequisites justify design work.
 - [ ] Data-driven actors, weapons, states and game definitions.
 - [ ] Additional game families in release-order preference.
 - [ ] Slopes, 3D floors, portals and polyobjects.
+- [ ] Colored lights.
 - [ ] Dynamic lighting and expanded material/texture formats.
 - [ ] Scripting, console and configuration-variable systems.
 - [ ] Modding and developer inspection tools.
@@ -169,6 +190,7 @@ concrete need and its prerequisites justify design work.
 - [ ] Multiplayer after simulation ownership and determinism are established.
 - [ ] Redlink-defined demo recording/playback; historical demo compatibility
   remains out of scope.
+- [ ] Maybe, just *maybe*, still consider being able to play back demos.
 
 ## Questions to resolve when relevant
 

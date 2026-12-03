@@ -16,7 +16,7 @@ use crate::controls::{CameraInput, InputState, RuntimeController};
 use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
 use crate::scene_upload::upload_scene;
-use crate::screen::ScreenTextLayer;
+use crate::screen::{ScreenTextId, ScreenTextLayer};
 use crate::startup::StartupScene;
 
 pub(super) struct Session {
@@ -30,6 +30,7 @@ pub(super) struct Session {
     screen_sprites: FrameValue<ScreenSprite>,
     /// Live text overlays using the mounted IWAD's font.
     screen_text: Option<ScreenTextLayer>,
+    fps_text: Option<ScreenTextId>,
 }
 
 impl Session {
@@ -45,6 +46,7 @@ impl Session {
         let mut plane_heights = Vec::new();
         let mut sector_lights = Vec::new();
         let mut screen_text = None;
+        let mut fps_text = None;
         let (scene, assets, mut runtime, automap) = match startup {
             Some(startup) => {
                 sector_lights.extend(
@@ -64,6 +66,7 @@ impl Session {
                     startup.pictures.upload(renderer, &startup.palette)?;
                 let mut text = ScreenTextLayer::new(pictures.font());
                 text.add("REDLINK ALPHA V0.3.0", [2.0, 2.0]);
+                fps_text = Some(text.add_right_aligned("FPS: 0", [318.0, 2.0]));
                 screen_text = Some(text);
                 let digits = MARK_DIGITS.map(|name| {
                     LumpName::parse(name)
@@ -134,6 +137,7 @@ impl Session {
             ),
             screen_sprites: FrameValue::new(Vec::new()),
             screen_text,
+            fps_text,
             scene,
             runtime,
             automap,
@@ -142,6 +146,14 @@ impl Session {
 
     pub(super) fn has_scene(&self) -> bool {
         self.scene.is_some()
+    }
+
+    /// Updates the right-aligned FPS overlay without changing its anchor.
+    pub(super) fn set_fps(&mut self, fps: u32) {
+        if let (Some(text), Some(id)) = (&mut self.screen_text, self.fps_text) {
+            let label = format!("FPS: {fps}");
+            text.set_text(id, &label);
+        }
     }
 
     /// Advances the runtime by `elapsed` seconds of `input` and uploads
@@ -158,6 +170,9 @@ impl Session {
             text.append_sprites(self.screen_sprites.next());
         }
         if let Some(runtime) = &mut self.runtime {
+            if input.take_noclip_toggle() {
+                runtime.toggle_noclip();
+            }
             let use_requested = input.take_use_request();
             let camera = runtime.update(
                 input.take_camera_input(),

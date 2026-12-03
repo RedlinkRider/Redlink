@@ -147,6 +147,38 @@ impl ScreenFont {
         Self { glyphs, line_height }
     }
 
+    fn measure_width(&self, text: &str) -> f32 {
+        let mut x = 0.0_f32;
+        let mut widest = 0.0_f32;
+        for character in text.chars() {
+            match character {
+                '\r' => {}
+                '\n' => {
+                    widest = widest.max(x);
+                    x = 0.0;
+                }
+                _ => x += self.advance(character),
+            }
+        }
+        widest.max(x)
+    }
+
+    fn advance(&self, character: char) -> f32 {
+        match character {
+            '\r' | '\n' => 0.0,
+            '\t' => 16.0,
+            ' ' => 4.0,
+            _ => self
+                .glyph(character)
+                .map_or(4.0, |glyph| f32::from(glyph.width)),
+        }
+    }
+
+    fn glyph(&self, character: char) -> Option<ScreenPicture> {
+        let code = character.to_ascii_uppercase() as usize;
+        self.glyphs.get(code).copied().flatten()
+    }
+
     /// Lays out ASCII text as virtual-screen sprites. Lowercase letters use
     /// Doom's uppercase glyphs; spaces, tabs and line breaks advance layout.
     #[must_use]
@@ -176,9 +208,8 @@ impl ScreenFont {
                 }
                 _ => {}
             }
-            let code = character.to_ascii_uppercase() as usize;
-            let Some(Some(glyph)) = self.glyphs.get(code) else {
-                x += 4.0;
+            let Some(glyph) = self.glyph(character) else {
+                x += self.advance(character);
                 continue;
             };
             sprites.push(ScreenSprite {
@@ -188,7 +219,7 @@ impl ScreenFont {
                     y - f32::from(glyph.offset[1]),
                 ],
             });
-            x += f32::from(glyph.width);
+            x += self.advance(character);
         }
         sprites
     }
@@ -209,23 +240,30 @@ pub(crate) struct ScreenTextId(usize);
 struct ScreenTextOverlay {
     text: String,
     position: [f32; 2],
+    alignment: TextAlignment,
     visible: bool,
     dirty: bool,
     sprites: Vec<ScreenSprite>,
 }
 
+#[derive(Clone, Copy, Debug)]
+enum TextAlignment {
+    Left,
+    Right,
+}
+
 impl ScreenTextOverlay {
-    fn new(text: &str, position: [f32; 2]) -> Self {
+    fn new(text: &str, position: [f32; 2], alignment: TextAlignment) -> Self {
         Self {
             text: text.to_owned(),
             position,
+            alignment,
             visible: true,
             dirty: true,
             sprites: Vec::new(),
         }
     }
 
-    #[allow(dead_code, reason = "HUD and menu callers update overlay text")]
     fn set_text(&mut self, text: &str) {
         if self.text != text {
             self.text.clear();
@@ -251,7 +289,11 @@ impl ScreenTextOverlay {
             return;
         }
         if self.dirty {
-            self.sprites = font.layout(&self.text, self.position);
+            let mut position = self.position;
+            if matches!(self.alignment, TextAlignment::Right) {
+                position[0] -= font.measure_width(&self.text);
+            }
+            self.sprites = font.layout(&self.text, position);
             self.dirty = false;
         }
         output.extend(self.sprites.iter().copied());
@@ -269,12 +311,30 @@ impl ScreenTextLayer {
         text: &str,
         position: [f32; 2],
     ) -> ScreenTextId {
+        self.add_aligned(text, position, TextAlignment::Left)
+    }
+
+    /// Adds text whose right edge stays at `position[0]` as its text changes.
+    pub(crate) fn add_right_aligned(
+        &mut self,
+        text: &str,
+        position: [f32; 2],
+    ) -> ScreenTextId {
+        self.add_aligned(text, position, TextAlignment::Right)
+    }
+
+    fn add_aligned(
+        &mut self,
+        text: &str,
+        position: [f32; 2],
+        alignment: TextAlignment,
+    ) -> ScreenTextId {
         let id = ScreenTextId(self.overlays.len());
-        self.overlays.push(Some(ScreenTextOverlay::new(text, position)));
+        self.overlays
+            .push(Some(ScreenTextOverlay::new(text, position, alignment)));
         id
     }
 
-    #[allow(dead_code, reason = "HUD and menu callers update live overlays")]
     pub(crate) fn set_text(&mut self, id: ScreenTextId, text: &str) -> bool {
         let Some(Some(overlay)) = self.overlays.get_mut(id.0) else {
             return false;
@@ -373,6 +433,26 @@ mod tests {
         layer.append_sprites(&mut sprites);
         assert!(sprites.is_empty());
         assert!(!layer.set_text(id, "D"));
+    }
+
+    #[test]
+    fn right_aligned_overlay_keeps_its_edge_when_text_changes() {
+        let mut layer = ScreenTextLayer::new(font());
+        let id = layer.add_right_aligned("De", [30.0, 10.0]);
+        let mut sprites = Vec::new();
+        layer.append_sprites(&mut sprites);
+        assert_eq!(
+            sprites,
+            [
+                ScreenSprite { image: 3, position: [19.0, 8.0] },
+                ScreenSprite { image: 7, position: [25.0, 10.0] },
+            ]
+        );
+
+        assert!(layer.set_text(id, "D"));
+        sprites.clear();
+        layer.append_sprites(&mut sprites);
+        assert_eq!(sprites, [ScreenSprite { image: 3, position: [23.0, 8.0] }]);
     }
 
     fn font() -> ScreenFont {

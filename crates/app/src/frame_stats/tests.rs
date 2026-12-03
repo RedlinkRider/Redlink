@@ -32,6 +32,17 @@ fn a_summary_is_reported_once_per_interval() {
 }
 
 #[test]
+fn fps_counter_updates_at_a_quarter_second_and_resets_its_window() {
+    let mut counter = FpsCounter::default();
+    let frame = Duration::from_millis(50);
+    assert_eq!(counter.record(frame), None);
+    assert_eq!(counter.record(frame), None);
+    assert_eq!(counter.record(frame), None);
+    assert_eq!(counter.record(Duration::from_millis(100)), Some(16));
+    assert_eq!(counter.record(Duration::from_millis(250)), Some(4));
+}
+
+#[test]
 fn summaries_print_rates_and_milliseconds() {
     let summary = FrameSummary {
         frames: 300,

@@ -144,6 +144,21 @@ fn use_keys_request_one_use_per_press() {
 }
 
 #[test]
+fn noclip_key_requests_one_toggle_per_press() {
+    let mut input = InputState::default();
+    assert!(!input.take_noclip_toggle());
+
+    input.set_key(KeyCode::KeyN, true);
+    assert!(input.take_noclip_toggle());
+    assert!(!input.take_noclip_toggle());
+
+    input.set_key(KeyCode::KeyN, false);
+    assert!(!input.take_noclip_toggle());
+    input.set_key(KeyCode::KeyN, true);
+    assert!(input.take_noclip_toggle());
+}
+
+#[test]
 fn focus_loss_drops_held_input_and_resumes_only_a_dropped_capture() {
     let mut input = InputState::default();
     input.set_key(KeyCode::KeyW, true);

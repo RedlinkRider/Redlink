@@ -127,7 +127,9 @@ them is gameplay behavior, not a rendering adjustment.
 The implemented traversal slice includes validated player-one spawn, walking,
 strafe, yaw, grounded damping, floor/ceiling clearance, 24-unit steps, falling,
 landing, wall response, renderer-derived camera placement and explicit
-`--noclip` free flight. The ordinary launch path uses the physical player.
+`--noclip` free flight. The `N` debug key toggles free flight during a session;
+turning it off resumes the physical player at the saved position. The ordinary
+launch path uses the physical player.
 
 It excludes jumping, crouching, slopes, 3D floors, portals, polyobjects,
 actor-to-actor collision, pickups, combat, and historical demo

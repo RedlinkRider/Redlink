@@ -6,6 +6,36 @@ use std::time::{Duration, Instant};
 
 use redlink_render::{GpuTimings, PassTime};
 
+/// A short interval frame-rate estimate for the on-screen counter.
+#[derive(Debug)]
+pub(crate) struct FpsCounter {
+    elapsed: Duration,
+    frames: u64,
+}
+
+impl Default for FpsCounter {
+    fn default() -> Self {
+        Self { elapsed: Duration::ZERO, frames: 0 }
+    }
+}
+
+impl FpsCounter {
+    /// Records a presented frame and returns a fresh estimate every 250 ms.
+    pub(crate) fn record(&mut self, frame: Duration) -> Option<u32> {
+        const UPDATE_INTERVAL: Duration = Duration::from_millis(250);
+
+        self.elapsed = self.elapsed.saturating_add(frame);
+        self.frames = self.frames.saturating_add(1);
+        if self.elapsed < UPDATE_INTERVAL {
+            return None;
+        }
+        let fps = (self.frames as f64 / self.elapsed.as_secs_f64()).round();
+        self.elapsed = Duration::ZERO;
+        self.frames = 0;
+        Some(fps as u32)
+    }
+}
+
 /// Collects frame times and summarizes them once per interval.
 #[derive(Debug)]
 pub(crate) struct FrameStats {
