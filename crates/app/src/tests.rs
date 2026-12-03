@@ -1,9 +1,11 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use super::controls::player_view_pose;
 use super::startup::select_map_name;
 use super::*;
 use redlink_render::AdapterReport;
+use sdl3::keyboard::Scancode;
 
 fn parse(arguments: &[&str]) -> Result<Cli, clap::Error> {
     Cli::try_parse_from(normalize_legacy_args(
