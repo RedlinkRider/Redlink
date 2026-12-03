@@ -339,4 +339,5 @@ its other subsectors without changing unrelated floors. Candidate flats come
 from the map's original floor names, and their animations are registered
 before scene upload. The app supplies current flat names during material
 selection, so changing a floor does not rebuild vertices or indices.
-Sky projection changes on a transferred floor remain unsupported.
+A sky material selects sky projection independently of the floor mesh, so a
+transfer can change between sky and ordinary flat shading.

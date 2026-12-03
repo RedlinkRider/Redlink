@@ -86,9 +86,18 @@ pub(super) fn append_planes(
             ),
         ] {
             let Some(flat) = flat else { continue };
-            let Some((material, surface)) =
+            let mutable_floor = plane.kind == PlaneKind::Floor
+                && changing_floors.contains(&sector_index);
+            let resolved = if mutable_floor {
+                floor_material(flat, sky, flats)
+                    .map(|material| (material, SurfaceKind::Plane))
+            } else {
                 plane_surface(flat, plane.kind, sky, flats)?
-            else {
+            };
+            let Some((material, surface)) = resolved else {
+                if mutable_floor {
+                    return Err(SceneError::MissingFlat(flat));
+                }
                 continue;
             };
             // A sky ceiling is drawn at its group's highest ceiling.
@@ -103,10 +112,7 @@ pub(super) fn append_planes(
                 Some((top, height)) => (ScenePlane::ceiling(top), height),
                 None => (plane, height),
             };
-            if plane.kind == PlaneKind::Floor
-                && surface == SurfaceKind::Plane
-                && changing_floors.contains(&sector_index)
-            {
+            if mutable_floor {
                 floor_batches.push(SceneFloorBatch {
                     sector: sector_index,
                     batch: batches.len(),
@@ -127,6 +133,22 @@ pub(super) fn append_planes(
         }
     }
     Ok(diagnostics)
+}
+
+/// Material for a floor whose projection can change with its flat.
+pub(super) fn floor_material(
+    flat: LumpName,
+    sky: Option<Sky<'_>>,
+    flats: &FlatCatalog,
+) -> Option<SceneMaterial> {
+    if let Some(sky) = sky.filter(|sky| sky.flat == flat) {
+        return Some(SceneMaterial {
+            name: sky.texture,
+            kind: SceneMaterialKind::Sky,
+        });
+    }
+    flats.get(flat)?;
+    Some(SceneMaterial { name: flat, kind: SceneMaterialKind::Flat })
 }
 
 /// Material and surface kind of a plane drawn with `flat`, or `None` when

@@ -12,6 +12,13 @@ pub(super) struct UploadedMaterial {
     pub(super) masked: bool,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct SkyUniform {
+    caps: [[f32; 4]; 2],
+    projection: [u32; 4],
+}
+
 pub(super) fn upload_material(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -28,7 +35,10 @@ pub(super) fn upload_material(
     let sky_cap =
         device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Redlink sky cap colours"),
-            contents: bytemuck::cast_slice(&sky_cap_colors(material, lit_row)),
+            contents: bytemuck::bytes_of(&SkyUniform {
+                caps: sky_cap_colors(material, lit_row),
+                projection: [u32::from(material.sky_projection), 0, 0, 0],
+            }),
             usage: wgpu::BufferUsages::UNIFORM,
         });
     let maximum = device.limits().max_texture_dimension_2d;

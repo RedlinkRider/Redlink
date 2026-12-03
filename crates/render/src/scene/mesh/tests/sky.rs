@@ -189,3 +189,22 @@ fn sky_closes_the_gap_above_everything_that_bounds_a_sky_sector() {
     // A sky sector that is its own top needs nothing above its walls.
     assert!(sky_quads(&[sky_sector(128)], &[Some(0)], None).is_empty());
 }
+
+#[test]
+fn mutable_sky_floor_has_a_material_distinct_from_the_same_wall_texture() {
+    let sky = fixture_sky(&[]);
+    let flats = FlatCatalog::default();
+    let sky_projection =
+        crate::mesh::planes::floor_material(sky.flat, Some(sky), &flats);
+    assert_eq!(
+        sky_projection,
+        Some(SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Sky })
+    );
+    assert_ne!(
+        sky_projection,
+        Some(SceneMaterial {
+            name: sky.texture,
+            kind: SceneMaterialKind::Wall
+        })
+    );
+}

@@ -98,6 +98,8 @@ pub struct SceneMaterial<'a> {
     /// Two bytes per texel, row-major: the palette index, then coverage
     /// (0 is transparent, 255 opaque).
     pub texels: &'a [u8],
+    /// Whether this material requests sky projection instead of plane UVs.
+    pub sky_projection: bool,
 }
 
 /// Number of palette entries, and so the width of a [`SceneColormap`].

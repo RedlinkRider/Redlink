@@ -2,7 +2,8 @@
 //! and the one-time scene upload.
 
 use redlink_render::mesh::{
-    HeightLimit, MapScene, PlaneKind, ScenePlane, SceneVertex, SurfaceKind,
+    HeightLimit, MapScene, PlaneKind, SceneMaterialKind, ScenePlane,
+    SceneVertex, SurfaceKind,
 };
 use redlink_render::{
     HeightLimit as RenderHeightLimit, MaskedEdge as RenderMaskedEdge, Renderer,
@@ -32,10 +33,12 @@ pub(super) fn upload_scene(
     let materials: Vec<_> = assets
         .materials
         .iter()
-        .map(|material| RenderSceneMaterial {
+        .zip(&scene.materials)
+        .map(|(material, descriptor)| RenderSceneMaterial {
             width: u32::from(material.width),
             height: u32::from(material.height),
             texels: &material.texels,
+            sky_projection: descriptor.kind == SceneMaterialKind::Sky,
         })
         .collect();
     let batches: Vec<_> = scene

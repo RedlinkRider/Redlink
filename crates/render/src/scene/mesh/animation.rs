@@ -137,6 +137,7 @@ pub(super) fn add_animations(
         let sequence = match kind {
             SceneMaterialKind::Wall => textures.sequence(first, last),
             SceneMaterialKind::Flat => flats.sequence(first, last),
+            SceneMaterialKind::Sky => None,
         };
         // The original refuses ranges of fewer than two members.
         let Some((first_position, names)) =

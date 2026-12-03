@@ -96,7 +96,7 @@ pub(super) fn load_startup_scene(
         .iter()
         .map(|material| {
             match material.kind {
-                SceneMaterialKind::Wall => textures
+                SceneMaterialKind::Wall | SceneMaterialKind::Sky => textures
                     .get(material.name)
                     .ok_or(SceneError::MissingWallTexture(material.name)),
                 SceneMaterialKind::Flat => flats

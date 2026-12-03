@@ -288,6 +288,8 @@ pub struct SceneMaterial {
 pub enum SceneMaterialKind {
     Wall,
     Flat,
+    /// A wall texture rendered with sky projection on a mutable floor.
+    Sky,
 }
 
 /// Contiguous index range drawn with one material.
@@ -542,19 +544,17 @@ pub fn build_map_scene(
     let mut floor_materials = HashMap::new();
     if !floor_batches.is_empty() {
         for name in sectors.iter().filter_map(|sector| sector.floor_flat) {
-            if name.as_str() != SKY_FLAT && flats.get(name).is_some() {
-                floor_materials.entry(name).or_insert_with(|| {
-                    let key =
-                        SceneMaterial { name, kind: SceneMaterialKind::Flat };
-                    materials
-                        .iter()
-                        .position(|item| *item == key)
-                        .unwrap_or_else(|| {
-                            materials.push(key);
-                            materials.len() - 1
-                        })
-                });
-            }
+            let Some(key) = planes::floor_material(name, sky, flats) else {
+                continue;
+            };
+            floor_materials.entry(name).or_insert_with(|| {
+                materials.iter().position(|item| *item == key).unwrap_or_else(
+                    || {
+                        materials.push(key);
+                        materials.len() - 1
+                    },
+                )
+            });
         }
     }
     let animations = animation::add_animations(

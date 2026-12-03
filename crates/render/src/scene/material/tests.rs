@@ -16,7 +16,12 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
         3, 255, 3, 255, 1, 0, //
         1, 0, 1, 0, 1, 0,
     ];
-    let material = SceneMaterial { width: 3, height: 4, texels: &texels };
+    let material = SceneMaterial {
+        width: 3,
+        height: 4,
+        texels: &texels,
+        sky_projection: false,
+    };
     assert_eq!(sky_edges(&material), [0, 3]);
     // The fourth component is the edge: the top row, one past the bottom.
     assert_eq!(
@@ -26,12 +31,22 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
     // Averaging is linear, not on sRGB-encoded values.
     lit_row[4..8].copy_from_slice(&[188, 188, 188, 255]);
     let texels = [1, 255];
-    let material = SceneMaterial { width: 1, height: 1, texels: &texels };
+    let material = SceneMaterial {
+        width: 1,
+        height: 1,
+        texels: &texels,
+        sky_projection: false,
+    };
     let [[red, ..], _] = sky_cap_colors(&material, &lit_row);
     assert!((red - 0.5).abs() < 0.01, "{red}");
     // A fully transparent texture spans its height and caps in black.
     let texels = [1, 0];
-    let material = SceneMaterial { width: 1, height: 1, texels: &texels };
+    let material = SceneMaterial {
+        width: 1,
+        height: 1,
+        texels: &texels,
+        sky_projection: false,
+    };
     assert_eq!(sky_edges(&material), [0, 1]);
     assert_eq!(
         sky_cap_colors(&material, &lit_row),

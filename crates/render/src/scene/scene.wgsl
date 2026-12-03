@@ -45,6 +45,7 @@ var wall_sampler: sampler;
 struct SkyCaps {
     top: vec4<f32>,
     bottom: vec4<f32>,
+    projection: vec4<u32>,
 };
 
 @group(1) @binding(2)
@@ -199,7 +200,7 @@ struct Shaded {
 }
 
 fn shade(input: VertexOutput) -> Shaded {
-    let sky = input.light.y == SURFACE_SKY;
+    let sky = input.light.y == SURFACE_SKY || sky_caps.projection.x != 0u;
     var uv = input.uv;
     var cap_weight = 0.0;
     var cap = sky_caps.top.rgb;
