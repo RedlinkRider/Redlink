@@ -4,6 +4,7 @@ mod automap;
 mod cli;
 mod frame_stats;
 mod screen;
+mod startup;
 
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -14,11 +15,10 @@ use clap::Parser;
 use cli::{Cli, LaunchRequest, normalize_legacy_args, report_count};
 use frame_stats::FrameStats;
 use redlink_engine::{
-    Camera, CameraInput, CompatibilityProfile, HeightLimit, MapScene,
-    NoclipController, PlaneKind, PlayerBody, PlayerCommand, PlayerSpawnError,
-    RuntimeLevel, RuntimeMapError, SceneError, SceneMaterialKind, ScenePlane,
-    SceneVertex, SectorMovers, SimulationRate, SurfaceKind, TextureRules,
-    UseOutcome, build_map_scene, movable_sectors,
+    Camera, CameraInput, HeightLimit, NoclipController, PlaneKind, PlayerBody,
+    PlayerCommand, PlayerSpawnError, RuntimeLevel, RuntimeMapError, SceneError,
+    ScenePlane, SceneVertex, SectorMovers, SimulationRate, SurfaceKind,
+    UseOutcome,
 };
 use redlink_render::{
     AdapterProbe, FrameStatus, HeightLimit as RenderHeightLimit,
@@ -29,11 +29,11 @@ use redlink_render::{
     SurfaceSize, TextureAnchor as RenderTextureAnchor, probe_adapters,
 };
 use redlink_resources::{
-    ColormapSet, IndexedImage, LumpName, LumpNameError, MountId, Namespace,
-    Palette, ResourceError, ResourceStore,
+    LumpName, LumpNameError, MountId, ResourceError, ResourceStore,
 };
 use sdl3::event::{Event, WindowEvent};
 use sdl3::keyboard::{Keycode, Scancode};
+use startup::{StartupScene, load_startup_scene};
 use thiserror::Error;
 use tracing::{error, info, warn};
 use tracing_subscriber::fmt::Subscriber;
@@ -99,206 +99,6 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     }
     request.report_placeholders();
     run_window(startup_scene, request.noclip, request.frame_stats)
-}
-
-fn load_startup_scene(
-    request: &LaunchRequest,
-) -> Result<Option<StartupScene>, AppError> {
-    let Some(iwad) = request.iwad.as_deref() else {
-        return Ok(None);
-    };
-
-    let mut resources = ResourceStore::new();
-    resources.mount_wad_path(iwad)?;
-    for file in &request.files {
-        resources.mount_wad_path(file)?;
-    }
-    let map_name = select_map_name(&resources, &request.warp)?;
-    let marker = resources
-        .find_map(map_name)
-        .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
-    let map = resources.decode_map(marker)?;
-    // Compatibility selection (complevel, per-map detection) is future
-    // work; the default profile admits classic and generalized specials.
-    let profile = CompatibilityProfile::DEFAULT.for_map(&map);
-    let level = RuntimeLevel::from_decoded(&map, profile)?;
-    let player = PlayerBody::spawn(&level).map_err(AppError::PlayerSpawn)?;
-    let textures = resources.decode_wall_textures()?;
-    let flats = resources.decode_flats()?;
-    let scene = build_map_scene(
-        &map,
-        &textures,
-        &flats,
-        &movable_sectors(&level),
-        &texture_rules(&resources, profile)?,
-    )?;
-    warn!(
-        total = scene.diagnostics.subsectors_total,
-        closed_seg_chains = scene.diagnostics.closed_seg_chains,
-        bounded_bsp_cells = scene.diagnostics.bounded_bsp_cells,
-        rejected_bsp_cells = scene.diagnostics.rejected_bsp_cells,
-        valid_plane_polygons = scene.diagnostics.valid_plane_polygons,
-        invalid_plane_polygons = scene.diagnostics.invalid_plane_polygons,
-        mixed_sector_subsectors = scene.diagnostics.mixed_sector_subsectors,
-        rejected_bsp_cell_indices = ?scene.diagnostics.rejected_bsp_cell_indices,
-        invalid_plane_polygon_indices = ?scene.diagnostics.invalid_plane_polygon_indices,
-        mixed_sector_subsector_indices = ?scene.diagnostics.mixed_sector_subsector_indices,
-        "map plane geometry integrity report; this does not establish visual correctness"
-    );
-    let palette_id = resources
-        .find(Namespace::Global, LumpName::parse("PLAYPAL")?)
-        .ok_or(AppError::MissingStartupResource("PLAYPAL"))?;
-    let palettes = resources.decode_palette_set(palette_id)?;
-    let palette =
-        palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?;
-    let colormap_id = resources
-        .find(Namespace::Global, LumpName::parse("COLORMAP")?)
-        .ok_or(AppError::MissingStartupResource("COLORMAP"))?;
-    let colormaps = resources.decode_colormaps(colormap_id)?;
-    let materials = scene
-        .materials
-        .iter()
-        .map(|material| {
-            match material.kind {
-                SceneMaterialKind::Wall => textures
-                    .get(material.name)
-                    .ok_or(SceneError::MissingWallTexture(material.name)),
-                SceneMaterialKind::Flat => flats
-                    .get(material.name)
-                    .ok_or(SceneError::MissingFlat(material.name)),
-            }
-            .map(MaterialTexels::from_image)
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let assets = SceneAssets {
-        materials,
-        colormap_rows: u32::try_from(colormaps.maps().len())
-            .map_err(|_| AppError::TooManyColormaps)?,
-        colormap: lit_palette(palette, &colormaps),
-    };
-    let picture_names = MARK_DIGITS
-        .iter()
-        .map(|name| LumpName::parse(name))
-        .collect::<Result<Vec<_>, _>>()?;
-    let pictures = screen::DecodedPictures::load(&resources, &picture_names);
-    Ok(Some(StartupScene {
-        scene,
-        assets,
-        level,
-        player,
-        palette: palette.clone(),
-        pictures,
-    }))
-}
-
-/// Animated ranges and switch pairs for `profile`: Boom's definition lumps
-/// where the profile reads them and they are mounted, else the classic
-/// lists.
-fn texture_rules(
-    resources: &ResourceStore,
-    profile: CompatibilityProfile,
-) -> Result<TextureRules, AppError> {
-    if !profile.has_texture_definition_lumps() {
-        return Ok(TextureRules::classic());
-    }
-    let find = |name| {
-        Ok::<_, AppError>(
-            resources.find(Namespace::Global, LumpName::parse(name)?),
-        )
-    };
-    let animated = find("ANIMATED")?
-        .map(|id| resources.decode_animated(id))
-        .transpose()?;
-    let switches = find("SWITCHES")?
-        .map(|id| resources.decode_switches(id))
-        .transpose()?;
-    Ok(TextureRules::for_profile(
-        profile,
-        animated.as_deref(),
-        switches.as_deref(),
-    ))
-}
-
-/// A material as the renderer takes it: a palette index and a coverage
-/// byte per texel.
-struct MaterialTexels {
-    width: u16,
-    height: u16,
-    texels: Vec<u8>,
-}
-
-impl MaterialTexels {
-    fn from_image(image: &IndexedImage) -> Self {
-        Self {
-            width: image.width,
-            height: image.height,
-            texels: image
-                .pixels
-                .iter()
-                .zip(&image.coverage)
-                .flat_map(|(index, coverage)| [*index, *coverage])
-                .collect(),
-        }
-    }
-}
-
-/// Renderer inputs decoded from resources for one scene.
-struct SceneAssets {
-    materials: Vec<MaterialTexels>,
-    /// Row-major RGBA8 lit palette, 256 texels per colormap row.
-    colormap: Vec<u8>,
-    colormap_rows: u32,
-}
-
-/// Colours every palette index takes under every colormap, as RGBA8 rows.
-fn lit_palette(palette: &Palette, colormaps: &ColormapSet) -> Vec<u8> {
-    colormaps
-        .maps()
-        .iter()
-        .flatten()
-        .flat_map(|index| {
-            let [red, green, blue] = palette.color(*index);
-            [red, green, blue, 255]
-        })
-        .collect()
-}
-
-struct StartupScene {
-    scene: MapScene,
-    assets: SceneAssets,
-    level: RuntimeLevel,
-    player: PlayerBody,
-    palette: Palette,
-    /// Virtual-screen pictures, uploaded once the renderer exists.
-    pictures: screen::DecodedPictures,
-}
-
-fn select_map_name(
-    resources: &ResourceStore,
-    warp: &[String],
-) -> Result<LumpName, AppError> {
-    let requested = match warp {
-        [] => {
-            let episode = LumpName::parse("E1M1")?;
-            if resources.find_map(episode).is_some() {
-                return Ok(episode);
-            }
-            "MAP01".to_owned()
-        }
-        [map]
-            if map.to_ascii_uppercase().starts_with('E')
-                || map.to_ascii_uppercase().starts_with("MAP") =>
-        {
-            map.to_ascii_uppercase()
-        }
-        [map] => match map.parse::<u8>() {
-            Ok(number) => format!("MAP{number:02}"),
-            Err(_) => map.to_ascii_uppercase(),
-        },
-        [episode, map] => format!("E{episode}M{map}"),
-        _ => return Err(AppError::InvalidWarpArity),
-    };
-    LumpName::parse(&requested).map_err(AppError::from)
 }
 
 #[derive(Debug, Default)]

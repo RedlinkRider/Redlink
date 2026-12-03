@@ -4,7 +4,7 @@ use redlink_render::{RenderError, Renderer, ScreenImage};
 use redlink_resources::{LumpName, Namespace, Palette, ResourceStore};
 use tracing::warn;
 
-use crate::MaterialTexels;
+use crate::startup::MaterialTexels;
 
 /// An uploaded picture: its renderer image and classic draw offsets.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
