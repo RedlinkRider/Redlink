@@ -1,4 +1,5 @@
 mod animation;
+mod grouping;
 mod owner;
 mod planes;
 mod sky;
@@ -564,7 +565,7 @@ pub fn build_map_scene(
         .iter()
         .map(|(_, switch)| (switch.first_index, QUAD_INDICES))
         .collect();
-    let switches = isolate_batches(&mut batches, &ranges)
+    let mut switches: Vec<_> = isolate_batches(&mut batches, &ranges)
         .into_iter()
         .zip(&pending_switches)
         .filter_map(|(batch, (line, switch))| {
@@ -575,6 +576,7 @@ pub fn build_map_scene(
             })
         })
         .collect();
+    grouping::group_by_material(&mut indices, &mut batches, &mut switches);
 
     let start = player_one_start(map).ok_or(SceneError::MissingPlayerStart)?;
     let x = finite_f32("player X", start.x)?;

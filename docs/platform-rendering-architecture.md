@@ -117,6 +117,23 @@ whole map is drawn every frame, without culling. Sonic.wad MAP27 (Hexen
 format) and FrozenT.wad MAP01 (a PNG sky) could not be measured: the scene
 builder rejects Hexen maps and the undecodable sky stops startup.
 
+The scene builder now orders geometry by material
+(`crates/engine/src/scene/grouping.rs`), so each material is one batch;
+only switch surfaces keep batches of their own. Measured A/B on the same
+setup (second 5 s window, alternating runs):
+
+| Map | Batches | Main pass ms | Mean frame ms |
+|---|---|---|---|
+| Freedoom 2 MAP01 | 2,306 → 79 | 2.67 → 2.28 | 3.32 → 3.06 |
+| Freedoom 2 MAP12 | 11,191 → 251 | 3.60–4.20 → 2.60–2.63 | 6.15–6.98 → 3.14–3.32 |
+| 1024cla2 MAP25 | 12,625 → 168 | 3.25–4.13 → 2.29–2.59 | 6.75–7.86 → 3.41–5.40 |
+
+Ordering adds 0.3–0.5 ms to building the scene. Frame time fell more than
+the main pass did, so issuing the draw calls was much of the earlier cost.
+The pipeline depth-tests every surface without blending, so draw order does
+not change the image, except where two surfaces coincide exactly; there the
+first drawn now differs.
+
 ## GPU validation in tests
 
 naga validation in unit tests checks each shader alone. Mismatches between a

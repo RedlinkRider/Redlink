@@ -23,10 +23,6 @@ project owner chooses, the changelog.
   - [ ] Compare use of loaded WAD nodes with engine-owned spatial structures.
   - [ ] Document the selected ownership and dependency boundaries.
 - [ ] Implement view-dependent visibility/culling.
-- [ ] Order scene geometry by material so that a batch, and its draw call,
-  covers every surface of a material; the measured maps have 50 to 80 times
-  more batches than materials. See the baseline in
-  [Platform and rendering architecture](platform-rendering-architecture.md).
 - [ ] Decode only the wall textures and flats a map uses, or decode them
   lazily; decoding all of them dominates startup (67–133 ms).
 - [ ] Decode PNG pictures, and do not abort startup when one picture cannot
