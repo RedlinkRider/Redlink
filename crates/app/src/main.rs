@@ -4,6 +4,7 @@ mod automap;
 mod cli;
 mod controls;
 mod frame_stats;
+mod frame_value;
 mod scene_upload;
 mod screen;
 mod startup;
@@ -17,6 +18,7 @@ use clap::Parser;
 use cli::{Cli, LaunchRequest, normalize_legacy_args, report_count};
 use controls::{InputState, RuntimeController, set_mouse_capture};
 use frame_stats::FrameStats;
+use frame_value::FrameValue;
 use redlink_engine::{
     CameraInput, PlayerSpawnError, RuntimeMapError, SceneError, SectorMovers,
     SimulationRate,
@@ -192,16 +194,16 @@ fn run_window(
         set_mouse_capture(&mouse, &window, &mut input, true);
     }
     let mut last_frame = Instant::now();
-    let mut frame_heights = Vec::with_capacity(plane_heights.len());
-    // Virtual-screen pictures placed last frame and this frame.
-    let mut screen_sprites = Vec::new();
-    let mut frame_sprites = Vec::new();
-    let mut frame_lights = Vec::with_capacity(sector_lights.len());
-    let mut batch_materials: Vec<usize> = scene
-        .iter()
-        .flat_map(|scene| scene.batches.iter().map(|batch| batch.material))
-        .collect();
-    let mut frame_materials = Vec::with_capacity(batch_materials.len());
+    let mut plane_heights = FrameValue::new(plane_heights);
+    let mut sector_lights = FrameValue::new(sector_lights);
+    let mut batch_materials = FrameValue::new(
+        scene
+            .iter()
+            .flat_map(|scene| scene.batches.iter().map(|batch| batch.material))
+            .collect(),
+    );
+    // Virtual-screen pictures placed this frame.
+    let mut screen_sprites = FrameValue::new(Vec::new());
 
     'running: loop {
         for event in event_pump.poll_iter() {
@@ -320,10 +322,9 @@ fn run_window(
                 camera.position.to_array(),
                 camera.forward.to_array(),
             )?;
-            runtime.plane_heights(&mut frame_heights);
-            if !frame_heights.is_empty() && frame_heights != plane_heights {
-                renderer.set_plane_heights(&frame_heights)?;
-                std::mem::swap(&mut plane_heights, &mut frame_heights);
+            runtime.plane_heights(plane_heights.next());
+            if let Some(heights) = plane_heights.changed_nonempty() {
+                renderer.set_plane_heights(heights)?;
                 if let Some(automap) = &mut automap {
                     automap.mark_dirty();
                 }
@@ -337,32 +338,28 @@ fn run_window(
                     window.size_in_pixels(),
                     f64::from(elapsed),
                     &mut renderer,
-                    &mut frame_sprites,
+                    screen_sprites.next(),
                 )?;
             }
             if let Some(scene) = &scene {
                 scene.batch_materials(
                     runtime.level_seconds(),
                     |line| runtime.switch_toggled(line),
-                    &mut frame_materials,
+                    batch_materials.next(),
                 );
-                if frame_materials != batch_materials {
-                    renderer.set_batch_materials(&frame_materials)?;
-                    std::mem::swap(&mut batch_materials, &mut frame_materials);
+                if let Some(materials) = batch_materials.changed() {
+                    renderer.set_batch_materials(materials)?;
                 }
             }
-            runtime.sector_lights(&mut frame_lights);
-            if !frame_lights.is_empty() && frame_lights != sector_lights {
-                renderer.set_sector_lights(&frame_lights)?;
-                std::mem::swap(&mut sector_lights, &mut frame_lights);
+            runtime.sector_lights(sector_lights.next());
+            if let Some(lights) = sector_lights.changed_nonempty() {
+                renderer.set_sector_lights(lights)?;
             }
         }
 
-        if frame_sprites != screen_sprites {
-            renderer.set_screen_sprites(&frame_sprites)?;
-            std::mem::swap(&mut screen_sprites, &mut frame_sprites);
+        if let Some(sprites) = screen_sprites.changed() {
+            renderer.set_screen_sprites(sprites)?;
         }
-        frame_sprites.clear();
 
         let status = renderer.draw()?;
         if status == FrameStatus::Lost {
