@@ -1,5 +1,6 @@
 //! The player's use action: finding the line a use activates.
 
+use crate::level::line_trace::{point_on_front_side, trace_fraction};
 use crate::level::{MapPoint, RuntimeLevel};
 use crate::player::PlayerBody;
 
@@ -71,37 +72,4 @@ pub(crate) fn find_use_target(
         }
     }
     UseTarget::Nothing
-}
-
-/// Classic side test: a point strictly right of `start -> end` is in front;
-/// a point on the line counts as behind it.
-pub(crate) fn point_on_front_side(
-    point: MapPoint,
-    start: MapPoint,
-    end: MapPoint,
-) -> bool {
-    (point.x - start.x) * (end.y - start.y)
-        - (point.y - start.y) * (end.x - start.x)
-        > 0.0
-}
-
-/// Fraction along `from -> to` where it crosses segment `start -> end`.
-fn trace_fraction(
-    from: MapPoint,
-    to: MapPoint,
-    start: MapPoint,
-    end: MapPoint,
-) -> Option<f64> {
-    let trace = (to.x - from.x, to.y - from.y);
-    let segment = (end.x - start.x, end.y - start.y);
-    let denominator = trace.0 * segment.1 - trace.1 * segment.0;
-    if denominator == 0.0 {
-        return None;
-    }
-    let offset = (start.x - from.x, start.y - from.y);
-    let along_trace =
-        (offset.0 * segment.1 - offset.1 * segment.0) / denominator;
-    let along_segment = (offset.0 * trace.1 - offset.1 * trace.0) / denominator;
-    ((0.0..=1.0).contains(&along_trace) && (0.0..=1.0).contains(&along_segment))
-        .then_some(along_trace)
 }

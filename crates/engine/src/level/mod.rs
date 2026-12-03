@@ -5,6 +5,7 @@
     reason = "BSP ordering is introduced before camera visibility consumes it"
 )]
 mod bsp;
+pub(crate) mod line_trace;
 mod runtime;
 
 use redlink_resources::{DecodedMap, MapThing};
@@ -21,6 +22,7 @@ pub(crate) fn player_one_start(map: &DecodedMap) -> Option<MapThing> {
     map.things().filter(|thing| thing.type_id == PLAYER_ONE_START).last()
 }
 
+pub use line_trace::LineCrossing;
 pub use runtime::{
     MapPoint, PlayerStart, RuntimeLevel, RuntimeLine, RuntimeLookupError,
     RuntimeMapError, RuntimeSector, RuntimeSectorId,

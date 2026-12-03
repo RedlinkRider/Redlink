@@ -14,8 +14,8 @@ pub use automap::{
 };
 pub use compat::{CompatLevel, CompatibilityProfile, GameFamily};
 pub use level::{
-    MapPoint, PlayerStart, RuntimeLevel, RuntimeLine, RuntimeLookupError,
-    RuntimeMapError, RuntimeSector, RuntimeSectorId,
+    LineCrossing, MapPoint, PlayerStart, RuntimeLevel, RuntimeLine,
+    RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
 };
 pub use player::{
     MAX_STEP_HEIGHT, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS,

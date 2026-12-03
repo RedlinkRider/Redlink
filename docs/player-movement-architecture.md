@@ -75,6 +75,12 @@ stores its feet position, horizontal and vertical velocity, yaw and grounded
 state. The application derives a renderer camera from the body's eye position;
 camera pitch does not affect collision, while body yaw drives movement.
 
+Gameplay can observe linedef crossings after each accepted horizontal substep,
+including a slide. A crossing requires a side change and a hit on the finite
+linedef. Redlink reports hits in travel order and breaks ties by linedef index.
+The callback runs before the next collision query and can stop the remaining
+movement if an action relocates the body.
+
 ## Collision and movement contract
 
 `check_position(level, destination)` is a pure query for the current player

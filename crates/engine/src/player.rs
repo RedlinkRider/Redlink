@@ -1,6 +1,12 @@
 //! Player-body movement and collision against a runtime map.
 
-use crate::level::{MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId};
+use std::borrow::Borrow;
+use std::ops::ControlFlow;
+
+use crate::level::line_trace::crossings;
+use crate::level::{
+    LineCrossing, MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId,
+};
 
 /// Radius of the classic player collision cylinder.
 pub const PLAYER_RADIUS: f64 = 16.0;
@@ -86,9 +92,57 @@ impl PlayerBody {
     /// Applies player intent and advances collision simulation by elapsed seconds.
     pub fn update(
         &mut self,
-        level: &RuntimeLevel,
+        mut level: &RuntimeLevel,
         command: PlayerCommand,
         elapsed_seconds: f64,
+    ) {
+        self.update_observed(
+            &mut level,
+            command,
+            elapsed_seconds,
+            &mut |_, _, _| ControlFlow::Continue(()),
+        );
+    }
+
+    /// Reports special crossings after each accepted horizontal substep.
+    /// The callback can change the level or body before the next substep.
+    /// Return `Break` if an effect invalidates the remaining movement.
+    pub fn update_with_crossings(
+        &mut self,
+        level: &mut RuntimeLevel,
+        command: PlayerCommand,
+        elapsed_seconds: f64,
+        mut on_crossing: impl FnMut(
+            &mut RuntimeLevel,
+            &mut Self,
+            LineCrossing,
+        ) -> ControlFlow<()>,
+    ) {
+        self.update_observed(
+            level,
+            command,
+            elapsed_seconds,
+            &mut |level, body, from| {
+                for crossing in crossings(level, from, body.position) {
+                    // Earlier callbacks can have consumed a line.
+                    if level
+                        .line(crossing.line)
+                        .is_some_and(|line| line.special.is_special())
+                    {
+                        on_crossing(level, body, crossing)?;
+                    }
+                }
+                ControlFlow::Continue(())
+            },
+        );
+    }
+
+    fn update_observed<L: Borrow<RuntimeLevel>>(
+        &mut self,
+        level: &mut L,
+        command: PlayerCommand,
+        elapsed_seconds: f64,
+        after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
     ) {
         if !elapsed_seconds.is_finite()
             || !command.forward.is_finite()
@@ -106,23 +160,30 @@ impl PlayerBody {
         let mut remaining = elapsed;
         while remaining > 0.0 {
             let segment = remaining.min(MAX_COMMAND_SEGMENT_SECONDS);
-            self.update_segment(
-                level,
-                command,
-                segment,
-                command.yaw_delta_radians * (segment / elapsed),
-            );
+            if self
+                .update_segment(
+                    level,
+                    command,
+                    segment,
+                    command.yaw_delta_radians * (segment / elapsed),
+                    after_step,
+                )
+                .is_break()
+            {
+                break;
+            }
             remaining -= segment;
         }
     }
 
-    fn update_segment(
+    fn update_segment<L: Borrow<RuntimeLevel>>(
         &mut self,
-        level: &RuntimeLevel,
+        level: &mut L,
         command: PlayerCommand,
         elapsed: f64,
         yaw_delta: f64,
-    ) {
+        after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
         self.yaw_radians += yaw_delta;
         let forward = PlayerVector {
             x: self.yaw_radians.cos(),
@@ -148,7 +209,7 @@ impl PlayerBody {
             // Airborne commands do not change horizontal momentum.
             initial_velocity.scale(elapsed)
         };
-        self.advance_displacement(level, elapsed, displacement);
+        self.advance_displacement(level, elapsed, displacement, after_step)
     }
 
     /// Builds a player at the level's player-one start.
@@ -202,7 +263,7 @@ impl PlayerBody {
     }
 
     /// Advances the body by elapsed seconds. Long frames use bounded collision substeps.
-    pub fn advance(&mut self, level: &RuntimeLevel, elapsed_seconds: f64) {
+    pub fn advance(&mut self, mut level: &RuntimeLevel, elapsed_seconds: f64) {
         if !elapsed_seconds.is_finite()
             || elapsed_seconds <= 0.0
             || !self.is_finite()
@@ -210,27 +271,36 @@ impl PlayerBody {
             return;
         }
         let elapsed = elapsed_seconds.min(MAX_ELAPSED_SECONDS);
-        self.advance_displacement(level, elapsed, self.velocity.scale(elapsed));
+        let _ = self.advance_displacement(
+            &mut level,
+            elapsed,
+            self.velocity.scale(elapsed),
+            &mut |_, _, _| ControlFlow::Continue(()),
+        );
     }
 
-    fn advance_displacement(
+    fn advance_displacement<L: Borrow<RuntimeLevel>>(
         &mut self,
-        level: &RuntimeLevel,
+        level: &mut L,
         elapsed: f64,
         horizontal_displacement: PlayerVector,
-    ) {
+        after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
         let horizontal_displacement = horizontal_displacement
             .clamp_length(MAX_SUBSTEP_DISTANCE * f64::from(MAX_SUBSTEPS));
         let steps = (horizontal_displacement.length() / MAX_SUBSTEP_DISTANCE)
             .ceil()
             .max(1.0) as u32;
         for _ in 0..steps {
+            let from = self.position;
             self.advance_step(
-                level,
+                (*level).borrow(),
                 elapsed / f64::from(steps),
                 horizontal_displacement.scale(1.0 / f64::from(steps)),
             );
+            after_step(level, self, from)?;
         }
+        ControlFlow::Continue(())
     }
 
     fn advance_step(

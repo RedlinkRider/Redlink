@@ -450,3 +450,64 @@ fn nonfinite_command_and_body_updates_are_unchanged() {
     b.update(&map, PlayerCommand::default(), f64::INFINITY);
     assert_eq!(b, before);
 }
+
+#[test]
+fn crossings_follow_accepted_movement_in_travel_order() {
+    let portal = |x| (p(x, -100.), p(x, 100.), Some(0), Some(0), 0);
+    let mut map = level(&[portal(5.), portal(3.), portal(3.)]);
+    for line in 0..3 {
+        map.set_test_line_special(line, 2);
+    }
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let mut events = Vec::new();
+    let command = PlayerCommand { forward: 1.0, ..Default::default() };
+    body.update_with_crossings(&mut map, command, 0.1, |_, _, event| {
+        events.push(event);
+        ControlFlow::Continue(())
+    });
+    assert_eq!(
+        events,
+        [1, 2, 0].map(|line| LineCrossing { line, from_front: false })
+    );
+}
+
+#[test]
+fn crossings_follow_a_slide_instead_of_the_rejected_move() {
+    let portal = (p(-100., 3.), p(100., 3.), Some(0), Some(0), 0);
+    let behind_wall = (p(4., -100.), p(4., 100.), Some(0), Some(0), 0);
+    let mut map = level(&[wall(17.), portal, behind_wall]);
+    for line in 0..3 {
+        map.set_test_line_special(line, 2);
+    }
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let mut events = Vec::new();
+    let command =
+        PlayerCommand { forward: 1.0, strafe: -1.0, ..Default::default() };
+    body.update_with_crossings(&mut map, command, 0.2, |_, _, event| {
+        events.push(event);
+        ControlFlow::Continue(())
+    });
+    assert!(
+        body.position().x < 2. && body.position().y > 3.,
+        "{:?}",
+        body.position()
+    );
+    assert_eq!(events, [LineCrossing { line: 1, from_front: true }]);
+}
+
+#[test]
+fn crossing_callback_can_abort_the_remaining_motion() {
+    let portal = |x| (p(x, -100.), p(x, 100.), Some(0), Some(0), 0);
+    let mut map = level(&[portal(1.), portal(2.)]);
+    for line in 0..2 {
+        map.set_test_line_special(line, 2);
+    }
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let mut events = Vec::new();
+    let command = PlayerCommand { forward: 1.0, ..Default::default() };
+    body.update_with_crossings(&mut map, command, 0.1, |_, _, event| {
+        events.push(event.line);
+        ControlFlow::Break(())
+    });
+    assert_eq!(events, [0]);
+}
