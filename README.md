@@ -42,6 +42,8 @@ corrections, & classic and Boom rendering-compatibility contributions.
 
 **Daniel Olano / [NeuroDoom](https://codeberg.org/olanod/NeuroDoom)** and **Luke Jones / [room4doom](https://gitlab.com/flukejones/room4doom)** — useful references for (among others) player-movement design and edge cases. This project contains no code copied from these projects.
 
+**id Software's Classic Doom source / [DoomGeneric](https://github.com/ozkl/doomgeneric)** — references for classic gameplay and movement behavior. **[PrBoom+](https://github.com/coelckers/prboom-plus)** — reference for Boom generalized special definitions.
+
 Redlink is an independent project and is not affiliated with or endorsed by id Software.
 
 ## License
