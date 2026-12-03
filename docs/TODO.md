@@ -20,6 +20,9 @@ project owner chooses, the changelog.
   the headless geometry diagnostic before changing the reconstruction again.
 - [ ] Decide the initial visibility/culling approach.
   - [ ] Record requirements from classic and large modern maps.
+    Geometry not scaling with pixels is about 1.1 ms of Ancient Aliens
+    MAP29's 2.28 ms main pass and 0.3 ms on 1024cla2 MAP25 (see
+    platform-rendering-architecture).
   - [ ] Compare use of loaded WAD nodes with engine-owned spatial structures.
   - [ ] Document the selected ownership and dependency boundaries.
 - [ ] Implement view-dependent visibility/culling.

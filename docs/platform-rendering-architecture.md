@@ -152,6 +152,18 @@ caught keyboard input and showed the automap were discarded): main pass
 1.94–2.22 → 1.33–1.89 ms on 1024cla2 MAP25. The rest is overdraw that early
 rejection removes only where nearer surfaces happen to be drawn first.
 
+Alternative considered: a depth-only pre-pass over opaque materials, so
+each visible pixel is shaded once. Measured A/B on settled views, two
+alternating runs each, main pass: 0.75 → 0.63 ms on Freedoom 2 MAP01,
+0.93 → 0.81 ms on MAP12 and 1.40 → 1.27 ms on 1024cla2 MAP25, but
+2.28 → 2.53 ms on Ancient Aliens MAP29, because it doubles the geometry
+work. At a quarter of the pixels the main pass took 0.52 ms instead of
+1.27 ms on MAP25 (35,544 triangles, with the pre-pass) and 1.39 ms instead of 2.28 ms on MAP29
+(143,462 triangles): about 0.3 ms and 1.1 ms of it does not scale with
+pixels. On vast maps geometry is half the pass, so view-dependent culling
+comes first; the pre-pass is worth measuring again once culling has cut
+the geometry drawn.
+
 ## GPU validation in tests
 
 naga validation in unit tests checks each shader alone. Mismatches between a
