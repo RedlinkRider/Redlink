@@ -86,6 +86,10 @@ pub struct RuntimeLine {
 }
 
 impl RuntimeLine {
+    pub(crate) const fn has_two_sided_flag(&self) -> bool {
+        self.flags & TWO_SIDED != 0
+    }
+
     /// Whether no opening can exist because the line has only one side.
     #[must_use]
     pub const fn is_one_sided(&self) -> bool {

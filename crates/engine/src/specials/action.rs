@@ -151,6 +151,13 @@ pub enum PlatformAction {
     Stop,
 }
 
+/// A chain of floors raised in steps from a tagged sector.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StairAction {
+    Slow8,
+    Turbo16,
+}
+
 /// A floor movement applied to sectors selected by the linedef tag.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FloorAction {
@@ -195,6 +202,7 @@ pub enum LineAction {
     None,
     Door(DoorAction),
     Floor(FloorAction),
+    Stairs(StairAction),
     Platform(PlatformAction),
     Light(LightAction),
     /// Advances the front sidedef offset at the given rate.

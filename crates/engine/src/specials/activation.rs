@@ -58,7 +58,8 @@ impl SectorMovers {
                     && door.lock.is_none() => {}
             LineAction::Light(_)
             | LineAction::Floor(_)
-            | LineAction::Platform(_) => {}
+            | LineAction::Platform(_)
+            | LineAction::Stairs(_) => {}
             _ => return,
         }
         self.run_action(level, line, special, Activation::Walk);
@@ -75,8 +76,16 @@ impl SectorMovers {
         special: LineSpecial,
         activation: Activation,
     ) -> UseOutcome {
-        if let LineAction::Floor(action) = special.action {
-            let count = self.start_tagged_floors(level, line, action);
+        let floors = match special.action {
+            LineAction::Floor(action) => {
+                Some(self.start_tagged_floors(level, line, action))
+            }
+            LineAction::Stairs(action) => {
+                Some(self.start_stairs(level, line, action))
+            }
+            _ => None,
+        };
+        if let Some(count) = floors {
             return if count == 0 {
                 UseOutcome::NoEffect { line }
             } else {

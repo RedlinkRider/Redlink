@@ -1,6 +1,10 @@
 //! Fixed-step floor movers for tagged sectors.
 
-use super::{FloorAction, SectorMovers, SectorSpecial, SimulationRate};
+use std::collections::BTreeSet;
+
+use super::{
+    FloorAction, SectorMovers, SectorSpecial, SimulationRate, StairAction,
+};
 use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
 use crate::player::{PLAYER_HEIGHT, PlayerBody, check_position};
 use redlink_resources::LumpName;
@@ -69,6 +73,100 @@ impl SectorMovers {
             }
             self.floors.insert(sector, mover);
             count += 1;
+        }
+        count
+    }
+}
+
+/// Stair links are oriented from a line's front sector to its back sector.
+fn stair_neighbours(
+    level: &RuntimeLevel,
+    sector: RuntimeSectorId,
+) -> impl Iterator<Item = RuntimeSectorId> + '_ {
+    level.lines().filter_map(move |line| {
+        if line.has_two_sided_flag() && line.front == Some(sector) {
+            line.back
+        } else {
+            None
+        }
+    })
+}
+
+/// Include every branch that could become usable after a floor transfer.
+pub(super) fn collect_stair_sectors(
+    level: &RuntimeLevel,
+    tag: i32,
+    changing: &BTreeSet<usize>,
+    moving: &mut BTreeSet<usize>,
+) {
+    for seed in level.tagged_sectors(tag) {
+        let Some(sector) = level.sector(seed) else { continue };
+        let flat = sector.floor_flat;
+        let changing_seed = changing.contains(&seed.index());
+        let mut pending = vec![seed];
+        let mut visited = BTreeSet::new();
+        while let Some(current) = pending.pop() {
+            if !visited.insert(current) {
+                continue;
+            }
+            moving.insert(current.index());
+            pending.extend(stair_neighbours(level, current).filter(|&id| {
+                changing_seed
+                    || changing.contains(&id.index())
+                    || level
+                        .sector(id)
+                        .is_some_and(|sector| sector.floor_flat == flat)
+            }));
+        }
+    }
+}
+
+impl SectorMovers {
+    pub(super) fn start_stairs(
+        &mut self,
+        level: &RuntimeLevel,
+        line: usize,
+        action: StairAction,
+    ) -> usize {
+        let Some(line) = level.line(line) else { return 0 };
+        let (step, speed) = match action {
+            StairAction::Slow8 => (8., FLOOR_SPEED / 4.),
+            StairAction::Turbo16 => (16., FLOOR_SPEED * 4.),
+        };
+        let tag = line.tag;
+        let mut last = None;
+        let mut count = 0;
+        while let Some(seed) = level
+            .tagged_sectors(tag)
+            .find(|&id| last.is_none_or(|last| id > last))
+        {
+            last = Some(seed);
+            if !self.floor_slot_available(level, seed) {
+                continue;
+            }
+            let Some(sector) = level.sector(seed) else { continue };
+            let flat = sector.floor_flat;
+            let mut height = sector.floor_height + step;
+            let mut current = seed;
+            loop {
+                self.floors
+                    .insert(current, FloorMover::plane(height, speed, true));
+                count += 1;
+                last = Some(current);
+                let next = stair_neighbours(level, current).find(|&id| {
+                    if !level
+                        .sector(id)
+                        .is_some_and(|sector| sector.floor_flat == flat)
+                    {
+                        return false;
+                    }
+                    // Classic stairs count a matching link before testing ownership.
+                    height += step;
+                    self.floor_slot_available(level, id)
+                });
+                let Some(next) = next else { break };
+                current = next;
+            }
         }
         count
     }

@@ -26,8 +26,8 @@ pub use specials::{
     ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, FloorAction,
     KeyColor, KeyItem, KeyLock, LightAction, LightEffect, LineAction,
     LineSpecial, PlatformAction, PlatformPhase, SectorDamage, SectorSpecial,
-    SectorTarget, SuitProtection, TimedDoor, Trigger, decode_line_special,
-    decode_sector_special,
+    SectorTarget, StairAction, SuitProtection, TimedDoor, Trigger,
+    decode_line_special, decode_sector_special,
 };
 pub use specials::{
     DoorPhase, SectorMovers, SimulationRate, USE_RANGE, UseOutcome,

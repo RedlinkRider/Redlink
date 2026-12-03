@@ -292,6 +292,14 @@ arrival. If blocked, they can descend to their starting floor and retry after
 one simulation step. The original source leaves the lower bound unset for
 these variants. Special 47 still needs shot activation.
 
+Classic stairs start at tagged sectors and follow front-to-back, two-sided
+links in map line order while the floor flat matches the seed sector's
+flat. Specials 7 and 8 build 8-unit steps at 8.75 units per second.
+Specials 100 and 127 build 16-unit steps at 140 units per second. Occupied
+matching neighbours still contribute one step to the destination height.
+The renderer prepares the reachable stair chain, including different
+branches that can become reachable after a floor transfer.
+
 ## Linedef lighting
 
 Classic specials 12 and 80 set tagged sectors to the brightest adjacent

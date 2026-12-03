@@ -8,6 +8,7 @@
 //! follows the Unofficial Doom Specs, which mark 99–141 as new in 1.666.
 //! Only facts are used; no code is copied or translated.
 
+use super::action::StairAction;
 use super::action::TriggerRules;
 use super::{
     ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, FloorAction,
@@ -287,8 +288,26 @@ pub(super) fn line_special(
         6 | 25 | 57 | 141 => family(raw, W1, F::Crusher),
         49 => family(raw, S1, F::Crusher),
         73 | 74 | 77 => family(raw, WR, F::Crusher),
-        8 | 100 => family(raw, W1, F::Stairs),
-        7 | 127 => family(raw, S1, F::Stairs),
+        7 => special(
+            raw,
+            trigger(S1, false),
+            LineAction::Stairs(StairAction::Slow8),
+        ),
+        8 => special(
+            raw,
+            trigger(W1, false),
+            LineAction::Stairs(StairAction::Slow8),
+        ),
+        100 => special(
+            raw,
+            trigger(W1, false),
+            LineAction::Stairs(StairAction::Turbo16),
+        ),
+        127 => special(
+            raw,
+            trigger(S1, false),
+            LineAction::Stairs(StairAction::Turbo16),
+        ),
         9 => family(raw, S1, F::Donut),
         12 => light(W1, BrightestNeighbour),
         13 => light(W1, Set(255)),

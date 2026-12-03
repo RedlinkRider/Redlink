@@ -35,7 +35,7 @@ pub use action::{
     ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, FloorAction,
     KeyColor, KeyItem, KeyLock, LightAction, LightEffect, LineAction,
     LineSpecial, PlatformAction, SectorDamage, SectorSpecial, SectorTarget,
-    SuitProtection, TimedDoor, Trigger,
+    StairAction, SuitProtection, TimedDoor, Trigger,
 };
 pub use clock::SimulationRate;
 pub use door::DoorPhase;
@@ -138,8 +138,24 @@ pub enum UseOutcome {
 #[must_use]
 pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
     let mut moving = BTreeSet::new();
+    let mut changing_surfaces = None;
     for line in level.lines() {
         let Some(trigger) = line.special.trigger else { continue };
+        if let LineAction::Stairs(_) = line.special.action {
+            if trigger.by_classic_player_crossing()
+                || (trigger.activation == Activation::Switch && trigger.players)
+            {
+                let changing = changing_surfaces
+                    .get_or_insert_with(|| changing_floor_surfaces(level));
+                floor::collect_stair_sectors(
+                    level,
+                    line.tag,
+                    changing,
+                    &mut moving,
+                );
+            }
+            continue;
+        }
         if let LineAction::Floor(_) = line.special.action {
             if trigger.by_classic_player_crossing()
                 || (trigger.activation == Activation::Switch && trigger.players)

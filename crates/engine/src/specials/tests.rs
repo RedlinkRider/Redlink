@@ -936,3 +936,38 @@ fn floor_transfers_capture_the_model_at_activation() {
         assert!(level.sector(sector).unwrap().special.secret);
     }
 }
+
+#[test]
+fn classic_stairs_follow_oriented_matching_floors_and_carry_the_player() {
+    let boundaries = [
+        (p(64., -64.), p(64., 64.), Some(0), Some(1), 4),
+        (p(96., -64.), p(96., 64.), Some(1), Some(2), 4),
+        (p(128., -64.), p(128., 64.), Some(3), Some(2), 4),
+        (p(160., -64.), p(160., 64.), Some(2), Some(4), 4),
+    ];
+    let mut level =
+        RuntimeLevel::test_level(&[(0., 128.); 5], &boundaries, p(0., 0.));
+    level.set_test_sector_tag(0, 5);
+    level.set_test_line_tag(0, 5);
+    level.set_test_line_special(0, 8);
+    let differing = level.sector_id(4).unwrap();
+    level.sector_mut(differing).unwrap().floor_flat =
+        Some(redlink_resources::LumpName::parse("OTHER").unwrap());
+    assert_eq!(movable_sectors(&level), [0, 1, 2].into());
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let rate = SimulationRate::new(35.).unwrap();
+    let mut movers = SectorMovers::new(&level, rate);
+    movers.cross_line(
+        &mut level,
+        crate::LineCrossing { line: 0, from_front: true },
+    );
+    assert_eq!(movers.active_count(), 3);
+    assert!(!level.line(0).unwrap().special.is_special());
+    run_steps(&mut movers, &mut level, Some(&mut body), 4);
+    assert_eq!(body.feet_z(), 1.);
+    run_steps(&mut movers, &mut level, Some(&mut body), 100);
+    let heights: Vec<_> =
+        level.sectors().map(|sector| sector.floor_height).collect();
+    assert_eq!(heights, [8., 16., 24., 0., 0.]);
+    assert_eq!(body.feet_z(), 8.);
+}
