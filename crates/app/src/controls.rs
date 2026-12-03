@@ -216,6 +216,10 @@ impl RuntimeController {
             };
     }
 
+    pub(super) fn noclip_active(&self) -> bool {
+        matches!(self.mode, ControllerMode::Noclip(_))
+    }
+
     pub(super) fn update(
         &mut self,
         input: CameraInput,
