@@ -83,6 +83,11 @@ graphics look about 17% squatter than intended) and integer-only scaling
 * Placed images are drawn in order in a colour-only pass after the scene or
   automap, so one pipeline serves both and frames without placed images pay
   nothing.
+* The application decodes available `STCFN` glyph pictures from mounted WADs
+  and lays out strings as ordinary screen sprites. `ScreenFont` uses each
+  glyph's width and draw offset, supports spaces, tabs, line breaks and
+  lowercase input. `ScreenTextLayer` adds, updates, hides, shows and removes
+  independent text overlays; the renderer only draws their sprite batches.
 * Not yet supported: per-image scaling, translucency, colour translation and
   palette effects such as damage flashes.
 

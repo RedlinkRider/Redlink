@@ -112,10 +112,11 @@ pub(super) fn load_startup_scene(
             .map_err(|_| AppError::TooManyColormaps)?,
         colormap: lit_palette(palette, &colormaps),
     };
-    let picture_names = MARK_DIGITS
+    let mut picture_names = MARK_DIGITS
         .iter()
         .map(|name| LumpName::parse(name))
         .collect::<Result<Vec<_>, _>>()?;
+    picture_names.extend(screen::font_glyph_names(&resources));
     let pictures = screen::DecodedPictures::load(&resources, &picture_names);
     phases.mark("assets", Instant::now());
     Ok(Some(StartupScene {

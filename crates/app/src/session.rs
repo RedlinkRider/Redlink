@@ -16,6 +16,7 @@ use crate::controls::{CameraInput, InputState, RuntimeController};
 use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
 use crate::scene_upload::upload_scene;
+use crate::screen::ScreenTextLayer;
 use crate::startup::StartupScene;
 
 pub(super) struct Session {
@@ -27,6 +28,8 @@ pub(super) struct Session {
     batch_materials: FrameValue<usize>,
     /// Virtual-screen pictures placed this frame.
     screen_sprites: FrameValue<ScreenSprite>,
+    /// Live text overlays using the mounted IWAD's font.
+    screen_text: Option<ScreenTextLayer>,
 }
 
 impl Session {
@@ -41,6 +44,7 @@ impl Session {
     ) -> Result<Self, AppError> {
         let mut plane_heights = Vec::new();
         let mut sector_lights = Vec::new();
+        let mut screen_text = None;
         let (scene, assets, mut runtime, automap) = match startup {
             Some(startup) => {
                 sector_lights.extend(
@@ -58,6 +62,9 @@ impl Session {
                 )?;
                 let pictures =
                     startup.pictures.upload(renderer, &startup.palette)?;
+                let mut text = ScreenTextLayer::new(pictures.font());
+                text.add("REDLINK ALPHA V0.3.0", [2.0, 2.0]);
+                screen_text = Some(text);
                 let digits = MARK_DIGITS.map(|name| {
                     LumpName::parse(name)
                         .ok()
@@ -126,6 +133,7 @@ impl Session {
                     .collect(),
             ),
             screen_sprites: FrameValue::new(Vec::new()),
+            screen_text,
             scene,
             runtime,
             automap,
@@ -146,6 +154,9 @@ impl Session {
         window_size: (u32, u32),
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
+        if let Some(text) = &mut self.screen_text {
+            text.append_sprites(self.screen_sprites.next());
+        }
         if let Some(runtime) = &mut self.runtime {
             let use_requested = input.take_use_request();
             let camera = runtime.update(
