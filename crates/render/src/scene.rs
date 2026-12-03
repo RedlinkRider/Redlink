@@ -95,8 +95,8 @@ struct CameraUniform {
 /// the view angle and its row only on the screen row. 1024 columns span a
 /// full turn, counted counterclockwise from map east, so a 256-wide
 /// texture repeats four times and appears mirrored, as in the original.
-/// Row 100 lies on the horizon and row 0 on the top edge of a level view,
-/// as in the classic full-height view. A screen row of a level view is a
+/// Row 100 lies on the horizon and row 0 on the top edge of a level view of
+/// [`SKY_REFERENCE_FOV_DEGREES`], as in the classic full-height view. A screen row of a level view is a
 /// constant slope against depth along `forward`, not against distance, so
 /// rows advance by [`sky_rows_per_slope`] per unit of that slope and are
 /// straight across the screen. The original could not look above the top
@@ -181,10 +181,18 @@ fn srgb_to_linear(channel: u8) -> f32 {
 /// Vertical field of view of the scene camera.
 const VERTICAL_FOV_DEGREES: f32 = 75.0;
 
+/// Vertical field of view the classic sky is calibrated to: its 100 rows
+/// between the horizon and the top edge of a level view fill this view.
+///
+/// It is fixed, not the camera's field of view, because the sky is fixed to
+/// the world: a wider or narrower view shows more or less of the same sky
+/// rather than rescaling it.
+const SKY_REFERENCE_FOV_DEGREES: f32 = 75.0;
+
 /// Sky rows per unit of view slope: 100 rows between the horizon and the
-/// top edge of a level view.
+/// top edge of the reference view.
 fn sky_rows_per_slope() -> f32 {
-    100.0 / (VERTICAL_FOV_DEGREES / 2.0).to_radians().tan()
+    100.0 / (SKY_REFERENCE_FOV_DEGREES / 2.0).to_radians().tan()
 }
 
 pub(super) struct UploadedScene {
