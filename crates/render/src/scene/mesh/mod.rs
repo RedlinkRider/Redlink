@@ -71,7 +71,7 @@ use redlink_resources::{
     AnimatedDefinition, DecodedMap, FlatCatalog, LumpName, MapFormat,
     SwitchDefinition, WallTextureCatalog,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use thiserror::Error;
 
 /// A horizontal surface of a sector.
@@ -217,6 +217,13 @@ impl MaskedEdge {
     }
 }
 
+/// Horizontal texture motion of a wall. A zero rate leaves the UV static.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WallScroll {
+    pub texels_per_tic: u32,
+    pub texture_width: u32,
+}
+
 /// One CPU-side vertex ready for renderer upload.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneVertex {
@@ -225,6 +232,7 @@ pub struct SceneVertex {
     pub position: Vec3,
     /// Repeating normalized texture coordinates at the initial heights.
     pub uv: [f32; 2],
+    pub wall_scroll: WallScroll,
     /// Sector planes the live vertex height follows.
     pub height: VertexHeight,
     /// Plane pegging the live vertical texture coordinate; `None` keeps
@@ -427,6 +435,7 @@ pub fn build_map_scene(
     flats: &FlatCatalog,
     moving: &BTreeSet<usize>,
     rules: &TextureRules,
+    scrolling_sides: &BTreeMap<usize, u32>,
 ) -> Result<MapScene, SceneError> {
     if map.format() != MapFormat::Doom {
         return Err(SceneError::UnsupportedMapFormat(map.format()));
@@ -456,8 +465,13 @@ pub fn build_map_scene(
         let Some(end) = vertices.get(line.end).copied() else {
             continue;
         };
+        let scroll_rate = |side: Option<usize>| {
+            side.and_then(|index| scrolling_sides.get(&index).copied())
+                .unwrap_or(0)
+        };
         let switch = append_line_walls(
             (line_index, line),
+            [scroll_rate(line.front), scroll_rate(line.back)],
             start,
             end,
             &sidedefs,

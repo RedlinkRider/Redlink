@@ -241,7 +241,7 @@ pub(super) fn line_special(
         48 => LineSpecial {
             raw,
             trigger: None,
-            action: LineAction::Recognized(F::Effect),
+            action: LineAction::ScrollWall { texels_per_tic: 1 },
         },
         _ => LineSpecial::unknown(raw),
     }

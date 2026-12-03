@@ -11,7 +11,8 @@ use super::switches::{WallPart, switch_part};
 use super::{
     HeightLimit, MaskedEdge, PlaneKind, SceneBatch, SceneError, SceneMaterial,
     SceneMaterialKind, ScenePlane, SceneVertex, Sky, SurfaceKind, SurfaceOwner,
-    TextureAnchor, VertexHeight, VertexLight, finite_f32, unlimited,
+    TextureAnchor, VertexHeight, VertexLight, WallScroll, finite_f32,
+    unlimited,
 };
 
 #[allow(
@@ -20,6 +21,7 @@ use super::{
 )]
 pub(super) fn append_line_walls(
     (line_index, line): (usize, MapLinedef),
+    [front_rate, back_rate]: [u32; 2],
     start: redlink_resources::MapVertex,
     end: redlink_resources::MapVertex,
     sidedefs: &[MapSidedef],
@@ -45,6 +47,7 @@ pub(super) fn append_line_walls(
         line: line_index,
         switch_part: None,
         pending_switch: None,
+        scroll_rate: front_rate,
     };
     let front = line
         .front
@@ -64,12 +67,14 @@ pub(super) fn append_line_walls(
         (Some(front), Some(back)) => {
             builder.append_side(start, end, front, back.sector, line.flags)?;
             builder.switch_part = None;
+            builder.scroll_rate = back_rate;
             builder.append_side(end, start, back, front.sector, line.flags)?;
         }
         (Some(side), None) => {
             builder.append_middle(start, end, side, line.flags)?;
         }
         (None, Some(side)) => {
+            builder.scroll_rate = back_rate;
             builder.append_middle(end, start, side, line.flags)?;
         }
         (None, None) => {}
@@ -120,6 +125,7 @@ pub(super) struct WallBuilder<'a> {
     /// its replacement texture.
     pub(super) switch_part: Option<(WallPart, LumpName)>,
     pub(super) pending_switch: Option<PendingSwitch>,
+    pub(super) scroll_rate: u32,
 }
 
 impl WallBuilder<'_> {
@@ -373,6 +379,10 @@ impl WallBuilder<'_> {
             masked: None,
             light,
             owner: SurfaceOwner::Line(self.line),
+            wall_scroll: WallScroll {
+                texels_per_tic: self.scroll_rate,
+                texture_width: texture_width as u32,
+            },
         };
         self.push_quad(
             [
@@ -458,6 +468,10 @@ impl WallBuilder<'_> {
             masked: Some(edge(is_bottom)),
             light,
             owner: SurfaceOwner::Line(self.line),
+            wall_scroll: WallScroll {
+                texels_per_tic: self.scroll_rate,
+                texture_width: texture_width as u32,
+            },
         };
         self.push_quad(
             [

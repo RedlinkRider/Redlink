@@ -191,6 +191,7 @@ pub(super) fn append_plane(
             masked: None,
             light: VertexLight { sector: plane.sector, surface },
             owner: SurfaceOwner::Subsector(subsector),
+            wall_scroll: super::WallScroll::default(),
         });
     }
     let before = indices.len();

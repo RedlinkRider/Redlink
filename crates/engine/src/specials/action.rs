@@ -154,8 +154,6 @@ pub enum ActionFamily {
     Donut,
     Exit,
     Teleport,
-    /// A continuous effect such as a scrolling wall.
-    Effect,
     /// A door form not yet expressed as a [`DoorAction`].
     Door,
 }
@@ -167,6 +165,10 @@ pub enum LineAction {
     None,
     Door(DoorAction),
     Light(LightAction),
+    /// Advances the front sidedef offset at the given rate.
+    ScrollWall {
+        texels_per_tic: u8,
+    },
     /// Defined by the active profile but not yet modelled.
     Recognized(ActionFamily),
     /// Not defined by the active profile; it has no effect.

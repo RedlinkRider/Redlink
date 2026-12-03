@@ -1,11 +1,12 @@
 //! Loading the startup map: resources, scene, level and player.
 
 use redlink_engine::{
-    CompatibilityProfile, PlayerBody, RuntimeLevel, movable_sectors,
+    CompatibilityProfile, LineAction, PlayerBody, RuntimeLevel, movable_sectors,
 };
 use redlink_render::mesh::{
     MapScene, SceneError, SceneMaterialKind, TextureRules, build_map_scene,
 };
+use std::collections::BTreeMap;
 use std::time::Instant;
 
 use redlink_resources::{
@@ -47,12 +48,22 @@ pub(super) fn load_startup_scene(
     let textures = resources.decode_wall_textures()?;
     let flats = resources.decode_flats()?;
     phases.mark("textures", Instant::now());
+    let mut scrolling_sides = BTreeMap::<usize, u32>::new();
+    for (decoded, line) in map.linedefs().zip(level.lines()) {
+        if let (Some(side), LineAction::ScrollWall { texels_per_tic }) =
+            (decoded.front, line.special.action)
+        {
+            let rate = scrolling_sides.entry(side).or_default();
+            *rate = rate.saturating_add(u32::from(texels_per_tic));
+        }
+    }
     let scene = build_map_scene(
         &map,
         &textures,
         &flats,
         &movable_sectors(&level),
         &texture_rules(&resources, profile)?,
+        &scrolling_sides,
     )?;
     phases.mark("scene", Instant::now());
     warn!(

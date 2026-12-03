@@ -238,6 +238,7 @@ fn a_switch_wall_becomes_a_switch_surface_that_shows_the_other_texture() {
     let mut indices = vec![0; 12];
     let pending = append_line_walls(
         (0, line),
+        [0, 0],
         redlink_resources::MapVertex { x: 0.0, y: 0.0 },
         redlink_resources::MapVertex { x: 64.0, y: 0.0 },
         &[side],
@@ -265,6 +266,7 @@ fn a_switch_wall_becomes_a_switch_surface_that_shows_the_other_texture() {
     let lonely = texture_catalog_with(&["WALLA", "SW1BRCOM"]);
     let pending = append_line_walls(
         (0, line),
+        [0, 0],
         redlink_resources::MapVertex { x: 0.0, y: 0.0 },
         redlink_resources::MapVertex { x: 64.0, y: 0.0 },
         &[side],

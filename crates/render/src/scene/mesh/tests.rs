@@ -134,7 +134,7 @@ fn texture_catalog() -> WallTextureCatalog {
 }
 
 #[test]
-fn builds_one_sided_wall() {
+fn builds_one_sided_wall_with_its_sidedef_scroll_rate() {
     let mut resources = ResourceStore::new();
     resources.mount_wad_bytes("scene.wad", simple_map()).unwrap();
     let id = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
@@ -147,9 +147,14 @@ fn builds_one_sided_wall() {
         &FlatCatalog::default(),
         &BTreeSet::new(),
         &TextureRules::classic(),
+        &BTreeMap::from([(0, 2)]),
     )
     .unwrap();
     assert_eq!(scene.vertices.len(), 4);
+    assert!(scene.vertices.iter().all(|vertex| {
+        vertex.wall_scroll
+            == WallScroll { texels_per_tic: 2, texture_width: 64 }
+    }));
     assert_eq!(scene.indices, [0, 1, 2, 0, 2, 3]);
     assert_eq!(
         scene.materials,
@@ -183,6 +188,7 @@ fn builds_scene_without_a_player_start() {
         &FlatCatalog::default(),
         &BTreeSet::new(),
         &TextureRules::classic(),
+        &std::collections::BTreeMap::new(),
     )
     .unwrap();
     assert_eq!(scene.vertices.len(), 4);
