@@ -104,14 +104,14 @@ message, which waits for HUD messages.
 Classic Doom marks a line as mapped when its software renderer draws one of
 its segs. Redlink renders on the GPU, so it needs another source.
 
-Decision: a GPU visibility pass reports visible surfaces, and the engine
-interprets them.
+Decision: a GPU visibility pass reports visible surfaces, and the application
+resolves them to level lines.
 
 * Each scene vertex carries an opaque surface ID. The scene pass writes it to
   an integer colour target; after depth testing only visible surfaces remain.
 * A compute pass reduces that target to a bitset of visible IDs, read back
   asynchronously with a few frames of latency.
-* The application passes the bitset to an explicit engine operation. Wall
+* The application decodes the bitset and passes line indices to the automap. Wall
   IDs map to their line. Floor and ceiling IDs map to a subsector, whose seg
   lines are all marked. This reproduces classic marking of steps seen from
   their upper side, which show no wall pixels.
@@ -125,11 +125,11 @@ Engine and application implementation:
   (line `i` is `2i`, subsector `i` is `2i + 1`), so the bitset stays about
   as small as the map.
 * `RuntimeLevel` keeps every subsector's seg lines in two flat tables, and
-  `AutomapState::mark_visible` expands visible subsectors through them.
+  the application expands visible subsectors through them.
 * The application enables sampling whenever a simulated player exists and
   requests at most one sample per classic tic (35 per second), since the
   classic world and its marking change at most once per tic. It feeds every
-  completed bitset to `mark_visible` (even while the map is
+  completed sample to `AutomapState::mark_visible_lines` (even while the map is
   closed) and reclassifies the map's lines only when a line was newly mapped.
 * A throwaway probe at the Freedoom 2 MAP01 start (Vulkan, debug build)
   mapped 110 of 1,274 lines from the first sample. The mouse was not

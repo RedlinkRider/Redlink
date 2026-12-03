@@ -4,7 +4,7 @@
 use redlink_engine::{
     AUTOMAP_MARK_SLOTS, AutomapLine, AutomapLineStyle, AutomapMarks,
     AutomapState, AutomapView, AutomapViewInput, MapPoint, PlayerBody,
-    RuntimeLevel, player_arrow,
+    RuntimeLevel, SurfaceOwner, player_arrow,
 };
 use redlink_render::{
     MapGrid, MapLine, MapLineSet, MapView, RenderError, Renderer, ScreenSprite,
@@ -202,7 +202,11 @@ impl AutomapController {
     ) -> Result<(), RenderError> {
         // Lines are mapped from what the 3D view showed, map open or not.
         if renderer.take_visible_surfaces(&mut self.visible_surfaces)
-            && self.state.mark_visible(level, &self.visible_surfaces)
+            && mark_visible_surfaces(
+                &mut self.state,
+                level,
+                &self.visible_surfaces,
+            )
         {
             self.dirty = true;
         }
@@ -290,3 +294,31 @@ fn map_line(line: AutomapLine, palette: &Palette) -> MapLine {
 
 #[cfg(test)]
 mod tests;
+
+/// Map walls directly and expand visible planes through their subsector segs.
+fn mark_visible_surfaces(
+    state: &mut AutomapState,
+    level: &RuntimeLevel,
+    words: &[u32],
+) -> bool {
+    let mut changed = false;
+    for (index, &word) in words.iter().enumerate() {
+        let Some(base) =
+            u32::try_from(index).ok().and_then(|index| index.checked_mul(32))
+        else {
+            break;
+        };
+        let mut bits = word;
+        while bits != 0 {
+            let id = base + bits.trailing_zeros();
+            bits &= bits - 1;
+            changed |= match SurfaceOwner::from_id(id) {
+                SurfaceOwner::Line(line) => state.mark_visible_lines([line]),
+                SurfaceOwner::Subsector(subsector) => {
+                    state.mark_visible_lines(level.subsector_lines(subsector))
+                }
+            };
+        }
+    }
+    changed
+}

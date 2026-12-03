@@ -1,5 +1,4 @@
 use super::*;
-use crate::scene::SurfaceOwner;
 
 fn p(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -229,23 +228,12 @@ fn the_grid_toggles_and_aligns_to_the_classic_blockmap_origin() {
     assert_eq!(view.grid(), None);
 }
 
-/// A bitset with the IDs of `owners` set.
-fn bitset(owners: &[SurfaceOwner]) -> Vec<u32> {
-    let mut words = vec![0; 2];
-    for owner in owners {
-        let id = owner.id().unwrap();
-        words[(id / 32) as usize] |= 1 << (id % 32);
-    }
-    words
-}
-
 #[test]
-fn visible_walls_map_their_lines() {
+fn visible_lines_are_mapped_once() {
     let level = level();
     let mut state = AutomapState::new(&level);
-    let visible =
-        bitset(&[SurfaceOwner::Line(WALL), SurfaceOwner::Line(TELEPORTER)]);
-    assert!(state.mark_visible(&level, &visible));
+    let visible = [WALL, TELEPORTER];
+    assert!(state.mark_visible_lines(visible));
     assert_eq!(
         styles(&state, &level),
         [
@@ -254,7 +242,7 @@ fn visible_walls_map_their_lines() {
         ]
     );
     // Nothing new the second time.
-    assert!(!state.mark_visible(&level, &visible));
+    assert!(!state.mark_visible_lines(visible));
 }
 
 #[test]
@@ -262,17 +250,17 @@ fn a_visible_floor_maps_every_line_of_its_subsector() {
     let mut level = level();
     level.set_test_subsector_lines(&[&[WALL], &[FLOOR_STEP, CEILING_STEP]]);
     let mut state = AutomapState::new(&level);
-    assert!(state.mark_visible(&level, &bitset(&[SurfaceOwner::Subsector(1)])));
+    assert!(state.mark_visible_lines(level.subsector_lines(1)));
     assert!(!state.is_mapped(WALL));
     assert!(state.is_mapped(FLOOR_STEP) && state.is_mapped(CEILING_STEP));
 }
 
 #[test]
-fn unknown_surfaces_are_ignored() {
+fn unknown_lines_are_ignored() {
     let level = level();
     let mut state = AutomapState::new(&level);
-    let visible = bitset(&[SurfaceOwner::Line(30), SurfaceOwner::Subsector(9)]);
-    assert!(!state.mark_visible(&level, &visible));
+    let visible = [30, usize::MAX];
+    assert!(!state.mark_visible_lines(visible));
     assert_eq!(state, AutomapState::new(&level));
 }
 
