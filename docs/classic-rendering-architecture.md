@@ -88,6 +88,13 @@ reference):
   view, straight across the screen, so it is measured against depth along the
   view direction on the ground rather than against distance. The sky is
   always drawn at full brightness.
+* Above the texture's top edge the texture continues mirrored and fades,
+  over `SKY_CAP_FADE_ROWS` (64) rows, into a cap colour: the average linear
+  colour of the texture's top row at full brightness
+  (`redlink_render::sky_cap_weight` is the CPU reference). Rows advance
+  without bound toward the zenith, so without the cap a view pitched up shows
+  the texture repeated in ever thinner bands. Modern source ports cap the sky
+  for free look in the same way.
 
 Sky surfaces write depth, so they hide what lies beyond them. The classic
 renderer hides geometry behind the sky in some places and not in others, and
@@ -123,9 +130,10 @@ Alternatives considered:
 * **A sky dome or box.** It gives a plausible sky for free look, but it shows
   perspective and parallax the original does not have.
 
-Limitations: the original cannot look up or down. Above the top edge of a
-level view the texture continues mirrored, which is a Redlink choice, not
-classic behavior. Sky groups and the light and height comparisons across sky
+Limitations: the original cannot look up or down. The mirrored continuation
+and the cap above the top edge of a level view are a Redlink choice, not
+classic behavior; the cap is one flat colour, so a view straight up shows no
+texture. Sky groups and the light and height comparisons across sky
 lines are fixed when the map loads; a sky ceiling that later rises above its group's
 highest ceiling is not regrouped, and a light effect that makes two sky
 sectors' lights differ or agree does not change the clipping. Sky selection by `MAPINFO`-style lumps, Doom II's
@@ -136,7 +144,7 @@ dedicated handling beyond the rules stated here.
 
 * **Partial**: classic sky ceilings and floors, and upper spans between sky
   ceilings.
-  * Evidence: renderer tests for the texel mapping; scene tests for sky
+  * Evidence: renderer tests for the texel mapping and the cap fade; scene tests for sky
     texture selection, sky planes, the missing-texture fallback, sky groups
     and the sky surfaces above walls and neighbours. Freedoom 0.13 `freedoom2.wad` `MAP01` was
     rendered offscreen through the repository's shader on lavapipe (Vulkan)

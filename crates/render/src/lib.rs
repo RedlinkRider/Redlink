@@ -14,7 +14,9 @@ use crate::scene::{
     DepthTarget, UploadedScene, create_camera_layout, create_depth_target,
     create_material_layout, create_scene_pipeline,
 };
-pub use crate::scene::{classic_colormap_row, classic_sky_texel};
+pub use crate::scene::{
+    SKY_CAP_FADE_ROWS, classic_colormap_row, classic_sky_texel, sky_cap_weight,
+};
 use crate::screen::ScreenRenderer;
 pub use crate::screen::virtual_screen_position;
 use crate::surface_target::{DisplayConnection, create_surface};

@@ -241,6 +241,53 @@ fn sky_texels_follow_view_angle_and_slope() {
     assert_eq!(classic_colormap_row(0, SurfaceKind::Sky, 500.0), 0);
 }
 
+#[test]
+fn sky_fades_into_its_cap_above_the_top_edge() {
+    let east = [1.0, 0.0];
+    let edge = (VERTICAL_FOV_DEGREES / 2.0).to_radians().tan();
+    // A slope that puts the unmirrored row `rows` above the top edge.
+    let above = |rows: f32| [1.0, edge * (1.0 + rows / 100.0), 0.0];
+    // Up to the top edge, the horizon included, the texture is unchanged.
+    assert_eq!(sky_cap_weight([1.0, 0.0, 0.0], east), 0.0);
+    assert_eq!(sky_cap_weight(above(0.0), east), 0.0);
+    // The fade is smooth: halfway at half the fade, complete at its end.
+    let half = sky_cap_weight(above(SKY_CAP_FADE_ROWS / 2.0), east);
+    assert!((half - 0.5).abs() < 1e-3, "{half}");
+    assert!(sky_cap_weight(above(SKY_CAP_FADE_ROWS), east) > 0.999);
+    // Straight up, where rows run without bound, only the cap shows.
+    assert_eq!(sky_cap_weight([0.0, 1.0, 0.0], east), 1.0);
+    // Looking down never shows the cap.
+    assert_eq!(sky_cap_weight([0.0, -1.0, 0.0], east), 0.0);
+    // The shader fades over the same rows.
+    let shader = include_str!("../scene.wgsl");
+    assert!(shader.contains(&format!(
+        "const SKY_CAP_FADE_ROWS: f32 = {SKY_CAP_FADE_ROWS:?};"
+    )));
+}
+
+#[test]
+fn sky_cap_averages_the_covered_top_row_in_linear_light() {
+    let mut lit_row = vec![0_u8; PALETTE_SIZE as usize * 4];
+    lit_row[4..8].copy_from_slice(&[255, 0, 0, 255]);
+    lit_row[8..12].copy_from_slice(&[0, 0, 255, 255]);
+    lit_row[12..16].copy_from_slice(&[255, 255, 255, 255]);
+    // Top row: index 1, index 2, a transparent index 3; the second row
+    // is never averaged.
+    let texels = [1, 255, 2, 255, 3, 0, 3, 255, 3, 255, 3, 255];
+    let material = SceneMaterial { width: 3, height: 2, texels: &texels };
+    assert_eq!(sky_cap_color(&material, &lit_row), [0.5, 0.0, 0.5, 1.0]);
+    // Averaging is linear, not on sRGB-encoded values.
+    lit_row[4..8].copy_from_slice(&[188, 188, 188, 255]);
+    let texels = [1, 255];
+    let material = SceneMaterial { width: 1, height: 1, texels: &texels };
+    let [red, ..] = sky_cap_color(&material, &lit_row);
+    assert!((red - 0.5).abs() < 0.01, "{red}");
+    // A fully transparent top row caps the sky in black.
+    let texels = [1, 0];
+    let material = SceneMaterial { width: 1, height: 1, texels: &texels };
+    assert_eq!(sky_cap_color(&material, &lit_row), [0.0, 0.0, 0.0, 1.0]);
+}
+
 fn masked(edge: MaskedEdge) -> SceneVertex {
     SceneVertex { masked: Some(edge), ..vertex() }
 }

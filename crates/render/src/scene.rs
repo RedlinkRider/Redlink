@@ -100,15 +100,75 @@ struct CameraUniform {
 /// constant slope against depth along `forward`, not against distance, so
 /// rows advance by [`sky_rows_per_slope`] per unit of that slope and are
 /// straight across the screen. The original could not look above the top
-/// edge; there the texture continues mirrored. Rows below the texture's
-/// bottom wrap through the sampler like the original column.
+/// edge; there the texture continues mirrored and fades into the cap
+/// colour (see [`sky_cap_weight`]). Rows below the texture's bottom wrap
+/// through the sampler like the original column.
 #[must_use]
 pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
-    let [x, y, z] = direction;
+    let [x, _, z] = direction;
     let column = (-z).atan2(x) * (1024.0 / std::f32::consts::TAU);
+    [column, sky_row(direction, forward).abs()]
+}
+
+/// Sky rows above the texture's top edge over which the sky fades into its
+/// cap colour; must match `SKY_CAP_FADE_ROWS` in `scene.wgsl`.
+pub const SKY_CAP_FADE_ROWS: f32 = 64.0;
+
+/// Weight of the cap colour in the sky seen along a direction, as for
+/// [`classic_sky_texel`]. This is the reference for `sky_cap_weight` in the
+/// shader.
+///
+/// The weight is 0 up to the top edge of the texture and rises smoothly to 1
+/// over [`SKY_CAP_FADE_ROWS`] rows above it. Rows advance without bound
+/// toward the zenith, so without the cap a view pitched up would show the
+/// texture repeated in ever thinner bands.
+#[must_use]
+pub fn sky_cap_weight(direction: [f32; 3], forward: [f32; 2]) -> f32 {
+    let t = (-sky_row(direction, forward) / SKY_CAP_FADE_ROWS).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Sky row along a direction before mirroring: negative above the top edge.
+fn sky_row(direction: [f32; 3], forward: [f32; 2]) -> f32 {
+    let [x, y, z] = direction;
     let length = (x * x + y * y + z * z).sqrt();
     let depth = (x * forward[0] + z * forward[1]).max(0.001 * length);
-    [column, (100.0 - sky_rows_per_slope() * y / depth).abs()]
+    100.0 - sky_rows_per_slope() * y / depth
+}
+
+/// Cap colour of a sky drawn with `material`: the average linear colour of
+/// the covered texels in its top row at full brightness, or black when that
+/// row is transparent. `lit_row` is the brightest colormap row, RGBA8 sRGB.
+fn sky_cap_color(material: &SceneMaterial<'_>, lit_row: &[u8]) -> [f32; 4] {
+    let row = material.texels.get(..material.width as usize * 2).unwrap_or(&[]);
+    let mut sum = [0.0_f32; 3];
+    let mut covered = 0_u32;
+    for [index, coverage] in row.as_chunks::<2>().0 {
+        let Some([red, green, blue, _]) = lit_row
+            .as_chunks::<4>()
+            .0
+            .get(usize::from(*index))
+            .filter(|_| *coverage != 0)
+        else {
+            continue;
+        };
+        for (total, channel) in sum.iter_mut().zip([red, green, blue]) {
+            *total += srgb_to_linear(*channel);
+        }
+        covered += 1;
+    }
+    let count = covered.max(1) as f32;
+    let [red, green, blue] = sum.map(|total| total / count);
+    [red, green, blue, 1.0]
+}
+
+fn srgb_to_linear(channel: u8) -> f32 {
+    let value = f32::from(channel) / 255.0;
+    if value <= 0.04045 {
+        value / 12.92
+    } else {
+        ((value + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 /// Vertical field of view of the scene camera.
@@ -140,6 +200,7 @@ pub(super) struct UploadedScene {
 
 pub(super) struct UploadedMaterial {
     _texture: wgpu::Texture,
+    _sky_cap: wgpu::Buffer,
     pub(super) bind_group: wgpu::BindGroup,
 }
 
@@ -203,6 +264,11 @@ impl UploadedScene {
                 usage: wgpu::BufferUsages::STORAGE
                     | wgpu::BufferUsages::COPY_DST,
             });
+        // Validated by the colormap upload to hold at least one full row.
+        let lit_row = colormap
+            .pixels
+            .get(..PALETTE_SIZE as usize * 4)
+            .unwrap_or_default();
         let colormap = upload_colormap(device, queue, colormap)?;
         let colormap_view =
             colormap.create_view(&wgpu::TextureViewDescriptor::default());
@@ -264,7 +330,13 @@ impl UploadedScene {
         let materials = materials
             .iter()
             .map(|material| {
-                upload_material(device, queue, material_layout, material)
+                upload_material(
+                    device,
+                    queue,
+                    material_layout,
+                    material,
+                    lit_row,
+                )
             })
             .collect::<Result<Vec<_>, _>>()?;
         validate_batches(indices.len(), materials.len(), batches)?;
@@ -383,6 +455,7 @@ fn upload_material(
     queue: &wgpu::Queue,
     layout: &wgpu::BindGroupLayout,
     material: &SceneMaterial<'_>,
+    lit_row: &[u8],
 ) -> Result<UploadedMaterial, RenderError> {
     crate::image::validate_texel_data(
         material.width,
@@ -390,6 +463,12 @@ fn upload_material(
         2,
         material.texels.len(),
     )?;
+    let sky_cap =
+        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Redlink sky cap colour"),
+            contents: bytemuck::cast_slice(&sky_cap_color(material, lit_row)),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
     let maximum = device.limits().max_texture_dimension_2d;
     if material.width > maximum || material.height > maximum {
         return Err(RenderError::ImageExceedsDeviceLimit {
@@ -446,9 +525,13 @@ fn upload_material(
                 binding: 1,
                 resource: wgpu::BindingResource::Sampler(&sampler),
             },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: sky_cap.as_entire_binding(),
+            },
         ],
     });
-    Ok(UploadedMaterial { _texture: texture, bind_group })
+    Ok(UploadedMaterial { _texture: texture, _sky_cap: sky_cap, bind_group })
 }
 
 /// Uploads the lit palette the fragment shader resolves colours from.
@@ -743,6 +826,16 @@ pub(super) fn create_material_layout(
                 ty: wgpu::BindingType::Sampler(
                     wgpu::SamplerBindingType::Filtering,
                 ),
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: wgpu::BufferSize::new(16),
+                },
                 count: None,
             },
         ],
