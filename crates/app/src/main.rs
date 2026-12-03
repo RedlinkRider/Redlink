@@ -4,6 +4,7 @@ mod automap;
 mod cli;
 mod controls;
 mod frame_stats;
+mod scene_upload;
 mod screen;
 mod startup;
 
@@ -17,21 +18,17 @@ use cli::{Cli, LaunchRequest, normalize_legacy_args, report_count};
 use controls::{InputState, RuntimeController, set_mouse_capture};
 use frame_stats::FrameStats;
 use redlink_engine::{
-    CameraInput, HeightLimit, PlaneKind, PlayerSpawnError, RuntimeMapError,
-    SceneError, ScenePlane, SceneVertex, SectorMovers, SimulationRate,
-    SurfaceKind,
+    CameraInput, PlayerSpawnError, RuntimeMapError, SceneError, SectorMovers,
+    SimulationRate,
 };
 use redlink_render::{
-    AdapterProbe, FrameStatus, HeightLimit as RenderHeightLimit,
-    MaskedEdge as RenderMaskedEdge, NativeSurfaceTarget, RenderError, Renderer,
-    SceneBatch as RenderSceneBatch, SceneColormap,
-    SceneMaterial as RenderSceneMaterial, SceneUpload,
-    SceneVertex as RenderSceneVertex, SurfaceKind as RenderSurfaceKind,
-    SurfaceSize, TextureAnchor as RenderTextureAnchor, probe_adapters,
+    AdapterProbe, FrameStatus, NativeSurfaceTarget, RenderError, Renderer,
+    SurfaceSize, probe_adapters,
 };
 use redlink_resources::{
     LumpName, LumpNameError, MountId, ResourceError, ResourceStore,
 };
+use scene_upload::upload_scene;
 use sdl3::event::{Event, WindowEvent};
 use sdl3::keyboard::Keycode;
 use startup::{StartupScene, load_startup_scene};
@@ -102,63 +99,6 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     run_window(startup_scene, request.noclip, request.frame_stats)
 }
 
-fn render_plane(plane: ScenePlane) -> Result<u32, AppError> {
-    u32::try_from(plane.height_index())
-        .map_err(|_| AppError::TooManyRenderPlanes)
-}
-
-fn render_vertex(vertex: &SceneVertex) -> Result<RenderSceneVertex, AppError> {
-    Ok(RenderSceneVertex {
-        position: vertex.position.to_array(),
-        uv: vertex.uv,
-        height_plane: render_plane(vertex.height.plane)?,
-        height_limit: match vertex.height.limit {
-            HeightLimit::None => RenderHeightLimit::None,
-            HeightLimit::AtMost(plane) => {
-                RenderHeightLimit::AtMost(render_plane(plane)?)
-            }
-            HeightLimit::AtLeast(plane) => {
-                RenderHeightLimit::AtLeast(render_plane(plane)?)
-            }
-        },
-        texture_anchor: vertex
-            .texture_anchor
-            .map(|anchor| {
-                Ok::<_, AppError>(RenderTextureAnchor {
-                    plane: render_plane(anchor.plane)?,
-                    offset: anchor.offset,
-                    texture_height: anchor.texture_height,
-                })
-            })
-            .transpose()?,
-        masked: vertex
-            .masked
-            .map(|edge| {
-                let floor = |sector| {
-                    render_plane(ScenePlane { sector, kind: PlaneKind::Floor })
-                };
-                Ok::<_, AppError>(RenderMaskedEdge {
-                    floors: [floor(edge.sectors[0])?, floor(edge.sectors[1])?],
-                    on_floor: edge.on_floor,
-                    top_offset: edge.top_offset,
-                    texture_height: edge.texture_height,
-                    bottom: edge.bottom,
-                })
-            })
-            .transpose()?,
-        light_sector: u32::try_from(vertex.light.sector)
-            .map_err(|_| AppError::TooManyRenderPlanes)?,
-        surface: match vertex.light.surface {
-            SurfaceKind::Wall => RenderSurfaceKind::Wall,
-            SurfaceKind::DarkWall => RenderSurfaceKind::DarkWall,
-            SurfaceKind::BrightWall => RenderSurfaceKind::BrightWall,
-            SurfaceKind::Plane => RenderSurfaceKind::Plane,
-            SurfaceKind::Sky => RenderSurfaceKind::Sky,
-        },
-        surface_id: vertex.owner.id(),
-    })
-}
-
 fn run_window(
     startup: Option<StartupScene>,
     noclip: bool,
@@ -227,41 +167,13 @@ fn run_window(
         None => (None, None, None, None),
     };
     if let (Some(scene), Some(assets)) = (scene.as_ref(), assets.as_ref()) {
-        let vertices = scene
-            .vertices
-            .iter()
-            .map(render_vertex)
-            .collect::<Result<Vec<_>, _>>()?;
-        let materials: Vec<_> = assets
-            .materials
-            .iter()
-            .map(|material| RenderSceneMaterial {
-                width: u32::from(material.width),
-                height: u32::from(material.height),
-                texels: &material.texels,
-            })
-            .collect();
-        let batches: Vec<_> = scene
-            .batches
-            .iter()
-            .map(|batch| RenderSceneBatch {
-                material: batch.material,
-                first_index: batch.first_index,
-                index_count: batch.index_count,
-            })
-            .collect();
-        renderer.set_scene(SceneUpload {
-            vertices: &vertices,
-            indices: &scene.indices,
-            materials: &materials,
-            batches: &batches,
-            plane_heights: &plane_heights,
-            sector_lights: &sector_lights,
-            colormap: SceneColormap {
-                rows: assets.colormap_rows,
-                pixels: &assets.colormap,
-            },
-        })?;
+        upload_scene(
+            &mut renderer,
+            scene,
+            assets,
+            &plane_heights,
+            &sector_lights,
+        )?;
         // Visible surfaces map automap lines; only a simulated player has
         // an automap.
         renderer.set_surface_visibility(automap.is_some());
