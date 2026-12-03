@@ -1,6 +1,7 @@
 use redlink_resources::{FlatCatalog, LumpName, ResourceStore};
 use std::collections::BTreeSet;
 
+use super::sky::classic_sky_texture;
 use super::switches::{WallPart, switch_part};
 use super::walls::{PendingSwitch, WallBuilder, WallSpan};
 use super::*;
