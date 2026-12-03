@@ -8,6 +8,7 @@
 //! follows the Unofficial Doom Specs, which mark 99–141 as new in 1.666.
 //! Only facts are used; no code is copied or translated.
 
+use super::action::TriggerRules;
 use super::{
     ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, KeyColor,
     KeyItem, KeyLock, LightEffect, LineAction, LineSpecial, SectorDamage,
@@ -47,7 +48,13 @@ const fn trigger(class: Class, monsters: bool) -> Trigger {
         Class::D1 => (Activation::Manual, false),
         Class::DR => (Activation::Manual, true),
     };
-    Trigger { activation, repeatable, players: true, monsters }
+    Trigger {
+        rules: TriggerRules::Classic,
+        activation,
+        repeatable,
+        players: true,
+        monsters,
+    }
 }
 
 fn special(raw: i32, trigger: Trigger, action: LineAction) -> LineSpecial {

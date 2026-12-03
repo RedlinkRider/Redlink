@@ -4,6 +4,7 @@
 //! as published in the prboom-plus sources (`p_spec.h`, `p_genlin.c`,
 //! GPL-2.0-or-later). Only the documented facts are used.
 
+use super::action::TriggerRules;
 use super::{
     ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, KeyColor,
     KeyItem, KeyLock, LineAction, LineSpecial, SectorDamage, SectorSpecial,
@@ -40,7 +41,13 @@ fn trigger(raw: i32, monsters: bool) -> Trigger {
         6 => (Activation::Manual, false),
         _ => (Activation::Manual, true),
     };
-    Trigger { activation, repeatable, players: true, monsters }
+    Trigger {
+        rules: TriggerRules::BoomGeneralized,
+        activation,
+        repeatable,
+        players: true,
+        monsters,
+    }
 }
 
 /// Speed field (bits 3–4) as a multiple of the classic door speed.

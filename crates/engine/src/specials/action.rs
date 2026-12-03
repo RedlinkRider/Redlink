@@ -27,9 +27,17 @@ impl Activation {
     }
 }
 
+/// The scheme whose trigger completion rules apply.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum TriggerRules {
+    Classic,
+    BoomGeneralized,
+}
+
 /// When and by whom a line special fires.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Trigger {
+    pub(crate) rules: TriggerRules,
     pub activation: Activation,
     /// Whether the special survives activation.
     pub repeatable: bool,
@@ -37,6 +45,15 @@ pub struct Trigger {
     pub players: bool,
     /// Whether monsters may activate it.
     pub monsters: bool,
+}
+
+impl Trigger {
+    /// Whether this trigger uses classic player crossing rules.
+    pub(crate) fn by_classic_player_crossing(self) -> bool {
+        self.rules == TriggerRules::Classic
+            && self.activation == Activation::Walk
+            && self.players
+    }
 }
 
 /// Sectors an action affects.

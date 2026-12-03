@@ -143,6 +143,13 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
             (Activation::Switch, SectorTarget::Tagged) => moving.extend(
                 level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
             ),
+            (Activation::Walk, SectorTarget::Tagged)
+                if trigger.by_classic_player_crossing() =>
+            {
+                moving.extend(
+                    level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
+                );
+            }
             _ => {}
         }
     }

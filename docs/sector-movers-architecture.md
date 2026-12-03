@@ -156,6 +156,15 @@ the feedback applied afterward. The use path clears a successful one-shot and
 changes a successful switch texture. Other activation paths can apply their
 own feedback rules to the same effect dispatcher.
 
+## Walk-over activation
+
+Player movement dispatches classic tagged door specials from accepted linedef
+crossings. Either side can activate these doors. The once-only specials 2, 3,
+4, 16, and 108–110 clear after the attempt even if there is no available
+target. The repeatable specials 75, 76, 86, 90, and 105–107 stay active.
+Crossing a door special does not press a switch texture. Generalized crossing
+and non-player activation are outside this implementation.
+
 ## Doors
 
 Implemented door paths:
@@ -240,7 +249,7 @@ distribution of durations is the same.
     tabulated and translate to `Unknown`. Translating the Ancient Aliens maps
     found them, for example 242, 260, 271 and 272, as its only unknown line
     specials.
-* **Partial**: manual and switch-activated doors as listed above.
+* **Partial**: manual, switch-activated, and classic walk-over doors as listed above.
   * Evidence: `crates/engine/src/specials/tests.rs` covers target height,
     cycle timing at three rates, frame-partition independence, reopening on
     an occupant, an undone downward snap onto an occupant, passage, reach, blocking, back-side use, reverse and ignore
@@ -260,9 +269,11 @@ distribution of durations is the same.
       that do not open tall enough follow the classic lowest-neighbouring-ceiling
       rule; for example, Freedoom MAP11 has neighbours only 4 units above the
       door floor.
-  * Exclusions: sounds, monster use, keys (locked
-    doors report `Locked` and do nothing), walk-over and gun triggers, and
-    timed sector doors.
+  * Walking tests cover crossing from both sides with accepted movement,
+    tagged motion, and once-only consumption versus repeatable behavior
+    when targets are busy or missing.
+  * Exclusions: sounds, monster activation, keys, gun triggers, generalized
+    crossing, and timed sector doors.
   * Visual door motion has not been verified against a rendered oracle. The
     shader is validated by naga, and the app was confirmed to start E1M1
     without wgpu validation errors.
@@ -272,8 +283,7 @@ distribution of durations is the same.
 ## Future pressure
 
 Natural next steps are the Boom and MBF numbered extended-special table, then
-walk-over triggers. Walk-over triggers need crossed-line reporting from
-movement, and their tagged doors need nothing new. Lifts, floor movers and
+gun triggers. Lifts, floor movers and
 crushers need grounded bodies to follow a moving floor and need crush damage.
 Classic engines also let only one floor mover and one ceiling mover own a
 sector at a time, while Boom separates floor, ceiling and lighting slots; that

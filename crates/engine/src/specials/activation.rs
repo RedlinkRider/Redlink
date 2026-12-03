@@ -4,7 +4,7 @@ use super::{
     Activation, LineAction, LineSpecial, SectorMovers, SectorTarget, Trigger,
     UseOutcome,
 };
-use crate::level::RuntimeLevel;
+use crate::level::{LineCrossing, RuntimeLevel};
 
 impl SectorMovers {
     pub(super) fn activate_use(
@@ -36,6 +36,35 @@ impl SectorMovers {
         outcome
     }
 
+    /// Runs a classic player walk-over action at an accepted crossing.
+    pub fn cross_line(
+        &mut self,
+        level: &mut RuntimeLevel,
+        crossing: LineCrossing,
+    ) {
+        let line = crossing.line;
+        let Some(special) = level.line(line).map(|line| line.special) else {
+            return;
+        };
+        let Some(trigger) = special
+            .trigger
+            .filter(|trigger| trigger.by_classic_player_crossing())
+        else {
+            return;
+        };
+        let LineAction::Door(door) = special.action else {
+            return;
+        };
+        if door.target != SectorTarget::Tagged || door.lock.is_some() {
+            return;
+        }
+        self.run_action(level, line, special, Activation::Walk);
+        // Classic one-shot walking doors clear even when no mover can start.
+        if !trigger.repeatable {
+            level.clear_line_special(line);
+        }
+    }
+
     fn run_action(
         &mut self,
         level: &RuntimeLevel,
@@ -54,7 +83,7 @@ impl SectorMovers {
             (Activation::Manual, SectorTarget::BackSector) => {
                 self.use_manual_door(level, line, door)
             }
-            (Activation::Switch, SectorTarget::Tagged) => {
+            (Activation::Switch | Activation::Walk, SectorTarget::Tagged) => {
                 self.start_tagged_doors(level, line, door)
             }
             _ => UseOutcome::Unsupported { line, special: raw },
