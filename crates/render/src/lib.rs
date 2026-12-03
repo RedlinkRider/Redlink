@@ -16,7 +16,7 @@ use crate::scene::{
 };
 pub use crate::scene::{
     SKY_CAP_FADE_ROWS, SKY_CAP_FADE_START, classic_colormap_row,
-    classic_sky_texel, sky_cap_weight,
+    classic_sky_texel, sky_cap_weight, sky_texture_row,
 };
 use crate::screen::ScreenRenderer;
 pub use crate::screen::virtual_screen_position;

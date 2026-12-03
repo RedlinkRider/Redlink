@@ -234,34 +234,48 @@ fn sky_texels_follow_view_angle_and_slope() {
     // same depth is another column of the same row.
     close(classic_sky_texel([1.0, edge, 1.0], east), [-128.0, 0.0]);
     close(classic_sky_texel([2.0, edge, -2.0], east), [128.0, 50.0]);
-    // Above the top edge the texture continues mirrored; below the
-    // horizon rows run on past the texture's bottom.
-    close(classic_sky_texel([1.0, 1.5 * edge, 0.0], east), [0.0, 50.0]);
+    // Rows run on past row 0 above and below the horizon; the texture row
+    // shown there is mirrored back in (see `sky_texture_row`).
+    close(classic_sky_texel([1.0, 1.5 * edge, 0.0], east), [0.0, -50.0]);
     close(classic_sky_texel([1.0, -edge, 0.0], east), [0.0, 200.0]);
     assert_eq!(classic_colormap_row(0, SurfaceKind::Sky, 500.0), 0);
 }
 
 #[test]
-fn sky_fades_into_its_cap_across_the_top_edge() {
-    let east = [1.0, 0.0];
-    let edge = (SKY_REFERENCE_FOV_DEGREES / 2.0).to_radians().tan();
-    // A slope that shows the unmirrored row `row`; negative is above the
-    // top edge.
-    let at_row = |row: f32| [1.0, edge * (1.0 - row / 100.0), 0.0];
-    // Up to the start of the fade, the horizon included, the texture is
-    // unchanged.
-    assert_eq!(sky_cap_weight([1.0, 0.0, 0.0], east), 0.0);
-    assert_eq!(sky_cap_weight(at_row(SKY_CAP_FADE_START), east), 0.0);
-    // The fade is smooth and centred on the top edge, so the mirrored rows
-    // above it are at least half cap; it is complete at its end.
-    let half = sky_cap_weight(at_row(0.0), east);
-    assert!((half - 0.5).abs() < 1e-3, "{half}");
-    let end = at_row(SKY_CAP_FADE_START - SKY_CAP_FADE_ROWS);
-    assert!(sky_cap_weight(end, east) > 0.999);
-    // Straight up, where rows run without bound, only the cap shows.
-    assert_eq!(sky_cap_weight([0.0, 1.0, 0.0], east), 1.0);
-    // Looking down never shows the cap.
-    assert_eq!(sky_cap_weight([0.0, -1.0, 0.0], east), 0.0);
+fn the_sky_mirrors_back_in_beyond_both_edges() {
+    // A sky covering texture rows 8 to 119, as a short patch leaves it.
+    let edges = [8.0, 120.0];
+    for row in [8.0, 64.0, 119.5] {
+        assert_eq!(sky_texture_row(row, edges), row);
+    }
+    assert_eq!(sky_texture_row(7.5, edges), 8.5);
+    assert_eq!(sky_texture_row(-12.0, edges), 28.0);
+    assert_eq!(sky_texture_row(120.5, edges), 119.5);
+    assert_eq!(sky_texture_row(150.0, edges), 90.0);
+    // Far beyond, where the caps cover it, the row stays on the sky.
+    for row in [-1e6, 1e6] {
+        let shown = sky_texture_row(row, edges);
+        assert!((8.0..120.0).contains(&shown), "{shown}");
+    }
+}
+
+#[test]
+fn the_sky_fades_into_its_caps_across_both_edges() {
+    let edges = [8.0, 120.0];
+    // Away from both edges, the horizon included, the texture shows.
+    for row in [8.0 + SKY_CAP_FADE_START, 64.0, 120.0 - SKY_CAP_FADE_START] {
+        assert_eq!(sky_cap_weight(row, edges), 0.0);
+    }
+    // Each fade is smooth and centred on its edge, so the mirrored rows
+    // beyond it are at least half cap.
+    for edge in edges {
+        let half = sky_cap_weight(edge, edges);
+        assert!((half - 0.5).abs() < 1e-3, "{half}");
+    }
+    let past = SKY_CAP_FADE_ROWS - SKY_CAP_FADE_START;
+    for row in [8.0 - past, 120.0 + past, -1e6, 1e6] {
+        assert_eq!(sky_cap_weight(row, edges), 1.0);
+    }
     // The shader fades over the same rows.
     let shader = include_str!("../scene.wgsl");
     for (name, value) in [
@@ -274,26 +288,41 @@ fn sky_fades_into_its_cap_across_the_top_edge() {
 }
 
 #[test]
-fn sky_cap_averages_the_covered_top_row_in_linear_light() {
+fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
     let mut lit_row = vec![0_u8; PALETTE_SIZE as usize * 4];
     lit_row[4..8].copy_from_slice(&[255, 0, 0, 255]);
     lit_row[8..12].copy_from_slice(&[0, 0, 255, 255]);
     lit_row[12..16].copy_from_slice(&[255, 255, 255, 255]);
-    // Top row: index 1, index 2, a transparent index 3; the second row
-    // is never averaged.
-    let texels = [1, 255, 2, 255, 3, 0, 3, 255, 3, 255, 3, 255];
-    let material = SceneMaterial { width: 3, height: 2, texels: &texels };
-    assert_eq!(sky_cap_color(&material, &lit_row), [0.5, 0.0, 0.5, 1.0]);
+    // Top row: index 1, index 2 and a transparent index 3. Middle row: never
+    // averaged. Bottom covered row: index 3 twice and a transparent index 1.
+    // A transparent last row is no part of the sky.
+    let texels = [
+        1, 255, 2, 255, 3, 0, //
+        2, 255, 2, 255, 2, 255, //
+        3, 255, 3, 255, 1, 0, //
+        1, 0, 1, 0, 1, 0,
+    ];
+    let material = SceneMaterial { width: 3, height: 4, texels: &texels };
+    assert_eq!(sky_edges(&material), [0, 3]);
+    // The fourth component is the edge: the top row, one past the bottom.
+    assert_eq!(
+        sky_cap_colors(&material, &lit_row),
+        [[0.5, 0.0, 0.5, 0.0], [1.0, 1.0, 1.0, 3.0]]
+    );
     // Averaging is linear, not on sRGB-encoded values.
     lit_row[4..8].copy_from_slice(&[188, 188, 188, 255]);
     let texels = [1, 255];
     let material = SceneMaterial { width: 1, height: 1, texels: &texels };
-    let [red, ..] = sky_cap_color(&material, &lit_row);
+    let [[red, ..], _] = sky_cap_colors(&material, &lit_row);
     assert!((red - 0.5).abs() < 0.01, "{red}");
-    // A fully transparent top row caps the sky in black.
+    // A fully transparent texture spans its height and caps in black.
     let texels = [1, 0];
     let material = SceneMaterial { width: 1, height: 1, texels: &texels };
-    assert_eq!(sky_cap_color(&material, &lit_row), [0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(sky_edges(&material), [0, 1]);
+    assert_eq!(
+        sky_cap_colors(&material, &lit_row),
+        [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0]]
+    );
 }
 
 fn masked(edge: MaskedEdge) -> SceneVertex {

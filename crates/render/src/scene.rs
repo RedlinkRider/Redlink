@@ -85,8 +85,9 @@ struct CameraUniform {
 }
 
 /// Sky texel `[column, row]` classic Doom shows along a world-space
-/// direction (map X, height, negative map Y). This is the reference for
-/// `sky_texel` in the shader.
+/// direction (map X, height, negative map Y), before mirroring at the
+/// sky's edges (see [`sky_texture_row`]). This is the reference for
+/// `sky_column` and `sky_row` in the shader.
 ///
 /// `forward` is the unit view direction projected on the ground, as map X
 /// and negative map Y.
@@ -95,47 +96,67 @@ struct CameraUniform {
 /// the view angle and its row only on the screen row. 1024 columns span a
 /// full turn, counted counterclockwise from map east, so a 256-wide
 /// texture repeats four times and appears mirrored, as in the original.
-/// Row 100 lies on the horizon and row 0 on the top edge of a level view of
-/// [`SKY_REFERENCE_FOV_DEGREES`], as in the classic full-height view. A screen row of a level view is a
-/// constant slope against depth along `forward`, not against distance, so
-/// rows advance by [`sky_rows_per_slope`] per unit of that slope and are
-/// straight across the screen. The original could not look above the top
-/// edge; there the texture continues mirrored and fades into the cap
-/// colour (see [`sky_cap_weight`]). Rows below the texture's bottom wrap
-/// through the sampler like the original column.
+/// Row 100 lies on the horizon and row 0 on the top edge of a level view
+/// of [`SKY_REFERENCE_FOV_DEGREES`], as in the classic full-height view. A
+/// screen row of a level view is a constant slope against depth along
+/// `forward`, not against distance, so rows advance by
+/// [`sky_rows_per_slope`] per unit of that slope and are straight across
+/// the screen.
 #[must_use]
 pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
     let [x, _, z] = direction;
     let column = (-z).atan2(x) * (1024.0 / std::f32::consts::TAU);
-    [column, sky_row(direction, forward).abs()]
+    [column, sky_row(direction, forward)]
 }
 
-/// Texture row at which the sky starts fading into its cap colour; must
-/// match `SKY_CAP_FADE_START` in `scene.wgsl`.
+/// Texture row shown at sky `row`, for a sky spanning texture rows
+/// `edges[0]` to just before `edges[1]` (see [`sky_edges`]). This is the
+/// reference for `sky_texture_row` in the shader.
+///
+/// The original could not look past the sky's edges. Beyond them the
+/// texture continues mirrored, and fades into the edge's cap colour (see
+/// [`sky_cap_weight`]) before the mirrored copy reaches the far edge.
+#[must_use]
+pub fn sky_texture_row(row: f32, edges: [f32; 2]) -> f32 {
+    let [top, bottom] = edges;
+    let mirrored = if row < top {
+        2.0 * top - row
+    } else if row >= bottom {
+        2.0 * bottom - row
+    } else {
+        row
+    };
+    mirrored.clamp(top, (bottom - 0.5).max(top))
+}
+
+/// Texture rows inside each edge of the sky at which it starts fading into
+/// that edge's cap colour; must match `SKY_CAP_FADE_START` in
+/// `scene.wgsl`.
 pub const SKY_CAP_FADE_START: f32 = 32.0;
-/// Rows over which the sky fades into its cap colour, from
-/// [`SKY_CAP_FADE_START`] up past the top edge; must match
+/// Rows over which the sky fades into a cap colour, from
+/// [`SKY_CAP_FADE_START`] inside an edge out past it; must match
 /// `SKY_CAP_FADE_ROWS` in `scene.wgsl`.
 pub const SKY_CAP_FADE_ROWS: f32 = 64.0;
 
-/// Weight of the cap colour in the sky seen along a direction, as for
-/// [`classic_sky_texel`]. This is the reference for `sky_cap_weight` in the
-/// shader.
+/// Weight of an edge's cap colour at sky `row`, for a sky spanning texture
+/// rows `edges[0]` to just before `edges[1]`. This is the reference for
+/// `sky_cap_weight` in the shader.
 ///
-/// The weight is 0 below row [`SKY_CAP_FADE_START`] and rises smoothly to 1
-/// over [`SKY_CAP_FADE_ROWS`] rows from there. The fade starts below the
-/// top edge so that the mirrored rows above it are already half cap and do
-/// not show as a reflection of the texture. Rows advance without bound
-/// toward the zenith, so without the cap a view pitched up would show the
-/// texture repeated in ever thinner bands.
+/// The weight is 0 farther than [`SKY_CAP_FADE_START`] rows inside both
+/// edges and rises smoothly to 1 over [`SKY_CAP_FADE_ROWS`] rows toward
+/// and past the nearer edge. The fade is centred on the edge so that the
+/// mirrored rows beyond it are already half cap and do not show as a
+/// reflection of the texture. Rows advance without bound toward the zenith
+/// and the nadir, so without the caps a view pitched far up or down would
+/// show the texture repeated in ever thinner bands.
 #[must_use]
-pub fn sky_cap_weight(direction: [f32; 3], forward: [f32; 2]) -> f32 {
-    let rows = SKY_CAP_FADE_START - sky_row(direction, forward);
-    let t = (rows / SKY_CAP_FADE_ROWS).clamp(0.0, 1.0);
+pub fn sky_cap_weight(row: f32, edges: [f32; 2]) -> f32 {
+    let past = (edges[0] - row).max(row - edges[1]);
+    let t = ((past + SKY_CAP_FADE_START) / SKY_CAP_FADE_ROWS).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
-/// Sky row along a direction before mirroring: negative above the top edge.
+/// Sky row along a direction before mirroring: negative above row 0.
 fn sky_row(direction: [f32; 3], forward: [f32; 2]) -> f32 {
     let [x, y, z] = direction;
     let length = (x * x + y * y + z * z).sqrt();
@@ -143,11 +164,47 @@ fn sky_row(direction: [f32; 3], forward: [f32; 2]) -> f32 {
     100.0 - sky_rows_per_slope() * y / depth
 }
 
-/// Cap colour of a sky drawn with `material`: the average linear colour of
-/// the covered texels in its top row at full brightness, or black when that
-/// row is transparent. `lit_row` is the brightest colormap row, RGBA8 sRGB.
-fn sky_cap_color(material: &SceneMaterial<'_>, lit_row: &[u8]) -> [f32; 4] {
-    let row = material.texels.get(..material.width as usize * 2).unwrap_or(&[]);
+/// The sky's edges in its texture: the first row with any covered texel
+/// and one past the last. A sky patch can be shorter than its texture, as
+/// Doom's `SKY1` is, leaving transparent rows that are no part of the sky.
+/// A texture with nothing covered spans its whole height.
+fn sky_edges(material: &SceneMaterial<'_>) -> [u32; 2] {
+    let width = material.width as usize * 2;
+    let covered = |row: &u32| {
+        let start = *row as usize * width;
+        material.texels.get(start..start + width).is_some_and(|row| {
+            row.as_chunks::<2>().0.iter().any(|[_, coverage]| *coverage != 0)
+        })
+    };
+    let first = (0..material.height).find(covered);
+    let last = (0..material.height).rev().find(covered);
+    match (first, last) {
+        (Some(first), Some(last)) => [first, last + 1],
+        _ => [0, material.height],
+    }
+}
+
+/// Cap colours of a sky drawn with `material`, top then bottom: the average
+/// linear colour of the covered texels in the rows at its edges (see
+/// [`sky_edges`]) at full brightness, black for a row with none. The fourth
+/// component is the edge itself: the top row, and one past the bottom row.
+/// `lit_row` is the brightest colormap row, RGBA8 sRGB.
+fn sky_cap_colors(
+    material: &SceneMaterial<'_>,
+    lit_row: &[u8],
+) -> [[f32; 4]; 2] {
+    let [top, bottom] = sky_edges(material);
+    let width = material.width as usize * 2;
+    [(top, top), (bottom.saturating_sub(1), bottom)].map(|(row, edge)| {
+        let start = row as usize * width;
+        let row = material.texels.get(start..start + width).unwrap_or(&[]);
+        let [red, green, blue] = average_color(row, lit_row);
+        [red, green, blue, edge as f32]
+    })
+}
+
+/// Average linear colour of the covered texels of one texture row.
+fn average_color(row: &[u8], lit_row: &[u8]) -> [f32; 3] {
     let mut sum = [0.0_f32; 3];
     let mut covered = 0_u32;
     for [index, coverage] in row.as_chunks::<2>().0 {
@@ -165,8 +222,7 @@ fn sky_cap_color(material: &SceneMaterial<'_>, lit_row: &[u8]) -> [f32; 4] {
         covered += 1;
     }
     let count = covered.max(1) as f32;
-    let [red, green, blue] = sum.map(|total| total / count);
-    [red, green, blue, 1.0]
+    sum.map(|total| total / count)
 }
 
 fn srgb_to_linear(channel: u8) -> f32 {
@@ -506,8 +562,8 @@ fn upload_material(
     )?;
     let sky_cap =
         device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Redlink sky cap colour"),
-            contents: bytemuck::cast_slice(&sky_cap_color(material, lit_row)),
+            label: Some("Redlink sky cap colours"),
+            contents: bytemuck::cast_slice(&sky_cap_colors(material, lit_row)),
             usage: wgpu::BufferUsages::UNIFORM,
         });
     let maximum = device.limits().max_texture_dimension_2d;
@@ -875,7 +931,7 @@ pub(super) fn create_material_layout(
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
-                    min_binding_size: wgpu::BufferSize::new(16),
+                    min_binding_size: wgpu::BufferSize::new(32),
                 },
                 count: None,
             },

@@ -39,10 +39,16 @@ var wall_texture: texture_2d<f32>;
 @group(1) @binding(1)
 var wall_sampler: sampler;
 
-// Linear colour a sky drawn with this material fades into above the
-// texture's top edge; alpha is unused.
+// Linear colours a sky drawn with this material fades into at its top and
+// bottom edges. Alpha holds the edge's texture row: the sky's first row,
+// and one past its last; rows outside them are transparent.
+struct SkyCaps {
+    top: vec4<f32>,
+    bottom: vec4<f32>,
+};
+
 @group(1) @binding(2)
-var<uniform> sky_cap: vec4<f32>;
+var<uniform> sky_caps: SkyCaps;
 
 // Must match `SKY_CAP_FADE_START` and `SKY_CAP_FADE_ROWS` in scene.rs.
 const SKY_CAP_FADE_START: f32 = 32.0;
@@ -141,7 +147,7 @@ fn colormap_row(light_level: i32, surface: i32, depth: f32) -> i32 {
 }
 
 // Sky row along a world-space direction before mirroring: negative above
-// the texture's top edge. Mirrors `sky_row` in scene.rs.
+// row 0. Mirrors `sky_row` in scene.rs.
 fn sky_row(direction: vec3<f32>) -> f32 {
     // Depth along the level view direction, so a row is a screen row of
     // a level view; kept positive for views pitched far up or down.
@@ -152,30 +158,47 @@ fn sky_row(direction: vec3<f32>) -> f32 {
     return 100.0 - camera.position.w * direction.y / depth;
 }
 
-// Sky texel (column, row) seen along a world-space direction. Mirrors
+// Sky column along a world-space direction. With `sky_row`, mirrors
 // `classic_sky_texel` in scene.rs, which documents the derivation.
-fn sky_texel(direction: vec3<f32>) -> vec2<f32> {
-    let column = atan2(-direction.z, direction.x) * (1024.0 / 6.2831853);
-    return vec2(column, abs(sky_row(direction)));
+fn sky_column(direction: vec3<f32>) -> f32 {
+    return atan2(-direction.z, direction.x) * (1024.0 / 6.2831853);
 }
 
-// Weight of the cap colour; mirrors `sky_cap_weight` in scene.rs.
-fn sky_cap_weight(direction: vec3<f32>) -> f32 {
-    return smoothstep(
-        0.0,
-        SKY_CAP_FADE_ROWS,
-        SKY_CAP_FADE_START - sky_row(direction),
-    );
+// Texture row shown at a sky row: mirrored back in beyond either edge.
+// Mirrors `sky_texture_row` in scene.rs.
+fn sky_texture_row(row: f32, edges: vec2<f32>) -> f32 {
+    var mirrored = row;
+    if row < edges.x {
+        mirrored = 2.0 * edges.x - row;
+    } else if row >= edges.y {
+        mirrored = 2.0 * edges.y - row;
+    }
+    return clamp(mirrored, edges.x, max(edges.y - 0.5, edges.x));
+}
+
+// Weight of the nearer edge's cap colour; mirrors `sky_cap_weight` in
+// scene.rs.
+fn sky_cap_weight(row: f32, edges: vec2<f32>) -> f32 {
+    let past = max(edges.x - row, row - edges.y);
+    return smoothstep(0.0, SKY_CAP_FADE_ROWS, past + SKY_CAP_FADE_START);
 }
 
 fn lit_color(input: VertexOutput) -> vec4<f32> {
     let sky = input.light.y == SURFACE_SKY;
     var uv = input.uv;
     var cap_weight = 0.0;
+    var cap = sky_caps.top.rgb;
     if sky {
-        uv = sky_texel(input.view_offset)
-            / vec2<f32>(textureDimensions(wall_texture));
-        cap_weight = sky_cap_weight(input.view_offset);
+        let edges = vec2(sky_caps.top.a, sky_caps.bottom.a);
+        let row = sky_row(input.view_offset);
+        uv = vec2(
+            sky_column(input.view_offset),
+            sky_texture_row(row, edges),
+        ) / vec2<f32>(textureDimensions(wall_texture));
+        cap_weight = sky_cap_weight(row, edges);
+        if row > 0.5 * (edges.x + edges.y) {
+            cap = sky_caps.bottom.rgb;
+        }
     }
     // Red is the palette index and green the coverage of the texel.
     let texel = textureSample(wall_texture, wall_sampler, uv);
@@ -189,7 +212,7 @@ fn lit_color(input: VertexOutput) -> vec4<f32> {
         row = colormap_row(input.light.x, input.light.y, input.depth);
     }
     let color = textureLoad(colormap, vec2(index, row), 0).rgb;
-    return vec4(mix(color, sky_cap.rgb, cap_weight), 1.0);
+    return vec4(mix(color, cap, cap_weight), 1.0);
 }
 
 @fragment
