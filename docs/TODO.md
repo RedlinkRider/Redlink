@@ -105,6 +105,11 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Classic cheat codes.
 - [ ] Intermission screen, finale and campaign progression.
 - [ ] Configuration persistence and input binding.
+- [ ] Make the field of view configurable: degrees horizontal at 4:3
+  (default 90) and a widescreen mode, either Hor+ (today's fixed 75° vertical
+  view), a fixed 90° horizontal view as in the original, or a 4:3 pillarbox.
+  Consider an optional classic-aspect mode that reproduces the original's
+  1.2× vertical stretch from non-square pixels.
 - [ ] Versioned, validated save and load support.
 - [ ] Activate reserved CLI options as their owning systems are implemented.
 - [ ] Maintain a licensed compatibility corpus with layer-specific results.
