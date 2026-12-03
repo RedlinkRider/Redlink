@@ -8,6 +8,7 @@ mod frame_stats;
 mod frame_value;
 mod scene_upload;
 mod screen;
+mod session;
 mod startup;
 
 use std::io::{self, Write};
@@ -33,6 +34,7 @@ use redlink_resources::{
     LumpName, LumpNameError, MountId, ResourceError, ResourceStore,
 };
 use scene_upload::upload_scene;
+use session::Session;
 use startup::{StartupScene, load_startup_scene};
 use thiserror::Error;
 use tracing::{error, info};
@@ -136,7 +138,7 @@ fn run_window(
     let mut plane_heights = Vec::new();
     let aspect = window_aspect(&window);
     let mut sector_lights = Vec::new();
-    let (scene, assets, mut runtime, mut automap) = match startup {
+    let (scene, assets, mut runtime, automap) = match startup {
         Some(startup) => {
             sector_lights.extend(
                 startup.level.sectors().map(|sector| sector.light_level),
@@ -198,20 +200,30 @@ fn run_window(
         input.set_capture(true);
     }
     let mut last_frame = Instant::now();
-    let mut plane_heights = FrameValue::new(plane_heights);
-    let mut sector_lights = FrameValue::new(sector_lights);
-    let mut batch_materials = FrameValue::new(
-        scene
-            .iter()
-            .flat_map(|scene| scene.batches.iter().map(|batch| batch.material))
-            .collect(),
-    );
-    // Virtual-screen pictures placed this frame.
-    let mut screen_sprites = FrameValue::new(Vec::new());
+    let mut session = Session {
+        plane_heights: FrameValue::new(plane_heights),
+        sector_lights: FrameValue::new(sector_lights),
+        batch_materials: FrameValue::new(
+            scene
+                .iter()
+                .flat_map(|scene| {
+                    scene.batches.iter().map(|batch| batch.material)
+                })
+                .collect(),
+        ),
+        screen_sprites: FrameValue::new(Vec::new()),
+        scene,
+        runtime,
+        automap,
+    };
 
     'running: loop {
         for event in event_pump.poll_iter() {
-            match input.handle_event(event, automap.as_mut(), &mut renderer) {
+            match input.handle_event(
+                event,
+                session.automap.as_mut(),
+                &mut renderer,
+            ) {
                 EventResponse::Continue => {}
                 EventResponse::FocusChanged => last_frame = Instant::now(),
                 EventResponse::Quit => break 'running,
@@ -234,55 +246,12 @@ fn run_window(
             )?;
             visibility_samples = samples;
         }
-        if let Some(runtime) = &mut runtime {
-            let use_requested = input.state.take_use_request();
-            let camera = runtime.update(
-                input.state.take_camera_input(),
-                use_requested,
-                elapsed,
-            );
-            renderer.set_camera(
-                camera.position.to_array(),
-                camera.forward.to_array(),
-            )?;
-            runtime.plane_heights(plane_heights.next());
-            if let Some(heights) = plane_heights.changed_nonempty() {
-                renderer.set_plane_heights(heights)?;
-                if let Some(automap) = &mut automap {
-                    automap.mark_dirty();
-                }
-            }
-            if let (Some(automap), Some((level, body))) =
-                (&mut automap, runtime.player())
-            {
-                automap.update(
-                    level,
-                    body,
-                    window.size_in_pixels(),
-                    f64::from(elapsed),
-                    &mut renderer,
-                    screen_sprites.next(),
-                )?;
-            }
-            if let Some(scene) = &scene {
-                scene.batch_materials(
-                    runtime.level_seconds(),
-                    |line| runtime.switch_toggled(line),
-                    batch_materials.next(),
-                );
-                if let Some(materials) = batch_materials.changed() {
-                    renderer.set_batch_materials(materials)?;
-                }
-            }
-            runtime.sector_lights(sector_lights.next());
-            if let Some(lights) = sector_lights.changed_nonempty() {
-                renderer.set_sector_lights(lights)?;
-            }
-        }
-
-        if let Some(sprites) = screen_sprites.changed() {
-            renderer.set_screen_sprites(sprites)?;
-        }
+        session.update(
+            &mut input.state,
+            elapsed,
+            window.size_in_pixels(),
+            &mut renderer,
+        )?;
 
         let status = renderer.draw()?;
         if status == FrameStatus::Lost {
