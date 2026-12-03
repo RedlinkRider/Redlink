@@ -27,15 +27,24 @@ project owner chooses, the changelog.
     Frustum culling uses engine-owned map-cell clusters; occlusion culling
     (WAD nodes or otherwise) is still open.
   - [ ] Document the selected ownership and dependency boundaries.
-- [x] Cull scene clusters outside the view frustum.
 - [ ] Make the sky cheaper to shade: it is about half of Ancient Aliens
   MAP29's main pass when culling leaves about 5% of its geometry (see
   platform-rendering-architecture). Find whether the angle maths, the
   texture reads or the edge fade cost most, then retry drawing the sky
-  last; measure only on an otherwise idle machine.
-- [ ] Cull geometry hidden behind nearer walls.
-- [ ] Decode PNG pictures, and do not abort startup when one picture cannot
-  be decoded (FrozenT.wad's PNG `SKY1`).
+  last (Git stash "sky-last ordering (unproven)"); measure only on an
+  otherwise idle machine, with no input reaching the test window.
+- [ ] Cull geometry hidden behind nearer walls; decide between the WAD's BSP
+  nodes and engine-owned structures. Helps indoor maps more than vast ones.
+- [ ] Re-measure the depth pre-pass once culling cuts the geometry drawn; it
+  lost on Ancient Aliens MAP29 by doubling geometry work (see
+  platform-rendering-architecture).
+- [ ] Do not abort startup when one picture cannot be decoded; skip it
+  (FrozenT.wad's PNG `SKY1`).
+- [ ] Decode PNG pictures; likely needs a new dependency, so get the owner's
+  approval first.
+- [ ] Propose upstream to the third-party `crustywad` crate the decoder
+  improvement identified during the texture-loading work; needs the owner's
+  permission.
 - [ ] Find where the GL backend's remaining 1.4–1.8 times longer frames go
   (Freedoom 2 MAP01, Intel UHD Tiger Lake GT1, vsync forced off with
   `vblank_mode=0`), with a GPU profiler since GL has no pass timings. The
@@ -142,7 +151,8 @@ concrete need and its prerequisites justify design work.
 
 - [ ] PK3 and directory resources.
 - [ ] Detect loaded mod map formats and activate the appropriate compatibility
-  path (vanilla, limit-removing, Boom, Hexen or UDMF).
+  path (vanilla, limit-removing, Boom, Hexen or UDMF). The scene builder
+  rejects Hexen-format maps today (Sonic.wad MAP27).
 - [ ] DeHackEd support.
 - [ ] UDMF and extended map formats.
 - [ ] Data-driven actors, weapons, states and game definitions.
@@ -151,6 +161,7 @@ concrete need and its prerequisites justify design work.
 - [ ] Dynamic lighting and expanded material/texture formats.
 - [ ] Scripting, console and configuration-variable systems.
 - [ ] Modding and developer inspection tools.
+- [ ] Evaluate `cargo-mutants` on selected resource decoding and gameplay tests.
 - [ ] Controller and accessibility expansion.
 - [ ] Multiplayer after simulation ownership and determinism are established.
 - [ ] Redlink-defined demo recording/playback; historical demo compatibility
