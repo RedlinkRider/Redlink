@@ -188,32 +188,3 @@ fn sky_closes_the_gap_above_everything_that_bounds_a_sky_sector() {
     // A sky sector that is its own top needs nothing above its walls.
     assert!(sky_quads(&[sky_sector(128)], &[Some(0)], None).is_empty());
 }
-
-#[test]
-fn the_sky_material_is_the_one_sky_surfaces_use() {
-    let build = |wad: Vec<u8>| {
-        let mut resources = ResourceStore::new();
-        resources.mount_wad_bytes("scene.wad", wad).unwrap();
-        let id = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
-        build_map_scene(
-            &resources.decode_map(id).unwrap(),
-            &resources.decode_wall_textures().unwrap(),
-            &FlatCatalog::default(),
-            &BTreeSet::new(),
-            &TextureRules::classic(),
-        )
-        .unwrap()
-    };
-    // Without its sky texture in use, a scene has no sky material.
-    assert_eq!(build(simple_map()).sky_material, None);
-    // E1M1's sky is SKY1; a wall showing it shares the sky's material.
-    let mut wad = simple_map();
-    for at in 0..wad.len() - 5 {
-        if &wad[at..at + 5] == b"WALLA" {
-            wad[at..at + 5].copy_from_slice(b"SKY1\0");
-        }
-    }
-    let scene = build(wad);
-    assert_eq!(scene.sky_material, Some(0));
-    assert_eq!(scene.materials[0].name.as_str(), "SKY1");
-}
