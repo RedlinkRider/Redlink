@@ -290,7 +290,7 @@ flat when they start. The next-higher-floor variants also clear the target
 sector special. These platforms rise at 17.5 units per second and finish on
 arrival. If blocked, they can descend to their starting floor and retry after
 one simulation step. The original source leaves the lower bound unset for
-these variants. Special 47 still needs shot activation.
+these variants. Special 47 runs when the host supplies a hitscan impact.
 
 Classic stairs start at tagged sectors and follow front-to-back, two-sided
 links in map line order while the floor flat matches the seed sector's
@@ -345,6 +345,12 @@ consumes it. The app records the request in its log. Campaign and
 intermission transitions are pending.
 
 
+Classic shot activations 24, 46, and 47 accept an impacted line from a
+hitscan caller. Special 46 also accepts monster attacks. Switch feedback
+runs even when no mover can start. The engine entry point runs all three
+effects, while live weapon input and hitscan tracing are pending.
+
+
 ## Compatibility status
 
 * **Implemented**: height-based classic floor actions triggered by player
@@ -367,8 +373,8 @@ intermission transitions are pending.
 
 * **Partial**: classic platforms. Engine tests cover the lift cycle with a
   grounded player, stop and resume during motion and a wait, and an immediate
-  flat change with the next-higher floor as the destination. Shot activation
-  for 47 and platform sounds remain unsupported.
+  flat change with the next-higher floor as the destination. Weapon tracing
+  and platform sounds remain unsupported.
 * **Partial**: classic Doom line-special translation (1–141) and sector types
   (1–17) under the Doom family.
   * Evidence: `specials/tests/decode.rs` checks that every classic number

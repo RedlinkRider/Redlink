@@ -3,8 +3,8 @@
 use std::ops::ControlFlow;
 
 use super::{
-    Activation, LightAction, LineAction, LineSpecial, PlatformAction,
-    SectorMovers, SectorTarget, Trigger, UseOutcome,
+    Activation, LightAction, LineAction, LineActivator, LineSpecial,
+    PlatformAction, SectorMovers, SectorTarget, Trigger, UseOutcome,
 };
 use crate::level::{LineCrossing, RuntimeLevel};
 use crate::player::PlayerBody;
@@ -37,6 +37,31 @@ impl SectorMovers {
         let outcome = self.run_action(level, line, special, trigger.activation);
         self.finish_use(level, line, trigger, outcome);
         outcome
+    }
+
+    /// Runs a classic special struck by a hitscan attack. The caller
+    /// resolves the trace and supplies the impacted linedef.
+    pub fn shoot_line(
+        &mut self,
+        level: &mut RuntimeLevel,
+        line: usize,
+        shooter: LineActivator,
+    ) -> bool {
+        let Some(special) = level.line(line).map(|line| line.special) else {
+            return false;
+        };
+        let Some(trigger) =
+            special.trigger.filter(|trigger| trigger.by_classic_shot(shooter))
+        else {
+            return false;
+        };
+        self.run_action(level, line, special, Activation::Gun);
+        // Classic impacts change the switch whether or not a mover started.
+        if !trigger.repeatable {
+            level.clear_line_special(line);
+        }
+        self.switches.press(line, trigger.repeatable, self.clock.rate());
+        true
     }
 
     /// Runs an accepted crossing with access to the moving player's body.
@@ -179,9 +204,10 @@ impl SectorMovers {
             (Activation::Manual, SectorTarget::BackSector) => {
                 self.use_manual_door(level, line, door)
             }
-            (Activation::Switch | Activation::Walk, SectorTarget::Tagged) => {
-                self.start_tagged_doors(level, line, door)
-            }
+            (
+                Activation::Switch | Activation::Walk | Activation::Gun,
+                SectorTarget::Tagged,
+            ) => self.start_tagged_doors(level, line, door),
             _ => UseOutcome::Unsupported { line, special: raw },
         }
     }

@@ -35,9 +35,9 @@ use use_line::{UseTarget, find_use_target};
 pub use action::{
     ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,
     DoorKind, ExitKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,
-    LightEffect, LineAction, LineSpecial, PlatformAction, SectorDamage,
-    SectorSpecial, SectorTarget, StairAction, SuitProtection, TimedDoor,
-    Trigger,
+    LightEffect, LineAction, LineActivator, LineSpecial, PlatformAction,
+    SectorDamage, SectorSpecial, SectorTarget, StairAction, SuitProtection,
+    TimedDoor, Trigger,
 };
 pub use clock::SimulationRate;
 pub use door::DoorPhase;
@@ -184,6 +184,7 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
         }
         if let LineAction::Floor(_) = line.special.action {
             if trigger.by_classic_player_crossing()
+                || trigger.by_classic_shot(LineActivator::Player)
                 || (trigger.activation == Activation::Switch && trigger.players)
             {
                 moving.extend(
@@ -195,6 +196,7 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
         if let LineAction::Platform(action) = line.special.action {
             if !matches!(action, PlatformAction::Stop)
                 && (trigger.by_classic_player_crossing()
+                    || trigger.by_classic_shot(LineActivator::Player)
                     || (trigger.activation == Activation::Switch
                         && trigger.players))
             {
@@ -217,6 +219,13 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
             ),
             (Activation::Walk, SectorTarget::Tagged)
                 if trigger.by_classic_player_crossing() =>
+            {
+                moving.extend(
+                    level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
+                );
+            }
+            (Activation::Gun, SectorTarget::Tagged)
+                if trigger.by_classic_shot(LineActivator::Player) =>
             {
                 moving.extend(
                     level.tagged_sectors(line.tag).map(RuntimeSectorId::index),

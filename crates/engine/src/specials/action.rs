@@ -27,6 +27,13 @@ impl Activation {
     }
 }
 
+/// Who caused a linedef activation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LineActivator {
+    Player,
+    Monster,
+}
+
 /// The scheme whose trigger completion rules apply.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum TriggerRules {
@@ -48,6 +55,15 @@ pub struct Trigger {
 }
 
 impl Trigger {
+    pub(crate) fn by_classic_shot(self, shooter: LineActivator) -> bool {
+        self.rules == TriggerRules::Classic
+            && self.activation == Activation::Gun
+            && match shooter {
+                LineActivator::Player => self.players,
+                LineActivator::Monster => self.monsters,
+            }
+    }
+
     /// Whether this trigger uses classic player crossing rules.
     pub(crate) fn by_classic_player_crossing(self) -> bool {
         self.rules == TriggerRules::Classic

@@ -1185,3 +1185,66 @@ fn crossing_exit_retains_the_special_and_stops_the_movement_update() {
     assert!(level.line(WEST_DOOR_LINE).unwrap().special.is_special());
     assert_eq!(movers.take_exit_request(), Some(ExitKind::Secret));
 }
+
+#[test]
+fn classic_shot_actions_move_the_correct_plane_and_request_switch_feedback() {
+    for number in [24, 46, 47] {
+        let mut level = corridor(80., p(-40., 0.), &[]);
+        level.set_test_sector_tag(DOOR, 5);
+        level.set_test_line_tag(WEST_DOOR_LINE, 5);
+        level.set_test_line_special(WEST_DOOR_LINE, number);
+        // Give the platform a higher neighbouring floor.
+        let neighbour = level.sector_id(ROOM_A).unwrap();
+        level.sector_mut(neighbour).unwrap().floor_height = 8.;
+        assert!(movable_sectors(&level).contains(&DOOR));
+
+        let mut movers =
+            SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+        if number != 46 {
+            assert!(!movers.shoot_line(
+                &mut level,
+                WEST_DOOR_LINE,
+                LineActivator::Monster
+            ));
+        }
+        let activator = if number == 46 {
+            LineActivator::Monster
+        } else {
+            LineActivator::Player
+        };
+        assert!(movers.shoot_line(&mut level, WEST_DOOR_LINE, activator));
+        assert!(movers.switch_toggled(WEST_DOOR_LINE));
+        assert_eq!(
+            level.line(WEST_DOOR_LINE).unwrap().special.is_special(),
+            number == 46
+        );
+        run_steps(&mut movers, &mut level, None, 1);
+        let sector = level.sector(door_sector(&level)).unwrap();
+        assert_eq!(
+            (sector.floor_height, sector.ceiling_height),
+            match number {
+                24 => (1., 80.),
+                46 => (0., 82.),
+                _ => (0.5, 80.),
+            }
+        );
+        run_steps(&mut movers, &mut level, None, 34);
+        assert_eq!(movers.switch_toggled(WEST_DOOR_LINE), number != 46);
+    }
+}
+
+#[test]
+fn one_shot_impact_changes_feedback_even_without_a_target_sector() {
+    let mut level = corridor(128., p(-32., 0.), &[]);
+    level.set_test_line_tag(WEST_DOOR_LINE, 5);
+    level.set_test_line_special(WEST_DOOR_LINE, 24);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert!(movers.shoot_line(
+        &mut level,
+        WEST_DOOR_LINE,
+        LineActivator::Player
+    ));
+    assert!(movers.switch_toggled(WEST_DOOR_LINE));
+    assert!(!level.line(WEST_DOOR_LINE).unwrap().special.is_special());
+    assert_eq!(movers.active_count(), 0);
+}
