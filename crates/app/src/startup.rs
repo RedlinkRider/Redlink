@@ -4,6 +4,8 @@ use redlink_engine::{
     CompatibilityProfile, MapScene, PlayerBody, RuntimeLevel, SceneError,
     SceneMaterialKind, TextureRules, build_map_scene, movable_sectors,
 };
+use std::time::Instant;
+
 use redlink_resources::{
     ColormapSet, IndexedImage, LumpName, Namespace, Palette, ResourceStore,
 };
@@ -11,10 +13,12 @@ use tracing::warn;
 
 use crate::automap::MARK_DIGITS;
 use crate::cli::LaunchRequest;
+use crate::frame_stats::StartupPhases;
 use crate::{AppError, screen};
 
 pub(super) fn load_startup_scene(
     request: &LaunchRequest,
+    phases: &mut StartupPhases,
 ) -> Result<Option<StartupScene>, AppError> {
     let Some(iwad) = request.iwad.as_deref() else {
         return Ok(None);
@@ -25,18 +29,22 @@ pub(super) fn load_startup_scene(
     for file in &request.files {
         resources.mount_wad_path(file)?;
     }
+    phases.mark("mount", Instant::now());
     let map_name = select_map_name(&resources, &request.warp)?;
     let marker = resources
         .find_map(map_name)
         .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
     let map = resources.decode_map(marker)?;
+    phases.mark("map", Instant::now());
     // Compatibility selection (complevel, per-map detection) is future
     // work; the default profile admits classic and generalized specials.
     let profile = CompatibilityProfile::DEFAULT.for_map(&map);
     let level = RuntimeLevel::from_decoded(&map, profile)?;
     let player = PlayerBody::spawn(&level).map_err(AppError::PlayerSpawn)?;
+    phases.mark("level", Instant::now());
     let textures = resources.decode_wall_textures()?;
     let flats = resources.decode_flats()?;
+    phases.mark("textures", Instant::now());
     let scene = build_map_scene(
         &map,
         &textures,
@@ -44,6 +52,7 @@ pub(super) fn load_startup_scene(
         &movable_sectors(&level),
         &texture_rules(&resources, profile)?,
     )?;
+    phases.mark("scene", Instant::now());
     warn!(
         total = scene.diagnostics.subsectors_total,
         closed_seg_chains = scene.diagnostics.closed_seg_chains,
@@ -93,6 +102,7 @@ pub(super) fn load_startup_scene(
         .map(|name| LumpName::parse(name))
         .collect::<Result<Vec<_>, _>>()?;
     let pictures = screen::DecodedPictures::load(&resources, &picture_names);
+    phases.mark("assets", Instant::now());
     Ok(Some(StartupScene {
         scene,
         assets,

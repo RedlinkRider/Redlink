@@ -78,7 +78,12 @@ A window surface can narrow the choice, so the running game also logs the
 adapter it selected at info level.
 
 The developer-only `--frame-stats` option runs the game normally with vsync
-off and prints, every five seconds, the frame count and rate, mean, p50, p95,
+off. Once the scene is uploaded it prints the CPU time of each startup phase
+(mounting WADs, decoding the map, building the level, decoding textures and
+flats, building the scene, preparing assets, creating the window and
+renderer, and uploading the scene, which excludes the GPU finishing the
+copy) and the scene's vertex, triangle, batch and material counts. It then
+prints, every five seconds, the frame count and rate, mean, p50, p95,
 p99 and maximum frame times, and how many frames sampled visible surfaces.
 Frame time is measured between iterations of the main loop on the CPU and
 includes waiting for the GPU. Where the device supports timestamp queries, a

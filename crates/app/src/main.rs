@@ -20,7 +20,7 @@ use clap::Parser;
 use cli::{Cli, LaunchRequest, normalize_legacy_args, report_count};
 use controls::{InputState, RuntimeController};
 use events::{EventResponse, WindowInput};
-use frame_stats::FrameStats;
+use frame_stats::{FrameStats, StartupPhases};
 use frame_value::FrameValue;
 use redlink_engine::{
     CameraInput, PlayerSpawnError, RuntimeMapError, SceneError, SectorMovers,
@@ -90,23 +90,25 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     if request.inspect_iwad {
         return inspect_iwad(&request);
     }
+    let mut phases = StartupPhases::new(Instant::now());
     if request.inspect_map_geometry {
-        load_startup_scene(&request)?;
+        load_startup_scene(&request, &mut phases)?;
         return Ok(());
     }
 
-    let startup_scene = load_startup_scene(&request)?;
+    let startup_scene = load_startup_scene(&request, &mut phases)?;
     if request.iwad.is_none() {
         report_count(request.files.len(), "--file");
     }
     request.report_placeholders();
-    run_window(startup_scene, request.noclip, request.frame_stats)
+    run_window(startup_scene, request.noclip, request.frame_stats, phases)
 }
 
 fn run_window(
     startup: Option<StartupScene>,
     noclip: bool,
     measure_frames: bool,
+    mut phases: StartupPhases,
 ) -> Result<(), AppError> {
     let sdl = sdl3::init()
         .map_err(|error| platform_error("initialize SDL", error))?;
@@ -137,6 +139,7 @@ fn run_window(
         );
     }
     renderer.set_gpu_timing(measure_frames);
+    phases.mark("window", Instant::now());
     let mut frame_stats = measure_frames
         .then(|| FrameStats::new(Instant::now(), FRAME_STATS_INTERVAL));
     let mut visibility_samples = 0;
@@ -183,6 +186,18 @@ fn run_window(
             &plane_heights,
             &sector_lights,
         )?;
+        phases.mark("upload", Instant::now());
+        if measure_frames {
+            writeln!(
+                io::stdout().lock(),
+                "{phases}; scene: {} vertices, {} triangles, {} batches, \
+                 {} materials",
+                scene.vertices.len(),
+                scene.indices.len() / 3,
+                scene.batches.len(),
+                scene.materials.len(),
+            )?;
+        }
         // Visible surfaces map automap lines; only a simulated player has
         // an automap.
         renderer.set_surface_visibility(automap.is_some());

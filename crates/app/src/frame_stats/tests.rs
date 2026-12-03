@@ -63,3 +63,12 @@ fn gpu_reports_list_each_pass_or_unsupported() {
          0.250 (n=1) screen -"
     );
 }
+
+#[test]
+fn startup_phases_report_the_time_since_the_previous_mark() {
+    let start = Instant::now();
+    let mut phases = StartupPhases::new(start);
+    phases.mark("map", start + Duration::from_micros(2_500));
+    phases.mark("scene", start + Duration::from_millis(40));
+    assert_eq!(phases.to_string(), "startup ms: map 2.5 scene 37.5");
+}

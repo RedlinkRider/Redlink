@@ -69,6 +69,35 @@ impl fmt::Display for FrameSummary {
     }
 }
 
+/// Durations of consecutive startup phases, for `--frame-stats`.
+#[derive(Debug)]
+pub(crate) struct StartupPhases {
+    last: Instant,
+    phases: Vec<(&'static str, Duration)>,
+}
+
+impl StartupPhases {
+    pub(crate) const fn new(now: Instant) -> Self {
+        Self { last: now, phases: Vec::new() }
+    }
+
+    /// Ends the phase `name`, which ran since the previous mark.
+    pub(crate) fn mark(&mut self, name: &'static str, now: Instant) {
+        self.phases.push((name, now.saturating_duration_since(self.last)));
+        self.last = now;
+    }
+}
+
+impl fmt::Display for StartupPhases {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("startup ms:")?;
+        for (name, duration) in &self.phases {
+            write!(formatter, " {name} {:.1}", duration.as_secs_f64() * 1e3)?;
+        }
+        Ok(())
+    }
+}
+
 /// Describes mean GPU time per pass, or that the device cannot time.
 pub(crate) fn gpu_report(timings: Option<GpuTimings>) -> String {
     let Some(timings) = timings else {

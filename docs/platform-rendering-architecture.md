@@ -98,6 +98,25 @@ the GL backend timing is disabled: Mesa GL timestamps were observed running
 backwards between passes. Measurements apply to the system and scene
 measured and are not benchmarks.
 
+Baseline before changing batching or uploads (`--frame-stats`, release
+build, Vulkan, Intel UHD Tiger Lake GT1, start view, two runs each):
+
+| Map | Lines | Triangles | Batches | Materials | Textures ms | Scene ms | Upload ms | Main pass ms |
+|---|---|---|---|---|---|---|---|---|
+| Freedoom 2 MAP01 | 1,274 | 5,258 | 2,306 | 85 | 69 | 1.3–1.6 | 3.3–3.5 | 2.65 |
+| Freedoom 2 MAP12 | 7,245 | 28,124 | 11,191 | 248 | 67–70 | 6.7–7.0 | 9.2–9.7 | 4.6–4.7 |
+| 1024cla2 MAP25 | 8,582 | 35,544 | 12,625 | 160 | 132–133 | 8.0–8.3 | 11.9–12.1 | 4.2–5.4 |
+
+Startup is dominated by decoding every wall texture and flat in the mounted
+WADs, although a map uses only some of them; creating the window and
+renderer took a further 48–72 ms. Building the scene takes a few
+milliseconds. Each batch is one draw call, and batches merge only
+consecutive geometry of one material in map order, so the scene has 50 to 80
+times more batches than materials; the main pass time grows with them. The
+whole map is drawn every frame, without culling. Sonic.wad MAP27 (Hexen
+format) and FrozenT.wad MAP01 (a PNG sky) could not be measured: the scene
+builder rejects Hexen maps and the undecodable sky stops startup.
+
 ## GPU validation in tests
 
 naga validation in unit tests checks each shader alone. Mismatches between a
