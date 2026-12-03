@@ -58,6 +58,12 @@ project owner chooses, the changelog.
 
 ## Next: playable vertical slice
 
+- [ ] Add a headless runtime mode that can load and run the engine without
+  creating a rendering window.
+- [ ] Show a loading screen as soon as the window is available, with visible
+  progress or status while a map is being parsed and loaded.
+- [ ] Finalize and document the complete map-loading pipeline, from resource
+  selection through parsed map data to runtime ownership.
 - [ ] Decide and document the simulation tick model before actors arrive:
   whether actors run on the fixed mover step with durations defined in
   classic tics and converted at the data boundary, whether the player moves
@@ -168,6 +174,8 @@ concrete need and its prerequisites justify design work.
 
 ## Questions to resolve when relevant
 
+- [ ] When launched without an IWAD or PWAD, should Redlink show an IWAD title
+  screen by default? If several IWADs are available, how should it choose one?
 - [ ] What representation should own sector plane topology independently of
   renderer batches?
 - [ ] Should the initial visibility system consume WAD BSP data directly or
