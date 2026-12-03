@@ -1,6 +1,8 @@
 use redlink_resources::{FlatCatalog, LumpName, ResourceStore};
 use std::collections::BTreeSet;
 
+use super::switches::{WallPart, switch_part};
+use super::walls::{PendingSwitch, WallBuilder, WallSpan};
 use super::*;
 
 fn wad(lumps: &[(&str, &[u8])]) -> Vec<u8> {
