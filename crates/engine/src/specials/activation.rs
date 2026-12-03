@@ -83,6 +83,7 @@ impl SectorMovers {
             LineAction::Stairs(action) => {
                 Some(self.start_stairs(level, line, action))
             }
+            LineAction::Donut => Some(self.start_donuts(level, line)),
             _ => None,
         };
         if let Some(count) = floors {

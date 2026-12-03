@@ -300,6 +300,13 @@ matching neighbours still contribute one step to the destination height.
 The renderer prepares the reachable stair chain, including different
 branches that can become reachable after a floor transfer.
 
+Classic donut special 9 uses the tagged hole's first boundary to find the
+ring, then the ring's first outward-facing opening to find the model sector.
+The ring rises and the hole lowers to the model floor at 17.5 units per
+second. The ring takes the model flat and clears its sector special on
+arrival. Both floor slots must be free. Invalid boundaries or a busy ring
+leave both sectors untouched.
+
 ## Linedef lighting
 
 Classic specials 12 and 80 set tagged sectors to the brightest adjacent

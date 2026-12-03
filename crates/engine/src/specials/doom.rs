@@ -308,7 +308,7 @@ pub(super) fn line_special(
             trigger(S1, false),
             LineAction::Stairs(StairAction::Turbo16),
         ),
-        9 => family(raw, S1, F::Donut),
+        9 => special(raw, trigger(S1, false), LineAction::Donut),
         12 => light(W1, BrightestNeighbour),
         13 => light(W1, Set(255)),
         17 => light(W1, StartSlowStrobe),

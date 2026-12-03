@@ -78,8 +78,8 @@ impl SectorMovers {
     }
 }
 
-/// Stair links are oriented from a line's front sector to its back sector.
-fn stair_neighbours(
+/// Two-sided links oriented from the front sector to the back sector.
+fn oriented_neighbours(
     level: &RuntimeLevel,
     sector: RuntimeSectorId,
 ) -> impl Iterator<Item = RuntimeSectorId> + '_ {
@@ -110,7 +110,7 @@ pub(super) fn collect_stair_sectors(
                 continue;
             }
             moving.insert(current.index());
-            pending.extend(stair_neighbours(level, current).filter(|&id| {
+            pending.extend(oriented_neighbours(level, current).filter(|&id| {
                 changing_seed
                     || changing.contains(&id.index())
                     || level
@@ -153,7 +153,7 @@ impl SectorMovers {
                     .insert(current, FloorMover::plane(height, speed, true));
                 count += 1;
                 last = Some(current);
-                let next = stair_neighbours(level, current).find(|&id| {
+                let next = oriented_neighbours(level, current).find(|&id| {
                     if !level
                         .sector(id)
                         .is_some_and(|sector| sector.floor_flat == flat)
@@ -167,6 +167,61 @@ impl SectorMovers {
                 let Some(next) = next else { break };
                 current = next;
             }
+        }
+        count
+    }
+}
+
+/// The ring is across the hole's first line. The model is across the
+/// first outward-facing ring line that leads away from the hole.
+pub(super) fn donut_sectors(
+    level: &RuntimeLevel,
+    hole: RuntimeSectorId,
+) -> Option<(RuntimeSectorId, RuntimeSectorId)> {
+    let edge = level
+        .lines()
+        .find(|line| line.front == Some(hole) || line.back == Some(hole))?;
+    if !edge.has_two_sided_flag() {
+        return None;
+    }
+    let ring = if edge.front == Some(hole) { edge.back? } else { edge.front? };
+    if ring == hole {
+        return None;
+    }
+    let model = oriented_neighbours(level, ring)
+        .find(|&sector| sector != hole && sector != ring)?;
+    Some((ring, model))
+}
+
+impl SectorMovers {
+    pub(super) fn start_donuts(
+        &mut self,
+        level: &RuntimeLevel,
+        line: usize,
+    ) -> usize {
+        let Some(line) = level.line(line) else { return 0 };
+        let mut count = 0;
+        for hole in level.tagged_sectors(line.tag) {
+            let Some((ring, model)) = donut_sectors(level, hole) else {
+                continue;
+            };
+            if !self.floor_slot_available(level, hole)
+                || !self.floor_slot_available(level, ring)
+            {
+                continue;
+            }
+            let Some(model) = level.sector(model) else { continue };
+            let mut raise =
+                FloorMover::plane(model.floor_height, FLOOR_SPEED / 2., true);
+            raise.on_arrival = Some(FloorSurface {
+                flat: model.floor_flat,
+                special: SectorSpecial::NONE,
+            });
+            let lower =
+                FloorMover::plane(model.floor_height, FLOOR_SPEED / 2., false);
+            self.floors.insert(ring, raise);
+            self.floors.insert(hole, lower);
+            count += 2;
         }
         count
     }

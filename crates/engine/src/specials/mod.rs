@@ -141,6 +141,14 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
     let mut changing_surfaces = None;
     for line in level.lines() {
         let Some(trigger) = line.special.trigger else { continue };
+        if line.special.action == LineAction::Donut {
+            for hole in level.tagged_sectors(line.tag) {
+                if let Some((ring, _)) = floor::donut_sectors(level, hole) {
+                    moving.extend([hole.index(), ring.index()]);
+                }
+            }
+            continue;
+        }
         if let LineAction::Stairs(_) = line.special.action {
             if trigger.by_classic_player_crossing()
                 || (trigger.activation == Activation::Switch && trigger.players)
@@ -207,6 +215,11 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
 pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
     let mut sectors = BTreeSet::new();
     for line in level.lines() {
+        if line.special.action == LineAction::Donut {
+            sectors.extend(level.tagged_sectors(line.tag).filter_map(|hole| {
+                floor::donut_sectors(level, hole).map(|(ring, _)| ring.index())
+            }));
+        }
         if matches!(
             line.special.action,
             LineAction::Platform(

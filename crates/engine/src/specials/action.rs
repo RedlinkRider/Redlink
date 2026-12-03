@@ -188,7 +188,6 @@ pub enum ActionFamily {
     Lift,
     Stairs,
     Crusher,
-    Donut,
     Exit,
     Teleport,
     /// A door form not yet expressed as a [`DoorAction`].
@@ -203,6 +202,7 @@ pub enum LineAction {
     Door(DoorAction),
     Floor(FloorAction),
     Stairs(StairAction),
+    Donut,
     Platform(PlatformAction),
     Light(LightAction),
     /// Advances the front sidedef offset at the given rate.

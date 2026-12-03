@@ -971,3 +971,45 @@ fn classic_stairs_follow_oriented_matching_floors_and_carry_the_player() {
     assert_eq!(heights, [8., 16., 24., 0., 0.]);
     assert_eq!(body.feet_z(), 8.);
 }
+
+#[test]
+fn classic_donut_changes_both_heights_and_transfers_the_ring_flat_on_arrival() {
+    use redlink_resources::LumpName;
+    let boundaries = [
+        (p(64., -64.), p(64., 64.), Some(0), Some(1), 4),
+        (p(128., -64.), p(128., 64.), Some(1), Some(2), 4),
+    ];
+    let mut level = RuntimeLevel::test_level(
+        &[(64., 128.), (0., 128.), (32., 128.)],
+        &boundaries,
+        p(0., 0.),
+    );
+    let ring = level.sector_id(1).unwrap();
+    let model = level.sector_id(2).unwrap();
+    let flat = LumpName::parse("MODEL").unwrap();
+    level.sector_mut(ring).unwrap().special.raw = 9;
+    level.sector_mut(model).unwrap().floor_flat = Some(flat);
+    level.set_test_sector_tag(0, 5);
+    level.set_test_line_tag(0, 5);
+    level.set_test_line_special(0, 9);
+    assert_eq!(movable_sectors(&level), [0, 1].into());
+    assert_eq!(changing_floor_surfaces(&level), [1].into());
+    let rate = SimulationRate::new(35.).unwrap();
+    let mut movers = SectorMovers::new(&level, rate);
+    assert_eq!(
+        movers.activate_use(&mut level, 0, true),
+        UseOutcome::FloorsStarted { line: 0, count: 2 },
+    );
+    assert!(!level.line(0).unwrap().special.is_special());
+    run_steps(&mut movers, &mut level, None, 1);
+    let heights: Vec<_> =
+        level.sectors().map(|sector| sector.floor_height).collect();
+    assert_eq!(heights, [63.5, 0.5, 32.]);
+    assert_ne!(level.sector(ring).unwrap().floor_flat, Some(flat));
+    run_steps(&mut movers, &mut level, None, 64);
+    let heights: Vec<_> =
+        level.sectors().map(|sector| sector.floor_height).collect();
+    assert_eq!(heights, [32.; 3]);
+    assert_eq!(level.sector(ring).unwrap().floor_flat, Some(flat));
+    assert_eq!(level.sector(ring).unwrap().special, SectorSpecial::NONE);
+}
