@@ -1,8 +1,8 @@
 //! Eligibility, typed action dispatch, and feedback after activation.
 
 use super::{
-    Activation, LightAction, LineAction, LineSpecial, SectorMovers,
-    SectorTarget, Trigger, UseOutcome,
+    Activation, LightAction, LineAction, LineSpecial, PlatformAction,
+    SectorMovers, SectorTarget, Trigger, UseOutcome,
 };
 use crate::level::{LineCrossing, RuntimeLevel};
 
@@ -56,7 +56,9 @@ impl SectorMovers {
             LineAction::Door(door)
                 if door.target == SectorTarget::Tagged
                     && door.lock.is_none() => {}
-            LineAction::Light(_) | LineAction::Floor(_) => {}
+            LineAction::Light(_)
+            | LineAction::Floor(_)
+            | LineAction::Platform(_) => {}
             _ => return,
         }
         self.run_action(level, line, special, Activation::Walk);
@@ -84,6 +86,18 @@ impl SectorMovers {
         if let LineAction::Light(action) = special.action {
             self.apply_light(level, line, action);
             return UseOutcome::LightActionTriggered { line };
+        }
+        if let LineAction::Platform(action) = special.action {
+            if action == PlatformAction::Stop {
+                self.stop_tagged_platforms(level, line);
+                return UseOutcome::NoEffect { line };
+            }
+            let count = self.start_tagged_platforms(level, line, action);
+            return if count == 0 {
+                UseOutcome::NoEffect { line }
+            } else {
+                UseOutcome::PlatformsStarted { line, count }
+            };
         }
         let raw = special.raw;
         let LineAction::Door(door) = special.action else {
@@ -164,6 +178,7 @@ impl SectorMovers {
                 | UseOutcome::DoorReversed { .. }
                 | UseOutcome::DoorsStarted { .. }
                 | UseOutcome::FloorsStarted { .. }
+                | UseOutcome::PlatformsStarted { .. }
                 | UseOutcome::LightActionTriggered { .. }
         );
         if started && !trigger.repeatable {

@@ -14,6 +14,7 @@ mod doom;
 mod door;
 mod floor;
 mod light;
+mod platform;
 mod switch;
 mod use_line;
 
@@ -33,11 +34,12 @@ use use_line::{UseTarget, find_use_target};
 pub use action::{
     ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, FloorAction,
     KeyColor, KeyItem, KeyLock, LightAction, LightEffect, LineAction,
-    LineSpecial, SectorDamage, SectorSpecial, SectorTarget, SuitProtection,
-    TimedDoor, Trigger,
+    LineSpecial, PlatformAction, SectorDamage, SectorSpecial, SectorTarget,
+    SuitProtection, TimedDoor, Trigger,
 };
 pub use clock::SimulationRate;
 pub use door::DoorPhase;
+pub use platform::PlatformPhase;
 pub use use_line::USE_RANGE;
 
 /// Seconds in `count` classic 35 Hz tics.
@@ -108,6 +110,8 @@ pub enum UseOutcome {
     DoorsStarted { line: usize, count: usize },
     /// An action started floors in `count` tagged sectors.
     FloorsStarted { line: usize, count: usize },
+    /// A platform action started in `count` tagged sectors.
+    PlatformsStarted { line: usize, count: usize },
     /// An eligible light action ran, including a switch with no targets.
     LightActionTriggered { line: usize },
     /// The action applied but every target was busy, absent or unusable.
@@ -139,6 +143,18 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
         if let LineAction::Floor(_) = line.special.action {
             if trigger.by_classic_player_crossing()
                 || (trigger.activation == Activation::Switch && trigger.players)
+            {
+                moving.extend(
+                    level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
+                );
+            }
+            continue;
+        }
+        if let LineAction::Platform(action) = line.special.action {
+            if !matches!(action, PlatformAction::Stop)
+                && (trigger.by_classic_player_crossing()
+                    || (trigger.activation == Activation::Switch
+                        && trigger.players))
             {
                 moving.extend(
                     level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
@@ -196,6 +212,8 @@ pub struct SectorMovers {
     clock: FixedStepClock,
     doors: BTreeMap<RuntimeSectorId, Door>,
     floors: BTreeMap<RuntimeSectorId, FloorMover>,
+    platforms: BTreeMap<RuntimeSectorId, platform::PlatformMover>,
+    platform_random: u32,
     lights: SectorLights,
     switches: Switches,
     /// Fixed steps taken since the level started.
@@ -211,6 +229,8 @@ impl SectorMovers {
             clock: FixedStepClock::new(rate),
             doors: BTreeMap::new(),
             floors: BTreeMap::new(),
+            platforms: BTreeMap::new(),
+            platform_random: 0xA341_316C,
             lights: SectorLights::new(level, rate),
             switches: Switches::default(),
             steps: 0,
@@ -249,13 +269,34 @@ impl SectorMovers {
     /// Number of movers currently changing sector state.
     #[must_use]
     pub fn active_count(&self) -> usize {
-        self.doors.len() + self.floors.len()
+        self.doors.len() + self.floors.len() + self.platforms.len()
     }
 
     /// Phase of the door moving `sector`, if one is active.
     #[must_use]
     pub fn door_phase(&self, sector: RuntimeSectorId) -> Option<DoorPhase> {
         self.doors.get(&sector).map(|door| door.phase)
+    }
+
+    /// Phase of the platform moving `sector`, including a stopped platform.
+    #[must_use]
+    pub fn platform_phase(
+        &self,
+        sector: RuntimeSectorId,
+    ) -> Option<PlatformPhase> {
+        self.platforms.get(&sector).map(|platform| platform.phase)
+    }
+
+    /// Whether this sector's floor plane can accept another floor mover.
+    pub(super) fn floor_slot_available(
+        &self,
+        level: &RuntimeLevel,
+        sector: RuntimeSectorId,
+    ) -> bool {
+        !self.floors.contains_key(&sector)
+            && !self.platforms.contains_key(&sector)
+            && (!level.profile().shares_sector_mover_slot()
+                || !self.doors.contains_key(&sector))
     }
 
     /// Performs the player's use action against the nearest line ahead.
@@ -283,7 +324,8 @@ impl SectorMovers {
             return UseOutcome::InvalidDoor { line };
         };
         if level.profile().shares_sector_mover_slot()
-            && self.floors.contains_key(&sector)
+            && (self.floors.contains_key(&sector)
+                || self.platforms.contains_key(&sector))
         {
             return UseOutcome::NoEffect { line };
         }
@@ -324,7 +366,8 @@ impl SectorMovers {
         for sector in level.tagged_sectors(tag) {
             if self.doors.contains_key(&sector)
                 || (level.profile().shares_sector_mover_slot()
-                    && self.floors.contains_key(&sector))
+                    && (self.floors.contains_key(&sector)
+                        || self.platforms.contains_key(&sector)))
             {
                 continue;
             }
@@ -363,6 +406,10 @@ impl SectorMovers {
                     == DoorStatus::Active
             });
             self.floors.retain(|&sector, mover| {
+                mover.step(level, sector, body.as_deref_mut(), rate)
+                    != floor::PlaneStepResult::Arrived
+            });
+            self.platforms.retain(|&sector, mover| {
                 mover.step(level, sector, body.as_deref_mut(), rate)
             });
             self.lights.step(level, rate);

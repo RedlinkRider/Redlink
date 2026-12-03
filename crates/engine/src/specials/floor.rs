@@ -6,7 +6,7 @@ use crate::player::{PLAYER_HEIGHT, PlayerBody, check_position};
 use redlink_resources::LumpName;
 
 /// Classic floors move one map unit per tic.
-const FLOOR_SPEED: f64 = 35.0;
+pub(super) const FLOOR_SPEED: f64 = 35.0;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct FloorMover {
@@ -14,6 +14,13 @@ pub(super) struct FloorMover {
     speed: f64,
     rising: bool,
     on_arrival: Option<FloorSurface>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum PlaneStepResult {
+    Blocked,
+    Moving,
+    Arrived,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -48,10 +55,7 @@ impl SectorMovers {
             .map(FloorSurface::from_sector);
         let sectors: Vec<_> = level.tagged_sectors(line.tag).collect();
         for sector in sectors {
-            if self.floors.contains_key(&sector)
-                || (level.profile().shares_sector_mover_slot()
-                    && self.doors.contains_key(&sector))
-            {
+            if !self.floor_slot_available(level, sector) {
                 continue;
             }
             let Some(mover) = FloorMover::start(level, sector, action) else {
@@ -71,6 +75,14 @@ impl SectorMovers {
 }
 
 impl FloorMover {
+    pub(super) const fn plane(
+        destination: f64,
+        speed: f64,
+        rising: bool,
+    ) -> Self {
+        Self { destination, speed, rising, on_arrival: None }
+    }
+
     fn start(
         level: &RuntimeLevel,
         id: RuntimeSectorId,
@@ -141,15 +153,16 @@ impl FloorMover {
         })
     }
 
-    /// Returns whether the floor still owns the sector after this step.
     pub(super) fn step(
         self,
         level: &mut RuntimeLevel,
         id: RuntimeSectorId,
         body: Option<&mut PlayerBody>,
         rate: SimulationRate,
-    ) -> bool {
-        let Some(sector) = level.sector(id) else { return false };
+    ) -> PlaneStepResult {
+        let Some(sector) = level.sector(id) else {
+            return PlaneStepResult::Arrived;
+        };
         let previous = sector.floor_height;
         let distance = self.speed * rate.step_seconds();
         let (next, past_destination) = if self.rising {
@@ -159,19 +172,19 @@ impl FloorMover {
             let proposed = previous - distance;
             (proposed.max(self.destination), proposed < self.destination)
         };
-        // Consider the effective opening at the body, which can straddle
-        // multiple sectors at a portal.
         let before = body
             .as_ref()
             .and_then(|body| check_position(level, body.position()));
         if let Some(sector) = level.sector_mut(id) {
             sector.floor_height = next;
         }
+        let mut blocked = false;
         if let (Some(body), Some(before)) = (body, before)
             && let Some(after) = check_position(level, body.position())
             && after.floor_z != before.floor_z
         {
             if after.ceiling_z - after.floor_z < PLAYER_HEIGHT {
+                blocked = true;
                 if let Some(sector) = level.sector_mut(id) {
                     sector.floor_height = previous;
                 }
@@ -185,7 +198,13 @@ impl FloorMover {
         {
             surface.apply(sector);
         }
-        // Classic final snaps end the move even if clearance rejected the snap.
-        !past_destination
+        // A final snap ends the move even when clearance rejects the snap.
+        if past_destination {
+            PlaneStepResult::Arrived
+        } else if blocked {
+            PlaneStepResult::Blocked
+        } else {
+            PlaneStepResult::Moving
+        }
     }
 }

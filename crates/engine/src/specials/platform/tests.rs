@@ -1,0 +1,108 @@
+use crate::level::{LineCrossing, MapPoint, RuntimeLevel};
+use crate::player::PlayerBody;
+use crate::specials::{SectorMovers, SimulationRate};
+
+fn point(x: f64, y: f64) -> MapPoint {
+    MapPoint { x, y }
+}
+
+/// A high floor with neighbours below and above, and two independent triggers.
+fn fixture() -> RuntimeLevel {
+    let boundaries = [
+        (point(-64., -64.), point(-64., 64.), Some(0), Some(1), 4),
+        (point(64., -64.), point(64., 64.), Some(0), Some(2), 4),
+    ];
+    let mut level = RuntimeLevel::test_level(
+        &[(64., 224.), (0., 224.), (128., 224.)],
+        &boundaries,
+        point(0., 0.),
+    );
+    level.set_test_sector_tag(0, 5);
+    for line in 0..2 {
+        level.set_test_line_tag(line, 5);
+    }
+    level
+}
+
+fn cross(movers: &mut SectorMovers, level: &mut RuntimeLevel, line: usize) {
+    movers.cross_line(level, LineCrossing { line, from_front: true });
+}
+
+fn floor(level: &RuntimeLevel) -> f64 {
+    level.sectors().next().unwrap().floor_height
+}
+
+#[test]
+fn walk_once_lift_carries_the_player_down_waits_then_returns() {
+    let mut level = fixture();
+    level.set_test_line_special(0, 10);
+    let mut player = PlayerBody::spawn(&level).unwrap();
+    let rate = SimulationRate::new(35.).unwrap();
+    let mut movers = SectorMovers::new(&level, rate);
+    cross(&mut movers, &mut level, 0);
+    assert!(!level.line(0).unwrap().special.is_special());
+    movers.advance(&mut level, Some(&mut player), rate.step_seconds());
+    assert_eq!(floor(&level), 60.);
+    assert_eq!(player.feet_z(), 60.);
+    for _ in 0..120 {
+        movers.advance(&mut level, Some(&mut player), rate.step_seconds());
+    }
+    assert_eq!(floor(&level), 0.);
+    assert_eq!(player.feet_z(), 0.);
+    for _ in 0..30 {
+        movers.advance(&mut level, Some(&mut player), rate.step_seconds());
+    }
+    assert_eq!(floor(&level), 64.);
+    assert_eq!(player.feet_z(), 64.);
+    assert_eq!(movers.active_count(), 0);
+}
+
+#[test]
+fn stopped_platform_retains_ownership_then_resumes_for_its_tag() {
+    let mut level = fixture();
+    level.set_test_line_special(0, 87);
+    level.set_test_line_special(1, 54);
+    let rate = SimulationRate::new(35.).unwrap();
+    let mut movers = SectorMovers::new(&level, rate);
+    cross(&mut movers, &mut level, 0);
+    movers.advance(&mut level, None, rate.step_seconds());
+    let before = floor(&level);
+    assert_ne!(before, 64.);
+    cross(&mut movers, &mut level, 1);
+    assert!(!level.line(1).unwrap().special.is_special());
+    for _ in 0..8 {
+        movers.advance(&mut level, None, rate.step_seconds());
+    }
+    assert_eq!(floor(&level), before);
+    assert_eq!(movers.active_count(), 1);
+    cross(&mut movers, &mut level, 0);
+    movers.advance(&mut level, None, rate.step_seconds());
+    assert_ne!(floor(&level), before);
+    assert_eq!(movers.active_count(), 1);
+}
+
+#[test]
+fn resumed_platform_finishes_the_wait_it_was_in() {
+    use crate::specials::PlatformPhase;
+    let mut level = fixture();
+    let sector = level.sector_id(0).unwrap();
+    level.set_test_line_special(0, 87);
+    level.set_test_line_special(1, 89);
+    let rate = SimulationRate::new(35.).unwrap();
+    let mut movers = SectorMovers::new(&level, rate);
+    cross(&mut movers, &mut level, 0);
+    for _ in 0..68 {
+        movers.advance(&mut level, None, rate.step_seconds());
+    }
+    let waiting = movers.platform_phase(sector);
+    assert!(matches!(waiting, Some(PlatformPhase::Waiting { .. })));
+    let before = floor(&level);
+    cross(&mut movers, &mut level, 1);
+    assert_eq!(movers.platform_phase(sector), Some(PlatformPhase::InStasis));
+    cross(&mut movers, &mut level, 0);
+    assert_eq!(movers.platform_phase(sector), waiting);
+    for _ in 0..110 {
+        movers.advance(&mut level, None, rate.step_seconds());
+    }
+    assert_ne!(floor(&level), before);
+}

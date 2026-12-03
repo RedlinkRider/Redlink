@@ -12,8 +12,8 @@ use super::action::TriggerRules;
 use super::{
     ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, FloorAction,
     KeyColor, KeyItem, KeyLock, LightAction, LightEffect, LineAction,
-    LineSpecial, SectorDamage, SectorSpecial, SectorTarget, SuitProtection,
-    TimedDoor, Trigger, tics,
+    LineSpecial, PlatformAction, SectorDamage, SectorSpecial, SectorTarget,
+    SuitProtection, TimedDoor, Trigger, tics,
 };
 use crate::compat::CompatibilityProfile;
 
@@ -140,6 +140,9 @@ pub(super) fn line_special(
     let light = |class, action| {
         special(raw, trigger(class, false), LineAction::Light(action))
     };
+    let platform = |class, action, monsters| {
+        special(raw, trigger(class, monsters), LineAction::Platform(action))
+    };
     match raw {
         // Manual doors act on the line's back sector.
         1 => door(raw, DR, Door::Raise, false, None),
@@ -227,13 +230,37 @@ pub(super) fn line_special(
         65..=68 => family(raw, SR, F::Floor),
         94 | 95 => family(raw, WR, F::Floor),
         47 => family(raw, G1, F::Floor),
-        // Lifts and perpetual platforms; 10 and 88 admit monsters.
-        10 => special(raw, trigger(W1, true), LineAction::Recognized(F::Lift)),
-        88 => special(raw, trigger(WR, true), LineAction::Recognized(F::Lift)),
-        53 | 54 | 121 => family(raw, W1, F::Lift),
-        87 | 89 | 120 => family(raw, WR, F::Lift),
-        21 | 122 => family(raw, S1, F::Lift),
-        62 | 123 => family(raw, SR, F::Lift),
+        // Classic down-wait-up, perpetual, and stop platform actions.
+        10 | 88 => platform(
+            if raw == 10 { W1 } else { WR },
+            PlatformAction::DownWaitUpStay,
+            true,
+        ),
+        21 | 62 => platform(
+            if raw == 21 { S1 } else { SR },
+            PlatformAction::DownWaitUpStay,
+            false,
+        ),
+        53 | 87 => platform(
+            if raw == 53 { W1 } else { WR },
+            PlatformAction::PerpetualRaise,
+            false,
+        ),
+        54 | 89 => platform(
+            if raw == 54 { W1 } else { WR },
+            PlatformAction::Stop,
+            false,
+        ),
+        120 | 121 => platform(
+            if raw == 120 { WR } else { W1 },
+            PlatformAction::BlazingDownWaitUpStay,
+            false,
+        ),
+        122 | 123 => platform(
+            if raw == 122 { S1 } else { SR },
+            PlatformAction::BlazingDownWaitUpStay,
+            false,
+        ),
         // Type 40 raises the ceiling and also lowers the floor.
         40 | 44 => family(raw, W1, F::Ceiling),
         41 => family(raw, S1, F::Ceiling),

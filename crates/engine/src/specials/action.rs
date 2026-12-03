@@ -134,6 +134,19 @@ pub struct DoorAction {
     pub reuse: ActiveDoorUse,
 }
 
+/// A classic tagged-sector platform action.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PlatformAction {
+    /// Descend to the lowest neighboring floor, wait, return and stop.
+    DownWaitUpStay,
+    /// As [`Self::DownWaitUpStay`] at twice its speed.
+    BlazingDownWaitUpStay,
+    /// Travel between surrounding floor bounds until stopped.
+    PerpetualRaise,
+    /// Stop active platforms selected by the line's tag.
+    Stop,
+}
+
 /// A floor movement applied to sectors selected by the linedef tag.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FloorAction {
@@ -178,6 +191,7 @@ pub enum LineAction {
     None,
     Door(DoorAction),
     Floor(FloorAction),
+    Platform(PlatformAction),
     Light(LightAction),
     /// Advances the front sidedef offset at the given rate.
     ScrollWall {

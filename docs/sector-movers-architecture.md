@@ -247,6 +247,47 @@ its flat and special on completion. The engine owns the live floor flat.
 Replacement flats appear in the renderer’s mutable floor batches. A
 replacement sky material selects sky projection for that floor.
 
+## Classic platforms
+
+The first platform slice implements `DownWaitUpStay`, blazing
+`DownWaitUpStay`, perpetual raise, and stop/resume:
+
+| Action | Specials | Trigger |
+|---|---|---|
+| Down, wait, return and stay | 10, 21, 62, 88 | `10` walk once; `21` switch once; `62` switch repeat; `88` walk repeat |
+| Blazing down, wait, return and stay | 120–123 | `121` walk once; `122` switch once; `123` switch repeat; `120` walk repeat |
+| Perpetual raise | 53, 87 | `53` walk once; `87` walk repeat |
+| Stop platforms | 54, 89 | `54` walk once; `89` walk repeat |
+
+These actions select sectors by line tag. A down-wait-up platform descends to
+the lowest surrounding floor, clamped to its current height, waits three
+seconds, returns to its starting height and finishes. Its normal speed is 140
+map units per second; the blazing form travels at 280. Perpetual platforms
+travel at 35 units per second between the lowest and highest surrounding
+floors, with each bound clamped to the current height. They start in a
+deterministic private random direction, wait three seconds at each endpoint,
+and continue until stopped. Their initial direction sequence is not Doom's
+random table.
+
+Rising platforms do not crush: an obstructed upward step reverses downward;
+a blocked downward step retries. A final step that cannot maintain body
+clearance is rolled back but still counts as arrival, following the classic
+plane mover. Platforms carry a body standing on the moving floor. The stop
+actions preserve the current phase, including a remaining wait. A perpetual
+raise action first resumes stopped platforms with its tag, then starts movers
+in any other idle tagged sectors. Classic sectors share one owner slot across
+doors, floors and platforms; Boom profiles allow a door and floor-plane mover
+to run together. Busy sectors are skipped.
+
+One-shot crossing platforms consume their line after the crossing attempt.
+A switch platform changes its texture only when it started a mover; a
+repeatable switch returns after one second. The renderer includes platform
+target sectors in movable-sector geometry so zero-height spans needed during
+motion are present before a platform starts.
+
+Platform raise-and-copy variants (14, 15, 20, 22, 47, 66–68, 95), stairs,
+donuts, and platform-specific sounds remain outside this slice.
+
 ## Linedef lighting
 
 Classic specials 12 and 80 set tagged sectors to the brightest adjacent
@@ -278,6 +319,13 @@ effects and linedef lighting both write the live sector light.
 * **Implemented**: classic linedef lighting over player crossing or switch
   use, as listed above. Engine tests cover the brightness settings, slow
   strobe and sector special clearing, and a light button with no target.
+
+* **Partial**: classic down-wait-up and perpetual platforms, plus stop/resume
+  (10, 21, 53, 54, 62, 87–89, 120–123). Engine tests cover both travel
+  speeds, cycle and wait transitions, obstruction response, repeatable and
+  one-shot activation feedback, stasis through a wait, tag-scoped resume, and
+  shared classic floor/door ownership. Platform raise-and-copy variants,
+  stairs, donuts, and sounds are excluded.
 * **Partial**: classic Doom line-special translation (1–141) and sector types
   (1–17) under the Doom family.
   * Evidence: `specials/tests/decode.rs` checks that every classic number
