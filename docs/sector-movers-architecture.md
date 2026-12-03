@@ -234,6 +234,12 @@ travel at 140 units per second. Turbo lowering adds 8 units to a different
 destination height. A lower-to-highest action with no adjacent sector has no
 target in Redlink. The source's fixed sentinel is outside this model.
 
+Specials 30 and 96 raise by the shortest lower texture height found on
+either side of an adjoining two-sided line. Level construction caches this
+height from texture definitions without composing pixels. A missing lower
+texture uses classic texture index zero. If no height is available, no
+floor starts. Redlink avoids the original fixed-point sentinel in that case.
+
 ## Linedef lighting
 
 Classic specials 12 and 80 set tagged sectors to the brightest adjacent

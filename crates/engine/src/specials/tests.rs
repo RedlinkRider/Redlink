@@ -870,3 +870,31 @@ fn classic_floor_switch_uses_shared_switch_completion() {
     run_steps(&mut movers, &mut level, None, 53);
     assert_eq!(level.sector(sector).unwrap().floor_height, 24.);
 }
+
+#[test]
+fn classic_raise_by_lower_texture_uses_the_cached_height() {
+    for (raw, height, destination) in
+        [(30, Some(40), 48.), (96, Some(16), 24.), (30, None, 8.)]
+    {
+        let mut level = corridor(128., p(-40., 0.), &[]);
+        let sector = door_sector(&level);
+        let state = level.sector_mut(sector).unwrap();
+        state.lower_texture_height = height;
+        state.floor_height = 8.;
+        level.set_test_sector_tag(DOOR, 5);
+        let line = WEST_DOOR_LINE;
+        level.set_test_line_special(line, raw);
+        level.set_test_line_tag(line, 5);
+        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        movers.cross_line(
+            &mut level,
+            crate::LineCrossing { line, from_front: true },
+        );
+        run_steps(&mut movers, &mut level, None, 100);
+        assert_eq!(level.sector(sector).unwrap().floor_height, destination);
+        assert_eq!(
+            level.line(line).unwrap().special.raw,
+            if raw == 30 { 0 } else { raw }
+        );
+    }
+}

@@ -233,6 +233,18 @@ impl WallTextureCatalog {
         Some(texture.image.get_or_init(|| texture.compose(&self.patches)))
     }
 
+    /// Texture height from the definition, without composing any pixels.
+    #[must_use]
+    pub fn height(&self, name: LumpName) -> Option<u16> {
+        self.textures.get(&name).map(|texture| texture.height)
+    }
+
+    /// Height of the texture at classic texture index zero.
+    #[must_use]
+    pub fn first_height(&self) -> Option<u16> {
+        self.order.first().and_then(|&name| self.height(name))
+    }
+
     /// Textures from `first` to `last` inclusive in definition order, with
     /// the position of `first`. Classic animations name such a range by
     /// its ends. `None` when either is absent or `last` precedes `first`.

@@ -4,13 +4,16 @@ use crate::compat::CompatibilityProfile;
 use crate::specials::{
     LineSpecial, SectorSpecial, decode_line_special, decode_sector_special,
 };
-use redlink_resources::{DecodedMap, MapNode, MapNodeChild, MapSeg};
+use redlink_resources::{
+    DecodedMap, MapNode, MapNodeChild, MapSeg, WallTextureCatalog,
+};
 use std::collections::BTreeMap;
 use std::ops::Range;
 use thiserror::Error;
 
 type LineGrid = BTreeMap<(i32, i32), Vec<usize>>;
 const MAX_GRID_CELLS_PER_LINE: i64 = 4_096;
+const TWO_SIDED: u32 = 0x0004;
 #[cfg(test)]
 type TestLine = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
 
@@ -37,6 +40,7 @@ impl RuntimeSectorId {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RuntimeSector {
     pub floor_height: f64,
+    pub(crate) lower_texture_height: Option<u16>,
     pub ceiling_height: f64,
     /// Light level; classic shading uses `0..=255` and clamps the rest.
     pub light_level: i32,
@@ -52,6 +56,7 @@ impl RuntimeSector {
     pub const fn new(floor_height: f64, ceiling_height: f64) -> Self {
         Self {
             floor_height,
+            lower_texture_height: None,
             ceiling_height,
             light_level: 255,
             special: SectorSpecial::NONE,
@@ -306,14 +311,16 @@ impl RuntimeLevel {
     pub fn from_decoded(
         map: &DecodedMap,
         profile: CompatibilityProfile,
+        textures: &WallTextureCatalog,
     ) -> Result<Self, RuntimeMapError> {
         let vertices: Vec<_> = map.vertices().collect();
         let sidedefs: Vec<_> = map.sidedefs().collect();
         let format = map.format();
-        let sectors: Vec<_> = map
+        let mut sectors: Vec<_> = map
             .sectors()
             .map(|sector| RuntimeSector {
                 floor_height: f64::from(sector.floor_height),
+                lower_texture_height: None,
                 ceiling_height: f64::from(sector.ceiling_height),
                 light_level: sector.light_level,
                 special: decode_sector_special(sector.special, format, profile),
@@ -355,6 +362,32 @@ impl RuntimeLevel {
                 &sidedefs,
                 sectors.len(),
             )?;
+            if line.flags & TWO_SIDED != 0
+                && let (Some(front), Some(back)) = (front, back)
+            {
+                let height = [line.front, line.back]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|side| sidedefs.get(side))
+                    .filter_map(|side| match side.lower {
+                        Some(name) => textures.height(name),
+                        None => textures.first_height(),
+                    })
+                    .min();
+                if let Some(height) = height {
+                    for id in [front, back] {
+                        if let Some(sector) = sectors.get_mut(id.index()) {
+                            sector.lower_texture_height = Some(
+                                sector
+                                    .lower_texture_height
+                                    .map_or(height, |previous| {
+                                        previous.min(height)
+                                    }),
+                            );
+                        }
+                    }
+                }
+            }
             lines.push(RuntimeLine {
                 start: MapPoint { x: start.x, y: start.y },
                 end: MapPoint { x: end.x, y: end.y },

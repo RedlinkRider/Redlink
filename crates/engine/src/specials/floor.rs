@@ -59,6 +59,9 @@ impl FloorMover {
             FloorAction::RaiseBy { units } => {
                 (current + f64::from(units), true, false)
             }
+            FloorAction::RaiseByLowerTexture => {
+                (current + f64::from(sector.lower_texture_height?), true, false)
+            }
             FloorAction::RaiseToCeiling => {
                 let destination = neighbours()
                     .map(|other| other.ceiling_height)

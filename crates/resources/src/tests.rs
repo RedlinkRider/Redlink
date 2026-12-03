@@ -275,6 +275,8 @@ fn wall_textures_resolve_patches_across_mounts() {
         .unwrap();
 
     let catalog = store.decode_wall_textures().unwrap();
+    assert_eq!(catalog.height(LumpName::parse("WALLA").unwrap()), Some(1));
+    assert_eq!(catalog.first_height(), Some(1));
     let texture = catalog.get(LumpName::parse("WALLA").unwrap()).unwrap();
     assert_eq!(texture.pixels, [9]);
     assert_eq!(texture.coverage, [255]);

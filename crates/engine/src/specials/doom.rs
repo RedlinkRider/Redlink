@@ -216,10 +216,12 @@ pub(super) fn line_special(
         71 => floor(S1, LowerToHighest { turbo: true }),
         70 => floor(SR, LowerToHighest { turbo: true }),
         // Remaining floors and platforms requiring crushing or texture data.
-        22 | 30 | 37 | 56 | 59 => family(raw, W1, F::Floor),
+        30 => floor(W1, FloorAction::RaiseByLowerTexture),
+        96 => floor(WR, FloorAction::RaiseByLowerTexture),
+        22 | 37 | 56 | 59 => family(raw, W1, F::Floor),
         14 | 15 | 20 | 55 => family(raw, S1, F::Floor),
         65..=68 => family(raw, SR, F::Floor),
-        84 | 93 | 94 | 95 | 96 => family(raw, WR, F::Floor),
+        84 | 93 | 94 | 95 => family(raw, WR, F::Floor),
         47 => family(raw, G1, F::Floor),
         // Lifts and perpetual platforms; 10 and 88 admit monsters.
         10 => special(raw, trigger(W1, true), LineAction::Recognized(F::Lift)),

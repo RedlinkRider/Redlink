@@ -42,12 +42,12 @@ pub(super) fn load_startup_scene(
     // Compatibility selection (complevel, per-map detection) is future
     // work; the default profile admits classic and generalized specials.
     let profile = CompatibilityProfile::DEFAULT.for_map(&map);
-    let level = RuntimeLevel::from_decoded(&map, profile)?;
-    let player = PlayerBody::spawn(&level).map_err(AppError::PlayerSpawn)?;
-    phases.mark("level", Instant::now());
     let textures = resources.decode_wall_textures()?;
     let flats = resources.decode_flats()?;
     phases.mark("textures", Instant::now());
+    let level = RuntimeLevel::from_decoded(&map, profile, &textures)?;
+    let player = PlayerBody::spawn(&level).map_err(AppError::PlayerSpawn)?;
+    phases.mark("level", Instant::now());
     let mut scrolling_sides = BTreeMap::<usize, u32>::new();
     for (decoded, line) in map.linedefs().zip(level.lines()) {
         if let (Some(side), LineAction::ScrollWall { texels_per_tic }) =

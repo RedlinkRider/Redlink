@@ -139,6 +139,7 @@ pub struct DoorAction {
 pub enum FloorAction {
     RaiseBy { units: u16 },
     RaiseToCeiling,
+    RaiseByLowerTexture,
     RaiseToNextFloor { turbo: bool },
     LowerToLowest,
     LowerToHighest { turbo: bool },
