@@ -1,6 +1,6 @@
 //! The player's use action: finding the line a use activates.
 
-use crate::map::{MapPoint, RuntimeLevel};
+use crate::level::{MapPoint, RuntimeLevel};
 use crate::player::PlayerBody;
 
 /// Reach of the use action from the body's centre, in map units.

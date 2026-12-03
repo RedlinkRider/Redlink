@@ -13,7 +13,7 @@ use super::{
     KeyItem, KeyLock, LightEffect, LineAction, LineSpecial, SectorDamage,
     SectorSpecial, SectorTarget, SuitProtection, TimedDoor, Trigger, tics,
 };
-use crate::rules::CompatibilityProfile;
+use crate::compat::CompatibilityProfile;
 
 /// Classic door travel: 2 map units per tic.
 const DOOR_SPEED: f64 = 2.0 * 35.0;

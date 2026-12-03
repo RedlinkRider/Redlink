@@ -1,8 +1,8 @@
 //! Engine-owned gameplay topology converted from a decoded map.
 
-use crate::rules::{
-    CompatibilityProfile, LineSpecial, SectorSpecial, translate_line_special,
-    translate_sector_special,
+use crate::compat::CompatibilityProfile;
+use crate::specials::{
+    LineSpecial, SectorSpecial, decode_line_special, decode_sector_special,
 };
 use redlink_resources::{DecodedMap, MapNode, MapNodeChild, MapSeg};
 use std::collections::BTreeMap;
@@ -246,7 +246,7 @@ impl RuntimeLevel {
         special: i32,
     ) {
         self.sectors[sector].light_level = light_level;
-        self.sectors[sector].special = translate_sector_special(
+        self.sectors[sector].special = decode_sector_special(
             special,
             redlink_resources::MapFormat::Doom,
             self.profile,
@@ -276,7 +276,7 @@ impl RuntimeLevel {
     pub(crate) fn set_test_profile(&mut self, profile: CompatibilityProfile) {
         self.profile = profile;
         for line in &mut self.lines {
-            line.special = translate_line_special(
+            line.special = decode_line_special(
                 line.special.raw,
                 redlink_resources::MapFormat::Doom,
                 profile,
@@ -288,7 +288,7 @@ impl RuntimeLevel {
     /// profile, to a test line.
     #[cfg(test)]
     pub(crate) fn set_test_line_special(&mut self, line: usize, special: i32) {
-        self.lines[line].special = translate_line_special(
+        self.lines[line].special = decode_line_special(
             special,
             redlink_resources::MapFormat::Doom,
             self.profile,
@@ -316,11 +316,7 @@ impl RuntimeLevel {
                 floor_height: f64::from(sector.floor_height),
                 ceiling_height: f64::from(sector.ceiling_height),
                 light_level: sector.light_level,
-                special: translate_sector_special(
-                    sector.special,
-                    format,
-                    profile,
-                ),
+                special: decode_sector_special(sector.special, format, profile),
                 tag: sector.tag,
             })
             .collect();
@@ -365,7 +361,7 @@ impl RuntimeLevel {
                 front,
                 back,
                 flags: line.flags,
-                special: translate_line_special(line.special, format, profile),
+                special: decode_line_special(line.special, format, profile),
                 tag: line.tag,
             });
         }

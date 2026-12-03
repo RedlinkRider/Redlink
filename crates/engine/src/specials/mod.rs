@@ -6,7 +6,10 @@
 //! heights interpolated between the last two steps, so motion is smooth at
 //! any frame rate without making rendering part of the simulation.
 
+mod action;
+mod boom;
 mod clock;
+mod doom;
 mod door;
 mod light;
 mod switch;
@@ -14,20 +17,77 @@ mod use_line;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::map::{RuntimeLevel, RuntimeSectorId};
+use crate::compat::{CompatibilityProfile, GameFamily};
+use crate::level::{RuntimeLevel, RuntimeSectorId};
 use crate::player::PlayerBody;
-use crate::rules::{
-    Activation, ActiveDoorUse, DoorAction, DoorKind, LineAction, SectorTarget,
-};
 use clock::FixedStepClock;
 use door::{Door, DoorStatus};
 use light::SectorLights;
+use redlink_resources::MapFormat;
 use switch::Switches;
 use use_line::{UseTarget, find_use_target};
 
+pub use action::{
+    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, KeyColor,
+    KeyItem, KeyLock, LightEffect, LineAction, LineSpecial, SectorDamage,
+    SectorSpecial, SectorTarget, SuitProtection, TimedDoor, Trigger,
+};
 pub use clock::SimulationRate;
 pub use door::DoorPhase;
 pub use use_line::USE_RANGE;
+
+/// Seconds in `count` classic 35 Hz tics.
+fn tics(count: u32) -> f64 {
+    f64::from(count) / 35.0
+}
+
+fn doom_rules(format: MapFormat, profile: CompatibilityProfile) -> bool {
+    format == MapFormat::Doom && profile.game == GameFamily::Doom
+}
+
+/// Decode a line-special number under the map format and compatibility profile.
+#[must_use]
+pub fn decode_line_special(
+    raw: i32,
+    format: MapFormat,
+    profile: CompatibilityProfile,
+) -> LineSpecial {
+    if raw == 0 {
+        return LineSpecial::NONE;
+    }
+    if !doom_rules(format, profile) {
+        return LineSpecial::unknown(raw);
+    }
+    if profile.has_generalized_specials() && boom::is_generalized_line(raw) {
+        boom::line_special(raw)
+    } else {
+        doom::line_special(raw, profile)
+    }
+}
+
+/// Decode a sector-special number under the map format and compatibility profile.
+#[must_use]
+pub fn decode_sector_special(
+    raw: i32,
+    format: MapFormat,
+    profile: CompatibilityProfile,
+) -> SectorSpecial {
+    if raw == 0 {
+        return SectorSpecial::NONE;
+    }
+    if !doom_rules(format, profile) {
+        return SectorSpecial { raw, recognized: false, ..SectorSpecial::NONE };
+    }
+    if profile.has_generalized_specials() && raw >= 32 {
+        boom::sector_special(raw)
+    } else {
+        doom::sector_special(raw)
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/decode.rs"]
+mod decode_tests;
 
 /// Result of one use action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

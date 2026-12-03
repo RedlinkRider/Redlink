@@ -1,5 +1,5 @@
 use super::*;
-use crate::map::MapPoint;
+use crate::level::MapPoint;
 use crate::specials::SectorMovers;
 
 const LIT: usize = 0;

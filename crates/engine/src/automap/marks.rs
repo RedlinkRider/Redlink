@@ -4,7 +4,7 @@
 //! overwriting the oldest once all are used, and is drawn as the digit of
 //! its slot. Marks are cleared when a level starts.
 
-use crate::map::MapPoint;
+use crate::level::MapPoint;
 
 /// Number of classic mark slots.
 pub const AUTOMAP_MARK_SLOTS: usize = 10;

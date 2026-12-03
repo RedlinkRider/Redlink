@@ -1,9 +1,9 @@
 use redlink_resources::MapNodeChild;
 
 use super::*;
-use crate::map::MapPoint;
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
+use crate::level::MapPoint;
 use crate::player::{PLAYER_HEIGHT, PlayerCommand};
-use crate::rules::{CompatLevel, CompatibilityProfile, GameFamily};
 
 type Line = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
 

@@ -5,9 +5,9 @@
 //! Classic values come from id Software's released Doom source
 //! (`p_lights.c`, GPL-2.0); only the facts are used.
 
+use super::LightEffect;
 use super::clock::SimulationRate;
-use crate::map::{RuntimeLevel, RuntimeSectorId};
-use crate::rules::LightEffect;
+use crate::level::{RuntimeLevel, RuntimeSectorId};
 
 const TIC: f64 = 1.0 / 35.0;
 /// Bright and dark times of a random flicker are drawn from these masks,

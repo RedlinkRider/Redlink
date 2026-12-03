@@ -38,8 +38,8 @@ xtask
    as plane heights and material choices. The renderer draws and presents
    the frame. [App session](../crates/app/src/session.rs)
 4. Visibility sampling is a return path across the same boundary. The
-   renderer reports visible surface IDs. The app passes them to the engine,
-   which interprets them and updates mapped lines.
+   renderer reports visible surface IDs. The app resolves them to level line
+   indices and passes those to the engine automap.
    [Automap line mapping](automap-architecture.md#line-mapping)
 
 ## Where to make a change
@@ -47,8 +47,9 @@ xtask
 | Change | Start in | Details |
 | --- | --- | --- |
 | WAD lookup, overrides, and decoded records | `redlink-resources` | [Current resource implementation](resource-architecture.md#current-implementation) |
-| Movement and collision | `redlink-engine::player` and `map` | [Collision contract](player-movement-architecture.md#collision-and-movement-contract) |
-| Special translation and sector behavior | `redlink-engine::rules` and `specials` | [Typed special translation](sector-movers-architecture.md#specials-translate-into-a-typed-semantic-model) · [Compatibility status](sector-movers-architecture.md#compatibility-status) |
+| Movement and collision | `redlink-engine::player` and `level` | [Collision contract](player-movement-architecture.md#collision-and-movement-contract) |
+| Special definitions, decoding, and sector behavior | `redlink-engine::specials` | [Typed special translation](sector-movers-architecture.md#specials-translate-into-a-typed-semantic-model) · [Compatibility status](sector-movers-architecture.md#compatibility-status) |
+| Compatibility profile selection and predicates | `redlink-engine::compat` | [Compatibility profiles](sector-movers-architecture.md#compatibility-profiles) |
 | CPU geometry and surface ownership | `redlink-engine::scene` | [Scene source](../crates/engine/src/scene/mod.rs) · [Height-dependent wall geometry](classic-rendering-architecture.md#decision-an-opening-relative-vertex-form) |
 | GPU uploads, culling, shading, or presentation | `redlink-render` | [Renderer responsibilities](platform-rendering-architecture.md#responsibilities) · [Palette and colormap shading](classic-rendering-architecture.md#decision-palette-indices-and-the-colormap-on-the-gpu) |
 | Automap semantics, controls, or drawing | Engine, app, or renderer according to the responsibility | [Automap ownership](automap-architecture.md#ownership) · [Controls](automap-architecture.md#application-controls) · [Rendering](automap-architecture.md#rendering) |

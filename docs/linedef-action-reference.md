@@ -38,23 +38,24 @@ The translators are the source of truth for mapping raw action numbers or
 bit-fields into typed semantics. Runtime lines and sectors store the
 translated values, and gameplay systems consume those values.
 
-| Scope | Translator | Semantic result | Current boundary |
+| Scope | Decoder catalog | Semantic result | Current boundary |
 |---|---|---|---|
-| Classic Doom linedef specials | [`doom.rs`](../crates/engine/src/rules/translate/doom.rs) | Trigger plus `Door`, `Recognized(ActionFamily)`, or `Unknown` | Classic numbers 1–141 are tabulated, except unused 78 and 85. Doors are modeled in detail. Other defined actions are recognized by family and do not yet execute. |
-| Boom generalized linedef specials | [`boom.rs`](../crates/engine/src/rules/translate/boom.rs) | Trigger and decoded door parameters, or recognized action family | Generalized bit-fields are decoded. Doors are modeled in detail. Other families do not yet execute. Numbered Boom and MBF additions are not tabulated. |
-| Classic Doom sector types | [`doom.rs`](../crates/engine/src/rules/translate/doom.rs) | Light, damage, secret, timed door, or unrecognized marker | Types 1–17 are translated, with unused values remaining unrecognized. Only listed lighting effects and door scheduling currently run. Damage and secrets are data only. |
-| Boom generalized sector types | [`boom.rs`](../crates/engine/src/rules/translate/boom.rs) | Decoded light, damage, secret, friction, and pusher flags | Generalized fields are decoded. Damage, friction, and pushers do not yet have runtime behavior. |
+| Classic Doom linedef specials | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Trigger plus `Door`, `Recognized(ActionFamily)`, or `Unknown` | Classic numbers 1–141 are tabulated, except unused 78 and 85. Doors are modeled in detail. Other defined actions are recognized by family and do not yet execute. |
+| Boom generalized linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Trigger and decoded door parameters, or recognized action family | Generalized bit-fields are decoded. Doors are modeled in detail. Other families do not yet execute. Numbered Boom and MBF additions are not tabulated. |
+| Classic Doom sector types | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Light, damage, secret, timed door, or unrecognized marker | Types 1–17 are decoded, with unused values remaining unrecognized. Listed lighting effects run; timed-door scheduling, damage and secrets are data only. |
+| Boom generalized sector types | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Decoded light, damage, secret, friction, and pusher flags | Generalized fields are decoded. Damage, friction, and pushers do not yet have runtime behavior. |
 
-`translate/mod.rs` selects a translator using map format and compatibility
-profile. The typed definitions are in
-[`action.rs`](../crates/engine/src/rules/action.rs), and map construction stores
+`specials/mod.rs` selects a catalog using map format and compatibility
+profile. The public helpers are `decode_line_special` and
+`decode_sector_special`. The typed definitions are in
+[`action.rs`](../crates/engine/src/specials/action.rs), and level construction stores
 the result on each `RuntimeLine` or `RuntimeSector` in
-[`runtime.rs`](../crates/engine/src/map/runtime.rs).
+[`runtime.rs`](../crates/engine/src/level/runtime.rs).
 
 ## Verification
 
 Translation tests in
-[`translate/tests.rs`](../crates/engine/src/rules/translate/tests.rs) check
+[`decode.rs`](../crates/engine/src/specials/tests/decode.rs) checks
 classic number coverage, generation availability, triggers, monster
 permissions, door parameters, sector effects, and generalized decoding. The
 sector-mover architecture document records implemented behavior, measured

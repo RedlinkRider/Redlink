@@ -1,9 +1,9 @@
 //! Vertical door movers acting on a sector ceiling.
 
 use super::clock::SimulationRate;
-use crate::map::{RuntimeLevel, RuntimeSectorId};
+use super::{DoorAction, DoorKind};
+use crate::level::{RuntimeLevel, RuntimeSectorId};
 use crate::player::{PLAYER_HEIGHT, PlayerBody, check_position};
-use crate::rules::{DoorAction, DoorKind};
 
 /// Opened doors stop this far below the lowest neighbouring ceiling.
 const DOOR_LIP: f64 = 4.0;

@@ -74,8 +74,8 @@ impl TextureRules {
     }
 }
 
-use crate::map::player_one_start;
-use crate::rules::CompatibilityProfile;
+use crate::compat::CompatibilityProfile;
+use crate::level::player_one_start;
 use glam::Vec3;
 use redlink_resources::{
     AnimatedDefinition, DecodedMap, FlatCatalog, LumpName, MapFormat,

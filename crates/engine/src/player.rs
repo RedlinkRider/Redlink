@@ -1,6 +1,6 @@
 //! Player-body movement and collision against a runtime map.
 
-use crate::map::{MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId};
+use crate::level::{MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId};
 
 /// Radius of the classic player collision cylinder.
 pub const PLAYER_RADIUS: f64 = 16.0;

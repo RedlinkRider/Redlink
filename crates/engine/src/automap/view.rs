@@ -3,7 +3,7 @@
 //! Scale is in frame heights per map unit, independent of resolution.
 //! Classic per-tic rates are converted to per-second rates.
 
-use crate::map::{MapPoint, RuntimeLevel};
+use crate::level::{MapPoint, RuntimeLevel};
 use crate::player::PLAYER_RADIUS;
 
 /// Classic zoom factor per tic (`M_ZOOMIN`).

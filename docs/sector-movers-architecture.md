@@ -72,7 +72,8 @@ specials, MBF and MBF21 add more, and Heretic, Hexen, Strife and the UDMF
 namespaces each number specials differently. Redlink therefore never
 dispatches on raw numbers in gameplay code. When `RuntimeLevel` is built,
 each line and sector special is translated once into a format-independent
-model in `crates/engine/src/rules`:
+model in `crates/engine/src/specials`, with compatibility profiles in
+`crates/engine/src/compat.rs`:
 
 * `LineSpecial` keeps the raw number for diagnostics. It adds a `Trigger`
   (walk, switch, manual use, or gun; once or repeatable; whether players or
@@ -86,8 +87,10 @@ model in `crates/engine/src/rules`:
   protection, level exit), secret, timed door, Boom friction and pushers,
   and whether the value is recognized at all.
 
-Each numbering scheme has its own translator. Today that is classic Doom
-(`translate/doom.rs`) and Boom generalized specials (`translate/boom.rs`).
+Each numbering scheme has its own catalog. Today that is classic Doom
+(`specials/doom.rs`) and Boom generalized specials (`specials/boom.rs`). The
+`decode_line_special` and `decode_sector_special` helpers select a catalog
+from the map format and compatibility profile.
 Movers and triggers consume only the model, so one door implementation serves
 classic manual doors, classic switch doors and Boom generalized doors alike.
 
@@ -214,7 +217,7 @@ distribution of durations is the same.
     138, 139) and the original's exact random sequence.
 * **Partial**: classic Doom line-special translation (1–141) and sector types
   (1–17) under the Doom family.
-  * Evidence: `rules/translate/tests.rs` checks that every classic number
+  * Evidence: `specials/tests/decode.rs` checks that every classic number
     except the unused 78 and 85 is defined; that Doom 1.2 lacks 99–141;
     triggers and monster permissions against the released source; door
     targets, speeds, waits and every key colour; and sector effects.

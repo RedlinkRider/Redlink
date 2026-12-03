@@ -10,9 +10,9 @@ mod view;
 pub use marks::{AUTOMAP_MARK_SLOTS, AutomapMarks};
 pub use view::{AutomapView, AutomapViewInput};
 
-use crate::map::{MapPoint, RuntimeLevel, RuntimeLine};
+use crate::level::{MapPoint, RuntimeLevel, RuntimeLine};
 use crate::player::PLAYER_RADIUS;
-use crate::rules::{ActionFamily, LineAction};
+use crate::specials::{ActionFamily, LineAction};
 
 /// Linedef flag: the line is drawn as a one-sided wall on the automap.
 const SECRET_LINE: u32 = 0x0020;

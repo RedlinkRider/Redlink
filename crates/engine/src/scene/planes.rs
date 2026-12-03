@@ -10,7 +10,7 @@ use super::{
     SceneMaterial, SceneMaterialKind, ScenePlane, SceneVertex, Sky,
     SurfaceKind, SurfaceOwner, VertexLight, finite_f32, unlimited,
 };
-use crate::map::{
+use crate::level::{
     bsp_cell_polygons, polygon_is_strictly_convex, subsector_polygon,
 };
 #[allow(

@@ -1,8 +1,8 @@
 use super::*;
-use crate::rules::CompatLevel;
+use crate::compat::CompatLevel;
 
 fn line(raw: i32, level: CompatLevel) -> LineSpecial {
-    translate_line_special(
+    decode_line_special(
         raw,
         MapFormat::Doom,
         CompatibilityProfile::new(GameFamily::Doom, level),
@@ -10,7 +10,7 @@ fn line(raw: i32, level: CompatLevel) -> LineSpecial {
 }
 
 fn sector(raw: i32, level: CompatLevel) -> SectorSpecial {
-    translate_sector_special(
+    decode_sector_special(
         raw,
         MapFormat::Doom,
         CompatibilityProfile::new(GameFamily::Doom, level),
@@ -238,20 +238,16 @@ fn other_games_and_formats_have_no_translator_yet() {
     let strife =
         CompatibilityProfile::new(GameFamily::Strife, CompatLevel::Doom19);
     assert_eq!(
-        translate_line_special(1, MapFormat::Doom, strife).action,
+        decode_line_special(1, MapFormat::Doom, strife).action,
         LineAction::Unknown
     );
     assert_eq!(
-        translate_line_special(
-            1,
-            MapFormat::Hexen,
-            CompatibilityProfile::DEFAULT
-        )
-        .action,
+        decode_line_special(1, MapFormat::Hexen, CompatibilityProfile::DEFAULT)
+            .action,
         LineAction::Unknown
     );
     assert!(
-        !translate_sector_special(
+        !decode_sector_special(
             9,
             MapFormat::Udmf,
             CompatibilityProfile::DEFAULT

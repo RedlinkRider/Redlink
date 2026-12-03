@@ -191,7 +191,7 @@ fn the_last_player_one_start_is_the_real_start() {
     let id = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
     let map = resources.decode_map(id).unwrap();
 
-    let start = crate::map::player_one_start(&map).unwrap();
+    let start = crate::level::player_one_start(&map).unwrap();
     assert_eq!((start.x, start.y), (48.0, 16.0));
     let textures = resources.decode_wall_textures().unwrap();
     let scene = build_map_scene(

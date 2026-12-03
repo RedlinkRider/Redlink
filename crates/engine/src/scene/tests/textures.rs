@@ -353,7 +353,7 @@ fn texture_rules_decide_what_animates_how_fast_and_which_pairs_switch() {
 
 #[test]
 fn boom_definition_lumps_replace_the_classic_lists_only_under_boom_rules() {
-    use crate::rules::{CompatLevel, CompatibilityProfile, GameFamily};
+    use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
     let name = |name| LumpName::parse(name).unwrap();
     let animated = [AnimatedDefinition {
         wall_texture: true,
