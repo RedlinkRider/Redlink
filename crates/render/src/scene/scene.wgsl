@@ -22,7 +22,7 @@ var<storage, read> sector_lights: array<i32>;
 @group(0) @binding(3)
 var colormap: texture_2d<f32>;
 
-// Must match `NO_PLANE`, the limit modes and the surface codes in scene.rs.
+// Must match `NO_PLANE`, the limit modes and the surface codes in mod.rs.
 const SURFACE_DARK_WALL: i32 = 1;
 const SURFACE_BRIGHT_WALL: i32 = 2;
 const SURFACE_PLANE: i32 = 3;
@@ -50,7 +50,7 @@ struct SkyCaps {
 @group(1) @binding(2)
 var<uniform> sky_caps: SkyCaps;
 
-// Must match `SKY_CAP_FADE_START` and `SKY_CAP_FADE_ROWS` in scene.rs.
+// Must match `SKY_CAP_FADE_START` and `SKY_CAP_FADE_ROWS` in mod.rs.
 const SKY_CAP_FADE_START: f32 = 32.0;
 const SKY_CAP_FADE_ROWS: f32 = 64.0;
 
@@ -127,7 +127,7 @@ fn vertex_main(
 }
 
 // Classic colormap row for a sector light level at a view depth. Mirrors
-// `classic_colormap_row` in scene.rs, which documents the derivation.
+// `classic_colormap_row` in mod.rs, which documents the derivation.
 fn colormap_row(light_level: i32, surface: i32, depth: f32) -> i32 {
     var step = light_level >> 4u;
     if surface == SURFACE_DARK_WALL {
@@ -147,7 +147,7 @@ fn colormap_row(light_level: i32, surface: i32, depth: f32) -> i32 {
 }
 
 // Sky row along a world-space direction before mirroring: negative above
-// row 0. Mirrors `sky_row` in scene.rs.
+// row 0. Mirrors `sky_row` in mod.rs.
 fn sky_row(direction: vec3<f32>) -> f32 {
     // Depth along the level view direction, so a row is a screen row of
     // a level view; kept positive for views pitched far up or down.
@@ -159,13 +159,13 @@ fn sky_row(direction: vec3<f32>) -> f32 {
 }
 
 // Sky column along a world-space direction. With `sky_row`, mirrors
-// `classic_sky_texel` in scene.rs, which documents the derivation.
+// `classic_sky_texel` in mod.rs, which documents the derivation.
 fn sky_column(direction: vec3<f32>) -> f32 {
     return atan2(-direction.z, direction.x) * (1024.0 / 6.2831853);
 }
 
 // Texture row shown at a sky row: mirrored back in beyond either edge.
-// Mirrors `sky_texture_row` in scene.rs.
+// Mirrors `sky_texture_row` in mod.rs.
 fn sky_texture_row(row: f32, edges: vec2<f32>) -> f32 {
     var mirrored = row;
     if row < edges.x {
@@ -177,7 +177,7 @@ fn sky_texture_row(row: f32, edges: vec2<f32>) -> f32 {
 }
 
 // Weight of the nearer edge's cap colour; mirrors `sky_cap_weight` in
-// scene.rs.
+// mod.rs.
 fn sky_cap_weight(row: f32, edges: vec2<f32>) -> f32 {
     let past = max(edges.x - row, row - edges.y);
     return smoothstep(0.0, SKY_CAP_FADE_ROWS, past + SKY_CAP_FADE_START);

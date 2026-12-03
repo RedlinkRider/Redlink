@@ -3,14 +3,18 @@ use glam::{Mat4, Vec3, camera::rh};
 use wgpu::util::DeviceExt;
 
 use culling::SceneCulling;
-
-use crate::visibility::{ID_FORMAT, NO_SURFACE, surface_words};
-use crate::{
-    HeightLimit, LIGHT_ROWS, MaskedEdge, PALETTE_SIZE, RenderError, SceneBatch,
-    SceneColormap, SceneMaterial, SceneUpload, SceneVertex, SurfaceKind,
+use material::{UploadedMaterial, upload_colormap, upload_material};
+pub(super) use pipeline::{
+    DepthTarget, ScenePipelines, create_camera_layout, create_depth_target,
+    create_material_layout, create_scene_pipelines,
 };
 
-const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
+use crate::visibility::{NO_SURFACE, surface_words};
+use crate::{
+    HeightLimit, MaskedEdge, PALETTE_SIZE, RenderError, SceneBatch,
+    SceneUpload, SceneVertex, SurfaceKind,
+};
+
 /// Marks a vertex without a texture anchor; must match `scene.wgsl`.
 const NO_PLANE: u32 = u32::MAX;
 const LIMIT_NONE: u32 = 0;
@@ -42,7 +46,7 @@ struct GpuVertex {
 }
 
 /// Colormap row classic Doom draws a surface with: 0 is the brightest of
-/// [`LIGHT_ROWS`]. This is the reference for `colormap_row` in the shader.
+/// [`crate::LIGHT_ROWS`]. This is the reference for `colormap_row` in the shader.
 ///
 /// `depth` is the distance along the view direction in map units. Classic
 /// rendering turns a sector light level into one of 16 light steps, each
@@ -112,7 +116,7 @@ pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
 }
 
 /// Texture row shown at sky `row`, for a sky spanning texture rows
-/// `edges[0]` to just before `edges[1]` (see [`sky_edges`]). This is the
+/// `edges[0]` to just before `edges[1]` (see [`material::sky_edges`]). This is the
 /// reference for `sky_texture_row` in the shader.
 ///
 /// The original could not look past the sky's edges. Beyond them the
@@ -166,76 +170,6 @@ fn sky_row(direction: [f32; 3], forward: [f32; 2]) -> f32 {
     100.0 - sky_rows_per_slope() * y / depth
 }
 
-/// The sky's edges in its texture: the first row with any covered texel
-/// and one past the last. A sky patch can be shorter than its texture, as
-/// Doom's `SKY1` is, leaving transparent rows that are no part of the sky.
-/// A texture with nothing covered spans its whole height.
-fn sky_edges(material: &SceneMaterial<'_>) -> [u32; 2] {
-    let width = material.width as usize * 2;
-    let covered = |row: &u32| {
-        let start = *row as usize * width;
-        material.texels.get(start..start + width).is_some_and(|row| {
-            row.as_chunks::<2>().0.iter().any(|[_, coverage]| *coverage != 0)
-        })
-    };
-    let first = (0..material.height).find(covered);
-    let last = (0..material.height).rev().find(covered);
-    match (first, last) {
-        (Some(first), Some(last)) => [first, last + 1],
-        _ => [0, material.height],
-    }
-}
-
-/// Cap colours of a sky drawn with `material`, top then bottom: the average
-/// linear colour of the covered texels in the rows at its edges (see
-/// [`sky_edges`]) at full brightness, black for a row with none. The fourth
-/// component is the edge itself: the top row, and one past the bottom row.
-/// `lit_row` is the brightest colormap row, RGBA8 sRGB.
-fn sky_cap_colors(
-    material: &SceneMaterial<'_>,
-    lit_row: &[u8],
-) -> [[f32; 4]; 2] {
-    let [top, bottom] = sky_edges(material);
-    let width = material.width as usize * 2;
-    [(top, top), (bottom.saturating_sub(1), bottom)].map(|(row, edge)| {
-        let start = row as usize * width;
-        let row = material.texels.get(start..start + width).unwrap_or(&[]);
-        let [red, green, blue] = average_color(row, lit_row);
-        [red, green, blue, edge as f32]
-    })
-}
-
-/// Average linear colour of the covered texels of one texture row.
-fn average_color(row: &[u8], lit_row: &[u8]) -> [f32; 3] {
-    let mut sum = [0.0_f32; 3];
-    let mut covered = 0_u32;
-    for [index, coverage] in row.as_chunks::<2>().0 {
-        let Some([red, green, blue, _]) = lit_row
-            .as_chunks::<4>()
-            .0
-            .get(usize::from(*index))
-            .filter(|_| *coverage != 0)
-        else {
-            continue;
-        };
-        for (total, channel) in sum.iter_mut().zip([red, green, blue]) {
-            *total += srgb_to_linear(*channel);
-        }
-        covered += 1;
-    }
-    let count = covered.max(1) as f32;
-    sum.map(|total| total / count)
-}
-
-fn srgb_to_linear(channel: u8) -> f32 {
-    let value = f32::from(channel) / 255.0;
-    if value <= 0.04045 {
-        value / 12.92
-    } else {
-        ((value + 0.055) / 1.055).powf(2.4)
-    }
-}
-
 /// Vertical field of view of the scene camera.
 const VERTICAL_FOV_DEGREES: f32 = 75.0;
 
@@ -256,7 +190,7 @@ fn sky_rows_per_slope() -> f32 {
 pub(super) struct UploadedScene {
     pub(super) vertex_buffer: wgpu::Buffer,
     pub(super) index_buffer: wgpu::Buffer,
-    pub(super) materials: Vec<UploadedMaterial>,
+    materials: Vec<UploadedMaterial>,
     pub(super) batches: Vec<SceneBatch>,
     /// Material each batch is currently drawn with, by batch index.
     pub(super) batch_materials: Vec<usize>,
@@ -270,14 +204,6 @@ pub(super) struct UploadedScene {
     pub(super) camera_bind_group: wgpu::BindGroup,
     /// Bitset words covering the largest surface ID; zero without IDs.
     pub(super) surface_words: u32,
-}
-
-pub(super) struct UploadedMaterial {
-    _texture: wgpu::Texture,
-    _sky_cap: wgpu::Buffer,
-    pub(super) bind_group: wgpu::BindGroup,
-    /// Whether some texels are transparent, so drawing must discard them.
-    masked: bool,
 }
 
 impl UploadedScene {
@@ -572,149 +498,6 @@ impl UploadedScene {
     }
 }
 
-fn upload_material(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    layout: &wgpu::BindGroupLayout,
-    material: &SceneMaterial<'_>,
-    lit_row: &[u8],
-) -> Result<UploadedMaterial, RenderError> {
-    crate::image::validate_texel_data(
-        material.width,
-        material.height,
-        2,
-        material.texels.len(),
-    )?;
-    let sky_cap =
-        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Redlink sky cap colours"),
-            contents: bytemuck::cast_slice(&sky_cap_colors(material, lit_row)),
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
-    let maximum = device.limits().max_texture_dimension_2d;
-    if material.width > maximum || material.height > maximum {
-        return Err(RenderError::ImageExceedsDeviceLimit {
-            width: material.width,
-            height: material.height,
-            maximum,
-        });
-    }
-    let size = wgpu::Extent3d {
-        width: material.width,
-        height: material.height,
-        depth_or_array_layers: 1,
-    };
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("Redlink wall material"),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rg8Unorm,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-    queue.write_texture(
-        texture.as_image_copy(),
-        material.texels,
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(material.width * 2),
-            rows_per_image: Some(material.height),
-        },
-        size,
-    );
-    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-        label: Some("Redlink wall material sampler"),
-        address_mode_u: wgpu::AddressMode::Repeat,
-        address_mode_v: wgpu::AddressMode::Repeat,
-        mag_filter: wgpu::FilterMode::Nearest,
-        min_filter: wgpu::FilterMode::Nearest,
-        mipmap_filter: wgpu::MipmapFilterMode::Nearest,
-        ..Default::default()
-    });
-    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("Redlink wall material bindings"),
-        layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(&sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: sky_cap.as_entire_binding(),
-            },
-        ],
-    });
-    Ok(UploadedMaterial {
-        _texture: texture,
-        _sky_cap: sky_cap,
-        bind_group,
-        masked: has_transparent_texels(material.texels),
-    })
-}
-
-/// Uploads the lit palette the fragment shader resolves colours from.
-fn upload_colormap(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    colormap: SceneColormap<'_>,
-) -> Result<wgpu::Texture, RenderError> {
-    if colormap.rows < LIGHT_ROWS {
-        return Err(RenderError::TooFewColormapRows {
-            rows: colormap.rows,
-            required: LIGHT_ROWS,
-        });
-    }
-    crate::image::validate_image_data(
-        PALETTE_SIZE,
-        colormap.rows,
-        colormap.pixels.len(),
-    )?;
-    let maximum = device.limits().max_texture_dimension_2d;
-    if colormap.rows > maximum {
-        return Err(RenderError::ImageExceedsDeviceLimit {
-            width: PALETTE_SIZE,
-            height: colormap.rows,
-            maximum,
-        });
-    }
-    let size = wgpu::Extent3d {
-        width: PALETTE_SIZE,
-        height: colormap.rows,
-        depth_or_array_layers: 1,
-    };
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("Redlink scene colormap"),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-    queue.write_texture(
-        texture.as_image_copy(),
-        colormap.pixels,
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(PALETTE_SIZE * 4),
-            rows_per_image: Some(colormap.rows),
-        },
-        size,
-    );
-    Ok(texture)
-}
-
 fn validate_plane_heights(
     plane_heights: &[f32],
     expected: usize,
@@ -875,266 +658,9 @@ fn validate_batches(
     Ok(())
 }
 
-pub(super) fn create_camera_layout(
-    device: &wgpu::Device,
-) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Redlink scene camera layout"),
-        entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                // The fragment stage reads the sky scale.
-                visibility: wgpu::ShaderStages::VERTEX
-                    .union(wgpu::ShaderStages::FRAGMENT),
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float {
-                        filterable: true,
-                    },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-        ],
-    })
-}
-
-pub(super) fn create_material_layout(
-    device: &wgpu::Device,
-) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Redlink wall material layout"),
-        entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float {
-                        filterable: true,
-                    },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(
-                    wgpu::SamplerBindingType::Filtering,
-                ),
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: wgpu::BufferSize::new(32),
-                },
-                count: None,
-            },
-        ],
-    })
-}
-
-/// Whether any texel of two-byte (index, coverage) `texels` is transparent
-/// to the scene shader, which treats coverage below one half as a hole.
-fn has_transparent_texels(texels: &[u8]) -> bool {
-    texels.as_chunks::<2>().0.iter().any(|[_, coverage]| *coverage < 128)
-}
-
-/// Scene pipelines for one colour target set: opaque materials draw
-/// without discarding, so hidden fragments are rejected before shading.
-pub(super) struct ScenePipelines {
-    pub(super) opaque: wgpu::RenderPipeline,
-    pub(super) masked: wgpu::RenderPipeline,
-}
-
-pub(super) fn create_scene_pipelines(
-    device: &wgpu::Device,
-    camera_layout: &wgpu::BindGroupLayout,
-    material_layout: &wgpu::BindGroupLayout,
-    surface_format: wgpu::TextureFormat,
-    surface_ids: bool,
-) -> ScenePipelines {
-    let shader = device.create_shader_module(wgpu::include_wgsl!("scene.wgsl"));
-    let layout =
-        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Redlink scene pipeline layout"),
-            bind_group_layouts: &[Some(camera_layout), Some(material_layout)],
-            immediate_size: 0,
-        });
-    let pipeline = |fragment| {
-        create_scene_pipeline(
-            device,
-            &shader,
-            &layout,
-            surface_format,
-            surface_ids,
-            fragment,
-        )
-    };
-    let (opaque, masked) = if surface_ids {
-        ("fragment_with_surface", "fragment_masked_with_surface")
-    } else {
-        ("fragment_main", "fragment_masked")
-    };
-    ScenePipelines { opaque: pipeline(opaque), masked: pipeline(masked) }
-}
-
-fn create_scene_pipeline(
-    device: &wgpu::Device,
-    shader: &wgpu::ShaderModule,
-    layout: &wgpu::PipelineLayout,
-    surface_format: wgpu::TextureFormat,
-    surface_ids: bool,
-    fragment_entry: &str,
-) -> wgpu::RenderPipeline {
-    let color = Some(wgpu::ColorTargetState {
-        format: surface_format,
-        blend: None,
-        write_mask: wgpu::ColorWrites::ALL,
-    });
-    let with_ids = [
-        color.clone(),
-        Some(wgpu::ColorTargetState {
-            format: ID_FORMAT,
-            blend: None,
-            write_mask: wgpu::ColorWrites::ALL,
-        }),
-    ];
-    let targets: &[Option<wgpu::ColorTargetState>] =
-        if surface_ids { &with_ids } else { std::slice::from_ref(&color) };
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("Redlink wall scene pipeline"),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module: shader,
-            entry_point: Some("vertex_main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: std::mem::size_of::<GpuVertex>() as u64,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &[
-                    wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Float32x3,
-                        offset: 0,
-                        shader_location: 0,
-                    },
-                    wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Float32x2,
-                        offset: 12,
-                        shader_location: 1,
-                    },
-                    wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Uint32x4,
-                        offset: 20,
-                        shader_location: 2,
-                    },
-                    wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Float32x2,
-                        offset: 36,
-                        shader_location: 3,
-                    },
-                    wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Uint32x2,
-                        offset: 44,
-                        shader_location: 4,
-                    },
-                    wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Uint32,
-                        offset: 52,
-                        shader_location: 5,
-                    },
-                ],
-            })],
-        },
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            front_face: wgpu::FrontFace::Ccw,
-            cull_mode: Some(wgpu::Face::Back),
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
-            depth_write_enabled: Some(true),
-            depth_compare: Some(wgpu::CompareFunction::Less),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        fragment: Some(wgpu::FragmentState {
-            module: shader,
-            entry_point: Some(fragment_entry),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets,
-        }),
-        multiview_mask: None,
-        cache: None,
-    })
-}
-
-pub(super) struct DepthTarget {
-    _texture: wgpu::Texture,
-    pub(super) view: wgpu::TextureView,
-}
-
-pub(super) fn create_depth_target(
-    device: &wgpu::Device,
-    width: u32,
-    height: u32,
-) -> DepthTarget {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("Redlink scene depth"),
-        size: wgpu::Extent3d {
-            width: width.max(1),
-            height: height.max(1),
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: DEPTH_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-    });
-    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    DepthTarget { _texture: texture, view }
-}
-
 mod culling;
+mod material;
+mod pipeline;
 
 #[cfg(test)]
 mod tests;
