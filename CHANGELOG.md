@@ -4,6 +4,30 @@
 
 No major unreleased changes recorded yet.
 
+## v0.2.0
+
+Released on 2026-12-03.
+
+**New license: GNU General Public License v3.0 only (`GPL-3.0-only`).** Verified
+with `cargo deny check licenses`. The change resolves a license incompatibility
+between GPL-2.0-only and the Apache-2.0 dependencies in the current build.
+
+### Features
+
+- Skip scene geometry outside the camera frustum using map-cell clusters and
+  use a separate draw pipeline for fully opaque materials.
+- Decode each wall patch once in parallel, then compose and cache wall textures
+  as they are requested. Sample automap visibility at most once per classic tic.
+- Fade the sky into edge colors when looking far up or down. Keep the sky's
+  scale fixed when the camera field of view changes.
+- Expand `--frame-stats` with startup timings, scene counts and a warning when
+  the display refresh rate may cap frame measurements.
+
+### Architecture
+
+- Split startup, input, and per-frame work into focused modules. Add dependency
+  policy checks and focused mutation testing to release validation.
+
 ## v0.1.0
 
 Released on 2026-11-30.
