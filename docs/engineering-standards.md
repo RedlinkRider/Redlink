@@ -81,6 +81,12 @@ narrow as possible.
 * Code SHOULD prefer explicit ownership and borrowing over unnecessary shared ownership and interior mutability.
 * Code SHOULD prefer composition over inheritance-like patterns.
 * Code SHOULD avoid unnecessary cloning, heap allocation, and synchronization.
+  When resolving a borrow error changes how data is owned or accessed, ask in
+  review: What behavior does the fix preserve, and what new cost or failure
+  mode does it introduce? For example, check whether a snapshot can go stale,
+  whether a handle stays valid after removal, or whether a lock is held across
+  a callback. Tests should check the affected behavior, such as which state a
+  mutation updates.
 * Code SHOULD prefer static dispatch where appropriate, without excluding justified dynamic dispatch.
 * Established Rust conventions SHOULD be followed unless there is a documented technical reason to deviate.
 
@@ -101,6 +107,12 @@ Run the complete required check suite from the workspace root with:
 ```sh
 cargo xtask check
 ```
+
+For Rust changes, reviewers SHOULD also use rust-analyzer in their editor to
+inspect inferred types, references, and diagnostics around changed ownership
+and borrowing. This is a supplemental review aid, not a required check, because
+its batch diagnostics interface is unstable and availability depends on the
+developer's installed toolchain.
 
 To report the workspace's Rust lines of code by crate, run:
 
