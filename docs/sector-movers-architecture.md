@@ -338,6 +338,13 @@ rejects destinations that cannot fit a player. Destination thing skill flags,
 fog, sound, telefragging and monster activation remain unsupported.
 
 
+Classic exits 11 and 51 request the normal and secret routes on switch use
+and consume the switch. Walk exits 52 and 124 request those routes without
+clearing the line. The engine retains the first request until the host
+consumes it. The app records the request in its log. Campaign and
+intermission transitions are pending.
+
+
 ## Compatibility status
 
 * **Implemented**: height-based classic floor actions triggered by player

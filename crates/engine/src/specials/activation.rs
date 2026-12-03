@@ -40,19 +40,26 @@ impl SectorMovers {
     }
 
     /// Runs an accepted crossing with access to the moving player's body.
-    /// A successful teleport invalidates the remaining horizontal movement.
+    /// Teleportation and a pending exit stop the current movement update.
     pub fn cross_player_line(
         &mut self,
         level: &mut RuntimeLevel,
         body: &mut PlayerBody,
         crossing: LineCrossing,
     ) -> ControlFlow<()> {
+        if self.exit.is_some() {
+            return ControlFlow::Break(());
+        }
         let Some(line) = level.line(crossing.line) else {
             return ControlFlow::Continue(());
         };
         if line.special.action != LineAction::Teleport {
             self.cross_line(level, crossing);
-            return ControlFlow::Continue(());
+            return if self.exit.is_some() {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            };
         }
         let Some(trigger) = line
             .special
@@ -103,7 +110,8 @@ impl SectorMovers {
             | LineAction::Floor(_)
             | LineAction::Platform(_)
             | LineAction::Stairs(_)
-            | LineAction::Ceiling(_) => {}
+            | LineAction::Ceiling(_)
+            | LineAction::Exit(_) => {}
             _ => return,
         }
         self.run_action(level, line, special, Activation::Walk);
@@ -155,6 +163,10 @@ impl SectorMovers {
             } else {
                 UseOutcome::PlatformsStarted { line, count }
             };
+        }
+        if let LineAction::Exit(kind) = special.action {
+            self.exit.get_or_insert(kind);
+            return UseOutcome::ExitRequested { line, kind };
         }
         let raw = special.raw;
         let LineAction::Door(door) = special.action else {
@@ -238,6 +250,7 @@ impl SectorMovers {
                 | UseOutcome::CeilingsStarted { .. }
                 | UseOutcome::PlatformsStarted { .. }
                 | UseOutcome::LightActionTriggered { .. }
+                | UseOutcome::ExitRequested { .. }
         );
         if started && !trigger.repeatable {
             level.clear_line_special(line);

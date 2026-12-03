@@ -12,7 +12,7 @@ use super::action::StairAction;
 use super::action::TriggerRules;
 use super::{
     ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,
-    DoorKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,
+    DoorKind, ExitKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,
     LightEffect, LineAction, LineSpecial, PlatformAction, SectorDamage,
     SectorSpecial, SectorTarget, SuitProtection, TimedDoor, Trigger, tics,
 };
@@ -349,9 +349,19 @@ pub(super) fn line_special(
         104 => light(W1, DarkestNeighbour),
         138 => light(SR, Set(255)),
         139 => light(SR, Set(35)),
-        11 | 51 => family(raw, S1, F::Exit),
-        // Walk-over exits never clear their special; the level ends.
-        52 | 124 => family(raw, WR, F::Exit),
+        11 => {
+            special(raw, trigger(S1, false), LineAction::Exit(ExitKind::Normal))
+        }
+        51 => {
+            special(raw, trigger(S1, false), LineAction::Exit(ExitKind::Secret))
+        }
+        // Walk-over exits never clear their special.
+        52 => {
+            special(raw, trigger(WR, false), LineAction::Exit(ExitKind::Normal))
+        }
+        124 => {
+            special(raw, trigger(WR, false), LineAction::Exit(ExitKind::Secret))
+        }
         39 => special(raw, trigger(W1, true), LineAction::Teleport),
         97 => special(raw, trigger(WR, true), LineAction::Teleport),
         125 | 126 => special(

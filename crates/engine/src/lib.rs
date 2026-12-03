@@ -24,7 +24,7 @@ pub use player::{
 };
 pub use specials::{
     ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,
-    DoorKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,
+    DoorKind, ExitKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,
     LightEffect, LineAction, LineSpecial, PlatformAction, PlatformPhase,
     SectorDamage, SectorSpecial, SectorTarget, StairAction, SuitProtection,
     TimedDoor, Trigger, decode_line_special, decode_sector_special,

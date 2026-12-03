@@ -214,6 +214,9 @@ impl RuntimeController {
                 if use_requested {
                     report_use(movers.use_line(level, body));
                 }
+                if let Some(kind) = movers.take_exit_request() {
+                    tracing::info!(?kind, "level exit requested");
+                }
                 movers.advance(level, Some(body), elapsed);
                 *pitch = (*pitch + input.pitch)
                     .clamp(-89.0_f32.to_radians(), 89.0_f32.to_radians());

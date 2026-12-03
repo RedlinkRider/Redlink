@@ -342,11 +342,10 @@ fn blazing_doors_open_four_times_faster() {
 }
 
 #[test]
-fn locked_and_unimplemented_specials_do_nothing() {
+fn locked_specials_do_nothing() {
     for (special, expected) in [
         (26, UseOutcome::Locked { line: WEST_DOOR_LINE }),
         (34, UseOutcome::Locked { line: WEST_DOOR_LINE }),
-        (11, UseOutcome::Unsupported { line: WEST_DOOR_LINE, special: 11 }),
     ] {
         let mut level = corridor(0., p(-40., 0.), &[]);
         level.set_test_line_special(WEST_DOOR_LINE, special);
@@ -1145,4 +1144,44 @@ fn teleports_reject_backside_and_player_crossing_of_monster_only_lines() {
         );
         assert_eq!(body, start);
     }
+}
+
+#[test]
+fn classic_exit_switch_requests_the_route_and_updates_switch_feedback() {
+    for (number, kind) in [(11, ExitKind::Normal), (51, ExitKind::Secret)] {
+        let mut level = corridor(0., p(-40., 0.), &[]);
+        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        level.set_test_line_special(WEST_DOOR_LINE, number);
+        assert_eq!(
+            movers.activate_use(&mut level, WEST_DOOR_LINE, false),
+            UseOutcome::WrongSide { line: WEST_DOOR_LINE },
+        );
+        assert_eq!(movers.take_exit_request(), None);
+        let body = PlayerBody::spawn(&level).unwrap();
+        assert_eq!(
+            movers.use_line(&mut level, &body),
+            UseOutcome::ExitRequested { line: WEST_DOOR_LINE, kind },
+        );
+        assert!(movers.switch_toggled(WEST_DOOR_LINE));
+        assert!(!level.line(WEST_DOOR_LINE).unwrap().special.is_special());
+        assert_eq!(movers.take_exit_request(), Some(kind));
+        assert_eq!(movers.take_exit_request(), None);
+    }
+}
+
+#[test]
+fn crossing_exit_retains_the_special_and_stops_the_movement_update() {
+    let mut level = corridor(128., p(-32., 0.), &[]);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    level.set_test_line_special(WEST_DOOR_LINE, 124);
+    body.update_with_crossings(
+        &mut level,
+        PlayerCommand { forward: 1., ..Default::default() },
+        0.25,
+        |level, body, crossing| movers.cross_player_line(level, body, crossing),
+    );
+    assert!(body.position().x >= 0. && body.position().x < 8.);
+    assert!(level.line(WEST_DOOR_LINE).unwrap().special.is_special());
+    assert_eq!(movers.take_exit_request(), Some(ExitKind::Secret));
 }

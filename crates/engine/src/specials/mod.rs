@@ -34,7 +34,7 @@ use use_line::{UseTarget, find_use_target};
 
 pub use action::{
     ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,
-    DoorKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,
+    DoorKind, ExitKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,
     LightEffect, LineAction, LineSpecial, PlatformAction, SectorDamage,
     SectorSpecial, SectorTarget, StairAction, SuitProtection, TimedDoor,
     Trigger,
@@ -118,6 +118,8 @@ pub enum UseOutcome {
     PlatformsStarted { line: usize, count: usize },
     /// An eligible light action ran, including a switch with no targets.
     LightActionTriggered { line: usize },
+    /// The level requested a normal or secret exit.
+    ExitRequested { line: usize, kind: ExitKind },
     /// The action applied but every target was busy, absent or unusable.
     NoEffect { line: usize },
     /// The special cannot be used from the back of its line.
@@ -265,6 +267,7 @@ pub struct SectorMovers {
     platform_random: u32,
     lights: SectorLights,
     switches: Switches,
+    exit: Option<ExitKind>,
     /// Fixed steps taken since the level started.
     steps: u64,
     /// `[floor, ceiling]` for every sector before the latest step.
@@ -283,6 +286,7 @@ impl SectorMovers {
             platform_random: 0xA341_316C,
             lights: SectorLights::new(level, rate),
             switches: Switches::default(),
+            exit: None,
             steps: 0,
             previous_planes: level
                 .sectors()
@@ -371,6 +375,11 @@ impl SectorMovers {
             || (level.profile().shares_sector_mover_slot()
                 && (self.floors.contains_key(&sector)
                     || self.platforms.contains_key(&sector)))
+    }
+
+    /// Consumes the first exit requested since the last call.
+    pub fn take_exit_request(&mut self) -> Option<ExitKind> {
+        self.exit.take()
     }
 
     /// Performs the player's use action against the nearest line ahead.

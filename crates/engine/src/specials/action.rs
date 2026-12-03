@@ -190,6 +190,13 @@ pub enum LightAction {
     StartSlowStrobe,
 }
 
+/// The route requested by a classic level exit.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ExitKind {
+    Normal,
+    Secret,
+}
+
 /// Effect families recognized but not yet modelled in detail.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ActionFamily {
@@ -198,7 +205,6 @@ pub enum ActionFamily {
     Lift,
     Stairs,
     Crusher,
-    Exit,
     /// A door form not yet expressed as a [`DoorAction`].
     Door,
 }
@@ -214,6 +220,7 @@ pub enum LineAction {
     Stairs(StairAction),
     Donut,
     Teleport,
+    Exit(ExitKind),
     Platform(PlatformAction),
     Light(LightAction),
     /// Advances the front sidedef offset at the given rate.
