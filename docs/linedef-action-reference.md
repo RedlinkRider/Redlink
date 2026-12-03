@@ -40,7 +40,7 @@ translated values, and gameplay systems consume those values.
 
 | Scope | Decoder catalog | Semantic result | Current boundary |
 |---|---|---|---|
-| Classic Doom linedef specials | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Trigger plus `Door`, `Recognized(ActionFamily)`, or `Unknown` | Classic numbers 1–141 are tabulated, except unused 78 and 85. Doors are modeled in detail. Other defined actions are recognized by family and do not yet execute. |
+| Classic Doom linedef specials | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Trigger plus `Door`, `Light`, `Recognized(ActionFamily)`, or `Unknown` | Classic numbers 1–141 are tabulated, except unused 78 and 85. Doors and lights are modeled in detail. Other defined actions are recognized by family and do not yet execute. |
 | Boom generalized linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Trigger and decoded door parameters, or recognized action family | Generalized bit-fields are decoded. Doors are modeled in detail. Other families do not yet execute. Numbered Boom and MBF additions are not tabulated. |
 | Classic Doom sector types | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Light, damage, secret, timed door, or unrecognized marker | Types 1–17 are decoded, with unused values remaining unrecognized. Listed lighting effects run; timed-door scheduling, damage and secrets are data only. |
 | Boom generalized sector types | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Decoded light, damage, secret, friction, and pusher flags | Generalized fields are decoded. Damage, friction, and pushers do not yet have runtime behavior. |

@@ -106,8 +106,6 @@ project owner chooses, the changelog.
 - [ ] Add minimal player state (health, armor and damage) required by
   damaging sectors and exits before combat exists.
 - [ ] Implement the remaining classic movers: ceilings, stairs and donuts.
-- [ ] Implement light-change line specials; the animated sector light
-  effects (flicker, strobe, glow and fire flicker) already run.
 - [ ] Implement sector damage, secrets and the timed sector doors (types 10
   and 14).
 - [ ] Implement the scrolling-wall effect (line special 48).

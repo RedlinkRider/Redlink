@@ -155,3 +155,50 @@ fn light_effects_do_not_depend_on_frame_partition() {
         assert_eq!(light(&whole), light(&split));
     }
 }
+
+#[test]
+fn classic_walk_lights_use_their_decoded_brightness_rules() {
+    for (special, expected, remaining) in [
+        (12, 96, 0),
+        (13, 255, 0),
+        (35, 35, 0),
+        (79, 35, 79),
+        (80, 96, 80),
+        (81, 255, 81),
+        (104, 96, 0),
+    ] {
+        let mut level = level(160, 0, 96);
+        level.set_test_sector_tag(LIT, 5);
+        level.set_test_line_tag(0, 5);
+        level.set_test_line_special(0, special);
+        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        movers.cross_line(
+            &mut level,
+            crate::LineCrossing { line: 0, from_front: false },
+        );
+        assert_eq!(light(&level), expected, "special {special}");
+        assert_eq!(level.line(0).unwrap().special.raw, remaining);
+    }
+}
+
+#[test]
+fn walk_strobe_starts_a_slow_effect_and_clears_the_sector_special() {
+    let mut level = level(160, 9, 96);
+    level.set_test_sector_tag(LIT, 5);
+    level.set_test_line_tag(0, 5);
+    level.set_test_line_special(0, 17);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    movers.cross_line(
+        &mut level,
+        crate::LineCrossing { line: 0, from_front: true },
+    );
+    assert_eq!(level.sectors().next().unwrap().special, SectorSpecial::NONE);
+    let values: Vec<_> = (0..60)
+        .map(|_| {
+            movers.advance(&mut level, None, TIC);
+            light(&level)
+        })
+        .skip_while(|&value| value == 160)
+        .collect();
+    assert_eq!(runs(&values)[..2], [(96, 35), (160, 5)]);
+}

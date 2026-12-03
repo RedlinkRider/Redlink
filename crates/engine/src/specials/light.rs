@@ -5,8 +5,8 @@
 //! Classic values come from id Software's released Doom source
 //! (`p_lights.c`, GPL-2.0); only the facts are used.
 
-use super::LightEffect;
 use super::clock::SimulationRate;
+use super::{LightEffect, SectorSpecial};
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 
 const TIC: f64 = 1.0 / 35.0;
@@ -86,40 +86,44 @@ impl SectorLights {
             let Some(id) = level.sector_id(index) else { continue };
             let max_light = sector.light_level;
             let darkest = darkest_neighbour(level, id, max_light);
-            let strobe = |dark_tics, random: &mut LightRandom, in_sync| {
-                let start = if in_sync {
-                    1
-                } else {
-                    (random.next() & STROBE_START_MASK) + 1
-                };
-                (
-                    Behavior::Strobe {
-                        dark_steps: steps(dark_tics),
-                        bright_steps: steps(STROBE_BRIGHT_TICS),
-                    },
-                    // A strobe with no darker neighbour blinks to black.
-                    if darkest == max_light { 0 } else { darkest },
-                    steps(start),
-                )
-            };
             let (behavior, min_light, remaining_steps) = match effect {
                 LightEffect::Flicker => (
                     Behavior::Flicker,
                     darkest,
                     steps((random.next() & FLICKER_BRIGHT_MASK) + 1),
                 ),
-                LightEffect::StrobeFast => {
-                    strobe(FAST_STROBE_DARK_TICS, &mut random, false)
-                }
-                LightEffect::StrobeSlow => {
-                    strobe(SLOW_STROBE_DARK_TICS, &mut random, false)
-                }
-                LightEffect::SyncStrobeFast => {
-                    strobe(FAST_STROBE_DARK_TICS, &mut random, true)
-                }
-                LightEffect::SyncStrobeSlow => {
-                    strobe(SLOW_STROBE_DARK_TICS, &mut random, true)
-                }
+                LightEffect::StrobeFast => strobe(
+                    FAST_STROBE_DARK_TICS,
+                    &mut random,
+                    false,
+                    darkest,
+                    max_light,
+                    steps,
+                ),
+                LightEffect::StrobeSlow => strobe(
+                    SLOW_STROBE_DARK_TICS,
+                    &mut random,
+                    false,
+                    darkest,
+                    max_light,
+                    steps,
+                ),
+                LightEffect::SyncStrobeFast => strobe(
+                    FAST_STROBE_DARK_TICS,
+                    &mut random,
+                    true,
+                    darkest,
+                    max_light,
+                    steps,
+                ),
+                LightEffect::SyncStrobeSlow => strobe(
+                    SLOW_STROBE_DARK_TICS,
+                    &mut random,
+                    true,
+                    darkest,
+                    max_light,
+                    steps,
+                ),
                 LightEffect::Glow => (
                     Behavior::Glow {
                         rising: false,
@@ -145,6 +149,39 @@ impl SectorLights {
         Self { lights, random }
     }
 
+    pub(super) fn start_slow_strobe(
+        &mut self,
+        level: &mut RuntimeLevel,
+        sector: RuntimeSectorId,
+        rate: SimulationRate,
+    ) {
+        let Some(max_light) =
+            level.sector(sector).map(|sector| sector.light_level)
+        else {
+            return;
+        };
+        let darkest = darkest_neighbour(level, sector, max_light);
+        let steps = |tics: u32| rate.steps_for(f64::from(tics) * TIC).max(1);
+        let (behavior, min_light, remaining_steps) = strobe(
+            SLOW_STROBE_DARK_TICS,
+            &mut self.random,
+            false,
+            darkest,
+            max_light,
+            steps,
+        );
+        self.lights.push(SectorLight {
+            sector,
+            behavior,
+            max_light,
+            min_light,
+            remaining_steps,
+        });
+        if let Some(sector) = level.sector_mut(sector) {
+            sector.special = SectorSpecial::NONE;
+        }
+    }
+
     /// Advances every effect by one fixed step.
     pub(crate) fn step(
         &mut self,
@@ -158,6 +195,9 @@ impl SectorLights {
             };
             if let Behavior::Glow { rising, level: value } = &mut light.behavior
             {
+                if value.round() as i32 != sector.light_level {
+                    *value = f64::from(sector.light_level);
+                }
                 let change = GLOW_PER_SECOND * rate.step_seconds();
                 let (low, high) =
                     (f64::from(light.min_light), f64::from(light.max_light));
@@ -221,6 +261,26 @@ impl SectorLights {
     }
 }
 
+fn strobe(
+    dark_tics: u32,
+    random: &mut LightRandom,
+    in_sync: bool,
+    darkest: i32,
+    max_light: i32,
+    steps: impl Fn(u32) -> u32,
+) -> (Behavior, i32, u32) {
+    let start =
+        if in_sync { 1 } else { (random.next() & STROBE_START_MASK) + 1 };
+    (
+        Behavior::Strobe {
+            dark_steps: steps(dark_tics),
+            bright_steps: steps(STROBE_BRIGHT_TICS),
+        },
+        if darkest == max_light { 0 } else { darkest },
+        steps(start),
+    )
+}
+
 /// Lowest light among sectors sharing a two-sided line with `sector`, or
 /// `light` when none is darker.
 fn darkest_neighbour(
@@ -228,16 +288,22 @@ fn darkest_neighbour(
     sector: RuntimeSectorId,
     light: i32,
 ) -> i32 {
+    neighbour_lights(level, sector).fold(light, i32::min)
+}
+
+pub(super) fn neighbour_lights(
+    level: &RuntimeLevel,
+    sector: RuntimeSectorId,
+) -> impl Iterator<Item = i32> + '_ {
     level
         .lines()
-        .filter_map(|line| match (line.front, line.back) {
+        .filter_map(move |line| match (line.front, line.back) {
             (Some(front), Some(back)) if front == sector => Some(back),
             (Some(front), Some(back)) if back == sector => Some(front),
             _ => None,
         })
         .filter_map(|neighbour| level.sector(neighbour))
         .map(|neighbour| neighbour.light_level)
-        .fold(light, i32::min)
 }
 
 #[cfg(test)]

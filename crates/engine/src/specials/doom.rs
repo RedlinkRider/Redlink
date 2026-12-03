@@ -11,8 +11,9 @@
 use super::action::TriggerRules;
 use super::{
     ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, KeyColor,
-    KeyItem, KeyLock, LightEffect, LineAction, LineSpecial, SectorDamage,
-    SectorSpecial, SectorTarget, SuitProtection, TimedDoor, Trigger, tics,
+    KeyItem, KeyLock, LightAction, LightEffect, LineAction, LineSpecial,
+    SectorDamage, SectorSpecial, SectorTarget, SuitProtection, TimedDoor,
+    Trigger, tics,
 };
 use crate::compat::CompatibilityProfile;
 
@@ -126,6 +127,12 @@ pub(super) fn line_special(
     use ActionFamily as F;
     use Class::{D1, DR, G1, GR, S1, SR, W1, WR};
     use KeyColor::{Blue, Red, Yellow};
+    use LightAction::{
+        BrightestNeighbour, DarkestNeighbour, Set, StartSlowStrobe,
+    };
+    let light = |class, action| {
+        special(raw, trigger(class, false), LineAction::Light(action))
+    };
     match raw {
         // Manual doors act on the line's back sector.
         1 => door(raw, DR, Door::Raise, false, None),
@@ -204,9 +211,16 @@ pub(super) fn line_special(
         8 | 100 => family(raw, W1, F::Stairs),
         7 | 127 => family(raw, S1, F::Stairs),
         9 => family(raw, S1, F::Donut),
-        12 | 13 | 17 | 35 | 104 => family(raw, W1, F::Light),
-        79..=81 => family(raw, WR, F::Light),
-        138 | 139 => family(raw, SR, F::Light),
+        12 => light(W1, BrightestNeighbour),
+        13 => light(W1, Set(255)),
+        17 => light(W1, StartSlowStrobe),
+        35 => light(W1, Set(35)),
+        79 => light(WR, Set(35)),
+        80 => light(WR, BrightestNeighbour),
+        81 => light(WR, Set(255)),
+        104 => light(W1, DarkestNeighbour),
+        138 => light(SR, Set(255)),
+        139 => light(SR, Set(35)),
         11 | 51 => family(raw, S1, F::Exit),
         // Walk-over exits never clear their special; the level ends.
         52 | 124 => family(raw, WR, F::Exit),

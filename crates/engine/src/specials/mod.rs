@@ -30,8 +30,9 @@ use use_line::{UseTarget, find_use_target};
 
 pub use action::{
     ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, KeyColor,
-    KeyItem, KeyLock, LightEffect, LineAction, LineSpecial, SectorDamage,
-    SectorSpecial, SectorTarget, SuitProtection, TimedDoor, Trigger,
+    KeyItem, KeyLock, LightAction, LightEffect, LineAction, LineSpecial,
+    SectorDamage, SectorSpecial, SectorTarget, SuitProtection, TimedDoor,
+    Trigger,
 };
 pub use clock::SimulationRate;
 pub use door::DoorPhase;
@@ -103,6 +104,8 @@ pub enum UseOutcome {
     DoorReversed { line: usize, sector: RuntimeSectorId },
     /// A switch started doors in `count` tagged sectors.
     DoorsStarted { line: usize, count: usize },
+    /// An eligible light action ran, including a switch with no targets.
+    LightActionTriggered { line: usize },
     /// The action applied but every target was busy, absent or unusable.
     NoEffect { line: usize },
     /// The special cannot be used from the back of its line.

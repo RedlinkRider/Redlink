@@ -712,3 +712,20 @@ fn classic_walk_once_clears_on_failed_attempt_but_repeatable_stays() {
         }
     }
 }
+
+#[test]
+fn classic_light_button_without_a_tagged_sector_still_resets() {
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    let line = WEST_DOOR_LINE;
+    level.set_test_line_special(line, 138);
+    level.set_test_line_tag(line, 5);
+    let body = PlayerBody::spawn(&level).unwrap();
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert_eq!(
+        movers.use_line(&mut level, &body),
+        UseOutcome::LightActionTriggered { line }
+    );
+    assert!(movers.switch_toggled(line));
+    run_steps(&mut movers, &mut level, Some(&body), 70);
+    assert!(!movers.switch_toggled(line));
+}

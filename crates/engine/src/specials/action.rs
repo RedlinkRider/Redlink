@@ -134,6 +134,15 @@ pub struct DoorAction {
     pub reuse: ActiveDoorUse,
 }
 
+/// A light change applied to sectors selected by the linedef tag.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LightAction {
+    Set(u8),
+    BrightestNeighbour,
+    DarkestNeighbour,
+    StartSlowStrobe,
+}
+
 /// Effect families recognized but not yet modelled in detail.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ActionFamily {
@@ -143,7 +152,6 @@ pub enum ActionFamily {
     Stairs,
     Crusher,
     Donut,
-    Light,
     Exit,
     Teleport,
     /// A continuous effect such as a scrolling wall.
@@ -158,6 +166,7 @@ pub enum LineAction {
     /// No special.
     None,
     Door(DoorAction),
+    Light(LightAction),
     /// Defined by the active profile but not yet modelled.
     Recognized(ActionFamily),
     /// Not defined by the active profile; it has no effect.

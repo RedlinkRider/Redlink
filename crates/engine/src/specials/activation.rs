@@ -1,8 +1,8 @@
 //! Eligibility, typed action dispatch, and feedback after activation.
 
 use super::{
-    Activation, LineAction, LineSpecial, SectorMovers, SectorTarget, Trigger,
-    UseOutcome,
+    Activation, LightAction, LineAction, LineSpecial, SectorMovers,
+    SectorTarget, Trigger, UseOutcome,
 };
 use crate::level::{LineCrossing, RuntimeLevel};
 
@@ -52,11 +52,12 @@ impl SectorMovers {
         else {
             return;
         };
-        let LineAction::Door(door) = special.action else {
-            return;
-        };
-        if door.target != SectorTarget::Tagged || door.lock.is_some() {
-            return;
+        match special.action {
+            LineAction::Door(door)
+                if door.target == SectorTarget::Tagged
+                    && door.lock.is_none() => {}
+            LineAction::Light(_) => {}
+            _ => return,
         }
         self.run_action(level, line, special, Activation::Walk);
         // Classic one-shot walking doors clear even when no mover can start.
@@ -67,11 +68,15 @@ impl SectorMovers {
 
     fn run_action(
         &mut self,
-        level: &RuntimeLevel,
+        level: &mut RuntimeLevel,
         line: usize,
         special: LineSpecial,
         activation: Activation,
     ) -> UseOutcome {
+        if let LineAction::Light(action) = special.action {
+            self.apply_light(level, line, action);
+            return UseOutcome::LightActionTriggered { line };
+        }
         let raw = special.raw;
         let LineAction::Door(door) = special.action else {
             return UseOutcome::Unsupported { line, special: raw };
@@ -90,6 +95,52 @@ impl SectorMovers {
         }
     }
 
+    fn apply_light(
+        &mut self,
+        level: &mut RuntimeLevel,
+        line: usize,
+        action: LightAction,
+    ) {
+        let Some(tag) = level.line(line).map(|line| line.tag) else {
+            return;
+        };
+        let targets: Vec<_> = level.tagged_sectors(tag).collect();
+        let mut brightest = 0;
+        for id in targets {
+            let Some(sector) = level.sector(id) else { continue };
+            let current = sector.light_level;
+            let value = match action {
+                LightAction::Set(value) => i32::from(value),
+                LightAction::BrightestNeighbour => {
+                    // The original reuses the first positive result for
+                    // the remaining tagged sectors.
+                    if brightest == 0 {
+                        brightest = super::light::neighbour_lights(level, id)
+                            .fold(0, i32::max);
+                    }
+                    brightest
+                }
+                LightAction::DarkestNeighbour => {
+                    super::light::neighbour_lights(level, id)
+                        .fold(current, i32::min)
+                }
+                LightAction::StartSlowStrobe => {
+                    if !self.doors.contains_key(&id) {
+                        self.lights.start_slow_strobe(
+                            level,
+                            id,
+                            self.clock.rate(),
+                        );
+                    }
+                    continue;
+                }
+            };
+            if let Some(sector) = level.sector_mut(id) {
+                sector.light_level = value;
+            }
+        }
+    }
+
     fn finish_use(
         &mut self,
         level: &mut RuntimeLevel,
@@ -102,6 +153,7 @@ impl SectorMovers {
             UseOutcome::DoorStarted { .. }
                 | UseOutcome::DoorReversed { .. }
                 | UseOutcome::DoorsStarted { .. }
+                | UseOutcome::LightActionTriggered { .. }
         );
         if started && !trigger.repeatable {
             level.clear_line_special(line);

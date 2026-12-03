@@ -218,6 +218,18 @@ generator private to the level's lights, not from a reproduction of the
 classic random table, so the sequence differs from the original while the
 distribution of durations is the same.
 
+## Linedef lighting
+
+Classic specials 12 and 80 set tagged sectors to the brightest adjacent
+light. In sector order, the first positive result also supplies the remaining
+targets, as in the released source. Special 104 dims targets to the lower of
+their current light and their neighbours' light, reading each target's
+neighbours when it runs. The remaining light settings are 255 (13, 81, 138)
+and 35 (35, 79, 139). The switch variants 138 and 139 press their button even
+if no sector matches the tag. Special 17 starts a slow strobe in each target
+without an active mover and clears that sector's special. Existing animated
+effects and linedef lighting both write the live sector light.
+
 ## Compatibility status
 
 * **Partial**: classic sector light effects (types 1, 2, 3, 4, 8, 12, 13 and
@@ -227,8 +239,10 @@ distribution of durations is the same.
     glow trace at the classic rate and its bounds at a finer one, flicker
     durations, fire-flicker values and interval, and frame-partition
     independence.
-  * Exclusions: line specials that change light (12, 13, 17, 35, 79–81, 104,
-    138, 139) and the original's exact random sequence.
+  * Exclusion: the original's exact random sequence.
+* **Implemented**: classic linedef lighting over player crossing or switch
+  use, as listed above. Engine tests cover the brightness settings, slow
+  strobe and sector special clearing, and a light button with no target.
 * **Partial**: classic Doom line-special translation (1–141) and sector types
   (1–17) under the Doom family.
   * Evidence: `specials/tests/decode.rs` checks that every classic number
@@ -239,8 +253,8 @@ distribution of durations is the same.
     (contributor-supplied shareware) and Freedoom 0.13 `freedoom2.wad`: 427 and
     3,256 special lines, with zero unknown line specials and zero unrecognized
     sector specials. Every map's scene built with the movable-sector set.
-  * Exclusions: everything outside doors is translated to a family only and
-    has no effect.
+  * Exclusions: actions outside doors and lights decode to a family only
+    and have no runtime effect.
 * **Partial**: Boom generalized line specials (0x2F80–0x7FFF) and generalized
   sector bits.
   * Generalized doors and locked doors decode completely. Other generalized
