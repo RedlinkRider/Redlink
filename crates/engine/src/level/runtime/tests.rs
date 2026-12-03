@@ -94,6 +94,7 @@ fn level() -> RuntimeLevel {
             right: MapNodeChild::Subsector(0),
             left: MapNodeChild::Subsector(1),
         }],
+        teleport_destinations: BTreeMap::new(),
         player_one_start: PlayerStart {
             position: MapPoint { x: 1.0, y: 0.0 },
             height: 0.0,

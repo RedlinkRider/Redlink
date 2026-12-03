@@ -1,10 +1,13 @@
 //! Eligibility, typed action dispatch, and feedback after activation.
 
+use std::ops::ControlFlow;
+
 use super::{
     Activation, LightAction, LineAction, LineSpecial, PlatformAction,
     SectorMovers, SectorTarget, Trigger, UseOutcome,
 };
 use crate::level::{LineCrossing, RuntimeLevel};
+use crate::player::PlayerBody;
 
 impl SectorMovers {
     pub(super) fn activate_use(
@@ -34,6 +37,46 @@ impl SectorMovers {
         let outcome = self.run_action(level, line, special, trigger.activation);
         self.finish_use(level, line, trigger, outcome);
         outcome
+    }
+
+    /// Runs an accepted crossing with access to the moving player's body.
+    /// A successful teleport invalidates the remaining horizontal movement.
+    pub fn cross_player_line(
+        &mut self,
+        level: &mut RuntimeLevel,
+        body: &mut PlayerBody,
+        crossing: LineCrossing,
+    ) -> ControlFlow<()> {
+        let Some(line) = level.line(crossing.line) else {
+            return ControlFlow::Continue(());
+        };
+        if line.special.action != LineAction::Teleport {
+            self.cross_line(level, crossing);
+            return ControlFlow::Continue(());
+        }
+        let Some(trigger) = line
+            .special
+            .trigger
+            .filter(|trigger| trigger.by_classic_player_crossing())
+        else {
+            return ControlFlow::Continue(());
+        };
+        let destination = level.teleport_destination(line.tag);
+        if !trigger.repeatable {
+            level.clear_line_special(crossing.line);
+        }
+        if crossing.from_front
+            && let Some(destination) = destination
+            && body.teleport_to(
+                level,
+                destination.position,
+                destination.angle_degrees,
+            )
+        {
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
     }
 
     /// Runs a classic player walk-over action at an accepted crossing.

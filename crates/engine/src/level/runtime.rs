@@ -14,6 +14,7 @@ use thiserror::Error;
 type LineGrid = BTreeMap<(i32, i32), Vec<usize>>;
 const MAX_GRID_CELLS_PER_LINE: i64 = 4_096;
 const TWO_SIDED: u32 = 0x0004;
+const TELEPORT_DESTINATION: u16 = 14;
 #[cfg(test)]
 type TestLine = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
 
@@ -109,6 +110,12 @@ pub struct PlayerStart {
 }
 
 #[derive(Clone, Copy, Debug)]
+pub(crate) struct TeleportDestination {
+    pub(crate) position: MapPoint,
+    pub(crate) angle_degrees: u16,
+}
+
+#[derive(Clone, Copy, Debug)]
 struct RuntimeNode {
     origin: MapPoint,
     direction: MapPoint,
@@ -133,6 +140,7 @@ pub struct RuntimeLevel {
     subsector_segs: Vec<Range<usize>>,
     nodes: Vec<RuntimeNode>,
     player_one_start: PlayerStart,
+    teleport_destinations: BTreeMap<RuntimeSectorId, TeleportDestination>,
     profile: CompatibilityProfile,
 }
 
@@ -217,6 +225,7 @@ impl RuntimeLevel {
                 angle_degrees: 0,
                 sector: RuntimeSectorId(0),
             },
+            teleport_destinations: BTreeMap::new(),
             profile: CompatibilityProfile::DEFAULT,
         }
     }
@@ -467,6 +476,27 @@ impl RuntimeLevel {
             .get(sector)
             .ok_or(RuntimeMapError::InvalidPlayerStart)?;
 
+        let mut teleport_destinations = BTreeMap::new();
+        if format == redlink_resources::MapFormat::Doom {
+            for thing in map
+                .things()
+                .filter(|thing| thing.type_id == TELEPORT_DESTINATION)
+            {
+                let position = MapPoint { x: thing.x, y: thing.y };
+                if let Ok(subsector) =
+                    point_subsector(&nodes, subsector_sectors.len(), position)
+                    && let Some(&id) = subsector_sectors.get(subsector)
+                {
+                    teleport_destinations.entry(id).or_insert(
+                        TeleportDestination {
+                            position,
+                            angle_degrees: thing.angle,
+                        },
+                    );
+                }
+            }
+        }
+
         let (line_grid, overflow_lines) = build_line_grid(&lines);
         Ok(Self {
             lines,
@@ -483,6 +513,7 @@ impl RuntimeLevel {
                 angle_degrees: start.angle,
                 sector,
             },
+            teleport_destinations,
             profile,
         })
     }
@@ -559,6 +590,26 @@ impl RuntimeLevel {
             .enumerate()
             .filter(move |(_, sector)| selects && sector.tag == tag)
             .map(|(index, _)| RuntimeSectorId(index))
+    }
+
+    pub(crate) fn teleport_destination(
+        &self,
+        tag: i32,
+    ) -> Option<TeleportDestination> {
+        self.tagged_sectors(tag)
+            .find_map(|sector| self.teleport_destinations.get(&sector).copied())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_test_teleport_destination(
+        &mut self,
+        position: MapPoint,
+        angle_degrees: u16,
+    ) {
+        let sector = self.point_sector(position).unwrap();
+        self.teleport_destinations
+            .entry(sector)
+            .or_insert(TeleportDestination { position, angle_degrees });
     }
 
     /// Identifier of the sector at `index` in decoded map order.

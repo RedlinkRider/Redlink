@@ -328,6 +328,16 @@ lower the floor. The shared classic slot admits the ceiling only, while a
 profile with separate slots can admit both.
 
 
+Player teleports 39 and 97 look up classic type-14 destinations by tagged
+sector in map order, then by thing order within that sector. A successful
+front-side crossing places the player at the destination, sets yaw, resets
+momentum, and holds movement and turning for 18 classic tics. The movement
+update drops its remaining displacement. Special 39 clears after the crossing
+attempt, including a backside crossing or an absent destination. Redlink
+rejects destinations that cannot fit a player. Destination thing skill flags,
+fog, sound, telefragging and monster activation remain unsupported.
+
+
 ## Compatibility status
 
 * **Implemented**: height-based classic floor actions triggered by player

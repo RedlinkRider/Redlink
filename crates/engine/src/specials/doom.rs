@@ -352,19 +352,15 @@ pub(super) fn line_special(
         11 | 51 => family(raw, S1, F::Exit),
         // Walk-over exits never clear their special; the level ends.
         52 | 124 => family(raw, WR, F::Exit),
-        39 => {
-            special(raw, trigger(W1, true), LineAction::Recognized(F::Teleport))
-        }
-        97 => {
-            special(raw, trigger(WR, true), LineAction::Recognized(F::Teleport))
-        }
+        39 => special(raw, trigger(W1, true), LineAction::Teleport),
+        97 => special(raw, trigger(WR, true), LineAction::Teleport),
         125 | 126 => special(
             raw,
             Trigger {
                 players: false,
                 ..trigger(if raw == 125 { W1 } else { WR }, true)
             },
-            LineAction::Recognized(F::Teleport),
+            LineAction::Teleport,
         ),
         48 => LineSpecial {
             raw,

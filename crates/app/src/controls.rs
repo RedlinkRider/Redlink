@@ -1,8 +1,6 @@
 //! Player controls: held keys, mouse capture, and the player or noclip
 //! camera they drive.
 
-use std::ops::ControlFlow;
-
 use glam::Vec3;
 use redlink_engine::{
     PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers, SimulationRate,
@@ -209,9 +207,8 @@ impl RuntimeController {
                         yaw_delta_radians: f64::from(input.yaw),
                     },
                     elapsed,
-                    |level, _, crossing| {
-                        movers.cross_line(level, crossing);
-                        ControlFlow::Continue(())
+                    |level, body, crossing| {
+                        movers.cross_player_line(level, body, crossing)
                     },
                 );
                 if use_requested {

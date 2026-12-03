@@ -86,6 +86,7 @@ pub struct PlayerBody {
     vertical_velocity: f64,
     yaw_radians: f64,
     grounded: bool,
+    teleport_hold_seconds: f64,
 }
 
 impl PlayerBody {
@@ -153,11 +154,16 @@ impl PlayerBody {
             return;
         }
         let elapsed = elapsed_seconds.clamp(0.0, MAX_ELAPSED_SECONDS);
+        let held = elapsed.min(self.teleport_hold_seconds);
+        self.teleport_hold_seconds -= held;
+        if self.teleport_hold_seconds > 0.0 || (held > 0.0 && held == elapsed) {
+            return;
+        }
         if elapsed == 0.0 {
             self.yaw_radians += command.yaw_delta_radians;
             return;
         }
-        let mut remaining = elapsed;
+        let mut remaining = elapsed - held;
         while remaining > 0.0 {
             let segment = remaining.min(MAX_COMMAND_SEGMENT_SECONDS);
             if self
@@ -228,6 +234,7 @@ impl PlayerBody {
             vertical_velocity: 0.0,
             yaw_radians: f64::from(start.angle_degrees).to_radians(),
             grounded: true,
+            teleport_hold_seconds: 0.0,
         };
         let check = check_position(level, start.position)
             .ok_or(PlayerSpawnError::OutsideLevel)?;
@@ -239,6 +246,32 @@ impl PlayerBody {
         } else {
             Err(PlayerSpawnError::InsufficientClearance)
         }
+    }
+
+    pub(crate) fn teleport_to(
+        &mut self,
+        level: &RuntimeLevel,
+        position: MapPoint,
+        angle_degrees: u16,
+    ) -> bool {
+        let Some(bounds) = check_position(level, position) else {
+            return false;
+        };
+        if !bounds.fits() || bounds.ceiling_z - bounds.floor_z < PLAYER_HEIGHT {
+            return false;
+        }
+        // Classic map things round the yaw down to a multiple of 45 degrees.
+        let yaw_radians = f64::from(angle_degrees / 45 * 45).to_radians();
+        *self = Self {
+            position,
+            feet_z: bounds.floor_z,
+            velocity: PlayerVector::ZERO,
+            vertical_velocity: 0.0,
+            yaw_radians,
+            grounded: true,
+            teleport_hold_seconds: 18.0 / 35.0,
+        };
+        true
     }
 
     #[must_use]

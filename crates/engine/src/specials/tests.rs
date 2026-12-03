@@ -1085,3 +1085,64 @@ fn classic_clearance_ceiling_slows_when_blocked_and_can_be_stopped_by_tag() {
         !movers.ceiling_slot_available(&level, level.sector_id(0).unwrap())
     );
 }
+
+#[test]
+fn player_teleport_uses_the_accepted_crossing_and_cancels_remaining_motion() {
+    let mut level = corridor(128., p(-32., 0.), &[]);
+    let destination = p(90., 0.);
+    level.set_test_sector_tag(ROOM_B, 5);
+    level.set_test_line_tag(WEST_DOOR_LINE, 5);
+    level.set_test_line_special(WEST_DOOR_LINE, 39);
+    level.set_test_teleport_destination(destination, 90);
+    level.set_test_teleport_destination(p(100., 0.), 180);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let mut movers =
+        SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+    let command = PlayerCommand { forward: 1., ..Default::default() };
+    body.update_with_crossings(
+        &mut level,
+        command,
+        0.25,
+        |level, body, crossing| movers.cross_player_line(level, body, crossing),
+    );
+    assert_eq!(body.position(), destination);
+    assert_eq!(body.yaw_radians(), 90_f64.to_radians());
+    assert!(!level.line(WEST_DOOR_LINE).unwrap().special.is_special());
+    for _ in 0..5 {
+        body.update(&level, command, 0.1);
+    }
+    assert_eq!(body.position(), destination);
+    body.update(&level, command, 0.1);
+    assert!(body.position().y > destination.y);
+}
+
+#[test]
+fn teleports_reject_backside_and_player_crossing_of_monster_only_lines() {
+    let mut level = corridor(128., p(-32., 0.), &[]);
+    level.set_test_sector_tag(ROOM_B, 5);
+    level.set_test_line_tag(WEST_DOOR_LINE, 5);
+    level.set_test_teleport_destination(p(90., 0.), 90);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let start = body;
+    let mut movers =
+        SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+    for (special, from_front, remaining) in
+        [(39, false, false), (97, false, true), (125, true, true)]
+    {
+        level.set_test_line_special(WEST_DOOR_LINE, special);
+        assert!(
+            movers
+                .cross_player_line(
+                    &mut level,
+                    &mut body,
+                    crate::LineCrossing { line: WEST_DOOR_LINE, from_front }
+                )
+                .is_continue()
+        );
+        assert_eq!(
+            level.line(WEST_DOOR_LINE).unwrap().special.is_special(),
+            remaining
+        );
+        assert_eq!(body, start);
+    }
+}

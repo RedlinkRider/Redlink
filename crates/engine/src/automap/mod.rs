@@ -12,7 +12,7 @@ pub use view::{AutomapView, AutomapViewInput};
 
 use crate::level::{MapPoint, RuntimeLevel, RuntimeLine};
 use crate::player::PLAYER_RADIUS;
-use crate::specials::{ActionFamily, LineAction};
+use crate::specials::LineAction;
 
 /// Linedef flag: the line is drawn as a one-sided wall on the automap.
 const SECRET_LINE: u32 = 0x0020;
@@ -179,10 +179,7 @@ impl AutomapState {
         };
         // Classic Doom colours only special 39 this way; every teleport
         // special is treated alike here.
-        if matches!(
-            line.special.action,
-            LineAction::Recognized(ActionFamily::Teleport)
-        ) {
+        if matches!(line.special.action, LineAction::Teleport) {
             Some(AutomapLineStyle::Teleporter)
         } else if line.flags & SECRET_LINE != 0 {
             Some(if cheating {
