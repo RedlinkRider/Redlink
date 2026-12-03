@@ -2,7 +2,8 @@
 
 use crate::compat::CompatibilityProfile;
 use crate::specials::{
-    LineSpecial, SectorSpecial, decode_line_special, decode_sector_special,
+    KeyColor, KeyItem, LineSpecial, SectorSpecial, decode_line_special,
+    decode_sector_special,
 };
 use redlink_resources::{
     DecodedMap, LumpName, MapNode, MapNodeChild, MapSeg, WallTextureCatalog,
@@ -116,6 +117,28 @@ pub(crate) struct TeleportDestination {
 }
 
 #[derive(Clone, Copy, Debug)]
+pub(crate) struct KeyPickup {
+    pub(crate) position: MapPoint,
+    pub(crate) sector: RuntimeSectorId,
+    pub(crate) color: KeyColor,
+    pub(crate) item: KeyItem,
+}
+
+impl KeyPickup {
+    fn kind(type_id: u16) -> Option<(KeyColor, KeyItem)> {
+        Some(match type_id {
+            5 => (KeyColor::Blue, KeyItem::Card),
+            6 => (KeyColor::Yellow, KeyItem::Card),
+            13 => (KeyColor::Red, KeyItem::Card),
+            38 => (KeyColor::Red, KeyItem::Skull),
+            39 => (KeyColor::Yellow, KeyItem::Skull),
+            40 => (KeyColor::Blue, KeyItem::Skull),
+            _ => return None,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
 struct RuntimeNode {
     origin: MapPoint,
     direction: MapPoint,
@@ -141,6 +164,7 @@ pub struct RuntimeLevel {
     nodes: Vec<RuntimeNode>,
     player_one_start: PlayerStart,
     teleport_destinations: BTreeMap<RuntimeSectorId, TeleportDestination>,
+    pub(crate) keys: Vec<KeyPickup>,
     profile: CompatibilityProfile,
 }
 
@@ -226,6 +250,7 @@ impl RuntimeLevel {
                 sector: RuntimeSectorId(0),
             },
             teleport_destinations: BTreeMap::new(),
+            keys: Vec::new(),
             profile: CompatibilityProfile::DEFAULT,
         }
     }
@@ -477,17 +502,26 @@ impl RuntimeLevel {
             .ok_or(RuntimeMapError::InvalidPlayerStart)?;
 
         let mut teleport_destinations = BTreeMap::new();
+        let mut keys = Vec::new();
         if format == redlink_resources::MapFormat::Doom {
-            for thing in map
-                .things()
-                .filter(|thing| thing.type_id == TELEPORT_DESTINATION)
-            {
+            for thing in map.things() {
+                let key = KeyPickup::kind(thing.type_id);
+                if key.is_none() && thing.type_id != TELEPORT_DESTINATION {
+                    continue;
+                }
                 let position = MapPoint { x: thing.x, y: thing.y };
-                if let Ok(subsector) =
+                let Ok(subsector) =
                     point_subsector(&nodes, subsector_sectors.len(), position)
-                    && let Some(&id) = subsector_sectors.get(subsector)
-                {
-                    teleport_destinations.entry(id).or_insert(
+                else {
+                    continue;
+                };
+                let Some(&sector) = subsector_sectors.get(subsector) else {
+                    continue;
+                };
+                if let Some((color, item)) = key {
+                    keys.push(KeyPickup { position, sector, color, item });
+                } else {
+                    teleport_destinations.entry(sector).or_insert(
                         TeleportDestination {
                             position,
                             angle_degrees: thing.angle,
@@ -514,6 +548,7 @@ impl RuntimeLevel {
                 sector,
             },
             teleport_destinations,
+            keys,
             profile,
         })
     }
@@ -610,6 +645,13 @@ impl RuntimeLevel {
         self.teleport_destinations
             .entry(sector)
             .or_insert(TeleportDestination { position, angle_degrees });
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_test_key(&mut self, position: MapPoint, type_id: u16) {
+        let sector = self.point_sector(position).unwrap();
+        let (color, item) = KeyPickup::kind(type_id).unwrap();
+        self.keys.push(KeyPickup { position, sector, color, item });
     }
 
     /// Identifier of the sector at `index` in decoded map order.

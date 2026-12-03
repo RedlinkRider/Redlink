@@ -126,7 +126,7 @@ pub enum UseOutcome {
     WrongSide { line: usize },
     /// The special fires on crossing or shooting, not on use.
     NotUseActivated { line: usize },
-    /// The door needs a key, and keys are not implemented.
+    /// The player lacks a key required by this door.
     Locked { line: usize },
     /// A manual door has no back sector or no neighbouring ceiling.
     InvalidDoor { line: usize },
@@ -207,9 +207,6 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
             continue;
         }
         let LineAction::Door(door) = line.special.action else { continue };
-        if door.lock.is_some() {
-            continue;
-        }
         match (trigger.activation, door.target) {
             (Activation::Manual, SectorTarget::BackSector) => {
                 moving.extend(line.back.map(RuntimeSectorId::index));
@@ -401,7 +398,7 @@ impl SectorMovers {
             UseTarget::Nothing => UseOutcome::Nothing,
             UseTarget::Blocked { line } => UseOutcome::Blocked { line },
             UseTarget::Special { line, front_side } => {
-                self.activate_use(level, line, front_side)
+                self.activate_use(level, line, front_side, body)
             }
         }
     }

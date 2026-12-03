@@ -278,7 +278,7 @@ impl RuntimeController {
 fn report_use(outcome: UseOutcome) {
     match outcome {
         UseOutcome::Locked { line } => {
-            warn!(line, "keyed doors are not implemented yet");
+            warn!(line, "door requires a key");
         }
         UseOutcome::Unsupported { line, special } => {
             warn!(line, special, "line special is not implemented yet");

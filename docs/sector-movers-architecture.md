@@ -351,6 +351,12 @@ runs even when no mover can start. The engine entry point runs all three
 effects, while live weapon input and hitscan tracing are pending.
 
 
+The six classic card and skull thing types can be collected by a player in
+the same sector and within pickup reach. Classic locked doors accept either
+key of the requested colour. The inventory survives teleportation. Map thing
+skill filters, pickup sprites, sounds and HUD feedback are pending.
+
+
 ## Compatibility status
 
 * **Implemented**: height-based classic floor actions triggered by player
@@ -418,7 +424,7 @@ effects, while live weapon input and hitscan tracing are pending.
   * Walking tests cover crossing from both sides with accepted movement,
     tagged motion, and once-only consumption versus repeatable behavior
     when targets are busy or missing.
-  * Exclusions: sounds, monster activation, keys, gun triggers, generalized
+  * Exclusions: sounds, monster activation, weapon-driven shot triggers, generalized
     crossing, and timed sector doors.
   * Visual door motion has not been verified against a rendered oracle. The
     shader is validated by naga, and the app was confirmed to start E1M1

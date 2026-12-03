@@ -8,6 +8,8 @@ use crate::level::{
     LineCrossing, MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId,
 };
 
+use crate::specials::{KeyColor, KeyItem, KeyLock};
+
 /// Radius of the classic player collision cylinder.
 pub const PLAYER_RADIUS: f64 = 16.0;
 /// Height of the classic player collision cylinder.
@@ -87,6 +89,7 @@ pub struct PlayerBody {
     yaw_radians: f64,
     grounded: bool,
     teleport_hold_seconds: f64,
+    keys: [[bool; 2]; 3],
 }
 
 impl PlayerBody {
@@ -119,11 +122,13 @@ impl PlayerBody {
             LineCrossing,
         ) -> ControlFlow<()>,
     ) {
+        self.collect_keys(level);
         self.update_observed(
             level,
             command,
             elapsed_seconds,
             &mut |level, body, from| {
+                body.collect_keys(level);
                 for crossing in crossings(level, from, body.position) {
                     // Earlier callbacks can have consumed a line.
                     if level
@@ -235,6 +240,7 @@ impl PlayerBody {
             yaw_radians: f64::from(start.angle_degrees).to_radians(),
             grounded: true,
             teleport_hold_seconds: 0.0,
+            keys: [[false; 2]; 3],
         };
         let check = check_position(level, start.position)
             .ok_or(PlayerSpawnError::OutsideLevel)?;
@@ -270,8 +276,76 @@ impl PlayerBody {
             yaw_radians,
             grounded: true,
             teleport_hold_seconds: 18.0 / 35.0,
+            keys: self.keys,
         };
         true
+    }
+
+    /// Checks the carried cards and skulls against a door lock.
+    #[must_use]
+    pub fn has_keys_for(&self, lock: KeyLock) -> bool {
+        match lock {
+            KeyLock::Color { color, item } => {
+                let [red, blue, yellow] = self.keys;
+                let [card, skull] = match color {
+                    KeyColor::Red => red,
+                    KeyColor::Blue => blue,
+                    KeyColor::Yellow => yellow,
+                };
+                match item {
+                    KeyItem::Card => card,
+                    KeyItem::Skull => skull,
+                    KeyItem::Either => card || skull,
+                }
+            }
+            KeyLock::Any => self.keys.iter().flatten().any(|&held| held),
+            KeyLock::All { by_color: false } => {
+                self.keys.iter().flatten().all(|&held| held)
+            }
+            KeyLock::All { by_color: true } => {
+                self.keys.iter().all(|&[card, skull]| card || skull)
+            }
+        }
+    }
+
+    pub(crate) fn collect_keys(&mut self, level: &mut RuntimeLevel) {
+        const REACH: f64 = PLAYER_RADIUS + 20.0;
+        if level.keys.is_empty()
+            || !level.keys.iter().any(|key| {
+                let offset = offset_between(self.position, key.position);
+                offset.x.abs() < REACH && offset.y.abs() < REACH
+            })
+        {
+            return;
+        }
+        let Ok(current) = level.point_sector(self.position) else { return };
+        let Some(sector) = level.sector(current) else { return };
+        if !(-8.0..=PLAYER_HEIGHT)
+            .contains(&(sector.floor_height - self.feet_z))
+        {
+            return;
+        }
+        level.keys.retain(|key| {
+            let offset = offset_between(self.position, key.position);
+            if key.sector != current
+                || offset.x.abs() >= REACH
+                || offset.y.abs() >= REACH
+            {
+                return true;
+            }
+            let [red, blue, yellow] = &mut self.keys;
+            let [card, skull] = match key.color {
+                KeyColor::Red => red,
+                KeyColor::Blue => blue,
+                KeyColor::Yellow => yellow,
+            };
+            match key.item {
+                KeyItem::Card => *card = true,
+                KeyItem::Skull => *skull = true,
+                KeyItem::Either => return true,
+            }
+            false
+        });
     }
 
     #[must_use]

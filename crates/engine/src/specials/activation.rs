@@ -15,6 +15,7 @@ impl SectorMovers {
         level: &mut RuntimeLevel,
         line: usize,
         front_side: bool,
+        body: &PlayerBody,
     ) -> UseOutcome {
         let Some(special) = level.line(line).map(|line| line.special) else {
             return UseOutcome::Nothing;
@@ -33,6 +34,12 @@ impl SectorMovers {
         }
         if !front_side {
             return UseOutcome::WrongSide { line };
+        }
+        if let LineAction::Door(door) = special.action
+            && let Some(lock) = door.lock
+            && !body.has_keys_for(lock)
+        {
+            return UseOutcome::Locked { line };
         }
         let outcome = self.run_action(level, line, special, trigger.activation);
         self.finish_use(level, line, trigger, outcome);
@@ -105,6 +112,7 @@ impl SectorMovers {
                 destination.angle_degrees,
             )
         {
+            body.collect_keys(level);
             ControlFlow::Break(())
         } else {
             ControlFlow::Continue(())
@@ -197,9 +205,6 @@ impl SectorMovers {
         let LineAction::Door(door) = special.action else {
             return UseOutcome::Unsupported { line, special: raw };
         };
-        if door.lock.is_some() {
-            return UseOutcome::Locked { line };
-        }
         match (activation, door.target) {
             (Activation::Manual, SectorTarget::BackSector) => {
                 self.use_manual_door(level, line, door)

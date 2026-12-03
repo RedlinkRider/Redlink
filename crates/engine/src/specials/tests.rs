@@ -995,8 +995,9 @@ fn classic_donut_changes_both_heights_and_transfers_the_ring_flat_on_arrival() {
     assert_eq!(changing_floor_surfaces(&level), [1].into());
     let rate = SimulationRate::new(35.).unwrap();
     let mut movers = SectorMovers::new(&level, rate);
+    let body = PlayerBody::spawn(&level).unwrap();
     assert_eq!(
-        movers.activate_use(&mut level, 0, true),
+        movers.activate_use(&mut level, 0, true, &body),
         UseOutcome::FloorsStarted { line: 0, count: 2 },
     );
     assert!(!level.line(0).unwrap().special.is_special());
@@ -1152,12 +1153,12 @@ fn classic_exit_switch_requests_the_route_and_updates_switch_feedback() {
         let mut level = corridor(0., p(-40., 0.), &[]);
         let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
         level.set_test_line_special(WEST_DOOR_LINE, number);
+        let body = PlayerBody::spawn(&level).unwrap();
         assert_eq!(
-            movers.activate_use(&mut level, WEST_DOOR_LINE, false),
+            movers.activate_use(&mut level, WEST_DOOR_LINE, false, &body),
             UseOutcome::WrongSide { line: WEST_DOOR_LINE },
         );
         assert_eq!(movers.take_exit_request(), None);
-        let body = PlayerBody::spawn(&level).unwrap();
         assert_eq!(
             movers.use_line(&mut level, &body),
             UseOutcome::ExitRequested { line: WEST_DOOR_LINE, kind },
@@ -1247,4 +1248,60 @@ fn one_shot_impact_changes_feedback_even_without_a_target_sector() {
     assert!(movers.switch_toggled(WEST_DOOR_LINE));
     assert!(!level.line(WEST_DOOR_LINE).unwrap().special.is_special());
     assert_eq!(movers.active_count(), 0);
+}
+
+#[test]
+fn classic_blue_doors_accept_a_blue_skull_collected_during_movement() {
+    for number in [26, 133] {
+        let mut level = corridor(0., p(-60., 0.), &[]);
+        level.set_test_line_special(WEST_DOOR_LINE, number);
+        level.set_test_sector_tag(DOOR, 5);
+        level.set_test_line_tag(WEST_DOOR_LINE, 5);
+        level.set_test_key(p(-60., 0.), 13);
+        level.set_test_key(p(-20., 0.), 40);
+        let mut body = PlayerBody::spawn(&level).unwrap();
+        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        let command = PlayerCommand { forward: 1., ..Default::default() };
+        body.update_with_crossings(
+            &mut level,
+            command,
+            0.05,
+            |level, body, crossing| {
+                movers.cross_player_line(level, body, crossing)
+            },
+        );
+        assert_eq!(
+            movers.use_line(&mut level, &body),
+            UseOutcome::Locked { line: WEST_DOOR_LINE }
+        );
+        assert!(body.has_keys_for(KeyLock::Color {
+            color: KeyColor::Red,
+            item: KeyItem::Card
+        }));
+        assert!(!movers.switch_toggled(WEST_DOOR_LINE));
+        body.update_with_crossings(
+            &mut level,
+            command,
+            0.25,
+            |level, body, crossing| {
+                movers.cross_player_line(level, body, crossing)
+            },
+        );
+        assert!(body.has_keys_for(KeyLock::Color {
+            color: KeyColor::Blue,
+            item: KeyItem::Skull
+        }));
+        assert!(!body.has_keys_for(KeyLock::Color {
+            color: KeyColor::Blue,
+            item: KeyItem::Card
+        }));
+        assert!(level.keys.is_empty());
+        assert!(matches!(
+            movers.use_line(&mut level, &body),
+            UseOutcome::DoorStarted { .. } | UseOutcome::DoorsStarted { .. }
+        ));
+        assert_eq!(movers.switch_toggled(WEST_DOOR_LINE), number == 133);
+        run_steps(&mut movers, &mut level, Some(&mut body), 1);
+        assert!(door_ceiling(&level) > 0.);
+    }
 }
