@@ -3,6 +3,7 @@
 mod automap;
 mod cli;
 mod controls;
+mod events;
 mod frame_stats;
 mod frame_value;
 mod scene_upload;
@@ -16,7 +17,8 @@ use std::time::{Duration, Instant};
 use automap::{AutomapController, MARK_DIGITS};
 use clap::Parser;
 use cli::{Cli, LaunchRequest, normalize_legacy_args, report_count};
-use controls::{InputState, RuntimeController, set_mouse_capture};
+use controls::{InputState, RuntimeController};
+use events::{EventResponse, WindowInput};
 use frame_stats::FrameStats;
 use frame_value::FrameValue;
 use redlink_engine::{
@@ -31,8 +33,6 @@ use redlink_resources::{
     LumpName, LumpNameError, MountId, ResourceError, ResourceStore,
 };
 use scene_upload::upload_scene;
-use sdl3::event::{Event, WindowEvent};
-use sdl3::keyboard::Keycode;
 use startup::{StartupScene, load_startup_scene};
 use thiserror::Error;
 use tracing::{error, info};
@@ -188,10 +188,14 @@ fn run_window(
             camera.forward.to_array(),
         )?;
     }
-    let mouse = sdl.mouse();
-    let mut input = InputState::default();
+    let mut input = WindowInput {
+        window: &window,
+        mouse: sdl.mouse(),
+        state: InputState::default(),
+        capture_on_click: scene.is_some(),
+    };
     if scene.is_some() {
-        set_mouse_capture(&mouse, &window, &mut input, true);
+        input.set_capture(true);
     }
     let mut last_frame = Instant::now();
     let mut plane_heights = FrameValue::new(plane_heights);
@@ -207,91 +211,10 @@ fn run_window(
 
     'running: loop {
         for event in event_pump.poll_iter() {
-            match event {
-                Event::Quit { .. } => break 'running,
-                Event::KeyDown {
-                    keycode: Some(Keycode::Escape),
-                    repeat: false,
-                    ..
-                } if input.mouse_captured => {
-                    set_mouse_capture(&mouse, &window, &mut input, false);
-                }
-                Event::KeyDown {
-                    keycode: Some(Keycode::Escape),
-                    repeat: false,
-                    ..
-                } => break 'running,
-                Event::KeyDown {
-                    window_id,
-                    scancode: Some(scancode),
-                    repeat: false,
-                    ..
-                } if window_id == window.id() => {
-                    if !automap
-                        .as_mut()
-                        .is_some_and(|automap| automap.set_key(scancode, true))
-                    {
-                        input.set_key(scancode, true);
-                    }
-                }
-                Event::KeyUp {
-                    window_id, scancode: Some(scancode), ..
-                } if window_id == window.id() => {
-                    if let Some(automap) = &mut automap {
-                        automap.set_key(scancode, false);
-                    }
-                    input.set_key(scancode, false);
-                }
-                Event::MouseMotion { window_id, xrel, yrel, .. }
-                    if window_id == window.id() && input.mouse_captured =>
-                {
-                    input.look_x += xrel;
-                    input.look_y += yrel;
-                }
-                Event::MouseButtonDown { window_id, .. }
-                    if window_id == window.id()
-                        && scene.is_some()
-                        && !input.mouse_captured =>
-                {
-                    set_mouse_capture(&mouse, &window, &mut input, true);
-                }
-                Event::Window {
-                    window_id,
-                    win_event: WindowEvent::CloseRequested,
-                    ..
-                } if window_id == window.id() => break 'running,
-                Event::Window {
-                    window_id,
-                    win_event:
-                        WindowEvent::PixelSizeChanged(_, _)
-                        | WindowEvent::Resized(_, _)
-                        | WindowEvent::Maximized
-                        | WindowEvent::Restored,
-                    ..
-                } if window_id == window.id() => {
-                    let (width, height) = window.size_in_pixels();
-                    renderer.resize(SurfaceSize::new(width, height));
-                }
-                Event::Window {
-                    window_id,
-                    win_event: WindowEvent::FocusLost,
-                    ..
-                } if window_id == window.id() => {
-                    input.focus_lost();
-                    set_mouse_capture(&mouse, &window, &mut input, false);
-                    last_frame = Instant::now();
-                }
-                Event::Window {
-                    window_id,
-                    win_event: WindowEvent::FocusGained,
-                    ..
-                } if window_id == window.id() => {
-                    if input.focus_gained() {
-                        set_mouse_capture(&mouse, &window, &mut input, true);
-                    }
-                    last_frame = Instant::now();
-                }
-                _ => {}
+            match input.handle_event(event, automap.as_mut(), &mut renderer) {
+                EventResponse::Continue => {}
+                EventResponse::FocusChanged => last_frame = Instant::now(),
+                EventResponse::Quit => break 'running,
             }
         }
 
@@ -312,9 +235,9 @@ fn run_window(
             visibility_samples = samples;
         }
         if let Some(runtime) = &mut runtime {
-            let use_requested = input.take_use_request();
+            let use_requested = input.state.take_use_request();
             let camera = runtime.update(
-                input.take_camera_input(),
+                input.state.take_camera_input(),
                 use_requested,
                 elapsed,
             );
