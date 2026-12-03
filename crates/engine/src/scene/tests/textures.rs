@@ -38,6 +38,7 @@ fn scene_with(
             .collect(),
         animations,
         switches: Vec::new(),
+        sky_material: None,
         camera: Camera { position: Vec3::ZERO, forward: Vec3::X },
         diagnostics: SceneDiagnostics::default(),
     }

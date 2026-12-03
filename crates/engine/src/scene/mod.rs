@@ -389,6 +389,9 @@ pub struct MapScene {
     pub animations: Vec<SceneAnimation>,
     /// Surfaces whose texture a switch press exchanges.
     pub switches: Vec<SceneSwitch>,
+    /// Material that sky surfaces are drawn with, when the scene has any.
+    /// A wall showing the sky texture shares it.
+    pub sky_material: Option<usize>,
     /// Initial player view.
     pub camera: Camera,
     /// Geometry-conversion counts useful for validating map coverage.
@@ -586,6 +589,12 @@ pub fn build_map_scene(
         forward: Vec3::new(angle.cos(), 0.0, -angle.sin()),
     };
 
+    let sky_material = sky.and_then(|sky| {
+        let key =
+            SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Wall };
+        materials.iter().position(|material| *material == key)
+    });
+
     Ok(MapScene {
         vertices: scene_vertices,
         indices,
@@ -593,6 +602,7 @@ pub fn build_map_scene(
         batches,
         animations,
         switches,
+        sky_material,
         camera,
         diagnostics,
     })
