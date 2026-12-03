@@ -52,10 +52,135 @@ profile. The public helpers are `decode_line_special` and
 the result on each `RuntimeLine` or `RuntimeSector` in
 [`runtime.rs`](../crates/engine/src/level/runtime.rs).
 
+## Classic Doom linedef inventory
+
+This inventory describes the classic Doom 1.10 (Doom 1.9 generation) linedef
+namespace. A linedef's special is an action number; its tag, flags, sides and
+neighboring geometry supply additional parameters. `0` means no action. The
+defined action numbers in 1–141 are every number except 78 and 85: 139 values
+in total. They divide into 72 crossing actions, 63 use actions, three gun
+actions, and the continuous effect 48. Doom 1.2 profiles omit 99–141; Doom
+1.666 and later profiles include them.
+
+The trigger abbreviations below describe the activation and repeat behavior.
+
+| Trigger | Meaning |
+|---|---|
+| `W1` | Cross once. The line's action is consumed after the crossing attempt. |
+| `WR` | Cross repeatedly. The line remains active after use. |
+| `S1` | Use a switch once. The switch texture changes when the action starts. |
+| `SR` | Use a switch repeatedly. The texture acts as a timed button and returns. |
+| `G1` | Shoot once. An eligible hitscan impact consumes the special and requests a switch texture change. |
+| `GR` | Shoot repeatedly. An eligible hitscan impact requests timed button feedback. |
+| `D1` | Manual use once; no switch texture. |
+| `DR` | Manual use repeatedly; no switch texture. |
+
+Walk exits 52 and 124 request a transition without clearing the special.
+An eligible walk-once action generally clears even when no effect starts.
+Walking, using and shooting are separate activations. Use actions are normally
+accepted from the linedef's front side. A manual door acts on the line's back
+sector; tagged actions select sectors with the line's tag (including tag zero
+under vanilla rules). Doors need a usable neighboring ceiling and an idle
+target sector. Floor, ceiling, lift, stair and lighting actions need matching
+tagged sectors and may have no effect when their geometry or active mover
+state does not satisfy the requested operation. Teleports need a matching
+destination marker and a valid arrival position. Monster permissions are
+action-specific: ordinary crossing actors are filtered, only selected walk
+specials can be fired by monsters, only special 46 is accepted from a
+monster's attack, and the manual-use path admits only its small vanilla set.
+Specials 125 and 126 explicitly refuse players and are for monsters.
+
+### Crossing actions
+
+| Behavior | Trigger | Numbers |
+|---|---|---|
+| Open, close, raise-and-close, or close then reopen tagged doors | `W1` | 2 open-and-stay; 3 close-and-stay; 4 raise, wait, close; 16 close, wait 30 seconds, reopen; 108–110 blazing raise, open, close |
+| Floor moves and floor/texture changes | `W1` | 5 raise toward the lowest adjacent ceiling; 19 lower toward the highest adjacent floor; 22 raise a platform to the next floor and copy its texture; 30 raise to the shortest adjacent texture height; 36 turbo-lower; 37 lower-and-change; 38 lower to the lowest neighboring floor; 56 raise-and-crush; 58 raise 24; 59 raise 24 and change; 119 raise to the next floor; 130 turbo-raise |
+| Lift and platform actions | `W1` | 10 down, wait, up, stay; 53 perpetual raise; 54 stop platforms; 121 blazing down, wait, up, stay |
+| Ceiling and composite plane actions | `W1` | 6 fast crush-and-raise; 25 crush-and-raise; 40 raise ceiling to highest and lower floor to lowest; 44 lower ceiling and crush; 57 stop crushers; 141 silent crush-and-raise |
+| Build stairs | `W1` | 8 normal stairs; 100 turbo stairs |
+| Set or animate light | `W1` | 12 brightest neighboring light; 13 full light (255); 17 start strobing; 35 set to 35; 104 turn off lights of tagged sectors |
+| Teleport | `W1` | 39 any eligible actor; 125 monster-only |
+| Close, raise, open or blaze a tagged door | `WR` | 75 close; 76 close then reopen; 86 open-and-stay; 90 raise, wait, close; 105–107 blazing raise, open, close |
+| Floor moves and floor/texture changes | `WR` | 82 lower to lowest neighboring floor; 83 lower toward the highest adjacent floor; 84 lower-and-change; 91 raise toward the lowest adjacent ceiling; 92 raise 24; 93 raise 24 and change; 94 raise-and-crush; 95 raise a platform to next floor and change; 96 raise to texture height; 98 turbo-lower; 128 raise to next floor; 129 turbo-raise |
+| Lift and platform actions | `WR` | 87 perpetual raise; 88 down, wait, up, stay; 89 stop platforms; 120 blazing down, wait, up, stay |
+| Ceiling actions | `WR` | 72 lower-and-crush; 73 crush-and-raise; 74 stop crushers; 77 fast crush-and-raise |
+| Set light | `WR` | 79 set to 35; 80 brightest neighboring light; 81 full light (255) |
+| Teleport | `WR` | 97 any eligible actor; 126 monster-only |
+| Exit | `WR` | 52 finish the level; 124 take the secret exit |
+
+The normal door wait is 150 Doom tics. Blazing doors move four times as fast
+as ordinary doors. Special 40 tries the ceiling operation first and the floor operation second.
+A ceiling mover started by the first operation occupies the classic sector
+slot, so the floor attempt skips that sector. A linedef's tag selects sectors, while each operation
+chooses its destination from adjacent sector heights, textures or tags as
+specified above.
+
+### Use actions
+
+| Behavior | Trigger | Numbers |
+|---|---|---|
+| Manual, back-sector doors | `DR` | 1 raise, wait, close; 26–28 the same with blue, yellow, or red key; 117 blazing raise |
+| Manual, back-sector doors | `D1` | 31 open-and-stay; 32–34 open-and-stay with blue, red, or yellow key; 118 blazing open-and-stay |
+| Tagged doors | `S1` | 29 raise, wait, close; 50 close-and-stay; 103 open-and-stay; 111–113 blazing raise, open, close; 133, 135, 137 blazing open with blue, red, or yellow key |
+| Tagged doors | `SR` | 42 close-and-stay; 61 open-and-stay; 63 raise, wait, close; 99, 134, 136 blazing open with blue, red, or yellow key; 114–116 blazing raise, open, close |
+| Floors and platforms | `S1` | 14 raise platform 32 and change; 15 raise platform 24 and change; 18 raise floor to next neighboring floor; 20 raise platform to next floor and change; 23 lower to lowest neighboring floor; 55 raise-and-crush; 71 turbo-lower; 101 raise toward the lowest adjacent ceiling; 102 lower toward the highest adjacent floor; 131 turbo-raise; 140 raise 512 units |
+| Floors and platforms | `SR` | 45 lower toward the highest adjacent floor; 60 lower to lowest neighboring floor; 64 raise toward the lowest adjacent ceiling; 65 raise-and-crush; 66–67 raise platform 24 or 32 and change; 68 raise platform to next floor and change; 69 raise floor to next neighboring floor; 70 turbo-lower; 132 turbo-raise |
+| Lifts and stairs | `S1` | 7 build stairs; 21 down, wait, up, stay; 122 blazing down, wait, up, stay; 127 turbo stairs |
+| Lifts | `SR` | 62 down, wait, up, stay; 123 blazing down, wait, up, stay |
+| Ceiling actions | `S1` | 41 lower ceiling to floor; 49 crush-and-raise |
+| Ceiling actions | `SR` | 43 lower ceiling to floor |
+| Donut | `S1` | 9 raise the donut ring and change its floor to the surrounding ring's |
+| Light | `SR` | 138 full light (255); 139 set to 35 |
+| Exit | `S1` | 11 finish the level; 51 take the secret exit |
+
+Manual lines use their back sector and do not exchange switch textures. Key
+doors accept either the matching card or skull. Switch doors and other tagged
+actions use the line's tag. Door, platform, floor and ceiling switches request texture changes only when
+their action starts. Light switches 138 and 139 request feedback even when
+no sector matches. Repeatable buttons restore their textures after 35 tics.
+
+### Gun actions and continuous effect
+
+| Behavior | Trigger | Numbers |
+|---|---|---|
+| Raise a tagged floor toward the lowest adjacent ceiling | `G1` | 24 |
+| Open a tagged door and stay open | `GR` | 46 |
+| Raise a tagged platform to the next floor and change its texture | `G1` | 47 |
+| Advance the first sidedef’s horizontal texture offset by one texel each tic | Effect | 48 |
+
+The attack specials request switch feedback even when no mover starts. Doom's
+monster-attack exception is special 46. Special 48 is not activated by
+crossing, use or attack; it scrolls continuously while its line effect is
+present.
+
+### Source audit and cross-checks
+
+The primary authority is the pinned Doom 1.10 source checkout named above:
+[`P_CrossSpecialLine`, `P_ShootSpecialLine`, and sector setup in `p_spec.c`](https://github.com/id-Software/DOOM/blob/a77dfb96cb91780ca334d0d4cfd86957558007e0/linuxdoom-1.10/p_spec.c),
+[`P_UseSpecialLine` in `p_switch.c`](https://github.com/id-Software/DOOM/blob/a77dfb96cb91780ca334d0d4cfd86957558007e0/linuxdoom-1.10/p_switch.c),
+and the door speed, waits and key behavior in
+[`p_doors.c`](https://github.com/id-Software/DOOM/blob/a77dfb96cb91780ca334d0d4cfd86957558007e0/linuxdoom-1.10/p_doors.c).
+The floor, ceiling, platform, stairs, teleport and light handlers in their
+`p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_telept.c` and `p_lights.c` modules
+confirm the operation names and geometric prerequisites. These links support
+observed Doom 1.10 behavior; they do not imply that every behavior is
+implemented by Redlink.
+
+Cross-checks used the Doom-derived `room` checkout at
+`ef803d00f3dd5b2aad93648f65efbaa625f303a9`: `room/vendor/doomgeneric/p_spec.c`
+and the Rust dispatch in `room/room/src/doom/p_spec.rs` and `p_switch.rs` preserve
+the same action IDs and trigger split. The independent `room4doom` checkout at
+`5a07fcb8d30e429fabe0bd699748418b5a1e19fc`, particularly
+`tools/rbsp/src/special_encode.rs` and `gameplay/src/env/activate.rs`, was used
+to cross-check once/repeatable, switch/manual, monster-only teleport and key
+door distinctions. These are corroborating implementations, not the source
+of the inventory; discrepancies are resolved against the pinned Doom source.
+
 ## Verification
 
 Translation tests in
-[`decode.rs`](../crates/engine/src/specials/tests/decode.rs) checks
+[`decode.rs`](../crates/engine/src/specials/tests/decode.rs) check
 classic number coverage, generation availability, triggers, monster
 permissions, door parameters, sector effects, and generalized decoding. The
 sector-mover architecture document records implemented behavior, measured
