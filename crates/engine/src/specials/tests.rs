@@ -898,3 +898,41 @@ fn classic_raise_by_lower_texture_uses_the_cached_height() {
         );
     }
 }
+
+#[test]
+fn floor_transfers_capture_the_model_at_activation() {
+    for (special, original, model, applied_immediately) in
+        [(37, 32., ROOM_A, false), (59, 0., ROOM_A, true)]
+    {
+        let mut level = corridor(128., p(-40., 0.), &[]);
+        let sector = door_sector(&level);
+        let model = level.sector_id(model).unwrap();
+        let initial_flat = redlink_resources::LumpName::parse("FLAT1").unwrap();
+        let model_flat = redlink_resources::LumpName::parse("FLAT2").unwrap();
+        level.sector_mut(sector).unwrap().floor_flat = Some(initial_flat);
+        level.sector_mut(sector).unwrap().floor_height = original;
+        level.sector_mut(model).unwrap().floor_flat = Some(model_flat);
+        level.set_test_sector_light(ROOM_A, 160, 9);
+        level.set_test_sector_tag(DOOR, 5);
+        let line = WEST_DOOR_LINE;
+        level.set_test_line_special(line, special);
+        level.set_test_line_tag(line, 5);
+        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        movers.cross_line(
+            &mut level,
+            crate::LineCrossing { line, from_front: true },
+        );
+        let expected =
+            if applied_immediately { model_flat } else { initial_flat };
+        assert_eq!(level.sector(sector).unwrap().floor_flat, Some(expected));
+        assert_eq!(
+            level.sector(sector).unwrap().special.secret,
+            applied_immediately
+        );
+        level.sector_mut(model).unwrap().floor_flat = None;
+        level.set_test_sector_light(ROOM_A, 160, 0);
+        run_steps(&mut movers, &mut level, None, 100);
+        assert_eq!(level.sector(sector).unwrap().floor_flat, Some(model_flat));
+        assert!(level.sector(sector).unwrap().special.secret);
+    }
+}

@@ -5,7 +5,7 @@ use crate::specials::{
     LineSpecial, SectorSpecial, decode_line_special, decode_sector_special,
 };
 use redlink_resources::{
-    DecodedMap, MapNode, MapNodeChild, MapSeg, WallTextureCatalog,
+    DecodedMap, LumpName, MapNode, MapNodeChild, MapSeg, WallTextureCatalog,
 };
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -40,6 +40,8 @@ impl RuntimeSectorId {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RuntimeSector {
     pub floor_height: f64,
+    /// Flat currently painted on the sector floor.
+    pub floor_flat: Option<LumpName>,
     pub(crate) lower_texture_height: Option<u16>,
     pub ceiling_height: f64,
     /// Light level; classic shading uses `0..=255` and clamps the rest.
@@ -56,6 +58,7 @@ impl RuntimeSector {
     pub const fn new(floor_height: f64, ceiling_height: f64) -> Self {
         Self {
             floor_height,
+            floor_flat: None,
             lower_texture_height: None,
             ceiling_height,
             light_level: 255,
@@ -320,6 +323,7 @@ impl RuntimeLevel {
             .sectors()
             .map(|sector| RuntimeSector {
                 floor_height: f64::from(sector.floor_height),
+                floor_flat: sector.floor_flat,
                 lower_texture_height: None,
                 ceiling_height: f64::from(sector.ceiling_height),
                 light_level: sector.light_level,

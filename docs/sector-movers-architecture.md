@@ -240,6 +240,12 @@ height from texture definitions without composing pixels. A missing lower
 texture uses classic texture index zero. If no height is available, no
 floor starts. Redlink avoids the original fixed-point sentinel in that case.
 
+Floor specials 59 and 93 copy the triggering front sector's floor flat and
+sector special when the floor starts. Specials 37 and 84 record the first
+neighbour at the lowest destination height when the floor starts and apply
+its flat and special on completion. The engine owns the live floor flat.
+Presentation of the replacement flat requires a mutable floor batch.
+
 ## Linedef lighting
 
 Classic specials 12 and 80 set tagged sectors to the brightest adjacent

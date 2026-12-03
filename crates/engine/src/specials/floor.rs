@@ -1,8 +1,9 @@
 //! Fixed-step floor movers for tagged sectors.
 
-use super::{FloorAction, SectorMovers, SimulationRate};
-use crate::level::{RuntimeLevel, RuntimeSectorId};
+use super::{FloorAction, SectorMovers, SectorSpecial, SimulationRate};
+use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
 use crate::player::{PLAYER_HEIGHT, PlayerBody, check_position};
+use redlink_resources::LumpName;
 
 /// Classic floors move one map unit per tic.
 const FLOOR_SPEED: f64 = 35.0;
@@ -12,18 +13,41 @@ pub(super) struct FloorMover {
     destination: f64,
     speed: f64,
     rising: bool,
+    on_arrival: Option<FloorSurface>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct FloorSurface {
+    flat: Option<LumpName>,
+    special: SectorSpecial,
+}
+
+impl FloorSurface {
+    fn from_sector(sector: &RuntimeSector) -> Self {
+        Self { flat: sector.floor_flat, special: sector.special }
+    }
+
+    fn apply(self, sector: &mut RuntimeSector) {
+        sector.floor_flat = self.flat;
+        sector.special = self.special;
+    }
 }
 
 impl SectorMovers {
     pub(super) fn start_tagged_floors(
         &mut self,
-        level: &RuntimeLevel,
+        level: &mut RuntimeLevel,
         line: usize,
         action: FloorAction,
     ) -> usize {
         let Some(line) = level.line(line) else { return 0 };
         let mut count = 0;
-        for sector in level.tagged_sectors(line.tag) {
+        let front = line
+            .front
+            .and_then(|id| level.sector(id))
+            .map(FloorSurface::from_sector);
+        let sectors: Vec<_> = level.tagged_sectors(line.tag).collect();
+        for sector in sectors {
             if self.floors.contains_key(&sector)
                 || (level.profile().shares_sector_mover_slot()
                     && self.doors.contains_key(&sector))
@@ -33,6 +57,12 @@ impl SectorMovers {
             let Some(mover) = FloorMover::start(level, sector, action) else {
                 continue;
             };
+            if matches!(action, FloorAction::RaiseByAndCopyFront { .. })
+                && let (Some(surface), Some(target)) =
+                    (front, level.sector_mut(sector))
+            {
+                surface.apply(target);
+            }
             self.floors.insert(sector, mover);
             count += 1;
         }
@@ -56,7 +86,8 @@ impl FloorMover {
             })
         };
         let (destination, rising, turbo) = match action {
-            FloorAction::RaiseBy { units } => {
+            FloorAction::RaiseBy { units }
+            | FloorAction::RaiseByAndCopyFront { units } => {
                 (current + f64::from(units), true, false)
             }
             FloorAction::RaiseByLowerTexture => {
@@ -76,7 +107,8 @@ impl FloorMover {
                     .unwrap_or(current);
                 (destination, true, turbo)
             }
-            FloorAction::LowerToLowest => {
+            FloorAction::LowerToLowest
+            | FloorAction::LowerToLowestAndCopyNeighbour => {
                 let destination = neighbours()
                     .map(|other| other.floor_height)
                     .fold(current, f64::min);
@@ -93,10 +125,19 @@ impl FloorMover {
                 (destination, false, turbo)
             }
         };
+        let on_arrival = if action == FloorAction::LowerToLowestAndCopyNeighbour
+        {
+            neighbours()
+                .find(|other| other.floor_height == destination)
+                .map(FloorSurface::from_sector)
+        } else {
+            None
+        };
         Some(Self {
             destination,
             speed: if turbo { 4. * FLOOR_SPEED } else { FLOOR_SPEED },
             rising,
+            on_arrival,
         })
     }
 
@@ -137,6 +178,12 @@ impl FloorMover {
             } else {
                 body.follow_floor(before.floor_z, after);
             }
+        }
+        if past_destination
+            && let (Some(surface), Some(sector)) =
+                (self.on_arrival, level.sector_mut(id))
+        {
+            surface.apply(sector);
         }
         // Classic final snaps end the move even if clearance rejected the snap.
         !past_destination

@@ -138,10 +138,12 @@ pub struct DoorAction {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FloorAction {
     RaiseBy { units: u16 },
+    RaiseByAndCopyFront { units: u16 },
     RaiseToCeiling,
     RaiseByLowerTexture,
     RaiseToNextFloor { turbo: bool },
     LowerToLowest,
+    LowerToLowestAndCopyNeighbour,
     LowerToHighest { turbo: bool },
 }
 
