@@ -29,6 +29,8 @@ pub struct SceneVertex {
     /// Opaque ID reported by visible-surface sampling. The renderer does not
     /// interpret it; `u32::MAX` is reserved.
     pub surface_id: Option<u32>,
+    /// Horizontal wall texture rate and its width in texels.
+    pub wall_scroll: crate::mesh::WallScroll,
 }
 
 /// Which classic light falloff a surface uses.

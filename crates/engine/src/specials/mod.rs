@@ -200,6 +200,12 @@ impl SectorMovers {
         self.steps as f64 * self.clock.rate().step_seconds()
     }
 
+    /// Completed classic tics of level time at the configured step rate.
+    #[must_use]
+    pub fn level_tics(&self) -> u32 {
+        (self.steps as f64 * 35.0 / self.rate().hz()).floor() as u32
+    }
+
     /// Whether a press has exchanged the switch texture of `line`, a
     /// linedef index. Repeatable switches change back after one second.
     #[must_use]

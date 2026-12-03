@@ -319,3 +319,14 @@ one pair on different parts.
   * Exclusions: as for classic switches. Most of those surfaces belong to
     switches whose action is not implemented, so pressing them changes
     nothing yet.
+
+## Horizontal wall scrolling
+
+Classic linedef special 48 advances its first sidedef by one texel per
+classic tic. Startup counts the contributions by sidedef so every wall
+using a shared side receives the same rate. The render mesh carries the
+rate and texture width for each wall span, including masked middle textures.
+The existing camera uniform carries the completed classic tic count, and the
+vertex shader wraps the resulting offset to the texture width before adding it
+to U. The same geometry serves normal and visibility passes. Scrolling uses
+level time, like animated textures.

@@ -244,6 +244,13 @@ impl RuntimeController {
     }
 
     /// Simulated level time; noclip runs no simulation and stays at zero.
+    pub(super) fn level_tics(&self) -> u32 {
+        match self {
+            Self::Player { movers, .. } => movers.level_tics(),
+            Self::Noclip(_) => 0,
+        }
+    }
+
     pub(super) fn level_seconds(&self) -> f64 {
         match self {
             Self::Player { movers, .. } => movers.level_seconds(),

@@ -221,7 +221,7 @@ impl MaskedEdge {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WallScroll {
     pub texels_per_tic: u32,
-    pub texture_width: u32,
+    pub texture_width: u16,
 }
 
 /// One CPU-side vertex ready for renderer upload.

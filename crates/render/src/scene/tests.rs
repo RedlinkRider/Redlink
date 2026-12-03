@@ -4,8 +4,9 @@ use crate::{MaskedEdge, TextureAnchor};
 #[test]
 fn gpu_vertex_layout_matches_pipeline_attributes() {
     // position (12) + uv (8) + planes (16) + anchor (8) + shade (8)
-    // + surface ID (4)
-    assert_eq!(std::mem::size_of::<GpuVertex>(), 56);
+    // + surface ID (4) + scroll (8)
+    assert_eq!(std::mem::size_of::<GpuVertex>(), 64);
+    assert_eq!(std::mem::offset_of!(GpuVertex, scroll), 56);
     assert_eq!(std::mem::offset_of!(GpuVertex, surface_id), 52);
     assert_eq!(std::mem::offset_of!(GpuVertex, uv), 12);
     assert_eq!(std::mem::offset_of!(GpuVertex, planes), 20);
@@ -63,6 +64,7 @@ fn vertex() -> SceneVertex {
         light_sector: 1,
         surface: SurfaceKind::BrightWall,
         surface_id: Some(9),
+        wall_scroll: Default::default(),
     }
 }
 
@@ -82,6 +84,29 @@ fn vertices_pack_plane_references_and_anchor() {
     let packed = gpu_vertex(&flat, 4, 2).unwrap();
     assert_eq!(packed.planes, [1, 1, LIMIT_NONE, NO_PLANE]);
     assert_eq!(packed.surface_id, NO_SURFACE);
+}
+
+#[test]
+fn wall_scroll_reaches_opaque_and_masked_vertices() {
+    let scroll =
+        crate::mesh::WallScroll { texels_per_tic: 2, texture_width: 64 };
+    let walls = [
+        SceneVertex { wall_scroll: scroll, ..vertex() },
+        SceneVertex {
+            wall_scroll: scroll,
+            ..masked(MaskedEdge {
+                floors: [0, 2],
+                on_floor: false,
+                top_offset: 0.0,
+                texture_height: 64.0,
+                bottom: false,
+            })
+        },
+    ];
+    for wall in walls {
+        assert_eq!(gpu_vertex(&wall, 4, 2).unwrap().scroll, [2, 64]);
+    }
+    assert_eq!(std::mem::size_of::<CameraUniform>(), 96);
 }
 
 #[test]

@@ -461,17 +461,19 @@ impl<'window> Renderer<'window> {
         Ok(())
     }
 
-    /// Updates the active scene's camera.
+    /// Updates the active scene's camera and wall scroll clock.
     pub fn set_camera(
         &mut self,
         position: [f32; 3],
         forward: [f32; 3],
+        level_tics: u32,
     ) -> Result<(), RenderError> {
         if let Some(scene) = &mut self.scene {
             scene.update_camera(
                 &self.queue,
                 position,
                 forward,
+                level_tics,
                 self.configuration.width,
                 self.configuration.height,
             )?;

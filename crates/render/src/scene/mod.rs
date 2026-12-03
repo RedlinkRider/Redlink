@@ -44,6 +44,8 @@ struct GpuVertex {
     shade: [u32; 2],
     /// Opaque surface ID, or `NO_SURFACE`.
     surface_id: u32,
+    /// Texels per classic tic and texture width (zero disables scrolling).
+    scroll: [u32; 2],
 }
 
 /// Colormap row classic Doom draws a surface with: 0 is the brightest of
@@ -86,9 +88,10 @@ struct CameraUniform {
     view_projection: [[f32; 4]; 4],
     /// World-space eye position, then the sky rows per unit of view slope.
     position: [f32; 4],
-    /// Unit view direction projected on the ground, in the first and third
-    /// components; the others are unused.
-    forward: [f32; 4],
+    /// Unit view direction projected on the ground, in X and Z.
+    forward: [f32; 3],
+    /// In the final word of the existing 16-byte aligned camera slot.
+    level_tics: u32,
 }
 
 /// Sky texel `[column, row]` classic Doom shows along a world-space
@@ -334,7 +337,8 @@ impl UploadedScene {
                 contents: bytemuck::bytes_of(&CameraUniform {
                     view_projection: Mat4::IDENTITY.to_cols_array_2d(),
                     position: [0.0; 4],
-                    forward: [1.0, 0.0, 0.0, 0.0],
+                    forward: [1.0, 0.0, 0.0],
+                    level_tics: 0,
                 }),
                 usage: wgpu::BufferUsages::UNIFORM
                     | wgpu::BufferUsages::COPY_DST,
@@ -459,6 +463,7 @@ impl UploadedScene {
         queue: &wgpu::Queue,
         position: [f32; 3],
         forward: [f32; 3],
+        level_tics: u32,
         width: u32,
         height: u32,
     ) -> Result<(), RenderError> {
@@ -487,8 +492,8 @@ impl UploadedScene {
             forward: Vec3::new(forward.x, 0.0, forward.z)
                 .try_normalize()
                 .unwrap_or(Vec3::X)
-                .extend(0.0)
                 .to_array(),
+            level_tics,
         };
         queue.write_buffer(
             &self.camera_buffer,
@@ -577,6 +582,10 @@ fn gpu_vertex(
         anchor,
         shade: [light_sector, surface],
         surface_id: vertex.surface_id.unwrap_or(NO_SURFACE),
+        scroll: [
+            vertex.wall_scroll.texels_per_tic,
+            u32::from(vertex.wall_scroll.texture_width),
+        ],
     })
 }
 
@@ -616,6 +625,10 @@ fn masked_vertex(
         anchor: [edge.top_offset, 1.0 / edge.texture_height],
         shade,
         surface_id: vertex.surface_id.unwrap_or(NO_SURFACE),
+        scroll: [
+            vertex.wall_scroll.texels_per_tic,
+            u32::from(vertex.wall_scroll.texture_width),
+        ],
     })
 }
 

@@ -110,6 +110,7 @@ impl Session {
                 renderer.set_camera(
                     camera.position.to_array(),
                     camera.forward.to_array(),
+                    runtime.level_tics(),
                 )?;
             }
         }
@@ -155,6 +156,7 @@ impl Session {
             renderer.set_camera(
                 camera.position.to_array(),
                 camera.forward.to_array(),
+                runtime.level_tics(),
             )?;
             runtime.plane_heights(self.plane_heights.next());
             if let Some(heights) = self.plane_heights.changed_nonempty() {

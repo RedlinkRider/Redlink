@@ -381,7 +381,7 @@ impl WallBuilder<'_> {
             owner: SurfaceOwner::Line(self.line),
             wall_scroll: WallScroll {
                 texels_per_tic: self.scroll_rate,
-                texture_width: texture_width as u32,
+                texture_width: texture_width as u16,
             },
         };
         self.push_quad(
@@ -470,7 +470,7 @@ impl WallBuilder<'_> {
             owner: SurfaceOwner::Line(self.line),
             wall_scroll: WallScroll {
                 texels_per_tic: self.scroll_rate,
-                texture_width: texture_width as u32,
+                texture_width: texture_width as u16,
             },
         };
         self.push_quad(

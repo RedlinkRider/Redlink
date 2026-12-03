@@ -128,5 +128,6 @@ fn render_vertex(vertex: &SceneVertex) -> Result<RenderSceneVertex, AppError> {
             SurfaceKind::Sky => RenderSurfaceKind::Sky,
         },
         surface_id: vertex.owner.id(),
+        wall_scroll: vertex.wall_scroll,
     })
 }

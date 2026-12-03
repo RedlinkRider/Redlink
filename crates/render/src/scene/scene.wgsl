@@ -2,9 +2,9 @@ struct Camera {
     view_projection: mat4x4<f32>,
     // World-space eye position; w is the sky rows per unit of view slope.
     position: vec4<f32>,
-    // Unit view direction projected on the ground in x and z; y and w are
-    // unused.
-    forward: vec4<f32>,
+    // Unit view direction projected on the ground in x and z.
+    forward: vec3<f32>,
+    level_tics: u32,
 };
 
 @group(0) @binding(0)
@@ -83,6 +83,7 @@ fn vertex_main(
     @location(3) anchor: vec2<f32>,
     @location(4) shade: vec2<u32>,
     @location(5) surface_id: u32,
+    @location(6) scroll: vec2<u32>,
 ) -> VertexOutput {
     var y = plane_heights[planes.x];
     var v = uv.y;
@@ -119,7 +120,15 @@ fn vertex_main(
     let world = vec3(position.x, y, position.z);
     output.clip_position = camera.view_projection * vec4(world, 1.0);
     output.view_offset = world - camera.position.xyz;
-    output.uv = vec2(uv.x, v);
+    var u = uv.x;
+    if scroll.x != 0u && scroll.y != 0u {
+        // Reduce both factors before multiplying. WAD texture widths fit
+        // in u16, so the product of the residues fits in u32.
+        let width = scroll.y;
+        let phase = ((camera.level_tics % width) * (scroll.x % width)) % width;
+        u += f32(phase) / f32(width);
+    }
+    output.uv = vec2(u, v);
     output.depth = output.clip_position.w;
     output.light = vec2(sector_lights[shade.x], i32(shade.y));
     output.surface_id = surface_id;

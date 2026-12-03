@@ -200,6 +200,11 @@ fn create_scene_pipeline(
                         offset: 52,
                         shader_location: 5,
                     },
+                    wgpu::VertexAttribute {
+                        format: wgpu::VertexFormat::Uint32x2,
+                        offset: 56,
+                        shader_location: 6,
+                    },
                 ],
             })],
         },

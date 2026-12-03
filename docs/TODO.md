@@ -108,7 +108,6 @@ project owner chooses, the changelog.
 - [ ] Implement the remaining classic movers: ceilings, stairs and donuts.
 - [ ] Implement sector damage, secrets and the timed sector doors (types 10
   and 14).
-- [ ] Implement the scrolling-wall effect (line special 48).
 
 ## Later: classic Doom completeness
 
@@ -138,6 +137,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Complete documented Doom and Doom II campaign smoke checks using
   contributor-supplied IWADs.
 - [ ] Serious efforts at optimization, in the future, are going to be necessary.
+- [ ]
 
 ## Later: distribution
 
