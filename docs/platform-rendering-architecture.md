@@ -186,7 +186,12 @@ view: 2.39 → 2.28 ms on MAP29, 1.40 → 1.39 ms on MAP25 and 0.96 → 0.92 ms
 on MAP12. With the view turned on MAP29 (a temporary probe; the machine
 was slower in this session, so only the pairs compare): 2.70 → 2.11 ms at
 90° and 2.85 → 2.12 ms at 180°. That 2.1 ms with about 5% of the geometry
-left is not geometry work and is still to be explained.
+left is not geometry work. A probe that shaded the sky one flat colour
+took that view from 1.45 to 0.78 ms (two runs each, in a faster session),
+and a quarter of the pixels took 0.36 ms: shading sky pixels is about half
+of it. Drawing the sky material after all others, so that early depth
+rejection skips sky hidden behind walls, gave inconsistent results while
+other applications shared the GPU, and was not kept.
 
 ## GPU validation in tests
 

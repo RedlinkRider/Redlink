@@ -28,9 +28,11 @@ project owner chooses, the changelog.
     (WAD nodes or otherwise) is still open.
   - [ ] Document the selected ownership and dependency boundaries.
 - [x] Cull scene clusters outside the view frustum.
-- [ ] Find what dominates Ancient Aliens MAP29's main pass when culling
-  leaves about 5% of its geometry (2.1 ms; see
-  platform-rendering-architecture).
+- [ ] Make the sky cheaper to shade: it is about half of Ancient Aliens
+  MAP29's main pass when culling leaves about 5% of its geometry (see
+  platform-rendering-architecture). Find whether the angle maths, the
+  texture reads or the edge fade cost most, then retry drawing the sky
+  last; measure only on an otherwise idle machine.
 - [ ] Cull geometry hidden behind nearer walls.
 - [ ] Decode PNG pictures, and do not abort startup when one picture cannot
   be decoded (FrozenT.wad's PNG `SKY1`).
