@@ -29,6 +29,10 @@ cargo run -p redlink -- --iwad /path/to/doom2.wad
 
 For the full set of supported flags, see Help. (TODO: work in progress)
 
+## Architecture
+
+See the [Rust crate architecture guide](docs/crate-architecture.md) for workspace dependencies, state ownership, and how startup and the frame loop cross crate boundaries.
+
 ## Credits
 
 **[RedlinkRider](https://github.com/redlinkrider)** — project author and maintainer.

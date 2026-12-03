@@ -179,6 +179,12 @@ of the engine's purpose rather than a late polish step.
   size and shape follow [Commit size](#commit-size).
 * Consequential architectural decisions MUST document the alternatives considered, trade-offs, assumptions, and known limitations.
 * Documentation MUST be updated when a change alters architecture, compatibility guarantees, supported formats, or platform requirements.
+* The [Rust crate architecture guide](crate-architecture.md) MUST link to
+  the relevant subsystem sections for details already covered there.
+  Changes that move or rename a linked file or section, or change which
+  section explains a topic, MUST update affected inbound links in the same
+  commit. Agents MUST verify the paths and heading anchors of affected
+  documentation links before handover.
 * Documentation SHOULD be concise and useful rather than repetitive or administrative.
 * Architectural discoveries, relevant reference implementations, open questions, and compatibility requirements SHOULD be recorded where they will help future work.
 * Temporary workarounds MUST identify the underlying problem and the conditions under which the workaround can be removed.

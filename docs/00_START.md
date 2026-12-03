@@ -4,6 +4,8 @@ Redlink strives for architectural clarity and excellent engineering practices. H
 
 All implementation work must also follow the concrete coding, testing, verification, dependency, and documentation requirements in [Engineering standards](engineering-standards.md).
 
+The [Rust crate architecture guide](crate-architecture.md) describes the workspace dependency graph and traces how the crates work together at runtime.
+
 Subsystem work must also follow the relevant architecture documents:
 
 * [Command-line architecture](command-line-architecture.md) for launch options, legacy Doom argument compatibility and application boundaries.

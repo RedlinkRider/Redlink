@@ -2,7 +2,7 @@
 
 The automap is a map-space view of the current level drawn instead of the 3D
 view. This document records ownership, the classic behavior it follows and
-the planned GPU-assisted line mapping.
+how GPU visibility feeds line mapping.
 
 ## Ownership
 
