@@ -141,6 +141,17 @@ The pipeline depth-tests every surface without blending, so draw order does
 not change the image, except where two surfaces coincide exactly; there the
 first drawn now differs.
 
+The main pass then scaled with window pixels (a quarter of the pixels took
+0.60 ms instead of 1.96–2.19 ms on 1024cla2 MAP25), and a build that never
+discarded took half as long, because a pipeline whose shader may discard
+loses early depth rejection. Materials with a transparent texel (6 of 248 on
+Freedoom 2 MAP12, 12 of 160 on 1024cla2 MAP25) now use their own pipeline,
+drawn after the opaque one. Measured A/B (valid alternating runs; runs that
+caught keyboard input and showed the automap were discarded): main pass
+1.41–1.59 → 0.81 ms on Freedoom 2 MAP01, 1.91 → 0.85–0.95 ms on MAP12 and
+1.94–2.22 → 1.33–1.89 ms on 1024cla2 MAP25. The rest is overdraw that early
+rejection removes only where nearer surfaces happen to be drawn first.
+
 ## GPU validation in tests
 
 naga validation in unit tests checks each shader alone. Mismatches between a

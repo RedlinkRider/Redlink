@@ -183,7 +183,13 @@ fn sky_cap_weight(row: f32, edges: vec2<f32>) -> f32 {
     return smoothstep(0.0, SKY_CAP_FADE_ROWS, past + SKY_CAP_FADE_START);
 }
 
-fn lit_color(input: VertexOutput) -> vec4<f32> {
+// A shaded texel and whether the texture covers it.
+struct Shaded {
+    color: vec4<f32>,
+    covered: bool,
+}
+
+fn shade(input: VertexOutput) -> Shaded {
     let sky = input.light.y == SURFACE_SKY;
     var uv = input.uv;
     var cap_weight = 0.0;
@@ -202,9 +208,7 @@ fn lit_color(input: VertexOutput) -> vec4<f32> {
     }
     // Red is the palette index and green the coverage of the texel.
     let texel = textureSample(wall_texture, wall_sampler, uv);
-    if texel.g < 0.5 && cap_weight < 1.0 {
-        discard;
-    }
+    let covered = texel.g >= 0.5 || cap_weight >= 1.0;
     let index = i32(texel.r * 255.0 + 0.5);
     // The sky is always drawn at full brightness.
     var row = 0;
@@ -212,16 +216,37 @@ fn lit_color(input: VertexOutput) -> vec4<f32> {
         row = colormap_row(input.light.x, input.light.y, input.depth);
     }
     let color = textureLoad(colormap, vec2(index, row), 0).rgb;
-    return vec4(mix(color, cap, cap_weight), 1.0);
+    return Shaded(vec4(mix(color, cap, cap_weight), 1.0), covered);
 }
 
+// Opaque materials cover every texel. Their entry points never discard, so
+// the GPU can reject hidden fragments before shading them.
 @fragment
 fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
-    return lit_color(input);
+    return shade(input).color;
+}
+
+// Masked materials have transparent texels, which are discarded.
+@fragment
+fn fragment_masked(input: VertexOutput) -> @location(0) vec4<f32> {
+    let shaded = shade(input);
+    if !shaded.covered {
+        discard;
+    }
+    return shaded.color;
 }
 
 // Used on frames that sample visibility: also records the surface ID.
 @fragment
 fn fragment_with_surface(input: VertexOutput) -> SurfaceOutput {
-    return SurfaceOutput(lit_color(input), input.surface_id);
+    return SurfaceOutput(shade(input).color, input.surface_id);
+}
+
+@fragment
+fn fragment_masked_with_surface(input: VertexOutput) -> SurfaceOutput {
+    let shaded = shade(input);
+    if !shaded.covered {
+        discard;
+    }
+    return SurfaceOutput(shaded.color, input.surface_id);
 }

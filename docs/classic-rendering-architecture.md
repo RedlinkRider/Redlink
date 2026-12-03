@@ -189,7 +189,9 @@ unchanged.
 
 Transparent texels are discarded in the fragment shader, which also keeps them
 out of the depth buffer; no sorting is needed because texels are either opaque
-or absent.
+or absent. Only materials with a transparent texel use the discarding
+pipeline, and they are drawn after the opaque ones: a shader that may discard
+stops the GPU from rejecting hidden fragments before shading them.
 
 Alternative considered: resolving the edges once at load time. That is simpler
 but wrong as soon as either sector moves.

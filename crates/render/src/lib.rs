@@ -11,8 +11,8 @@ use crate::image::{
 };
 use crate::map::{MapRenderer, clear_color};
 use crate::scene::{
-    DepthTarget, UploadedScene, create_camera_layout, create_depth_target,
-    create_material_layout, create_scene_pipeline,
+    DepthTarget, ScenePipelines, UploadedScene, create_camera_layout,
+    create_depth_target, create_material_layout, create_scene_pipelines,
 };
 pub use crate::scene::{
     SKY_CAP_FADE_ROWS, SKY_CAP_FADE_START, classic_colormap_row,
@@ -88,8 +88,8 @@ struct DevicePipelines {
     image_pipeline: wgpu::RenderPipeline,
     camera_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
-    scene_pipeline: wgpu::RenderPipeline,
-    scene_surface_pipeline: wgpu::RenderPipeline,
+    scene_pipeline: ScenePipelines,
+    scene_surface_pipeline: ScenePipelines,
     visibility: VisibilityPass,
     map: MapRenderer,
     screen: ScreenRenderer,
@@ -102,14 +102,14 @@ impl DevicePipelines {
             create_pipeline(device, &image_bind_group_layout, format);
         let camera_layout = create_camera_layout(device);
         let material_layout = create_material_layout(device);
-        let scene_pipeline = create_scene_pipeline(
+        let scene_pipeline = create_scene_pipelines(
             device,
             &camera_layout,
             &material_layout,
             format,
             false,
         );
-        let scene_surface_pipeline = create_scene_pipeline(
+        let scene_surface_pipeline = create_scene_pipelines(
             device,
             &camera_layout,
             &material_layout,
@@ -143,9 +143,9 @@ pub struct Renderer<'window> {
     image: Option<UploadedImage>,
     camera_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
-    scene_pipeline: wgpu::RenderPipeline,
+    scene_pipeline: ScenePipelines,
     /// The scene pipeline that also writes surface IDs.
-    scene_surface_pipeline: wgpu::RenderPipeline,
+    scene_surface_pipeline: ScenePipelines,
     scene: Option<UploadedScene>,
     visibility: VisibilityPass,
     visibility_enabled: bool,
@@ -338,14 +338,14 @@ impl<'window> Renderer<'window> {
                 &self.image_bind_group_layout,
                 configuration.format,
             );
-            self.scene_pipeline = create_scene_pipeline(
+            self.scene_pipeline = create_scene_pipelines(
                 &self.device,
                 &self.camera_layout,
                 &self.material_layout,
                 configuration.format,
                 false,
             );
-            self.scene_surface_pipeline = create_scene_pipeline(
+            self.scene_surface_pipeline = create_scene_pipelines(
                 &self.device,
                 &self.camera_layout,
                 &self.material_layout,

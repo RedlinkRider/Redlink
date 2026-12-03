@@ -388,3 +388,11 @@ fn batch_material_tables_must_match_batches_and_materials() {
         Err(RenderError::InvalidSceneBatch)
     ));
 }
+
+#[test]
+fn only_texels_the_shader_discards_make_a_material_masked() {
+    assert!(!has_transparent_texels(&[7, 255, 9, 128]));
+    assert!(has_transparent_texels(&[7, 255, 9, 127]));
+    assert!(has_transparent_texels(&[0, 0]));
+    assert!(!has_transparent_texels(&[]));
+}

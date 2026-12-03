@@ -273,25 +273,38 @@ pub(super) struct UploadedMaterial {
     _texture: wgpu::Texture,
     _sky_cap: wgpu::Buffer,
     pub(super) bind_group: wgpu::BindGroup,
+    /// Whether some texels are transparent, so drawing must discard them.
+    masked: bool,
 }
 
 impl UploadedScene {
-    /// Draws every batch with its current material.
+    /// Draws every batch with its current material: opaque materials
+    /// first, then masked ones, each with its pipeline.
     pub(super) fn draw(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
-        pipeline: &wgpu::RenderPipeline,
+        pipelines: &ScenePipelines,
     ) {
-        pass.set_pipeline(pipeline);
-        pass.set_bind_group(0, &self.camera_bind_group, &[]);
         pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         pass.set_index_buffer(
             self.index_buffer.slice(..),
             wgpu::IndexFormat::Uint32,
         );
-        for (batch, material) in self.batches.iter().zip(&self.batch_materials)
+        for (masked, pipeline) in
+            [(false, &pipelines.opaque), (true, &pipelines.masked)]
         {
-            if let Some(material) = self.materials.get(*material) {
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, &self.camera_bind_group, &[]);
+            for (batch, material) in
+                self.batches.iter().zip(&self.batch_materials)
+            {
+                let Some(material) = self
+                    .materials
+                    .get(*material)
+                    .filter(|material| material.masked == masked)
+                else {
+                    continue;
+                };
                 pass.set_bind_group(1, &material.bind_group, &[]);
                 pass.draw_indexed(
                     batch.first_index..batch.first_index + batch.index_count,
@@ -628,7 +641,12 @@ fn upload_material(
             },
         ],
     });
-    Ok(UploadedMaterial { _texture: texture, _sky_cap: sky_cap, bind_group })
+    Ok(UploadedMaterial {
+        _texture: texture,
+        _sky_cap: sky_cap,
+        bind_group,
+        masked: has_transparent_texels(material.texels),
+    })
 }
 
 /// Uploads the lit palette the fragment shader resolves colours from.
@@ -939,14 +957,59 @@ pub(super) fn create_material_layout(
     })
 }
 
-pub(super) fn create_scene_pipeline(
+/// Whether any texel of two-byte (index, coverage) `texels` is transparent
+/// to the scene shader, which treats coverage below one half as a hole.
+fn has_transparent_texels(texels: &[u8]) -> bool {
+    texels.as_chunks::<2>().0.iter().any(|[_, coverage]| *coverage < 128)
+}
+
+/// Scene pipelines for one colour target set: opaque materials draw
+/// without discarding, so hidden fragments are rejected before shading.
+pub(super) struct ScenePipelines {
+    pub(super) opaque: wgpu::RenderPipeline,
+    pub(super) masked: wgpu::RenderPipeline,
+}
+
+pub(super) fn create_scene_pipelines(
     device: &wgpu::Device,
     camera_layout: &wgpu::BindGroupLayout,
     material_layout: &wgpu::BindGroupLayout,
     surface_format: wgpu::TextureFormat,
     surface_ids: bool,
-) -> wgpu::RenderPipeline {
+) -> ScenePipelines {
     let shader = device.create_shader_module(wgpu::include_wgsl!("scene.wgsl"));
+    let layout =
+        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Redlink scene pipeline layout"),
+            bind_group_layouts: &[Some(camera_layout), Some(material_layout)],
+            immediate_size: 0,
+        });
+    let pipeline = |fragment| {
+        create_scene_pipeline(
+            device,
+            &shader,
+            &layout,
+            surface_format,
+            surface_ids,
+            fragment,
+        )
+    };
+    let (opaque, masked) = if surface_ids {
+        ("fragment_with_surface", "fragment_masked_with_surface")
+    } else {
+        ("fragment_main", "fragment_masked")
+    };
+    ScenePipelines { opaque: pipeline(opaque), masked: pipeline(masked) }
+}
+
+fn create_scene_pipeline(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+    surface_format: wgpu::TextureFormat,
+    surface_ids: bool,
+    fragment_entry: &str,
+) -> wgpu::RenderPipeline {
     let color = Some(wgpu::ColorTargetState {
         format: surface_format,
         blend: None,
@@ -962,17 +1025,11 @@ pub(super) fn create_scene_pipeline(
     ];
     let targets: &[Option<wgpu::ColorTargetState>] =
         if surface_ids { &with_ids } else { std::slice::from_ref(&color) };
-    let layout =
-        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Redlink scene pipeline layout"),
-            bind_group_layouts: &[Some(camera_layout), Some(material_layout)],
-            immediate_size: 0,
-        });
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Redlink wall scene pipeline"),
-        layout: Some(&layout),
+        layout: Some(layout),
         vertex: wgpu::VertexState {
-            module: &shader,
+            module: shader,
             entry_point: Some("vertex_main"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             buffers: &[Some(wgpu::VertexBufferLayout {
@@ -1027,12 +1084,8 @@ pub(super) fn create_scene_pipeline(
         }),
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
-            module: &shader,
-            entry_point: Some(if surface_ids {
-                "fragment_with_surface"
-            } else {
-                "fragment_main"
-            }),
+            module: shader,
+            entry_point: Some(fragment_entry),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             targets,
         }),
