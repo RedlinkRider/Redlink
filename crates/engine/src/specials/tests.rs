@@ -1013,3 +1013,75 @@ fn classic_donut_changes_both_heights_and_transfers_the_ring_flat_on_arrival() {
     assert_eq!(level.sector(ring).unwrap().floor_flat, Some(flat));
     assert_eq!(level.sector(ring).unwrap().special, SectorSpecial::NONE);
 }
+
+#[test]
+fn compound_ceiling_action_reserves_the_classic_slot_before_trying_the_floor() {
+    let boundaries = [(p(64., -64.), p(64., 64.), Some(0), Some(1), 4)];
+    for (profile, expected) in
+        [(CompatLevel::Doom19, 32.), (CompatLevel::Boom, 31.)]
+    {
+        let mut level = RuntimeLevel::test_level(
+            &[(32., 128.), (0., 160.)],
+            &boundaries,
+            p(0., 0.),
+        );
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            profile,
+        ));
+        level.set_test_sector_tag(0, 5);
+        level.set_test_line_tag(0, 5);
+        level.set_test_line_special(0, 40);
+        let rate = SimulationRate::new(35.).unwrap();
+        let mut movers = SectorMovers::new(&level, rate);
+        movers.cross_line(
+            &mut level,
+            crate::LineCrossing { line: 0, from_front: true },
+        );
+        assert!(!level.line(0).unwrap().special.is_special());
+        run_steps(&mut movers, &mut level, None, 1);
+        let sector = level.sectors().next().unwrap();
+        assert_eq!(sector.ceiling_height, 129.);
+        assert_eq!(sector.floor_height, expected);
+    }
+}
+
+#[test]
+fn classic_clearance_ceiling_slows_when_blocked_and_can_be_stopped_by_tag() {
+    let boundaries = [
+        (p(64., -64.), p(64., 64.), Some(0), Some(1), 4),
+        (p(96., -64.), p(96., 64.), Some(1), None, 0),
+    ];
+    let mut level = RuntimeLevel::test_level(
+        &[(0., 64.), (0., 128.)],
+        &boundaries,
+        p(0., 0.),
+    );
+    level.set_test_sector_tag(0, 5);
+    for line in 0..2 {
+        level.set_test_line_tag(line, 5);
+    }
+    level.set_test_line_special(0, 72);
+    level.set_test_line_special(1, 74);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let rate = SimulationRate::new(35.).unwrap();
+    let mut movers = SectorMovers::new(&level, rate);
+    movers.cross_line(
+        &mut level,
+        crate::LineCrossing { line: 0, from_front: true },
+    );
+    run_steps(&mut movers, &mut level, Some(&mut body), 9);
+    assert_eq!(level.sectors().next().unwrap().ceiling_height, 56.);
+    run_steps(&mut movers, &mut level, None, 4);
+    assert_eq!(level.sectors().next().unwrap().ceiling_height, 55.5);
+    movers.cross_line(
+        &mut level,
+        crate::LineCrossing { line: 1, from_front: true },
+    );
+    run_steps(&mut movers, &mut level, None, 10);
+    assert_eq!(level.sectors().next().unwrap().ceiling_height, 55.5);
+    assert_eq!(movers.active_count(), 1);
+    assert!(
+        !movers.ceiling_slot_available(&level, level.sector_id(0).unwrap())
+    );
+}

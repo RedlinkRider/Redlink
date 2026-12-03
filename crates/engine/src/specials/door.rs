@@ -152,7 +152,11 @@ impl Door {
     }
 }
 
-fn set_ceiling(level: &mut RuntimeLevel, sector: RuntimeSectorId, height: f64) {
+pub(super) fn set_ceiling(
+    level: &mut RuntimeLevel,
+    sector: RuntimeSectorId,
+    height: f64,
+) {
     if let Some(state) = level.sector_mut(sector) {
         state.ceiling_height = height;
     }
@@ -163,7 +167,7 @@ fn set_ceiling(level: &mut RuntimeLevel, sector: RuntimeSectorId, height: f64) {
 /// Matches classic behavior for a non-crushing ceiling: an airborne body is
 /// pushed down by the ceiling and only an opening lower than the body
 /// height stops the mover.
-fn body_fits(level: &RuntimeLevel, body: &PlayerBody) -> bool {
+pub(super) fn body_fits(level: &RuntimeLevel, body: &PlayerBody) -> bool {
     check_position(level, body.position())
         .is_none_or(|check| check.ceiling_z - check.floor_z >= PLAYER_HEIGHT)
 }

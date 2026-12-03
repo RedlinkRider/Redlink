@@ -319,6 +319,15 @@ if no sector matches the tag. Special 17 starts a slow strobe in each target
 without an active mover and clears that sector's special. Existing animated
 effects and linedef lighting both write the live sector light.
 
+Classic ceiling specials 41 and 43 lower to the floor. Specials 44 and 72
+stop eight units above it and slow to one eighth speed on an obstructed
+descending step. These four actions leave occupants unharmed. Stops 57 and
+74 suspend matching ceiling movers and preserve their slot. Special 40
+first starts a raise to the highest neighbouring ceiling, then tries to
+lower the floor. The shared classic slot admits the ceiling only, while a
+profile with separate slots can admit both.
+
+
 ## Compatibility status
 
 * **Implemented**: height-based classic floor actions triggered by player

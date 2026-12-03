@@ -151,6 +151,16 @@ pub enum PlatformAction {
     Stop,
 }
 
+/// A classic tagged-sector ceiling action.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CeilingAction {
+    /// Raise the ceiling first, then attempt to lower the floor.
+    RaiseToHighestAndLowerFloor,
+    LowerToFloor,
+    LowerToFloorWithClearance,
+    Stop,
+}
+
 /// A chain of floors raised in steps from a tagged sector.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StairAction {
@@ -200,6 +210,7 @@ pub enum LineAction {
     /// No special.
     None,
     Door(DoorAction),
+    Ceiling(CeilingAction),
     Floor(FloorAction),
     Stairs(StairAction),
     Donut,

@@ -9,6 +9,7 @@
 mod action;
 mod activation;
 mod boom;
+mod ceiling;
 mod clock;
 mod doom;
 mod door;
@@ -32,10 +33,11 @@ use switch::Switches;
 use use_line::{UseTarget, find_use_target};
 
 pub use action::{
-    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, FloorAction,
-    KeyColor, KeyItem, KeyLock, LightAction, LightEffect, LineAction,
-    LineSpecial, PlatformAction, SectorDamage, SectorSpecial, SectorTarget,
-    StairAction, SuitProtection, TimedDoor, Trigger,
+    ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,
+    DoorKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,
+    LightEffect, LineAction, LineSpecial, PlatformAction, SectorDamage,
+    SectorSpecial, SectorTarget, StairAction, SuitProtection, TimedDoor,
+    Trigger,
 };
 pub use clock::SimulationRate;
 pub use door::DoorPhase;
@@ -110,6 +112,8 @@ pub enum UseOutcome {
     DoorsStarted { line: usize, count: usize },
     /// An action started floors in `count` tagged sectors.
     FloorsStarted { line: usize, count: usize },
+    /// An action started ceilings in `count` tagged sectors.
+    CeilingsStarted { line: usize, count: usize },
     /// A platform action started in `count` tagged sectors.
     PlatformsStarted { line: usize, count: usize },
     /// An eligible light action ran, including a switch with no targets.
@@ -146,6 +150,18 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
                 if let Some((ring, _)) = floor::donut_sectors(level, hole) {
                     moving.extend([hole.index(), ring.index()]);
                 }
+            }
+            continue;
+        }
+        if let LineAction::Ceiling(action) = line.special.action {
+            if action != CeilingAction::Stop
+                && (trigger.by_classic_player_crossing()
+                    || (trigger.activation == Activation::Switch
+                        && trigger.players))
+            {
+                moving.extend(
+                    level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
+                );
             }
             continue;
         }
@@ -243,6 +259,7 @@ pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
 pub struct SectorMovers {
     clock: FixedStepClock,
     doors: BTreeMap<RuntimeSectorId, Door>,
+    ceilings: BTreeMap<RuntimeSectorId, ceiling::CeilingMover>,
     floors: BTreeMap<RuntimeSectorId, FloorMover>,
     platforms: BTreeMap<RuntimeSectorId, platform::PlatformMover>,
     platform_random: u32,
@@ -260,6 +277,7 @@ impl SectorMovers {
         Self {
             clock: FixedStepClock::new(rate),
             doors: BTreeMap::new(),
+            ceilings: BTreeMap::new(),
             floors: BTreeMap::new(),
             platforms: BTreeMap::new(),
             platform_random: 0xA341_316C,
@@ -301,7 +319,10 @@ impl SectorMovers {
     /// Number of movers currently changing sector state.
     #[must_use]
     pub fn active_count(&self) -> usize {
-        self.doors.len() + self.floors.len() + self.platforms.len()
+        self.doors.len()
+            + self.ceilings.len()
+            + self.floors.len()
+            + self.platforms.len()
     }
 
     /// Phase of the door moving `sector`, if one is active.
@@ -328,7 +349,28 @@ impl SectorMovers {
         !self.floors.contains_key(&sector)
             && !self.platforms.contains_key(&sector)
             && (!level.profile().shares_sector_mover_slot()
-                || !self.doors.contains_key(&sector))
+                || (!self.doors.contains_key(&sector)
+                    && !self.ceilings.contains_key(&sector)))
+    }
+
+    pub(super) fn ceiling_slot_available(
+        &self,
+        level: &RuntimeLevel,
+        sector: RuntimeSectorId,
+    ) -> bool {
+        !self.doors.contains_key(&sector)
+            && !self.door_slot_conflicts(level, sector)
+    }
+
+    fn door_slot_conflicts(
+        &self,
+        level: &RuntimeLevel,
+        sector: RuntimeSectorId,
+    ) -> bool {
+        self.ceilings.contains_key(&sector)
+            || (level.profile().shares_sector_mover_slot()
+                && (self.floors.contains_key(&sector)
+                    || self.platforms.contains_key(&sector)))
     }
 
     /// Performs the player's use action against the nearest line ahead.
@@ -355,10 +397,7 @@ impl SectorMovers {
         let Some(sector) = level.line(line).and_then(|line| line.back) else {
             return UseOutcome::InvalidDoor { line };
         };
-        if level.profile().shares_sector_mover_slot()
-            && (self.floors.contains_key(&sector)
-                || self.platforms.contains_key(&sector))
-        {
+        if self.door_slot_conflicts(level, sector) {
             return UseOutcome::NoEffect { line };
         }
         if let Some(door) = self.doors.get_mut(&sector) {
@@ -396,11 +435,7 @@ impl SectorMovers {
         let tag = level.line(line).map_or(0, |line| line.tag);
         let mut count = 0;
         for sector in level.tagged_sectors(tag) {
-            if self.doors.contains_key(&sector)
-                || (level.profile().shares_sector_mover_slot()
-                    && (self.floors.contains_key(&sector)
-                        || self.platforms.contains_key(&sector)))
-            {
+            if !self.ceiling_slot_available(level, sector) {
                 continue;
             }
             if let Some(door) = Door::start(level, sector, action) {
@@ -436,6 +471,9 @@ impl SectorMovers {
             self.doors.retain(|&sector, door| {
                 door.step(level, sector, body.as_deref(), rate)
                     == DoorStatus::Active
+            });
+            self.ceilings.retain(|&sector, mover| {
+                mover.step(level, sector, body.as_deref(), rate)
             });
             self.floors.retain(|&sector, mover| {
                 mover.step(level, sector, body.as_deref_mut(), rate)

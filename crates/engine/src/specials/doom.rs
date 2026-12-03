@@ -11,10 +11,10 @@
 use super::action::StairAction;
 use super::action::TriggerRules;
 use super::{
-    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, FloorAction,
-    KeyColor, KeyItem, KeyLock, LightAction, LightEffect, LineAction,
-    LineSpecial, PlatformAction, SectorDamage, SectorSpecial, SectorTarget,
-    SuitProtection, TimedDoor, Trigger, tics,
+    ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,
+    DoorKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,
+    LightEffect, LineAction, LineSpecial, PlatformAction, SectorDamage,
+    SectorSpecial, SectorTarget, SuitProtection, TimedDoor, Trigger, tics,
 };
 use crate::compat::CompatibilityProfile;
 
@@ -280,14 +280,44 @@ pub(super) fn line_special(
             PlatformAction::BlazingDownWaitUpStay,
             false,
         ),
-        // Type 40 raises the ceiling and also lowers the floor.
-        40 | 44 => family(raw, W1, F::Ceiling),
-        41 => family(raw, S1, F::Ceiling),
-        43 => family(raw, SR, F::Ceiling),
-        72 => family(raw, WR, F::Ceiling),
-        6 | 25 | 57 | 141 => family(raw, W1, F::Crusher),
+        40 => special(
+            raw,
+            trigger(W1, false),
+            LineAction::Ceiling(CeilingAction::RaiseToHighestAndLowerFloor),
+        ),
+        41 => special(
+            raw,
+            trigger(S1, false),
+            LineAction::Ceiling(CeilingAction::LowerToFloor),
+        ),
+        43 => special(
+            raw,
+            trigger(SR, false),
+            LineAction::Ceiling(CeilingAction::LowerToFloor),
+        ),
+        44 => special(
+            raw,
+            trigger(W1, false),
+            LineAction::Ceiling(CeilingAction::LowerToFloorWithClearance),
+        ),
+        72 => special(
+            raw,
+            trigger(WR, false),
+            LineAction::Ceiling(CeilingAction::LowerToFloorWithClearance),
+        ),
+        57 => special(
+            raw,
+            trigger(W1, false),
+            LineAction::Ceiling(CeilingAction::Stop),
+        ),
+        74 => special(
+            raw,
+            trigger(WR, false),
+            LineAction::Ceiling(CeilingAction::Stop),
+        ),
+        6 | 25 | 141 => family(raw, W1, F::Crusher),
         49 => family(raw, S1, F::Crusher),
-        73 | 74 | 77 => family(raw, WR, F::Crusher),
+        73 | 77 => family(raw, WR, F::Crusher),
         7 => special(
             raw,
             trigger(S1, false),

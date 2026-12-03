@@ -59,7 +59,8 @@ impl SectorMovers {
             LineAction::Light(_)
             | LineAction::Floor(_)
             | LineAction::Platform(_)
-            | LineAction::Stairs(_) => {}
+            | LineAction::Stairs(_)
+            | LineAction::Ceiling(_) => {}
             _ => return,
         }
         self.run_action(level, line, special, Activation::Walk);
@@ -96,6 +97,9 @@ impl SectorMovers {
         if let LineAction::Light(action) = special.action {
             self.apply_light(level, line, action);
             return UseOutcome::LightActionTriggered { line };
+        }
+        if let LineAction::Ceiling(action) = special.action {
+            return self.run_ceiling_action(level, line, action);
         }
         if let LineAction::Platform(action) = special.action {
             if action == PlatformAction::Stop {
@@ -188,6 +192,7 @@ impl SectorMovers {
                 | UseOutcome::DoorReversed { .. }
                 | UseOutcome::DoorsStarted { .. }
                 | UseOutcome::FloorsStarted { .. }
+                | UseOutcome::CeilingsStarted { .. }
                 | UseOutcome::PlatformsStarted { .. }
                 | UseOutcome::LightActionTriggered { .. }
         );
