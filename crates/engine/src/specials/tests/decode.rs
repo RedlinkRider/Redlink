@@ -255,3 +255,32 @@ fn other_games_and_formats_have_no_translator_yet() {
         .recognized
     );
 }
+
+#[test]
+fn classic_runtime_gaps_match_the_inventory() {
+    let mut placeholder = Vec::new();
+    let mut monster_only = Vec::new();
+    let mut shot = Vec::new();
+    let mut exits = Vec::new();
+    for raw in 1..=141 {
+        let special = line(raw, CompatLevel::Doom19);
+        match special.action {
+            LineAction::Recognized(_) => placeholder.push(raw),
+            LineAction::Teleport if !special.trigger.unwrap().players => {
+                monster_only.push(raw)
+            }
+            LineAction::Exit(_) => exits.push(raw),
+            _ if special.trigger.is_some_and(|trigger| {
+                trigger.activation == Activation::Gun
+            }) =>
+            {
+                shot.push(raw);
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(placeholder, [6, 25, 49, 55, 56, 65, 73, 77, 94, 141]);
+    assert_eq!(monster_only, [125, 126]);
+    assert_eq!(shot, [24, 46, 47]);
+    assert_eq!(exits, [11, 51, 52, 124]);
+}

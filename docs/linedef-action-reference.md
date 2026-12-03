@@ -40,7 +40,7 @@ translated values, and gameplay systems consume those values.
 
 | Scope | Decoder catalog | Semantic result | Current boundary |
 |---|---|---|---|
-| Classic Doom linedef specials | [`doom.rs`](../crates/engine/src/specials/doom.rs) | `Door`, `Floor`, `Light`, `ScrollWall`, or a recognized family | Classic numbers 1–141 are tabulated, except unused 78 and 85. Doors and lights are modeled in detail. Geometric floor moves run on crossing or use, including lower-texture-height raises 30 and 96. Special 24 awaits hitscan. Special 48 scrolls walls using the affected sidedef. Other defined actions are recognized by family and do not yet execute. |
+| Classic Doom linedef specials | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Typed door, plane, lighting, scrolling, teleport, and exit actions, plus recognized crusher families | All 139 defined numbers translate. The coverage table below records which effects run and which still need a gameplay system. |
 | Boom generalized linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Trigger and decoded door parameters, or recognized action family | Generalized bit-fields are decoded. Doors are modeled in detail. Other families do not yet execute. Numbered Boom and MBF additions are not tabulated. |
 | Classic Doom sector types | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Light, damage, secret, timed door, or unrecognized marker | Types 1–17 are decoded, with unused values remaining unrecognized. Listed lighting effects run; timed-door scheduling, damage and secrets are data only. |
 | Boom generalized sector types | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Decoded light, damage, secret, friction, and pusher flags | Generalized fields are decoded. Damage, friction, and pushers do not yet have runtime behavior. |
@@ -90,6 +90,19 @@ specials can be fired by monsters, only special 46 is accepted from a
 monster's attack, and the manual-use path admits only its small vanilla set.
 Specials 125 and 126 explicitly refuse players and are for monsters.
 
+### Redlink runtime coverage
+
+| State | Classic numbers | Boundary |
+|---|---|---|
+| Player crossing, use, or continuous action | 120 numbers, comprising the defined inventory outside the rows below | Includes doors with keys, lighting, scrolling, floor and flat changes, platforms, stairs, donuts, non-damaging ceilings, and player teleportation. Coverage describes the activation path and core effect. Monster activation, sound, pickup rendering, and original timing quirks have separate limitations. |
+| Engine handles resolved shot impacts | 24, 46, 47 | Weapon tracing and input still need to supply the impacted line. |
+| Engine emits exit requests | 11, 51, 52, 124 | The app records the route. Map transitions and intermission are pending. |
+| Monster-only teleports | 125, 126 | Decoded with monster-only eligibility. Actor movement and placement are pending. |
+| Damage-dealing crushers | 6, 25, 49, 55, 56, 65, 73, 77, 94, 141 | Recognized. Motion depends on occupant damage and death behavior. |
+
+Other monster-eligible numbers use the same definitions as their player
+counterparts. The engine has no monster movement or manual-use path yet.
+
 ### Crossing actions
 
 | Behavior | Trigger | Numbers |
@@ -97,14 +110,14 @@ Specials 125 and 126 explicitly refuse players and are for monsters.
 | Open, close, raise-and-close, or close then reopen tagged doors | `W1` | 2 open-and-stay; 3 close-and-stay; 4 raise, wait, close; 16 close, wait 30 seconds, reopen; 108–110 blazing raise, open, close |
 | Floor moves and floor/texture changes | `W1` | 5 raise toward the lowest adjacent ceiling; 19 lower toward the highest adjacent floor; 22 raise a platform to the next floor and copy its texture; 30 raise to the shortest adjacent texture height; 36 turbo-lower; 37 lower-and-change; 38 lower to the lowest neighboring floor; 56 raise-and-crush; 58 raise 24; 59 raise 24 and change; 119 raise to the next floor; 130 turbo-raise |
 | Lift and platform actions | `W1` | 10 down, wait, up, stay; 53 perpetual raise; 54 stop platforms; 121 blazing down, wait, up, stay |
-| Ceiling and composite plane actions | `W1` | 6 fast crush-and-raise; 25 crush-and-raise; 40 raise ceiling to highest and lower floor to lowest; 44 lower ceiling and crush; 57 stop crushers; 141 silent crush-and-raise |
+| Ceiling and composite plane actions | `W1` | 6 fast crush-and-raise; 25 crush-and-raise; 40 raise ceiling to highest and lower floor to lowest; 44 lower to eight units above the floor without damage; 57 stop ceiling movers; 141 silent crush-and-raise |
 | Build stairs | `W1` | 8 normal stairs; 100 turbo stairs |
-| Set or animate light | `W1` | 12 brightest neighboring light; 13 full light (255); 17 start strobing; 35 set to 35; 104 turn off lights of tagged sectors |
+| Set or animate light | `W1` | 12 brightest neighboring light; 13 full light (255); 17 start strobing; 35 set to 35; 104 set tagged sectors to their darkest adjacent light |
 | Teleport | `W1` | 39 any eligible actor; 125 monster-only |
 | Close, raise, open or blaze a tagged door | `WR` | 75 close; 76 close then reopen; 86 open-and-stay; 90 raise, wait, close; 105–107 blazing raise, open, close |
 | Floor moves and floor/texture changes | `WR` | 82 lower to lowest neighboring floor; 83 lower toward the highest adjacent floor; 84 lower-and-change; 91 raise toward the lowest adjacent ceiling; 92 raise 24; 93 raise 24 and change; 94 raise-and-crush; 95 raise a platform to next floor and change; 96 raise to texture height; 98 turbo-lower; 128 raise to next floor; 129 turbo-raise |
 | Lift and platform actions | `WR` | 87 perpetual raise; 88 down, wait, up, stay; 89 stop platforms; 120 blazing down, wait, up, stay |
-| Ceiling actions | `WR` | 72 lower-and-crush; 73 crush-and-raise; 74 stop crushers; 77 fast crush-and-raise |
+| Ceiling actions | `WR` | 72 lower to eight units above the floor without damage; 73 crush-and-raise; 74 stop ceiling movers; 77 fast crush-and-raise |
 | Set light | `WR` | 79 set to 35; 80 brightest neighboring light; 81 full light (255) |
 | Teleport | `WR` | 97 any eligible actor; 126 monster-only |
 | Exit | `WR` | 52 finish the level; 124 take the secret exit |

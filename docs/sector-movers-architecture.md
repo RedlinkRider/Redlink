@@ -327,7 +327,6 @@ first starts a raise to the highest neighbouring ceiling, then tries to
 lower the floor. The shared classic slot admits the ceiling only, while a
 profile with separate slots can admit both.
 
-
 Player teleports 39 and 97 look up classic type-14 destinations by tagged
 sector in map order, then by thing order within that sector. A successful
 front-side crossing places the player at the destination, sets yaw, resets
@@ -337,33 +336,29 @@ attempt, including a backside crossing or an absent destination. Redlink
 rejects destinations that cannot fit a player. Destination thing skill flags,
 fog, sound, telefragging and monster activation remain unsupported.
 
-
 Classic exits 11 and 51 request the normal and secret routes on switch use
 and consume the switch. Walk exits 52 and 124 request those routes without
 clearing the line. The engine retains the first request until the host
 consumes it. The app records the request in its log. Campaign and
 intermission transitions are pending.
 
-
 Classic shot activations 24, 46, and 47 accept an impacted line from a
 hitscan caller. Special 46 also accepts monster attacks. Switch feedback
 runs even when no mover can start. The engine entry point runs all three
 effects, while live weapon input and hitscan tracing are pending.
-
 
 The six classic card and skull thing types can be collected by a player in
 the same sector and within pickup reach. Classic locked doors accept either
 key of the requested colour. The inventory survives teleportation. Map thing
 skill filters, pickup sprites, sounds and HUD feedback are pending.
 
-
 ## Compatibility status
 
 * **Implemented**: height-based classic floor actions triggered by player
   crossing or switch use. Engine tests cover destination and speed, grounded
   following at three rates, obstruction and retry, switch completion, and
-  classic versus Boom sector ownership. Special 24 is decoded and awaits
-  hitscan activation.
+  classic versus Boom sector ownership. Special 24 runs through the engine
+  impact entry point and awaits weapon tracing.
 
 * **Partial**: classic sector light effects (types 1, 2, 3, 4, 8, 12, 13 and
   17, and the same effects in Boom generalized sector types).
@@ -432,17 +427,14 @@ skill filters, pickup sprites, sounds and HUD feedback are pending.
 * **Unsupported**: Heretic, Hexen, Strife and UDMF special numbering. Their
   specials translate to `Unknown`.
 
-## Future pressure
+## Outstanding gameplay integration
 
-Natural next steps are the Boom and MBF numbered extended-special table, then
-gun triggers. Lifts, floor movers and
-crushers need grounded bodies to follow a moving floor and need crush damage.
-Classic engines also let only one floor mover and one ceiling mover own a
-sector at a time, while Boom separates floor, ceiling and lighting slots; that
-ownership should become a profile predicate when the second mover kind
-arrives. Keys need inventory. Actors will need to join the occupant check
-that currently takes one optional player body. Sound hooks belong at door
-start, reversal and stop.
+Damage-dealing crushers need health, damage timing and occupant death.
+Actor collision, simulation timing and map thing spawning will also supply
+the monster-use and crossing paths. Weapon tracing needs to call the
+existing impact entry point. The app needs to connect exit requests to
+campaign progression. Boom and MBF numbered additions, generalized mover
+families, and sound effects remain outside the classic slice.
 
 ## References and provenance
 
