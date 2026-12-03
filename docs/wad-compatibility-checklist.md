@@ -17,13 +17,16 @@ Very far ambitions exist for Heretic, Hexen and Strife. Even further ambitions e
 
 * [ ] Alien Vendetta
 * [ ] Back to Saturn X (all of them)
+* [ ] Doom City
 * [ ] Eternal Doom
+* [ ] HACX
 * [ ] H2H: Xmas
 * [ ] Hell Revealed (all of them)
 * [ ] Icarus: Alien Vanguard
 * [ ] NUTS
 * [ ] Plutonia 2
 * [ ] REKKR
+* [ ] STRAIN
 * [ ] Scythe (all of them)
 * [ ] SIGIL
 
