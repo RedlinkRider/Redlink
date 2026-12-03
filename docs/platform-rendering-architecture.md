@@ -11,7 +11,7 @@ The current dependency direction is:
 ```text
 redlink application
         |
-        +----------> SDL3
+        +----------> winit
         |
         v
 redlink-render ----> wgpu
@@ -21,26 +21,23 @@ The application owns process lifetime and the platform event loop. The render
 crate owns GPU resources and rendering implementation. Neither layer owns
 gameplay policy.
 
-SDL3 is the platform boundary for native windows, display information and input
-events. Redlink uses the `sdl3` Rust bindings with raw-window-handle integration
-enabled. SDL types remain at the application/platform boundary; engine and
-renderer APIs use Redlink-owned types where information must cross that
-boundary.
-
+Winit owns native window integration and delivers input and window events to
+the application. Winit types stay at the application boundary. Keeping SDL3
+would have retained the system SDL library and the custom raw-handle bridge.
+Winit covers the desktop window and input APIs Redlink currently uses. Future
+audio and gamepad implementations can select dedicated libraries.
 `redlink-render` uses `wgpu` for GPU device access, command submission and
-presentation. SDL's rendering and GPU APIs are not part of the renderer. An SDL
-window supplies the raw window and display handles required to create a wgpu
-surface, while rendering policy and GPU resource ownership remain in
-`redlink-render`.
+presentation. The application supplies owning native handle providers to
+the renderer through the raw-window-handle traits.
 
 ## Responsibilities
 
 The application/platform layer owns:
 
-* SDL initialization and shutdown;
+* platform initialization and shutdown;
 * window creation, resizing, fullscreen state and high-DPI information;
-* event pumping and conversion into Redlink-owned input and window events;
-* relative mouse mode, input capture and controller discovery; and
+* handling window events and translating device input into game commands;
+* relative mouse motion and cursor capture; and
 * coordinating surface recreation with the renderer.
 
 The render crate owns:
@@ -207,11 +204,9 @@ bindings set at draw time) is not covered.
 
 ## Dependency configuration
 
-The `sdl3` wrapper has default features disabled and enables only
-`raw-window-handle`. The underlying bindings locate SDL3 through the supported
-native discovery mechanisms. Development environments therefore need a
-compatible SDL3 development library until Redlink defines a distribution and
-bundling policy.
+Winit enables raw-window-handle 0.6, X11 and Wayland. The Wayland client
+library is loaded at runtime. The application creates the window in winit's
+`resumed` callback and retains shared ownership with the GPU surface.
 
 The wgpu dependency has default features disabled and explicitly enables the
 DX12, Metal, Vulkan, GLES and WebGPU backends together with WGSL, standard
@@ -220,16 +215,10 @@ still depends on the compilation target and runtime graphics drivers. Supporting
 a backend in the dependency graph is not a claim that Redlink has implemented
 or tested that target.
 
-Both dependencies contain platform-specific and unsafe implementation code.
-Redlink additionally contains one audited unsafe surface-creation function in
-`crates/render/src/surface_target.rs`. SDL3 deliberately keeps `Window` from
-being `Send` or `Sync`, so Redlink does not claim either property. Instead, the
-application safely captures its raw window and display handles in a private
-renderer-owned target whose lifetime borrows the SDL window. The audited
-function passes those handles to wgpu's explicit raw-handle API, and the
-resulting surface retains that lifetime so it cannot outlive the window. SDL
-creation, event handling, window access and destruction remain on the
-application thread. All other Redlink-owned code keeps unsafe denied.
+The renderer passes winit's owned display handle to the wgpu instance and
+uses the safe surface API with a shared window handle. The renderer uses
+the same window provider when recreating a lost surface. Window creation,
+events and presentation run on the application thread.
 
 `pollster` is used only to complete wgpu's asynchronous adapter and device
 requests during synchronous application startup. It is not an application
@@ -244,15 +233,9 @@ Direct3D 12 on Windows, and Metal on Apple platforms. Rendering code and WGSL
 shaders must remain backend-neutral; narrowly documented driver workarounds are
 the only intended exception.
 
-wgpu's GL backend needs the window system's display connection when its
-instance is created on Linux, as an owned `Send + Sync + 'static` value that
-neither SDL3 0.22 nor wgpu 30 provides safely. The renderer passes the audited
-`DisplayConnection` (see the unsafe-code rule in the engineering standards)
-for Wayland and Xlib displays; other platforms create the instance without
-one. Verified on Mesa Intel (Tiger Lake GT1): GL and Vulkan each start and
-render under both Wayland and X11 (XWayland). Without it GL could not create
-a surface on Linux, which excluded systems whose GPU supports GL 4.3 or GLES
-3.1 but has no working Vulkan driver.
+On Linux, wgpu's GL backend needs the window system's display connection
+when its instance is created. The owned display handle keeps that connection
+alive for the instance, for both Wayland and X11.
 
 wgpu 30's GL backend offers only vsync-paced (`Fifo`) presentation outside
 Windows, so vsync cannot be turned off there; `Renderer::set_vsync` reports
@@ -276,39 +259,16 @@ internal-resolution or scaling policy is a separate renderer decision.
 
 ## Deferred distribution and target decisions
 
-Native SDL3 distribution is an unresolved release concern, not merely a local
-development detail. Before Redlink publishes binaries, it must choose and test
-a policy for every supported target. The viable policies include requiring a
-system SDL3 installation, shipping the SDL3 shared library, or building and
-statically linking a pinned SDL3 release. That decision must account for:
-
-* reproducible local, CI and cross-compilation builds;
-* discovery of the development library versus loading the runtime library;
-* installation layout, runtime search paths and platform packaging rules;
-* SDL version compatibility and responsibility for security updates;
-* the extra native build toolchain and system dependencies needed when SDL is
-  built from source; and
-* license notices and other obligations for every distributed binary and
-  library.
-
-The current system-library configuration is suitable for development, but is
-not yet a distribution policy or a portability guarantee. Static and shared
-release builds require explicit testing rather than an assumption that a
-successful development build covers them.
-
 Redlink will not support WebAssembly or browser targets. This is a final scope
 decision, not a provisional omission or deferred roadmap item. The enabled
 wgpu `webgpu` feature records backend capability only; it is not a commitment
 to compile for or distribute a browser build. Redlink will retain its native
-SDL3 platform boundary and will not maintain a separate browser event-loop,
+desktop platform boundary and will not maintain a separate browser event-loop,
 input, filesystem, audio, packaging or testing path.
 
 The locked web-rendering Rust dependency closure inspected for this decision
 contained no Apache-2.0-only crate: wgpu and its browser-side dependencies were
 available under MIT-compatible options. That did not change the scope decision.
-Separately, the unconditional SDL3 application dependency failed to compile for
-`wasm32-unknown-unknown`, confirming that browser support would have required a
-separate target-specific platform boundary.
 
 ## Deferred supporting dependencies
 
@@ -338,7 +298,7 @@ arrive with real rendering data, `bitflags` with map or gameplay semantics, and
 
 ## Current scope
 
-The application creates a resizable, high-pixel-density SDL3 window and owns its
+The application creates a resizable, high-DPI winit window and owns its
 event loop. `redlink-render` creates and configures the wgpu surface, adapter,
 device and queue, then clears and presents each frame. Pixel-size changes,
 minimization, temporary surface unavailability, outdated configurations and
@@ -367,10 +327,14 @@ values into the renderer's `f32` coordinates. Pitch remains presentation-only.
 Escape releases the mouse before a subsequent Escape exits, and clicking the
 window captures it again. Focus loss clears held input and releases the mouse;
 a capture dropped that way resumes when focus returns, while a mouse released
-with Escape stays released. A frame that cannot be presented because the
-surface is suspended or unavailable is followed by a short pause so the loop
-does not spin while the window is minimized or hidden. SDL event types remain
-outside the engine and renderer.
+with Escape stays released. Capture tries a cursor lock first and falls back
+to confinement. Only a focused window with an active capture consumes raw
+mouse motion. A frame that cannot be presented because the
+surface is suspended or unavailable is retried after a short event-loop wait.
+Drawing happens on redraw events. Before normal presentation, the renderer
+lets the application notify winit so Wayland can align the next redraw with
+the compositor. Frame statistics mode bypasses that pacing and requests
+unpaced presentation where the graphics backend supports it.
 
 The scene builder currently supports classic Doom-format maps only. One-sided
 lines use their middle texture, while two-sided lines use lower and upper

@@ -6,7 +6,7 @@ use super::startup::select_map_name;
 use super::*;
 use redlink_engine::CameraInput;
 use redlink_render::AdapterReport;
-use sdl3::keyboard::Scancode;
+use winit::keyboard::KeyCode;
 
 fn parse(arguments: &[&str]) -> Result<Cli, clap::Error> {
     Cli::try_parse_from(normalize_legacy_args(
@@ -114,8 +114,8 @@ fn warp_names_support_classic_and_commercial_spellings() {
 #[test]
 fn input_state_translates_held_keys_and_consumes_mouse_delta() {
     let mut input = InputState::default();
-    input.set_key(Scancode::W, true);
-    input.set_key(Scancode::A, true);
+    input.set_key(KeyCode::KeyW, true);
+    input.set_key(KeyCode::KeyA, true);
     input.look_x = 4.0;
     input.look_y = -8.0;
     let camera = input.take_camera_input();
@@ -131,12 +131,12 @@ fn input_state_translates_held_keys_and_consumes_mouse_delta() {
 fn use_keys_request_one_use_per_press() {
     let mut input = InputState::default();
     assert!(!input.take_use_request());
-    input.set_key(Scancode::E, true);
+    input.set_key(KeyCode::KeyE, true);
     assert!(input.take_use_request());
     // Holding the key does not repeat the use.
     assert!(!input.take_use_request());
-    input.set_key(Scancode::E, false);
-    input.set_key(Scancode::Space, true);
+    input.set_key(KeyCode::KeyE, false);
+    input.set_key(KeyCode::Space, true);
     assert!(input.take_use_request());
     assert!(input.up);
 }
@@ -144,7 +144,7 @@ fn use_keys_request_one_use_per_press() {
 #[test]
 fn focus_loss_drops_held_input_and_resumes_only_a_dropped_capture() {
     let mut input = InputState::default();
-    input.set_key(Scancode::W, true);
+    input.set_key(KeyCode::KeyW, true);
     input.look_x = 4.0;
     input.mouse_captured = true;
 

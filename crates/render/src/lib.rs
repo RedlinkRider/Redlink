@@ -1,6 +1,6 @@
 //! Rendering infrastructure for Redlink.
 
-#![deny(unsafe_code)]
+#![forbid(unsafe_code)]
 
 use std::ops::ControlFlow;
 
@@ -20,7 +20,6 @@ pub use crate::scene::{
 };
 use crate::screen::ScreenRenderer;
 pub use crate::screen::virtual_screen_position;
-use crate::surface_target::{DisplayConnection, create_surface};
 use crate::timing::{FramePasses, GpuTimer, TimedPass};
 pub use crate::timing::{GpuTimings, PassTime};
 use crate::visibility::{NO_SURFACE, VisibilityPass};
@@ -31,13 +30,11 @@ mod image;
 mod map;
 mod scene;
 mod screen;
-mod surface_target;
 mod timing;
 mod upload;
 mod visibility;
 
 pub use crate::error::RenderError;
-pub use crate::surface_target::NativeSurfaceTarget;
 pub use crate::upload::{
     HeightLimit, LIGHT_ROWS, MapGrid, MapLine, MapLineSet, MapView, MaskedEdge,
     PALETTE_SIZE, SceneBatch, SceneCluster, SceneColormap, SceneMaterial,
@@ -162,32 +159,33 @@ pub struct Renderer<'window> {
 }
 
 impl<'window> Renderer<'window> {
-    /// Initializes wgpu for a lifetime-bound native window target.
+    /// Initializes wgpu with an owning display handle and a window on that display.
     pub fn new(
-        target: NativeSurfaceTarget<'window>,
+        window: impl wgpu::WindowHandle + 'window,
+        display: impl raw_window_handle::HasDisplayHandle
+        + std::fmt::Debug
+        + Send
+        + Sync
+        + 'static,
         size: SurfaceSize,
     ) -> Result<Self, RenderError> {
-        pollster::block_on(Self::new_async(target, size))
+        // Linux GL needs the display connection at instance creation.
+        let descriptor =
+            wgpu::InstanceDescriptor::new_with_display_handle_from_env(
+                Box::new(display),
+            );
+        pollster::block_on(Self::new_async(window, descriptor, size))
     }
 
     async fn new_async(
-        target: NativeSurfaceTarget<'window>,
+        window: impl wgpu::WindowHandle + 'window,
+        descriptor: wgpu::InstanceDescriptor,
         size: SurfaceSize,
     ) -> Result<Self, RenderError> {
-        // GL on Linux needs the window system's display connection when the
-        // instance is created; other backends and platforms do not.
-        let descriptor = match DisplayConnection::of(&target) {
-            Some(display) => {
-                wgpu::InstanceDescriptor::new_with_display_handle_from_env(
-                    Box::new(display),
-                )
-            }
-            None => {
-                wgpu::InstanceDescriptor::new_without_display_handle_from_env()
-            }
-        };
         let instance = wgpu::Instance::new(descriptor);
-        let surface = create_surface(&instance, target)?;
+        let surface = instance.create_surface(
+            wgpu::SurfaceTarget::from_window_without_display(window),
+        )?;
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
@@ -319,9 +317,11 @@ impl<'window> Renderer<'window> {
     /// Replaces a lost surface using another handle provider for the same window.
     pub fn recreate_surface(
         &mut self,
-        target: NativeSurfaceTarget<'window>,
+        window: impl wgpu::WindowHandle + 'window,
     ) -> Result<(), RenderError> {
-        let surface = create_surface(&self.instance, target)?;
+        let surface = self.instance.create_surface(
+            wgpu::SurfaceTarget::from_window_without_display(window),
+        )?;
         let mut configuration = surface
             .get_default_config(
                 &self.adapter,
@@ -619,7 +619,10 @@ impl<'window> Renderer<'window> {
     }
 
     /// Clears and presents one frame when the surface is drawable.
-    pub fn draw(&mut self) -> Result<FrameStatus, RenderError> {
+    pub fn draw(
+        &mut self,
+        before_present: impl FnOnce(),
+    ) -> Result<FrameStatus, RenderError> {
         if !self.configured {
             return Ok(FrameStatus::Suspended);
         }
@@ -756,6 +759,7 @@ impl<'window> Renderer<'window> {
         if let Some(timer) = &mut self.timer {
             timer.end_frame();
         }
+        before_present();
         self.queue.present(frame);
         if reconfigure_after_present {
             self.surface.configure(&self.device, &self.configuration);

@@ -5,8 +5,8 @@ use redlink_engine::{
     Camera, CameraInput, NoclipController, PlayerBody, PlayerCommand,
     RuntimeLevel, SectorMovers, SimulationRate, UseOutcome,
 };
-use sdl3::keyboard::Scancode;
 use tracing::warn;
+use winit::keyboard::KeyCode;
 
 #[derive(Debug, Default)]
 pub(super) struct InputState {
@@ -42,18 +42,18 @@ impl InputState {
         std::mem::take(&mut self.resume_capture)
     }
 
-    pub(super) fn set_key(&mut self, scancode: Scancode, pressed: bool) {
-        match scancode {
-            Scancode::W => self.forward = pressed,
-            Scancode::S => self.backward = pressed,
-            Scancode::A => self.left = pressed,
-            Scancode::D => self.right = pressed,
-            Scancode::Space => {
+    pub(super) fn set_key(&mut self, code: KeyCode, pressed: bool) {
+        match code {
+            KeyCode::KeyW => self.forward = pressed,
+            KeyCode::KeyS => self.backward = pressed,
+            KeyCode::KeyA => self.left = pressed,
+            KeyCode::KeyD => self.right = pressed,
+            KeyCode::Space => {
                 self.up = pressed;
                 self.use_requested |= pressed;
             }
-            Scancode::E => self.use_requested |= pressed,
-            Scancode::LCtrl => self.down = pressed,
+            KeyCode::KeyE => self.use_requested |= pressed,
+            KeyCode::ControlLeft => self.down = pressed,
             _ => {}
         }
     }
@@ -78,17 +78,6 @@ impl InputState {
 
 fn axis(positive: bool, negative: bool) -> f32 {
     f32::from(u8::from(positive)) - f32::from(u8::from(negative))
-}
-
-pub(super) fn set_mouse_capture(
-    mouse: &sdl3::mouse::MouseUtil,
-    window: &sdl3::video::Window,
-    input: &mut InputState,
-    captured: bool,
-) {
-    mouse.set_relative_mouse_mode(window, captured);
-    mouse.show_cursor(!captured);
-    input.mouse_captured = captured;
 }
 
 /// App-owned presentation adapter around either gameplay or developer controls.

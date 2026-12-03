@@ -4,9 +4,6 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum RenderError {
-    /// The platform window did not provide usable native handles.
-    #[error("could not obtain native window handles: {0}")]
-    WindowHandle(#[from] raw_window_handle::HandleError),
     /// The native window could not be connected to wgpu.
     #[error("could not create the GPU presentation surface: {0}")]
     CreateSurface(#[from] wgpu::CreateSurfaceError),

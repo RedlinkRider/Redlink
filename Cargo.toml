@@ -16,16 +16,14 @@ crustywad = { version = "0.9.6", default-features = false }
 glam = { version = "0.34.3", default-features = false, features = ["std"] }
 pollster = { version = "1.0.1", default-features = false }
 raw-window-handle = { version = "0.6.2", default-features = false }
-sdl3 = { version = "0.22.1", default-features = false, features = ["raw-window-handle"] }
 thiserror = { version = "2.0.21", default-features = false }
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3.22", default-features = false, features = ["fmt", "std"] }
 wgpu = { version = "30.0.2", default-features = false, features = ["dx12", "gles", "metal", "parking_lot", "std", "vulkan", "webgpu", "wgsl"] }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "wayland", "wayland-dlopen", "x11"] }
 
 [workspace.lints.rust]
-# Unsafe is denied by default. The documented native surface adapter is the
-# sole function permitted to lower this lint for audited surface creation.
-unsafe_code = "deny"
+unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 cognitive_complexity = "deny"

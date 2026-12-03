@@ -5,22 +5,7 @@ These requirements apply to all Redlink-owned code.
 ## Safety and correctness
 
 * Non-test code MUST NOT panic for recoverable failures, malformed external data, or unsupported content.
-* Redlink-owned code MUST NOT use `unsafe` except for two audited items in
-  `crates/render/src/surface_target.rs`:
-  * the native-handle surface creation function, which may pass private,
-    lifetime-bound raw window and display handles to wgpu; and
-  * `DisplayConnection`, which borrows the raw display handle of a
-    `NativeSurfaceTarget` for wgpu's GL instance and asserts `Send` and
-    `Sync` for it. It MUST wrap only Wayland and Xlib display connections,
-    whose client libraries support multi-threaded use (Xlib from libX11 1.8,
-    which initializes threading automatically).
-
-  Neither item may assert thread-safety for a platform window or contain
-  unrelated unsafe operations. The owner approved the second item so the GL
-  backend can serve Linux systems without a working Vulkan driver.
-  The renderer crate explicitly denies unsafe code so this function-level
-  exception remains possible. Every fully safe Redlink crate MUST forbid unsafe
-  code at its crate root, making that prohibition impossible to lower locally.
+* Redlink-owned code MUST forbid unsafe code at each crate root.
 * Parsers and loaders MUST treat external files, save data, and mod content as untrusted input.
 * A crash fix SHOULD add its triggering input to a hostile-input or regression corpus.
 * Invariants SHOULD be represented through domain-specific types where practical.
@@ -58,7 +43,7 @@ The workspace SHOULD enforce at least:
 
 ```toml
 [workspace.lints.rust]
-unsafe_code = "deny"
+unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 cognitive_complexity = "deny"
@@ -67,12 +52,6 @@ wildcard_imports = "deny"
 dbg_macro = "warn"
 todo = "warn"
 ```
-
-The workspace uses `deny` only to support the renderer's audited exception.
-Crates without an approved unsafe boundary MUST additionally declare
-`#![forbid(unsafe_code)]` at their root. A crate containing an approved boundary
-MUST explicitly declare `#![deny(unsafe_code)]` and keep every exception as
-narrow as possible.
 
 * Code SHOULD be corrected when a lint reports a defect or maintainability problem.
 * A lint exception MUST be narrow and accompanied by a comment explaining why it is necessary.

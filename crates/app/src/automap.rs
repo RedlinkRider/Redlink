@@ -13,7 +13,7 @@ use redlink_render::{
 
 use crate::screen::ScreenPicture;
 use redlink_resources::Palette;
-use sdl3::keyboard::Scancode;
+use winit::keyboard::KeyCode;
 
 /// One classic pixel of the 200-line screen, in frame heights.
 const LINE_WIDTH: f32 = 1.0 / 200.0;
@@ -137,13 +137,13 @@ impl AutomapController {
         })
     }
 
+    pub(super) fn clear_held_keys(&mut self) {
+        self.keys = PanKeys::default();
+    }
+
     /// Handles a key change. Returns `true` when the automap consumed it.
-    pub(crate) fn set_key(
-        &mut self,
-        scancode: Scancode,
-        pressed: bool,
-    ) -> bool {
-        if scancode == Scancode::Tab {
+    pub(crate) fn set_key(&mut self, code: KeyCode, pressed: bool) -> bool {
+        if code == KeyCode::Tab {
             if pressed {
                 self.open = !self.open;
                 self.keys = PanKeys::default();
@@ -154,30 +154,30 @@ impl AutomapController {
             return false;
         }
         let panning = !self.view.follows_player();
-        match scancode {
-            Scancode::F if pressed => self.view.toggle_follow(),
-            Scancode::G if pressed => self.view.toggle_grid(),
-            Scancode::M if pressed => {
+        match code {
+            KeyCode::KeyF if pressed => self.view.toggle_follow(),
+            KeyCode::KeyG if pressed => self.view.toggle_grid(),
+            KeyCode::KeyM if pressed => {
                 self.marks.add(self.view.center());
             }
-            Scancode::C if pressed => self.marks.clear(),
-            Scancode::_0 | Scancode::Kp0 if pressed => {
+            KeyCode::KeyC if pressed => self.marks.clear(),
+            KeyCode::Digit0 | KeyCode::Numpad0 if pressed => {
                 self.view.toggle_whole_map();
             }
-            Scancode::Equals | Scancode::KpPlus => self.keys.zoom_in = pressed,
-            Scancode::Minus | Scancode::KpMinus => {
+            KeyCode::Equal | KeyCode::NumpadAdd => self.keys.zoom_in = pressed,
+            KeyCode::Minus | KeyCode::NumpadSubtract => {
                 self.keys.zoom_out = pressed;
             }
-            Scancode::Left if panning => self.keys.left = pressed,
-            Scancode::Right if panning => self.keys.right = pressed,
-            Scancode::Up if panning => self.keys.up = pressed,
-            Scancode::Down if panning => self.keys.down = pressed,
-            Scancode::F
-            | Scancode::G
-            | Scancode::M
-            | Scancode::C
-            | Scancode::_0
-            | Scancode::Kp0 => {}
+            KeyCode::ArrowLeft if panning => self.keys.left = pressed,
+            KeyCode::ArrowRight if panning => self.keys.right = pressed,
+            KeyCode::ArrowUp if panning => self.keys.up = pressed,
+            KeyCode::ArrowDown if panning => self.keys.down = pressed,
+            KeyCode::KeyF
+            | KeyCode::KeyG
+            | KeyCode::KeyM
+            | KeyCode::KeyC
+            | KeyCode::Digit0
+            | KeyCode::Numpad0 => {}
             _ => return false,
         }
         true

@@ -4,9 +4,7 @@ A Doom source port written in Rust.
 
 ## Get started
 
-Prerequisites:
-* Rust 1.100+
-* SDL3
+Prerequisite: Rust 1.100+
 
 Graphics are tested with Vulkan. Supposedly compatible with OpenGL, Metal and DirectX 12, as well.
 
