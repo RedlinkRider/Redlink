@@ -4,15 +4,16 @@ use std::collections::BTreeSet;
 
 use glam::Vec3;
 use redlink_resources::{
-    LumpName, MapLinedef, MapSector, MapSidedef, WallTextureCatalog,
+    FlatCatalog, LumpName, MapLinedef, MapSector, MapSidedef,
+    WallTextureCatalog,
 };
 
 use super::switches::{WallPart, switch_part};
 use super::{
-    HeightLimit, MaskedEdge, PlaneKind, SceneBatch, SceneError, SceneMaterial,
-    SceneMaterialKind, ScenePlane, SceneVertex, Sky, SurfaceKind, SurfaceOwner,
-    TextureAnchor, VertexHeight, VertexLight, WallScroll, finite_f32,
-    unlimited,
+    HeightLimit, MaskedEdge, PlaneKind, SceneBatch, SceneError,
+    SceneFloorBatch, SceneMaterial, SceneMaterialKind, ScenePlane, SceneVertex,
+    Sky, SurfaceKind, SurfaceOwner, TextureAnchor, VertexHeight, VertexLight,
+    WallScroll, finite_f32, unlimited,
 };
 
 #[allow(
@@ -27,12 +28,15 @@ pub(super) fn append_line_walls(
     sidedefs: &[MapSidedef],
     sectors: &[MapSector],
     moving: &BTreeSet<usize>,
+    changing_floors: &BTreeSet<usize>,
     sky: Option<Sky<'_>>,
     switches: &[[LumpName; 2]],
+    flats: &FlatCatalog,
     vertices: &mut Vec<SceneVertex>,
     indices: &mut Vec<u32>,
     materials: &mut Vec<SceneMaterial>,
     batches: &mut Vec<SceneBatch>,
+    floor_batches: &mut Vec<SceneFloorBatch>,
     textures: &WallTextureCatalog,
 ) -> Result<Option<PendingSwitch>, SceneError> {
     let mut builder = WallBuilder {
@@ -40,9 +44,12 @@ pub(super) fn append_line_walls(
         indices,
         materials,
         batches,
+        floor_batches,
         textures,
+        flats,
         sectors,
         moving,
+        changing_floors,
         sky,
         line: line_index,
         switch_part: None,
@@ -115,9 +122,12 @@ pub(super) struct WallBuilder<'a> {
     pub(super) materials: &'a mut Vec<SceneMaterial>,
     pub(super) batches: &'a mut Vec<SceneBatch>,
     pub(super) textures: &'a WallTextureCatalog,
+    pub(super) flats: &'a FlatCatalog,
+    pub(super) floor_batches: &'a mut Vec<SceneFloorBatch>,
     pub(super) sectors: &'a [MapSector],
     /// Sectors whose planes can move; their spans exist even when empty.
     pub(super) moving: &'a BTreeSet<usize>,
+    pub(super) changing_floors: &'a BTreeSet<usize>,
     pub(super) sky: Option<Sky<'a>>,
     /// Linedef whose walls are being appended.
     pub(super) line: usize,
@@ -226,33 +236,35 @@ impl WallBuilder<'_> {
         flags: u32,
     ) -> Result<(), SceneError> {
         let sector = side.sector;
+        let lower = WallSpan {
+            bottom: unlimited(ScenePlane::floor(sector)),
+            top: VertexHeight {
+                plane: ScenePlane::floor(opposite),
+                limit: HeightLimit::AtLeast(ScenePlane::floor(sector)),
+            },
+            anchor: if flags & 0x10 != 0 {
+                ScenePlane::ceiling(sector)
+            } else {
+                ScenePlane::floor(opposite)
+            },
+            anchor_offset: side.y_offset,
+            anchor_above_texture: false,
+            sky: false,
+            part: WallPart::Bottom,
+        };
         if let Some(material) = side.lower {
-            let span = WallSpan {
-                bottom: unlimited(ScenePlane::floor(sector)),
-                top: VertexHeight {
-                    plane: ScenePlane::floor(opposite),
-                    limit: HeightLimit::AtLeast(ScenePlane::floor(sector)),
-                },
-                anchor: if flags & 0x10 != 0 {
-                    ScenePlane::ceiling(sector)
-                } else {
-                    ScenePlane::floor(opposite)
-                },
-                anchor_offset: side.y_offset,
-                anchor_above_texture: false,
-                sky: false,
-                part: WallPart::Bottom,
-            };
-            self.append_span(start, end, span, side, material)?;
+            self.append_span(start, end, lower, side, material)?;
+        } else {
+            self.append_flood(start, end, lower, opposite, PlaneKind::Floor)?;
         }
         let both_sky = self.sky.is_some_and(|sky| {
             sky.top(sector).is_some() && sky.top(opposite).is_some()
         });
         self.append_sky_above(start, end, side, Some(opposite))?;
         // Between two sky ceilings classic Doom draws no upper texture.
-        if !both_sky && let Some(material) = side.upper {
+        if !both_sky {
             let upper_unpegged = flags & 0x08 != 0;
-            let span = WallSpan {
+            let upper = WallSpan {
                 bottom: VertexHeight {
                     plane: ScenePlane::ceiling(opposite),
                     limit: HeightLimit::AtMost(ScenePlane::ceiling(sector)),
@@ -268,7 +280,17 @@ impl WallBuilder<'_> {
                 sky: false,
                 part: WallPart::Top,
             };
-            self.append_span(start, end, span, side, material)?;
+            if let Some(material) = side.upper {
+                self.append_span(start, end, upper, side, material)?;
+            } else {
+                self.append_flood(
+                    start,
+                    end,
+                    upper,
+                    opposite,
+                    PlaneKind::Ceiling,
+                )?;
+            }
         }
         if let Some(material) = side.middle {
             self.append_masked(start, end, side, opposite, flags, material)?;
@@ -281,6 +303,88 @@ impl WallBuilder<'_> {
         name: LumpName,
     ) -> Result<&redlink_resources::IndexedImage, SceneError> {
         self.textures.get(name).ok_or(SceneError::MissingWallTexture(name))
+    }
+
+    /// Projects the opposite sector's plane through a missing step span.
+    /// The fragment shader intersects each camera ray with `plane`, so the
+    /// flat keeps its world projection and the gap is filled only from the
+    /// plane's visible side.
+    fn append_flood(
+        &mut self,
+        start: redlink_resources::MapVertex,
+        end: redlink_resources::MapVertex,
+        span: WallSpan,
+        source_sector: usize,
+        kind: PlaneKind,
+    ) -> Result<(), SceneError> {
+        let Some(sector) = self.sectors.get(source_sector) else {
+            return Ok(());
+        };
+        let Some(flat) = (match kind {
+            PlaneKind::Floor => sector.floor_flat,
+            PlaneKind::Ceiling => sector.ceiling_flat,
+        }) else {
+            return Ok(());
+        };
+        if kind == PlaneKind::Ceiling && flat.as_str() == super::SKY_FLAT {
+            return Ok(());
+        }
+        let bottom = self.vertex_height(span.bottom);
+        let top = self.vertex_height(span.top);
+        if (bottom >= top && !self.may_move(span))
+            || (start.x == end.x && start.y == end.y)
+        {
+            return Ok(());
+        }
+        let x1 = finite_f32("vertex X", start.x)?;
+        let z1 = -finite_f32("vertex Y", start.y)?;
+        let x2 = finite_f32("vertex X", end.x)?;
+        let z2 = -finite_f32("vertex Y", end.y)?;
+        let source_plane = match kind {
+            PlaneKind::Floor => ScenePlane::floor(source_sector),
+            PlaneKind::Ceiling => ScenePlane::ceiling(source_sector),
+        };
+        let light =
+            VertexLight { sector: source_sector, surface: SurfaceKind::Plane };
+        let vertex = |x, z, y, height| SceneVertex {
+            position: Vec3::new(x, y, z),
+            uv: [x / 64.0, z / 64.0],
+            height,
+            texture_anchor: Some(TextureAnchor {
+                plane: source_plane,
+                offset: 0.0,
+                texture_height: 1.0,
+            }),
+            masked: None,
+            light,
+            owner: SurfaceOwner::Line(self.line),
+            wall_scroll: WallScroll::default(),
+        };
+        let Some(material) =
+            super::planes::floor_material(flat, self.sky, self.flats)
+        else {
+            return Ok(());
+        };
+        let first_index = self.append_quad_vertices([
+            vertex(x1, z1, bottom as f32, span.bottom),
+            vertex(x2, z2, bottom as f32, span.bottom),
+            vertex(x2, z2, top as f32, span.top),
+            vertex(x1, z1, top as f32, span.top),
+        ])?;
+        let batch = self.batches.len();
+        let material = self.material_index(material);
+        self.batches.push(SceneBatch {
+            material,
+            first_index,
+            index_count: QUAD_INDICES,
+        });
+        if kind == PlaneKind::Floor
+            && self.changing_floors.contains(&source_sector)
+        {
+            self.floor_batches
+                .push(SceneFloorBatch { sector: source_sector, batch });
+        }
+        Ok(())
     }
 
     /// Initial map height of a plane.
@@ -494,17 +598,34 @@ impl WallBuilder<'_> {
         material_name: LumpName,
         part: Option<WallPart>,
     ) -> Result<(), SceneError> {
-        let base = u32::try_from(self.vertices.len())
-            .map_err(|_| SceneError::TooManyVertices)?;
+        let first_index = self.append_quad_vertices(corners)?;
         if let Some((switch_part, other)) = self.switch_part
             && part == Some(switch_part)
         {
             self.pending_switch = Some(PendingSwitch {
-                first_index: u32::try_from(self.indices.len())
-                    .map_err(|_| SceneError::TooManyVertices)?,
-                toggled_material: self.material_index(other),
+                first_index,
+                toggled_material: self.material_index(SceneMaterial {
+                    name: other,
+                    kind: SceneMaterialKind::Wall,
+                }),
             });
         }
+        let material = self.material_index(SceneMaterial {
+            name: material_name,
+            kind: SceneMaterialKind::Wall,
+        });
+        self.push_batch(material, QUAD_INDICES)
+    }
+
+    fn append_quad_vertices(
+        &mut self,
+        corners: [SceneVertex; 4],
+    ) -> Result<u32, SceneError> {
+        let first_index = u32::try_from(self.indices.len())
+            .map_err(|_| SceneError::TooManyVertices)?;
+        let base = u32::try_from(self.vertices.len())
+            .map_err(|_| SceneError::TooManyVertices)?;
+        base.checked_add(3).ok_or(SceneError::TooManyVertices)?;
         self.vertices.extend(corners);
         self.indices.extend([
             base,
@@ -514,12 +635,10 @@ impl WallBuilder<'_> {
             base + 2,
             base + 3,
         ]);
-        let material = self.material_index(material_name);
-        self.push_batch(material, QUAD_INDICES)
+        Ok(first_index)
     }
 
-    fn material_index(&mut self, name: LumpName) -> usize {
-        let key = SceneMaterial { name, kind: SceneMaterialKind::Wall };
+    fn material_index(&mut self, key: SceneMaterial) -> usize {
         self.materials
             .iter()
             .position(|material| *material == key)

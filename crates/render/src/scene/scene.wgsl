@@ -66,6 +66,8 @@ struct VertexOutput {
     @location(3) view_offset: vec3<f32>,
     // Opaque ID reported by visible-surface sampling.
     @location(4) @interpolate(flat) surface_id: u32,
+    // Source plane height relative to the eye; zero means no projection.
+    @location(5) @interpolate(flat) projection_height: f32,
 };
 
 struct SurfaceOutput {
@@ -119,7 +121,24 @@ fn vertex_main(
     }
     var output: VertexOutput;
     let world = vec3(position.x, y, position.z);
-    output.clip_position = camera.view_projection * vec4(world, 1.0);
+    let projected_flood = planes.w != NO_PLANE && i32(shade.y) == SURFACE_PLANE;
+    var projection_height = 0.0;
+    var flood_from_visible_side = true;
+    if projected_flood {
+        projection_height = plane_heights[planes.w] - camera.position.y;
+        if (planes.w & 1u) != 0u {
+            flood_from_visible_side = projection_height > 0.0;
+        } else {
+            flood_from_visible_side = projection_height < 0.0;
+        }
+    }
+    if projected_flood && !flood_from_visible_side {
+        // Collapse the whole span before rasterization when viewed from the
+        // wrong side of its source plane.
+        output.clip_position = vec4(0.0, 0.0, 0.0, 1.0);
+    } else {
+        output.clip_position = camera.view_projection * vec4(world, 1.0);
+    }
     output.view_offset = world - camera.position.xyz;
     var u = uv.x;
     if scroll.x != 0u && scroll.y != 0u {
@@ -133,6 +152,7 @@ fn vertex_main(
     output.depth = output.clip_position.w;
     output.light = vec2(sector_lights[shade.x], i32(shade.y));
     output.surface_id = surface_id;
+    output.projection_height = projection_height;
     return output;
 }
 
@@ -202,6 +222,18 @@ struct Shaded {
 fn shade(input: VertexOutput) -> Shaded {
     let sky = input.light.y == SURFACE_SKY || sky_caps.projection.x != 0u;
     var uv = input.uv;
+    var depth = input.depth;
+    if input.projection_height != 0.0 {
+        let ray_y = input.view_offset.y;
+        var safe_ray_y = ray_y;
+        if abs(ray_y) < 0.0001 {
+            safe_ray_y = select(-0.0001, 0.0001, ray_y >= 0.0);
+        }
+        let t = clamp(input.projection_height / safe_ray_y, 0.0, 1.0);
+        let projected = camera.position.xyz + input.view_offset * t;
+        uv = projected.xz / 64.0;
+        depth = max(input.depth * t, 1.0);
+    }
     var cap_weight = 0.0;
     var cap = sky_caps.top.rgb;
     if sky {
@@ -223,7 +255,7 @@ fn shade(input: VertexOutput) -> Shaded {
     // The sky is always drawn at full brightness.
     var row = 0;
     if !sky {
-        row = colormap_row(input.light.x, input.light.y, input.depth);
+        row = colormap_row(input.light.x, input.light.y, depth);
     }
     let color = textureLoad(colormap, vec2(index, row), 0).rgb;
     return Shaded(vec4(mix(color, cap, cap_weight), 1.0), covered);

@@ -68,12 +68,15 @@ fn two_sided_line_emits_only_height_differences() {
         &sides,
         &sectors,
         &BTreeSet::new(),
+        &BTreeSet::new(),
         None,
         &TextureRules::classic().switches,
+        &FlatCatalog::default(),
         &mut vertices,
         &mut indices,
         &mut materials,
         &mut batches,
+        &mut Vec::new(),
         &textures,
     )
     .unwrap();
@@ -90,6 +93,112 @@ fn two_sided_line_emits_only_height_differences() {
     // line's end vertex and texture columns start there, unmirrored.
     assert_eq!(vertices[0].uv[0], 0.0);
     assert_eq!(vertices[1].uv[0], 1.0);
+}
+
+#[test]
+fn missing_step_textures_project_adjacent_planes_and_keep_transfer_owner() {
+    let wall = LumpName::parse("WALLA").unwrap();
+    let floor = LumpName::parse("BACKFLR").unwrap();
+    let ceiling = LumpName::parse("BACKCEL").unwrap();
+    let sides = [
+        MapSidedef {
+            sector: 0,
+            x_offset: 0,
+            y_offset: 0,
+            upper: None,
+            lower: None,
+            middle: None,
+        },
+        MapSidedef {
+            sector: 1,
+            x_offset: 0,
+            y_offset: 0,
+            upper: Some(wall),
+            lower: Some(wall),
+            middle: None,
+        },
+    ];
+    let sectors = [
+        MapSector {
+            floor_height: 0,
+            ceiling_height: 128,
+            floor_flat: None,
+            ceiling_flat: None,
+            light_level: 192,
+            special: 0,
+            tag: 0,
+        },
+        MapSector {
+            floor_height: 32,
+            ceiling_height: 96,
+            floor_flat: Some(floor),
+            ceiling_flat: Some(ceiling),
+            light_level: 128,
+            special: 0,
+            tag: 0,
+        },
+    ];
+    let line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: Some(1),
+        flags: 0,
+        special: 0,
+        tag: 0,
+    };
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    let mut materials = Vec::new();
+    let mut batches = Vec::new();
+    let mut floor_batches = Vec::new();
+    append_line_walls(
+        (0, line),
+        [0, 0],
+        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
+        redlink_resources::MapVertex { x: 64.0, y: 0.0 },
+        &sides,
+        &sectors,
+        &BTreeSet::new(),
+        &BTreeSet::from([1]),
+        None,
+        &TextureRules::classic().switches,
+        &flat_catalog(&["BACKFLR", "BACKCEL"]),
+        &mut vertices,
+        &mut indices,
+        &mut materials,
+        &mut batches,
+        &mut floor_batches,
+        &texture_catalog(),
+    )
+    .unwrap();
+
+    assert_eq!(vertices.len(), 8);
+    assert_eq!(indices.len(), 12);
+    assert_eq!(
+        materials,
+        [
+            SceneMaterial { name: floor, kind: SceneMaterialKind::Flat },
+            SceneMaterial { name: ceiling, kind: SceneMaterialKind::Flat },
+        ]
+    );
+    assert!(vertices[..4].iter().all(|vertex| {
+        vertex
+            .texture_anchor
+            .is_some_and(|anchor| anchor.plane == ScenePlane::floor(1))
+            && vertex.light
+                == VertexLight { sector: 1, surface: SurfaceKind::Plane }
+    }));
+    assert!(vertices[4..].iter().all(|vertex| {
+        vertex
+            .texture_anchor
+            .is_some_and(|anchor| anchor.plane == ScenePlane::ceiling(1))
+            && vertex.light
+                == VertexLight { sector: 1, surface: SurfaceKind::Plane }
+    }));
+    assert_eq!(floor_batches.len(), 1);
+    assert_eq!(floor_batches[0].sector, 1);
+    assert_eq!(floor_batches[0].batch, 0);
 }
 
 #[test]
@@ -133,9 +242,12 @@ fn back_side_texture_offset_starts_at_the_line_end_vertex() {
             &[side(0, 16), side(1, 16)],
             &[sector(front_floor), sector(back_floor)],
             &BTreeSet::new(),
+            &BTreeSet::new(),
             None,
             &TextureRules::classic().switches,
+            &FlatCatalog::default(),
             &mut vertices,
+            &mut Vec::new(),
             &mut Vec::new(),
             &mut Vec::new(),
             &mut Vec::new(),
@@ -180,14 +292,19 @@ fn degenerate_spans_do_not_create_triangles() {
         tag: 0,
     }];
     let moving = BTreeSet::new();
+    let changing_floors = BTreeSet::new();
+    let mut flat_batches = Vec::new();
     let mut builder = WallBuilder {
         vertices: &mut vertices,
         indices: &mut indices,
         materials: &mut materials,
         batches: &mut batches,
         textures: &textures,
+        flats: &FlatCatalog::default(),
+        floor_batches: &mut flat_batches,
         sectors: &sectors,
         moving: &moving,
+        changing_floors: &changing_floors,
         sky: None,
         line: 0,
         switch_part: None,
@@ -250,9 +367,12 @@ fn walls_are_lit_by_their_own_sector_with_classic_axis_contrast() {
             &[side(0), side(1)],
             &sectors,
             &BTreeSet::new(),
+            &BTreeSet::new(),
             None,
             &TextureRules::classic().switches,
+            &FlatCatalog::default(),
             &mut vertices,
+            &mut Vec::new(),
             &mut Vec::new(),
             &mut Vec::new(),
             &mut Vec::new(),
@@ -328,9 +448,12 @@ fn closed_door_walls(moving: &BTreeSet<usize>) -> Vec<SceneVertex> {
             &sides,
             &sectors,
             moving,
+            &BTreeSet::new(),
             None,
             &TextureRules::classic().switches,
+            &FlatCatalog::default(),
             &mut vertices,
+            &mut Vec::new(),
             &mut Vec::new(),
             &mut Vec::new(),
             &mut Vec::new(),
@@ -443,9 +566,12 @@ fn masked_line(
         &[side(0, Some(wall)), side(1, None)],
         sectors,
         moving,
+        &BTreeSet::new(),
         None,
         &TextureRules::classic().switches,
+        &FlatCatalog::default(),
         &mut vertices,
+        &mut Vec::new(),
         &mut Vec::new(),
         &mut Vec::new(),
         &mut Vec::new(),

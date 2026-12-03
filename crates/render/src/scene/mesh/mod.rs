@@ -477,6 +477,7 @@ pub fn build_map_scene(
     );
     let sky = Sky::for_map(map.name(), textures, &sky_tops);
 
+    let mut floor_batches = Vec::new();
     let mut pending_switches = Vec::new();
     for (line_index, line) in map.linedefs().enumerate() {
         let Some(start) = vertices.get(line.start).copied() else {
@@ -497,12 +498,15 @@ pub fn build_map_scene(
             &sidedefs,
             &sectors,
             moving,
+            changing_floors,
             sky,
             &rules.switches,
+            flats,
             &mut scene_vertices,
             &mut indices,
             &mut materials,
             &mut batches,
+            &mut floor_batches,
             textures,
         )?;
         pending_switches.extend(switch.map(|switch| (line_index, switch)));
@@ -511,6 +515,15 @@ pub fn build_map_scene(
     let ranges: Vec<_> = pending_switches
         .iter()
         .map(|(_, switch)| (switch.first_index, QUAD_INDICES))
+        .collect();
+    // Isolating switches can split an earlier wall batch. Flood quads each
+    // have a dedicated batch; their first indices survive the splits.
+    let flood_ranges: Vec<_> = floor_batches
+        .iter()
+        .filter_map(|floor| {
+            let batch = batches.get(floor.batch)?;
+            Some(batch.first_index)
+        })
         .collect();
     let mut switches: Vec<_> = isolate_batches(&mut batches, &ranges)
         .into_iter()
@@ -523,7 +536,13 @@ pub fn build_map_scene(
             })
         })
         .collect();
-    let mut floor_batches = Vec::new();
+    for (floor, first_index) in floor_batches.iter_mut().zip(flood_ranges) {
+        if let Ok(batch) = batches
+            .binary_search_by_key(&first_index, |batch| batch.first_index)
+        {
+            floor.batch = batch;
+        }
+    }
     let diagnostics = append_planes(
         map,
         &vertices,

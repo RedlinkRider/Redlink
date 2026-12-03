@@ -164,6 +164,26 @@ dedicated handling beyond the rules stated here.
   * Exclusions: the limitations above and comparison against a reference
     software-renderer image.
 
+## Missing textures on two-sided steps
+
+When a two-sided line omits its lower texture, Doom leaves that part of
+the screen column open for the higher floor's visplane. A missing upper
+texture can expose the lower ceiling in the same way. Redlink draws a quad
+over the missing tier and intersects each view ray with the neighboring
+plane to obtain its world-aligned flat coordinates and lighting distance.
+The quad limits coverage to the gap and supplies the depth used for occlusion.
+The projection follows live plane heights. It is visible from above the
+source floor or below the source ceiling. Two sky ceilings keep their
+existing sky boundary behavior.
+
+Offscreen checks used Eternal Doom MAP05 over Freedoom 2 at 1024×768
+on Mesa llvmpipe (OpenGL). In map coordinates (X, Y, Z), the lower-tier
+camera at (796, −1760, −431) faced linedef 2504 along (1, 0, −2.417).
+The upper-tier camera at (928, −258, 49) faced linedef 2742 along
+(0, 1, 3.146). Drawing the projected flats reduced uncovered pixels
+from 183,340 to zero in the lower view and from 159,547 to one in the
+upper view. Software-renderer pixel equivalence remains untested.
+
 ## Masked middle textures
 
 A middle texture on a two-sided line (grates, railings, fences, windows) is

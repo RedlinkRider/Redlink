@@ -133,6 +133,16 @@ fn texture_catalog() -> WallTextureCatalog {
     resources.decode_wall_textures().unwrap()
 }
 
+fn flat_catalog(names: &[&str]) -> FlatCatalog {
+    let flat = vec![0_u8; 64 * 64];
+    let mut lumps = vec![("F_START", &[][..])];
+    lumps.extend(names.iter().map(|name| (*name, flat.as_slice())));
+    lumps.push(("F_END", &[]));
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("flats.wad", wad(&lumps)).unwrap();
+    resources.decode_flats().unwrap()
+}
+
 #[test]
 fn builds_one_sided_wall_with_its_sidedef_scroll_rate() {
     let mut resources = ResourceStore::new();
