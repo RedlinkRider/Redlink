@@ -1,0 +1,510 @@
+//! Wall spans: heights, texture offsets, lighting, moving sectors and masked middle textures.
+
+use super::*;
+
+#[test]
+fn two_sided_line_emits_only_height_differences() {
+    let wall = LumpName::parse("WALLA").unwrap();
+    let line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: Some(1),
+        flags: 0,
+        special: 0,
+        tag: 0,
+    };
+    let start = redlink_resources::MapVertex { x: 0.0, y: 0.0 };
+    let end = redlink_resources::MapVertex { x: 64.0, y: 0.0 };
+    let sides = [
+        MapSidedef {
+            sector: 0,
+            x_offset: 0,
+            y_offset: 0,
+            upper: Some(wall),
+            lower: Some(wall),
+            middle: None,
+        },
+        MapSidedef {
+            sector: 1,
+            x_offset: 0,
+            y_offset: 0,
+            upper: Some(wall),
+            lower: Some(wall),
+            middle: None,
+        },
+    ];
+    let sectors = [
+        MapSector {
+            floor_height: 24,
+            ceiling_height: 96,
+            floor_flat: None,
+            ceiling_flat: None,
+            light_level: 255,
+            special: 0,
+            tag: 0,
+        },
+        MapSector {
+            floor_height: 0,
+            ceiling_height: 128,
+            floor_flat: None,
+            ceiling_flat: None,
+            light_level: 255,
+            special: 0,
+            tag: 0,
+        },
+    ];
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    let mut materials = Vec::new();
+    let mut batches = Vec::new();
+    let textures = texture_catalog();
+
+    append_line_walls(
+        (0, line),
+        start,
+        end,
+        &sides,
+        &sectors,
+        &BTreeSet::new(),
+        None,
+        &TextureRules::classic().switches,
+        &mut vertices,
+        &mut indices,
+        &mut materials,
+        &mut batches,
+        &textures,
+    )
+    .unwrap();
+
+    assert_eq!(vertices.len(), 8);
+    assert_eq!(indices.len(), 12);
+    assert_eq!(vertices[0].position.x, 64.0);
+    assert_eq!(vertices[1].position.x, 0.0);
+    assert_eq!(vertices[0].position.y, 0.0);
+    assert_eq!(vertices[2].position.y, 24.0);
+    assert_eq!(vertices[4].position.y, 96.0);
+    assert_eq!(vertices[6].position.y, 128.0);
+    // The back side is seen from the line's left, so its left edge is the
+    // line's end vertex and texture columns start there, unmirrored.
+    assert_eq!(vertices[0].uv[0], 0.0);
+    assert_eq!(vertices[1].uv[0], 1.0);
+}
+
+#[test]
+fn back_side_texture_offset_starts_at_the_line_end_vertex() {
+    let wall = LumpName::parse("WALLA").unwrap();
+    let line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: Some(1),
+        flags: 0,
+        special: 0,
+        tag: 0,
+    };
+    let start = redlink_resources::MapVertex { x: 0.0, y: 0.0 };
+    let end = redlink_resources::MapVertex { x: 32.0, y: 0.0 };
+    let side = |sector, x_offset| MapSidedef {
+        sector,
+        x_offset,
+        y_offset: 0,
+        upper: None,
+        lower: Some(wall),
+        middle: None,
+    };
+    let sector = |floor_height| MapSector {
+        floor_height,
+        ceiling_height: 128,
+        floor_flat: None,
+        ceiling_flat: None,
+        light_level: 255,
+        special: 0,
+        tag: 0,
+    };
+    let lower_wall_u = |front_floor, back_floor| {
+        let mut vertices = Vec::new();
+        append_line_walls(
+            (0, line),
+            start,
+            end,
+            &[side(0, 16), side(1, 16)],
+            &[sector(front_floor), sector(back_floor)],
+            &BTreeSet::new(),
+            None,
+            &TextureRules::classic().switches,
+            &mut vertices,
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &texture_catalog(),
+        )
+        .unwrap();
+        (
+            [vertices[0].position.x, vertices[1].position.x],
+            [vertices[0].uv[0], vertices[1].uv[0]],
+        )
+    };
+    // Front lower wall: left edge is the start vertex.
+    assert_eq!(lower_wall_u(0, 24), ([0.0, 32.0], [0.25, 0.75]));
+    // Back lower wall: left edge is the end vertex, same column advance.
+    assert_eq!(lower_wall_u(24, 0), ([32.0, 0.0], [0.25, 0.75]));
+}
+
+#[test]
+fn degenerate_spans_do_not_create_triangles() {
+    let point = redlink_resources::MapVertex { x: 5.0, y: 5.0 };
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    let mut materials = Vec::new();
+    let mut batches = Vec::new();
+    let textures = texture_catalog();
+    let side = MapSidedef {
+        sector: 0,
+        x_offset: 0,
+        y_offset: 0,
+        upper: None,
+        lower: None,
+        middle: None,
+    };
+    let wall = LumpName::parse("WALLA").unwrap();
+    let sectors = [MapSector {
+        floor_height: 64,
+        ceiling_height: 64,
+        floor_flat: None,
+        ceiling_flat: None,
+        light_level: 255,
+        special: 0,
+        tag: 0,
+    }];
+    let moving = BTreeSet::new();
+    let mut builder = WallBuilder {
+        vertices: &mut vertices,
+        indices: &mut indices,
+        materials: &mut materials,
+        batches: &mut batches,
+        textures: &textures,
+        sectors: &sectors,
+        moving: &moving,
+        sky: None,
+        line: 0,
+        switch_part: None,
+        pending_switch: None,
+    };
+    let span = WallSpan {
+        bottom: unlimited(ScenePlane::floor(0)),
+        top: unlimited(ScenePlane::ceiling(0)),
+        anchor: ScenePlane::ceiling(0),
+        anchor_offset: 0,
+        anchor_above_texture: false,
+        sky: false,
+        part: WallPart::Middle,
+    };
+    builder.append_span(point, point, span, &side, wall).unwrap();
+    builder
+        .append_span(
+            redlink_resources::MapVertex { x: 0.0, y: 0.0 },
+            redlink_resources::MapVertex { x: 1.0, y: 0.0 },
+            span,
+            &side,
+            wall,
+        )
+        .unwrap();
+    assert!(vertices.is_empty());
+    assert!(indices.is_empty());
+}
+
+#[test]
+fn walls_are_lit_by_their_own_sector_with_classic_axis_contrast() {
+    let wall = LumpName::parse("WALLA").unwrap();
+    let side = |sector| MapSidedef {
+        sector,
+        x_offset: 0,
+        y_offset: 0,
+        upper: Some(wall),
+        lower: Some(wall),
+        middle: Some(wall),
+    };
+    // Each side has one visible span: the front a lower, the back an upper.
+    let sectors = [bounds(0, 96), bounds(32, 128)];
+    let textures = texture_catalog();
+    let lights = |end: (f64, f64), back: Option<usize>| {
+        let line = MapLinedef {
+            start: 0,
+            end: 1,
+            front: Some(0),
+            back,
+            flags: 0,
+            special: 0,
+            tag: 0,
+        };
+        let mut vertices = Vec::new();
+        append_line_walls(
+            (0, line),
+            redlink_resources::MapVertex { x: 0.0, y: 0.0 },
+            redlink_resources::MapVertex { x: end.0, y: end.1 },
+            &[side(0), side(1)],
+            &sectors,
+            &BTreeSet::new(),
+            None,
+            &TextureRules::classic().switches,
+            &mut vertices,
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &textures,
+        )
+        .unwrap();
+        let mut lights: Vec<_> =
+            vertices.iter().map(|vertex| vertex.light).collect();
+        lights.dedup();
+        lights
+    };
+    let light = |sector, surface| VertexLight { sector, surface };
+
+    assert_eq!(lights((64., 0.), None), [light(0, SurfaceKind::DarkWall)]);
+    assert_eq!(lights((0., 64.), None), [light(0, SurfaceKind::BrightWall)]);
+    assert_eq!(lights((64., 64.), None), [light(0, SurfaceKind::Wall)]);
+    // Each side of a two-sided line is lit by the sector it faces.
+    assert_eq!(
+        lights((64., 64.), Some(1)),
+        [light(0, SurfaceKind::Wall), light(1, SurfaceKind::Wall)]
+    );
+}
+
+fn door_side(sector: usize, upper: bool, middle: bool) -> MapSidedef {
+    let wall = LumpName::parse("WALLA").unwrap();
+    MapSidedef {
+        sector,
+        x_offset: 0,
+        y_offset: 0,
+        upper: upper.then_some(wall),
+        lower: None,
+        middle: middle.then_some(wall),
+    }
+}
+
+/// Builds walls for a room (sector 0, 0..128) beside a closed door
+/// (sector 1, 0..0): the room's upper wall over the door line, and one
+/// lower-unpegged door track inside the door sector.
+fn closed_door_walls(moving: &BTreeSet<usize>) -> Vec<SceneVertex> {
+    let start = redlink_resources::MapVertex { x: 0.0, y: 0.0 };
+    let end = redlink_resources::MapVertex { x: 64.0, y: 0.0 };
+    let door_line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: Some(1),
+        flags: 0,
+        special: 1,
+        tag: 0,
+    };
+    let track = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(2),
+        back: None,
+        flags: 0x10,
+        special: 0,
+        tag: 0,
+    };
+    let sides = [
+        door_side(0, true, false),
+        door_side(1, false, false),
+        door_side(1, false, true),
+    ];
+    let sectors = [bounds(0, 128), bounds(0, 0)];
+    let mut vertices = Vec::new();
+    for (index, line) in [door_line, track].into_iter().enumerate() {
+        append_line_walls(
+            (index, line),
+            start,
+            end,
+            &sides,
+            &sectors,
+            moving,
+            None,
+            &TextureRules::classic().switches,
+            &mut vertices,
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &texture_catalog(),
+        )
+        .unwrap();
+    }
+    vertices
+}
+
+#[test]
+fn empty_spans_of_static_sectors_are_still_omitted() {
+    // Only the room's upper wall has height while the door is closed.
+    assert_eq!(closed_door_walls(&BTreeSet::new()).len(), 4);
+}
+
+#[test]
+fn spans_beside_moving_sectors_exist_while_empty_and_follow_live_planes() {
+    let vertices = closed_door_walls(&BTreeSet::from([1]));
+    assert_eq!(vertices.len(), 8, "door track must exist while closed");
+    let (upper, track) = vertices.split_at(4);
+    // Each wall reports the line it belongs to.
+    assert!(upper.iter().all(|vertex| vertex.owner == SurfaceOwner::Line(0)));
+    assert!(track.iter().all(|vertex| vertex.owner == SurfaceOwner::Line(1)));
+
+    // Live table: room floor, room ceiling, door floor, door ceiling.
+    let opened = [0.0, 128.0, 0.0, 72.0];
+    let resolved = |vertex: &SceneVertex| vertex.resolve(&opened).unwrap();
+    // The upper wall's bottom edge rides on the door ceiling, and its
+    // pegged texture moves with it rather than sliding over the wall.
+    assert_eq!(resolved(&upper[0]), (72.0, 1.0));
+    assert_eq!(resolved(&upper[3]).0, 128.0);
+    assert_eq!(upper[0].uv[1], 1.0);
+    // The lower-unpegged track grows with the door and stays anchored to
+    // the floor.
+    assert_eq!(resolved(&track[0]), (0.0, 1.0));
+    assert_eq!(resolved(&track[3]).0, 72.0);
+    assert!((resolved(&track[3]).1 - (64.0 - 72.0) / 64.0).abs() < 1e-6);
+
+    // A door ceiling above the room ceiling collapses the upper wall
+    // instead of inverting it.
+    let overshoot = [0.0, 128.0, 0.0, 200.0];
+    assert_eq!(upper[0].resolve(&overshoot).unwrap().0, 128.0);
+}
+
+#[test]
+fn resolving_initial_heights_reproduces_initial_vertices() {
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("scene.wad", simple_map()).unwrap();
+    let id = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let map = resources.decode_map(id).unwrap();
+    let textures = resources.decode_wall_textures().unwrap();
+    let scene = build_map_scene(
+        &map,
+        &textures,
+        &FlatCatalog::default(),
+        &BTreeSet::new(),
+        &TextureRules::classic(),
+    )
+    .unwrap();
+    let heights: Vec<f32> = map
+        .sectors()
+        .flat_map(|sector| {
+            [sector.floor_height as f32, sector.ceiling_height as f32]
+        })
+        .collect();
+    for vertex in &scene.vertices {
+        assert_eq!(
+            vertex.resolve(&heights),
+            Some((vertex.position.y, vertex.uv[1]))
+        );
+    }
+    assert_eq!(scene.vertices[0].resolve(&[]), None);
+}
+
+/// Vertices of a two-sided line between sector 0 and sector 1 whose front
+/// side carries the fixture's 64-unit-high texture as a middle texture.
+fn masked_line(
+    sectors: &[MapSector; 2],
+    flags: u32,
+    y_offset: i32,
+    moving: &BTreeSet<usize>,
+) -> Vec<SceneVertex> {
+    let wall = LumpName::parse("WALLA").unwrap();
+    let side = |sector, middle| MapSidedef {
+        sector,
+        x_offset: 0,
+        y_offset,
+        upper: None,
+        lower: None,
+        middle,
+    };
+    let line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: Some(1),
+        flags,
+        special: 0,
+        tag: 0,
+    };
+    let mut vertices = Vec::new();
+    append_line_walls(
+        (0, line),
+        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
+        redlink_resources::MapVertex { x: 128.0, y: 64.0 },
+        &[side(0, Some(wall)), side(1, None)],
+        sectors,
+        moving,
+        None,
+        &TextureRules::classic().switches,
+        &mut vertices,
+        &mut Vec::new(),
+        &mut Vec::new(),
+        &mut Vec::new(),
+        &texture_catalog(),
+    )
+    .unwrap();
+    vertices
+}
+
+/// Bottom and top `(height, v)` of a masked quad at its initial heights.
+fn masked_extent(vertices: &[SceneVertex]) -> [(f32, f32); 2] {
+    assert_eq!(vertices.len(), 4, "one quad, on the side with the texture");
+    assert!(vertices.iter().all(|vertex| vertex.masked.is_some()));
+    [0, 2].map(|corner| (vertices[corner].position.y, vertices[corner].uv[1]))
+}
+
+#[test]
+fn masked_middle_texture_is_drawn_once_inside_the_opening() {
+    let still = BTreeSet::new();
+    let tall = [bounds(0, 200), bounds(0, 200)];
+    // Hung from the lower ceiling: one 64-unit copy, not tiled downwards.
+    assert_eq!(
+        masked_extent(&masked_line(&tall, 0, 0, &still)),
+        [(136.0, 1.0), (200.0, 0.0)]
+    );
+    // Lower unpegged: standing on the higher floor.
+    assert_eq!(
+        masked_extent(&masked_line(&tall, 0x10, 0, &still)),
+        [(0.0, 1.0), (64.0, 0.0)]
+    );
+    // A positive offset pushes the top into the ceiling, which clips it.
+    assert_eq!(
+        masked_extent(&masked_line(&tall, 0, 16, &still)),
+        [(152.0, 1.0), (200.0, 0.25)]
+    );
+    // The opening is between the higher floor and the lower ceiling.
+    let stepped = [bounds(0, 128), bounds(48, 96)];
+    assert_eq!(
+        masked_extent(&masked_line(&stepped, 0, 0, &still)),
+        [(48.0, 0.75), (96.0, 0.0)]
+    );
+    assert_eq!(
+        masked_extent(&masked_line(&stepped, 0x10, 0, &still)),
+        [(48.0, 1.0), (96.0, 0.25)]
+    );
+    // The texture is lit like a wall by the sector its side faces.
+    let vertices = masked_line(&tall, 0, 0, &still);
+    assert!(vertices.iter().all(|vertex| {
+        vertex.light == VertexLight { sector: 0, surface: SurfaceKind::Wall }
+    }));
+}
+
+#[test]
+fn masked_middle_texture_follows_live_planes_and_collapses_when_closed() {
+    let closed = [bounds(0, 128), bounds(0, 0)];
+    assert!(masked_line(&closed, 0, 0, &BTreeSet::new()).is_empty());
+
+    // Beside a sector that can move, the closed opening keeps its quad.
+    let vertices = masked_line(&closed, 0, 0, &BTreeSet::from([1]));
+    assert_eq!(masked_extent(&vertices), [(0.0, 0.0), (0.0, 0.0)]);
+    let resolve = |heights: &[f32; 4]| {
+        [0, 2].map(|corner| vertices[corner].resolve(heights).unwrap())
+    };
+    // [floor, ceiling] of both sectors: the door sector opens to 100.
+    assert_eq!(resolve(&[0.0, 128.0, 0.0, 100.0]), [(36.0, 1.0), (100.0, 0.0)]);
+    assert_eq!(resolve(&[0.0, 128.0, 0.0, 40.0]), [(0.0, 0.625), (40.0, 0.0)]);
+    // Planes that passed each other collapse the texture.
+    assert_eq!(resolve(&[0.0, 128.0, 0.0, -8.0]), [(0.0, 0.0), (0.0, 0.0)]);
+    assert!(vertices[0].resolve(&[0.0, 128.0]).is_none());
+}
