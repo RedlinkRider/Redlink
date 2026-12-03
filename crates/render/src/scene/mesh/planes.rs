@@ -1,5 +1,7 @@
 //! Floor and ceiling polygons: one per subsector and plane.
 
+use std::collections::BTreeSet;
+
 use glam::Vec3;
 use redlink_resources::{
     DecodedMap, FlatCatalog, LumpName, MapLinedef, MapSector, MapSidedef,
@@ -10,8 +12,8 @@ use super::geometry::{
 };
 use super::{
     PlaneKind, SKY_FLAT, SceneBatch, SceneDiagnostics, SceneError,
-    SceneMaterial, SceneMaterialKind, ScenePlane, SceneVertex, Sky,
-    SurfaceKind, SurfaceOwner, VertexLight, finite_f32, unlimited,
+    SceneFloorBatch, SceneMaterial, SceneMaterialKind, ScenePlane, SceneVertex,
+    Sky, SurfaceKind, SurfaceOwner, VertexLight, finite_f32, unlimited,
 };
 #[allow(
     clippy::too_many_arguments,
@@ -28,6 +30,8 @@ pub(super) fn append_planes(
     indices: &mut Vec<u32>,
     materials: &mut Vec<SceneMaterial>,
     batches: &mut Vec<SceneBatch>,
+    changing_floors: &BTreeSet<usize>,
+    floor_batches: &mut Vec<SceneFloorBatch>,
 ) -> Result<SceneDiagnostics, SceneError> {
     let segs: Vec<_> = map.segs().collect();
     let lines: Vec<_> = map.linedefs().collect();
@@ -99,6 +103,15 @@ pub(super) fn append_planes(
                 Some((top, height)) => (ScenePlane::ceiling(top), height),
                 None => (plane, height),
             };
+            if plane.kind == PlaneKind::Floor
+                && surface == SurfaceKind::Plane
+                && changing_floors.contains(&sector_index)
+            {
+                floor_batches.push(SceneFloorBatch {
+                    sector: sector_index,
+                    batch: batches.len(),
+                });
+            }
             append_plane(
                 &polygon,
                 subsector_index,
@@ -212,20 +225,11 @@ pub(super) fn append_plane(
             materials.push(key);
             materials.len() - 1
         });
-    if let Some(last) =
-        batches.last_mut().filter(|batch| batch.material == material)
-    {
-        last.index_count = last
-            .index_count
-            .checked_add(count)
-            .ok_or(SceneError::TooManyVertices)?;
-    } else {
-        batches.push(SceneBatch {
-            material,
-            first_index: u32::try_from(before)
-                .map_err(|_| SceneError::TooManyVertices)?,
-            index_count: count,
-        });
-    }
+    batches.push(SceneBatch {
+        material,
+        first_index: u32::try_from(before)
+            .map_err(|_| SceneError::TooManyVertices)?,
+        index_count: count,
+    });
     Ok(())
 }

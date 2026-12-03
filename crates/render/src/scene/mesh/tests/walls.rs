@@ -390,6 +390,7 @@ fn resolving_initial_heights_reproduces_initial_vertices() {
         &BTreeSet::new(),
         &TextureRules::classic(),
         &std::collections::BTreeMap::new(),
+        &BTreeSet::new(),
     )
     .unwrap();
     let heights: Vec<f32> = map

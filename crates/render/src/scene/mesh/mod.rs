@@ -71,7 +71,7 @@ use redlink_resources::{
     AnimatedDefinition, DecodedMap, FlatCatalog, LumpName, MapFormat,
     SwitchDefinition, WallTextureCatalog,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use thiserror::Error;
 
 /// A horizontal surface of a sector.
@@ -318,6 +318,12 @@ pub struct SceneCluster {
     pub max: [f32; 2],
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct SceneFloorBatch {
+    sector: usize,
+    batch: usize,
+}
+
 /// Static textured-wall proof-of-concept scene derived from a validated map.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapScene {
@@ -335,6 +341,8 @@ pub struct MapScene {
     pub animations: Vec<SceneAnimation>,
     /// Surfaces whose texture a switch press exchanges.
     pub switches: Vec<SceneSwitch>,
+    floor_batches: Vec<SceneFloorBatch>,
+    floor_materials: HashMap<LumpName, usize>,
     /// Geometry-conversion counts useful for validating map coverage.
     pub diagnostics: SceneDiagnostics,
 }
@@ -348,6 +356,7 @@ impl MapScene {
         &self,
         level_seconds: f64,
         switch_toggled: impl Fn(usize) -> bool,
+        floor_flat: impl Fn(usize) -> Option<LumpName>,
         out: &mut Vec<usize>,
     ) {
         let mut shown: Vec<usize> = (0..self.materials.len()).collect();
@@ -361,6 +370,14 @@ impl MapScene {
                 && switch_toggled(switch.line)
             {
                 *material = switch.toggled_material;
+            }
+        }
+        for floor in &self.floor_batches {
+            if let Some(material) = out.get_mut(floor.batch)
+                && let Some(replacement) = floor_flat(floor.sector)
+                    .and_then(|name| self.floor_materials.get(&name))
+            {
+                *material = *replacement;
             }
         }
         for material in out.iter_mut() {
@@ -436,6 +453,7 @@ pub fn build_map_scene(
     moving: &BTreeSet<usize>,
     rules: &TextureRules,
     scrolling_sides: &BTreeMap<usize, u32>,
+    changing_floors: &BTreeSet<usize>,
 ) -> Result<MapScene, SceneError> {
     if map.format() != MapFormat::Doom {
         return Err(SceneError::UnsupportedMapFormat(map.format()));
@@ -488,25 +506,6 @@ pub fn build_map_scene(
         pending_switches.extend(switch.map(|switch| (line_index, switch)));
     }
 
-    let diagnostics = append_planes(
-        map,
-        &vertices,
-        &sidedefs,
-        &sectors,
-        flats,
-        sky,
-        &mut scene_vertices,
-        &mut indices,
-        &mut materials,
-        &mut batches,
-    )?;
-
-    let animations = animation::add_animations(
-        &mut materials,
-        textures,
-        flats,
-        &rules.animations,
-    );
     let ranges: Vec<_> = pending_switches
         .iter()
         .map(|(_, switch)| (switch.first_index, QUAD_INDICES))
@@ -522,7 +521,54 @@ pub fn build_map_scene(
             })
         })
         .collect();
-    grouping::group_by_material(&mut indices, &mut batches, &mut switches);
+    let mut floor_batches = Vec::new();
+    let diagnostics = append_planes(
+        map,
+        &vertices,
+        &sidedefs,
+        &sectors,
+        flats,
+        sky,
+        &mut scene_vertices,
+        &mut indices,
+        &mut materials,
+        &mut batches,
+        changing_floors,
+        &mut floor_batches,
+    )?;
+
+    // Transfers copy original floor names, even through a chain of sectors.
+    // Register the candidate materials before resolving animation ranges.
+    let mut floor_materials = HashMap::new();
+    if !floor_batches.is_empty() {
+        for name in sectors.iter().filter_map(|sector| sector.floor_flat) {
+            if name.as_str() != SKY_FLAT && flats.get(name).is_some() {
+                floor_materials.entry(name).or_insert_with(|| {
+                    let key =
+                        SceneMaterial { name, kind: SceneMaterialKind::Flat };
+                    materials
+                        .iter()
+                        .position(|item| *item == key)
+                        .unwrap_or_else(|| {
+                            materials.push(key);
+                            materials.len() - 1
+                        })
+                });
+            }
+        }
+    }
+    let animations = animation::add_animations(
+        &mut materials,
+        textures,
+        flats,
+        &rules.animations,
+    );
+    grouping::group_by_material(
+        &mut indices,
+        &mut batches,
+        &mut switches,
+        &mut floor_batches,
+    );
     let clusters =
         grouping::cluster_by_cell(&mut indices, &batches, &scene_vertices);
 
@@ -534,6 +580,8 @@ pub fn build_map_scene(
         clusters,
         animations,
         switches,
+        floor_batches,
+        floor_materials,
         diagnostics,
     })
 }

@@ -30,5 +30,5 @@ pub use specials::{
 };
 pub use specials::{
     DoorPhase, SectorMovers, SimulationRate, USE_RANGE, UseOutcome,
-    movable_sectors,
+    changing_floor_surfaces, movable_sectors,
 };

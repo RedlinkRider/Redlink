@@ -330,3 +330,13 @@ The existing camera uniform carries the completed classic tic count, and the
 vertex shader wraps the resulting offset to the texture width before adding it
 to U. The same geometry serves normal and visibility passes. Scrolling uses
 level time, like animated textures.
+
+## Floor flat transfers
+
+Floor transfers keep the live flat name in the engine sector. The mesh
+groups affected floor polygons by sector so a material change also reaches
+its other subsectors without changing unrelated floors. Candidate flats come
+from the map's original floor names, and their animations are registered
+before scene upload. The app supplies current flat names during material
+selection, so changing a floor does not rebuild vertices or indices.
+Sky projection changes on a transferred floor remain unsupported.

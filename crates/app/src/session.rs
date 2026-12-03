@@ -181,6 +181,10 @@ impl Session {
                 scene.batch_materials(
                     runtime.level_seconds(),
                     |line| runtime.switch_toggled(line),
+                    |sector| {
+                        let (level, _) = runtime.player()?;
+                        level.floor_flat(sector)
+                    },
                     self.batch_materials.next(),
                 );
                 if let Some(materials) = self.batch_materials.changed() {

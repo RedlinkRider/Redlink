@@ -494,6 +494,12 @@ impl RuntimeLevel {
     }
 
     /// Returns one linedef by its stable index in [`Self::lines`] order.
+    /// Returns the live floor flat by decoded sector index.
+    #[must_use]
+    pub fn floor_flat(&self, index: usize) -> Option<LumpName> {
+        self.sectors.get(index)?.floor_flat
+    }
+
     #[must_use]
     pub fn line(&self, index: usize) -> Option<&RuntimeLine> {
         self.lines.get(index)

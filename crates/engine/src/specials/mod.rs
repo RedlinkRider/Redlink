@@ -170,6 +170,26 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
     moving
 }
 
+/// Sectors whose rendered floor flats can change during play.
+#[must_use]
+pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
+    let mut sectors = BTreeSet::new();
+    for line in level.lines() {
+        if matches!(
+            line.special.action,
+            LineAction::Floor(
+                FloorAction::RaiseByAndCopyFront { .. }
+                    | FloorAction::LowerToLowestAndCopyNeighbour
+            )
+        ) {
+            sectors.extend(
+                level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
+            );
+        }
+    }
+    sectors
+}
+
 /// Active sector movers for one level.
 #[derive(Clone, Debug)]
 pub struct SectorMovers {

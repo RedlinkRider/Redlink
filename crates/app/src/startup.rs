@@ -1,7 +1,8 @@
 //! Loading the startup map: resources, scene, level and player.
 
 use redlink_engine::{
-    CompatibilityProfile, LineAction, PlayerBody, RuntimeLevel, movable_sectors,
+    CompatibilityProfile, LineAction, PlayerBody, RuntimeLevel,
+    changing_floor_surfaces, movable_sectors,
 };
 use redlink_render::mesh::{
     MapScene, SceneError, SceneMaterialKind, TextureRules, build_map_scene,
@@ -64,6 +65,7 @@ pub(super) fn load_startup_scene(
         &movable_sectors(&level),
         &texture_rules(&resources, profile)?,
         &scrolling_sides,
+        &changing_floor_surfaces(&level),
     )?;
     phases.mark("scene", Instant::now());
     warn!(

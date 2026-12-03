@@ -244,7 +244,8 @@ Floor specials 59 and 93 copy the triggering front sector's floor flat and
 sector special when the floor starts. Specials 37 and 84 record the first
 neighbour at the lowest destination height when the floor starts and apply
 its flat and special on completion. The engine owns the live floor flat.
-Presentation of the replacement flat requires a mutable floor batch.
+Ordinary replacement flats appear in the renderer’s mutable floor batches.
+Transfers into or out of a sky floor still use the original projection.
 
 ## Linedef lighting
 

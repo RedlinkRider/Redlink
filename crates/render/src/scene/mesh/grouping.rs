@@ -2,10 +2,19 @@
 //! and the renderer issues one draw call per material, and splits each
 //! batch into clusters by map cell, so that view culling can skip them.
 
-use super::{SceneBatch, SceneCluster, SceneSwitch, SceneVertex};
+use super::{
+    SceneBatch, SceneCluster, SceneFloorBatch, SceneSwitch, SceneVertex,
+};
 
 /// Side of the square map cells that clusters are split by, in map units.
 pub(super) const CLUSTER_CELL: f32 = 1024.0;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+enum MaterialOwner {
+    Static,
+    Floor(usize),
+    Switch,
+}
 
 /// Rewrites `indices` so the batches of each material are contiguous and
 /// merges them. Switch batches stay separate, since a switch press changes
@@ -16,24 +25,29 @@ pub(super) fn group_by_material(
     indices: &mut Vec<u32>,
     batches: &mut Vec<SceneBatch>,
     switches: &mut [SceneSwitch],
+    floors: &mut Vec<SceneFloorBatch>,
 ) {
-    let mut is_switch = vec![false; batches.len()];
-    for switch in switches.iter() {
-        if let Some(flag) = is_switch.get_mut(switch.batch) {
-            *flag = true;
+    let mut owners = vec![MaterialOwner::Static; batches.len()];
+    for floor in floors.iter() {
+        if let Some(owner) = owners.get_mut(floor.batch) {
+            *owner = MaterialOwner::Floor(floor.sector);
         }
     }
-    let switch_batch = |batch: usize| is_switch.get(batch) == Some(&true);
+    for switch in switches.iter() {
+        if let Some(owner) = owners.get_mut(switch.batch) {
+            *owner = MaterialOwner::Switch;
+        }
+    }
     let mut order: Vec<usize> = (0..batches.len()).collect();
     order.sort_by_key(|&batch| {
         let material = batches.get(batch).map(|batch| batch.material);
-        (material, switch_batch(batch))
+        (material, owners.get(batch).copied())
     });
 
     let mut grouped_indices = Vec::with_capacity(indices.len());
     let mut grouped: Vec<SceneBatch> = Vec::new();
     let mut new_position = vec![None; batches.len()];
-    let mut last_merges = false;
+    let mut last_owner = None;
     for old in order {
         let Some(batch) = batches.get(old).copied() else { continue };
         let start = batch.first_index as usize;
@@ -46,16 +60,18 @@ pub(super) fn group_by_material(
             continue;
         };
         grouped_indices.extend_from_slice(range);
-        let merges = !switch_batch(old);
+        let owner = owners.get(old).copied();
         match grouped.last_mut() {
             Some(last)
-                if last_merges && merges && last.material == batch.material =>
+                if owner == last_owner
+                    && owner != Some(MaterialOwner::Switch)
+                    && last.material == batch.material =>
             {
                 last.index_count += batch.index_count;
             }
             _ => grouped.push(SceneBatch { first_index, ..batch }),
         }
-        last_merges = merges;
+        last_owner = owner;
         if let Some(slot) = new_position.get_mut(old) {
             *slot = grouped.len().checked_sub(1);
         }
@@ -65,6 +81,15 @@ pub(super) fn group_by_material(
             switch.batch = *batch;
         }
     }
+    floors.retain_mut(|floor| {
+        let Some(Some(batch)) = new_position.get(floor.batch) else {
+            return false;
+        };
+        floor.batch = *batch;
+        true
+    });
+    floors.sort_unstable_by_key(|floor| floor.batch);
+    floors.dedup_by_key(|floor| floor.batch);
     *indices = grouped_indices;
     *batches = grouped;
 }

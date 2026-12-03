@@ -39,6 +39,8 @@ fn scene_with(
         clusters: Vec::new(),
         animations,
         switches: Vec::new(),
+        floor_batches: Vec::new(),
+        floor_materials: Default::default(),
         diagnostics: SceneDiagnostics::default(),
     }
 }
@@ -100,7 +102,7 @@ fn animated_batches_advance_every_eight_tics_from_their_own_frame() {
     let scene = scene_with(materials, &[0, 1, 2, 3, 1], vec![animation]);
     let shown = |tics: f64| {
         let mut out = Vec::new();
-        scene.batch_materials(tics / 35.0, |_| false, &mut out);
+        scene.batch_materials(tics / 35.0, |_| false, |_| None, &mut out);
         out
     };
 
@@ -119,7 +121,7 @@ fn animated_batches_advance_every_eight_tics_from_their_own_frame() {
     };
     let scene = scene_with(scene.materials.clone(), &[1, 2, 3], vec![shifted]);
     let mut out = Vec::new();
-    scene.batch_materials(0.0, |_| false, &mut out);
+    scene.batch_materials(0.0, |_| false, |_| None, &mut out);
     assert_eq!(out, [2, 3, 1]);
 }
 
@@ -297,7 +299,12 @@ fn toggled_switch_batches_show_their_other_material() {
         vec![SceneSwitch { line: 7, batch: 1, toggled_material: 1 }];
     let shown = |toggled_line: Option<usize>| {
         let mut out = Vec::new();
-        scene.batch_materials(0.0, |line| Some(line) == toggled_line, &mut out);
+        scene.batch_materials(
+            0.0,
+            |line| Some(line) == toggled_line,
+            |_| None,
+            &mut out,
+        );
         out
     };
     assert_eq!(shown(None), [2, 0, 0]);
@@ -337,7 +344,7 @@ fn texture_rules_decide_what_animates_how_fast_and_which_pairs_switch() {
     let scene = scene_with(materials, &[0], animations);
     let shown = |tics: f64| {
         let mut out = Vec::new();
-        scene.batch_materials(tics / 35.0, |_| false, &mut out);
+        scene.batch_materials(tics / 35.0, |_| false, |_| None, &mut out);
         out
     };
     assert_eq!([shown(0.0), shown(2.0), shown(4.0)], [[0], [2], [0]]);
@@ -384,4 +391,31 @@ fn supplied_definition_lumps_replace_the_classic_lists() {
     assert_eq!(only_switches.switches, boom.switches);
 
     assert_eq!(TextureRules::with_definitions(None, None), classic);
+}
+
+#[test]
+fn floor_transfer_updates_only_the_target_and_uses_its_animation() {
+    let name = |name| LumpName::parse(name).unwrap();
+    let flat = |name| SceneMaterial { name, kind: SceneMaterialKind::Flat };
+    let old = name("OLD");
+    let new = name("NEW1");
+    let mut scene = scene_with(
+        vec![flat(old), flat(new), flat(name("NEW2"))],
+        &[0, 0],
+        vec![SceneAnimation {
+            frames: vec![1, 2],
+            first_position: 0,
+            seconds_per_frame: 0.25,
+        }],
+    );
+    scene.floor_batches.push(SceneFloorBatch { sector: 5, batch: 0 });
+    scene.floor_materials.insert(new, 1);
+    let mut out = Vec::new();
+    scene.batch_materials(
+        0.25,
+        |_| false,
+        |sector| (sector == 5).then_some(new),
+        &mut out,
+    );
+    assert_eq!(out, [2, 0]);
 }

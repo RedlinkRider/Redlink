@@ -148,6 +148,7 @@ fn builds_one_sided_wall_with_its_sidedef_scroll_rate() {
         &BTreeSet::new(),
         &TextureRules::classic(),
         &BTreeMap::from([(0, 2)]),
+        &BTreeSet::new(),
     )
     .unwrap();
     assert_eq!(scene.vertices.len(), 4);
@@ -189,6 +190,7 @@ fn builds_scene_without_a_player_start() {
         &BTreeSet::new(),
         &TextureRules::classic(),
         &std::collections::BTreeMap::new(),
+        &BTreeSet::new(),
     )
     .unwrap();
     assert_eq!(scene.vertices.len(), 4);

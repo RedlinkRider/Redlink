@@ -9,7 +9,7 @@ fn interleaved_materials_become_one_batch_each() {
     let mut indices = vec![0, 1, 2, 10, 11, 12, 3, 4, 5, 13, 14, 15];
     let mut batches =
         vec![batch(0, 0, 3), batch(1, 3, 3), batch(0, 6, 3), batch(1, 9, 3)];
-    group_by_material(&mut indices, &mut batches, &mut []);
+    group_by_material(&mut indices, &mut batches, &mut [], &mut Vec::new());
     assert_eq!(indices, [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15]);
     assert_eq!(batches, [batch(0, 0, 6), batch(1, 6, 6)]);
 }
@@ -19,7 +19,12 @@ fn switch_batches_stay_separate_and_follow_their_surface() {
     let mut indices = vec![0, 1, 2, 10, 11, 12, 3, 4, 5];
     let mut batches = vec![batch(0, 0, 3), batch(0, 3, 3), batch(0, 6, 3)];
     let mut switches = [SceneSwitch { line: 7, batch: 1, toggled_material: 2 }];
-    group_by_material(&mut indices, &mut batches, &mut switches);
+    group_by_material(
+        &mut indices,
+        &mut batches,
+        &mut switches,
+        &mut Vec::new(),
+    );
     assert_eq!(batches, [batch(0, 0, 6), batch(0, 6, 3)]);
     assert_eq!(switches[0].batch, 1);
     let switch = batches[switches[0].batch];
@@ -32,7 +37,7 @@ fn every_index_is_kept() {
     let mut indices: Vec<u32> = (0..30).collect();
     let mut batches: Vec<_> =
         (0..10).map(|i| batch(i % 3, i as u32 * 3, 3)).collect();
-    group_by_material(&mut indices, &mut batches, &mut []);
+    group_by_material(&mut indices, &mut batches, &mut [], &mut Vec::new());
     let mut sorted = indices.clone();
     sorted.sort_unstable();
     assert_eq!(sorted, (0..30).collect::<Vec<u32>>());
@@ -96,4 +101,25 @@ fn cells_differing_in_one_low_bit_have_keys_differing_in_one_bit() {
     assert_eq!(cell(2.0, 2.0) ^ cell(2.0, 3.0), 2);
     assert_eq!(cell(2.5, 2.5), cell(2.0, 2.0));
     assert!(cell(-1.0, 0.0) < cell(0.0, 0.0));
+}
+
+#[test]
+fn mutable_floor_polygons_merge_only_with_their_own_sector() {
+    let mut indices: Vec<u32> = (0..12).collect();
+    let mut batches: Vec<_> = (0..4).map(|i| batch(0, i * 3, 3)).collect();
+    let mut floors = vec![
+        SceneFloorBatch { batch: 0, sector: 4 },
+        SceneFloorBatch { batch: 1, sector: 5 },
+        SceneFloorBatch { batch: 3, sector: 4 },
+    ];
+    group_by_material(&mut indices, &mut batches, &mut [], &mut floors);
+    assert_eq!(batches, [batch(0, 0, 3), batch(0, 3, 6), batch(0, 9, 3)]);
+    assert_eq!(indices, [6, 7, 8, 0, 1, 2, 9, 10, 11, 3, 4, 5]);
+    assert_eq!(
+        floors,
+        [
+            SceneFloorBatch { batch: 1, sector: 4 },
+            SceneFloorBatch { batch: 2, sector: 5 }
+        ]
+    );
 }
