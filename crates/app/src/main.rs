@@ -37,7 +37,7 @@ use scene_upload::upload_scene;
 use session::Session;
 use startup::{StartupScene, load_startup_scene};
 use thiserror::Error;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 use tracing_subscriber::fmt::Subscriber;
 
 #[derive(Debug, Error)]
@@ -130,7 +130,12 @@ fn run_window(
     let mut renderer = Renderer::new(target, SurfaceSize::new(width, height))?;
     info!(adapter = %renderer.adapter(), "graphics adapter selected");
     // Measurements need frames that are not paced by the display.
-    renderer.set_vsync(!measure_frames);
+    if !renderer.set_vsync(!measure_frames) {
+        warn!(
+            "this surface waits for the display refresh, so frame times may \
+             be capped at the refresh rate; with Mesa GL, set vblank_mode=0"
+        );
+    }
     renderer.set_gpu_timing(measure_frames);
     let mut frame_stats = measure_frames
         .then(|| FrameStats::new(Instant::now(), FRAME_STATS_INTERVAL));

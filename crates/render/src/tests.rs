@@ -63,3 +63,12 @@ fn image_validation_rejects_empty_or_truncated_images() {
 }
 
 mod gpu;
+
+#[test]
+fn only_immediate_or_mailbox_presentation_is_unpaced() {
+    use wgpu::PresentMode::{Fifo, FifoRelaxed, Immediate, Mailbox};
+    assert!(!presents_unpaced(&[Fifo]), "wgpu GL outside Windows");
+    assert!(!presents_unpaced(&[Fifo, FifoRelaxed]));
+    assert!(presents_unpaced(&[Fifo, Immediate]));
+    assert!(presents_unpaced(&[Fifo, Mailbox]));
+}

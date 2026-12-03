@@ -26,9 +26,10 @@ project owner chooses, the changelog.
 - [ ] Measure scene construction and rendering on representative small and
   large maps before changing batching or upload strategy, using
   `--frame-stats` (CPU frame times and per-pass GPU timings).
-- [ ] Investigate why the GL backend renders about 2.7 times slower than
-  Vulkan on the same scene (7.0 ms against 2.5 ms per frame on Freedoom 2
-  MAP01, Intel UHD Tiger Lake GT1).
+- [ ] Find where the GL backend's remaining 1.4–1.8 times longer frames go
+  (Freedoom 2 MAP01, Intel UHD Tiger Lake GT1, vsync forced off with
+  `vblank_mode=0`), with a GPU profiler since GL has no pass timings. The
+  earlier 2.7 times was GL waiting for the display refresh.
 - [ ] Apply the weapon-flash light bonus and the invulnerability and
   radiation-suit palettes.
 - [ ] Establish renderer performance budgets and aggressively optimize scene

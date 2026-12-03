@@ -159,6 +159,14 @@ render under both Wayland and X11 (XWayland). Without it GL could not create
 a surface on Linux, which excluded systems whose GPU supports GL 4.3 or GLES
 3.1 but has no working Vulkan driver.
 
+wgpu 30's GL backend offers only vsync-paced (`Fifo`) presentation outside
+Windows, so vsync cannot be turned off there; `Renderer::set_vsync` reports
+this. On the system above, GL frames were held at the refresh rate (10.0 ms
+at 99.9 Hz under Wayland, 7.0 ms at 144 Hz under XWayland). With Mesa's
+`vblank_mode=0`, GL took 3.9 ms against Vulkan's 2.8 ms per frame under
+Wayland, and 2.5–2.6 ms against 1.4 ms under XWayland (p50, Freedoom 2 MAP01,
+alternating runs).
+
 wgpu's `WGPU_BACKEND` environment variable can constrain development runs, for
 example to `vulkan` or `gl`. Redlink's existing `--renderer` option remains a
 placeholder until it is replaced or refined into a validated

@@ -270,8 +270,10 @@ impl<'window> Renderer<'window> {
 
     /// Waits for the display's refresh between frames when `enabled`, the
     /// default; otherwise presents as fast as frames are drawn, as frame
-    /// measurements need.
-    pub fn set_vsync(&mut self, enabled: bool) {
+    /// measurements need. Returns whether the surface can present that
+    /// way: some offer only display-paced presentation, such as wgpu's GL
+    /// backend outside Windows, and then keep waiting for the refresh.
+    pub fn set_vsync(&mut self, enabled: bool) -> bool {
         self.configuration.present_mode = if enabled {
             wgpu::PresentMode::AutoVsync
         } else {
@@ -280,6 +282,10 @@ impl<'window> Renderer<'window> {
         if self.configured {
             self.surface.configure(&self.device, &self.configuration);
         }
+        enabled
+            || presents_unpaced(
+                &self.surface.get_capabilities(&self.adapter).present_modes,
+            )
     }
 
     /// Frames so far that recorded visible surfaces for a readback.
@@ -790,6 +796,17 @@ impl<'window> Renderer<'window> {
             }
         })
     }
+}
+
+/// Whether a surface offering `modes` can present without waiting for the
+/// display refresh, as `PresentMode::AutoNoVsync` then selects.
+fn presents_unpaced(modes: &[wgpu::PresentMode]) -> bool {
+    modes.iter().any(|mode| {
+        matches!(
+            mode,
+            wgpu::PresentMode::Immediate | wgpu::PresentMode::Mailbox
+        )
+    })
 }
 
 #[cfg(test)]
