@@ -36,6 +36,7 @@ fn scene_with(
                 index_count: 0,
             })
             .collect(),
+        clusters: Vec::new(),
         animations,
         switches: Vec::new(),
         camera: Camera { position: Vec3::ZERO, forward: Vec3::X },

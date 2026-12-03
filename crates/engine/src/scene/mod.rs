@@ -305,6 +305,23 @@ pub struct SceneBatch {
     pub index_count: u32,
 }
 
+/// Part of a batch whose triangles lie in one square map cell, with the
+/// horizontal bounds that view culling tests. A batch's clusters are
+/// contiguous, in index order, and cover the batch exactly.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SceneCluster {
+    /// Index into [`MapScene::batches`].
+    pub batch: usize,
+    /// First index in [`MapScene::indices`].
+    pub first_index: u32,
+    /// Number of indices in this cluster.
+    pub index_count: u32,
+    /// Smallest world X and Z of the cluster's vertices.
+    pub min: [f32; 2],
+    /// Largest world X and Z of the cluster's vertices.
+    pub max: [f32; 2],
+}
+
 /// Initial camera derived from the player-one map start.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Camera {
@@ -386,6 +403,8 @@ pub struct MapScene {
     pub materials: Vec<SceneMaterial>,
     /// Contiguous material draw ranges.
     pub batches: Vec<SceneBatch>,
+    /// Batches split by map cell for view culling, in index order.
+    pub clusters: Vec<SceneCluster>,
     /// Classic animated ranges among [`Self::materials`].
     pub animations: Vec<SceneAnimation>,
     /// Surfaces whose texture a switch press exchanges.
@@ -577,6 +596,8 @@ pub fn build_map_scene(
         })
         .collect();
     grouping::group_by_material(&mut indices, &mut batches, &mut switches);
+    let clusters =
+        grouping::cluster_by_cell(&mut indices, &batches, &scene_vertices);
 
     let start = player_one_start(map).ok_or(SceneError::MissingPlayerStart)?;
     let x = finite_f32("player X", start.x)?;
@@ -593,6 +614,7 @@ pub fn build_map_scene(
         indices,
         materials,
         batches,
+        clusters,
         animations,
         switches,
         camera,

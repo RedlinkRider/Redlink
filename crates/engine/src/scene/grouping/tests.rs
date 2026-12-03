@@ -38,3 +38,61 @@ fn every_index_is_kept() {
     assert_eq!(sorted, (0..30).collect::<Vec<u32>>());
     assert_eq!(batches.len(), 3);
 }
+
+fn vertex_at(x: f32, z: f32) -> SceneVertex {
+    use crate::scene::{
+        PlaneKind, ScenePlane, SurfaceKind, SurfaceOwner, VertexLight,
+        unlimited,
+    };
+    let plane = ScenePlane { sector: 0, kind: PlaneKind::Floor };
+    SceneVertex {
+        position: glam::Vec3::new(x, 0.0, z),
+        uv: [0.0; 2],
+        height: unlimited(plane),
+        texture_anchor: None,
+        masked: None,
+        light: VertexLight { sector: 0, surface: SurfaceKind::Plane },
+        owner: SurfaceOwner::Subsector(0),
+    }
+}
+
+#[test]
+fn clusters_split_batches_by_cell_and_bound_their_vertices() {
+    let far = CLUSTER_CELL * 5.0;
+    let vertices = [
+        vertex_at(0.0, 0.0),
+        vertex_at(10.0, 0.0),
+        vertex_at(0.0, 10.0),
+        vertex_at(far, far),
+        vertex_at(far + 10.0, far),
+        vertex_at(far, far + 20.0),
+    ];
+    // One batch interleaving the near and far triangles twice, and a
+    // second batch with one near triangle.
+    let mut indices = vec![3, 4, 5, 0, 1, 2, 5, 4, 3, 2, 1, 0, 0, 2, 1];
+    let batches = [batch(0, 0, 12), batch(1, 12, 3)];
+    let clusters = cluster_by_cell(&mut indices, &batches, &vertices);
+
+    assert_eq!(indices, [0, 1, 2, 2, 1, 0, 3, 4, 5, 5, 4, 3, 0, 2, 1]);
+    let ranges: Vec<_> = clusters
+        .iter()
+        .map(|cluster| {
+            (cluster.batch, cluster.first_index, cluster.index_count)
+        })
+        .collect();
+    assert_eq!(ranges, [(0, 0, 6), (0, 6, 6), (1, 12, 3)]);
+    assert_eq!((clusters[0].min, clusters[0].max), ([0.0, 0.0], [10.0, 10.0]));
+    assert_eq!(
+        (clusters[1].min, clusters[1].max),
+        ([far, far], [far + 10.0, far + 20.0]),
+    );
+}
+
+#[test]
+fn cells_differing_in_one_low_bit_have_keys_differing_in_one_bit() {
+    let cell = |x: f32, z: f32| cell_key([x * CLUSTER_CELL, z * CLUSTER_CELL]);
+    assert_eq!(cell(2.0, 2.0) ^ cell(3.0, 2.0), 1);
+    assert_eq!(cell(2.0, 2.0) ^ cell(2.0, 3.0), 2);
+    assert_eq!(cell(2.5, 2.5), cell(2.0, 2.0));
+    assert!(cell(-1.0, 0.0) < cell(0.0, 0.0));
+}

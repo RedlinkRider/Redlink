@@ -191,10 +191,11 @@ fn run_window(
             writeln!(
                 io::stdout().lock(),
                 "{phases}; scene: {} vertices, {} triangles, {} batches, \
-                 {} materials",
+                 {} clusters, {} materials",
                 scene.vertices.len(),
                 scene.indices.len() / 3,
                 scene.batches.len(),
+                scene.clusters.len(),
                 scene.materials.len(),
             )?;
         }

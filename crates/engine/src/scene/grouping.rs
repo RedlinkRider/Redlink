@@ -1,7 +1,11 @@
 //! Orders scene geometry by material, so that each material is one batch
-//! and the renderer issues one draw call per material.
+//! and the renderer issues one draw call per material, and splits each
+//! batch into clusters by map cell, so that view culling can skip them.
 
-use super::{SceneBatch, SceneSwitch};
+use super::{SceneBatch, SceneCluster, SceneSwitch, SceneVertex};
+
+/// Side of the square map cells that clusters are split by, in map units.
+pub(super) const CLUSTER_CELL: f32 = 1024.0;
 
 /// Rewrites `indices` so the batches of each material are contiguous and
 /// merges them. Switch batches stay separate, since a switch press changes
@@ -63,6 +67,93 @@ pub(super) fn group_by_material(
     }
     *indices = grouped_indices;
     *batches = grouped;
+}
+
+/// Reorders the triangles of each batch by the map cell holding their
+/// centre and returns one cluster per cell and batch. Cells are ordered
+/// along a Z-order curve, so clusters next to each other in index order
+/// tend to be near each other on the map and can be drawn as one range.
+pub(super) fn cluster_by_cell(
+    indices: &mut [u32],
+    batches: &[SceneBatch],
+    vertices: &[SceneVertex],
+) -> Vec<SceneCluster> {
+    let positions: Vec<[f32; 2]> = vertices
+        .iter()
+        .map(|vertex| [vertex.position.x, vertex.position.z])
+        .collect();
+    let position = |index: &u32| positions.get(*index as usize).copied();
+    let mut clusters = Vec::new();
+    let mut keyed: Vec<(u32, [u32; 3])> = Vec::new();
+    for (batch_index, batch) in batches.iter().enumerate() {
+        let start = batch.first_index as usize;
+        let Some(range) =
+            indices.get_mut(start..start + batch.index_count as usize)
+        else {
+            continue;
+        };
+        let (triangles, _) = range.as_chunks_mut::<3>();
+        keyed.clear();
+        keyed.extend(triangles.iter().map(|triangle| {
+            let mut centre = [0.0; 2];
+            for corner in triangle.iter().filter_map(position) {
+                centre[0] += corner[0] / 3.0;
+                centre[1] += corner[1] / 3.0;
+            }
+            (cell_key(centre), *triangle)
+        }));
+        // Stable, so triangles within a cell keep their order.
+        keyed.sort_by_key(|(key, _)| *key);
+        for (slot, (_, triangle)) in triangles.iter_mut().zip(&keyed) {
+            *slot = *triangle;
+        }
+        for run in keyed.chunk_by(|left, right| left.0 == right.0) {
+            let mut min = [f32::INFINITY; 2];
+            let mut max = [f32::NEG_INFINITY; 2];
+            for [x, z] in run
+                .iter()
+                .flat_map(|(_, triangle)| triangle)
+                .filter_map(position)
+            {
+                let ([low_x, low_z], [high_x, high_z]) = (min, max);
+                min = [low_x.min(x), low_z.min(z)];
+                max = [high_x.max(x), high_z.max(z)];
+            }
+            let first = clusters
+                .last()
+                .filter(|last: &&SceneCluster| last.batch == batch_index)
+                .map_or(batch.first_index, |last| {
+                    last.first_index + last.index_count
+                });
+            clusters.push(SceneCluster {
+                batch: batch_index,
+                first_index: first,
+                index_count: run.len() as u32 * 3,
+                min,
+                max,
+            });
+        }
+    }
+    clusters
+}
+
+/// Z-order key of the map cell holding a world X and Z position.
+fn cell_key(position: [f32; 2]) -> u32 {
+    let [x, z] = position.map(|coordinate| {
+        // Map coordinates are 16-bit, so every cell fits in 16 bits.
+        let cell = (coordinate / CLUSTER_CELL).floor() as i32;
+        (cell.clamp(-0x8000, 0x7fff) + 0x8000) as u32
+    });
+    spread_bits(x) | spread_bits(z) << 1
+}
+
+/// Moves bit `n` of a 16-bit value to bit `2n`.
+fn spread_bits(value: u32) -> u32 {
+    let mut value = value & 0xffff;
+    value = (value | value << 8) & 0x00ff_00ff;
+    value = (value | value << 4) & 0x0f0f_0f0f;
+    value = (value | value << 2) & 0x3333_3333;
+    (value | value << 1) & 0x5555_5555
 }
 
 #[cfg(test)]
