@@ -63,6 +63,14 @@ and then cached, because a map uses only some of the textures its WADs define.
 The catalog returns Redlink-owned indexed images rather than parser or GPU
 objects.
 
+Picture decoding preserves the classic absolute post offsets for images up to
+255 rows high. Taller pictures resolve a post's top delta relative to the
+previous resolved post when the raw delta is at or below it; empty posts still
+advance that offset. A resolved post extending beyond the declared image height
+fails with its resource and column identified. This conversion stays in
+`redlink-resources`; `crustywad` retains the validated post records, and wall
+texture patches and standalone pictures use the same decoder.
+
 Resolved flat entries also form a separate mount-aware catalog. Map snapshots
 expose sector flat names plus renderer-neutral seg, subsector and BSP-node
 snapshots, while keeping the parser graph private. The engine reconstructs

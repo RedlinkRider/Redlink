@@ -42,6 +42,31 @@ fn one_pixel_picture(index: u8) -> Vec<u8> {
     vec![1, 0, 1, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 1, 0, index, 0, 0xFF]
 }
 
+fn picture_with_columns(height: u16, columns: &[&[(u8, u8, u8)]]) -> Vec<u8> {
+    let width = u16::try_from(columns.len()).unwrap();
+    let mut bytes = width.to_le_bytes().to_vec();
+    bytes.extend_from_slice(&height.to_le_bytes());
+    bytes.extend_from_slice(&[0; 4]);
+    let table_size = bytes.len() + columns.len() * 4;
+    let mut post_data = Vec::new();
+    for posts in columns {
+        let offset = i32::try_from(table_size + post_data.len()).unwrap();
+        bytes.extend_from_slice(&offset.to_le_bytes());
+        for &(top, length, pixel) in *posts {
+            post_data.extend_from_slice(&[top, length, 0]);
+            post_data.extend(std::iter::repeat_n(pixel, usize::from(length)));
+            post_data.push(0);
+        }
+        post_data.push(0xFF);
+    }
+    bytes.extend(post_data);
+    bytes
+}
+
+fn picture_with_posts(height: u16, posts: &[(u8, u8, u8)]) -> Vec<u8> {
+    picture_with_columns(height, &[posts])
+}
+
 fn pnames(name: &str) -> Vec<u8> {
     let mut bytes = 1_i32.to_le_bytes().to_vec();
     let mut encoded = [0; 8];
@@ -51,6 +76,10 @@ fn pnames(name: &str) -> Vec<u8> {
 }
 
 fn texture_x(name: &str, width: i16) -> Vec<u8> {
+    texture_x_with_size(name, width, 1)
+}
+
+fn texture_x_with_size(name: &str, width: i16, height: i16) -> Vec<u8> {
     let mut bytes = 1_i32.to_le_bytes().to_vec();
     bytes.extend_from_slice(&8_i32.to_le_bytes());
     let mut encoded = [0; 8];
@@ -58,7 +87,7 @@ fn texture_x(name: &str, width: i16) -> Vec<u8> {
     bytes.extend_from_slice(&encoded);
     bytes.extend_from_slice(&0_i32.to_le_bytes());
     bytes.extend_from_slice(&width.to_le_bytes());
-    bytes.extend_from_slice(&1_i16.to_le_bytes());
+    bytes.extend_from_slice(&height.to_le_bytes());
     bytes.extend_from_slice(&0_i32.to_le_bytes());
     bytes.extend_from_slice(&1_i16.to_le_bytes());
     bytes.extend_from_slice(&0_i16.to_le_bytes());
@@ -67,6 +96,116 @@ fn texture_x(name: &str, width: i16) -> Vec<u8> {
     bytes.extend_from_slice(&0_i16.to_le_bytes());
     bytes.extend_from_slice(&0_i16.to_le_bytes());
     bytes
+}
+
+#[test]
+fn tall_patch_posts_extend_through_all_declared_rows() {
+    let tall_column =
+        [(0, 254, 1), (254, 0, 0), (0, 254, 2), (254, 0, 0), (0, 4, 3)];
+    let short_column = [(0, 254, 4)];
+    let increasing_column = [(50, 1, 6), (100, 1, 7)];
+    let patch = picture_with_columns(
+        512,
+        &[&tall_column, &short_column, &increasing_column],
+    );
+    let definitions = texture_x_with_size("TALLWALL", 3, 512);
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "tall-patch.wad",
+            wad(&[
+                ("PNAMES", &pnames("PATCHA")),
+                ("TEXTURE1", &definitions),
+                ("P_START", b""),
+                ("PATCHA", &patch),
+                ("P_END", b""),
+            ]),
+        )
+        .unwrap();
+
+    let patch_id = store
+        .find(Namespace::Patches, LumpName::parse("PATCHA").unwrap())
+        .unwrap();
+    let image = store.decode_picture(patch_id).unwrap();
+    assert_eq!((image.width, image.height), (3, 512));
+    for (row, tall_pixel) in
+        [(0, 1), (253, 1), (254, 2), (507, 2), (508, 3), (511, 3)]
+    {
+        let tall_column = row * 3;
+        assert_eq!(
+            image.pixels[tall_column], tall_pixel,
+            "row {row}, column 0"
+        );
+        assert_eq!(image.coverage[tall_column], 255, "row {row}, column 0");
+    }
+    for row in [0, 253] {
+        let short_column = row * 3 + 1;
+        assert_eq!(image.pixels[short_column], 4, "row {row}, column 1");
+        assert_eq!(image.coverage[short_column], 255, "row {row}, column 1");
+    }
+    assert_eq!(image.coverage[254 * 3 + 1], 0);
+    assert_eq!(image.coverage[511 * 3 + 1], 0);
+    assert_eq!(image.pixels[50 * 3 + 2], 6);
+    assert_eq!(image.pixels[100 * 3 + 2], 7);
+    assert_eq!(image.coverage[150 * 3 + 2], 0);
+
+    let catalog = store.decode_wall_textures().unwrap();
+    let texture = catalog.get(LumpName::parse("TALLWALL").unwrap()).unwrap();
+    assert_eq!(
+        texture.coverage.iter().filter(|&&alpha| alpha != 0).count(),
+        768
+    );
+    assert_eq!(texture.pixels[511 * 3], 3);
+    assert_eq!(texture.coverage[511 * 3 + 1], 0);
+}
+
+#[test]
+fn height_256_tall_patch_can_address_the_last_row() {
+    let patch = picture_with_posts(256, &[(254, 1, 7), (1, 1, 9)]);
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes("height-256.wad", wad(&[("PATCHA", &patch)]))
+        .unwrap();
+    let id = store
+        .find(Namespace::Global, LumpName::parse("PATCHA").unwrap())
+        .unwrap();
+
+    let image = store.decode_picture(id).unwrap();
+    assert_eq!(image.pixels[255], 9);
+    assert_eq!(image.coverage[255], 255);
+}
+
+#[test]
+fn pictures_at_most_255_rows_keep_absolute_post_positions() {
+    let patch = picture_with_posts(255, &[(200, 1, 7), (0, 1, 9)]);
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes("classic-posts.wad", wad(&[("PATCHA", &patch)]))
+        .unwrap();
+    let id = store
+        .find(Namespace::Global, LumpName::parse("PATCHA").unwrap())
+        .unwrap();
+
+    let image = store.decode_picture(id).unwrap();
+    assert_eq!(image.pixels[0], 9);
+    assert_eq!(image.pixels[200], 7);
+}
+
+#[test]
+fn tall_patch_resolved_posts_outside_height_fail_with_context() {
+    let patch = picture_with_posts(256, &[(200, 1, 7), (100, 1, 9)]);
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes("broken-tall-patch.wad", wad(&[("PATCHA", &patch)]))
+        .unwrap();
+    let id = store
+        .find(Namespace::Global, LumpName::parse("PATCHA").unwrap())
+        .unwrap();
+
+    let error = store.decode_picture(id).unwrap_err().to_string();
+    assert!(error.contains("PATCHA"));
+    assert!(error.contains("broken-tall-patch.wad"));
+    assert!(error.contains("column 0 resolved post at row 300"));
 }
 
 #[test]

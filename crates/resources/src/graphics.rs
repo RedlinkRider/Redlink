@@ -434,15 +434,21 @@ impl ResourceStore {
         let bytes = self.bytes(id)?;
         let picture = Picture::parse(bytes, &ParseOptions::default())
             .map_err(|error| self.graphics_error(id, "picture", error))?;
-        let image = picture.to_indexed();
-        Ok(IndexedImage {
-            width: image.width,
-            height: image.height,
-            left_offset: picture.left_offset,
-            top_offset: picture.top_offset,
-            pixels: image.pixels,
-            coverage: coverage_bytes(&image.mask),
-        })
+        if picture.height <= u8::MAX.into() {
+            let image = picture.to_indexed();
+            return Ok(IndexedImage {
+                width: image.width,
+                height: image.height,
+                left_offset: picture.left_offset,
+                top_offset: picture.top_offset,
+                pixels: image.pixels,
+                coverage: coverage_bytes(&image.mask),
+            });
+        }
+
+        let image = decode_tall_picture(&picture, bytes)
+            .map_err(|error| self.graphics_error(id, "picture", error))?;
+        Ok(image)
     }
 
     /// Strictly decodes a classic 64×64 Doom flat entry.
@@ -492,6 +498,94 @@ fn decode_pictures_in_parallel(
             .collect()
     });
     decoded.into_iter().flatten().collect()
+}
+
+/// Decodes relative post offsets used by tall classic patches. `Picture::parse`
+/// validates every column first; this pass rereads its post headers so empty
+/// posts still advance the relative offset.
+fn decode_tall_picture(
+    picture: &Picture,
+    bytes: &[u8],
+) -> Result<IndexedImage, String> {
+    let width = usize::from(picture.width);
+    let height = usize::from(picture.height);
+    let pixel_count = width.checked_mul(height).ok_or_else(|| {
+        format!(
+            "picture dimensions {}x{} overflow",
+            picture.width, picture.height
+        )
+    })?;
+    let mut pixels = vec![0; pixel_count];
+    let mut coverage = vec![0; pixel_count];
+
+    for column_index in 0..width {
+        let table_start = 8 + column_index * 4;
+        let offset_bytes =
+            bytes.get(table_start..table_start + 4).ok_or_else(|| {
+                format!("column {column_index} offset is outside the picture")
+            })?;
+        let raw_offset =
+            i32::from_le_bytes(offset_bytes.try_into().map_err(|_| {
+                format!("column {column_index} offset is truncated")
+            })?);
+        let mut position = usize::try_from(raw_offset).map_err(|_| {
+            format!("column {column_index} has negative offset {raw_offset}")
+        })?;
+        let mut previous_top = None::<usize>;
+        loop {
+            let raw_top = *bytes.get(position).ok_or_else(|| {
+                format!("column {column_index} has no terminator")
+            })?;
+            if raw_top == 0xFF {
+                break;
+            }
+            let length =
+                usize::from(*bytes.get(position + 1).ok_or_else(|| {
+                    format!("column {column_index} has a truncated post header")
+                })?);
+            let top_delta = usize::from(raw_top);
+            let top = match previous_top {
+                Some(previous) if top_delta <= previous => previous + top_delta,
+                _ => top_delta,
+            };
+            previous_top = Some(top);
+            let end = top + length;
+            if end > height {
+                return Err(format!(
+                    "column {column_index} resolved post at row {top} with length {} exceeds picture height {height}",
+                    length
+                ));
+            }
+            let pixel_start = position + 3;
+            let post_pixels = bytes
+                .get(pixel_start..pixel_start + length)
+                .ok_or_else(|| {
+                    format!("column {column_index} has truncated post pixels")
+                })?;
+            for (offset, &pixel) in post_pixels.iter().enumerate() {
+                let index = (top + offset) * width + column_index;
+                let Some((pixel_slot, coverage_slot)) =
+                    pixels.get_mut(index).zip(coverage.get_mut(index))
+                else {
+                    return Err(format!(
+                        "column {column_index} resolved pixel is outside the picture"
+                    ));
+                };
+                *pixel_slot = pixel;
+                *coverage_slot = 255;
+            }
+            position += 4 + length;
+        }
+    }
+
+    Ok(IndexedImage {
+        width: picture.width,
+        height: picture.height,
+        left_offset: picture.left_offset,
+        top_offset: picture.top_offset,
+        pixels,
+        coverage,
+    })
 }
 
 /// Validates a texture definition and gives every patch it places a slot
