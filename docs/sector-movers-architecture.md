@@ -285,8 +285,12 @@ repeatable switch returns after one second. The renderer includes platform
 target sectors in movable-sector geometry so zero-height spans needed during
 motion are present before a platform starts.
 
-Platform raise-and-copy variants (14, 15, 20, 22, 47, 66–68, 95), stairs,
-donuts, and platform-specific sounds remain outside this slice.
+Raise-and-copy platforms 14, 15, 20, 22, 66–68 and 95 copy the front
+flat when they start. The next-higher-floor variants also clear the target
+sector special. These platforms rise at 17.5 units per second and finish on
+arrival. If blocked, they can descend to their starting floor and retry after
+one simulation step. The original source leaves the lower bound unset for
+these variants. Special 47 still needs shot activation.
 
 ## Linedef lighting
 
@@ -320,12 +324,10 @@ effects and linedef lighting both write the live sector light.
   use, as listed above. Engine tests cover the brightness settings, slow
   strobe and sector special clearing, and a light button with no target.
 
-* **Partial**: classic down-wait-up and perpetual platforms, plus stop/resume
-  (10, 21, 53, 54, 62, 87–89, 120–123). Engine tests cover both travel
-  speeds, cycle and wait transitions, obstruction response, repeatable and
-  one-shot activation feedback, stasis through a wait, tag-scoped resume, and
-  shared classic floor/door ownership. Platform raise-and-copy variants,
-  stairs, donuts, and sounds are excluded.
+* **Partial**: classic platforms. Engine tests cover the lift cycle with a
+  grounded player, stop and resume during motion and a wait, and an immediate
+  flat change with the next-higher floor as the destination. Shot activation
+  for 47 and platform sounds remain unsupported.
 * **Partial**: classic Doom line-special translation (1–141) and sector types
   (1–17) under the Doom family.
   * Evidence: `specials/tests/decode.rs` checks that every classic number

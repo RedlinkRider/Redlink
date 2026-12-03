@@ -193,7 +193,10 @@ pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
     for line in level.lines() {
         if matches!(
             line.special.action,
-            LineAction::Floor(
+            LineAction::Platform(
+                PlatformAction::RaiseByAndChange { .. }
+                    | PlatformAction::RaiseToNextAndChange
+            ) | LineAction::Floor(
                 FloorAction::RaiseByAndCopyFront { .. }
                     | FloorAction::LowerToLowestAndCopyNeighbour
             )

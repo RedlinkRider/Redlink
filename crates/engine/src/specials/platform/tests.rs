@@ -106,3 +106,41 @@ fn resumed_platform_finishes_the_wait_it_was_in() {
     }
     assert_ne!(floor(&level), before);
 }
+
+#[test]
+fn next_floor_platform_copies_the_front_flat_and_clears_the_special_at_start() {
+    use crate::specials::{SectorSpecial, changing_floor_surfaces};
+    use redlink_resources::LumpName;
+    let boundaries = [
+        (point(-64., -64.), point(-64., 64.), Some(1), Some(0), 4),
+        (point(64., -64.), point(64., 64.), Some(0), Some(2), 4),
+    ];
+    let mut level = RuntimeLevel::test_level(
+        &[(64., 224.), (0., 224.), (128., 224.)],
+        &boundaries,
+        point(0., 0.),
+    );
+    let target = level.sector_id(0).unwrap();
+    let model = level.sector_id(1).unwrap();
+    let flat = LumpName::parse("MODEL").unwrap();
+    level.sector_mut(target).unwrap().special.raw = 9;
+    level.sector_mut(model).unwrap().floor_flat = Some(flat);
+    level.set_test_sector_tag(0, 5);
+    level.set_test_line_tag(0, 5);
+    level.set_test_line_special(0, 22);
+    assert_eq!(changing_floor_surfaces(&level), [0].into());
+    let rate = SimulationRate::new(35.).unwrap();
+    let mut movers = SectorMovers::new(&level, rate);
+    cross(&mut movers, &mut level, 0);
+    let sector = level.sector(target).unwrap();
+    assert_eq!(sector.floor_flat, Some(flat));
+    assert_eq!(sector.special, SectorSpecial::NONE);
+    assert_eq!(sector.floor_height, 64.);
+    movers.advance(&mut level, None, rate.step_seconds());
+    assert_eq!(floor(&level), 64.5);
+    for _ in 0..128 {
+        movers.advance(&mut level, None, rate.step_seconds());
+    }
+    assert_eq!(floor(&level), 128.);
+    assert_eq!(movers.active_count(), 0);
+}

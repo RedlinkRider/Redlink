@@ -1,7 +1,7 @@
 //! Fixed-step classic platform movers for tagged sectors.
 
 use super::floor::{FLOOR_SPEED, FloorMover, PlaneStepResult};
-use super::{PlatformAction, SectorMovers, SimulationRate};
+use super::{PlatformAction, SectorMovers, SectorSpecial, SimulationRate};
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 use crate::player::PlayerBody;
 
@@ -20,6 +20,7 @@ pub enum PlatformPhase {
 enum Cycle {
     DownWaitUpStay,
     Perpetual,
+    RaiseAndChange,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -45,13 +46,16 @@ pub(super) fn initial_direction(random: &mut u32) -> bool {
 impl SectorMovers {
     pub(super) fn start_tagged_platforms(
         &mut self,
-        level: &RuntimeLevel,
+        level: &mut RuntimeLevel,
         line: usize,
         action: PlatformAction,
     ) -> usize {
-        let Some(tag) = level.line(line).map(|line| line.tag) else {
-            return 0;
-        };
+        let Some(line) = level.line(line) else { return 0 };
+        let tag = line.tag;
+        let front_flat = line
+            .front
+            .and_then(|id| level.sector(id))
+            .map(|sector| sector.floor_flat);
         if action == PlatformAction::PerpetualRaise {
             self.resume_tagged_platforms(tag);
         }
@@ -73,6 +77,20 @@ impl SectorMovers {
             ) else {
                 continue;
             };
+            if let (Some(flat), Some(target)) =
+                (front_flat, level.sector_mut(sector))
+            {
+                match action {
+                    PlatformAction::RaiseByAndChange { .. } => {
+                        target.floor_flat = flat
+                    }
+                    PlatformAction::RaiseToNextAndChange => {
+                        target.floor_flat = flat;
+                        target.special = SectorSpecial::NONE;
+                    }
+                    _ => {}
+                }
+            }
             self.platforms.insert(sector, platform);
             count += 1;
         }
@@ -143,9 +161,44 @@ impl PlatformMover {
                 Cycle::Perpetual,
                 if starts_up { PlatformPhase::Up } else { PlatformPhase::Down },
             ),
+            PlatformAction::RaiseByAndChange { units } => (
+                current,
+                current + f64::from(units),
+                FLOOR_SPEED / 2.,
+                Cycle::RaiseAndChange,
+                PlatformPhase::Up,
+            ),
+            PlatformAction::RaiseToNextAndChange => {
+                let high = level
+                    .lines()
+                    .filter_map(|line| match (line.front, line.back) {
+                        (Some(front), Some(back)) if front == id => {
+                            level.sector(back)
+                        }
+                        (Some(front), Some(back)) if back == id => {
+                            level.sector(front)
+                        }
+                        _ => None,
+                    })
+                    .map(|sector| sector.floor_height)
+                    .filter(|&floor| floor > current)
+                    .reduce(f64::min)
+                    .unwrap_or(current);
+                (
+                    current,
+                    high,
+                    FLOOR_SPEED / 2.,
+                    Cycle::RaiseAndChange,
+                    PlatformPhase::Up,
+                )
+            }
             PlatformAction::Stop => return None,
         };
-        let wait_steps = rate.steps_for(PLATFORM_WAIT_SECONDS).max(1);
+        let wait_steps = if cycle == Cycle::RaiseAndChange {
+            1
+        } else {
+            rate.steps_for(PLATFORM_WAIT_SECONDS).max(1)
+        };
         Some(Self {
             tag,
             low,

@@ -143,6 +143,10 @@ pub enum PlatformAction {
     BlazingDownWaitUpStay,
     /// Travel between surrounding floor bounds until stopped.
     PerpetualRaise,
+    /// Raise by a fixed offset and copy the triggering front flat.
+    RaiseByAndChange { units: u16 },
+    /// Raise to the next higher floor, copy the front flat, and clear the sector special.
+    RaiseToNextAndChange,
     /// Stop active platforms selected by the line's tag.
     Stop,
 }

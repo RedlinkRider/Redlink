@@ -225,11 +225,29 @@ pub(super) fn line_special(
         84 => floor(WR, FloorAction::LowerToLowestAndCopyNeighbour),
         59 => floor(W1, FloorAction::RaiseByAndCopyFront { units: 24 }),
         93 => floor(WR, FloorAction::RaiseByAndCopyFront { units: 24 }),
-        22 | 56 => family(raw, W1, F::Floor),
-        14 | 15 | 20 | 55 => family(raw, S1, F::Floor),
-        65..=68 => family(raw, SR, F::Floor),
-        94 | 95 => family(raw, WR, F::Floor),
-        47 => family(raw, G1, F::Floor),
+        // Platforms that replace their flat at activation.
+        14 => {
+            platform(S1, PlatformAction::RaiseByAndChange { units: 32 }, false)
+        }
+        15 => {
+            platform(S1, PlatformAction::RaiseByAndChange { units: 24 }, false)
+        }
+        66 => {
+            platform(SR, PlatformAction::RaiseByAndChange { units: 24 }, false)
+        }
+        67 => {
+            platform(SR, PlatformAction::RaiseByAndChange { units: 32 }, false)
+        }
+        20 => platform(S1, PlatformAction::RaiseToNextAndChange, false),
+        22 => platform(W1, PlatformAction::RaiseToNextAndChange, false),
+        47 => platform(G1, PlatformAction::RaiseToNextAndChange, false),
+        68 => platform(SR, PlatformAction::RaiseToNextAndChange, false),
+        95 => platform(WR, PlatformAction::RaiseToNextAndChange, false),
+        // Crushing floor types need an occupant damage path.
+        56 => family(raw, W1, F::Floor),
+        55 => family(raw, S1, F::Floor),
+        65 => family(raw, SR, F::Floor),
+        94 => family(raw, WR, F::Floor),
         // Classic down-wait-up, perpetual, and stop platform actions.
         10 | 88 => platform(
             if raw == 10 { W1 } else { WR },
