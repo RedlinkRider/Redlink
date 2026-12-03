@@ -48,6 +48,6 @@ Redlink is an independent project and is not affiliated with or endorsed by id S
 
 ## License
 
-Redlink is free software licensed under the [GNU General Public License, version 2](LICENSE).
+Redlink is free software licensed under the [GNU General Public License, version 3](LICENSE).
 
 You may redistribute and/or modify it under the terms of that license. There is no warranty, to the extent permitted by law.

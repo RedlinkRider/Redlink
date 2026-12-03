@@ -10,6 +10,7 @@ use tracing::{error, info};
 use tracing_subscriber::fmt::Subscriber;
 
 const REQUIRED_CHECKS: &[(&str, &[&str])] = &[
+    ("dependency policy", &["deny", "--locked", "check"]),
     ("formatting", &["fmt", "--all", "--check"]),
     ("tests", &["test", "--workspace"]),
     (

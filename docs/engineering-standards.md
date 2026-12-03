@@ -102,6 +102,8 @@ narrow as possible.
 
 ## Required verification
 
+Install cargo-deny with `cargo install --locked cargo-deny`.
+
 Run the complete required check suite from the workspace root with:
 
 ```sh
@@ -128,11 +130,16 @@ semantic complexity.
 The command stops at the first failure and runs these checks in order:
 
 ```sh
+cargo deny --locked check
 cargo fmt --all --check
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo build --workspace
 ```
+
+Every dependency addition or update MUST pass the dependency policy in
+`deny.toml` before commit. The check uses the committed dependency resolution
+in `Cargo.lock`.
 
 These commands remain documented individually so a failing check can be reproduced
 directly. Changes SHOULD run the complete suite unless a check is not relevant or

@@ -37,8 +37,8 @@ heights; the application uses one classic pixel (1/200 of the frame height).
 
 ## Classic behavior
 
-Source: id Software's linuxdoom-1.10 `am_map.c` (GPL-2.0, compatible with
-Redlink's GPL-2.0-only license). Facts, not code, are taken from it.
+Source: id Software's linuxdoom-1.10 `am_map.c` (GPL-2.0). The classifier uses
+the behavior documented by that source.
 
 | Case | Style | Classic colour |
 |---|---|---|

@@ -278,7 +278,7 @@ start, reversal and stop.
 
 * Classic triggers, monster permissions, door speeds, waits, key colours and
   sector types were derived from id Software's released Doom source
-  (linuxdoom-1.10, GPL-2.0, the same licence as Redlink) by reading its special
+  (linuxdoom-1.10, GPL-2.0) by reading its special
   dispatch functions.
 * Doom 1.2 versus 1.666 availability comes from the Unofficial Doom Specs 1.666.
   Its trigger columns contain known errors (for example 105 and 111, and the

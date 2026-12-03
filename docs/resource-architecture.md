@@ -24,7 +24,7 @@ redlink-engine, redlink-render, redlink-audio
 
 This choice does not make `crustywad` responsible for Redlink's runtime architecture. The dependency remains behind the resource boundary so that mount policy, stable identifiers, diagnostics and engine-specific conversion remain under Redlink's control.
 
-The initial implementation uses the released `crustywad` 0.9.6 crate with default features disabled and no optional features enabled. Its Rust 1.94 minimum supported version is within Redlink's Rust 1.100 baseline. It is dual-licensed MIT/Apache-2.0, which is compatible with Redlink's GPL-2.0-only distribution. A path or Git dependency is appropriate only for temporary coordinated development and must follow the dependency requirements in [Engineering standards](engineering-standards.md).
+The initial implementation uses the released `crustywad` 0.9.6 crate with default features disabled and no optional features enabled. Its Rust 1.94 minimum supported version is within Redlink's Rust 1.100 baseline. It is available under either MIT or Apache-2.0. Both options are compatible with Redlink's GPL-3.0-only license. A path or Git dependency is appropriate only for temporary coordinated development and must follow the dependency requirements in [Engineering standards](engineering-standards.md).
 
 ## Current implementation
 
