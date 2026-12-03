@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use super::controls::player_view_pose;
 use super::startup::select_map_name;
 use super::*;
+use redlink_engine::CameraInput;
 use redlink_render::AdapterReport;
 use sdl3::keyboard::Scancode;
 

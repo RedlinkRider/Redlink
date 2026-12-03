@@ -15,25 +15,17 @@ use std::io::{self, Write};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use automap::{AutomapController, MARK_DIGITS};
 use clap::Parser;
 use cli::{Cli, LaunchRequest, normalize_legacy_args, report_count};
-use controls::{InputState, RuntimeController};
+use controls::InputState;
 use events::{EventResponse, WindowInput};
 use frame_stats::{FrameStats, StartupPhases};
-use frame_value::FrameValue;
-use redlink_engine::{
-    CameraInput, PlayerSpawnError, RuntimeMapError, SceneError, SectorMovers,
-    SimulationRate,
-};
+use redlink_engine::{PlayerSpawnError, RuntimeMapError, SceneError};
 use redlink_render::{
     AdapterProbe, FrameStatus, NativeSurfaceTarget, RenderError, Renderer,
     SurfaceSize, probe_adapters,
 };
-use redlink_resources::{
-    LumpName, LumpNameError, MountId, ResourceError, ResourceStore,
-};
-use scene_upload::upload_scene;
+use redlink_resources::{LumpNameError, MountId, ResourceError, ResourceStore};
 use session::Session;
 use startup::{StartupScene, load_startup_scene};
 use thiserror::Error;
@@ -143,100 +135,24 @@ fn run_window(
     let mut frame_stats = measure_frames
         .then(|| FrameStats::new(Instant::now(), FRAME_STATS_INTERVAL));
     let mut visibility_samples = 0;
-    let mut plane_heights = Vec::new();
-    let aspect = window_aspect(&window);
-    let mut sector_lights = Vec::new();
-    let (scene, assets, mut runtime, automap) = match startup {
-        Some(startup) => {
-            sector_lights.extend(
-                startup.level.sectors().map(|sector| sector.light_level),
-            );
-            SectorMovers::new(&startup.level, SimulationRate::DEFAULT)
-                .interpolated_plane_heights(&startup.level, &mut plane_heights);
-            let initial_view = startup.scene.camera;
-            let runtime = RuntimeController::new(
-                startup.level,
-                startup.player,
-                initial_view,
-                noclip,
-            );
-            let pictures =
-                startup.pictures.upload(&mut renderer, &startup.palette)?;
-            let digits = MARK_DIGITS.map(|name| {
-                LumpName::parse(name).ok().and_then(|name| pictures.get(name))
-            });
-            let automap = runtime.player().and_then(|(level, body)| {
-                AutomapController::new(
-                    level,
-                    body,
-                    aspect,
-                    startup.palette,
-                    digits,
-                )
-            });
-            (Some(startup.scene), Some(startup.assets), Some(runtime), automap)
-        }
-        None => (None, None, None, None),
-    };
-    if let (Some(scene), Some(assets)) = (scene.as_ref(), assets.as_ref()) {
-        upload_scene(
-            &mut renderer,
-            scene,
-            assets,
-            &plane_heights,
-            &sector_lights,
-        )?;
-        phases.mark("upload", Instant::now());
-        if measure_frames {
-            writeln!(
-                io::stdout().lock(),
-                "{phases}; scene: {} vertices, {} triangles, {} batches, \
-                 {} clusters, {} materials",
-                scene.vertices.len(),
-                scene.indices.len() / 3,
-                scene.batches.len(),
-                scene.clusters.len(),
-                scene.materials.len(),
-            )?;
-        }
-        // Visible surfaces map automap lines; only a simulated player has
-        // an automap.
-        renderer.set_surface_visibility(automap.is_some());
-        let camera = runtime
-            .as_mut()
-            .map(|runtime| runtime.update(CameraInput::default(), false, 0.0))
-            .unwrap_or(scene.camera);
-        renderer.set_camera(
-            camera.position.to_array(),
-            camera.forward.to_array(),
-        )?;
-    }
+    let mut session = Session::new(
+        startup,
+        noclip,
+        measure_frames,
+        window_aspect(&window),
+        &mut phases,
+        &mut renderer,
+    )?;
     let mut input = WindowInput {
         window: &window,
         mouse: sdl.mouse(),
         state: InputState::default(),
-        capture_on_click: scene.is_some(),
+        capture_on_click: session.has_scene(),
     };
-    if scene.is_some() {
+    if session.has_scene() {
         input.set_capture(true);
     }
     let mut last_frame = Instant::now();
-    let mut session = Session {
-        plane_heights: FrameValue::new(plane_heights),
-        sector_lights: FrameValue::new(sector_lights),
-        batch_materials: FrameValue::new(
-            scene
-                .iter()
-                .flat_map(|scene| {
-                    scene.batches.iter().map(|batch| batch.material)
-                })
-                .collect(),
-        ),
-        screen_sprites: FrameValue::new(Vec::new()),
-        scene,
-        runtime,
-        automap,
-    };
 
     'running: loop {
         for event in event_pump.poll_iter() {

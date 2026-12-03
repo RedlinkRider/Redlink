@@ -2,26 +2,143 @@
 //! noclip camera driving it, the automap, and the renderer inputs they
 //! change from frame to frame.
 
-use redlink_engine::MapScene;
+use std::io::{self, Write};
+use std::time::Instant;
+
+use redlink_engine::{CameraInput, MapScene, SectorMovers, SimulationRate};
 use redlink_render::{Renderer, ScreenSprite};
+use redlink_resources::LumpName;
 
 use crate::AppError;
-use crate::automap::AutomapController;
+use crate::automap::{AutomapController, MARK_DIGITS};
 use crate::controls::{InputState, RuntimeController};
+use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
+use crate::scene_upload::upload_scene;
+use crate::startup::StartupScene;
 
 pub(super) struct Session {
-    pub(super) scene: Option<MapScene>,
-    pub(super) runtime: Option<RuntimeController>,
+    scene: Option<MapScene>,
+    runtime: Option<RuntimeController>,
     pub(super) automap: Option<AutomapController>,
-    pub(super) plane_heights: FrameValue<f32>,
-    pub(super) sector_lights: FrameValue<i32>,
-    pub(super) batch_materials: FrameValue<usize>,
+    plane_heights: FrameValue<f32>,
+    sector_lights: FrameValue<i32>,
+    batch_materials: FrameValue<usize>,
     /// Virtual-screen pictures placed this frame.
-    pub(super) screen_sprites: FrameValue<ScreenSprite>,
+    screen_sprites: FrameValue<ScreenSprite>,
 }
 
 impl Session {
+    /// Uploads the initial scene and prepares its runtime and frame data.
+    pub(super) fn new(
+        startup: Option<StartupScene>,
+        noclip: bool,
+        measure_frames: bool,
+        aspect: f64,
+        phases: &mut StartupPhases,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<Self, AppError> {
+        let mut plane_heights = Vec::new();
+        let mut sector_lights = Vec::new();
+        let (scene, assets, mut runtime, automap) = match startup {
+            Some(startup) => {
+                sector_lights.extend(
+                    startup.level.sectors().map(|sector| sector.light_level),
+                );
+                SectorMovers::new(&startup.level, SimulationRate::DEFAULT)
+                    .interpolated_plane_heights(
+                        &startup.level,
+                        &mut plane_heights,
+                    );
+                let initial_view = startup.scene.camera;
+                let runtime = RuntimeController::new(
+                    startup.level,
+                    startup.player,
+                    initial_view,
+                    noclip,
+                );
+                let pictures =
+                    startup.pictures.upload(renderer, &startup.palette)?;
+                let digits = MARK_DIGITS.map(|name| {
+                    LumpName::parse(name)
+                        .ok()
+                        .and_then(|name| pictures.get(name))
+                });
+                let automap = runtime.player().and_then(|(level, body)| {
+                    AutomapController::new(
+                        level,
+                        body,
+                        aspect,
+                        startup.palette,
+                        digits,
+                    )
+                });
+                (
+                    Some(startup.scene),
+                    Some(startup.assets),
+                    Some(runtime),
+                    automap,
+                )
+            }
+            None => (None, None, None, None),
+        };
+        if let (Some(scene), Some(assets)) = (scene.as_ref(), assets.as_ref()) {
+            upload_scene(
+                renderer,
+                scene,
+                assets,
+                &plane_heights,
+                &sector_lights,
+            )?;
+            phases.mark("upload", Instant::now());
+            if measure_frames {
+                writeln!(
+                    io::stdout().lock(),
+                    "{phases}; scene: {} vertices, {} triangles, {} batches, \
+                     {} clusters, {} materials",
+                    scene.vertices.len(),
+                    scene.indices.len() / 3,
+                    scene.batches.len(),
+                    scene.clusters.len(),
+                    scene.materials.len(),
+                )?;
+            }
+            // Visible surfaces map automap lines; only a simulated player has
+            // an automap.
+            renderer.set_surface_visibility(automap.is_some());
+            let camera = runtime
+                .as_mut()
+                .map(|runtime| {
+                    runtime.update(CameraInput::default(), false, 0.0)
+                })
+                .unwrap_or(scene.camera);
+            renderer.set_camera(
+                camera.position.to_array(),
+                camera.forward.to_array(),
+            )?;
+        }
+        Ok(Self {
+            plane_heights: FrameValue::new(plane_heights),
+            sector_lights: FrameValue::new(sector_lights),
+            batch_materials: FrameValue::new(
+                scene
+                    .iter()
+                    .flat_map(|scene| {
+                        scene.batches.iter().map(|batch| batch.material)
+                    })
+                    .collect(),
+            ),
+            screen_sprites: FrameValue::new(Vec::new()),
+            scene,
+            runtime,
+            automap,
+        })
+    }
+
+    pub(super) fn has_scene(&self) -> bool {
+        self.scene.is_some()
+    }
+
     /// Advances the runtime by `elapsed` seconds of `input` and uploads
     /// what changed: the camera, plane heights, the automap, animated and
     /// switched materials, sector lights and screen sprites.
