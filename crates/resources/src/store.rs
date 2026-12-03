@@ -277,18 +277,10 @@ impl ResourceStore {
         &self,
         name: LumpName,
     ) -> Option<ResourceId> {
-        self.resolved
-            .iter()
-            .filter_map(|((namespace, candidate), id)| {
-                (*candidate == name
-                    && matches!(
-                        namespace,
-                        Namespace::Patches
-                            | Namespace::Sprites
-                            | Namespace::Global
-                    ))
-                .then_some(*id)
-            })
+        [Namespace::Patches, Namespace::Sprites, Namespace::Global]
+            .into_iter()
+            .filter_map(|namespace| self.resolved.get(&(namespace, name)))
+            .copied()
             .max_by_key(|id| (id.mount.0, id.entry))
     }
 

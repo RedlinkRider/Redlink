@@ -1,5 +1,6 @@
 use crustywad::ParseOptions;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 use crustywad::gfx::{
     Colormap, Flat, Picture, Playpal, Pnames, TextureDef, TextureX,
@@ -253,6 +254,8 @@ impl ResourceStore {
         let mut active_pnames: Option<Vec<LumpName>> = None;
         let mut textures = HashMap::new();
         let mut order = Vec::new();
+        // Patches are shared between textures; decode each once.
+        let mut patches = HashMap::new();
 
         for mount in self.mount_ids() {
             let Some(entries) = self.mount_entries(mount) else {
@@ -309,6 +312,7 @@ impl ResourceStore {
                         id,
                         definition,
                         pnames,
+                        &mut patches,
                         options.limits.max_composite_pixels,
                     )?;
                     if textures.insert(name, image).is_none() {
@@ -394,6 +398,7 @@ fn compose_wall_texture(
     definition_id: ResourceId,
     definition: &TextureDef,
     pnames: &[LumpName],
+    patches: &mut HashMap<ResourceId, IndexedImage>,
     max_pixels: usize,
 ) -> Result<IndexedImage, ResourceError> {
     let width = u16::try_from(definition.width).map_err(|_| {
@@ -467,13 +472,18 @@ fn compose_wall_texture(
                     ),
                 )
             })?;
-        let patch = store.decode_picture(patch_id)?;
+        let patch = match patches.entry(patch_id) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => {
+                entry.insert(store.decode_picture(patch_id)?)
+            }
+        };
         composite_patch(
             &mut pixels,
             &mut coverage,
             width,
             height,
-            &patch,
+            patch,
             i32::from(placement.origin_x),
             i32::from(placement.origin_y),
         );

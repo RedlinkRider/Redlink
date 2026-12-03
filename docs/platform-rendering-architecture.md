@@ -107,8 +107,12 @@ build, Vulkan, Intel UHD Tiger Lake GT1, start view, two runs each):
 | Freedoom 2 MAP12 | 7,245 | 28,124 | 11,191 | 248 | 67–70 | 6.7–7.0 | 9.2–9.7 | 4.6–4.7 |
 | 1024cla2 MAP25 | 8,582 | 35,544 | 12,625 | 160 | 132–133 | 8.0–8.3 | 11.9–12.1 | 4.2–5.4 |
 
-Startup is dominated by decoding every wall texture and flat in the mounted
-WADs, although a map uses only some of them; creating the window and
+Startup is dominated by composing every wall texture in the mounted WADs,
+although a map uses only some of them; flats take about 1 ms. Resolving each
+patch name by key instead of scanning every lump, and decoding each patch
+once, cut composing from 67 to 47 ms (Freedoom 2) and from 138 to 93 ms
+(with 1024cla2); the rest is writing 13–14 million texels. Creating the
+window and
 renderer took a further 48–72 ms. Building the scene takes a few
 milliseconds. Each batch is one draw call, and batches merge only
 consecutive geometry of one material in map order, so the scene has 50 to 80

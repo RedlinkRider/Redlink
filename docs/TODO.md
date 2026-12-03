@@ -23,8 +23,9 @@ project owner chooses, the changelog.
   - [ ] Compare use of loaded WAD nodes with engine-owned spatial structures.
   - [ ] Document the selected ownership and dependency boundaries.
 - [ ] Implement view-dependent visibility/culling.
-- [ ] Decode only the wall textures and flats a map uses, or decode them
-  lazily; decoding all of them dominates startup (67–133 ms).
+- [ ] Compose only the wall textures a map uses, or compose them on first
+  use; composing all of them still dominates startup (47–93 ms after
+  resolving and decoding each patch once). Flats take about 1 ms.
 - [ ] Decode PNG pictures, and do not abort startup when one picture cannot
   be decoded (FrozenT.wad's PNG `SKY1`).
 - [ ] Find where the GL backend's remaining 1.4–1.8 times longer frames go

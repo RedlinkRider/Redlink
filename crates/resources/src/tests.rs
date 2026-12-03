@@ -281,6 +281,34 @@ fn wall_textures_resolve_patches_across_mounts() {
 }
 
 #[test]
+fn textures_sharing_a_patch_both_compose_it() {
+    let patch = one_pixel_picture(5);
+    let names = pnames("PATCHA");
+    let first = texture_x("WALLA", 1);
+    let second = texture_x("WALLB", 1);
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "shared.wad",
+            wad(&[
+                ("PNAMES", &names),
+                ("TEXTURE1", &first),
+                ("TEXTURE2", &second),
+                ("P_START", b""),
+                ("PATCHA", &patch),
+                ("P_END", b""),
+            ]),
+        )
+        .unwrap();
+
+    let catalog = store.decode_wall_textures().unwrap();
+    for name in ["WALLA", "WALLB"] {
+        let texture = catalog.get(LumpName::parse(name).unwrap()).unwrap();
+        assert_eq!(texture.pixels, [5], "{name}");
+    }
+}
+
+#[test]
 fn wall_patch_lookup_ignores_same_named_flats() {
     let patch = one_pixel_picture(11);
     let flat = vec![7; 64 * 64];
