@@ -809,3 +809,64 @@ fn floor_and_door_share_a_slot_only_in_classic_profiles() {
         assert!(!level.line(line).unwrap().special.is_special());
     }
 }
+
+#[test]
+fn classic_floor_destinations_and_speeds_follow_the_tagged_geometry() {
+    for (special, adjacent_floor, next, destination) in [
+        (5, 80., 33., 96.),
+        (19, 16., 31., 16.),
+        (36, 16., 28., 24.),
+        (38, 16., 31., 0.),
+        (119, 80., 33., 80.),
+        (130, 80., 36., 80.),
+        (92, 80., 33., 56.),
+    ] {
+        let mut level = corridor(128., p(-40., 0.), &[]);
+        let sector = door_sector(&level);
+        let adjacent = level.sector_id(ROOM_B).unwrap();
+        level.sector_mut(sector).unwrap().floor_height = 32.;
+        level.sector_mut(adjacent).unwrap().floor_height = adjacent_floor;
+        level.set_test_sector_tag(DOOR, 5);
+        let line = WEST_DOOR_LINE;
+        level.set_test_line_special(line, special);
+        level.set_test_line_tag(line, 5);
+        let rate = SimulationRate::new(35.).unwrap();
+        let mut movers = SectorMovers::new(&level, rate);
+        movers.cross_line(
+            &mut level,
+            crate::LineCrossing { line, from_front: true },
+        );
+        run_steps(&mut movers, &mut level, None, 1);
+        assert_eq!(
+            level.sector(sector).unwrap().floor_height,
+            next,
+            "special {special}"
+        );
+        run_steps(&mut movers, &mut level, None, 150);
+        assert_eq!(
+            level.sector(sector).unwrap().floor_height,
+            destination,
+            "special {special}"
+        );
+        assert_eq!(movers.active_count(), 0);
+    }
+}
+
+#[test]
+fn classic_floor_switch_uses_shared_switch_completion() {
+    let mut level = corridor(128., p(-40., 0.), &[]);
+    let sector = door_sector(&level);
+    level.set_test_sector_tag(DOOR, 5);
+    let adjacent = level.sector_id(ROOM_B).unwrap();
+    level.sector_mut(adjacent).unwrap().floor_height = 24.;
+    let body = facing_switch(&mut level, 18, 5);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert_eq!(
+        movers.use_line(&mut level, &body),
+        UseOutcome::FloorsStarted { line: WEST_WALL, count: 1 }
+    );
+    assert!(!level.line(WEST_WALL).unwrap().special.is_special());
+    assert!(movers.switch_toggled(WEST_WALL));
+    run_steps(&mut movers, &mut level, None, 53);
+    assert_eq!(level.sector(sector).unwrap().floor_height, 24.);
+}

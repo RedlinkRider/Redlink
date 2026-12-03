@@ -10,6 +10,8 @@ const FLOOR_SPEED: f64 = 35.0;
 #[derive(Clone, Copy, Debug)]
 pub(super) struct FloorMover {
     destination: f64,
+    speed: f64,
+    rising: bool,
 }
 
 impl SectorMovers {
@@ -28,10 +30,10 @@ impl SectorMovers {
             {
                 continue;
             }
-            let Some(state) = level.sector(sector) else { continue };
-            let FloorAction::RaiseBy { units } = action;
-            let destination = state.floor_height + f64::from(units);
-            self.floors.insert(sector, FloorMover { destination });
+            let Some(mover) = FloorMover::start(level, sector, action) else {
+                continue;
+            };
+            self.floors.insert(sector, mover);
             count += 1;
         }
         count
@@ -39,6 +41,62 @@ impl SectorMovers {
 }
 
 impl FloorMover {
+    fn start(
+        level: &RuntimeLevel,
+        id: RuntimeSectorId,
+        action: FloorAction,
+    ) -> Option<Self> {
+        let sector = level.sector(id)?;
+        let current = sector.floor_height;
+        let neighbours = || {
+            level.lines().filter_map(|line| match (line.front, line.back) {
+                (Some(front), Some(back)) if front == id => level.sector(back),
+                (Some(front), Some(back)) if back == id => level.sector(front),
+                _ => None,
+            })
+        };
+        let (destination, rising, turbo) = match action {
+            FloorAction::RaiseBy { units } => {
+                (current + f64::from(units), true, false)
+            }
+            FloorAction::RaiseToCeiling => {
+                let destination = neighbours()
+                    .map(|other| other.ceiling_height)
+                    .fold(sector.ceiling_height, f64::min);
+                (destination, true, false)
+            }
+            FloorAction::RaiseToNextFloor { turbo } => {
+                let destination = neighbours()
+                    .map(|other| other.floor_height)
+                    .filter(|&floor| floor > current)
+                    .reduce(f64::min)
+                    .unwrap_or(current);
+                (destination, true, turbo)
+            }
+            FloorAction::LowerToLowest => {
+                let destination = neighbours()
+                    .map(|other| other.floor_height)
+                    .fold(current, f64::min);
+                (destination, false, false)
+            }
+            FloorAction::LowerToHighest { turbo } => {
+                // A missing neighbour provides no target height.
+                let mut destination = neighbours()
+                    .map(|other| other.floor_height)
+                    .reduce(f64::max)?;
+                if turbo && destination != current {
+                    destination += 8.;
+                }
+                (destination, false, turbo)
+            }
+        };
+        Some(Self {
+            destination,
+            speed: if turbo { 4. * FLOOR_SPEED } else { FLOOR_SPEED },
+            rising,
+        })
+    }
+
     /// Returns whether the floor still owns the sector after this step.
     pub(super) fn step(
         self,
@@ -49,9 +107,14 @@ impl FloorMover {
     ) -> bool {
         let Some(sector) = level.sector(id) else { return false };
         let previous = sector.floor_height;
-        let proposed = previous + FLOOR_SPEED * rate.step_seconds();
-        let past_destination = proposed > self.destination;
-        let next = proposed.min(self.destination);
+        let distance = self.speed * rate.step_seconds();
+        let (next, past_destination) = if self.rising {
+            let proposed = previous + distance;
+            (proposed.min(self.destination), proposed > self.destination)
+        } else {
+            let proposed = previous - distance;
+            (proposed.max(self.destination), proposed < self.destination)
+        };
         // Consider the effective opening at the body, which can straddle
         // multiple sectors at a portal.
         let before = body

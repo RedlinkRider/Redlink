@@ -138,6 +138,10 @@ pub struct DoorAction {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FloorAction {
     RaiseBy { units: u16 },
+    RaiseToCeiling,
+    RaiseToNextFloor { turbo: bool },
+    LowerToLowest,
+    LowerToHighest { turbo: bool },
 }
 
 /// A light change applied to sectors selected by the linedef tag.

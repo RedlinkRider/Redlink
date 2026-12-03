@@ -126,9 +126,16 @@ pub(super) fn line_special(
     }
     use ActionFamily as F;
     use Class::{D1, DR, G1, GR, S1, SR, W1, WR};
+    use FloorAction::{
+        LowerToHighest, LowerToLowest, RaiseBy, RaiseToCeiling,
+        RaiseToNextFloor,
+    };
     use KeyColor::{Blue, Red, Yellow};
     use LightAction::{
         BrightestNeighbour, DarkestNeighbour, Set, StartSlowStrobe,
+    };
+    let floor = |class, action| {
+        special(raw, trigger(class, false), LineAction::Floor(action))
     };
     let light = |class, action| {
         special(raw, trigger(class, false), LineAction::Light(action))
@@ -179,25 +186,41 @@ pub(super) fn line_special(
         135 => door(raw, S1, Door::Open, true, Some(Red)),
         136 => door(raw, SR, Door::Open, true, Some(Yellow)),
         137 => door(raw, S1, Door::Open, true, Some(Yellow)),
-        58 => special(
-            raw,
-            trigger(W1, false),
-            LineAction::Floor(FloorAction::RaiseBy { units: 24 }),
-        ),
-        // Floors, including platform movers that change floor textures.
-        5 | 19 | 22 | 30 | 36 | 37 | 38 | 56 | 59 | 119 | 130 => {
-            family(raw, W1, F::Floor)
-        }
-        14 | 15 | 18 | 20 | 23 | 55 | 71 | 101 | 102 | 131 | 140 => {
-            family(raw, S1, F::Floor)
-        }
-        45 | 60 | 64 | 65 | 66 | 67 | 68 | 69 | 70 | 132 => {
-            family(raw, SR, F::Floor)
-        }
-        82 | 83 | 84 | 91 | 92 | 93 | 94 | 95 | 96 | 98 | 128 | 129 => {
-            family(raw, WR, F::Floor)
-        }
-        24 | 47 => family(raw, G1, F::Floor),
+        // Floor planes with destinations derived from height alone.
+        5 => floor(W1, RaiseToCeiling),
+        91 => floor(WR, RaiseToCeiling),
+        101 => floor(S1, RaiseToCeiling),
+        64 => floor(SR, RaiseToCeiling),
+        24 => floor(G1, RaiseToCeiling),
+        119 => floor(W1, RaiseToNextFloor { turbo: false }),
+        128 => floor(WR, RaiseToNextFloor { turbo: false }),
+        18 => floor(S1, RaiseToNextFloor { turbo: false }),
+        69 => floor(SR, RaiseToNextFloor { turbo: false }),
+        130 => floor(W1, RaiseToNextFloor { turbo: true }),
+        129 => floor(WR, RaiseToNextFloor { turbo: true }),
+        131 => floor(S1, RaiseToNextFloor { turbo: true }),
+        132 => floor(SR, RaiseToNextFloor { turbo: true }),
+        58 => floor(W1, RaiseBy { units: 24 }),
+        92 => floor(WR, RaiseBy { units: 24 }),
+        140 => floor(S1, RaiseBy { units: 512 }),
+        38 => floor(W1, LowerToLowest),
+        82 => floor(WR, LowerToLowest),
+        23 => floor(S1, LowerToLowest),
+        60 => floor(SR, LowerToLowest),
+        19 => floor(W1, LowerToHighest { turbo: false }),
+        83 => floor(WR, LowerToHighest { turbo: false }),
+        102 => floor(S1, LowerToHighest { turbo: false }),
+        45 => floor(SR, LowerToHighest { turbo: false }),
+        36 => floor(W1, LowerToHighest { turbo: true }),
+        98 => floor(WR, LowerToHighest { turbo: true }),
+        71 => floor(S1, LowerToHighest { turbo: true }),
+        70 => floor(SR, LowerToHighest { turbo: true }),
+        // Remaining floors and platforms requiring crushing or texture data.
+        22 | 30 | 37 | 56 | 59 => family(raw, W1, F::Floor),
+        14 | 15 | 20 | 55 => family(raw, S1, F::Floor),
+        65..=68 => family(raw, SR, F::Floor),
+        84 | 93 | 94 | 95 | 96 => family(raw, WR, F::Floor),
+        47 => family(raw, G1, F::Floor),
         // Lifts and perpetual platforms; 10 and 88 admit monsters.
         10 => special(raw, trigger(W1, true), LineAction::Recognized(F::Lift)),
         88 => special(raw, trigger(WR, true), LineAction::Recognized(F::Lift)),

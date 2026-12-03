@@ -137,7 +137,9 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
     for line in level.lines() {
         let Some(trigger) = line.special.trigger else { continue };
         if let LineAction::Floor(_) = line.special.action {
-            if trigger.by_classic_player_crossing() {
+            if trigger.by_classic_player_crossing()
+                || (trigger.activation == Activation::Switch && trigger.players)
+            {
                 moving.extend(
                     level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
                 );

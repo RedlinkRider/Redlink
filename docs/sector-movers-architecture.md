@@ -227,6 +227,13 @@ including where the body overlaps a portal. A step that would leave less
 than standing clearance is undone. Classic profiles share a mover slot per
 sector. Boom and later profiles allow a floor and door to own separate planes.
 
+Height-based floor actions also raise to the lowest adjoining ceiling
+(capped by the sector ceiling), raise to the next higher floor, lower to the
+lowest or highest adjoining floor, or raise by a fixed offset. Turbo moves
+travel at 140 units per second. Turbo lowering adds 8 units to a different
+destination height. A lower-to-highest action with no adjacent sector has no
+target in Redlink. The source's fixed sentinel is outside this model.
+
 ## Linedef lighting
 
 Classic specials 12 and 80 set tagged sectors to the brightest adjacent
@@ -241,9 +248,11 @@ effects and linedef lighting both write the live sector light.
 
 ## Compatibility status
 
-* **Implemented**: classic floor raise 58 for a player crossing. Engine tests
-  cover speed and grounded following at three step rates, obstruction and
-  retry, and classic versus Boom sector ownership.
+* **Implemented**: height-based classic floor actions triggered by player
+  crossing or switch use. Engine tests cover destination and speed, grounded
+  following at three rates, obstruction and retry, switch completion, and
+  classic versus Boom sector ownership. Special 24 is decoded and awaits
+  hitscan activation.
 
 * **Partial**: classic sector light effects (types 1, 2, 3, 4, 8, 12, 13 and
   17, and the same effects in Boom generalized sector types).
