@@ -113,7 +113,9 @@ patch name by key instead of scanning every lump, and decoding each patch
 once, cut composing from 67 to 47 ms (Freedoom 2) and from 138 to 93 ms
 (with 1024cla2). Composing each texture on first use instead cut texture
 loading to 21 ms and 42 ms, most of it decoding every patch, with 1–2 ms more
-in building the scene, which now composes the textures it uses. Creating the
+in building the scene, which now composes the textures it uses. Decoding the
+patches in parallel (12 hardware threads) cut texture loading further to
+6–7 ms and 12 ms. Creating the
 window and renderer took a further 48–72 ms. Building the scene takes a few
 milliseconds. Each batch is one draw call, and batches merge only
 consecutive geometry of one material in map order, so the scene has 50 to 80

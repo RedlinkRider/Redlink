@@ -57,7 +57,8 @@ synthesizing a merged WAD. A mount's latest `PNAMES` table applies to its textur
 definitions; a mount without one inherits the last earlier table. Building the
 catalog is strict: every definition is validated, bounded by `crustywad`'s
 configured composite-pixel limit, and every patch it places is resolved and
-decoded once. A texture's pixels are composed the first time it is requested
+decoded once; patches are decoded in parallel across the available cores, and
+the first failure in reference order fails the catalog. A texture's pixels are composed the first time it is requested
 and then cached, because a map uses only some of the textures its WADs define.
 The catalog returns Redlink-owned indexed images rather than parser or GPU
 objects.

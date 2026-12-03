@@ -336,6 +336,28 @@ fn a_texture_is_composed_once_and_then_reused() {
 }
 
 #[test]
+fn a_malformed_patch_fails_the_catalog_and_is_named() {
+    let names = pnames("PATCHA");
+    let definitions = texture_x("WALLA", 1);
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "broken-patch.wad",
+            wad(&[
+                ("PNAMES", &names),
+                ("TEXTURE1", &definitions),
+                ("P_START", b""),
+                ("PATCHA", b"bad"),
+                ("P_END", b""),
+            ]),
+        )
+        .unwrap();
+
+    let error = store.decode_wall_textures().unwrap_err().to_string();
+    assert!(error.contains("PATCHA"), "{error}");
+}
+
+#[test]
 fn wall_patch_lookup_ignores_same_named_flats() {
     let patch = one_pixel_picture(11);
     let flat = vec![7; 64 * 64];

@@ -1,6 +1,7 @@
 use crustywad::ParseOptions;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::panic::resume_unwind;
 use std::sync::OnceLock;
 
 use crustywad::gfx::{
@@ -310,8 +311,9 @@ impl ResourceStore {
         let mut active_pnames: Option<Vec<LumpName>> = None;
         let mut textures = HashMap::new();
         let mut order = Vec::new();
-        // Patches are shared between textures; decode each once.
-        let mut patches = Vec::new();
+        // Patches are shared between textures; decode each once, after
+        // every definition is validated.
+        let mut patch_ids = Vec::new();
         let mut patch_slots = HashMap::new();
 
         for mount in self.mount_ids() {
@@ -369,7 +371,7 @@ impl ResourceStore {
                         id,
                         definition,
                         pnames,
-                        (&mut patches, &mut patch_slots),
+                        (&mut patch_ids, &mut patch_slots),
                         options.limits.max_composite_pixels,
                     )?;
                     if textures.insert(name, texture).is_none() {
@@ -379,6 +381,7 @@ impl ResourceStore {
             }
         }
 
+        let patches = decode_pictures_in_parallel(self, &patch_ids)?;
         Ok(WallTextureCatalog { textures, patches, order })
     }
 
@@ -450,14 +453,43 @@ impl ResourceStore {
     }
 }
 
-/// Validates a texture definition, decoding the patches it places into
-/// `patches` unless `slots` already maps them to a position there.
+/// Decodes the pictures `ids` across the available cores, in order. The
+/// first error in `ids` order is returned.
+fn decode_pictures_in_parallel(
+    store: &ResourceStore,
+    ids: &[ResourceId],
+) -> Result<Vec<IndexedImage>, ResourceError> {
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let chunk = ids.len().div_ceil(threads).max(1);
+    let decoded: Vec<Vec<_>> = std::thread::scope(|scope| {
+        let workers: Vec<_> = ids
+            .chunks(chunk)
+            .map(|part| {
+                scope.spawn(move || {
+                    part.iter()
+                        .map(|id| store.decode_picture(*id))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .map(|worker| {
+                worker.join().unwrap_or_else(|panic| resume_unwind(panic))
+            })
+            .collect()
+    });
+    decoded.into_iter().flatten().collect()
+}
+
+/// Validates a texture definition and gives every patch it places a slot
+/// in `ids`, unless `slots` already maps that patch to one.
 fn wall_texture(
     store: &ResourceStore,
     definition_id: ResourceId,
     definition: &TextureDef,
     pnames: &[LumpName],
-    (patches, slots): (&mut Vec<IndexedImage>, &mut HashMap<ResourceId, usize>),
+    (ids, slots): (&mut Vec<ResourceId>, &mut HashMap<ResourceId, usize>),
     max_pixels: usize,
 ) -> Result<WallTexture, ResourceError> {
     let width = u16::try_from(definition.width).map_err(|_| {
@@ -532,8 +564,8 @@ fn wall_texture(
         let patch = match slots.entry(patch_id) {
             Entry::Occupied(entry) => *entry.get(),
             Entry::Vacant(entry) => {
-                patches.push(store.decode_picture(patch_id)?);
-                *entry.insert(patches.len() - 1)
+                ids.push(patch_id);
+                *entry.insert(ids.len() - 1)
             }
         };
         placements.push(PatchPlacement {
