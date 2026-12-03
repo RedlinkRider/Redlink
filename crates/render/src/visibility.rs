@@ -64,6 +64,8 @@ pub(super) struct VisibilityPass {
     state: Option<VisibilityState>,
     /// Frames that recorded surface IDs for a readback.
     samples: u64,
+    /// Whether the next frame that can sample should.
+    requested: bool,
 }
 
 /// Resources sized for one scene and surface.
@@ -128,7 +130,7 @@ impl VisibilityPass {
                 ),
                 cache: None,
             });
-        Self { layout, pipeline, state: None, samples: 0 }
+        Self { layout, pipeline, state: None, samples: 0, requested: false }
     }
 
     /// Sizes resources for `words` bitset words and a target of `size`
@@ -212,11 +214,19 @@ impl VisibilityPass {
         }
     }
 
-    /// Decides whether this frame samples visibility. Returns the ID
-    /// target to attach to the scene pass when it does.
+    /// Asks for a sample on the next frame without a readback in flight.
+    pub(super) const fn request(&mut self) {
+        self.requested = true;
+    }
+
+    /// Decides whether this frame samples visibility: only when requested
+    /// and no readback is in flight. Returns the ID target to attach to
+    /// the scene pass when it does.
     pub(super) fn begin_frame(&mut self) -> Option<&wgpu::TextureView> {
         let state = self.state.as_mut()?;
-        state.sampling = state.staging_state.load(Ordering::Acquire) == IDLE;
+        state.sampling = self.requested
+            && state.staging_state.load(Ordering::Acquire) == IDLE;
+        self.requested &= !state.sampling;
         state.sampling.then_some(&state.ids_view)
     }
 

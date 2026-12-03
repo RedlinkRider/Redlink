@@ -379,12 +379,20 @@ impl<'window> Renderer<'window> {
         Ok(())
     }
 
-    /// Enables or disables visible-surface sampling. While enabled, frames
-    /// that draw the scene periodically report the surface IDs they show
-    /// through [`Self::take_visible_surfaces`].
+    /// Enables or disables visible-surface sampling. While enabled, a
+    /// frame that draws the scene after [`Self::request_visible_surfaces`]
+    /// reports the surface IDs it shows through
+    /// [`Self::take_visible_surfaces`].
     pub fn set_surface_visibility(&mut self, enabled: bool) {
         self.visibility_enabled = enabled;
         self.configure_visibility();
+    }
+
+    /// Samples the visible surfaces of the next scene frame that can; with
+    /// a readback still in flight the request waits for it. Callers pace
+    /// requests, since each sample costs GPU time.
+    pub const fn request_visible_surfaces(&mut self) {
+        self.visibility.request();
     }
 
     /// Copies the newest completed visible-surface bitset into `out`

@@ -26,8 +26,6 @@ project owner chooses, the changelog.
 - [ ] Measure scene construction and rendering on representative small and
   large maps before changing batching or upload strategy, using
   `--frame-stats` (CPU frame times and per-pass GPU timings).
-- [ ] Rate-limit visible-surface sampling for the automap; one frame in
-  three is still sampled. See [Automap architecture](automap-architecture.md).
 - [ ] Investigate why the GL backend renders about 2.7 times slower than
   Vulkan on the same scene (7.0 ms against 2.5 ms per frame on Freedoom 2
   MAP01, Intel UHD Tiger Lake GT1).

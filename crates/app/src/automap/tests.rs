@@ -33,3 +33,14 @@ fn opposing_keys_cancel_and_single_keys_drive_full_rate() {
     );
     assert_eq!(PanKeys::default().input(), AutomapViewInput::default());
 }
+
+#[test]
+fn surfaces_are_sampled_at_most_once_per_classic_tic() {
+    let mut pacer = SamplePacer::new();
+    assert!(pacer.due(0.0), "the first frame samples");
+    let frame = 1.0 / 400.0;
+    let sampled = (0..400).filter(|_| pacer.due(frame)).count();
+    assert!((34..=35).contains(&sampled), "{sampled} samples in a second");
+    assert!(pacer.due(1.0), "a long frame samples");
+    assert!(!pacer.due(0.0), "but only once");
+}

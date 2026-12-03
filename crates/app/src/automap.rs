@@ -37,6 +37,35 @@ pub(crate) const MARK_DIGITS: [&str; AUTOMAP_MARK_SLOTS] = [
     "AMMNUM6", "AMMNUM7", "AMMNUM8", "AMMNUM9",
 ];
 
+/// Seconds between visible-surface samples: one classic tic, since the
+/// classic world and its automap marking change at most once per tic.
+const SAMPLE_SECONDS: f64 = 1.0 / 35.0;
+
+/// Paces visible-surface samples to at most one per [`SAMPLE_SECONDS`].
+#[derive(Debug)]
+struct SamplePacer {
+    since_sample: f64,
+}
+
+impl SamplePacer {
+    /// Due at once, so a level's first view is mapped immediately.
+    const fn new() -> Self {
+        Self { since_sample: SAMPLE_SECONDS }
+    }
+
+    /// Advances by `elapsed` seconds; returns whether a sample is due.
+    /// Keeps the phase, so the rate holds at any frame rate, but a long
+    /// frame yields one sample, not a burst.
+    fn due(&mut self, elapsed: f64) -> bool {
+        self.since_sample += elapsed;
+        let due = self.since_sample >= SAMPLE_SECONDS;
+        if due {
+            self.since_sample %= SAMPLE_SECONDS;
+        }
+        due
+    }
+}
+
 const BACKGROUND_INDEX: u8 = 0;
 const GRID_INDEX: u8 = 104;
 
@@ -76,6 +105,7 @@ pub(crate) struct AutomapController {
     level_lines: Vec<MapLine>,
     /// Reused buffer for visible-surface bitsets from the renderer.
     visible_surfaces: Vec<u32>,
+    sampling: SamplePacer,
     marks: AutomapMarks,
     /// Digit picture of every mark slot, when the IWAD provides it.
     digits: [Option<ScreenPicture>; AUTOMAP_MARK_SLOTS],
@@ -101,6 +131,7 @@ impl AutomapController {
             dirty: true,
             level_lines: Vec::new(),
             visible_surfaces: Vec::new(),
+            sampling: SamplePacer::new(),
             marks: AutomapMarks::default(),
             digits,
         })
@@ -174,6 +205,9 @@ impl AutomapController {
             && self.state.mark_visible(level, &self.visible_surfaces)
         {
             self.dirty = true;
+        }
+        if self.sampling.due(elapsed_seconds) {
+            renderer.request_visible_surfaces();
         }
         if !self.open {
             if self.shown {

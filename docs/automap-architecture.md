@@ -126,8 +126,10 @@ Engine and application implementation:
   as small as the map.
 * `RuntimeLevel` keeps every subsector's seg lines in two flat tables, and
   `AutomapState::mark_visible` expands visible subsectors through them.
-* The application enables sampling whenever a simulated player exists. It
-  feeds every completed bitset to `mark_visible` (even while the map is
+* The application enables sampling whenever a simulated player exists and
+  requests at most one sample per classic tic (35 per second), since the
+  classic world and its marking change at most once per tic. It feeds every
+  completed bitset to `mark_visible` (even while the map is
   closed) and reclassifies the map's lines only when a line was newly mapped.
 * A throwaway probe at the Freedoom 2 MAP01 start (Vulkan, debug build)
   mapped 110 of 1,274 lines from the first sample. The mouse was not
@@ -136,9 +138,10 @@ Engine and application implementation:
 
 Renderer implementation (`crates/render/src/visibility.rs`):
 
-* Sampling is opt-in (`Renderer::set_surface_visibility`). Only one readback
-  is in flight. A frame writes surface IDs only when the previous result has
-  been collected, through a second scene pipeline with an `R32Uint` target;
+* Sampling is opt-in (`Renderer::set_surface_visibility`) and on request
+  (`Renderer::request_visible_surfaces`). Only one readback is in flight. A
+  frame writes surface IDs only when a sample was requested and the previous
+  result has been collected, through a second scene pipeline with an `R32Uint` target;
   other frames use the plain pipeline and pay nothing extra.
 * The compute pass reads IDs on a grid of at least 240 rows (every fourth
   pixel each way at 1080p), at least as fine as the classic 320x200 screen,
@@ -153,9 +156,11 @@ Renderer implementation (`crates/render/src/visibility.rs`):
   Making each row run of one surface record once did not measurably help.
 * `Renderer::take_visible_surfaces` polls the device without blocking and
   copies the newest bitset into a caller-owned buffer.
-* A throwaway probe on Freedoom 2 with `1024cla2.wad` MAP01 (Vulkan, debug
-  build) collected 84 results in about five seconds, roughly every second or
-  third frame. This is a smoke result, not a performance measurement.
+* Measured A/B with the tic pacing (same setup, alternating runs): samples
+  fell from 400–700 to 175 per 5 s window. On the least disturbed windows,
+  the mean frame fell from 2.38–2.52 ms at 397–419 fps to 2.26–2.30 ms at
+  435–443 fps. Background load on the machine made other windows vary
+  several-fold in both builds.
 
 Alternatives considered:
 
@@ -167,7 +172,8 @@ Alternatives considered:
 
 Known limitations:
 
-* Lines appear on the automap a frame or two after they become visible.
+* Lines appear on the automap up to a tic plus a frame or two after they
+  become visible.
 * Seeing any part of a large subsector marks all of its lines, slightly more
   than classic marking.
 * A sampled frame costs one extra 4-byte write per pixel and a compute pass.
@@ -179,9 +185,8 @@ Known limitations:
   here. GPU timestamps on the same setup split that cost: the scene pass
   took 1.82 ms on plain frames and 2.09 ms while writing surface IDs
   (+0.27 ms), and the compute reduction took 1.15–1.18 ms when it read
-  every pixel; it now samples a grid (see the renderer implementation
-  above). Sampling every free frame remains more often than the automap
-  needs.
+  every pixel; it now samples a grid and at most once per tic (see the
+  renderer implementation above).
 * Classic Doom marks segs its renderer processes even behind masked or
   transparent texels; Redlink marks only what is visible after depth testing
   and alpha discard.
