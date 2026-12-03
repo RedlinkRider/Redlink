@@ -1429,7 +1429,7 @@ dependencies = [
 
 [[package]]
 name = "redlink"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "glam",
@@ -1444,7 +1444,7 @@ dependencies = [
 
 [[package]]
 name = "redlink-engine"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "redlink-resources",
  "thiserror 2.0.21",
@@ -1452,7 +1452,7 @@ dependencies = [
 
 [[package]]
 name = "redlink-render"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "bytemuck",
  "glam",
@@ -1465,7 +1465,7 @@ dependencies = [
 
 [[package]]
 name = "redlink-resources"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "crustywad",
  "thiserror 2.0.21",
@@ -2591,7 +2591,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tracing",
  "tracing-subscriber",

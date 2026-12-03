@@ -1,8 +1,40 @@
 # Changelog
 
-## Unreleased
+## v0.3.0
 
-No major unreleased changes recorded yet.
+Released on 2026-12-03.
+
+### Features
+
+- Decoded all 139 defined vanilla Doom linedef specials. Implemented the core
+  behavior for 120 through player crossing, use and continuous-effect paths.
+- Added player-triggered doors, plane movement, stairs, donuts, lights and
+  player teleportation.
+- Rendered live floor and texture transfers. Added continuous wall scrolling.
+- Added IWAD-font HUD overlays.
+  - Currently, they are used for a frame rate display and a noclip state indicator.
+
+### Fixed bugs
+
+- Corrected missing two-sided step flats, tall wall-patch post offsets and BSP
+  partitions that did not follow authored linedefs.
+
+### Architecture
+
+- **Migrated the desktop window and input layer from SDL3 to winit.**
+- Moved player, level, linedef-action and scene-mesh responsibilities into
+  focused engine and renderer modules.
+
+### Known limitations
+
+- Weapon tracing does not yet supply hits to vanilla shooting specials 24, 46
+  and 47.
+- Exit specials 11, 51, 52 and 124 record a route.
+  Map transitions and intermission are pending.
+- Monster activation and placement for monster-only teleport specials 125 and
+  126 are not implemented. Telefragging and sounds are unsupported.
+- Damage-dealing crushers await actor damage and death behavior.
+- Software-renderer pixel equivalence remains untested.
 
 ## v0.2.0
 
