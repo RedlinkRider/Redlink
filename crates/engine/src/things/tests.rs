@@ -51,6 +51,23 @@ fn basic_nonweapon_pickups_keep_their_universal_effect_kind() {
 }
 
 #[test]
+fn animated_spawn_pictures_keep_their_source_frames_and_timing() {
+    let bonus = doom_thing_appearance(2014).unwrap();
+    assert_eq!(bonus.sprite_frames.len(), 6);
+    assert_eq!(bonus.sprite_frames[0].sprite_lump, "BON1A0");
+    assert_eq!(bonus.sprite_frames[0].duration_tics, 6);
+    assert_eq!(bonus.sprite_frames[5].sprite_lump, "BON1B0");
+
+    let barrel = doom_thing_appearance(70).unwrap();
+    assert_eq!(barrel.sprite_frames.len(), 3);
+    assert_eq!(barrel.sprite_frames[1].sprite_lump, "FCANB0");
+    assert_eq!(barrel.sprite_frames[1].duration_tics, 4);
+
+    let static_decoration = doom_thing_appearance(48).unwrap();
+    assert!(static_decoration.sprite_frames.is_empty());
+}
+
+#[test]
 fn ceiling_decorations_keep_their_source_spawn_height_and_blocking() {
     let hanging_body = doom_thing_appearance(73).unwrap();
     assert_eq!(hanging_body.sprite_lump, "HDB1A0");

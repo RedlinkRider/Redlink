@@ -28,11 +28,22 @@ pub enum DoomPickupKind {
     Backpack,
 }
 
+/// One picture and duration in a Doom map Thing's spawn-state cycle.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DoomThingFrame {
+    /// Sprite lump used for this frame.
+    pub sprite_lump: &'static str,
+    /// Number of level tics to show this frame.
+    pub duration_tics: u8,
+}
+
 /// Classic Doom spawn appearance and spatial blocking classification.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DoomThingAppearance {
     /// First sprite lump for the thing's spawn state.
     pub sprite_lump: &'static str,
+    /// Repeating spawn-state pictures; empty means the sprite is static.
+    pub sprite_frames: &'static [DoomThingFrame],
     pub kind: DoomThingKind,
     /// Whether Doom's map-object definition has `MF_SOLID`.
     pub blocking: bool,
@@ -68,6 +79,7 @@ const fn decoration_with_size(
 ) -> DoomThingAppearance {
     DoomThingAppearance {
         sprite_lump,
+        sprite_frames: &[],
         kind: DoomThingKind::Decoration,
         blocking,
         blocking_radius: if blocking { blocking_radius } else { 0 },
@@ -83,6 +95,7 @@ const fn ceiling_decoration(
 ) -> DoomThingAppearance {
     DoomThingAppearance {
         sprite_lump,
+        sprite_frames: &[],
         kind: DoomThingKind::Decoration,
         blocking,
         blocking_radius: if blocking { 16 } else { 0 },
@@ -94,6 +107,7 @@ const fn ceiling_decoration(
 const fn pickup(sprite_lump: &'static str) -> DoomThingAppearance {
     DoomThingAppearance {
         sprite_lump,
+        sprite_frames: &[],
         kind: DoomThingKind::Pickup,
         blocking: false,
         blocking_radius: 0,
@@ -102,18 +116,85 @@ const fn pickup(sprite_lump: &'static str) -> DoomThingAppearance {
     }
 }
 
+const fn with_frames(
+    mut appearance: DoomThingAppearance,
+    sprite_frames: &'static [DoomThingFrame],
+) -> DoomThingAppearance {
+    appearance.sprite_frames = sprite_frames;
+    appearance
+}
+
+const fn frame(sprite_lump: &'static str, duration_tics: u8) -> DoomThingFrame {
+    DoomThingFrame { sprite_lump, duration_tics }
+}
+
+const BLUE_CARD_FRAMES: &[DoomThingFrame] =
+    &[frame("BKEYA0", 10), frame("BKEYB0", 10)];
+const YELLOW_CARD_FRAMES: &[DoomThingFrame] =
+    &[frame("YKEYA0", 10), frame("YKEYB0", 10)];
+const RED_CARD_FRAMES: &[DoomThingFrame] =
+    &[frame("RKEYA0", 10), frame("RKEYB0", 10)];
+const RED_SKULL_FRAMES: &[DoomThingFrame] =
+    &[frame("RSKUA0", 10), frame("RSKUB0", 10)];
+const YELLOW_SKULL_FRAMES: &[DoomThingFrame] =
+    &[frame("YSKUA0", 10), frame("YSKUB0", 10)];
+const BLUE_SKULL_FRAMES: &[DoomThingFrame] =
+    &[frame("BSKUA0", 10), frame("BSKUB0", 10)];
+const HEALTH_BONUS_FRAMES: &[DoomThingFrame] = &[
+    frame("BON1A0", 6),
+    frame("BON1B0", 6),
+    frame("BON1C0", 6),
+    frame("BON1D0", 6),
+    frame("BON1C0", 6),
+    frame("BON1B0", 6),
+];
+const ARMOR_BONUS_FRAMES: &[DoomThingFrame] = &[
+    frame("BON2A0", 6),
+    frame("BON2B0", 6),
+    frame("BON2C0", 6),
+    frame("BON2D0", 6),
+    frame("BON2C0", 6),
+    frame("BON2B0", 6),
+];
+const SOUL_SPHERE_FRAMES: &[DoomThingFrame] = &[
+    frame("SOULA0", 6),
+    frame("SOULB0", 6),
+    frame("SOULC0", 6),
+    frame("SOULD0", 6),
+    frame("SOULC0", 6),
+    frame("SOULB0", 6),
+];
+const GREEN_ARMOR_FRAMES: &[DoomThingFrame] =
+    &[frame("ARM1A0", 6), frame("ARM1B0", 7)];
+const BLUE_ARMOR_FRAMES: &[DoomThingFrame] =
+    &[frame("ARM2A0", 6), frame("ARM2B0", 6)];
+const BURNING_BARREL_FRAMES: &[DoomThingFrame] =
+    &[frame("FCANA0", 4), frame("FCANB0", 4), frame("FCANC0", 4)];
+const COMPUTER_MAP_FRAMES: &[DoomThingFrame] = &[
+    frame("PMAPA0", 6),
+    frame("PMAPB0", 6),
+    frame("PMAPC0", 6),
+    frame("PMAPD0", 6),
+    frame("PMAPC0", 6),
+    frame("PMAPB0", 6),
+];
+const INVISIBILITY_SPHERE_FRAMES: &[DoomThingFrame] =
+    &[frame("PVISA0", 6), frame("PVISB0", 6)];
+const BARREL_FRAMES: &[DoomThingFrame] =
+    &[frame("BAR1A0", 6), frame("BAR1B0", 6)];
+
 /// Classic Doom editor numbers with a static scenery or nonweapon pickup
 /// appearance. Sprite names and `MF_SOLID` classification follow Doom 1.10
 /// `info.c`; spawned state animation and actor rotation remain separate work.
 /// TODO: Add weapon pickup and moving actor definitions when their state,
 /// interaction, and directional-sprite consumers are implemented.
 const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
-    (5, pickup("BKEYA0")),
-    (6, pickup("YKEYA0")),
+    (5, with_frames(pickup("BKEYA0"), BLUE_CARD_FRAMES)),
+    (6, with_frames(pickup("YKEYA0"), YELLOW_CARD_FRAMES)),
     (8, pickup("BPAKA0")),
     (10, decoration("PLAYW0", false)),
     (12, decoration("PLAYW0", false)),
-    (13, pickup("RKEYA0")),
+    (13, with_frames(pickup("RKEYA0"), RED_CARD_FRAMES)),
     (15, decoration("PLAYN0", false)),
     (17, pickup("CELPA0")),
     (18, decoration("POSSL0", false)),
@@ -136,9 +217,9 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (35, decoration("CBRAA0", true)),
     (36, decoration("COL5A0", true)),
     (37, decoration("COL6A0", true)),
-    (38, pickup("RSKUA0")),
-    (39, pickup("YSKUA0")),
-    (40, pickup("BSKUA0")),
+    (38, with_frames(pickup("RSKUA0"), RED_SKULL_FRAMES)),
+    (39, with_frames(pickup("YSKUA0"), YELLOW_SKULL_FRAMES)),
+    (40, with_frames(pickup("BSKUA0"), BLUE_SKULL_FRAMES)),
     (41, decoration("CEYEA0", true)),
     (42, decoration("FSKUA0", true)),
     (43, decoration("TRE1A0", true)),
@@ -161,7 +242,7 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (61, ceiling_decoration("GOR3A0", false, 52)),
     (62, ceiling_decoration("GOR5A0", false, 52)),
     (63, ceiling_decoration("GOR1A0", false, 68)),
-    (70, decoration("FCANA0", true)),
+    (70, with_frames(decoration("FCANA0", true), BURNING_BARREL_FRAMES)),
     (73, ceiling_decoration("HDB1A0", true, 88)),
     (74, ceiling_decoration("HDB2A0", true, 88)),
     (75, ceiling_decoration("HDB3A0", true, 64)),
@@ -177,17 +258,23 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (2010, pickup("ROCKA0")),
     (2011, pickup("STIMA0")),
     (2012, pickup("MEDIA0")),
-    (2013, pickup("SOULA0")),
-    (2014, pickup("BON1A0")),
-    (2015, pickup("BON2A0")),
-    (2018, pickup("ARM1A0")),
-    (2019, pickup("ARM2A0")),
+    (2013, with_frames(pickup("SOULA0"), SOUL_SPHERE_FRAMES)),
+    (2014, with_frames(pickup("BON1A0"), HEALTH_BONUS_FRAMES)),
+    (2015, with_frames(pickup("BON2A0"), ARMOR_BONUS_FRAMES)),
+    (2018, with_frames(pickup("ARM1A0"), GREEN_ARMOR_FRAMES)),
+    (2019, with_frames(pickup("ARM2A0"), BLUE_ARMOR_FRAMES)),
     (2023, pickup("PSTRA0")),
     (2025, pickup("SUITA0")),
-    (2026, pickup("PMAPA0")),
+    (2026, with_frames(pickup("PMAPA0"), COMPUTER_MAP_FRAMES)),
     (2028, decoration("COLUA0", true)),
-    (2035, decoration_with_size("BAR1A0", true, 10, 42)),
-    (2045, pickup("PVISA0")),
+    (
+        2035,
+        with_frames(
+            decoration_with_size("BAR1A0", true, 10, 42),
+            BARREL_FRAMES,
+        ),
+    ),
+    (2045, with_frames(pickup("PVISA0"), INVISIBILITY_SPHERE_FRAMES)),
     (2046, pickup("BROKA0")),
     (2047, pickup("CELLA0")),
     (2048, pickup("AMMOA0")),
