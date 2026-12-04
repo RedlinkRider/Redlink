@@ -32,6 +32,11 @@ state, not renderer mesh construction or window event handling.
   deduplicated in linedef order. Lines and queries that would overflow or span
   an excessive number of grid cells use a safe full-line fallback. Tests
   compare indexed results with an all-linedef oracle.
+* Blocking Doom map decorations use a second 128-unit spatial index. Their
+  source collision radius, height, and floor-or-ceiling origin determine
+  overlap with the player's vertical cylinder; movement slides around their
+  horizontal collision circles. Nonblocking decorations and pickups do not
+  obstruct movement. Other map formats do not inherit Doom collision rules.
 * The implemented player cylinder has radius 16, height 56 and maximum step 24
   map units, with the eye 41 units above the feet. The camera derives its map
   position and yaw from the body while pitch remains presentation-only. These
@@ -84,9 +89,9 @@ spawn sprite, floor-or-ceiling placement, source object height where needed,
 and whether the object blocks, using the original Doom 1.10
 [`info.c` object definitions](https://github.com/id-Software/DOOM/blob/master/linuxdoom-1.10/info.c)
 as reference data. Static scenery and nonweapon pickups are drawn as world
-sprites. Decoration blocking is recorded but not yet part of player collision;
-pickups are classified as nonblocking and still need collection behavior.
-Sprite state animation and directional frame selection are also TODOs.
+sprites. Solid decorations now participate in player collision; key pickups
+are collected by the engine, while other pickup effects and removal remain
+TODOs. Sprite state animation and directional frame selection are also TODOs.
 Unknown type IDs stay in the retained map snapshot until a feature-specific
 definition exists.
 
@@ -159,7 +164,7 @@ turning it off resumes the physical player at the saved position. The ordinary
 launch path uses the physical player.
 
 It excludes jumping, crouching, slopes, 3D floors, portals, polyobjects,
-actor-to-actor collision, pickups, combat, and historical demo
+actor-to-actor collision, non-key pickup effects, combat, and historical demo
 synchronization. Of line specials and moving sectors, only manual doors exist;
 grounded bodies do not yet follow a moving floor. Pitch may remain a presentation feature, but
 must not change body movement. Noclip is a developer mode, not the normal
@@ -178,7 +183,8 @@ must not make `MapScene` gameplay state.
 ## Verification
 
 Headless tests currently cover BSP point lookup orientation and validation,
-mutable sector state, collision-grid equivalence and overflow fallback,
+mutable sector state, line and thing collision-grid queries and overflow
+fallback, blocking and nonblocking Thing movement, vertical overlap,
 large-coordinate precision, spawn clearance, flush contact, nearest-blocker
 reporting, blocking reasons, portal bounds, raised-floor headroom interaction,
 wall sliding, sliding around a segment end, exact-width doorways, step and

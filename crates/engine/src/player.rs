@@ -7,6 +7,7 @@ use crate::level::line_trace::crossings;
 use crate::level::{
     LineCrossing, MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId,
 };
+use crate::things::{DoomThingSpawnHeight, doom_thing_appearance};
 
 use crate::specials::{KeyColor, KeyItem, KeyLock};
 
@@ -247,6 +248,13 @@ impl PlayerBody {
         if check.fits()
             && check.floor_z <= feet_z
             && check.ceiling_z - feet_z >= PLAYER_HEIGHT
+            && blocking_thing_normal(
+                level,
+                start.position,
+                feet_z,
+                PlayerVector::ZERO,
+            )
+            .is_none()
         {
             Ok(body)
         } else {
@@ -264,6 +272,16 @@ impl PlayerBody {
             return false;
         };
         if !bounds.fits() || bounds.ceiling_z - bounds.floor_z < PLAYER_HEIGHT {
+            return false;
+        }
+        if blocking_thing_normal(
+            level,
+            position,
+            bounds.floor_z,
+            PlayerVector::ZERO,
+        )
+        .is_some()
+        {
             return false;
         }
         // Classic map things round the yaw down to a multiple of 45 degrees.
@@ -461,7 +479,11 @@ impl PlayerBody {
         for pass in 0..=MAX_SLIDE_PASSES {
             let attempted = add_point(self.position, remaining);
             let check = check_position(level, attempted);
-            if let Some(check) = check.filter(|check| self.can_enter(*check)) {
+            let thing_normal =
+                blocking_thing_normal(level, attempted, self.feet_z, remaining);
+            if let Some(check) = check.filter(|check| self.can_enter(*check))
+                && thing_normal.is_none()
+            {
                 self.position = attempted;
                 // Entering was limited to MAX_STEP_HEIGHT by `can_enter`.
                 self.feet_z = self.feet_z.max(check.floor_z);
@@ -471,14 +493,19 @@ impl PlayerBody {
             // actually moves into. A rejection without such a line means
             // the body already overlaps its constraint, which sliding
             // cannot resolve.
-            let Some((normal, into)) = check.and_then(|check| {
+            let line_constraint = check.and_then(|check| {
                 self.constraining_lines_for(check)
                     .into_iter()
                     .flatten()
                     .filter_map(|line| self.constraint_normal(level, line))
                     .map(|normal| (normal, remaining.dot(normal)))
                     .find(|(_, into)| *into < 0.0)
-            }) else {
+            });
+            let thing_constraint = thing_normal
+                .map(|normal| (normal, remaining.dot(normal)))
+                .filter(|(_, into)| *into < 0.0);
+            let Some((normal, into)) = line_constraint.or(thing_constraint)
+            else {
                 break;
             };
             let Some(slot) = normals.get_mut(pass) else { break };
@@ -704,6 +731,67 @@ fn line_opening(
         front.floor_height.max(back.floor_height),
         front.ceiling_height.min(back.ceiling_height),
     ))
+}
+
+/// Unit direction from an overlapping solid map Thing toward the attempted
+/// player position. Its circle bounds come from the Doom object definition.
+fn blocking_thing_normal(
+    level: &RuntimeLevel,
+    position: MapPoint,
+    feet_z: f64,
+    displacement: PlayerVector,
+) -> Option<PlayerVector> {
+    let candidates = level.thing_candidates(
+        MapPoint {
+            x: position.x - PLAYER_RADIUS,
+            y: position.y - PLAYER_RADIUS,
+        },
+        MapPoint {
+            x: position.x + PLAYER_RADIUS,
+            y: position.y + PLAYER_RADIUS,
+        },
+    );
+    let player_top = feet_z + PLAYER_HEIGHT;
+    for thing in candidates {
+        let Some(appearance) =
+            doom_thing_appearance(thing.type_id).filter(|appearance| {
+                appearance.blocking
+                    && appearance.blocking_radius > 0
+                    && appearance.blocking_height > 0
+            })
+        else {
+            continue;
+        };
+        let Some(sector) = level.sector(thing.sector) else { continue };
+        let object_bottom = match appearance.spawn_height {
+            DoomThingSpawnHeight::Floor => sector.floor_height + thing.height,
+            DoomThingSpawnHeight::Ceiling { object_height } => {
+                sector.ceiling_height - f64::from(object_height) - thing.height
+            }
+        };
+        let object_top = object_bottom + f64::from(appearance.blocking_height);
+        if object_bottom > player_top || object_top < feet_z {
+            continue;
+        }
+
+        let offset = offset_between(thing.position, position);
+        let distance = offset.length();
+        let combined_radius =
+            PLAYER_RADIUS + f64::from(appearance.blocking_radius);
+        if distance >= combined_radius - CONTACT_TOLERANCE {
+            continue;
+        }
+        if distance > 0.0 {
+            return Some(offset.scale(1.0 / distance));
+        }
+        let displacement_length = displacement.length();
+        return Some(if displacement_length > 0.0 {
+            displacement.scale(-1.0 / displacement_length)
+        } else {
+            PlayerVector::ZERO
+        });
+    }
+    None
 }
 
 fn add_point(point: MapPoint, vector: PlayerVector) -> MapPoint {

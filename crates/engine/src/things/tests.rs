@@ -10,15 +10,21 @@ fn classic_decorations_and_pickups_keep_their_blocking_classification() {
     let column = doom_thing_appearance(2028).unwrap();
     assert_eq!(column.sprite_lump, "COLUA0");
     assert!(column.blocking);
+    assert_eq!((column.blocking_radius, column.blocking_height), (16, 16));
 
     let barrel = doom_thing_appearance(2035).unwrap();
     assert_eq!(barrel.sprite_lump, "BAR1A0");
     assert!(barrel.blocking);
+    assert_eq!((barrel.blocking_radius, barrel.blocking_height), (10, 42));
+
+    let tree = doom_thing_appearance(54).unwrap();
+    assert_eq!((tree.blocking_radius, tree.blocking_height), (32, 16));
 
     let pickup = doom_thing_appearance(2014).unwrap();
     assert_eq!(pickup.sprite_lump, "BON1A0");
     assert_eq!(pickup.kind, DoomThingKind::Pickup);
     assert!(!pickup.blocking);
+    assert_eq!((pickup.blocking_radius, pickup.blocking_height), (0, 0));
 
     let candle = doom_thing_appearance(34).unwrap();
     assert_eq!(candle.sprite_lump, "CANDA0");

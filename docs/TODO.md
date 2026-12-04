@@ -92,7 +92,11 @@ project owner chooses, the changelog.
   map-order thing identities are static level references only.
 - [ ] Implement actor collision and stable runtime actor identity so player
   movement, movers and hitscan attacks can query every occupant.
-- [ ] Render sprites and the player weapon.
+- [ ] Advance static Doom thing pictures through spawn-state animations and
+  directional sprite rotations; add the remaining thing appearance table.
+- [ ] Cull world sprites outside the camera view before GPU submission; the
+  current world-sprite pass submits every recognized static placement.
+- [ ] Render the player's weapon and its weapon states.
 - [ ] Implement one coherent combat slice:
   - [ ] one weapon;
   - [ ] one monster;

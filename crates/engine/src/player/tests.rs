@@ -173,6 +173,52 @@ fn huge_speed_and_elapsed_cannot_cross_wall() {
     b.advance(&map, 1e12);
     assert!(b.position.x < 20.);
 }
+
+#[test]
+fn solid_decorations_block_and_slide_while_nonblocking_things_do_not() {
+    let mut map = level(&[]);
+    map.add_test_thing(p(48.0, 0.0), 0.0, 2028, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.velocity = PlayerVector { x: 400.0, y: 0.0 };
+    body.advance(&map, 0.1);
+    assert!(body.position.x <= 16.0);
+
+    let mut slide_map = level(&[]);
+    slide_map.add_test_thing(p(48.0, 0.0), 0.0, 2028, 0);
+    let mut sliding = PlayerBody::spawn(&slide_map).unwrap();
+    sliding.position = p(0.0, -24.0);
+    sliding.velocity = PlayerVector { x: 400.0, y: 0.0 };
+    sliding.advance(&slide_map, 0.1);
+    assert!(sliding.position.x > 16.0);
+    assert!(sliding.position.y < -24.0);
+
+    for type_id in [34, 2014, 3001] {
+        let mut open_map = level(&[]);
+        open_map.add_test_thing(p(48.0, 0.0), 0.0, type_id, 0);
+        let mut passing = PlayerBody::spawn(&open_map).unwrap();
+        passing.velocity = PlayerVector { x: 400.0, y: 0.0 };
+        passing.advance(&open_map, 0.1);
+        assert_eq!(passing.position.x, 40.0, "Thing type {type_id}");
+    }
+}
+
+#[test]
+fn solid_thing_collision_respects_vertical_spawn_height() {
+    let mut low_ceiling = levels(&[(0.0, 128.0)], &[]);
+    low_ceiling.add_test_thing(p(48.0, 0.0), 0.0, 73, 0);
+    let mut blocked = PlayerBody::spawn(&low_ceiling).unwrap();
+    blocked.velocity = PlayerVector { x: 400.0, y: 0.0 };
+    blocked.advance(&low_ceiling, 0.1);
+    assert!(blocked.position.x <= 16.0);
+
+    let mut high_ceiling = levels(&[(0.0, 256.0)], &[]);
+    high_ceiling.add_test_thing(p(48.0, 0.0), 0.0, 73, 0);
+    let mut passing = PlayerBody::spawn(&high_ceiling).unwrap();
+    passing.velocity = PlayerVector { x: 400.0, y: 0.0 };
+    passing.advance(&high_ceiling, 0.1);
+    assert_eq!(passing.position.x, 40.0);
+}
+
 #[test]
 fn update_acceleration_release_friction_speed_cap_elapsed_clamp_and_partition()
 {

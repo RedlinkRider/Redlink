@@ -15,6 +15,10 @@ pub struct DoomThingAppearance {
     pub kind: DoomThingKind,
     /// Whether Doom's map-object definition has `MF_SOLID`.
     pub blocking: bool,
+    /// Horizontal collision radius in map units when blocking.
+    pub blocking_radius: u8,
+    /// Vertical collision height in map units when blocking.
+    pub blocking_height: u8,
     /// Vertical origin rule used when Doom spawns the map object.
     pub spawn_height: DoomThingSpawnHeight,
 }
@@ -32,10 +36,21 @@ const fn decoration(
     sprite_lump: &'static str,
     blocking: bool,
 ) -> DoomThingAppearance {
+    decoration_with_size(sprite_lump, blocking, 16, 16)
+}
+
+const fn decoration_with_size(
+    sprite_lump: &'static str,
+    blocking: bool,
+    blocking_radius: u8,
+    blocking_height: u8,
+) -> DoomThingAppearance {
     DoomThingAppearance {
         sprite_lump,
         kind: DoomThingKind::Decoration,
         blocking,
+        blocking_radius: if blocking { blocking_radius } else { 0 },
+        blocking_height: if blocking { blocking_height } else { 0 },
         spawn_height: DoomThingSpawnHeight::Floor,
     }
 }
@@ -49,6 +64,8 @@ const fn ceiling_decoration(
         sprite_lump,
         kind: DoomThingKind::Decoration,
         blocking,
+        blocking_radius: if blocking { 16 } else { 0 },
+        blocking_height: if blocking { object_height } else { 0 },
         spawn_height: DoomThingSpawnHeight::Ceiling { object_height },
     }
 }
@@ -58,6 +75,8 @@ const fn pickup(sprite_lump: &'static str) -> DoomThingAppearance {
         sprite_lump,
         kind: DoomThingKind::Pickup,
         blocking: false,
+        blocking_radius: 0,
+        blocking_height: 0,
         spawn_height: DoomThingSpawnHeight::Floor,
     }
 }
@@ -112,7 +131,7 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (51, ceiling_decoration("GOR3A0", true, 84)),
     (52, ceiling_decoration("GOR4A0", true, 68)),
     (53, ceiling_decoration("GOR5A0", true, 52)),
-    (54, decoration("TRE2A0", true)),
+    (54, decoration_with_size("TRE2A0", true, 32, 16)),
     (55, decoration("SMBTA0", true)),
     (56, decoration("SMGTA0", true)),
     (57, decoration("SMRTA0", true)),
@@ -146,7 +165,7 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (2025, pickup("SUITA0")),
     (2026, pickup("PMAPA0")),
     (2028, decoration("COLUA0", true)),
-    (2035, decoration("BAR1A0", true)),
+    (2035, decoration_with_size("BAR1A0", true, 10, 42)),
     (2045, pickup("PVISA0")),
     (2046, pickup("BROKA0")),
     (2047, pickup("CELLA0")),

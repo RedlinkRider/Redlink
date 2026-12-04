@@ -5,6 +5,7 @@ use crate::specials::{
     KeyColor, KeyItem, LineSpecial, SectorSpecial, decode_line_special,
     decode_sector_special,
 };
+use crate::things::doom_thing_appearance;
 use redlink_resources::{
     DecodedMap, LumpName, MapNode, MapNodeChild, MapSeg, WallTextureCatalog,
 };
@@ -14,6 +15,7 @@ use std::sync::Arc;
 use thiserror::Error;
 
 type LineGrid = BTreeMap<(i32, i32), Vec<usize>>;
+type ThingGrid = BTreeMap<(i32, i32), Vec<usize>>;
 const MAX_GRID_CELLS_PER_LINE: i64 = 4_096;
 const TWO_SIDED: u32 = 0x0004;
 const PLAYER_ONE_START: u16 = 1;
@@ -186,6 +188,8 @@ pub struct RuntimeLevel {
     lines: Vec<RuntimeLine>,
     line_grid: LineGrid,
     overflow_lines: Vec<usize>,
+    thing_grid: ThingGrid,
+    overflow_blocking_things: Vec<usize>,
     sectors: Vec<RuntimeSector>,
     subsector_sectors: Vec<RuntimeSectorId>,
     /// Linedef of every seg in seg order; `None` for a seg without one.
@@ -195,6 +199,7 @@ pub struct RuntimeLevel {
     nodes: Vec<RuntimeNode>,
     player_one_start: PlayerStart,
     things: Vec<RuntimeThing>,
+    thing_collision_enabled: bool,
     /// Full parser-owned map snapshot; keep unused fields for future features.
     /// TODO: Expose each record through its feature-specific engine API as it
     /// is implemented; never discard the source data in the meantime.
@@ -274,6 +279,8 @@ impl RuntimeLevel {
             lines,
             line_grid,
             overflow_lines,
+            thing_grid: ThingGrid::new(),
+            overflow_blocking_things: Vec::new(),
             sectors,
             subsector_sectors: vec![RuntimeSectorId(0)],
             seg_lines: Vec::new(),
@@ -286,11 +293,36 @@ impl RuntimeLevel {
                 sector: RuntimeSectorId(0),
             },
             things: Vec::new(),
+            thing_collision_enabled: true,
             source_map: None,
             teleport_destinations: BTreeMap::new(),
             keys: Vec::new(),
             profile: CompatibilityProfile::DEFAULT,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn add_test_thing(
+        &mut self,
+        position: MapPoint,
+        height: f64,
+        type_id: u16,
+        sector_index: usize,
+    ) {
+        let id = RuntimeThingId(self.things.len());
+        self.things.push(RuntimeThing {
+            id,
+            position,
+            height,
+            angle_degrees: 0,
+            type_id,
+            flags: 0,
+            sector: RuntimeSectorId(sector_index),
+        });
+        let (grid, overflow) =
+            build_thing_grid(&self.things, redlink_resources::MapFormat::Doom);
+        self.thing_grid = grid;
+        self.overflow_blocking_things = overflow;
     }
     /// Builds a test level whose point lookup follows explicit BSP nodes.
     ///
@@ -589,10 +621,14 @@ impl RuntimeLevel {
         }
 
         let (line_grid, overflow_lines) = build_line_grid(&lines);
+        let (thing_grid, overflow_blocking_things) =
+            build_thing_grid(&things, format);
         Ok(Self {
             lines,
             line_grid,
             overflow_lines,
+            thing_grid,
+            overflow_blocking_things,
             sectors,
             subsector_sectors,
             seg_lines,
@@ -605,6 +641,8 @@ impl RuntimeLevel {
                 sector: start.sector,
             },
             things,
+            thing_collision_enabled: format
+                == redlink_resources::MapFormat::Doom,
             source_map: Some(source_map),
             teleport_destinations,
             keys,
@@ -679,6 +717,59 @@ impl RuntimeLevel {
         found.sort_unstable();
         found.dedup();
         found
+    }
+
+    /// Returns nearby blocking map Things in stable map order.
+    pub(crate) fn thing_candidates(
+        &self,
+        min: MapPoint,
+        max: MapPoint,
+    ) -> Vec<&RuntimeThing> {
+        if !self.thing_collision_enabled {
+            return Vec::new();
+        }
+        let Some((min_x, max_x, min_y, max_y)) = grid_bounds(min, max) else {
+            return self
+                .things
+                .iter()
+                .filter(|thing| {
+                    doom_thing_appearance(thing.type_id)
+                        .is_some_and(|appearance| appearance.blocking)
+                })
+                .collect();
+        };
+        let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
+        else {
+            return self
+                .things
+                .iter()
+                .filter(|thing| {
+                    doom_thing_appearance(thing.type_id)
+                        .is_some_and(|appearance| appearance.blocking)
+                })
+                .collect();
+        };
+        if cell_count > MAX_GRID_CELLS_PER_LINE {
+            return self
+                .things
+                .iter()
+                .filter(|thing| {
+                    doom_thing_appearance(thing.type_id)
+                        .is_some_and(|appearance| appearance.blocking)
+                })
+                .collect();
+        }
+        let mut found = self.overflow_blocking_things.clone();
+        for x in min_x..=max_x {
+            for y in min_y..=max_y {
+                if let Some(indices) = self.thing_grid.get(&(x, y)) {
+                    found.extend_from_slice(indices);
+                }
+            }
+        }
+        found.sort_unstable();
+        found.dedup();
+        found.into_iter().filter_map(|index| self.things.get(index)).collect()
     }
 
     /// Removes a line's action special, as one-shot activations do.
@@ -865,6 +956,52 @@ fn build_line_grid(lines: &[RuntimeLine]) -> (LineGrid, Vec<usize>) {
         }
     }
     (grid, overflow_lines)
+}
+
+fn build_thing_grid(
+    things: &[RuntimeThing],
+    format: redlink_resources::MapFormat,
+) -> (ThingGrid, Vec<usize>) {
+    let mut grid = ThingGrid::new();
+    let mut overflow = Vec::new();
+    if format != redlink_resources::MapFormat::Doom {
+        return (grid, overflow);
+    }
+    for (index, thing) in things.iter().enumerate() {
+        let Some(appearance) = doom_thing_appearance(thing.type_id)
+            .filter(|appearance| appearance.blocking)
+        else {
+            continue;
+        };
+        let radius = f64::from(appearance.blocking_radius);
+        let min = MapPoint {
+            x: thing.position.x - radius,
+            y: thing.position.y - radius,
+        };
+        let max = MapPoint {
+            x: thing.position.x + radius,
+            y: thing.position.y + radius,
+        };
+        let Some((min_x, max_x, min_y, max_y)) = grid_bounds(min, max) else {
+            overflow.push(index);
+            continue;
+        };
+        let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
+        else {
+            overflow.push(index);
+            continue;
+        };
+        if cell_count > MAX_GRID_CELLS_PER_LINE {
+            overflow.push(index);
+            continue;
+        }
+        for x in min_x..=max_x {
+            for y in min_y..=max_y {
+                grid.entry((x, y)).or_default().push(index);
+            }
+        }
+    }
+    (grid, overflow)
 }
 
 fn sector_for_seg(
