@@ -115,8 +115,10 @@ movement, weapon pickups and non-Doom format definitions remain TODOs.
 Unrecognized or missing pictures do not remove their source map records; they
 remain in the runtime's retained map snapshot.
 
-Static Thing placement height is currently resolved at map load. Sector floor
-and ceiling movers do not yet carry their attached world sprites.
+Each frame, floor and ceiling spawn heights are resolved from the sector's
+interpolated plane heights, so floor decorations ride rising platforms and
+ceiling-attached objects follow moving ceilings without changing their map
+height offsets.
 
 Recognized world sprites are culled against the active camera frustum before
 GPU submission. The culler uses each current picture's dimensions and lump

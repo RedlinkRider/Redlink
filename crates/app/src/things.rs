@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use glam::Vec3;
 use redlink_engine::{
-    DoomThingAppearance, DoomThingSpawnHeight, RuntimeLevel, RuntimeThingId,
+    DoomThingSpawnHeight, RuntimeLevel, RuntimeSectorId, RuntimeThingId,
 };
 use redlink_render::{
     RenderError, Renderer, VERTICAL_FOV_DEGREES, WorldSprite, WorldSpriteImage,
@@ -29,13 +29,59 @@ struct SpriteFrame {
 
 struct ThingPlacement {
     id: RuntimeThingId,
+    sector: RuntimeSectorId,
+    spawn_height: DoomThingSpawnHeight,
+    thing_height: f64,
     sprite: WorldSprite,
     frames: Vec<SpriteFrame>,
+}
+
+pub(crate) struct ThingFrame<'a> {
+    pub(crate) camera_position: [f32; 3],
+    pub(crate) camera_forward: [f32; 3],
+    pub(crate) viewport: (u32, u32),
+    pub(crate) plane_heights: &'a [f32],
 }
 
 impl ThingPlacement {
     fn image_at(&self, level_tics: u32) -> u32 {
         image_for_tick(&self.frames, self.sprite.image, level_tics)
+    }
+
+    fn position_at(
+        &self,
+        level: &RuntimeLevel,
+        plane_heights: &[f32],
+    ) -> [f32; 3] {
+        let Some(sector) = level.sector(self.sector) else {
+            return self.sprite.position;
+        };
+        let heights = self
+            .sector
+            .index()
+            .checked_mul(2)
+            .and_then(|floor| {
+                floor.checked_add(1).map(|ceiling| (floor, ceiling))
+            })
+            .and_then(|(floor, ceiling)| {
+                Some((*plane_heights.get(floor)?, *plane_heights.get(ceiling)?))
+            });
+        let (floor_height, ceiling_height) = heights.map_or(
+            (sector.floor_height, sector.ceiling_height),
+            |(floor, ceiling)| (f64::from(floor), f64::from(ceiling)),
+        );
+        let height = object_base_height(
+            self.spawn_height,
+            floor_height,
+            ceiling_height,
+            self.thing_height,
+        );
+        world_position(
+            f64::from(self.sprite.position[0]),
+            -f64::from(self.sprite.position[2]),
+            height,
+        )
+        .unwrap_or(self.sprite.position)
     }
 }
 
@@ -46,6 +92,8 @@ pub(crate) struct WorldThingSprites {
     uploaded_revision: Option<u64>,
     uploaded_frames: Vec<u32>,
     uploaded_visibility: Vec<bool>,
+    uploaded_positions: Vec<[f32; 3]>,
+    next_positions: Vec<[f32; 3]>,
 }
 
 impl WorldThingSprites {
@@ -61,6 +109,8 @@ impl WorldThingSprites {
             uploaded_revision: None,
             uploaded_frames: Vec::new(),
             uploaded_visibility: Vec::new(),
+            uploaded_positions: Vec::new(),
+            next_positions: Vec::new(),
         };
         if !level
             .source_map()
@@ -133,7 +183,7 @@ impl WorldThingSprites {
                 continue;
             };
             let base_height = object_base_height(
-                appearance,
+                appearance.spawn_height,
                 sector.floor_height,
                 sector.ceiling_height,
                 thing.height,
@@ -149,6 +199,9 @@ impl WorldThingSprites {
             };
             result.placements.push(ThingPlacement {
                 id: thing.id,
+                sector: thing.sector,
+                spawn_height: appearance.spawn_height,
+                thing_height: thing.height,
                 sprite: WorldSprite {
                     image,
                     position,
@@ -187,10 +240,16 @@ impl WorldThingSprites {
             .map(|placement| placement.image_at(0))
             .collect();
         self.uploaded_visibility = vec![true; self.placements.len()];
+        self.uploaded_positions = self
+            .placements
+            .iter()
+            .map(|placement| placement.sprite.position)
+            .collect();
         renderer.set_world_sprites(&self.sprites_at(
             0,
             None,
             &self.uploaded_visibility,
+            &self.uploaded_positions,
         ))?;
         self.uploaded_revision = Some(0);
         Ok(())
@@ -201,9 +260,7 @@ impl WorldThingSprites {
         &mut self,
         level: &RuntimeLevel,
         level_tics: u32,
-        camera_position: [f32; 3],
-        camera_forward: [f32; 3],
-        viewport: (u32, u32),
+        frame: ThingFrame<'_>,
         renderer: &mut Renderer<'_>,
     ) -> Result<(), RenderError> {
         let revision = level.thing_pickup_revision();
@@ -212,11 +269,15 @@ impl WorldThingSprites {
             .iter()
             .map(|placement| placement.image_at(level_tics))
             .collect::<Vec<_>>();
-        let visibility = self
-            .placements
+        self.next_positions.clear();
+        self.next_positions.extend(self.placements.iter().map(|placement| {
+            placement.position_at(level, frame.plane_heights)
+        }));
+        let positions = &self.next_positions;
+        let visibility = frame_images
             .iter()
-            .zip(&frame_images)
-            .map(|(placement, image)| {
+            .zip(positions)
+            .map(|(image, position)| {
                 let Some(image) = usize::try_from(*image)
                     .ok()
                     .and_then(|image| self.images.get(image))
@@ -224,27 +285,31 @@ impl WorldThingSprites {
                     return true;
                 };
                 sprite_in_view(
-                    placement.sprite.position,
+                    *position,
                     u32::from(image.texels.width),
                     u32::from(image.texels.height),
                     image.offset,
-                    camera_position,
-                    camera_forward,
-                    viewport,
+                    frame.camera_position,
+                    frame.camera_forward,
+                    frame.viewport,
                 )
             })
             .collect::<Vec<_>>();
         if self.uploaded_revision == Some(revision)
             && self.uploaded_frames == frame_images
             && self.uploaded_visibility == visibility
+            && self.uploaded_positions.as_slice() == positions.as_slice()
         {
+            self.next_positions.clear();
             return Ok(());
         }
-        let visible = self.sprites_at(level_tics, Some(level), &visibility);
+        let visible =
+            self.sprites_at(level_tics, Some(level), &visibility, positions);
         renderer.set_world_sprites(&visible)?;
         self.uploaded_revision = Some(revision);
         self.uploaded_frames = frame_images;
         self.uploaded_visibility = visibility;
+        std::mem::swap(&mut self.uploaded_positions, &mut self.next_positions);
         Ok(())
     }
 
@@ -253,6 +318,7 @@ impl WorldThingSprites {
         level_tics: u32,
         level: Option<&RuntimeLevel>,
         visibility: &[bool],
+        positions: &[[f32; 3]],
     ) -> Vec<WorldSprite> {
         self.placements
             .iter()
@@ -263,8 +329,12 @@ impl WorldThingSprites {
                         !level.thing_collected(placement.id)
                     })
             })
-            .map(|(_, placement)| WorldSprite {
+            .map(|(index, placement)| WorldSprite {
                 image: placement.image_at(level_tics),
+                position: positions
+                    .get(index)
+                    .copied()
+                    .unwrap_or(placement.sprite.position),
                 ..placement.sprite
             })
             .collect()
@@ -395,12 +465,12 @@ fn world_position(x: f64, map_y: f64, height: f64) -> Option<[f32; 3]> {
 }
 
 fn object_base_height(
-    appearance: DoomThingAppearance,
+    spawn_height: DoomThingSpawnHeight,
     floor_height: f64,
     ceiling_height: f64,
     thing_height: f64,
 ) -> f64 {
-    match appearance.spawn_height {
+    match spawn_height {
         DoomThingSpawnHeight::Floor => floor_height + thing_height,
         DoomThingSpawnHeight::Ceiling { object_height } => {
             ceiling_height - f64::from(object_height) - thing_height

@@ -2,7 +2,7 @@ use super::{
     SpriteFrame, image_for_tick, object_base_height, sprite_in_view,
     world_position,
 };
-use redlink_engine::doom_thing_appearance;
+use redlink_engine::{DoomThingSpawnHeight, doom_thing_appearance};
 
 #[test]
 fn map_positions_flip_map_y_into_render_z() {
@@ -17,7 +17,28 @@ fn unrepresentable_map_positions_are_not_uploaded() {
 #[test]
 fn ceiling_spawned_objects_use_their_source_height() {
     let appearance = doom_thing_appearance(73).unwrap();
-    assert_eq!(object_base_height(appearance, 0.0, 128.0, 0.0), 40.0);
+    assert_eq!(
+        object_base_height(appearance.spawn_height, 0.0, 128.0, 0.0),
+        40.0
+    );
+}
+
+#[test]
+fn floor_spawned_objects_follow_interpolated_floor_heights() {
+    let spawn_height = DoomThingSpawnHeight::Floor;
+    let original = object_base_height(spawn_height, 0.0, 128.0, 8.0);
+    let raised = object_base_height(spawn_height, 24.0, 128.0, 8.0);
+    assert_eq!(original, 8.0);
+    assert_eq!(raised, 32.0);
+}
+
+#[test]
+fn ceiling_spawned_objects_follow_interpolated_ceiling_heights() {
+    let spawn_height = DoomThingSpawnHeight::Ceiling { object_height: 16 };
+    let original = object_base_height(spawn_height, 0.0, 128.0, 4.0);
+    let lowered = object_base_height(spawn_height, 0.0, 112.0, 4.0);
+    assert_eq!(original, 108.0);
+    assert_eq!(lowered, 92.0);
 }
 
 #[test]

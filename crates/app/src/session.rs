@@ -18,7 +18,7 @@ use crate::frame_value::FrameValue;
 use crate::scene_upload::upload_scene;
 use crate::screen::{ScreenTextId, ScreenTextLayer};
 use crate::startup::StartupScene;
-use crate::things::WorldThingSprites;
+use crate::things::{ThingFrame, WorldThingSprites};
 
 const PICKUP_FLASH_DURATION: f32 = 6.0 / 35.0;
 const PICKUP_FLASH_STRENGTH: f32 = 0.06;
@@ -223,19 +223,23 @@ impl Session {
                     self.pickup_flash_remaining = PICKUP_FLASH_DURATION;
                 }
             }
+            runtime.plane_heights(self.plane_heights.next());
+            let plane_heights = self.plane_heights.next().as_slice();
             if let (Some(world_things), Some((level, _))) =
                 (&mut self.world_things, runtime.player())
             {
                 world_things.sync(
                     level,
                     runtime.level_tics(),
-                    camera.position.to_array(),
-                    camera.forward.to_array(),
-                    window_size,
+                    ThingFrame {
+                        camera_position: camera.position.to_array(),
+                        camera_forward: camera.forward.to_array(),
+                        viewport: window_size,
+                        plane_heights,
+                    },
                     renderer,
                 )?;
             }
-            runtime.plane_heights(self.plane_heights.next());
             if let Some(heights) = self.plane_heights.changed_nonempty() {
                 renderer.set_plane_heights(heights)?;
                 if let Some(automap) = &mut self.automap {
