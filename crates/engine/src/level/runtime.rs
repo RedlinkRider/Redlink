@@ -5,11 +5,11 @@ use crate::specials::{
     KeyColor, KeyItem, LineSpecial, SectorSpecial, decode_line_special,
     decode_sector_special,
 };
-use crate::things::doom_thing_appearance;
+use crate::things::{DoomThingKind, doom_thing_appearance};
 use redlink_resources::{
     DecodedMap, LumpName, MapNode, MapNodeChild, MapSeg, WallTextureCatalog,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::sync::Arc;
 use thiserror::Error;
@@ -151,6 +151,7 @@ pub(crate) struct TeleportDestination {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct KeyPickup {
+    pub(crate) id: RuntimeThingId,
     pub(crate) position: MapPoint,
     pub(crate) sector: RuntimeSectorId,
     pub(crate) color: KeyColor,
@@ -200,6 +201,8 @@ pub struct RuntimeLevel {
     player_one_start: PlayerStart,
     things: Vec<RuntimeThing>,
     thing_collision_enabled: bool,
+    collected_things: BTreeSet<RuntimeThingId>,
+    thing_pickup_revision: u64,
     /// Full parser-owned map snapshot; keep unused fields for future features.
     /// TODO: Expose each record through its feature-specific engine API as it
     /// is implemented; never discard the source data in the meantime.
@@ -294,6 +297,8 @@ impl RuntimeLevel {
             },
             things: Vec::new(),
             thing_collision_enabled: true,
+            collected_things: BTreeSet::new(),
+            thing_pickup_revision: 0,
             source_map: None,
             teleport_destinations: BTreeMap::new(),
             keys: Vec::new(),
@@ -308,7 +313,7 @@ impl RuntimeLevel {
         height: f64,
         type_id: u16,
         sector_index: usize,
-    ) {
+    ) -> RuntimeThingId {
         let id = RuntimeThingId(self.things.len());
         self.things.push(RuntimeThing {
             id,
@@ -323,6 +328,7 @@ impl RuntimeLevel {
             build_thing_grid(&self.things, redlink_resources::MapFormat::Doom);
         self.thing_grid = grid;
         self.overflow_blocking_things = overflow;
+        id
     }
     /// Builds a test level whose point lookup follows explicit BSP nodes.
     ///
@@ -604,6 +610,7 @@ impl RuntimeLevel {
                 }
                 if let Some((color, item)) = key {
                     keys.push(KeyPickup {
+                        id: thing.id,
                         position: thing.position,
                         sector: thing.sector,
                         color,
@@ -643,6 +650,8 @@ impl RuntimeLevel {
             things,
             thing_collision_enabled: format
                 == redlink_resources::MapFormat::Doom,
+            collected_things: BTreeSet::new(),
+            thing_pickup_revision: 0,
             source_map: Some(source_map),
             teleport_destinations,
             keys,
@@ -675,6 +684,29 @@ impl RuntimeLevel {
     #[must_use]
     pub fn thing(&self, id: RuntimeThingId) -> Option<&RuntimeThing> {
         self.things.get(id.0)
+    }
+
+    /// Whether a nonrepeatable map Thing has been collected from this level.
+    #[must_use]
+    pub fn thing_collected(&self, id: RuntimeThingId) -> bool {
+        self.collected_things.contains(&id)
+    }
+
+    /// Changes only when a map Thing is collected; render adapters can avoid
+    /// rebuilding static sprite instances on ordinary frames.
+    #[must_use]
+    pub const fn thing_pickup_revision(&self) -> u64 {
+        self.thing_pickup_revision
+    }
+
+    pub(crate) fn mark_thing_collected(&mut self, id: RuntimeThingId) -> bool {
+        if self.collected_things.insert(id) {
+            self.thing_pickup_revision =
+                self.thing_pickup_revision.wrapping_add(1);
+            true
+        } else {
+            false
+        }
     }
 
     /// Returns one linedef by its stable index in [`Self::lines`] order.
@@ -732,10 +764,7 @@ impl RuntimeLevel {
             return self
                 .things
                 .iter()
-                .filter(|thing| {
-                    doom_thing_appearance(thing.type_id)
-                        .is_some_and(|appearance| appearance.blocking)
-                })
+                .filter(|thing| is_interactive_thing(thing.type_id))
                 .collect();
         };
         let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
@@ -743,20 +772,14 @@ impl RuntimeLevel {
             return self
                 .things
                 .iter()
-                .filter(|thing| {
-                    doom_thing_appearance(thing.type_id)
-                        .is_some_and(|appearance| appearance.blocking)
-                })
+                .filter(|thing| is_interactive_thing(thing.type_id))
                 .collect();
         };
         if cell_count > MAX_GRID_CELLS_PER_LINE {
             return self
                 .things
                 .iter()
-                .filter(|thing| {
-                    doom_thing_appearance(thing.type_id)
-                        .is_some_and(|appearance| appearance.blocking)
-                })
+                .filter(|thing| is_interactive_thing(thing.type_id))
                 .collect();
         }
         let mut found = self.overflow_blocking_things.clone();
@@ -818,7 +841,17 @@ impl RuntimeLevel {
     pub(crate) fn set_test_key(&mut self, position: MapPoint, type_id: u16) {
         let sector = self.point_sector(position).unwrap();
         let (color, item) = KeyPickup::kind(type_id).unwrap();
-        self.keys.push(KeyPickup { position, sector, color, item });
+        let id = RuntimeThingId(self.things.len());
+        self.things.push(RuntimeThing {
+            id,
+            position,
+            height: 0.0,
+            angle_degrees: 0,
+            type_id,
+            flags: 0,
+            sector,
+        });
+        self.keys.push(KeyPickup { id, position, sector, color, item });
     }
 
     /// Identifier of the sector at `index` in decoded map order.
@@ -969,11 +1002,15 @@ fn build_thing_grid(
     }
     for (index, thing) in things.iter().enumerate() {
         let Some(appearance) = doom_thing_appearance(thing.type_id)
-            .filter(|appearance| appearance.blocking)
+            .filter(|_| is_interactive_thing(thing.type_id))
         else {
             continue;
         };
-        let radius = f64::from(appearance.blocking_radius);
+        let radius = if appearance.blocking {
+            f64::from(appearance.blocking_radius)
+        } else {
+            20.0
+        };
         let min = MapPoint {
             x: thing.position.x - radius,
             y: thing.position.y - radius,
@@ -1002,6 +1039,12 @@ fn build_thing_grid(
         }
     }
     (grid, overflow)
+}
+
+fn is_interactive_thing(type_id: u16) -> bool {
+    doom_thing_appearance(type_id).is_some_and(|appearance| {
+        appearance.blocking || appearance.kind == DoomThingKind::Pickup
+    })
 }
 
 fn sector_for_seg(

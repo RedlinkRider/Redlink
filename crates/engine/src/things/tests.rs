@@ -1,4 +1,7 @@
-use super::{DoomThingKind, DoomThingSpawnHeight, doom_thing_appearance};
+use super::{
+    DoomPickupKind, DoomThingKind, DoomThingSpawnHeight, doom_pickup_kind,
+    doom_thing_appearance,
+};
 
 #[test]
 fn classic_decorations_and_pickups_keep_their_blocking_classification() {
@@ -35,6 +38,16 @@ fn classic_decorations_and_pickups_keep_their_blocking_classification() {
 #[test]
 fn unsupported_actor_ids_remain_unclassified_for_the_static_renderer() {
     assert_eq!(doom_thing_appearance(3001), None);
+}
+
+#[test]
+fn basic_nonweapon_pickups_keep_their_universal_effect_kind() {
+    assert_eq!(doom_pickup_kind(2011), Some(DoomPickupKind::Stimpack));
+    assert_eq!(doom_pickup_kind(2019), Some(DoomPickupKind::BlueArmor));
+    assert_eq!(doom_pickup_kind(2046), Some(DoomPickupKind::RocketBox));
+    assert_eq!(doom_pickup_kind(2049), Some(DoomPickupKind::ShellBox));
+    assert_eq!(doom_pickup_kind(2025), None);
+    assert_eq!(doom_pickup_kind(3001), None);
 }
 
 #[test]

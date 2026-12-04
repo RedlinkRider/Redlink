@@ -7,7 +7,10 @@ use crate::level::line_trace::crossings;
 use crate::level::{
     LineCrossing, MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId,
 };
-use crate::things::{DoomThingSpawnHeight, doom_thing_appearance};
+use crate::things::{
+    DoomPickupKind, DoomThingKind, DoomThingSpawnHeight, doom_pickup_kind,
+    doom_thing_appearance,
+};
 
 use crate::specials::{KeyColor, KeyItem, KeyLock};
 
@@ -80,6 +83,149 @@ pub struct PlayerCommand {
     pub yaw_delta_radians: f64,
 }
 
+/// Ammunition carried independently of the currently selected weapon.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AmmoType {
+    Bullets,
+    Shells,
+    Rockets,
+    Cells,
+}
+
+/// Basic health, armor, and ammunition state gained from nonweapon pickups.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PlayerInventory {
+    health: u16,
+    armor: u16,
+    armor_class: u8,
+    ammo: [u16; 4],
+    backpack: bool,
+}
+
+impl PlayerInventory {
+    const fn new() -> Self {
+        Self {
+            health: 100,
+            armor: 0,
+            armor_class: 0,
+            ammo: [50, 0, 0, 0],
+            backpack: false,
+        }
+    }
+
+    #[must_use]
+    pub const fn health(self) -> u16 {
+        self.health
+    }
+
+    #[must_use]
+    pub const fn armor(self) -> u16 {
+        self.armor
+    }
+
+    #[must_use]
+    pub const fn armor_class(self) -> u8 {
+        self.armor_class
+    }
+
+    #[must_use]
+    pub const fn ammo(self, kind: AmmoType) -> u16 {
+        self.ammo[kind.index()]
+    }
+
+    #[must_use]
+    pub const fn has_backpack(self) -> bool {
+        self.backpack
+    }
+
+    fn apply_pickup(&mut self, pickup: DoomPickupKind) -> bool {
+        match pickup {
+            DoomPickupKind::HealthBonus => self.heal(1, 200),
+            DoomPickupKind::Stimpack => self.heal(10, 100),
+            DoomPickupKind::Medikit => self.heal(25, 100),
+            DoomPickupKind::SoulSphere => self.heal(100, 200),
+            DoomPickupKind::ArmorBonus => {
+                if self.armor == 200 {
+                    return false;
+                }
+                self.armor = (self.armor + 1).min(200);
+                if self.armor_class == 0 {
+                    self.armor_class = 1;
+                }
+                true
+            }
+            DoomPickupKind::GreenArmor => {
+                if self.armor >= 100 {
+                    return false;
+                }
+                self.armor = 100;
+                self.armor_class = 1;
+                true
+            }
+            DoomPickupKind::BlueArmor => {
+                if self.armor >= 200 && self.armor_class == 2 {
+                    return false;
+                }
+                self.armor = 200;
+                self.armor_class = 2;
+                true
+            }
+            DoomPickupKind::BulletClip => self.add_ammo(AmmoType::Bullets, 10),
+            DoomPickupKind::BulletBox => self.add_ammo(AmmoType::Bullets, 50),
+            DoomPickupKind::Shells => self.add_ammo(AmmoType::Shells, 4),
+            DoomPickupKind::ShellBox => self.add_ammo(AmmoType::Shells, 20),
+            DoomPickupKind::Rocket => self.add_ammo(AmmoType::Rockets, 1),
+            DoomPickupKind::RocketBox => self.add_ammo(AmmoType::Rockets, 5),
+            DoomPickupKind::EnergyCell => self.add_ammo(AmmoType::Cells, 20),
+            DoomPickupKind::EnergyCellPack => {
+                self.add_ammo(AmmoType::Cells, 100)
+            }
+            DoomPickupKind::Backpack => {
+                let newly_acquired = !self.backpack;
+                self.backpack = true;
+                let mut changed = newly_acquired;
+                for (kind, amount) in [
+                    (AmmoType::Bullets, 10),
+                    (AmmoType::Shells, 4),
+                    (AmmoType::Rockets, 1),
+                    (AmmoType::Cells, 20),
+                ] {
+                    changed |= self.add_ammo(kind, amount);
+                }
+                changed
+            }
+        }
+    }
+
+    fn heal(&mut self, amount: u16, maximum: u16) -> bool {
+        if self.health >= maximum {
+            return false;
+        }
+        self.health = self.health.saturating_add(amount).min(maximum);
+        true
+    }
+
+    fn add_ammo(&mut self, kind: AmmoType, amount: u16) -> bool {
+        let index = kind.index();
+        let maximum =
+            [200, 50, 50, 300][index] * if self.backpack { 2 } else { 1 };
+        let previous = self.ammo[index];
+        self.ammo[index] = previous.saturating_add(amount).min(maximum);
+        self.ammo[index] > previous
+    }
+}
+
+impl AmmoType {
+    const fn index(self) -> usize {
+        match self {
+            Self::Bullets => 0,
+            Self::Shells => 1,
+            Self::Rockets => 2,
+            Self::Cells => 3,
+        }
+    }
+}
+
 /// A physically simulated player body. Coordinates are Doom map coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlayerBody {
@@ -91,6 +237,7 @@ pub struct PlayerBody {
     grounded: bool,
     teleport_hold_seconds: f64,
     keys: [[bool; 2]; 3],
+    inventory: PlayerInventory,
 }
 
 impl PlayerBody {
@@ -124,12 +271,14 @@ impl PlayerBody {
         ) -> ControlFlow<()>,
     ) {
         self.collect_keys(level);
+        self.collect_pickups(level);
         self.update_observed(
             level,
             command,
             elapsed_seconds,
             &mut |level, body, from| {
                 body.collect_keys(level);
+                body.collect_pickups(level);
                 for crossing in crossings(level, from, body.position) {
                     // Earlier callbacks can have consumed a line.
                     if level
@@ -242,6 +391,7 @@ impl PlayerBody {
             grounded: true,
             teleport_hold_seconds: 0.0,
             keys: [[false; 2]; 3],
+            inventory: PlayerInventory::new(),
         };
         let check = check_position(level, start.position)
             .ok_or(PlayerSpawnError::OutsideLevel)?;
@@ -295,6 +445,7 @@ impl PlayerBody {
             grounded: true,
             teleport_hold_seconds: 18.0 / 35.0,
             keys: self.keys,
+            inventory: self.inventory,
         };
         true
     }
@@ -343,6 +494,7 @@ impl PlayerBody {
         {
             return;
         }
+        let mut collected = Vec::new();
         level.keys.retain(|key| {
             let offset = offset_between(self.position, key.position);
             if key.sector != current
@@ -362,8 +514,66 @@ impl PlayerBody {
                 KeyItem::Skull => *skull = true,
                 KeyItem::Either => return true,
             }
+            collected.push(key.id);
             false
         });
+        for id in collected {
+            level.mark_thing_collected(id);
+        }
+    }
+
+    pub(crate) fn collect_pickups(&mut self, level: &mut RuntimeLevel) {
+        const REACH: f64 = PLAYER_RADIUS + 20.0;
+        let candidates = level.thing_candidates(
+            MapPoint {
+                x: self.position.x - PLAYER_RADIUS,
+                y: self.position.y - PLAYER_RADIUS,
+            },
+            MapPoint {
+                x: self.position.x + PLAYER_RADIUS,
+                y: self.position.y + PLAYER_RADIUS,
+            },
+        );
+        let player_top = self.feet_z + PLAYER_HEIGHT;
+        let mut ready = Vec::new();
+        for thing in candidates {
+            if level.thing_collected(thing.id) {
+                continue;
+            }
+            let Some(appearance) = doom_thing_appearance(thing.type_id)
+                .filter(|appearance| appearance.kind == DoomThingKind::Pickup)
+            else {
+                continue;
+            };
+            let Some(pickup) = doom_pickup_kind(thing.type_id) else {
+                continue;
+            };
+            let offset = offset_between(self.position, thing.position);
+            if offset.x.abs() >= REACH || offset.y.abs() >= REACH {
+                continue;
+            }
+            let Some(sector) = level.sector(thing.sector) else { continue };
+            let bottom = match appearance.spawn_height {
+                DoomThingSpawnHeight::Floor => {
+                    sector.floor_height + thing.height
+                }
+                DoomThingSpawnHeight::Ceiling { object_height } => {
+                    sector.ceiling_height
+                        - f64::from(object_height)
+                        - thing.height
+                }
+            };
+            let top = bottom + 16.0;
+            if bottom > player_top || top < self.feet_z {
+                continue;
+            }
+            ready.push((thing.id, pickup));
+        }
+        for (id, pickup) in ready {
+            if self.inventory.apply_pickup(pickup) {
+                level.mark_thing_collected(id);
+            }
+        }
     }
 
     #[must_use]
@@ -385,6 +595,12 @@ impl PlayerBody {
     #[must_use]
     pub const fn grounded(self) -> bool {
         self.grounded
+    }
+
+    /// Current health, armor and ammunition state.
+    #[must_use]
+    pub const fn inventory(self) -> PlayerInventory {
+        self.inventory
     }
 
     /// Updates feet after an accepted change to the effective floor.

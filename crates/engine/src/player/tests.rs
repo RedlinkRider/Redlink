@@ -220,6 +220,58 @@ fn solid_thing_collision_respects_vertical_spawn_height() {
 }
 
 #[test]
+fn health_armor_and_ammo_pickups_update_inventory_and_collect_once() {
+    let mut map = level(&[]);
+    let stimpack = map.add_test_thing(p(8.0, 0.0), 0.0, 2011, 0);
+    let blue_armor = map.add_test_thing(p(12.0, 0.0), 0.0, 2019, 0);
+    let bullet_box = map.add_test_thing(p(16.0, 0.0), 0.0, 2048, 0);
+    let unsupported_powerup = map.add_test_thing(p(20.0, 0.0), 0.0, 2025, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.inventory.health = 90;
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| std::ops::ControlFlow::Continue(()),
+    );
+
+    let inventory = body.inventory();
+    assert_eq!(inventory.health(), 100);
+    assert_eq!(inventory.armor(), 200);
+    assert_eq!(inventory.armor_class(), 2);
+    assert_eq!(inventory.ammo(AmmoType::Bullets), 100);
+    assert!(map.thing_collected(stimpack));
+    assert!(map.thing_collected(blue_armor));
+    assert!(map.thing_collected(bullet_box));
+    assert!(!map.thing_collected(unsupported_powerup));
+    assert_eq!(map.thing_pickup_revision(), 3);
+
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| std::ops::ControlFlow::Continue(()),
+    );
+    assert_eq!(body.inventory(), inventory);
+    assert_eq!(map.thing_pickup_revision(), 3);
+}
+
+#[test]
+fn full_inventory_does_not_consume_a_pickup_without_an_effect() {
+    let mut map = level(&[]);
+    let stimpack = map.add_test_thing(p(8.0, 0.0), 0.0, 2011, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| std::ops::ControlFlow::Continue(()),
+    );
+    assert!(!map.thing_collected(stimpack));
+    assert_eq!(map.thing_pickup_revision(), 0);
+}
+
+#[test]
 fn update_acceleration_release_friction_speed_cap_elapsed_clamp_and_partition()
 {
     let map = level(&[]);

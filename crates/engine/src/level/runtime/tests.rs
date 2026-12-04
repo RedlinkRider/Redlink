@@ -99,6 +99,8 @@ fn level() -> RuntimeLevel {
         }],
         things: vec![],
         thing_collision_enabled: false,
+        collected_things: BTreeSet::new(),
+        thing_pickup_revision: 0,
         source_map: None,
         teleport_destinations: BTreeMap::new(),
         keys: Vec::new(),

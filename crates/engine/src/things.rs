@@ -7,6 +7,27 @@ pub enum DoomThingKind {
     Pickup,
 }
 
+/// A classic nonweapon pickup with an implemented inventory effect.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DoomPickupKind {
+    HealthBonus,
+    ArmorBonus,
+    Stimpack,
+    Medikit,
+    SoulSphere,
+    GreenArmor,
+    BlueArmor,
+    BulletClip,
+    BulletBox,
+    Shells,
+    ShellBox,
+    Rocket,
+    RocketBox,
+    EnergyCell,
+    EnergyCellPack,
+    Backpack,
+}
+
 /// Classic Doom spawn appearance and spatial blocking classification.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DoomThingAppearance {
@@ -182,6 +203,32 @@ pub fn doom_thing_appearance(type_id: u16) -> Option<DoomThingAppearance> {
     APPEARANCES
         .iter()
         .find_map(|(id, appearance)| (*id == type_id).then_some(*appearance))
+}
+
+/// Returns the nonweapon pickup effect currently supported for a DoomEdNum.
+/// Unimplemented powerups and map-specific effects remain present in the
+/// level and source map until their effect consumers exist.
+#[must_use]
+pub fn doom_pickup_kind(type_id: u16) -> Option<DoomPickupKind> {
+    Some(match type_id {
+        8 => DoomPickupKind::Backpack,
+        17 => DoomPickupKind::EnergyCellPack,
+        2007 => DoomPickupKind::BulletClip,
+        2008 => DoomPickupKind::Shells,
+        2010 => DoomPickupKind::Rocket,
+        2011 => DoomPickupKind::Stimpack,
+        2012 => DoomPickupKind::Medikit,
+        2013 => DoomPickupKind::SoulSphere,
+        2014 => DoomPickupKind::HealthBonus,
+        2015 => DoomPickupKind::ArmorBonus,
+        2018 => DoomPickupKind::GreenArmor,
+        2019 => DoomPickupKind::BlueArmor,
+        2047 => DoomPickupKind::EnergyCell,
+        2046 => DoomPickupKind::RocketBox,
+        2048 => DoomPickupKind::BulletBox,
+        2049 => DoomPickupKind::ShellBox,
+        _ => return None,
+    })
 }
 
 #[cfg(test)]

@@ -75,9 +75,9 @@ without further coupling.
 
 Every decoded map thing is copied into `RuntimeLevel` with its map-order index,
 position, height, angle, editor type, normalized spawn flags, and containing
-sector. The index is a stable identity while the level lives; the thing list
-is static and does not
-yet model actor behavior, removal, skill filtering, or multiplayer filtering.
+sector. The index is a stable identity while the level lives; the retained
+thing records stay static, with collected state tracked separately. Dynamic
+actor behavior, skill filtering, and multiplayer filtering are not modeled yet.
 Player-one start selection, key pickups, and teleport destinations are derived
 from this shared representation. Map formats with different thing semantics
 retain their raw type identifiers but do not gain Doom actor behavior from
@@ -89,9 +89,10 @@ spawn sprite, floor-or-ceiling placement, source object height where needed,
 and whether the object blocks, using the original Doom 1.10
 [`info.c` object definitions](https://github.com/id-Software/DOOM/blob/master/linuxdoom-1.10/info.c)
 as reference data. Static scenery and nonweapon pickups are drawn as world
-sprites. Solid decorations now participate in player collision; key pickups
-are collected by the engine, while other pickup effects and removal remain
-TODOs. Sprite state animation and directional frame selection are also TODOs.
+sprites. Solid decorations now participate in player collision. Key, health,
+armor, and ammunition pickups update engine-owned player state and are removed
+from the world-sprite instances once collected. Power-up effects, weapon
+pickups, sprite state animation, and directional frame selection remain TODOs.
 Unknown type IDs stay in the retained map snapshot until a feature-specific
 definition exists.
 

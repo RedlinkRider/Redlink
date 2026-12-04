@@ -20,8 +20,8 @@ pub use level::{
     RuntimeThing, RuntimeThingId,
 };
 pub use player::{
-    MAX_STEP_HEIGHT, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS,
-    PlayerBody, PlayerCommand, PlayerSpawnError, PlayerVector,
+    AmmoType, MAX_STEP_HEIGHT, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS,
+    PlayerBody, PlayerCommand, PlayerInventory, PlayerSpawnError, PlayerVector,
     PositionBlockReason, PositionCheck, check_position,
 };
 pub use specials::{
@@ -37,6 +37,6 @@ pub use specials::{
     changing_floor_surfaces, movable_sectors,
 };
 pub use things::{
-    DoomThingAppearance, DoomThingKind, DoomThingSpawnHeight,
-    doom_thing_appearance,
+    DoomPickupKind, DoomThingAppearance, DoomThingKind, DoomThingSpawnHeight,
+    doom_pickup_kind, doom_thing_appearance,
 };
