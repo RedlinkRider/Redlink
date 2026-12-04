@@ -83,6 +83,48 @@ fn animated_spawn_pictures_keep_their_source_frames_and_timing() {
 }
 
 #[test]
+fn animated_decorations_keep_each_spawn_cycle_and_duration() {
+    let cycles: &[(u16, &[&str], &[u8])] = &[
+        (26, &["POL6A0", "POL6B0"], &[6, 8]),
+        (29, &["POL3A0", "POL3B0"], &[6, 6]),
+        (36, &["COL5A0", "COL5B0"], &[14, 14]),
+        (41, &["CEYEA0", "CEYEB0", "CEYEC0", "CEYEB0"], &[6, 6, 6, 6]),
+        (42, &["FSKUA0", "FSKUB0", "FSKUC0"], &[6, 6, 6]),
+        (44, &["TBLUA0", "TBLUB0", "TBLUC0", "TBLUD0"], &[4, 4, 4, 4]),
+        (45, &["TGRNA0", "TGRNB0", "TGRNC0", "TGRND0"], &[4, 4, 4, 4]),
+        (46, &["TREDA0", "TREDB0", "TREDC0", "TREDD0"], &[4, 4, 4, 4]),
+        (49, &["GOR1A0", "GOR1B0", "GOR1C0", "GOR1B0"], &[10, 15, 8, 6]),
+        (55, &["SMBTA0", "SMBTB0", "SMBTC0", "SMBTD0"], &[4, 4, 4, 4]),
+        (56, &["SMGTA0", "SMGTB0", "SMGTC0", "SMGTD0"], &[4, 4, 4, 4]),
+        (57, &["SMRTA0", "SMRTB0", "SMRTC0", "SMRTD0"], &[4, 4, 4, 4]),
+        (63, &["GOR1A0", "GOR1B0", "GOR1C0", "GOR1B0"], &[10, 15, 8, 6]),
+        (85, &["TLMPA0", "TLMPB0", "TLMPC0", "TLMPD0"], &[4, 4, 4, 4]),
+        (86, &["TLP2A0", "TLP2B0", "TLP2C0"], &[4, 4, 4]),
+    ];
+    for (type_id, expected_lumps, expected_tics) in cycles {
+        let appearance = doom_thing_appearance(*type_id).unwrap();
+        assert_eq!(
+            appearance
+                .sprite_frames
+                .iter()
+                .map(|frame| frame.sprite_lump)
+                .collect::<Vec<_>>(),
+            *expected_lumps,
+            "DoomEdNum {type_id} frame lumps"
+        );
+        assert_eq!(
+            appearance
+                .sprite_frames
+                .iter()
+                .map(|frame| frame.duration_tics)
+                .collect::<Vec<_>>(),
+            *expected_tics,
+            "DoomEdNum {type_id} frame durations"
+        );
+    }
+}
+
+#[test]
 fn ceiling_decorations_keep_their_source_spawn_height_and_blocking() {
     let hanging_body = doom_thing_appearance(73).unwrap();
     assert_eq!(hanging_body.sprite_lump, "HDB1A0");

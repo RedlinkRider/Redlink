@@ -198,14 +198,76 @@ const MEGA_SPHERE_FRAMES: &[DoomThingFrame] = &[
     frame("MEGAC0", 6),
     frame("MEGAD0", 6),
 ];
+const COLUMN_5_FRAMES: &[DoomThingFrame] =
+    &[frame("COL5A0", 14), frame("COL5B0", 14)];
+const EYE_COLUMN_FRAMES: &[DoomThingFrame] = &[
+    frame("CEYEA0", 6),
+    frame("CEYEB0", 6),
+    frame("CEYEC0", 6),
+    frame("CEYEB0", 6),
+];
+const FLOOR_SKULL_FRAMES: &[DoomThingFrame] =
+    &[frame("FSKUA0", 6), frame("FSKUB0", 6), frame("FSKUC0", 6)];
+const BLUE_TORCH_FRAMES: &[DoomThingFrame] = &[
+    frame("TBLUA0", 4),
+    frame("TBLUB0", 4),
+    frame("TBLUC0", 4),
+    frame("TBLUD0", 4),
+];
+const GREEN_TORCH_FRAMES: &[DoomThingFrame] = &[
+    frame("TGRNA0", 4),
+    frame("TGRNB0", 4),
+    frame("TGRNC0", 4),
+    frame("TGRND0", 4),
+];
+const RED_TORCH_FRAMES: &[DoomThingFrame] = &[
+    frame("TREDA0", 4),
+    frame("TREDB0", 4),
+    frame("TREDC0", 4),
+    frame("TREDD0", 4),
+];
+const BROWN_TORCH_FRAMES: &[DoomThingFrame] = &[
+    frame("SMBTA0", 4),
+    frame("SMBTB0", 4),
+    frame("SMBTC0", 4),
+    frame("SMBTD0", 4),
+];
+const GREEN_TORCH_SMALL_FRAMES: &[DoomThingFrame] = &[
+    frame("SMGTA0", 4),
+    frame("SMGTB0", 4),
+    frame("SMGTC0", 4),
+    frame("SMGTD0", 4),
+];
+const RED_TORCH_SMALL_FRAMES: &[DoomThingFrame] = &[
+    frame("SMRTA0", 4),
+    frame("SMRTB0", 4),
+    frame("SMRTC0", 4),
+    frame("SMRTD0", 4),
+];
+const HANGING_GORE_FRAMES: &[DoomThingFrame] = &[
+    frame("GOR1A0", 10),
+    frame("GOR1B0", 15),
+    frame("GOR1C0", 8),
+    frame("GOR1B0", 6),
+];
+const POLY_OBJECT_3_FRAMES: &[DoomThingFrame] =
+    &[frame("POL3A0", 6), frame("POL3B0", 6)];
+const POLY_OBJECT_6_FRAMES: &[DoomThingFrame] =
+    &[frame("POL6A0", 6), frame("POL6B0", 8)];
+const TALL_TORCH_FRAMES: &[DoomThingFrame] = &[
+    frame("TLMPA0", 4),
+    frame("TLMPB0", 4),
+    frame("TLMPC0", 4),
+    frame("TLMPD0", 4),
+];
+const SHORT_TORCH_FRAMES: &[DoomThingFrame] =
+    &[frame("TLP2A0", 4), frame("TLP2B0", 4), frame("TLP2C0", 4)];
 const BARREL_FRAMES: &[DoomThingFrame] =
     &[frame("BAR1A0", 6), frame("BAR1B0", 6)];
 
-/// Classic Doom editor numbers with a static scenery or nonweapon pickup
-/// appearance. Sprite names and `MF_SOLID` classification follow Doom 1.10
-/// `info.c`; spawned state animation and actor rotation remain separate work.
-/// TODO: Add weapon pickup and moving actor definitions when their state,
-/// interaction, and directional-sprite consumers are implemented.
+/// Classic Doom editor numbers with a scenery or nonweapon pickup appearance.
+/// Sprite names, spawn cycles, and `MF_SOLID` classification follow Doom 1.10
+/// `info.c`; weapon pickup and moving actor definitions remain TODOs.
 const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (5, with_frames(pickup("BKEYA0"), BLUE_CARD_FRAMES)),
     (6, with_frames(pickup("YKEYA0"), YELLOW_CARD_FRAMES)),
@@ -223,43 +285,55 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (23, decoration("SKULK0", false)),
     (24, decoration("POL5A0", false)),
     (25, decoration("POL1A0", true)),
-    (26, decoration("POL6A0", true)),
+    (26, with_frames(decoration("POL6A0", true), POLY_OBJECT_6_FRAMES)),
     (27, decoration("POL4A0", true)),
     (28, decoration("POL2A0", true)),
-    (29, decoration("POL3A0", true)),
+    (29, with_frames(decoration("POL3A0", true), POLY_OBJECT_3_FRAMES)),
     (30, decoration("COL1A0", true)),
     (31, decoration("COL2A0", true)),
     (32, decoration("COL3A0", true)),
     (33, decoration("COL4A0", true)),
     (34, decoration("CANDA0", false)),
     (35, decoration("CBRAA0", true)),
-    (36, decoration("COL5A0", true)),
+    (36, with_frames(decoration("COL5A0", true), COLUMN_5_FRAMES)),
     (37, decoration("COL6A0", true)),
     (38, with_frames(pickup("RSKUA0"), RED_SKULL_FRAMES)),
     (39, with_frames(pickup("YSKUA0"), YELLOW_SKULL_FRAMES)),
     (40, with_frames(pickup("BSKUA0"), BLUE_SKULL_FRAMES)),
-    (41, decoration("CEYEA0", true)),
-    (42, decoration("FSKUA0", true)),
+    (41, with_frames(decoration("CEYEA0", true), EYE_COLUMN_FRAMES)),
+    (42, with_frames(decoration("FSKUA0", true), FLOOR_SKULL_FRAMES)),
     (43, decoration("TRE1A0", true)),
-    (44, decoration("TBLUA0", true)),
-    (45, decoration("TGRNA0", true)),
-    (46, decoration("TREDA0", true)),
+    (44, with_frames(decoration("TBLUA0", true), BLUE_TORCH_FRAMES)),
+    (45, with_frames(decoration("TGRNA0", true), GREEN_TORCH_FRAMES)),
+    (46, with_frames(decoration("TREDA0", true), RED_TORCH_FRAMES)),
     (47, decoration("SMITA0", true)),
     (48, decoration("ELECA0", true)),
-    (49, ceiling_decoration("GOR1A0", true, 68)),
+    (
+        49,
+        with_frames(
+            ceiling_decoration("GOR1A0", true, 68),
+            HANGING_GORE_FRAMES,
+        ),
+    ),
     (50, ceiling_decoration("GOR2A0", true, 84)),
     (51, ceiling_decoration("GOR3A0", true, 84)),
     (52, ceiling_decoration("GOR4A0", true, 68)),
     (53, ceiling_decoration("GOR5A0", true, 52)),
     (54, decoration_with_size("TRE2A0", true, 32, 16)),
-    (55, decoration("SMBTA0", true)),
-    (56, decoration("SMGTA0", true)),
-    (57, decoration("SMRTA0", true)),
+    (55, with_frames(decoration("SMBTA0", true), BROWN_TORCH_FRAMES)),
+    (56, with_frames(decoration("SMGTA0", true), GREEN_TORCH_SMALL_FRAMES)),
+    (57, with_frames(decoration("SMRTA0", true), RED_TORCH_SMALL_FRAMES)),
     (59, ceiling_decoration("GOR2A0", false, 84)),
     (60, ceiling_decoration("GOR4A0", false, 68)),
     (61, ceiling_decoration("GOR3A0", false, 52)),
     (62, ceiling_decoration("GOR5A0", false, 52)),
-    (63, ceiling_decoration("GOR1A0", false, 68)),
+    (
+        63,
+        with_frames(
+            ceiling_decoration("GOR1A0", false, 68),
+            HANGING_GORE_FRAMES,
+        ),
+    ),
     (70, with_frames(decoration("FCANA0", true), BURNING_BARREL_FRAMES)),
     (73, ceiling_decoration("HDB1A0", true, 88)),
     (74, ceiling_decoration("HDB2A0", true, 88)),
@@ -270,8 +344,8 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (79, decoration("POB1A0", false)),
     (80, decoration("POB2A0", false)),
     (83, with_frames(pickup("MEGAA0"), MEGA_SPHERE_FRAMES)),
-    (85, decoration("TLMPA0", true)),
-    (86, decoration("TLP2A0", true)),
+    (85, with_frames(decoration("TLMPA0", true), TALL_TORCH_FRAMES)),
+    (86, with_frames(decoration("TLP2A0", true), SHORT_TORCH_FRAMES)),
     (2007, pickup("CLIPA0")),
     (2008, pickup("SHELA0")),
     (2010, pickup("ROCKA0")),

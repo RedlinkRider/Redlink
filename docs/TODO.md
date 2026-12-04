@@ -92,6 +92,8 @@ project owner chooses, the changelog.
   map-order thing identities are static level references only.
 - [ ] Implement actor collision and stable runtime actor identity so player
   movement, movers and hitscan attacks can query every occupant.
+- [ ] Carry static map Things with moving sector floors and ceilings; their
+  rendered heights currently stay at the initial map position.
 - [ ] Add definitions for monsters and dynamic actors, then select their
   directional frames. Weapon pickup definitions remain unsupported.
 - [ ] Implement the remaining power-up effects and weapon pickup behavior,
