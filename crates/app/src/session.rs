@@ -7,7 +7,9 @@ use std::time::Instant;
 
 use redlink_engine::{SectorMovers, SimulationRate};
 use redlink_render::mesh::MapScene;
-use redlink_render::{Renderer, ScreenFlash, ScreenSprite};
+use redlink_render::{
+    Renderer, ScreenFlash, ScreenSprite, virtual_screen_position,
+};
 use redlink_resources::LumpName;
 
 use crate::AppError;
@@ -15,6 +17,7 @@ use crate::automap::{AutomapController, MARK_DIGITS};
 use crate::controls::{CameraInput, InputState, RuntimeController};
 use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
+use crate::menu::{MenuAction, MenuController, MenuKind};
 use crate::scene_upload::upload_scene;
 use crate::screen::{ScreenTextId, ScreenTextLayer};
 use crate::startup::StartupScene;
@@ -37,7 +40,11 @@ pub(super) struct Session {
     screen_sprites: FrameValue<ScreenSprite>,
     /// Live text overlays using the mounted IWAD's font.
     screen_text: Option<ScreenTextLayer>,
+    /// Doom-font main menu, drawn after the world and automap.
+    menu: Option<MenuController>,
+    version_text: Option<ScreenTextId>,
     fps_text: Option<ScreenTextId>,
+    fps_visible: bool,
     noclip_text: Option<ScreenTextId>,
 }
 
@@ -54,6 +61,8 @@ impl Session {
         let mut plane_heights = Vec::new();
         let mut sector_lights = Vec::new();
         let mut screen_text = None;
+        let mut menu = None;
+        let mut version_text = None;
         let mut fps_text = None;
         let mut noclip_text = None;
         let (scene, assets, mut world_things, mut runtime, automap) =
@@ -77,9 +86,13 @@ impl Session {
                     )?;
                     let pictures =
                         startup.pictures.upload(renderer, &startup.palette)?;
+                    menu = Some(MenuController::new(&pictures));
                     let mut text = ScreenTextLayer::new(pictures.font());
-                    text.add("REDLINK ALPHA V0.3.0", [2.0, 2.0]);
-                    let noclip_id = text.add("NOCLIP", [2.0, 10.0]);
+                    version_text = Some(
+                        text.add_right_aligned("REDLINK V0.3.0", [0.0, 0.0]),
+                    );
+                    let noclip_id =
+                        text.add_right_aligned("NOCLIP", [0.0, 8.0]);
                     text.set_visible(noclip_id, runtime.noclip_active());
                     noclip_text = Some(noclip_id);
                     fps_text =
@@ -137,7 +150,8 @@ impl Session {
             // an automap.
             renderer.set_surface_visibility(automap.is_some());
             if let Some(runtime) = runtime.as_mut() {
-                let camera = runtime.update(CameraInput::default(), false, 0.0);
+                let camera =
+                    runtime.update(CameraInput::default(), false, 0.0, !noclip);
                 renderer.set_camera(
                     camera.position.to_array(),
                     camera.forward.to_array(),
@@ -158,7 +172,10 @@ impl Session {
             ),
             screen_sprites: FrameValue::new(Vec::new()),
             screen_text,
+            menu,
+            version_text,
             fps_text,
+            fps_visible: true,
             noclip_text,
             scene,
             runtime,
@@ -173,6 +190,61 @@ impl Session {
         self.scene.is_some()
     }
 
+    pub(super) fn menu_kind(&self) -> Option<MenuKind> {
+        self.menu.as_ref().and_then(MenuController::active)
+    }
+
+    pub(super) fn menu_open(&self) -> bool {
+        self.menu_kind().is_some()
+    }
+
+    pub(super) fn open_menu(&mut self, kind: MenuKind) {
+        if let Some(menu) = &mut self.menu {
+            menu.open(kind);
+        }
+    }
+
+    pub(super) fn close_menu(&mut self) {
+        if let Some(menu) = &mut self.menu {
+            menu.close();
+        }
+    }
+
+    pub(super) fn menu_key(
+        &mut self,
+        key: winit::keyboard::KeyCode,
+    ) -> Option<MenuAction> {
+        self.menu.as_mut().and_then(|menu| menu.key(key))
+    }
+
+    pub(super) fn menu_cursor_moved(&mut self, point: [f32; 2]) {
+        if let Some(menu) = &mut self.menu {
+            menu.cursor_moved(point);
+        }
+    }
+
+    pub(super) fn menu_click(&mut self, point: [f32; 2]) -> Option<MenuAction> {
+        self.menu.as_mut().and_then(|menu| menu.click(point))
+    }
+
+    pub(super) fn toggle_noclip(&mut self) {
+        if let Some(runtime) = &mut self.runtime {
+            runtime.toggle_noclip();
+            if let (Some(text), Some(id)) =
+                (&mut self.screen_text, self.noclip_text)
+            {
+                text.set_visible(id, runtime.noclip_active());
+            }
+        }
+    }
+
+    pub(super) fn toggle_fps(&mut self) {
+        self.fps_visible = !self.fps_visible;
+        if let (Some(text), Some(id)) = (&mut self.screen_text, self.fps_text) {
+            text.set_visible(id, self.fps_visible);
+        }
+    }
+
     /// Updates the right-aligned FPS overlay without changing its anchor.
     pub(super) fn set_fps(&mut self, fps: u32) {
         if let (Some(text), Some(id)) = (&mut self.screen_text, self.fps_text) {
@@ -182,12 +254,13 @@ impl Session {
     }
 
     /// Advances the runtime by `elapsed` seconds of `input` and uploads
-    /// what changed: the camera, plane heights, the automap, animated and
-    /// switched materials, sector lights and screen sprites.
+    /// what changed: the camera, plane heights, the automap, map-thing spawn
+    /// pictures, animated and switched materials, sector lights and overlays.
     pub(super) fn update(
         &mut self,
         input: &mut InputState,
         elapsed: f32,
+        simulate_gameplay: bool,
         window_size: (u32, u32),
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
@@ -201,7 +274,21 @@ impl Session {
                 text.set_visible(id, runtime.noclip_active());
             }
         }
+        let top_right = virtual_screen_position(
+            [window_size.0 as f32, 0.0],
+            window_size.0,
+            window_size.1,
+        );
         if let Some(text) = &mut self.screen_text {
+            if let Some(id) = self.version_text {
+                text.set_position(id, [top_right[0], top_right[1] + 8.0]);
+            }
+            if let Some(id) = self.noclip_text {
+                text.set_position(id, [top_right[0], top_right[1] + 16.0]);
+            }
+            if let Some(id) = self.fps_text {
+                text.set_position(id, top_right);
+            }
             text.append_sprites(self.screen_sprites.next());
         }
         if let Some(runtime) = &mut self.runtime {
@@ -210,6 +297,7 @@ impl Session {
                 input.take_camera_input(),
                 use_requested,
                 elapsed,
+                simulate_gameplay,
             );
             renderer.set_camera(
                 camera.position.to_array(),
@@ -292,6 +380,10 @@ impl Session {
         let elapsed = if elapsed.is_finite() { elapsed.max(0.0) } else { 0.0 };
         self.pickup_flash_remaining =
             (self.pickup_flash_remaining - elapsed).max(0.0);
+
+        if let Some(menu) = &mut self.menu {
+            menu.advance(elapsed, self.screen_sprites.next());
+        }
 
         if let Some(sprites) = self.screen_sprites.changed() {
             renderer.set_screen_sprites(sprites)?;

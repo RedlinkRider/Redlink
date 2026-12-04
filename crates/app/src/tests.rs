@@ -2,7 +2,8 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use super::controls::{
-    Camera, CameraInput, InputState, NoclipController, player_view_pose,
+    Camera, CameraInput, CameraViews, InputState, NoclipController,
+    player_view_pose,
 };
 use super::startup::select_map_name;
 use super::*;
@@ -267,4 +268,21 @@ fn noclip_controller_moves_and_clamps_pitch() {
     assert!(camera.position.abs_diff_eq(Vec3::new(0.0, 0.0, -50.0), 0.001));
     assert!(camera.forward.y < 1.0);
     assert!(camera.forward.y > 0.99);
+}
+
+#[test]
+fn developer_camera_keeps_its_pose_separate_from_player_view() {
+    let player = Camera { position: Vec3::ZERO, forward: Vec3::X };
+    let mut views = CameraViews::new(player, true);
+    let developer = views.update(
+        player,
+        CameraInput { forward: 1.0, ..CameraInput::default() },
+        1.0,
+    );
+    assert_ne!(developer.position, player.position);
+
+    views.toggle();
+    assert_eq!(views.update(player, CameraInput::default(), 0.0), player);
+    views.toggle();
+    assert_eq!(views.update(player, CameraInput::default(), 0.0), developer);
 }

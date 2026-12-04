@@ -4,17 +4,23 @@ use std::io::{self, Write};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use redlink_render::{FrameStatus, Renderer, SurfaceSize};
+use redlink_render::{
+    FrameStatus, Renderer, SurfaceSize, virtual_screen_position,
+};
 use tracing::{info, warn};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
-use winit::event::{DeviceEvent, DeviceId, ElementState, WindowEvent};
+use winit::event::{
+    DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent,
+};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
 use crate::AppError;
 use crate::controls::InputState;
 use crate::frame_stats::{self, FpsCounter, FrameStats, StartupPhases};
+use crate::menu::{MenuAction, MenuKind};
 use crate::session::Session;
 use crate::startup::StartupScene;
 
@@ -26,6 +32,7 @@ pub(super) fn run_window(
     startup: Option<StartupScene>,
     noclip: bool,
     measure_frames: bool,
+    double_escape_quits: bool,
     phases: StartupPhases,
 ) -> Result<(), AppError> {
     let event_loop = EventLoop::new().map_err(|error| {
@@ -35,6 +42,7 @@ pub(super) fn run_window(
         startup: Some((startup, phases)),
         noclip,
         measure_frames,
+        double_escape_quits,
         session: None,
         error: None,
     };
@@ -48,6 +56,7 @@ struct WindowLoop {
     startup: Option<(Option<StartupScene>, StartupPhases)>,
     noclip: bool,
     measure_frames: bool,
+    double_escape_quits: bool,
     session: Option<WindowSession>,
     error: Option<AppError>,
 }
@@ -60,6 +69,7 @@ impl ApplicationHandler for WindowLoop {
                 startup,
                 self.noclip,
                 self.measure_frames,
+                self.double_escape_quits,
                 phases,
             ) {
                 Ok(session) => self.session = Some(session),
@@ -126,7 +136,10 @@ struct WindowSession {
     window: Arc<Window>,
     renderer: Renderer<'static>,
     session: Session,
+    simulate_gameplay: bool,
+    double_escape_quits: bool,
     input: InputState,
+    cursor_position: [f32; 2],
     focused: bool,
     last_frame: Instant,
     retry_at: Option<Instant>,
@@ -141,6 +154,7 @@ impl WindowSession {
         startup: Option<StartupScene>,
         noclip: bool,
         measure_frames: bool,
+        double_escape_quits: bool,
         mut phases: StartupPhases,
     ) -> Result<Self, AppError> {
         let window = Arc::new(
@@ -191,7 +205,10 @@ impl WindowSession {
             window,
             renderer,
             session,
+            simulate_gameplay: !noclip,
+            double_escape_quits,
             input,
+            cursor_position: [0.0; 2],
             focused,
             frame_stats,
             fps_counter: FpsCounter::default(),
@@ -220,12 +237,58 @@ impl WindowSession {
                 );
                 self.last_frame = Instant::now();
             }
-            WindowEvent::MouseInput {
-                state: ElementState::Pressed, ..
-            } if self.session.has_scene() && !self.input.mouse_captured => {
-                set_mouse_capture(&self.window, &mut self.input, true);
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor_position = [position.x as f32, position.y as f32];
+                if self.session.menu_open() && !self.input.mouse_captured {
+                    let size = self.window.inner_size();
+                    self.session.menu_cursor_moved(virtual_screen_position(
+                        self.cursor_position,
+                        size.width,
+                        size.height,
+                    ));
+                }
             }
             WindowEvent::KeyboardInput { event, is_synthetic, .. } => {
+                let pressed = event.state == ElementState::Pressed;
+                let is_escape =
+                    event.physical_key == PhysicalKey::Code(KeyCode::Escape);
+                let is_debug_menu =
+                    event.physical_key == PhysicalKey::Code(KeyCode::F3);
+                if pressed && !event.repeat && !is_synthetic {
+                    if is_escape && self.session.has_scene() {
+                        match self.session.menu_kind() {
+                            Some(MenuKind::Doom)
+                                if self.double_escape_quits =>
+                            {
+                                return Ok(true);
+                            }
+                            Some(_) => self.close_menu_and_resume(),
+                            None => self.open_menu(MenuKind::Doom),
+                        }
+                        return Ok(false);
+                    }
+                    if is_debug_menu && self.session.has_scene() {
+                        match self.session.menu_kind() {
+                            Some(MenuKind::Debug) => {
+                                self.close_menu_and_resume();
+                            }
+                            None => self.open_menu(MenuKind::Debug),
+                            Some(MenuKind::Doom) => {}
+                        }
+                        return Ok(false);
+                    }
+                }
+                if self.session.menu_open() {
+                    if pressed && !event.repeat && !is_synthetic {
+                        let action =
+                            self.session.menu_key(match event.physical_key {
+                                PhysicalKey::Code(code) => code,
+                                _ => return Ok(false),
+                            });
+                        return Ok(self.apply_menu_action(action));
+                    }
+                    return Ok(false);
+                }
                 return Ok(handle_key(
                     &self.window,
                     &mut self.input,
@@ -233,6 +296,25 @@ impl WindowSession {
                     event,
                     is_synthetic,
                 ));
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+                ..
+            } if self.session.menu_open() => {
+                let size = self.window.inner_size();
+                let point = virtual_screen_position(
+                    self.cursor_position,
+                    size.width,
+                    size.height,
+                );
+                let action = self.session.menu_click(point);
+                return Ok(self.apply_menu_action(action));
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed, ..
+            } if self.session.has_scene() && !self.input.mouse_captured => {
+                set_mouse_capture(&self.window, &mut self.input, true);
             }
             _ => {}
         }
@@ -261,9 +343,12 @@ impl WindowSession {
             self.visibility_samples = samples;
         }
         let size = self.window.inner_size();
+        let simulate_gameplay =
+            self.simulate_gameplay && !self.session.menu_open();
         self.session.update(
             &mut self.input,
             frame_time.as_secs_f32().min(0.1),
+            simulate_gameplay,
             (size.width, size.height),
             &mut self.renderer,
         )?;
@@ -279,6 +364,54 @@ impl WindowSession {
         self.retry_at =
             idle_frame_delay(status).map(|delay| Instant::now() + delay);
         Ok(())
+    }
+
+    fn apply_menu_action(&mut self, action: Option<MenuAction>) -> bool {
+        match action {
+            Some(MenuAction::Resume) => {
+                self.close_menu_and_resume();
+                false
+            }
+            Some(MenuAction::ToggleNoclip) => {
+                self.session.toggle_noclip();
+                false
+            }
+            Some(MenuAction::ToggleFps) => {
+                self.session.toggle_fps();
+                false
+            }
+            Some(MenuAction::Quit) => true,
+            None => false,
+        }
+    }
+
+    fn open_menu(&mut self, kind: MenuKind) {
+        self.clear_gameplay_input();
+        if let Some(automap) = self.session.automap.as_mut() {
+            automap.clear_held_keys();
+        }
+        set_mouse_capture(&self.window, &mut self.input, false);
+        self.session.open_menu(kind);
+    }
+
+    fn close_menu_and_resume(&mut self) {
+        self.session.close_menu();
+        if self.focused && self.session.has_scene() {
+            set_mouse_capture(&self.window, &mut self.input, true);
+        }
+    }
+
+    fn clear_gameplay_input(&mut self) {
+        self.input.forward = false;
+        self.input.backward = false;
+        self.input.left = false;
+        self.input.right = false;
+        self.input.up = false;
+        self.input.down = false;
+        self.input.use_requested = false;
+        self.input.noclip_toggle_requested = false;
+        self.input.look_x = 0.0;
+        self.input.look_y = 0.0;
     }
 }
 

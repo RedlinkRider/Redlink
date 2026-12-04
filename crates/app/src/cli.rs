@@ -86,6 +86,10 @@ pub(super) struct Cli {
     #[arg(long)]
     pub(super) noclip: bool,
 
+    /// Make a second Escape press in the Doom menu quit instead of resume.
+    #[arg(long, conflicts_with_all = ["inspect_iwad", "inspect_map_geometry", "inspect_gpu"])]
+    pub(super) dev_double_escape_quits: bool,
+
     /// Parse, mount, and report the selected IWAD, then exit.
     #[arg(
         long,
@@ -108,7 +112,8 @@ pub(super) struct Cli {
             "respawn",
             "fast",
             "renderer",
-            "noclip"
+            "noclip",
+            "dev_double_escape_quits"
         ]
     )]
     pub(super) inspect_iwad: bool,
@@ -147,6 +152,7 @@ pub(super) struct LaunchRequest {
     pub(super) fast: bool,
     pub(super) renderer: Option<String>,
     pub(super) noclip: bool,
+    pub(super) dev_double_escape_quits: bool,
     pub(super) inspect_iwad: bool,
     pub(super) inspect_map_geometry: bool,
     pub(super) inspect_gpu: bool,
@@ -175,6 +181,7 @@ impl From<Cli> for LaunchRequest {
             fast: cli.fast,
             renderer: cli.renderer,
             noclip: cli.noclip,
+            dev_double_escape_quits: cli.dev_double_escape_quits,
             inspect_iwad: cli.inspect_iwad,
             inspect_map_geometry: cli.inspect_map_geometry,
             inspect_gpu: cli.inspect_gpu,

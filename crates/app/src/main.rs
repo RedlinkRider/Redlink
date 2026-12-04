@@ -5,6 +5,7 @@ mod cli;
 mod controls;
 mod frame_stats;
 mod frame_value;
+mod menu;
 mod scene_upload;
 mod screen;
 mod session;
@@ -90,7 +91,13 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
         report_count(request.files.len(), "--file");
     }
     request.report_placeholders();
-    run_window(startup_scene, request.noclip, request.frame_stats, phases)
+    run_window(
+        startup_scene,
+        request.noclip,
+        request.frame_stats,
+        request.dev_double_escape_quits,
+        phases,
+    )
 }
 
 fn inspect_iwad(request: &LaunchRequest) -> Result<(), AppError> {

@@ -55,6 +55,10 @@ The initial parser reserves these launch concepts:
 * gameplay modifiers with `--no-monsters`, `--respawn` and `--fast`; and
 * renderer selection with `--renderer`.
 
+The developer-only `--dev-double-escape-quits` option makes a second Escape
+press while the Doom menu is open close the game. By default, Escape closes
+the menu and resumes play.
+
 The developer-only `--inspect-map-geometry` mode is also active. It requires
 `--iwad`, builds the selected map scene, prints subsector and plane-generation
 diagnostics, and exits before initializing winit or creating a wgpu surface.

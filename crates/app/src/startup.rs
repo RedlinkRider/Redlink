@@ -119,6 +119,7 @@ pub(super) fn load_startup_scene(
         .map(|name| LumpName::parse(name))
         .collect::<Result<Vec<_>, _>>()?;
     picture_names.extend(screen::font_glyph_names(&resources));
+    picture_names.extend(crate::menu::picture_names());
     let pictures = screen::DecodedPictures::load(&resources, &picture_names);
     let world_things =
         crate::things::WorldThingSprites::decode(&resources, &level);

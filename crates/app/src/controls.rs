@@ -1,5 +1,4 @@
-//! Player controls: held keys, mouse capture, and the player or noclip
-//! camera they drive.
+//! Player and camera controls: held keys, mouse capture, and view selection.
 
 use glam::Vec3;
 use redlink_engine::{
@@ -159,15 +158,61 @@ fn axis(positive: bool, negative: bool) -> f32 {
     f32::from(u8::from(positive)) - f32::from(u8::from(negative))
 }
 
-/// App-owned presentation adapter around either gameplay or developer controls.
+/// App-owned gameplay and view state adapted into renderer inputs.
 pub(super) struct RuntimeController {
     player: PlayerController,
-    mode: ControllerMode,
+    views: CameraViews,
 }
 
-enum ControllerMode {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ActiveView {
     Player,
-    Noclip(NoclipController),
+    Developer,
+}
+
+/// Retains the gameplay view and free-flight view independently.
+pub(super) struct CameraViews {
+    developer: NoclipController,
+    active: ActiveView,
+}
+
+impl CameraViews {
+    pub(super) fn new(player_camera: Camera, developer_active: bool) -> Self {
+        Self {
+            developer: NoclipController::new(player_camera, 320.0),
+            active: if developer_active {
+                ActiveView::Developer
+            } else {
+                ActiveView::Player
+            },
+        }
+    }
+
+    pub(super) fn toggle(&mut self) {
+        self.active = match self.active {
+            ActiveView::Player => ActiveView::Developer,
+            ActiveView::Developer => ActiveView::Player,
+        };
+    }
+
+    fn player_active(&self) -> bool {
+        self.active == ActiveView::Player
+    }
+
+    pub(super) fn update(
+        &mut self,
+        player_camera: Camera,
+        input: CameraInput,
+        elapsed_seconds: f32,
+    ) -> Camera {
+        match self.active {
+            ActiveView::Player => player_camera,
+            ActiveView::Developer => {
+                self.developer.update(input, elapsed_seconds);
+                self.developer.camera()
+            }
+        }
+    }
 }
 
 struct PlayerController {
@@ -196,28 +241,16 @@ impl RuntimeController {
             view: initial_view,
             pitch: 0.0,
         };
-        let mode = if noclip {
-            ControllerMode::Noclip(NoclipController::new(initial_view, 320.0))
-        } else {
-            ControllerMode::Player
-        };
-        Ok(Self { player, mode })
+        Ok(Self { player, views: CameraViews::new(initial_view, noclip) })
     }
 
-    /// Switches between physical movement and free flight while retaining
-    /// the physical player's state for when noclip is turned off.
+    /// Selects the other camera without changing gameplay simulation policy.
     pub(super) fn toggle_noclip(&mut self) {
-        self.mode =
-            match std::mem::replace(&mut self.mode, ControllerMode::Player) {
-                ControllerMode::Player => ControllerMode::Noclip(
-                    NoclipController::new(self.player.view, 320.0),
-                ),
-                ControllerMode::Noclip(_) => ControllerMode::Player,
-            };
+        self.views.toggle();
     }
 
     pub(super) fn noclip_active(&self) -> bool {
-        matches!(self.mode, ControllerMode::Noclip(_))
+        !self.views.player_active()
     }
 
     pub(super) fn update(
@@ -225,95 +258,78 @@ impl RuntimeController {
         input: CameraInput,
         use_requested: bool,
         elapsed_seconds: f32,
+        simulate_gameplay: bool,
     ) -> Camera {
-        match &mut self.mode {
-            ControllerMode::Noclip(camera) => {
-                camera.update(input, elapsed_seconds);
-                camera.camera()
+        let PlayerController { level, movers, body, view, pitch } =
+            &mut self.player;
+        if simulate_gameplay {
+            let elapsed = f64::from(elapsed_seconds);
+            let player_active = self.views.player_active();
+            let command = if player_active {
+                PlayerCommand {
+                    forward: f64::from(input.forward),
+                    strafe: f64::from(input.strafe),
+                    yaw_delta_radians: f64::from(input.yaw),
+                }
+            } else {
+                PlayerCommand::default()
+            };
+            body.update_with_crossings(
+                level,
+                command,
+                elapsed,
+                |level, body, crossing| {
+                    movers.cross_player_line(level, body, crossing)
+                },
+            );
+            if player_active && use_requested {
+                report_use(movers.use_line(level, body));
             }
-            ControllerMode::Player => {
-                let PlayerController { level, movers, body, view, pitch } =
-                    &mut self.player;
-                let elapsed = f64::from(elapsed_seconds);
-                body.update_with_crossings(
-                    level,
-                    PlayerCommand {
-                        forward: f64::from(input.forward),
-                        strafe: f64::from(input.strafe),
-                        yaw_delta_radians: f64::from(input.yaw),
-                    },
-                    elapsed,
-                    |level, body, crossing| {
-                        movers.cross_player_line(level, body, crossing)
-                    },
-                );
-                if use_requested {
-                    report_use(movers.use_line(level, body));
-                }
-                if let Some(kind) = movers.take_exit_request() {
-                    tracing::info!(?kind, "level exit requested");
-                }
-                movers.advance(level, Some(body), elapsed);
+            if let Some(kind) = movers.take_exit_request() {
+                tracing::info!(?kind, "level exit requested");
+            }
+            movers.advance(level, Some(body), elapsed);
+            if player_active {
                 *pitch = (*pitch + input.pitch)
                     .clamp(-89.0_f32.to_radians(), 89.0_f32.to_radians());
-                if let Some(camera) = camera_from_player(*body, *pitch) {
-                    *view = camera;
-                }
-                *view
+            }
+            if let Some(camera) = camera_from_player(*body, *pitch) {
+                *view = camera;
             }
         }
+        self.views.update(*view, input, elapsed_seconds)
     }
 
-    /// The level and player body, when a player is simulated.
+    /// The gameplay level and body, independent of the selected camera.
     pub(super) fn player(&self) -> Option<(&RuntimeLevel, &PlayerBody)> {
-        match &self.mode {
-            ControllerMode::Player => {
-                Some((&self.player.level, &self.player.body))
-            }
-            ControllerMode::Noclip(_) => None,
-        }
+        Some((&self.player.level, &self.player.body))
     }
 
-    /// Writes current render plane heights; noclip leaves them unchanged.
+    /// Writes current render plane heights.
     pub(super) fn plane_heights(&self, out: &mut Vec<f32>) {
-        if matches!(self.mode, ControllerMode::Player) {
-            self.player
-                .movers
-                .interpolated_plane_heights(&self.player.level, out);
-        }
+        self.player.movers.interpolated_plane_heights(&self.player.level, out);
     }
 
-    /// Simulated level time; noclip runs no simulation and stays at zero.
+    /// Simulated level time, unchanged while gameplay simulation is stopped.
     pub(super) fn level_tics(&self) -> u32 {
-        match &self.mode {
-            ControllerMode::Player => self.player.movers.level_tics(),
-            ControllerMode::Noclip(_) => 0,
-        }
+        self.player.movers.level_tics()
     }
 
     pub(super) fn level_seconds(&self) -> f64 {
-        match &self.mode {
-            ControllerMode::Player => self.player.movers.level_seconds(),
-            ControllerMode::Noclip(_) => 0.0,
-        }
+        self.player.movers.level_seconds()
     }
 
     /// Whether a press has exchanged the switch texture of a linedef.
     pub(super) fn switch_toggled(&self, line: usize) -> bool {
-        match &self.mode {
-            ControllerMode::Player => self.player.movers.switch_toggled(line),
-            ControllerMode::Noclip(_) => false,
-        }
+        self.player.movers.switch_toggled(line)
     }
 
-    /// Writes current sector light levels; noclip leaves them unchanged.
+    /// Writes current sector light levels.
     pub(super) fn sector_lights(&self, out: &mut Vec<i32>) {
-        if matches!(self.mode, ControllerMode::Player) {
-            out.clear();
-            out.extend(
-                self.player.level.sectors().map(|sector| sector.light_level),
-            );
-        }
+        out.clear();
+        out.extend(
+            self.player.level.sectors().map(|sector| sector.light_level),
+        );
     }
 }
 

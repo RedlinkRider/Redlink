@@ -147,7 +147,7 @@ impl ScreenFont {
         Self { glyphs, line_height }
     }
 
-    fn measure_width(&self, text: &str) -> f32 {
+    pub(crate) fn measure_width(&self, text: &str) -> f32 {
         let mut x = 0.0_f32;
         let mut widest = 0.0_f32;
         for character in text.chars() {

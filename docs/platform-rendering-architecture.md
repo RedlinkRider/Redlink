@@ -89,6 +89,18 @@ graphics look about 17% squatter than intended) and integer-only scaling
   lowercase input. `ScreenTextLayer` adds, updates, hides, shows and removes
   independent left- or right-aligned text overlays; the renderer only draws
   their sprite batches.
+* Escape opens the classic main menu using WAD pictures (`M_DOOM`, `M_NGAME`,
+  `M_OPTION`, `M_LOADG`, `M_SAVEG`, `M_RDTHIS`, `M_QUITG` and animated
+  `M_SKULL` cursor frames). The Doom-font fallback covers missing patches. It
+  pauses the running map and releases mouse capture; arrow keys, pointer hover
+  and left-click select entries. Resume closes it and recaptures the pointer;
+  unsupported game actions remain visible but inactive. F3 opens a separate
+  Redlink developer menu. `--dev-double-escape-quits` restores quitting on a
+  second Escape press while the classic menu is open. Pointer positions use
+  the same 320x200 virtual-screen transform as the menu sprites.
+  Developer labels anchor to the physical window edges through the inverse
+  transform, including space outside the centred 4:3 canvas; mouse hit testing
+  uses that inverse transform too.
 * The screen renderer supports a blended colour wash before screen sprites for
   transient feedback. Item pickup feedback uses a muted warm tint over six
   classic tics, matching Doom's brief bonus-palette window. Exact PLAYPAL
@@ -111,11 +123,9 @@ map. It covers scenery and nonweapon pickups, and keeps `MF_SOLID`
 classification alongside each appearance; the renderer does not use that
 classification to decide gameplay collision. Supported static-object
 spawn-state cycles advance from level tics. Directional actor rotations, actor
-movement, power-up screen effects, weapon pickups and non-Doom format
-definitions remain TODOs.
+movement, weapon pickups and non-Doom format definitions remain TODOs.
 Unrecognized or missing pictures do not remove their source map records; they
 remain in the runtime's retained map snapshot.
-
 Each frame, floor and ceiling spawn heights are resolved from the sector's
 interpolated plane heights, so floor decorations ride rising platforms and
 ceiling-attached objects follow moving ceilings without changing their map
@@ -362,18 +372,27 @@ sector light as described in
 composite holes are discarded.
 
 The application translates physical WASD state and relative mouse movement
-into renderer-neutral command and look values. The normal path advances the
-engine's physical player with bounded elapsed time and derives the camera from
-its `f64` map-space body; a checked adapter converts finite, representable
-values into the renderer's `f32` coordinates. Pitch remains presentation-only.
-`--noclip` starts in free flight, and `N` toggles between free flight and
-physical player control during a session. Returning to physical control
-resumes the player's saved position.
-Escape releases the mouse before a subsequent Escape exits, and clicking the
-window captures it again. Focus loss clears held input and releases the mouse;
-a capture dropped that way resumes when focus returns, while a mouse released
-with Escape stays released. Capture tries a cursor lock first and falls back
-to confinement. Only a focused window with an active capture consumes raw
+into renderer-neutral command and look values. It retains a player-follow
+camera and a separate free-flight developer camera, and `N` selects which view
+is active. The free-flight camera keeps its own pose while inactive. The
+normal player view derives its position from the engine's `f64` map-space
+body; a checked adapter converts finite, representable values into the
+renderer's `f32` coordinates. Pitch remains presentation-only.
+
+Gameplay simulation has a separate boolean control. When enabled, the engine
+advances the player and world; with the developer camera active, player
+movement and use input are neutral while world time continues. When disabled,
+player and world state stop advancing while the selected camera can still be
+controlled. `--noclip` starts with the developer camera selected and gameplay
+simulation disabled, preserving its launch behavior. `N` changes the view only
+and does not change the simulation flag.
+Escape opens the Doom menu and releases the mouse; closing the menu resumes
+play and recaptures it. `--dev-double-escape-quits` changes the second Escape
+to quit, and F3 toggles the developer menu. A click outside a menu captures an
+uncaptured mouse. Focus loss clears held input and releases the mouse; a
+capture dropped that way resumes when focus returns, while a mouse released
+by opening a menu stays released. Capture tries a cursor lock first and falls
+back to confinement. Only a focused window with an active capture consumes raw
 mouse motion. A frame that cannot be presented because the
 surface is suspended or unavailable is retried after a short event-loop wait.
 Drawing happens on redraw events. Before normal presentation, the renderer
