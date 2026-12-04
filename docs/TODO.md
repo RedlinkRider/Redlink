@@ -98,8 +98,6 @@ project owner chooses, the changelog.
   map records stay retained while their effects are unsupported.
 - [ ] Add a pickup notification system for item names and acquired amounts;
   the brief screen flash is only pickup feedback, not a notification.
-- [ ] Cull world sprites outside the camera view before GPU submission; the
-  current world-sprite pass submits every recognized static placement.
 - [ ] Render the player's weapon and its weapon states.
 - [ ] Implement one coherent combat slice:
   - [ ] one weapon;

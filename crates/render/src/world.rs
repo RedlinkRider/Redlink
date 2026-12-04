@@ -273,11 +273,26 @@ impl WorldSprites {
             if !sprite.position.iter().all(|value| value.is_finite()) {
                 return Err(RenderError::InvalidWorldSprite);
             }
+            let rect = material
+                .rects
+                .get(image)
+                .copied()
+                .ok_or(RenderError::InvalidWorldSprite)?;
+            let size = material
+                .sizes
+                .get(image)
+                .copied()
+                .ok_or(RenderError::InvalidWorldSprite)?;
+            let offset = material
+                .offsets
+                .get(image)
+                .copied()
+                .ok_or(RenderError::InvalidWorldSprite)?;
             gpu.push(GpuSprite {
                 position: sprite.position,
-                rect: material.rects[image],
-                size: material.sizes[image],
-                offset: material.offsets[image],
+                rect,
+                size,
+                offset,
                 light_level: sprite.light_level,
             });
         }

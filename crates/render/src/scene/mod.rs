@@ -175,7 +175,7 @@ fn sky_row(direction: [f32; 3], forward: [f32; 2]) -> f32 {
 }
 
 /// Vertical field of view of the scene camera.
-pub(crate) const VERTICAL_FOV_DEGREES: f32 = 75.0;
+pub const VERTICAL_FOV_DEGREES: f32 = 75.0;
 
 /// Vertical field of view the classic sky is calibrated to: its 100 rows
 /// between the horizon and the top edge of a level view fill this view.

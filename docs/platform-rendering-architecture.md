@@ -113,6 +113,11 @@ movement, weapon pickups and non-Doom format definitions remain TODOs.
 Unrecognized or missing pictures do not remove their source map records; they
 remain in the runtime's retained map snapshot.
 
+Recognized world sprites are culled against the active camera frustum before
+GPU submission. The culler uses each current picture's dimensions and lump
+offsets to keep partially visible billboards, and leaves placements retained
+for later camera views.
+
 ## GPU pass timing
 
 `crates/render/src/timing.rs` times passes with timestamp queries when the

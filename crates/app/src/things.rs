@@ -2,10 +2,13 @@
 
 use std::collections::{HashMap, HashSet};
 
+use glam::Vec3;
 use redlink_engine::{
     DoomThingAppearance, DoomThingSpawnHeight, RuntimeLevel, RuntimeThingId,
 };
-use redlink_render::{RenderError, Renderer, WorldSprite, WorldSpriteImage};
+use redlink_render::{
+    RenderError, Renderer, VERTICAL_FOV_DEGREES, WorldSprite, WorldSpriteImage,
+};
 use redlink_resources::{
     IndexedImage, LumpName, MapFormat, Namespace, ResourceStore,
 };
@@ -42,6 +45,7 @@ pub(crate) struct WorldThingSprites {
     placements: Vec<ThingPlacement>,
     uploaded_revision: Option<u64>,
     uploaded_frames: Vec<u32>,
+    uploaded_visibility: Vec<bool>,
 }
 
 impl WorldThingSprites {
@@ -56,6 +60,7 @@ impl WorldThingSprites {
             placements: Vec::new(),
             uploaded_revision: None,
             uploaded_frames: Vec::new(),
+            uploaded_visibility: Vec::new(),
         };
         if !level
             .source_map()
@@ -181,7 +186,12 @@ impl WorldThingSprites {
             .iter()
             .map(|placement| placement.image_at(0))
             .collect();
-        renderer.set_world_sprites(&self.sprites_at(0, None))?;
+        self.uploaded_visibility = vec![true; self.placements.len()];
+        renderer.set_world_sprites(&self.sprites_at(
+            0,
+            None,
+            &self.uploaded_visibility,
+        ))?;
         self.uploaded_revision = Some(0);
         Ok(())
     }
@@ -191,6 +201,9 @@ impl WorldThingSprites {
         &mut self,
         level: &RuntimeLevel,
         level_tics: u32,
+        camera_position: [f32; 3],
+        camera_forward: [f32; 3],
+        viewport: (u32, u32),
         renderer: &mut Renderer<'_>,
     ) -> Result<(), RenderError> {
         let revision = level.thing_pickup_revision();
@@ -199,15 +212,39 @@ impl WorldThingSprites {
             .iter()
             .map(|placement| placement.image_at(level_tics))
             .collect::<Vec<_>>();
+        let visibility = self
+            .placements
+            .iter()
+            .zip(&frame_images)
+            .map(|(placement, image)| {
+                let Some(image) = usize::try_from(*image)
+                    .ok()
+                    .and_then(|image| self.images.get(image))
+                else {
+                    return true;
+                };
+                sprite_in_view(
+                    placement.sprite.position,
+                    u32::from(image.texels.width),
+                    u32::from(image.texels.height),
+                    image.offset,
+                    camera_position,
+                    camera_forward,
+                    viewport,
+                )
+            })
+            .collect::<Vec<_>>();
         if self.uploaded_revision == Some(revision)
             && self.uploaded_frames == frame_images
+            && self.uploaded_visibility == visibility
         {
             return Ok(());
         }
-        let visible = self.sprites_at(level_tics, Some(level));
+        let visible = self.sprites_at(level_tics, Some(level), &visibility);
         renderer.set_world_sprites(&visible)?;
         self.uploaded_revision = Some(revision);
         self.uploaded_frames = frame_images;
+        self.uploaded_visibility = visibility;
         Ok(())
     }
 
@@ -215,18 +252,67 @@ impl WorldThingSprites {
         &self,
         level_tics: u32,
         level: Option<&RuntimeLevel>,
+        visibility: &[bool],
     ) -> Vec<WorldSprite> {
         self.placements
             .iter()
-            .filter(|placement| {
-                level.is_none_or(|level| !level.thing_collected(placement.id))
+            .enumerate()
+            .filter(|(index, placement)| {
+                visibility.get(*index).copied().unwrap_or(true)
+                    && level.is_none_or(|level| {
+                        !level.thing_collected(placement.id)
+                    })
             })
-            .map(|placement| WorldSprite {
+            .map(|(_, placement)| WorldSprite {
                 image: placement.image_at(level_tics),
                 ..placement.sprite
             })
             .collect()
     }
+}
+
+fn sprite_in_view(
+    anchor: [f32; 3],
+    width: u32,
+    height: u32,
+    offset: [i32; 2],
+    camera_position: [f32; 3],
+    camera_forward: [f32; 3],
+    viewport: (u32, u32),
+) -> bool {
+    let anchor = Vec3::from_array(anchor);
+    let camera_position = Vec3::from_array(camera_position);
+    let Some(forward) = Vec3::from_array(camera_forward).try_normalize() else {
+        return true;
+    };
+    if !anchor.is_finite() || !camera_position.is_finite() {
+        return true;
+    }
+    let right = Vec3::new(-forward.z, 0.0, forward.x)
+        .try_normalize()
+        .unwrap_or(Vec3::Z);
+    let up = right.cross(forward).try_normalize().unwrap_or(Vec3::Y);
+    let half_width = width as f32 * 0.5;
+    let half_height = height as f32 * 0.5;
+    let center = anchor
+        + right * (half_width - offset[0] as f32)
+        + Vec3::Y * (offset[1] as f32 - half_height);
+    let radius = half_width.hypot(half_height);
+    let relative = center - camera_position;
+    let depth = relative.dot(forward);
+    let horizontal = relative.dot(right).abs();
+    let vertical = relative.dot(up).abs();
+    if !depth.is_finite() || !horizontal.is_finite() || !vertical.is_finite() {
+        return true;
+    }
+    if depth + radius < 1.0 || depth - radius > 32_768.0 {
+        return false;
+    }
+    let tangent_y = (VERTICAL_FOV_DEGREES.to_radians() * 0.5).tan();
+    let aspect = viewport.0.max(1) as f32 / viewport.1.max(1) as f32;
+    let tangent_x = tangent_y * aspect;
+    horizontal <= depth * tangent_x + radius * tangent_x.hypot(1.0)
+        && vertical <= depth * tangent_y + radius * tangent_y.hypot(1.0)
 }
 
 fn resolve_sprite_image(

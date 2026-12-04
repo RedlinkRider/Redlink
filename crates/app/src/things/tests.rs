@@ -1,4 +1,7 @@
-use super::{SpriteFrame, image_for_tick, object_base_height, world_position};
+use super::{
+    SpriteFrame, image_for_tick, object_base_height, sprite_in_view,
+    world_position,
+};
 use redlink_engine::doom_thing_appearance;
 
 #[test]
@@ -28,4 +31,52 @@ fn spawn_animation_uses_level_tics_and_loops_after_its_frame_durations() {
     assert_eq!(image_for_tick(&frames, 1, 6), 8);
     assert_eq!(image_for_tick(&frames, 1, 10), 3);
     assert_eq!(image_for_tick(&[], 1, 10), 1);
+}
+
+#[test]
+fn world_sprite_culling_keeps_front_and_rejects_behind_camera() {
+    let visible = sprite_in_view(
+        [100.0, 0.0, 0.0],
+        32,
+        48,
+        [16, 48],
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        (320, 200),
+    );
+    let behind = sprite_in_view(
+        [-100.0, 0.0, 0.0],
+        32,
+        48,
+        [16, 48],
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        (320, 200),
+    );
+    assert!(visible);
+    assert!(!behind);
+}
+
+#[test]
+fn world_sprite_culling_accounts_for_billboard_size_and_picture_offset() {
+    let partly_visible = sprite_in_view(
+        [100.0, 0.0, 150.0],
+        256,
+        128,
+        [128, 128],
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        (320, 200),
+    );
+    let outside = sprite_in_view(
+        [100.0, 0.0, 150.0],
+        16,
+        16,
+        [0, 16],
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        (320, 200),
+    );
+    assert!(partly_visible);
+    assert!(!outside);
 }
