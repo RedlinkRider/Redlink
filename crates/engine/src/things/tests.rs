@@ -65,6 +65,16 @@ fn animated_spawn_pictures_keep_their_source_frames_and_timing() {
 
     let static_decoration = doom_thing_appearance(48).unwrap();
     assert!(static_decoration.sprite_frames.is_empty());
+
+    let invulnerability = doom_thing_appearance(2022).unwrap();
+    assert_eq!(invulnerability.sprite_lump, "PINVA0");
+    assert_eq!(invulnerability.sprite_frames.len(), 4);
+    assert_eq!(invulnerability.sprite_frames[3].sprite_lump, "PINVD0");
+
+    let partial_invisibility = doom_thing_appearance(2024).unwrap();
+    assert_eq!(partial_invisibility.sprite_lump, "PINSA0");
+    assert_eq!(partial_invisibility.sprite_frames.len(), 4);
+    assert_eq!(partial_invisibility.sprite_frames[3].sprite_lump, "PINSD0");
 }
 
 #[test]

@@ -180,6 +180,18 @@ const COMPUTER_MAP_FRAMES: &[DoomThingFrame] = &[
 ];
 const INVISIBILITY_SPHERE_FRAMES: &[DoomThingFrame] =
     &[frame("PVISA0", 6), frame("PVISB0", 6)];
+const INVULNERABILITY_FRAMES: &[DoomThingFrame] = &[
+    frame("PINVA0", 6),
+    frame("PINVB0", 6),
+    frame("PINVC0", 6),
+    frame("PINVD0", 6),
+];
+const PARTIAL_INVISIBILITY_FRAMES: &[DoomThingFrame] = &[
+    frame("PINSA0", 6),
+    frame("PINSB0", 6),
+    frame("PINSC0", 6),
+    frame("PINSD0", 6),
+];
 const BARREL_FRAMES: &[DoomThingFrame] =
     &[frame("BAR1A0", 6), frame("BAR1B0", 6)];
 
@@ -263,7 +275,9 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (2015, with_frames(pickup("BON2A0"), ARMOR_BONUS_FRAMES)),
     (2018, with_frames(pickup("ARM1A0"), GREEN_ARMOR_FRAMES)),
     (2019, with_frames(pickup("ARM2A0"), BLUE_ARMOR_FRAMES)),
+    (2022, with_frames(pickup("PINVA0"), INVULNERABILITY_FRAMES)),
     (2023, pickup("PSTRA0")),
+    (2024, with_frames(pickup("PINSA0"), PARTIAL_INVISIBILITY_FRAMES)),
     (2025, pickup("SUITA0")),
     (2026, with_frames(pickup("PMAPA0"), COMPUTER_MAP_FRAMES)),
     (2028, decoration("COLUA0", true)),

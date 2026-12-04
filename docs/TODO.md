@@ -93,7 +93,7 @@ project owner chooses, the changelog.
 - [ ] Implement actor collision and stable runtime actor identity so player
   movement, movers and hitscan attacks can query every occupant.
 - [ ] Add definitions for monsters and dynamic actors, then select their
-  directional frames. The four remaining miscellaneous IDs are weapon pickups.
+  directional frames. Weapon pickup definitions remain unsupported.
 - [ ] Implement the remaining power-up effects and weapon pickup behavior;
   map records stay retained while their effects are unsupported.
 - [ ] Add a pickup notification system for item names and acquired amounts;
