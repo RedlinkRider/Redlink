@@ -62,6 +62,9 @@ pub struct RuntimeThing {
     pub angle_degrees: u16,
     /// Doom editor number identifying the thing type.
     pub type_id: u16,
+    /// Normalized Doom/Boom-MBF spawn flags.
+    /// TODO: Apply them when filtering by skill and game mode.
+    pub flags: u32,
     pub sector: RuntimeSectorId,
 }
 
@@ -537,6 +540,7 @@ impl RuntimeLevel {
                 height: thing.height,
                 angle_degrees: thing.angle,
                 type_id: thing.type_id,
+                flags: thing.flags,
                 sector,
             });
         }

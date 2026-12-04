@@ -108,7 +108,7 @@ pub struct MapNode {
     pub left: MapNodeChild,
 }
 
-/// A placed map object relevant to initial scene construction.
+/// A placed map object from an assembled map.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MapThing {
     /// East/west map coordinate.
@@ -121,6 +121,8 @@ pub struct MapThing {
     pub angle: u16,
     /// Doom editor number; `1` is the player-one start.
     pub type_id: u16,
+    /// Spawn flags in the parser-normalized Doom/Boom-MBF layout.
+    pub flags: u32,
 }
 
 /// Source representation used by an assembled map.
@@ -286,6 +288,7 @@ impl DecodedMap {
             height: thing.height,
             angle: thing.angle,
             type_id: thing.type_id,
+            flags: thing.flags,
         })
     }
 }

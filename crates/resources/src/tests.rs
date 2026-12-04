@@ -23,9 +23,17 @@ fn wad(lumps: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 fn classic_map(name: &str, vertexes: &[u8]) -> Vec<u8> {
+    classic_map_with_things(name, vertexes, &[])
+}
+
+fn classic_map_with_things(
+    name: &str,
+    vertexes: &[u8],
+    things: &[u8],
+) -> Vec<u8> {
     wad(&[
         (name, b""),
-        ("THINGS", b""),
+        ("THINGS", things),
         ("LINEDEFS", b""),
         ("SIDEDEFS", b""),
         ("VERTEXES", vertexes),
@@ -604,6 +612,34 @@ fn later_mount_replaces_a_complete_map_group() {
     assert_eq!(map.linedef_count(), 0);
     assert_eq!(map.sector_count(), 0);
     assert_eq!(map.thing_count(), 0);
+}
+
+#[test]
+fn decoded_map_things_preserve_normalized_spawn_flags() {
+    let mut thing = Vec::new();
+    thing.extend_from_slice(&12_i16.to_le_bytes());
+    thing.extend_from_slice(&(-7_i16).to_le_bytes());
+    thing.extend_from_slice(&90_u16.to_le_bytes());
+    thing.extend_from_slice(&3001_u16.to_le_bytes());
+    thing.extend_from_slice(&0x0019_u16.to_le_bytes());
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "thing-flags.wad",
+            classic_map_with_things("E1M1", &[0, 0, 64, 0], &thing),
+        )
+        .unwrap();
+    let map = store
+        .decode_map(store.find_map(LumpName::parse("E1M1").unwrap()).unwrap())
+        .unwrap();
+
+    let decoded: Vec<_> = map.things().collect();
+    assert_eq!(decoded.len(), 1);
+    assert_eq!(decoded[0].x, 12.0);
+    assert_eq!(decoded[0].y, -7.0);
+    assert_eq!(decoded[0].angle, 90);
+    assert_eq!(decoded[0].type_id, 3001);
+    assert_eq!(decoded[0].flags, 0x0019);
 }
 
 #[test]

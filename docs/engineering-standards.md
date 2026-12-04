@@ -7,6 +7,10 @@ These requirements apply to all Redlink-owned code.
 * Non-test code MUST NOT panic for recoverable failures, malformed external data, or unsupported content.
 * Redlink-owned code MUST forbid unsafe code at each crate root.
 * Parsers and loaders MUST treat external files, save data, and mod content as untrusted input.
+* Every field parsed from a map MUST be retained through Redlink's decoded
+  resource and runtime boundaries, even when no current feature consumes it.
+  Dropping parsed map data is prohibited. If a retained field is not yet used,
+  its code MUST include a TODO comment naming the feature that will consume it.
 * A crash fix SHOULD add its triggering input to a hostile-input or regression corpus.
 * Invariants SHOULD be represented through domain-specific types where practical.
 * Errors MUST retain enough context to identify the failed resource and operation without exposing secrets or personal information.

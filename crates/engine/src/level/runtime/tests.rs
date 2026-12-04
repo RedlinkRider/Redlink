@@ -116,6 +116,7 @@ fn runtime_things_keep_stable_decoded_order_identity() {
         height: 4.0,
         angle_degrees: 90,
         type_id: 3001,
+        flags: 1,
         sector: RuntimeSectorId(0),
     };
     let second = RuntimeThing {
@@ -124,6 +125,7 @@ fn runtime_things_keep_stable_decoded_order_identity() {
         height: 0.0,
         angle_degrees: 180,
         type_id: 3002,
+        flags: 4,
         sector: RuntimeSectorId(1),
     };
     level.things.extend([first, second]);
