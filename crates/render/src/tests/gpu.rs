@@ -6,7 +6,9 @@
 //! a software rasterizer) the test reports that it was skipped and passes;
 //! that is a missing capability of the environment, not a passed check.
 
-use crate::{DevicePipelines, ScreenImage, ScreenSprite};
+use crate::{
+    DevicePipelines, ScreenImage, ScreenSprite, WorldSprite, WorldSpriteImage,
+};
 
 fn device() -> Option<wgpu::Device> {
     device_and_queue().map(|(device, _)| device)
@@ -77,4 +79,88 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
     assert!(
         screen.set_images(&device, &queue, &[image], &palette[..4]).is_err()
     );
+}
+
+#[test]
+fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
+    let Some((device, queue)) = device_and_queue() else {
+        eprintln!("SKIPPED: no GPU adapter or device is available");
+        return;
+    };
+    let mut sprites =
+        DevicePipelines::new(&device, wgpu::TextureFormat::Bgra8UnormSrgb)
+            .world_sprites;
+    let texels = [17, 255];
+    let image = WorldSpriteImage {
+        width: 1,
+        height: 1,
+        offset: [0, 1],
+        texels: &texels,
+    };
+    let colormap = vec![0; 256 * 32 * 4];
+    sprites.set_images(&device, &queue, &[image], &colormap, 32).unwrap();
+    sprites
+        .set_sprites(
+            &device,
+            &queue,
+            &[WorldSprite {
+                image: 0,
+                position: [1.0, 2.0, 3.0],
+                light_level: 160,
+            }],
+        )
+        .unwrap();
+    sprites
+        .update_camera(&queue, [0.0, 1.0, 0.0], [1.0, 0.0, 0.0], 64, 48)
+        .unwrap();
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("World sprite smoke-test target"),
+        size: wgpu::Extent3d {
+            width: 64,
+            height: 48,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Bgra8UnormSrgb,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let target_view =
+        target.create_view(&wgpu::TextureViewDescriptor::default());
+    let depth = crate::create_depth_target(&device, 64, 48);
+    let mut encoder =
+        device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("World sprite smoke-test encoder"),
+        });
+    {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("World sprite smoke-test pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &target_view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(
+                wgpu::RenderPassDepthStencilAttachment {
+                    view: &depth.view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                },
+            ),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        sprites.draw(&mut pass, false);
+    }
+    queue.submit([encoder.finish()]);
 }

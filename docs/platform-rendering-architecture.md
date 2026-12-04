@@ -92,6 +92,25 @@ graphics look about 17% squatter than intended) and integer-only scaling
 * Not yet supported: per-image scaling, translucency, colour translation and
   palette effects such as damage flashes.
 
+## World sprites
+
+The renderer accepts palette-indexed world sprites separately from screen
+sprites. A packed atlas keeps upload cost bounded; each placement carries its
+world origin and sector light. The vertex shader faces each image toward the
+camera, places pixels using the picture's Doom left/top offsets, and preserves
+one map unit per source pixel. Transparent pixels are discarded and the
+remaining texels use the same light palette and map depth buffer as the walls.
+Classic Doom definitions also retain whether an object spawns from the floor
+or hangs from the ceiling, including the source object height used to place it.
+
+The app resolves the same static DoomEdNum appearance table for every classic
+Doom map. It covers scenery and nonweapon pickups, and keeps `MF_SOLID`
+classification alongside each appearance; the renderer does not use that
+classification to decide gameplay collision. Spawn-state animation,
+directional rotations, actor movement, weapon pickups and non-Doom format
+definitions remain TODOs. Unrecognized or missing pictures do not remove
+their source map records; they remain in the runtime's retained map snapshot.
+
 ## GPU pass timing
 
 `crates/render/src/timing.rs` times passes with timestamp queries when the

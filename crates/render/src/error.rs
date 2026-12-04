@@ -100,6 +100,12 @@ pub enum RenderError {
     ScreenAtlasTooLarge,
     #[error("screen sprite references an unknown image or is not finite")]
     InvalidScreenSprite,
+    #[error("world sprite images must be non-empty with two bytes per texel")]
+    InvalidWorldSpriteImage,
+    #[error("world sprite images do not fit in one GPU texture")]
+    WorldSpriteAtlasTooLarge,
+    #[error("world sprite references an unknown image or is not finite")]
+    InvalidWorldSprite,
     #[error("plane-height table has {actual} entries; {expected} required")]
     PlaneHeightCount { expected: usize, actual: usize },
     /// A plane height or texture anchor is not a finite usable value.

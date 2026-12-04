@@ -24,6 +24,7 @@ pub use crate::screen::virtual_screen_position;
 use crate::timing::{FramePasses, GpuTimer, TimedPass};
 pub use crate::timing::{GpuTimings, PassTime};
 use crate::visibility::{NO_SURFACE, VisibilityPass};
+use crate::world::WorldSprites;
 
 mod adapter;
 mod error;
@@ -34,13 +35,14 @@ mod screen;
 mod timing;
 mod upload;
 mod visibility;
+mod world;
 
 pub use crate::error::RenderError;
 pub use crate::upload::{
     HeightLimit, LIGHT_ROWS, MapGrid, MapLine, MapLineSet, MapView, MaskedEdge,
     PALETTE_SIZE, SceneBatch, SceneCluster, SceneColormap, SceneMaterial,
     SceneUpload, SceneVertex, ScreenImage, ScreenSprite, SurfaceKind,
-    TextureAnchor,
+    TextureAnchor, WorldSprite, WorldSpriteImage,
 };
 
 /// Physical dimensions of a presentation surface in pixels.
@@ -92,6 +94,7 @@ struct DevicePipelines {
     visibility: VisibilityPass,
     map: MapRenderer,
     screen: ScreenRenderer,
+    world_sprites: WorldSprites,
 }
 
 impl DevicePipelines {
@@ -125,6 +128,7 @@ impl DevicePipelines {
             visibility: VisibilityPass::new(device),
             map: MapRenderer::new(device, format),
             screen: ScreenRenderer::new(device, format),
+            world_sprites: WorldSprites::new(device, format),
         }
     }
 }
@@ -155,6 +159,7 @@ pub struct Renderer<'window> {
     map_view: Option<MapView>,
     /// Images on the virtual screen, drawn over the scene or map.
     screen: ScreenRenderer,
+    world_sprites: WorldSprites,
     depth_target: DepthTarget,
     configured: bool,
 }
@@ -224,6 +229,7 @@ impl<'window> Renderer<'window> {
             visibility,
             map,
             screen,
+            world_sprites,
         } = DevicePipelines::new(&device, configuration.format);
         let depth_target = create_depth_target(
             &device,
@@ -263,6 +269,7 @@ impl<'window> Renderer<'window> {
             map,
             map_view: None,
             screen,
+            world_sprites,
             depth_target,
             configured,
         })
@@ -356,6 +363,8 @@ impl<'window> Renderer<'window> {
             );
             self.map.set_surface_format(&self.device, configuration.format);
             self.screen.set_surface_format(&self.device, configuration.format);
+            self.world_sprites
+                .set_surface_format(&self.device, configuration.format);
         }
         self.surface = surface;
         self.configuration = configuration;
@@ -478,6 +487,13 @@ impl<'window> Renderer<'window> {
                 self.configuration.height,
             )?;
         }
+        self.world_sprites.update_camera(
+            &self.queue,
+            position,
+            forward,
+            self.configuration.width,
+            self.configuration.height,
+        )?;
         Ok(())
     }
 
@@ -530,6 +546,30 @@ impl<'window> Renderer<'window> {
         sprites: &[ScreenSprite],
     ) -> Result<(), RenderError> {
         self.screen.set_sprites(&self.device, &self.queue, sprites)
+    }
+
+    /// Replaces the palette-indexed world sprites and their lit palette.
+    pub fn set_world_sprite_images(
+        &mut self,
+        images: &[WorldSpriteImage<'_>],
+        colormap: &[u8],
+        colormap_rows: u32,
+    ) -> Result<(), RenderError> {
+        self.world_sprites.set_images(
+            &self.device,
+            &self.queue,
+            images,
+            colormap,
+            colormap_rows,
+        )
+    }
+
+    /// Replaces the static map-thing placements rendered as world sprites.
+    pub fn set_world_sprites(
+        &mut self,
+        sprites: &[WorldSprite],
+    ) -> Result<(), RenderError> {
+        self.world_sprites.set_sprites(&self.device, &self.queue, sprites)
     }
 
     /// Uploads one RGBA8 image for aspect-preserving presentation.
@@ -729,6 +769,7 @@ impl<'window> Renderer<'window> {
                         &self.scene_pipeline
                     },
                 );
+                self.world_sprites.draw(&mut pass, with_ids.is_some());
             } else if let Some(image) = &self.image {
                 image.draw(
                     &mut pass,

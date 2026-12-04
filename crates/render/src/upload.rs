@@ -197,6 +197,28 @@ pub struct ScreenSprite {
     pub position: [f32; 2],
 }
 
+/// A palette-indexed picture uploaded for world-space sprite rendering.
+#[derive(Clone, Copy, Debug)]
+pub struct WorldSpriteImage<'a> {
+    pub width: u32,
+    pub height: u32,
+    /// Doom origin offsets from the picture's top-left corner.
+    pub offset: [i32; 2],
+    /// Two bytes per texel: palette index then coverage.
+    pub texels: &'a [u8],
+}
+
+/// One view-facing, floor-anchored map sprite.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WorldSprite {
+    /// Index into the images passed to `Renderer::set_world_sprite_images`.
+    pub image: u32,
+    /// Map-space anchor `(x, height, -y)` at the sprite's Doom origin.
+    pub position: [f32; 3],
+    /// Sector light level applied to the sprite.
+    pub light_level: i32,
+}
+
 /// How the map is viewed. Lengths are in frame heights, so the view does not
 /// depend on the output resolution.
 #[derive(Clone, Copy, Debug, PartialEq)]
