@@ -78,6 +78,18 @@ from this shared representation. Map formats with different thing semantics
 retain their raw type identifiers but do not gain Doom actor behavior from
 this conversion.
 
+For every classic Doom map, the app resolves supported static DoomEdNums
+through `engine::things::doom_thing_appearance`. Each definition keeps its
+spawn sprite, floor-or-ceiling placement, source object height where needed,
+and whether the object blocks, using the original Doom 1.10
+[`info.c` object definitions](https://github.com/id-Software/DOOM/blob/master/linuxdoom-1.10/info.c)
+as reference data. Static scenery and nonweapon pickups are drawn as world
+sprites. Decoration blocking is recorded but not yet part of player collision;
+pickups are classified as nonblocking and still need collection behavior.
+Sprite state animation and directional frame selection are also TODOs.
+Unknown type IDs stay in the retained map snapshot until a feature-specific
+definition exists.
+
 `RuntimeLevel` also retains a shared `DecodedMap` snapshot for the full level
 lifetime. Runtime geometry and actors are derived views; fields and record
 arenas without a current consumer remain available through `source_map()` for

@@ -1,0 +1,47 @@
+use super::{DoomThingKind, DoomThingSpawnHeight, doom_thing_appearance};
+
+#[test]
+fn classic_decorations_and_pickups_keep_their_blocking_classification() {
+    let pillar = doom_thing_appearance(48).unwrap();
+    assert_eq!(pillar.sprite_lump, "ELECA0");
+    assert_eq!(pillar.kind, DoomThingKind::Decoration);
+    assert!(pillar.blocking);
+
+    let column = doom_thing_appearance(2028).unwrap();
+    assert_eq!(column.sprite_lump, "COLUA0");
+    assert!(column.blocking);
+
+    let barrel = doom_thing_appearance(2035).unwrap();
+    assert_eq!(barrel.sprite_lump, "BAR1A0");
+    assert!(barrel.blocking);
+
+    let pickup = doom_thing_appearance(2014).unwrap();
+    assert_eq!(pickup.sprite_lump, "BON1A0");
+    assert_eq!(pickup.kind, DoomThingKind::Pickup);
+    assert!(!pickup.blocking);
+
+    let candle = doom_thing_appearance(34).unwrap();
+    assert_eq!(candle.sprite_lump, "CANDA0");
+    assert_eq!(candle.kind, DoomThingKind::Decoration);
+    assert!(!candle.blocking);
+}
+
+#[test]
+fn unsupported_actor_ids_remain_unclassified_for_the_static_renderer() {
+    assert_eq!(doom_thing_appearance(3001), None);
+}
+
+#[test]
+fn ceiling_decorations_keep_their_source_spawn_height_and_blocking() {
+    let hanging_body = doom_thing_appearance(73).unwrap();
+    assert_eq!(hanging_body.sprite_lump, "HDB1A0");
+    assert!(hanging_body.blocking);
+    assert_eq!(
+        hanging_body.spawn_height,
+        DoomThingSpawnHeight::Ceiling { object_height: 88 }
+    );
+
+    let hanging_gibs = doom_thing_appearance(79).unwrap();
+    assert!(!hanging_gibs.blocking);
+    assert_eq!(hanging_gibs.spawn_height, DoomThingSpawnHeight::Floor);
+}

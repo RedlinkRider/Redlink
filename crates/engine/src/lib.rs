@@ -7,6 +7,7 @@ mod compat;
 pub(crate) mod level;
 mod player;
 mod specials;
+mod things;
 
 pub use automap::{
     AUTOMAP_MARK_SLOTS, AutomapCheat, AutomapLine, AutomapLineStyle,
@@ -34,4 +35,8 @@ pub use specials::{
 pub use specials::{
     DoorPhase, SectorMovers, SimulationRate, USE_RANGE, UseOutcome,
     changing_floor_surfaces, movable_sectors,
+};
+pub use things::{
+    DoomThingAppearance, DoomThingKind, DoomThingSpawnHeight,
+    doom_thing_appearance,
 };
