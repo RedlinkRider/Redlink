@@ -15,6 +15,7 @@ use thiserror::Error;
 type LineGrid = BTreeMap<(i32, i32), Vec<usize>>;
 const MAX_GRID_CELLS_PER_LINE: i64 = 4_096;
 const TWO_SIDED: u32 = 0x0004;
+const PLAYER_ONE_START: u16 = 1;
 const TELEPORT_DESTINATION: u16 = 14;
 #[cfg(test)]
 type TestLine = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
@@ -36,6 +37,32 @@ impl RuntimeSectorId {
     pub const fn index(self) -> usize {
         self.0
     }
+}
+
+/// A stable index for a thing in decoded map order.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+pub struct RuntimeThingId(usize);
+
+impl RuntimeThingId {
+    /// Thing index in decoded map order.
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self.0
+    }
+}
+
+/// Engine-owned placement data for one map thing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RuntimeThing {
+    pub id: RuntimeThingId,
+    pub position: MapPoint,
+    /// Height above the containing floor supplied by the map format.
+    pub height: f64,
+    /// Doom editor angle in degrees.
+    pub angle_degrees: u16,
+    /// Doom editor number identifying the thing type.
+    pub type_id: u16,
+    pub sector: RuntimeSectorId,
 }
 
 /// Mutable state for one sector.
@@ -163,6 +190,7 @@ pub struct RuntimeLevel {
     subsector_segs: Vec<Range<usize>>,
     nodes: Vec<RuntimeNode>,
     player_one_start: PlayerStart,
+    things: Vec<RuntimeThing>,
     teleport_destinations: BTreeMap<RuntimeSectorId, TeleportDestination>,
     pub(crate) keys: Vec<KeyPickup>,
     profile: CompatibilityProfile,
@@ -195,8 +223,8 @@ pub enum RuntimeMapError {
     BspCycle { node: usize },
     #[error("map has {subsectors} subsectors but no BSP root")]
     MissingBspRoot { subsectors: usize },
-    #[error("player-one start has non-finite coordinates")]
-    InvalidPlayerStart,
+    #[error("thing {thing} has invalid coordinates or cannot be located")]
+    InvalidThing { thing: usize },
 }
 
 /// Failure while locating a point in runtime topology.
@@ -249,6 +277,7 @@ impl RuntimeLevel {
                 angle_degrees: 0,
                 sector: RuntimeSectorId(0),
             },
+            things: Vec::new(),
             teleport_destinations: BTreeMap::new(),
             keys: Vec::new(),
             profile: CompatibilityProfile::DEFAULT,
@@ -485,46 +514,63 @@ impl RuntimeLevel {
 
         let nodes: Vec<_> = map.nodes().map(runtime_node).collect();
         validate_bsp(&nodes, subsector_sectors.len())?;
-        let start = super::player_one_start(map)
-            .ok_or(RuntimeMapError::MissingPlayerStart)?;
-        if !start.x.is_finite()
-            || !start.y.is_finite()
-            || !start.height.is_finite()
-        {
-            return Err(RuntimeMapError::InvalidPlayerStart);
+        let mut things = Vec::with_capacity(map.thing_count());
+        for (index, thing) in map.things().enumerate() {
+            let position = MapPoint { x: thing.x, y: thing.y };
+            if !thing.x.is_finite()
+                || !thing.y.is_finite()
+                || !thing.height.is_finite()
+            {
+                return Err(RuntimeMapError::InvalidThing { thing: index });
+            }
+            let subsector =
+                point_subsector(&nodes, subsector_sectors.len(), position)
+                    .map_err(|_| RuntimeMapError::InvalidThing {
+                        thing: index,
+                    })?;
+            let sector = *subsector_sectors
+                .get(subsector)
+                .ok_or(RuntimeMapError::InvalidThing { thing: index })?;
+            things.push(RuntimeThing {
+                id: RuntimeThingId(index),
+                position,
+                height: thing.height,
+                angle_degrees: thing.angle,
+                type_id: thing.type_id,
+                sector,
+            });
         }
-        let start_position = MapPoint { x: start.x, y: start.y };
-        let sector =
-            point_subsector(&nodes, subsector_sectors.len(), start_position)
-                .map_err(|_| RuntimeMapError::InvalidPlayerStart)?;
-        let sector = *subsector_sectors
-            .get(sector)
-            .ok_or(RuntimeMapError::InvalidPlayerStart)?;
-
+        let start = things
+            .iter()
+            .rev()
+            .find(|thing| thing.type_id == PLAYER_ONE_START)
+            .ok_or(RuntimeMapError::MissingPlayerStart)?;
+        let start = PlayerStart {
+            position: start.position,
+            height: start.height,
+            angle_degrees: start.angle_degrees,
+            sector: start.sector,
+        };
         let mut teleport_destinations = BTreeMap::new();
         let mut keys = Vec::new();
         if format == redlink_resources::MapFormat::Doom {
-            for thing in map.things() {
+            for thing in &things {
                 let key = KeyPickup::kind(thing.type_id);
                 if key.is_none() && thing.type_id != TELEPORT_DESTINATION {
                     continue;
                 }
-                let position = MapPoint { x: thing.x, y: thing.y };
-                let Ok(subsector) =
-                    point_subsector(&nodes, subsector_sectors.len(), position)
-                else {
-                    continue;
-                };
-                let Some(&sector) = subsector_sectors.get(subsector) else {
-                    continue;
-                };
                 if let Some((color, item)) = key {
-                    keys.push(KeyPickup { position, sector, color, item });
+                    keys.push(KeyPickup {
+                        position: thing.position,
+                        sector: thing.sector,
+                        color,
+                        item,
+                    });
                 } else {
-                    teleport_destinations.entry(sector).or_insert(
+                    teleport_destinations.entry(thing.sector).or_insert(
                         TeleportDestination {
-                            position,
-                            angle_degrees: thing.angle,
+                            position: thing.position,
+                            angle_degrees: thing.angle_degrees,
                         },
                     );
                 }
@@ -542,11 +588,12 @@ impl RuntimeLevel {
             subsector_segs,
             nodes,
             player_one_start: PlayerStart {
-                position: start_position,
+                position: start.position,
                 height: start.height,
-                angle_degrees: start.angle,
-                sector,
+                angle_degrees: start.angle_degrees,
+                sector: start.sector,
             },
+            things,
             teleport_destinations,
             keys,
             profile,
@@ -561,6 +608,17 @@ impl RuntimeLevel {
 
     pub fn lines(&self) -> impl ExactSizeIterator<Item = &RuntimeLine> {
         self.lines.iter()
+    }
+
+    /// Iterates all map things in decoded map order.
+    pub fn things(&self) -> impl ExactSizeIterator<Item = &RuntimeThing> {
+        self.things.iter()
+    }
+
+    /// Returns a map thing by its stable decoded-order identity.
+    #[must_use]
+    pub fn thing(&self, id: RuntimeThingId) -> Option<&RuntimeThing> {
+        self.things.get(id.0)
     }
 
     /// Returns one linedef by its stable index in [`Self::lines`] order.

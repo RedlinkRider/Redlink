@@ -68,6 +68,15 @@ fixed-step engine operations described in
 reads the current heights on every query, so an opening door admits the body
 without further coupling.
 
+Every decoded map thing is copied into `RuntimeLevel` with its map-order index,
+position, height, angle, editor type, and containing sector. The index is a
+stable identity while the level lives; the thing list is static and does not
+yet model actor behavior, removal, skill filtering, or multiplayer filtering.
+Player-one start selection, key pickups, and teleport destinations are derived
+from this shared representation. Map formats with different thing semantics
+retain their raw type identifiers but do not gain Doom actor behavior from
+this conversion.
+
 The application owns the active `RuntimeLevel` and `PlayerBody`, but gameplay
 state changes through the engine player's update operation. Window input is
 reduced to `PlayerCommand` axes and yaw before it reaches the engine. The body

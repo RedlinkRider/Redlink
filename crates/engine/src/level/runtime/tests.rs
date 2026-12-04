@@ -94,6 +94,7 @@ fn level() -> RuntimeLevel {
             right: MapNodeChild::Subsector(0),
             left: MapNodeChild::Subsector(1),
         }],
+        things: vec![],
         teleport_destinations: BTreeMap::new(),
         keys: Vec::new(),
         player_one_start: PlayerStart {
@@ -104,6 +105,34 @@ fn level() -> RuntimeLevel {
         },
         profile: CompatibilityProfile::DEFAULT,
     }
+}
+
+#[test]
+fn runtime_things_keep_stable_decoded_order_identity() {
+    let mut level = level();
+    let first = RuntimeThing {
+        id: RuntimeThingId(0),
+        position: MapPoint { x: 8.0, y: 12.0 },
+        height: 4.0,
+        angle_degrees: 90,
+        type_id: 3001,
+        sector: RuntimeSectorId(0),
+    };
+    let second = RuntimeThing {
+        id: RuntimeThingId(1),
+        position: MapPoint { x: -8.0, y: 12.0 },
+        height: 0.0,
+        angle_degrees: 180,
+        type_id: 3002,
+        sector: RuntimeSectorId(1),
+    };
+    level.things.extend([first, second]);
+
+    assert_eq!(level.things().copied().collect::<Vec<_>>(), [first, second]);
+    assert_eq!(level.thing(RuntimeThingId(0)), Some(&first));
+    assert_eq!(level.thing(RuntimeThingId(1)), Some(&second));
+    assert_eq!(RuntimeThingId(1).index(), 1);
+    assert_eq!(level.thing(RuntimeThingId(2)), None);
 }
 
 #[test]

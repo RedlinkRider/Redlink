@@ -83,11 +83,13 @@ project owner chooses, the changelog.
 - [ ] Select the appropriate player-start thing for the current game and player
   context rather than assuming player one.
 - [ ] Add camera interpolation and view bob without changing the collision body.
-- [ ] Load map things into an engine-owned representation, filtered by skill
-  level and single-player/multiplayer flags.
+- [ ] Filter engine-owned map things by skill level and
+  single-player/multiplayer flags once the resource model exposes those
+  source flags.
 - [ ] Extend position queries with actor collision, drop-off information and
   crossed/contacted lines for pickups and triggers.
-- [ ] Define runtime object identity when the first dynamic actors require it.
+- [ ] Define runtime object lifecycle and identity for dynamic actors; current
+  map-order thing identities are static level references only.
 - [ ] Implement actor collision and stable runtime actor identity so player
   movement, movers and hitscan attacks can query every occupant.
 - [ ] Render sprites and the player weapon.
@@ -190,7 +192,9 @@ concrete need and its prerequisites justify design work.
 - [ ] Multiplayer after simulation ownership and determinism are established.
 - [ ] Redlink-defined demo recording/playback; historical demo compatibility
   remains out of scope.
-- [ ] Maybe, just *maybe*, still consider being able to play back demos.
+  - [ ] Maybe, just *maybe*, still consider being able to play back demos.
+  - [ ] Maybe don't introduce a custom demo format either, nobody would use it.
+- [ ] ZScript compatibility is extremely ambitious and far plan, out of question.
 
 ## Questions to resolve when relevant
 
