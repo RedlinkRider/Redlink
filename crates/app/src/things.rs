@@ -2,7 +2,9 @@
 
 use std::collections::HashMap;
 
-use redlink_engine::{DoomThingAppearance, DoomThingSpawnHeight, RuntimeLevel};
+use redlink_engine::{
+    DoomThingAppearance, DoomThingSpawnHeight, RuntimeLevel, RuntimeThingId,
+};
 use redlink_render::{RenderError, Renderer, WorldSprite, WorldSpriteImage};
 use redlink_resources::{
     IndexedImage, LumpName, MapFormat, Namespace, ResourceStore,
@@ -19,7 +21,8 @@ struct SpriteImage {
 /// Sprite images and placements decoded from recognized static map things.
 pub(crate) struct WorldThingSprites {
     images: Vec<SpriteImage>,
-    sprites: Vec<WorldSprite>,
+    sprites: Vec<(RuntimeThingId, WorldSprite)>,
+    uploaded_revision: Option<u64>,
 }
 
 impl WorldThingSprites {
@@ -29,7 +32,11 @@ impl WorldThingSprites {
         resources: &ResourceStore,
         level: &RuntimeLevel,
     ) -> Self {
-        let mut result = Self { images: Vec::new(), sprites: Vec::new() };
+        let mut result = Self {
+            images: Vec::new(),
+            sprites: Vec::new(),
+            uploaded_revision: None,
+        };
         if !level
             .source_map()
             .is_some_and(|map| map.format() == MapFormat::Doom)
@@ -105,18 +112,21 @@ impl WorldThingSprites {
                 );
                 continue;
             };
-            result.sprites.push(WorldSprite {
-                image,
-                position,
-                light_level: sector.light_level,
-            });
+            result.sprites.push((
+                thing.id,
+                WorldSprite {
+                    image,
+                    position,
+                    light_level: sector.light_level,
+                },
+            ));
         }
         result
     }
 
     /// Uploads the indexed sprite atlas, using the same lit palette as walls.
     pub(crate) fn upload(
-        &self,
+        &mut self,
         renderer: &mut Renderer<'_>,
         assets: &SceneAssets,
     ) -> Result<(), RenderError> {
@@ -135,7 +145,32 @@ impl WorldThingSprites {
             &assets.colormap,
             assets.colormap_rows,
         )?;
-        renderer.set_world_sprites(&self.sprites)
+        renderer.set_world_sprites(
+            &self.sprites.iter().map(|(_, sprite)| *sprite).collect::<Vec<_>>(),
+        )?;
+        self.uploaded_revision = Some(0);
+        Ok(())
+    }
+
+    /// Removes collected map pickups from the world-sprite instance buffer.
+    pub(crate) fn sync(
+        &mut self,
+        level: &RuntimeLevel,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), RenderError> {
+        let revision = level.thing_pickup_revision();
+        if self.uploaded_revision == Some(revision) {
+            return Ok(());
+        }
+        let visible = self
+            .sprites
+            .iter()
+            .filter(|(id, _)| !level.thing_collected(*id))
+            .map(|(_, sprite)| *sprite)
+            .collect::<Vec<_>>();
+        renderer.set_world_sprites(&visible)?;
+        self.uploaded_revision = Some(revision);
+        Ok(())
     }
 }
 

@@ -94,6 +94,8 @@ project owner chooses, the changelog.
   movement, movers and hitscan attacks can query every occupant.
 - [ ] Advance static Doom thing pictures through spawn-state animations and
   directional sprite rotations; add the remaining thing appearance table.
+- [ ] Implement the remaining power-up effects and weapon pickup behavior;
+  map records stay retained while their effects are unsupported.
 - [ ] Cull world sprites outside the camera view before GPU submission; the
   current world-sprite pass submits every recognized static placement.
 - [ ] Render the player's weapon and its weapon states.

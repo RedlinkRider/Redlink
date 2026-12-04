@@ -18,10 +18,12 @@ use crate::frame_value::FrameValue;
 use crate::scene_upload::upload_scene;
 use crate::screen::{ScreenTextId, ScreenTextLayer};
 use crate::startup::StartupScene;
+use crate::things::WorldThingSprites;
 
 pub(super) struct Session {
     scene: Option<MapScene>,
     runtime: Option<RuntimeController>,
+    world_things: Option<WorldThingSprites>,
     pub(super) automap: Option<AutomapController>,
     plane_heights: FrameValue<f32>,
     sector_lights: FrameValue<i32>,
@@ -49,23 +51,13 @@ impl Session {
         let mut screen_text = None;
         let mut fps_text = None;
         let mut noclip_text = None;
-        let (scene, assets, world_things, mut runtime, automap) = match startup {
+        let (scene, assets, mut world_things, mut runtime, automap) = match startup {
             Some(startup) => {
-                sector_lights.extend(
-                    startup.level.sectors().map(|sector| sector.light_level),
-                );
+                sector_lights.extend(startup.level.sectors().map(|sector| sector.light_level));
                 SectorMovers::new(&startup.level, SimulationRate::DEFAULT)
-                    .interpolated_plane_heights(
-                        &startup.level,
-                        &mut plane_heights,
-                    );
-                let runtime = RuntimeController::new(
-                    startup.level,
-                    startup.player,
-                    noclip,
-                )?;
-                let pictures =
-                    startup.pictures.upload(renderer, &startup.palette)?;
+                    .interpolated_plane_heights(&startup.level, &mut plane_heights);
+                let runtime = RuntimeController::new(startup.level, startup.player, noclip)?;
+                let pictures = startup.pictures.upload(renderer, &startup.palette)?;
                 let mut text = ScreenTextLayer::new(pictures.font());
                 text.add("REDLINK ALPHA V0.3.0", [2.0, 2.0]);
                 let noclip_id = text.add("NOCLIP", [2.0, 10.0]);
@@ -79,13 +71,7 @@ impl Session {
                         .and_then(|name| pictures.get(name))
                 });
                 let automap = runtime.player().and_then(|(level, body)| {
-                    AutomapController::new(
-                        level,
-                        body,
-                        aspect,
-                        startup.palette,
-                        digits,
-                    )
+                    AutomapController::new(level, body, aspect, startup.palette, digits)
                 });
                 (
                     Some(startup.scene),
@@ -98,14 +84,8 @@ impl Session {
             None => (None, None, None, None, None),
         };
         if let (Some(scene), Some(assets)) = (scene.as_ref(), assets.as_ref()) {
-            upload_scene(
-                renderer,
-                scene,
-                assets,
-                &plane_heights,
-                &sector_lights,
-            )?;
-            if let Some(world_things) = &world_things {
+            upload_scene(renderer, scene, assets, &plane_heights, &sector_lights)?;
+            if let Some(world_things) = &mut world_things {
                 world_things.upload(renderer, assets)?;
             }
             phases.mark("upload", Instant::now());
@@ -139,9 +119,7 @@ impl Session {
             batch_materials: FrameValue::new(
                 scene
                     .iter()
-                    .flat_map(|scene| {
-                        scene.batches.iter().map(|batch| batch.material)
-                    })
+                    .flat_map(|scene| scene.batches.iter().map(|batch| batch.material))
                     .collect(),
             ),
             screen_sprites: FrameValue::new(Vec::new()),
@@ -150,6 +128,7 @@ impl Session {
             noclip_text,
             scene,
             runtime,
+            world_things,
             automap,
         })
     }
@@ -180,9 +159,7 @@ impl Session {
             && let Some(runtime) = &mut self.runtime
         {
             runtime.toggle_noclip();
-            if let (Some(text), Some(id)) =
-                (&mut self.screen_text, self.noclip_text)
-            {
+            if let (Some(text), Some(id)) = (&mut self.screen_text, self.noclip_text) {
                 text.set_visible(id, runtime.noclip_active());
             }
         }
@@ -191,16 +168,17 @@ impl Session {
         }
         if let Some(runtime) = &mut self.runtime {
             let use_requested = input.take_use_request();
-            let camera = runtime.update(
-                input.take_camera_input(),
-                use_requested,
-                elapsed,
-            );
+            let camera = runtime.update(input.take_camera_input(), use_requested, elapsed);
             renderer.set_camera(
                 camera.position.to_array(),
                 camera.forward.to_array(),
                 runtime.level_tics(),
             )?;
+            if let (Some(world_things), Some((level, _))) =
+                (&mut self.world_things, runtime.player())
+            {
+                world_things.sync(level, renderer)?;
+            }
             runtime.plane_heights(self.plane_heights.next());
             if let Some(heights) = self.plane_heights.changed_nonempty() {
                 renderer.set_plane_heights(heights)?;
@@ -208,9 +186,7 @@ impl Session {
                     automap.mark_dirty();
                 }
             }
-            if let (Some(automap), Some((level, body))) =
-                (&mut self.automap, runtime.player())
-            {
+            if let (Some(automap), Some((level, body))) = (&mut self.automap, runtime.player()) {
                 automap.update(
                     level,
                     body,
