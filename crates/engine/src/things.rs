@@ -26,6 +26,13 @@ pub enum DoomPickupKind {
     EnergyCell,
     EnergyCellPack,
     Backpack,
+    Invulnerability,
+    Berserk,
+    Invisibility,
+    RadiationSuit,
+    ComputerMap,
+    LightAmplification,
+    MegaSphere,
 }
 
 /// One picture and duration in a Doom map Thing's spawn-state cycle.
@@ -387,14 +394,15 @@ pub fn doom_thing_appearance(type_id: u16) -> Option<DoomThingAppearance> {
         .find_map(|(id, appearance)| (*id == type_id).then_some(*appearance))
 }
 
-/// Returns the nonweapon pickup effect currently supported for a DoomEdNum.
-/// Unimplemented powerups and map-specific effects remain present in the
-/// level and source map until their effect consumers exist.
+/// Returns the implemented nonweapon inventory effect for a DoomEdNum.
+/// Power-up consumers that are not implemented remain TODOs on the retained
+/// player power state and map data.
 #[must_use]
 pub fn doom_pickup_kind(type_id: u16) -> Option<DoomPickupKind> {
     Some(match type_id {
         8 => DoomPickupKind::Backpack,
         17 => DoomPickupKind::EnergyCellPack,
+        83 => DoomPickupKind::MegaSphere,
         2007 => DoomPickupKind::BulletClip,
         2008 => DoomPickupKind::Shells,
         2010 => DoomPickupKind::Rocket,
@@ -405,6 +413,12 @@ pub fn doom_pickup_kind(type_id: u16) -> Option<DoomPickupKind> {
         2015 => DoomPickupKind::ArmorBonus,
         2018 => DoomPickupKind::GreenArmor,
         2019 => DoomPickupKind::BlueArmor,
+        2022 => DoomPickupKind::Invulnerability,
+        2023 => DoomPickupKind::Berserk,
+        2024 => DoomPickupKind::Invisibility,
+        2025 => DoomPickupKind::RadiationSuit,
+        2026 => DoomPickupKind::ComputerMap,
+        2045 => DoomPickupKind::LightAmplification,
         2047 => DoomPickupKind::EnergyCell,
         2046 => DoomPickupKind::RocketBox,
         2048 => DoomPickupKind::BulletBox,

@@ -44,9 +44,18 @@ fn unsupported_actor_ids_remain_unclassified_for_the_static_renderer() {
 fn basic_nonweapon_pickups_keep_their_universal_effect_kind() {
     assert_eq!(doom_pickup_kind(2011), Some(DoomPickupKind::Stimpack));
     assert_eq!(doom_pickup_kind(2019), Some(DoomPickupKind::BlueArmor));
+    assert_eq!(doom_pickup_kind(2022), Some(DoomPickupKind::Invulnerability));
+    assert_eq!(doom_pickup_kind(2023), Some(DoomPickupKind::Berserk));
+    assert_eq!(doom_pickup_kind(2024), Some(DoomPickupKind::Invisibility));
+    assert_eq!(doom_pickup_kind(2025), Some(DoomPickupKind::RadiationSuit));
+    assert_eq!(doom_pickup_kind(2026), Some(DoomPickupKind::ComputerMap));
     assert_eq!(doom_pickup_kind(2046), Some(DoomPickupKind::RocketBox));
+    assert_eq!(
+        doom_pickup_kind(2045),
+        Some(DoomPickupKind::LightAmplification)
+    );
     assert_eq!(doom_pickup_kind(2049), Some(DoomPickupKind::ShellBox));
-    assert_eq!(doom_pickup_kind(2025), None);
+    assert_eq!(doom_pickup_kind(83), Some(DoomPickupKind::MegaSphere));
     assert_eq!(doom_pickup_kind(3001), None);
 }
 

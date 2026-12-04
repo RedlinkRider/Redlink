@@ -40,6 +40,11 @@ const MAX_SLIDE_PASSES: usize = 4;
 /// Maximum event-response interval; this is numerical integration, not a simulation tick.
 const MAX_COMMAND_SEGMENT_SECONDS: f64 = 0.001;
 const MAX_ELAPSED_SECONDS: f64 = 0.25;
+const POWER_TIC_RATE: f64 = 35.0;
+const INVULNERABILITY_TICS: u16 = 30 * 35;
+const INVISIBILITY_TICS: u16 = 60 * 35;
+const RADIATION_SUIT_TICS: u16 = 60 * 35;
+const LIGHT_AMPLIFICATION_TICS: u16 = 120 * 35;
 const PLAYER_ACCELERATION: f64 = 1_800.0;
 /// Grounded damping; full-strength thrust reaches MAX_SPEED asymptotically.
 const GROUND_DAMPING: f64 = PLAYER_ACCELERATION / MAX_SPEED;
@@ -100,6 +105,76 @@ pub struct PlayerInventory {
     armor_class: u8,
     ammo: Ammunition,
     backpack: bool,
+    powers: PlayerPowers,
+}
+
+/// Active Doom power-up state, with timed effects measured in classic tics.
+///
+/// TODO: Connect invulnerability, invisibility, suit protection, light
+/// amplification, and computer-map state to damage, actor, renderer, and
+/// automap consumers as those systems are implemented.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PlayerPowers {
+    invulnerability_tics: u16,
+    invisibility_tics: u16,
+    radiation_suit_tics: u16,
+    light_amplification_tics: u16,
+    berserk: bool,
+    computer_map: bool,
+}
+
+impl PlayerPowers {
+    const fn new() -> Self {
+        Self {
+            invulnerability_tics: 0,
+            invisibility_tics: 0,
+            radiation_suit_tics: 0,
+            light_amplification_tics: 0,
+            berserk: false,
+            computer_map: false,
+        }
+    }
+
+    #[must_use]
+    pub const fn invulnerability_tics(self) -> u16 {
+        self.invulnerability_tics
+    }
+
+    #[must_use]
+    pub const fn invisibility_tics(self) -> u16 {
+        self.invisibility_tics
+    }
+
+    #[must_use]
+    pub const fn radiation_suit_tics(self) -> u16 {
+        self.radiation_suit_tics
+    }
+
+    #[must_use]
+    pub const fn light_amplification_tics(self) -> u16 {
+        self.light_amplification_tics
+    }
+
+    #[must_use]
+    pub const fn berserk(self) -> bool {
+        self.berserk
+    }
+
+    #[must_use]
+    pub const fn computer_map(self) -> bool {
+        self.computer_map
+    }
+
+    fn advance(&mut self, elapsed_tics: u16) {
+        self.invulnerability_tics =
+            self.invulnerability_tics.saturating_sub(elapsed_tics);
+        self.invisibility_tics =
+            self.invisibility_tics.saturating_sub(elapsed_tics);
+        self.radiation_suit_tics =
+            self.radiation_suit_tics.saturating_sub(elapsed_tics);
+        self.light_amplification_tics =
+            self.light_amplification_tics.saturating_sub(elapsed_tics);
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -142,6 +217,7 @@ impl PlayerInventory {
             armor_class: 0,
             ammo: Ammunition::new(),
             backpack: false,
+            powers: PlayerPowers::new(),
         }
     }
 
@@ -168,6 +244,11 @@ impl PlayerInventory {
     #[must_use]
     pub const fn has_backpack(self) -> bool {
         self.backpack
+    }
+
+    #[must_use]
+    pub const fn powers(self) -> PlayerPowers {
+        self.powers
     }
 
     fn apply_pickup(&mut self, pickup: DoomPickupKind) -> bool {
@@ -226,6 +307,42 @@ impl PlayerInventory {
                 }
                 changed
             }
+            DoomPickupKind::Invulnerability => {
+                self.powers.invulnerability_tics = INVULNERABILITY_TICS;
+                true
+            }
+            DoomPickupKind::Berserk => {
+                self.powers.berserk = true;
+                self.heal(100, 100);
+                true
+            }
+            DoomPickupKind::Invisibility => {
+                self.powers.invisibility_tics = INVISIBILITY_TICS;
+                true
+            }
+            DoomPickupKind::RadiationSuit => {
+                self.powers.radiation_suit_tics = RADIATION_SUIT_TICS;
+                true
+            }
+            DoomPickupKind::ComputerMap => {
+                if self.powers.computer_map {
+                    return false;
+                }
+                self.powers.computer_map = true;
+                true
+            }
+            DoomPickupKind::LightAmplification => {
+                self.powers.light_amplification_tics = LIGHT_AMPLIFICATION_TICS;
+                true
+            }
+            DoomPickupKind::MegaSphere => {
+                // TODO: Only expose DoomEdNum 83 in commercial mode once the
+                // runtime receives the active game mode.
+                self.health = 200;
+                self.armor = 200;
+                self.armor_class = 2;
+                true
+            }
         }
     }
 
@@ -263,6 +380,7 @@ pub struct PlayerBody {
     teleport_hold_seconds: f64,
     keys: [[bool; 2]; 3],
     inventory: PlayerInventory,
+    power_tic_remainder: f64,
 }
 
 impl PlayerBody {
@@ -334,6 +452,7 @@ impl PlayerBody {
             return;
         }
         let elapsed = elapsed_seconds.clamp(0.0, MAX_ELAPSED_SECONDS);
+        self.advance_power_timers(elapsed);
         let held = elapsed.min(self.teleport_hold_seconds);
         self.teleport_hold_seconds -= held;
         if self.teleport_hold_seconds > 0.0 || (held > 0.0 && held == elapsed) {
@@ -417,6 +536,7 @@ impl PlayerBody {
             teleport_hold_seconds: 0.0,
             keys: [[false; 2]; 3],
             inventory: PlayerInventory::new(),
+            power_tic_remainder: 0.0,
         };
         let check = check_position(level, start.position)
             .ok_or(PlayerSpawnError::OutsideLevel)?;
@@ -471,6 +591,7 @@ impl PlayerBody {
             teleport_hold_seconds: 18.0 / 35.0,
             keys: self.keys,
             inventory: self.inventory,
+            power_tic_remainder: self.power_tic_remainder,
         };
         true
     }
@@ -627,6 +748,14 @@ impl PlayerBody {
     #[must_use]
     pub const fn inventory(self) -> PlayerInventory {
         self.inventory
+    }
+
+    fn advance_power_timers(&mut self, elapsed_seconds: f64) {
+        let accrued_tics =
+            self.power_tic_remainder + elapsed_seconds * POWER_TIC_RATE;
+        let elapsed_tics = accrued_tics.floor() as u16;
+        self.power_tic_remainder = accrued_tics - f64::from(elapsed_tics);
+        self.inventory.powers.advance(elapsed_tics);
     }
 
     /// Updates feet after an accepted change to the effective floor.

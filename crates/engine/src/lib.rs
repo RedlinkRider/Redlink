@@ -21,8 +21,8 @@ pub use level::{
 };
 pub use player::{
     AmmoType, MAX_STEP_HEIGHT, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS,
-    PlayerBody, PlayerCommand, PlayerInventory, PlayerSpawnError, PlayerVector,
-    PositionBlockReason, PositionCheck, check_position,
+    PlayerBody, PlayerCommand, PlayerInventory, PlayerPowers, PlayerSpawnError,
+    PlayerVector, PositionBlockReason, PositionCheck, check_position,
 };
 pub use specials::{
     ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,

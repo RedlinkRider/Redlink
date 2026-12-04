@@ -111,7 +111,8 @@ map. It covers scenery and nonweapon pickups, and keeps `MF_SOLID`
 classification alongside each appearance; the renderer does not use that
 classification to decide gameplay collision. Supported static-object
 spawn-state cycles advance from level tics. Directional actor rotations, actor
-movement, weapon pickups and non-Doom format definitions remain TODOs.
+movement, power-up screen effects, weapon pickups and non-Doom format
+definitions remain TODOs.
 Unrecognized or missing pictures do not remove their source map records; they
 remain in the runtime's retained map snapshot.
 

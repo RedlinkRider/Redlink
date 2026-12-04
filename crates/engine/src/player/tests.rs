@@ -225,7 +225,7 @@ fn health_armor_and_ammo_pickups_update_inventory_and_collect_once() {
     let stimpack = map.add_test_thing(p(8.0, 0.0), 0.0, 2011, 0);
     let blue_armor = map.add_test_thing(p(12.0, 0.0), 0.0, 2019, 0);
     let bullet_box = map.add_test_thing(p(16.0, 0.0), 0.0, 2048, 0);
-    let unsupported_powerup = map.add_test_thing(p(20.0, 0.0), 0.0, 2025, 0);
+    let unsupported_thing = map.add_test_thing(p(20.0, 0.0), 0.0, 3001, 0);
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.inventory.health = 90;
     body.update_with_crossings(
@@ -243,7 +243,7 @@ fn health_armor_and_ammo_pickups_update_inventory_and_collect_once() {
     assert!(map.thing_collected(stimpack));
     assert!(map.thing_collected(blue_armor));
     assert!(map.thing_collected(bullet_box));
-    assert!(!map.thing_collected(unsupported_powerup));
+    assert!(!map.thing_collected(unsupported_thing));
     assert_eq!(map.thing_pickup_revision(), 3);
 
     body.update_with_crossings(
@@ -254,6 +254,97 @@ fn health_armor_and_ammo_pickups_update_inventory_and_collect_once() {
     );
     assert_eq!(body.inventory(), inventory);
     assert_eq!(map.thing_pickup_revision(), 3);
+}
+
+#[test]
+fn powerup_pickups_set_doom_power_state_and_persistent_map_access() {
+    let mut map = level(&[]);
+    let invulnerability = map.add_test_thing(p(8.0, 0.0), 0.0, 2022, 0);
+    let invisibility = map.add_test_thing(p(8.0, 0.0), 0.0, 2024, 0);
+    let radiation_suit = map.add_test_thing(p(8.0, 0.0), 0.0, 2025, 0);
+    let computer_map = map.add_test_thing(p(8.0, 0.0), 0.0, 2026, 0);
+    let duplicate_map = map.add_test_thing(p(8.0, 0.0), 0.0, 2026, 0);
+    let light_amplification = map.add_test_thing(p(8.0, 0.0), 0.0, 2045, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| ControlFlow::Continue(()),
+    );
+
+    let powers = body.inventory().powers();
+    assert_eq!(powers.invulnerability_tics(), 30 * 35);
+    assert_eq!(powers.invisibility_tics(), 60 * 35);
+    assert_eq!(powers.radiation_suit_tics(), 60 * 35);
+    assert_eq!(powers.light_amplification_tics(), 120 * 35);
+    assert!(powers.computer_map());
+    assert!(map.thing_collected(invulnerability));
+    assert!(map.thing_collected(invisibility));
+    assert!(map.thing_collected(radiation_suit));
+    assert!(map.thing_collected(computer_map));
+    assert!(!map.thing_collected(duplicate_map));
+    assert!(map.thing_collected(light_amplification));
+}
+
+#[test]
+fn berserk_heals_to_one_hundred_and_remains_active() {
+    let mut map = level(&[]);
+    let berserk = map.add_test_thing(p(8.0, 0.0), 0.0, 2023, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.inventory.health = 30;
+
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| ControlFlow::Continue(()),
+    );
+
+    assert_eq!(body.inventory().health(), 100);
+    assert!(body.inventory().powers().berserk());
+    assert!(map.thing_collected(berserk));
+}
+
+#[test]
+fn timed_powerups_advance_on_classic_tics_and_expire() {
+    let mut map = level(&[]);
+    let invulnerability = map.add_test_thing(p(8.0, 0.0), 0.0, 2022, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| ControlFlow::Continue(()),
+    );
+    assert!(map.thing_collected(invulnerability));
+
+    for _ in 0..120 {
+        body.update(&map, PlayerCommand::default(), 0.25);
+    }
+
+    assert_eq!(body.inventory().powers().invulnerability_tics(), 0);
+}
+
+#[test]
+fn mega_sphere_sets_health_and_blue_armor_values() {
+    let mut map = level(&[]);
+    let mega_sphere = map.add_test_thing(p(8.0, 0.0), 0.0, 83, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.inventory.health = 25;
+
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| ControlFlow::Continue(()),
+    );
+
+    assert_eq!(body.inventory().health(), 200);
+    assert_eq!(body.inventory().armor(), 200);
+    assert_eq!(body.inventory().armor_class(), 2);
+    assert!(map.thing_collected(mega_sphere));
 }
 
 #[test]
