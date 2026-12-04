@@ -559,7 +559,6 @@ impl PlayerBody {
                 y: self.position.y + PLAYER_RADIUS,
             },
         );
-        let player_top = self.feet_z + PLAYER_HEIGHT;
         let mut ready = Vec::new();
         for thing in candidates {
             if level.thing_collected(thing.id) {
@@ -588,8 +587,10 @@ impl PlayerBody {
                         - thing.height
                 }
             };
-            let top = bottom + 16.0;
-            if bottom > player_top || top < self.feet_z {
+            let bottom_from_feet = bottom - self.feet_z;
+            // Doom checks the pickup base against the player's feet and body
+            // height, allowing only eight units of reach below the feet.
+            if bottom_from_feet > PLAYER_HEIGHT || bottom_from_feet < -8.0 {
                 continue;
             }
             ready.push((thing.id, pickup));

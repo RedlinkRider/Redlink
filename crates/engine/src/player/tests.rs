@@ -257,6 +257,28 @@ fn health_armor_and_ammo_pickups_update_inventory_and_collect_once() {
 }
 
 #[test]
+fn pickups_use_dooms_vertical_reach_from_the_players_feet() {
+    let mut map = level(&[]);
+    let lower_edge = map.add_test_thing(p(8.0, 0.0), -8.0, 2007, 0);
+    let too_low = map.add_test_thing(p(8.0, 0.0), -9.0, 2008, 0);
+    let upper_edge = map.add_test_thing(p(8.0, 0.0), 56.0, 2048, 0);
+    let too_high = map.add_test_thing(p(8.0, 0.0), 57.0, 2046, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| std::ops::ControlFlow::Continue(()),
+    );
+
+    assert!(map.thing_collected(lower_edge));
+    assert!(!map.thing_collected(too_low));
+    assert!(map.thing_collected(upper_edge));
+    assert!(!map.thing_collected(too_high));
+}
+
+#[test]
 fn full_inventory_does_not_consume_a_pickup_without_an_effect() {
     let mut map = level(&[]);
     let stimpack = map.add_test_thing(p(8.0, 0.0), 0.0, 2011, 0);

@@ -94,6 +94,8 @@ armor, and ammunition pickups update engine-owned player state and are removed
 from the world-sprite instances once collected. Supported static Doom spawn
 cycles advance from level tics; directional actor frames and the remaining
 power-up and weapon pickup effects remain TODOs.
+Pickup height checks follow Doom's reach range: an item's base may be at most
+56 units above the player's feet or 8 units below.
 Unknown type IDs stay in the retained map snapshot until a feature-specific
 definition exists.
 
