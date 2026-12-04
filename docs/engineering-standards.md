@@ -85,13 +85,25 @@ todo = "warn"
 
 ## Required verification
 
-Install cargo-deny with `cargo install --locked cargo-deny`.
+Install the reviewed cargo-deny release with
+`cargo install --locked cargo-deny --version 0.22.2`.
 
 Run the complete required check suite from the workspace root with:
 
 ```sh
 cargo xtask check
 ```
+
+The `xtask` alias and each check use `--locked` so checks never rewrite
+`Cargo.lock`. Agent runs use cargo-deny's offline mode, which checks the local
+RustSec advisory database without fetching it. In this cargo-deny release,
+`--offline` is the command-wide equivalent of `check --disable-fetch`. If the
+database is missing or stale, arrange a trusted prefetch when network access is
+available or report the prerequisite. If its lock file is not writable, report
+that environment issue for the owner to fix. Do not edit `deny.toml`, add
+advisory ignores, regenerate `Cargo.lock`, or change policy to bypass it.
+Human developers may run Cargo without `--locked` when they intentionally want
+to resolve dependencies and update `Cargo.lock`.
 
 For Rust changes, reviewers SHOULD also use rust-analyzer in their editor to
 inspect inferred types, references, and diagnostics around changed ownership
@@ -113,11 +125,11 @@ semantic complexity.
 The command stops at the first failure and runs these checks in order:
 
 ```sh
-cargo deny --locked check
-cargo fmt --all --check
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-cargo build --workspace
+cargo --locked deny --offline --locked check
+cargo --locked fmt --all --check
+cargo --locked test --workspace
+cargo --locked clippy --workspace --all-targets -- -D warnings
+cargo --locked build --workspace
 ```
 
 Every dependency addition or update MUST pass the dependency policy in

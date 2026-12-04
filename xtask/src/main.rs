@@ -10,7 +10,7 @@ use tracing::{error, info};
 use tracing_subscriber::fmt::Subscriber;
 
 const REQUIRED_CHECKS: &[(&str, &[&str])] = &[
-    ("dependency policy", &["deny", "--locked", "check"]),
+    ("dependency policy", &["deny", "--offline", "--locked", "check"]),
     ("formatting", &["fmt", "--all", "--check"]),
     ("tests", &["test", "--workspace"]),
     (
@@ -78,6 +78,7 @@ fn run_required_checks() -> ExitCode {
         info!(check = name, "running workspace check");
 
         match Command::new("cargo")
+            .arg("--locked")
             .args(*arguments)
             .current_dir(&workspace_root)
             .status()
