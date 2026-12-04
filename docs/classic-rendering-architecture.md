@@ -184,6 +184,28 @@ The upper-tier camera at (928, −258, 49) faced linedef 2742 along
 from 183,340 to zero in the lower view and from 159,547 to one in the
 upper view. Software-renderer pixel equivalence remains untested.
 
+## Ceiling sectors behind self-referencing linedefs
+
+Eternal Doom MAP28 exposes the void from its start when looking up and
+off-center. Its missing upper wall tiers already project the adjacent
+`CEIL5_1` flat. The gap occurs beyond those tiers, where the classic BSP
+assigns leaves to sector 948 from linedef 6083. Both sides of that line
+reference sector 948, whose ceiling at 81 is below the spawn eye at 129.
+
+For a bounded leaf whose linedef-backed segs all refer to the same sector
+on each side of their respective linedefs, Redlink checks the nearest
+sector-changing or one-sided boundaries in four directions from the
+leaf interior. If the sides facing the interior all identify the same
+sector, its ceiling is used for rendering. In MAP28 this resolves the
+affected leaves to sector 2, whose black ceiling is at 240. Ambiguous
+boundaries keep the original assignment. Floor and gameplay sector
+selection continue to use the original BSP ownership.
+
+A scene mesh check used the MAP28 player start at map coordinates
+`(-32, 635)`. A ray 25° right of the spawn heading and 33° above horizontal
+previously missed every triangle. With the render-sector fix it hits the
+ceiling of subsector 5322 at height 240.
+
 ## BSP partition and SEG rounding
 
 Classic map SEGs retain the authored linedef and side while referring to

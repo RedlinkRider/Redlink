@@ -7,6 +7,8 @@ use redlink_resources::{
     DecodedMap, FlatCatalog, LumpName, MapLinedef, MapSector, MapSidedef,
 };
 
+mod render_sector;
+
 use super::geometry::{
     bsp_cell_polygons, polygon_is_strictly_convex, subsector_polygon,
 };
@@ -35,6 +37,7 @@ pub(super) fn append_planes(
 ) -> Result<SceneDiagnostics, SceneError> {
     let segs: Vec<_> = map.segs().collect();
     let lines: Vec<_> = map.linedefs().collect();
+    let boundaries = render_sector::Boundaries::new(&lines, sidedefs, vertices);
     let mut bsp_polygons = bsp_cell_polygons(map, vertices).into_iter();
     let mut diagnostics = SceneDiagnostics {
         subsectors_total: map.subsectors().len(),
@@ -73,6 +76,12 @@ pub(super) fn append_planes(
         let sector = sectors
             .get(sector_index)
             .ok_or(SceneError::InvalidSubsector(subsector_index))?;
+        let ceiling_index = boundaries
+            .for_self_referencing_leaf(run, &polygon)
+            .unwrap_or(sector_index);
+        let ceiling = sectors
+            .get(ceiling_index)
+            .ok_or(SceneError::InvalidSubsector(subsector_index))?;
         for (plane, height, flat) in [
             (
                 ScenePlane::floor(sector_index),
@@ -80,9 +89,9 @@ pub(super) fn append_planes(
                 sector.floor_flat,
             ),
             (
-                ScenePlane::ceiling(sector_index),
-                sector.ceiling_height,
-                sector.ceiling_flat,
+                ScenePlane::ceiling(ceiling_index),
+                ceiling.ceiling_height,
+                ceiling.ceiling_flat,
             ),
         ] {
             let Some(flat) = flat else { continue };
@@ -106,7 +115,7 @@ pub(super) fn append_planes(
                     surface == SurfaceKind::Sky
                         && plane.kind == PlaneKind::Ceiling
                 })
-                .and_then(|sky| sky.top(sector_index))
+                .and_then(|sky| sky.top(plane.sector))
                 .and_then(|top| Some((top, sectors.get(top)?.ceiling_height)));
             let (plane, height) = match group_top {
                 Some((top, height)) => (ScenePlane::ceiling(top), height),
