@@ -90,8 +90,10 @@ graphics look about 17% squatter than intended) and integer-only scaling
   independent left- or right-aligned text overlays; the renderer only draws
   their sprite batches.
 * The screen renderer supports a blended colour wash before screen sprites for
-  transient feedback. Classic palette effects such as damage flashes, plus
-  per-image scaling, translucency and colour translation, remain unsupported.
+  transient feedback. Item pickup feedback uses a muted warm tint over six
+  classic tics, matching Doom's brief bonus-palette window. Exact PLAYPAL
+  palette replacement and other effects such as damage flashes, plus per-image
+  scaling, translucency and colour translation, remain unsupported.
 
 ## World sprites
 

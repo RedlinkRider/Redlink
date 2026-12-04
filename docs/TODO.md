@@ -57,6 +57,7 @@ project owner chooses, the changelog.
   earlier 2.7 times was GL waiting for the display refresh.
 - [ ] Apply the weapon-flash light bonus and the invulnerability and
   radiation-suit palettes.
+- [ ] Replace the pickup tint approximation with Doom's bonus PLAYPAL palette.
 - [ ] Establish renderer performance budgets and aggressively optimize scene
   construction, culling, batching and uploads against representative maps;
   avoid legacy source-port bottlenecks rather than preserving them for

@@ -20,8 +20,8 @@ use crate::screen::{ScreenTextId, ScreenTextLayer};
 use crate::startup::StartupScene;
 use crate::things::WorldThingSprites;
 
-const PICKUP_FLASH_DURATION: f32 = 0.24;
-const PICKUP_FLASH_STRENGTH: f32 = 0.18;
+const PICKUP_FLASH_DURATION: f32 = 6.0 / 35.0;
+const PICKUP_FLASH_STRENGTH: f32 = 0.06;
 
 pub(super) struct Session {
     scene: Option<MapScene>,
@@ -282,7 +282,7 @@ impl Session {
             0.0
         };
         renderer.set_screen_flash(ScreenFlash {
-            color: [1.0, 0.68, 0.12],
+            color: [1.0, 0.84, 0.56],
             strength: flash_strength,
         })?;
         let elapsed = if elapsed.is_finite() { elapsed.max(0.0) } else { 0.0 };
