@@ -9,6 +9,7 @@ mod scene_upload;
 mod screen;
 mod session;
 mod startup;
+mod things;
 mod window;
 
 use std::io::{self, Write};

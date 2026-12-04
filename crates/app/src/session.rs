@@ -49,7 +49,7 @@ impl Session {
         let mut screen_text = None;
         let mut fps_text = None;
         let mut noclip_text = None;
-        let (scene, assets, mut runtime, automap) = match startup {
+        let (scene, assets, world_things, mut runtime, automap) = match startup {
             Some(startup) => {
                 sector_lights.extend(
                     startup.level.sectors().map(|sector| sector.light_level),
@@ -90,11 +90,12 @@ impl Session {
                 (
                     Some(startup.scene),
                     Some(startup.assets),
+                    Some(startup.world_things),
                     Some(runtime),
                     automap,
                 )
             }
-            None => (None, None, None, None),
+            None => (None, None, None, None, None),
         };
         if let (Some(scene), Some(assets)) = (scene.as_ref(), assets.as_ref()) {
             upload_scene(
@@ -104,6 +105,9 @@ impl Session {
                 &plane_heights,
                 &sector_lights,
             )?;
+            if let Some(world_things) = &world_things {
+                world_things.upload(renderer, assets)?;
+            }
             phases.mark("upload", Instant::now());
             if measure_frames {
                 writeln!(

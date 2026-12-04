@@ -120,6 +120,8 @@ pub(super) fn load_startup_scene(
         .collect::<Result<Vec<_>, _>>()?;
     picture_names.extend(screen::font_glyph_names(&resources));
     let pictures = screen::DecodedPictures::load(&resources, &picture_names);
+    let world_things =
+        crate::things::WorldThingSprites::decode(&resources, &level);
     phases.mark("assets", Instant::now());
     Ok(Some(StartupScene {
         scene,
@@ -128,6 +130,7 @@ pub(super) fn load_startup_scene(
         player,
         palette: palette.clone(),
         pictures,
+        world_things,
     }))
 }
 
@@ -207,6 +210,8 @@ pub(super) struct StartupScene {
     pub(super) palette: Palette,
     /// Virtual-screen pictures, uploaded once the renderer exists.
     pub(super) pictures: screen::DecodedPictures,
+    /// Static Doom props and pickups decoded from map Things.
+    pub(super) world_things: crate::things::WorldThingSprites,
 }
 
 pub(super) fn select_map_name(
