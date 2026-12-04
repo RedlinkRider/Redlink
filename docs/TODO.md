@@ -71,6 +71,9 @@ project owner chooses, the changelog.
   progress or status while a map is being parsed and loaded.
 - [ ] Finalize and document the complete map-loading pipeline, from resource
   selection through parsed map data to runtime ownership.
+- [ ] Audit every parse-to-runtime boundary so every parsed map field remains
+  retained, including fields with no current consumer; add a feature TODO at
+  the code that leaves each retained field unused.
 - [ ] Decide and document the simulation tick model before actors arrive:
   whether actors run on the fixed mover step with durations defined in
   classic tics and converted at the data boundary, whether the player moves
@@ -87,6 +90,9 @@ project owner chooses, the changelog.
 - [ ] Filter engine-owned map things by skill level and
   single-player/multiplayer flags once the resource model exposes those
   source flags.
+- [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
+  lump top offsets and floor clipping; fix the general placement or clipping
+  path without per-item Z nudges or changing source sprite coordinates.
 - [ ] Extend position queries with actor collision, drop-off information and
   crossed/contacted lines for pickups and triggers.
 - [ ] Define runtime object lifecycle and identity for dynamic actors; current
@@ -94,13 +100,16 @@ project owner chooses, the changelog.
 - [ ] Implement actor collision and stable runtime actor identity so player
   movement, movers and hitscan attacks can query every occupant.
 - [ ] Add definitions for monsters and dynamic actors, then select their
-  directional frames. Weapon pickup definitions remain unsupported.
-- [ ] Connect stored power-up timers to invulnerability, invisibility, suit
-  protection, light amplification and automap behavior; gate the MegaSphere by
-  commercial game mode. Implement weapon pickup behavior when weapon state is
-  ready; map records stay retained while their effects are unsupported.
+  directional frames. The four remaining miscellaneous IDs are weapon pickups.
+- [ ] Connect stored power-up timers to their gameplay and presentation
+  effects, including damage protection, berserk melee strength, invisibility,
+  radiation protection, light amplification, automap behavior and MegaSphere
+  game-mode filtering.
 - [ ] Add a pickup notification system for item names and acquired amounts;
   the brief screen flash is only pickup feedback, not a notification.
+- [ ] Complete the classic main-menu entries and their submenus; the current
+  pause and developer menus provide navigation and basic actions, while
+  new-game, options, load, save and help actions are not implemented.
 - [ ] Render the player's weapon and its weapon states.
 - [ ] Implement one coherent combat slice:
   - [ ] one weapon;
@@ -145,7 +154,6 @@ Expand these into smaller tasks only as their prerequisites become active.
   provenance from id Software's released GPL-2.0 source.
 - [ ] Linedef and sector specials, movers, triggers and secrets.
 - [ ] Sound propagation, positional audio, music and volume controls.
-- [ ] Menus and pause UI.
 - [ ] Status bar and HUD messages.
 - [ ] Automap: cheat things display, mark messages, and a comparison of GPU
   line mapping with classic marking, per

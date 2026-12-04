@@ -93,7 +93,9 @@ pub(crate) struct WorldThingSprites {
     uploaded_frames: Vec<u32>,
     uploaded_visibility: Vec<bool>,
     uploaded_positions: Vec<[f32; 3]>,
+    uploaded_light_levels: Vec<i32>,
     next_positions: Vec<[f32; 3]>,
+    next_light_levels: Vec<i32>,
 }
 
 impl WorldThingSprites {
@@ -110,7 +112,9 @@ impl WorldThingSprites {
             uploaded_frames: Vec::new(),
             uploaded_visibility: Vec::new(),
             uploaded_positions: Vec::new(),
+            uploaded_light_levels: Vec::new(),
             next_positions: Vec::new(),
+            next_light_levels: Vec::new(),
         };
         if !level
             .source_map()
@@ -250,6 +254,7 @@ impl WorldThingSprites {
             None,
             &self.uploaded_visibility,
             &self.uploaded_positions,
+            &self.uploaded_light_levels,
         ))?;
         self.uploaded_revision = Some(0);
         Ok(())
@@ -273,7 +278,15 @@ impl WorldThingSprites {
         self.next_positions.extend(self.placements.iter().map(|placement| {
             placement.position_at(level, frame.plane_heights)
         }));
+        collect_light_levels(
+            self.placements.iter().map(|placement| {
+                (placement.sector, placement.sprite.light_level)
+            }),
+            |sector| level.sector(sector).map(|sector| sector.light_level),
+            &mut self.next_light_levels,
+        );
         let positions = &self.next_positions;
+        let light_levels = &self.next_light_levels;
         let visibility = frame_images
             .iter()
             .zip(positions)
@@ -299,17 +312,27 @@ impl WorldThingSprites {
             && self.uploaded_frames == frame_images
             && self.uploaded_visibility == visibility
             && self.uploaded_positions.as_slice() == positions.as_slice()
+            && self.uploaded_light_levels.as_slice() == light_levels.as_slice()
         {
             self.next_positions.clear();
             return Ok(());
         }
-        let visible =
-            self.sprites_at(level_tics, Some(level), &visibility, positions);
+        let visible = self.sprites_at(
+            level_tics,
+            Some(level),
+            &visibility,
+            positions,
+            light_levels,
+        );
         renderer.set_world_sprites(&visible)?;
         self.uploaded_revision = Some(revision);
         self.uploaded_frames = frame_images;
         self.uploaded_visibility = visibility;
         std::mem::swap(&mut self.uploaded_positions, &mut self.next_positions);
+        std::mem::swap(
+            &mut self.uploaded_light_levels,
+            &mut self.next_light_levels,
+        );
         Ok(())
     }
 
@@ -319,6 +342,7 @@ impl WorldThingSprites {
         level: Option<&RuntimeLevel>,
         visibility: &[bool],
         positions: &[[f32; 3]],
+        light_levels: &[i32],
     ) -> Vec<WorldSprite> {
         self.placements
             .iter()
@@ -335,10 +359,27 @@ impl WorldThingSprites {
                     .get(index)
                     .copied()
                     .unwrap_or(placement.sprite.position),
+                light_level: light_levels
+                    .get(index)
+                    .copied()
+                    .unwrap_or(placement.sprite.light_level),
                 ..placement.sprite
             })
             .collect()
     }
+}
+
+fn collect_light_levels<S: Copy>(
+    placements: impl IntoIterator<Item = (S, i32)>,
+    mut sector_light: impl FnMut(S) -> Option<i32>,
+    output: &mut Vec<i32>,
+) {
+    output.clear();
+    output.extend(
+        placements
+            .into_iter()
+            .map(|(sector, captured)| sector_light(sector).unwrap_or(captured)),
+    );
 }
 
 fn sprite_in_view(

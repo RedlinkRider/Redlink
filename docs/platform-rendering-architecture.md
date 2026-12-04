@@ -111,10 +111,12 @@ graphics look about 17% squatter than intended) and integer-only scaling
 
 The renderer accepts palette-indexed world sprites separately from screen
 sprites. A packed atlas keeps upload cost bounded; each placement carries its
-world origin and sector light. The vertex shader faces each image toward the
-camera, places pixels using the picture's Doom left/top offsets, and preserves
-one map unit per source pixel. Transparent pixels are discarded and the
-remaining texels use the same light palette and map depth buffer as the walls.
+world origin and reads its current runtime sector light during sprite sync.
+This follows the sector-light choice in [`R_AddSprites`](https://github.com/id-Software/DOOM/blob/master/linuxdoom-1.10/r_things.c): effect sectors change the colormap used by their decorations as well as by their walls.
+The vertex shader faces each image toward the camera, places pixels using the
+picture's Doom left/top offsets, and preserves one map unit per source pixel.
+Transparent pixels are discarded and the remaining texels use the same light
+palette and map depth buffer as the walls.
 Classic Doom definitions also retain whether an object spawns from the floor
 or hangs from the ceiling, including the source object height used to place it.
 

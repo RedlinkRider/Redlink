@@ -1,6 +1,6 @@
 use super::{
-    SpriteFrame, image_for_tick, object_base_height, sprite_in_view,
-    world_position,
+    SpriteFrame, collect_light_levels, image_for_tick, object_base_height,
+    sprite_in_view, world_position,
 };
 use redlink_engine::{DoomThingSpawnHeight, doom_thing_appearance};
 
@@ -52,6 +52,28 @@ fn spawn_animation_uses_level_tics_and_loops_after_its_frame_durations() {
     assert_eq!(image_for_tick(&frames, 1, 6), 8);
     assert_eq!(image_for_tick(&frames, 1, 10), 3);
     assert_eq!(image_for_tick(&[], 1, 10), 1);
+}
+
+#[test]
+fn world_sprite_lighting_tracks_current_sector_values() {
+    let placements = [(0, 128), (1, 96), (8, 160)];
+    let mut sector_lights = [48, 224];
+    let mut light_levels = Vec::new();
+
+    collect_light_levels(
+        placements,
+        |sector| sector_lights.get(sector).copied(),
+        &mut light_levels,
+    );
+    assert_eq!(light_levels, [48, 224, 160]);
+
+    sector_lights = [192, 32];
+    collect_light_levels(
+        placements,
+        |sector| sector_lights.get(sector).copied(),
+        &mut light_levels,
+    );
+    assert_eq!(light_levels, [192, 32, 160]);
 }
 
 #[test]
