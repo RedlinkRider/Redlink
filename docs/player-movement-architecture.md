@@ -78,6 +78,11 @@ from this shared representation. Map formats with different thing semantics
 retain their raw type identifiers but do not gain Doom actor behavior from
 this conversion.
 
+`RuntimeLevel` also retains a shared `DecodedMap` snapshot for the full level
+lifetime. Runtime geometry and actors are derived views; fields and record
+arenas without a current consumer remain available through `source_map()` for
+future features instead of being discarded during startup.
+
 The application owns the active `RuntimeLevel` and `PlayerBody`, but gameplay
 state changes through the engine player's update operation. Window input is
 reduced to `PlayerCommand` axes and yaw before it reaches the engine. The body

@@ -8,6 +8,7 @@ use redlink_render::mesh::{
     MapScene, SceneError, SceneMaterialKind, TextureRules, build_map_scene,
 };
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Instant;
 
 use redlink_resources::{
@@ -38,7 +39,7 @@ pub(super) fn load_startup_scene(
     let marker = resources
         .find_map(map_name)
         .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
-    let map = resources.decode_map(marker)?;
+    let map = Arc::new(resources.decode_map(marker)?);
     phases.mark("map", Instant::now());
     // Compatibility selection (complevel, per-map detection) is future
     // work; the default profile admits classic and generalized specials.
@@ -46,7 +47,8 @@ pub(super) fn load_startup_scene(
     let textures = resources.decode_wall_textures()?;
     let flats = resources.decode_flats()?;
     phases.mark("textures", Instant::now());
-    let level = RuntimeLevel::from_decoded(&map, profile, &textures)?;
+    let level =
+        RuntimeLevel::from_decoded(Arc::clone(&map), profile, &textures)?;
     let player = PlayerBody::spawn(&level).map_err(AppError::PlayerSpawn)?;
     phases.mark("level", Instant::now());
     let mut scrolling_sides = BTreeMap::<usize, u32>::new();

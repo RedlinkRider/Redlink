@@ -10,6 +10,7 @@ use redlink_resources::{
 };
 use std::collections::BTreeMap;
 use std::ops::Range;
+use std::sync::Arc;
 use thiserror::Error;
 
 type LineGrid = BTreeMap<(i32, i32), Vec<usize>>;
@@ -194,6 +195,10 @@ pub struct RuntimeLevel {
     nodes: Vec<RuntimeNode>,
     player_one_start: PlayerStart,
     things: Vec<RuntimeThing>,
+    /// Full parser-owned map snapshot; keep unused fields for future features.
+    /// TODO: Expose each record through its feature-specific engine API as it
+    /// is implemented; never discard the source data in the meantime.
+    source_map: Option<Arc<DecodedMap>>,
     teleport_destinations: BTreeMap<RuntimeSectorId, TeleportDestination>,
     pub(crate) keys: Vec<KeyPickup>,
     profile: CompatibilityProfile,
@@ -281,6 +286,7 @@ impl RuntimeLevel {
                 sector: RuntimeSectorId(0),
             },
             things: Vec::new(),
+            source_map: None,
             teleport_destinations: BTreeMap::new(),
             keys: Vec::new(),
             profile: CompatibilityProfile::DEFAULT,
@@ -382,10 +388,11 @@ impl RuntimeLevel {
     /// Converts resource-owned decoded map records into gameplay state,
     /// interpreting specials under `profile`.
     pub fn from_decoded(
-        map: &DecodedMap,
+        source_map: Arc<DecodedMap>,
         profile: CompatibilityProfile,
         textures: &WallTextureCatalog,
     ) -> Result<Self, RuntimeMapError> {
+        let map = source_map.as_ref();
         let vertices: Vec<_> = map.vertices().collect();
         let sidedefs: Vec<_> = map.sidedefs().collect();
         let format = map.format();
@@ -598,6 +605,7 @@ impl RuntimeLevel {
                 sector: start.sector,
             },
             things,
+            source_map: Some(source_map),
             teleport_destinations,
             keys,
             profile,
@@ -617,6 +625,12 @@ impl RuntimeLevel {
     /// Iterates all map things in decoded map order.
     pub fn things(&self) -> impl ExactSizeIterator<Item = &RuntimeThing> {
         self.things.iter()
+    }
+
+    /// The complete decoded source map retained for this level's lifetime.
+    #[must_use]
+    pub fn source_map(&self) -> Option<&DecodedMap> {
+        self.source_map.as_deref()
     }
 
     /// Returns a map thing by its stable decoded-order identity.

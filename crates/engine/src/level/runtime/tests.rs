@@ -1,4 +1,5 @@
 use super::*;
+use redlink_resources::{LumpName, ResourceStore};
 
 const PLAYER_RADIUS: f64 = 16.0;
 const BLOCKING_LINE: u32 = 0x0001;
@@ -95,6 +96,7 @@ fn level() -> RuntimeLevel {
             left: MapNodeChild::Subsector(1),
         }],
         things: vec![],
+        source_map: None,
         teleport_destinations: BTreeMap::new(),
         keys: Vec::new(),
         player_one_start: PlayerStart {
@@ -105,6 +107,63 @@ fn level() -> RuntimeLevel {
         },
         profile: CompatibilityProfile::DEFAULT,
     }
+}
+
+fn one_sector_map_wad() -> Vec<u8> {
+    let mut things = Vec::new();
+    things.extend_from_slice(&32_i16.to_le_bytes());
+    things.extend_from_slice(&16_i16.to_le_bytes());
+    things.extend_from_slice(&0_u16.to_le_bytes());
+    things.extend_from_slice(&1_u16.to_le_bytes());
+    things.extend_from_slice(&7_u16.to_le_bytes());
+    things.extend_from_slice(&48_i16.to_le_bytes());
+    things.extend_from_slice(&16_i16.to_le_bytes());
+    things.extend_from_slice(&180_u16.to_le_bytes());
+    things.extend_from_slice(&0xFEDC_u16.to_le_bytes());
+    things.extend_from_slice(&0xA55A_u16.to_le_bytes());
+    let linedefs = [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF];
+    let sidedefs = [0; 30];
+    let vertices = [0, 0, 0, 0, 64, 0, 0, 0];
+    let segs = [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let subsectors = [1, 0, 0, 0];
+    let mut sectors = [0; 26];
+    sectors[2..4].copy_from_slice(&128_i16.to_le_bytes());
+    sectors[20..22].copy_from_slice(&255_i16.to_le_bytes());
+    let lumps: [(&str, &[u8]); 11] = [
+        ("E1M1", b""),
+        ("THINGS", &things),
+        ("LINEDEFS", &linedefs),
+        ("SIDEDEFS", &sidedefs),
+        ("VERTEXES", &vertices),
+        ("SEGS", &segs),
+        ("SSECTORS", &subsectors),
+        ("NODES", b""),
+        ("SECTORS", &sectors),
+        ("REJECT", b""),
+        ("BLOCKMAP", b""),
+    ];
+    let mut bytes = b"PWAD".to_vec();
+    bytes.extend_from_slice(&i32::try_from(lumps.len()).unwrap().to_le_bytes());
+    let directory_offset =
+        12 + lumps.iter().map(|(_, data)| data.len()).sum::<usize>();
+    bytes.extend_from_slice(
+        &i32::try_from(directory_offset).unwrap().to_le_bytes(),
+    );
+    let mut offset = 12_i32;
+    for (_, data) in &lumps {
+        bytes.extend_from_slice(data);
+    }
+    for (name, data) in lumps {
+        bytes.extend_from_slice(&offset.to_le_bytes());
+        bytes.extend_from_slice(
+            &i32::try_from(data.len()).unwrap().to_le_bytes(),
+        );
+        let mut encoded_name = [0; 8];
+        encoded_name[..name.len()].copy_from_slice(name.as_bytes());
+        bytes.extend_from_slice(&encoded_name);
+        offset += i32::try_from(data.len()).unwrap();
+    }
+    bytes
 }
 
 #[test]
@@ -135,6 +194,33 @@ fn runtime_things_keep_stable_decoded_order_identity() {
     assert_eq!(level.thing(RuntimeThingId(1)), Some(&second));
     assert_eq!(RuntimeThingId(1).index(), 1);
     assert_eq!(level.thing(RuntimeThingId(2)), None);
+}
+
+#[test]
+fn runtime_retains_the_complete_decoded_map_snapshot() {
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();
+    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let source_map = Arc::new(resources.decode_map(marker).unwrap());
+    let textures = resources.decode_wall_textures().unwrap();
+    let level = RuntimeLevel::from_decoded(
+        Arc::clone(&source_map),
+        CompatibilityProfile::DEFAULT,
+        &textures,
+    )
+    .unwrap();
+
+    let retained = level.source_map().unwrap();
+    assert!(std::ptr::eq(retained, source_map.as_ref()));
+    assert_eq!(retained.thing_count(), 2);
+    assert_eq!(
+        retained
+            .things()
+            .map(|thing| (thing.type_id, thing.flags))
+            .collect::<Vec<_>>(),
+        [(1, 7), (0xFEDC, 0xA55A)]
+    );
+    assert_eq!(level.things().count(), 2);
 }
 
 #[test]
