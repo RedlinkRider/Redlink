@@ -402,29 +402,47 @@ impl ScreenRenderer {
 /// and is centred.
 fn transform(width: u32, height: u32) -> ScreenUniform {
     let (width, height) = (width.max(1) as f32, height.max(1) as f32);
-    let canvas_height = height.min(width / DISPLAY_ASPECT);
-    let canvas_width = canvas_height * DISPLAY_ASPECT;
+    let (origin, scale) = virtual_screen_viewport(width, height);
     ScreenUniform {
-        origin: [-canvas_width / width, canvas_height / height],
-        scale: [
-            canvas_width / VIRTUAL_WIDTH * 2.0 / width,
-            -canvas_height / VIRTUAL_HEIGHT * 2.0 / height,
-        ],
+        origin: [2.0 * origin[0] / width - 1.0, 1.0 - 2.0 * origin[1] / height],
+        scale: [scale[0] * 2.0 / width, -scale[1] * 2.0 / height],
     }
 }
 
-/// Converts device coordinates of a `width` by `height` frame to virtual
-/// screen pixels, the inverse of the placement used to draw sprites.
+/// Top-left origin and per-pixel scale of the virtual screen in device pixels.
+fn virtual_screen_viewport(width: f32, height: f32) -> ([f32; 2], [f32; 2]) {
+    let canvas_height = height.min(width / DISPLAY_ASPECT);
+    let canvas_width = canvas_height * DISPLAY_ASPECT;
+    (
+        [(width - canvas_width) * 0.5, (height - canvas_height) * 0.5],
+        [canvas_width / VIRTUAL_WIDTH, canvas_height / VIRTUAL_HEIGHT],
+    )
+}
+
+/// Converts physical pixel coordinates of a `width` by `height` frame to
+/// virtual-screen pixels, including any letterbox area outside the 4:3 view.
 #[must_use]
 pub fn virtual_screen_position(
     device: [f32; 2],
     width: u32,
     height: u32,
 ) -> [f32; 2] {
+    let (origin, scale) =
+        virtual_screen_viewport(width.max(1) as f32, height.max(1) as f32);
+    [(device[0] - origin[0]) / scale[0], (device[1] - origin[1]) / scale[1]]
+}
+
+/// Converts normalized device coordinates to the 320x200 virtual screen.
+#[must_use]
+pub fn virtual_screen_ndc_position(
+    ndc: [f32; 2],
+    width: u32,
+    height: u32,
+) -> [f32; 2] {
     let transform = transform(width, height);
     [
-        (device[0] - transform.origin[0]) / transform.scale[0],
-        (device[1] - transform.origin[1]) / transform.scale[1],
+        (ndc[0] - transform.origin[0]) / transform.scale[0],
+        (ndc[1] - transform.origin[1]) / transform.scale[1],
     ]
 }
 

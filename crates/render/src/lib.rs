@@ -20,7 +20,7 @@ pub use crate::scene::{
     classic_colormap_row, classic_sky_texel, sky_cap_weight, sky_texture_row,
 };
 use crate::screen::ScreenRenderer;
-pub use crate::screen::virtual_screen_position;
+pub use crate::screen::{virtual_screen_ndc_position, virtual_screen_position};
 use crate::timing::{FramePasses, GpuTimer, TimedPass};
 pub use crate::timing::{GpuTimings, PassTime};
 use crate::visibility::{NO_SURFACE, VisibilityPass};
