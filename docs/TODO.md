@@ -96,6 +96,8 @@ project owner chooses, the changelog.
   directional sprite rotations; add the remaining thing appearance table.
 - [ ] Implement the remaining power-up effects and weapon pickup behavior;
   map records stay retained while their effects are unsupported.
+- [ ] Add a pickup notification system for item names and acquired amounts;
+  the brief screen flash is pickup feedback, not a notification.
 - [ ] Cull world sprites outside the camera view before GPU submission; the
   current world-sprite pass submits every recognized static placement.
 - [ ] Render the player's weapon and its weapon states.

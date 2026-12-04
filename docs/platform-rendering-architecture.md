@@ -89,8 +89,9 @@ graphics look about 17% squatter than intended) and integer-only scaling
   lowercase input. `ScreenTextLayer` adds, updates, hides, shows and removes
   independent left- or right-aligned text overlays; the renderer only draws
   their sprite batches.
-* Not yet supported: per-image scaling, translucency, colour translation and
-  palette effects such as damage flashes.
+* The screen renderer supports a blended colour wash before screen sprites for
+  transient feedback. Classic palette effects such as damage flashes, plus
+  per-image scaling, translucency and colour translation, remain unsupported.
 
 ## World sprites
 
