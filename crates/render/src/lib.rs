@@ -41,8 +41,8 @@ pub use crate::error::RenderError;
 pub use crate::upload::{
     HeightLimit, LIGHT_ROWS, MapGrid, MapLine, MapLineSet, MapView, MaskedEdge,
     PALETTE_SIZE, SceneBatch, SceneCluster, SceneColormap, SceneMaterial,
-    SceneUpload, SceneVertex, ScreenImage, ScreenSprite, SurfaceKind,
-    TextureAnchor, WorldSprite, WorldSpriteImage,
+    SceneUpload, SceneVertex, ScreenFlash, ScreenImage, ScreenSprite,
+    SurfaceKind, TextureAnchor, WorldSprite, WorldSpriteImage,
 };
 
 /// Physical dimensions of a presentation surface in pixels.
@@ -548,6 +548,14 @@ impl<'window> Renderer<'window> {
         self.screen.set_sprites(&self.device, &self.queue, sprites)
     }
 
+    /// Sets a blended colour wash drawn before the virtual-screen sprites.
+    pub fn set_screen_flash(
+        &mut self,
+        flash: ScreenFlash,
+    ) -> Result<(), RenderError> {
+        self.screen.set_flash(&self.queue, flash)
+    }
+
     /// Replaces the palette-indexed world sprites and their lit palette.
     pub fn set_world_sprite_images(
         &mut self,
@@ -793,7 +801,7 @@ impl<'window> Renderer<'window> {
             visibility: self
                 .visibility
                 .record(&mut encoder, timer.and_then(GpuTimer::compute_writes)),
-            screen: self.screen.has_sprites(),
+            screen: self.screen.has_draw_work(),
         };
         if let Some(timer) = &mut self.timer {
             timer.resolve(&mut encoder, passes);

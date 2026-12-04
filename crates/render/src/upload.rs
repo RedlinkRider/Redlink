@@ -197,6 +197,15 @@ pub struct ScreenSprite {
     pub position: [f32; 2],
 }
 
+/// A blended colour wash drawn over the rendered frame before screen sprites.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ScreenFlash {
+    /// Linear RGB colour components in the `0..=1` range.
+    pub color: [f32; 3],
+    /// Blend opacity in the `0..=1` range; zero disables the effect.
+    pub strength: f32,
+}
+
 /// A palette-indexed picture uploaded for world-space sprite rendering.
 #[derive(Clone, Copy, Debug)]
 pub struct WorldSpriteImage<'a> {

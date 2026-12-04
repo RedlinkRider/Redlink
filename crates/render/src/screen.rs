@@ -8,7 +8,9 @@
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
-use crate::{PALETTE_SIZE, RenderError, ScreenImage, ScreenSprite};
+use crate::{
+    PALETTE_SIZE, RenderError, ScreenFlash, ScreenImage, ScreenSprite,
+};
 
 /// Classic virtual screen size in pixels.
 pub(super) const VIRTUAL_WIDTH: f32 = 320.0;
@@ -32,9 +34,20 @@ struct ScreenUniform {
     scale: [f32; 2],
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct FlashUniform {
+    color: [f32; 4],
+}
+
 pub(super) struct ScreenRenderer {
     layout: wgpu::BindGroupLayout,
     pipeline: wgpu::RenderPipeline,
+    flash_layout: wgpu::BindGroupLayout,
+    flash_pipeline: wgpu::RenderPipeline,
+    flash_buffer: wgpu::Buffer,
+    flash_bind_group: wgpu::BindGroup,
+    flash_active: bool,
     uniform: wgpu::Buffer,
     atlas: Option<Atlas>,
     sprites: Option<wgpu::Buffer>,
@@ -91,9 +104,45 @@ impl ScreenRenderer {
             mapped_at_creation: false,
         });
         let pipeline = create_pipeline(device, &layout, format);
+        let flash_layout =
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("Redlink screen-flash layout"),
+                entries: &[wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            });
+        let flash_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Redlink screen-flash colour"),
+            size: std::mem::size_of::<FlashUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let flash_bind_group =
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("Redlink screen-flash bindings"),
+                layout: &flash_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: flash_buffer.as_entire_binding(),
+                }],
+            });
+        let flash_pipeline =
+            create_flash_pipeline(device, &flash_layout, format);
         Self {
             layout,
             pipeline,
+            flash_layout,
+            flash_pipeline,
+            flash_buffer,
+            flash_bind_group,
+            flash_active: false,
             uniform,
             atlas: None,
             sprites: None,
@@ -108,6 +157,38 @@ impl ScreenRenderer {
         format: wgpu::TextureFormat,
     ) {
         self.pipeline = create_pipeline(device, &self.layout, format);
+        self.flash_pipeline =
+            create_flash_pipeline(device, &self.flash_layout, format);
+    }
+
+    pub(super) fn set_flash(
+        &mut self,
+        queue: &wgpu::Queue,
+        flash: ScreenFlash,
+    ) -> Result<(), RenderError> {
+        if !flash
+            .color
+            .into_iter()
+            .all(|value| value.is_finite() && (0.0..=1.0).contains(&value))
+            || !flash.strength.is_finite()
+            || !(0.0..=1.0).contains(&flash.strength)
+        {
+            return Err(RenderError::InvalidScreenFlash);
+        }
+        self.flash_active = flash.strength > 0.0;
+        queue.write_buffer(
+            &self.flash_buffer,
+            0,
+            bytemuck::bytes_of(&FlashUniform {
+                color: [
+                    flash.color[0],
+                    flash.color[1],
+                    flash.color[2],
+                    flash.strength,
+                ],
+            }),
+        );
+        Ok(())
     }
 
     /// Replaces every image and the palette. Placed sprites are cleared.
@@ -259,7 +340,7 @@ impl ScreenRenderer {
         (width, height): (u32, u32),
         timestamp_writes: Option<wgpu::RenderPassTimestampWrites<'_>>,
     ) {
-        if !self.has_sprites() {
+        if !self.has_draw_work() {
             return;
         }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -285,6 +366,10 @@ impl ScreenRenderer {
         self.sprite_count > 0 && self.atlas.is_some()
     }
 
+    pub(super) fn has_draw_work(&self) -> bool {
+        self.flash_active || self.has_sprites()
+    }
+
     pub(super) fn draw(
         &self,
         queue: &wgpu::Queue,
@@ -292,6 +377,11 @@ impl ScreenRenderer {
         width: u32,
         height: u32,
     ) {
+        if self.flash_active {
+            pass.set_pipeline(&self.flash_pipeline);
+            pass.set_bind_group(0, &self.flash_bind_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
         let (Some(atlas), Some(sprites)) = (&self.atlas, &self.sprites) else {
             return;
         };
@@ -428,6 +518,46 @@ fn create_pipeline(
             targets: &[Some(wgpu::ColorTargetState {
                 format,
                 blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn create_flash_pipeline(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    let shader =
+        device.create_shader_module(wgpu::include_wgsl!("screen_flash.wgsl"));
+    let pipeline_layout =
+        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Redlink screen-flash pipeline layout"),
+            bind_group_layouts: &[Some(layout)],
+            immediate_size: 0,
+        });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Redlink screen-flash pipeline"),
+        layout: Some(&pipeline_layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vertex_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[],
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fragment_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
         }),

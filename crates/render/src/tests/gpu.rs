@@ -7,7 +7,8 @@
 //! that is a missing capability of the environment, not a passed check.
 
 use crate::{
-    DevicePipelines, ScreenImage, ScreenSprite, WorldSprite, WorldSpriteImage,
+    DevicePipelines, ScreenFlash, ScreenImage, ScreenSprite, WorldSprite,
+    WorldSpriteImage,
 };
 
 fn device() -> Option<wgpu::Device> {
@@ -78,6 +79,34 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
     assert!(screen.set_images(&device, &queue, &[short], &palette).is_err());
     assert!(
         screen.set_images(&device, &queue, &[image], &palette[..4]).is_err()
+    );
+}
+
+#[test]
+fn screen_flash_toggles_the_blended_effect_on_an_available_adapter() {
+    let Some((device, queue)) = device_and_queue() else {
+        eprintln!("SKIPPED: no GPU adapter or device is available");
+        return;
+    };
+    let mut screen =
+        DevicePipelines::new(&device, wgpu::TextureFormat::Bgra8UnormSrgb)
+            .screen;
+    screen
+        .set_flash(
+            &queue,
+            ScreenFlash { color: [1.0, 0.6, 0.1], strength: 0.2 },
+        )
+        .unwrap();
+    assert!(screen.has_draw_work());
+    assert!(screen.set_flash(&queue, ScreenFlash::default()).is_ok());
+    assert!(!screen.has_draw_work());
+    assert!(
+        screen
+            .set_flash(
+                &queue,
+                ScreenFlash { color: [1.0, 0.0, 0.0], strength: f32::NAN },
+            )
+            .is_err()
     );
 }
 
