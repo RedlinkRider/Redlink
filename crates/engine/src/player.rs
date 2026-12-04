@@ -98,8 +98,40 @@ pub struct PlayerInventory {
     health: u16,
     armor: u16,
     armor_class: u8,
-    ammo: [u16; 4],
+    ammo: Ammunition,
     backpack: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Ammunition {
+    bullets: u16,
+    shells: u16,
+    rockets: u16,
+    cells: u16,
+}
+
+impl Ammunition {
+    const fn new() -> Self {
+        Self { bullets: 50, shells: 0, rockets: 0, cells: 0 }
+    }
+
+    const fn get(self, kind: AmmoType) -> u16 {
+        match kind {
+            AmmoType::Bullets => self.bullets,
+            AmmoType::Shells => self.shells,
+            AmmoType::Rockets => self.rockets,
+            AmmoType::Cells => self.cells,
+        }
+    }
+
+    fn get_mut(&mut self, kind: AmmoType) -> &mut u16 {
+        match kind {
+            AmmoType::Bullets => &mut self.bullets,
+            AmmoType::Shells => &mut self.shells,
+            AmmoType::Rockets => &mut self.rockets,
+            AmmoType::Cells => &mut self.cells,
+        }
+    }
 }
 
 impl PlayerInventory {
@@ -108,7 +140,7 @@ impl PlayerInventory {
             health: 100,
             armor: 0,
             armor_class: 0,
-            ammo: [50, 0, 0, 0],
+            ammo: Ammunition::new(),
             backpack: false,
         }
     }
@@ -130,7 +162,7 @@ impl PlayerInventory {
 
     #[must_use]
     pub const fn ammo(self, kind: AmmoType) -> u16 {
-        self.ammo[kind.index()]
+        self.ammo.get(kind)
     }
 
     #[must_use]
@@ -206,23 +238,16 @@ impl PlayerInventory {
     }
 
     fn add_ammo(&mut self, kind: AmmoType, amount: u16) -> bool {
-        let index = kind.index();
-        let maximum =
-            [200, 50, 50, 300][index] * if self.backpack { 2 } else { 1 };
-        let previous = self.ammo[index];
-        self.ammo[index] = previous.saturating_add(amount).min(maximum);
-        self.ammo[index] > previous
-    }
-}
-
-impl AmmoType {
-    const fn index(self) -> usize {
-        match self {
-            Self::Bullets => 0,
-            Self::Shells => 1,
-            Self::Rockets => 2,
-            Self::Cells => 3,
-        }
+        let base_maximum = match kind {
+            AmmoType::Bullets => 200,
+            AmmoType::Shells | AmmoType::Rockets => 50,
+            AmmoType::Cells => 300,
+        };
+        let maximum = base_maximum * if self.backpack { 2 } else { 1 };
+        let ammo = self.ammo.get_mut(kind);
+        let previous = *ammo;
+        *ammo = previous.saturating_add(amount).min(maximum);
+        *ammo > previous
     }
 }
 
