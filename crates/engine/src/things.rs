@@ -192,6 +192,12 @@ const PARTIAL_INVISIBILITY_FRAMES: &[DoomThingFrame] = &[
     frame("PINSC0", 6),
     frame("PINSD0", 6),
 ];
+const MEGA_SPHERE_FRAMES: &[DoomThingFrame] = &[
+    frame("MEGAA0", 6),
+    frame("MEGAB0", 6),
+    frame("MEGAC0", 6),
+    frame("MEGAD0", 6),
+];
 const BARREL_FRAMES: &[DoomThingFrame] =
     &[frame("BAR1A0", 6), frame("BAR1B0", 6)];
 
@@ -263,6 +269,7 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (78, ceiling_decoration("HDB6A0", true, 64)),
     (79, decoration("POB1A0", false)),
     (80, decoration("POB2A0", false)),
+    (83, with_frames(pickup("MEGAA0"), MEGA_SPHERE_FRAMES)),
     (85, decoration("TLMPA0", true)),
     (86, decoration("TLP2A0", true)),
     (2007, pickup("CLIPA0")),

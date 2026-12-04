@@ -75,6 +75,11 @@ fn animated_spawn_pictures_keep_their_source_frames_and_timing() {
     assert_eq!(partial_invisibility.sprite_lump, "PINSA0");
     assert_eq!(partial_invisibility.sprite_frames.len(), 4);
     assert_eq!(partial_invisibility.sprite_frames[3].sprite_lump, "PINSD0");
+
+    let mega_sphere = doom_thing_appearance(83).unwrap();
+    assert_eq!(mega_sphere.sprite_lump, "MEGAA0");
+    assert_eq!(mega_sphere.sprite_frames.len(), 4);
+    assert_eq!(mega_sphere.sprite_frames[3].sprite_lump, "MEGAD0");
 }
 
 #[test]

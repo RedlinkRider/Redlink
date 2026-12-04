@@ -94,8 +94,9 @@ project owner chooses, the changelog.
   movement, movers and hitscan attacks can query every occupant.
 - [ ] Add definitions for monsters and dynamic actors, then select their
   directional frames. Weapon pickup definitions remain unsupported.
-- [ ] Implement the remaining power-up effects and weapon pickup behavior;
-  map records stay retained while their effects are unsupported.
+- [ ] Implement the remaining power-up effects and weapon pickup behavior,
+  including the MegaSphere's Doom II mode rule; map records stay retained
+  while their effects are unsupported.
 - [ ] Add a pickup notification system for item names and acquired amounts;
   the brief screen flash is only pickup feedback, not a notification.
 - [ ] Render the player's weapon and its weapon states.
