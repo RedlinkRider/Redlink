@@ -81,6 +81,16 @@ edge or forms a closed polygon. Leaves that remain unbounded are skipped
 rather than extended to an arbitrary render boundary. See
 [BSP partition and SEG rounding](classic-rendering-architecture.md#bsp-partition-and-seg-rounding)
 for the geometry policy.
+
+Classic BSP normalization also repairs the one-unit trim case seen in
+Eternal Doom MAP04. Leaf 377 has two opposing segs and a child bounding box
+that covers the authored trim at X 112–240, but its BSP path allows the
+128-unit-high floor to extend across the starting walkway. Redlink inserts
+the missing end partitions when the box agrees with both segs and the
+authored end walls separate the trim from the same exterior sector. The
+outside pieces use that exterior sector. Gameplay and rendering both
+consume the repaired BSP, and the intended raised trim remains in place.
+
 Zero-length organizational labels and other non-4096-byte entries inside flat
 marker ranges do not enter the classic flat catalog.
 

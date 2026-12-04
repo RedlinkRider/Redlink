@@ -4,6 +4,8 @@ use crustywad::map::{Map, TextureRef};
 
 use crate::LumpName;
 
+mod bsp;
+
 /// A point in the map's horizontal coordinate plane.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MapVertex {
@@ -148,6 +150,7 @@ pub enum MapFormat {
 #[derive(Debug, Clone)]
 pub struct DecodedMap {
     inner: Map,
+    bsp: bsp::ClassicBsp,
 }
 
 impl DecodedMap {
@@ -250,34 +253,19 @@ impl DecodedMap {
 
     /// Iterates BSP segs in index order.
     pub fn segs(&self) -> impl ExactSizeIterator<Item = MapSeg> + '_ {
-        self.inner.segs().iter().map(|seg| MapSeg {
-            start: seg.start.0,
-            end: seg.end.0,
-            linedef: seg.linedef.map(|line| line.0),
-            direction: seg.direction,
-        })
+        self.bsp.segs.iter().copied()
     }
 
     /// Iterates BSP subsector ranges in index order.
     pub fn subsectors(
         &self,
     ) -> impl ExactSizeIterator<Item = MapSubsector> + '_ {
-        self.inner.subsectors().iter().map(|subsector| MapSubsector {
-            first_seg: subsector.segs.start,
-            seg_count: subsector.segs.len(),
-        })
+        self.bsp.subsectors.iter().cloned()
     }
 
     /// Iterates classic BSP nodes in index order; the root is last.
     pub fn nodes(&self) -> impl ExactSizeIterator<Item = MapNode> + '_ {
-        self.inner.nodes().iter().map(|node| MapNode {
-            x: node.x,
-            y: node.y,
-            dx: node.dx,
-            dy: node.dy,
-            right: map_node_child(node.right),
-            left: map_node_child(node.left),
-        })
+        self.bsp.nodes.iter().copied()
     }
 
     /// Iterates placed things in index order.
@@ -321,6 +309,7 @@ fn classic_texture_name(reference: &TextureRef) -> Option<LumpName> {
 
 impl From<Map> for DecodedMap {
     fn from(inner: Map) -> Self {
-        Self { inner }
+        let bsp = bsp::ClassicBsp::new(&inner);
+        Self { inner, bsp }
     }
 }

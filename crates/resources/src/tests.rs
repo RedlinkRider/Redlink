@@ -1118,3 +1118,93 @@ fn malformed_definition_lumps_are_errors_that_name_the_lump() {
         assert!(error.contains("SWITCHES") && error.contains("boom.wad"));
     }
 }
+
+#[test]
+fn thin_bsp_strip_stops_at_its_authored_end_walls() {
+    // The top and bottom BSP branches leave a one-unit band. Its leaf segs
+    // and child box cover x=0..8, but the original path has no X partitions.
+    let vertices: Vec<_> = [[0_i16, 0], [8, 0], [8, 8], [0, 8], [1, 1], [7, 1]]
+        .into_iter()
+        .flatten()
+        .flat_map(i16::to_le_bytes)
+        .collect();
+    let linedefs: Vec<_> = [
+        [0_u16, 1, 4, 0, 0, 0, 1],
+        [1, 2, 4, 0, 0, 0, 1],
+        [3, 0, 4, 0, 0, 0, 1],
+        [5, 4, 4, 0, 0, 2, 1],
+    ]
+    .into_iter()
+    .flatten()
+    .flat_map(u16::to_le_bytes)
+    .collect();
+    let segs: Vec<_> = [
+        [1_u16, 0, 0, 0, 1, 0],
+        [4, 5, 0, 3, 1, 0],
+        [0, 1, 0, 0, 0, 0],
+        [5, 4, 0, 3, 0, 0],
+    ]
+    .into_iter()
+    .flatten()
+    .flat_map(u16::to_le_bytes)
+    .collect();
+    let mut sidedefs = [0; 90];
+    sidedefs[58] = 1;
+    sidedefs[88] = 2;
+
+    for right in [8, 9] {
+        let nodes: Vec<_> = [
+            [0_u16, 0, 8, 0, 0, 0, 0, 8, 1, 0, 0, right, 0x8001, 0x8000],
+            [0, 1, 8, 0, 1, 0, 0, 8, 8, 1, 0, 8, 0, 0x8002],
+        ]
+        .into_iter()
+        .flatten()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+        let data = wad(&[
+            ("MAP01", b""),
+            ("THINGS", b""),
+            ("LINEDEFS", &linedefs),
+            ("SIDEDEFS", &sidedefs),
+            ("VERTEXES", &vertices),
+            ("SEGS", &segs),
+            ("SSECTORS", &[2, 0, 0, 0, 1, 0, 2, 0, 1, 0, 3, 0]),
+            ("NODES", &nodes),
+            ("SECTORS", &[0; 78]),
+            ("REJECT", b""),
+            ("BLOCKMAP", b""),
+        ]);
+        let mut store = ResourceStore::new();
+        store.mount_wad_bytes("strip.wad", data).unwrap();
+        let id = store.find_map(LumpName::parse("MAP01").unwrap()).unwrap();
+        let map = store.decode_map(id).unwrap();
+
+        let nodes: Vec<_> = map.nodes().collect();
+        let leaf_at = |x: f64| {
+            let mut child = MapNodeChild::Node(nodes.len() - 1);
+            while let MapNodeChild::Node(index) = child {
+                let node = nodes[index];
+                let side = (x - f64::from(node.x)) * f64::from(node.dy)
+                    - (0.5 - f64::from(node.y)) * f64::from(node.dx);
+                child = if side >= 0.0 { node.right } else { node.left };
+            }
+            child
+        };
+        assert_eq!(leaf_at(4.0), MapNodeChild::Subsector(0));
+        if right == 8 {
+            assert_eq!(leaf_at(-6.0), MapNodeChild::Subsector(4));
+            assert_eq!(leaf_at(13.0), MapNodeChild::Subsector(3));
+            assert_eq!(
+                map.segs()
+                    .skip(4)
+                    .map(|seg| (seg.linedef, seg.direction))
+                    .collect::<Vec<_>>(),
+                [(Some(1), 0), (Some(2), 0)]
+            );
+        } else {
+            assert_eq!(leaf_at(-6.0), MapNodeChild::Subsector(0));
+            assert_eq!(leaf_at(13.0), MapNodeChild::Subsector(0));
+            assert_eq!(map.subsectors().len(), 3);
+        }
+    }
+}
