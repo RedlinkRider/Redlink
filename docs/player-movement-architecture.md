@@ -91,8 +91,9 @@ and whether the object blocks, using the original Doom 1.10
 as reference data. Static scenery and nonweapon pickups are drawn as world
 sprites. Solid decorations now participate in player collision. Key, health,
 armor, and ammunition pickups update engine-owned player state and are removed
-from the world-sprite instances once collected. Power-up effects, weapon
-pickups, sprite state animation, and directional frame selection remain TODOs.
+from the world-sprite instances once collected. Supported static Doom spawn
+cycles advance from level tics; directional actor frames and the remaining
+power-up and weapon pickup effects remain TODOs.
 Unknown type IDs stay in the retained map snapshot until a feature-specific
 definition exists.
 

@@ -226,7 +226,7 @@ impl Session {
             if let (Some(world_things), Some((level, _))) =
                 (&mut self.world_things, runtime.player())
             {
-                world_things.sync(level, renderer)?;
+                world_things.sync(level, runtime.level_tics(), renderer)?;
             }
             runtime.plane_heights(self.plane_heights.next());
             if let Some(heights) = self.plane_heights.changed_nonempty() {

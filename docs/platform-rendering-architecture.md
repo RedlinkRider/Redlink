@@ -104,13 +104,14 @@ remaining texels use the same light palette and map depth buffer as the walls.
 Classic Doom definitions also retain whether an object spawns from the floor
 or hangs from the ceiling, including the source object height used to place it.
 
-The app resolves the same static DoomEdNum appearance table for every classic
-Doom map. It covers scenery and nonweapon pickups, and keeps `MF_SOLID`
+The app resolves the same DoomEdNum appearance table for every classic Doom
+map. It covers scenery and nonweapon pickups, and keeps `MF_SOLID`
 classification alongside each appearance; the renderer does not use that
-classification to decide gameplay collision. Spawn-state animation,
-directional rotations, actor movement, weapon pickups and non-Doom format
-definitions remain TODOs. Unrecognized or missing pictures do not remove
-their source map records; they remain in the runtime's retained map snapshot.
+classification to decide gameplay collision. Supported static-object
+spawn-state cycles advance from level tics. Directional actor rotations, actor
+movement, weapon pickups and non-Doom format definitions remain TODOs.
+Unrecognized or missing pictures do not remove their source map records; they
+remain in the runtime's retained map snapshot.
 
 ## GPU pass timing
 

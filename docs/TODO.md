@@ -92,12 +92,12 @@ project owner chooses, the changelog.
   map-order thing identities are static level references only.
 - [ ] Implement actor collision and stable runtime actor identity so player
   movement, movers and hitscan attacks can query every occupant.
-- [ ] Advance static Doom thing pictures through spawn-state animations and
-  directional sprite rotations; add the remaining thing appearance table.
+- [ ] Add definitions for monsters and dynamic actors, then select their
+  directional frames. The four remaining miscellaneous IDs are weapon pickups.
 - [ ] Implement the remaining power-up effects and weapon pickup behavior;
   map records stay retained while their effects are unsupported.
 - [ ] Add a pickup notification system for item names and acquired amounts;
-  the brief screen flash is pickup feedback, not a notification.
+  the brief screen flash is only pickup feedback, not a notification.
 - [ ] Cull world sprites outside the camera view before GPU submission; the
   current world-sprite pass submits every recognized static placement.
 - [ ] Render the player's weapon and its weapon states.

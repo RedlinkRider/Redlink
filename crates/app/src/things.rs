@@ -1,6 +1,6 @@
-//! Decoded map-thing spawn pictures and their static world placements.
+//! Decoded map-thing spawn pictures and their world placements.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use redlink_engine::{
     DoomThingAppearance, DoomThingSpawnHeight, RuntimeLevel, RuntimeThingId,
@@ -18,15 +18,34 @@ struct SpriteImage {
     offset: [i32; 2],
 }
 
-/// Sprite images and placements decoded from recognized static map things.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct SpriteFrame {
+    image: u32,
+    duration_tics: u8,
+}
+
+struct ThingPlacement {
+    id: RuntimeThingId,
+    sprite: WorldSprite,
+    frames: Vec<SpriteFrame>,
+}
+
+impl ThingPlacement {
+    fn image_at(&self, level_tics: u32) -> u32 {
+        image_for_tick(&self.frames, self.sprite.image, level_tics)
+    }
+}
+
+/// Sprite images and placements decoded from recognized map things.
 pub(crate) struct WorldThingSprites {
     images: Vec<SpriteImage>,
-    sprites: Vec<(RuntimeThingId, WorldSprite)>,
+    placements: Vec<ThingPlacement>,
     uploaded_revision: Option<u64>,
+    uploaded_frames: Vec<u32>,
 }
 
 impl WorldThingSprites {
-    /// Resolves static Doom spawn-state pictures without removing any map
+    /// Resolves Doom spawn-state pictures without removing any map
     /// records from `RuntimeLevel` or its retained source snapshot.
     pub(crate) fn decode(
         resources: &ResourceStore,
@@ -34,8 +53,9 @@ impl WorldThingSprites {
     ) -> Self {
         let mut result = Self {
             images: Vec::new(),
-            sprites: Vec::new(),
+            placements: Vec::new(),
             uploaded_revision: None,
+            uploaded_frames: Vec::new(),
         };
         if !level
             .source_map()
@@ -46,50 +66,60 @@ impl WorldThingSprites {
             return result;
         }
         let mut image_indices = HashMap::<LumpName, u32>::new();
+        let mut missing_images = HashSet::<LumpName>::new();
         for thing in level.things() {
             let Some(appearance) =
                 redlink_engine::doom_thing_appearance(thing.type_id)
             else {
                 continue;
             };
-            let name = match LumpName::parse(appearance.sprite_lump) {
+            let first_sprite = appearance
+                .sprite_frames
+                .first()
+                .map_or(appearance.sprite_lump, |frame| frame.sprite_lump);
+            let name = match LumpName::parse(first_sprite) {
                 Ok(name) => name,
                 Err(error) => {
                     warn!(thing_type = thing.type_id, %error, "invalid built-in map-thing sprite name");
                     continue;
                 }
             };
-            let image = match image_indices.get(&name).copied() {
-                Some(image) => image,
-                None => {
-                    let Some(id) = resources.find(Namespace::Sprites, name)
-                    else {
-                        warn!(
-                            thing_type = thing.type_id,
-                            sprite = name.as_str(),
-                            "map-thing spawn sprite is missing"
-                        );
-                        continue;
-                    };
-                    let decoded = match resources.decode_picture(id) {
-                        Ok(image) => image,
-                        Err(error) => {
-                            warn!(thing_type = thing.type_id, %error, "map-thing spawn sprite could not be decoded");
-                            continue;
-                        }
-                    };
-                    let image_index = match u32::try_from(result.images.len()) {
-                        Ok(index) => index,
-                        Err(_) => {
-                            warn!("too many map-thing spawn sprites");
-                            continue;
-                        }
-                    };
-                    result.images.push(SpriteImage::from_image(&decoded));
-                    image_indices.insert(name, image_index);
-                    image_index
-                }
+            let Some(image) = resolve_sprite_image(
+                resources,
+                name,
+                thing.type_id,
+                &mut image_indices,
+                &mut missing_images,
+                &mut result.images,
+            ) else {
+                continue;
             };
+            let frames = appearance
+                .sprite_frames
+                .iter()
+                .map(|frame| {
+                    let frame_image = match LumpName::parse(frame.sprite_lump)
+                    {
+                        Ok(name) => resolve_sprite_image(
+                            resources,
+                            name,
+                            thing.type_id,
+                            &mut image_indices,
+                            &mut missing_images,
+                            &mut result.images,
+                        )
+                        .unwrap_or(image),
+                        Err(error) => {
+                            warn!(thing_type = thing.type_id, %error, "invalid built-in map-thing animation sprite name");
+                            image
+                        }
+                    };
+                    SpriteFrame {
+                        image: frame_image,
+                        duration_tics: frame.duration_tics,
+                    }
+                })
+                .collect();
             let Some(sector) = level.sector(thing.sector) else {
                 warn!(
                     thing_type = thing.type_id,
@@ -112,14 +142,15 @@ impl WorldThingSprites {
                 );
                 continue;
             };
-            result.sprites.push((
-                thing.id,
-                WorldSprite {
+            result.placements.push(ThingPlacement {
+                id: thing.id,
+                sprite: WorldSprite {
                     image,
                     position,
                     light_level: sector.light_level,
                 },
-            ));
+                frames,
+            });
         }
         result
     }
@@ -145,33 +176,121 @@ impl WorldThingSprites {
             &assets.colormap,
             assets.colormap_rows,
         )?;
-        renderer.set_world_sprites(
-            &self.sprites.iter().map(|(_, sprite)| *sprite).collect::<Vec<_>>(),
-        )?;
+        self.uploaded_frames = self
+            .placements
+            .iter()
+            .map(|placement| placement.image_at(0))
+            .collect();
+        renderer.set_world_sprites(&self.sprites_at(0, None))?;
         self.uploaded_revision = Some(0);
         Ok(())
     }
 
-    /// Removes collected map pickups from the world-sprite instance buffer.
+    /// Advances spawn pictures and hides collected map pickups.
     pub(crate) fn sync(
         &mut self,
         level: &RuntimeLevel,
+        level_tics: u32,
         renderer: &mut Renderer<'_>,
     ) -> Result<(), RenderError> {
         let revision = level.thing_pickup_revision();
-        if self.uploaded_revision == Some(revision) {
+        let frame_images = self
+            .placements
+            .iter()
+            .map(|placement| placement.image_at(level_tics))
+            .collect::<Vec<_>>();
+        if self.uploaded_revision == Some(revision)
+            && self.uploaded_frames == frame_images
+        {
             return Ok(());
         }
-        let visible = self
-            .sprites
-            .iter()
-            .filter(|(id, _)| !level.thing_collected(*id))
-            .map(|(_, sprite)| *sprite)
-            .collect::<Vec<_>>();
+        let visible = self.sprites_at(level_tics, Some(level));
         renderer.set_world_sprites(&visible)?;
         self.uploaded_revision = Some(revision);
+        self.uploaded_frames = frame_images;
         Ok(())
     }
+
+    fn sprites_at(
+        &self,
+        level_tics: u32,
+        level: Option<&RuntimeLevel>,
+    ) -> Vec<WorldSprite> {
+        self.placements
+            .iter()
+            .filter(|placement| {
+                level.is_none_or(|level| !level.thing_collected(placement.id))
+            })
+            .map(|placement| WorldSprite {
+                image: placement.image_at(level_tics),
+                ..placement.sprite
+            })
+            .collect()
+    }
+}
+
+fn resolve_sprite_image(
+    resources: &ResourceStore,
+    name: LumpName,
+    thing_type: u16,
+    image_indices: &mut HashMap<LumpName, u32>,
+    missing_images: &mut HashSet<LumpName>,
+    images: &mut Vec<SpriteImage>,
+) -> Option<u32> {
+    if let Some(image) = image_indices.get(&name).copied() {
+        return Some(image);
+    }
+    if missing_images.contains(&name) {
+        return None;
+    }
+    let Some(id) = resources.find(Namespace::Sprites, name) else {
+        warn!(
+            thing_type,
+            sprite = name.as_str(),
+            "map-thing spawn sprite is missing"
+        );
+        missing_images.insert(name);
+        return None;
+    };
+    let decoded = match resources.decode_picture(id) {
+        Ok(image) => image,
+        Err(error) => {
+            warn!(thing_type, %error, "map-thing spawn sprite could not be decoded");
+            missing_images.insert(name);
+            return None;
+        }
+    };
+    let image_index = match u32::try_from(images.len()) {
+        Ok(index) => index,
+        Err(_) => {
+            warn!("too many map-thing spawn sprites");
+            return None;
+        }
+    };
+    images.push(SpriteImage::from_image(&decoded));
+    image_indices.insert(name, image_index);
+    Some(image_index)
+}
+
+fn image_for_tick(
+    frames: &[SpriteFrame],
+    fallback: u32,
+    level_tics: u32,
+) -> u32 {
+    let cycle_tics =
+        frames.iter().map(|frame| u32::from(frame.duration_tics)).sum::<u32>();
+    if cycle_tics == 0 {
+        return fallback;
+    }
+    let mut tick = level_tics % cycle_tics;
+    for frame in frames {
+        let duration = u32::from(frame.duration_tics);
+        if tick < duration {
+            return frame.image;
+        }
+        tick -= duration;
+    }
+    fallback
 }
 
 impl SpriteImage {
