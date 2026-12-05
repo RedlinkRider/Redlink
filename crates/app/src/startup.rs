@@ -209,6 +209,7 @@ fn load_mounted_startup_scene(
         .map(|name| LumpName::parse(name))
         .collect::<Result<Vec<_>, _>>()?;
     picture_names.extend(screen::font_glyph_names(resources));
+    picture_names.extend(crate::hud::picture_names(resources));
     picture_names.extend(crate::menu::picture_names(iwad_profile));
     let pictures =
         screen::DecodedPictures::load(resources, &picture_names, palette);

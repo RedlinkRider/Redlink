@@ -17,6 +17,7 @@ use crate::automap::{AutomapController, MARK_DIGITS};
 use crate::controls::{CameraInput, InputState, RuntimeController};
 use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
+use crate::hud::HudArt;
 use crate::menu::{MenuAction, MenuController, MenuKind};
 use crate::scene_upload::upload_scene;
 use crate::startup::StartupScene;
@@ -46,6 +47,9 @@ pub(super) struct Session {
     fps_text: Option<ScreenUiId>,
     fps_visible: bool,
     noclip_text: Option<ScreenUiId>,
+    hud_art: Option<HudArt>,
+    ready_ammo_text: Option<ScreenUiId>,
+    view_size_text: Option<ScreenUiId>,
 }
 
 impl Session {
@@ -65,6 +69,9 @@ impl Session {
         let mut version_text = None;
         let mut fps_text = None;
         let mut noclip_text = None;
+        let mut hud_art = None;
+        let mut ready_ammo_text = None;
+        let mut view_size_text = None;
         let (scene, assets, mut world_things, mut runtime, automap) =
             match startup {
                 Some(startup) => {
@@ -87,6 +94,7 @@ impl Session {
                     )?;
                     let pictures =
                         startup.pictures.upload(renderer, &startup.palette)?;
+                    hud_art = Some(HudArt::new(&pictures));
                     let mut controller =
                         MenuController::new(&pictures, episodes);
                     controller.set_viewport_width((aspect * 240.0) as f32);
@@ -104,6 +112,17 @@ impl Session {
                     fps_text = Some(
                         text.add_right_aligned("FPS: 0", [screen_width, 2.0]),
                     );
+                    let hud_left = (screen_width - 320.0) * 0.5;
+                    ready_ammo_text = Some(
+                        text.add_right_aligned("INF", [hud_left + 44.0, 171.0]),
+                    );
+                    view_size_text = Some(text.add_right_aligned(
+                        &format!("HUD SIZE: {}", renderer.screen_blocks()),
+                        [screen_width, 24.0],
+                    ));
+                    if let Some(id) = ready_ammo_text {
+                        text.set_visible(id, renderer.screen_blocks() < 11);
+                    }
                     screen_text = Some(text);
                     let digits = MARK_DIGITS.map(|name| {
                         LumpName::parse(name)
@@ -184,6 +203,9 @@ impl Session {
             fps_text,
             fps_visible: true,
             noclip_text,
+            hud_art,
+            ready_ammo_text,
+            view_size_text,
             scene,
             runtime,
             world_things,
@@ -252,6 +274,27 @@ impl Session {
         }
     }
 
+    pub(super) fn change_view_size(
+        &mut self,
+        renderer: &mut Renderer<'_>,
+        direction: i16,
+    ) {
+        let blocks = (i16::from(renderer.screen_blocks()) + direction)
+            .clamp(2, 12) as u8;
+        renderer.set_screen_blocks(blocks);
+        let visible = blocks <= 10;
+        if let (Some(text), Some(id)) =
+            (&mut self.screen_text, self.ready_ammo_text)
+        {
+            text.set_visible(id, visible);
+        }
+        if let (Some(text), Some(id)) =
+            (&mut self.screen_text, self.view_size_text)
+        {
+            text.set_text(id, &format!("HUD SIZE: {blocks}"));
+        }
+    }
+
     /// Updates the right-aligned FPS overlay without changing its anchor.
     pub(super) fn set_fps(&mut self, fps: u32) {
         if let (Some(text), Some(id)) = (&mut self.screen_text, self.fps_text) {
@@ -286,6 +329,26 @@ impl Session {
             window_size.0,
             window_size.1,
         );
+        let player_hud = self.runtime.as_ref().and_then(|runtime| {
+            runtime.player().map(|(_, player)| (player.inventory(), *player))
+        });
+        let screen_sprites = self.screen_sprites.next();
+        if let (Some(hud), Some((inventory, player))) =
+            (&self.hud_art, player_hud)
+        {
+            match renderer.screen_blocks() {
+                2..=10 => {
+                    hud.append(
+                        screen_sprites,
+                        top_right[0],
+                        inventory,
+                        &player,
+                    );
+                }
+                11 => hud.append_mini(screen_sprites, inventory, &player),
+                _ => {}
+            }
+        }
         if let Some(text) = &mut self.screen_text {
             if let Some(id) = self.version_text {
                 text.set_position(id, [top_right[0], top_right[1] + 8.0]);
@@ -296,7 +359,14 @@ impl Session {
             if let Some(id) = self.fps_text {
                 text.set_position(id, top_right);
             }
-            text.append_sprites(self.screen_sprites.next());
+            if let Some(id) = self.ready_ammo_text {
+                let hud_left = (top_right[0] - 320.0) * 0.5;
+                text.set_position(id, [hud_left + 44.0, 171.0]);
+            }
+            if let Some(id) = self.view_size_text {
+                text.set_position(id, [top_right[0], top_right[1] + 24.0]);
+            }
+            text.append_sprites(screen_sprites);
         }
         if let Some(runtime) = &mut self.runtime {
             let use_requested = input.take_use_request();

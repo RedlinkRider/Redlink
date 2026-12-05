@@ -242,6 +242,17 @@ impl PlayerInventory {
         self.ammo.get(kind)
     }
 
+    /// Maximum carried ammunition, including the backpack capacity increase.
+    #[must_use]
+    pub const fn max_ammo(self, kind: AmmoType) -> u16 {
+        let base = match kind {
+            AmmoType::Bullets => 200,
+            AmmoType::Shells | AmmoType::Rockets => 50,
+            AmmoType::Cells => 300,
+        };
+        base * if self.backpack { 2 } else { 1 }
+    }
+
     #[must_use]
     pub const fn has_backpack(self) -> bool {
         self.backpack
@@ -381,12 +392,7 @@ impl PlayerInventory {
     }
 
     fn add_ammo(&mut self, kind: AmmoType, amount: u16) -> bool {
-        let base_maximum = match kind {
-            AmmoType::Bullets => 200,
-            AmmoType::Shells | AmmoType::Rockets => 50,
-            AmmoType::Cells => 300,
-        };
-        let maximum = base_maximum * if self.backpack { 2 } else { 1 };
+        let maximum = self.max_ammo(kind);
         let ammo = self.ammo.get_mut(kind);
         let previous = *ammo;
         *ammo = previous.saturating_add(amount).min(maximum);

@@ -276,6 +276,9 @@ pub struct Renderer<'window> {
     backend: backend::RendererBackend,
     depth_target: DepthTarget,
     configured: bool,
+    /// View size: 2..=10 reserves a border and status area, 11 shows a mini
+    /// HUD over a full view, and 12 hides the HUD.
+    screen_blocks: u8,
 }
 
 impl<'window> Renderer<'window> {
@@ -448,6 +451,7 @@ impl<'window> Renderer<'window> {
             backend,
             depth_target,
             configured,
+            screen_blocks: 10,
         })
     }
 
@@ -669,24 +673,52 @@ impl<'window> Renderer<'window> {
         forward: [f32; 3],
         level_tics: u32,
     ) -> Result<(), RenderError> {
+        let (_, _, viewport_width, viewport_height) = self.scene_viewport();
         if let Some(scene) = &mut self.scene {
             scene.update_camera(
                 &self.queue,
                 position,
                 forward,
                 level_tics,
-                self.configuration.width,
-                self.configuration.height,
+                viewport_width,
+                viewport_height,
             )?;
         }
         self.world_sprites.update_camera(
             &self.queue,
             position,
             forward,
-            self.configuration.width,
-            self.configuration.height,
+            viewport_width,
+            viewport_height,
         )?;
         Ok(())
+    }
+
+    /// Sets Redlink's view-size step, clamped to 2..=12. Steps 11 and 12 fill
+    /// the surface, with different HUD visibility.
+    pub fn set_screen_blocks(&mut self, blocks: u8) {
+        self.screen_blocks = blocks.clamp(2, 12);
+    }
+
+    /// Current view-size step.
+    #[must_use]
+    pub const fn screen_blocks(&self) -> u8 {
+        self.screen_blocks
+    }
+
+    fn scene_viewport(&self) -> (u32, u32, u32, u32) {
+        if self.screen_blocks >= 11 {
+            return (0, 0, self.configuration.width, self.configuration.height);
+        }
+        let viewport_width =
+            (self.configuration.width * u32::from(self.screen_blocks) / 10)
+                .max(1);
+        let scene_area_height = (self.configuration.height * 168 / 200).max(1);
+        let viewport_height =
+            (scene_area_height * u32::from(self.screen_blocks) / 10).max(1);
+        let viewport_x = (self.configuration.width - viewport_width) / 2;
+        let viewport_y = (scene_area_height - viewport_height) / 2;
+        (viewport_x, viewport_y, viewport_width, viewport_height)
     }
 
     /// Replaces one set of map lines.
@@ -915,6 +947,7 @@ impl<'window> Renderer<'window> {
             timer.begin_frame();
         }
         let timer = self.timer.as_ref();
+        let scene_viewport = self.scene_viewport();
         let surface_ids = match scene {
             Some(_) => self.visibility.begin_frame(),
             None => None,
@@ -975,6 +1008,16 @@ impl<'window> Renderer<'window> {
             if self.map_view.is_some() {
                 self.map.draw(&mut pass);
             } else if let Some(scene) = scene {
+                let (viewport_x, viewport_y, viewport_width, viewport_height) =
+                    scene_viewport;
+                pass.set_viewport(
+                    viewport_x as f32,
+                    viewport_y as f32,
+                    viewport_width as f32,
+                    viewport_height as f32,
+                    0.0,
+                    1.0,
+                );
                 scene.draw(
                     &mut pass,
                     if with_ids.is_some() {

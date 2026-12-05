@@ -1,0 +1,284 @@
+//! Doom's status-bar patch layout, adapted from the mounted IWAD.
+
+use redlink_engine::{
+    AmmoType, KeyColor, KeyItem, KeyLock, PlayerBody, PlayerInventory,
+};
+use redlink_render::ScreenSprite;
+use redlink_resources::{LumpName, Namespace, ResourceStore};
+
+use crate::screen::{ScreenPicture, ScreenPictures};
+
+const STATUS_BAR_TOP: f32 = 168.0;
+const STATUS_BAR_WIDTH: f32 = 320.0;
+
+/// Available patches required to compose the normal single-player HUD.
+pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
+    let names = ["STBAR", "STARMS", "STTPRCNT", "STTMINUS", "STFST00"]
+        .into_iter()
+        .map(str::to_owned)
+        .chain((0..10).flat_map(|digit| {
+            [
+                format!("STTNUM{digit}"),
+                format!("STYSNUM{digit}"),
+                format!("STGNUM{digit}"),
+            ]
+        }))
+        .chain((0..6).map(|index| format!("STKEYS{index}")));
+    names
+        .filter_map(|name| LumpName::parse(&name).ok())
+        .filter(|&name| resources.find(Namespace::Global, name).is_some())
+        .collect()
+}
+
+/// IWAD artwork used by the status-bar composition.
+#[derive(Clone, Debug)]
+pub(crate) struct HudArt {
+    status_bar: Option<ScreenPicture>,
+    arms_background: Option<ScreenPicture>,
+    face: Option<ScreenPicture>,
+    tall_digits: [Option<ScreenPicture>; 10],
+    short_digits: [Option<ScreenPicture>; 10],
+    gray_digits: [Option<ScreenPicture>; 10],
+    percent: Option<ScreenPicture>,
+    keys: [Option<ScreenPicture>; 6],
+}
+
+impl HudArt {
+    pub(crate) fn new(pictures: &ScreenPictures) -> Self {
+        Self {
+            status_bar: picture(pictures, "STBAR"),
+            arms_background: picture(pictures, "STARMS"),
+            face: picture(pictures, "STFST00"),
+            tall_digits: digits(pictures, "STTNUM"),
+            short_digits: digits(pictures, "STYSNUM"),
+            gray_digits: digits(pictures, "STGNUM"),
+            percent: picture(pictures, "STTPRCNT"),
+            keys: std::array::from_fn(|index| {
+                picture(pictures, &format!("STKEYS{index}"))
+            }),
+        }
+    }
+
+    /// Appends the classic status-bar field arrangement to the screen pass.
+    pub(crate) fn append(
+        &self,
+        output: &mut Vec<ScreenSprite>,
+        screen_width: f32,
+        inventory: PlayerInventory,
+        player: &PlayerBody,
+    ) {
+        let left = (screen_width - STATUS_BAR_WIDTH) * 0.5;
+        self.push(output, self.status_bar, [left, STATUS_BAR_TOP]);
+        self.push(output, self.arms_background, [left + 104.0, STATUS_BAR_TOP]);
+        self.push(output, self.face, [left + 143.0, STATUS_BAR_TOP]);
+
+        append_number(
+            output,
+            &self.tall_digits,
+            inventory.health(),
+            left + 90.0,
+            171.0,
+            3,
+        );
+        self.push(output, self.percent, [left + 90.0, 171.0]);
+        append_number(
+            output,
+            &self.tall_digits,
+            inventory.armor(),
+            left + 221.0,
+            171.0,
+            3,
+        );
+        self.push(output, self.percent, [left + 221.0, 171.0]);
+
+        // The current gameplay slice has the starting pistol and fists only;
+        // the wider weapon model will provide live ownership and selection.
+        for (index, number) in (2_u8..=7).enumerate() {
+            let picture = if number == 2 {
+                self.short_digits.get(usize::from(number)).copied().flatten()
+            } else {
+                self.gray_digits.get(usize::from(number)).copied().flatten()
+            };
+            self.push(
+                output,
+                picture,
+                [
+                    left + 110.0 + (index % 3) as f32 * 12.0,
+                    172.0 + (index / 3) as f32 * 10.0,
+                ],
+            );
+        }
+
+        for (row, color) in [KeyColor::Red, KeyColor::Blue, KeyColor::Yellow]
+            .into_iter()
+            .enumerate()
+        {
+            let card = player
+                .has_keys_for(KeyLock::Color { color, item: KeyItem::Card });
+            let skull = player
+                .has_keys_for(KeyLock::Color { color, item: KeyItem::Skull });
+            let index = match (color, skull) {
+                (KeyColor::Red, true) => 3,
+                (KeyColor::Yellow, true) => 4,
+                (KeyColor::Blue, true) => 5,
+                (KeyColor::Red, false) if card => 0,
+                (KeyColor::Yellow, false) if card => 1,
+                (KeyColor::Blue, false) if card => 2,
+                _ => continue,
+            };
+            self.push(
+                output,
+                self.keys.get(index).copied().flatten(),
+                [left + 239.0, 171.0 + row as f32 * 10.0],
+            );
+        }
+
+        for (kind, y) in [
+            (AmmoType::Bullets, 173.0),
+            (AmmoType::Shells, 179.0),
+            (AmmoType::Cells, 185.0),
+            (AmmoType::Rockets, 191.0),
+        ] {
+            append_number(
+                output,
+                &self.short_digits,
+                inventory.ammo(kind),
+                left + 288.0,
+                y,
+                3,
+            );
+            if inventory.has_backpack() {
+                append_number(
+                    output,
+                    &self.short_digits,
+                    inventory.max_ammo(kind),
+                    left + 314.0,
+                    y,
+                    3,
+                );
+            }
+        }
+    }
+
+    /// Appends a compact, patch-only strip used by view-size step 11.
+    pub(crate) fn append_mini(
+        &self,
+        output: &mut Vec<ScreenSprite>,
+        inventory: PlayerInventory,
+        player: &PlayerBody,
+    ) {
+        self.push(output, self.face, [8.0, 6.0]);
+        append_number(
+            output,
+            &self.short_digits,
+            inventory.health(),
+            42.0,
+            8.0,
+            3,
+        );
+        append_number(
+            output,
+            &self.short_digits,
+            inventory.armor(),
+            74.0,
+            8.0,
+            3,
+        );
+        for (kind, right) in [
+            (AmmoType::Bullets, 118.0),
+            (AmmoType::Shells, 144.0),
+            (AmmoType::Cells, 170.0),
+            (AmmoType::Rockets, 196.0),
+        ] {
+            append_number(
+                output,
+                &self.short_digits,
+                inventory.ammo(kind),
+                right,
+                8.0,
+                3,
+            );
+        }
+        for (index, (color, item)) in [
+            (KeyColor::Red, KeyItem::Card),
+            (KeyColor::Yellow, KeyItem::Card),
+            (KeyColor::Blue, KeyItem::Card),
+            (KeyColor::Red, KeyItem::Skull),
+            (KeyColor::Yellow, KeyItem::Skull),
+            (KeyColor::Blue, KeyItem::Skull),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            if player.has_keys_for(KeyLock::Color { color, item }) {
+                self.push(
+                    output,
+                    self.keys.get(index).copied().flatten(),
+                    [222.0 + index as f32 * 8.0, 8.0],
+                );
+            }
+        }
+    }
+
+    fn push(
+        &self,
+        output: &mut Vec<ScreenSprite>,
+        picture: Option<ScreenPicture>,
+        draw_at: [f32; 2],
+    ) {
+        if let Some(picture) = picture {
+            output.push(ScreenSprite {
+                image: picture.image,
+                position: [
+                    draw_at[0] - f32::from(picture.offset[0]),
+                    draw_at[1] - f32::from(picture.offset[1]),
+                ],
+            });
+        }
+    }
+}
+
+fn append_number(
+    output: &mut Vec<ScreenSprite>,
+    digits: &[Option<ScreenPicture>; 10],
+    value: u16,
+    right: f32,
+    y: f32,
+    places: u32,
+) {
+    let digit_width = digits
+        .first()
+        .and_then(|picture| *picture)
+        .map_or(8.0, |picture| f32::from(picture.width));
+    let mut divisor = 10_u16.pow(places.saturating_sub(1));
+    let mut leading = true;
+    for place in 0..places {
+        let digit = usize::from((value / divisor) % 10);
+        if digit != 0 || !leading || place + 1 == places {
+            if let Some(picture) = digits.get(digit).copied().flatten() {
+                output.push(ScreenSprite {
+                    image: picture.image,
+                    position: [
+                        right
+                            - (places - place) as f32 * digit_width
+                            - f32::from(picture.offset[0]),
+                        y - f32::from(picture.offset[1]),
+                    ],
+                });
+            }
+            leading = false;
+        }
+        divisor = (divisor / 10).max(1);
+    }
+}
+
+fn digits(
+    pictures: &ScreenPictures,
+    prefix: &str,
+) -> [Option<ScreenPicture>; 10] {
+    std::array::from_fn(|digit| picture(pictures, &format!("{prefix}{digit}")))
+}
+
+fn picture(pictures: &ScreenPictures, name: &str) -> Option<ScreenPicture> {
+    LumpName::parse(name).ok().and_then(|name| pictures.get(name))
+}

@@ -6,6 +6,7 @@ mod cli;
 mod controls;
 mod frame_stats;
 mod frame_value;
+mod hud;
 mod loading;
 mod menu;
 mod scene_upload;

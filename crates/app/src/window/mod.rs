@@ -914,6 +914,25 @@ impl WindowSession {
                     }
                     return Ok(false);
                 }
+                if pressed && !event.repeat && !is_synthetic {
+                    let view_size_direction = match event.physical_key {
+                        PhysicalKey::Code(KeyCode::Equal)
+                        | PhysicalKey::Code(KeyCode::NumpadAdd) => Some(1),
+                        PhysicalKey::Code(KeyCode::Minus)
+                        | PhysicalKey::Code(KeyCode::NumpadSubtract) => {
+                            Some(-1)
+                        }
+                        _ => None,
+                    };
+                    if let Some(direction) = view_size_direction
+                        && self.session.has_scene()
+                    {
+                        self.session
+                            .change_view_size(&mut self.renderer, direction);
+                        self.window.request_redraw();
+                        return Ok(false);
+                    }
+                }
                 return Ok(handle_key(
                     &self.window,
                     &mut self.input,
