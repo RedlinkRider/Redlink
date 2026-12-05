@@ -1,0 +1,301 @@
+//! Reusable virtual-screen elements shared by menus, overlays and loading UI.
+
+use std::time::Instant;
+
+use redlink_render::ScreenSprite;
+
+use crate::screen::{ScreenFont, ScreenPicture};
+
+/// A live virtual-screen composition using one bitmap font.
+#[derive(Clone, Debug)]
+pub(crate) struct ScreenUi {
+    font: ScreenFont,
+    elements: Vec<Option<UiElement>>,
+    started: Instant,
+}
+
+/// Stable handle for one UI element until it is removed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct ScreenUiId(usize);
+
+#[derive(Clone, Debug)]
+enum UiElement {
+    Text(TextElement),
+    Picture { picture: ScreenPicture, position: [f32; 2], visible: bool },
+    Animation(ScreenAnimation),
+}
+
+#[derive(Clone, Debug)]
+struct TextElement {
+    text: String,
+    position: [f32; 2],
+    alignment: TextAlignment,
+    visible: bool,
+    dirty: bool,
+    sprites: Vec<ScreenSprite>,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum TextAlignment {
+    Left,
+    Center,
+    Right,
+}
+
+/// One timed phase in an image animation.
+#[derive(Clone, Debug)]
+pub(crate) struct ScreenAnimationPhase {
+    pub(crate) frames: Vec<ScreenPicture>,
+    pub(crate) frame_seconds: f32,
+    pub(crate) duration: f32,
+    pub(crate) from: [f32; 2],
+    pub(crate) to: [f32; 2],
+}
+
+#[derive(Clone, Debug)]
+struct ScreenAnimation {
+    phases: Vec<ScreenAnimationPhase>,
+    visible: bool,
+}
+
+/// Incremental builder for visible, conditional, and animated screen content.
+pub(crate) struct ScreenUiBuilder {
+    ui: ScreenUi,
+}
+
+impl ScreenUiBuilder {
+    pub(crate) fn new(font: ScreenFont) -> Self {
+        Self {
+            ui: ScreenUi {
+                font,
+                elements: Vec::new(),
+                started: Instant::now(),
+            },
+        }
+    }
+
+    /// Adds left-aligned text at its top-left virtual-screen position.
+    pub(crate) fn text(
+        &mut self,
+        text: &str,
+        position: [f32; 2],
+    ) -> ScreenUiId {
+        self.ui.add_aligned(text, position, TextAlignment::Left)
+    }
+
+    pub(crate) fn centered_text(
+        &mut self,
+        text: &str,
+        center: [f32; 2],
+    ) -> ScreenUiId {
+        let id = self.text(text, center);
+        if let Some(Some(UiElement::Text(element))) =
+            self.ui.elements.get_mut(id.0)
+        {
+            element.alignment = TextAlignment::Center;
+        }
+        id
+    }
+
+    /// Places a picture by its top-left virtual-screen position.
+    pub(crate) fn picture(
+        &mut self,
+        picture: ScreenPicture,
+        position: [f32; 2],
+    ) -> ScreenUiId {
+        self.ui.push_element(UiElement::Picture {
+            picture,
+            position,
+            visible: true,
+        })
+    }
+
+    pub(crate) fn animation(
+        &mut self,
+        phases: Vec<ScreenAnimationPhase>,
+    ) -> ScreenUiId {
+        self.ui.push_element(UiElement::Animation(ScreenAnimation {
+            phases,
+            visible: true,
+        }))
+    }
+
+    pub(crate) fn build(self) -> ScreenUi {
+        self.ui
+    }
+}
+
+impl ScreenUi {
+    pub(crate) fn new(font: ScreenFont) -> Self {
+        ScreenUiBuilder::new(font).build()
+    }
+
+    pub(crate) fn add(&mut self, text: &str, position: [f32; 2]) -> ScreenUiId {
+        self.add_aligned(text, position, TextAlignment::Left)
+    }
+
+    pub(crate) fn add_right_aligned(
+        &mut self,
+        text: &str,
+        position: [f32; 2],
+    ) -> ScreenUiId {
+        self.add_aligned(text, position, TextAlignment::Right)
+    }
+
+    fn add_aligned(
+        &mut self,
+        text: &str,
+        position: [f32; 2],
+        alignment: TextAlignment,
+    ) -> ScreenUiId {
+        self.push_element(UiElement::Text(TextElement {
+            text: text.to_owned(),
+            position,
+            alignment,
+            visible: true,
+            dirty: true,
+            sprites: Vec::new(),
+        }))
+    }
+
+    fn push_element(&mut self, element: UiElement) -> ScreenUiId {
+        let id = ScreenUiId(self.elements.len());
+        self.elements.push(Some(element));
+        id
+    }
+
+    pub(crate) fn set_text(&mut self, id: ScreenUiId, text: &str) -> bool {
+        let Some(Some(UiElement::Text(element))) = self.elements.get_mut(id.0)
+        else {
+            return false;
+        };
+        if element.text != text {
+            element.text.clear();
+            element.text.push_str(text);
+            element.dirty = true;
+        }
+        true
+    }
+
+    #[allow(dead_code, reason = "HUD and menu callers reposition UI text")]
+    pub(crate) fn set_position(
+        &mut self,
+        id: ScreenUiId,
+        position: [f32; 2],
+    ) -> bool {
+        let Some(Some(UiElement::Text(element))) = self.elements.get_mut(id.0)
+        else {
+            return false;
+        };
+        if element.position != position {
+            element.position = position;
+            element.dirty = true;
+        }
+        true
+    }
+
+    pub(crate) fn set_visible(
+        &mut self,
+        id: ScreenUiId,
+        visible: bool,
+    ) -> bool {
+        let Some(Some(element)) = self.elements.get_mut(id.0) else {
+            return false;
+        };
+        match element {
+            UiElement::Text(element) => element.visible = visible,
+            UiElement::Picture { visible: state, .. }
+            | UiElement::Animation(ScreenAnimation {
+                visible: state, ..
+            }) => {
+                *state = visible;
+            }
+        }
+        true
+    }
+
+    #[allow(dead_code, reason = "HUD and menu callers remove finished UI")]
+    pub(crate) fn remove(&mut self, id: ScreenUiId) -> bool {
+        let Some(element) = self.elements.get_mut(id.0) else {
+            return false;
+        };
+        element.take().is_some()
+    }
+
+    pub(crate) fn append_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
+        let elapsed = self.started.elapsed().as_secs_f32();
+        for element in self.elements.iter_mut().flatten() {
+            match element {
+                UiElement::Text(text) => {
+                    if !text.visible {
+                        continue;
+                    }
+                    if text.dirty {
+                        let mut position = text.position;
+                        match text.alignment {
+                            TextAlignment::Left => {}
+                            TextAlignment::Center => {
+                                position[0] -=
+                                    self.font.measure_width(&text.text) * 0.5;
+                            }
+                            TextAlignment::Right => {
+                                position[0] -=
+                                    self.font.measure_width(&text.text);
+                            }
+                        }
+                        text.sprites = self.font.layout(&text.text, position);
+                        text.dirty = false;
+                    }
+                    output.extend(text.sprites.iter().copied());
+                }
+                UiElement::Picture { picture, position, visible } => {
+                    if *visible {
+                        output.push(ScreenSprite {
+                            image: picture.image,
+                            position: *position,
+                        });
+                    }
+                }
+                UiElement::Animation(animation) => {
+                    if animation.visible {
+                        append_animation(animation, elapsed, output);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn append_animation(
+    animation: &ScreenAnimation,
+    elapsed: f32,
+    output: &mut Vec<ScreenSprite>,
+) {
+    let cycle_duration: f32 =
+        animation.phases.iter().map(|phase| phase.duration).sum();
+    if cycle_duration <= 0.0 {
+        return;
+    }
+    let mut time = elapsed % cycle_duration;
+    for phase in &animation.phases {
+        if time >= phase.duration {
+            time -= phase.duration;
+            continue;
+        }
+        if phase.frames.is_empty() || phase.frame_seconds <= 0.0 {
+            return;
+        }
+        let frame =
+            (time / phase.frame_seconds).floor() as usize % phase.frames.len();
+        let progress = (time / phase.duration).clamp(0.0, 1.0);
+        let picture = phase.frames[frame];
+        output.push(ScreenSprite {
+            image: picture.image,
+            position: [
+                phase.from[0] + (phase.to[0] - phase.from[0]) * progress,
+                phase.from[1] + (phase.to[1] - phase.from[1]) * progress,
+            ],
+        });
+        return;
+    }
+}

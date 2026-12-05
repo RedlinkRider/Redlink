@@ -151,6 +151,24 @@ impl ScreenFont {
         Self { glyphs, line_height }
     }
 
+    pub(crate) fn from_glyphs(
+        glyphs: impl IntoIterator<Item = (char, ScreenPicture)>,
+    ) -> Self {
+        let mut slots = [None; 128];
+        let mut line_height = 8;
+        for (character, picture) in glyphs {
+            if let Some(slot) = slots.get_mut(character as usize) {
+                *slot = Some(picture);
+                line_height = line_height.max(picture.height);
+            }
+        }
+        Self { glyphs: slots, line_height }
+    }
+
+    pub(crate) const fn line_height(&self) -> u16 {
+        self.line_height
+    }
+
     pub(crate) fn measure_width(&self, text: &str) -> f32 {
         let mut x = 0.0_f32;
         let mut widest = 0.0_f32;

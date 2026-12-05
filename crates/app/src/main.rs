@@ -12,6 +12,7 @@ mod screen;
 mod session;
 mod startup;
 mod things;
+mod ui;
 #[cfg(target_arch = "wasm32")]
 mod web;
 mod window;
