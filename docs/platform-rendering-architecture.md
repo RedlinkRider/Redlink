@@ -23,6 +23,21 @@ The application owns process lifetime and the platform event loop. The render
 crate owns CPU scene construction, GPU resources, and rendering implementation. Neither layer owns
 gameplay policy.
 
+On native desktop startup, the application creates the window and renderer
+before loading the selected WADs and map on a worker thread. While that worker
+builds the startup scene, the event loop presents a simple animated loading
+screen. The completed scene returns through a winit user event and is uploaded
+on the event-loop thread, which retains ownership of the window and renderer.
+After WAD mounts, a Doom resource adapter resolves available logo and skull
+pictures, a tiled flat, spawn-cube and spawn-fire frames, and font glyphs. It
+turns those assets and resource-backed map metadata into renderer-neutral
+background, picture, text and animation elements. The shared `ScreenUi` owns
+placement and animation of pictures and text for loading screens, menus, and
+overlays; the renderer consumes only sprite batches. UI code MUST NOT contain
+tables of game-specific map or episode titles. Built-in title strings live in a
+separate data file; mounted metadata and language strings take precedence when
+available, with the map marker as a final fallback.
+
 Winit owns native window integration and delivers input and window events to
 the application. Winit types stay at the application boundary. Keeping SDL3
 would have retained the system SDL library and the custom raw-handle bridge.
@@ -86,9 +101,9 @@ graphics look about 17% squatter than intended) and integer-only scaling
 * The application decodes available `STCFN` glyph pictures from mounted WADs
   and lays out strings as ordinary screen sprites. `ScreenFont` uses each
   glyph's width and draw offset, supports spaces, tabs, line breaks and
-  lowercase input. `ScreenTextLayer` adds, updates, hides, shows and removes
-  independent left- or right-aligned text overlays; the renderer only draws
-  their sprite batches.
+  lowercase input. `ScreenUiBuilder` composes pictures, timed animations, and
+  left-, centered-, or right-aligned text. The resulting `ScreenUi` supports
+  dynamic text and visibility; the renderer only draws its sprite batches.
 * Escape opens the classic main menu using WAD pictures (`M_DOOM`, `M_NGAME`,
   `M_OPTION`, `M_LOADG`, `M_SAVEG`, `M_RDTHIS`, `M_QUITG` and animated
   `M_SKULL` cursor frames). The Doom-font fallback covers missing patches. It

@@ -12,6 +12,13 @@ Reproduction of historical engine quirks and limitations is preferred but not st
 
 Full-on compatibility with every IWAD is in order of preference as the order of their release date. Strife compatibility has the lowest preference.
 
+## Data and logic separation
+
+Keep data separate from behavior. Do not embed substantial or externally
+defined datasets in UI, renderer, or control-flow code. Store such data in an
+appropriate data source, retain its provenance, and keep resource resolution
+and override policy in the responsible data layer.
+
 Read and follow `docs/00_START.md` before undertaking any work on Redlink. Consult additional project instruction and architecture documents linked from there when relevant to the task.
 
 ## Commits
