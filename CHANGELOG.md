@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Render the native loading screen with a tiled WAD flat, mounted art, and
+  resource-backed map metadata; share a virtual-screen UI builder for pictures,
+  text, and animated entities across loading screens, menus, and overlays. Keep
+  built-in map titles in a separate data file, with mounted metadata taking
+  precedence.
+
 - Use direct patch pictures for map wall names without `TEXTUREx` definitions.
 - Decode PNG pictures with an explicitly selected palette per resource context.
 - Fit the browser render target to the device limits on high-DPI displays.

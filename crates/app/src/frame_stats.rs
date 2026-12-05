@@ -101,7 +101,7 @@ impl fmt::Display for FrameSummary {
 }
 
 /// Durations of consecutive startup phases, for `--frame-stats`.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct StartupPhases {
     last: Instant,
     phases: Vec<(&'static str, Duration)>,

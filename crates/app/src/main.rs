@@ -15,6 +15,7 @@ mod startup;
 mod things;
 mod ui;
 #[cfg(target_arch = "wasm32")]
+// Experimental and runtime-untested; WebAssembly is not a v1.0.0 target.
 mod web;
 mod window;
 
@@ -109,20 +110,38 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     }
     let mut phases = StartupPhases::new(Instant::now());
     if request.inspect_map_geometry {
-        load_startup_scene(&request, &mut phases)?;
+        load_startup_scene(&request, &mut phases, |_| {})?;
         return Ok(());
     }
 
-    let startup_scene = load_startup_scene(&request, &mut phases)?;
     if request.iwad.is_none() {
         report_count(request.files.len(), "--file");
     }
     request.report_placeholders();
+    let noclip = request.noclip;
+    let measure_frames = request.frame_stats;
+    let double_escape_quits = request.dev_double_escape_quits;
+    let has_iwad = request.iwad.is_some();
+    let new_game_request = has_iwad.then(|| request.clone());
+    let startup_loader: Option<window::StartupLoader> = has_iwad.then(|| {
+        Box::new(
+            move |phases: &mut StartupPhases,
+                  on_composition: &mut dyn FnMut(
+                loading::LoadingComposition,
+            )| {
+                load_startup_scene(&request, phases, |artwork| {
+                    on_composition(artwork);
+                })
+            },
+        ) as window::StartupLoader
+    });
     run_window(
-        startup_scene,
-        request.noclip,
-        request.frame_stats,
-        request.dev_double_escape_quits,
+        None,
+        startup_loader,
+        new_game_request,
+        noclip,
+        measure_frames,
+        double_escape_quits,
         phases,
     )
 }

@@ -1,5 +1,6 @@
 //! Doom's WAD-art main menu and Redlink's F3 developer menu.
 
+use redlink_engine::SkillLevel;
 use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
@@ -45,6 +46,7 @@ pub(super) enum MenuKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum MenuAction {
     Resume,
+    NewGame { episode: Option<u8>, skill: SkillLevel },
     ToggleNoclip,
     ToggleFps,
     Quit,
@@ -58,7 +60,7 @@ pub(super) struct MenuController {
 }
 
 impl MenuController {
-    pub(super) fn new(pictures: &ScreenPictures) -> Self {
+    pub(super) fn new(pictures: &ScreenPictures, _episodes: Vec<u8>) -> Self {
         let font = pictures.font();
         Self {
             active: None,

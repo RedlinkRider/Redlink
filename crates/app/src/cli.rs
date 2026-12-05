@@ -131,7 +131,7 @@ pub(super) struct Cli {
     pub(super) inspect_gpu: bool,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct LaunchRequest {
     pub(super) iwad: Option<PathBuf>,
     pub(super) files: Vec<PathBuf>,

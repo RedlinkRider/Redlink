@@ -68,6 +68,7 @@ impl Session {
         let (scene, assets, mut world_things, mut runtime, automap) =
             match startup {
                 Some(startup) => {
+                    let episodes = startup.episodes.clone();
                     sector_lights.extend(
                         startup
                             .level
@@ -86,7 +87,7 @@ impl Session {
                     )?;
                     let pictures =
                         startup.pictures.upload(renderer, &startup.palette)?;
-                    menu = Some(MenuController::new(&pictures));
+                    menu = Some(MenuController::new(&pictures, episodes));
                     let mut text = ScreenUi::new(pictures.font());
                     version_text = Some(text.add_right_aligned(
                         concat!("REDLINK V", env!("CARGO_PKG_VERSION")),

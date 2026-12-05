@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 
+use js_sys::Promise;
 use js_sys::Uint8Array;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
@@ -8,6 +9,7 @@ use web_sys::{Element, Event, HtmlInputElement};
 use crate::frame_stats::StartupPhases;
 use crate::startup::load_startup_scene_from_bytes;
 use crate::window::run_window;
+use std::rc::Rc;
 use web_time::Instant;
 
 mod graphics;
@@ -80,10 +82,32 @@ pub fn start() -> Result<(), JsValue> {
 
 fn start_iwad(bytes: Vec<u8>) -> Result<(), String> {
     let mut phases = StartupPhases::new(Instant::now());
-    let startup = load_startup_scene_from_bytes(bytes, &mut phases)
-        .map_err(|error| error.to_string())?;
-    run_window(Some(startup), false, false, false, phases)
+    let (startup, resources) =
+        load_startup_scene_from_bytes(bytes, &mut phases)
+            .map_err(|error| error.to_string())?;
+    run_window(Some(startup), Rc::new(resources), false, false, false, phases)
         .map_err(|error| error.to_string())
+}
+
+pub(crate) async fn next_animation_frame() {
+    let promise = Promise::new(&mut |resolve, reject| {
+        let callback = Closure::once_into_js(move || {
+            let _ = resolve.call0(&JsValue::UNDEFINED);
+        });
+        let Some(window) = web_sys::window() else {
+            let _ = reject.call1(
+                &JsValue::UNDEFINED,
+                &JsValue::from_str("The browser window is unavailable"),
+            );
+            return;
+        };
+        if let Err(error) =
+            window.request_animation_frame(callback.unchecked_ref())
+        {
+            let _ = reject.call1(&JsValue::UNDEFINED, &error);
+        }
+    });
+    let _ = JsFuture::from(promise).await;
 }
 
 fn set_status(status: &Element, message: &str) {

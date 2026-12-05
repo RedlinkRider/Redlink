@@ -4,6 +4,7 @@ use std::io::{self, Write};
 use std::sync::Arc;
 use std::time::Duration;
 
+use redlink_engine::SkillLevel;
 use redlink_render::{
     FrameStatus, Renderer, SurfaceSize, virtual_screen_position,
 };
@@ -14,18 +15,23 @@ use winit::dpi::LogicalSize;
 use winit::event::{
     DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent,
 };
-#[cfg(target_arch = "wasm32")]
-use winit::event_loop::EventLoopProxy;
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::event_loop::{
+    ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy,
+};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
 use crate::AppError;
 use crate::controls::InputState;
 use crate::frame_stats::{self, FpsCounter, FrameStats, StartupPhases};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::loading::LoadingComposition;
+use crate::loading::LoadingScreen;
 use crate::menu::{MenuAction, MenuKind};
 use crate::session::Session;
 use crate::startup::StartupScene;
+#[cfg(target_arch = "wasm32")]
+use redlink_resources::ResourceStore;
 
 use events::{focus_changed, handle_key, set_mouse_capture};
 
@@ -40,6 +46,11 @@ mod events;
 
 pub(super) fn run_window(
     startup: Option<StartupScene>,
+    #[cfg(target_arch = "wasm32")] resources: Rc<ResourceStore>,
+    #[cfg(not(target_arch = "wasm32"))] loader: Option<StartupLoader>,
+    #[cfg(not(target_arch = "wasm32"))] new_game_request: Option<
+        crate::cli::LaunchRequest,
+    >,
     noclip: bool,
     measure_frames: bool,
     double_escape_quits: bool,
@@ -48,8 +59,19 @@ pub(super) fn run_window(
     let event_loop = EventLoop::new().map_err(|error| {
         platform_error("create the platform event loop", error)
     })?;
+    #[cfg(not(target_arch = "wasm32"))]
+    let (load_sender, load_receiver) =
+        std::sync::mpsc::channel::<StartupMessage>();
     let mut handler = WindowLoop {
         startup: Some((startup, phases)),
+        #[cfg(not(target_arch = "wasm32"))]
+        loader,
+        #[cfg(not(target_arch = "wasm32"))]
+        new_game_request,
+        #[cfg(not(target_arch = "wasm32"))]
+        load_sender: Some(load_sender),
+        #[cfg(not(target_arch = "wasm32"))]
+        load_receiver,
         noclip,
         measure_frames,
         double_escape_quits,
@@ -58,7 +80,13 @@ pub(super) fn run_window(
         #[cfg(target_arch = "wasm32")]
         init_result: Rc::new(RefCell::new(None)),
         #[cfg(target_arch = "wasm32")]
+        new_game_result: Rc::new(RefCell::new(None)),
+        #[cfg(target_arch = "wasm32")]
+        resources,
+        #[cfg(target_arch = "wasm32")]
         proxy: None,
+        #[cfg(not(target_arch = "wasm32"))]
+        proxy: Some(event_loop.create_proxy()),
     };
     #[cfg(target_arch = "wasm32")]
     {
@@ -77,6 +105,14 @@ pub(super) fn run_window(
 
 struct WindowLoop {
     startup: Option<(Option<StartupScene>, StartupPhases)>,
+    #[cfg(not(target_arch = "wasm32"))]
+    loader: Option<StartupLoader>,
+    #[cfg(not(target_arch = "wasm32"))]
+    new_game_request: Option<crate::cli::LaunchRequest>,
+    #[cfg(not(target_arch = "wasm32"))]
+    load_sender: Option<std::sync::mpsc::Sender<StartupMessage>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    load_receiver: std::sync::mpsc::Receiver<StartupMessage>,
     noclip: bool,
     measure_frames: bool,
     double_escape_quits: bool,
@@ -85,14 +121,36 @@ struct WindowLoop {
     #[cfg(target_arch = "wasm32")]
     init_result: Rc<RefCell<Option<Result<WebGraphics, AppError>>>>,
     #[cfg(target_arch = "wasm32")]
+    new_game_result:
+        Rc<RefCell<Option<Result<(StartupScene, StartupPhases), AppError>>>>,
+    #[cfg(target_arch = "wasm32")]
+    resources: Rc<ResourceStore>,
     proxy: Option<EventLoopProxy<()>>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) type StartupLoader = Box<
+    dyn FnOnce(
+            &mut StartupPhases,
+            &mut dyn FnMut(LoadingComposition),
+        ) -> Result<Option<StartupScene>, AppError>
+        + Send,
+>;
+
+#[cfg(not(target_arch = "wasm32"))]
+type StartupResult = Result<(Option<StartupScene>, StartupPhases), AppError>;
+
+#[cfg(not(target_arch = "wasm32"))]
+enum StartupMessage {
+    Composition(LoadingComposition),
+    Finished(StartupResult),
 }
 
 impl ApplicationHandler for WindowLoop {
     fn resumed(&mut self, _event_loop: &ActiveEventLoop) {
         #[cfg(target_arch = "wasm32")]
         {
-            let Some(proxy) = self.proxy.take() else {
+            let Some(proxy) = self.proxy.as_ref().cloned() else {
                 return;
             };
             let init_result = Rc::clone(&self.init_result);
@@ -104,16 +162,36 @@ impl ApplicationHandler for WindowLoop {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            if let Some((startup, phases)) = self.startup.take() {
-                match WindowSession::new(
-                    _event_loop,
-                    startup,
-                    self.noclip,
-                    self.measure_frames,
-                    self.double_escape_quits,
-                    phases,
-                ) {
-                    Ok(session) => self.session = Some(session),
+            if let Some((startup, mut phases)) = self.startup.take() {
+                let result = if self.loader.is_some() {
+                    WindowSession::new_loading(
+                        _event_loop,
+                        self.noclip,
+                        self.measure_frames,
+                        self.double_escape_quits,
+                        phases.clone(),
+                    )
+                } else {
+                    WindowSession::new(
+                        _event_loop,
+                        startup,
+                        self.noclip,
+                        self.measure_frames,
+                        self.double_escape_quits,
+                        phases.clone(),
+                    )
+                };
+                match result {
+                    Ok(session) => {
+                        self.session = Some(session);
+                        if self.loader.is_some() {
+                            phases.mark("window", Instant::now());
+                        }
+                        self.start_loader(phases);
+                        if self.error.is_some() {
+                            _event_loop.exit();
+                        }
+                    }
                     Err(error) => {
                         self.error = Some(error);
                         _event_loop.exit();
@@ -123,52 +201,156 @@ impl ApplicationHandler for WindowLoop {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, _: ()) {
+        match self.load_receiver.try_recv() {
+            Ok(StartupMessage::Composition(composition)) => {
+                if let Some(session) = self.session.as_mut()
+                    && let Some(loading) = &mut session.loading
+                    && let Err(error) = loading
+                        .set_composition(&mut session.renderer, composition)
+                {
+                    if session.loading_for_new_game {
+                        warn!(%error, "could not update the new-game loading screen");
+                        session.cancel_new_game_loading();
+                        return;
+                    }
+                    self.error = Some(error);
+                    event_loop.exit();
+                    return;
+                }
+                if let Some(session) = self.session.as_ref() {
+                    session.window.request_redraw();
+                }
+            }
+            Ok(StartupMessage::Finished(result)) => match result {
+                Ok((startup, mut phases)) => {
+                    if let Some(session) = self.session.as_mut()
+                        && let Err(error) = session.finish_loading(
+                            startup,
+                            self.noclip,
+                            self.measure_frames,
+                            &mut phases,
+                        )
+                    {
+                        if session.loading_for_new_game {
+                            warn!(%error, "could not finish loading the selected new game");
+                            session.cancel_new_game_loading();
+                            return;
+                        }
+                        self.error = Some(error);
+                        event_loop.exit();
+                        return;
+                    }
+                }
+                Err(error) => {
+                    if let Some(session) = self.session.as_mut()
+                        && session.loading_for_new_game
+                    {
+                        warn!(%error, "could not start the selected new game");
+                        session.cancel_new_game_loading();
+                        return;
+                    }
+                    self.error = Some(error);
+                    event_loop.exit();
+                    return;
+                }
+            },
+            Err(_) => {
+                return;
+            }
+        }
+        if let Some(session) = self.session.as_ref() {
+            session.window.set_title("Redlink");
+            session.window.request_redraw();
+        }
+    }
+
     #[cfg(target_arch = "wasm32")]
     fn user_event(&mut self, event_loop: &ActiveEventLoop, _: ()) {
-        let Some(result) = self.init_result.borrow_mut().take() else {
+        if let Some(result) = self.init_result.borrow_mut().take() {
+            if let Some((startup, phases)) = self.startup.take() {
+                match result.and_then(|graphics| {
+                    let window = event_loop
+                        .create_window(
+                            Window::default_attributes()
+                                .with_title("Redlink")
+                                .with_inner_size(LogicalSize::new(1280, 720))
+                                .with_canvas(Some(graphics.canvas)),
+                        )
+                        .map_err(|error| {
+                            platform_error("create the Redlink canvas", error)
+                        })?;
+                    let size = window.inner_size();
+                    let mut renderer = graphics.renderer;
+                    renderer.resize(SurfaceSize::new(size.width, size.height));
+                    WindowSession::with_renderer(
+                        Arc::new(window),
+                        renderer,
+                        startup,
+                        self.noclip,
+                        self.measure_frames,
+                        self.double_escape_quits,
+                        phases,
+                    )
+                }) {
+                    Ok(session) => {
+                        set_web_status(&format!(
+                            "{}. Click the game to capture the mouse. WASD moves; Esc opens the menu.",
+                            session.renderer.adapter().backend,
+                        ));
+                        session.window.request_redraw();
+                        self.session = Some(session);
+                    }
+                    Err(error) => {
+                        set_web_status(&format!(
+                            "Could not start Redlink: {error}"
+                        ));
+                        web_sys::console::error_1(&error.to_string().into());
+                        self.error = Some(error);
+                        event_loop.exit();
+                    }
+                }
+            }
+            return;
+        }
+
+        let Some(result) = self.new_game_result.borrow_mut().take() else {
             return;
         };
-        if let Some((startup, phases)) = self.startup.take() {
-            match result.and_then(|graphics| {
-                let window = event_loop
-                    .create_window(
-                        Window::default_attributes()
-                            .with_title("Redlink")
-                            .with_inner_size(LogicalSize::new(1280, 720))
-                            .with_canvas(Some(graphics.canvas)),
+        match result {
+            Ok((startup, mut phases)) => {
+                if let Some(session) = self.session.as_mut()
+                    && let Err(error) = session.finish_loading(
+                        Some(startup),
+                        self.noclip,
+                        self.measure_frames,
+                        &mut phases,
                     )
-                    .map_err(|error| {
-                        platform_error("create the Redlink canvas", error)
-                    })?;
-                let size = window.inner_size();
-                let mut renderer = graphics.renderer;
-                renderer.resize(SurfaceSize::new(size.width, size.height));
-                WindowSession::with_renderer(
-                    Arc::new(window),
-                    renderer,
-                    startup,
-                    self.noclip,
-                    self.measure_frames,
-                    self.double_escape_quits,
-                    phases,
-                )
-            }) {
-                Ok(session) => {
+                {
+                    warn!(%error, "could not finish loading the selected new game");
+                    session.cancel_new_game_loading();
+                    set_web_status(&format!(
+                        "Could not start the selected game: {error}"
+                    ));
+                    return;
+                }
+                if let Some(session) = self.session.as_ref() {
                     set_web_status(&format!(
                         "{}. Click the game to capture the mouse. WASD moves; Esc opens the menu.",
                         session.renderer.adapter().backend,
                     ));
                     session.window.request_redraw();
-                    self.session = Some(session);
                 }
-                Err(error) => {
-                    set_web_status(&format!(
-                        "Could not start Redlink: {error}"
-                    ));
-                    web_sys::console::error_1(&error.to_string().into());
-                    self.error = Some(error);
-                    event_loop.exit();
+            }
+            Err(error) => {
+                warn!(%error, "could not load the selected browser game");
+                if let Some(session) = self.session.as_mut() {
+                    session.cancel_new_game_loading();
                 }
+                set_web_status(&format!(
+                    "Could not start the selected game: {error}"
+                ));
             }
         }
     }
@@ -179,12 +361,40 @@ impl ApplicationHandler for WindowLoop {
         window_id: WindowId,
         event: WindowEvent,
     ) {
-        let Some(session) =
-            self.session.as_mut().filter(|s| s.window.id() == window_id)
-        else {
-            return;
+        let (outcome, pending_new_game) = {
+            let Some(session) =
+                self.session.as_mut().filter(|s| s.window.id() == window_id)
+            else {
+                return;
+            };
+            let outcome = session.handle_event(event);
+            let pending_new_game = session.pending_new_game.take();
+            (outcome, pending_new_game)
         };
-        match session.handle_event(event) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some((episode, skill)) = pending_new_game
+            && let Err(error) = self.start_new_game_loader(episode, skill)
+        {
+            self.error = Some(error);
+            event_loop.exit();
+            return;
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some((episode, skill)) = pending_new_game
+            && let Err(error) = self.start_new_game_loader(episode, skill)
+        {
+            if let Some(session) = self.session.as_mut() {
+                if session.loading_for_new_game {
+                    session.cancel_new_game_loading();
+                } else {
+                    session.close_menu_and_resume();
+                }
+            }
+            set_web_status(&format!(
+                "Could not start the selected game: {error}"
+            ));
+        }
+        match outcome {
             Ok(false) => {}
             Ok(true) => event_loop.exit(),
             Err(error) => {
@@ -226,10 +436,138 @@ impl ApplicationHandler for WindowLoop {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+impl WindowLoop {
+    fn start_loader(&mut self, mut phases: StartupPhases) {
+        let Some(loader) = self.loader.take() else {
+            return;
+        };
+        let Some(sender) = self.load_sender.as_ref().cloned() else {
+            return;
+        };
+        let Some(proxy) = self.proxy.as_ref().cloned() else {
+            return;
+        };
+        let artwork_sender = sender.clone();
+        let artwork_proxy = proxy.clone();
+        let result = std::thread::Builder::new()
+            .name("redlink-startup".to_owned())
+            .spawn(move || {
+                let mut emit_composition = |composition| {
+                    let _ = artwork_sender
+                        .send(StartupMessage::Composition(composition));
+                    let _ = artwork_proxy.send_event(());
+                };
+                let result = loader(&mut phases, &mut emit_composition)
+                    .map(|startup| (startup, phases));
+                let _ = sender.send(StartupMessage::Finished(result));
+                let _ = proxy.send_event(());
+            });
+        if let Err(error) = result {
+            self.error =
+                Some(platform_error("start the WAD loading worker", error));
+        }
+    }
+
+    fn start_new_game_loader(
+        &mut self,
+        episode: Option<u8>,
+        skill: SkillLevel,
+    ) -> Result<(), AppError> {
+        let Some(mut request) = self.new_game_request.clone() else {
+            return Ok(());
+        };
+        request.warp = episode.map_or_else(
+            || vec!["1".to_owned()],
+            |episode| vec![episode.to_string(), "1".to_owned()],
+        );
+        request.skill = Some(skill.number());
+        let Some(sender) = self.load_sender.as_ref().cloned() else {
+            return Ok(());
+        };
+        let Some(proxy) = self.proxy.as_ref().cloned() else {
+            return Ok(());
+        };
+        let Some(session) = self.session.as_mut() else {
+            return Ok(());
+        };
+        session.begin_loading()?;
+        let mut phases = StartupPhases::new(Instant::now());
+        let artwork_sender = sender.clone();
+        let artwork_proxy = proxy.clone();
+        std::thread::Builder::new()
+            .name("redlink-new-game".to_owned())
+            .spawn(move || {
+                let mut emit_composition = |composition| {
+                    let _ = artwork_sender
+                        .send(StartupMessage::Composition(composition));
+                    let _ = artwork_proxy.send_event(());
+                };
+                let result = crate::startup::load_startup_scene(
+                    &request,
+                    &mut phases,
+                    &mut emit_composition,
+                )
+                .map(|startup| (startup, phases));
+                let _ = sender.send(StartupMessage::Finished(result));
+                let _ = proxy.send_event(());
+            })
+            .map_err(|error| {
+                platform_error("start the new-game loader", error)
+            })?;
+        Ok(())
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl WindowLoop {
+    fn start_new_game_loader(
+        &mut self,
+        episode: Option<u8>,
+        skill: SkillLevel,
+    ) -> Result<(), AppError> {
+        let proxy = self.proxy.as_ref().cloned().ok_or_else(|| {
+            platform_error(
+                "schedule the new-game load",
+                "event loop proxy is unavailable",
+            )
+        })?;
+        let Some(session) = self.session.as_mut() else {
+            return Err(platform_error(
+                "start the new game",
+                "window session is unavailable",
+            ));
+        };
+        session.begin_loading()?;
+        session.window.request_redraw();
+
+        let resources = Rc::clone(&self.resources);
+        let result_cell = Rc::clone(&self.new_game_result);
+        wasm_bindgen_futures::spawn_local(async move {
+            // Let the browser present the loading screen before map decoding
+            // runs on its single UI thread.
+            crate::web::next_animation_frame().await;
+            crate::web::next_animation_frame().await;
+            let mut phases = StartupPhases::new(Instant::now());
+            let result = crate::startup::load_new_game_from_resources(
+                &resources,
+                episode,
+                skill,
+                &mut phases,
+            )
+            .map(|startup| (startup, phases));
+            *result_cell.borrow_mut() = Some(result);
+            let _ = proxy.send_event(());
+        });
+        Ok(())
+    }
+}
+
 struct WindowSession {
     window: Arc<Window>,
     renderer: Renderer<'static>,
     session: Session,
+    loading: Option<LoadingScreen>,
     simulate_gameplay: bool,
     double_escape_quits: bool,
     input: InputState,
@@ -240,6 +578,8 @@ struct WindowSession {
     frame_stats: Option<FrameStats>,
     fps_counter: FpsCounter,
     visibility_samples: u64,
+    pending_new_game: Option<(Option<u8>, SkillLevel)>,
+    loading_for_new_game: bool,
 }
 
 impl WindowSession {
@@ -278,6 +618,27 @@ impl WindowSession {
             double_escape_quits,
             phases,
         )
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn new_loading(
+        event_loop: &ActiveEventLoop,
+        noclip: bool,
+        measure_frames: bool,
+        double_escape_quits: bool,
+        phases: StartupPhases,
+    ) -> Result<Self, AppError> {
+        let mut session = Self::new(
+            event_loop,
+            None,
+            noclip,
+            measure_frames,
+            double_escape_quits,
+            phases,
+        )?;
+        session.window.set_title("Redlink — Loading");
+        session.loading = Some(LoadingScreen::new(&mut session.renderer)?);
+        Ok(session)
     }
 
     fn with_renderer(
@@ -328,6 +689,7 @@ impl WindowSession {
             window,
             renderer,
             session,
+            loading: None,
             simulate_gameplay: !noclip,
             double_escape_quits,
             input,
@@ -338,7 +700,58 @@ impl WindowSession {
             last_frame: Instant::now(),
             retry_at: None,
             visibility_samples: 0,
+            pending_new_game: None,
+            loading_for_new_game: false,
         })
+    }
+
+    fn finish_loading(
+        &mut self,
+        startup: Option<StartupScene>,
+        noclip: bool,
+        measure_frames: bool,
+        phases: &mut StartupPhases,
+    ) -> Result<(), AppError> {
+        self.session = Session::new(
+            startup,
+            noclip,
+            measure_frames,
+            window_aspect(
+                self.renderer.surface_size().width,
+                self.renderer.surface_size().height,
+            ),
+            phases,
+            &mut self.renderer,
+        )?;
+        self.loading = None;
+        self.loading_for_new_game = false;
+        self.simulate_gameplay = !noclip;
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.session.has_scene() && self.focused {
+            set_mouse_capture(&self.window, &mut self.input, true);
+        }
+        #[cfg(target_arch = "wasm32")]
+        self.window.request_redraw();
+        Ok(())
+    }
+
+    fn begin_loading(&mut self) -> Result<(), AppError> {
+        self.loading = Some(LoadingScreen::new(&mut self.renderer)?);
+        self.loading_for_new_game = true;
+        self.window.set_title("Redlink — Loading");
+        self.window.request_redraw();
+        Ok(())
+    }
+
+    fn cancel_new_game_loading(&mut self) {
+        self.loading = None;
+        self.loading_for_new_game = false;
+        self.window.set_title("Redlink");
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.focused && self.session.has_scene() {
+            set_mouse_capture(&self.window, &mut self.input, true);
+        }
+        self.window.request_redraw();
     }
 
     /// Returns true if the window should close.
@@ -380,6 +793,11 @@ impl WindowSession {
                             {
                                 return Ok(true);
                             }
+                            Some(MenuKind::Doom) => {
+                                let action =
+                                    self.session.menu_key(KeyCode::Escape);
+                                return self.apply_menu_action(action);
+                            }
                             Some(_) => self.close_menu_and_resume(),
                             None => self.open_menu(MenuKind::Doom),
                         }
@@ -403,7 +821,7 @@ impl WindowSession {
                                 PhysicalKey::Code(code) => code,
                                 _ => return Ok(false),
                             });
-                        return Ok(self.apply_menu_action(action));
+                        return self.apply_menu_action(action);
                     }
                     return Ok(false);
                 }
@@ -422,7 +840,7 @@ impl WindowSession {
             } if self.session.menu_open() => {
                 let point = self.menu_cursor_position();
                 let action = self.session.menu_click(point);
-                return Ok(self.apply_menu_action(action));
+                return self.apply_menu_action(action);
             }
             WindowEvent::MouseInput {
                 state: ElementState::Pressed, ..
@@ -458,13 +876,17 @@ impl WindowSession {
         let size = self.renderer.surface_size();
         let simulate_gameplay =
             self.simulate_gameplay && !self.session.menu_open();
-        self.session.update(
-            &mut self.input,
-            frame_time.as_secs_f32().min(0.1),
-            simulate_gameplay,
-            (size.width, size.height),
-            &mut self.renderer,
-        )?;
+        if let Some(loading) = &mut self.loading {
+            loading.draw(&mut self.renderer)?;
+        } else {
+            self.session.update(
+                &mut self.input,
+                frame_time.as_secs_f32().min(0.1),
+                simulate_gameplay,
+                (size.width, size.height),
+                &mut self.renderer,
+            )?;
+        }
         let status = self.renderer.draw(|| {
             // Wayland aligns future redraw requests with compositor frame callbacks.
             if self.frame_stats.is_none() {
@@ -493,22 +915,32 @@ impl WindowSession {
         )
     }
 
-    fn apply_menu_action(&mut self, action: Option<MenuAction>) -> bool {
+    fn apply_menu_action(
+        &mut self,
+        action: Option<MenuAction>,
+    ) -> Result<bool, AppError> {
         match action {
             Some(MenuAction::Resume) => {
                 self.close_menu_and_resume();
-                false
+                Ok(false)
+            }
+            Some(MenuAction::NewGame { episode, skill }) => {
+                self.session.close_menu();
+                self.clear_gameplay_input();
+                set_mouse_capture(&self.window, &mut self.input, false);
+                self.pending_new_game = Some((episode, skill));
+                Ok(false)
             }
             Some(MenuAction::ToggleNoclip) => {
                 self.session.toggle_noclip();
-                false
+                Ok(false)
             }
             Some(MenuAction::ToggleFps) => {
                 self.session.toggle_fps();
-                false
+                Ok(false)
             }
-            Some(MenuAction::Quit) => true,
-            None => false,
+            Some(MenuAction::Quit) => Ok(true),
+            None => Ok(false),
         }
     }
 

@@ -1,7 +1,7 @@
 //! Loading the startup map: resources, scene, level and player.
 
 use redlink_engine::{
-    CompatibilityProfile, LineAction, PlayerBody, RuntimeLevel,
+    CompatibilityProfile, LineAction, PlayerBody, RuntimeLevel, SkillLevel,
     changing_floor_surfaces, movable_sectors,
 };
 use redlink_render::mesh::{
@@ -20,12 +20,15 @@ use crate::automap::MARK_DIGITS;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::cli::LaunchRequest;
 use crate::frame_stats::StartupPhases;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::loading::{LoadingComposition, doom};
 use crate::{AppError, screen};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn load_startup_scene(
     request: &LaunchRequest,
     phases: &mut StartupPhases,
+    mut on_composition: impl FnMut(LoadingComposition),
 ) -> Result<Option<StartupScene>, AppError> {
     let Some(iwad) = request.iwad.as_deref() else {
         return Ok(None);
@@ -36,27 +39,51 @@ pub(super) fn load_startup_scene(
     for file in &request.files {
         resources.mount_wad_path(file)?;
     }
-    load_mounted_startup_scene(&resources, &request.warp, phases)
+    let map_name = select_map_name(&resources, &request.warp)?;
+    if resources.find_map(map_name).is_some()
+        && let Some(artwork) = doom::load(&resources, map_name)
+    {
+        on_composition(artwork);
+    }
+    load_mounted_startup_scene(&resources, &request.warp, request.skill, phases)
 }
 
 #[cfg(target_arch = "wasm32")]
 pub(super) fn load_startup_scene_from_bytes(
     bytes: Vec<u8>,
     phases: &mut StartupPhases,
-) -> Result<StartupScene, AppError> {
+) -> Result<(StartupScene, ResourceStore), AppError> {
     let mut resources = ResourceStore::new();
     resources.mount_wad_bytes("selected IWAD", bytes)?;
-    load_mounted_startup_scene(&resources, &[], phases)?
+    let startup = load_mounted_startup_scene(&resources, &[], None, phases)?
+        .ok_or(AppError::MissingStartupScene)?;
+    Ok((startup, resources))
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) fn load_new_game_from_resources(
+    resources: &ResourceStore,
+    episode: Option<u8>,
+    skill: SkillLevel,
+    phases: &mut StartupPhases,
+) -> Result<StartupScene, AppError> {
+    let warp = episode.map_or_else(
+        || vec!["1".to_owned()],
+        |episode| vec![episode.to_string(), "1".to_owned()],
+    );
+    load_mounted_startup_scene(resources, &warp, Some(skill.number()), phases)?
         .ok_or(AppError::MissingStartupScene)
 }
 
 fn load_mounted_startup_scene(
     resources: &ResourceStore,
     warp: &[String],
+    skill: Option<u8>,
     phases: &mut StartupPhases,
 ) -> Result<Option<StartupScene>, AppError> {
     phases.mark("mount", Instant::now());
     let map_name = select_map_name(resources, warp)?;
+    let episodes = available_episodes(resources);
     let marker = resources
         .find_map(map_name)
         .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
@@ -74,8 +101,9 @@ fn load_mounted_startup_scene(
     let textures = resources.decode_wall_textures_for_map(&map, palette)?;
     let flats = resources.decode_flats()?;
     phases.mark("textures", Instant::now());
-    let level =
+    let mut level =
         RuntimeLevel::from_decoded(Arc::clone(&map), profile, &textures)?;
+    level.start_new_game(SkillLevel::from_number(skill.unwrap_or(3)));
     let player = PlayerBody::spawn(&level).map_err(AppError::PlayerSpawn)?;
     phases.mark("level", Instant::now());
     let mut scrolling_sides = BTreeMap::<usize, u32>::new();
@@ -143,15 +171,15 @@ fn load_mounted_startup_scene(
     picture_names.extend(crate::menu::picture_names());
     let pictures =
         screen::DecodedPictures::load(resources, &picture_names, palette);
-    let world_things = crate::things::WorldThingSprites::decode(
-        resources, &level, palette,
-    );
+    let world_things =
+        crate::things::WorldThingSprites::decode(resources, &level, palette);
     phases.mark("assets", Instant::now());
     Ok(Some(StartupScene {
         scene,
         assets,
         level,
         player,
+        episodes,
         palette: palette.clone(),
         pictures,
         world_things,
@@ -231,11 +259,24 @@ pub(super) struct StartupScene {
     pub(super) assets: SceneAssets,
     pub(super) level: RuntimeLevel,
     pub(super) player: PlayerBody,
+    /// Episodic map sets expose their available episode start maps here.
+    pub(super) episodes: Vec<u8>,
     pub(super) palette: Palette,
     /// Virtual-screen pictures, uploaded once the renderer exists.
     pub(super) pictures: screen::DecodedPictures,
     /// Static Doom props and pickups decoded from map Things.
     pub(super) world_things: crate::things::WorldThingSprites,
+}
+
+fn available_episodes(resources: &ResourceStore) -> Vec<u8> {
+    (1..=4)
+        .filter(|episode| {
+            let name = format!("E{episode}M1");
+            LumpName::parse(&name)
+                .ok()
+                .is_some_and(|name| resources.find_map(name).is_some())
+        })
+        .collect()
 }
 
 pub(super) fn select_map_name(
