@@ -204,6 +204,57 @@ of the engine's purpose rather than a late polish step.
 
 ## Change discipline and documentation
 
+### Scope control
+
+Keep each task within its requested outcome. If adjacent features or cleanup
+come up, add them to `docs/TODO.md` instead of folding them into the current
+task. Expand the task only when that work is required to deliver the requested
+result or to fix a blocker/regression caused by it. For optional scope
+expansion, explain the reason and get the owner's direction first.
+
+When the owner defines a version series' scope, treat it as a **scope cutoff**:
+do not add new features to that series. Complete the agreed work and its
+necessary fixes, documentation and verification. Put newly discovered features
+and unrelated fixes in the TODO for later work. The owner can explicitly
+reopen or revise the scope.
+
+Until `v1.0.0`, build targets are under a strict freeze: do not add a target to
+Redlink's supported-target set. Fixes needed to keep an already supported
+target working remain in scope. Changing the supported-target set requires the
+owner to explicitly revise the cutoff; Rust's target tier alone does not add a
+target to Redlink's support commitment.
+
+### Active cutoff: `v1.0.0`
+
+> **Temporary scope record:** When `v1.0.0` is tagged, move this cutoff and its
+> final outcomes or deviations into the version archive documentation, then
+> remove this active block from the engineering standards.
+
+This is the working scope for the first `v1.0.0` milestone. New work must fit
+inside these boundaries unless the owner explicitly revises them.
+
+* **IWADs:** Support every map in the Ultimate Doom IWAD set (episodes 1–4)
+  and every map in Freedoom Phase 1 (`freedoom1.wad`).
+* **Rendering integrity:** Across every map in those IWADs, no source seg,
+  subsector, or other renderable map geometry may be dropped by map assembly
+  or rendering. Treat any such loss as a v1.0.0 blocker.
+* **PWADs:** Basic PWADs may be used for exploratory testing, but broad PWAD
+  compatibility is not a v1.0.0 requirement or claim. PWAD failures do not
+  expand the cutoff unless they expose a defect in the promised IWAD scope.
+* **Compatibility boundary:** Stop before Boom compatibility. Do not pull
+  post-Doom compatibility work into this milestone.
+* **Build targets:** Keep the existing tested target set in the README: Linux
+  x86_64 GNU, Windows x86_64 GNU, and `wasm32-unknown-unknown`. Do not add a
+  target before `v1.0.0`; fixes and verification for these targets remain in
+  scope.
+* **Quality blockers:** In addition to zero dropped renderable map geometry,
+  block the milestone on crashes, data loss, or defects that prevent ordinary
+  play through the promised IWAD content. Record lesser known issues and
+  limitations without automatically expanding the scope to fix them.
+
+“Feature freeze” usually refers to release stabilization. Redlink uses version
+tags as development milestones, so “scope cutoff” is the term for this rule.
+
 * Before implementing a substantial subsystem, its purpose, dependencies, and interaction with the wider engine SHOULD be understood.
 * Unfamiliar functionality SHOULD be researched before it is implemented.
 * Implementations SHOULD be incremental and testable rather than large speculative rewrites.

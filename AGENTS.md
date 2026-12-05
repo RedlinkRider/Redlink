@@ -62,6 +62,20 @@ broader, more useful description makes them redundant. Do not rewrite
 committed version entries except to correct factual errors. Follow
 `docs/changelog-policy.md`.
 
+## Scope control
+
+Agents MUST keep each task within its requested outcome. Park optional
+adjacent features and cleanup in `docs/TODO.md`; expand scope only when
+necessary to deliver the requested result or when the owner directs it. Once
+the owner defines a version series' scope, agents MUST apply a scope cutoff:
+no new features in that series. Put new feature ideas and unrelated fixes in
+the TODO for later work. Until `v1.0.0`, agents MUST NOT add build targets to
+Redlink's supported-target set; fixes for existing supported targets remain in
+scope. Only the owner may revise that target freeze. Follow the active
+milestone cutoff in the `Scope control` section of
+`docs/engineering-standards.md`; it is a temporary record to archive after
+`v1.0.0` is tagged.
+
 ## Iterative debugging workflow
 
 Where applicable, use a tight evidence-based loop: establish a baseline diagnostic, make one coherent change, run the narrowest headless check for the changed subsystem, inspect its structured output, and only then make the next change. Where applicable, do not repeatedly change code based only on intuition or compile/test success; compare each iteration against the last measured result and continue until the relevant diagnostic reaches its target.
