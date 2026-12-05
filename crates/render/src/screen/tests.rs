@@ -94,7 +94,7 @@ fn packing_rejects_atlases_beyond_the_device_limit() {
 #[test]
 fn screen_positions_invert_sprite_placement_across_the_full_surface() {
     let uniform = transform(1920, 1080);
-    let [screen_width, screen_height] = screen_space_size(1920, 1080);
+    let [screen_width, _screen_height] = screen_space_size(1920, 1080);
     for point in
         [[0.0, 0.0], [screen_width * 0.5, 100.0], [screen_width, 200.0]]
     {

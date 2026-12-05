@@ -288,7 +288,9 @@ fn append_animation(
         let frame =
             (time / phase.frame_seconds).floor() as usize % phase.frames.len();
         let progress = (time / phase.duration).clamp(0.0, 1.0);
-        let picture = phase.frames[frame];
+        let Some(picture) = phase.frames.get(frame).copied() else {
+            return;
+        };
         output.push(ScreenSprite {
             image: picture.image,
             position: [

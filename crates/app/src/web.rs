@@ -85,8 +85,17 @@ fn start_iwad(bytes: Vec<u8>) -> Result<(), String> {
     let (startup, resources) =
         load_startup_scene_from_bytes(bytes, &mut phases)
             .map_err(|error| error.to_string())?;
-    run_window(Some(startup), Rc::new(resources), false, false, false, phases)
-        .map_err(|error| error.to_string())
+    run_window(
+        Some(startup),
+        window::WindowOptions {
+            resources: Rc::new(resources),
+            noclip: false,
+            measure_frames: false,
+            double_escape_quits: false,
+        },
+        phases,
+    )
+    .map_err(|error| error.to_string())
 }
 
 pub(crate) async fn next_animation_frame() {

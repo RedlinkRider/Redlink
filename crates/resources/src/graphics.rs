@@ -462,8 +462,7 @@ impl ResourceStore {
             let pixel_count =
                 usize::from(image.width).checked_mul(usize::from(image.height));
             if pixel_count.is_none_or(|count| {
-                count == 0
-                    || count > options.limits.max_composite_pixels
+                count == 0 || count > options.limits.max_composite_pixels
             }) {
                 return Err(self.graphics_error(
                     id,

@@ -42,17 +42,23 @@ use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys};
 
 mod events;
 
+pub(super) struct WindowOptions {
+    pub(super) noclip: bool,
+    pub(super) measure_frames: bool,
+    pub(super) double_escape_quits: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) loader: Option<StartupLoader>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) new_game_request: Option<crate::cli::LaunchRequest>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) loading_screen_min_seconds: u16,
+    #[cfg(target_arch = "wasm32")]
+    pub(super) resources: Rc<ResourceStore>,
+}
+
 pub(super) fn run_window(
     startup: Option<StartupScene>,
-    #[cfg(target_arch = "wasm32")] resources: Rc<ResourceStore>,
-    #[cfg(not(target_arch = "wasm32"))] loader: Option<StartupLoader>,
-    #[cfg(not(target_arch = "wasm32"))] new_game_request: Option<
-        crate::cli::LaunchRequest,
-    >,
-    #[cfg(not(target_arch = "wasm32"))] loading_screen_min_seconds: u16,
-    noclip: bool,
-    measure_frames: bool,
-    double_escape_quits: bool,
+    options: WindowOptions,
     phases: StartupPhases,
 ) -> Result<(), AppError> {
     let event_loop = EventLoop::new().map_err(|error| {
@@ -64,20 +70,20 @@ pub(super) fn run_window(
     let mut handler = WindowLoop {
         startup: Some((startup, phases)),
         #[cfg(not(target_arch = "wasm32"))]
-        loader,
+        loader: options.loader,
         #[cfg(not(target_arch = "wasm32"))]
-        new_game_request,
+        new_game_request: options.new_game_request,
         #[cfg(not(target_arch = "wasm32"))]
-        loading_screen_min_seconds,
+        loading_screen_min_seconds: options.loading_screen_min_seconds,
         #[cfg(not(target_arch = "wasm32"))]
         load_sender: Some(load_sender),
         #[cfg(not(target_arch = "wasm32"))]
         load_receiver,
         #[cfg(not(target_arch = "wasm32"))]
         pending_load_result: None,
-        noclip,
-        measure_frames,
-        double_escape_quits,
+        noclip: options.noclip,
+        measure_frames: options.measure_frames,
+        double_escape_quits: options.double_escape_quits,
         session: None,
         error: None,
         #[cfg(target_arch = "wasm32")]
@@ -85,7 +91,7 @@ pub(super) fn run_window(
         #[cfg(target_arch = "wasm32")]
         new_game_result: Rc::new(RefCell::new(None)),
         #[cfg(target_arch = "wasm32")]
-        resources,
+        resources: options.resources,
         #[cfg(target_arch = "wasm32")]
         proxy: None,
         #[cfg(not(target_arch = "wasm32"))]
@@ -145,7 +151,8 @@ pub(super) type StartupLoader = Box<
 >;
 
 #[cfg(not(target_arch = "wasm32"))]
-type StartupResult = Result<(Option<StartupScene>, StartupPhases), AppError>;
+type StartupResult =
+    Result<Box<(Option<StartupScene>, StartupPhases)>, Box<AppError>>;
 
 #[cfg(not(target_arch = "wasm32"))]
 enum StartupMessage {
@@ -302,7 +309,8 @@ impl ApplicationHandler for WindowLoop {
             return;
         };
         match result {
-            Ok((startup, mut phases)) => {
+            Ok(startup) => {
+                let (startup, mut phases) = *startup;
                 if let Some(session) = self.session.as_mut()
                     && let Err(error) = session.finish_loading(
                         Some(startup),
@@ -472,7 +480,8 @@ impl WindowLoop {
         result: StartupResult,
     ) {
         match result {
-            Ok((startup, mut phases)) => {
+            Ok(startup) => {
+                let (startup, mut phases) = *startup;
                 if let Some(session) = self.session.as_mut()
                     && let Err(error) = session.finish_loading(
                         startup,
@@ -499,7 +508,7 @@ impl WindowLoop {
                     session.cancel_new_game_loading();
                     return;
                 }
-                self.error = Some(error);
+                self.error = Some(*error);
                 event_loop.exit();
                 return;
             }
@@ -531,7 +540,8 @@ impl WindowLoop {
                     let _ = artwork_proxy.send_event(());
                 };
                 let result = loader(&mut phases, &mut emit_composition)
-                    .map(|startup| (startup, phases));
+                    .map(|startup| Box::new((startup, phases)))
+                    .map_err(Box::new);
                 let _ = sender.send(StartupMessage::Finished(result));
                 let _ = proxy.send_event(());
             });
@@ -580,7 +590,8 @@ impl WindowLoop {
                     &mut phases,
                     &mut emit_composition,
                 )
-                .map(|startup| (startup, phases));
+                .map(|startup| Box::new((startup, phases)))
+                .map_err(Box::new);
                 let _ = sender.send(StartupMessage::Finished(result));
                 let _ = proxy.send_event(());
             })

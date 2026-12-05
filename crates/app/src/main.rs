@@ -141,12 +141,14 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     });
     run_window(
         None,
-        startup_loader,
-        new_game_request,
-        loading_screen_min_seconds,
-        noclip,
-        measure_frames,
-        double_escape_quits,
+        window::WindowOptions {
+            loader: startup_loader,
+            new_game_request,
+            loading_screen_min_seconds,
+            noclip,
+            measure_frames,
+            double_escape_quits,
+        },
         phases,
     )
 }

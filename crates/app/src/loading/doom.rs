@@ -332,9 +332,10 @@ fn lump_text(resources: &ResourceStore, name: &str) -> Option<String> {
 
 fn default_map_title_key(marker: &str) -> Option<String> {
     let marker = marker.to_ascii_uppercase();
-    if marker.len() == 4
-        && marker.as_bytes()[0] == b'E'
-        && marker.as_bytes()[2] == b'M'
+    let bytes = marker.as_bytes();
+    if bytes.len() == 4
+        && bytes.first() == Some(&b'E')
+        && bytes.get(2) == Some(&b'M')
     {
         Some(format!("HUSTR_{marker}"))
     } else if let Some(number) = marker.strip_prefix("MAP") {
@@ -351,22 +352,22 @@ fn mapinfo_title_source(
 ) -> Option<(Option<String>, Option<String>)> {
     let tokens = mapinfo_tokens(source);
     let marker_index = tokens
-        .iter()
+        .windows(2)
         .enumerate()
-        .skip(1)
-        .filter(|(index, token)| {
-            tokens[index - 1].eq_ignore_ascii_case("map")
-                && token.eq_ignore_ascii_case(marker)
+        .filter_map(|(index, pair)| {
+            let [keyword, candidate] = pair else { return None };
+            (keyword.eq_ignore_ascii_case("map")
+                && candidate.eq_ignore_ascii_case(marker))
+            .then_some(index + 1)
         })
-        .last()?
-        .0;
+        .next_back()?;
     let open = tokens
         .iter()
         .enumerate()
         .skip(marker_index + 1)
         .find(|(_, token)| token.as_str() == "{")?
         .0;
-    let header = &tokens[marker_index + 1..open];
+    let header = tokens.get(marker_index + 1..open)?;
     let (header_title, mut lookup) = if header
         .first()
         .is_some_and(|token| token.eq_ignore_ascii_case("lookup"))
@@ -381,13 +382,14 @@ fn mapinfo_title_source(
         .skip(open + 1)
         .find(|(_, token)| token.as_str() == "}")?
         .0;
-    let block = &tokens[open + 1..close];
+    let block = tokens.get(open + 1..close)?;
     for pair in block.windows(2) {
-        if pair[0].eq_ignore_ascii_case("name") {
-            return Some((Some(pair[1].clone()), lookup));
+        let [keyword, value] = pair else { continue };
+        if keyword.eq_ignore_ascii_case("name") {
+            return Some((Some(value.clone()), lookup));
         }
-        if pair[0].eq_ignore_ascii_case("lookup") {
-            lookup.get_or_insert_with(|| pair[1].clone());
+        if keyword.eq_ignore_ascii_case("lookup") {
+            lookup.get_or_insert_with(|| value.clone());
         }
     }
     Some((header_title, lookup))
@@ -438,7 +440,8 @@ fn mapinfo_tokens(source: &str) -> Vec<String> {
                 && *next != '{'
                 && *next != '}'
         }) {
-            token.push(chars.next().expect("peeked character"));
+            let Some(next) = chars.next() else { break };
+            token.push(next);
         }
         tokens.push(token);
     }

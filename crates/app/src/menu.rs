@@ -144,7 +144,7 @@ impl MenuController {
             Some(MenuKind::Debug) => self.debug.append_sprites(output),
             None => {}
         }
-        for sprite in &mut output[first_sprite..] {
+        for sprite in output.get_mut(first_sprite..).into_iter().flatten() {
             sprite.position[0] += self.horizontal_offset;
         }
     }
