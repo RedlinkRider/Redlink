@@ -17,6 +17,7 @@ Subsystem work must also follow the relevant architecture documents:
 * [Automap architecture](automap-architecture.md) for automap state, line classification, the map view and GPU-assisted line mapping.
 * [Compatibility status](compatibility-status.md) for the evidence required to describe
   IWAD, map, gameplay, renderer, and mod-support behavior accurately.
+* [Research findings](research.md) for revision-specific investigations and measurements.
 * [Working TODO](TODO.md) for the mutable development queue.
 * [Changelog policy](changelog-policy.md) for milestone scope, publication
   status and owner-directed changelog maintenance.
