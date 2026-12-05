@@ -48,7 +48,6 @@ Builds have been tried on these Rust targets so far:
 | --- | --- | --- | --- |
 | Linux x86_64 | `x86_64-unknown-linux-gnu` | 64-bit Linux (kernel 3.2+, glibc 2.17+) | 1 |
 | Windows x86_64 (GNU) | `x86_64-pc-windows-gnu` | 64-bit MinGW (Windows 10+, Windows Server 2016+) | 1 |
-| WebAssembly | `wasm32-unknown-unknown` | WebAssembly | 2 (no host tools) |
 
 <details>
 <summary>Future targets</summary>
@@ -60,6 +59,7 @@ Builds have been tried on these Rust targets so far:
 | macOS Intel | `x86_64-apple-darwin` | 1 | Older Macs - could be bundled with Apple Silicon as a universal app. |
 | Linux ARM64 | `aarch64-unknown-linux-gnu` | 1 | ARM laptops and handhelds - graphics support varies by device. |
 | Android ARM64 | `aarch64-linux-android` | 2 (no host tools) | Opens phones and tablets, but needs mobile lifecycle, touch controls, and app packaging. |
+| WebAssembly | `wasm32-unknown-unknown` | 2 (no host tools) | Experimental. Browser runtime needs architectural reconsiderations (e.g. threading) before it can work; see the [web build notes](docs/web-build.md). |
 
 </details>
 

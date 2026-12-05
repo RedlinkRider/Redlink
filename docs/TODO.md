@@ -24,6 +24,13 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   - [ ] Rejection of genuinely unbounded leaves without void slabs.
 - [ ] Investigate and fix remaining missing floor or ceiling triangles using
   the headless geometry diagnostic before changing the reconstruction again.
+- [ ] Investigate XNOD BSP rejections in mods: in one tested map, 14,426
+  single-seg leaves collapse to zero-area cells before seg clipping. Compare
+  source node paths with Redlink's reconstruction, then preserve renderable
+  cells or document genuinely degenerate ones.
+  - [ ] Compatibility question: should a map count as compatible when these
+    collapsed leaves are skipped, or must every leaf produce a nonzero plane?
+- [ ] Investigate whether map titles being in txt is helpful.
 - [ ] Decide the initial visibility/culling approach.
   - [ ] Record requirements from classic and large modern maps.
     Geometry not scaling with pixels is about 1.1 ms of Ancient Aliens
@@ -155,6 +162,13 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Prevent the sky from duplicating or mirroring at the screen edges.
 - [ ] Add a vertical-center-look option that disables vertical mouse movement
   when enabled.
+
+## Later: platform support
+
+- [ ] Re-think threading before attempting to make the experimental
+  `wasm32-unknown-unknown` browser build work. The current threading model is
+  incompatible with the browser target; design and verify a browser worker or
+  executor approach before restoring WebAssembly as a supported target.
 
 ## Later: classic Doom completeness
 

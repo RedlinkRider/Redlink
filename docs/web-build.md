@@ -1,5 +1,10 @@
 # Web build and run
 
+> **Experimental and untested:** The WebAssembly target currently compiles, but
+> its browser runtime has not been verified. This build is not required for the
+> `v1.0.0` release. The current threading model must be reconsidered before the
+> browser build can work. Native builds remain the supported release targets.
+
 Install the wasm target and wasm-bindgen CLI once. Keep the CLI version in
 sync with the `wasm-bindgen` crate version in `Cargo.lock`:
 
@@ -50,4 +55,21 @@ Repeat on the URL without the query to exercise automatic selection.
 The compiled wasm and generated JavaScript are static files. They need no
 Trunk-specific server or runtime. WebGPU requires a secure browser context;
 localhost is accepted for local testing, and deployed pages should use HTTPS.
+
+## Browser threading
+
+The experimental browser target is `wasm32-unknown-unknown`. On this target,
+`std::thread::spawn` panics, so browser startup and new-game loading use local
+asynchronous tasks. The new-game flow yields two animation frames so the
+loading screen can be presented, then decodes and builds the selected map
+synchronously on the browser main thread. Large IWADs or maps can therefore
+still pause input and rendering while they load. Picture decoding also uses
+the sequential WebAssembly implementation.
+
+If scene/resource loading becomes too expensive for the browser main thread,
+it will need an explicit Web Worker backend. That requires worker-aware wasm
+initialization and shared memory; in browsers shared memory requires
+`SharedArrayBuffer` and cross-origin isolation headers (`COOP` and `COEP`). The
+current static-server instructions do not configure those headers, so native
+threaded loading must not be assumed to provide parallelism in WebAssembly.
 

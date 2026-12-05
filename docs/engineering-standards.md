@@ -244,7 +244,7 @@ inside these boundaries unless the owner explicitly revises them.
 * **Compatibility boundary:** Stop before Boom compatibility. Do not pull
   post-Doom compatibility work into this milestone.
 * **Build targets:** Keep the existing tested target set in the README: Linux
-  x86_64 GNU, Windows x86_64 GNU, and `wasm32-unknown-unknown`. Do not add a
+  x86_64 GNU and Windows x86_64 GNU. Do not add a
   target before `v1.0.0`; fixes and verification for these targets remain in
   scope.
 * **Quality blockers:** In addition to zero dropped renderable map geometry,
