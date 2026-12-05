@@ -449,6 +449,10 @@ const GENERALIZED_DOOR: i32 = 0x3C00 | (1 << 3) | 7;
 #[test]
 fn generalized_manual_doors_use_their_decoded_parameters() {
     let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_profile(CompatibilityProfile::new(
+        GameFamily::Doom,
+        CompatLevel::Boom,
+    ));
     level.set_test_line_special(WEST_DOOR_LINE, GENERALIZED_DOOR);
     let body = PlayerBody::spawn(&level).unwrap();
     let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
@@ -492,6 +496,10 @@ fn close_wait_open_doors_return_to_their_starting_height() {
     // Boom push-once, normal speed, close-wait-open, 1 s delay.
     let close_wait_open = 0x3C00 | (2 << 5) | (1 << 3) | 6;
     let mut level = corridor(72., p(-40., 0.), &[]);
+    level.set_test_profile(CompatibilityProfile::new(
+        GameFamily::Doom,
+        CompatLevel::Boom,
+    ));
     level.set_test_line_special(WEST_DOOR_LINE, close_wait_open);
     let body = PlayerBody::spawn(&level).unwrap();
     let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);

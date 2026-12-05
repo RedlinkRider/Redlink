@@ -136,8 +136,10 @@ silently treat those maps' action values as empty.
   share one line-special numbering, so IWAD differences inside the Doom family
   are not special-table differences. Map-specific scripted behavior, such as
   boss-death tag 666 actions, belongs to future game-mission rules.
-* **`CompatLevel`**: an ordered generation using the familiar complevel names
-  (Doom 1.2, 1.666, 1.9, Ultimate Doom, Final Doom, Boom, MBF, MBF21).
+* **`CompatLevel`**: a named behavior profile. Historical Doom releases
+  (Doom 1.2, 1.666, 1.9, Ultimate Doom, Final Doom) are variants of the
+  Vanilla standard; Boom 2.02, MBF, MBF21 and ID24 remain distinct standards.
+  Complevel numbers are port-specific aliases, not the identity of a standard.
 
 Behavior that differs between generations is asked of the profile through a
 named predicate, never by comparing levels at the call site. Implemented
@@ -151,11 +153,12 @@ predicates are:
   replace the built-in animated ranges and switch pairs; see
   [Classic scene rendering](classic-rendering-architecture.md).
 
-The default is the Doom family at MBF21, so maps for any generation load
-without user choice. Its known limitation is that a vanilla map relying on
-zero-tag behavior gets the Boom result. `for_map` switches to Strife when the
-parser identifies Strife data. Hexen-format and UDMF maps translate to
-`Unknown` until their translators exist. Choosing the level from a
+The default is Doom 1.9 in the Vanilla standard. This controls action behavior
+only: Redlink does not impose original vanilla map-size limits. `for_map`
+switches to Strife when the parser identifies Strife data. Hexen-format and
+UDMF maps translate to `Unknown` until their translators exist. MBF, MBF21 and
+ID24 remain named standards without configured action parameters, so runtime
+conversion rejects those profiles. Choosing a map's level from a
 `-complevel` option, a `COMPLVL` lump, UMAPINFO or IWAD identification is
 future work; none of these is detected yet.
 

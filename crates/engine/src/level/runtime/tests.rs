@@ -254,6 +254,35 @@ fn runtime_rejects_maps_without_action_game_parameters() {
 }
 
 #[test]
+fn runtime_rejects_unconfigured_compatibility_standards() {
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();
+    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let source_map = Arc::new(resources.decode_map(marker).unwrap());
+    let textures = resources.decode_wall_textures().unwrap();
+    for level in [
+        crate::compat::CompatLevel::Mbf,
+        crate::compat::CompatLevel::Mbf21,
+        crate::compat::CompatLevel::Id24,
+    ] {
+        let profile =
+            CompatibilityProfile::new(crate::compat::GameFamily::Doom, level);
+        assert_eq!(
+            RuntimeLevel::from_decoded(
+                Arc::clone(&source_map),
+                profile,
+                &textures,
+            )
+            .unwrap_err(),
+            RuntimeMapError::UnsupportedCompatibilityStandard {
+                map: "E1M1".to_owned(),
+                standard: level.standard(),
+            }
+        );
+    }
+}
+
+#[test]
 fn classic_skill_filters_map_things_and_new_game_restores_them() {
     let mut resources = ResourceStore::new();
     resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();

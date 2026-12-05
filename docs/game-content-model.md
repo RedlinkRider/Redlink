@@ -59,8 +59,11 @@ different binary format from an `E1M1` campaign.
   exists.
 * `GameFamily` and `CompatibilityProfile` in `redlink-engine::compat` select
   the game action family and compatibility level used by existing action
-  translation. The current startup path uses the default Doom/MBF21 profile,
-  adjusted when map data identifies Strife.
+  translation. `CompatibilityStandard` groups the historical vanilla release
+  variants under Vanilla and keeps Boom, MBF, MBF21 and ID24 distinct. MBF,
+  MBF21 and ID24 are named but have no configured runtime parameters, so maps
+  selecting them are rejected. The default is Doom 1.9 rules; map data can
+  adjust the game family when it identifies Strife.
 * The action dialect is the combined interpretation selected from map encoding,
   action game family, UDMF namespace when present, and compatibility level. It
   is a design term, not yet a standalone Rust type.
@@ -116,8 +119,10 @@ set separately from map encoding, IWAD identity, and engine capacity:
 These labels describe different capabilities and can be combined when the
 evidence supports them, for example **“Vanilla-compatible; limit-removing.”**
 Limit-removing describes engine capacity, not a new map encoding, action
-dialect, or complevel. Boom, MBF, MBF21, and ID24 describe distinct feature
-sets; do not shorten them to a vague **“Boom-compatible”** claim.
+dialect, or complevel. Redlink does not emulate vanilla map-size limits, so
+vanilla-compatible maps are always loaded limit-removing. Boom, MBF, MBF21,
+and ID24 describe distinct feature sets; do not shorten them to a vague
+**“Boom-compatible”** claim.
 
 Complevel numbers are historical behavior and demo-compatibility identifiers
 used by particular ports, not a universal registry of map standards. If a

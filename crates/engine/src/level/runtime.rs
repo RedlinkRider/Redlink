@@ -269,6 +269,13 @@ pub enum RuntimeMapError {
     UnsupportedMapFormat { map: String, format: redlink_resources::MapFormat },
     #[error("map {map} has unsupported action game family {game:?}")]
     UnsupportedActionGame { map: String, game: crate::compat::GameFamily },
+    #[error(
+        "map {map} selects unsupported compatibility standard {standard:?} (no action parameters configured)"
+    )]
+    UnsupportedCompatibilityStandard {
+        map: String,
+        standard: crate::compat::CompatibilityStandard,
+    },
     #[error("map has no player-one start")]
     MissingPlayerStart,
     #[error("linedef {line} references missing {role} vertex {vertex}")]
@@ -500,6 +507,12 @@ impl RuntimeLevel {
             return Err(RuntimeMapError::UnsupportedActionGame {
                 map: map.name().to_owned(),
                 game: profile.game,
+            });
+        }
+        if !profile.level.has_parameters() {
+            return Err(RuntimeMapError::UnsupportedCompatibilityStandard {
+                map: map.name().to_owned(),
+                standard: profile.level.standard(),
             });
         }
         let vertices: Vec<_> = map.vertices().collect();

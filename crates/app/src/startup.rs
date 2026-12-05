@@ -90,11 +90,11 @@ pub(super) fn load_new_game_from_resources(
         || vec!["1".to_owned()],
         |episode| vec![episode.to_string(), "1".to_owned()],
     );
-    let iwad_profile =
+    let profile =
         resources.base_iwad_profile().ok_or(AppError::MissingStartupScene)?;
     load_mounted_startup_scene(
         resources,
-        iwad_profile,
+        profile,
         &warp,
         Some(skill.number()),
         phases,
@@ -129,8 +129,9 @@ fn load_mounted_startup_scene(
         .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
     let map = Arc::new(resources.decode_map(marker)?);
     phases.mark("map", Instant::now());
-    // Compatibility selection (complevel, per-map detection) is future
-    // work; the default profile admits classic and generalized specials.
+    // Compatibility selection (complevel and per-map metadata) is future
+    // work. Until then, use vanilla Doom 1.9 action rules for classic maps.
+    // Map-size limits are not part of this compatibility profile.
     let profile = CompatibilityProfile::DEFAULT.for_map(&map);
     let palette_id = resources
         .find(Namespace::Global, LumpName::parse("PLAYPAL")?)

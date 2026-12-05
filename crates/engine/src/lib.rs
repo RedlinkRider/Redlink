@@ -13,7 +13,9 @@ pub use automap::{
     AUTOMAP_MARK_SLOTS, AutomapCheat, AutomapLine, AutomapLineStyle,
     AutomapMarks, AutomapState, AutomapView, AutomapViewInput, player_arrow,
 };
-pub use compat::{CompatLevel, CompatibilityProfile, GameFamily};
+pub use compat::{
+    CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
+};
 pub use level::{
     LineCrossing, MapPoint, PlayerStart, RuntimeLevel, RuntimeLine,
     RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
