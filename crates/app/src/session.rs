@@ -88,9 +88,10 @@ impl Session {
                         startup.pictures.upload(renderer, &startup.palette)?;
                     menu = Some(MenuController::new(&pictures));
                     let mut text = ScreenTextLayer::new(pictures.font());
-                    version_text = Some(
-                        text.add_right_aligned("REDLINK V0.3.0", [0.0, 0.0]),
-                    );
+                    version_text = Some(text.add_right_aligned(
+                        concat!("REDLINK V", env!("CARGO_PKG_VERSION")),
+                        [0.0, 0.0],
+                    ));
                     let noclip_id =
                         text.add_right_aligned("NOCLIP", [0.0, 8.0]);
                     text.set_visible(noclip_id, runtime.noclip_active());

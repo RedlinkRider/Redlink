@@ -23,7 +23,17 @@ Agents MUST follow the commit-size rules in
 2. **Plan before coding.** For any task likely to exceed one commit, state
    the planned commit series (purpose and rough size of each) before writing
    code.
-3. **Stop at every commit boundary.** When a planned commit is complete, or
+3. **Version-step commits come last.** Every version series MUST end with a
+   dedicated version-step commit after all feature, fix and documentation
+   commits for that milestone. It updates the workspace version, lockfile,
+   user-facing version display and dated changelog entry. Its commit message
+   MUST contain only the target version (for example, `v0.4.0`), with no
+   prefix or body.
+4. **Use tags, not GitHub Releases.** Every version-step commit receives a
+   matching Git tag (`vX.Y.Z`). The owner creates the tag after committing;
+   agents do not commit. Do not create GitHub Release entries. Tags must not
+   be pushed without explicit owner direction.
+5. **Stop at every commit boundary.** When a planned commit is complete, or
    uncommitted production LOC approaches the 800-line work-in-progress
    budget, stop implementing. Then:
    1. Stage exactly that commit. Use `git update-index --cacheinfo` to stage
@@ -38,7 +48,7 @@ Agents MUST follow the commit-size rules in
       with the reason when production staged LOC exceeds 400.
    5. Wait for the owner to confirm the commit before staging or
       implementing the next one.
-4. **Never split after the fact as a substitute for planning.** If a change
+6. **Never split after the fact as a substitute for planning.** If a change
    has grown past the limits, say so, propose the split, and get agreement
    before restaging.
 

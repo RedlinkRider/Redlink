@@ -363,7 +363,6 @@ impl WorldThingSprites {
                     .get(index)
                     .copied()
                     .unwrap_or(placement.sprite.light_level),
-                ..placement.sprite
             })
             .collect()
     }

@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.4.0
+
+Released on 2026-12-05.
+
+### Features
+
+- Render and animate classic Doom map decorations and pickups.
+- Collect supported health, armor, ammunition, keys and nonweapon power-ups.
+- Make solid decorations block player movement.
+- Add pause and developer menus.
+
+### Fixed bugs
+
+- Fix floor and ceiling gaps around self-referencing linedefs.
+- Bound thin BSP strips by their authored end walls to fix additional plane gaps.
+- Correct virtual-screen coordinates.
+
+### Architecture
+
+- Retain decoded map data through runtime ownership for future features.
+- Add a crate-upgrade guide and Doom WAD inspection tooling.
+
+### Known limitations
+
+- Map rendering still has gaps. Monsters, combat, weapons and campaign
+  progression remain unfinished.
+
 ## v0.3.0
 
 Released on 2026-12-03.
