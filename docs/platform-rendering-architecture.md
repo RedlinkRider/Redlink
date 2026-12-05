@@ -110,6 +110,26 @@ fills the surface with gameplay HUD elements hidden. The `HUD SIZE` value
 stays visible in the upper-right corner. Screen UI remains in full-surface
 logical space.
 
+### Custom HUD and screen UI layout
+
+Measure the mounted artwork before laying out a custom HUD or screen UI. Use
+each lump or sprite's actual width, height, and draw offsets, and each font
+glyph's width and advance. Do not assume different IWADs provide identical
+artwork dimensions or origins.
+
+Compute each element's visible bounds in logical screen coordinates after
+applying its final position, offsets, and scale. Reserve space for the full
+extent of icons, labels, numbers, and their expected maximum values; align
+groups using those bounds rather than guessed spacing. Include enough margin
+that adjacent elements remain distinct. HUD elements must not overlap unless
+the layering is intentional and documented.
+
+Review the rendered HUD with screenshots at narrow, 4:3, and wide surface
+ratios, across the HUD sizes that display it, and with each supported IWAD's
+available art. Exercise dense states such as all keys held and maximum-width
+ammo values. A successful build does not establish that a layout is readable
+or free of collisions.
+
 * Images use the scene's two-byte texel format (palette index, coverage) and
   are packed once into one shelf-packed atlas with a 256-colour palette
   texture. A screen-image set beyond one device texture is rejected.
