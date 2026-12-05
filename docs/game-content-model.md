@@ -1,0 +1,98 @@
+# Game identity, map encoding, and action rules
+
+This document defines the terms Redlink uses for game content. Keep these
+layers separate when adding IWADs, map formats, or gameplay rules.
+
+## The layers
+
+| Layer | Scope | Example | Responsibility |
+|---|---|---|---|
+| IWAD profile | One mounted base archive | Doom shareware, Freedoom Phase 2 | Identify the base archive and provide edition metadata. |
+| Game edition | Campaign or release | Doom, Doom II, TNT, Plutonia | Name the campaign and describe its map set and presentation. |
+| Map encoding | One map | Doom binary, Hexen binary, UDMF, Doom 64 | Decode the map's records and retain its encoding metadata. |
+| Action game family | One map's action numbering | Doom, Hexen, Strife | Select the family-specific line and sector action definitions. |
+| Action dialect | One map's action language | Doom specials, Boom generalized specials, UDMF namespace | Interpret encoded action values and arguments. |
+| Compatibility level | One map's behavior rules | Doom 1.9, Boom, MBF21 | Select behavior changes within the action dialect. |
+
+An IWAD profile is not a map encoding. A game edition is not a map encoding.
+Map encoding is not enough to determine what every action means. The action
+game family, dialect, and compatibility level provide that context.
+
+## How they relate
+
+The engine decodes a map according to its map encoding. It then interprets
+the map's linedef and sector actions using the action game family and dialect,
+with a compatibility level selecting the applicable behavior. This context
+belongs to each map because a PWAD can supply a map independently of the
+base IWAD, and one mounted archive can contain maps from different sources or
+formats.
+
+The base IWAD profile identifies an archive. It can provide defaults for
+campaign selection or map interpretation when those defaults are established.
+It does not override evidence carried by a map, such as its encoding or UDMF
+namespace. A map-specific marker or future metadata can refine those defaults.
+When required parameters are unavailable or conflicting, runtime conversion
+must return an error naming the map and the missing or ambiguous parameter.
+Do not silently treat an unsupported action system as having no actions.
+
+The campaign's map naming convention is descriptive metadata, not proof of
+record encoding. Doom II, TNT, Plutonia, Ultimate Doom, Doom shareware, and
+Freedoom can use Doom binary maps. A `MAP01` campaign is not automatically a
+different binary format from an `E1M1` campaign.
+
+## Terminology in Redlink
+
+* `IwadProfile` identifies a recognized base archive. Each adapter lives in
+  its own Rust module under `crates/resources/src/iwad/`. Adapters match the
+  base WAD's map groups and identifying lumps. Detection is independent of
+  filename, runs before PWADs are mounted, and logs successful, unknown, and
+  ambiguous results at DEBUG level. Normal startup requires one supported
+  match. `--inspect-iwad` can inspect an unrecognized WAD.
+* `GameEdition` means the campaign/release concept in architecture discussion.
+  The current `IwadProfile` is the recognized edition record; it is not yet a
+  general campaign definition and does not encode every edition's gameplay
+  rules.
+* `MapFormat` in `redlink-resources` means map record encoding. It is detected
+  per decoded map. `DecodedMap::namespace` retains a UDMF namespace when one
+  exists.
+* `GameFamily` and `CompatibilityProfile` in `redlink-engine::compat` select
+  the game action family and compatibility level used by existing action
+  translation. The current startup path uses the default Doom/MBF21 profile,
+  adjusted when map data identifies Strife.
+* The action dialect is the combined interpretation selected from map encoding,
+  action game family, UDMF namespace when present, and compatibility level. It
+  is a design term, not yet a standalone Rust type.
+
+## Current support and failure behavior
+
+Runtime conversion currently implements Doom binary map encoding and Doom
+action game rules. Other map encodings and non-Doom action families have no
+action parameters configured. `RuntimeLevel::from_decoded` returns a
+map-specific error for those inputs. Resource decoding may still inspect or
+retain such map data, but the runtime must not open it as a playable level.
+
+The existing line and sector action translators keep raw values and decode
+known Doom and Boom definitions into Redlink's typed semantic model. An action
+number not defined by the selected profile remains unknown; adding a map
+encoding or action family requires its own field decoding and action rules.
+Do not attach Doom-only tag assumptions to Hexen or UDMF fields.
+
+## When adding support
+
+1. Add or refine an IWAD adapter only for evidence that identifies a base
+   archive or edition. Do not use the adapter as a substitute for map parsing.
+2. Detect and retain each map's encoding and format-specific metadata in
+   `redlink-resources`.
+3. Define how that encoding and metadata select an action game family,
+   namespace, and dialect. Leave unsupported parameters absent.
+4. Make runtime conversion fail with a contextual error until all required
+   parameters and decoders for that map are implemented.
+5. Translate supported actions into the engine's semantic model. Keep action
+   execution independent of the source numbering scheme.
+6. Document evidence and limits in the [compatibility status](compatibility-status.md)
+   record. An IWAD identity match alone does not establish map or gameplay
+   compatibility.
+
+The [resource architecture](resource-architecture.md#map-encoding-and-action-rules)
+documents decoding and ownership. The [specials architecture](sector-movers-architecture.md#map-encoding-action-dialect-and-compatibility-profile)
+documents action interpretation and execution.

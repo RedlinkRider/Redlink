@@ -243,6 +243,10 @@ A fully abstract virtual filesystem before a second container exists would be sp
 
 ## Map encoding and action rules
 
+See the [game content model](game-content-model.md) for the canonical
+distinction between archive identity, game edition, map encoding, and action
+rules.
+
 `MapFormat` names the decoded map's record encoding: Doom binary, Hexen
 binary, UDMF, Doom 64, or an unknown encoding. It does not name an IWAD or
 campaign. Each decoded map also retains its UDMF namespace when one is present.

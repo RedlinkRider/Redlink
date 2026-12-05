@@ -11,6 +11,7 @@ Subsystem work must also follow the relevant architecture documents:
 * [Command-line architecture](command-line-architecture.md) for launch options, legacy Doom argument compatibility and application boundaries.
 * [Platform and rendering architecture](platform-rendering-architecture.md) for windows, input, GPU access and presentation ownership.
 * [Resource and WAD architecture](resource-architecture.md) for WAD/PK3 loading, lump lookup, content decoding and resource ownership.
+* [Game identity, map encoding, and action rules](game-content-model.md) for the separation between IWAD profiles, game editions, per-map encodings, action dialects and compatibility levels.
 * [Player movement and runtime-level architecture](player-movement-architecture.md) for elapsed-time player simulation, collision and gameplay map ownership.
 * [Classic scene rendering](classic-rendering-architecture.md) for sector lighting, the sky, masked middle textures, texture animation and switch textures: the classic software-renderer behaviors reproduced on the GPU.
 * [Line specials and sector movers](sector-movers-architecture.md) for special translation, compatibility profiles, the use action, doors, fixed-step mover scheduling and GPU plane heights.

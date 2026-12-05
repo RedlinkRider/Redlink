@@ -109,6 +109,9 @@ Alternatives considered:
 
 ### Map encoding, action dialect, and compatibility profile
 
+The [game content model](game-content-model.md) defines these terms and their
+relationship to IWAD profiles and campaign editions.
+
 Map encoding is a property of each map. Doom binary, Hexen binary, UDMF, and
 Doom 64 describe how records are stored and decoded. IWAD identity and game
 edition describe content and campaign defaults, not record encoding.
