@@ -1,4 +1,4 @@
-//! Reusable virtual-screen elements shared by menus, overlays and loading UI.
+//! Reusable viewport-screen elements shared by menus, overlays and loading UI.
 
 use std::time::Instant;
 
@@ -6,7 +6,7 @@ use redlink_render::ScreenSprite;
 
 use crate::screen::{ScreenFont, ScreenPicture};
 
-/// A live virtual-screen composition using one bitmap font.
+/// A live viewport-space composition using one bitmap font.
 #[derive(Clone, Debug)]
 pub(crate) struct ScreenUi {
     font: ScreenFont,
@@ -74,7 +74,7 @@ impl ScreenUiBuilder {
         }
     }
 
-    /// Adds left-aligned text at its top-left virtual-screen position.
+    /// Adds left-aligned text at its top-left viewport-space position.
     pub(crate) fn text(
         &mut self,
         text: &str,
@@ -97,7 +97,7 @@ impl ScreenUiBuilder {
         id
     }
 
-    /// Places a picture by its top-left virtual-screen position.
+    /// Places a picture by its top-left viewport-space position.
     pub(crate) fn picture(
         &mut self,
         picture: ScreenPicture,

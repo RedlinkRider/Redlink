@@ -9,7 +9,7 @@ use redlink_engine::{
 use redlink_render::mesh::SurfaceOwner;
 use redlink_render::{
     MapGrid, MapLine, MapLineSet, MapView, RenderError, Renderer, ScreenSprite,
-    virtual_screen_ndc_position,
+    screen_ndc_position,
 };
 
 use crate::screen::ScreenPicture;
@@ -190,7 +190,7 @@ impl AutomapController {
     }
 
     /// Advances the view and updates the renderer for this frame, adding
-    /// the automap's virtual-screen pictures to `sprites`. `frame` is the
+    /// the automap's viewport-space pictures to `sprites`. `frame` is the
     /// frame size in pixels.
     pub(crate) fn update(
         &mut self,
@@ -270,11 +270,8 @@ impl AutomapController {
                 continue;
             };
             let [x, y] = self.view.to_frame(point);
-            let [x, y] = virtual_screen_ndc_position(
-                [x as f32, y as f32],
-                width,
-                height,
-            );
+            let [x, y] =
+                screen_ndc_position([x as f32, y as f32], width, height);
             sprites.push(ScreenSprite {
                 image: digit.image,
                 position: [

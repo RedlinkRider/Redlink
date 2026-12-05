@@ -77,17 +77,16 @@ them as opaque, Redlink-defined data. It reads them back asynchronously, and
 the application resolves them to level line indices for the automap. The renderer
 never holds or mutates the gameplay state those results inform.
 
-## Virtual screen graphics
+## Screen UI space
 
-Classic on-screen graphics (status bar, HUD, menus, automap mark digits) are
-placed on a 320x200 virtual screen drawn by `crates/render/src/screen.rs`.
-
-Decision (project owner): the virtual screen keeps its original 4:3 display
-shape, so virtual pixels are 1.2 times taller than wide, as on CRT displays.
-It fits the frame height and is centred; a frame narrower than 4:3 fits its
-width instead. Alternatives considered were square pixels (simpler, but
-graphics look about 17% squatter than intended) and integer-only scaling
-(crisp, but bordered at most window sizes).
+Screen UI uses a logical space that spans the complete render surface. Its
+height is normalized to 200 units and its width is derived from the current
+surface size (`surface_width * 240 / surface_height`); it therefore measures
+320x200 at a 4:3 surface and grows wider on widescreen surfaces. The renderer
+does not letterbox or clip screen UI to a fixed 320x200 canvas. Its horizontal
+and vertical scales retain Doom's classic pixel aspect ratio, so WAD artwork
+keeps its proportions while layouts can use the entire viewport. The 320x200
+reference remains useful for classic asset placement, not as the UI boundary.
 
 * Images use the scene's two-byte texel format (palette index, coverage) and
   are packed once into one shelf-packed atlas with a 256-colour palette
@@ -104,6 +103,7 @@ graphics look about 17% squatter than intended) and integer-only scaling
   lowercase input. `ScreenUiBuilder` composes pictures, timed animations, and
   left-, centered-, or right-aligned text. The resulting `ScreenUi` supports
   dynamic text and visibility; the renderer only draws its sprite batches.
+  Layout positions and pointer hit testing use the full viewport logical space.
 * Escape opens the classic main menu using WAD pictures (`M_DOOM`, `M_NGAME`,
   `M_OPTION`, `M_LOADG`, `M_SAVEG`, `M_RDTHIS`, `M_QUITG` and animated
   `M_SKULL` cursor frames). The Doom-font fallback covers missing patches. It
@@ -111,11 +111,10 @@ graphics look about 17% squatter than intended) and integer-only scaling
   and left-click select entries. Resume closes it and recaptures the pointer;
   unsupported game actions remain visible but inactive. F3 opens a separate
   Redlink developer menu. `--dev-double-escape-quits` restores quitting on a
-  second Escape press while the classic menu is open. Pointer positions use
-  the same 320x200 virtual-screen transform as the menu sprites.
-  Developer labels anchor to the physical window edges through the inverse
-  transform, including space outside the centred 4:3 canvas; mouse hit testing
-  uses that inverse transform too.
+  second Escape press while the classic menu is open. Doom menu artwork remains
+  centered as the viewport expands; developer labels and mouse hit testing use
+  the full viewport transform, including widescreen area beyond the classic
+  4:3 layout reference.
 * The screen renderer supports a blended colour wash before screen sprites for
   transient feedback. Item pickup feedback uses a muted warm tint over six
   classic tics, matching Doom's brief bonus-palette window. Exact PLAYPAL

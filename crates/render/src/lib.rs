@@ -20,7 +20,9 @@ pub use crate::scene::{
     classic_colormap_row, classic_sky_texel, sky_cap_weight, sky_texture_row,
 };
 use crate::screen::ScreenRenderer;
-pub use crate::screen::{virtual_screen_ndc_position, virtual_screen_position};
+pub use crate::screen::{
+    screen_ndc_position, screen_position, screen_space_size,
+};
 use crate::timing::{FramePasses, GpuTimer, TimedPass};
 pub use crate::timing::{GpuTimings, PassTime};
 use crate::visibility::{NO_SURFACE, VisibilityPass};
@@ -268,7 +270,7 @@ pub struct Renderer<'window> {
     map: MapRenderer,
     /// When set, the map replaces the scene.
     map_view: Option<MapView>,
-    /// Images on the virtual screen, drawn over the scene or map.
+    /// Images in viewport logical space, drawn over the scene or map.
     screen: ScreenRenderer,
     world_sprites: WorldSprites,
     backend: backend::RendererBackend,
@@ -729,7 +731,7 @@ impl<'window> Renderer<'window> {
         self.screen.set_images(&self.device, &self.queue, images, palette)
     }
 
-    /// Replaces the images placed on the virtual screen, drawn over the
+    /// Replaces the images placed in viewport logical space, drawn over the
     /// scene or map in order.
     pub fn set_screen_sprites(
         &mut self,
@@ -738,7 +740,7 @@ impl<'window> Renderer<'window> {
         self.screen.set_sprites(&self.device, &self.queue, sprites)
     }
 
-    /// Sets a blended colour wash drawn before the virtual-screen sprites.
+    /// Sets a blended colour wash drawn before the screen sprites.
     pub fn set_screen_flash(
         &mut self,
         flash: ScreenFlash,
@@ -865,6 +867,12 @@ impl<'window> Renderer<'window> {
     #[must_use]
     pub const fn surface_size(&self) -> SurfaceSize {
         SurfaceSize::new(self.configuration.width, self.configuration.height)
+    }
+
+    /// Maximum width or height of one 2D texture on the selected device.
+    #[must_use]
+    pub fn max_texture_dimension_2d(&self) -> u32 {
+        self.device.limits().max_texture_dimension_2d
     }
 
     /// Clears and presents one frame when the surface is drawable.

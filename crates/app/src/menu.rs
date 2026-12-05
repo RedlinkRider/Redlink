@@ -75,6 +75,7 @@ pub(super) struct MenuController {
     active: Option<MenuKind>,
     doom: DoomMenu,
     debug: DebugMenu,
+    horizontal_offset: f32,
 }
 
 impl MenuController {
@@ -84,7 +85,12 @@ impl MenuController {
             active: None,
             doom: DoomMenu::new(pictures, font.clone(), episodes),
             debug: DebugMenu::new(font),
+            horizontal_offset: 0.0,
         }
+    }
+
+    pub(super) fn set_viewport_width(&mut self, width: f32) {
+        self.horizontal_offset = (width - 320.0) * 0.5;
     }
 
     pub(super) fn active(&self) -> Option<MenuKind> {
@@ -111,6 +117,7 @@ impl MenuController {
     }
 
     pub(super) fn cursor_moved(&mut self, point: [f32; 2]) {
+        let point = [point[0] - self.horizontal_offset, point[1]];
         match self.active {
             Some(MenuKind::Doom) => self.doom.cursor_moved(point),
             Some(MenuKind::Debug) => self.debug.cursor_moved(point),
@@ -119,6 +126,7 @@ impl MenuController {
     }
 
     pub(super) fn click(&mut self, point: [f32; 2]) -> Option<MenuAction> {
+        let point = [point[0] - self.horizontal_offset, point[1]];
         match self.active? {
             MenuKind::Doom => self.doom.click(point),
             MenuKind::Debug => self.debug.click(point),
@@ -130,10 +138,14 @@ impl MenuController {
         elapsed: f32,
         output: &mut Vec<ScreenSprite>,
     ) {
+        let first_sprite = output.len();
         match self.active {
             Some(MenuKind::Doom) => self.doom.append_sprites(elapsed, output),
             Some(MenuKind::Debug) => self.debug.append_sprites(output),
             None => {}
+        }
+        for sprite in &mut output[first_sprite..] {
+            sprite.position[0] += self.horizontal_offset;
         }
     }
 }
@@ -1071,7 +1083,7 @@ mod tests {
     }
 
     #[test]
-    fn centered_message_wrapping_keeps_lines_inside_the_virtual_screen() {
+    fn centered_message_wrapping_keeps_lines_inside_the_reference_layout() {
         let font = ScreenPictures::default().font();
         let lines =
             wrap_message("A LONG WARNING\n\nPRESS Y OR N.", &font, 32.0);

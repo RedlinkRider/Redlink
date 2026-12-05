@@ -1,10 +1,10 @@
-// Paletted images on the 320x200 virtual screen: one instance per image,
+// Paletted images on the viewport-sized screen: one instance per image,
 // texels fetched exactly from an atlas so pixel art stays crisp.
 
 struct Screen {
-    // Device coordinates of the virtual screen's top-left corner.
+    // Device coordinates of the viewport's top-left corner.
     origin: vec2<f32>,
-    // Device units per virtual pixel; y is negative because virtual y
+    // Device units per logical coordinate; y is negative because screen y
     // grows downwards.
     scale: vec2<f32>,
 };
@@ -21,7 +21,7 @@ var atlas: texture_2d<f32>;
 var palette: texture_2d<f32>;
 
 struct SpriteInput {
-    // Top-left corner in virtual pixels.
+    // Top-left corner in viewport logical coordinates.
     @location(0) position: vec2<f32>,
     // Atlas rectangle: x, y, width, height in texels.
     @location(1) rect: vec4<u32>,

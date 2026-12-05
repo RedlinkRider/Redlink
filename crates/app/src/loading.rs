@@ -1,6 +1,7 @@
-//! Virtual-screen loading layout and its renderer-neutral artwork types.
+//! Full-viewport loading layout and its renderer-neutral artwork types.
 
-use redlink_render::{Renderer, ScreenImage};
+use redlink_render::{RenderError, Renderer, ScreenImage, screen_space_size};
+use tracing::warn;
 
 use crate::AppError;
 use crate::screen::{ScreenFont, ScreenPicture};
@@ -8,8 +9,7 @@ use crate::ui::{ScreenAnimationPhase, ScreenUi, ScreenUiBuilder};
 
 pub(crate) mod doom;
 
-const WIDTH: usize = 320;
-const HEIGHT: usize = 200;
+const HEIGHT: u32 = 200;
 
 pub(crate) struct LoadingComposition {
     palette: Vec<u8>,
@@ -37,7 +37,7 @@ enum LoadingBackground {
 }
 
 enum LoadingElement {
-    Picture { image: LoadingImage, position: [f32; 2] },
+    Picture { image: LoadingImage, position: LoadingPosition },
     Animation(LoadingAnimation),
     Text(LoadingText),
 }
@@ -50,13 +50,51 @@ struct AnimationPhase {
     frames: Vec<LoadingImage>,
     frame_seconds: f32,
     duration: f32,
-    from: [f32; 2],
-    to: [f32; 2],
+    from: LoadingPosition,
+    to: LoadingPosition,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct LoadingPosition {
+    horizontal: HorizontalAnchor,
+    y: f32,
+}
+
+#[derive(Clone, Copy)]
+enum HorizontalAnchor {
+    Left(f32),
+    Center,
+    Right(f32),
+}
+
+impl LoadingPosition {
+    pub(crate) const fn left(inset: f32, y: f32) -> Self {
+        Self { horizontal: HorizontalAnchor::Left(inset), y }
+    }
+
+    pub(crate) const fn center(y: f32) -> Self {
+        Self { horizontal: HorizontalAnchor::Center, y }
+    }
+
+    pub(crate) const fn right(inset: f32, y: f32) -> Self {
+        Self { horizontal: HorizontalAnchor::Right(inset), y }
+    }
+
+    fn resolve(self, viewport_width: f32, content_width: f32) -> [f32; 2] {
+        let x = match self.horizontal {
+            HorizontalAnchor::Left(inset) => inset,
+            HorizontalAnchor::Center => (viewport_width - content_width) * 0.5,
+            HorizontalAnchor::Right(inset) => {
+                viewport_width - inset - content_width
+            }
+        };
+        [x, self.y]
+    }
 }
 
 struct LoadingText {
     value: String,
-    center: [f32; 2],
+    center: LoadingPosition,
 }
 
 pub(crate) struct LoadingScreen {
@@ -64,25 +102,10 @@ pub(crate) struct LoadingScreen {
 }
 
 impl LoadingScreen {
-    pub(crate) fn new(renderer: &mut Renderer<'_>) -> Result<Self, AppError> {
-        let background = solid_background(0);
-        let images = [ScreenImage {
-            width: WIDTH as u32,
-            height: HEIGHT as u32,
-            texels: &background,
-        }];
-        renderer.set_screen_images(&images, &placeholder_palette())?;
-        let mut builder = ScreenUiBuilder::new(ScreenFont::from_glyphs([]));
-        builder.picture(
-            ScreenPicture {
-                image: 0,
-                width: WIDTH as u16,
-                height: HEIGHT as u16,
-                offset: [0, 0],
-            },
-            [0.0, 0.0],
-        );
-        Ok(Self { ui: builder.build() })
+    pub(crate) fn new() -> Self {
+        // The window can show its clear colour before optional WAD artwork is
+        // available or its atlas has been built.
+        Self { ui: ScreenUi::new(ScreenFont::from_glyphs([])) }
     }
 
     pub(crate) fn set_composition(
@@ -90,16 +113,21 @@ impl LoadingScreen {
         renderer: &mut Renderer<'_>,
         composition: LoadingComposition,
     ) -> Result<(), AppError> {
+        let viewport_width = viewport_width(renderer);
         let background = match composition.background {
-            LoadingBackground::Solid(color) => solid_background(color),
-            LoadingBackground::Tiled(flat) => tile_background(&flat),
+            LoadingBackground::Solid(color) => {
+                solid_background(viewport_width, HEIGHT, color)
+            }
+            LoadingBackground::Tiled(flat) => {
+                tile_background(&flat, viewport_width, HEIGHT)
+            }
         };
         let mut images = Vec::new();
         let background_picture = push_image(
             &mut images,
             LoadingImage {
-                width: WIDTH as u32,
-                height: HEIGHT as u32,
+                width: viewport_width,
+                height: HEIGHT,
                 texels: background,
                 offset: [0, 0],
             },
@@ -115,6 +143,8 @@ impl LoadingScreen {
         for element in composition.elements {
             match element {
                 LoadingElement::Picture { image, position } => {
+                    let position = position
+                        .resolve(viewport_width as f32, image.width as f32);
                     let picture = push_image(&mut images, image);
                     builder.picture(picture, position);
                 }
@@ -122,22 +152,39 @@ impl LoadingScreen {
                     let phases = animation
                         .phases
                         .into_iter()
-                        .map(|phase| ScreenAnimationPhase {
-                            frames: phase
+                        .map(|phase| {
+                            let max_width = phase
+                                .frames
+                                .iter()
+                                .map(|image| image.width as f32)
+                                .fold(0.0, f32::max);
+                            let from = phase
+                                .from
+                                .resolve(viewport_width as f32, max_width);
+                            let to = phase
+                                .to
+                                .resolve(viewport_width as f32, max_width);
+                            let frames = phase
                                 .frames
                                 .into_iter()
                                 .map(|image| push_image(&mut images, image))
-                                .collect(),
-                            frame_seconds: phase.frame_seconds,
-                            duration: phase.duration,
-                            from: phase.from,
-                            to: phase.to,
+                                .collect();
+                            ScreenAnimationPhase {
+                                frames,
+                                frame_seconds: phase.frame_seconds,
+                                duration: phase.duration,
+                                from,
+                                to,
+                            }
                         })
                         .collect();
                     builder.animation(phases);
                 }
                 LoadingElement::Text(text) => {
-                    builder.centered_text(&text.value, text.center);
+                    builder.centered_text(
+                        &text.value,
+                        text.center.resolve(viewport_width as f32, 0.0),
+                    );
                 }
             }
         }
@@ -150,7 +197,17 @@ impl LoadingScreen {
                 texels: &image.texels,
             })
             .collect();
-        renderer.set_screen_images(&screen_images, &composition.palette)?;
+        if let Err(error) =
+            renderer.set_screen_images(&screen_images, &composition.palette)
+        {
+            if matches!(error, RenderError::ScreenAtlasTooLarge) {
+                warn!(
+                    "loading artwork exceeds the GPU texture limit; keeping the placeholder screen"
+                );
+                return Ok(());
+            }
+            return Err(error.into());
+        }
         self.ui = ui;
         Ok(())
     }
@@ -164,6 +221,11 @@ impl LoadingScreen {
         renderer.set_screen_sprites(&sprites)?;
         Ok(())
     }
+}
+
+fn viewport_width(renderer: &Renderer<'_>) -> u32 {
+    let size = renderer.surface_size();
+    screen_space_size(size.width, size.height)[0].ceil().max(1.0) as u32
 }
 
 fn push_image(
@@ -181,27 +243,34 @@ fn push_image(
     picture
 }
 
-fn solid_background(color: u8) -> Vec<u8> {
-    (0..WIDTH * HEIGHT).flat_map(|_| [color, 255]).collect()
+fn solid_background(width: u32, height: u32, color: u8) -> Vec<u8> {
+    (0..width as usize * height as usize).flat_map(|_| [color, 255]).collect()
 }
 
-fn tile_background(flat: &LoadingImage) -> Vec<u8> {
-    let width = flat.width as usize;
-    let height = flat.height as usize;
-    let Some(expected_len) =
-        width.checked_mul(height).and_then(|pixels| pixels.checked_mul(2))
+fn tile_background(flat: &LoadingImage, width: u32, height: u32) -> Vec<u8> {
+    let width = width as usize;
+    let height = height as usize;
+    let source_width = flat.width as usize;
+    let source_height = flat.height as usize;
+    let Some(expected_len) = source_width
+        .checked_mul(source_height)
+        .and_then(|pixels| pixels.checked_mul(2))
     else {
-        return solid_background(0);
+        return solid_background(width as u32, height as u32, 0);
     };
-    if width == 0 || height == 0 || flat.texels.len() != expected_len {
-        return solid_background(0);
+    if source_width == 0
+        || source_height == 0
+        || flat.texels.len() != expected_len
+    {
+        return solid_background(width as u32, height as u32, 0);
     }
 
-    let mut image = vec![0; WIDTH * HEIGHT * 2];
-    for y in 0..HEIGHT {
-        for x in 0..WIDTH {
-            let source = ((y % height) * width + x % width) * 2;
-            let target = (y * WIDTH + x) * 2;
+    let mut image = vec![0; width * height * 2];
+    for y in 0..height {
+        for x in 0..width {
+            let source =
+                ((y % source_height) * source_width + x % source_width) * 2;
+            let target = (y * width + x) * 2;
             if let (Some(source), Some(target)) = (
                 flat.texels.get(source..source + 2),
                 image.get_mut(target..target + 2),
@@ -211,12 +280,4 @@ fn tile_background(flat: &LoadingImage) -> Vec<u8> {
         }
     }
     image
-}
-
-fn placeholder_palette() -> Vec<u8> {
-    let mut palette = vec![0; 256 * 4];
-    for entry in palette.chunks_exact_mut(4) {
-        entry[3] = 255;
-    }
-    palette
 }

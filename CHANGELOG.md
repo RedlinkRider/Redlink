@@ -7,9 +7,13 @@
   native builds, plus an experimental, untested WebAssembly path.
 - Match classic menu patch placement and skull selection; wrap prompts and
   use consistent pointer hover and click selection.
-- Render the native loading screen with a tiled WAD flat, mounted art, and
-  resource-backed map metadata; share a virtual-screen UI builder for pictures,
-  text, and animated entities across loading screens, menus, and overlays. Keep
+- Use viewport-sized screen UI coordinates across the full window, preserving
+  Doom artwork proportions while expanding layouts to the surface aspect ratio.
+- Grow the screen-image atlas for larger UI compositions and keep loading if
+  optional artwork exceeds the device texture limit.
+- Render the native loading screen with a viewport-wide tiled WAD flat, mounted
+  art, and resource-backed map metadata; share a UI builder for pictures, text,
+  and animated entities across loading screens, menus, and overlays. Keep
   built-in map titles in a separate data file, with mounted metadata taking
   precedence.
 - Mark the WebAssembly browser build experimental and remove it from the

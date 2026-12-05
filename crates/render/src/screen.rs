@@ -1,9 +1,10 @@
-//! Paletted images on the classic 320x200 virtual screen.
+//! Paletted images on a viewport-sized logical screen.
 //!
-//! The virtual screen keeps its original 4:3 display shape (pixels 1.2
-//! times taller than wide), fits the window height, and is centred; a
-//! window narrower than 4:3 fits its width instead. Images are packed once
-//! into one atlas, and every placed image is one instance of one draw.
+//! The logical height is normalized to 200 units and its width follows the
+//! complete surface aspect ratio. Doom's 320x200 art therefore keeps its
+//! classic 4:3 display shape at a 4:3 viewport, while wider viewports gain
+//! additional horizontal layout space. Images are packed once into one atlas,
+//! and every placed image is one instance of one draw.
 
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
@@ -12,11 +13,10 @@ use crate::{
     PALETTE_SIZE, RenderError, ScreenFlash, ScreenImage, ScreenSprite,
 };
 
-/// Classic virtual screen size in pixels.
-pub(super) const VIRTUAL_WIDTH: f32 = 320.0;
-pub(super) const VIRTUAL_HEIGHT: f32 = 200.0;
-/// Displayed width over height of the classic screen.
-const DISPLAY_ASPECT: f32 = 4.0 / 3.0;
+/// Logical height used by screen layouts, independent of surface resolution.
+const SCREEN_HEIGHT: f32 = 200.0;
+/// Logical width at the reference height preserves classic 4:3 pixel shape.
+const SCREEN_WIDTH_AT_HEIGHT: f32 = 240.0;
 /// Width of atlas shelves when no image is wider.
 const ATLAS_WIDTH: u32 = 1024;
 
@@ -397,48 +397,39 @@ impl ScreenRenderer {
     }
 }
 
-/// Maps virtual pixels to device coordinates for a `width` by `height`
-/// frame: the virtual screen keeps its 4:3 display shape, fits the frame
-/// and is centred.
+/// Maps viewport-sized logical coordinates to device coordinates.
 fn transform(width: u32, height: u32) -> ScreenUniform {
     let (width, height) = (width.max(1) as f32, height.max(1) as f32);
-    let (origin, scale) = virtual_screen_viewport(width, height);
     ScreenUniform {
-        origin: [2.0 * origin[0] / width - 1.0, 1.0 - 2.0 * origin[1] / height],
-        scale: [scale[0] * 2.0 / width, -scale[1] * 2.0 / height],
+        origin: [-1.0, 1.0],
+        scale: [
+            2.0 * height / (width * SCREEN_WIDTH_AT_HEIGHT),
+            -2.0 / SCREEN_HEIGHT,
+        ],
     }
 }
 
-/// Top-left origin and per-pixel scale of the virtual screen in device pixels.
-fn virtual_screen_viewport(width: f32, height: f32) -> ([f32; 2], [f32; 2]) {
-    let canvas_height = height.min(width / DISPLAY_ASPECT);
-    let canvas_width = canvas_height * DISPLAY_ASPECT;
-    (
-        [(width - canvas_width) * 0.5, (height - canvas_height) * 0.5],
-        [canvas_width / VIRTUAL_WIDTH, canvas_height / VIRTUAL_HEIGHT],
-    )
+/// Logical width and height that fill the complete surface while retaining
+/// Doom's classic pixel aspect ratio for WAD pictures.
+#[must_use]
+pub fn screen_space_size(width: u32, height: u32) -> [f32; 2] {
+    let aspect = width.max(1) as f32 / height.max(1) as f32;
+    [aspect * SCREEN_WIDTH_AT_HEIGHT, SCREEN_HEIGHT]
 }
 
-/// Converts physical pixel coordinates of a `width` by `height` frame to
-/// virtual-screen pixels, including any letterbox area outside the 4:3 view.
+/// Converts physical pixel coordinates of a frame to viewport logical units.
 #[must_use]
-pub fn virtual_screen_position(
-    device: [f32; 2],
-    width: u32,
-    height: u32,
-) -> [f32; 2] {
-    let (origin, scale) =
-        virtual_screen_viewport(width.max(1) as f32, height.max(1) as f32);
-    [(device[0] - origin[0]) / scale[0], (device[1] - origin[1]) / scale[1]]
+pub fn screen_position(device: [f32; 2], width: u32, height: u32) -> [f32; 2] {
+    let [screen_width, screen_height] = screen_space_size(width, height);
+    [
+        device[0] * screen_width / width.max(1) as f32,
+        device[1] * screen_height / height.max(1) as f32,
+    ]
 }
 
-/// Converts normalized device coordinates to the 320x200 virtual screen.
+/// Converts normalized device coordinates to viewport logical coordinates.
 #[must_use]
-pub fn virtual_screen_ndc_position(
-    ndc: [f32; 2],
-    width: u32,
-    height: u32,
-) -> [f32; 2] {
+pub fn screen_ndc_position(ndc: [f32; 2], width: u32, height: u32) -> [f32; 2] {
     let transform = transform(width, height);
     [
         (ndc[0] - transform.origin[0]) / transform.scale[0],
@@ -451,10 +442,26 @@ pub fn virtual_screen_ndc_position(
 /// would exceed `maximum` texels per side.
 fn pack(sizes: &[[u32; 2]], maximum: u32) -> Option<(Vec<[u32; 4]>, [u32; 2])> {
     let widest = sizes.iter().map(|size| size[0]).max().unwrap_or(1);
-    let width = ATLAS_WIDTH.max(widest);
-    if width > maximum {
+    if widest > maximum || maximum == 0 {
         return None;
     }
+    let mut width = ATLAS_WIDTH.min(maximum).max(widest);
+    loop {
+        if let Some(atlas) = pack_at_width(sizes, width, maximum) {
+            return Some(atlas);
+        }
+        if width == maximum {
+            return None;
+        }
+        width = width.saturating_mul(2).min(maximum);
+    }
+}
+
+fn pack_at_width(
+    sizes: &[[u32; 2]],
+    width: u32,
+    maximum: u32,
+) -> Option<(Vec<[u32; 4]>, [u32; 2])> {
     let mut order: Vec<_> = (0..sizes.len()).collect();
     order.sort_by_key(|&index| {
         std::cmp::Reverse(sizes.get(index).map_or(0, |size| size[1]))
@@ -463,12 +470,15 @@ fn pack(sizes: &[[u32; 2]], maximum: u32) -> Option<(Vec<[u32; 4]>, [u32; 2])> {
     let (mut x, mut y, mut shelf) = (0_u32, 0_u32, 0_u32);
     for index in order {
         let [w, h] = *sizes.get(index)?;
-        if x + w > width {
+        if w > width || h > maximum {
+            return None;
+        }
+        if x.checked_add(w)? > width {
             y = y.checked_add(shelf)?;
             (x, shelf) = (0, 0);
         }
         *rects.get_mut(index)? = [x, y, w, h];
-        x += w;
+        x = x.checked_add(w)?;
         shelf = shelf.max(h);
     }
     let height = y.checked_add(shelf)?.max(1);

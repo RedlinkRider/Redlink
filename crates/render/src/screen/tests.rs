@@ -32,12 +32,17 @@ fn to_pixels(
 }
 
 #[test]
-fn a_wide_frame_shows_a_centred_4_3_screen_of_full_height() {
+fn a_wide_frame_uses_the_full_surface_and_expands_logical_width() {
     let uniform = transform(1920, 1080);
     let size = [1920.0, 1080.0];
-    // 1080 high and 1440 wide, starting 240 pixels in.
-    assert_eq!(to_pixels(uniform, [0.0, 0.0], size), [240.0, 0.0]);
-    assert_eq!(to_pixels(uniform, [320.0, 200.0], size), [1680.0, 1080.0]);
+    let [screen_width, screen_height] = screen_space_size(1920, 1080);
+    assert!((screen_width - 426.666_66).abs() < 1e-3);
+    assert_eq!(screen_height, 200.0);
+    assert_eq!(to_pixels(uniform, [0.0, 0.0], size), [0.0, 0.0]);
+    assert_eq!(
+        to_pixels(uniform, [screen_width, screen_height], size),
+        [1920.0, 1080.0]
+    );
     // Virtual pixels are 1.2 times taller than wide.
     assert!(
         (uniform.scale[1] / uniform.scale[0] * 1080.0 / 1920.0 + 1.2).abs()
@@ -46,11 +51,17 @@ fn a_wide_frame_shows_a_centred_4_3_screen_of_full_height() {
 }
 
 #[test]
-fn a_tall_frame_fits_the_screen_to_its_width() {
+fn a_tall_frame_uses_the_full_surface_without_letterboxing() {
     let uniform = transform(600, 1000);
     let size = [600.0, 1000.0];
-    assert_eq!(to_pixels(uniform, [0.0, 0.0], size), [0.0, 275.0]);
-    assert_eq!(to_pixels(uniform, [320.0, 200.0], size), [600.0, 725.0]);
+    let [screen_width, screen_height] = screen_space_size(600, 1000);
+    assert!((screen_width - 144.0).abs() < 1e-6);
+    assert_eq!(screen_height, 200.0);
+    assert_eq!(to_pixels(uniform, [0.0, 0.0], size), [0.0, 0.0]);
+    assert_eq!(
+        to_pixels(uniform, [screen_width, screen_height], size),
+        [600.0, 1000.0]
+    );
 }
 
 #[test]
@@ -81,16 +92,19 @@ fn packing_rejects_atlases_beyond_the_device_limit() {
 }
 
 #[test]
-fn virtual_positions_invert_the_sprite_placement() {
+fn screen_positions_invert_sprite_placement_across_the_full_surface() {
     let uniform = transform(1920, 1080);
-    for point in [[0.0, 0.0], [160.0, 100.0], [-30.0, 250.0]] {
+    let [screen_width, screen_height] = screen_space_size(1920, 1080);
+    for point in
+        [[0.0, 0.0], [screen_width * 0.5, 100.0], [screen_width, 200.0]]
+    {
         let ndc = [
             uniform.origin[0] + point[0] * uniform.scale[0],
             uniform.origin[1] + point[1] * uniform.scale[1],
         ];
         let device =
             [(ndc[0] + 1.0) * 1920.0 * 0.5, (1.0 - ndc[1]) * 1080.0 * 0.5];
-        let back = virtual_screen_position(device, 1920, 1080);
+        let back = screen_position(device, 1920, 1080);
         assert!(
             (back[0] - point[0]).abs() < 1e-3
                 && (back[1] - point[1]).abs() < 1e-3
@@ -99,14 +113,17 @@ fn virtual_positions_invert_the_sprite_placement() {
 }
 
 #[test]
-fn virtual_ndc_positions_invert_the_sprite_placement() {
+fn screen_ndc_positions_invert_sprite_placement_across_the_full_surface() {
     let uniform = transform(1920, 1080);
-    for point in [[0.0, 0.0], [160.0, 100.0], [-30.0, 250.0]] {
+    let [screen_width, _] = screen_space_size(1920, 1080);
+    for point in
+        [[0.0, 0.0], [screen_width * 0.5, 100.0], [screen_width, 200.0]]
+    {
         let ndc = [
             uniform.origin[0] + point[0] * uniform.scale[0],
             uniform.origin[1] + point[1] * uniform.scale[1],
         ];
-        let back = virtual_screen_ndc_position(ndc, 1920, 1080);
+        let back = screen_ndc_position(ndc, 1920, 1080);
         assert!(
             (back[0] - point[0]).abs() < 1e-3
                 && (back[1] - point[1]).abs() < 1e-3

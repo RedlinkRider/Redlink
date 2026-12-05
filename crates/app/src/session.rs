@@ -8,7 +8,7 @@ use web_time::Instant;
 use redlink_engine::{SectorMovers, SimulationRate};
 use redlink_render::mesh::MapScene;
 use redlink_render::{
-    Renderer, ScreenFlash, ScreenSprite, virtual_screen_position,
+    Renderer, ScreenFlash, ScreenSprite, screen_position, screen_space_size,
 };
 use redlink_resources::LumpName;
 
@@ -87,7 +87,10 @@ impl Session {
                     )?;
                     let pictures =
                         startup.pictures.upload(renderer, &startup.palette)?;
-                    menu = Some(MenuController::new(&pictures, episodes));
+                    let mut controller =
+                        MenuController::new(&pictures, episodes);
+                    controller.set_viewport_width((aspect * 240.0) as f32);
+                    menu = Some(controller);
                     let mut text = ScreenUi::new(pictures.font());
                     version_text = Some(text.add_right_aligned(
                         concat!("REDLINK V", env!("CARGO_PKG_VERSION")),
@@ -97,8 +100,10 @@ impl Session {
                         text.add_right_aligned("NOCLIP", [0.0, 8.0]);
                     text.set_visible(noclip_id, runtime.noclip_active());
                     noclip_text = Some(noclip_id);
-                    fps_text =
-                        Some(text.add_right_aligned("FPS: 0", [318.0, 2.0]));
+                    let screen_width = (aspect * 240.0) as f32;
+                    fps_text = Some(
+                        text.add_right_aligned("FPS: 0", [screen_width, 2.0]),
+                    );
                     screen_text = Some(text);
                     let digits = MARK_DIGITS.map(|name| {
                         LumpName::parse(name)
@@ -276,7 +281,7 @@ impl Session {
                 text.set_visible(id, runtime.noclip_active());
             }
         }
-        let top_right = virtual_screen_position(
+        let top_right = screen_position(
             [window_size.0 as f32, 0.0],
             window_size.0,
             window_size.1,
@@ -384,6 +389,9 @@ impl Session {
             (self.pickup_flash_remaining - elapsed).max(0.0);
 
         if let Some(menu) = &mut self.menu {
+            let viewport_width =
+                screen_space_size(window_size.0, window_size.1)[0];
+            menu.set_viewport_width(viewport_width);
             menu.advance(elapsed, self.screen_sprites.next());
         }
 

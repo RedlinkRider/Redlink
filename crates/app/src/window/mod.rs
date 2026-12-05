@@ -5,9 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use redlink_engine::SkillLevel;
-use redlink_render::{
-    FrameStatus, Renderer, SurfaceSize, virtual_screen_position,
-};
+use redlink_render::{FrameStatus, Renderer, SurfaceSize, screen_position};
 use tracing::{info, warn};
 use web_time::Instant;
 use winit::application::ApplicationHandler;
@@ -637,7 +635,7 @@ impl WindowSession {
             phases,
         )?;
         session.window.set_title("Redlink — Loading");
-        session.loading = Some(LoadingScreen::new(&mut session.renderer)?);
+        session.loading = Some(LoadingScreen::new());
         Ok(session)
     }
 
@@ -736,7 +734,7 @@ impl WindowSession {
     }
 
     fn begin_loading(&mut self) -> Result<(), AppError> {
-        self.loading = Some(LoadingScreen::new(&mut self.renderer)?);
+        self.loading = Some(LoadingScreen::new());
         self.loading_for_new_game = true;
         self.window.set_title("Redlink — Loading");
         self.window.request_redraw();
@@ -905,7 +903,7 @@ impl WindowSession {
         let window = self.window.inner_size();
         let surface = self.renderer.surface_size();
         let [x, y] = self.cursor_position;
-        virtual_screen_position(
+        screen_position(
             [
                 x * surface.width as f32 / window.width.max(1) as f32,
                 y * surface.height as f32 / window.height.max(1) as f32,

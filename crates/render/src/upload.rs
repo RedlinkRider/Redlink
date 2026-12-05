@@ -1,5 +1,5 @@
 //! Data the renderer is given: scene geometry, materials and lighting,
-//! automap lines and virtual-screen pictures.
+//! automap lines and viewport-space pictures.
 
 /// Renderer-facing textured scene vertex.
 ///
@@ -178,7 +178,7 @@ pub enum MapLineSet {
     Markers,
 }
 
-/// A paletted image drawn on the classic 320x200 virtual screen.
+/// A paletted image drawn on the viewport-sized screen.
 #[derive(Clone, Copy, Debug)]
 pub struct ScreenImage<'a> {
     pub width: u32,
@@ -188,12 +188,12 @@ pub struct ScreenImage<'a> {
     pub texels: &'a [u8],
 }
 
-/// One uploaded [`ScreenImage`] placed on the virtual screen.
+/// One uploaded [`ScreenImage`] placed in viewport logical coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScreenSprite {
     /// Index into the images passed to [`Renderer::set_screen_images`].
     pub image: u32,
-    /// Top-left corner in virtual pixels; may lie off screen.
+    /// Top-left corner in viewport logical units; may lie off screen.
     pub position: [f32; 2],
 }
 

@@ -6,19 +6,17 @@ use redlink_resources::{
 use tracing::warn;
 
 use super::{
-    AnimationPhase, HEIGHT, LoadingAnimation, LoadingBackground,
-    LoadingComposition, LoadingElement, LoadingGlyph, LoadingImage,
-    LoadingText, WIDTH,
+    AnimationPhase, LoadingAnimation, LoadingBackground, LoadingComposition,
+    LoadingElement, LoadingGlyph, LoadingImage, LoadingPosition, LoadingText,
 };
 
 const BUILT_IN_MAP_TITLES: &str = include_str!("../../data/map_titles.txt");
 
 const MAP_FONT_BASELINE: f32 = 99.0;
 const LOGO_Y: f32 = 20.0;
-const LEFT_SKULL: [f32; 2] = [4.0, 88.0];
-const RIGHT_SKULL_Y: f32 = 88.0;
-const SPAWNER_START: [f32; 2] = [32.0, 132.0];
-const SPAWNER_PATH_WIDTH: f32 = 256.0;
+const LEFT_SKULL: LoadingPosition = LoadingPosition::left(4.0, 88.0);
+const RIGHT_SKULL: LoadingPosition = LoadingPosition::right(4.0, 88.0);
+const SPAWNER_START: LoadingPosition = LoadingPosition::left(32.0, 132.0);
 const SPAWNER_FLIGHT_SECONDS: f32 = 2.5;
 const SPAWNER_FRAME_SECONDS: f32 = 3.0 / 35.0;
 const SPAWN_FIRE_FRAME_SECONDS: f32 = 4.0 / 35.0;
@@ -97,12 +95,12 @@ impl DoomLayout {
             elements.push(LoadingElement::Animation(animation));
         }
         if let Some(image) = assets.logo {
-            let position = [(WIDTH as f32 - image.width as f32) * 0.5, LOGO_Y];
+            let position = LoadingPosition::center(LOGO_Y);
             elements.push(LoadingElement::Picture { image, position });
         }
         elements.push(LoadingElement::Text(LoadingText {
             value: map_label,
-            center: [WIDTH as f32 * 0.5, MAP_FONT_BASELINE],
+            center: LoadingPosition::center(MAP_FONT_BASELINE),
         }));
         add_skull_animations(&mut elements, assets.skulls);
         LoadingComposition {
@@ -121,20 +119,12 @@ fn spawner_animation(
     if spawner_frames.is_empty() {
         return None;
     }
-    let max_width =
-        spawner_frames.iter().map(|image| image.width).max().unwrap_or(0);
-    let to = [
-        SPAWNER_START[0]
-            + (SPAWNER_PATH_WIDTH
-                - max_width.min(SPAWNER_PATH_WIDTH as u32) as f32),
-        SPAWNER_START[1],
-    ];
     let mut phases = vec![AnimationPhase {
         frames: spawner_frames,
         frame_seconds: SPAWNER_FRAME_SECONDS,
         duration: SPAWNER_FLIGHT_SECONDS,
         from: SPAWNER_START,
-        to,
+        to: LoadingPosition::right(32.0, 132.0),
     }];
     if !spawn_fire_frames.is_empty() {
         let duration =
@@ -143,8 +133,8 @@ fn spawner_animation(
             frames: spawn_fire_frames,
             frame_seconds: SPAWN_FIRE_FRAME_SECONDS,
             duration,
-            from: to,
-            to,
+            from: LoadingPosition::right(32.0, 132.0),
+            to: LoadingPosition::right(32.0, 132.0),
         });
     }
     Some(LoadingAnimation { phases })
@@ -164,18 +154,17 @@ fn add_skull_animations(
         elements.push(skull_animation(frames, LEFT_SKULL));
     }
     if let Some(frame) = second.clone() {
-        let position = [WIDTH as f32 - 4.0 - frame.width as f32, RIGHT_SKULL_Y];
         let frames = first.map_or_else(
             || vec![frame.clone()],
             |other| vec![frame.clone(), other],
         );
-        elements.push(skull_animation(frames, position));
+        elements.push(skull_animation(frames, RIGHT_SKULL));
     }
 }
 
 fn skull_animation(
     frames: Vec<LoadingImage>,
-    position: [f32; 2],
+    position: LoadingPosition,
 ) -> LoadingElement {
     let duration = SKULL_FRAME_SECONDS * frames.len().max(1) as f32;
     LoadingElement::Animation(LoadingAnimation {
@@ -241,15 +230,7 @@ fn find_picture_in_namespace(
     let name = LumpName::parse(name).ok()?;
     let id = resources.find(namespace, name)?;
     match resources.decode_picture_with_palette(id, palette) {
-        Ok(image)
-            if image.width <= WIDTH as u16 && image.height <= HEIGHT as u16 =>
-        {
-            Some(loading_image(&image))
-        }
-        Ok(_) => {
-            warn!(picture = name.as_str(), "loading decoration is too large");
-            None
-        }
+        Ok(image) => Some(loading_image(&image)),
         Err(error) => {
             warn!(%error, picture = name.as_str(), "loading decoration could not be decoded");
             None
@@ -281,16 +262,12 @@ fn find_map_glyphs(
             continue;
         };
         match resources.decode_picture_with_palette(id, palette) {
-            Ok(image)
-                if image.width <= WIDTH as u16
-                    && image.height <= HEIGHT as u16 =>
-            {
+            Ok(image) => {
                 glyphs.push(LoadingGlyph {
                     character,
                     image: loading_image(&image),
                 });
             }
-            Ok(_) => warn!(glyph = %character, "map-name glyph is too large"),
             Err(error) => {
                 warn!(%error, glyph = %character, "map-name glyph could not be decoded")
             }
