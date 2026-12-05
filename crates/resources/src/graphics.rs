@@ -1,5 +1,6 @@
 use crustywad::ParseOptions;
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::collections::hash_map::Entry;
 #[cfg(not(target_arch = "wasm32"))]
 use std::panic::resume_unwind;
@@ -320,6 +321,22 @@ impl ResourceStore {
     pub fn decode_wall_textures(
         &self,
     ) -> Result<WallTextureCatalog, ResourceError> {
+        self.decode_wall_textures_internal(None)
+    }
+
+    /// Builds the wall-texture catalog with direct patch picture fallbacks for
+    /// this map's names that have no `TEXTUREx` definition.
+    pub fn decode_wall_textures_for_map(
+        &self,
+        map: &crate::DecodedMap,
+    ) -> Result<WallTextureCatalog, ResourceError> {
+        self.decode_wall_textures_internal(Some(map))
+    }
+
+    fn decode_wall_textures_internal(
+        &self,
+        map: Option<&crate::DecodedMap>,
+    ) -> Result<WallTextureCatalog, ResourceError> {
         let options = ParseOptions::default();
         let mut active_pnames: Option<Vec<LumpName>> = None;
         let mut textures = HashMap::new();
@@ -328,6 +345,8 @@ impl ResourceStore {
         // every definition is validated.
         let mut patch_ids = Vec::new();
         let mut patch_slots = HashMap::new();
+        let mut direct_patch_textures = Vec::new();
+        let mut direct_patch_names = HashSet::new();
 
         for mount in self.mount_ids() {
             let Some(entries) = self.mount_entries(mount) else {
@@ -394,7 +413,56 @@ impl ResourceStore {
             }
         }
 
+        if let Some(map) = map {
+            for name in map.sidedefs().flat_map(|side| {
+                [side.upper, side.lower, side.middle].into_iter().flatten()
+            }) {
+                if textures.contains_key(&name)
+                    || !direct_patch_names.insert(name)
+                {
+                    continue;
+                }
+                let Some(id) = self.find_latest_patch(name) else {
+                    continue;
+                };
+                let patch = match patch_slots.entry(id) {
+                    Entry::Occupied(entry) => *entry.get(),
+                    Entry::Vacant(entry) => {
+                        patch_ids.push(id);
+                        *entry.insert(patch_ids.len() - 1)
+                    }
+                };
+                direct_patch_textures.push((name, patch, id));
+            }
+        }
+
         let patches = decode_pictures(self, &patch_ids)?;
+        for (name, patch, id) in direct_patch_textures {
+            let image = patches
+                .get(patch)
+                .ok_or_else(|| ResourceError::InvalidResourceId(id))?;
+            let pixel_count =
+                usize::from(image.width).checked_mul(usize::from(image.height));
+            if pixel_count.is_none_or(|count| {
+                count == 0
+                    || count > options.limits.max_composite_pixels
+            }) {
+                return Err(self.graphics_error(
+                    id,
+                    "direct wall texture",
+                    "picture dimensions exceed composite limits",
+                ));
+            }
+            let texture = WallTexture {
+                width: image.width,
+                height: image.height,
+                placements: Vec::new(),
+                image: OnceLock::new(),
+            };
+            let _ = texture.image.set(image.clone());
+            textures.insert(name, texture);
+            order.push(name);
+        }
         Ok(WallTextureCatalog { textures, patches, order })
     }
 

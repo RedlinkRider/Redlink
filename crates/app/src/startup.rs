@@ -65,7 +65,7 @@ fn load_mounted_startup_scene(
     // Compatibility selection (complevel, per-map detection) is future
     // work; the default profile admits classic and generalized specials.
     let profile = CompatibilityProfile::DEFAULT.for_map(&map);
-    let textures = resources.decode_wall_textures()?;
+    let textures = resources.decode_wall_textures_for_map(&map)?;
     let flats = resources.decode_flats()?;
     phases.mark("textures", Instant::now());
     let level =

@@ -66,8 +66,10 @@ configured composite-pixel limit, and every patch it places is resolved and
 decoded once; patches are decoded in parallel across the available cores, and
 the first failure in reference order fails the catalog. A texture's pixels are composed the first time it is requested
 and then cached, because a map uses only some of the textures its WADs define.
-The catalog returns Redlink-owned indexed images rather than parser or GPU
-objects.
+For the selected map, a referenced wall name without a `TEXTUREx` definition
+may resolve directly to a same-named patch picture; normal texture definitions
+retain precedence. The catalog returns Redlink-owned indexed images rather than
+parser or GPU objects.
 
 Picture decoding preserves the classic absolute post offsets for images up to
 255 rows high. Taller pictures resolve a post's top delta relative to the
