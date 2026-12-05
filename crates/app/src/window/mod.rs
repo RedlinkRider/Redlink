@@ -49,6 +49,7 @@ pub(super) fn run_window(
     #[cfg(not(target_arch = "wasm32"))] new_game_request: Option<
         crate::cli::LaunchRequest,
     >,
+    #[cfg(not(target_arch = "wasm32"))] loading_screen_min_seconds: u16,
     noclip: bool,
     measure_frames: bool,
     double_escape_quits: bool,
@@ -67,9 +68,13 @@ pub(super) fn run_window(
         #[cfg(not(target_arch = "wasm32"))]
         new_game_request,
         #[cfg(not(target_arch = "wasm32"))]
+        loading_screen_min_seconds,
+        #[cfg(not(target_arch = "wasm32"))]
         load_sender: Some(load_sender),
         #[cfg(not(target_arch = "wasm32"))]
         load_receiver,
+        #[cfg(not(target_arch = "wasm32"))]
+        pending_load_result: None,
         noclip,
         measure_frames,
         double_escape_quits,
@@ -111,6 +116,10 @@ struct WindowLoop {
     load_sender: Option<std::sync::mpsc::Sender<StartupMessage>>,
     #[cfg(not(target_arch = "wasm32"))]
     load_receiver: std::sync::mpsc::Receiver<StartupMessage>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pending_load_result: Option<(Instant, StartupResult)>,
+    #[cfg(not(target_arch = "wasm32"))]
+    loading_screen_min_seconds: u16,
     noclip: bool,
     measure_frames: bool,
     double_escape_quits: bool,
@@ -221,39 +230,15 @@ impl ApplicationHandler for WindowLoop {
                     session.window.request_redraw();
                 }
             }
-            Ok(StartupMessage::Finished(result)) => match result {
-                Ok((startup, mut phases)) => {
-                    if let Some(session) = self.session.as_mut()
-                        && let Err(error) = session.finish_loading(
-                            startup,
-                            self.noclip,
-                            self.measure_frames,
-                            &mut phases,
-                        )
-                    {
-                        if session.loading_for_new_game {
-                            warn!(%error, "could not finish loading the selected new game");
-                            session.cancel_new_game_loading();
-                            return;
-                        }
-                        self.error = Some(error);
-                        event_loop.exit();
+            Ok(StartupMessage::Finished(result)) => {
+                match self.defer_load_result(result) {
+                    Ok(()) => return,
+                    Err(result) => {
+                        self.finish_load_result(event_loop, result);
                         return;
                     }
                 }
-                Err(error) => {
-                    if let Some(session) = self.session.as_mut()
-                        && session.loading_for_new_game
-                    {
-                        warn!(%error, "could not start the selected new game");
-                        session.cancel_new_game_loading();
-                        return;
-                    }
-                    self.error = Some(error);
-                    event_loop.exit();
-                    return;
-                }
-            },
+            }
             Err(_) => {
                 return;
             }
@@ -421,6 +406,24 @@ impl ApplicationHandler for WindowLoop {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some((deadline, _)) = &self.pending_load_result {
+            let now = Instant::now();
+            if *deadline <= now {
+                if let Some((_, result)) = self.pending_load_result.take() {
+                    self.finish_load_result(event_loop, result);
+                }
+            } else {
+                let next_redraw =
+                    (now + Duration::from_millis(33)).min(*deadline);
+                event_loop
+                    .set_control_flow(ControlFlow::WaitUntil(next_redraw));
+                if let Some(session) = self.session.as_ref() {
+                    session.window.request_redraw();
+                }
+                return;
+            }
+        }
         if let Some(session) = &self.session {
             if let Some(retry) =
                 session.retry_at.filter(|&retry| retry > Instant::now())
@@ -436,6 +439,77 @@ impl ApplicationHandler for WindowLoop {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl WindowLoop {
+    fn defer_load_result(
+        &mut self,
+        result: StartupResult,
+    ) -> Result<(), StartupResult> {
+        if result.is_err() || self.loading_screen_min_seconds == 0 {
+            return Err(result);
+        }
+        let Some(started_at) = self
+            .session
+            .as_ref()
+            .and_then(|session| session.loading_started_at)
+        else {
+            return Err(result);
+        };
+        let minimum =
+            Duration::from_secs(u64::from(self.loading_screen_min_seconds));
+        let deadline = started_at + minimum;
+        if deadline <= Instant::now() {
+            return Err(result);
+        }
+        self.pending_load_result = Some((deadline, result));
+        if let Some(session) = self.session.as_ref() {
+            session.window.request_redraw();
+        }
+        Ok(())
+    }
+
+    fn finish_load_result(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        result: StartupResult,
+    ) {
+        match result {
+            Ok((startup, mut phases)) => {
+                if let Some(session) = self.session.as_mut()
+                    && let Err(error) = session.finish_loading(
+                        startup,
+                        self.noclip,
+                        self.measure_frames,
+                        &mut phases,
+                    )
+                {
+                    if session.loading_for_new_game {
+                        warn!(%error, "could not finish loading the selected new game");
+                        session.cancel_new_game_loading();
+                        return;
+                    }
+                    self.error = Some(error);
+                    event_loop.exit();
+                    return;
+                }
+            }
+            Err(error) => {
+                if let Some(session) = self.session.as_mut()
+                    && session.loading_for_new_game
+                {
+                    warn!(%error, "could not start the selected new game");
+                    session.cancel_new_game_loading();
+                    return;
+                }
+                self.error = Some(error);
+                event_loop.exit();
+                return;
+            }
+        }
+        if let Some(session) = self.session.as_ref() {
+            session.window.set_title("Redlink");
+            session.window.request_redraw();
+        }
+    }
+
     fn start_loader(&mut self, mut phases: StartupPhases) {
         let Some(loader) = self.loader.take() else {
             return;
@@ -578,6 +652,7 @@ struct WindowSession {
     visibility_samples: u64,
     pending_new_game: Option<(Option<u8>, SkillLevel)>,
     loading_for_new_game: bool,
+    loading_started_at: Option<Instant>,
 }
 
 impl WindowSession {
@@ -636,6 +711,7 @@ impl WindowSession {
         )?;
         session.window.set_title("Redlink — Loading");
         session.loading = Some(LoadingScreen::new());
+        session.loading_started_at = Some(Instant::now());
         Ok(session)
     }
 
@@ -700,6 +776,7 @@ impl WindowSession {
             visibility_samples: 0,
             pending_new_game: None,
             loading_for_new_game: false,
+            loading_started_at: None,
         })
     }
 
@@ -723,6 +800,7 @@ impl WindowSession {
         )?;
         self.loading = None;
         self.loading_for_new_game = false;
+        self.loading_started_at = None;
         self.simulate_gameplay = !noclip;
         #[cfg(not(target_arch = "wasm32"))]
         if self.session.has_scene() && self.focused {
@@ -736,6 +814,7 @@ impl WindowSession {
     fn begin_loading(&mut self) -> Result<(), AppError> {
         self.loading = Some(LoadingScreen::new());
         self.loading_for_new_game = true;
+        self.loading_started_at = Some(Instant::now());
         self.window.set_title("Redlink — Loading");
         self.window.request_redraw();
         Ok(())
@@ -744,6 +823,7 @@ impl WindowSession {
     fn cancel_new_game_loading(&mut self) {
         self.loading = None;
         self.loading_for_new_game = false;
+        self.loading_started_at = None;
         self.window.set_title("Redlink");
         #[cfg(not(target_arch = "wasm32"))]
         if self.focused && self.session.has_scene() {

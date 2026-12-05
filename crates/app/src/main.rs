@@ -121,6 +121,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     let noclip = request.noclip;
     let measure_frames = request.frame_stats;
     let double_escape_quits = request.dev_double_escape_quits;
+    let loading_screen_min_seconds = request.dev_loading_screen_min_seconds;
     let has_iwad = request.iwad.is_some();
     let new_game_request = has_iwad.then(|| request.clone());
     let startup_loader: Option<window::StartupLoader> = has_iwad.then(|| {
@@ -139,6 +140,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
         None,
         startup_loader,
         new_game_request,
+        loading_screen_min_seconds,
         noclip,
         measure_frames,
         double_escape_quits,

@@ -90,6 +90,15 @@ pub(super) struct Cli {
     #[arg(long, conflicts_with_all = ["inspect_iwad", "inspect_map_geometry", "inspect_gpu"])]
     pub(super) dev_double_escape_quits: bool,
 
+    /// Keep a completed native loading screen visible for at least this many seconds.
+    #[arg(
+        long,
+        value_name = "SECONDS",
+        default_value_t = 0,
+        conflicts_with_all = ["inspect_iwad", "inspect_map_geometry", "inspect_gpu"]
+    )]
+    pub(super) dev_loading_screen_min_seconds: u16,
+
     /// Parse, mount, and report the selected IWAD, then exit.
     #[arg(
         long,
@@ -153,6 +162,7 @@ pub(super) struct LaunchRequest {
     pub(super) renderer: Option<String>,
     pub(super) noclip: bool,
     pub(super) dev_double_escape_quits: bool,
+    pub(super) dev_loading_screen_min_seconds: u16,
     pub(super) inspect_iwad: bool,
     pub(super) inspect_map_geometry: bool,
     pub(super) inspect_gpu: bool,
@@ -182,6 +192,7 @@ impl From<Cli> for LaunchRequest {
             renderer: cli.renderer,
             noclip: cli.noclip,
             dev_double_escape_quits: cli.dev_double_escape_quits,
+            dev_loading_screen_min_seconds: cli.dev_loading_screen_min_seconds,
             inspect_iwad: cli.inspect_iwad,
             inspect_map_geometry: cli.inspect_map_geometry,
             inspect_gpu: cli.inspect_gpu,

@@ -65,6 +65,13 @@ The developer-only `--dev-double-escape-quits` option makes a second Escape
 press while the Doom menu is open close the game. By default, Escape closes
 the menu and resumes play.
 
+The developer-only `--dev-loading-screen-min-seconds` option sets a minimum
+display time for successful native loads. The WAD loader still runs while the
+screen is visible; if loading finishes sooner, Redlink keeps rendering the
+loading screen until the requested time elapses. Its default is `0`, which
+adds no delay. For example, use `--dev-loading-screen-min-seconds 2` to keep
+each short load visible for at least two seconds.
+
 The developer-only `--inspect-map-geometry` mode is also active. It requires
 `--iwad`, builds the selected map scene, prints subsector and plane-generation
 diagnostics, and exits before initializing winit or creating a wgpu surface.

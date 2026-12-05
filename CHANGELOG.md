@@ -11,6 +11,8 @@
   Doom artwork proportions while expanding layouts to the surface aspect ratio.
 - Grow the screen-image atlas for larger UI compositions and keep loading if
   optional artwork exceeds the device texture limit.
+- Add `--dev-loading-screen-min-seconds` to keep short native loads visible
+  while the loader continues running.
 - Render the native loading screen with a viewport-wide tiled WAD flat, mounted
   art, and resource-backed map metadata; share a UI builder for pictures, text,
   and animated entities across loading screens, menus, and overlays. Keep
