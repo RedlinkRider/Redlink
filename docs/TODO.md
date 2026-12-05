@@ -30,7 +30,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   cells or document genuinely degenerate ones.
   - [ ] Compatibility question: should a map count as compatible when these
     collapsed leaves are skipped, or must every leaf produce a nonzero plane?
-- [ ] Investigate whether map titles being in txt is helpful.
 - [ ] Decide the initial visibility/culling approach.
   - [ ] Record requirements from classic and large modern maps.
     Geometry not scaling with pixels is about 1.1 ms of Ancient Aliens

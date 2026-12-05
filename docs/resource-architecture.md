@@ -142,6 +142,16 @@ matches. Adapters also declare edition-specific episode title pictures used
 by the menu, so the app does not request known-absent art from another IWAD.
 Gameplay compatibility remains a separate decision.
 
+### Map display titles
+
+`ResourceStore::map_title` checks the resolved `MAPINFO` lump for a direct
+title or lookup key. It uses that key or the classic `HUSTR_*` key to check
+`LANGUAGE` and then a matching text lump in the global namespace. The
+[classic fallback table](../crates/definitions/src/map_titles.rs) supplies
+titles when mounted text is absent. Classic title graphics such as `WILV00`
+are pictures. Title lookup reads text and leaves picture rendering to its
+consumers.
+
 ## Responsibilities
 
 ### `crustywad`

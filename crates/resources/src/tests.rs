@@ -232,6 +232,44 @@ fn later_mount_overrides_earlier_mount() {
 }
 
 #[test]
+fn map_titles_fall_back_to_classic_defaults() {
+    let store = ResourceStore::new();
+    assert_eq!(store.map_title("e1m1").as_deref(), Some("Hangar"));
+    assert_eq!(store.map_title("map01").as_deref(), Some("Entryway"));
+    assert_eq!(store.map_title("MAP99"), None);
+}
+
+#[test]
+fn map_titles_prefer_mounted_metadata() {
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "base",
+            wad(&[
+                (
+                    "MAPINFO",
+                    b"map MAP01 lookup TITLE1 {} map MAP02 lookup TITLE2 {}",
+                ),
+                ("LANGUAGE", b"TITLE1 = \"Language title\""),
+                ("TITLE1", b"Hidden lump title"),
+                ("TITLE2", b"Lump title"),
+            ]),
+        )
+        .unwrap();
+    assert_eq!(store.map_title("MAP01").as_deref(), Some("Language title"));
+    assert_eq!(store.map_title("MAP02").as_deref(), Some("Lump title"));
+
+    store
+        .mount_wad_bytes(
+            "patch",
+            wad(&[("MAPINFO", b"map MAP01 \"Patch title\" {}")]),
+        )
+        .unwrap();
+    assert_eq!(store.map_title("MAP01").as_deref(), Some("Patch title"));
+    assert_eq!(store.map_title("MAP02").as_deref(), Some("Underhalls"));
+}
+
+#[test]
 fn marker_blocks_assign_namespaces() {
     let mut store = ResourceStore::new();
     let mount = store

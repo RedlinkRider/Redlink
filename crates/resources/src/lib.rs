@@ -10,6 +10,7 @@ mod graphics;
 mod iwad;
 mod lump_name;
 mod map;
+mod map_titles;
 mod png;
 mod store;
 

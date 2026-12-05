@@ -15,7 +15,7 @@ redlink-definitions and xtask have no workspace dependencies.
 | Crate | Ownership |
 | --- | --- |
 | [`redlink`](../crates/app/src/main.rs) | Owns process and window lifetime, camera controls, and coordination between the libraries. |
-| [`redlink-definitions`](../crates/definitions/src/lib.rs) | Defines shared IWAD identity and compatibility profiles. Has no dependencies. |
+| [`redlink-definitions`](../crates/definitions/src/lib.rs) | Defines shared IWAD identity, compatibility profiles, and classic map title fallbacks. Has no dependencies. |
 | [`redlink-resources`](../crates/resources/src/lib.rs) | Owns WAD mounts, lookup, and decoded content. Keeps parser types behind its public API. |
 | [`redlink-engine`](../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, Doom thing appearance/blocking definitions, specials, and automap. |
 | [`redlink-render`](../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |

@@ -34,9 +34,9 @@ turns those assets and resource-backed map metadata into renderer-neutral
 background, picture, text and animation elements. The shared `ScreenUi` owns
 placement and animation of pictures and text for loading screens, menus, and
 overlays; the renderer consumes only sprite batches. UI code MUST NOT contain
-tables of game-specific map or episode titles. Built-in title strings live in a
-separate data file; mounted metadata and language strings take precedence when
-available, with the map marker as a final fallback.
+tables of game-specific map or episode titles. The loading screen asks
+`ResourceStore::map_title` for the text and displays the map marker alone
+when no title resolves.
 
 Winit owns native window integration and delivers input and window events to
 the application. Winit types stay at the application boundary. Keeping SDL3
