@@ -6,14 +6,14 @@ use redlink_engine::{
 use redlink_render::ScreenSprite;
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
-use crate::screen::{ScreenPicture, ScreenPictures};
+use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
 
 const STATUS_BAR_TOP: f32 = 168.0;
 const STATUS_BAR_WIDTH: f32 = 320.0;
 
 /// Available patches required to compose the normal single-player HUD.
 pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
-    let names = ["STBAR", "STARMS", "STTPRCNT", "STTMINUS", "STFST00"]
+    let patches = ["STBAR", "STARMS", "STTPRCNT", "STTMINUS", "STFST00"]
         .into_iter()
         .map(str::to_owned)
         .chain((0..10).flat_map(|digit| {
@@ -24,10 +24,15 @@ pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
             ]
         }))
         .chain((0..6).map(|index| format!("STKEYS{index}")));
-    names
+    let patches = patches
         .filter_map(|name| LumpName::parse(&name).ok())
         .filter(|&name| resources.find(Namespace::Global, name).is_some())
-        .collect()
+        .collect::<Vec<_>>();
+    let pickups = ["STIMA0", "ARM1A0", "CLIPA0", "SHELA0", "CELLA0", "ROCKA0"]
+        .into_iter()
+        .filter_map(|name| LumpName::parse(name).ok())
+        .filter(|&name| resources.find(Namespace::Sprites, name).is_some());
+    patches.into_iter().chain(pickups).collect()
 }
 
 /// IWAD artwork used by the status-bar composition.
@@ -41,6 +46,10 @@ pub(crate) struct HudArt {
     gray_digits: [Option<ScreenPicture>; 10],
     percent: Option<ScreenPicture>,
     keys: [Option<ScreenPicture>; 6],
+    health_icon: Option<ScreenPicture>,
+    armor_icon: Option<ScreenPicture>,
+    ammo_icons: [Option<ScreenPicture>; 4],
+    mini_font: ScreenFont,
 }
 
 impl HudArt {
@@ -56,6 +65,11 @@ impl HudArt {
             keys: std::array::from_fn(|index| {
                 picture(pictures, &format!("STKEYS{index}"))
             }),
+            health_icon: picture(pictures, "STIMA0"),
+            armor_icon: picture(pictures, "ARM1A0"),
+            ammo_icons: ["CLIPA0", "SHELA0", "CELLA0", "ROCKA0"]
+                .map(|name| picture(pictures, name)),
+            mini_font: pictures.font(),
         }
     }
 
@@ -129,15 +143,17 @@ impl HudArt {
                 .has_keys_for(KeyLock::Color { color, item: KeyItem::Card });
             let skull = player
                 .has_keys_for(KeyLock::Color { color, item: KeyItem::Skull });
-            let index = match (color, skull) {
-                (KeyColor::Red, true) => 3,
-                (KeyColor::Yellow, true) => 4,
-                (KeyColor::Blue, true) => 5,
-                (KeyColor::Red, false) if card => 0,
-                (KeyColor::Yellow, false) if card => 1,
-                (KeyColor::Blue, false) if card => 2,
-                _ => continue,
+            let item = if skull {
+                Some(KeyItem::Skull)
+            } else if card {
+                Some(KeyItem::Card)
+            } else {
+                None
             };
+            let Some(item) = item else {
+                continue;
+            };
+            let index = key_patch_index(color, item);
             self.push(
                 output,
                 self.keys.get(index).copied().flatten(),
@@ -173,48 +189,33 @@ impl HudArt {
         }
     }
 
-    /// Appends a compact, patch-only strip used by view-size step 11.
+    /// Appends a compact, icon-labeled strip used by view-size step 11.
     pub(crate) fn append_mini(
         &self,
         output: &mut Vec<ScreenSprite>,
         inventory: PlayerInventory,
         player: &PlayerBody,
     ) {
-        self.push(output, self.face, [8.0, 6.0], 1.0);
+        self.push_icon(output, self.health_icon, [8.0, 4.0], 1.0);
         append_number(
             output,
-            &self.short_digits,
+            &self.tall_digits,
             inventory.health(),
-            42.0,
-            8.0,
+            56.0,
+            4.0,
             3,
-            1.0,
+            0.65,
         );
+        self.push_icon(output, self.armor_icon, [68.0, 4.0], 1.0);
         append_number(
             output,
-            &self.short_digits,
+            &self.tall_digits,
             inventory.armor(),
-            74.0,
-            8.0,
+            116.0,
+            4.0,
             3,
-            1.0,
+            0.65,
         );
-        for (kind, right) in [
-            (AmmoType::Bullets, 118.0),
-            (AmmoType::Shells, 144.0),
-            (AmmoType::Cells, 170.0),
-            (AmmoType::Rockets, 196.0),
-        ] {
-            append_number(
-                output,
-                &self.short_digits,
-                inventory.ammo(kind),
-                right,
-                8.0,
-                3,
-                1.0,
-            );
-        }
         for (index, (color, item)) in [
             (KeyColor::Red, KeyItem::Card),
             (KeyColor::Yellow, KeyItem::Card),
@@ -226,15 +227,82 @@ impl HudArt {
         .into_iter()
         .enumerate()
         {
-            if player.has_keys_for(KeyLock::Color { color, item }) {
+            let card = player
+                .has_keys_for(KeyLock::Color { color, item: KeyItem::Card });
+            let skull = player
+                .has_keys_for(KeyLock::Color { color, item: KeyItem::Skull });
+            if (item == KeyItem::Skull && skull)
+                || (item == KeyItem::Card && card && !skull)
+            {
+                let patch = key_patch_index(color, item);
                 self.push(
                     output,
-                    self.keys.get(index).copied().flatten(),
-                    [222.0 + index as f32 * 8.0, 8.0],
+                    self.keys.get(patch).copied().flatten(),
+                    [142.0 + index as f32 * 10.0, 7.0],
                     1.0,
                 );
             }
         }
+        for (index, kind) in [
+            AmmoType::Bullets,
+            AmmoType::Shells,
+            AmmoType::Cells,
+            AmmoType::Rockets,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let left = 8.0 + index as f32 * 78.0;
+            let icon = self.ammo_icons.get(index).copied().flatten();
+            if icon.is_some() {
+                self.push_icon(output, icon, [left, 24.0], 1.0);
+            } else {
+                let label = match kind {
+                    AmmoType::Bullets => "B",
+                    AmmoType::Shells => "S",
+                    AmmoType::Cells => "C",
+                    AmmoType::Rockets => "R",
+                };
+                output.extend(self.mini_font.layout(label, [left + 4.0, 27.0]));
+            }
+            append_number(
+                output,
+                &self.tall_digits,
+                inventory.ammo(kind),
+                left + 74.0,
+                24.0,
+                3,
+                0.65,
+            );
+            append_number(
+                output,
+                &self.short_digits,
+                inventory.max_ammo(kind),
+                left + 74.0,
+                33.0,
+                3,
+                0.75,
+            );
+        }
+    }
+
+    fn push_icon(
+        &self,
+        output: &mut Vec<ScreenSprite>,
+        picture: Option<ScreenPicture>,
+        top_left: [f32; 2],
+        scale: f32,
+    ) {
+        let Some(picture) = picture else { return };
+        self.push(
+            output,
+            Some(picture),
+            [
+                top_left[0] + f32::from(picture.offset[0]) * scale,
+                top_left[1] + f32::from(picture.offset[1]) * scale,
+            ],
+            scale,
+        );
     }
 
     fn push(
@@ -303,4 +371,14 @@ fn digits(
 
 fn picture(pictures: &ScreenPictures, name: &str) -> Option<ScreenPicture> {
     LumpName::parse(name).ok().and_then(|name| pictures.get(name))
+}
+
+/// Patch order follows Doom's card array: blue, yellow, red, then skulls.
+fn key_patch_index(color: KeyColor, item: KeyItem) -> usize {
+    let color_index = match color {
+        KeyColor::Blue => 0,
+        KeyColor::Yellow => 1,
+        KeyColor::Red => 2,
+    };
+    color_index + if item == KeyItem::Skull { 3 } else { 0 }
 }

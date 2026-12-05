@@ -92,12 +92,7 @@ impl Session {
                     )?;
                     let pictures =
                         startup.pictures.upload(renderer, &startup.palette)?;
-                    let border_flat =
-                        LumpName::parse(startup.iwad_profile.view_border_flat)
-                            .ok()
-                            .and_then(|name| pictures.get(name))
-                            .map(|picture| picture.image);
-                    renderer.set_screen_border_fill(border_flat)?;
+                    renderer.set_screen_border_fill(pictures.border_fill())?;
                     hud_art = Some(HudArt::new(&pictures));
                     let mut controller =
                         MenuController::new(&pictures, episodes);

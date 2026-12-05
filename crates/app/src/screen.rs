@@ -1,9 +1,7 @@
 //! Named classic pictures drawn in screen UI space.
 
 use redlink_render::{RenderError, Renderer, ScreenImage, ScreenSprite};
-use redlink_resources::{
-    IwadProfile, LumpName, Namespace, Palette, ResourceStore,
-};
+use redlink_resources::{LumpName, Namespace, Palette, ResourceStore};
 use tracing::warn;
 
 use crate::startup::MaterialTexels;
@@ -21,6 +19,7 @@ pub(crate) struct ScreenPicture {
 /// Pictures decoded at load time, awaiting upload.
 pub(crate) struct DecodedPictures {
     entries: Vec<(LumpName, MaterialTexels, [i16; 2])>,
+    border_flat: Option<LumpName>,
 }
 
 impl DecodedPictures {
@@ -30,12 +29,14 @@ impl DecodedPictures {
         resources: &ResourceStore,
         names: &[LumpName],
         palette: &Palette,
-        profile: IwadProfile,
     ) -> Self {
         let mut entries: Vec<_> = names
             .iter()
             .filter_map(|&name| {
-                let Some(id) = resources.find(Namespace::Global, name) else {
+                let id = resources
+                    .find(Namespace::Global, name)
+                    .or_else(|| resources.find(Namespace::Sprites, name));
+                let Some(id) = id else {
                     warn!(picture = name.as_str(), "screen picture is missing");
                     return None;
                 };
@@ -52,26 +53,35 @@ impl DecodedPictures {
                 }
             })
             .collect();
-        if let Ok(name) = LumpName::parse(profile.view_border_flat)
-            && let Some(id) = resources.find(Namespace::Flats, name)
-        {
+        let commercial = LumpName::parse("MAP01")
+            .ok()
+            .is_some_and(|name| resources.base_iwad_has_map(name));
+        let candidates = if commercial {
+            ["GRNROCK", "FLOOR7_2"]
+        } else {
+            ["FLOOR7_2", "GRNROCK"]
+        };
+        let border_flat = candidates.into_iter().find_map(|candidate| {
+            let name = LumpName::parse(candidate).ok()?;
+            if !resources.base_iwad_has_lump(Namespace::Flats, name) {
+                return None;
+            }
+            let id = resources.find(Namespace::Flats, name)?;
             match resources.decode_flat(id) {
-                Ok(image) => entries.push((
-                    name,
-                    MaterialTexels::from_image(&image),
-                    [0, 0],
-                )),
+                Ok(image) => {
+                    entries.push((name, MaterialTexels::from_image(&image), [0, 0]));
+                    Some(name)
+                }
                 Err(error) => {
-                    warn!(%error, flat = name.as_str(), "view-border flat could not be decoded")
+                    warn!(%error, flat = name.as_str(), "view-border flat could not be decoded");
+                    None
                 }
             }
-        } else {
-            warn!(
-                flat = profile.view_border_flat,
-                "view-border flat is missing"
-            );
+        });
+        if border_flat.is_none() {
+            warn!("base IWAD has no supported view-border flat");
         }
-        Self { entries }
+        Self { entries, border_flat }
     }
 
     /// Uploads the pictures and their palette to the renderer.
@@ -127,7 +137,7 @@ impl DecodedPictures {
             }
             return Err(error);
         }
-        let pictures = entries
+        let pictures: Vec<_> = entries
             .into_iter()
             .zip(0_u32..)
             .map(|((name, texels, offset), image)| {
@@ -142,7 +152,13 @@ impl DecodedPictures {
                 )
             })
             .collect();
-        Ok(ScreenPictures { pictures })
+        let border_fill = self.border_flat.and_then(|name| {
+            pictures
+                .iter()
+                .find(|(candidate, _)| *candidate == name)
+                .map(|(_, picture)| picture.image)
+        });
+        Ok(ScreenPictures { pictures, border_fill })
     }
 }
 
@@ -150,9 +166,14 @@ impl DecodedPictures {
 #[derive(Debug, Default)]
 pub(crate) struct ScreenPictures {
     pictures: Vec<(LumpName, ScreenPicture)>,
+    border_fill: Option<u32>,
 }
 
 impl ScreenPictures {
+    pub(crate) const fn border_fill(&self) -> Option<u32> {
+        self.border_fill
+    }
+
     pub(crate) fn get(&self, name: LumpName) -> Option<ScreenPicture> {
         self.pictures
             .iter()
@@ -397,6 +418,7 @@ mod tests {
                     },
                 ),
             ],
+            border_fill: None,
         };
         ScreenFont::from_pictures(&pictures)
     }

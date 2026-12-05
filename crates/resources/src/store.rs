@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use crustywad::map::{Map, MapAssembleError, MapWarning};
@@ -160,6 +160,7 @@ struct Mount {
     wad: Wad,
     profile: Option<IwadProfile>,
     entries: Vec<Entry>,
+    map_names: HashSet<LumpName>,
 }
 
 struct Entry {
@@ -254,6 +255,7 @@ impl ResourceStore {
                 );
             }
         }
+        let mut map_names = HashSet::new();
         for group in map_groups {
             let name = entries
                 .get(group.marker_index)
@@ -264,6 +266,7 @@ impl ResourceStore {
                 }))?;
             self.maps
                 .insert(name, ResourceId { mount, entry: group.marker_index });
+            map_names.insert(name);
         }
 
         let entry_count = entries.len();
@@ -274,6 +277,7 @@ impl ResourceStore {
             wad,
             profile,
             entries,
+            map_names,
         });
         debug!(
             mount_id = mount.0,
@@ -434,6 +438,34 @@ impl ResourceStore {
     #[must_use]
     pub fn base_iwad_profile(&self) -> Option<IwadProfile> {
         self.mounts.iter().find(|mount| mount.kind == WadKind::Iwad)?.profile
+    }
+
+    /// Returns whether the base IWAD contains the named map marker.
+    #[must_use]
+    pub fn base_iwad_has_map(&self, name: LumpName) -> bool {
+        self.mounts
+            .iter()
+            .find(|mount| mount.kind == WadKind::Iwad)
+            .is_some_and(|mount| mount.map_names.contains(&name))
+    }
+
+    /// Returns whether the base IWAD has a resource in the named namespace.
+    #[must_use]
+    pub fn base_iwad_has_lump(
+        &self,
+        namespace: Namespace,
+        name: LumpName,
+    ) -> bool {
+        self.mounts
+            .iter()
+            .find(|mount| mount.kind == WadKind::Iwad)
+            .is_some_and(|mount| {
+                mount.entries.iter().any(|entry| {
+                    entry.name == name
+                        && entry.namespace == namespace
+                        && !entry.is_marker
+                })
+            })
     }
 
     /// Returns the source label supplied when the WAD was mounted.

@@ -30,6 +30,7 @@ Subsystem work must also follow the relevant architecture documents:
 
 * **Rust first.** Build a Rust-native engine rather than engineering practices known from C++ expressed in Rust syntax.
 * Prioritize extensibility, maintainability, correctness, performance and long-term architectural coherence.
+* While maintainer time is constrained, prioritize gameplay and development capabilities over customization. Customization remains welcome, but it has lower priority and must not delay core work.
 * Preserve Doom's identity and relevant gameplay behavior without unnecessarily inheriting historical technical limitations. Original software renderer compatibility is not a requirement.
 * Design with advanced rendering, extended map geometry, moddability and scripting in mind. That said, do not sacrifice future extensibility merely to simplify an initial implementation.
 * Avoid artificial restrictions on modern hardware utilization.

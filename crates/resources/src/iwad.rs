@@ -25,8 +25,6 @@ pub struct IwadProfile {
     /// Episode title pictures this edition's menu is expected to provide.
     /// Other optional menu pictures are resolved from the mounted resources.
     pub episode_title_pictures: &'static [&'static str],
-    /// Flat tiled outside reduced viewports and wider status bars.
-    pub view_border_flat: &'static str,
 }
 
 pub(crate) fn identify(

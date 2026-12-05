@@ -46,8 +46,8 @@
 - Fit the browser render target to the device limits on high-DPI displays.
 - Retry browser graphics startup with WebGL2 after a WebGPU startup error.
 - Render the IWAD status bar with uniformly scaled narrow-screen layout,
-  carried and maximum ammo values, keys, and weapon panel; tile the
-  IWAD-profile border flat around reduced views and wide status bars.
+  correctly colored keys, carried and maximum ammo values, and pickup icons
+  with red current values in the mini HUD; select the border flat at runtime.
 
 ## v0.4.0
 
