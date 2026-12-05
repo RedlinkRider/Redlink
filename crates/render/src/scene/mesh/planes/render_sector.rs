@@ -1,4 +1,4 @@
-//! Finds the visible ceiling behind classic self-referencing segs.
+//! Finds the visible sector behind classic self-referencing segs.
 
 use redlink_resources::{MapLinedef, MapSeg, MapSidedef, MapVertex};
 

@@ -164,3 +164,105 @@ fn subsector_polygon_does_not_bridge_partition_gaps() {
         super::super::geometry::subsector_polygon(&edges, &vertices).is_none()
     );
 }
+
+#[test]
+fn self_referencing_leaf_draws_the_rooms_floor_and_ceiling() {
+    // A convex leaf with only a self-referencing line as its explicit seg.
+    // The four outer BSP partitions bound the room and the last inner
+    // partition splits the two sides of the self-referencing line.
+    let vertexes: Vec<_> =
+        [[0_i16, 0], [0, 64], [64, 64], [64, 0], [32, 0], [32, 64]]
+            .into_iter()
+            .flatten()
+            .flat_map(i16::to_le_bytes)
+            .collect();
+    let linedefs: Vec<_> = [
+        [0_u16, 1, 0, 0, 0, 0, u16::MAX],
+        [1, 2, 0, 0, 0, 0, u16::MAX],
+        [2, 3, 0, 0, 0, 0, u16::MAX],
+        [3, 0, 0, 0, 0, 0, u16::MAX],
+        [4, 5, 4, 0, 0, 1, 1],
+    ]
+    .into_iter()
+    .flatten()
+    .flat_map(u16::to_le_bytes)
+    .collect();
+    let segs: Vec<_> = [
+        [4_u16, 5, 0, 4, 0, 0],
+        [5, 4, 0, 4, 1, 0],
+        [0, 1, 0, 0, 0, 0],
+        [1, 2, 0, 1, 0, 0],
+        [2, 3, 0, 2, 0, 0],
+        [3, 0, 0, 3, 0, 0],
+    ]
+    .into_iter()
+    .flatten()
+    .flat_map(u16::to_le_bytes)
+    .collect();
+    let subsectors: Vec<_> = (0_u16..6)
+        .flat_map(|seg| [1_u16, seg])
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    let nodes: Vec<_> = [
+        [32_i16, 0, 0, 64, -32768, -32767],
+        [0, 0, 0, 64, 0, -32766],
+        [0, 64, 64, 0, 1, -32765],
+        [64, 64, 0, -64, 2, -32764],
+        [64, 0, -64, 0, 3, -32763],
+    ]
+    .into_iter()
+    .flat_map(|[x, y, dx, dy, right, left]| {
+        [x, y, dx, dy].into_iter().chain([0; 8]).chain([right, left])
+    })
+    .flat_map(i16::to_le_bytes)
+    .collect();
+    let mut sidedefs = [0; 60];
+    sidedefs[58] = 1;
+    let mut sectors = [0_u8; 52];
+    sectors[2..4].copy_from_slice(&128_i16.to_le_bytes());
+    sectors[4..12].copy_from_slice(b"ROOMFLAT");
+    sectors[12..20].copy_from_slice(b"ROOMFLAT");
+    sectors[26..28].copy_from_slice(&25_i16.to_le_bytes());
+    sectors[28..30].copy_from_slice(&81_i16.to_le_bytes());
+    sectors[30..38].copy_from_slice(b"TRIMFLAT");
+    sectors[38..46].copy_from_slice(b"TRIMFLAT");
+    let bytes = wad(&[
+        ("MAP01", b""),
+        ("THINGS", b""),
+        ("LINEDEFS", &linedefs),
+        ("SIDEDEFS", &sidedefs),
+        ("VERTEXES", &vertexes),
+        ("SEGS", &segs),
+        ("SSECTORS", &subsectors),
+        ("NODES", &nodes),
+        ("SECTORS", &sectors),
+        ("REJECT", b""),
+        ("BLOCKMAP", b""),
+    ]);
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("planes.wad", bytes).unwrap();
+    let id = store.find_map(LumpName::parse("MAP01").unwrap()).unwrap();
+    let scene = build_map_scene(
+        &store.decode_map(id).unwrap(),
+        &WallTextureCatalog::default(),
+        &flat_catalog(&["ROOMFLAT", "TRIMFLAT"]),
+        &BTreeSet::new(),
+        &TextureRules::classic(),
+        &BTreeMap::new(),
+        &BTreeSet::from([0]),
+    )
+    .unwrap();
+    for index in 0..2 {
+        let planes: BTreeSet<_> = scene
+            .vertices
+            .iter()
+            .filter(|vertex| vertex.owner == SurfaceOwner::Subsector(index))
+            .map(|vertex| {
+                (vertex.height.plane.height_index(), vertex.position.y as i32)
+            })
+            .collect();
+        assert_eq!(planes, BTreeSet::from([(0, 0), (1, 128)]));
+    }
+    assert_eq!(scene.floor_batches.len(), 1);
+    assert!(scene.floor_batches.iter().all(|floor| floor.sector == 0));
+}

@@ -73,30 +73,27 @@ pub(super) fn append_planes(
             diagnostics.mixed_sector_subsectors += 1;
             diagnostics.mixed_sector_subsector_indices.push(subsector_index);
         }
-        let sector = sectors
-            .get(sector_index)
-            .ok_or(SceneError::InvalidSubsector(subsector_index))?;
-        let ceiling_index = boundaries
+        let plane_sector = boundaries
             .for_self_referencing_leaf(run, &polygon)
             .unwrap_or(sector_index);
-        let ceiling = sectors
-            .get(ceiling_index)
+        let rendered = sectors
+            .get(plane_sector)
             .ok_or(SceneError::InvalidSubsector(subsector_index))?;
         for (plane, height, flat) in [
             (
-                ScenePlane::floor(sector_index),
-                sector.floor_height,
-                sector.floor_flat,
+                ScenePlane::floor(plane_sector),
+                rendered.floor_height,
+                rendered.floor_flat,
             ),
             (
-                ScenePlane::ceiling(ceiling_index),
-                ceiling.ceiling_height,
-                ceiling.ceiling_flat,
+                ScenePlane::ceiling(plane_sector),
+                rendered.ceiling_height,
+                rendered.ceiling_flat,
             ),
         ] {
             let Some(flat) = flat else { continue };
             let mutable_floor = plane.kind == PlaneKind::Floor
-                && changing_floors.contains(&sector_index);
+                && changing_floors.contains(&plane.sector);
             let resolved = if mutable_floor {
                 floor_material(flat, sky, flats)
                     .map(|material| (material, SurfaceKind::Plane))
@@ -123,7 +120,7 @@ pub(super) fn append_planes(
             };
             if mutable_floor {
                 floor_batches.push(SceneFloorBatch {
-                    sector: sector_index,
+                    sector: plane.sector,
                     batch: batches.len(),
                 });
             }

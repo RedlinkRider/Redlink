@@ -184,7 +184,7 @@ The upper-tier camera at (928, −258, 49) faced linedef 2742 along
 from 183,340 to zero in the lower view and from 159,547 to one in the
 upper view. Software-renderer pixel equivalence remains untested.
 
-## Ceiling sectors behind self-referencing linedefs
+## Plane sectors behind self-referencing linedefs
 
 Eternal Doom MAP28 exposes the void from its start when looking up and
 off-center. Its missing upper wall tiers already project the adjacent
@@ -196,10 +196,13 @@ For a bounded leaf whose linedef-backed segs all refer to the same sector
 on each side of their respective linedefs, Redlink checks the nearest
 sector-changing or one-sided boundaries in four directions from the
 leaf interior. If the sides facing the interior all identify the same
-sector, its ceiling is used for rendering. In MAP28 this resolves the
-affected leaves to sector 2, whose black ceiling is at 240. Ambiguous
-boundaries keep the original assignment. Floor and gameplay sector
-selection continue to use the original BSP ownership.
+sector, its floor and ceiling are used for rendering. In MAP28 this resolves
+the affected leaves to sector 2, whose black ceiling is at 240. In MAP25,
+leaves 1636 and 1638 beside the green-trimmed table used sector 363's
+25-unit floor and left an exposed gap above the room's floor. Their render
+sector is 751, whose floor at 0 meets the room. The table top is still at 33.
+Ambiguous boundaries keep the original plane assignment. Gameplay and
+masked wall spans continue to use the original sectors.
 
 A scene mesh check used the MAP28 player start at map coordinates
 `(-32, 635)`. A ray 25° right of the spawn heading and 33° above horizontal
