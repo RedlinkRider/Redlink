@@ -176,10 +176,12 @@ impl ApplicationHandler for WindowLoop {
         if let Some(result) = self.init_result.borrow_mut().take() {
             match result {
                 Ok(session) => {
+                    set_web_status(&format!(
+                        "{}. Click the game to capture the mouse. WASD moves; Esc opens the menu.",
+                        session.renderer.adapter().backend,
+                    ));
+                    session.window.request_redraw();
                     self.session = Some(session);
-                    set_web_status(
-                        "Click the game to capture the mouse. WASD moves; Esc opens the menu.",
-                    );
                 }
                 Err(error) => {
                     set_web_status(&format!(
@@ -317,6 +319,7 @@ impl WindowSession {
         let renderer = Renderer::new_web(
             canvas,
             SurfaceSize::new(size.width, size.height),
+            force_webgl2(),
         )
         .await?;
         Self::with_renderer(
@@ -640,6 +643,18 @@ fn web_canvas() -> Result<web_sys::HtmlCanvasElement, AppError> {
         .ok_or(AppError::Platform {
             operation: "find the game canvas",
             message: "the page must contain a canvas with id=game".to_owned(),
+        })
+}
+
+#[cfg(target_arch = "wasm32")]
+fn force_webgl2() -> bool {
+    web_sys::window()
+        .and_then(|window| window.location().search().ok())
+        .is_some_and(|query| {
+            query
+                .trim_start_matches('?')
+                .split('&')
+                .any(|parameter| parameter == "backend=webgl2")
         })
 }
 

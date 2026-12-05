@@ -3,6 +3,13 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, camera::rh};
 use wgpu::util::DeviceExt;
 
+pub(super) fn native_scene_shader() -> std::borrow::Cow<'static, str> {
+    std::borrow::Cow::Borrowed(concat!(
+        include_str!("scene_tables_native.wgsl"),
+        include_str!("scene.wgsl"),
+    ))
+}
+
 use crate::backend::{self, RendererBackend};
 use culling::SceneCulling;
 use material::{UploadedMaterial, upload_colormap, upload_material};

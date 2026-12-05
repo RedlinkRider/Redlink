@@ -91,7 +91,7 @@ mod backend {
             if self.uses_uniform_scene_tables() {
                 return webgl2::scene_shader();
             }
-            std::borrow::Cow::Borrowed(include_str!("scene/scene.wgsl"))
+            crate::scene::native_scene_shader()
         }
     }
 
@@ -291,11 +291,14 @@ impl<'window> Renderer<'window> {
     pub async fn new_web(
         canvas: web_sys::HtmlCanvasElement,
         size: SurfaceSize,
+        force_webgl2: bool,
     ) -> Result<Self, RenderError> {
         let mut descriptor =
             wgpu::InstanceDescriptor::new_without_display_handle();
-        descriptor.backends =
-            wgpu::Backends::BROWSER_WEBGPU | wgpu::Backends::GL;
+        descriptor.backends = wgpu::Backends::GL;
+        if !force_webgl2 {
+            descriptor.backends |= wgpu::Backends::BROWSER_WEBGPU;
+        }
         let instance =
             wgpu::util::new_instance_with_webgpu_detection(descriptor).await;
         let surface = instance

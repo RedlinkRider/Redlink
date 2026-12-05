@@ -41,6 +41,12 @@ heights and sector lights in fixed uniform tables. Scenes with more than
 The canvas keeps its display size if it exceeds the graphics device's
 texture limit. Redlink scales down its rendered frame to fit.
 
+To exercise the fallback directly, open
+`http://127.0.0.1:8000/?backend=webgl2`. Select an IWAD, check that the status
+reports the GL backend, and confirm the level draws. Resize the window and
+check that the scene and menu still draw and the menu responds to clicks.
+Repeat on the URL without the query to exercise automatic selection.
+
 The compiled wasm and generated JavaScript are static files. They need no
 Trunk-specific server or runtime. WebGPU requires a secure browser context;
 localhost is accepted for local testing, and deployed pages should use HTTPS.

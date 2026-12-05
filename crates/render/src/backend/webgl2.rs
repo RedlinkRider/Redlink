@@ -9,45 +9,11 @@ pub(super) const fn required_limits() -> wgpu::Limits {
     wgpu::Limits::downlevel_webgl2_defaults()
 }
 
-const NATIVE_SCENE_TABLES: &str = r#"@group(0) @binding(1)
-var<storage, read> plane_heights: array<f32>;
-
-fn plane_height(index: u32) -> f32 {
-    return plane_heights[index];
-}
-
-@group(0) @binding(2)
-var<storage, read> sector_lights: array<i32>;
-
-fn sector_light(index: u32) -> i32 {
-    return sector_lights[index];
-}"#;
-
-const WEBGL2_SCENE_TABLES: &str = r#"struct PlaneHeightTable {
-    values: array<vec4<f32>, 1024>,
-};
-
-@group(0) @binding(1)
-var<uniform> plane_height_table: PlaneHeightTable;
-
-fn plane_height(index: u32) -> f32 {
-    return plane_height_table.values[index / 4u][index % 4u];
-}
-
-struct SectorLightTable {
-    values: array<vec4<i32>, 1024>,
-};
-
-@group(0) @binding(2)
-var<uniform> sector_light_table: SectorLightTable;
-
-fn sector_light(index: u32) -> i32 {
-    return sector_light_table.values[index / 4u][index % 4u];
-}"#;
-
 pub(crate) fn scene_shader() -> Cow<'static, str> {
-    let shader = include_str!("../scene/scene.wgsl");
-    Cow::Owned(shader.replace(NATIVE_SCENE_TABLES, WEBGL2_SCENE_TABLES))
+    Cow::Borrowed(concat!(
+        include_str!("webgl2/scene_tables.wgsl"),
+        include_str!("../scene/scene.wgsl"),
+    ))
 }
 
 pub(crate) fn pack_f32(values: &[f32]) -> Vec<[f32; 4]> {

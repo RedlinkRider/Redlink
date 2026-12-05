@@ -18,7 +18,8 @@ fn gpu_vertex_layout_matches_pipeline_attributes() {
 #[test]
 fn scene_shader_is_valid_wgsl() {
     use wgpu::naga::{front::wgsl, valid};
-    let module = wgsl::parse_str(include_str!("scene.wgsl")).unwrap();
+    let shader = super::native_scene_shader();
+    let module = wgsl::parse_str(&shader).unwrap();
     valid::Validator::new(
         valid::ValidationFlags::all(),
         valid::Capabilities::empty(),
