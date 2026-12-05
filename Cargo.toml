@@ -8,6 +8,8 @@ version = "0.3.0"
 edition = "2024"
 rust-version = "1.100"
 license = "GPL-3.0-only"
+repository = "https://github.com/redlinkrider/redlink"
+readme = "README.md"
 
 [workspace.dependencies]
 bytemuck = { version = "1.25.2", default-features = false, features = ["derive"] }

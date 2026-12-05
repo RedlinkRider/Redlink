@@ -33,6 +33,9 @@ These requirements apply to all Redlink-owned code.
 
 ## Dependencies and portability
 
+Follow the [crate upgrade guide](crate-upgrade-guide.md) when evaluating or
+migrating a dependency update.
+
 * New dependencies MUST be evaluated for maintenance, licensing, portability, performance, and architectural impact.
 * Distributed dependencies, assets, and fixtures MUST have compatible licenses.
 * Asset and fixture provenance MUST be recorded.
