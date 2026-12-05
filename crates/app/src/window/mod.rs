@@ -32,6 +32,8 @@ use events::{focus_changed, handle_key, set_mouse_capture};
 #[cfg(target_arch = "wasm32")]
 use std::{cell::RefCell, rc::Rc};
 #[cfg(target_arch = "wasm32")]
+use wasm_bindgen::JsCast;
+#[cfg(target_arch = "wasm32")]
 use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys};
 
 mod events;
@@ -93,18 +95,33 @@ impl ApplicationHandler for WindowLoop {
             let Some((startup, phases)) = self.startup.take() else {
                 return;
             };
+            let canvas = match web_canvas() {
+                Ok(canvas) => canvas,
+                Err(error) => {
+                    set_web_status(&format!(
+                        "Could not start Redlink: {error}"
+                    ));
+                    web_sys::console::error_1(&error.to_string().into());
+                    self.error = Some(error);
+                    event_loop.exit();
+                    return;
+                }
+            };
             let window = match event_loop.create_window(
                 Window::default_attributes()
                     .with_title("Redlink")
                     .with_inner_size(LogicalSize::new(1280, 720))
-                    .with_append(true),
+                    .with_canvas(Some(canvas)),
             ) {
                 Ok(window) => Arc::new(window),
                 Err(error) => {
-                    self.error = Some(platform_error(
-                        "create the Redlink canvas",
-                        error,
+                    let error =
+                        platform_error("create the Redlink canvas", error);
+                    set_web_status(&format!(
+                        "Could not start Redlink: {error}"
                     ));
+                    web_sys::console::error_1(&error.to_string().into());
+                    self.error = Some(error);
                     event_loop.exit();
                     return;
                 }
@@ -156,8 +173,17 @@ impl ApplicationHandler for WindowLoop {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, _: ()) {
         if let Some(result) = self.init_result.borrow_mut().take() {
             match result {
-                Ok(session) => self.session = Some(session),
+                Ok(session) => {
+                    self.session = Some(session);
+                    set_web_status(
+                        "Click the game to capture the mouse. WASD moves; Esc opens the menu.",
+                    );
+                }
                 Err(error) => {
+                    set_web_status(&format!(
+                        "Could not start Redlink: {error}"
+                    ));
+                    web_sys::console::error_1(&error.to_string().into());
                     self.error = Some(error);
                     event_loop.exit();
                 }
@@ -180,6 +206,8 @@ impl ApplicationHandler for WindowLoop {
             Ok(false) => {}
             Ok(true) => event_loop.exit(),
             Err(error) => {
+                #[cfg(target_arch = "wasm32")]
+                set_web_status(&format!("Could not start Redlink: {error}"));
                 self.error = Some(error);
                 event_loop.exit();
             }
@@ -325,11 +353,18 @@ impl WindowSession {
             &mut phases,
             &mut renderer,
         )?;
+        #[cfg(not(target_arch = "wasm32"))]
         let focused = window.has_focus();
+        #[cfg(target_arch = "wasm32")]
+        let focused = true;
+        #[cfg(not(target_arch = "wasm32"))]
         let mut input = InputState {
             resume_capture: session.has_scene() && !focused,
             ..InputState::default()
         };
+        #[cfg(target_arch = "wasm32")]
+        let input = InputState::default();
+        #[cfg(not(target_arch = "wasm32"))]
         if session.has_scene() && focused {
             set_mouse_capture(&window, &mut input, true);
         }
@@ -584,6 +619,28 @@ fn platform_error(
     error: impl std::fmt::Display,
 ) -> AppError {
     AppError::Platform { operation, message: error.to_string() }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn web_canvas() -> Result<web_sys::HtmlCanvasElement, AppError> {
+    web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.get_element_by_id("game"))
+        .and_then(|element| element.dyn_into().ok())
+        .ok_or(AppError::Platform {
+            operation: "find the game canvas",
+            message: "the page must contain a canvas with id=game".to_owned(),
+        })
+}
+
+#[cfg(target_arch = "wasm32")]
+fn set_web_status(message: &str) {
+    if let Some(status) = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.get_element_by_id("status"))
+    {
+        status.set_text_content(Some(message));
+    }
 }
 
 #[cfg(test)]

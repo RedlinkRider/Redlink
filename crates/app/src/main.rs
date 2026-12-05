@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod automap;
+#[cfg(not(target_arch = "wasm32"))]
 mod cli;
 mod controls;
 mod frame_stats;
@@ -11,23 +12,40 @@ mod screen;
 mod session;
 mod startup;
 mod things;
+#[cfg(target_arch = "wasm32")]
+mod web;
 mod window;
 
-use std::io::{self, Write};
+use std::io;
+#[cfg(not(target_arch = "wasm32"))]
+use std::io::Write;
+#[cfg(not(target_arch = "wasm32"))]
 use std::process::ExitCode;
+#[cfg(not(target_arch = "wasm32"))]
 use web_time::Instant;
 
+#[cfg(not(target_arch = "wasm32"))]
 use clap::Parser;
+#[cfg(not(target_arch = "wasm32"))]
 use cli::{Cli, LaunchRequest, normalize_legacy_args, report_count};
+#[cfg(not(target_arch = "wasm32"))]
 use frame_stats::StartupPhases;
 use redlink_engine::{PlayerSpawnError, RuntimeMapError};
+use redlink_render::RenderError;
 use redlink_render::mesh::SceneError;
-use redlink_render::{AdapterProbe, RenderError, probe_adapters};
-use redlink_resources::{LumpNameError, MountId, ResourceError, ResourceStore};
+#[cfg(not(target_arch = "wasm32"))]
+use redlink_render::{AdapterProbe, probe_adapters};
+use redlink_resources::{LumpNameError, ResourceError};
+#[cfg(not(target_arch = "wasm32"))]
+use redlink_resources::{MountId, ResourceStore};
+#[cfg(not(target_arch = "wasm32"))]
 use startup::load_startup_scene;
 use thiserror::Error;
+#[cfg(not(target_arch = "wasm32"))]
 use tracing::error;
+#[cfg(not(target_arch = "wasm32"))]
 use tracing_subscriber::fmt::Subscriber;
+#[cfg(not(target_arch = "wasm32"))]
 use window::run_window;
 
 #[derive(Debug, Error)]
@@ -35,10 +53,16 @@ enum AppError {
     #[error(transparent)]
     Resource(#[from] ResourceError),
     #[error("--inspect-iwad requires an IWAD path")]
+    #[cfg(not(target_arch = "wasm32"))]
     MissingIwad,
+    #[error("IWAD did not produce a startup scene")]
+    #[cfg(target_arch = "wasm32")]
+    MissingStartupScene,
     #[error("the newly mounted IWAD is unavailable in the resource store")]
+    #[cfg(not(target_arch = "wasm32"))]
     MountedIwadUnavailable,
     #[error("resource metadata is unavailable for directory entry {0}")]
+    #[cfg(not(target_arch = "wasm32"))]
     ResourceMetadataUnavailable(usize),
     #[error("the selected map {0} is not present in the mounted WADs")]
     MissingMap(String),
@@ -68,6 +92,7 @@ enum AppError {
     TooManyColormaps,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn run(request: LaunchRequest) -> Result<(), AppError> {
     if request.inspect_gpu {
         let backends = std::env::var("WGPU_BACKEND").ok();
@@ -100,6 +125,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     )
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn inspect_iwad(request: &LaunchRequest) -> Result<(), AppError> {
     let path = request.iwad.as_deref().ok_or(AppError::MissingIwad)?;
     let mut resources = ResourceStore::new();
@@ -110,6 +136,7 @@ fn inspect_iwad(request: &LaunchRequest) -> Result<(), AppError> {
 }
 
 /// Writes the adapters a headless probe finds and the automatic choice.
+#[cfg(not(target_arch = "wasm32"))]
 fn write_gpu_report(
     probe: &AdapterProbe,
     backends: Option<&str>,
@@ -137,6 +164,7 @@ fn write_gpu_report(
     Ok(())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn write_resource_report(
     resources: &ResourceStore,
     mount: MountId,
@@ -179,6 +207,7 @@ fn write_resource_report(
     Ok(())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn main() -> ExitCode {
     if Subscriber::builder()
         .with_max_level(tracing::Level::WARN)
@@ -211,5 +240,8 @@ fn main() -> ExitCode {
     }
 }
 
-#[cfg(test)]
+#[cfg(target_arch = "wasm32")]
+fn main() {}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;

@@ -312,18 +312,23 @@ The window surface always follows the platform-provided pixel dimensions.
 Backend selection does not impose a fixed rendering resolution; any later
 internal-resolution or scaling policy is a separate renderer decision.
 
-## Deferred distribution and target decisions
+## WebAssembly browser target
 
-Redlink will not support WebAssembly or browser targets. This is a final scope
-decision, not a provisional omission or deferred roadmap item. The enabled
-wgpu `webgpu` feature records backend capability only; it is not a commitment
-to compile for or distribute a browser build. Redlink will retain its native
-desktop platform boundary and will not maintain a separate browser event-loop,
-input, filesystem, audio, packaging or testing path.
+Redlink supports a browser build on `wasm32-unknown-unknown`. The browser path
+uses winit's canvas and event loop, and wgpu's browser WebGPU backend. GPU
+initialization is asynchronous. The launch page accepts an IWAD from a local
+file picker and parses its bytes in memory; it does not upload the selected
+file to a server. Browser controls and the local development commands are in
+[Web build and run](web-build.md).
 
-The locked web-rendering Rust dependency closure inspected for this decision
-contained no Apache-2.0-only crate: wgpu and its browser-side dependencies were
-available under MIT-compatible options. That did not change the scope decision.
+The browser path is an additional application target. It does not change the
+native desktop boundary or imply support for command-line, filesystem-backed
+configurations, save files, or every browser and graphics adapter. Verify each
+browser target with a real launch before describing its runtime support.
+
+The locked web-rendering dependency closure inspected for this target contains
+no Apache-2.0-only crate; wgpu and its browser-side dependencies use
+MIT-compatible options.
 
 ## Deferred supporting dependencies
 

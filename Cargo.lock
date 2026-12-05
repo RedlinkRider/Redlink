@@ -1433,13 +1433,16 @@ version = "0.4.0"
 dependencies = [
  "clap",
  "glam",
+ "js-sys",
  "redlink-engine",
  "redlink-render",
  "redlink-resources",
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
+ "wasm-bindgen",
  "wasm-bindgen-futures",
+ "web-sys",
  "web-time",
  "winit",
 ]

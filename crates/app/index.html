@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Redlink</title>
+    <style>
+      body { margin: 0; }
+      #controls { padding: 4px; }
+      #game { display: block; width: 100vw; height: calc(100vh - 2rem); }
+    </style>
+  </head>
+  <body>
+    <div id="controls">
+      <label for="iwad">IWAD:</label>
+      <input id="iwad" type="file" accept=".wad" />
+      <span id="status">Choose an IWAD to start.</span>
+    </div>
+    <canvas id="game" width="1280" height="720"></canvas>
+    <script type="module">
+      import init from "./redlink.js";
+      init();
+    </script>
+  </body>
+</html>

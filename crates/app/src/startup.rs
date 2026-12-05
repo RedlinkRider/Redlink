@@ -17,10 +17,12 @@ use redlink_resources::{
 use tracing::warn;
 
 use crate::automap::MARK_DIGITS;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::cli::LaunchRequest;
 use crate::frame_stats::StartupPhases;
 use crate::{AppError, screen};
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn load_startup_scene(
     request: &LaunchRequest,
     phases: &mut StartupPhases,
@@ -34,8 +36,27 @@ pub(super) fn load_startup_scene(
     for file in &request.files {
         resources.mount_wad_path(file)?;
     }
+    load_mounted_startup_scene(&resources, &request.warp, phases)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) fn load_startup_scene_from_bytes(
+    bytes: Vec<u8>,
+    phases: &mut StartupPhases,
+) -> Result<StartupScene, AppError> {
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("selected IWAD", bytes)?;
+    load_mounted_startup_scene(&resources, &[], phases)?
+        .ok_or(AppError::MissingStartupScene)
+}
+
+fn load_mounted_startup_scene(
+    resources: &ResourceStore,
+    warp: &[String],
+    phases: &mut StartupPhases,
+) -> Result<Option<StartupScene>, AppError> {
     phases.mark("mount", Instant::now());
-    let map_name = select_map_name(&resources, &request.warp)?;
+    let map_name = select_map_name(resources, warp)?;
     let marker = resources
         .find_map(map_name)
         .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
@@ -65,7 +86,7 @@ pub(super) fn load_startup_scene(
         &textures,
         &flats,
         &movable_sectors(&level),
-        &texture_rules(&resources, profile)?,
+        &texture_rules(resources, profile)?,
         &scrolling_sides,
         &changing_floor_surfaces(&level),
     )?;
@@ -118,11 +139,11 @@ pub(super) fn load_startup_scene(
         .iter()
         .map(|name| LumpName::parse(name))
         .collect::<Result<Vec<_>, _>>()?;
-    picture_names.extend(screen::font_glyph_names(&resources));
+    picture_names.extend(screen::font_glyph_names(resources));
     picture_names.extend(crate::menu::picture_names());
-    let pictures = screen::DecodedPictures::load(&resources, &picture_names);
+    let pictures = screen::DecodedPictures::load(resources, &picture_names);
     let world_things =
-        crate::things::WorldThingSprites::decode(&resources, &level);
+        crate::things::WorldThingSprites::decode(resources, &level);
     phases.mark("assets", Instant::now());
     Ok(Some(StartupScene {
         scene,
