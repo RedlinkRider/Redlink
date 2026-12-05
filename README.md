@@ -1,6 +1,19 @@
 # Redlink
 
-A Doom source port written in Rust.
+> [!NOTE]
+> Redlink is in early development, so expect bugs and unfinished features. If you run into a problem or have feedback, please [open an issue](https://github.com/redlinkrider/redlink/issues).
+
+![E1M1 rednered in Redlink.](assets/e1m1-wayland.png)
+
+Redlink is an independent, modern Doom engine written in Rust, built from first principles with an emphasis on correctness, performance, maintainability, and developer experience. It aims to be faithful to Doom’s gameplay and content without inheriting the limitations of its original implementation, with room for future support for modern mapping and modding features.
+
+## What works today
+
+- Load a Doom IWAD, choose a map, and explore with Doom-style movement and collision.
+- Open supported doors, operate supported floor movers, and collect health, armor, ammo, and keys.
+- Use the classic automap to follow, pan, and zoom around the level.
+
+Map rendering still has gaps across the original levels. Combat, monsters, weapons, and campaign progression are not implemented yet.
 
 ## Get started
 
@@ -32,6 +45,13 @@ For the full set of supported flags, see Help. (TODO: work in progress)
 ## Architecture
 
 See the [Rust crate architecture guide](docs/crate-architecture.md) for workspace dependencies, state ownership, and how startup and the frame loop cross crate boundaries.
+
+## Contributing
+
+> [!NOTE]
+> Redlink is still in early development, and I currently guide most decisions about its direction and development. Broad community contributions aren't planned yet, but focused contributions and constructive feedback are welcome.
+
+Before opening a pull request, read [Getting started](docs/00_START.md) and the [engineering standards](docs/engineering-standards.md). Include reproducible steps in bug reports and record the provenance of any assets or fixtures.
 
 ## Credits
 
