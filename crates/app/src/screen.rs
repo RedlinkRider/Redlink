@@ -247,172 +247,10 @@ impl ScreenFont {
     }
 }
 
-/// A live collection of virtual-screen text overlays sharing one Doom font.
-#[derive(Clone, Debug)]
-pub(crate) struct ScreenTextLayer {
-    font: ScreenFont,
-    overlays: Vec<Option<ScreenTextOverlay>>,
-}
-
-/// Stable handle for one text overlay until it is removed.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct ScreenTextId(usize);
-
-#[derive(Clone, Debug)]
-struct ScreenTextOverlay {
-    text: String,
-    position: [f32; 2],
-    alignment: TextAlignment,
-    visible: bool,
-    dirty: bool,
-    sprites: Vec<ScreenSprite>,
-}
-
-#[derive(Clone, Copy, Debug)]
-enum TextAlignment {
-    Left,
-    Right,
-}
-
-impl ScreenTextOverlay {
-    fn new(text: &str, position: [f32; 2], alignment: TextAlignment) -> Self {
-        Self {
-            text: text.to_owned(),
-            position,
-            alignment,
-            visible: true,
-            dirty: true,
-            sprites: Vec::new(),
-        }
-    }
-
-    fn set_text(&mut self, text: &str) {
-        if self.text != text {
-            self.text.clear();
-            self.text.push_str(text);
-            self.dirty = true;
-        }
-    }
-
-    #[allow(dead_code, reason = "HUD and menu callers reposition overlays")]
-    fn set_position(&mut self, position: [f32; 2]) {
-        if self.position != position {
-            self.position = position;
-            self.dirty = true;
-        }
-    }
-
-    fn append_sprites(
-        &mut self,
-        font: &ScreenFont,
-        output: &mut Vec<ScreenSprite>,
-    ) {
-        if !self.visible {
-            return;
-        }
-        if self.dirty {
-            let mut position = self.position;
-            if matches!(self.alignment, TextAlignment::Right) {
-                position[0] -= font.measure_width(&self.text);
-            }
-            self.sprites = font.layout(&self.text, position);
-            self.dirty = false;
-        }
-        output.extend(self.sprites.iter().copied());
-    }
-}
-
-impl ScreenTextLayer {
-    pub(crate) fn new(font: ScreenFont) -> Self {
-        Self { font, overlays: Vec::new() }
-    }
-
-    /// Adds visible text at a virtual-screen position and returns its handle.
-    pub(crate) fn add(
-        &mut self,
-        text: &str,
-        position: [f32; 2],
-    ) -> ScreenTextId {
-        self.add_aligned(text, position, TextAlignment::Left)
-    }
-
-    /// Adds text whose right edge stays at `position[0]` as its text changes.
-    pub(crate) fn add_right_aligned(
-        &mut self,
-        text: &str,
-        position: [f32; 2],
-    ) -> ScreenTextId {
-        self.add_aligned(text, position, TextAlignment::Right)
-    }
-
-    fn add_aligned(
-        &mut self,
-        text: &str,
-        position: [f32; 2],
-        alignment: TextAlignment,
-    ) -> ScreenTextId {
-        let id = ScreenTextId(self.overlays.len());
-        self.overlays
-            .push(Some(ScreenTextOverlay::new(text, position, alignment)));
-        id
-    }
-
-    pub(crate) fn set_text(&mut self, id: ScreenTextId, text: &str) -> bool {
-        let Some(Some(overlay)) = self.overlays.get_mut(id.0) else {
-            return false;
-        };
-        overlay.set_text(text);
-        true
-    }
-
-    #[allow(dead_code, reason = "HUD and menu callers reposition overlays")]
-    pub(crate) fn set_position(
-        &mut self,
-        id: ScreenTextId,
-        position: [f32; 2],
-    ) -> bool {
-        let Some(Some(overlay)) = self.overlays.get_mut(id.0) else {
-            return false;
-        };
-        overlay.set_position(position);
-        true
-    }
-
-    #[allow(dead_code, reason = "HUD and menu callers show or hide overlays")]
-    pub(crate) fn set_visible(
-        &mut self,
-        id: ScreenTextId,
-        visible: bool,
-    ) -> bool {
-        let Some(Some(overlay)) = self.overlays.get_mut(id.0) else {
-            return false;
-        };
-        overlay.visible = visible;
-        true
-    }
-
-    /// Removes an overlay. Its handle is never reused.
-    #[allow(
-        dead_code,
-        reason = "HUD and menu callers remove finished overlays"
-    )]
-    pub(crate) fn remove(&mut self, id: ScreenTextId) -> bool {
-        let Some(overlay) = self.overlays.get_mut(id.0) else {
-            return false;
-        };
-        overlay.take().is_some()
-    }
-
-    pub(crate) fn append_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
-        for overlay in self.overlays.iter_mut().flatten() {
-            overlay.append_sprites(&self.font, output);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{ScreenFont, ScreenPicture, ScreenPictures, ScreenTextLayer};
+    use super::{ScreenFont, ScreenPicture, ScreenPictures};
+    use crate::ui::ScreenUi;
     use redlink_render::ScreenSprite;
     use redlink_resources::LumpName;
 
@@ -432,7 +270,7 @@ mod tests {
 
     #[test]
     fn text_overlays_can_update_move_hide_show_and_remove() {
-        let mut layer = ScreenTextLayer::new(font());
+        let mut layer = ScreenUi::new(font());
         let id = layer.add("D", [10.0, 20.0]);
         let mut sprites = Vec::new();
         layer.append_sprites(&mut sprites);
@@ -459,7 +297,7 @@ mod tests {
 
     #[test]
     fn right_aligned_overlay_keeps_its_edge_when_text_changes() {
-        let mut layer = ScreenTextLayer::new(font());
+        let mut layer = ScreenUi::new(font());
         let id = layer.add_right_aligned("De", [30.0, 10.0]);
         let mut sprites = Vec::new();
         layer.append_sprites(&mut sprites);

@@ -19,9 +19,9 @@ use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
 use crate::menu::{MenuAction, MenuController, MenuKind};
 use crate::scene_upload::upload_scene;
-use crate::screen::{ScreenTextId, ScreenTextLayer};
 use crate::startup::StartupScene;
 use crate::things::{ThingFrame, WorldThingSprites};
+use crate::ui::{ScreenUi, ScreenUiId};
 
 const PICKUP_FLASH_DURATION: f32 = 6.0 / 35.0;
 const PICKUP_FLASH_STRENGTH: f32 = 0.06;
@@ -39,13 +39,13 @@ pub(super) struct Session {
     /// Virtual-screen pictures placed this frame.
     screen_sprites: FrameValue<ScreenSprite>,
     /// Live text overlays using the mounted IWAD's font.
-    screen_text: Option<ScreenTextLayer>,
+    screen_text: Option<ScreenUi>,
     /// Doom-font main menu, drawn after the world and automap.
     menu: Option<MenuController>,
-    version_text: Option<ScreenTextId>,
-    fps_text: Option<ScreenTextId>,
+    version_text: Option<ScreenUiId>,
+    fps_text: Option<ScreenUiId>,
     fps_visible: bool,
-    noclip_text: Option<ScreenTextId>,
+    noclip_text: Option<ScreenUiId>,
 }
 
 impl Session {
@@ -87,7 +87,7 @@ impl Session {
                     let pictures =
                         startup.pictures.upload(renderer, &startup.palette)?;
                     menu = Some(MenuController::new(&pictures));
-                    let mut text = ScreenTextLayer::new(pictures.font());
+                    let mut text = ScreenUi::new(pictures.font());
                     version_text = Some(text.add_right_aligned(
                         concat!("REDLINK V", env!("CARGO_PKG_VERSION")),
                         [0.0, 0.0],

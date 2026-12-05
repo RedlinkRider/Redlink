@@ -4,9 +4,8 @@ use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
 
-use crate::screen::{
-    ScreenFont, ScreenPicture, ScreenPictures, ScreenTextId, ScreenTextLayer,
-};
+use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
+use crate::ui::{ScreenUi, ScreenUiId};
 
 const MAIN_ITEM_NAMES: [&str; 6] =
     ["M_NGAME", "M_OPTION", "M_LOADG", "M_SAVEG", "M_RDTHIS", "M_QUITG"];
@@ -119,10 +118,10 @@ struct DoomMenu {
     logo: Option<ScreenPicture>,
     labels: [Option<ScreenPicture>; MAIN_ITEM_NAMES.len()],
     skulls: [Option<ScreenPicture>; 2],
-    fallback: ScreenTextLayer,
-    title_id: ScreenTextId,
-    label_ids: [ScreenTextId; MAIN_ITEM_NAMES.len()],
-    cursor_id: ScreenTextId,
+    fallback: ScreenUi,
+    title_id: ScreenUiId,
+    label_ids: [ScreenUiId; MAIN_ITEM_NAMES.len()],
+    cursor_id: ScreenUiId,
     selected: usize,
     skull_frame: usize,
     skull_elapsed: f32,
@@ -136,7 +135,7 @@ impl DoomMenu {
         let logo = picture("M_DOOM");
         let labels = MAIN_ITEM_NAMES.map(picture);
         let skulls = [picture("M_SKULL1"), picture("M_SKULL2")];
-        let mut fallback = ScreenTextLayer::new(font);
+        let mut fallback = ScreenUi::new(font);
         let title_id =
             fallback.add("DOOM", [125.0, 10.0 + MAIN_MENU_VERTICAL_OFFSET]);
         let label_ids = MAIN_ITEM_LABELS
@@ -271,10 +270,10 @@ impl DoomMenu {
 }
 
 struct DebugMenu {
-    labels: ScreenTextLayer,
-    title_id: ScreenTextId,
-    label_ids: [ScreenTextId; 4],
-    cursor_id: ScreenTextId,
+    labels: ScreenUi,
+    title_id: ScreenUiId,
+    label_ids: [ScreenUiId; 4],
+    cursor_id: ScreenUiId,
     selected: usize,
 }
 
@@ -283,7 +282,7 @@ const DEBUG_ITEMS: [&str; 4] =
 
 impl DebugMenu {
     fn new(font: ScreenFont) -> Self {
-        let mut labels = ScreenTextLayer::new(font.clone());
+        let mut labels = ScreenUi::new(font.clone());
         let title = "REDLINK DEBUG";
         let title_x = (320.0 - font.measure_width(title)) * 0.5;
         let title_id = labels.add(title, [title_x, 64.0]);
