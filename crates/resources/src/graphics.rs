@@ -433,6 +433,30 @@ impl ResourceStore {
         id: ResourceId,
     ) -> Result<IndexedImage, ResourceError> {
         let bytes = self.bytes(id)?;
+        if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+            let palette_name = LumpName::parse("PLAYPAL")
+                .map_err(|error| self.graphics_error(id, "picture", error))?;
+            let palette_id = self
+                .find(Namespace::Global, palette_name)
+                .ok_or_else(|| {
+                    self.graphics_error(
+                        id,
+                        "picture",
+                        "PNG picture requires a PLAYPAL palette",
+                    )
+                })?;
+            let palettes = self.decode_palette_set(palette_id)?;
+            let palette = palettes.palettes().first().ok_or_else(|| {
+                self.graphics_error(
+                    id,
+                    "picture",
+                    "PLAYPAL contains no palettes",
+                )
+            })?;
+            return decode_png_picture(bytes, palette)
+                .map_err(|error| self.graphics_error(id, "picture", error));
+        }
+
         let picture = Picture::parse(bytes, &ParseOptions::default())
             .map_err(|error| self.graphics_error(id, "picture", error))?;
         if picture.height <= u8::MAX.into() {
@@ -470,6 +494,77 @@ impl ResourceStore {
             coverage: coverage_bytes(&image.mask),
         })
     }
+}
+
+/// Maps any decoded PNG through PLAYPAL for the existing indexed renderer.
+fn decode_png_picture(
+    bytes: &[u8],
+    palette: &Palette,
+) -> Result<IndexedImage, String> {
+    let image = crate::png::decode(bytes)?;
+    let pixel_count = usize::from(image.width)
+        .checked_mul(usize::from(image.height))
+        .ok_or_else(|| "PNG pixel count overflowed".to_owned())?;
+    let lookup = palette_lookup(palette);
+    let mut pixels = Vec::with_capacity(pixel_count);
+    let mut coverage = Vec::with_capacity(pixel_count);
+    let (rgba_pixels, remainder) = image.pixels.as_chunks::<4>();
+    if !remainder.is_empty() || rgba_pixels.len() != pixel_count {
+        return Err("PNG RGBA pixel data is truncated".to_owned());
+    }
+    for &[red, green, blue, alpha] in rgba_pixels {
+        let index = color_cube_index([red, green, blue]);
+        pixels.push(lookup.get(index).copied().unwrap_or(0));
+        coverage.push(alpha);
+    }
+    Ok(IndexedImage {
+        width: image.width,
+        height: image.height,
+        left_offset: 0,
+        top_offset: 0,
+        pixels,
+        coverage,
+    })
+}
+
+/// Builds a bounded 5-bit-per-channel nearest-color lookup for PLAYPAL.
+fn palette_lookup(palette: &Palette) -> Vec<u8> {
+    let mut lookup = vec![0; 32 * 32 * 32];
+    for red in 0..32_u8 {
+        for green in 0..32_u8 {
+            for blue in 0..32_u8 {
+                let color = [red * 8 + 4, green * 8 + 4, blue * 8 + 4];
+                let mut closest = (u32::MAX, 0_u8);
+                for (index, candidate) in palette.colors.iter().enumerate() {
+                    let distance = color
+                        .iter()
+                        .zip(candidate)
+                        .map(|(channel, target)| {
+                            let delta =
+                                i32::from(*channel) - i32::from(*target);
+                            (delta * delta) as u32
+                        })
+                        .sum();
+                    if distance < closest.0 {
+                        closest = (distance, u8::try_from(index).unwrap_or(0));
+                    }
+                }
+                let index = usize::from(red) * 1024
+                    + usize::from(green) * 32
+                    + usize::from(blue);
+                if let Some(slot) = lookup.get_mut(index) {
+                    *slot = closest.1;
+                }
+            }
+        }
+    }
+    lookup
+}
+
+fn color_cube_index([red, green, blue]: [u8; 3]) -> usize {
+    usize::from(red >> 3) * 1024
+        + usize::from(green >> 3) * 32
+        + usize::from(blue >> 3)
 }
 
 /// Decodes the pictures `ids` in order. The first error in `ids` order is

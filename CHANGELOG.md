@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Decode RGB PNG pictures through the active PLAYPAL palette.
 - Fit the browser render target to the device limits on high-DPI displays.
 - Retry browser graphics startup with WebGL2 after a WebGPU startup error.
 

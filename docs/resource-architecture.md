@@ -49,6 +49,12 @@ be expanded to RGBA8 without depending on wgpu. This conversion deliberately
 accepts a resolved `ResourceId`, so normal cross-mount override policy is applied
 before `crustywad` decodes the selected bytes.
 
+Standard PNG decoding is kept in a separate, container- and lump-neutral
+resource module. It normalizes bounded PNG pixel data to RGBA8 so future PNG
+resource types can reuse the decoder. PNG picture lumps currently map RGB
+through the active `PLAYPAL` into Redlink's indexed renderer format; this keeps
+them loadable while limiting their colors to the classic 256-color palette.
+
 Classic `PNAMES` plus `TEXTURE1`/`TEXTURE2` definitions are composed into a
 mount-aware wall-texture catalog. Later definitions replace earlier definitions
 with the same name, while patch pictures resolve through the final mounted

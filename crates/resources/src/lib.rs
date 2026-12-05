@@ -9,6 +9,7 @@ mod definitions;
 mod graphics;
 mod lump_name;
 mod map;
+mod png;
 mod store;
 
 pub use definitions::{AnimatedDefinition, SwitchDefinition};

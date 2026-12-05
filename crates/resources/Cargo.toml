@@ -12,5 +12,6 @@ workspace = true
 
 [dependencies]
 crustywad.workspace = true
+png.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

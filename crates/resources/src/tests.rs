@@ -358,6 +358,35 @@ fn picture_decoding_preserves_offsets_and_transparency() {
 }
 
 #[test]
+fn picture_decoding_accepts_truecolor_png_using_playpal() {
+    let mut palette = vec![0; 768];
+    palette[15..18].copy_from_slice(&[200, 30, 40]);
+    let mut png_bytes = Vec::new();
+    {
+        let mut encoder = ::png::Encoder::new(&mut png_bytes, 1, 1);
+        encoder.set_color(::png::ColorType::Rgb);
+        encoder.set_depth(::png::BitDepth::Eight);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(&[200, 30, 40]).unwrap();
+    }
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "png-picture.wad",
+            wad(&[("PLAYPAL", &palette), ("SKY1", &png_bytes)]),
+        )
+        .unwrap();
+    let id = store
+        .find(Namespace::Global, LumpName::parse("SKY1").unwrap())
+        .unwrap();
+
+    let image = store.decode_picture(id).unwrap();
+    assert_eq!((image.width, image.height), (1, 1));
+    assert_eq!(image.pixels, [5]);
+    assert_eq!(image.coverage, [255]);
+}
+
+#[test]
 fn flat_decoding_produces_an_opaque_64_by_64_image() {
     let flat = vec![42; 4096];
     let mut store = ResourceStore::new();
