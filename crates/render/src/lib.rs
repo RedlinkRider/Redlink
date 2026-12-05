@@ -183,6 +183,18 @@ impl<'window> Renderer<'window> {
         pollster::block_on(Self::new_async(window, descriptor, size))
     }
 
+    /// Initializes a renderer against a browser WebGPU surface.
+    #[cfg(target_arch = "wasm32")]
+    pub async fn new_web(
+        window: impl wgpu::WindowHandle + 'window,
+        size: SurfaceSize,
+    ) -> Result<Self, RenderError> {
+        let mut descriptor =
+            wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::BROWSER_WEBGPU;
+        Self::new_async(window, descriptor, size).await
+    }
+
     async fn new_async(
         window: impl wgpu::WindowHandle + 'window,
         descriptor: wgpu::InstanceDescriptor,

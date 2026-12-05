@@ -14,6 +14,8 @@ use winit::dpi::LogicalSize;
 use winit::event::{
     DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent,
 };
+#[cfg(target_arch = "wasm32")]
+use winit::event_loop::EventLoopProxy;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
@@ -26,6 +28,11 @@ use crate::session::Session;
 use crate::startup::StartupScene;
 
 use events::{focus_changed, handle_key, set_mouse_capture};
+
+#[cfg(target_arch = "wasm32")]
+use std::{cell::RefCell, rc::Rc};
+#[cfg(target_arch = "wasm32")]
+use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys};
 
 mod events;
 
@@ -46,11 +53,24 @@ pub(super) fn run_window(
         double_escape_quits,
         session: None,
         error: None,
+        #[cfg(target_arch = "wasm32")]
+        init_result: Rc::new(RefCell::new(None)),
+        #[cfg(target_arch = "wasm32")]
+        proxy: None,
     };
-    event_loop.run_app(&mut handler).map_err(|error| {
-        platform_error("run the platform event loop", error)
-    })?;
-    handler.error.map_or(Ok(()), Err)
+    #[cfg(target_arch = "wasm32")]
+    {
+        handler.proxy = Some(event_loop.create_proxy());
+        event_loop.spawn_app(handler);
+        return Ok(());
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        event_loop.run_app(&mut handler).map_err(|error| {
+            platform_error("run the platform event loop", error)
+        })?;
+        handler.error.map_or(Ok(()), Err)
+    }
 }
 
 struct WindowLoop {
@@ -60,19 +80,82 @@ struct WindowLoop {
     double_escape_quits: bool,
     session: Option<WindowSession>,
     error: Option<AppError>,
+    #[cfg(target_arch = "wasm32")]
+    init_result: Rc<RefCell<Option<Result<WindowSession, AppError>>>>,
+    #[cfg(target_arch = "wasm32")]
+    proxy: Option<EventLoopProxy<()>>,
 }
 
 impl ApplicationHandler for WindowLoop {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if let Some((startup, phases)) = self.startup.take() {
-            match WindowSession::new(
-                event_loop,
-                startup,
-                self.noclip,
-                self.measure_frames,
-                self.double_escape_quits,
-                phases,
+        #[cfg(target_arch = "wasm32")]
+        {
+            let Some((startup, phases)) = self.startup.take() else {
+                return;
+            };
+            let window = match event_loop.create_window(
+                Window::default_attributes()
+                    .with_title("Redlink")
+                    .with_inner_size(LogicalSize::new(1280, 720))
+                    .with_append(true),
             ) {
+                Ok(window) => Arc::new(window),
+                Err(error) => {
+                    self.error = Some(platform_error(
+                        "create the Redlink canvas",
+                        error,
+                    ));
+                    event_loop.exit();
+                    return;
+                }
+            };
+            let init_result = Rc::clone(&self.init_result);
+            let proxy = self.proxy.clone();
+            let noclip = self.noclip;
+            let measure_frames = self.measure_frames;
+            let double_escape_quits = self.double_escape_quits;
+            wasm_bindgen_futures::spawn_local(async move {
+                let result = WindowSession::new_web(
+                    window,
+                    startup,
+                    noclip,
+                    measure_frames,
+                    double_escape_quits,
+                    phases,
+                )
+                .await;
+                *init_result.borrow_mut() = Some(result);
+                if let Some(proxy) = proxy {
+                    let _ = proxy.send_event(());
+                }
+            });
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if let Some((startup, phases)) = self.startup.take() {
+                match WindowSession::new(
+                    event_loop,
+                    startup,
+                    self.noclip,
+                    self.measure_frames,
+                    self.double_escape_quits,
+                    phases,
+                ) {
+                    Ok(session) => self.session = Some(session),
+                    Err(error) => {
+                        self.error = Some(error);
+                        event_loop.exit();
+                    }
+                }
+            }
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, _: ()) {
+        if let Some(result) = self.init_result.borrow_mut().take() {
+            match result {
                 Ok(session) => self.session = Some(session),
                 Err(error) => {
                     self.error = Some(error);
@@ -150,13 +233,14 @@ struct WindowSession {
 }
 
 impl WindowSession {
+    #[cfg(not(target_arch = "wasm32"))]
     fn new(
         event_loop: &ActiveEventLoop,
         startup: Option<StartupScene>,
         noclip: bool,
         measure_frames: bool,
         double_escape_quits: bool,
-        mut phases: StartupPhases,
+        phases: StartupPhases,
     ) -> Result<Self, AppError> {
         let window = Arc::new(
             event_loop
@@ -170,11 +254,58 @@ impl WindowSession {
                 })?,
         );
         let size = window.inner_size();
-        let mut renderer = Renderer::new(
+        let renderer = Renderer::new(
             Arc::clone(&window),
             event_loop.owned_display_handle(),
             SurfaceSize::new(size.width, size.height),
         )?;
+        Self::with_renderer(
+            window,
+            renderer,
+            startup,
+            noclip,
+            measure_frames,
+            double_escape_quits,
+            phases,
+        )
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    async fn new_web(
+        window: Arc<Window>,
+        startup: Option<StartupScene>,
+        noclip: bool,
+        measure_frames: bool,
+        double_escape_quits: bool,
+        phases: StartupPhases,
+    ) -> Result<Self, AppError> {
+        let size = window.inner_size();
+        let renderer = Renderer::new_web(
+            Arc::clone(&window),
+            SurfaceSize::new(size.width, size.height),
+        )
+        .await?;
+        Self::with_renderer(
+            window,
+            renderer,
+            startup,
+            noclip,
+            measure_frames,
+            double_escape_quits,
+            phases,
+        )
+    }
+
+    fn with_renderer(
+        window: Arc<Window>,
+        mut renderer: Renderer<'static>,
+        startup: Option<StartupScene>,
+        noclip: bool,
+        measure_frames: bool,
+        double_escape_quits: bool,
+        mut phases: StartupPhases,
+    ) -> Result<Self, AppError> {
+        let size = window.inner_size();
         info!(adapter = %renderer.adapter(), "graphics adapter selected");
         if !renderer.set_vsync(!measure_frames) {
             warn!(
