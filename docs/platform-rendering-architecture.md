@@ -91,16 +91,19 @@ reference remains useful for classic asset placement, not as the UI boundary.
 The Doom view-size control uses `=`/numpad `+` and `-`/numpad `-` to select
 steps 2 through 12. Step 2 is Redlink's smaller extension; the historical
 range begins at step 3. Steps 2–10 scale both viewport dimensions, preserving
-camera aspect as the view shrinks. The cleared area around the view forms the
-viewport frame. The status bar uses the mounted IWAD's `STBAR`, number, key,
-face, and weapon-panel patches. It shows health and armor percentages, the
-starting-weapon panel, keycards/skulls, the fist's `INF` ready-ammo marker, all
-four carried ammo counts, and maximum counts when a backpack is owned. Weapon
-ownership and face expressions remain provisional until those gameplay states
-exist. Step 11 fills the surface with a compact patch-only HUD; step 12 fills
-the surface with gameplay HUD elements hidden. The `HUD SIZE` value stays
-visible in the upper-right corner. Screen UI remains in full-surface logical
-space.
+camera aspect as the view shrinks. The area around the view forms the
+viewport frame, filled with the mounted IWAD profile's `view_border_flat`
+tiled outside the scene viewport, including the space around the HUD
+when the viewport is reduced or wider than the 320-unit status bar. The status
+bar uses the mounted IWAD's `STBAR`, number, key, face, and weapon-panel
+patches. It shows health and armor percentages, the starting-weapon panel,
+keycards/skulls, all four carried ammo counts, and all four ammo capacities.
+The complete 320-unit bar scales uniformly to fit narrower logical screens.
+Weapon ownership and face expressions remain provisional until those
+gameplay states exist. Step 11 fills the surface with a compact patch-only
+HUD; step 12 fills the surface with gameplay HUD elements hidden. The `HUD
+SIZE` value stays visible in the upper-right corner. Screen UI remains in
+full-surface logical space.
 
 * Images use the scene's two-byte texel format (palette index, coverage) and
   are packed once into one shelf-packed atlas with a 256-colour palette

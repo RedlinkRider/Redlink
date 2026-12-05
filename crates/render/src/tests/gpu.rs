@@ -80,7 +80,7 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
     let image = ScreenImage { width: 2, height: 1, texels: &texels };
     let palette = [0; 1024];
     screen.set_images(&device, &queue, &[image], &palette).unwrap();
-    let sprite = ScreenSprite { image: 0, position: [10.0, 20.0] };
+    let sprite = ScreenSprite { image: 0, position: [10.0, 20.0], scale: 1.0 };
     screen.set_sprites(&device, &queue, &[sprite]).unwrap();
     assert!(screen.has_sprites());
     let unknown = ScreenSprite { image: 1, ..sprite };

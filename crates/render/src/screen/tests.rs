@@ -2,8 +2,9 @@ use super::*;
 
 #[test]
 fn gpu_sprite_layout_matches_pipeline_attributes() {
-    assert_eq!(std::mem::size_of::<GpuSprite>(), 24);
-    assert_eq!(std::mem::offset_of!(GpuSprite, rect), 8);
+    assert_eq!(std::mem::size_of::<GpuSprite>(), 28);
+    assert_eq!(std::mem::offset_of!(GpuSprite, scale), 8);
+    assert_eq!(std::mem::offset_of!(GpuSprite, rect), 12);
     assert_eq!(std::mem::size_of::<ScreenUniform>(), 16);
 }
 

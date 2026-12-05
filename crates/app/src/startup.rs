@@ -211,8 +211,12 @@ fn load_mounted_startup_scene(
     picture_names.extend(screen::font_glyph_names(resources));
     picture_names.extend(crate::hud::picture_names(resources));
     picture_names.extend(crate::menu::picture_names(iwad_profile));
-    let pictures =
-        screen::DecodedPictures::load(resources, &picture_names, palette);
+    let pictures = screen::DecodedPictures::load(
+        resources,
+        &picture_names,
+        palette,
+        iwad_profile,
+    );
     let world_things =
         crate::things::WorldThingSprites::decode(resources, &level, palette);
     phases.mark("assets", Instant::now());
@@ -223,6 +227,7 @@ fn load_mounted_startup_scene(
         player,
         episodes,
         palette: palette.clone(),
+        iwad_profile,
         pictures,
         world_things,
     }))
@@ -304,6 +309,7 @@ pub(super) struct StartupScene {
     /// Episodic map sets expose their available episode start maps here.
     pub(super) episodes: Vec<u8>,
     pub(super) palette: Palette,
+    pub(super) iwad_profile: IwadProfile,
     /// Virtual-screen pictures, uploaded once the renderer exists.
     pub(super) pictures: screen::DecodedPictures,
     /// Static Doom props and pickups decoded from map Things.

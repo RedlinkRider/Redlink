@@ -1,7 +1,9 @@
 //! Named classic pictures drawn in screen UI space.
 
 use redlink_render::{RenderError, Renderer, ScreenImage, ScreenSprite};
-use redlink_resources::{LumpName, Namespace, Palette, ResourceStore};
+use redlink_resources::{
+    IwadProfile, LumpName, Namespace, Palette, ResourceStore,
+};
 use tracing::warn;
 
 use crate::startup::MaterialTexels;
@@ -28,8 +30,9 @@ impl DecodedPictures {
         resources: &ResourceStore,
         names: &[LumpName],
         palette: &Palette,
+        profile: IwadProfile,
     ) -> Self {
-        let entries = names
+        let mut entries: Vec<_> = names
             .iter()
             .filter_map(|&name| {
                 let Some(id) = resources.find(Namespace::Global, name) else {
@@ -49,6 +52,25 @@ impl DecodedPictures {
                 }
             })
             .collect();
+        if let Ok(name) = LumpName::parse(profile.view_border_flat)
+            && let Some(id) = resources.find(Namespace::Flats, name)
+        {
+            match resources.decode_flat(id) {
+                Ok(image) => entries.push((
+                    name,
+                    MaterialTexels::from_image(&image),
+                    [0, 0],
+                )),
+                Err(error) => {
+                    warn!(%error, flat = name.as_str(), "view-border flat could not be decoded")
+                }
+            }
+        } else {
+            warn!(
+                flat = profile.view_border_flat,
+                "view-border flat is missing"
+            );
+        }
         Self { entries }
     }
 
@@ -270,6 +292,7 @@ impl ScreenFont {
                     x - f32::from(glyph.offset[0]),
                     y - f32::from(glyph.offset[1]),
                 ],
+                scale: 1.0,
             });
             x += self.advance(character);
         }
@@ -291,9 +314,9 @@ mod tests {
         assert_eq!(
             font.layout("De\nd", [10.0, 20.0]),
             [
-                ScreenSprite { image: 3, position: [9.0, 18.0] },
-                ScreenSprite { image: 7, position: [15.0, 20.0] },
-                ScreenSprite { image: 3, position: [9.0, 26.0] },
+                ScreenSprite { image: 3, position: [9.0, 18.0], scale: 1.0 },
+                ScreenSprite { image: 7, position: [15.0, 20.0], scale: 1.0 },
+                ScreenSprite { image: 3, position: [9.0, 26.0], scale: 1.0 },
             ]
         );
     }
@@ -315,7 +338,10 @@ mod tests {
         assert!(layer.set_position(id, [4.0, 5.0]));
         assert!(layer.set_visible(id, true));
         layer.append_sprites(&mut sprites);
-        assert_eq!(sprites, [ScreenSprite { image: 7, position: [3.0, 5.0] }]);
+        assert_eq!(
+            sprites,
+            [ScreenSprite { image: 7, position: [3.0, 5.0], scale: 1.0 }]
+        );
 
         assert!(layer.remove(id));
         assert!(!layer.remove(id));
@@ -334,15 +360,18 @@ mod tests {
         assert_eq!(
             sprites,
             [
-                ScreenSprite { image: 3, position: [19.0, 8.0] },
-                ScreenSprite { image: 7, position: [25.0, 10.0] },
+                ScreenSprite { image: 3, position: [19.0, 8.0], scale: 1.0 },
+                ScreenSprite { image: 7, position: [25.0, 10.0], scale: 1.0 },
             ]
         );
 
         assert!(layer.set_text(id, "D"));
         sprites.clear();
         layer.append_sprites(&mut sprites);
-        assert_eq!(sprites, [ScreenSprite { image: 3, position: [23.0, 8.0] }]);
+        assert_eq!(
+            sprites,
+            [ScreenSprite { image: 3, position: [23.0, 8.0], scale: 1.0 }]
+        );
     }
 
     fn font() -> ScreenFont {

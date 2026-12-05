@@ -67,29 +67,40 @@ impl HudArt {
         inventory: PlayerInventory,
         player: &PlayerBody,
     ) {
-        let left = (screen_width - STATUS_BAR_WIDTH) * 0.5;
-        self.push(output, self.status_bar, [left, STATUS_BAR_TOP]);
-        self.push(output, self.arms_background, [left + 104.0, STATUS_BAR_TOP]);
-        self.push(output, self.face, [left + 143.0, STATUS_BAR_TOP]);
+        let scale = (screen_width / STATUS_BAR_WIDTH).min(1.0);
+        let left = (screen_width - STATUS_BAR_WIDTH * scale) * 0.5;
+        let at = |x: f32, y: f32| {
+            [left + x * scale, STATUS_BAR_TOP + (y - STATUS_BAR_TOP) * scale]
+        };
+        self.push(output, self.status_bar, at(0.0, STATUS_BAR_TOP), scale);
+        self.push(
+            output,
+            self.arms_background,
+            at(104.0, STATUS_BAR_TOP),
+            scale,
+        );
+        self.push(output, self.face, at(143.0, STATUS_BAR_TOP), scale);
 
         append_number(
             output,
             &self.tall_digits,
             inventory.health(),
-            left + 90.0,
-            171.0,
+            left + 90.0 * scale,
+            STATUS_BAR_TOP + (171.0 - STATUS_BAR_TOP) * scale,
             3,
+            scale,
         );
-        self.push(output, self.percent, [left + 90.0, 171.0]);
+        self.push(output, self.percent, at(90.0, 171.0), scale);
         append_number(
             output,
             &self.tall_digits,
             inventory.armor(),
-            left + 221.0,
-            171.0,
+            left + 221.0 * scale,
+            STATUS_BAR_TOP + (171.0 - STATUS_BAR_TOP) * scale,
             3,
+            scale,
         );
-        self.push(output, self.percent, [left + 221.0, 171.0]);
+        self.push(output, self.percent, at(221.0, 171.0), scale);
 
         // The current gameplay slice has the starting pistol and fists only;
         // the wider weapon model will provide live ownership and selection.
@@ -102,10 +113,11 @@ impl HudArt {
             self.push(
                 output,
                 picture,
-                [
-                    left + 110.0 + (index % 3) as f32 * 12.0,
+                at(
+                    110.0 + (index % 3) as f32 * 12.0,
                     172.0 + (index / 3) as f32 * 10.0,
-                ],
+                ),
+                scale,
             );
         }
 
@@ -129,7 +141,8 @@ impl HudArt {
             self.push(
                 output,
                 self.keys.get(index).copied().flatten(),
-                [left + 239.0, 171.0 + row as f32 * 10.0],
+                at(239.0, 171.0 + row as f32 * 10.0),
+                scale,
             );
         }
 
@@ -143,20 +156,20 @@ impl HudArt {
                 output,
                 &self.short_digits,
                 inventory.ammo(kind),
-                left + 288.0,
-                y,
+                left + 288.0 * scale,
+                STATUS_BAR_TOP + (y - STATUS_BAR_TOP) * scale,
                 3,
+                scale,
             );
-            if inventory.has_backpack() {
-                append_number(
-                    output,
-                    &self.short_digits,
-                    inventory.max_ammo(kind),
-                    left + 314.0,
-                    y,
-                    3,
-                );
-            }
+            append_number(
+                output,
+                &self.short_digits,
+                inventory.max_ammo(kind),
+                left + 314.0 * scale,
+                STATUS_BAR_TOP + (y - STATUS_BAR_TOP) * scale,
+                3,
+                scale,
+            );
         }
     }
 
@@ -167,7 +180,7 @@ impl HudArt {
         inventory: PlayerInventory,
         player: &PlayerBody,
     ) {
-        self.push(output, self.face, [8.0, 6.0]);
+        self.push(output, self.face, [8.0, 6.0], 1.0);
         append_number(
             output,
             &self.short_digits,
@@ -175,6 +188,7 @@ impl HudArt {
             42.0,
             8.0,
             3,
+            1.0,
         );
         append_number(
             output,
@@ -183,6 +197,7 @@ impl HudArt {
             74.0,
             8.0,
             3,
+            1.0,
         );
         for (kind, right) in [
             (AmmoType::Bullets, 118.0),
@@ -197,6 +212,7 @@ impl HudArt {
                 right,
                 8.0,
                 3,
+                1.0,
             );
         }
         for (index, (color, item)) in [
@@ -215,6 +231,7 @@ impl HudArt {
                     output,
                     self.keys.get(index).copied().flatten(),
                     [222.0 + index as f32 * 8.0, 8.0],
+                    1.0,
                 );
             }
         }
@@ -225,14 +242,16 @@ impl HudArt {
         output: &mut Vec<ScreenSprite>,
         picture: Option<ScreenPicture>,
         draw_at: [f32; 2],
+        scale: f32,
     ) {
         if let Some(picture) = picture {
             output.push(ScreenSprite {
                 image: picture.image,
                 position: [
-                    draw_at[0] - f32::from(picture.offset[0]),
-                    draw_at[1] - f32::from(picture.offset[1]),
+                    draw_at[0] - f32::from(picture.offset[0]) * scale,
+                    draw_at[1] - f32::from(picture.offset[1]) * scale,
                 ],
+                scale,
             });
         }
     }
@@ -245,11 +264,13 @@ fn append_number(
     right: f32,
     y: f32,
     places: u32,
+    scale: f32,
 ) {
     let digit_width = digits
         .first()
         .and_then(|picture| *picture)
-        .map_or(8.0, |picture| f32::from(picture.width));
+        .map_or(8.0, |picture| f32::from(picture.width))
+        * scale;
     let mut divisor = 10_u16.pow(places.saturating_sub(1));
     let mut leading = true;
     for place in 0..places {
@@ -261,9 +282,10 @@ fn append_number(
                     position: [
                         right
                             - (places - place) as f32 * digit_width
-                            - f32::from(picture.offset[0]),
-                        y - f32::from(picture.offset[1]),
+                            - f32::from(picture.offset[0]) * scale,
+                        y - f32::from(picture.offset[1]) * scale,
                     ],
+                    scale,
                 });
             }
             leading = false;

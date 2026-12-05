@@ -45,9 +45,9 @@
 - Decode PNG pictures with an explicitly selected palette per resource context.
 - Fit the browser render target to the device limits on high-DPI displays.
 - Retry browser graphics startup with WebGL2 after a WebGPU startup error.
-- Render the IWAD status bar with player stats, keys, ammo, weapon panel, and
-  view-size controls, a mini HUD, FOV-preserving viewport scaling, and an
-  upper-right size value.
+- Render the IWAD status bar with uniformly scaled narrow-screen layout,
+  carried and maximum ammo values, keys, and weapon panel; tile the
+  IWAD-profile border flat around reduced views and wide status bars.
 
 ## v0.4.0
 

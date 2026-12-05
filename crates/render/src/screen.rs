@@ -24,6 +24,7 @@ const ATLAS_WIDTH: u32 = 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 struct GpuSprite {
     position: [f32; 2],
+    scale: f32,
     rect: [u32; 4],
 }
 
@@ -36,6 +37,13 @@ struct ScreenUniform {
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
+struct BorderUniform {
+    viewport: [u32; 4],
+    flat: [u32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
 struct FlashUniform {
     color: [f32; 4],
 }
@@ -43,6 +51,11 @@ struct FlashUniform {
 pub(super) struct ScreenRenderer {
     layout: wgpu::BindGroupLayout,
     pipeline: wgpu::RenderPipeline,
+    border_layout: wgpu::BindGroupLayout,
+    border_pipeline: wgpu::RenderPipeline,
+    border_buffer: wgpu::Buffer,
+    border_bind_group: Option<wgpu::BindGroup>,
+    border_rect: Option<[u32; 4]>,
     flash_layout: wgpu::BindGroupLayout,
     flash_pipeline: wgpu::RenderPipeline,
     flash_buffer: wgpu::Buffer,
@@ -104,6 +117,28 @@ impl ScreenRenderer {
             mapped_at_creation: false,
         });
         let pipeline = create_pipeline(device, &layout, format);
+        let border_layout =
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("Redlink screen-border layout"),
+                entries: &[wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            });
+        let border_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Redlink screen-border transform"),
+            size: std::mem::size_of::<BorderUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let border_pipeline =
+            create_border_pipeline(device, &layout, &border_layout, format);
         let flash_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("Redlink screen-flash layout"),
@@ -138,6 +173,11 @@ impl ScreenRenderer {
         Self {
             layout,
             pipeline,
+            border_layout,
+            border_pipeline,
+            border_buffer,
+            border_bind_group: None,
+            border_rect: None,
             flash_layout,
             flash_pipeline,
             flash_buffer,
@@ -157,6 +197,12 @@ impl ScreenRenderer {
         format: wgpu::TextureFormat,
     ) {
         self.pipeline = create_pipeline(device, &self.layout, format);
+        self.border_pipeline = create_border_pipeline(
+            device,
+            &self.layout,
+            &self.border_layout,
+            format,
+        );
         self.flash_pipeline =
             create_flash_pipeline(device, &self.flash_layout, format);
     }
@@ -280,6 +326,16 @@ impl ScreenRenderer {
             bind_group,
             rects,
         });
+        self.border_rect = None;
+        self.border_bind_group =
+            Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("Redlink screen-border bindings"),
+                layout: &self.border_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.border_buffer.as_entire_binding(),
+                }],
+            }));
         self.sprite_count = 0;
         Ok(())
     }
@@ -300,10 +356,17 @@ impl ScreenRenderer {
                     .ok()
                     .and_then(|image| rects.get(image))
                     .ok_or(RenderError::InvalidScreenSprite)?;
-                if !sprite.position.iter().all(|value| value.is_finite()) {
+                if !sprite.position.iter().all(|value| value.is_finite())
+                    || !sprite.scale.is_finite()
+                    || sprite.scale <= 0.0
+                {
                     return Err(RenderError::InvalidScreenSprite);
                 }
-                Ok(GpuSprite { position: sprite.position, rect: *rect })
+                Ok(GpuSprite {
+                    position: sprite.position,
+                    scale: sprite.scale,
+                    rect: *rect,
+                })
             })
             .collect::<Result<Vec<_>, _>>()?;
         let count = u32::try_from(instances.len())
@@ -329,15 +392,31 @@ impl ScreenRenderer {
         Ok(())
     }
 
-    /// Whether any image is placed; an empty screen needs no pass.
-    /// Records the screen pass over `view`, keeping what earlier passes
-    /// drew; nothing without sprites to draw.
+    pub(super) fn set_border_fill(
+        &mut self,
+        image: Option<u32>,
+    ) -> Result<(), RenderError> {
+        let rects =
+            self.atlas.as_ref().map_or(&[][..], |atlas| atlas.rects.as_slice());
+        self.border_rect = match image {
+            Some(image) => Some(
+                *rects
+                    .get(usize::try_from(image).unwrap_or(usize::MAX))
+                    .ok_or(RenderError::InvalidScreenSprite)?,
+            ),
+            None => None,
+        };
+        Ok(())
+    }
+
+    /// Records screen overlays and the optional border fill over `view`.
     pub(super) fn record_pass(
         &self,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         (width, height): (u32, u32),
+        border_viewport: Option<(u32, u32, u32, u32)>,
         timestamp_writes: Option<wgpu::RenderPassTimestampWrites<'_>>,
     ) {
         if !self.has_draw_work() {
@@ -359,7 +438,7 @@ impl ScreenRenderer {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        self.draw(queue, &mut pass, width, height);
+        self.draw(queue, &mut pass, width, height, border_viewport);
     }
 
     pub(super) fn has_sprites(&self) -> bool {
@@ -367,7 +446,7 @@ impl ScreenRenderer {
     }
 
     pub(super) fn has_draw_work(&self) -> bool {
-        self.flash_active || self.has_sprites()
+        self.flash_active || self.has_sprites() || self.border_rect.is_some()
     }
 
     pub(super) fn draw(
@@ -376,10 +455,35 @@ impl ScreenRenderer {
         pass: &mut wgpu::RenderPass<'_>,
         width: u32,
         height: u32,
+        border_viewport: Option<(u32, u32, u32, u32)>,
     ) {
         if self.flash_active {
             pass.set_pipeline(&self.flash_pipeline);
             pass.set_bind_group(0, &self.flash_bind_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        if let (
+            Some((x, y, width, height)),
+            Some(rect),
+            Some(atlas),
+            Some(bindings),
+        ) = (
+            border_viewport,
+            self.border_rect,
+            &self.atlas,
+            &self.border_bind_group,
+        ) {
+            queue.write_buffer(
+                &self.border_buffer,
+                0,
+                bytemuck::bytes_of(&BorderUniform {
+                    viewport: [x, y, width, height],
+                    flat: rect,
+                }),
+            );
+            pass.set_pipeline(&self.border_pipeline);
+            pass.set_bind_group(0, &atlas.bind_group, &[]);
+            pass.set_bind_group(1, bindings, &[]);
             pass.draw(0..3, 0..1);
         }
         let (Some(atlas), Some(sprites)) = (&self.atlas, &self.sprites) else {
@@ -533,8 +637,49 @@ fn create_pipeline(
             buffers: &[Some(wgpu::VertexBufferLayout {
                 array_stride: std::mem::size_of::<GpuSprite>() as u64,
                 step_mode: wgpu::VertexStepMode::Instance,
-                attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Uint32x4],
+                attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32, 2 => Uint32x4],
             })],
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fragment_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn create_border_pipeline(
+    device: &wgpu::Device,
+    atlas_layout: &wgpu::BindGroupLayout,
+    border_layout: &wgpu::BindGroupLayout,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    let shader =
+        device.create_shader_module(wgpu::include_wgsl!("screen_border.wgsl"));
+    let layout =
+        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Redlink screen-border pipeline layout"),
+            bind_group_layouts: &[Some(atlas_layout), Some(border_layout)],
+            immediate_size: 0,
+        });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Redlink screen-border pipeline"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vertex_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[],
         },
         primitive: wgpu::PrimitiveState::default(),
         depth_stencil: None,

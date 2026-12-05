@@ -24,7 +24,8 @@ struct SpriteInput {
     // Top-left corner in viewport logical coordinates.
     @location(0) position: vec2<f32>,
     // Atlas rectangle: x, y, width, height in texels.
-    @location(1) rect: vec4<u32>,
+    @location(1) scale: f32,
+    @location(2) rect: vec4<u32>,
 };
 
 struct VertexOutput {
@@ -50,7 +51,7 @@ fn vertex_main(
     let local = corners[vertex_index] * vec2<f32>(sprite.rect.zw);
     var output: VertexOutput;
     output.position = vec4(
-        screen.origin + (sprite.position + local) * screen.scale,
+        screen.origin + (sprite.position + local * sprite.scale) * screen.scale,
         0.0,
         1.0,
     );

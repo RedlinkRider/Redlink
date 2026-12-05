@@ -772,6 +772,14 @@ impl<'window> Renderer<'window> {
         self.screen.set_sprites(&self.device, &self.queue, sprites)
     }
 
+    /// Sets the palette-indexed flat tiled around reduced scene viewports.
+    pub fn set_screen_border_fill(
+        &mut self,
+        image: Option<u32>,
+    ) -> Result<(), RenderError> {
+        self.screen.set_border_fill(image)
+    }
+
     /// Sets a blended colour wash drawn before the screen sprites.
     pub fn set_screen_flash(
         &mut self,
@@ -1040,11 +1048,20 @@ impl<'window> Renderer<'window> {
                 );
             }
         }
+        let screen_border = (self.map_view.is_none()
+            && self.scene.is_some()
+            && self.screen_blocks <= 10
+            && (self.screen_blocks < 10
+                || self.configuration.width as f32 * 240.0
+                    / self.configuration.height.max(1) as f32
+                    > 320.0))
+            .then_some(scene_viewport);
         self.screen.record_pass(
             &self.queue,
             &mut encoder,
             &view,
             (self.configuration.width, self.configuration.height),
+            screen_border,
             timer.and_then(|timer| timer.render_writes(TimedPass::Screen)),
         );
         let passes = FramePasses {

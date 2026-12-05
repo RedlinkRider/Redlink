@@ -5,6 +5,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         id: "doom-shareware",
         display_name: "Doom (shareware)",
         episode_title_pictures: &["M_EPI1", "M_EPI2", "M_EPI3"],
+        view_border_flat: "FLOOR7_2",
     },
     required_maps: &[
         "E1M1", "E1M2", "E1M3", "E1M4", "E1M5", "E1M6", "E1M7", "E1M8", "E1M9",

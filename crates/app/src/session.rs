@@ -48,7 +48,6 @@ pub(super) struct Session {
     fps_visible: bool,
     noclip_text: Option<ScreenUiId>,
     hud_art: Option<HudArt>,
-    ready_ammo_text: Option<ScreenUiId>,
     view_size_text: Option<ScreenUiId>,
 }
 
@@ -70,7 +69,6 @@ impl Session {
         let mut fps_text = None;
         let mut noclip_text = None;
         let mut hud_art = None;
-        let mut ready_ammo_text = None;
         let mut view_size_text = None;
         let (scene, assets, mut world_things, mut runtime, automap) =
             match startup {
@@ -94,6 +92,12 @@ impl Session {
                     )?;
                     let pictures =
                         startup.pictures.upload(renderer, &startup.palette)?;
+                    let border_flat =
+                        LumpName::parse(startup.iwad_profile.view_border_flat)
+                            .ok()
+                            .and_then(|name| pictures.get(name))
+                            .map(|picture| picture.image);
+                    renderer.set_screen_border_fill(border_flat)?;
                     hud_art = Some(HudArt::new(&pictures));
                     let mut controller =
                         MenuController::new(&pictures, episodes);
@@ -112,17 +116,10 @@ impl Session {
                     fps_text = Some(
                         text.add_right_aligned("FPS: 0", [screen_width, 2.0]),
                     );
-                    let hud_left = (screen_width - 320.0) * 0.5;
-                    ready_ammo_text = Some(
-                        text.add_right_aligned("INF", [hud_left + 44.0, 171.0]),
-                    );
                     view_size_text = Some(text.add_right_aligned(
                         &format!("HUD SIZE: {}", renderer.screen_blocks()),
                         [screen_width, 24.0],
                     ));
-                    if let Some(id) = ready_ammo_text {
-                        text.set_visible(id, renderer.screen_blocks() < 11);
-                    }
                     screen_text = Some(text);
                     let digits = MARK_DIGITS.map(|name| {
                         LumpName::parse(name)
@@ -204,7 +201,6 @@ impl Session {
             fps_visible: true,
             noclip_text,
             hud_art,
-            ready_ammo_text,
             view_size_text,
             scene,
             runtime,
@@ -282,12 +278,6 @@ impl Session {
         let blocks = (i16::from(renderer.screen_blocks()) + direction)
             .clamp(2, 12) as u8;
         renderer.set_screen_blocks(blocks);
-        let visible = blocks <= 10;
-        if let (Some(text), Some(id)) =
-            (&mut self.screen_text, self.ready_ammo_text)
-        {
-            text.set_visible(id, visible);
-        }
         if let (Some(text), Some(id)) =
             (&mut self.screen_text, self.view_size_text)
         {
@@ -358,10 +348,6 @@ impl Session {
             }
             if let Some(id) = self.fps_text {
                 text.set_position(id, top_right);
-            }
-            if let Some(id) = self.ready_ammo_text {
-                let hud_left = (top_right[0] - 320.0) * 0.5;
-                text.set_position(id, [hud_left + 44.0, 171.0]);
             }
             if let Some(id) = self.view_size_text {
                 text.set_position(id, [top_right[0], top_right[1] + 24.0]);

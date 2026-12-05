@@ -253,6 +253,7 @@ impl ScreenUi {
                         output.push(ScreenSprite {
                             image: picture.image,
                             position: *position,
+                            scale: 1.0,
                         });
                     }
                 }
@@ -297,6 +298,7 @@ fn append_animation(
                 phase.from[0] + (phase.to[0] - phase.from[0]) * progress,
                 phase.from[1] + (phase.to[1] - phase.from[1]) * progress,
             ],
+            scale: 1.0,
         });
         return;
     }
