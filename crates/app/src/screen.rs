@@ -1,4 +1,4 @@
-//! Named classic pictures drawn on the virtual screen.
+//! Named classic pictures drawn in screen UI space.
 
 use redlink_render::{RenderError, Renderer, ScreenImage, ScreenSprite};
 use redlink_resources::{LumpName, Namespace, Palette, ResourceStore};
@@ -58,8 +58,31 @@ impl DecodedPictures {
         renderer: &mut Renderer<'_>,
         palette: &Palette,
     ) -> Result<ScreenPictures, RenderError> {
-        let images: Vec<_> = self
-            .entries
+        let maximum = renderer.max_texture_dimension_2d();
+        let pixel_budget = u64::from(maximum) * u64::from(maximum);
+        let mut used_pixels = 0_u64;
+        let mut entries = Vec::with_capacity(self.entries.len());
+        for entry @ (name, texels, _) in &self.entries {
+            let width = u32::from(texels.width);
+            let height = u32::from(texels.height);
+            let pixels = u64::from(width) * u64::from(height);
+            if width > maximum
+                || height > maximum
+                || used_pixels.saturating_add(pixels) > pixel_budget
+            {
+                warn!(
+                    picture = name.as_str(),
+                    width,
+                    height,
+                    maximum,
+                    "screen picture exceeds the device atlas budget; omitting it"
+                );
+                continue;
+            }
+            used_pixels += pixels;
+            entries.push(entry);
+        }
+        let images: Vec<_> = entries
             .iter()
             .map(|(_, texels, _)| ScreenImage {
                 width: u32::from(texels.width),
@@ -73,10 +96,17 @@ impl DecodedPictures {
                 [red, green, blue, 255]
             })
             .collect();
-        renderer.set_screen_images(&images, &colours)?;
-        let pictures = self
-            .entries
-            .iter()
+        if let Err(error) = renderer.set_screen_images(&images, &colours) {
+            if matches!(error, RenderError::ScreenAtlasTooLarge) {
+                warn!(
+                    "screen pictures do not fit the GPU atlas; continuing without screen artwork"
+                );
+                return Ok(ScreenPictures::default());
+            }
+            return Err(error);
+        }
+        let pictures = entries
+            .into_iter()
             .zip(0_u32..)
             .map(|((name, texels, offset), image)| {
                 (
@@ -201,7 +231,7 @@ impl ScreenFont {
         self.glyphs.get(code).copied().flatten()
     }
 
-    /// Lays out ASCII text as virtual-screen sprites. Lowercase letters use
+    /// Lays out ASCII text as viewport-space sprites. Lowercase letters use
     /// Doom's uppercase glyphs; spaces, tabs and line breaks advance layout.
     #[must_use]
     pub(crate) fn layout(
