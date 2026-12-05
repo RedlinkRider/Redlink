@@ -1,5 +1,6 @@
 //! Doom and Doom II lump adapter plus the classic loading-screen layout.
 
+use redlink_definitions::classic_map_title;
 use redlink_resources::{
     IndexedImage, LumpName, Namespace, Palette, ResourceStore,
 };
@@ -9,8 +10,6 @@ use super::{
     AnimationPhase, LoadingAnimation, LoadingBackground, LoadingComposition,
     LoadingElement, LoadingGlyph, LoadingImage, LoadingPosition, LoadingText,
 };
-
-const BUILT_IN_MAP_TITLES: &str = include_str!("../../data/map_titles.txt");
 
 const MAP_FONT_BASELINE: f32 = 99.0;
 const LOGO_Y: f32 = 20.0;
@@ -309,18 +308,12 @@ fn map_title(resources: &ResourceStore, marker: &str) -> Option<String> {
         .as_deref()
         .and_then(|source| language_value(source, &key))
         .or_else(|| lump_text(resources, &key))
-        .or_else(|| default_key.as_deref().and_then(built_in_map_title))
-}
-
-fn built_in_map_title(key: &str) -> Option<String> {
-    BUILT_IN_MAP_TITLES.lines().find_map(|line| {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            return None;
-        }
-        let (candidate, title) = line.split_once('=')?;
-        candidate.eq_ignore_ascii_case(key).then(|| title.to_owned())
-    })
+        .or_else(|| {
+            default_key
+                .as_deref()
+                .and_then(classic_map_title)
+                .map(str::to_owned)
+        })
 }
 
 fn lump_text(resources: &ResourceStore, name: &str) -> Option<String> {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Store classic map title fallbacks in the shared definitions crate.
+
 - Share IWAD identity and compatibility profile definitions through the new
   `redlink-definitions` crate.
 

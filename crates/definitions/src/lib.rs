@@ -3,10 +3,13 @@
 #![forbid(unsafe_code)]
 
 mod compat;
+mod map_titles;
 
 pub use compat::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
 };
+
+pub use map_titles::classic_map_title;
 
 /// A known IWAD identity, independent of gameplay compatibility rules.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
