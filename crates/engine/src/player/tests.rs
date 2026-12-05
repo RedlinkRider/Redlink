@@ -220,6 +220,26 @@ fn solid_thing_collision_respects_vertical_spawn_height() {
 }
 
 #[test]
+fn baby_and_nightmare_double_ammo_pickups() {
+    let mut baby = PlayerInventory::new();
+    assert!(baby.apply_pickup(DoomPickupKind::BulletClip, SkillLevel::Baby));
+    assert_eq!(baby.ammo(AmmoType::Bullets), 70);
+
+    let mut medium = PlayerInventory::new();
+    assert!(
+        medium.apply_pickup(DoomPickupKind::BulletClip, SkillLevel::Medium,)
+    );
+    assert_eq!(medium.ammo(AmmoType::Bullets), 60);
+
+    let mut nightmare = PlayerInventory::new();
+    assert!(
+        nightmare
+            .apply_pickup(DoomPickupKind::BulletClip, SkillLevel::Nightmare,)
+    );
+    assert_eq!(nightmare.ammo(AmmoType::Bullets), 70);
+}
+
+#[test]
 fn health_armor_and_ammo_pickups_update_inventory_and_collect_once() {
     let mut map = level(&[]);
     let stimpack = map.add_test_thing(p(8.0, 0.0), 0.0, 2011, 0);

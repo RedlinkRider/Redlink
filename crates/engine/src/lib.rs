@@ -17,7 +17,7 @@ pub use compat::{CompatLevel, CompatibilityProfile, GameFamily};
 pub use level::{
     LineCrossing, MapPoint, PlayerStart, RuntimeLevel, RuntimeLine,
     RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
-    RuntimeThing, RuntimeThingId,
+    RuntimeThing, RuntimeThingId, SkillLevel,
 };
 pub use player::{
     AmmoType, MAX_STEP_HEIGHT, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS,

@@ -6,6 +6,7 @@ use std::ops::ControlFlow;
 use crate::level::line_trace::crossings;
 use crate::level::{
     LineCrossing, MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId,
+    SkillLevel,
 };
 use crate::things::{
     DoomPickupKind, DoomThingKind, DoomThingSpawnHeight, doom_pickup_kind,
@@ -251,7 +252,18 @@ impl PlayerInventory {
         self.powers
     }
 
-    fn apply_pickup(&mut self, pickup: DoomPickupKind) -> bool {
+    fn apply_pickup(
+        &mut self,
+        pickup: DoomPickupKind,
+        skill: SkillLevel,
+    ) -> bool {
+        let ammo_amount = |amount: u16| {
+            if matches!(skill, SkillLevel::Baby | SkillLevel::Nightmare) {
+                amount.saturating_mul(2)
+            } else {
+                amount
+            }
+        };
         match pickup {
             DoomPickupKind::HealthBonus => self.heal(1, 200),
             DoomPickupKind::Stimpack => self.heal(10, 100),
@@ -283,15 +295,29 @@ impl PlayerInventory {
                 self.armor_class = 2;
                 true
             }
-            DoomPickupKind::BulletClip => self.add_ammo(AmmoType::Bullets, 10),
-            DoomPickupKind::BulletBox => self.add_ammo(AmmoType::Bullets, 50),
-            DoomPickupKind::Shells => self.add_ammo(AmmoType::Shells, 4),
-            DoomPickupKind::ShellBox => self.add_ammo(AmmoType::Shells, 20),
-            DoomPickupKind::Rocket => self.add_ammo(AmmoType::Rockets, 1),
-            DoomPickupKind::RocketBox => self.add_ammo(AmmoType::Rockets, 5),
-            DoomPickupKind::EnergyCell => self.add_ammo(AmmoType::Cells, 20),
+            DoomPickupKind::BulletClip => {
+                self.add_ammo(AmmoType::Bullets, ammo_amount(10))
+            }
+            DoomPickupKind::BulletBox => {
+                self.add_ammo(AmmoType::Bullets, ammo_amount(50))
+            }
+            DoomPickupKind::Shells => {
+                self.add_ammo(AmmoType::Shells, ammo_amount(4))
+            }
+            DoomPickupKind::ShellBox => {
+                self.add_ammo(AmmoType::Shells, ammo_amount(20))
+            }
+            DoomPickupKind::Rocket => {
+                self.add_ammo(AmmoType::Rockets, ammo_amount(1))
+            }
+            DoomPickupKind::RocketBox => {
+                self.add_ammo(AmmoType::Rockets, ammo_amount(5))
+            }
+            DoomPickupKind::EnergyCell => {
+                self.add_ammo(AmmoType::Cells, ammo_amount(20))
+            }
             DoomPickupKind::EnergyCellPack => {
-                self.add_ammo(AmmoType::Cells, 100)
+                self.add_ammo(AmmoType::Cells, ammo_amount(100))
             }
             DoomPickupKind::Backpack => {
                 let newly_acquired = !self.backpack;
@@ -303,7 +329,7 @@ impl PlayerInventory {
                     (AmmoType::Rockets, 1),
                     (AmmoType::Cells, 20),
                 ] {
-                    changed |= self.add_ammo(kind, amount);
+                    changed |= self.add_ammo(kind, ammo_amount(amount));
                 }
                 changed
             }
@@ -641,7 +667,16 @@ impl PlayerBody {
             return;
         }
         let mut collected = Vec::new();
+        let spawned_keys: std::collections::BTreeSet<_> = level
+            .keys
+            .iter()
+            .filter(|key| level.thing_spawned(key.id))
+            .map(|key| key.id)
+            .collect();
         level.keys.retain(|key| {
+            if !spawned_keys.contains(&key.id) {
+                return true;
+            }
             let offset = offset_between(self.position, key.position);
             if key.sector != current
                 || offset.x.abs() >= REACH
@@ -717,7 +752,7 @@ impl PlayerBody {
             ready.push((thing.id, pickup));
         }
         for (id, pickup) in ready {
-            if self.inventory.apply_pickup(pickup) {
+            if self.inventory.apply_pickup(pickup, level.skill()) {
                 level.mark_thing_collected(id);
             }
         }

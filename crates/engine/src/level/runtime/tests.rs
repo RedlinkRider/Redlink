@@ -82,11 +82,13 @@ fn level() -> RuntimeLevel {
     let sectors =
         vec![RuntimeSector::new(0.0, 128.0), RuntimeSector::new(24.0, 128.0)];
     RuntimeLevel {
+        initial_lines: vec![],
         lines: vec![],
         line_grid: BTreeMap::new(),
         overflow_lines: vec![],
         thing_grid: BTreeMap::new(),
         overflow_blocking_things: vec![],
+        initial_sectors: sectors.clone(),
         sectors,
         subsector_sectors: vec![RuntimeSectorId(0), RuntimeSectorId(1)],
         seg_lines: vec![],
@@ -98,12 +100,14 @@ fn level() -> RuntimeLevel {
             left: MapNodeChild::Subsector(1),
         }],
         things: vec![],
+        skill: SkillLevel::default(),
         thing_collision_enabled: false,
         collected_things: BTreeSet::new(),
         thing_pickup_revision: 0,
         source_map: None,
         teleport_destinations: BTreeMap::new(),
         keys: Vec::new(),
+        initial_keys: Vec::new(),
         player_one_start: PlayerStart {
             position: MapPoint { x: 1.0, y: 0.0 },
             height: 0.0,
@@ -226,6 +230,36 @@ fn runtime_retains_the_complete_decoded_map_snapshot() {
         [(1, 7), (0xFEDC, 0xA55A)]
     );
     assert_eq!(level.things().count(), 2);
+}
+
+#[test]
+fn classic_skill_filters_map_things_and_new_game_restores_them() {
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();
+    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let source_map = Arc::new(resources.decode_map(marker).unwrap());
+    let textures = resources.decode_wall_textures().unwrap();
+    let mut level = RuntimeLevel::from_decoded(
+        source_map,
+        CompatibilityProfile::DEFAULT,
+        &textures,
+    )
+    .unwrap();
+
+    assert_eq!(level.skill(), SkillLevel::Medium);
+    assert!(level.thing_spawned(RuntimeThingId(0)));
+    assert!(level.thing_spawned(RuntimeThingId(1)));
+    level.sectors[0].floor_height = 24.0;
+    level.mark_thing_collected(RuntimeThingId(1));
+    assert!(level.thing_collected(RuntimeThingId(1)));
+    level.start_new_game(SkillLevel::Baby);
+    assert_eq!(level.skill(), SkillLevel::Baby);
+    assert_eq!(level.sectors[0].floor_height, 0.0);
+    assert!(!level.thing_collected(RuntimeThingId(1)));
+    assert!(level.thing_spawned(RuntimeThingId(0)));
+    assert!(!level.thing_spawned(RuntimeThingId(1)));
+    level.start_new_game(SkillLevel::Hard);
+    assert!(!level.thing_spawned(RuntimeThingId(1)));
 }
 
 #[test]

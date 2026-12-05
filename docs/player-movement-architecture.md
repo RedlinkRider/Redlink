@@ -76,8 +76,12 @@ without further coupling.
 Every decoded map thing is copied into `RuntimeLevel` with its map-order index,
 position, height, angle, editor type, normalized spawn flags, and containing
 sector. The index is a stable identity while the level lives; the retained
-thing records stay static, with collected state tracked separately. Dynamic
-actor behavior, skill filtering, and multiplayer filtering are not modeled yet.
+thing records stay static, with collected state tracked separately. Classic
+Doom skill selection filters map things through the easy, medium, or hard
+spawn flag. The filter applies to supported static thing rendering, pickups,
+and solid-decoration collision. Nightmare currently shares hard-skill thing
+eligibility; monster respawning and fast monsters are not implemented because
+actor behavior is not modeled yet. Multiplayer filtering is also not modeled.
 Player-one start selection, key pickups, and teleport destinations are derived
 from this shared representation. Map formats with different thing semantics
 retain their raw type identifiers but do not gain Doom actor behavior from

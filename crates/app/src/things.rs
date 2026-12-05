@@ -353,7 +353,8 @@ impl WorldThingSprites {
             .filter(|(index, placement)| {
                 visibility.get(*index).copied().unwrap_or(true)
                     && level.is_none_or(|level| {
-                        !level.thing_collected(placement.id)
+                        level.thing_spawned(placement.id)
+                            && !level.thing_collected(placement.id)
                     })
             })
             .map(|(index, placement)| WorldSprite {

@@ -20,6 +20,7 @@ const MAX_GRID_CELLS_PER_LINE: i64 = 4_096;
 const TWO_SIDED: u32 = 0x0004;
 const PLAYER_ONE_START: u16 = 1;
 const TELEPORT_DESTINATION: u16 = 14;
+const DOOM_THING_SKILL_FLAGS: u32 = 0x0007;
 #[cfg(test)]
 type TestLine = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
 
@@ -51,6 +52,51 @@ impl RuntimeThingId {
     #[must_use]
     pub const fn index(self) -> usize {
         self.0
+    }
+}
+
+/// Classic Doom skill selection used to filter map things.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[repr(u8)]
+pub enum SkillLevel {
+    /// Easy skill, admitting things marked for either easy level.
+    Baby = 1,
+    /// Easy skill, admitting things marked for either easy level.
+    Easy = 2,
+    /// Normal skill.
+    #[default]
+    Medium = 3,
+    /// Hard skill.
+    Hard = 4,
+    /// Hard skill, with the same map thing filter as Hard.
+    Nightmare = 5,
+}
+
+impl SkillLevel {
+    /// Converts the classic command-line skill number, defaulting to Normal.
+    #[must_use]
+    pub const fn from_number(number: u8) -> Self {
+        match number {
+            1 => Self::Baby,
+            2 => Self::Easy,
+            4 => Self::Hard,
+            5 => Self::Nightmare,
+            _ => Self::Medium,
+        }
+    }
+
+    /// Classic command-line skill number for this selection.
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        self as u8
+    }
+
+    const fn spawn_flag(self) -> u32 {
+        match self {
+            Self::Baby | Self::Easy => 0x0001,
+            Self::Medium => 0x0002,
+            Self::Hard | Self::Nightmare => 0x0004,
+        }
     }
 }
 
@@ -187,11 +233,13 @@ struct RuntimeNode {
 #[derive(Clone, Debug)]
 pub struct RuntimeLevel {
     lines: Vec<RuntimeLine>,
+    initial_lines: Vec<RuntimeLine>,
     line_grid: LineGrid,
     overflow_lines: Vec<usize>,
     thing_grid: ThingGrid,
     overflow_blocking_things: Vec<usize>,
     sectors: Vec<RuntimeSector>,
+    initial_sectors: Vec<RuntimeSector>,
     subsector_sectors: Vec<RuntimeSectorId>,
     /// Linedef of every seg in seg order; `None` for a seg without one.
     seg_lines: Vec<Option<usize>>,
@@ -200,6 +248,7 @@ pub struct RuntimeLevel {
     nodes: Vec<RuntimeNode>,
     player_one_start: PlayerStart,
     things: Vec<RuntimeThing>,
+    skill: SkillLevel,
     thing_collision_enabled: bool,
     collected_things: BTreeSet<RuntimeThingId>,
     thing_pickup_revision: u64,
@@ -209,6 +258,7 @@ pub struct RuntimeLevel {
     source_map: Option<Arc<DecodedMap>>,
     teleport_destinations: BTreeMap<RuntimeSectorId, TeleportDestination>,
     pub(crate) keys: Vec<KeyPickup>,
+    initial_keys: Vec<KeyPickup>,
     profile: CompatibilityProfile,
 }
 
@@ -279,11 +329,13 @@ impl RuntimeLevel {
             .collect();
         let (line_grid, overflow_lines) = build_line_grid(&lines);
         Self {
+            initial_lines: lines.clone(),
             lines,
             line_grid,
             overflow_lines,
             thing_grid: ThingGrid::new(),
             overflow_blocking_things: Vec::new(),
+            initial_sectors: sectors.clone(),
             sectors,
             subsector_sectors: vec![RuntimeSectorId(0)],
             seg_lines: Vec::new(),
@@ -296,12 +348,14 @@ impl RuntimeLevel {
                 sector: RuntimeSectorId(0),
             },
             things: Vec::new(),
+            skill: SkillLevel::default(),
             thing_collision_enabled: true,
             collected_things: BTreeSet::new(),
             thing_pickup_revision: 0,
             source_map: None,
             teleport_destinations: BTreeMap::new(),
             keys: Vec::new(),
+            initial_keys: Vec::new(),
             profile: CompatibilityProfile::DEFAULT,
         }
     }
@@ -631,11 +685,13 @@ impl RuntimeLevel {
         let (thing_grid, overflow_blocking_things) =
             build_thing_grid(&things, format);
         Ok(Self {
+            initial_lines: lines.clone(),
             lines,
             line_grid,
             overflow_lines,
             thing_grid,
             overflow_blocking_things,
+            initial_sectors: sectors.clone(),
             sectors,
             subsector_sectors,
             seg_lines,
@@ -648,12 +704,14 @@ impl RuntimeLevel {
                 sector: start.sector,
             },
             things,
+            skill: SkillLevel::default(),
             thing_collision_enabled: format
                 == redlink_resources::MapFormat::Doom,
             collected_things: BTreeSet::new(),
             thing_pickup_revision: 0,
             source_map: Some(source_map),
             teleport_destinations,
+            initial_keys: keys.clone(),
             keys,
             profile,
         })
@@ -672,6 +730,34 @@ impl RuntimeLevel {
     /// Iterates all map things in decoded map order.
     pub fn things(&self) -> impl ExactSizeIterator<Item = &RuntimeThing> {
         self.things.iter()
+    }
+
+    /// Skill used by gameplay rules to filter classic Doom map things.
+    #[must_use]
+    pub const fn skill(&self) -> SkillLevel {
+        self.skill
+    }
+
+    /// Starts a fresh level attempt at `skill`, restoring every map thing.
+    pub fn start_new_game(&mut self, skill: SkillLevel) {
+        self.skill = skill;
+        self.lines.clone_from(&self.initial_lines);
+        self.sectors.clone_from(&self.initial_sectors);
+        self.keys.clone_from(&self.initial_keys);
+        self.collected_things.clear();
+        self.thing_pickup_revision = self.thing_pickup_revision.wrapping_add(1);
+    }
+
+    /// Whether this map thing is eligible for the selected Doom skill.
+    #[must_use]
+    pub fn thing_spawned(&self, id: RuntimeThingId) -> bool {
+        let Some(thing) = self.thing(id) else { return false };
+        let is_classic_doom = self.source_map.as_deref().is_some_and(|map| {
+            map.format() == redlink_resources::MapFormat::Doom
+        });
+        !is_classic_doom
+            || thing.flags & DOOM_THING_SKILL_FLAGS & self.skill.spawn_flag()
+                != 0
     }
 
     /// The complete decoded source map retained for this level's lifetime.
@@ -764,7 +850,10 @@ impl RuntimeLevel {
             return self
                 .things
                 .iter()
-                .filter(|thing| is_interactive_thing(thing.type_id))
+                .filter(|thing| {
+                    is_interactive_thing(thing.type_id)
+                        && self.thing_spawned(thing.id)
+                })
                 .collect();
         };
         let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
@@ -772,14 +861,20 @@ impl RuntimeLevel {
             return self
                 .things
                 .iter()
-                .filter(|thing| is_interactive_thing(thing.type_id))
+                .filter(|thing| {
+                    is_interactive_thing(thing.type_id)
+                        && self.thing_spawned(thing.id)
+                })
                 .collect();
         };
         if cell_count > MAX_GRID_CELLS_PER_LINE {
             return self
                 .things
                 .iter()
-                .filter(|thing| is_interactive_thing(thing.type_id))
+                .filter(|thing| {
+                    is_interactive_thing(thing.type_id)
+                        && self.thing_spawned(thing.id)
+                })
                 .collect();
         }
         let mut found = self.overflow_blocking_things.clone();
@@ -792,7 +887,11 @@ impl RuntimeLevel {
         }
         found.sort_unstable();
         found.dedup();
-        found.into_iter().filter_map(|index| self.things.get(index)).collect()
+        found
+            .into_iter()
+            .filter_map(|index| self.things.get(index))
+            .filter(|thing| self.thing_spawned(thing.id))
+            .collect()
     }
 
     /// Removes a line's action special, as one-shot activations do.

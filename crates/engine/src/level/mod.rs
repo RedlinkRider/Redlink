@@ -12,5 +12,5 @@ pub use line_trace::LineCrossing;
 pub use runtime::{
     MapPoint, PlayerStart, RuntimeLevel, RuntimeLine, RuntimeLookupError,
     RuntimeMapError, RuntimeSector, RuntimeSectorId, RuntimeThing,
-    RuntimeThingId,
+    RuntimeThingId, SkillLevel,
 };
