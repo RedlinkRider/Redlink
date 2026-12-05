@@ -427,6 +427,15 @@ impl ResourceStore {
             .profile
     }
 
+    /// Returns the profile of the first mounted IWAD, when recognized.
+    ///
+    /// Startup mounts the base IWAD before add-ons. This lookup lets later
+    /// scene reloads retain that edition's static presentation metadata.
+    #[must_use]
+    pub fn base_iwad_profile(&self) -> Option<IwadProfile> {
+        self.mounts.iter().find(|mount| mount.kind == WadKind::Iwad)?.profile
+    }
+
     /// Returns the source label supplied when the WAD was mounted.
     #[must_use]
     pub fn mount_source(&self, mount: MountId) -> Option<&str> {

@@ -15,6 +15,9 @@
 - Detect Ultimate Doom, Doom shareware, and Freedoom with IWAD adapters.
   Require a recognized IWAD at startup and log identification at DEBUG level.
 
+- Declare episode-title picture availability in each IWAD adapter so menus
+  only request episode art expected for the selected edition.
+
 - Add Doom-style episode and skill selection, Nightmare confirmation, and
   loading of the selected episode's first map with classic skill rules on
   native builds, plus an experimental, untested WebAssembly path.

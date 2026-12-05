@@ -12,8 +12,8 @@ use std::sync::Arc;
 use web_time::Instant;
 
 use redlink_resources::{
-    ColormapSet, IndexedImage, LumpName, MountId, Namespace, Palette,
-    ResourceStore,
+    ColormapSet, IndexedImage, IwadProfile, LumpName, MountId, Namespace,
+    Palette, ResourceStore,
 };
 use tracing::warn;
 
@@ -38,6 +38,8 @@ pub(super) fn load_startup_scene(
     let mut resources = ResourceStore::new();
     let base = resources.mount_wad_path(iwad)?;
     require_iwad_adapter(&resources, base)?;
+    let iwad_profile =
+        resources.iwad_profile(base).ok_or(AppError::MountedIwadUnavailable)?;
     for file in &request.files {
         resources.mount_wad_path(file)?;
     }
@@ -47,7 +49,13 @@ pub(super) fn load_startup_scene(
     {
         on_composition(artwork);
     }
-    load_mounted_startup_scene(&resources, &request.warp, request.skill, phases)
+    load_mounted_startup_scene(
+        &resources,
+        iwad_profile,
+        &request.warp,
+        request.skill,
+        phases,
+    )
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -58,8 +66,16 @@ pub(super) fn load_startup_scene_from_bytes(
     let mut resources = ResourceStore::new();
     let base = resources.mount_wad_bytes("selected IWAD", bytes)?;
     require_iwad_adapter(&resources, base)?;
-    let startup = load_mounted_startup_scene(&resources, &[], None, phases)?
-        .ok_or(AppError::MissingStartupScene)?;
+    let iwad_profile =
+        resources.iwad_profile(base).ok_or(AppError::MountedIwadUnavailable)?;
+    let startup = load_mounted_startup_scene(
+        &resources,
+        iwad_profile,
+        &[],
+        None,
+        phases,
+    )?
+    .ok_or(AppError::MissingStartupScene)?;
     Ok((startup, resources))
 }
 
@@ -74,8 +90,16 @@ pub(super) fn load_new_game_from_resources(
         || vec!["1".to_owned()],
         |episode| vec![episode.to_string(), "1".to_owned()],
     );
-    load_mounted_startup_scene(resources, &warp, Some(skill.number()), phases)?
-        .ok_or(AppError::MissingStartupScene)
+    let iwad_profile =
+        resources.base_iwad_profile().ok_or(AppError::MissingStartupScene)?;
+    load_mounted_startup_scene(
+        resources,
+        iwad_profile,
+        &warp,
+        Some(skill.number()),
+        phases,
+    )?
+    .ok_or(AppError::MissingStartupScene)
 }
 
 fn require_iwad_adapter(
@@ -92,6 +116,7 @@ fn require_iwad_adapter(
 
 fn load_mounted_startup_scene(
     resources: &ResourceStore,
+    iwad_profile: IwadProfile,
     warp: &[String],
     skill: Option<u8>,
     phases: &mut StartupPhases,
@@ -183,7 +208,7 @@ fn load_mounted_startup_scene(
         .map(|name| LumpName::parse(name))
         .collect::<Result<Vec<_>, _>>()?;
     picture_names.extend(screen::font_glyph_names(resources));
-    picture_names.extend(crate::menu::picture_names());
+    picture_names.extend(crate::menu::picture_names(iwad_profile));
     let pictures =
         screen::DecodedPictures::load(resources, &picture_names, palette);
     let world_things =

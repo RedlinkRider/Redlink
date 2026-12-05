@@ -46,8 +46,10 @@ different binary format from an `E1M1` campaign.
   its own Rust module under `crates/resources/src/iwad/`. Adapters match the
   base WAD's map groups and identifying lumps. Detection is independent of
   filename, runs before PWADs are mounted, and logs successful, unknown, and
-  ambiguous results at DEBUG level. Normal startup requires one supported
-  match. `--inspect-iwad` can inspect an unrecognized WAD.
+  ambiguous results at DEBUG level. Static edition metadata can also declare
+  expected episode title pictures for menu construction. Normal startup
+  requires one supported match. `--inspect-iwad` can inspect an unrecognized
+  WAD.
 * `GameEdition` means the campaign/release concept in architecture discussion.
   The current `IwadProfile` is the recognized edition record; it is not yet a
   general campaign definition and does not encode every edition's gameplay

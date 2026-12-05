@@ -135,7 +135,9 @@ Ultimate Doom and Freedoom Phase 1 also have adapters. An adapter allows
 startup to select the edition without implying verification of every map.
 Game startup requires a single matching adapter. Inspection can report an
 unknown profile, and DEBUG logging distinguishes absent and ambiguous
-matches. Gameplay compatibility remains a separate decision.
+matches. Adapters also declare edition-specific episode title pictures used
+by the menu, so the app does not request known-absent art from another IWAD.
+Gameplay compatibility remains a separate decision.
 
 ## Responsibilities
 

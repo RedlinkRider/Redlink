@@ -2,7 +2,7 @@
 
 use redlink_engine::SkillLevel;
 use redlink_render::ScreenSprite;
-use redlink_resources::LumpName;
+use redlink_resources::{IwadProfile, LumpName};
 use winit::keyboard::KeyCode;
 
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
@@ -43,16 +43,15 @@ const SKILL_PICTURES: [&str; 5] =
     ["M_JKILL", "M_ROUGH", "M_HURT", "M_ULTRA", "M_NMARE"];
 
 /// All optional WAD pictures used by the Doom menu and its cursor.
-pub(super) fn picture_names() -> Vec<LumpName> {
-    [
+pub(super) fn picture_names(profile: IwadProfile) -> Vec<LumpName> {
+    let names = [
         "M_DOOM", "M_NGAME", "M_OPTION", "M_LOADG", "M_SAVEG", "M_RDTHIS",
         "M_QUITG", "M_SKULL1", "M_SKULL2", "M_NEWG", "M_SKILL", "M_EPISOD",
-        "M_EPI1", "M_EPI2", "M_EPI3", "M_EPI4", "M_JKILL", "M_ROUGH", "M_HURT",
-        "M_ULTRA", "M_NMARE",
+        "M_JKILL", "M_ROUGH", "M_HURT", "M_ULTRA", "M_NMARE",
     ]
     .into_iter()
-    .filter_map(|name| LumpName::parse(name).ok())
-    .collect()
+    .chain(profile.episode_title_pictures.iter().copied());
+    names.filter_map(|name| LumpName::parse(name).ok()).collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
