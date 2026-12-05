@@ -18,6 +18,7 @@ Subsystem work must also follow the relevant architecture documents:
 * [Classic scene rendering](classic-rendering-architecture.md) for sector lighting, the sky, masked middle textures, texture animation and switch textures: the classic software-renderer behaviors reproduced on the GPU.
 * [Line specials and sector movers](sector-movers-architecture.md) for special translation, compatibility profiles, the use action, doors, fixed-step mover scheduling and GPU plane heights.
 * [Automap architecture](automap-architecture.md) for automap state, line classification, the map view and GPU-assisted line mapping.
+* [Resource throttling](resource-throttling.md) for the local Linux launch helper and its CPU and memory limits.
 * [Compatibility status](compatibility-status.md) for the evidence required to describe
   IWAD, map, gameplay, renderer, and mod-support behavior accurately.
 * [Research findings](research.md) for revision-specific investigations and measurements.
