@@ -330,7 +330,12 @@ impl Session {
                         &player,
                     );
                 }
-                11 => hud.append_mini(screen_sprites, inventory, &player),
+                11 => hud.append_mini(
+                    screen_sprites,
+                    top_right[0],
+                    inventory,
+                    &player,
+                ),
                 _ => {}
             }
         }

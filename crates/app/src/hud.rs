@@ -193,97 +193,220 @@ impl HudArt {
     pub(crate) fn append_mini(
         &self,
         output: &mut Vec<ScreenSprite>,
+        screen_width: f32,
         inventory: PlayerInventory,
         player: &PlayerBody,
     ) {
-        self.push_icon(output, self.health_icon, [8.0, 4.0], 1.0);
+        let ammo = [
+            (AmmoType::Bullets, "B"),
+            (AmmoType::Shells, "S"),
+            (AmmoType::Cells, "C"),
+            (AmmoType::Rockets, "R"),
+        ];
+        let short_digit_width = digit_width(&self.short_digits);
+        let ammo_widths: [f32; 4] = std::array::from_fn(|index| {
+            let icon_width =
+                self.ammo_icons.get(index).copied().flatten().map_or_else(
+                    || {
+                        self.mini_font.measure_width(
+                            ammo.get(index).map_or("?", |(_, label)| *label),
+                        )
+                    },
+                    |icon| f32::from(icon.width),
+                );
+            icon_width + 5.0 + 3.0 * short_digit_width
+        });
+        let ammo_row_width =
+            ammo_widths.iter().copied().sum::<f32>() + 3.0 * 12.0;
+
+        let red_scale = 0.65;
+        let red_digit_width = digit_width(&self.tall_digits) * red_scale;
+        let health_mark_width = self.health_icon.map_or_else(
+            || self.mini_font.measure_width("HP"),
+            |icon| f32::from(icon.width),
+        );
+        let armor_mark_width = self.armor_icon.map_or_else(
+            || self.mini_font.measure_width("AR"),
+            |icon| f32::from(icon.width),
+        );
+        let health_width = health_mark_width + 5.0 + 3.0 * red_digit_width;
+        let armor_width = armor_mark_width + 5.0 + 3.0 * red_digit_width;
+        let key_icon_width = self
+            .keys
+            .iter()
+            .flatten()
+            .map(|icon| f32::from(icon.width))
+            .fold(8.0_f32, f32::max);
+        let key_row_width = 3.0 * key_icon_width + 2.0 * 6.0;
+        let status_row_width =
+            health_width + 12.0 + armor_width + 14.0 + key_row_width;
+        let content_width = status_row_width.max(ammo_row_width);
+        let scale = ((screen_width - 16.0).max(0.0) / content_width).min(1.0);
+        if scale <= 0.0 {
+            return;
+        }
+        let x = |value: f32| 8.0 + value * scale;
+        let y = |value: f32| value * scale;
+
+        let red_digit_height = digit_height(&self.tall_digits) * red_scale;
+        let health_mark_height = self.health_icon.map_or_else(
+            || f32::from(self.mini_font.line_height()),
+            |icon| f32::from(icon.height),
+        );
+        let armor_mark_height = self.armor_icon.map_or_else(
+            || f32::from(self.mini_font.line_height()),
+            |icon| f32::from(icon.height),
+        );
+        let status_height =
+            health_mark_height.max(armor_mark_height).max(red_digit_height);
+        let status_top = 4.0;
+
+        if let Some(icon) = self.health_icon {
+            self.push_icon(output, Some(icon), [x(0.0), y(status_top)], scale);
+        } else {
+            self.push_mini_label(output, "HP", [x(0.0), y(status_top)], scale);
+        }
         append_number(
             output,
             &self.tall_digits,
             inventory.health(),
-            56.0,
-            4.0,
+            x(health_mark_width + 5.0 + 3.0 * red_digit_width),
+            y(status_top + (status_height - red_digit_height) * 0.5),
             3,
-            0.65,
+            red_scale * scale,
         );
-        self.push_icon(output, self.armor_icon, [68.0, 4.0], 1.0);
+
+        let armor_left = health_width + 12.0;
+        if let Some(icon) = self.armor_icon {
+            self.push_icon(
+                output,
+                Some(icon),
+                [x(armor_left), y(status_top)],
+                scale,
+            );
+        } else {
+            self.push_mini_label(
+                output,
+                "AR",
+                [x(armor_left), y(status_top)],
+                scale,
+            );
+        }
         append_number(
             output,
             &self.tall_digits,
             inventory.armor(),
-            116.0,
-            4.0,
+            x(armor_left + armor_mark_width + 5.0 + 3.0 * red_digit_width),
+            y(status_top + (status_height - red_digit_height) * 0.5),
             3,
-            0.65,
+            red_scale * scale,
         );
-        for (index, (color, item)) in [
-            (KeyColor::Red, KeyItem::Card),
-            (KeyColor::Yellow, KeyItem::Card),
-            (KeyColor::Blue, KeyItem::Card),
-            (KeyColor::Red, KeyItem::Skull),
-            (KeyColor::Yellow, KeyItem::Skull),
-            (KeyColor::Blue, KeyItem::Skull),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let card = player
-                .has_keys_for(KeyLock::Color { color, item: KeyItem::Card });
+
+        let mut key_x = armor_left + armor_width + 14.0;
+        for color in [KeyColor::Blue, KeyColor::Yellow, KeyColor::Red] {
             let skull = player
                 .has_keys_for(KeyLock::Color { color, item: KeyItem::Skull });
-            if (item == KeyItem::Skull && skull)
-                || (item == KeyItem::Card && card && !skull)
-            {
-                let patch = key_patch_index(color, item);
-                self.push(
+            let card = player
+                .has_keys_for(KeyLock::Color { color, item: KeyItem::Card });
+            let item = if skull {
+                Some(KeyItem::Skull)
+            } else if card {
+                Some(KeyItem::Card)
+            } else {
+                None
+            };
+            let Some(item) = item else { continue };
+            let picture =
+                self.keys.get(key_patch_index(color, item)).copied().flatten();
+            if let Some(picture) = picture {
+                let top = status_top
+                    + (status_height - f32::from(picture.height)) * 0.5;
+                self.push_icon(
                     output,
-                    self.keys.get(patch).copied().flatten(),
-                    [142.0 + index as f32 * 10.0, 7.0],
-                    1.0,
+                    Some(picture),
+                    [x(key_x), y(top)],
+                    scale,
                 );
+                key_x += f32::from(picture.width) + 6.0;
             }
         }
-        for (index, kind) in [
-            AmmoType::Bullets,
-            AmmoType::Shells,
-            AmmoType::Cells,
-            AmmoType::Rockets,
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let left = 8.0 + index as f32 * 78.0;
+
+        let ammo_digit_height = digit_height(&self.short_digits);
+        let ammo_row_height = ammo
+            .iter()
+            .enumerate()
+            .map(|(index, _)| {
+                self.ammo_icons.get(index).copied().flatten().map_or_else(
+                    || f32::from(self.mini_font.line_height()),
+                    |icon| f32::from(icon.height),
+                )
+            })
+            .fold(ammo_digit_height, f32::max);
+        let mut ammo_x = 0.0;
+        let ammo_top = status_top + status_height + 8.0;
+        for (index, (kind, label)) in ammo.into_iter().enumerate() {
             let icon = self.ammo_icons.get(index).copied().flatten();
-            if icon.is_some() {
-                self.push_icon(output, icon, [left, 24.0], 1.0);
-            } else {
-                let label = match kind {
-                    AmmoType::Bullets => "B",
-                    AmmoType::Shells => "S",
-                    AmmoType::Cells => "C",
-                    AmmoType::Rockets => "R",
-                };
-                output.extend(self.mini_font.layout(label, [left + 4.0, 27.0]));
-            }
-            append_number(
-                output,
-                &self.tall_digits,
-                inventory.ammo(kind),
-                left + 74.0,
-                24.0,
-                3,
-                0.65,
+            let marker_width = icon.map_or_else(
+                || self.mini_font.measure_width(label),
+                |picture| f32::from(picture.width),
             );
+            let marker_height = icon.map_or_else(
+                || f32::from(self.mini_font.line_height()),
+                |picture| f32::from(picture.height),
+            );
+            if let Some(icon) = icon {
+                self.push_icon(
+                    output,
+                    Some(icon),
+                    [
+                        x(ammo_x),
+                        y(ammo_top + (ammo_row_height - marker_height) * 0.5),
+                    ],
+                    scale,
+                );
+            } else {
+                self.push_mini_label(
+                    output,
+                    label,
+                    [
+                        x(ammo_x),
+                        y(ammo_top + (ammo_row_height - marker_height) * 0.5),
+                    ],
+                    scale,
+                );
+            }
+            let number_right =
+                ammo_x + marker_width + 5.0 + 3.0 * short_digit_width;
             append_number(
                 output,
                 &self.short_digits,
-                inventory.max_ammo(kind),
-                left + 74.0,
-                33.0,
+                inventory.ammo(kind),
+                x(number_right),
+                y(ammo_top + (ammo_row_height - ammo_digit_height) * 0.5),
                 3,
-                0.75,
+                scale,
             );
+            ammo_x += ammo_widths.get(index).copied().unwrap_or(0.0) + 12.0;
         }
+    }
+
+    fn push_mini_label(
+        &self,
+        output: &mut Vec<ScreenSprite>,
+        label: &str,
+        top_left: [f32; 2],
+        scale: f32,
+    ) {
+        output.extend(self.mini_font.layout(label, top_left).into_iter().map(
+            |mut sprite| {
+                sprite.position = [
+                    top_left[0] + (sprite.position[0] - top_left[0]) * scale,
+                    top_left[1] + (sprite.position[1] - top_left[1]) * scale,
+                ];
+                sprite.scale = scale;
+                sprite
+            },
+        ));
     }
 
     fn push_icon(
@@ -367,6 +490,20 @@ fn digits(
     prefix: &str,
 ) -> [Option<ScreenPicture>; 10] {
     std::array::from_fn(|digit| picture(pictures, &format!("{prefix}{digit}")))
+}
+
+fn digit_width(digits: &[Option<ScreenPicture>; 10]) -> f32 {
+    digits
+        .first()
+        .and_then(|picture| *picture)
+        .map_or(8.0, |picture| f32::from(picture.width))
+}
+
+fn digit_height(digits: &[Option<ScreenPicture>; 10]) -> f32 {
+    digits
+        .first()
+        .and_then(|picture| *picture)
+        .map_or(8.0, |picture| f32::from(picture.height))
 }
 
 fn picture(pictures: &ScreenPictures, name: &str) -> Option<ScreenPicture> {

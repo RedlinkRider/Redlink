@@ -103,9 +103,10 @@ four ammo capacities.
 The complete 320-unit bar scales uniformly to fit narrower logical screens.
 Weapon ownership and face expressions remain provisional until those
 gameplay states exist. Step 11 fills the surface with a compact HUD using
-health, armor, and ammo pickup icons; red digits show current values and
-yellow digits show ammo capacities. The IWAD font labels an ammo type when its
-pickup sprite is absent. Held key icons remain visible. Step 12
+health, armor, and ammo pickup icons; red digits show health and armor, while
+small yellow digits show carried ammo. The mini HUD omits ammo capacities and
+uses the IWAD font to label an ammo type when its pickup sprite is absent.
+Held key icons remain visible. Step 12
 fills the surface with gameplay HUD elements hidden. The `HUD SIZE` value
 stays visible in the upper-right corner. Screen UI remains in full-surface
 logical space.
