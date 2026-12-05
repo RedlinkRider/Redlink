@@ -7,6 +7,7 @@
 
 mod definitions;
 mod graphics;
+mod iwad;
 mod lump_name;
 mod map;
 mod png;
@@ -17,6 +18,7 @@ pub use graphics::{
     ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet, RgbaImage,
     WallTextureCatalog,
 };
+pub use iwad::IwadProfile;
 pub use lump_name::{LumpName, LumpNameError};
 pub use map::{
     DecodedMap, MapFormat, MapLinedef, MapNode, MapNodeChild, MapSector,

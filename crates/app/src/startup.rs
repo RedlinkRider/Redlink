@@ -12,7 +12,8 @@ use std::sync::Arc;
 use web_time::Instant;
 
 use redlink_resources::{
-    ColormapSet, IndexedImage, LumpName, Namespace, Palette, ResourceStore,
+    ColormapSet, IndexedImage, LumpName, MountId, Namespace, Palette,
+    ResourceStore,
 };
 use tracing::warn;
 
@@ -35,7 +36,8 @@ pub(super) fn load_startup_scene(
     };
 
     let mut resources = ResourceStore::new();
-    resources.mount_wad_path(iwad)?;
+    let base = resources.mount_wad_path(iwad)?;
+    require_iwad_adapter(&resources, base)?;
     for file in &request.files {
         resources.mount_wad_path(file)?;
     }
@@ -54,7 +56,8 @@ pub(super) fn load_startup_scene_from_bytes(
     phases: &mut StartupPhases,
 ) -> Result<(StartupScene, ResourceStore), AppError> {
     let mut resources = ResourceStore::new();
-    resources.mount_wad_bytes("selected IWAD", bytes)?;
+    let base = resources.mount_wad_bytes("selected IWAD", bytes)?;
+    require_iwad_adapter(&resources, base)?;
     let startup = load_mounted_startup_scene(&resources, &[], None, phases)?
         .ok_or(AppError::MissingStartupScene)?;
     Ok((startup, resources))
@@ -73,6 +76,18 @@ pub(super) fn load_new_game_from_resources(
     );
     load_mounted_startup_scene(resources, &warp, Some(skill.number()), phases)?
         .ok_or(AppError::MissingStartupScene)
+}
+
+fn require_iwad_adapter(
+    resources: &ResourceStore,
+    base: MountId,
+) -> Result<(), AppError> {
+    if resources.iwad_profile(base).is_some() {
+        return Ok(());
+    }
+    let source =
+        resources.mount_source(base).ok_or(AppError::MountedIwadUnavailable)?;
+    Err(AppError::UnsupportedIwad(source.to_owned()))
 }
 
 fn load_mounted_startup_scene(

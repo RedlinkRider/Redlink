@@ -111,7 +111,6 @@ pub(super) struct Cli {
             "save_dir",
             "no_sound",
             "no_music",
-            "verbose",
             "deh",
             "response",
             "record",
@@ -150,7 +149,6 @@ pub(super) struct LaunchRequest {
     pub(super) save_dir: Option<PathBuf>,
     pub(super) no_sound: bool,
     pub(super) no_music: bool,
-    pub(super) verbosity: u8,
     pub(super) deh: Vec<PathBuf>,
     pub(super) response: Option<PathBuf>,
     pub(super) record: Option<PathBuf>,
@@ -180,7 +178,6 @@ impl From<Cli> for LaunchRequest {
             save_dir: cli.save_dir,
             no_sound: cli.no_sound,
             no_music: cli.no_music,
-            verbosity: cli.verbose,
             deh: cli.deh,
             response: cli.response,
             record: cli.record,
@@ -208,7 +205,6 @@ impl LaunchRequest {
         report_option(self.save_dir.is_some(), "--save-dir");
         report_option(self.no_sound, "--no-sound");
         report_option(self.no_music, "--no-music");
-        report_option(self.verbosity > 0, "--verbose");
         report_count(self.deh.len(), "--deh");
         report_option(self.response.is_some(), "--response");
         report_option(self.record.is_some(), "--record");

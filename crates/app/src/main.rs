@@ -30,7 +30,7 @@ use web_time::Instant;
 #[cfg(not(target_arch = "wasm32"))]
 use clap::Parser;
 #[cfg(not(target_arch = "wasm32"))]
-use cli::{Cli, LaunchRequest, normalize_legacy_args, report_count};
+use cli::{Cli, LaunchRequest, normalize_legacy_args};
 #[cfg(not(target_arch = "wasm32"))]
 use frame_stats::StartupPhases;
 use redlink_engine::{PlayerSpawnError, RuntimeMapError};
@@ -55,14 +55,17 @@ use window::run_window;
 enum AppError {
     #[error(transparent)]
     Resource(#[from] ResourceError),
-    #[error("--inspect-iwad requires an IWAD path")]
+    #[error("specify a base IWAD with --iwad PATH")]
     #[cfg(not(target_arch = "wasm32"))]
     MissingIwad,
+    #[error(
+        "no supported IWAD adapter matched {0:?}; use --inspect-iwad to inspect its contents"
+    )]
+    UnsupportedIwad(String),
     #[error("IWAD did not produce a startup scene")]
     #[cfg(target_arch = "wasm32")]
     MissingStartupScene,
     #[error("the newly mounted IWAD is unavailable in the resource store")]
-    #[cfg(not(target_arch = "wasm32"))]
     MountedIwadUnavailable,
     #[error("resource metadata is unavailable for directory entry {0}")]
     #[cfg(not(target_arch = "wasm32"))]
@@ -115,7 +118,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     }
 
     if request.iwad.is_none() {
-        report_count(request.files.len(), "--file");
+        return Err(AppError::MissingIwad);
     }
     request.report_placeholders();
     let noclip = request.noclip;
@@ -206,6 +209,11 @@ fn write_resource_report(
     writeln!(output, "Redlink IWAD resource report")?;
     writeln!(output, "source\t{source:?}")?;
     writeln!(output, "kind\t{kind:?}")?;
+    if let Some(profile) = resources.iwad_profile(mount) {
+        writeln!(output, "profile\t{}\t{}", profile.id, profile.display_name)?;
+    } else {
+        writeln!(output, "profile\tunknown")?;
+    }
     writeln!(output, "entries\t{entry_count}")?;
     writeln!(output, "index\tnamespace\tname\toriginal_name\tbytes")?;
 
@@ -232,17 +240,6 @@ fn write_resource_report(
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> ExitCode {
-    if Subscriber::builder()
-        .with_max_level(tracing::Level::WARN)
-        .without_time()
-        .with_target(false)
-        .try_init()
-        .is_err()
-    {
-        eprintln!("could not initialize diagnostics");
-        return ExitCode::FAILURE;
-    }
-
     let arguments = normalize_legacy_args(std::env::args_os());
     let cli = match Cli::try_parse_from(arguments) {
         Ok(cli) => cli,
@@ -253,6 +250,24 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+
+    let level = match cli.verbose {
+        0 => tracing::Level::WARN,
+        1 => tracing::Level::INFO,
+        2 => tracing::Level::DEBUG,
+        _ => tracing::Level::TRACE,
+    };
+    if Subscriber::builder()
+        .with_max_level(level)
+        .with_writer(io::stderr)
+        .without_time()
+        .with_target(false)
+        .try_init()
+        .is_err()
+    {
+        eprintln!("could not initialize diagnostics");
+        return ExitCode::FAILURE;
+    }
 
     match run(LaunchRequest::from(cli)) {
         Ok(()) => ExitCode::SUCCESS,

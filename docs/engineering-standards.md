@@ -234,7 +234,9 @@ This is the working scope for the first `v1.0.0` milestone. New work must fit
 inside these boundaries unless the owner explicitly revises them.
 
 * **IWADs:** Support every map in the Ultimate Doom IWAD set (episodes 1–4)
-  and every map in Freedoom Phase 1 (`freedoom1.wad`).
+  and every map in Freedoom Phase 1 (`freedoom1.wad`). Doom shareware
+  and Freedoom Phase 2 are supported launch inputs and the owner's reference
+  IWADs for development checks.
 * **Rendering integrity:** Across every map in those IWADs, no source seg,
   subsector, or other renderable map geometry may be dropped by map assembly
   or rendering. Treat any such loss as a v1.0.0 blocker.

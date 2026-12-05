@@ -186,6 +186,7 @@ fn resource_report_contains_mounted_iwad_entries() {
     let report = String::from_utf8(output).unwrap();
 
     assert!(report.contains("kind\tIwad"));
+    assert!(report.contains("profile\tunknown"));
     assert!(report.contains("entries\t1"));
     assert!(report.contains("0\tGlobal\t\"PLAYPAL\"\t\"PLAYPAL\"\t3"));
 }

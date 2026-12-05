@@ -122,6 +122,21 @@ creation. Although `crustywad`
 can expose more typed decoding and optional archive support, Redlink has not
 enabled or integrated those features yet.
 
+## IWAD identity
+
+[IWAD adapters](../crates/resources/src/iwad/) keep each edition's identity
+and matching rules in a dedicated Rust module. The shared detector uses
+discovered map groups and lump names from the base IWAD before add-ons are
+mounted. Both path and memory loads use the same detection logic. Renaming
+a file does not affect its match.
+
+Doom shareware and Freedoom Phase 2 are the owner's reference IWADs.
+Ultimate Doom and Freedoom Phase 1 also have adapters. An adapter allows
+startup to select the edition without implying verification of every map.
+Game startup requires a single matching adapter. Inspection can report an
+unknown profile, and DEBUG logging distinguishes absent and ambiguous
+matches. Gameplay compatibility remains a separate decision.
+
 ## Responsibilities
 
 ### `crustywad`

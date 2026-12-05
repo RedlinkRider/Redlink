@@ -6,6 +6,7 @@ use crustywad::{ParseError, ParseOptions, Wad};
 use thiserror::Error;
 use tracing::{debug, warn};
 
+use crate::iwad::{self, IwadProfile};
 use crate::{LumpName, LumpNameError};
 
 /// A marker-derived namespace within a classic WAD.
@@ -157,6 +158,7 @@ struct Mount {
     kind: WadKind,
     source_label: String,
     wad: Wad,
+    profile: Option<IwadProfile>,
     entries: Vec<Entry>,
 }
 
@@ -230,6 +232,19 @@ impl ResourceStore {
         );
         let entries = classify_entries(&source_label, &wad)?;
         let map_groups = wad.map_groups();
+        let kind = WadKind::from(wad.kind());
+        let profile = if kind == WadKind::Iwad {
+            let detected = iwad::identify(&wad, &map_groups);
+            let outcome = match detected {
+                Ok(Some(profile)) => profile.id,
+                Ok(None) => "unknown",
+                Err(()) => "ambiguous",
+            };
+            debug!(source = %source_label, profile = outcome, "IWAD identification");
+            detected.ok().flatten()
+        } else {
+            None
+        };
 
         for (entry, item) in entries.iter().enumerate() {
             if !item.is_marker {
@@ -251,9 +266,15 @@ impl ResourceStore {
                 .insert(name, ResourceId { mount, entry: group.marker_index });
         }
 
-        let kind = wad.kind().into();
         let entry_count = entries.len();
-        self.mounts.push(Mount { id: mount, kind, source_label, wad, entries });
+        self.mounts.push(Mount {
+            id: mount,
+            kind,
+            source_label,
+            wad,
+            profile,
+            entries,
+        });
         debug!(
             mount_id = mount.0,
             ?kind,
@@ -395,6 +416,15 @@ impl ResourceStore {
             .get(mount.0 as usize)
             .filter(|item| item.id == mount)
             .map(|item| item.kind)
+    }
+
+    /// Returns the detected identity of a mounted IWAD.
+    #[must_use]
+    pub fn iwad_profile(&self, mount: MountId) -> Option<IwadProfile> {
+        self.mounts
+            .get(mount.0 as usize)
+            .filter(|item| item.id == mount)?
+            .profile
     }
 
     /// Returns the source label supplied when the WAD was mounted.

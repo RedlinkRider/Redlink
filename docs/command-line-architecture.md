@@ -81,6 +81,14 @@ Use this mode to iterate on map planes headlessly:
 cargo run -p redlink -- --iwad DOOM1.WAD --inspect-map-geometry
 ```
 
+Diagnostics go to standard error. The default level is WARN. Use
+`--verbose` for INFO, twice for DEBUG, or three times for TRACE. DEBUG includes
+the base IWAD identification result, including unknown and ambiguous matches.
+Normal startup requires a base IWAD recognized by a supported adapter.
+`--inspect-iwad` can inspect a readable WAD even when startup would reject it.
+It reports the detected profile on standard output and can be
+combined with verbosity flags.
+
 The developer-only `--inspect-gpu` mode needs no IWAD. It lists the graphics
 adapters wgpu finds for the compiled backends (honoring `WGPU_BACKEND`) with
 their backend, device type, driver and PCI identifiers, names the adapter
