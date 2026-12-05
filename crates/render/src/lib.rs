@@ -125,6 +125,16 @@ pub struct SurfaceSize {
     pub height: u32,
 }
 
+/// Graphics API to try for one browser renderer initialization.
+#[cfg(target_arch = "wasm32")]
+#[derive(Clone, Copy)]
+pub enum BrowserBackend {
+    /// The browser's WebGPU implementation.
+    WebGpu,
+    /// WebGL2 through wgpu's GL backend.
+    WebGl2,
+}
+
 impl SurfaceSize {
     /// Creates physical surface dimensions.
     #[must_use]
@@ -291,16 +301,15 @@ impl<'window> Renderer<'window> {
     pub async fn new_web(
         canvas: web_sys::HtmlCanvasElement,
         size: SurfaceSize,
-        force_webgl2: bool,
+        backend: BrowserBackend,
     ) -> Result<Self, RenderError> {
         let mut descriptor =
             wgpu::InstanceDescriptor::new_without_display_handle();
-        descriptor.backends = wgpu::Backends::GL;
-        if !force_webgl2 {
-            descriptor.backends |= wgpu::Backends::BROWSER_WEBGPU;
-        }
-        let instance =
-            wgpu::util::new_instance_with_webgpu_detection(descriptor).await;
+        descriptor.backends = match backend {
+            BrowserBackend::WebGpu => wgpu::Backends::BROWSER_WEBGPU,
+            BrowserBackend::WebGl2 => wgpu::Backends::GL,
+        };
+        let instance = wgpu::Instance::new(descriptor);
         let surface = instance
             .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))?;
         Self::new_from_instance(instance, surface, size, canvas).await

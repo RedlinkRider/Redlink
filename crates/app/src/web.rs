@@ -10,8 +10,13 @@ use crate::startup::load_startup_scene_from_bytes;
 use crate::window::run_window;
 use web_time::Instant;
 
+mod graphics;
+pub(crate) use graphics::WebGraphics;
+
+type IwadChangeHandler = Closure<dyn FnMut(Event)>;
+
 thread_local! {
-    static IWAD_CHANGE_HANDLER: RefCell<Option<Closure<dyn FnMut(Event)>>> =
+    static IWAD_CHANGE_HANDLER: RefCell<Option<IwadChangeHandler>> =
         const { RefCell::new(None) };
 }
 

@@ -28,9 +28,9 @@ python3 -m http.server 8000 --directory dist
 ```
 
 Open `http://127.0.0.1:8000` in a browser with WebGPU or WebGL2 support. Redlink
-prefers WebGPU and falls back to WebGL2 if the browser has no usable WebGPU
-adapter. Choose a Doom IWAD in the file picker. The browser reads it locally;
-Redlink does not send it to a server. Click the game canvas to capture the
+tries WebGPU first and retries with WebGL2 if surface, adapter, or device
+creation returns an error. Choose a Doom IWAD in the file picker. The browser
+reads it locally. Click the game canvas to capture the
 mouse. WASD moves, the mouse looks, and Escape opens the menu.
 
 On WebGL2, normal exploration does not reveal new automap lines because

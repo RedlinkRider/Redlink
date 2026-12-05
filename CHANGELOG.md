@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Fit the browser render target to the device limits on high-DPI displays.
+- Retry browser graphics startup with WebGL2 after a WebGPU startup error.
 
 ## v0.4.0
 

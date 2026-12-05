@@ -30,13 +30,11 @@ use crate::startup::StartupScene;
 use events::{focus_changed, handle_key, set_mouse_capture};
 
 #[cfg(target_arch = "wasm32")]
+use crate::web::WebGraphics;
+#[cfg(target_arch = "wasm32")]
 use std::{cell::RefCell, rc::Rc};
 #[cfg(target_arch = "wasm32")]
-use wasm_bindgen::JsCast;
-#[cfg(target_arch = "wasm32")]
-use winit::platform::web::{
-    EventLoopExtWebSys, WindowAttributesExtWebSys, WindowExtWebSys,
-};
+use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys};
 
 mod events;
 
@@ -66,7 +64,7 @@ pub(super) fn run_window(
     {
         handler.proxy = Some(event_loop.create_proxy());
         event_loop.spawn_app(handler);
-        return Ok(());
+        Ok(())
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -85,76 +83,30 @@ struct WindowLoop {
     session: Option<WindowSession>,
     error: Option<AppError>,
     #[cfg(target_arch = "wasm32")]
-    init_result: Rc<RefCell<Option<Result<WindowSession, AppError>>>>,
+    init_result: Rc<RefCell<Option<Result<WebGraphics, AppError>>>>,
     #[cfg(target_arch = "wasm32")]
     proxy: Option<EventLoopProxy<()>>,
 }
 
 impl ApplicationHandler for WindowLoop {
-    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+    fn resumed(&mut self, _event_loop: &ActiveEventLoop) {
         #[cfg(target_arch = "wasm32")]
         {
-            let Some((startup, phases)) = self.startup.take() else {
+            let Some(proxy) = self.proxy.take() else {
                 return;
             };
-            let canvas = match web_canvas() {
-                Ok(canvas) => canvas,
-                Err(error) => {
-                    set_web_status(&format!(
-                        "Could not start Redlink: {error}"
-                    ));
-                    web_sys::console::error_1(&error.to_string().into());
-                    self.error = Some(error);
-                    event_loop.exit();
-                    return;
-                }
-            };
-            let window = match event_loop.create_window(
-                Window::default_attributes()
-                    .with_title("Redlink")
-                    .with_inner_size(LogicalSize::new(1280, 720))
-                    .with_canvas(Some(canvas)),
-            ) {
-                Ok(window) => Arc::new(window),
-                Err(error) => {
-                    let error =
-                        platform_error("create the Redlink canvas", error);
-                    set_web_status(&format!(
-                        "Could not start Redlink: {error}"
-                    ));
-                    web_sys::console::error_1(&error.to_string().into());
-                    self.error = Some(error);
-                    event_loop.exit();
-                    return;
-                }
-            };
             let init_result = Rc::clone(&self.init_result);
-            let proxy = self.proxy.clone();
-            let noclip = self.noclip;
-            let measure_frames = self.measure_frames;
-            let double_escape_quits = self.double_escape_quits;
             wasm_bindgen_futures::spawn_local(async move {
-                let result = WindowSession::new_web(
-                    window,
-                    startup,
-                    noclip,
-                    measure_frames,
-                    double_escape_quits,
-                    phases,
-                )
-                .await;
-                *init_result.borrow_mut() = Some(result);
-                if let Some(proxy) = proxy {
-                    let _ = proxy.send_event(());
-                }
+                let graphics = WebGraphics::start().await;
+                *init_result.borrow_mut() = Some(graphics);
+                let _ = proxy.send_event(());
             });
-            return;
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
             if let Some((startup, phases)) = self.startup.take() {
                 match WindowSession::new(
-                    event_loop,
+                    _event_loop,
                     startup,
                     self.noclip,
                     self.measure_frames,
@@ -164,7 +116,7 @@ impl ApplicationHandler for WindowLoop {
                     Ok(session) => self.session = Some(session),
                     Err(error) => {
                         self.error = Some(error);
-                        event_loop.exit();
+                        _event_loop.exit();
                     }
                 }
             }
@@ -173,8 +125,34 @@ impl ApplicationHandler for WindowLoop {
 
     #[cfg(target_arch = "wasm32")]
     fn user_event(&mut self, event_loop: &ActiveEventLoop, _: ()) {
-        if let Some(result) = self.init_result.borrow_mut().take() {
-            match result {
+        let Some(result) = self.init_result.borrow_mut().take() else {
+            return;
+        };
+        if let Some((startup, phases)) = self.startup.take() {
+            match result.and_then(|graphics| {
+                let window = event_loop
+                    .create_window(
+                        Window::default_attributes()
+                            .with_title("Redlink")
+                            .with_inner_size(LogicalSize::new(1280, 720))
+                            .with_canvas(Some(graphics.canvas)),
+                    )
+                    .map_err(|error| {
+                        platform_error("create the Redlink canvas", error)
+                    })?;
+                let size = window.inner_size();
+                let mut renderer = graphics.renderer;
+                renderer.resize(SurfaceSize::new(size.width, size.height));
+                WindowSession::with_renderer(
+                    Arc::new(window),
+                    renderer,
+                    startup,
+                    self.noclip,
+                    self.measure_frames,
+                    self.double_escape_quits,
+                    phases,
+                )
+            }) {
                 Ok(session) => {
                     set_web_status(&format!(
                         "{}. Click the game to capture the mouse. WASD moves; Esc opens the menu.",
@@ -291,37 +269,6 @@ impl WindowSession {
             event_loop.owned_display_handle(),
             SurfaceSize::new(size.width, size.height),
         )?;
-        Self::with_renderer(
-            window,
-            renderer,
-            startup,
-            noclip,
-            measure_frames,
-            double_escape_quits,
-            phases,
-        )
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    async fn new_web(
-        window: Arc<Window>,
-        startup: Option<StartupScene>,
-        noclip: bool,
-        measure_frames: bool,
-        double_escape_quits: bool,
-        phases: StartupPhases,
-    ) -> Result<Self, AppError> {
-        let size = window.inner_size();
-        let canvas = window.canvas().ok_or(AppError::Platform {
-            operation: "get the Redlink canvas",
-            message: "the browser window has no canvas".to_owned(),
-        })?;
-        let renderer = Renderer::new_web(
-            canvas,
-            SurfaceSize::new(size.width, size.height),
-            force_webgl2(),
-        )
-        .await?;
         Self::with_renderer(
             window,
             renderer,
@@ -632,30 +579,6 @@ fn platform_error(
     error: impl std::fmt::Display,
 ) -> AppError {
     AppError::Platform { operation, message: error.to_string() }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn web_canvas() -> Result<web_sys::HtmlCanvasElement, AppError> {
-    web_sys::window()
-        .and_then(|window| window.document())
-        .and_then(|document| document.get_element_by_id("game"))
-        .and_then(|element| element.dyn_into().ok())
-        .ok_or(AppError::Platform {
-            operation: "find the game canvas",
-            message: "the page must contain a canvas with id=game".to_owned(),
-        })
-}
-
-#[cfg(target_arch = "wasm32")]
-fn force_webgl2() -> bool {
-    web_sys::window()
-        .and_then(|window| window.location().search().ok())
-        .is_some_and(|query| {
-            query
-                .trim_start_matches('?')
-                .split('&')
-                .any(|parameter| parameter == "backend=webgl2")
-        })
 }
 
 #[cfg(target_arch = "wasm32")]
