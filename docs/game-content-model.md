@@ -20,9 +20,9 @@ game family, dialect, and compatibility level provide that context.
 
 ## How they relate
 
-The engine decodes a map according to its map encoding. It then interprets
-the map's linedef and sector actions using the action game family and dialect,
-with a compatibility level selecting the applicable behavior. This context
+The resource layer decodes a map according to its map encoding. The engine
+interprets its linedef and sector actions using the action game family and
+dialect, with a compatibility level selecting the applicable behavior. This context
 belongs to each map because a PWAD can supply a map independently of the
 base IWAD, and one mounted archive can contain maps from different sources or
 formats.
@@ -42,8 +42,9 @@ different binary format from an `E1M1` campaign.
 
 ## Terminology in Redlink
 
-* `IwadProfile` identifies a recognized base archive. Each adapter lives in
-  its own Rust module under `crates/resources/src/iwad/`. Adapters match the
+* `IwadProfile` in `redlink-definitions` describes a recognized base archive.
+  Each adapter lives in its own Rust module under `crates/resources/src/iwad/`.
+  Adapters match the
   base WAD's map groups and identifying lumps. Detection is independent of
   filename, runs before PWADs are mounted, and logs successful, unknown, and
   ambiguous results at DEBUG level. Static edition metadata can also declare
@@ -57,13 +58,14 @@ different binary format from an `E1M1` campaign.
 * `MapFormat` in `redlink-resources` means map record encoding. It is detected
   per decoded map. `DecodedMap::namespace` retains a UDMF namespace when one
   exists.
-* `GameFamily` and `CompatibilityProfile` in `redlink-engine::compat` select
+* `GameFamily` and `CompatibilityProfile` in `redlink-definitions` describe
   the game action family and compatibility level used by existing action
   translation. `CompatibilityStandard` groups the historical vanilla release
   variants under Vanilla and keeps Boom, MBF, MBF21 and ID24 distinct. MBF,
   MBF21 and ID24 are named but have no configured runtime parameters, so maps
-  selecting them are rejected. The default is Doom 1.9 rules; map data can
-  adjust the game family when it identifies Strife.
+  selecting them are rejected. The default is Doom 1.9 rules. The engine
+  applies decoded map evidence through `compatibility_for_map`, which
+  adjusts the game family when the map identifies Strife.
 * The action dialect is the combined interpretation selected from map encoding,
   action game family, UDMF namespace when present, and compatibility level. It
   is a design term, not yet a standalone Rust type.

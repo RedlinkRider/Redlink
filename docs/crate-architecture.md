@@ -1,20 +1,21 @@
 # Rust crate architecture
 
-The [workspace](../Cargo.toml) contains the `redlink` application, three
+The [workspace](../Cargo.toml) contains the `redlink` application, four
 runtime libraries, and the `xtask` developer tool. Arrows point from each
 crate to its direct workspace dependencies.
 
 ```text
-redlink ───► redlink-engine ───► redlink-resources
-    ├──────► redlink-render ───► redlink-resources
-    └──────────────────────────► redlink-resources
-
-xtask
+redlink           ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions
+redlink-engine    ───► redlink-resources, redlink-definitions
+redlink-render    ───► redlink-resources
+redlink-resources ───► redlink-definitions
+redlink-definitions and xtask have no workspace dependencies.
 ```
 
 | Crate | Ownership |
 | --- | --- |
 | [`redlink`](../crates/app/src/main.rs) | Owns process and window lifetime, camera controls, and coordination between the libraries. |
+| [`redlink-definitions`](../crates/definitions/src/lib.rs) | Defines shared IWAD identity and compatibility profiles. Has no dependencies. |
 | [`redlink-resources`](../crates/resources/src/lib.rs) | Owns WAD mounts, lookup, and decoded content. Keeps parser types behind its public API. |
 | [`redlink-engine`](../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, Doom thing appearance/blocking definitions, specials, and automap. |
 | [`redlink-render`](../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
@@ -27,9 +28,10 @@ xtask
    decode the content. [Launch request](command-line-architecture.md#decision) ·
    [Resource loading sequence](resource-architecture.md#loading-sequence) ·
    [Startup loader](../crates/app/src/startup.rs)
-2. The decoded map feeds the engine and renderer. The engine builds
-   `RuntimeLevel` for gameplay. The renderer builds `MapScene` for drawing. The app
-   combines the scene and decoded assets into the renderer's upload types
+2. The decoded map feeds the engine and renderer. The app asks the engine to
+   resolve the compatibility profile using decoded map evidence. The engine
+   builds `RuntimeLevel` for gameplay, and the renderer builds `MapScene` for
+   drawing. The app combines the scene and decoded assets into the renderer's upload types
    when it opens a session. [Runtime ownership](player-movement-architecture.md#runtime-ownership-and-data-flow) ·
    [CPU scene builder](../crates/render/src/scene/mesh/mod.rs) ·
    [Scene upload adapter](../crates/app/src/scene_upload.rs)
@@ -49,9 +51,9 @@ xtask
 | WAD lookup, overrides, and decoded records | `redlink-resources` | [Current resource implementation](resource-architecture.md#current-implementation) |
 | Movement and collision | `redlink-engine::player` and `level` | [Collision contract](player-movement-architecture.md#collision-and-movement-contract) |
 | Special definitions, decoding, and sector behavior | `redlink-engine::specials` | [Typed special translation](sector-movers-architecture.md#specials-translate-into-a-typed-semantic-model) · [Compatibility status](sector-movers-architecture.md#compatibility-status) |
-| Compatibility profile selection and predicates | `redlink-engine::compat` | [Compatibility profiles](sector-movers-architecture.md#compatibility-profiles) |
-| Per-map encoding and action interpretation | `redlink-resources::MapFormat` plus `redlink-engine::compat` | [Map encoding and action dialect](sector-movers-architecture.md#map-encoding-action-dialect-and-compatibility-profile) |
-| Shared terminology for game content layers | IWAD adapters, decoded maps, engine compatibility | [Game content model](game-content-model.md) |
+| Shared IWAD identity types and compatibility profiles | `redlink-definitions` | [Game content model](game-content-model.md) |
+| Compatibility selection from decoded map evidence | `redlink-engine::compatibility_for_map` | [Compatibility profiles](sector-movers-architecture.md#compatibility-profiles) |
+| Per-map encoding and action interpretation | `redlink-resources::MapFormat` and `redlink-engine::specials` | [Map encoding and action dialect](sector-movers-architecture.md#map-encoding-action-dialect-and-compatibility-profile) |
 | CPU geometry and surface ownership | `redlink-render::mesh` | [Scene source](../crates/render/src/scene/mesh/mod.rs) · [Height-dependent wall geometry](classic-rendering-architecture.md#decision-an-opening-relative-vertex-form) |
 | GPU uploads, culling, shading, or presentation | `redlink-render` | [Renderer responsibilities](platform-rendering-architecture.md#responsibilities) · [Palette and colormap shading](classic-rendering-architecture.md#decision-palette-indices-and-the-colormap-on-the-gpu) |
 | Automap semantics, controls, or drawing | Engine, app, or renderer according to the responsibility | [Automap ownership](automap-architecture.md#ownership) · [Controls](automap-architecture.md#application-controls) · [Rendering](automap-architecture.md#rendering) |

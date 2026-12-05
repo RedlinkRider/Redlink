@@ -115,7 +115,8 @@ does not guarantee that every game-specific palette animation or effect has a
 runtime implementation.
 
 This is not yet a complete virtual filesystem. PK3s, directories,
-decoded-resource caches and game-definition loading are intentionally deferred.
+decoded-resource caches and loading data-driven game definitions are
+intentionally deferred.
 Wall texture composition does not yet cover modern `TX` textures, namespace
 mixing rules from advanced ports, animated textures or renderer material
 creation. Although `crustywad`
@@ -125,7 +126,9 @@ enabled or integrated those features yet.
 ## IWAD identity
 
 [IWAD adapters](../crates/resources/src/iwad/) keep each edition's identity
-and matching rules in a dedicated Rust module. The shared detector uses
+metadata and matching rules in a dedicated Rust module. They return the
+shared [`IwadProfile`](../crates/definitions/src/lib.rs) type from
+`redlink-definitions`. The resource detector uses
 discovered map groups and lump names from the base IWAD before add-ons are
 mounted. Both path and memory loads use the same detection logic. Renaming
 a file does not affect its match.

@@ -72,8 +72,8 @@ specials, MBF and MBF21 add more, and Heretic, Hexen, Strife and the UDMF
 namespaces each number specials differently. Redlink therefore never
 dispatches on raw numbers in gameplay code. When `RuntimeLevel` is built,
 each line and sector special is translated once into a format-independent
-model in `crates/engine/src/specials`, with compatibility profiles in
-`crates/engine/src/compat.rs`:
+model in `crates/engine/src/specials`. The compatibility profile and its
+predicates come from [`redlink-definitions`](../crates/definitions/src/compat.rs).
 
 * `LineSpecial` keeps the raw number for diagnostics. It adds a `Trigger`
   (walk, switch, manual use, or gun; once or repeatable; whether players or
@@ -154,10 +154,11 @@ predicates are:
   [Classic scene rendering](classic-rendering-architecture.md).
 
 The default is Doom 1.9 in the Vanilla standard. This controls action behavior
-only: Redlink does not impose original vanilla map-size limits. `for_map`
-switches to Strife when the parser identifies Strife data. Hexen-format and
-UDMF maps translate to `Unknown` until their translators exist. MBF, MBF21 and
-ID24 remain named standards without configured action parameters, so runtime
+only: Redlink does not impose original vanilla map-size limits. The engine's
+`compatibility_for_map` switches the profile's family to Strife when the
+decoded map identifies Strife data. Runtime conversion rejects unsupported
+encodings, including Hexen binary and UDMF. MBF, MBF21 and ID24 remain named
+standards without configured action parameters, so runtime
 conversion rejects those profiles. Choosing a map's level from a
 `-complevel` option, a `COMPLVL` lump, UMAPINFO or IWAD identification is
 future work; none of these is detected yet.
