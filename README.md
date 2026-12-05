@@ -38,6 +38,23 @@ Run the game with an IWAD:
 cargo run -p redlink -- --iwad /path/to/doom2.wad
 ```
 
+### Resource-limited launch on Linux
+
+After building the release executable with `cargo build --release -p redlink`,
+use `./throttle.sh` to apply optional systemd resource limits:
+
+```sh
+./throttle.sh --iwad freedoom2.wad --file FrozenT.wad \
+  --quota 5% --ram 1G --cpu 0,1
+```
+
+`--quota` caps total CPU time as a percentage of one CPU (`200%` allows up to
+two CPUs' worth). `--cpu` selects logical CPU IDs or ranges available to the
+process; these IDs vary by machine. `--ram` sets a hard memory limit and
+disables swap for the run. Each limit is optional, and without any limits the
+script launches Redlink directly. This helper requires Linux with a user
+systemd manager and the relevant cgroup resource controls available.
+
 For the full set of supported flags, see Help. (TODO: work in progress)
 
 ### Build targets
