@@ -84,6 +84,9 @@ pub enum RenderError {
     InvalidSurfaceId,
     #[error("surface IDs exceed the GPU storage buffer limit")]
     TooManySurfaces,
+    /// WebGL2 scene tables exceed the uniform-buffer fallback capacity.
+    #[error("scene data exceeds the WebGL2 renderer's table limit")]
+    WebGl2SceneTooLarge,
     #[error("map line coordinates must be finite")]
     InvalidMapLine,
     #[error("too many map lines")]

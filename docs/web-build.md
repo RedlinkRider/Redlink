@@ -27,10 +27,18 @@ root:
 python3 -m http.server 8000 --directory dist
 ```
 
-Open `http://127.0.0.1:8000` in a browser with WebGPU enabled. Choose a Doom
-IWAD in the file picker. The browser reads it locally; Redlink does not send it
-to a server. Click the game canvas to capture the mouse. WASD moves, the mouse
-looks, and Escape opens the menu.
+Open `http://127.0.0.1:8000` in a browser with WebGPU or WebGL2 support. Redlink
+prefers WebGPU and falls back to WebGL2 if the browser has no usable WebGPU
+adapter. Choose a Doom IWAD in the file picker. The browser reads it locally;
+Redlink does not send it to a server. Click the game canvas to capture the
+mouse. WASD moves, the mouse looks, and Escape opens the menu.
+
+WebGL2 does not support Redlink's compute-based visible-surface sampling, so
+that optional renderer feature is unavailable on the fallback backend. The
+fallback stores scene heights and sector lights in fixed uniform tables; a
+scene with more than 4096 values in either table is rejected with a status
+error. The renderer otherwise uses the same scene and input paths on either
+backend.
 
 The compiled wasm and generated JavaScript are static files. They need no
 Trunk-specific server or runtime. WebGPU requires a secure browser context;

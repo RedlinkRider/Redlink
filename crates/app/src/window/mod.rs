@@ -34,7 +34,9 @@ use std::{cell::RefCell, rc::Rc};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::JsCast;
 #[cfg(target_arch = "wasm32")]
-use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys};
+use winit::platform::web::{
+    EventLoopExtWebSys, WindowAttributesExtWebSys, WindowExtWebSys,
+};
 
 mod events;
 
@@ -308,8 +310,12 @@ impl WindowSession {
         phases: StartupPhases,
     ) -> Result<Self, AppError> {
         let size = window.inner_size();
+        let canvas = window.canvas().ok_or(AppError::Platform {
+            operation: "get the Redlink canvas",
+            message: "the browser window has no canvas".to_owned(),
+        })?;
         let renderer = Renderer::new_web(
-            Arc::clone(&window),
+            canvas,
             SurfaceSize::new(size.width, size.height),
         )
         .await?;

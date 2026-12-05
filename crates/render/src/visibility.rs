@@ -59,8 +59,8 @@ fn decode_words(bytes: &[u8], out: &mut Vec<u32>) {
 }
 
 pub(super) struct VisibilityPass {
-    layout: wgpu::BindGroupLayout,
-    pipeline: wgpu::ComputePipeline,
+    layout: Option<wgpu::BindGroupLayout>,
+    pipeline: Option<wgpu::ComputePipeline>,
     state: Option<VisibilityState>,
     /// Frames that recorded surface IDs for a readback.
     samples: u64,
@@ -83,7 +83,16 @@ struct VisibilityState {
 }
 
 impl VisibilityPass {
-    pub(super) fn new(device: &wgpu::Device) -> Self {
+    pub(super) fn new(device: &wgpu::Device, supports_compute: bool) -> Self {
+        if !supports_compute {
+            return Self {
+                layout: None,
+                pipeline: None,
+                state: None,
+                samples: 0,
+                requested: false,
+            };
+        }
         let layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("Redlink visibility layout"),
@@ -130,7 +139,13 @@ impl VisibilityPass {
                 ),
                 cache: None,
             });
-        Self { layout, pipeline, state: None, samples: 0, requested: false }
+        Self {
+            layout: Some(layout),
+            pipeline: Some(pipeline),
+            state: None,
+            samples: 0,
+            requested: false,
+        }
     }
 
     /// Sizes resources for `words` bitset words and a target of `size`
@@ -141,13 +156,17 @@ impl VisibilityPass {
         words: Option<u32>,
         size: (u32, u32),
     ) {
+        if self.layout.is_none() {
+            return;
+        }
         let words = words.filter(|&words| words > 0);
         let current =
             self.state.as_ref().map(|state| (state.words, state.size));
         if current == words.map(|words| (words, size)) {
             return;
         }
-        self.state = words.map(|words| self.create_state(device, words, size));
+        self.state =
+            words.and_then(|words| self.create_state(device, words, size));
     }
 
     fn create_state(
@@ -155,7 +174,8 @@ impl VisibilityPass {
         device: &wgpu::Device,
         words: u32,
         (width, height): (u32, u32),
-    ) -> VisibilityState {
+    ) -> Option<VisibilityState> {
+        let layout = self.layout.as_ref()?;
         let ids = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Redlink surface IDs"),
             size: wgpu::Extent3d {
@@ -189,7 +209,7 @@ impl VisibilityPass {
         });
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Redlink visibility bindings"),
-            layout: &self.layout,
+            layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
@@ -201,7 +221,7 @@ impl VisibilityPass {
                 },
             ],
         });
-        VisibilityState {
+        Some(VisibilityState {
             _ids: ids,
             ids_view,
             bits,
@@ -211,7 +231,7 @@ impl VisibilityPass {
             size: (width, height),
             words,
             sampling: false,
-        }
+        })
     }
 
     /// Asks for a sample on the next frame without a readback in flight.
@@ -241,6 +261,9 @@ impl VisibilityPass {
         else {
             return false;
         };
+        let Some(pipeline) = self.pipeline.as_ref() else {
+            return false;
+        };
         encoder.clear_buffer(&state.bits, 0, None);
         {
             let mut pass =
@@ -248,7 +271,7 @@ impl VisibilityPass {
                     label: Some("Redlink visibility pass"),
                     timestamp_writes: timestamps,
                 });
-            pass.set_pipeline(&self.pipeline);
+            pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &state.bind_group, &[]);
             let stride = sample_stride(state.size.1.max(1));
             pass.dispatch_workgroups(

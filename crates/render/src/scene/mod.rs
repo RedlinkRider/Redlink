@@ -3,6 +3,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, camera::rh};
 use wgpu::util::DeviceExt;
 
+use crate::backend::{self, RendererBackend};
 use culling::SceneCulling;
 use material::{UploadedMaterial, upload_colormap, upload_material};
 pub(super) use pipeline::{
@@ -201,13 +202,24 @@ pub(super) struct UploadedScene {
     culling: SceneCulling,
     camera_buffer: wgpu::Buffer,
     plane_buffer: wgpu::Buffer,
+    plane_uniform_data: Option<Vec<[f32; 4]>>,
     plane_count: usize,
     light_buffer: wgpu::Buffer,
+    light_uniform_data: Option<Vec<[i32; 4]>>,
     light_count: usize,
     _colormap: wgpu::Texture,
     pub(super) camera_bind_group: wgpu::BindGroup,
     /// Bitset words covering the largest surface ID; zero without IDs.
     pub(super) surface_words: u32,
+}
+
+fn scene_table_usage(uniform: bool) -> wgpu::BufferUsages {
+    let binding = if uniform {
+        wgpu::BufferUsages::UNIFORM
+    } else {
+        wgpu::BufferUsages::STORAGE
+    };
+    binding | wgpu::BufferUsages::COPY_DST
 }
 
 impl UploadedScene {
@@ -257,6 +269,7 @@ impl UploadedScene {
         camera_layout: &wgpu::BindGroupLayout,
         material_layout: &wgpu::BindGroupLayout,
         data: SceneUpload<'_>,
+        backend: RendererBackend,
     ) -> Result<Self, RenderError> {
         let SceneUpload {
             vertices,
@@ -289,8 +302,17 @@ impl UploadedScene {
         let surface_words =
             surface_words(vertices.iter().map(|vertex| vertex.surface_id))?;
         let max_bytes = device.limits().max_storage_buffer_binding_size;
-        if u64::from(surface_words) * 4 > max_bytes {
+        if backend.supports_visibility()
+            && u64::from(surface_words) * 4 > max_bytes
+        {
             return Err(RenderError::TooManySurfaces);
+        }
+        let uniform_tables = backend.uses_uniform_scene_tables();
+        if uniform_tables
+            && (plane_heights.len() > backend::webgl2::MAX_TABLE_VALUES
+                || sector_lights.len() > backend::webgl2::MAX_TABLE_VALUES)
+        {
+            return Err(RenderError::WebGl2SceneTooLarge);
         }
         let vertices = vertices
             .iter()
@@ -304,12 +326,16 @@ impl UploadedScene {
                 actual: 0,
             });
         }
+        let light_uniform_data =
+            uniform_tables.then(|| backend::webgl2::pack_i32(sector_lights));
         let light_buffer =
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Redlink scene sector lights"),
-                contents: bytemuck::cast_slice(sector_lights),
-                usage: wgpu::BufferUsages::STORAGE
-                    | wgpu::BufferUsages::COPY_DST,
+                contents: light_uniform_data.as_ref().map_or_else(
+                    || bytemuck::cast_slice(sector_lights),
+                    |packed| bytemuck::cast_slice(packed),
+                ),
+                usage: scene_table_usage(uniform_tables),
             });
         // Validated by the colormap upload to hold at least one full row.
         let lit_row = colormap
@@ -343,12 +369,16 @@ impl UploadedScene {
                 usage: wgpu::BufferUsages::UNIFORM
                     | wgpu::BufferUsages::COPY_DST,
             });
+        let plane_uniform_data =
+            uniform_tables.then(|| backend::webgl2::pack_f32(plane_heights));
         let plane_buffer =
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Redlink scene plane heights"),
-                contents: bytemuck::cast_slice(plane_heights),
-                usage: wgpu::BufferUsages::STORAGE
-                    | wgpu::BufferUsages::COPY_DST,
+                contents: plane_uniform_data.as_ref().map_or_else(
+                    || bytemuck::cast_slice(plane_heights),
+                    |packed| bytemuck::cast_slice(packed),
+                ),
+                usage: scene_table_usage(uniform_tables),
             });
         let camera_bind_group =
             device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -401,8 +431,10 @@ impl UploadedScene {
             culling,
             camera_buffer,
             plane_buffer,
+            plane_uniform_data,
             plane_count: plane_heights.len(),
             light_buffer,
+            light_uniform_data,
             light_count: sector_lights.len(),
             _colormap: colormap,
             camera_bind_group,
@@ -417,11 +449,20 @@ impl UploadedScene {
     ) -> Result<(), RenderError> {
         validate_plane_heights(plane_heights, self.plane_count)?;
         self.culling.set_plane_heights(plane_heights);
-        queue.write_buffer(
-            &self.plane_buffer,
-            0,
-            bytemuck::cast_slice(plane_heights),
-        );
+        if let Some(packed) = &mut self.plane_uniform_data {
+            backend::webgl2::update_f32(packed, plane_heights);
+            queue.write_buffer(
+                &self.plane_buffer,
+                0,
+                bytemuck::cast_slice(packed),
+            );
+        } else {
+            queue.write_buffer(
+                &self.plane_buffer,
+                0,
+                bytemuck::cast_slice(plane_heights),
+            );
+        }
         Ok(())
     }
 
@@ -440,7 +481,7 @@ impl UploadedScene {
     }
 
     pub(super) fn update_sector_lights(
-        &self,
+        &mut self,
         queue: &wgpu::Queue,
         sector_lights: &[i32],
     ) -> Result<(), RenderError> {
@@ -450,11 +491,20 @@ impl UploadedScene {
                 actual: sector_lights.len(),
             });
         }
-        queue.write_buffer(
-            &self.light_buffer,
-            0,
-            bytemuck::cast_slice(sector_lights),
-        );
+        if let Some(packed) = &mut self.light_uniform_data {
+            backend::webgl2::update_i32(packed, sector_lights);
+            queue.write_buffer(
+                &self.light_buffer,
+                0,
+                bytemuck::cast_slice(packed),
+            );
+        } else {
+            queue.write_buffer(
+                &self.light_buffer,
+                0,
+                bytemuck::cast_slice(sector_lights),
+            );
+        }
         Ok(())
     }
 

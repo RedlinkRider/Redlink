@@ -31,6 +31,19 @@ These requirements apply to all Redlink-owned code.
 * Unsupported, partial, placeholder, and experimental behavior MUST be identified as such. It MUST NOT be presented as complete compatibility.
 * Significant gameplay behavior SHOULD be testable without an interactive window or renderer.
 
+### Renderer backend support
+
+Treat every graphics backend as its own capability set, even when wgpu exposes
+the same Rust API. Before enabling a backend, inspect its presentation-surface
+requirements, device limits and features, buffer binding types, shader stages,
+texture formats, and readback support. Select device limits for the chosen
+backend and isolate backend-specific pipelines, shaders, and data layouts
+under `crates/render/src/backend/<backend>/` when they differ. A successful
+native or wasm compile does not establish that a backend can create a surface,
+device, or usable pipelines. Backend support claims require a real renderer
+startup and frame on that backend; if hardware access is unavailable, state
+that the runtime path remains unverified.
+
 ## Dependencies and portability
 
 Follow the [crate upgrade guide](crate-upgrade-guide.md) when evaluating or

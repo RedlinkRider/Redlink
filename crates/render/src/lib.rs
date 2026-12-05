@@ -27,6 +27,77 @@ use crate::visibility::{NO_SURFACE, VisibilityPass};
 use crate::world::WorldSprites;
 
 mod adapter;
+mod backend {
+    //! Backend-specific renderer capabilities.
+
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    pub(super) enum RendererBackend {
+        #[cfg(not(target_arch = "wasm32"))]
+        Native,
+        #[cfg(target_arch = "wasm32")]
+        BrowserWebGpu,
+        #[cfg(target_arch = "wasm32")]
+        BrowserWebGl2,
+    }
+
+    impl RendererBackend {
+        pub(super) fn from_wgpu(backend: wgpu::Backend) -> Self {
+            #[cfg(target_arch = "wasm32")]
+            {
+                if backend == wgpu::Backend::Gl {
+                    return Self::BrowserWebGl2;
+                }
+                Self::BrowserWebGpu
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                let _ = backend;
+                Self::Native
+            }
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        pub(super) const fn supports_visibility(self) -> bool {
+            !matches!(self, Self::BrowserWebGl2)
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        pub(super) const fn supports_visibility(self) -> bool {
+            true
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        pub(super) const fn uses_uniform_scene_tables(self) -> bool {
+            matches!(self, Self::BrowserWebGl2)
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        pub(super) const fn uses_uniform_scene_tables(self) -> bool {
+            false
+        }
+
+        pub(super) fn required_limits(self) -> wgpu::Limits {
+            match self {
+                #[cfg(target_arch = "wasm32")]
+                Self::BrowserWebGl2 => webgl2::required_limits(),
+                #[cfg(not(target_arch = "wasm32"))]
+                Self::Native => wgpu::Limits::default(),
+                #[cfg(target_arch = "wasm32")]
+                Self::BrowserWebGpu => wgpu::Limits::default(),
+            }
+        }
+
+        pub(super) fn scene_shader(self) -> std::borrow::Cow<'static, str> {
+            if self.uses_uniform_scene_tables() {
+                return webgl2::scene_shader();
+            }
+            std::borrow::Cow::Borrowed(include_str!("scene/scene.wgsl"))
+        }
+    }
+
+    #[path = "../backend/webgl2.rs"]
+    pub(super) mod webgl2;
+}
 mod error;
 mod image;
 mod map;
@@ -90,7 +161,7 @@ struct DevicePipelines {
     camera_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
     scene_pipeline: ScenePipelines,
-    scene_surface_pipeline: ScenePipelines,
+    scene_surface_pipeline: Option<ScenePipelines>,
     visibility: VisibilityPass,
     map: MapRenderer,
     screen: ScreenRenderer,
@@ -98,11 +169,15 @@ struct DevicePipelines {
 }
 
 impl DevicePipelines {
-    fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+    fn new_for_backend(
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        backend: backend::RendererBackend,
+    ) -> Self {
         let image_bind_group_layout = create_bind_group_layout(device);
         let image_pipeline =
             create_pipeline(device, &image_bind_group_layout, format);
-        let camera_layout = create_camera_layout(device);
+        let camera_layout = create_camera_layout(device, backend);
         let material_layout = create_material_layout(device);
         let scene_pipeline = create_scene_pipelines(
             device,
@@ -110,14 +185,18 @@ impl DevicePipelines {
             &material_layout,
             format,
             false,
+            backend,
         );
-        let scene_surface_pipeline = create_scene_pipelines(
-            device,
-            &camera_layout,
-            &material_layout,
-            format,
-            true,
-        );
+        let scene_surface_pipeline = backend.supports_visibility().then(|| {
+            create_scene_pipelines(
+                device,
+                &camera_layout,
+                &material_layout,
+                format,
+                true,
+                backend,
+            )
+        });
         Self {
             image_bind_group_layout,
             image_pipeline,
@@ -125,10 +204,17 @@ impl DevicePipelines {
             material_layout,
             scene_pipeline,
             scene_surface_pipeline,
-            visibility: VisibilityPass::new(device),
+            visibility: VisibilityPass::new(
+                device,
+                backend.supports_visibility(),
+            ),
             map: MapRenderer::new(device, format),
             screen: ScreenRenderer::new(device, format),
-            world_sprites: WorldSprites::new(device, format),
+            world_sprites: WorldSprites::new(
+                device,
+                format,
+                backend.supports_visibility(),
+            ),
         }
     }
 }
@@ -137,6 +223,8 @@ impl DevicePipelines {
 pub struct Renderer<'window> {
     instance: wgpu::Instance,
     surface: wgpu::Surface<'window>,
+    #[cfg(target_arch = "wasm32")]
+    canvas: web_sys::HtmlCanvasElement,
     adapter: wgpu::Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -148,7 +236,7 @@ pub struct Renderer<'window> {
     material_layout: wgpu::BindGroupLayout,
     scene_pipeline: ScenePipelines,
     /// The scene pipeline that also writes surface IDs.
-    scene_surface_pipeline: ScenePipelines,
+    scene_surface_pipeline: Option<ScenePipelines>,
     scene: Option<UploadedScene>,
     visibility: VisibilityPass,
     visibility_enabled: bool,
@@ -160,12 +248,14 @@ pub struct Renderer<'window> {
     /// Images on the virtual screen, drawn over the scene or map.
     screen: ScreenRenderer,
     world_sprites: WorldSprites,
+    backend: backend::RendererBackend,
     depth_target: DepthTarget,
     configured: bool,
 }
 
 impl<'window> Renderer<'window> {
     /// Initializes wgpu with an owning display handle and a window on that display.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new(
         window: impl wgpu::WindowHandle + 'window,
         display: impl raw_window_handle::HasDisplayHandle
@@ -183,18 +273,24 @@ impl<'window> Renderer<'window> {
         pollster::block_on(Self::new_async(window, descriptor, size))
     }
 
-    /// Initializes a renderer against a browser WebGPU surface.
+    /// Initializes a renderer against a browser WebGPU or WebGL2 canvas.
     #[cfg(target_arch = "wasm32")]
     pub async fn new_web(
-        window: impl wgpu::WindowHandle + 'window,
+        canvas: web_sys::HtmlCanvasElement,
         size: SurfaceSize,
     ) -> Result<Self, RenderError> {
         let mut descriptor =
             wgpu::InstanceDescriptor::new_without_display_handle();
-        descriptor.backends = wgpu::Backends::BROWSER_WEBGPU;
-        Self::new_async(window, descriptor, size).await
+        descriptor.backends =
+            wgpu::Backends::BROWSER_WEBGPU | wgpu::Backends::GL;
+        let instance =
+            wgpu::util::new_instance_with_webgpu_detection(descriptor).await;
+        let surface = instance
+            .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))?;
+        Self::new_from_instance(instance, surface, size, canvas).await
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     async fn new_async(
         window: impl wgpu::WindowHandle + 'window,
         descriptor: wgpu::InstanceDescriptor,
@@ -204,6 +300,34 @@ impl<'window> Renderer<'window> {
         let surface = instance.create_surface(
             wgpu::SurfaceTarget::from_window_without_display(window),
         )?;
+        Self::new_from_instance(instance, surface, size).await
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    async fn new_from_instance(
+        instance: wgpu::Instance,
+        surface: wgpu::Surface<'window>,
+        size: SurfaceSize,
+        canvas: web_sys::HtmlCanvasElement,
+    ) -> Result<Self, RenderError> {
+        Self::finish_initialization(instance, surface, size, canvas).await
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    async fn new_from_instance(
+        instance: wgpu::Instance,
+        surface: wgpu::Surface<'window>,
+        size: SurfaceSize,
+    ) -> Result<Self, RenderError> {
+        Self::finish_initialization(instance, surface, size).await
+    }
+
+    async fn finish_initialization(
+        instance: wgpu::Instance,
+        surface: wgpu::Surface<'window>,
+        size: SurfaceSize,
+        #[cfg(target_arch = "wasm32")] canvas: web_sys::HtmlCanvasElement,
+    ) -> Result<Self, RenderError> {
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
@@ -212,6 +336,8 @@ impl<'window> Renderer<'window> {
                 ..Default::default()
             })
             .await?;
+        let backend =
+            backend::RendererBackend::from_wgpu(adapter.get_info().backend);
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("Redlink GPU device"),
@@ -219,7 +345,7 @@ impl<'window> Renderer<'window> {
                 // without them.
                 required_features: adapter.features()
                     & wgpu::Features::TIMESTAMP_QUERY,
-                required_limits: wgpu::Limits::default(),
+                required_limits: backend.required_limits(),
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 memory_hints: wgpu::MemoryHints::Performance,
                 trace: wgpu::Trace::Off,
@@ -242,7 +368,11 @@ impl<'window> Renderer<'window> {
             map,
             screen,
             world_sprites,
-        } = DevicePipelines::new(&device, configuration.format);
+        } = DevicePipelines::new_for_backend(
+            &device,
+            configuration.format,
+            backend,
+        );
         let depth_target = create_depth_target(
             &device,
             configuration.width,
@@ -263,6 +393,8 @@ impl<'window> Renderer<'window> {
         Ok(Self {
             instance,
             surface,
+            #[cfg(target_arch = "wasm32")]
+            canvas,
             adapter,
             device,
             queue,
@@ -282,6 +414,7 @@ impl<'window> Renderer<'window> {
             map_view: None,
             screen,
             world_sprites,
+            backend,
             depth_target,
             configured,
         })
@@ -339,6 +472,13 @@ impl<'window> Renderer<'window> {
         &mut self,
         window: impl wgpu::WindowHandle + 'window,
     ) -> Result<(), RenderError> {
+        #[cfg(target_arch = "wasm32")]
+        let _ = window;
+        #[cfg(target_arch = "wasm32")]
+        let surface = self
+            .instance
+            .create_surface(wgpu::SurfaceTarget::Canvas(self.canvas.clone()))?;
+        #[cfg(not(target_arch = "wasm32"))]
         let surface = self.instance.create_surface(
             wgpu::SurfaceTarget::from_window_without_display(window),
         )?;
@@ -365,18 +505,26 @@ impl<'window> Renderer<'window> {
                 &self.material_layout,
                 configuration.format,
                 false,
+                self.backend,
             );
-            self.scene_surface_pipeline = create_scene_pipelines(
-                &self.device,
-                &self.camera_layout,
-                &self.material_layout,
-                configuration.format,
-                true,
-            );
+            self.scene_surface_pipeline =
+                self.backend.supports_visibility().then(|| {
+                    create_scene_pipelines(
+                        &self.device,
+                        &self.camera_layout,
+                        &self.material_layout,
+                        configuration.format,
+                        true,
+                        self.backend,
+                    )
+                });
             self.map.set_surface_format(&self.device, configuration.format);
             self.screen.set_surface_format(&self.device, configuration.format);
-            self.world_sprites
-                .set_surface_format(&self.device, configuration.format);
+            self.world_sprites.set_surface_format(
+                &self.device,
+                configuration.format,
+                self.backend.supports_visibility(),
+            );
         }
         self.surface = surface;
         self.configuration = configuration;
@@ -401,6 +549,7 @@ impl<'window> Renderer<'window> {
             &self.camera_layout,
             &self.material_layout,
             scene,
+            self.backend,
         )?;
         self.scene = Some(scene);
         self.image = None;
@@ -476,7 +625,7 @@ impl<'window> Renderer<'window> {
         &mut self,
         sector_lights: &[i32],
     ) -> Result<(), RenderError> {
-        if let Some(scene) = &self.scene {
+        if let Some(scene) = &mut self.scene {
             scene.update_sector_lights(&self.queue, sector_lights)?;
         }
         Ok(())
@@ -784,7 +933,9 @@ impl<'window> Renderer<'window> {
                 scene.draw(
                     &mut pass,
                     if with_ids.is_some() {
-                        &self.scene_surface_pipeline
+                        self.scene_surface_pipeline
+                            .as_ref()
+                            .unwrap_or(&self.scene_pipeline)
                     } else {
                         &self.scene_pipeline
                     },

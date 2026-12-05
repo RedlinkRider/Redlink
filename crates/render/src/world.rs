@@ -32,7 +32,7 @@ pub(super) struct WorldSprites {
     camera_bind_group: wgpu::BindGroup,
     material_layout: wgpu::BindGroupLayout,
     pipeline: wgpu::RenderPipeline,
-    pipeline_with_ids: wgpu::RenderPipeline,
+    pipeline_with_ids: Option<wgpu::RenderPipeline>,
     material: Option<WorldMaterial>,
     sprite_buffer: Option<wgpu::Buffer>,
     sprite_count: u32,
@@ -52,6 +52,7 @@ impl WorldSprites {
     pub(super) fn new(
         device: &wgpu::Device,
         surface_format: wgpu::TextureFormat,
+        supports_surface_ids: bool,
     ) -> Self {
         let camera_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -114,8 +115,9 @@ impl WorldSprites {
             });
         let pipeline =
             create_pipeline(device, &shader, &layout, surface_format, false);
-        let pipeline_with_ids =
-            create_pipeline(device, &shader, &layout, surface_format, true);
+        let pipeline_with_ids = supports_surface_ids.then(|| {
+            create_pipeline(device, &shader, &layout, surface_format, true)
+        });
         Self {
             camera_layout,
             camera_buffer,
@@ -134,6 +136,7 @@ impl WorldSprites {
         &mut self,
         device: &wgpu::Device,
         surface_format: wgpu::TextureFormat,
+        supports_surface_ids: bool,
     ) {
         let shader =
             device.create_shader_module(wgpu::include_wgsl!("world.wgsl"));
@@ -148,8 +151,9 @@ impl WorldSprites {
             });
         self.pipeline =
             create_pipeline(device, &shader, &layout, surface_format, false);
-        self.pipeline_with_ids =
-            create_pipeline(device, &shader, &layout, surface_format, true);
+        self.pipeline_with_ids = supports_surface_ids.then(|| {
+            create_pipeline(device, &shader, &layout, surface_format, true)
+        });
     }
 
     pub(super) fn set_images(
@@ -369,11 +373,12 @@ impl WorldSprites {
         if self.sprite_count == 0 {
             return;
         }
-        pass.set_pipeline(if surface_ids {
-            &self.pipeline_with_ids
-        } else {
-            &self.pipeline
-        });
+        pass.set_pipeline(
+            self.pipeline_with_ids
+                .as_ref()
+                .filter(|_| surface_ids)
+                .unwrap_or(&self.pipeline),
+        );
         pass.set_bind_group(0, &self.camera_bind_group, &[]);
         pass.set_bind_group(1, &material.bind_group, &[]);
         pass.set_vertex_buffer(0, buffer.slice(..));

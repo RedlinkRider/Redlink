@@ -1,10 +1,12 @@
 use super::GpuVertex;
+use crate::backend::RendererBackend;
 use crate::visibility::ID_FORMAT;
 
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
 
 pub(crate) fn create_camera_layout(
     device: &wgpu::Device,
+    backend: RendererBackend,
 ) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Redlink scene camera layout"),
@@ -25,7 +27,7 @@ pub(crate) fn create_camera_layout(
                 binding: 1,
                 visibility: wgpu::ShaderStages::VERTEX,
                 ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    ty: scene_table_binding(backend),
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
@@ -35,7 +37,7 @@ pub(crate) fn create_camera_layout(
                 binding: 2,
                 visibility: wgpu::ShaderStages::VERTEX,
                 ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    ty: scene_table_binding(backend),
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
@@ -55,6 +57,16 @@ pub(crate) fn create_camera_layout(
             },
         ],
     })
+}
+
+const fn scene_table_binding(
+    backend: RendererBackend,
+) -> wgpu::BufferBindingType {
+    if backend.uses_uniform_scene_tables() {
+        wgpu::BufferBindingType::Uniform
+    } else {
+        wgpu::BufferBindingType::Storage { read_only: true }
+    }
 }
 
 pub(crate) fn create_material_layout(
@@ -110,8 +122,12 @@ pub(crate) fn create_scene_pipelines(
     material_layout: &wgpu::BindGroupLayout,
     surface_format: wgpu::TextureFormat,
     surface_ids: bool,
+    backend: RendererBackend,
 ) -> ScenePipelines {
-    let shader = device.create_shader_module(wgpu::include_wgsl!("scene.wgsl"));
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("Redlink wall scene shader"),
+        source: wgpu::ShaderSource::Wgsl(backend.scene_shader()),
+    });
     let layout =
         device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Redlink scene pipeline layout"),

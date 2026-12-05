@@ -10,13 +10,19 @@ struct Camera {
 @group(0) @binding(0)
 var<uniform> camera: Camera;
 
-// Live `[floor, ceiling]` heights for every sector, in sector order.
 @group(0) @binding(1)
 var<storage, read> plane_heights: array<f32>;
 
-// Live light level of every sector, in sector order.
+fn plane_height(index: u32) -> f32 {
+    return plane_heights[index];
+}
+
 @group(0) @binding(2)
 var<storage, read> sector_lights: array<i32>;
+
+fn sector_light(index: u32) -> i32 {
+    return sector_lights[index];
+}
 
 // Lit palette: column = palette index, row = colormap (0 is brightest).
 @group(0) @binding(3)
@@ -88,15 +94,15 @@ fn vertex_main(
     @location(5) surface_id: u32,
     @location(6) scroll: vec2<u32>,
 ) -> VertexOutput {
-    var y = plane_heights[planes.x];
+    var y = plane_height(planes.x);
     var v = uv.y;
     if planes.z >= MODE_MASKED {
         // An edge of a texture hung once in the opening between two
         // sectors; planes.xy are their floors, each ceiling one entry on.
-        let low = max(y, plane_heights[planes.y]);
+        let low = max(y, plane_height(planes.y));
         let high = max(
             low,
-            min(plane_heights[planes.x + 1u], plane_heights[planes.y + 1u]),
+            min(plane_height(planes.x + 1u), plane_height(planes.y + 1u)),
         );
         let code = planes.z - MODE_MASKED;
         var top = high + anchor.x;
@@ -111,12 +117,12 @@ fn vertex_main(
         v = (top - y) * anchor.y;
     } else {
         if planes.z == LIMIT_AT_MOST {
-            y = min(y, plane_heights[planes.y]);
+            y = min(y, plane_height(planes.y));
         } else if planes.z == LIMIT_AT_LEAST {
-            y = max(y, plane_heights[planes.y]);
+            y = max(y, plane_height(planes.y));
         }
         if planes.w != NO_PLANE {
-            v = (plane_heights[planes.w] + anchor.x - y) * anchor.y;
+            v = (plane_height(planes.w) + anchor.x - y) * anchor.y;
         }
     }
     var output: VertexOutput;
@@ -125,7 +131,7 @@ fn vertex_main(
     var projection_height = 0.0;
     var flood_from_visible_side = true;
     if projected_flood {
-        projection_height = plane_heights[planes.w] - camera.position.y;
+        projection_height = plane_height(planes.w) - camera.position.y;
         if (planes.w & 1u) != 0u {
             flood_from_visible_side = projection_height > 0.0;
         } else {
@@ -150,7 +156,7 @@ fn vertex_main(
     }
     output.uv = vec2(u, v);
     output.depth = output.clip_position.w;
-    output.light = vec2(sector_lights[shade.x], i32(shade.y));
+    output.light = vec2(sector_light(shade.x), i32(shade.y));
     output.surface_id = surface_id;
     output.projection_height = projection_height;
     return output;

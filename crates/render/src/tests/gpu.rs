@@ -6,6 +6,7 @@
 //! a software rasterizer) the test reports that it was skipped and passes;
 //! that is a missing capability of the environment, not a passed check.
 
+use crate::backend::{RendererBackend, webgl2};
 use crate::{
     DevicePipelines, ScreenFlash, ScreenImage, ScreenSprite, WorldSprite,
     WorldSpriteImage,
@@ -49,7 +50,11 @@ fn every_renderer_pipeline_builds_on_an_available_adapter() {
     for format in
         [wgpu::TextureFormat::Bgra8UnormSrgb, wgpu::TextureFormat::Rgba8Unorm]
     {
-        let mut pipelines = DevicePipelines::new(&device, format);
+        let mut pipelines = DevicePipelines::new_for_backend(
+            &device,
+            format,
+            RendererBackend::Native,
+        );
         pipelines
             .map
             .set_surface_format(&device, wgpu::TextureFormat::Bgra8Unorm);
@@ -65,7 +70,12 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
         return;
     };
     let format = wgpu::TextureFormat::Bgra8UnormSrgb;
-    let mut screen = DevicePipelines::new(&device, format).screen;
+    let mut screen = DevicePipelines::new_for_backend(
+        &device,
+        format,
+        RendererBackend::Native,
+    )
+    .screen;
     let texels = [7, 255, 9, 0];
     let image = ScreenImage { width: 2, height: 1, texels: &texels };
     let palette = [0; 1024];
@@ -88,9 +98,12 @@ fn screen_flash_toggles_the_blended_effect_on_an_available_adapter() {
         eprintln!("SKIPPED: no GPU adapter or device is available");
         return;
     };
-    let mut screen =
-        DevicePipelines::new(&device, wgpu::TextureFormat::Bgra8UnormSrgb)
-            .screen;
+    let mut screen = DevicePipelines::new_for_backend(
+        &device,
+        wgpu::TextureFormat::Bgra8UnormSrgb,
+        RendererBackend::Native,
+    )
+    .screen;
     screen
         .set_flash(
             &queue,
@@ -116,9 +129,12 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
         eprintln!("SKIPPED: no GPU adapter or device is available");
         return;
     };
-    let mut sprites =
-        DevicePipelines::new(&device, wgpu::TextureFormat::Bgra8UnormSrgb)
-            .world_sprites;
+    let mut sprites = DevicePipelines::new_for_backend(
+        &device,
+        wgpu::TextureFormat::Bgra8UnormSrgb,
+        RendererBackend::Native,
+    )
+    .world_sprites;
     let texels = [17, 255];
     let image = WorldSpriteImage {
         width: 1,
@@ -192,4 +208,32 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
         sprites.draw(&mut pass, false);
     }
     queue.submit([encoder.finish()]);
+}
+
+#[test]
+fn webgl2_scene_shader_uses_uniform_tables() {
+    let shader = webgl2::scene_shader();
+    assert!(shader.contains("var<uniform> plane_height_table"));
+    assert!(shader.contains("var<uniform> sector_light_table"));
+    assert!(!shader.contains("var<storage, read>"));
+}
+
+#[test]
+fn webgl2_tables_pack_four_values_per_uniform_vector() {
+    let floats = webgl2::pack_f32(&[1.0, 2.0, 3.0, 4.0, 5.0]);
+    assert_eq!(floats.len(), webgl2::MAX_TABLE_VALUES / 4);
+    assert_eq!(floats.first(), Some(&[1.0, 2.0, 3.0, 4.0]));
+    assert_eq!(floats.get(1), Some(&[5.0, 0.0, 0.0, 0.0]));
+
+    let ints = webgl2::pack_i32(&[6, 7, 8, 9, 10]);
+    assert_eq!(ints.first(), Some(&[6, 7, 8, 9]));
+    assert_eq!(ints.get(1), Some(&[10, 0, 0, 0]));
+}
+
+#[test]
+fn webgl2_table_updates_clear_old_values() {
+    let mut packed = webgl2::pack_f32(&[1.0, 2.0, 3.0, 4.0, 5.0]);
+    webgl2::update_f32(&mut packed, &[9.0]);
+    assert_eq!(packed.first(), Some(&[9.0, 0.0, 0.0, 0.0]));
+    assert_eq!(packed.get(1), Some(&[0.0, 0.0, 0.0, 0.0]));
 }
