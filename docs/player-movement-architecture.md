@@ -92,14 +92,8 @@ as reference data. Static scenery and nonweapon pickups are drawn as world
 sprites. Solid decorations now participate in player collision. Key, health,
 armor, and ammunition pickups update engine-owned player state and are removed
 from the world-sprite instances once collected. Supported static Doom spawn
-cycles advance from level tics. Nonweapon power-ups retain their classic
-durations in 35 Hz tics, and their inventory state is removed with each
-collected Thing. Directional actor frames, applying power effects to damage,
-rendering and automap consumers, and weapon pickups remain TODOs. MegaSphere
-game-mode filtering is also pending because the runtime has no active
-commercial-mode setting yet.
-Pickup height checks follow Doom's reach range: an item's base may be at most
-56 units above the player's feet or 8 units below.
+cycles advance from level tics; directional actor frames and the remaining
+power-up and weapon pickup effects remain TODOs.
 Unknown type IDs stay in the retained map snapshot until a feature-specific
 definition exists.
 

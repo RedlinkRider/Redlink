@@ -11,6 +11,8 @@ A source port is supposed to be able to play a vast variety of maps and mods. In
 
 Very far ambitions exist for Heretic, Hexen and Strife. Even further ambitions exist for non-official games like Harmony.
 
+Further plans exist for Doom 64 compatibility, albeit it hasn't been specified yet. Modern ports perform an excellent work already; compatibility with those is a legitimate theoretical goal.
+
 ## PWADs
 
 ### Vanilla / Limit-removing
@@ -18,17 +20,23 @@ Very far ambitions exist for Heretic, Hexen and Strife. Even further ambitions e
 * [ ] Alien Vendetta
 * [ ] Back to Saturn X (all of them)
 * [ ] Doom City
-* [ ] Eternal Doom
-* [ ] HACX
 * [ ] H2H: Xmas
 * [ ] Hell Revealed (all of them)
 * [ ] Icarus: Alien Vanguard
 * [ ] NUTS
 * [ ] Plutonia 2
+* [ ] SIGIL
+
+#### Mapping tricks
+
+* [ ] Eternal Doom
+* [ ] Scythe (all of them)
+
+#### Considerable asset replacements
+
+* [ ] HACX
 * [ ] REKKR
 * [ ] STRAIN
-* [ ] Scythe (all of them)
-* [ ] SIGIL
 
 ### Boom
 

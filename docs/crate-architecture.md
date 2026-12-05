@@ -16,7 +16,7 @@ xtask
 | --- | --- |
 | [`redlink`](../crates/app/src/main.rs) | Owns process and window lifetime, camera controls, and coordination between the libraries. |
 | [`redlink-resources`](../crates/resources/src/lib.rs) | Owns WAD mounts, lookup, and decoded content. Keeps parser types behind its public API. |
-| [`redlink-engine`](../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, specials, and automap. |
+| [`redlink-engine`](../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, Doom thing appearance/blocking definitions, specials, and automap. |
 | [`redlink-render`](../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
 | [`xtask`](../xtask/src/main.rs) | Runs workspace checks and counts Rust source lines. |
 

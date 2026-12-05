@@ -47,3 +47,14 @@ Agents MUST follow the commit-size rules in
 Where applicable, use a tight evidence-based loop: establish a baseline diagnostic, make one coherent change, run the narrowest headless check for the changed subsystem, inspect its structured output, and only then make the next change. Where applicable, do not repeatedly change code based only on intuition or compile/test success; compare each iteration against the last measured result and continue until the relevant diagnostic reaches its target.
 
 Run the full `cargo xtask check` after the narrow check is green.
+
+## Resolving ambiguity
+
+When a requirement or design choice is ambiguous and there is no one clearly
+best option under the project's architecture and coding rules, agents MUST
+ask the project owner a focused question before choosing among the viable
+options. State the competing choices and their practical consequences. Work
+that does not depend on the answer may continue, but do not implement the
+dependent choice until the owner responds. If the architecture and coding
+rules do establish a clear best option, proceed with it and explain the
+reasoning in the handover.
