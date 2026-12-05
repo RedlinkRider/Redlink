@@ -1,15 +1,18 @@
 # Changelog policy
 
 The changelog is a permanent project record, but it is not a transcript of
-every commit. An `Unreleased` section is maintained selectively for major,
-coherent development chunks; small implementation details do not each receive
-an entry.
+every commit. Keep an `Unreleased` section current with meaningful completed
+work. When an agent judges that a feature, bug fix, architecture change or
+similar result belongs in the changelog, the agent must record it as part of
+that task instead of leaving the update for the owner or a later milestone.
+Routine implementation details do not each need an entry.
 
-The project owner decides when a chunk is significant enough to record, when a
-milestone is cut and whether that milestone is private or public. Version
-numbers, dates and publication status must not be inferred from implementation
-progress alone. Every version step receives a Git tag, but tags are not pushed
-or published without explicit owner direction.
+Agents decide whether completed work is meaningful enough to record, using the
+scope rules below. The project owner decides when a milestone is cut and
+whether it is private or public. Version numbers, dates and publication status
+must not be inferred from implementation progress alone. Every version step
+receives a Git tag, but tags are not pushed or published without explicit
+owner direction.
 
 Each version series ends with a dedicated version-step commit after its
 feature, fix and documentation commits. That final commit updates the version
@@ -17,6 +20,14 @@ metadata, lockfile, user-facing version display and dated changelog entry. Its
 commit message is only the target version (for example, `v0.4.0`). Tag that
 commit with the matching `vX.Y.Z` name after the owner commits it. Redlink uses
 version tags instead of GitHub Release entries.
+
+## Ongoing changelog edits
+
+Treat the current `Unreleased` text as a living summary, not an append-only
+list. As the work grows, agents may combine, rewrite or remove earlier entries
+when a broader feature or fix makes the smaller description redundant or less
+useful. Keep the final wording factual and representative of the whole change.
+Do not rewrite committed version entries except to correct a factual error.
 
 ## Version entry format
 
@@ -59,6 +70,7 @@ performance, completeness or release readiness. Organize the relevant diff for
 a reader rather than copying commit subjects. Important limitations belong in
 the same entry as the capability they qualify.
 
-Routine commits do not require immediate changelog edits. Changelog maintenance
-is performed perpetually at owner-selected major development boundaries so
-entries remain useful instead of becoming administrative noise.
+At a version step, move the `Unreleased` draft into the dated version entry and
+create a fresh `Unreleased` heading at the top for subsequent work. The owner
+still chooses version numbers, milestone dates and publication status; agents
+maintain changelog content between those decisions.

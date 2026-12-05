@@ -52,6 +52,16 @@ Agents MUST follow the commit-size rules in
    has grown past the limits, say so, propose the split, and get agreement
    before restaging.
 
+## Changelog maintenance
+
+Agents MUST update the current `Unreleased` section in `CHANGELOG.md` when
+they complete a meaningful feature, bug fix, architecture change or similar
+changelog-worthy work. Do not defer the entry until a version step. Keep the
+draft concise and revise it as the work grows; replace smaller entries when a
+broader, more useful description makes them redundant. Do not rewrite
+committed version entries except to correct factual errors. Follow
+`docs/changelog-policy.md`.
+
 ## Iterative debugging workflow
 
 Where applicable, use a tight evidence-based loop: establish a baseline diagnostic, make one coherent change, run the narrowest headless check for the changed subsystem, inspect its structured output, and only then make the next change. Where applicable, do not repeatedly change code based only on intuition or compile/test success; compare each iteration against the last measured result and continue until the relevant diagnostic reaches its target.

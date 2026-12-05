@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## v0.4.0
 
 Released on 2026-12-05.

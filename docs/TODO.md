@@ -6,8 +6,8 @@ It is not a release plan, compatibility promise or permanent record.
 
 Keep near-term items concrete. Keep distant items coarse until their
 prerequisites and architecture are understood. Completed items should normally
-be removed; significant completed work belongs in Git history and, when the
-project owner chooses, the changelog.
+be removed; significant completed work belongs in Git history and should be
+summarized in the changelog according to its [policy](changelog-policy.md).
 
 ## Now: dependable map rendering
 
@@ -145,6 +145,17 @@ project owner chooses, the changelog.
 - [ ] Implement sector damage, secrets and the timed sector doors (types 10
   and 14).
 
+## Next: movement and visual polish
+
+- [ ] Investigate ledges players cannot get over and calibrate movement speed
+  against reference implementations.
+- [ ] Add an always-run option and verify normal and running speed values
+  against reference implementations.
+- [ ] Stop moving platforms from vibrating while in motion.
+- [ ] Prevent the sky from duplicating or mirroring at the screen edges.
+- [ ] Add a vertical-center-look option that disables vertical mouse movement
+  when enabled.
+
 ## Later: classic Doom completeness
 
 Expand these into smaller tasks only as their prerequisites become active.
@@ -181,6 +192,13 @@ Expand these into smaller tasks only as their prerequisites become active.
 ## Later: distribution
 
 - [ ] Choose supported native targets and graphics backends.
+  - [ ] Evaluate Windows x86_64 with MSVC (`x86_64-pc-windows-msvc`).
+  - [ ] Evaluate macOS Apple Silicon and Intel
+    (`aarch64-apple-darwin` and `x86_64-apple-darwin`), potentially as a
+    universal app.
+  - [ ] Evaluate Linux ARM64 (`aarch64-unknown-linux-gnu`).
+  - [ ] Evaluate Android ARM64 (`aarch64-linux-android`), a Rust Tier 2 target
+    that would need mobile lifecycle, touch controls, and app packaging.
 - [ ] Add CI and reproducible release builds for the supported matrix.
 - [ ] Define platform paths for configuration, saves, logs and resources.
 - [ ] Audit distributed dependencies, assets, licenses and notices.

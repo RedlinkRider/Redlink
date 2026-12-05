@@ -315,10 +315,13 @@ internal-resolution or scaling policy is a separate renderer decision.
 ## WebAssembly browser target
 
 Redlink supports a browser build on `wasm32-unknown-unknown`. The browser path
-uses winit's canvas and event loop, and wgpu's browser WebGPU backend. GPU
-initialization is asynchronous. The launch page accepts an IWAD from a local
-file picker and parses its bytes in memory; it does not upload the selected
-file to a server. Browser controls and the local development commands are in
+uses winit's canvas and event loop, and wgpu's browser WebGPU backend with a
+WebGL2 fallback. GPU initialization is asynchronous, and the canvas is passed
+as a browser surface so both backends can present without a native display
+handle. Visible-surface sampling is unavailable on WebGL2 because it depends
+on compute shaders. The launch page accepts an IWAD from a local file picker
+and parses its bytes in memory; it does not upload the selected file to a
+server. Browser controls and the local development commands are in
 [Web build and run](web-build.md).
 
 The browser path is an additional application target. It does not change the

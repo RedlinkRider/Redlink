@@ -19,8 +19,6 @@ Map rendering still has gaps across the original levels. Combat, monsters, weapo
 
 Prerequisite: Rust 1.100+
 
-Graphics are tested with Vulkan. Supposedly compatible with OpenGL, Metal and DirectX 12, as well.
-
 From the repository root:
 
 ```
@@ -41,6 +39,31 @@ cargo run -p redlink -- --iwad /path/to/doom2.wad
 ```
 
 For the full set of supported flags, see Help. (TODO: work in progress)
+
+### Build targets
+
+Builds have been tried on these Rust targets so far:
+
+| Target | Triple | Details | Tier |
+| --- | --- | --- | --- |
+| Linux x86_64 | `x86_64-unknown-linux-gnu` | 64-bit Linux (kernel 3.2+, glibc 2.17+) | 1 |
+| Windows x86_64 (GNU) | `x86_64-pc-windows-gnu` | 64-bit MinGW (Windows 10+, Windows Server 2016+) | 1 |
+| WebAssembly | `wasm32-unknown-unknown` | WebAssembly | 2 (no host tools) |
+
+<details>
+<summary>Future targets</summary>
+
+| Target | Triple | Tier | Why |
+| --- | --- | --- | --- |
+| Windows x86_64 (MSVC) | `x86_64-pc-windows-msvc` | 1 | The usual Windows toolchain - worth testing alongside GNU. |
+| macOS Apple Silicon | `aarch64-apple-darwin` | 1 | Current Macs - would need Metal testing. |
+| macOS Intel | `x86_64-apple-darwin` | 1 | Older Macs - could be bundled with Apple Silicon as a universal app. |
+| Linux ARM64 | `aarch64-unknown-linux-gnu` | 1 | ARM laptops and handhelds - graphics support varies by device. |
+| Android ARM64 | `aarch64-linux-android` | 2 (no host tools) | Opens phones and tablets, but needs mobile lifecycle, touch controls, and app packaging. |
+
+</details>
+
+These are build targets tried so far, not a promise of runtime support. Vulkan is the only graphics backend tested in Redlink; OpenGL, Direct3D 12 and Metal are enabled in `wgpu` but remain unverified.
 
 ## Architecture
 
