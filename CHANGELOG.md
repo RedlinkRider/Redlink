@@ -5,6 +5,9 @@
 - Document the relationship between IWAD profiles, game editions, map
   encodings, action dialects, and compatibility levels.
 
+- Define compatibility-note vocabulary for vanilla, limit-removing, Boom, MBF,
+  MBF21 and ID24 claims, and distinguish feature labels from complevel IDs.
+
 - Distinguish each map's record encoding from its game action rules, retain
   UDMF namespaces, and reject map encodings or game families without action
   parameters instead of silently ignoring their specials.

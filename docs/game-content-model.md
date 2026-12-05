@@ -96,3 +96,33 @@ Do not attach Doom-only tag assumptions to Hexen or UDMF fields.
 The [resource architecture](resource-architecture.md#map-encoding-and-action-rules)
 documents decoding and ownership. The [specials architecture](sector-movers-architecture.md#map-encoding-action-dialect-and-compatibility-profile)
 documents action interpretation and execution.
+
+## Compatibility-note vocabulary
+
+Use the following labels in compatibility notes. Name the map/action feature
+set separately from map encoding, IWAD identity, and engine capacity:
+
+| Label | Meaning in Redlink documentation |
+|---|---|
+| **Vanilla-compatible** | Supports the stated original Doom behavior. Name the relevant game/version when it affects the claim, such as Doom 1.9, Ultimate Doom, or Final Doom. |
+| **Limit-removing** | Supports vanilla-style behavior while lifting the classic engine limits required by the stated maps. Record any limits Redlink still has; this label does not promise literally unlimited maps. |
+| **Boom-compatible** | Supports the Boom 2.02 feature set (commonly complevel 9). Do not use it as an umbrella term for MBF, MBF21, or later standards. |
+| **MBF-compatible** | Supports the MBF feature set (commonly complevel 11 in PrBoom-lineage ports). |
+| **MBF21-compatible** | Supports the MBF21 specification (commonly complevel 21 in supporting ports). |
+| **ID24-compatible** | Supports the stated revision and features of the ID24 specification. Identify partial support rather than implying the complete specification. |
+
+These labels describe different capabilities and can be combined when the
+evidence supports them, for example **“Vanilla-compatible; limit-removing.”**
+Limit-removing describes engine capacity, not a new map encoding, action
+dialect, or complevel. Boom, MBF, MBF21, and ID24 describe distinct feature
+sets; do not shorten them to a vague **“Boom-compatible”** claim.
+
+Complevel numbers are historical behavior and demo-compatibility identifiers
+used by particular ports, not a universal registry of map standards. If a
+compatibility note includes one, name the port or lineage and use the exact
+number supported there. In particular, do not infer ID24 support from MBF21
+support or assign ID24 a complevel number by its name.
+
+Every label remains subject to the [compatibility evidence standard](compatibility-status.md#evidence-standard):
+state the tested inputs, behavior, limitations, and status. Planned support
+does not justify a compatibility claim.
