@@ -10,7 +10,7 @@ use redlink_render::{
     RenderError, Renderer, VERTICAL_FOV_DEGREES, WorldSprite, WorldSpriteImage,
 };
 use redlink_resources::{
-    IndexedImage, LumpName, MapFormat, Namespace, ResourceStore,
+    IndexedImage, LumpName, MapFormat, Namespace, Palette, ResourceStore,
 };
 use tracing::warn;
 
@@ -104,6 +104,7 @@ impl WorldThingSprites {
     pub(crate) fn decode(
         resources: &ResourceStore,
         level: &RuntimeLevel,
+        palette: &Palette,
     ) -> Self {
         let mut result = Self {
             images: Vec::new(),
@@ -145,6 +146,7 @@ impl WorldThingSprites {
             };
             let Some(image) = resolve_sprite_image(
                 resources,
+                palette,
                 name,
                 thing.type_id,
                 &mut image_indices,
@@ -161,6 +163,7 @@ impl WorldThingSprites {
                     {
                         Ok(name) => resolve_sprite_image(
                             resources,
+                            palette,
                             name,
                             thing.type_id,
                             &mut image_indices,
@@ -427,6 +430,7 @@ fn sprite_in_view(
 
 fn resolve_sprite_image(
     resources: &ResourceStore,
+    palette: &Palette,
     name: LumpName,
     thing_type: u16,
     image_indices: &mut HashMap<LumpName, u32>,
@@ -448,7 +452,7 @@ fn resolve_sprite_image(
         missing_images.insert(name);
         return None;
     };
-    let decoded = match resources.decode_picture(id) {
+    let decoded = match resources.decode_picture_with_palette(id, palette) {
         Ok(image) => image,
         Err(error) => {
             warn!(thing_type, %error, "map-thing spawn sprite could not be decoded");

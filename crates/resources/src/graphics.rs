@@ -321,20 +321,38 @@ impl ResourceStore {
     pub fn decode_wall_textures(
         &self,
     ) -> Result<WallTextureCatalog, ResourceError> {
-        self.decode_wall_textures_internal(None)
+        self.decode_wall_textures_with_optional_palette(None)
     }
 
-    /// Builds the wall-texture catalog with direct patch picture fallbacks for
+    /// Strictly builds the mounted classic Doom wall-texture namespace using
+    /// `palette` when a patch picture is a PNG resource.
+    pub fn decode_wall_textures_with_palette(
+        &self,
+        palette: &Palette,
+    ) -> Result<WallTextureCatalog, ResourceError> {
+        self.decode_wall_textures_with_optional_palette(Some(palette))
+    }
+
+    /// Builds the wall-texture catalog and supplies direct patch pictures for
     /// this map's names that have no `TEXTUREx` definition.
     pub fn decode_wall_textures_for_map(
         &self,
         map: &crate::DecodedMap,
+        palette: &Palette,
     ) -> Result<WallTextureCatalog, ResourceError> {
-        self.decode_wall_textures_internal(Some(map))
+        self.decode_wall_textures_internal(Some(palette), Some(map))
+    }
+
+    fn decode_wall_textures_with_optional_palette(
+        &self,
+        palette: Option<&Palette>,
+    ) -> Result<WallTextureCatalog, ResourceError> {
+        self.decode_wall_textures_internal(palette, None)
     }
 
     fn decode_wall_textures_internal(
         &self,
+        palette: Option<&Palette>,
         map: Option<&crate::DecodedMap>,
     ) -> Result<WallTextureCatalog, ResourceError> {
         let options = ParseOptions::default();
@@ -436,7 +454,7 @@ impl ResourceStore {
             }
         }
 
-        let patches = decode_pictures(self, &patch_ids)?;
+        let patches = decode_pictures(self, &patch_ids, palette)?;
         for (name, patch, id) in direct_patch_textures {
             let image = patches
                 .get(patch)
@@ -496,29 +514,38 @@ impl ResourceStore {
     }
 
     /// Strictly decodes a classic Doom picture or sprite entry.
+    ///
+    /// PNG pictures require [`Self::decode_picture_with_palette`].
     pub fn decode_picture(
         &self,
         id: ResourceId,
     ) -> Result<IndexedImage, ResourceError> {
+        self.decode_picture_with_optional_palette(id, None)
+    }
+
+    /// Decodes a picture or sprite, using `palette` to index PNG resources.
+    /// Classic Doom patch data already contains palette indices and ignores
+    /// this argument.
+    pub fn decode_picture_with_palette(
+        &self,
+        id: ResourceId,
+        palette: &Palette,
+    ) -> Result<IndexedImage, ResourceError> {
+        self.decode_picture_with_optional_palette(id, Some(palette))
+    }
+
+    fn decode_picture_with_optional_palette(
+        &self,
+        id: ResourceId,
+        palette: Option<&Palette>,
+    ) -> Result<IndexedImage, ResourceError> {
         let bytes = self.bytes(id)?;
         if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-            let palette_name = LumpName::parse("PLAYPAL")
-                .map_err(|error| self.graphics_error(id, "picture", error))?;
-            let palette_id = self
-                .find(Namespace::Global, palette_name)
-                .ok_or_else(|| {
-                    self.graphics_error(
-                        id,
-                        "picture",
-                        "PNG picture requires a PLAYPAL palette",
-                    )
-                })?;
-            let palettes = self.decode_palette_set(palette_id)?;
-            let palette = palettes.palettes().first().ok_or_else(|| {
+            let palette = palette.ok_or_else(|| {
                 self.graphics_error(
                     id,
                     "picture",
-                    "PLAYPAL contains no palettes",
+                    "PNG picture requires an explicit palette",
                 )
             })?;
             return decode_png_picture(bytes, palette)
@@ -641,8 +668,11 @@ fn color_cube_index([red, green, blue]: [u8; 3]) -> usize {
 fn decode_pictures(
     store: &ResourceStore,
     ids: &[ResourceId],
+    palette: Option<&Palette>,
 ) -> Result<Vec<IndexedImage>, ResourceError> {
-    ids.iter().map(|id| store.decode_picture(*id)).collect()
+    ids.iter()
+        .map(|id| store.decode_picture_with_optional_palette(*id, palette))
+        .collect()
 }
 
 /// Decodes pictures in parallel on native targets, preserving source order.
@@ -650,6 +680,7 @@ fn decode_pictures(
 fn decode_pictures(
     store: &ResourceStore,
     ids: &[ResourceId],
+    palette: Option<&Palette>,
 ) -> Result<Vec<IndexedImage>, ResourceError> {
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
     let chunk = ids.len().div_ceil(threads).max(1);
@@ -659,7 +690,11 @@ fn decode_pictures(
             .map(|part| {
                 scope.spawn(move || {
                     part.iter()
-                        .map(|id| store.decode_picture(*id))
+                        .map(|id| {
+                            store.decode_picture_with_optional_palette(
+                                *id, palette,
+                            )
+                        })
                         .collect::<Vec<_>>()
                 })
             })

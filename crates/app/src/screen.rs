@@ -24,7 +24,11 @@ pub(crate) struct DecodedPictures {
 impl DecodedPictures {
     /// Decodes the named pictures. A missing or malformed picture is
     /// reported and left out; whatever draws it is then not drawn.
-    pub(crate) fn load(resources: &ResourceStore, names: &[LumpName]) -> Self {
+    pub(crate) fn load(
+        resources: &ResourceStore,
+        names: &[LumpName],
+        palette: &Palette,
+    ) -> Self {
         let entries = names
             .iter()
             .filter_map(|&name| {
@@ -32,7 +36,7 @@ impl DecodedPictures {
                     warn!(picture = name.as_str(), "screen picture is missing");
                     return None;
                 };
-                match resources.decode_picture(id) {
+                match resources.decode_picture_with_palette(id, palette) {
                     Ok(image) => Some((
                         name,
                         MaterialTexels::from_image(&image),

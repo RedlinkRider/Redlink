@@ -65,7 +65,13 @@ fn load_mounted_startup_scene(
     // Compatibility selection (complevel, per-map detection) is future
     // work; the default profile admits classic and generalized specials.
     let profile = CompatibilityProfile::DEFAULT.for_map(&map);
-    let textures = resources.decode_wall_textures_for_map(&map)?;
+    let palette_id = resources
+        .find(Namespace::Global, LumpName::parse("PLAYPAL")?)
+        .ok_or(AppError::MissingStartupResource("PLAYPAL"))?;
+    let palettes = resources.decode_palette_set(palette_id)?;
+    let palette =
+        palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?;
+    let textures = resources.decode_wall_textures_for_map(&map, palette)?;
     let flats = resources.decode_flats()?;
     phases.mark("textures", Instant::now());
     let level =
@@ -104,12 +110,6 @@ fn load_mounted_startup_scene(
         mixed_sector_subsector_indices = ?scene.diagnostics.mixed_sector_subsector_indices,
         "map plane geometry integrity report; this does not establish visual correctness"
     );
-    let palette_id = resources
-        .find(Namespace::Global, LumpName::parse("PLAYPAL")?)
-        .ok_or(AppError::MissingStartupResource("PLAYPAL"))?;
-    let palettes = resources.decode_palette_set(palette_id)?;
-    let palette =
-        palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?;
     let colormap_id = resources
         .find(Namespace::Global, LumpName::parse("COLORMAP")?)
         .ok_or(AppError::MissingStartupResource("COLORMAP"))?;
@@ -141,9 +141,11 @@ fn load_mounted_startup_scene(
         .collect::<Result<Vec<_>, _>>()?;
     picture_names.extend(screen::font_glyph_names(resources));
     picture_names.extend(crate::menu::picture_names());
-    let pictures = screen::DecodedPictures::load(resources, &picture_names);
-    let world_things =
-        crate::things::WorldThingSprites::decode(resources, &level);
+    let pictures =
+        screen::DecodedPictures::load(resources, &picture_names, palette);
+    let world_things = crate::things::WorldThingSprites::decode(
+        resources, &level, palette,
+    );
     phases.mark("assets", Instant::now());
     Ok(Some(StartupScene {
         scene,

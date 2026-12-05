@@ -51,9 +51,12 @@ before `crustywad` decodes the selected bytes.
 
 Standard PNG decoding is kept in a separate, container- and lump-neutral
 resource module. It normalizes bounded PNG pixel data to RGBA8 so future PNG
-resource types can reuse the decoder. PNG picture lumps currently map RGB
-through the active `PLAYPAL` into Redlink's indexed renderer format; this keeps
-them loadable while limiting their colors to the classic 256-color palette.
+resource types can reuse the decoder. Callers provide the palette context when
+PNG pictures are converted into Redlink's indexed renderer format. Palette
+sets decode from a specific `PLAYPAL` resource ID, so projects with multiple
+mounted games or distinct palette contexts can choose independently. Classic
+Doom picture lumps already contain palette indices and need no palette during
+decoding.
 
 Classic `PNAMES` plus `TEXTURE1`/`TEXTURE2` definitions are composed into a
 mount-aware wall-texture catalog. Later definitions replace earlier definitions
@@ -105,8 +108,9 @@ marker ranges do not enter the classic flat catalog.
 Classic `PLAYPAL` support is intentionally strict at this stage. A lump must be
 non-empty and contain an exact whole number of 768-byte palettes; every decoded
 palette remains available in source order. Normal startup currently selects the
-first palette. Lenient salvage of malformed palettes and Doom 64's different
-graphics family are not implemented by this path. Successful decoding alone
+first palette for its resource context. Lenient salvage of malformed palettes
+and Doom 64's different graphics family are not implemented by this path.
+Successful decoding alone
 does not guarantee that every game-specific palette animation or effect has a
 runtime implementation.
 

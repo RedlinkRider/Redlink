@@ -358,7 +358,7 @@ fn picture_decoding_preserves_offsets_and_transparency() {
 }
 
 #[test]
-fn picture_decoding_accepts_truecolor_png_using_playpal() {
+fn picture_decoding_accepts_truecolor_png_with_an_explicit_palette() {
     let mut palette = vec![0; 768];
     palette[15..18].copy_from_slice(&[200, 30, 40]);
     let mut png_bytes = Vec::new();
@@ -380,7 +380,13 @@ fn picture_decoding_accepts_truecolor_png_using_playpal() {
         .find(Namespace::Global, LumpName::parse("SKY1").unwrap())
         .unwrap();
 
-    let image = store.decode_picture(id).unwrap();
+    let palette_id = store
+        .find(Namespace::Global, LumpName::parse("PLAYPAL").unwrap())
+        .unwrap();
+    let palettes = store.decode_palette_set(palette_id).unwrap();
+    let image = store
+        .decode_picture_with_palette(id, &palettes.palettes()[0])
+        .unwrap();
     assert_eq!((image.width, image.height), (1, 1));
     assert_eq!(image.pixels, [5]);
     assert_eq!(image.coverage, [255]);
