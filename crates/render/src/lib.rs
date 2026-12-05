@@ -135,6 +135,19 @@ impl SurfaceSize {
     const fn is_renderable(self) -> bool {
         self.width > 0 && self.height > 0
     }
+
+    fn fit_device(self, maximum: u32) -> Self {
+        let longest = self.width.max(self.height);
+        if !self.is_renderable() || longest <= maximum {
+            return self;
+        }
+        let scale = |dimension| {
+            let scaled =
+                u64::from(dimension) * u64::from(maximum) / u64::from(longest);
+            (scaled as u32).max(1)
+        };
+        Self::new(scale(self.width), scale(self.height))
+    }
 }
 
 /// Result of attempting to present one frame.
@@ -338,6 +351,10 @@ impl<'window> Renderer<'window> {
             .await?;
         let backend =
             backend::RendererBackend::from_wgpu(adapter.get_info().backend);
+        let required_limits = backend.required_limits();
+        #[cfg(target_arch = "wasm32")]
+        let required_limits =
+            required_limits.using_resolution(adapter.limits());
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("Redlink GPU device"),
@@ -345,17 +362,17 @@ impl<'window> Renderer<'window> {
                 // without them.
                 required_features: adapter.features()
                     & wgpu::Features::TIMESTAMP_QUERY,
-                required_limits: backend.required_limits(),
+                required_limits,
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 memory_hints: wgpu::MemoryHints::Performance,
                 trace: wgpu::Trace::Off,
             })
             .await?;
 
-        let initial_width = size.width.max(1);
-        let initial_height = size.height.max(1);
+        let initial = SurfaceSize::new(size.width.max(1), size.height.max(1))
+            .fit_device(device.limits().max_texture_dimension_2d);
         let configuration = surface
-            .get_default_config(&adapter, initial_width, initial_height)
+            .get_default_config(&adapter, initial.width, initial.height)
             .ok_or(RenderError::UnsupportedSurface)?;
         let DevicePipelines {
             image_bind_group_layout,
@@ -819,6 +836,8 @@ impl<'window> Renderer<'window> {
             return;
         }
 
+        let size =
+            size.fit_device(self.device.limits().max_texture_dimension_2d);
         self.configuration.width = size.width;
         self.configuration.height = size.height;
         self.surface.configure(&self.device, &self.configuration);
@@ -828,6 +847,12 @@ impl<'window> Renderer<'window> {
             self.configuration.height,
         );
         self.configure_visibility();
+    }
+
+    /// Dimensions of the configured render target in pixels.
+    #[must_use]
+    pub const fn surface_size(&self) -> SurfaceSize {
+        SurfaceSize::new(self.configuration.width, self.configuration.height)
     }
 
     /// Clears and presents one frame when the surface is drawable.

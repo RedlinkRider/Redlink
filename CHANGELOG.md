@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fit the browser render target to the device limits on high-DPI displays.
+
 ## v0.4.0
 
 Released on 2026-12-05.

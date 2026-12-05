@@ -33,12 +33,13 @@ adapter. Choose a Doom IWAD in the file picker. The browser reads it locally;
 Redlink does not send it to a server. Click the game canvas to capture the
 mouse. WASD moves, the mouse looks, and Escape opens the menu.
 
-WebGL2 does not support Redlink's compute-based visible-surface sampling, so
-that optional renderer feature is unavailable on the fallback backend. The
-fallback stores scene heights and sector lights in fixed uniform tables; a
-scene with more than 4096 values in either table is rejected with a status
-error. The renderer otherwise uses the same scene and input paths on either
-backend.
+On WebGL2, normal exploration does not reveal new automap lines because
+visible-surface sampling requires compute shaders. The fallback stores scene
+heights and sector lights in fixed uniform tables. Scenes with more than
+4096 values in either table are rejected with a status error.
+
+The canvas keeps its display size if it exceeds the graphics device's
+texture limit. Redlink scales down its rendered frame to fit.
 
 The compiled wasm and generated JavaScript are static files. They need no
 Trunk-specific server or runtime. WebGPU requires a secure browser context;

@@ -13,6 +13,16 @@ fn positive_surface_dimensions_are_renderable() {
 }
 
 #[test]
+fn surface_fits_the_device_limit_without_distorting_the_aspect() {
+    let fit = |width, height| SurfaceSize::new(width, height).fit_device(2048);
+    assert_eq!(fit(2560, 1440), SurfaceSize::new(2048, 1152));
+    assert_eq!(fit(1440, 2560), SurfaceSize::new(1152, 2048));
+    assert_eq!(fit(1280, 720), SurfaceSize::new(1280, 720));
+    assert_eq!(fit(u32::MAX, 1), SurfaceSize::new(2048, 1));
+    assert_eq!(fit(0, 2560), SurfaceSize::new(0, 2560));
+}
+
+#[test]
 fn aspect_fit_letterboxes_a_wide_surface() {
     assert_eq!(
         aspect_fit_viewport(

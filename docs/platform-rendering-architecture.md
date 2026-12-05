@@ -308,9 +308,10 @@ placeholder until it is replaced or refined into a validated
 type and driver, and the automatic choice, so backend problems can be
 reproduced without adding temporary logging.
 
-The window surface always follows the platform-provided pixel dimensions.
-Backend selection does not impose a fixed rendering resolution; any later
-internal-resolution or scaling policy is a separate renderer decision.
+The surface follows the platform-provided pixel dimensions up to the device's
+texture limit. Above that limit, the renderer scales both dimensions by the
+same factor. Frame layout uses the resulting render size, and the app maps
+window-relative pointer coordinates into that size before menu hit testing.
 
 ## WebAssembly browser target
 

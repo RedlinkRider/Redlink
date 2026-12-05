@@ -339,7 +339,7 @@ impl WindowSession {
         double_escape_quits: bool,
         mut phases: StartupPhases,
     ) -> Result<Self, AppError> {
-        let size = window.inner_size();
+        let size = renderer.surface_size();
         info!(adapter = %renderer.adapter(), "graphics adapter selected");
         if !renderer.set_vsync(!measure_frames) {
             warn!(
@@ -413,12 +413,7 @@ impl WindowSession {
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor_position = [position.x as f32, position.y as f32];
                 if self.session.menu_open() && !self.input.mouse_captured {
-                    let size = self.window.inner_size();
-                    self.session.menu_cursor_moved(virtual_screen_position(
-                        self.cursor_position,
-                        size.width,
-                        size.height,
-                    ));
+                    self.session.menu_cursor_moved(self.menu_cursor_position());
                 }
             }
             WindowEvent::KeyboardInput { event, is_synthetic, .. } => {
@@ -475,12 +470,7 @@ impl WindowSession {
                 button: MouseButton::Left,
                 ..
             } if self.session.menu_open() => {
-                let size = self.window.inner_size();
-                let point = virtual_screen_position(
-                    self.cursor_position,
-                    size.width,
-                    size.height,
-                );
+                let point = self.menu_cursor_position();
                 let action = self.session.menu_click(point);
                 return Ok(self.apply_menu_action(action));
             }
@@ -515,7 +505,7 @@ impl WindowSession {
             )?;
             self.visibility_samples = samples;
         }
-        let size = self.window.inner_size();
+        let size = self.renderer.surface_size();
         let simulate_gameplay =
             self.simulate_gameplay && !self.session.menu_open();
         self.session.update(
@@ -537,6 +527,20 @@ impl WindowSession {
         self.retry_at =
             idle_frame_delay(status).map(|delay| Instant::now() + delay);
         Ok(())
+    }
+
+    fn menu_cursor_position(&self) -> [f32; 2] {
+        let window = self.window.inner_size();
+        let surface = self.renderer.surface_size();
+        let [x, y] = self.cursor_position;
+        virtual_screen_position(
+            [
+                x * surface.width as f32 / window.width.max(1) as f32,
+                y * surface.height as f32 / window.height.max(1) as f32,
+            ],
+            surface.width,
+            surface.height,
+        )
     }
 
     fn apply_menu_action(&mut self, action: Option<MenuAction>) -> bool {
