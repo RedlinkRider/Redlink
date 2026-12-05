@@ -241,6 +241,23 @@ Combining mounting, parsing, game detection, runtime map construction and render
 
 A fully abstract virtual filesystem before a second container exists would be speculative. Start with concrete WAD mounting behind the `redlink-resources` public boundary. Introduce traits or additional backends when PK3 or directory mounting provides real requirements for the abstraction.
 
+## Map encoding and action rules
+
+`MapFormat` names the decoded map's record encoding: Doom binary, Hexen
+binary, UDMF, Doom 64, or an unknown encoding. It does not name an IWAD or
+campaign. Each decoded map also retains its UDMF namespace when one is present.
+Map groups can come from an IWAD or a PWAD, so encoding and action rules must
+be selected for the map itself rather than inferred solely from the base IWAD.
+
+The engine combines the encoding with an explicit game and compatibility
+profile to interpret line and sector action fields. Doom II, TNT, Plutonia,
+Ultimate Doom, shareware Doom, and Freedoom campaigns can use the same Doom
+binary encoding. Their campaign identity does not create a new encoding.
+Hexen binary and UDMF action namespaces require distinct decoders and action
+tables. Until those parameters are implemented, runtime conversion returns an
+error naming the map and unsupported encoding or game family. It must not
+silently convert unsupported actions to empty actions.
+
 ## Verification expectations
 
 Resource work should include generated, minimal fixtures for valid and malformed boundaries, duplicate names, zero-sized markers, namespace markers and multi-WAD precedence. Fuzzing should target parser inputs where practical. Freely licensed WAD corpora may supplement these tests; commercial IWADs remain optional contributor-supplied integration inputs as required by [Engineering standards](engineering-standards.md).

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Distinguish each map's record encoding from its game action rules, retain
+  UDMF namespaces, and reject map encodings or game families without action
+  parameters instead of silently ignoring their specials.
+
 - Detect Ultimate Doom, Doom shareware, and Freedoom with IWAD adapters.
   Require a recognized IWAD at startup and log identification at DEBUG level.
 

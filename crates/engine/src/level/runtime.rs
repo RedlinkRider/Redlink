@@ -265,6 +265,10 @@ pub struct RuntimeLevel {
 /// Failure while converting validated resource data into gameplay topology.
 #[derive(Debug, Error, PartialEq)]
 pub enum RuntimeMapError {
+    #[error("map {map} uses unsupported map encoding {format:?}")]
+    UnsupportedMapFormat { map: String, format: redlink_resources::MapFormat },
+    #[error("map {map} has unsupported action game family {game:?}")]
+    UnsupportedActionGame { map: String, game: crate::compat::GameFamily },
     #[error("map has no player-one start")]
     MissingPlayerStart,
     #[error("linedef {line} references missing {role} vertex {vertex}")]
@@ -485,9 +489,21 @@ impl RuntimeLevel {
         textures: &WallTextureCatalog,
     ) -> Result<Self, RuntimeMapError> {
         let map = source_map.as_ref();
+        let format = map.format();
+        if format != redlink_resources::MapFormat::Doom {
+            return Err(RuntimeMapError::UnsupportedMapFormat {
+                map: map.name().to_owned(),
+                format,
+            });
+        }
+        if profile.game != crate::compat::GameFamily::Doom {
+            return Err(RuntimeMapError::UnsupportedActionGame {
+                map: map.name().to_owned(),
+                game: profile.game,
+            });
+        }
         let vertices: Vec<_> = map.vertices().collect();
         let sidedefs: Vec<_> = map.sidedefs().collect();
-        let format = map.format();
         let mut sectors: Vec<_> = map
             .sectors()
             .map(|sector| RuntimeSector {

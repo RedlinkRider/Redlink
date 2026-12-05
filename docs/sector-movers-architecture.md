@@ -107,6 +107,23 @@ Alternatives considered:
   exhaustive matching. A ZDoom-namespace translator can still target the typed
   model later.
 
+### Map encoding, action dialect, and compatibility profile
+
+Map encoding is a property of each map. Doom binary, Hexen binary, UDMF, and
+Doom 64 describe how records are stored and decoded. IWAD identity and game
+edition describe content and campaign defaults, not record encoding.
+
+The action dialect determines how decoded line and sector action values are
+interpreted. It depends on the map encoding and its declared action namespace
+or game family. The compatibility profile then selects behavior changes
+within an action dialect. These are separate inputs to action translation.
+
+Redlink currently translates Doom binary maps using its implemented Doom
+action tables. Hexen binary, UDMF, Doom 64, unknown encodings, and non-Doom
+action game families have no configured action parameters yet. Runtime map
+conversion returns an error naming the map and missing support. It does not
+silently treat those maps' action values as empty.
+
 ### Compatibility profiles
 
 `CompatibilityProfile` has two axes:

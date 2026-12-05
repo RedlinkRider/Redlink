@@ -233,6 +233,27 @@ fn runtime_retains_the_complete_decoded_map_snapshot() {
 }
 
 #[test]
+fn runtime_rejects_maps_without_action_game_parameters() {
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();
+    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let source_map = Arc::new(resources.decode_map(marker).unwrap());
+    let textures = resources.decode_wall_textures().unwrap();
+    let profile = CompatibilityProfile::new(
+        crate::compat::GameFamily::Hexen,
+        crate::compat::CompatLevel::Doom19,
+    );
+
+    assert_eq!(
+        RuntimeLevel::from_decoded(source_map, profile, &textures).unwrap_err(),
+        RuntimeMapError::UnsupportedActionGame {
+            map: "E1M1".to_owned(),
+            game: crate::compat::GameFamily::Hexen,
+        }
+    );
+}
+
+#[test]
 fn classic_skill_filters_map_things_and_new_game_restores_them() {
     let mut resources = ResourceStore::new();
     resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();

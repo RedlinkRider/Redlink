@@ -131,7 +131,8 @@ pub struct MapThing {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum MapFormat {
-    /// Classic Doom binary map records.
+    /// Classic Doom binary map record encoding. This does not identify which
+    /// game's action numbers or campaign rules apply to the map.
     Doom,
     /// Hexen binary map records.
     Hexen,
@@ -154,6 +155,12 @@ pub struct DecodedMap {
 }
 
 impl DecodedMap {
+    /// UDMF namespace declared by this map, when it uses UDMF encoding.
+    #[must_use]
+    pub fn namespace(&self) -> Option<&str> {
+        self.inner.namespace()
+    }
+
     /// Map marker name, such as `E1M1` or `MAP01`.
     #[must_use]
     pub fn name(&self) -> &str {
