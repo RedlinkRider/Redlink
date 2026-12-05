@@ -1,6 +1,7 @@
 use crustywad::ParseOptions;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+#[cfg(not(target_arch = "wasm32"))]
 use std::panic::resume_unwind;
 use std::sync::OnceLock;
 
@@ -393,7 +394,7 @@ impl ResourceStore {
             }
         }
 
-        let patches = decode_pictures_in_parallel(self, &patch_ids)?;
+        let patches = decode_pictures(self, &patch_ids)?;
         Ok(WallTextureCatalog { textures, patches, order })
     }
 
@@ -471,9 +472,19 @@ impl ResourceStore {
     }
 }
 
-/// Decodes the pictures `ids` across the available cores, in order. The
-/// first error in `ids` order is returned.
-fn decode_pictures_in_parallel(
+/// Decodes the pictures `ids` in order. The first error in `ids` order is
+/// returned; native targets use available cores for parallel decoding.
+#[cfg(target_arch = "wasm32")]
+fn decode_pictures(
+    store: &ResourceStore,
+    ids: &[ResourceId],
+) -> Result<Vec<IndexedImage>, ResourceError> {
+    ids.iter().map(|id| store.decode_picture(*id)).collect()
+}
+
+/// Decodes pictures in parallel on native targets, preserving source order.
+#[cfg(not(target_arch = "wasm32"))]
+fn decode_pictures(
     store: &ResourceStore,
     ids: &[ResourceId],
 ) -> Result<Vec<IndexedImage>, ResourceError> {

@@ -8,6 +8,9 @@ rustup target add wasm32-unknown-unknown
 cargo install --locked wasm-bindgen-cli --version 0.2.130
 ```
 
+Cargo installs the command in `~/.cargo/bin`; make sure that directory is on
+`PATH`. Check the installed version with `wasm-bindgen --version`.
+
 Build and package the browser app from the repository root:
 
 ```sh
