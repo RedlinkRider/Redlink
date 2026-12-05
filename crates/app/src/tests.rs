@@ -7,6 +7,8 @@ use super::controls::{
 };
 use super::startup::select_map_name;
 use super::*;
+use crate::menu::{MenuAction, MenuController, MenuKind};
+use crate::screen::ScreenPictures;
 use glam::Vec3;
 use redlink_render::AdapterReport;
 use winit::keyboard::KeyCode;
@@ -46,6 +48,99 @@ fn accepts_familiar_doom_spellings_and_preserves_file_order() {
 fn rejects_skill_outside_the_classic_range() {
     let error = parse(&["redlink", "--skill", "6"]).unwrap_err();
     assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation);
+}
+
+#[test]
+fn new_game_menu_selects_a_skill_and_escape_returns_to_main_menu() {
+    let mut menu =
+        MenuController::new(&ScreenPictures::default(), vec![1, 2, 3]);
+    menu.open(MenuKind::Doom);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.key(KeyCode::ArrowDown), None);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.key(KeyCode::ArrowDown), None);
+    assert_eq!(
+        menu.key(KeyCode::Enter),
+        Some(MenuAction::NewGame {
+            episode: Some(2),
+            skill: redlink_engine::SkillLevel::Hard,
+        }),
+    );
+    menu.close();
+    menu.open(MenuKind::Doom);
+    assert_eq!(menu.key(KeyCode::Escape), Some(MenuAction::Resume));
+    assert_eq!(menu.active(), Some(MenuKind::Doom));
+}
+
+#[test]
+fn nightmare_requires_confirmation_and_can_be_cancelled() {
+    let mut menu = MenuController::new(&ScreenPictures::default(), vec![1]);
+    menu.open(MenuKind::Doom);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.key(KeyCode::ArrowDown), None);
+    assert_eq!(menu.key(KeyCode::ArrowDown), None);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.key(KeyCode::KeyN), None);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(
+        menu.key(KeyCode::KeyY),
+        Some(MenuAction::NewGame {
+            episode: Some(1),
+            skill: redlink_engine::SkillLevel::Nightmare,
+        })
+    );
+}
+
+#[test]
+fn episode_hotkeys_match_doom_and_unavailable_shareware_episodes_are_blocked() {
+    let mut menu = MenuController::new(&ScreenPictures::default(), vec![1]);
+    menu.open(MenuKind::Doom);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.key(KeyCode::KeyT), None);
+    assert_eq!(menu.key(KeyCode::Space), None);
+    assert_eq!(menu.key(KeyCode::KeyK), None);
+    assert_eq!(
+        menu.key(KeyCode::Enter),
+        Some(MenuAction::NewGame {
+            episode: Some(1),
+            skill: redlink_engine::SkillLevel::Medium,
+        }),
+    );
+}
+
+#[test]
+fn new_game_and_skill_hotkeys_match_the_original_menu() {
+    let mut menu = MenuController::new(&ScreenPictures::default(), vec![1]);
+    menu.open(MenuKind::Doom);
+    assert_eq!(menu.key(KeyCode::KeyN), None);
+    assert_eq!(menu.key(KeyCode::KeyK), None);
+    assert_eq!(
+        menu.key(KeyCode::KeyU),
+        Some(MenuAction::NewGame {
+            episode: Some(1),
+            skill: redlink_engine::SkillLevel::Hard,
+        }),
+    );
+}
+
+#[test]
+fn registered_episode_four_uses_episode_one_like_doom_110() {
+    let mut menu =
+        MenuController::new(&ScreenPictures::default(), vec![1, 2, 3]);
+    menu.open(MenuKind::Doom);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    for _ in 0..3 {
+        assert_eq!(menu.key(KeyCode::ArrowDown), None);
+    }
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(
+        menu.key(KeyCode::Enter),
+        Some(MenuAction::NewGame {
+            episode: Some(1),
+            skill: redlink_engine::SkillLevel::Medium,
+        }),
+    );
 }
 
 #[test]

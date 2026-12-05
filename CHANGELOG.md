@@ -2,12 +2,18 @@
 
 ## Unreleased
 
+- Add Doom-style episode and skill selection, Nightmare confirmation, and
+  loading of the selected episode's first map with classic skill rules on
+  native builds, plus an experimental, untested WebAssembly path.
+- Match classic menu patch placement and skull selection; wrap prompts and
+  use consistent pointer hover and click selection.
 - Render the native loading screen with a tiled WAD flat, mounted art, and
   resource-backed map metadata; share a virtual-screen UI builder for pictures,
   text, and animated entities across loading screens, menus, and overlays. Keep
   built-in map titles in a separate data file, with mounted metadata taking
   precedence.
-
+- Mark the WebAssembly browser build experimental and remove it from the
+  `v1.0.0` release target requirements.
 - Use direct patch pictures for map wall names without `TEXTUREx` definitions.
 - Decode PNG pictures with an explicitly selected palette per resource context.
 - Fit the browser render target to the device limits on high-DPI displays.

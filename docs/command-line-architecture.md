@@ -55,6 +55,12 @@ The initial parser reserves these launch concepts:
 * gameplay modifiers with `--no-monsters`, `--respawn` and `--fast`; and
 * renderer selection with `--renderer`.
 
+`--skill` selects the classic Doom skill number when loading the initial map.
+The New Game menu offers the five classic labels and restarts the current map
+at the chosen skill. Current gameplay applies easy, medium, and hard map-thing
+spawn flags to supported static things and pickups; monster behavior is not yet
+implemented.
+
 The developer-only `--dev-double-escape-quits` option makes a second Escape
 press while the Doom menu is open close the game. By default, Escape closes
 the menu and resumes play.
