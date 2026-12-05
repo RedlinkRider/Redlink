@@ -1,8 +1,9 @@
 //! Doom's WAD-art main menu and Redlink's F3 developer menu.
 
+use redlink_definitions::IwadProfile;
 use redlink_engine::SkillLevel;
 use redlink_render::ScreenSprite;
-use redlink_resources::{IwadProfile, LumpName};
+use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
 
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};

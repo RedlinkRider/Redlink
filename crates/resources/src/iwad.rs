@@ -1,6 +1,7 @@
 //! Identity metadata for known base game archives.
 
 use crustywad::{Wad, map::MapGroup};
+pub use redlink_definitions::IwadProfile;
 
 mod doom_shareware;
 mod freedoom_1;
@@ -13,18 +14,6 @@ struct Adapter {
     excluded_maps: &'static [&'static str],
     required_lumps: &'static [&'static str],
     excluded_lumps: &'static [&'static str],
-}
-
-/// A known IWAD identity, independent of gameplay compatibility rules.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct IwadProfile {
-    /// Stable identifier used in diagnostics.
-    pub id: &'static str,
-    /// Human-readable name for this edition.
-    pub display_name: &'static str,
-    /// Episode title pictures this edition's menu is expected to provide.
-    /// Other optional menu pictures are resolved from the mounted resources.
-    pub episode_title_pictures: &'static [&'static str],
 }
 
 pub(crate) fn identify(

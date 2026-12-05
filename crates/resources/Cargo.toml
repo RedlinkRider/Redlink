@@ -11,6 +11,7 @@ readme.workspace = true
 workspace = true
 
 [dependencies]
+redlink-definitions = { path = "../definitions" }
 crustywad.workspace = true
 png.workspace = true
 thiserror.workspace = true

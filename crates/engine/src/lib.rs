@@ -15,6 +15,7 @@ pub use automap::{
 };
 pub use compat::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
+    compatibility_for_map,
 };
 pub use level::{
     LineCrossing, MapPoint, PlayerStart, RuntimeLevel, RuntimeLine,

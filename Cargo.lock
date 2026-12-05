@@ -1502,6 +1502,7 @@ dependencies = [
  "clap",
  "glam",
  "js-sys",
+ "redlink-definitions",
  "redlink-engine",
  "redlink-render",
  "redlink-resources",
@@ -1516,9 +1517,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "redlink-definitions"
+version = "0.4.0"
+
+[[package]]
 name = "redlink-engine"
 version = "0.4.0"
 dependencies = [
+ "redlink-definitions",
  "redlink-resources",
  "thiserror 2.0.21",
 ]
@@ -1543,6 +1549,7 @@ version = "0.4.0"
 dependencies = [
  "crustywad",
  "png",
+ "redlink-definitions",
  "thiserror 2.0.21",
  "tracing",
 ]

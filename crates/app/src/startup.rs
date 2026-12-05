@@ -1,8 +1,9 @@
 //! Loading the startup map: resources, scene, level and player.
 
+use redlink_definitions::{CompatibilityProfile, IwadProfile};
 use redlink_engine::{
-    CompatibilityProfile, LineAction, PlayerBody, RuntimeLevel, SkillLevel,
-    changing_floor_surfaces, movable_sectors,
+    LineAction, PlayerBody, RuntimeLevel, SkillLevel, changing_floor_surfaces,
+    compatibility_for_map, movable_sectors,
 };
 use redlink_render::mesh::{
     MapScene, SceneError, SceneMaterialKind, TextureRules, build_map_scene,
@@ -12,8 +13,8 @@ use std::sync::Arc;
 use web_time::Instant;
 
 use redlink_resources::{
-    ColormapSet, IndexedImage, IwadProfile, LumpName, MountId, Namespace,
-    Palette, ResourceStore,
+    ColormapSet, IndexedImage, LumpName, MountId, Namespace, Palette,
+    ResourceStore,
 };
 use tracing::warn;
 
@@ -132,7 +133,7 @@ fn load_mounted_startup_scene(
     // Compatibility selection (complevel and per-map metadata) is future
     // work. Until then, use vanilla Doom 1.9 action rules for classic maps.
     // Map-size limits are not part of this compatibility profile.
-    let profile = CompatibilityProfile::DEFAULT.for_map(&map);
+    let profile = compatibility_for_map(CompatibilityProfile::DEFAULT, &map);
     let palette_id = resources
         .find(Namespace::Global, LumpName::parse("PLAYPAL")?)
         .ok_or(AppError::MissingStartupResource("PLAYPAL"))?;

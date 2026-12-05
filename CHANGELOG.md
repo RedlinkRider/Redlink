@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Share IWAD identity and compatibility profile definitions through the new
+  `redlink-definitions` crate.
+
 - Document the relationship between IWAD profiles, game editions, map
   encodings, action dialects, and compatibility levels.
 
