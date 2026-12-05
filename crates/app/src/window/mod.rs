@@ -2,12 +2,13 @@
 
 use std::io::{self, Write};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use redlink_render::{
     FrameStatus, Renderer, SurfaceSize, virtual_screen_position,
 };
 use tracing::{info, warn};
+use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{

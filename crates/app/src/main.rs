@@ -15,7 +15,7 @@ mod window;
 
 use std::io::{self, Write};
 use std::process::ExitCode;
-use std::time::Instant;
+use web_time::Instant;
 
 use clap::Parser;
 use cli::{Cli, LaunchRequest, normalize_legacy_args, report_count};

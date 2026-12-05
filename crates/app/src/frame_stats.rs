@@ -2,7 +2,8 @@
 
 use std::fmt;
 use std::fmt::Write as _;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 use redlink_render::{GpuTimings, PassTime};
 

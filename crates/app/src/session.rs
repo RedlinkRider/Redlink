@@ -3,7 +3,7 @@
 //! change from frame to frame.
 
 use std::io::{self, Write};
-use std::time::Instant;
+use web_time::Instant;
 
 use redlink_engine::{SectorMovers, SimulationRate};
 use redlink_render::mesh::MapScene;

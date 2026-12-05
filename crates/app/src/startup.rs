@@ -9,7 +9,7 @@ use redlink_render::mesh::{
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::time::Instant;
+use web_time::Instant;
 
 use redlink_resources::{
     ColormapSet, IndexedImage, LumpName, Namespace, Palette, ResourceStore,
