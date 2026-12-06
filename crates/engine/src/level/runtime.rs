@@ -962,6 +962,10 @@ impl RuntimeLevel {
         self.lines.clone_from(&self.initial_lines);
         self.sectors.clone_from(&self.initial_sectors);
         self.keys.clone_from(&self.initial_keys);
+        let actors: Vec<_> = self.actors.iter().map(|actor| actor.id).collect();
+        for actor in actors {
+            self.actors.remove(actor);
+        }
         self.collected_things.clear();
         self.thing_pickup_revision = self.thing_pickup_revision.wrapping_add(1);
     }

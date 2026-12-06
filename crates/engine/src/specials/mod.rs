@@ -98,7 +98,7 @@ impl MoverOccupant for PlayerBody {
 }
 
 const CRUSH_DAMAGE: u16 = 10;
-const CRUSH_DAMAGE_TICS: f64 = 8.0;
+const CRUSH_DAMAGE_TICS: f64 = 4.0;
 
 fn crusher_damage_due(remainder: &mut f64, rate: SimulationRate) -> bool {
     let tics = *remainder + rate.step_seconds() * 35.0;

@@ -1630,7 +1630,7 @@ fn ceiling_crushers_damage_living_players_but_ignore_dead_players() {
         crate::LineCrossing { line: 0, from_front: true },
     );
     run_steps(&mut movers, &mut level, Some(&mut player), 12);
-    assert_eq!(player.inventory().health(), 90);
+    assert_eq!(player.inventory().health(), 80);
     assert_eq!(
         level.sector(level.sector_id(0).unwrap()).unwrap().ceiling_height,
         40.
@@ -1689,7 +1689,7 @@ fn crushing_floors_damage_squeezed_actors_and_skip_corpses() {
         crate::LineCrossing { line: 0, from_front: true },
     );
     run_steps(&mut movers, &mut level, None, 24);
-    assert_eq!(level.actor(actor).unwrap().health(), 90);
+    assert_eq!(level.actor(actor).unwrap().health(), 80);
 
     let mut dead_level = make_level();
     dead_level.set_test_sector_tag(0, 9);

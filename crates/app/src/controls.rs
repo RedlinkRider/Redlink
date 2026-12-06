@@ -2,8 +2,8 @@
 
 use glam::Vec3;
 use redlink_engine::{
-    PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers, SimulationRate,
-    UseOutcome, step_player,
+    PLAYER_EYE_HEIGHT, PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers,
+    SimulationRate, UseOutcome, step_player,
 };
 use redlink_input::CameraInput;
 use redlink_render::RenderError;
@@ -68,6 +68,7 @@ impl NoclipController {
 pub(super) struct RuntimeController {
     player: PlayerController,
     views: CameraViews,
+    death_eye_height: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,12 +148,18 @@ impl RuntimeController {
             view: initial_view,
             pitch: 0.0,
         };
-        Ok(Self { player, views: CameraViews::new(initial_view, noclip) })
+        Ok(Self {
+            player,
+            views: CameraViews::new(initial_view, noclip),
+            death_eye_height: None,
+        })
     }
 
     /// Selects the other camera without changing gameplay simulation policy.
     pub(super) fn toggle_noclip(&mut self) {
-        self.views.toggle();
+        if self.player.body.is_alive() {
+            self.views.toggle();
+        }
     }
 
     pub(super) fn noclip_active(&self) -> bool {
@@ -165,13 +172,38 @@ impl RuntimeController {
         use_requested: bool,
         elapsed_seconds: f32,
         simulate_gameplay: bool,
-    ) -> Camera {
+    ) -> (Camera, bool) {
         let PlayerController { level, movers, body, view, pitch } =
             &mut self.player;
+        let mut view_input = input;
         if simulate_gameplay {
             let elapsed = f64::from(elapsed_seconds);
             let player_active = self.views.player_active();
-            let command = if player_active {
+            let alive_before_step = body.is_alive();
+            if !alive_before_step && use_requested {
+                let skill = level.skill();
+                level.start_new_game(skill);
+                let rate = movers.rate();
+                **movers = SectorMovers::new(level, rate);
+                match PlayerBody::spawn(level) {
+                    Ok(spawned) => {
+                        *body = spawned;
+                        *pitch = 0.0;
+                        self.death_eye_height = None;
+                        self.views.active = ActiveView::Player;
+                        if let Some(camera) = camera_from_player(*body, 0.0) {
+                            *view = camera;
+                            self.views.developer =
+                                NoclipController::new(camera, 320.0);
+                        }
+                        return (*view, true);
+                    }
+                    Err(error) => {
+                        warn!(?error, "could not restart the current level");
+                    }
+                }
+            }
+            let command = if player_active && alive_before_step {
                 PlayerCommand {
                     forward: f64::from(input.forward),
                     strafe: f64::from(input.strafe),
@@ -185,7 +217,7 @@ impl RuntimeController {
                 movers,
                 body,
                 command,
-                player_active && use_requested,
+                player_active && alive_before_step && use_requested,
                 elapsed,
             );
             if let Some(use_outcome) = outcome.use_outcome {
@@ -194,15 +226,49 @@ impl RuntimeController {
             if let Some(kind) = outcome.exit_request {
                 tracing::info!(?kind, "level exit requested");
             }
-            if player_active {
+            if body.is_alive() && player_active {
                 *pitch = (*pitch + input.pitch)
                     .clamp(-89.0_f32.to_radians(), 89.0_f32.to_radians());
             }
-            if let Some(camera) = camera_from_player(*body, *pitch) {
-                *view = camera;
+            if !body.is_alive() {
+                if alive_before_step {
+                    self.views.active = ActiveView::Player;
+                    self.death_eye_height =
+                        Some(body.feet_z() + PLAYER_EYE_HEIGHT);
+                }
+                *pitch = 0.0;
+                let eye_height = self
+                    .death_eye_height
+                    .get_or_insert_with(|| body.feet_z() + PLAYER_EYE_HEIGHT);
+                let point = body.position();
+                let floor_height = level
+                    .point_sector(point)
+                    .ok()
+                    .and_then(|sector| level.sector(sector))
+                    .map_or(body.feet_z(), |sector| sector.floor_height);
+                let target = floor_height + 6.0;
+                let lowering =
+                    35.0 * f64::from(elapsed_seconds.clamp(0.0, 0.25));
+                *eye_height = move_towards(*eye_height, target, lowering);
+                if let Some(camera) =
+                    camera_from_player_at_height(*body, 0.0, *eye_height)
+                {
+                    *view = camera;
+                }
+                view_input = CameraInput::default();
+            } else {
+                self.death_eye_height = None;
+                if let Some(camera) = camera_from_player(*body, *pitch) {
+                    *view = camera;
+                }
             }
+        } else if !body.is_alive() {
+            view_input = CameraInput::default();
         }
-        self.views.update(*view, input, elapsed_seconds)
+        if !body.is_alive() {
+            view_input = CameraInput::default();
+        }
+        (self.views.update(*view, view_input, elapsed_seconds), false)
     }
 
     /// The gameplay level and body, independent of the selected camera.
@@ -257,7 +323,16 @@ fn report_use(outcome: UseOutcome) {
 }
 
 fn camera_from_player(body: PlayerBody, pitch: f32) -> Option<Camera> {
-    let (position, eye_height) = body.eye_position();
+    let (_, eye_height) = body.eye_position();
+    camera_from_player_at_height(body, pitch, eye_height)
+}
+
+fn camera_from_player_at_height(
+    body: PlayerBody,
+    pitch: f32,
+    eye_height: f64,
+) -> Option<Camera> {
+    let position = body.position();
     let (position, forward) = player_view_pose(
         position.x,
         position.y,
@@ -266,6 +341,14 @@ fn camera_from_player(body: PlayerBody, pitch: f32) -> Option<Camera> {
         pitch,
     )?;
     Some(Camera { position: position.into(), forward: forward.into() })
+}
+
+fn move_towards(value: f64, target: f64, distance: f64) -> f64 {
+    if value < target {
+        (value + distance).min(target)
+    } else {
+        (value - distance).max(target)
+    }
 }
 
 pub(super) fn player_view_pose(

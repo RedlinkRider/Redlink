@@ -12,9 +12,15 @@
 
 - Add player and dynamic-actor health and damage, timed sector hazards with
   suit and armor protection, and damaging classic floor and ceiling crushers.
-  Type 11 sectors request a normal level exit at 10 health or less. Partial
-  suit leakage uses a deterministic one-in-51 approximation pending shared
-  gameplay randomness.
+  Crushers deal 10 damage every four classic tics. Type 11 sectors request a
+  normal level exit at 10 health or less. Partial suit leakage uses a
+  deterministic one-in-51 approximation pending shared gameplay randomness.
+
+- Lock gameplay and camera input on player death, center the view pitch, and
+  lower the rendered eye toward the floor at Doom's original rate.
+
+- Restart the current level in memory when Use is pressed after death, restoring
+  level, player, mover, and automap state without rereading WAD resources.
 
 - Include dynamic actor bodies in player movement and sector-mover clearance,
   carry grounded actors with moving floors, and expose ordered 3D actor traces.

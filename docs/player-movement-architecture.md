@@ -134,7 +134,8 @@ fully-protected sector types, ignore suit protection for type 11, and use a
 repeatable one-in-51 leak for partial-protection types while a shared gameplay
 random stream is not available. Classic floor hazards deal damage every 32
 player tics while the player stands on the floor; type 11 requests the normal
-level exit at 10 health or less.
+level exit at 10 health or less. Crushers deal 10 damage every four classic
+player tics while an occupant is squeezed.
 
 `RuntimeLevel` also retains a shared `DecodedMap` snapshot for the full level
 lifetime. Runtime geometry and actors are derived views; normalized parser
@@ -151,6 +152,20 @@ stores its feet position, horizontal and vertical velocity,
 yaw and grounded state. The application derives a renderer camera from the
 body's eye position; camera pitch does not affect collision, while body yaw
 drives movement.
+
+When player health reaches zero, the app discards gameplay and camera input,
+levels the view pitch, and lowers the eye toward six map units above the
+containing sector floor. The view lowers at 35 map units per second, matching
+Doom's one-unit-per-35-Hz-tic death-view lowering rate. This presentation state
+does not move the collision body.
+
+Pressing Use while dead starts a fresh attempt of the same map from the
+in-memory runtime data. The level restores its original lines, sector planes,
+key pickups and uncollected map things, removes dynamic actors, and resets its
+mover clock. A newly spawned `PlayerBody` restores default health, armor,
+ammunition, powers and keys; the automap's explored lines, marks, and view are
+reset too. The resource store and decoded map are retained, so this path does
+not read the WAD again.
 
 The crossing-aware player update checks for keys and pickups at the starting
 position and again before dispatching crossings for each accepted substep.

@@ -169,7 +169,7 @@ impl Session {
             // an automap.
             renderer.set_surface_visibility(automap.is_some());
             if let Some(runtime) = runtime.as_mut() {
-                let camera =
+                let (camera, _) =
                     runtime.update(CameraInput::default(), false, 0.0, !noclip);
                 renderer.set_camera(
                     camera.position.to_array(),
@@ -381,12 +381,27 @@ impl Session {
     ) -> Option<Camera> {
         let runtime = self.runtime.as_mut()?;
         let use_requested = input.take_use_request();
-        Some(runtime.update(
-            input.take_camera_input(),
+        let camera_input = input.take_camera_input();
+        let (camera, restarted) = runtime.update(
+            camera_input,
             use_requested,
             elapsed,
             simulate_gameplay,
-        ))
+        );
+        if restarted && let Some((level, body)) = runtime.player() {
+            *input = InputState::default();
+            self.pickup_flash_remaining = 0.0;
+            self.observed_pickup_revision = level.thing_pickup_revision();
+            if let Some(automap) = &mut self.automap {
+                automap.reset_for_new_game(level, body);
+            }
+        }
+        if let (Some(text), Some(id)) =
+            (&mut self.screen_text, self.noclip_text)
+        {
+            text.set_visible(id, runtime.noclip_active());
+        }
+        Some(camera)
     }
 
     fn sync_world_frame(

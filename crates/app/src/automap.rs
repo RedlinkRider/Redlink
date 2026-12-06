@@ -96,6 +96,7 @@ impl PanKeys {
 pub(crate) struct AutomapController {
     state: AutomapState,
     view: AutomapView,
+    aspect: f64,
     palette: Palette,
     keys: PanKeys,
     open: bool,
@@ -125,6 +126,7 @@ impl AutomapController {
         Some(Self {
             state,
             view,
+            aspect,
             palette,
             keys: PanKeys::default(),
             open: false,
@@ -140,6 +142,25 @@ impl AutomapController {
 
     pub(super) fn clear_held_keys(&mut self) {
         self.keys = PanKeys::default();
+    }
+
+    /// Restores per-level map knowledge and view when restarting a level.
+    pub(super) fn reset_for_new_game(
+        &mut self,
+        level: &RuntimeLevel,
+        body: &PlayerBody,
+    ) {
+        self.state = AutomapState::new(level);
+        if let Some(view) =
+            AutomapView::new(level, body.position(), self.aspect)
+        {
+            self.view = view;
+        }
+        self.keys = PanKeys::default();
+        self.open = false;
+        self.dirty = true;
+        self.marks.clear();
+        self.sampling = SamplePacer::new();
     }
 
     /// Handles a key change. Returns `true` when the automap consumed it.
@@ -221,8 +242,8 @@ impl AutomapController {
             }
             return Ok(());
         }
-        self.view
-            .set_aspect(f64::from(frame.0.max(1)) / f64::from(frame.1.max(1)));
+        self.aspect = f64::from(frame.0.max(1)) / f64::from(frame.1.max(1));
+        self.view.set_aspect(self.aspect);
         self.view.update(self.keys.input(), body.position(), elapsed_seconds);
         if self.dirty || !self.shown {
             self.level_lines.clear();
