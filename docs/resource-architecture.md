@@ -209,7 +209,12 @@ Presentation and platform crates must not mutate resource policy or gameplay sta
 
 Classic lump names use the `LumpName` domain type: at most eight ASCII bytes, normalized to uppercase for case-insensitive lookup. The normalized name is intentionally distinct from the original parser-provided spelling; `ResourceStore::original_name` and `ResourceId::entry` preserve the latter for diagnostics and compatibility behavior.
 
-Raw resources remain checked views into `crustywad`'s owned backing buffer. The initial implementation does not enable memory mapping and does not allocate a separate byte vector for every lump. Parsed or decoded data may be cached when reuse or conversion cost justifies it.
+Raw resources remain checked views into `crustywad`'s owned backing buffer.
+The initial implementation does not enable memory mapping or copy every
+resource lump. Map decoding is an intentional exception: `DecodedMap` copies
+the selected map marker and its complete data-lump group so its source fields
+remain available after the `ResourceStore` is released. Parsed or decoded data
+may be cached when reuse or conversion cost justifies it.
 
 All arithmetic involving file offsets, counts and sizes must be checked. External content is untrusted: malformed input, unsupported formats and missing resources return contextual errors rather than panicking. Compatibility recovery must be explicit and must retain warnings; silently accepting corruption is not a compatibility strategy.
 
@@ -219,11 +224,41 @@ Resource identifiers must not be bare vector indexes exposed as globally stable 
 
 The implemented WAD loading flow is:
 
-1. Read a WAD from a path or receive an owned source buffer.
-2. Parse and validate the WAD with `crustywad`.
-3. Preserve directory order and classify the supported marker namespaces.
-4. Add non-marker entries to the resolution index in mount and directory order.
-5. Return raw bytes for a resolved or directly enumerated entry.
+1. The application turns CLI arguments into a launch request containing the
+   selected IWAD, ordered add-on WADs, requested map and skill.
+2. `ResourceStore` mounts and validates the IWAD first, identifies its game
+   profile, then mounts add-ons in request order. Later sources override
+   earlier resource lookups; mounted map groups are replaced as complete units.
+3. Startup selects a map marker from the mounted sources. `decode_map` resolves
+   the complete marker group from its owning WAD and assembles it with
+   `crustywad`; it never combines map lumps across sources.
+4. `DecodedMap` owns the normalized parser graph, Redlink's shared classic BSP
+   view, and copies of the original marker and map-group lump bytes. The raw
+   bytes preserve format fields that a normalized parser projection or a
+   current Redlink adapter does not expose yet.
+5. The app selects a compatibility profile from map evidence, decodes the
+   palette, map wall textures and flats, then constructs `RuntimeLevel` from
+   the `DecodedMap`. The level derives mutable gameplay geometry and things
+   while retaining the complete `DecodedMap` snapshot for its lifetime.
+6. The app builds renderer-neutral `MapScene` geometry from the same decoded
+   map and the runtime level's moving-sector state. It then resolves materials,
+   colormaps, HUD/menu pictures and world-thing sprites into owned scene
+   assets.
+7. `StartupScene` packages the scene, render assets, `RuntimeLevel`, player
+   body, palette, pictures, episode data and world sprites. `Session::new`
+   moves those values into app-owned session state, constructs the runtime
+   controller, and uploads scene/material data to `redlink-render`.
+8. The window session owns presentation and the live runtime controller;
+   engine state changes remain in `redlink-engine`, and the renderer owns GPU
+   copies only. The decoded map and original map-lump bytes remain reachable
+   through `RuntimeLevel::source_map()` for the full level lifetime.
+
+On native startup, the app creates the window and renderer before starting
+resource selection and map decoding on a worker thread. The event loop presents
+the loading screen while the worker reports its current stage and eventually
+hands over `StartupScene`. A new-game load uses the same worker/status path.
+The experimental browser path has different startup timing and is not covered
+by this native loading-screen guarantee.
 
 Classic palette, colormap, picture, flat and composite wall-texture decoding is
 implemented as an explicit step after lookup. The wall-texture and flat
@@ -239,13 +274,15 @@ malformed optional `BLOCKMAP` is the narrow exception: Redlink retries lenient
 assembly only for that failure and accepts it only when every recovery warning
 is blockmap-specific. A map marker resolves to the complete group from the
 latest mounted WAD containing that map; individual map data lumps are never
-merged across mounts. The public
-decoded-map wrapper keeps the parser graph private while exposing stable
-metadata, wall texture names and offsets, linedef flags, and normalized geometry records needed by incremental engine
-conversion. It is validated content, not gameplay state or render geometry. Classic
-binary line and sector tags are both exposed as the unsigned 16-bit field
-value, so a tag above 32767 selects the sectors that store the same bits, as
-it does in classic engines.
+merged across mounts. The public decoded-map wrapper keeps parser types
+private while exposing stable metadata, wall texture names and offsets,
+linedef flags, and normalized geometry records needed for incremental engine
+conversion. It is validated content, not gameplay state or render geometry.
+Classic binary line and sector tags are both exposed as the unsigned 16-bit
+field value, so a tag above 32767 selects the sectors that store the same
+bits, as it does in classic engines. Original map-lump bytes remain alongside
+those normalized records so the runtime can retain fields that do not yet
+have a structured Redlink API.
 
 Loading should produce structured diagnostics suitable for a CLI, log or future launcher UI. An error must contain enough context to identify the source and resource without requiring the parser to know about presentation.
 

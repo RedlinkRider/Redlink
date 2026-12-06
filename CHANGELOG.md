@@ -8,6 +8,9 @@
 - Retain original map-group lump bytes with decoded maps through runtime
   ownership, preserving source fields for future format features.
 
+- Document resource selection through map decoding, runtime ownership and
+  renderer upload as one end-to-end startup pipeline.
+
 - Keep startup running when a wall picture cannot be decoded by rendering an
   opaque diagnostic checker texture with no wall holes.
 

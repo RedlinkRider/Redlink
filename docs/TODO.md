@@ -66,8 +66,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 
 - [ ] Add a headless runtime mode that can load and run the engine without
   creating a rendering window.
-- [ ] Finalize and document the complete map-loading pipeline, from resource
-  selection through parsed map data to runtime ownership.
 - [ ] Decide and document the simulation tick model before actors arrive:
   whether actors run on the fixed mover step with durations defined in
   classic tics and converted at the data boundary, whether the player moves
