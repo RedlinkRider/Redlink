@@ -22,6 +22,17 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
 | [`redlink-render`](../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
 | [`xtask`](../xtask/src/main.rs) | Runs workspace checks and counts Rust source lines. |
 
+## Runtime architecture guardrail
+
+**What changes the world, and how does that world become a frame?**
+
+A developer should be able to trace both paths from the code. Give each
+gameplay change an engine operation with a clear owner. Keep its update order
+visible and make it possible to exercise headlessly. In the frame path, show
+which state each stage reads, where the app turns it into renderer data, and
+where renderer feedback returns as an explicit input. Document shared
+indices, units, and timing wherever they cross a crate boundary.
+
 ## Startup and frame flow
 
 1. The application turns arguments into a launch request. The startup loader

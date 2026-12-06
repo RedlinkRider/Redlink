@@ -25,6 +25,8 @@ These requirements apply to all Redlink-owned code.
   ```
 
 * Crate dependencies MUST follow a documented dependency direction. Automated checks SHOULD enforce it.
+* Runtime changes MUST preserve the trace from gameplay operations to rendered
+  frames. Follow the [runtime architecture guardrail](crate-architecture.md#runtime-architecture-guardrail).
 * Rendering, input, audio, and platform code MUST NOT own gameplay policy.
 * Game state SHOULD change through explicit engine operations rather than direct mutation from presentation or platform code.
 * Reusable parsers, codecs, and data models SHOULD remain separate from game-specific policy.
