@@ -1,5 +1,7 @@
 use super::*;
 use crate::LineCrossing;
+use crate::level::SkillLevel;
+use crate::things::DoomPickupKind;
 
 type Line = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
 fn p(x: f64, y: f64) -> MapPoint {
