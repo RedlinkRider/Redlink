@@ -10,7 +10,9 @@ use crate::things::{
     DoomPickupKind, DoomThingSpawnHeight, doom_thing_appearance,
 };
 
-use crate::specials::{KeyColor, KeyItem, KeyLock};
+use crate::specials::{
+    KeyColor, KeyItem, KeyLock, SectorDamage, SuitProtection,
+};
 
 mod interactions;
 
@@ -110,9 +112,8 @@ pub struct PlayerInventory {
 
 /// Active Doom power-up state, with timed effects measured in classic tics.
 ///
-/// TODO: Connect invulnerability, invisibility, suit protection, light
-/// amplification, and computer-map state to damage, actor, renderer, and
-/// automap consumers as those systems are implemented.
+/// TODO: Connect invisibility and light amplification to actor and renderer
+/// consumers, and connect computer-map state to automap behavior.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct PlayerPowers {
     invulnerability_tics: u16,
@@ -397,6 +398,29 @@ impl PlayerInventory {
         *ammo = previous.saturating_add(amount).min(maximum);
         *ammo > previous
     }
+
+    fn apply_damage(&mut self, amount: u16) -> u16 {
+        if amount == 0 || self.health == 0 {
+            return 0;
+        }
+        let absorbed = match self.armor_class {
+            1 => 3,
+            2 => 2,
+            _ => return self.apply_health_damage(amount),
+        };
+        let absorbed = (amount / absorbed).min(self.armor);
+        self.armor -= absorbed;
+        if self.armor == 0 {
+            self.armor_class = 0;
+        }
+        self.apply_health_damage(amount - absorbed)
+    }
+
+    fn apply_health_damage(&mut self, amount: u16) -> u16 {
+        let previous = self.health;
+        self.health = self.health.saturating_sub(amount);
+        previous - self.health
+    }
 }
 
 /// A physically simulated player body. Coordinates are Doom map coordinates.
@@ -412,6 +436,8 @@ pub struct PlayerBody {
     keys: [[bool; 2]; 3],
     inventory: PlayerInventory,
     power_tic_remainder: f64,
+    sector_damage_tic_remainder: f64,
+    partial_suit_damage_count: u8,
 }
 
 impl PlayerBody {
@@ -443,6 +469,9 @@ impl PlayerBody {
             || !command.yaw_delta_radians.is_finite()
             || !self.is_finite()
         {
+            return;
+        }
+        if !self.is_alive() {
             return;
         }
         let elapsed = elapsed_seconds.clamp(0.0, MAX_ELAPSED_SECONDS);
@@ -531,6 +560,8 @@ impl PlayerBody {
             keys: [[false; 2]; 3],
             inventory: PlayerInventory::new(),
             power_tic_remainder: 0.0,
+            sector_damage_tic_remainder: 0.0,
+            partial_suit_damage_count: 0,
         };
         let check = check_position(level, start.position)
             .ok_or(PlayerSpawnError::OutsideLevel)?;
@@ -602,6 +633,8 @@ impl PlayerBody {
             keys: self.keys,
             inventory: self.inventory,
             power_tic_remainder: self.power_tic_remainder,
+            sector_damage_tic_remainder: self.sector_damage_tic_remainder,
+            partial_suit_damage_count: self.partial_suit_damage_count,
         };
         true
     }
@@ -658,6 +691,85 @@ impl PlayerBody {
     #[must_use]
     pub const fn inventory(self) -> PlayerInventory {
         self.inventory
+    }
+
+    /// Whether this player still has health and can take part in simulation.
+    #[must_use]
+    pub const fn is_alive(self) -> bool {
+        self.inventory.health > 0
+    }
+
+    /// Applies damage after invulnerability and armor. Returns health lost.
+    pub fn apply_damage(&mut self, amount: u16) -> u16 {
+        if self.inventory.powers.invulnerability_tics > 0 {
+            return 0;
+        }
+        self.inventory.apply_damage(amount)
+    }
+
+    /// Applies Doom sector damage while standing on a damaging floor.
+    pub(crate) fn advance_sector_damage(
+        &mut self,
+        level: &RuntimeLevel,
+        elapsed_seconds: f64,
+    ) -> bool {
+        if !self.is_alive()
+            || !elapsed_seconds.is_finite()
+            || elapsed_seconds <= 0.0
+        {
+            self.sector_damage_tic_remainder = 0.0;
+            return false;
+        }
+        let damage = level
+            .point_sector(self.position)
+            .ok()
+            .and_then(|id| level.sector(id))
+            .and_then(|sector| {
+                (self.grounded && self.feet_z <= sector.floor_height)
+                    .then_some(sector.special.damage)
+                    .flatten()
+            });
+        let Some(damage) = damage else {
+            self.sector_damage_tic_remainder = 0.0;
+            return false;
+        };
+        if damage.ends_level && self.inventory.health <= 10 {
+            return true;
+        }
+        let accrued =
+            self.sector_damage_tic_remainder + elapsed_seconds * POWER_TIC_RATE;
+        let damage_tics = (accrued / 32.0).floor() as u16;
+        self.sector_damage_tic_remainder = accrued % 32.0;
+        if damage_tics == 0 {
+            return false;
+        }
+        for _ in 0..damage_tics {
+            self.apply_sector_damage(damage);
+            if !self.is_alive() {
+                break;
+            }
+        }
+        damage.ends_level && self.is_alive() && self.inventory.health <= 10
+    }
+
+    pub(crate) fn apply_sector_damage(&mut self, damage: SectorDamage) -> u16 {
+        if self.inventory.powers.radiation_suit_tics > 0 {
+            match damage.suit {
+                SuitProtection::Full => return 0,
+                SuitProtection::Partial => {
+                    self.partial_suit_damage_count =
+                        self.partial_suit_damage_count.wrapping_add(1);
+                    // Doom's P_Random() < 5 leak is about one hit in 51.
+                    // Use a repeatable approximation until gameplay has a
+                    // shared random stream.
+                    if !self.partial_suit_damage_count.is_multiple_of(51) {
+                        return 0;
+                    }
+                }
+                SuitProtection::None => {}
+            }
+        }
+        self.apply_damage(damage.amount)
     }
 
     fn advance_power_timers(&mut self, elapsed_seconds: f64) {

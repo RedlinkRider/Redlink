@@ -5,7 +5,10 @@ use std::collections::BTreeSet;
 use super::{
     FloorAction, SectorMovers, SectorSpecial, SimulationRate, StairAction,
 };
-use super::{MoverOccupant, actors_fit_sector, carry_actors_with_floor};
+use super::{
+    MoverOccupant, actors_fit_sector, carry_actors_with_floor,
+    crusher_damage_due, damage_crushed_occupants, has_crushed_occupants,
+};
 use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
 use redlink_resources::LumpName;
 
@@ -18,6 +21,8 @@ pub(super) struct FloorMover {
     speed: f64,
     rising: bool,
     on_arrival: Option<FloorSurface>,
+    crushing: bool,
+    damage_tic_remainder: f64,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -233,7 +238,14 @@ impl FloorMover {
         speed: f64,
         rising: bool,
     ) -> Self {
-        Self { destination, speed, rising, on_arrival: None }
+        Self {
+            destination,
+            speed,
+            rising,
+            on_arrival: None,
+            crushing: false,
+            damage_tic_remainder: 0.0,
+        }
     }
 
     fn start(
@@ -258,7 +270,8 @@ impl FloorMover {
             FloorAction::RaiseByLowerTexture => {
                 (current + f64::from(sector.lower_texture_height?), true, false)
             }
-            FloorAction::RaiseToCeiling => {
+            FloorAction::RaiseToCeiling
+            | FloorAction::RaiseToLowestCeilingCrush => {
                 let destination = neighbours()
                     .map(|other| other.ceiling_height)
                     .fold(sector.ceiling_height, f64::min);
@@ -303,14 +316,16 @@ impl FloorMover {
             speed: if turbo { 4. * FLOOR_SPEED } else { FLOOR_SPEED },
             rising,
             on_arrival,
+            crushing: action == FloorAction::RaiseToLowestCeilingCrush,
+            damage_tic_remainder: 0.0,
         })
     }
 
     pub(super) fn step(
-        self,
+        &mut self,
         level: &mut RuntimeLevel,
         id: RuntimeSectorId,
-        occupant: Option<&mut impl MoverOccupant>,
+        mut occupant: Option<&mut impl MoverOccupant>,
         rate: SimulationRate,
     ) -> PlaneStepResult {
         let Some(sector) = level.sector(id) else {
@@ -325,21 +340,26 @@ impl FloorMover {
             let proposed = previous - distance;
             (proposed.max(self.destination), proposed < self.destination)
         };
-        let before =
-            occupant.as_ref().and_then(|occupant| occupant.opening(level));
+        let before = occupant
+            .as_deref()
+            .filter(|occupant| occupant.is_alive())
+            .and_then(|occupant| occupant.opening(level));
         if let Some(sector) = level.sector_mut(id) {
             sector.floor_height = next;
         }
-        let mut blocked = !actors_fit_sector(level, id);
+        let mut blocked = !actors_fit_sector(level, id) && !self.crushing;
         if blocked && let Some(sector) = level.sector_mut(id) {
             sector.floor_height = previous;
         }
         if !blocked
-            && let (Some(occupant), Some(before)) = (occupant, before)
+            && let (Some(occupant), Some(before)) =
+                (occupant.as_deref_mut(), before)
             && let Some(after) = occupant.opening(level)
             && after.floor_z != before.floor_z
         {
-            if after.ceiling_z - after.floor_z < occupant.standing_height() {
+            if after.ceiling_z - after.floor_z < occupant.standing_height()
+                && !self.crushing
+            {
                 blocked = true;
                 if let Some(sector) = level.sector_mut(id) {
                     sector.floor_height = previous;
@@ -350,6 +370,12 @@ impl FloorMover {
         }
         if !blocked {
             carry_actors_with_floor(level, id, previous);
+        }
+        if self.crushing
+            && has_crushed_occupants(level, id, occupant.as_deref())
+            && crusher_damage_due(&mut self.damage_tic_remainder, rate)
+        {
+            damage_crushed_occupants(level, id, occupant);
         }
         if past_destination
             && let (Some(surface), Some(sector)) =

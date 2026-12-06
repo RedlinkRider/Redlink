@@ -174,6 +174,12 @@ pub enum CeilingAction {
     RaiseToHighestAndLowerFloor,
     LowerToFloor,
     LowerToFloorWithClearance,
+    /// Repeat between the starting ceiling and floor plus 8, damaging occupants.
+    CrushAndRaise,
+    /// As [`Self::CrushAndRaise`] at twice its speed.
+    FastCrushAndRaise,
+    /// Lower to floor plus 8 while damaging occupants, then stop.
+    LowerAndCrush,
     Stop,
 }
 
@@ -187,14 +193,24 @@ pub enum StairAction {
 /// A floor movement applied to sectors selected by the linedef tag.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FloorAction {
-    RaiseBy { units: u16 },
-    RaiseByAndCopyFront { units: u16 },
+    RaiseBy {
+        units: u16,
+    },
+    RaiseByAndCopyFront {
+        units: u16,
+    },
     RaiseToCeiling,
+    /// Raise toward the lowest neighboring ceiling and crush occupants.
+    RaiseToLowestCeilingCrush,
     RaiseByLowerTexture,
-    RaiseToNextFloor { turbo: bool },
+    RaiseToNextFloor {
+        turbo: bool,
+    },
     LowerToLowest,
     LowerToLowestAndCopyNeighbour,
-    LowerToHighest { turbo: bool },
+    LowerToHighest {
+        turbo: bool,
+    },
 }
 
 /// A light change applied to sectors selected by the linedef tag.

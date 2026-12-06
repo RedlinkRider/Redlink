@@ -251,6 +251,20 @@ generator private to the level's lights, not from a reproduction of the
 classic random table, so the sequence differs from the original while the
 distribution of durations is the same.
 
+## Crushers
+
+Classic crusher specials translate to typed ceiling or floor actions. Ceiling
+crushers 6, 25, 49, 72, 73, 77 and 141 lower into the sector and either stop or
+cycle back to their starting height; fast variants move at twice the normal
+speed. Floor crushers 55, 56, 65 and 94 raise toward the lowest neighboring
+ceiling. When a living player or actor is actually squeezed, crushers apply 10
+damage every 8 classic tics. They continue moving past dead occupants, which
+keep their identity but no longer block a mover. Ordinary doors and noncrushing
+planes still stop or reverse when clearance fails.
+
+The mover's fixed-step clock converts the classic damage interval to elapsed
+time, so the damage cadence remains stable when render-frame timing changes.
+
 ## Floor movement
 
 Classic special 58 raises each idle tagged floor by 24 map units at 35 units
@@ -462,12 +476,13 @@ skill filters, pickup sprites, sounds and HUD feedback are pending.
 
 ## Outstanding gameplay integration
 
-Damage-dealing crushers need health, damage timing and occupant death.
-Actor collision, simulation timing and map thing spawning will also supply
-the monster-use and crossing paths. Weapon tracing needs to call the
-existing impact entry point. The app needs to connect exit requests to
-campaign progression. Boom and MBF numbered additions, generalized mover
-families, and sound effects remain outside the classic slice.
+Partial radiation suit leakage currently uses a deterministic one-in-51
+approximation; matching Doom's random stream awaits shared gameplay RNG.
+Actor simulation and map thing spawning will also supply monster-use and
+crossing paths. Weapon tracing needs to call the existing impact entry point.
+The app needs to connect exit requests to campaign progression. Boom and MBF
+numbered additions, generalized mover families, and sound effects remain
+outside the classic slice.
 
 ## References and provenance
 

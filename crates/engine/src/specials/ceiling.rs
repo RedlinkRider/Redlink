@@ -3,7 +3,8 @@
 use super::door::{occupant_fits, set_ceiling};
 use super::{
     CeilingAction, FloorAction, MoverOccupant, SectorMovers, SimulationRate,
-    UseOutcome,
+    UseOutcome, crusher_damage_due, damage_crushed_occupants,
+    has_crushed_occupants,
 };
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 
@@ -15,8 +16,12 @@ pub(super) struct CeilingMover {
     tag: i32,
     action: CeilingAction,
     destination: f64,
+    top_height: f64,
+    bottom_height: f64,
     speed: f64,
     stopped: bool,
+    going_up: bool,
+    damage_tic_remainder: f64,
 }
 
 impl SectorMovers {
@@ -65,10 +70,12 @@ impl CeilingMover {
         action: CeilingAction,
     ) -> Option<Self> {
         let sector = level.sector(id)?;
+        let floor_height = sector.floor_height;
+        let ceiling_height = sector.ceiling_height;
         let destination = match action {
-            CeilingAction::LowerToFloor => sector.floor_height,
+            CeilingAction::LowerToFloor => floor_height,
             CeilingAction::LowerToFloorWithClearance => {
-                sector.floor_height + CRUSHER_CLEARANCE
+                floor_height + CRUSHER_CLEARANCE
             }
             CeilingAction::RaiseToHighestAndLowerFloor => level
                 .lines()
@@ -84,15 +91,26 @@ impl CeilingMover {
                 })
                 .map(|other| other.ceiling_height)
                 .reduce(f64::max)
-                .unwrap_or(sector.ceiling_height),
+                .unwrap_or(ceiling_height),
+            CeilingAction::CrushAndRaise
+            | CeilingAction::FastCrushAndRaise
+            | CeilingAction::LowerAndCrush => floor_height + CRUSHER_CLEARANCE,
             CeilingAction::Stop => return None,
+        };
+        let speed = match action {
+            CeilingAction::FastCrushAndRaise => CEILING_SPEED * 2.0,
+            _ => CEILING_SPEED,
         };
         Some(Self {
             tag,
             action,
             destination,
-            speed: CEILING_SPEED,
+            top_height: ceiling_height,
+            bottom_height: floor_height + CRUSHER_CLEARANCE,
+            speed,
             stopped: false,
+            going_up: action == CeilingAction::RaiseToHighestAndLowerFloor,
+            damage_tic_remainder: 0.0,
         })
     }
 
@@ -101,7 +119,7 @@ impl CeilingMover {
         &mut self,
         level: &mut RuntimeLevel,
         id: RuntimeSectorId,
-        occupant: Option<&impl MoverOccupant>,
+        occupant: Option<&mut impl MoverOccupant>,
         rate: SimulationRate,
     ) -> bool {
         if self.stopped {
@@ -109,17 +127,33 @@ impl CeilingMover {
         }
         let Some(sector) = level.sector(id) else { return false };
         let current = sector.ceiling_height;
-        let rising = self.action == CeilingAction::RaiseToHighestAndLowerFloor;
+        let crusher = matches!(
+            self.action,
+            CeilingAction::CrushAndRaise
+                | CeilingAction::FastCrushAndRaise
+                | CeilingAction::LowerAndCrush
+        );
+        let rising = self.going_up;
         let step = self.speed * rate.step_seconds();
         let attempted = if rising { current + step } else { current - step };
         let arrived = if rising {
-            attempted > self.destination
+            if crusher {
+                attempted >= self.destination
+            } else {
+                attempted > self.destination
+            }
         } else {
-            attempted < self.destination
+            if crusher {
+                attempted <= self.destination
+            } else {
+                attempted < self.destination
+            }
         };
         let next = if arrived { self.destination } else { attempted };
         set_ceiling(level, id, next);
-        if next < current && !occupant_fits(level, id, occupant) {
+        let does_not_fit =
+            next < current && !occupant_fits(level, id, occupant.as_deref());
+        if does_not_fit && !crusher {
             set_ceiling(level, id, current);
             if !arrived
                 && self.action == CeilingAction::LowerToFloorWithClearance
@@ -127,6 +161,28 @@ impl CeilingMover {
                 self.speed = CEILING_SPEED / 8.0;
             }
         }
-        !arrived
+        let squeezed = crusher
+            && next < current
+            && has_crushed_occupants(level, id, occupant.as_deref());
+        if squeezed && crusher_damage_due(&mut self.damage_tic_remainder, rate)
+        {
+            damage_crushed_occupants(level, id, occupant);
+        }
+        if !arrived {
+            return true;
+        }
+        match self.action {
+            CeilingAction::CrushAndRaise | CeilingAction::FastCrushAndRaise => {
+                self.going_up = !self.going_up;
+                self.destination = if self.going_up {
+                    self.top_height
+                } else {
+                    self.bottom_height
+                };
+                true
+            }
+            CeilingAction::LowerAndCrush => false,
+            _ => false,
+        }
     }
 }

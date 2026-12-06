@@ -10,6 +10,12 @@
   blocked and undersized destinations, repeatable activation, and the
   18-tic movement hold.
 
+- Add player and dynamic-actor health and damage, timed sector hazards with
+  suit and armor protection, and damaging classic floor and ceiling crushers.
+  Type 11 sectors request a normal level exit at 10 health or less. Partial
+  suit leakage uses a deterministic one-in-51 approximation pending shared
+  gameplay randomness.
+
 - Include dynamic actor bodies in player movement and sector-mover clearance,
   carry grounded actors with moving floors, and expose ordered 3D actor traces.
 

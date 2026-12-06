@@ -94,9 +94,10 @@ Dynamic runtime actors have a separate arena and generation-checked `ActorId`.
 Map thing indices remain immutable level references; removing an actor
 invalidates its ID, and reusing a slot advances its generation. The actor body
 stores map position, feet height, radius, height, solidity and grounded state.
-Spawn and pose updates require finite bounds and a point inside the map. This
-establishes identity and ownership only; actor behavior, movement, collision
-integration and combat traces are separate features.
+It also stores hit points. Damage reduces health to zero without removing the
+actor or invalidating its ID; dead actors no longer block movement or movers.
+Spawn and pose updates require finite bounds and a point inside the map. Actor
+behavior, movement and combat traces remain separate features.
 
 `query_position` accepts a body pose and optional actor to ignore. It reports
 geometry constraints, the lowest nearby floor, contacted lines, and the nearest
@@ -108,7 +109,7 @@ Player movement treats solid dynamic actors as cylinder obstacles, and sector
 doors, ceilings and floors include solid actors in clearance checks. Grounded
 actors standing on a successfully moving floor are carried with it.
 `trace_actors` provides ordered cylinder hits along a 3D segment for future
-hitscan weapons; it does not apply damage or choose weapon behavior.
+hitscan weapons; weapon behavior remains separate from damage application.
 
 For every classic Doom map, the app resolves supported static DoomEdNums
 through `engine::things::doom_thing_appearance`. Each definition keeps its
@@ -119,10 +120,21 @@ as reference data. Static scenery and nonweapon pickups are drawn as world
 sprites. Solid decorations now participate in player collision. Key, health,
 armor, and ammunition pickups update engine-owned player state and are removed
 from the world-sprite instances once collected. Supported static Doom spawn
-cycles advance from level tics; directional actor frames and the remaining
+cycles advance from level tics; directional actor frames and remaining
 power-up and weapon pickup effects remain TODOs.
 Unknown type IDs stay in the retained map snapshot until a feature-specific
 definition exists.
+
+## Health and sector damage
+
+The player begins with 100 health. Damage applies green or blue armor
+absorption, then invulnerability, and cannot reduce health below zero. A dead
+player no longer moves or takes damage. Radiation suits fully protect against
+fully-protected sector types, ignore suit protection for type 11, and use a
+repeatable one-in-51 leak for partial-protection types while a shared gameplay
+random stream is not available. Classic floor hazards deal damage every 32
+player tics while the player stands on the floor; type 11 requests the normal
+level exit at 10 health or less.
 
 `RuntimeLevel` also retains a shared `DecodedMap` snapshot for the full level
 lifetime. Runtime geometry and actors are derived views; normalized parser

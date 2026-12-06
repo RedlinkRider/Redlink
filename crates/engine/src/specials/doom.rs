@@ -8,13 +8,12 @@
 //! follows the Unofficial Doom Specs, which mark 99–141 as new in 1.666.
 //! Only facts are used; no code is copied or translated.
 
-use super::action::StairAction;
-use super::action::TriggerRules;
+use super::action::{StairAction, TriggerRules};
 use super::{
-    ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,
-    DoorKind, ExitKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,
-    LightEffect, LineAction, LineSpecial, PlatformAction, SectorDamage,
-    SectorSpecial, SectorTarget, SuitProtection, TimedDoor, Trigger, tics,
+    Activation, ActiveDoorUse, CeilingAction, DoorAction, DoorKind, ExitKind,
+    FloorAction, KeyColor, KeyItem, KeyLock, LightAction, LightEffect,
+    LineAction, LineSpecial, PlatformAction, SectorDamage, SectorSpecial,
+    SectorTarget, SuitProtection, TimedDoor, Trigger, tics,
 };
 use crate::compat::CompatibilityProfile;
 
@@ -61,10 +60,6 @@ const fn trigger(class: Class, monsters: bool) -> Trigger {
 
 fn special(raw: i32, trigger: Trigger, action: LineAction) -> LineSpecial {
     LineSpecial { raw, trigger: Some(trigger), action }
-}
-
-fn family(raw: i32, class: Class, family: ActionFamily) -> LineSpecial {
-    special(raw, trigger(class, false), LineAction::Recognized(family))
 }
 
 #[derive(Clone, Copy)]
@@ -125,7 +120,6 @@ pub(super) fn line_special(
     if raw >= 99 && !profile.has_doom_1666_specials() {
         return LineSpecial::unknown(raw);
     }
-    use ActionFamily as F;
     use Class::{D1, DR, G1, GR, S1, SR, W1, WR};
     use FloorAction::{
         LowerToHighest, LowerToLowest, RaiseBy, RaiseToCeiling,
@@ -244,11 +238,10 @@ pub(super) fn line_special(
         47 => platform(G1, PlatformAction::RaiseToNextAndChange, false),
         68 => platform(SR, PlatformAction::RaiseToNextAndChange, false),
         95 => platform(WR, PlatformAction::RaiseToNextAndChange, false),
-        // Crushing floor types need an occupant damage path.
-        56 => family(raw, W1, F::Floor),
-        55 => family(raw, S1, F::Floor),
-        65 => family(raw, SR, F::Floor),
-        94 => family(raw, WR, F::Floor),
+        56 => floor(W1, FloorAction::RaiseToLowestCeilingCrush),
+        55 => floor(S1, FloorAction::RaiseToLowestCeilingCrush),
+        65 => floor(SR, FloorAction::RaiseToLowestCeilingCrush),
+        94 => floor(WR, FloorAction::RaiseToLowestCeilingCrush),
         // Classic down-wait-up, perpetual, and stop platform actions.
         10 | 88 => platform(
             if raw == 10 { W1 } else { WR },
@@ -303,7 +296,7 @@ pub(super) fn line_special(
         72 => special(
             raw,
             trigger(WR, false),
-            LineAction::Ceiling(CeilingAction::LowerToFloorWithClearance),
+            LineAction::Ceiling(CeilingAction::LowerAndCrush),
         ),
         57 => special(
             raw,
@@ -315,9 +308,31 @@ pub(super) fn line_special(
             trigger(WR, false),
             LineAction::Ceiling(CeilingAction::Stop),
         ),
-        6 | 25 | 141 => family(raw, W1, F::Crusher),
-        49 => family(raw, S1, F::Crusher),
-        73 | 77 => family(raw, WR, F::Crusher),
+        6 => special(
+            raw,
+            trigger(W1, false),
+            LineAction::Ceiling(CeilingAction::FastCrushAndRaise),
+        ),
+        25 | 49 => special(
+            raw,
+            trigger(S1, false),
+            LineAction::Ceiling(CeilingAction::CrushAndRaise),
+        ),
+        73 => special(
+            raw,
+            trigger(WR, false),
+            LineAction::Ceiling(CeilingAction::CrushAndRaise),
+        ),
+        77 => special(
+            raw,
+            trigger(WR, false),
+            LineAction::Ceiling(CeilingAction::FastCrushAndRaise),
+        ),
+        141 => special(
+            raw,
+            trigger(W1, false),
+            LineAction::Ceiling(CeilingAction::CrushAndRaise),
+        ),
         7 => special(
             raw,
             trigger(S1, false),

@@ -170,10 +170,11 @@ pub(super) fn occupant_fits(
 ) -> bool {
     actors_fit_sector(level, sector)
         && occupant.is_none_or(|occupant| {
-            occupant.opening(level).is_none_or(|opening| {
-                opening.ceiling_z - opening.floor_z
-                    >= occupant.standing_height()
-            })
+            !occupant.is_alive()
+                || occupant.opening(level).is_none_or(|opening| {
+                    opening.ceiling_z - opening.floor_z
+                        >= occupant.standing_height()
+                })
         })
 }
 

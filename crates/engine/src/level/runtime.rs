@@ -82,6 +82,8 @@ pub struct RuntimeActorSpawn {
     pub feet_z: f64,
     pub radius: f64,
     pub height: f64,
+    /// Hit points. Zero-health actors spawn dead and do not block movement.
+    pub health: u16,
     /// Whether this actor blocks other occupants.
     pub solid: bool,
 }
@@ -94,6 +96,7 @@ pub struct RuntimeActor {
     feet_z: f64,
     radius: f64,
     height: f64,
+    health: u16,
     solid: bool,
     grounded: bool,
 }
@@ -132,7 +135,19 @@ impl RuntimeActor {
     /// Whether this actor blocks other occupants.
     #[must_use]
     pub const fn is_solid(&self) -> bool {
-        self.solid
+        self.solid && self.health > 0
+    }
+
+    /// Current hit points; zero means this actor is dead.
+    #[must_use]
+    pub const fn health(&self) -> u16 {
+        self.health
+    }
+
+    /// Whether this actor is alive.
+    #[must_use]
+    pub const fn is_alive(&self) -> bool {
+        self.health > 0
     }
 
     /// Whether this actor stands on its current floor plane.
@@ -192,6 +207,7 @@ impl ActorArena {
             feet_z: spawn.feet_z,
             radius: spawn.radius,
             height: spawn.height,
+            health: spawn.health,
             solid: spawn.solid,
             grounded,
         });
@@ -1006,6 +1022,15 @@ impl RuntimeLevel {
     #[must_use]
     pub fn actor(&self, id: ActorId) -> Option<&RuntimeActor> {
         self.actors.get(id)
+    }
+
+    /// Applies hit-point damage to an actor. Returns the health actually lost;
+    /// dead actors retain identity but no longer block collision or movers.
+    pub fn damage_actor(&mut self, id: ActorId, amount: u16) -> Option<u16> {
+        let actor = self.actors.get_mut(id)?;
+        let previous = actor.health;
+        actor.health = previous.saturating_sub(amount);
+        Some(previous - actor.health)
     }
 
     /// Iterates live dynamic actors in arena order.

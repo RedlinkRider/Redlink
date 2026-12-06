@@ -768,3 +768,73 @@ fn crossing_callback_can_abort_the_remaining_motion() {
     });
     assert_eq!(events, [0]);
 }
+
+#[test]
+fn player_damage_applies_armor_invulnerability_and_death() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.inventory.armor = 10;
+    body.inventory.armor_class = 1;
+
+    assert_eq!(body.apply_damage(20), 14);
+    assert_eq!((body.inventory.health(), body.inventory.armor()), (86, 4));
+
+    body.inventory.powers.invulnerability_tics = 1;
+    assert_eq!(body.apply_damage(50), 0);
+    body.inventory.powers.invulnerability_tics = 0;
+    assert_eq!(body.apply_damage(100), 86);
+    assert!(!body.is_alive());
+    assert_eq!(body.inventory().health(), 0);
+    assert_eq!(body.apply_damage(10), 0);
+}
+
+#[test]
+fn sector_hazards_damage_every_32_classic_tics_and_respect_suit_protection() {
+    let mut map = level(&[]);
+    map.set_test_sector_light(0, 255, 5);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.advance_sector_damage(&map, 31.0 / POWER_TIC_RATE);
+    assert_eq!(body.inventory().health(), 100);
+    body.advance_sector_damage(&map, 1.0 / POWER_TIC_RATE);
+    assert_eq!(body.inventory().health(), 90);
+
+    body.inventory.powers.radiation_suit_tics = 100;
+    body.advance_sector_damage(&map, 32.0 / POWER_TIC_RATE);
+    assert_eq!(body.inventory().health(), 90);
+}
+
+#[test]
+fn partial_suit_protection_leaks_at_a_repeatable_one_in_fifty_one_rate() {
+    let mut map = level(&[]);
+    map.set_test_sector_light(0, 255, 4);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.inventory.powers.radiation_suit_tics = 1000;
+    for _ in 0..50 {
+        body.advance_sector_damage(&map, 32.0 / POWER_TIC_RATE);
+        assert_eq!(body.inventory().health(), 100);
+    }
+    body.advance_sector_damage(&map, 32.0 / POWER_TIC_RATE);
+    assert_eq!(body.inventory().health(), 80);
+}
+
+#[test]
+fn exit_sector_requests_an_exit_when_health_reaches_ten() {
+    let mut map = level(&[]);
+    map.set_test_sector_light(0, 255, 11);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.apply_damage(90);
+    let mut movers =
+        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+
+    let outcome = crate::step_player(
+        &mut map,
+        &mut movers,
+        &mut body,
+        PlayerCommand::default(),
+        false,
+        1.0 / POWER_TIC_RATE,
+    );
+
+    assert_eq!(outcome.exit_request, Some(crate::ExitKind::Normal));
+    assert_eq!(body.inventory().health(), 10);
+}

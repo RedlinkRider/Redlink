@@ -88,9 +88,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Add definitions for monsters and dynamic actors, then select their
   directional frames. The four remaining miscellaneous IDs are weapon pickups.
 - [ ] Connect stored power-up timers to their gameplay and presentation
-  effects, including damage protection, berserk melee strength, invisibility,
-  radiation protection, light amplification, automap behavior and MegaSphere
-  game-mode filtering.
+  effects, including berserk melee strength, invisibility, light amplification,
+  automap behavior and MegaSphere game-mode filtering.
 - [ ] Add a pickup notification system for item names and acquired amounts;
   the brief screen flash is only pickup feedback, not a notification.
 - [ ] Complete the classic main-menu entries and their submenus; the current
@@ -108,9 +107,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   feedback and the monster-attack exception for 46.
 - [ ] Implement monster-only teleport specials 125 and 126 once dynamic actors
   can move across linedefs.
-- [ ] Add player health and actor damage, then test sector damage, protection,
-  damage intervals, death, and damaging floor and ceiling crushers against
-  living and dead occupants.
 - [ ] Connect normal and secret exit requests (11, 51, 52, 124) to map
   transitions, and test the completed route in a campaign.
 - [ ] Run an end-to-end linedef action map that exercises floors, lifts,
@@ -123,8 +119,11 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   `COMPLVL` lump, UMAPINFO or IWAD identification, instead of the fixed
   default.
 - [ ] Verify door motion and pegging visually against a rendered oracle.
-- [ ] Implement sector damage, secrets and the timed sector doors (types 10
-  and 14).
+- [ ] Add a shared 35 Hz level clock with an observable tick counter for a
+  debug display near the "Redlink" label; keep render-frame counts separate.
+- [ ] Add a shared deterministic gameplay random stream for Doom's stochastic
+  decisions, including partial radiation-suit leaks.
+- [ ] Implement secrets and the timed sector doors (types 10 and 14).
 
 ## Next: movement and visual polish
 

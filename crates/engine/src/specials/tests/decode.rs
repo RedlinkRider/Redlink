@@ -279,8 +279,27 @@ fn classic_runtime_gaps_match_the_inventory() {
             _ => {}
         }
     }
-    assert_eq!(placeholder, [6, 25, 49, 55, 56, 65, 73, 77, 94, 141]);
+    assert!(placeholder.is_empty());
     assert_eq!(monster_only, [125, 126]);
     assert_eq!(shot, [24, 46, 47]);
     assert_eq!(exits, [11, 51, 52, 124]);
+}
+
+#[test]
+fn classic_crusher_specials_translate_to_damaging_movers() {
+    let action = |raw| line(raw, CompatLevel::Doom19).action;
+    assert_eq!(
+        action(6),
+        LineAction::Ceiling(CeilingAction::FastCrushAndRaise)
+    );
+    assert_eq!(action(25), LineAction::Ceiling(CeilingAction::CrushAndRaise));
+    assert_eq!(action(72), LineAction::Ceiling(CeilingAction::LowerAndCrush));
+    assert_eq!(
+        action(56),
+        LineAction::Floor(FloorAction::RaiseToLowestCeilingCrush)
+    );
+    assert_eq!(
+        action(94),
+        LineAction::Floor(FloorAction::RaiseToLowestCeilingCrush)
+    );
 }
