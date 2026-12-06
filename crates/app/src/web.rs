@@ -9,7 +9,7 @@ use web_sys::{Element, Event, HtmlInputElement};
 use crate::frame_stats::StartupPhases;
 use crate::startup::load_startup_scene_from_bytes;
 use crate::window::run_window;
-use std::rc::Rc;
+use std::sync::Arc;
 use web_time::Instant;
 
 mod graphics;
@@ -88,7 +88,7 @@ fn start_iwad(bytes: Vec<u8>) -> Result<(), String> {
     run_window(
         Some(startup),
         window::WindowOptions {
-            resources: Rc::new(resources),
+            resources,
             noclip: false,
             measure_frames: false,
             double_escape_quits: false,

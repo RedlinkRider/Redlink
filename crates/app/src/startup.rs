@@ -51,6 +51,7 @@ pub(super) fn load_startup_scene(
         iwad_profile,
         map_name,
         request.skill,
+        None,
         phases,
         on_status,
     )
@@ -111,6 +112,7 @@ pub(super) fn load_startup_scene_from_bytes(
         iwad_profile,
         map_name,
         None,
+        None,
         phases,
         &mut |_| {},
     )?
@@ -139,6 +141,7 @@ pub(super) fn load_new_game_from_resources(
         profile,
         map_name,
         Some(skill.number()),
+        None,
         phases,
         &mut |_| {},
     )?
@@ -163,14 +166,22 @@ fn load_mounted_startup_scene(
     iwad_profile: IwadProfile,
     map_name: LumpName,
     skill: Option<u8>,
+    campaign_state: Option<(redlink_engine::PlayerInventory, [[bool; 2]; 3])>,
     phases: &mut StartupPhases,
     on_status: &mut dyn FnMut(&'static str),
 ) -> Result<Option<StartupScene>, AppError> {
     phases.mark("mount", Instant::now());
     let inputs =
         prepare_scene_inputs(resources, map_name, skill, phases, on_status)?;
-    let player =
-        PlayerBody::spawn(&inputs.level).map_err(AppError::PlayerSpawn)?;
+    let player = match campaign_state {
+        Some((inventory, keys)) => PlayerBody::spawn_with_campaign_state(
+            &inputs.level,
+            inventory,
+            keys,
+        ),
+        None => PlayerBody::spawn(&inputs.level),
+    }
+    .map_err(AppError::PlayerSpawn)?;
     on_status("Building map scene");
     phases.mark("level", Instant::now());
     let scene = build_cpu_scene(resources, &inputs, phases)?;
@@ -234,6 +245,31 @@ fn load_mounted_startup_scene(
         map_name,
         iwad_profile,
     }))
+}
+
+pub(super) fn load_campaign_scene(
+    resources: Arc<ResourceStore>,
+    map_name: LumpName,
+    skill: redlink_engine::SkillLevel,
+    inventory: redlink_engine::PlayerInventory,
+    keys: [[bool; 2]; 3],
+    phases: &mut StartupPhases,
+    on_status: &mut dyn FnMut(&'static str),
+) -> Result<StartupScene, AppError> {
+    let profile = resources
+        .base_iwad_profile()
+        .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
+    load_mounted_startup_scene(
+        &resources,
+        profile,
+        map_name,
+        Some(skill.number()),
+        Some((inventory, keys)),
+        phases,
+        on_status,
+    )?
+    .map(|scene| scene.with_resources(resources))
+    .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))
 }
 
 /// Resource and runtime inputs shared by startup and geometry inspection.

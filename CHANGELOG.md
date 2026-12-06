@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Connect normal and secret exits to Doom I and Doom II campaign routing,
+  mounted-resource map transitions, viewport-scaled intermission stages using
+  original IWAD art, fonts and patches, finale breaks, and carried resources.
+
+- Give each IWAD profile its own campaign layout, so Freedoom Phase 2 MAP01
+  routes to MAP02 and uses the `INTERPIC` intermission background; clear the
+  previous frame at exit, then keep the intermission page visible until the
+  next map is ready.
+
 - Cover all six classic card and skull pickups and color-locked doors through
   player movement, including missing keys, pickup reach, feedback, and key
   retention after teleport.
@@ -22,17 +31,19 @@
 - Restart the current level in memory when Use is pressed after death, restoring
   level, player, mover, and automap state without rereading WAD resources.
 
-- Include dynamic actor bodies in player movement and sector-mover clearance,
-  carry grounded actors with moving floors, and expose ordered 3D actor traces.
+- Give dynamic runtime actors generation-checked identities and an engine-owned
+  lifecycle separate from immutable map things.
 
 - Extend body position queries with actor overlap, drop-off floors, contacted
   linedefs and all-linedef crossing traces.
 
-- Give dynamic runtime actors generation-checked identities and an engine-owned
-  lifecycle separate from immutable map things.
+- Include dynamic actor bodies in player movement and sector-mover clearance,
+  carry grounded actors with moving floors, and expose ordered 3D actor traces.
 
 - Show live native startup stages in the loading window title while the map
   and game assets are prepared.
+
+- Log each live startup stage at INFO level through the console diagnostics.
 
 - Retain original map-group lump bytes with decoded maps through runtime
   ownership, preserving source fields for future format features.

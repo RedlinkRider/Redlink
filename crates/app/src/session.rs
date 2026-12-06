@@ -8,8 +8,8 @@ use web_time::Instant;
 
 use redlink_definitions::CampaignLayout;
 use redlink_engine::{
-    DoomThingKind, ExitKind, RuntimeLevel, SectorMovers, SimulationRate,
-    doom_thing_appearance,
+    DoomThingKind, ExitKind, PlayerInventory, RuntimeLevel, SectorMovers,
+    SimulationRate, SkillLevel, doom_thing_appearance,
 };
 use redlink_input::{CameraInput, InputState};
 use redlink_render::mesh::MapScene;
@@ -65,7 +65,9 @@ pub(super) struct Session {
     edition: Option<&'static str>,
     campaign_layout: Option<CampaignLayout>,
     state: SessionState,
+    pending_campaign: Option<CampaignTransition>,
     screen_pictures: Option<ScreenPictures>,
+    intermission_scale: [f32; 2],
 }
 
 enum SessionState {
@@ -86,11 +88,22 @@ enum IntermissionStage {
 struct IntermissionState {
     route: CampaignRoute,
     campaign_layout: CampaignLayout,
+    skill: SkillLevel,
+    inventory: PlayerInventory,
+    keys: [[bool; 2]; 3],
     stage: IntermissionStage,
     stage_elapsed: f32,
     ui: ScreenUi,
     backdrop: Option<ScreenPicture>,
     finale_backdrop: Option<ScreenPicture>,
+}
+
+pub(super) struct CampaignTransition {
+    pub(super) resources: Arc<ResourceStore>,
+    pub(super) map: LumpName,
+    pub(super) skill: SkillLevel,
+    pub(super) inventory: PlayerInventory,
+    pub(super) keys: [[bool; 2]; 3],
 }
 
 impl Session {
@@ -255,7 +268,9 @@ impl Session {
             edition,
             campaign_layout,
             state: SessionState::Playing,
+            pending_campaign: None,
             screen_pictures,
+            intermission_scale: [1.0, 1.0],
             scene,
             runtime,
             world_things,
@@ -279,6 +294,12 @@ impl Session {
 
     pub(super) fn intermission_active(&self) -> bool {
         matches!(&self.state, SessionState::Intermission(_))
+    }
+
+    pub(super) fn take_campaign_transition(
+        &mut self,
+    ) -> Option<CampaignTransition> {
+        self.pending_campaign.take()
     }
 
     pub(super) fn open_menu(&mut self, kind: MenuKind) {
@@ -362,6 +383,9 @@ impl Session {
         window_size: (u32, u32),
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
+        let [screen_width, screen_height] =
+            screen_space_size(window_size.0, window_size.1);
+        self.intermission_scale = [screen_width / 320.0, screen_height / 200.0];
         if self.intermission_active() {
             // Intermission art owns the whole screen; the gameplay view-size
             // border flat must not tile around the reduced 3D viewport.
@@ -474,13 +498,14 @@ impl Session {
         simulate_gameplay: bool,
     ) -> Option<Camera> {
         if self.intermission_active() {
-            let button = input.take_use_request();
+            let button = input.take_use_request() | input.take_attack_request();
             self.advance_intermission(button, elapsed);
             input.take_camera_input();
             return None;
         }
         let runtime = self.runtime.as_mut()?;
         let use_requested = input.take_use_request();
+        let _ = input.take_attack_request();
         let camera_input = input.take_camera_input();
         let (camera, restarted, exit_request) = runtime.update(
             camera_input,
@@ -616,6 +641,7 @@ impl Session {
             menu.advance(elapsed, self.screen_sprites.next());
         }
         if let SessionState::Intermission(intermission) = &mut self.state {
+            intermission.ui.set_scale(self.intermission_scale);
             intermission.ui.append_sprites(self.screen_sprites.next());
         }
 
@@ -648,7 +674,7 @@ impl Session {
             tracing::warn!(?map_name, ?exit, "no campaign route is available");
             return;
         };
-        let (_, _, _, tics) = runtime.campaign_state();
+        let (skill, inventory, keys, tics) = runtime.campaign_state();
         let items_percent =
             runtime.player().map(|(level, _)| item_completion_percent(level));
         let backdrop_name =
@@ -682,6 +708,9 @@ impl Session {
         self.state = SessionState::Intermission(Box::new(IntermissionState {
             route,
             campaign_layout,
+            skill,
+            inventory,
+            keys,
             stage,
             stage_elapsed: 0.0,
             ui,
@@ -706,7 +735,7 @@ impl Session {
         state.stage_elapsed += elapsed;
         match state.stage {
             IntermissionStage::Stats if button => {
-                tracing::info!("intermission stats advanced by Use");
+                tracing::info!("intermission stats advanced by Attack/Use");
                 state.stage = IntermissionStage::ShowNextLocation;
                 state.stage_elapsed = 0.0;
                 if let Some(ui) = self.build_next_location_ui(
@@ -739,7 +768,13 @@ impl Session {
                     {
                         state.ui = ui;
                     }
-                } else if state.route.destination.is_some() {
+                } else if let Some(destination) = state.route.destination {
+                    self.queue_campaign_transition(
+                        destination,
+                        state.skill,
+                        state.inventory,
+                        state.keys,
+                    );
                     state.stage = IntermissionStage::Loading;
                     state.stage_elapsed = 0.0;
                 } else {
@@ -752,7 +787,13 @@ impl Session {
                     && state.stage_elapsed >= NUMBERED_FINALE_BUTTON_DELAY
                     && button =>
             {
-                if state.route.destination.is_some() {
+                if let Some(destination) = state.route.destination {
+                    self.queue_campaign_transition(
+                        destination,
+                        state.skill,
+                        state.inventory,
+                        state.keys,
+                    );
                     state.stage = IntermissionStage::Loading;
                     state.stage_elapsed = 0.0;
                 }
@@ -767,6 +808,25 @@ impl Session {
             _ => {}
         }
         self.state = SessionState::Intermission(state);
+    }
+
+    fn queue_campaign_transition(
+        &mut self,
+        destination: LumpName,
+        skill: SkillLevel,
+        inventory: PlayerInventory,
+        keys: [[bool; 2]; 3],
+    ) {
+        if let Some(resources) = &self.resources {
+            tracing::info!(?destination, "campaign map transition queued");
+            self.pending_campaign = Some(CampaignTransition {
+                resources: Arc::clone(resources),
+                map: destination,
+                skill,
+                inventory,
+                keys,
+            });
+        }
     }
 
     fn build_stats_ui(
@@ -816,7 +876,7 @@ impl Session {
             if let Some(percent) = percent {
                 self.add_wad_percentage(&mut builder, percent, 270.0, y);
             } else {
-                builder.text("N/A", [270.0, y + 4.0]);
+                builder.right_aligned_text("N/A", [270.0, y + 4.0]);
             }
         }
         self.add_centered_time(&mut builder, tics / 35);

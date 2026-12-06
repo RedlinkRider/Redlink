@@ -386,8 +386,10 @@ fog, sound, telefragging and monster activation remain unsupported.
 Classic exits 11 and 51 request the normal and secret routes on switch use
 and consume the switch. Walk exits 52 and 124 request those routes without
 clearing the line. The engine retains the first request until the host
-consumes it. The app records the request in its log. Campaign and
-intermission transitions are pending.
+consumes it. The app freezes simulation and releases the active map scene as
+soon as it accepts a campaign exit, then advances the profile's intermission
+and mounted-resource map transition. It keeps the final intermission page
+visible while the next map loads.
 
 Classic shot activations 24, 46, and 47 accept an impacted line from a
 hitscan caller. Special 46 also accepts monster attacks. Switch feedback
@@ -480,7 +482,17 @@ Partial radiation suit leakage currently uses a deterministic one-in-51
 approximation; matching Doom's random stream awaits shared gameplay RNG.
 Actor simulation and map thing spawning will also supply monster-use and
 crossing paths. Weapon tracing needs to call the existing impact entry point.
-The app needs to connect exit requests to campaign progression. Boom and MBF
+The app consumes player exit requests through Doom I and Doom II campaign
+routes, preserves player resources across maps, and loads destinations from the
+already mounted resource stack. IWAD profiles declare whether their campaigns
+use episode maps or numbered maps; Freedoom Phase 2 keeps its distinct profile
+while using the numbered-map layout. Intermission is a separate runtime state.
+Its 320×200 composition scales per axis to fill the viewport, including the
+original 50/320 left and right margins. Pages use IWAD backdrops, labels, fonts
+and number patches. Attack and Use advance classic pages; the next-location
+page also advances after four seconds. Item completion is reported; kills and
+secrets remain unavailable while their tracking systems are unimplemented.
+Finale story pages and Doom II's cast sequence remain pending. Boom and MBF
 numbered additions, generalized mover families, and sound effects remain
 outside the classic slice.
 

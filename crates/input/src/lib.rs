@@ -12,6 +12,7 @@ pub enum Action {
     Up,
     Down,
     Use,
+    Attack,
     ToggleNoclip,
 }
 
@@ -40,6 +41,7 @@ pub struct InputState {
     up: bool,
     down: bool,
     use_requested: bool,
+    attack_requested: bool,
     noclip_toggle_requested: bool,
     look_x: f32,
     look_y: f32,
@@ -56,6 +58,7 @@ impl InputState {
             Action::Up => self.up = pressed,
             Action::Down => self.down = pressed,
             Action::Use => self.use_requested |= pressed,
+            Action::Attack => self.attack_requested |= pressed,
             Action::ToggleNoclip => self.noclip_toggle_requested |= pressed,
         }
     }
@@ -75,6 +78,11 @@ impl InputState {
     /// Consumes the pending use request.
     pub fn take_use_request(&mut self) -> bool {
         std::mem::take(&mut self.use_requested)
+    }
+
+    /// Consumes the pending attack request.
+    pub fn take_attack_request(&mut self) -> bool {
+        std::mem::take(&mut self.attack_requested)
     }
 
     /// Consumes the pending noclip toggle.

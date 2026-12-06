@@ -39,7 +39,10 @@ impl WindowInput {
             }
             KeyCode::KeyE => Action::Use,
             KeyCode::KeyN => Action::ToggleNoclip,
-            KeyCode::ControlLeft => Action::Down,
+            KeyCode::ControlLeft => {
+                self.gameplay.set_action(Action::Attack, pressed);
+                Action::Down
+            }
             _ => return,
         };
         self.gameplay.set_action(action, pressed);

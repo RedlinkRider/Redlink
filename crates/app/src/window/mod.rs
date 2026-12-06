@@ -5,7 +5,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use redlink_engine::SkillLevel;
-use redlink_render::{FrameStatus, Renderer, SurfaceSize, screen_position};
+use redlink_render::{
+    FrameStatus, Renderer, ScreenFlash, SurfaceSize, screen_position,
+};
 use tracing::{info, warn};
 use web_time::Instant;
 use winit::application::ApplicationHandler;
@@ -57,7 +59,7 @@ pub(super) struct WindowOptions {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) loading_screen_min_seconds: u16,
     #[cfg(target_arch = "wasm32")]
-    pub(super) resources: Rc<ResourceStore>,
+    pub(super) resources: Arc<ResourceStore>,
 }
 
 pub(super) fn run_window(
@@ -141,7 +143,7 @@ struct WindowLoop {
     new_game_result:
         Rc<RefCell<Option<Result<(StartupScene, StartupPhases), AppError>>>>,
     #[cfg(target_arch = "wasm32")]
-    resources: Rc<ResourceStore>,
+    resources: Arc<ResourceStore>,
     proxy: Option<EventLoopProxy<()>>,
 }
 
@@ -364,7 +366,7 @@ impl ApplicationHandler for WindowLoop {
         window_id: WindowId,
         event: WindowEvent,
     ) {
-        let (outcome, pending_new_game) = {
+        let (outcome, pending_new_game, campaign_transition) = {
             let Some(session) =
                 self.session.as_mut().filter(|s| s.window.id() == window_id)
             else {
@@ -372,8 +374,18 @@ impl ApplicationHandler for WindowLoop {
             };
             let outcome = session.handle_event(event);
             let pending_new_game = session.pending_new_game.take();
-            (outcome, pending_new_game)
+            let campaign_transition =
+                session.session.take_campaign_transition();
+            (outcome, pending_new_game, campaign_transition)
         };
+        if let Some(transition) = campaign_transition
+            && let Err(error) = self.start_campaign_transition(transition)
+        {
+            if let Some(session) = self.session.as_mut() {
+                session.cancel_new_game_loading();
+            }
+            warn!(%error, "could not load the next campaign map");
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some((episode, skill)) = pending_new_game
             && let Err(error) = self.start_new_game_loader(episode, skill)
@@ -456,8 +468,83 @@ impl ApplicationHandler for WindowLoop {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+impl WindowLoop {
+    fn start_campaign_transition(
+        &mut self,
+        transition: crate::session::CampaignTransition,
+    ) -> Result<(), AppError> {
+        let Some(session) = self.session.as_mut() else { return Ok(()) };
+        session.begin_campaign_loading();
+        let mut phases = StartupPhases::new(Instant::now());
+        let startup = crate::startup::load_campaign_scene(
+            transition.resources,
+            transition.map,
+            transition.skill,
+            transition.inventory,
+            transition.keys,
+            &mut phases,
+            &mut |_| {},
+        )?;
+        session.finish_loading(
+            Some(startup),
+            self.noclip,
+            self.measure_frames,
+            &mut phases,
+        )?;
+        session.window.set_title("Redlink");
+        session.window.request_redraw();
+        Ok(())
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 impl WindowLoop {
+    fn start_campaign_transition(
+        &mut self,
+        transition: crate::session::CampaignTransition,
+    ) -> Result<(), AppError> {
+        let Some(sender) = self.load_sender.as_ref().cloned() else {
+            return Ok(());
+        };
+        let Some(proxy) = self.proxy.as_ref().cloned() else {
+            return Ok(());
+        };
+        let Some(session) = self.session.as_mut() else { return Ok(()) };
+        session.begin_campaign_loading();
+        session.window.request_redraw();
+        info!(map = %transition.map.as_str(), "starting campaign map load");
+        let mut phases = StartupPhases::new(Instant::now());
+        let status_sender = sender.clone();
+        let status_proxy = proxy.clone();
+        std::thread::Builder::new()
+            .name("redlink-campaign-map".to_owned())
+            .spawn(move || {
+                let mut emit_status = |status| {
+                    info!(stage = status, "campaign map loading stage");
+                    let _ = status_sender.send(StartupMessage::Status(status));
+                    let _ = status_proxy.send_event(());
+                };
+                let result = crate::startup::load_campaign_scene(
+                    transition.resources,
+                    transition.map,
+                    transition.skill,
+                    transition.inventory,
+                    transition.keys,
+                    &mut phases,
+                    &mut emit_status,
+                )
+                .map(|startup| Box::new((Some(startup), phases)))
+                .map_err(Box::new);
+                let _ = sender.send(StartupMessage::Finished(result));
+                let _ = proxy.send_event(());
+            })
+            .map_err(|error| {
+                platform_error("start the campaign map loader", error)
+            })?;
+        Ok(())
+    }
+
     fn defer_load_result(
         &mut self,
         result: StartupResult,
@@ -551,6 +638,7 @@ impl WindowLoop {
                     let _ = artwork_proxy.send_event(());
                 };
                 let mut emit_status = |status| {
+                    info!(stage = status, "startup loading stage");
                     let _ = artwork_sender.send(StartupMessage::Status(status));
                     let _ = artwork_proxy.send_event(());
                 };
@@ -605,6 +693,7 @@ impl WindowLoop {
                     let _ = artwork_proxy.send_event(());
                 };
                 let mut emit_status = |status| {
+                    info!(stage = status, "startup loading stage");
                     let _ = artwork_sender.send(StartupMessage::Status(status));
                     let _ = artwork_proxy.send_event(());
                 };
@@ -648,7 +737,7 @@ impl WindowLoop {
         session.begin_loading()?;
         session.window.request_redraw();
 
-        let resources = Rc::clone(&self.resources);
+        let resources = Arc::clone(&self.resources);
         let result_cell = Rc::clone(&self.new_game_result);
         wasm_bindgen_futures::spawn_local(async move {
             // Let the browser present the loading screen before map decoding
@@ -847,12 +936,29 @@ impl WindowSession {
     }
 
     fn begin_loading(&mut self) -> Result<(), AppError> {
+        // Cover the last gameplay frame immediately. The loading renderer may
+        // not have its artwork composed yet, so the first loading frame must
+        // still be a clean surface instead of the previous map.
+        self.renderer.set_screen_flash(ScreenFlash {
+            color: [0.0, 0.0, 0.0],
+            strength: 1.0,
+        })?;
+        self.renderer.set_screen_border_fill(None)?;
         self.loading = Some(LoadingScreen::new());
         self.loading_for_new_game = true;
         self.loading_started_at = Some(Instant::now());
         self.window.set_title("Redlink — Loading");
         self.window.request_redraw();
         Ok(())
+    }
+
+    fn begin_campaign_loading(&mut self) {
+        // Keep the intermission page visible while the next map is prepared.
+        // The old runtime and renderer scene have already been released.
+        self.loading_for_new_game = true;
+        self.loading_started_at = Some(Instant::now());
+        self.window.set_title("Redlink — Loading");
+        self.window.request_redraw();
     }
 
     fn cancel_new_game_loading(&mut self) {
@@ -948,6 +1054,16 @@ impl WindowSession {
                 let point = self.menu_cursor_position();
                 let action = self.session.menu_click(point);
                 return self.apply_menu_action(action);
+            }
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Left,
+                ..
+            } if self.session.intermission_active() => {
+                self.input.gameplay.set_action(
+                    redlink_input::Action::Attack,
+                    state == ElementState::Pressed,
+                );
             }
             WindowEvent::MouseInput {
                 state: ElementState::Pressed, ..

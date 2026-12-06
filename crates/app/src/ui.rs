@@ -99,6 +99,20 @@ impl ScreenUiBuilder {
         id
     }
 
+    pub(crate) fn right_aligned_text(
+        &mut self,
+        text: &str,
+        right: [f32; 2],
+    ) -> ScreenUiId {
+        let id = self.text(text, right);
+        if let Some(Some(UiElement::Text(element))) =
+            self.ui.elements.get_mut(id.0)
+        {
+            element.alignment = TextAlignment::Right;
+        }
+        id
+    }
+
     /// Places a picture by its top-left viewport-space position.
     pub(crate) fn picture(
         &mut self,
@@ -130,6 +144,10 @@ impl ScreenUiBuilder {
 impl ScreenUi {
     pub(crate) fn new(font: ScreenFont) -> Self {
         ScreenUiBuilder::new(font).build()
+    }
+
+    pub(crate) fn set_scale(&mut self, scale: [f32; 2]) {
+        self.scale = scale;
     }
 
     pub(crate) fn add(&mut self, text: &str, position: [f32; 2]) -> ScreenUiId {
