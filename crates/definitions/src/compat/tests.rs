@@ -39,3 +39,26 @@ fn default_profile_selects_vanilla_doom_19() {
         CompatibilityStandard::Vanilla
     );
 }
+
+#[test]
+fn mover_slot_ownership_and_zero_tag_targeting_keep_their_classic_rules() {
+    for (level, classic) in [
+        (CompatLevel::Doom12, true),
+        (CompatLevel::Doom1666, true),
+        (CompatLevel::Doom19, true),
+        (CompatLevel::UltimateDoom, true),
+        (CompatLevel::FinalDoom, true),
+        (CompatLevel::Boom, false),
+        (CompatLevel::Mbf, false),
+        (CompatLevel::Mbf21, false),
+        (CompatLevel::Id24, false),
+    ] {
+        let profile = CompatibilityProfile::new(GameFamily::Doom, level);
+        assert_eq!(profile.shares_sector_mover_slot(), classic, "{level:?}");
+        assert_eq!(
+            profile.zero_tag_selects_untagged_sectors(),
+            classic,
+            "{level:?}"
+        );
+    }
+}

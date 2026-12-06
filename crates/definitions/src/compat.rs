@@ -132,7 +132,7 @@ impl CompatibilityProfile {
     /// Classic sectors share one owner slot across floor and ceiling movers.
     #[must_use]
     pub fn shares_sector_mover_slot(self) -> bool {
-        self.zero_tag_selects_untagged_sectors()
+        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
     }
 
     /// Whether Boom's `ANIMATED` and `SWITCHES` lumps, when present,
