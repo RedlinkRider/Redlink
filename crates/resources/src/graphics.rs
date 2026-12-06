@@ -487,8 +487,8 @@ impl ResourceStore {
             let image = match decoded {
                 Some(image) => image.clone(),
                 None => {
-                    let size = picture_dimensions(self.bytes(id)?)
-                        .unwrap_or((64, 64));
+                    let size =
+                        picture_dimensions(self.bytes(id)?).unwrap_or((64, 64));
                     diagnostic_picture(size.0, size.1, diagnostic_colors)
                 }
             };

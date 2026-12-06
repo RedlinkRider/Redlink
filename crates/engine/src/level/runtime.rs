@@ -181,7 +181,10 @@ impl ActorArena {
             self.slots.push(ActorSlot { generation: 0, actor: None });
             index
         };
-        let slot = &mut self.slots[slot_index];
+        let slot = self
+            .slots
+            .get_mut(slot_index)
+            .ok_or(ActorSpawnError::TooManyActors)?;
         let id = ActorId { slot: slot_index, generation: slot.generation };
         slot.actor = Some(RuntimeActor {
             id,
@@ -221,7 +224,6 @@ impl ActorArena {
     fn iter(&self) -> impl Iterator<Item = &RuntimeActor> {
         self.slots.iter().filter_map(|slot| slot.actor.as_ref())
     }
-
 }
 
 /// Classic Doom skill selection used to filter map things.

@@ -557,7 +557,7 @@ fn a_texture_is_composed_once_and_then_reused() {
 }
 
 #[test]
-fn a_malformed_patch_fails_the_catalog_and_is_named() {
+fn a_malformed_patch_uses_an_opaque_diagnostic_texture() {
     let names = pnames("PATCHA");
     let definitions = texture_x("WALLA", 1);
     let mut store = ResourceStore::new();
@@ -574,8 +574,11 @@ fn a_malformed_patch_fails_the_catalog_and_is_named() {
         )
         .unwrap();
 
-    let error = store.decode_wall_textures().unwrap_err().to_string();
-    assert!(error.contains("PATCHA"), "{error}");
+    let catalog = store.decode_wall_textures().unwrap();
+    let texture = catalog.get(LumpName::parse("WALLA").unwrap()).unwrap();
+    assert_eq!((texture.width, texture.height), (1, 1));
+    assert_eq!(texture.pixels, [u8::MAX]);
+    assert_eq!(texture.coverage, [u8::MAX]);
 }
 
 #[test]

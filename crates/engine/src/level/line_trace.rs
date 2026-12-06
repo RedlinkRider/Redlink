@@ -40,9 +40,9 @@ fn trace_crossings(
             MapPoint { x: from.x.min(to.x), y: from.y.min(to.y) },
             MapPoint { x: from.x.max(to.x), y: from.y.max(to.y) },
         ) {
-            let Some(line) = level.line(index).filter(|line| {
-                !special_only || line.special.is_special()
-            })
+            let Some(line) = level
+                .line(index)
+                .filter(|line| !special_only || line.special.is_special())
             else {
                 continue;
             };
