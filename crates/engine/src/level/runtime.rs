@@ -1,33 +1,27 @@
 //! Engine-owned gameplay topology converted from a decoded map.
 
 use crate::compat::CompatibilityProfile;
-use crate::specials::{
-    KeyColor, KeyItem, LineSpecial, SectorSpecial, decode_line_special,
-    decode_sector_special,
-};
-use redlink_resources::{
-    DecodedMap, LumpName, MapNodeChild, WallTextureCatalog,
-    resolve_base_subsector_sector,
-};
+use crate::specials::{KeyColor, KeyItem, LineSpecial, SectorSpecial};
+#[cfg(test)]
+use crate::specials::{decode_line_special, decode_sector_special};
+use redlink_resources::{DecodedMap, LumpName, MapNodeChild};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::sync::Arc;
 use thiserror::Error;
 
 mod actors;
+mod decoded;
 mod spatial;
 
-use spatial::{
-    LineGrid, ThingGrid, build_line_grid, build_thing_grid, point_subsector,
-    runtime_node, validate_bsp,
-};
+use spatial::{LineGrid, ThingGrid};
+#[cfg(test)]
+use spatial::{build_line_grid, build_thing_grid, validate_bsp};
 
 use actors::ActorArena;
 pub use actors::{ActorId, ActorSpawnError, RuntimeActor, RuntimeActorSpawn};
 
 const TWO_SIDED: u32 = 0x0004;
-const PLAYER_ONE_START: u16 = 1;
-const TELEPORT_DESTINATION: u16 = 14;
 const DOOM_THING_SKILL_FLAGS: u32 = 0x0007;
 #[cfg(test)]
 type TestLine = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
@@ -498,264 +492,6 @@ impl RuntimeLevel {
         self.lines[line].tag = tag;
     }
 
-    /// Converts resource-owned decoded map records into gameplay state,
-    /// interpreting specials under `profile`.
-    pub fn from_decoded(
-        source_map: Arc<DecodedMap>,
-        profile: CompatibilityProfile,
-        textures: &WallTextureCatalog,
-    ) -> Result<Self, RuntimeMapError> {
-        let map = source_map.as_ref();
-        let format = map.format();
-        if format != redlink_resources::MapFormat::Doom {
-            return Err(RuntimeMapError::UnsupportedMapFormat {
-                map: map.name().to_owned(),
-                format,
-            });
-        }
-        if profile.game != crate::compat::GameFamily::Doom {
-            return Err(RuntimeMapError::UnsupportedActionGame {
-                map: map.name().to_owned(),
-                game: profile.game,
-            });
-        }
-        if !profile.level.has_parameters() {
-            return Err(RuntimeMapError::UnsupportedCompatibilityStandard {
-                map: map.name().to_owned(),
-                standard: profile.level.standard(),
-            });
-        }
-        let vertices: Vec<_> = map.vertices().collect();
-        let sidedefs: Vec<_> = map.sidedefs().collect();
-        let map_lines: Vec<_> = map.linedefs().collect();
-        let mut sectors: Vec<_> = map
-            .sectors()
-            .map(|sector| RuntimeSector {
-                floor_height: f64::from(sector.floor_height),
-                floor_flat: sector.floor_flat,
-                lower_texture_height: None,
-                ceiling_height: f64::from(sector.ceiling_height),
-                light_level: sector.light_level,
-                special: decode_sector_special(sector.special, format, profile),
-                tag: sector.tag,
-            })
-            .collect();
-        let mut lines = Vec::with_capacity(map.linedef_count());
-        for (line_index, line) in map_lines.iter().copied().enumerate() {
-            let start = vertices.get(line.start).ok_or(
-                RuntimeMapError::MissingLineVertex {
-                    line: line_index,
-                    role: "start",
-                    vertex: line.start,
-                },
-            )?;
-            let end = vertices.get(line.end).ok_or(
-                RuntimeMapError::MissingLineVertex {
-                    line: line_index,
-                    role: "end",
-                    vertex: line.end,
-                },
-            )?;
-            if start.x == end.x && start.y == end.y {
-                return Err(RuntimeMapError::ZeroLengthLine {
-                    line: line_index,
-                });
-            }
-            let front = sector_for_side(
-                line_index,
-                "front",
-                line.front,
-                &sidedefs,
-                sectors.len(),
-            )?;
-            let back = sector_for_side(
-                line_index,
-                "back",
-                line.back,
-                &sidedefs,
-                sectors.len(),
-            )?;
-            if line.flags & TWO_SIDED != 0
-                && let (Some(front), Some(back)) = (front, back)
-            {
-                let height = [line.front, line.back]
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|side| sidedefs.get(side))
-                    .filter_map(|side| match side.lower {
-                        Some(name) => textures.height(name),
-                        None => textures.first_height(),
-                    })
-                    .min();
-                if let Some(height) = height {
-                    for id in [front, back] {
-                        if let Some(sector) = sectors.get_mut(id.index()) {
-                            sector.lower_texture_height = Some(
-                                sector
-                                    .lower_texture_height
-                                    .map_or(height, |previous| {
-                                        previous.min(height)
-                                    }),
-                            );
-                        }
-                    }
-                }
-            }
-            lines.push(RuntimeLine {
-                start: MapPoint { x: start.x, y: start.y },
-                end: MapPoint { x: end.x, y: end.y },
-                front,
-                back,
-                flags: line.flags,
-                special: decode_line_special(line.special, format, profile),
-                tag: line.tag,
-            });
-        }
-
-        let segs: Vec<_> = map.segs().collect();
-        let subsectors: Vec<_> = map.subsectors().collect();
-        let mut subsector_sectors = Vec::with_capacity(subsectors.len());
-        let mut subsector_segs = Vec::with_capacity(subsectors.len());
-        for (subsector_index, subsector) in subsectors.iter().enumerate() {
-            if subsector.seg_count == 0 {
-                return Err(RuntimeMapError::EmptySubsector {
-                    subsector: subsector_index,
-                });
-            }
-            let end = subsector
-                .first_seg
-                .checked_add(subsector.seg_count)
-                .ok_or(RuntimeMapError::MissingSubsectorSeg {
-                    subsector: subsector_index,
-                    seg: subsector.first_seg,
-                })?;
-            let Some(run) = segs.get(subsector.first_seg..end) else {
-                let seg = if subsector.first_seg < segs.len() {
-                    segs.len()
-                } else {
-                    subsector.first_seg
-                };
-                return Err(RuntimeMapError::MissingSubsectorSeg {
-                    subsector: subsector_index,
-                    seg,
-                });
-            };
-            let sector =
-                resolve_base_subsector_sector(run, &map_lines, &sidedefs)
-                    .map(|(sector, _)| RuntimeSectorId(sector))
-                    .ok_or(RuntimeMapError::MissingSubsectorSector {
-                        subsector: subsector_index,
-                        seg: subsector.first_seg,
-                    })?;
-            subsector_sectors.push(sector);
-            subsector_segs.push(subsector.first_seg..end);
-        }
-        let seg_lines = segs.iter().map(|seg| seg.linedef).collect();
-
-        let nodes: Vec<_> = map.nodes().map(runtime_node).collect();
-        validate_bsp(&nodes, subsector_sectors.len())?;
-        let mut things = Vec::with_capacity(map.thing_count());
-        for (index, thing) in map.things().enumerate() {
-            let position = MapPoint { x: thing.x, y: thing.y };
-            if !thing.x.is_finite()
-                || !thing.y.is_finite()
-                || !thing.height.is_finite()
-            {
-                return Err(RuntimeMapError::InvalidThing { thing: index });
-            }
-            let subsector =
-                point_subsector(&nodes, subsector_sectors.len(), position)
-                    .map_err(|_| RuntimeMapError::InvalidThing {
-                        thing: index,
-                    })?;
-            let sector = *subsector_sectors
-                .get(subsector)
-                .ok_or(RuntimeMapError::InvalidThing { thing: index })?;
-            things.push(RuntimeThing {
-                id: RuntimeThingId(index),
-                position,
-                height: thing.height,
-                angle_degrees: thing.angle,
-                type_id: thing.type_id,
-                flags: thing.flags,
-                sector,
-            });
-        }
-        let start = things
-            .iter()
-            .rev()
-            .find(|thing| thing.type_id == PLAYER_ONE_START)
-            .ok_or(RuntimeMapError::MissingPlayerStart)?;
-        let start = PlayerStart {
-            position: start.position,
-            height: start.height,
-            angle_degrees: start.angle_degrees,
-            sector: start.sector,
-        };
-        let mut teleport_destinations = BTreeMap::new();
-        let mut keys = Vec::new();
-        if format == redlink_resources::MapFormat::Doom {
-            for thing in &things {
-                let key = KeyPickup::kind(thing.type_id);
-                if key.is_none() && thing.type_id != TELEPORT_DESTINATION {
-                    continue;
-                }
-                if let Some((color, item)) = key {
-                    keys.push(KeyPickup {
-                        id: thing.id,
-                        position: thing.position,
-                        sector: thing.sector,
-                        color,
-                        item,
-                    });
-                } else {
-                    teleport_destinations.entry(thing.sector).or_insert(
-                        TeleportDestination {
-                            position: thing.position,
-                            angle_degrees: thing.angle_degrees,
-                        },
-                    );
-                }
-            }
-        }
-
-        let (line_grid, overflow_lines) = build_line_grid(&lines);
-        let (thing_grid, overflow_blocking_things) =
-            build_thing_grid(&things, format);
-        Ok(Self {
-            initial_lines: lines.clone(),
-            lines,
-            line_grid,
-            overflow_lines,
-            thing_grid,
-            overflow_blocking_things,
-            initial_sectors: sectors.clone(),
-            sectors,
-            subsector_sectors,
-            seg_lines,
-            subsector_segs,
-            nodes,
-            player_one_start: PlayerStart {
-                position: start.position,
-                height: start.height,
-                angle_degrees: start.angle_degrees,
-                sector: start.sector,
-            },
-            things,
-            actors: ActorArena::default(),
-            skill: SkillLevel::default(),
-            thing_collision_enabled: format
-                == redlink_resources::MapFormat::Doom,
-            collected_things: BTreeSet::new(),
-            thing_pickup_revision: 0,
-            source_map: Some(source_map),
-            teleport_destinations,
-            initial_keys: keys.clone(),
-            keys,
-            profile,
-        })
-    }
-
     /// Rules this level's specials were translated under.
     #[must_use]
     pub const fn profile(&self) -> CompatibilityProfile {
@@ -950,29 +686,6 @@ impl RuntimeLevel {
     pub const fn player_one_start(&self) -> PlayerStart {
         self.player_one_start
     }
-}
-
-fn sector_for_side(
-    line: usize,
-    side: &'static str,
-    sidedef: Option<usize>,
-    sidedefs: &[redlink_resources::MapSidedef],
-    sector_count: usize,
-) -> Result<Option<RuntimeSectorId>, RuntimeMapError> {
-    let Some(sidedef_index) = sidedef else { return Ok(None) };
-    let sidedef =
-        sidedefs.get(sidedef_index).ok_or(RuntimeMapError::MissingSidedef {
-            line,
-            side,
-            sidedef: sidedef_index,
-        })?;
-    if sidedef.sector >= sector_count {
-        return Err(RuntimeMapError::MissingSector {
-            sidedef: sidedef_index,
-            sector: sidedef.sector,
-        });
-    }
-    Ok(Some(RuntimeSectorId(sidedef.sector)))
 }
 
 #[cfg(test)]
