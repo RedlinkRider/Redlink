@@ -1344,3 +1344,120 @@ fn classic_blue_doors_accept_a_blue_skull_collected_during_movement() {
         assert!(door_ceiling(&level) > 0.);
     }
 }
+
+#[test]
+fn all_classic_card_and_skull_keys_open_their_matching_locked_doors() {
+    let pairs = [
+        (5, 26, KeyColor::Blue, KeyItem::Card),
+        (6, 27, KeyColor::Yellow, KeyItem::Card),
+        (13, 28, KeyColor::Red, KeyItem::Card),
+        (40, 32, KeyColor::Blue, KeyItem::Skull),
+        (38, 33, KeyColor::Red, KeyItem::Skull),
+        (39, 34, KeyColor::Yellow, KeyItem::Skull),
+    ];
+
+    for (key_type, special, color, item) in pairs {
+        let mut level = corridor(0., p(-40., 0.), &[]);
+        level.set_test_line_special(WEST_DOOR_LINE, special);
+        level.set_test_key(p(-40., 0.), key_type);
+        let mut body = PlayerBody::spawn(&level).unwrap();
+        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+
+        body.update_with_crossings(
+            &mut level,
+            PlayerCommand::default(),
+            0.0,
+            |_, _, _| std::ops::ControlFlow::Continue(()),
+        );
+
+        assert!(body.has_keys_for(KeyLock::Color { color, item }));
+        assert_eq!(level.thing_pickup_revision(), 1);
+        assert!(matches!(
+            movers.use_line(&mut level, &body),
+            UseOutcome::DoorStarted { .. }
+        ));
+    }
+}
+
+#[test]
+fn every_classic_color_locked_door_rejects_a_missing_key() {
+    for special in [26, 27, 28, 32, 33, 34] {
+        let mut level = corridor(0., p(-40., 0.), &[]);
+        level.set_test_line_special(WEST_DOOR_LINE, special);
+        let body = PlayerBody::spawn(&level).unwrap();
+        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+
+        assert_eq!(
+            movers.use_line(&mut level, &body),
+            UseOutcome::Locked { line: WEST_DOOR_LINE }
+        );
+        assert_eq!(movers.active_count(), 0);
+    }
+}
+
+#[test]
+fn key_pickup_reach_and_inventory_feedback_survive_a_player_teleport() {
+    let mut level = corridor(128., p(-32., 0.), &[]);
+    level.set_test_sector_tag(ROOM_B, 5);
+    level.set_test_line_tag(WEST_DOOR_LINE, 5);
+    level.set_test_line_special(WEST_DOOR_LINE, 39);
+    level.set_test_teleport_destination(p(90., 0.), 90);
+    level.set_test_key(p(-32., 0.), 5);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+
+    body.update_with_crossings(
+        &mut level,
+        PlayerCommand::default(),
+        0.0,
+        |level, body, crossing| movers.cross_player_line(level, body, crossing),
+    );
+    assert!(body.has_keys_for(KeyLock::Color {
+        color: KeyColor::Blue,
+        item: KeyItem::Card
+    }));
+    assert!(!body.has_keys_for(KeyLock::Color {
+        color: KeyColor::Yellow,
+        item: KeyItem::Card
+    }));
+    assert_eq!(level.thing_pickup_revision(), 1);
+
+    let command = PlayerCommand { forward: 1., ..Default::default() };
+    body.update_with_crossings(
+        &mut level,
+        command,
+        0.25,
+        |level, body, crossing| movers.cross_player_line(level, body, crossing),
+    );
+    assert_eq!(body.position(), p(90., 0.));
+    assert!(body.has_keys_for(KeyLock::Color {
+        color: KeyColor::Blue,
+        item: KeyItem::Card
+    }));
+    assert_eq!(level.thing_pickup_revision(), 1);
+}
+
+#[test]
+fn key_pickup_uses_the_classic_horizontal_reach_boundary() {
+    let mut level = corridor(0., p(-60., 0.), &[]);
+    level.set_test_key(p(-25., 0.), 5);
+    level.set_test_key(p(-24., 0.), 6);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+
+    body.update_with_crossings(
+        &mut level,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| std::ops::ControlFlow::Continue(()),
+    );
+
+    assert!(body.has_keys_for(KeyLock::Color {
+        color: KeyColor::Blue,
+        item: KeyItem::Card
+    }));
+    assert!(!body.has_keys_for(KeyLock::Color {
+        color: KeyColor::Yellow,
+        item: KeyItem::Card
+    }));
+    assert_eq!(level.thing_pickup_revision(), 1);
+}

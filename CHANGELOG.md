@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Cover all six classic card and skull pickups and color-locked doors through
+  player movement, including missing keys, pickup reach, feedback, and key
+  retention after teleport.
+
 - Include dynamic actor bodies in player movement and sector-mover clearance,
   carry grounded actors with moving floors, and expose ordered 3D actor traces.
 

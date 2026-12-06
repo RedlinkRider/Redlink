@@ -106,9 +106,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Connect weapon input to hitscan tracing and the engine's shot-action
   entry point. Test actions 24, 46 and 47 in a playable map, including switch
   feedback and the monster-attack exception for 46.
-- [ ] Exercise all six card and skull pickups and all six color-locked doors
-  (26–28, 32–34) in gameplay. Cover either card or skull opening each color,
-  missing keys, pickup reach, inventory retention after teleport, and feedback.
 - [ ] Test player teleports 39 and 97 in maps with multiple tagged destinations,
   blocked or undersized destinations, front and back crossings, one-shot and
   repeatable behavior, and the 18-tic movement hold. Monster-only teleports
