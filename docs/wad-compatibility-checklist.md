@@ -9,9 +9,14 @@ A source port is supposed to be able to play a vast variety of maps and mods. In
 * [ ] Doom 2: Hell on Earth
 * [ ] Final Doom (both)
 
-Very far ambitions exist for Heretic, Hexen and Strife. Even further ambitions exist for non-official games like Harmony.
+* [ ] FreeDoom Phase 1
+* [ ] FreeDoom Phase 2
+
+Very far ambitions exist for Heretic, Hexen and Strife. Even further ambitions exist for non-official games like Harmony, Action Doom 2: Urban Brawl, The Adventures of Square and Rise of the Wool Ball.
 
 Further plans exist for Doom 64 compatibility, albeit it hasn't been specified yet. Modern ports perform an excellent work already; compatibility with those is a legitimate theoretical goal.
+
+Further IWAD compatibility can be researched on demand; custom IWAD declaration is a far future possibility.
 
 ## PWADs
 

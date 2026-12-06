@@ -59,6 +59,13 @@ correct appearance; retain a rendered-view or image-based oracle where visual
 correctness is claimed. Performance claims require a recorded measurement,
 machine context, and workload; unmeasured claims must remain unproven.
 
+For cross-port features, consult the applicable specification and record its
+revision. Compare named port versions using reproducible inputs; treat existing
+implementations, including DSDA Doom and demo recordings for Boom-lineage
+behavior, as evidence rather than universal authority. Redlink does not target
+historical demo compatibility, so demo behavior alone does not define its
+compatibility requirements.
+
 ## Where to record evidence
 
 * Record malformed-map and recovery-policy findings in

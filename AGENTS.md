@@ -12,6 +12,16 @@ Reproduction of historical engine quirks and limitations is preferred but not st
 
 Full-on compatibility with every IWAD is in order of preference as the order of their release date. Strife compatibility has the lowest preference.
 
+## Code style
+
+- Do not add comments unless the changed code requires an explanation. If an explanation is required, add the shortest complete explanation. The contributor is expected to rewrite it.
+- Do not write large explanatory comment blocks.
+- Do not use emoji.
+
+For Rust code quality and conventions, follow [Lints and code quality](docs/engineering-standards.md#lints-and-code-quality).
+
+When practical, mirror the layout and interaction patterns of the original game or application being reproduced. Inspect its source or a reliable reference when available, and keep the same visual hierarchy and spatial relationships unless the platform requires an adaptation.
+
 ## Data and logic separation
 
 Keep data separate from behavior. Do not embed substantial or externally
@@ -65,13 +75,19 @@ Agents MUST follow the commit-size rules in
 
 ## Changelog maintenance
 
-Agents MUST update the current `Unreleased` section in `CHANGELOG.md` when
-they complete a meaningful feature, bug fix, architecture change or similar
-changelog-worthy work. Do not defer the entry until a version step. Keep the
-draft concise and revise it as the work grows; replace smaller entries when a
-broader, more useful description makes them redundant. Do not rewrite
-committed version entries except to correct factual errors. Follow
-`docs/changelog-policy.md`.
+We maintain a changelog in `CHANGELOG.md`. Agents MUST update the current
+`Unreleased` section when they complete meaningful changelog-worthy work,
+including features, bug fixes and architecture changes. Prioritize
+user-visible changes such as documented public API changes, significant bug
+fixes and new functionality.
+
+Do not defer entries until a version step. Keep the draft concise and revise it
+as the work grows; replace smaller entries when a broader summary is more
+useful. Do not rewrite committed version entries except to correct factual
+errors. If it is unclear whether work belongs in the changelog or how to
+describe it, ask the project owner.
+
+Follow `docs/changelog-policy.md`.
 
 ## Scope control
 

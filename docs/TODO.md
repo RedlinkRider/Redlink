@@ -22,6 +22,13 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   - [ ] Open subsector reconstructed from BSP and seg half-planes.
   - [ ] Texture offsets and upper/lower pegging.
   - [ ] Rejection of genuinely unbounded leaves without void slabs.
+- [ ] Add generated-input testing for untrusted WAD, map and graphics decoders.
+  Use property tests for invariants on structured inputs and coverage-guided
+  fuzz targets for byte-oriented parsers and decoders, including boundary,
+  malformed, truncated and oversized data. Seed fuzzers with generated or
+  freely licensed inputs; promote minimized failures to deterministic
+  regression tests. Assert bounded resource use and contextual errors as well
+  as absence of panics, and add fuzz smoke runs to the regular check workflow.
 - [ ] Investigate and fix remaining missing floor or ceiling triangles using
   the headless geometry diagnostic before changing the reconstruction again.
 - [ ] Investigate XNOD BSP rejections in mods: in one tested map, 14,426
@@ -61,6 +68,13 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   construction, culling, batching and uploads against representative maps;
   avoid legacy source-port bottlenecks rather than preserving them for
   compatibility.
+- [ ] Build a repeatable renderer benchmark suite. Select small, large and
+  stress maps with fixed start views, backends, resolutions and build settings;
+  record warm-up, repeated runs, hardware and driver details, and compare
+  against a stored baseline. Capture CPU and GPU pass times plus startup,
+  upload, geometry and batch counts. Separate exploratory `--frame-stats`
+  observations from controlled benchmark results, and set regression budgets
+  only after measuring normal run-to-run variance.
 
 ## Next: playable vertical slice
 
@@ -107,8 +121,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   feedback and the monster-attack exception for 46.
 - [ ] Implement monster-only teleport specials 125 and 126 once dynamic actors
   can move across linedefs.
-- [ ] Connect normal and secret exit requests (11, 51, 52, 124) to map
-  transitions, and test the completed route in a campaign.
 - [ ] Run an end-to-end linedef action map that exercises floors, lifts,
   stairs, donuts, ceilings, lights, scrolling, keys, teleports, shot actions,
   crushers and exits through player controls. Compare observed behavior with
@@ -124,6 +136,14 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Add a shared deterministic gameplay random stream for Doom's stochastic
   decisions, including partial radiation-suit leaks.
 - [ ] Implement secrets and the timed sector doors (types 10 and 14).
+- [ ] More meaningful and live loading of maps.
+- [ ] I suspect minor geometry distortions on lookinng up and doown. Explore
+  that when possibility arises.
+- [ ] Verify animations; I suspect frames being cut down here and there.
+- [ ] Doomguy HUD animation.
+- [ ] Mini HUD requires fine-tuning.
+- [ ] how can the IoS spawner work on Doom1 loading screens?
+- [ ] Teleportation doesn't spawn a teleport flare thing.
 
 ## Next: movement and visual polish
 
@@ -157,7 +177,11 @@ Expand these into smaller tasks only as their prerequisites become active.
   line mapping with classic marking, per
   [Automap architecture](automap-architecture.md).
 - [ ] Classic cheat codes.
-- [ ] Intermission screen, finale and campaign progression.
+- [ ] Complete authentic finale presentation, including episode story pages
+  and Doom II's cast sequence; current finales use compact placeholder text.
+- [ ] Track kills and secret discovery for classic intermission totals; item
+  completion is now reported, while actor simulation and secret counters remain
+  unimplemented.
 - [ ] Configuration persistence and input binding.
 - [ ] Implement compatibility with notable engine bugs:
   - [ ] ghost monsters;
@@ -175,6 +199,8 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Complete documented Doom and Doom II campaign smoke checks using
   contributor-supplied IWADs.
 - [ ] Serious efforts at optimization, in the future, are going to be necessary.
+- [ ] Prepare early on into the architecture/basics phase for exposing engine
+  features for a potential future ZScript implementation.
 
 ## Later: distribution
 
@@ -209,6 +235,9 @@ concrete need and its prerequisites justify design work.
 - [ ] Dynamic lighting and expanded material/texture formats.
 - [ ] Scripting, console and configuration-variable systems.
 - [ ] Modding and developer inspection tools.
+- [ ] Align contributor instructions on commit permissions: agents may commit
+  only after explicit user approval; without it, they stage changes for the
+  project owner to commit.
 - [ ] Evaluate `cargo-mutants` on selected resource decoding and gameplay tests.
 - [ ] Controller and accessibility expansion.
 - [ ] Multiplayer after simulation ownership and determinism are established.
@@ -216,10 +245,6 @@ concrete need and its prerequisites justify design work.
   remains out of scope.
   - [ ] Maybe, just *maybe*, still consider being able to play back demos.
   - [ ] Maybe don't introduce a custom demo format either, nobody would use it.
-- [ ] Implement Doom-focused UMAPINFO support in stages. Start with map
-  titles, labels and normal/secret route overrides; add intermission, finale,
-  episode, sky/music and boss-action metadata as their owning systems become
-  available. Pin the specification revision and retain parsed metadata.
 - [ ] Implement Doom-focused UMAPINFO support in stages. Start with map
   titles, labels and normal/secret route overrides; add intermission, finale,
   episode, sky/music and boss-action metadata as their owning systems become
