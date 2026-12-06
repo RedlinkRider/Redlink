@@ -1,8 +1,9 @@
-use super::{Adapter, IwadProfile};
+use super::{Adapter, CampaignLayout, IwadProfile};
 
 pub(super) const ADAPTER: Adapter = Adapter {
     profile: IwadProfile {
         id: "ultimate-doom",
+        campaign_layout: CampaignLayout::Episodes,
         display_name: "The Ultimate Doom",
         episode_title_pictures: &["M_EPI1", "M_EPI2", "M_EPI3", "M_EPI4"],
     },

@@ -1,8 +1,9 @@
-use super::{Adapter, IwadProfile};
+use super::{Adapter, CampaignLayout, IwadProfile};
 
 pub(super) const ADAPTER: Adapter = Adapter {
     profile: IwadProfile {
         id: "doom-shareware",
+        campaign_layout: CampaignLayout::Episodes,
         display_name: "Doom (shareware)",
         episode_title_pictures: &["M_EPI1", "M_EPI2", "M_EPI3"],
     },

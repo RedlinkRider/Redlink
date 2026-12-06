@@ -1,8 +1,9 @@
 //! Identity metadata for known base game archives.
 
 use crustywad::{Wad, map::MapGroup};
-pub use redlink_definitions::IwadProfile;
+pub use redlink_definitions::{CampaignLayout, IwadProfile};
 
+mod doom_ii;
 mod doom_shareware;
 mod freedoom_1;
 mod freedoom_2;
@@ -22,6 +23,7 @@ pub(crate) fn identify(
 ) -> Result<Option<IwadProfile>, ()> {
     let mut matches = [
         doom_shareware::ADAPTER,
+        doom_ii::ADAPTER,
         ultimate_doom::ADAPTER,
         freedoom_1::ADAPTER,
         freedoom_2::ADAPTER,

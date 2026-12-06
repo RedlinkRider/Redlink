@@ -222,6 +222,13 @@ impl PlayerInventory {
         }
     }
 
+    /// State retained when the player starts another campaign map.
+    #[must_use]
+    pub fn for_next_level(mut self) -> Self {
+        self.powers = PlayerPowers::new();
+        self
+    }
+
     #[must_use]
     pub const fn health(self) -> u16 {
         self.health
@@ -542,6 +549,24 @@ impl PlayerBody {
 
     /// Builds a player at the level's player-one start.
     pub fn spawn(level: &RuntimeLevel) -> Result<Self, PlayerSpawnError> {
+        Self::spawn_with_inventory(level, PlayerInventory::new())
+    }
+
+    /// Builds a player at the level start with inventory carried from the
+    /// preceding map. Map-local keys and movement state start fresh.
+    pub fn spawn_with_inventory(
+        level: &RuntimeLevel,
+        inventory: PlayerInventory,
+    ) -> Result<Self, PlayerSpawnError> {
+        Self::spawn_with_campaign_state(level, inventory, [[false; 2]; 3])
+    }
+
+    /// Builds a player with resources and key cards carried between maps.
+    pub fn spawn_with_campaign_state(
+        level: &RuntimeLevel,
+        inventory: PlayerInventory,
+        keys: [[bool; 2]; 3],
+    ) -> Result<Self, PlayerSpawnError> {
         let start = level.player_one_start();
         let sector = level
             .point_sector(start.position)
@@ -557,8 +582,8 @@ impl PlayerBody {
             yaw_radians: f64::from(start.angle_degrees).to_radians(),
             grounded: true,
             teleport_hold_seconds: 0.0,
-            keys: [[false; 2]; 3],
-            inventory: PlayerInventory::new(),
+            keys,
+            inventory,
             power_tic_remainder: 0.0,
             sector_damage_tic_remainder: 0.0,
             partial_suit_damage_count: 0,
@@ -588,6 +613,19 @@ impl PlayerBody {
         } else {
             Err(PlayerSpawnError::InsufficientClearance)
         }
+    }
+
+    /// Inventory carried into the next level after level-local power effects
+    /// expire. Cards are stored on the body and are not part of this value.
+    #[must_use]
+    pub fn inventory_for_next_level(self) -> PlayerInventory {
+        self.inventory.for_next_level()
+    }
+
+    /// Key cards retained when the player advances to another map.
+    #[must_use]
+    pub const fn keys(self) -> [[bool; 2]; 3] {
+        self.keys
     }
 
     pub(crate) fn teleport_to(
