@@ -592,6 +592,16 @@ impl<'window> Renderer<'window> {
         Ok(())
     }
 
+    /// Releases the active map scene and its render data immediately.
+    pub fn clear_scene(&mut self) {
+        self.scene = None;
+        self.image = None;
+        self.map_view = None;
+        self.map.clear();
+        self.world_sprites.clear();
+        self.configure_visibility();
+    }
+
     /// Enables or disables visible-surface sampling. While enabled, a
     /// frame that draws the scene after [`Self::request_visible_surfaces`]
     /// reports the surface IDs it shows through

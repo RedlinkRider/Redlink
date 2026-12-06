@@ -53,6 +53,12 @@ pub(super) struct MapRenderer {
 }
 
 impl MapRenderer {
+    pub(super) fn clear(&mut self) {
+        self.level = LineBuffer::default();
+        self.markers = LineBuffer::default();
+        self.grid_visible = false;
+    }
+
     pub(super) fn new(
         device: &wgpu::Device,
         surface_format: wgpu::TextureFormat,

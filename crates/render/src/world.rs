@@ -49,6 +49,13 @@ struct WorldMaterial {
 }
 
 impl WorldSprites {
+    pub(super) fn clear(&mut self) {
+        self.material = None;
+        self.sprite_buffer = None;
+        self.sprite_count = 0;
+        self.sprite_capacity = 0;
+    }
+
     pub(super) fn new(
         device: &wgpu::Device,
         surface_format: wgpu::TextureFormat,
