@@ -6,6 +6,10 @@
   player movement, including missing keys, pickup reach, feedback, and key
   retention after teleport.
 
+- Verify player teleports 39 and 97 across multiple tagged destinations,
+  blocked and undersized destinations, repeatable activation, and the
+  18-tic movement hold.
+
 - Include dynamic actor bodies in player movement and sector-mover clearance,
   carry grounded actors with moving floors, and expose ordered 3D actor traces.
 

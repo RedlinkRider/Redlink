@@ -2,7 +2,7 @@ use redlink_resources::MapNodeChild;
 
 use super::*;
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
-use crate::level::MapPoint;
+use crate::level::{MapPoint, RuntimeActorSpawn};
 use crate::player::{PLAYER_HEIGHT, PlayerCommand};
 
 type Line = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
@@ -1184,6 +1184,128 @@ fn teleports_reject_backside_and_player_crossing_of_monster_only_lines() {
         );
         assert_eq!(body, start);
     }
+}
+
+#[test]
+fn player_teleports_choose_the_first_tagged_sector_and_repeat_when_requested() {
+    let mut level = corridor(128., p(-32., 0.), &[]);
+    level.set_test_sector_tag(ROOM_A, 5);
+    level.set_test_sector_tag(ROOM_B, 5);
+    level.set_test_line_tag(WEST_DOOR_LINE, 5);
+    level.set_test_line_special(WEST_DOOR_LINE, 97);
+    // Thing insertion order differs from sector order. Doom scans tagged
+    // sectors first, then the destination thinkers inside each sector.
+    level.set_test_teleport_destination(p(90., 0.), 90);
+    level.set_test_teleport_destination(p(-80., 0.), 180);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let crossing =
+        crate::LineCrossing { line: WEST_DOOR_LINE, from_front: true };
+
+    assert!(
+        movers.cross_player_line(&mut level, &mut body, crossing).is_break()
+    );
+    assert_eq!(body.position(), p(-80., 0.));
+    assert_eq!(body.yaw_radians(), 180_f64.to_radians());
+    assert!(level.line(WEST_DOOR_LINE).unwrap().special.is_special());
+
+    // A repeatable line can be crossed again after the movement hold.
+    for _ in 0..19 {
+        body.update(&level, PlayerCommand::default(), 1.0 / 35.0);
+    }
+    assert!(
+        movers.cross_player_line(&mut level, &mut body, crossing).is_break()
+    );
+    assert_eq!(body.position(), p(-80., 0.));
+}
+
+#[test]
+fn blocked_and_undersized_destinations_fail_without_fallback() {
+    let mut blocked = corridor(128., p(-32., 0.), &[]);
+    blocked.set_test_sector_tag(ROOM_A, 5);
+    blocked.set_test_sector_tag(ROOM_B, 5);
+    blocked.set_test_line_tag(WEST_DOOR_LINE, 5);
+    blocked.set_test_line_special(WEST_DOOR_LINE, 39);
+    blocked.set_test_teleport_destination(p(90., 0.), 90);
+    blocked.set_test_teleport_destination(p(-80., 0.), 180);
+    blocked
+        .spawn_actor(RuntimeActorSpawn {
+            position: p(-80., 0.),
+            feet_z: 0.,
+            radius: 16.,
+            height: 56.,
+            solid: true,
+        })
+        .unwrap();
+    let mut body = PlayerBody::spawn(&blocked).unwrap();
+    let start = body.position();
+    let mut movers = SectorMovers::new(&blocked, SimulationRate::DEFAULT);
+
+    assert!(
+        movers
+            .cross_player_line(
+                &mut blocked,
+                &mut body,
+                crate::LineCrossing { line: WEST_DOOR_LINE, from_front: true }
+            )
+            .is_continue()
+    );
+    assert_eq!(body.position(), start);
+    assert!(!blocked.line(WEST_DOOR_LINE).unwrap().special.is_special());
+
+    let mut undersized = corridor(0., p(-32., 0.), &[]);
+    undersized.set_test_sector_tag(DOOR, 5);
+    undersized.set_test_sector_tag(ROOM_B, 5);
+    undersized.set_test_line_tag(WEST_DOOR_LINE, 5);
+    undersized.set_test_line_special(WEST_DOOR_LINE, 97);
+    undersized.set_test_teleport_destination(p(90., 0.), 90);
+    undersized.set_test_teleport_destination(p(8., 0.), 180);
+    let mut body = PlayerBody::spawn(&undersized).unwrap();
+    let start = body.position();
+    let mut movers = SectorMovers::new(&undersized, SimulationRate::DEFAULT);
+
+    assert!(
+        movers
+            .cross_player_line(
+                &mut undersized,
+                &mut body,
+                crate::LineCrossing { line: WEST_DOOR_LINE, from_front: true }
+            )
+            .is_continue()
+    );
+    assert_eq!(body.position(), start);
+    assert!(undersized.line(WEST_DOOR_LINE).unwrap().special.is_special());
+}
+
+#[test]
+fn teleport_movement_hold_last_exactly_eighteen_tics() {
+    let mut level = corridor(128., p(-32., 0.), &[]);
+    level.set_test_sector_tag(ROOM_B, 5);
+    level.set_test_line_tag(WEST_DOOR_LINE, 5);
+    level.set_test_line_special(WEST_DOOR_LINE, 97);
+    let destination = p(90., 0.);
+    level.set_test_teleport_destination(destination, 90);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert!(
+        movers
+            .cross_player_line(
+                &mut level,
+                &mut body,
+                crate::LineCrossing { line: WEST_DOOR_LINE, from_front: true }
+            )
+            .is_break()
+    );
+
+    let command = PlayerCommand { forward: 1., ..Default::default() };
+    for _ in 0..18 {
+        body.update(&level, command, 1.0 / 35.0);
+        let position = body.position();
+        assert!((position.x - destination.x).abs() < 1e-9);
+        assert!((position.y - destination.y).abs() < 1e-9);
+    }
+    body.update(&level, command, 1.0 / 35.0);
+    assert!(body.position().y > destination.y);
 }
 
 #[test]

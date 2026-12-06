@@ -106,10 +106,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Connect weapon input to hitscan tracing and the engine's shot-action
   entry point. Test actions 24, 46 and 47 in a playable map, including switch
   feedback and the monster-attack exception for 46.
-- [ ] Test player teleports 39 and 97 in maps with multiple tagged destinations,
-  blocked or undersized destinations, front and back crossings, one-shot and
-  repeatable behavior, and the 18-tic movement hold. Monster-only teleports
-  125 and 126 await actor simulation.
+- [ ] Implement monster-only teleport specials 125 and 126 once dynamic actors
+  can move across linedefs.
 - [ ] Add player health and actor damage, then test sector damage, protection,
   damage intervals, death, and damaging floor and ceiling crushers against
   living and dead occupants.
