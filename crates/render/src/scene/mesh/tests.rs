@@ -3,7 +3,7 @@ use redlink_resources::{
 };
 use std::collections::BTreeSet;
 
-use super::planes::{append_plane, plane_surface, subsector_sector};
+use super::planes::{append_plane, plane_surface};
 use super::sky::classic_sky_texture;
 use super::switches::{WallPart, switch_part};
 use super::walls::{PendingSwitch, WallBuilder, WallSpan};

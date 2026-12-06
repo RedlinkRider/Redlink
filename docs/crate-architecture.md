@@ -49,6 +49,20 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
    indices and passes those to the engine automap.
    [Automap line mapping](automap-architecture.md#line-mapping)
 
+### Shared map indices
+
+The decoded map supplies the linedef, sector, and normalized subsector order
+used by the engine and renderer. Runtime linedefs keep their decoded indices.
+Scene setup uses those indices to match scrolling actions to decoded sides.
+Plane heights and light levels use decoded sector order. Visibility IDs
+refer to decoded linedefs or normalized subsectors. BSP normalization may
+append synthetic subsectors while keeping the original indices stable.
+
+The engine and renderer resolve the base sector from the same ordered segs.
+The renderer can override which sector supplies a self-referencing plane.
+That override changes the drawn plane without changing the subsector its
+visibility ID represents.
+
 ## Where to make a change
 
 | Change | Start in | Details |

@@ -4,7 +4,8 @@ use std::collections::BTreeSet;
 
 use glam::Vec3;
 use redlink_resources::{
-    DecodedMap, FlatCatalog, LumpName, MapLinedef, MapSector, MapSidedef,
+    DecodedMap, FlatCatalog, LumpName, MapSector, MapSidedef,
+    resolve_base_subsector_sector,
 };
 
 mod render_sector;
@@ -67,8 +68,9 @@ pub(super) fn append_planes(
             continue;
         }
         diagnostics.valid_plane_polygons += 1;
-        let (sector_index, mixed) = subsector_sector(run, &lines, sidedefs)
-            .ok_or(SceneError::InvalidSubsector(subsector_index))?;
+        let (sector_index, mixed) =
+            resolve_base_subsector_sector(run, &lines, sidedefs)
+                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
         if mixed {
             diagnostics.mixed_sector_subsectors += 1;
             diagnostics.mixed_sector_subsector_indices.push(subsector_index);
@@ -176,31 +178,6 @@ pub(super) fn plane_surface(
     flats.get(flat).ok_or(SceneError::MissingFlat(flat))?;
     let material = SceneMaterial { name: flat, kind: SceneMaterialKind::Flat };
     Ok(Some((material, SurfaceKind::Plane)))
-}
-
-/// Resolves the sector a subsector's planes belong to, and whether its segs
-/// disagree about it.
-///
-/// The first seg with a resolvable side decides, as in classic Doom and in
-/// [`crate::RuntimeLevel`], so rendering and collision agree. Node builders
-/// emit disagreeing segs for unclosed or self-referencing sectors; those
-/// maps load and play in the original engine.
-pub(super) fn subsector_sector(
-    run: &[redlink_resources::MapSeg],
-    lines: &[MapLinedef],
-    sidedefs: &[MapSidedef],
-) -> Option<(usize, bool)> {
-    let mut sectors = run.iter().filter_map(|seg| {
-        let line = lines.get(seg.linedef?)?;
-        let side = match seg.direction {
-            0 => line.front,
-            1 => line.back,
-            _ => None,
-        }?;
-        Some(sidedefs.get(side)?.sector)
-    });
-    let first = sectors.next()?;
-    Some((first, sectors.any(|sector| sector != first)))
 }
 
 #[allow(

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Share BSP subsector base sector lookup between runtime and scene
+  construction, and use explicit source indices for wall scrolling.
+
 - Centralize gameplay update order in the engine's player step.
 
 - Name the session stages for HUD sampling, gameplay advancement, world

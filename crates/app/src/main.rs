@@ -73,6 +73,8 @@ enum AppError {
     ResourceMetadataUnavailable(usize),
     #[error("the selected map {0} is not present in the mounted WADs")]
     MissingMap(String),
+    #[error("runtime map {map:?} has no line at decoded index {line}")]
+    MissingRuntimeLine { map: String, line: usize },
     #[error("required IWAD resource {0} is missing")]
     MissingStartupResource(&'static str),
     #[error("PLAYPAL contains no palettes")]

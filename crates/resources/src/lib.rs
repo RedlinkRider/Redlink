@@ -24,6 +24,7 @@ pub use lump_name::{LumpName, LumpNameError};
 pub use map::{
     DecodedMap, MapFormat, MapLinedef, MapNode, MapNodeChild, MapSector,
     MapSeg, MapSidedef, MapSubsector, MapThing, MapVertex,
+    resolve_base_subsector_sector,
 };
 pub use store::{
     MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore,

@@ -93,6 +93,16 @@ rather than extended to an arbitrary render boundary. See
 [BSP partition and SEG rounding](classic-rendering-architecture.md#bsp-partition-and-seg-rounding)
 for the geometry policy.
 
+`DecodedMap` subsector indices and seg ranges are the canonical order after BSP
+normalization: original leaves keep their indices, and synthetic repair leaves
+are appended. Segs inside each range retain source order. The shared
+`resolve_base_subsector_sector` rule skips minisegs and segs without a usable
+line side, selects the first resolvable sector, and reports whether later
+resolvable segs disagree. Runtime point lookup and rendered planes use this
+same base sector. The renderer can still choose a different sector for a
+self-referencing leaf's planes; surface ownership remains the original
+subsector.
+
 Classic BSP normalization also repairs the one-unit trim case seen in
 Eternal Doom MAP04. Leaf 377 has two opposing segs and a child bounding box
 that covers the authored trim at X 112–240, but its BSP path allows the

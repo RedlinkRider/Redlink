@@ -260,7 +260,13 @@ fn build_cpu_scene(
     phases: &mut StartupPhases,
 ) -> Result<MapScene, AppError> {
     let mut scrolling_sides = BTreeMap::<usize, u32>::new();
-    for (decoded, line) in inputs.map.linedefs().zip(inputs.level.lines()) {
+    for (index, decoded) in inputs.map.linedefs().enumerate() {
+        let line = inputs.level.line(index).ok_or_else(|| {
+            AppError::MissingRuntimeLine {
+                map: inputs.map.name().to_owned(),
+                line: index,
+            }
+        })?;
         if let (Some(side), LineAction::ScrollWall { texels_per_tic }) =
             (decoded.front, line.special.action)
         {

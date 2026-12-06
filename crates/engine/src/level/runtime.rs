@@ -7,7 +7,8 @@ use crate::specials::{
 };
 use crate::things::{DoomThingKind, doom_thing_appearance};
 use redlink_resources::{
-    DecodedMap, LumpName, MapNode, MapNodeChild, MapSeg, WallTextureCatalog,
+    DecodedMap, LumpName, MapNode, MapNodeChild, WallTextureCatalog,
+    resolve_base_subsector_sector,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -517,6 +518,7 @@ impl RuntimeLevel {
         }
         let vertices: Vec<_> = map.vertices().collect();
         let sidedefs: Vec<_> = map.sidedefs().collect();
+        let map_lines: Vec<_> = map.linedefs().collect();
         let mut sectors: Vec<_> = map
             .sectors()
             .map(|sector| RuntimeSector {
@@ -530,7 +532,7 @@ impl RuntimeLevel {
             })
             .collect();
         let mut lines = Vec::with_capacity(map.linedef_count());
-        for (line_index, line) in map.linedefs().enumerate() {
+        for (line_index, line) in map_lines.iter().copied().enumerate() {
             let start = vertices.get(line.start).ok_or(
                 RuntimeMapError::MissingLineVertex {
                     line: line_index,
@@ -611,35 +613,33 @@ impl RuntimeLevel {
                     subsector: subsector_index,
                 });
             }
-            let sector = (0..subsector.seg_count)
-                .map(|offset| {
-                    let seg_index = subsector
-                        .first_seg
-                        .checked_add(offset)
-                        .ok_or(RuntimeMapError::MissingSubsectorSeg {
-                            subsector: subsector_index,
-                            seg: subsector.first_seg,
-                        })?;
-                    let seg = segs.get(seg_index).ok_or(
-                        RuntimeMapError::MissingSubsectorSeg {
-                            subsector: subsector_index,
-                            seg: seg_index,
-                        },
-                    )?;
-                    Ok(sector_for_seg(seg, &lines))
-                })
-                .find_map(|result: Result<_, RuntimeMapError>| {
-                    result.transpose()
-                })
-                .transpose()?
-                .ok_or(RuntimeMapError::MissingSubsectorSector {
+            let end = subsector
+                .first_seg
+                .checked_add(subsector.seg_count)
+                .ok_or(RuntimeMapError::MissingSubsectorSeg {
                     subsector: subsector_index,
                     seg: subsector.first_seg,
                 })?;
+            let Some(run) = segs.get(subsector.first_seg..end) else {
+                let seg = if subsector.first_seg < segs.len() {
+                    segs.len()
+                } else {
+                    subsector.first_seg
+                };
+                return Err(RuntimeMapError::MissingSubsectorSeg {
+                    subsector: subsector_index,
+                    seg,
+                });
+            };
+            let sector =
+                resolve_base_subsector_sector(run, &map_lines, &sidedefs)
+                    .map(|(sector, _)| RuntimeSectorId(sector))
+                    .ok_or(RuntimeMapError::MissingSubsectorSector {
+                        subsector: subsector_index,
+                        seg: subsector.first_seg,
+                    })?;
             subsector_sectors.push(sector);
-            let first = subsector.first_seg.min(segs.len());
-            let end = first.saturating_add(subsector.seg_count).min(segs.len());
-            subsector_segs.push(first..end);
+            subsector_segs.push(subsector.first_seg..end);
         }
         let seg_lines = segs.iter().map(|seg| seg.linedef).collect();
 
@@ -1173,18 +1173,6 @@ fn is_interactive_thing(type_id: u16) -> bool {
     doom_thing_appearance(type_id).is_some_and(|appearance| {
         appearance.blocking || appearance.kind == DoomThingKind::Pickup
     })
-}
-
-fn sector_for_seg(
-    seg: &MapSeg,
-    lines: &[RuntimeLine],
-) -> Option<RuntimeSectorId> {
-    let line = lines.get(seg.linedef?)?;
-    match seg.direction {
-        0 => line.front,
-        1 => line.back,
-        _ => None,
-    }
 }
 
 fn runtime_node(node: MapNode) -> RuntimeNode {

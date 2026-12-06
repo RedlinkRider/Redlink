@@ -3,61 +3,6 @@
 use super::*;
 
 #[test]
-fn subsector_sector_follows_the_first_resolvable_seg() {
-    use redlink_resources::MapSeg;
-
-    let side = |sector| MapSidedef {
-        sector,
-        x_offset: 0,
-        y_offset: 0,
-        upper: None,
-        lower: None,
-        middle: None,
-    };
-    let sidedefs = [side(4), side(7)];
-    let line = |front, back| MapLinedef {
-        start: 0,
-        end: 1,
-        front,
-        back,
-        flags: 0,
-        special: 0,
-        tag: 0,
-    };
-    let lines = [line(Some(0), Some(1)), line(Some(1), None)];
-    let seg =
-        |linedef, direction| MapSeg { start: 0, end: 1, linedef, direction };
-
-    assert_eq!(
-        subsector_sector(
-            &[seg(Some(0), 0), seg(Some(0), 0)],
-            &lines,
-            &sidedefs
-        ),
-        Some((4, false))
-    );
-    // Disagreeing segs keep the first sector and are reported as mixed.
-    assert_eq!(
-        subsector_sector(
-            &[seg(Some(0), 1), seg(Some(0), 0)],
-            &lines,
-            &sidedefs
-        ),
-        Some((7, true))
-    );
-    // Segs without a usable side are skipped rather than deciding.
-    assert_eq!(
-        subsector_sector(
-            &[seg(None, 0), seg(Some(1), 1), seg(Some(9), 0), seg(Some(1), 0)],
-            &lines,
-            &sidedefs
-        ),
-        Some((7, false))
-    );
-    assert_eq!(subsector_sector(&[seg(Some(1), 1)], &lines, &sidedefs), None);
-}
-
-#[test]
 fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
     let flat_name = LumpName::parse("FLOOR0").unwrap();
     let polygon = [

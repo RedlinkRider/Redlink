@@ -5,6 +5,8 @@ use crustywad::map::{Map, TextureRef};
 use crate::LumpName;
 
 mod bsp;
+#[cfg(test)]
+mod tests;
 
 /// A point in the map's horizontal coordinate plane.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -76,7 +78,9 @@ pub struct MapSector {
     pub tag: i32,
 }
 
-/// One BSP seg used to bound a convex subsector.
+/// One BSP seg used to bound a convex subsector. `linedef: None` identifies a
+/// miniseg; line-backed segs use `direction` 0 for the front side and 1 for
+/// the back side.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MapSeg {
     pub start: usize,
@@ -85,7 +89,9 @@ pub struct MapSeg {
     pub direction: u16,
 }
 
-/// A validated range into [`DecodedMap::segs`].
+/// A validated range into [`DecodedMap::segs`], in decoded subsector order.
+/// BSP normalization preserves the source leaves' indices and may append
+/// synthetic leaves after them.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MapSubsector {
     pub first_seg: usize,
@@ -286,6 +292,32 @@ impl DecodedMap {
             flags: thing.flags,
         })
     }
+}
+
+/// Resolves the base sector represented by an ordered seg run and whether
+/// later resolvable segs disagree with it.
+///
+/// The first seg whose linedef, direction-selected side, and sidedef resolve
+/// supplies the base sector. Minisegs and segs without a usable side are
+/// skipped. The input order is significant and must be the seg order from the
+/// owning [`MapSubsector`]. Returns `None` when no seg resolves.
+#[must_use]
+pub fn resolve_base_subsector_sector(
+    segs: &[MapSeg],
+    lines: &[MapLinedef],
+    sidedefs: &[MapSidedef],
+) -> Option<(usize, bool)> {
+    let mut sectors = segs.iter().filter_map(|seg| {
+        let line = lines.get(seg.linedef?)?;
+        let side = match seg.direction {
+            0 => line.front,
+            1 => line.back,
+            _ => None,
+        }?;
+        Some(sidedefs.get(side)?.sector)
+    });
+    let first = sectors.next()?;
+    Some((first, sectors.any(|sector| sector != first)))
 }
 
 fn map_node_child(child: crustywad::map::NodeChild) -> MapNodeChild {
