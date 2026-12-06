@@ -28,8 +28,9 @@ Agents MUST follow the commit-size rules in
 
 1. **Never commit.** Agents stage changes only. The project owner commits.
 2. **Plan before coding.** For any task likely to exceed one commit, state
-   the planned commit series (purpose and rough size of each) before writing
-   code.
+   the planned commit series (one concern and rough size per commit) before
+   writing code. Follow the [commit shape rules](docs/engineering-standards.md#shape-of-a-commit)
+   when grouping related work.
 3. **Version-step commits come last.** Every version series MUST end with a
    dedicated version-step commit after all feature, fix and documentation
    commits for that milestone. It updates the workspace version, lockfile,
@@ -51,8 +52,11 @@ Agents MUST follow the commit-size rules in
    3. Verify the staged snapshot in isolation: export it with
       `git checkout-index -a --prefix=<scratch dir>/` and run
       `cargo xtask check` there with a separate `CARGO_TARGET_DIR`.
-   4. Hand over a commit message whose subject is at most 72 characters,
-      with the reason when production staged LOC exceeds 400.
+   4. Hand over a commit message with a subject at most 72 characters,
+      following the impact-prefix and mechanical-operation rules in
+      [Shape of a commit](docs/engineering-standards.md#shape-of-a-commit). The
+      version-step subject remains the exact target version. Include the
+      reason when production staged LOC exceeds 400.
    5. Wait for the owner to confirm the commit before staging or
       implementing the next one.
 6. **Never split after the fact as a substitute for planning.** If a change

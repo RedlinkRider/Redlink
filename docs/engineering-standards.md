@@ -320,9 +320,19 @@ a mechanical commit (below).
 
 ### Shape of a commit
 
-* Each commit MUST have one purpose, describable in a subject line of at most
-  72 characters in the imperative mood. If the subject needs "and" to join
-  unrelated changes, the commit MUST be split.
+* Each commit MUST cover exactly one concern. Directly related implementation,
+  tests, and documentation may all serve that concern. Put unrelated
+  improvements in separate commits, even when they affect the same subsystem.
+* Every non-version-step commit subject MUST begin with a prefix identifying
+  the area it impacts, followed by a colon and a space (for example,
+  `input: Extract gameplay input state`). Choose a precise prefix for the
+  change. The prefix counts toward the
+  72-character maximum. Subjects MUST use the imperative mood. Mechanical
+  commits still name the mechanical operation in the subject, such as a move,
+  rename, or formatting pass.
+* The dedicated version-step commit is the exception: its subject MUST contain
+  only the exact target version (`vX.Y.Z`), as specified by the
+  [changelog policy](changelog-policy.md).
 * Each commit MUST build and pass `cargo xtask check` on its own snapshot,
   not only at the end of a series.
 * Pure code movement and behavior changes SHOULD be separate commits.
