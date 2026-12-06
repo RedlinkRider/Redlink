@@ -15,7 +15,7 @@ use redlink_resources::LumpName;
 
 use crate::AppError;
 use crate::automap::{AutomapController, MARK_DIGITS};
-use crate::controls::RuntimeController;
+use crate::controls::{Camera, RuntimeController};
 use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
 use crate::hud::HudArt;
@@ -310,6 +310,22 @@ impl Session {
                 text.set_visible(id, runtime.noclip_active());
             }
         }
+        // HUD state is sampled before simulation. World and pickup feedback
+        // use the state produced by this update.
+        self.prepare_screen_overlays(window_size, renderer.screen_blocks());
+        if let Some(camera) =
+            self.advance_runtime(input, elapsed, simulate_gameplay)
+        {
+            self.sync_world_frame(camera, window_size, elapsed, renderer)?;
+        }
+        self.finish_screen_frame(elapsed, window_size, renderer)
+    }
+
+    fn prepare_screen_overlays(
+        &mut self,
+        window_size: (u32, u32),
+        screen_blocks: u8,
+    ) {
         let top_right = screen_position(
             [window_size.0 as f32, 0.0],
             window_size.0,
@@ -322,7 +338,7 @@ impl Session {
         if let (Some(hud), Some((inventory, player))) =
             (&self.hud_art, player_hud)
         {
-            match renderer.screen_blocks() {
+            match screen_blocks {
                 2..=10 => {
                     hud.append(
                         screen_sprites,
@@ -355,81 +371,106 @@ impl Session {
             }
             text.append_sprites(screen_sprites);
         }
-        if let Some(runtime) = &mut self.runtime {
-            let use_requested = input.take_use_request();
-            let camera = runtime.update(
-                input.take_camera_input(),
-                use_requested,
-                elapsed,
-                simulate_gameplay,
-            );
-            renderer.set_camera(
-                camera.position.to_array(),
-                camera.forward.to_array(),
-                runtime.level_tics(),
-            )?;
-            if let Some((level, _)) = runtime.player() {
-                let revision = level.thing_pickup_revision();
-                if revision != self.observed_pickup_revision {
-                    self.observed_pickup_revision = revision;
-                    self.pickup_flash_remaining = PICKUP_FLASH_DURATION;
-                }
-            }
-            runtime.plane_heights(self.plane_heights.next());
-            let plane_heights = self.plane_heights.next().as_slice();
-            if let (Some(world_things), Some((level, _))) =
-                (&mut self.world_things, runtime.player())
-            {
-                world_things.sync(
-                    level,
-                    runtime.level_tics(),
-                    ThingFrame {
-                        camera_position: camera.position.to_array(),
-                        camera_forward: camera.forward.to_array(),
-                        viewport: window_size,
-                        plane_heights,
-                    },
-                    renderer,
-                )?;
-            }
-            if let Some(heights) = self.plane_heights.changed_nonempty() {
-                renderer.set_plane_heights(heights)?;
-                if let Some(automap) = &mut self.automap {
-                    automap.mark_dirty();
-                }
-            }
-            if let (Some(automap), Some((level, body))) =
-                (&mut self.automap, runtime.player())
-            {
-                automap.update(
-                    level,
-                    body,
-                    window_size,
-                    f64::from(elapsed),
-                    renderer,
-                    self.screen_sprites.next(),
-                )?;
-            }
-            if let Some(scene) = &self.scene {
-                scene.batch_materials(
-                    runtime.level_seconds(),
-                    |line| runtime.switch_toggled(line),
-                    |sector| {
-                        let (level, _) = runtime.player()?;
-                        level.floor_flat(sector)
-                    },
-                    self.batch_materials.next(),
-                );
-                if let Some(materials) = self.batch_materials.changed() {
-                    renderer.set_batch_materials(materials)?;
-                }
-            }
-            runtime.sector_lights(self.sector_lights.next());
-            if let Some(lights) = self.sector_lights.changed_nonempty() {
-                renderer.set_sector_lights(lights)?;
+    }
+
+    fn advance_runtime(
+        &mut self,
+        input: &mut InputState,
+        elapsed: f32,
+        simulate_gameplay: bool,
+    ) -> Option<Camera> {
+        let runtime = self.runtime.as_mut()?;
+        let use_requested = input.take_use_request();
+        Some(runtime.update(
+            input.take_camera_input(),
+            use_requested,
+            elapsed,
+            simulate_gameplay,
+        ))
+    }
+
+    fn sync_world_frame(
+        &mut self,
+        camera: Camera,
+        window_size: (u32, u32),
+        elapsed: f32,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), AppError> {
+        let Some(runtime) = self.runtime.as_ref() else { return Ok(()) };
+        renderer.set_camera(
+            camera.position.to_array(),
+            camera.forward.to_array(),
+            runtime.level_tics(),
+        )?;
+        if let Some((level, _)) = runtime.player() {
+            let revision = level.thing_pickup_revision();
+            if revision != self.observed_pickup_revision {
+                self.observed_pickup_revision = revision;
+                self.pickup_flash_remaining = PICKUP_FLASH_DURATION;
             }
         }
+        runtime.plane_heights(self.plane_heights.next());
+        let plane_heights = self.plane_heights.next().as_slice();
+        if let (Some(world_things), Some((level, _))) =
+            (&mut self.world_things, runtime.player())
+        {
+            world_things.sync(
+                level,
+                runtime.level_tics(),
+                ThingFrame {
+                    camera_position: camera.position.to_array(),
+                    camera_forward: camera.forward.to_array(),
+                    viewport: window_size,
+                    plane_heights,
+                },
+                renderer,
+            )?;
+        }
+        if let Some(heights) = self.plane_heights.changed_nonempty() {
+            renderer.set_plane_heights(heights)?;
+            if let Some(automap) = &mut self.automap {
+                automap.mark_dirty();
+            }
+        }
+        if let (Some(automap), Some((level, body))) =
+            (&mut self.automap, runtime.player())
+        {
+            automap.update(
+                level,
+                body,
+                window_size,
+                f64::from(elapsed),
+                renderer,
+                self.screen_sprites.next(),
+            )?;
+        }
+        if let Some(scene) = &self.scene {
+            scene.batch_materials(
+                runtime.level_seconds(),
+                |line| runtime.switch_toggled(line),
+                |sector| {
+                    let (level, _) = runtime.player()?;
+                    level.floor_flat(sector)
+                },
+                self.batch_materials.next(),
+            );
+            if let Some(materials) = self.batch_materials.changed() {
+                renderer.set_batch_materials(materials)?;
+            }
+        }
+        runtime.sector_lights(self.sector_lights.next());
+        if let Some(lights) = self.sector_lights.changed_nonempty() {
+            renderer.set_sector_lights(lights)?;
+        }
+        Ok(())
+    }
 
+    fn finish_screen_frame(
+        &mut self,
+        elapsed: f32,
+        window_size: (u32, u32),
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), AppError> {
         let flash_strength = if self.pickup_flash_remaining > 0.0 {
             PICKUP_FLASH_STRENGTH
                 * (self.pickup_flash_remaining / PICKUP_FLASH_DURATION)

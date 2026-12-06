@@ -39,9 +39,10 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
 3. The app's event loop maps winit events through its binding and routing
    adapter into `redlink-input` semantic actions and state. During an update,
    the app translates those values into engine `PlayerCommand`s and
-   camera/session operations. On redraw, the session sends the renderer the
-   camera and current drawing data, such as plane heights and material
-   choices. The renderer draws and presents the frame.
+   camera/session operations. On redraw, the session samples the HUD before
+   advancing the runtime, then synchronizes the camera and world from the
+   resulting state. It finishes the flash, menu, and screen sprite updates
+   before the renderer draws and presents the frame.
    [App session](../crates/app/src/session.rs)
 4. Visibility sampling is a return path across the same boundary. The
    renderer reports visible surface IDs. The app resolves them to level line

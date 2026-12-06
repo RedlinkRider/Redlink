@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Name the session stages for HUD sampling, gameplay advancement, world
+  rendering data, and screen overlays.
+
 - Run geometry inspection through the shared CPU scene build and stop
   before player spawn and presentation asset preparation.
 
