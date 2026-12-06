@@ -1,3 +1,4 @@
+use super::position::{BLOCKING_LINE, CONTACT_TOLERANCE};
 use super::*;
 use crate::LineCrossing;
 use crate::level::SkillLevel;
