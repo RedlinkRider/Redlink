@@ -19,7 +19,8 @@ pub use compat::{
     compatibility_for_map,
 };
 pub use level::{
-    LineCrossing, MapPoint, PlayerStart, RuntimeLevel, RuntimeLine,
+    ActorId, ActorSpawnError, LineCrossing, MapPoint, PlayerStart,
+    RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
     RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
     RuntimeThing, RuntimeThingId, SkillLevel,
 };

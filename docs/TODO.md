@@ -87,8 +87,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   path without per-item Z nudges or changing source sprite coordinates.
 - [ ] Extend position queries with actor collision, drop-off information and
   crossed/contacted lines for pickups and triggers.
-- [ ] Define runtime object lifecycle and identity for dynamic actors; current
-  map-order thing identities are static level references only.
 - [ ] Implement actor collision and stable runtime actor identity so player
   movement, movers and hitscan attacks can query every occupant.
 - [ ] Add definitions for monsters and dynamic actors, then select their

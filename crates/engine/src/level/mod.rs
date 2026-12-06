@@ -10,7 +10,8 @@ mod runtime;
 
 pub use line_trace::LineCrossing;
 pub use runtime::{
-    MapPoint, PlayerStart, RuntimeLevel, RuntimeLine, RuntimeLookupError,
+    ActorId, ActorSpawnError, MapPoint, PlayerStart, RuntimeActor,
+    RuntimeActorSpawn, RuntimeLevel, RuntimeLine, RuntimeLookupError,
     RuntimeMapError, RuntimeSector, RuntimeSectorId, RuntimeThing,
     RuntimeThingId, SkillLevel,
 };

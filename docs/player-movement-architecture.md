@@ -90,6 +90,14 @@ from this shared representation. Map formats with different thing semantics
 retain their raw type identifiers but do not gain Doom actor behavior from
 this conversion.
 
+Dynamic runtime actors have a separate arena and generation-checked `ActorId`.
+Map thing indices remain immutable level references; removing an actor
+invalidates its ID, and reusing a slot advances its generation. The actor body
+stores map position, feet height, radius, height, solidity and grounded state.
+Spawn and pose updates require finite bounds and a point inside the map. This
+establishes identity and ownership only; actor behavior, movement, collision
+integration and combat traces are separate features.
+
 For every classic Doom map, the app resolves supported static DoomEdNums
 through `engine::things::doom_thing_appearance`. Each definition keeps its
 spawn sprite, floor-or-ceiling placement, source object height where needed,

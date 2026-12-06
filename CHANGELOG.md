@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Give dynamic runtime actors generation-checked identities and an engine-owned
+  lifecycle separate from immutable map things.
+
 - Show live native startup stages in the loading window title while the map
   and game assets are prepared.
 

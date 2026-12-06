@@ -100,6 +100,7 @@ fn level() -> RuntimeLevel {
             left: MapNodeChild::Subsector(1),
         }],
         things: vec![],
+        actors: super::ActorArena::default(),
         skill: SkillLevel::default(),
         thing_collision_enabled: false,
         collected_things: BTreeSet::new(),

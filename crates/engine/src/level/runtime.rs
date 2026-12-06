@@ -56,6 +56,174 @@ impl RuntimeThingId {
     }
 }
 
+/// A generation-checked identity for one dynamic actor in a [`RuntimeLevel`].
+///
+/// Unlike [`RuntimeThingId`], this identity does not encode map order and is
+/// invalidated when its actor is removed. Reused arena slots receive a new
+/// generation, so stale handles cannot target a later actor.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+pub struct ActorId {
+    slot: usize,
+    generation: u32,
+}
+
+impl ActorId {
+    /// Arena slot for diagnostics and stable ordering within one generation.
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self.slot
+    }
+}
+
+/// Initial collision body for a dynamic actor.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RuntimeActorSpawn {
+    pub position: MapPoint,
+    pub feet_z: f64,
+    pub radius: f64,
+    pub height: f64,
+    /// Whether this actor blocks other occupants.
+    pub solid: bool,
+}
+
+/// Engine-owned dynamic actor collision body and lifecycle identity.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RuntimeActor {
+    id: ActorId,
+    position: MapPoint,
+    feet_z: f64,
+    radius: f64,
+    height: f64,
+    solid: bool,
+    grounded: bool,
+}
+
+impl RuntimeActor {
+    /// Stable identity until this actor is removed.
+    #[must_use]
+    pub const fn id(&self) -> ActorId {
+        self.id
+    }
+
+    /// Horizontal map position.
+    #[must_use]
+    pub const fn position(&self) -> MapPoint {
+        self.position
+    }
+
+    /// Feet height in map units.
+    #[must_use]
+    pub const fn feet_z(&self) -> f64 {
+        self.feet_z
+    }
+
+    /// Collision radius in map units.
+    #[must_use]
+    pub const fn radius(&self) -> f64 {
+        self.radius
+    }
+
+    /// Collision height in map units.
+    #[must_use]
+    pub const fn height(&self) -> f64 {
+        self.height
+    }
+
+    /// Whether this actor blocks other occupants.
+    #[must_use]
+    pub const fn is_solid(&self) -> bool {
+        self.solid
+    }
+
+    /// Whether this actor stands on its current floor plane.
+    #[must_use]
+    pub const fn grounded(&self) -> bool {
+        self.grounded
+    }
+}
+
+/// Why a dynamic actor could not be added to a runtime level.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Error)]
+pub enum ActorSpawnError {
+    #[error("actor position or collision bounds are not finite and positive")]
+    InvalidBounds,
+    #[error("actor position is outside the runtime map")]
+    OutsideLevel,
+    #[error("actor arena has no representable slot")]
+    TooManyActors,
+}
+
+#[derive(Clone, Debug, Default)]
+struct ActorArena {
+    slots: Vec<ActorSlot>,
+    free: Vec<usize>,
+}
+
+#[derive(Clone, Debug)]
+struct ActorSlot {
+    generation: u32,
+    actor: Option<RuntimeActor>,
+}
+
+impl ActorArena {
+    fn spawn(
+        &mut self,
+        spawn: RuntimeActorSpawn,
+        grounded: bool,
+    ) -> Result<ActorId, ActorSpawnError> {
+        let slot_index = if let Some(index) = self.free.pop() {
+            index
+        } else {
+            let index = self.slots.len();
+            if index == usize::MAX {
+                return Err(ActorSpawnError::TooManyActors);
+            }
+            self.slots.push(ActorSlot { generation: 0, actor: None });
+            index
+        };
+        let slot = &mut self.slots[slot_index];
+        let id = ActorId { slot: slot_index, generation: slot.generation };
+        slot.actor = Some(RuntimeActor {
+            id,
+            position: spawn.position,
+            feet_z: spawn.feet_z,
+            radius: spawn.radius,
+            height: spawn.height,
+            solid: spawn.solid,
+            grounded,
+        });
+        Ok(id)
+    }
+
+    fn remove(&mut self, id: ActorId) -> Option<RuntimeActor> {
+        let slot = self.slots.get_mut(id.slot)?;
+        if slot.generation != id.generation {
+            return None;
+        }
+        let actor = slot.actor.take()?;
+        if let Some(generation) = slot.generation.checked_add(1) {
+            slot.generation = generation;
+            self.free.push(id.slot);
+        }
+        Some(actor)
+    }
+
+    fn get(&self, id: ActorId) -> Option<&RuntimeActor> {
+        let slot = self.slots.get(id.slot)?;
+        (slot.generation == id.generation).then_some(slot.actor.as_ref()?)
+    }
+
+    fn get_mut(&mut self, id: ActorId) -> Option<&mut RuntimeActor> {
+        let slot = self.slots.get_mut(id.slot)?;
+        (slot.generation == id.generation).then_some(slot.actor.as_mut()?)
+    }
+
+    fn iter(&self) -> impl Iterator<Item = &RuntimeActor> {
+        self.slots.iter().filter_map(|slot| slot.actor.as_ref())
+    }
+
+}
+
 /// Classic Doom skill selection used to filter map things.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[repr(u8)]
@@ -250,6 +418,7 @@ pub struct RuntimeLevel {
     nodes: Vec<RuntimeNode>,
     player_one_start: PlayerStart,
     things: Vec<RuntimeThing>,
+    actors: ActorArena,
     skill: SkillLevel,
     thing_collision_enabled: bool,
     collected_things: BTreeSet<RuntimeThingId>,
@@ -360,6 +529,7 @@ impl RuntimeLevel {
                 sector: RuntimeSectorId(0),
             },
             things: Vec::new(),
+            actors: ActorArena::default(),
             skill: SkillLevel::default(),
             thing_collision_enabled: true,
             collected_things: BTreeSet::new(),
@@ -733,6 +903,7 @@ impl RuntimeLevel {
                 sector: start.sector,
             },
             things,
+            actors: ActorArena::default(),
             skill: SkillLevel::default(),
             thing_collision_enabled: format
                 == redlink_resources::MapFormat::Doom,
@@ -793,6 +964,78 @@ impl RuntimeLevel {
     #[must_use]
     pub fn source_map(&self) -> Option<&DecodedMap> {
         self.source_map.as_deref()
+    }
+
+    /// Spawns a dynamic collision body and assigns a generation-checked ID.
+    ///
+    /// Dynamic actors are separate from immutable map things. The spawn
+    /// position must resolve to a map sector; callers may then use the actor
+    /// query APIs for movement, mover clearance and combat traces.
+    pub fn spawn_actor(
+        &mut self,
+        spawn: RuntimeActorSpawn,
+    ) -> Result<ActorId, ActorSpawnError> {
+        if !spawn.position.x.is_finite()
+            || !spawn.position.y.is_finite()
+            || !spawn.feet_z.is_finite()
+            || !spawn.radius.is_finite()
+            || spawn.radius <= 0.0
+            || !spawn.height.is_finite()
+            || spawn.height <= 0.0
+        {
+            return Err(ActorSpawnError::InvalidBounds);
+        }
+        let sector = self
+            .point_sector(spawn.position)
+            .ok()
+            .and_then(|id| self.sector(id))
+            .ok_or(ActorSpawnError::OutsideLevel)?;
+        let grounded = spawn.feet_z == sector.floor_height;
+        self.actors.spawn(spawn, grounded)
+    }
+
+    /// Removes an actor. A later actor may reuse its slot with a new
+    /// generation; the removed identity will remain invalid.
+    pub fn remove_actor(&mut self, id: ActorId) -> Option<RuntimeActor> {
+        self.actors.remove(id)
+    }
+
+    /// Returns the actor matching `id`, or `None` for a stale identity.
+    #[must_use]
+    pub fn actor(&self, id: ActorId) -> Option<&RuntimeActor> {
+        self.actors.get(id)
+    }
+
+    /// Iterates live dynamic actors in arena order.
+    pub fn actors(&self) -> impl Iterator<Item = &RuntimeActor> {
+        self.actors.iter()
+    }
+
+    /// Updates an actor's map position and feet height if the destination is
+    /// finite and belongs to a map sector. Collision resolution is performed
+    /// by the position-query and movement operations, not this storage setter.
+    pub fn set_actor_pose(
+        &mut self,
+        id: ActorId,
+        position: MapPoint,
+        feet_z: f64,
+    ) -> bool {
+        if !position.x.is_finite()
+            || !position.y.is_finite()
+            || !feet_z.is_finite()
+        {
+            return false;
+        }
+        let Some(sector_id) = self.point_sector(position).ok() else {
+            return false;
+        };
+        let Some(sector) = self.sector(sector_id) else { return false };
+        let grounded = feet_z == sector.floor_height;
+        let Some(actor) = self.actors.get_mut(id) else { return false };
+        actor.position = position;
+        actor.feet_z = feet_z;
+        actor.grounded = grounded;
+        true
     }
 
     /// Returns a map thing by its stable decoded-order identity.
