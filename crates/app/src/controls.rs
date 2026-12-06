@@ -3,7 +3,7 @@
 use glam::Vec3;
 use redlink_engine::{
     PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers, SimulationRate,
-    UseOutcome,
+    UseOutcome, step_player,
 };
 use redlink_input::CameraInput;
 use redlink_render::RenderError;
@@ -180,21 +180,20 @@ impl RuntimeController {
             } else {
                 PlayerCommand::default()
             };
-            body.update_with_crossings(
+            let outcome = step_player(
                 level,
+                movers,
+                body,
                 command,
+                player_active && use_requested,
                 elapsed,
-                |level, body, crossing| {
-                    movers.cross_player_line(level, body, crossing)
-                },
             );
-            if player_active && use_requested {
-                report_use(movers.use_line(level, body));
+            if let Some(use_outcome) = outcome.use_outcome {
+                report_use(use_outcome);
             }
-            if let Some(kind) = movers.take_exit_request() {
+            if let Some(kind) = outcome.exit_request {
                 tracing::info!(?kind, "level exit requested");
             }
-            movers.advance(level, Some(body), elapsed);
             if player_active {
                 *pitch = (*pitch + input.pitch)
                     .clamp(-89.0_f32.to_radians(), 89.0_f32.to_radians());

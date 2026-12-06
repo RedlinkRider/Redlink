@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Centralize gameplay update order in the engine's player step.
+
 - Name the session stages for HUD sampling, gameplay advancement, world
   rendering data, and screen overlays.
 

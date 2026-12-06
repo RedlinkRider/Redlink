@@ -6,6 +6,7 @@ mod automap;
 mod compat;
 pub(crate) mod level;
 mod player;
+mod simulation;
 mod specials;
 mod things;
 
@@ -27,6 +28,7 @@ pub use player::{
     PlayerBody, PlayerCommand, PlayerInventory, PlayerPowers, PlayerSpawnError,
     PlayerVector, PositionBlockReason, PositionCheck, check_position,
 };
+pub use simulation::{PlayerStepOutcome, step_player};
 pub use specials::{
     ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,
     DoorKind, ExitKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,

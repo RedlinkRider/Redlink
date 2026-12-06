@@ -113,7 +113,9 @@ The application owns the active `RuntimeLevel` and `PlayerBody`, but gameplay
 state changes through the engine player's update operation. The app maps
 physical input to `redlink-input` actions and state, then translates routed
 movement axes and yaw into engine-owned `PlayerCommand` values before calling
-the update operation. The body stores its feet position, horizontal and vertical velocity,
+the engine's `step_player` operation. It processes movement and crossings,
+then use and exit requests, then advances the fixed step movers. The body
+stores its feet position, horizontal and vertical velocity,
 yaw and grounded state. The application derives a renderer camera from the
 body's eye position; camera pitch does not affect collision, while body yaw
 drives movement.
