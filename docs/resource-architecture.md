@@ -63,12 +63,19 @@ mount-aware wall-texture catalog. Later definitions replace earlier definitions
 with the same name, while patch pictures resolve through the final mounted
 namespace. This permits a PWAD texture to reuse or override an IWAD patch without
 synthesizing a merged WAD. A mount's latest `PNAMES` table applies to its texture
-definitions; a mount without one inherits the last earlier table. Building the
-catalog is strict: every definition is validated, bounded by `crustywad`'s
-configured composite-pixel limit, and every patch it places is resolved and
-decoded once; patches are decoded in parallel across the available cores, and
-the first failure in reference order fails the catalog. A texture's pixels are composed the first time it is requested
-and then cached, because a map uses only some of the textures its WADs define.
+definitions; a mount without one inherits the last earlier table. The catalog
+validates every definition, bounds composites by `crustywad`'s configured
+pixel limit, and resolves every referenced patch. Patch pictures decode in
+parallel across the available cores. A malformed definition or unresolved
+patch remains an error; an individual picture that cannot be decoded produces
+a contextual warning and an opaque magenta-and-black checker instead. Composite
+textures keep their declared dimensions, and standalone patch textures use
+bounded dimensions from the picture header or a 64×64 fallback when the header
+is unreadable. The checker is composed only when its texture is requested, so
+an unused broken picture does not allocate a full texture image. This keeps the
+wall material present and avoids holes in the rendered map. A texture's pixels
+are composed the first time it is requested and then cached, because a map uses
+only some of the textures its WADs define.
 For the selected map, a referenced wall name without a `TEXTUREx` definition
 may resolve directly to a same-named patch picture; normal texture definitions
 retain precedence. The catalog returns Redlink-owned indexed images rather than

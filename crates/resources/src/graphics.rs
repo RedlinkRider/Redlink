@@ -5,6 +5,7 @@ use std::collections::hash_map::Entry;
 #[cfg(not(target_arch = "wasm32"))]
 use std::panic::resume_unwind;
 use std::sync::OnceLock;
+use tracing::warn;
 
 use crustywad::gfx::{
     Colormap, Flat, Picture, Playpal, Pnames, TextureDef, TextureX,
@@ -123,8 +124,9 @@ pub struct RgbaImage {
 #[derive(Clone, Debug, Default)]
 pub struct WallTextureCatalog {
     textures: HashMap<LumpName, WallTexture>,
-    /// Decoded patches, shared by the textures that place them.
-    patches: Vec<IndexedImage>,
+    /// Decoded patches, shared by the textures that place them. Failed
+    /// pictures keep their slots so later patch references retain their index.
+    patches: Vec<Option<IndexedImage>>,
     /// Names in the order they were first defined.
     order: Vec<LumpName>,
 }
@@ -135,6 +137,9 @@ struct WallTexture {
     width: u16,
     height: u16,
     placements: Vec<PatchPlacement>,
+    /// Palette-index colors for the opaque diagnostic checker when decoding
+    /// one of this texture's patch pictures failed.
+    diagnostic: Option<(u8, u8)>,
     image: OnceLock<IndexedImage>,
 }
 
@@ -148,12 +153,15 @@ struct PatchPlacement {
 }
 
 impl WallTexture {
-    fn compose(&self, patches: &[IndexedImage]) -> IndexedImage {
+    fn compose(&self, patches: &[Option<IndexedImage>]) -> IndexedImage {
+        if let Some(colors) = self.diagnostic {
+            return diagnostic_picture(self.width, self.height, colors);
+        }
         let pixel_count = usize::from(self.width) * usize::from(self.height);
         let mut pixels = vec![0; pixel_count];
         let mut coverage = vec![0; pixel_count];
         for placement in &self.placements {
-            if let Some(patch) = patches.get(placement.patch) {
+            if let Some(Some(patch)) = patches.get(placement.patch) {
                 composite_patch(
                     &mut pixels,
                     &mut coverage,
@@ -454,11 +462,36 @@ impl ResourceStore {
             }
         }
 
-        let patches = decode_pictures(self, &patch_ids, palette)?;
+        let patches = decode_pictures(self, &patch_ids, palette)
+            .into_iter()
+            .map(|decoded| match decoded {
+                Ok(image) => Some(image),
+                Err(error) => {
+                    warn!(%error, "wall texture picture could not be decoded; using a diagnostic texture");
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        let diagnostic_colors = diagnostic_palette_colors(palette);
+        for texture in textures.values_mut() {
+            if texture.placements.iter().any(|placement| {
+                patches.get(placement.patch).is_some_and(Option::is_none)
+            }) {
+                texture.diagnostic = Some(diagnostic_colors);
+            }
+        }
         for (name, patch, id) in direct_patch_textures {
-            let image = patches
-                .get(patch)
-                .ok_or_else(|| ResourceError::InvalidResourceId(id))?;
+            let Some(decoded) = patches.get(patch) else {
+                return Err(ResourceError::InvalidResourceId(id));
+            };
+            let image = match decoded {
+                Some(image) => image.clone(),
+                None => {
+                    let size = picture_dimensions(self.bytes(id)?)
+                        .unwrap_or((64, 64));
+                    diagnostic_picture(size.0, size.1, diagnostic_colors)
+                }
+            };
             let pixel_count =
                 usize::from(image.width).checked_mul(usize::from(image.height));
             if pixel_count.is_none_or(|count| {
@@ -474,6 +507,7 @@ impl ResourceStore {
                 width: image.width,
                 height: image.height,
                 placements: Vec::new(),
+                diagnostic: None,
                 image: OnceLock::new(),
             };
             let _ = texture.image.set(image.clone());
@@ -661,14 +695,101 @@ fn color_cube_index([red, green, blue]: [u8; 3]) -> usize {
         + usize::from(blue >> 3)
 }
 
-/// Decodes the pictures `ids` in order. The first error in `ids` order is
-/// returned; native targets use available cores for parallel decoding.
+/// Generates an opaque checkerboard that makes an undecodable picture visible
+/// without leaving holes in the map.
+fn diagnostic_picture(
+    width: u16,
+    height: u16,
+    colors: (u8, u8),
+) -> IndexedImage {
+    let (width, height) =
+        if checked_picture_dimensions(width, height, 1 << 24).is_some() {
+            (width, height)
+        } else {
+            (64, 64)
+        };
+    let pixel_count = usize::from(width) * usize::from(height);
+    let (dark, bright) = colors;
+    let mut pixels = vec![dark; pixel_count];
+    for (index, pixel) in pixels.iter_mut().enumerate() {
+        let x = index % usize::from(width);
+        let y = index / usize::from(width);
+        if (x / 8 + y / 8) % 2 == 0 {
+            *pixel = bright;
+        }
+    }
+    IndexedImage {
+        width,
+        height,
+        left_offset: 0,
+        top_offset: 0,
+        pixels,
+        coverage: vec![u8::MAX; pixel_count],
+    }
+}
+
+fn diagnostic_palette_colors(palette: Option<&Palette>) -> (u8, u8) {
+    palette.map_or((0, u8::MAX), |palette| {
+        (
+            nearest_palette_index(palette, [0, 0, 0]),
+            nearest_palette_index(palette, [255, 0, 255]),
+        )
+    })
+}
+
+fn nearest_palette_index(palette: &Palette, color: [u8; 3]) -> u8 {
+    let mut closest = (u32::MAX, 0_u8);
+    for (index, candidate) in palette.colors.iter().enumerate() {
+        let distance = color
+            .iter()
+            .zip(candidate)
+            .map(|(channel, target)| {
+                let delta = i32::from(*channel) - i32::from(*target);
+                (delta * delta) as u32
+            })
+            .sum();
+        if distance < closest.0 {
+            closest = (distance, u8::try_from(index).unwrap_or(0));
+        }
+    }
+    closest.1
+}
+
+fn picture_dimensions(bytes: &[u8]) -> Option<(u16, u16)> {
+    let (width, height) = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        if bytes.get(12..16)? != b"IHDR" {
+            return None;
+        }
+        let width = u32::from_be_bytes(bytes.get(16..20)?.try_into().ok()?);
+        let height = u32::from_be_bytes(bytes.get(20..24)?.try_into().ok()?);
+        (u16::try_from(width).ok()?, u16::try_from(height).ok()?)
+    } else {
+        let width = u16::from_le_bytes(bytes.get(0..2)?.try_into().ok()?);
+        let height = u16::from_le_bytes(bytes.get(2..4)?.try_into().ok()?);
+        (width, height)
+    };
+    checked_picture_dimensions(width, height, 1 << 24)
+}
+
+fn checked_picture_dimensions(
+    width: u16,
+    height: u16,
+    max_pixels: usize,
+) -> Option<(u16, u16)> {
+    usize::from(width)
+        .checked_mul(usize::from(height))
+        .filter(|count| width > 0 && height > 0 && *count <= max_pixels)
+        .map(|_| (width, height))
+}
+
+/// Decodes pictures in order; native targets use available cores for
+/// parallel decoding. Per-picture errors are retained for diagnostic fallback.
 #[cfg(target_arch = "wasm32")]
 fn decode_pictures(
     store: &ResourceStore,
     ids: &[ResourceId],
     palette: Option<&Palette>,
-) -> Result<Vec<IndexedImage>, ResourceError> {
+) -> Vec<Result<IndexedImage, ResourceError>> {
     ids.iter()
         .map(|id| store.decode_picture_with_optional_palette(*id, palette))
         .collect()
@@ -680,7 +801,7 @@ fn decode_pictures(
     store: &ResourceStore,
     ids: &[ResourceId],
     palette: Option<&Palette>,
-) -> Result<Vec<IndexedImage>, ResourceError> {
+) -> Vec<Result<IndexedImage, ResourceError>> {
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
     let chunk = ids.len().div_ceil(threads).max(1);
     let decoded: Vec<Vec<_>> = std::thread::scope(|scope| {
@@ -889,7 +1010,13 @@ fn wall_texture(
         });
     }
 
-    Ok(WallTexture { width, height, placements, image: OnceLock::new() })
+    Ok(WallTexture {
+        width,
+        height,
+        placements,
+        diagnostic: None,
+        image: OnceLock::new(),
+    })
 }
 
 #[allow(clippy::too_many_arguments)]

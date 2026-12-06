@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep startup running when a wall picture cannot be decoded by rendering an
+  opaque diagnostic checker texture with no wall holes.
+
 - Define mover slot ownership independently of zero-tag targeting.
 
 - Give sector mover steps a narrow interface for occupant clearance and

@@ -50,8 +50,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Re-measure the depth pre-pass once culling cuts the geometry drawn; it
   lost on Ancient Aliens MAP29 by doubling geometry work (see
   platform-rendering-architecture).
-- [ ] Do not abort startup when one picture cannot be decoded; skip it
-  (FrozenT.wad's PNG `SKY1`).
 - [ ] Decode PNG pictures; likely needs a new dependency, so get the owner's
   approval first.
 - [ ] Propose upstream to the third-party `crustywad` crate the decoder
