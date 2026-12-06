@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Extract gameplay input state and relative mouse look into the
+  `redlink-input` crate.
+
 - Resolve loading-screen map titles in resources, with classic fallbacks
   stored in the shared definitions crate.
 

@@ -1504,6 +1504,7 @@ dependencies = [
  "js-sys",
  "redlink-definitions",
  "redlink-engine",
+ "redlink-input",
  "redlink-render",
  "redlink-resources",
  "thiserror 2.0.21",
@@ -1528,6 +1529,10 @@ dependencies = [
  "redlink-resources",
  "thiserror 2.0.21",
 ]
+
+[[package]]
+name = "redlink-input"
+version = "0.4.0"
 
 [[package]]
 name = "redlink-render"

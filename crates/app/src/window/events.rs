@@ -5,12 +5,12 @@ use winit::event::{ElementState, KeyEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{CursorGrabMode, Window};
 
+use super::input::WindowInput;
 use crate::automap::AutomapController;
-use crate::controls::InputState;
 
 pub(super) fn set_mouse_capture(
     window: &Window,
-    input: &mut InputState,
+    input: &mut WindowInput,
     captured: bool,
 ) {
     let result = if captured {
@@ -24,8 +24,7 @@ pub(super) fn set_mouse_capture(
         Ok(()) => {
             window.set_cursor_visible(!captured);
             input.mouse_captured = captured;
-            input.look_x = 0.0;
-            input.look_y = 0.0;
+            input.gameplay.clear_look();
         }
         Err(error) => warn!(%error, captured, "could not change mouse capture"),
     }
@@ -33,7 +32,7 @@ pub(super) fn set_mouse_capture(
 
 pub(super) fn focus_changed(
     window: &Window,
-    input: &mut InputState,
+    input: &mut WindowInput,
     automap: Option<&mut AutomapController>,
     focused: bool,
 ) {
@@ -53,7 +52,7 @@ pub(super) fn focus_changed(
 /// Routes physical keys and reports whether Escape should close the window.
 pub(super) fn handle_key(
     window: &Window,
-    input: &mut InputState,
+    input: &mut WindowInput,
     mut automap: Option<&mut AutomapController>,
     event: KeyEvent,
     is_synthetic: bool,

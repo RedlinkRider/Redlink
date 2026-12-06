@@ -19,8 +19,8 @@ use winit::event_loop::{
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
+use self::input::WindowInput;
 use crate::AppError;
-use crate::controls::InputState;
 use crate::frame_stats::{self, FpsCounter, FrameStats, StartupPhases};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::loading::LoadingComposition;
@@ -41,6 +41,7 @@ use std::{cell::RefCell, rc::Rc};
 use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys};
 
 mod events;
+pub(super) mod input;
 
 pub(super) struct WindowOptions {
     pub(super) noclip: bool,
@@ -408,8 +409,7 @@ impl ApplicationHandler for WindowLoop {
             && session.focused
             && session.input.mouse_captured
         {
-            session.input.look_x += x as f32;
-            session.input.look_y += y as f32;
+            session.input.gameplay.add_look_delta(x as f32, y as f32);
         }
     }
 
@@ -653,7 +653,7 @@ struct WindowSession {
     loading: Option<LoadingScreen>,
     simulate_gameplay: bool,
     double_escape_quits: bool,
-    input: InputState,
+    input: WindowInput,
     cursor_position: [f32; 2],
     focused: bool,
     last_frame: Instant,
@@ -760,12 +760,12 @@ impl WindowSession {
         #[cfg(target_arch = "wasm32")]
         let focused = true;
         #[cfg(not(target_arch = "wasm32"))]
-        let mut input = InputState {
+        let mut input = WindowInput {
             resume_capture: session.has_scene() && !focused,
-            ..InputState::default()
+            ..WindowInput::default()
         };
         #[cfg(target_arch = "wasm32")]
-        let input = InputState::default();
+        let input = WindowInput::default();
         #[cfg(not(target_arch = "wasm32"))]
         if session.has_scene() && focused {
             set_mouse_capture(&window, &mut input, true);
@@ -988,7 +988,7 @@ impl WindowSession {
             loading.draw(&mut self.renderer)?;
         } else {
             self.session.update(
-                &mut self.input,
+                &mut self.input.gameplay,
                 frame_time.as_secs_f32().min(0.1),
                 simulate_gameplay,
                 (size.width, size.height),
@@ -1034,7 +1034,7 @@ impl WindowSession {
             }
             Some(MenuAction::NewGame { episode, skill }) => {
                 self.session.close_menu();
-                self.clear_gameplay_input();
+                self.input.clear_gameplay();
                 set_mouse_capture(&self.window, &mut self.input, false);
                 self.pending_new_game = Some((episode, skill));
                 Ok(false)
@@ -1053,7 +1053,7 @@ impl WindowSession {
     }
 
     fn open_menu(&mut self, kind: MenuKind) {
-        self.clear_gameplay_input();
+        self.input.clear_gameplay();
         if let Some(automap) = self.session.automap.as_mut() {
             automap.clear_held_keys();
         }
@@ -1066,19 +1066,6 @@ impl WindowSession {
         if self.focused && self.session.has_scene() {
             set_mouse_capture(&self.window, &mut self.input, true);
         }
-    }
-
-    fn clear_gameplay_input(&mut self) {
-        self.input.forward = false;
-        self.input.backward = false;
-        self.input.left = false;
-        self.input.right = false;
-        self.input.up = false;
-        self.input.down = false;
-        self.input.use_requested = false;
-        self.input.noclip_toggle_requested = false;
-        self.input.look_x = 0.0;
-        self.input.look_y = 0.0;
     }
 }
 

@@ -14,6 +14,7 @@ workspace = true
 redlink-definitions = { path = "../definitions" }
 glam.workspace = true
 redlink-engine = { path = "../engine" }
+redlink-input = { path = "../input" }
 redlink-render = { path = "../render" }
 redlink-resources = { path = "../resources" }
 thiserror.workspace = true

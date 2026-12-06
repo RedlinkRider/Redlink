@@ -17,8 +17,11 @@ state, not renderer mesh construction or window event handling.
   frame partitions. These segments are numerical integration, not a fixed
   simulation tick. Collision displacement is independently split into bounded
   map-space distances with a finite substep count.
-* The engine owns gameplay state. The application converts winit input into
-  player commands. The renderer consumes a view derived from the player state.
+* The engine owns gameplay state and `PlayerCommand`. The dependency-free
+  `redlink-input` crate represents device-independent actions, held state, and
+  per-update camera input. The app maps winit events to actions and builds
+  player commands from the sampled input. The renderer consumes a view
+  derived from the player state.
 * Simulation and collision use `f64` Doom map coordinates `(x, y, z)`. The
   application performs checked, finite, in-range conversion to the renderer's
   `f32` coordinate space at the final camera adapter. An unrepresentable pose
@@ -107,11 +110,13 @@ arenas without a current consumer remain available through `source_map()` for
 future features instead of being discarded during startup.
 
 The application owns the active `RuntimeLevel` and `PlayerBody`, but gameplay
-state changes through the engine player's update operation. Window input is
-reduced to `PlayerCommand` axes and yaw before it reaches the engine. The body
-stores its feet position, horizontal and vertical velocity, yaw and grounded
-state. The application derives a renderer camera from the body's eye position;
-camera pitch does not affect collision, while body yaw drives movement.
+state changes through the engine player's update operation. The app maps
+physical input to `redlink-input` actions and state, then translates routed
+movement axes and yaw into engine-owned `PlayerCommand` values before calling
+the update operation. The body stores its feet position, horizontal and vertical velocity,
+yaw and grounded state. The application derives a renderer camera from the
+body's eye position; camera pitch does not affect collision, while body yaw
+drives movement.
 
 Gameplay can observe linedef crossings after each accepted horizontal substep,
 including a slide. A crossing requires a side change and a hit on the finite

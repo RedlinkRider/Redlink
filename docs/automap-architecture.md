@@ -69,8 +69,9 @@ the behavior documented by that source.
 
 ## Application controls
 
-The application (`crates/app/src/automap.rs`) routes keys to the automap
-before gameplay input and maps styles to the classic `PLAYPAL` indices.
+The app routes physical keys to the automap before forwarding unhandled
+presses and all releases to the gameplay bindings. The automap controller
+owns its key mapping and maps styles to the classic `PLAYPAL` indices.
 
 | Key | Action |
 |---|---|

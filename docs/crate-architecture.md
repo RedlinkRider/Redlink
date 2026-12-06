@@ -1,21 +1,22 @@
 # Rust crate architecture
 
-The [workspace](../Cargo.toml) contains the `redlink` application, four
+The [workspace](../Cargo.toml) contains the `redlink` application, five
 runtime libraries, and the `xtask` developer tool. Arrows point from each
 crate to its direct workspace dependencies.
 
 ```text
-redlink           ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions
+redlink           ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions, redlink-input
 redlink-engine    ───► redlink-resources, redlink-definitions
 redlink-render    ───► redlink-resources
 redlink-resources ───► redlink-definitions
-redlink-definitions and xtask have no workspace dependencies.
+redlink-definitions, redlink-input and xtask have no workspace dependencies.
 ```
 
 | Crate | Ownership |
 | --- | --- |
-| [`redlink`](../crates/app/src/main.rs) | Owns process and window lifetime, camera controls, and coordination between the libraries. |
+| [`redlink`](../crates/app/src/main.rs) | Owns process and window lifetime, winit bindings and input routing, camera/session policy, and coordination between the libraries. |
 | [`redlink-definitions`](../crates/definitions/src/lib.rs) | Defines shared IWAD identity, compatibility profiles, and classic map title fallbacks. Has no dependencies. |
+| [`redlink-input`](../crates/input/src/lib.rs) | Owns device-independent actions, held state, one-shot requests, and relative look. Has no dependencies. |
 | [`redlink-resources`](../crates/resources/src/lib.rs) | Owns WAD mounts, lookup, and decoded content. Keeps parser types behind its public API. |
 | [`redlink-engine`](../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, Doom thing appearance/blocking definitions, specials, and automap. |
 | [`redlink-render`](../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
@@ -35,10 +36,13 @@ redlink-definitions and xtask have no workspace dependencies.
    when it opens a session. [Runtime ownership](player-movement-architecture.md#runtime-ownership-and-data-flow) ·
    [CPU scene builder](../crates/render/src/scene/mesh/mod.rs) ·
    [Scene upload adapter](../crates/app/src/scene_upload.rs)
-3. On redraw, the app turns input and elapsed time into engine operations.
-   The session sends the renderer the camera and current drawing data, such
-   as plane heights and material choices. The renderer draws and presents
-   the frame. [App session](../crates/app/src/session.rs)
+3. The app's event loop maps winit events through its binding and routing
+   adapter into `redlink-input` semantic actions and state. During an update,
+   the app translates those values into engine `PlayerCommand`s and
+   camera/session operations. On redraw, the session sends the renderer the
+   camera and current drawing data, such as plane heights and material
+   choices. The renderer draws and presents the frame.
+   [App session](../crates/app/src/session.rs)
 4. Visibility sampling is a return path across the same boundary. The
    renderer reports visible surface IDs. The app resolves them to level line
    indices and passes those to the engine automap.
@@ -53,11 +57,12 @@ redlink-definitions and xtask have no workspace dependencies.
 | Special definitions, decoding, and sector behavior | `redlink-engine::specials` | [Typed special translation](sector-movers-architecture.md#specials-translate-into-a-typed-semantic-model) · [Compatibility status](sector-movers-architecture.md#compatibility-status) |
 | Shared IWAD identity types and compatibility profiles | `redlink-definitions` | [Game content model](game-content-model.md) |
 | Compatibility selection from decoded map evidence | `redlink-engine::compatibility_for_map` | [Compatibility profiles](sector-movers-architecture.md#compatibility-profiles) |
+| Device-independent actions and camera input values | `redlink-input` | [Platform and rendering architecture](platform-rendering-architecture.md#current-scope) |
 | Per-map encoding and action interpretation | `redlink-resources::MapFormat` and `redlink-engine::specials` | [Map encoding and action dialect](sector-movers-architecture.md#map-encoding-action-dialect-and-compatibility-profile) |
 | CPU geometry and surface ownership | `redlink-render::mesh` | [Scene source](../crates/render/src/scene/mesh/mod.rs) · [Height-dependent wall geometry](classic-rendering-architecture.md#decision-an-opening-relative-vertex-form) |
 | GPU uploads, culling, shading, or presentation | `redlink-render` | [Renderer responsibilities](platform-rendering-architecture.md#responsibilities) · [Palette and colormap shading](classic-rendering-architecture.md#decision-palette-indices-and-the-colormap-on-the-gpu) |
 | Automap semantics, controls, or drawing | Engine, app, or renderer according to the responsibility | [Automap ownership](automap-architecture.md#ownership) · [Controls](automap-architecture.md#application-controls) · [Rendering](automap-architecture.md#rendering) |
-| Launch, input, window events, or conversions between crates | `redlink` | [Launch options](command-line-architecture.md#initial-option-surface) · [Platform boundary](platform-rendering-architecture.md#dependency-direction) |
+| Physical bindings, input routing and capture, launch, window events, and crate adapters | `redlink` | [Launch options](command-line-architecture.md#initial-option-surface) · [Platform boundary](platform-rendering-architecture.md#dependency-direction) |
 | Check sequence or source counts | `xtask` | [Required verification](engineering-standards.md#required-verification) |
 
 ## Headless entry points

@@ -1,13 +1,13 @@
-//! Player and camera controls: held keys, mouse capture, and view selection.
+//! Player and camera controls for the running session.
 
 use glam::Vec3;
 use redlink_engine::{
     PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers, SimulationRate,
     UseOutcome,
 };
+use redlink_input::CameraInput;
 use redlink_render::RenderError;
 use tracing::warn;
-use winit::keyboard::KeyCode;
 
 /// View pose sent to the renderer.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -16,21 +16,6 @@ pub(super) struct Camera {
     pub position: Vec3,
     /// Unit direction in the horizontal plane.
     pub forward: Vec3,
-}
-
-/// Semantic movement and look input for one update.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(super) struct CameraInput {
-    /// Forward/backward axis in `-1..=1`.
-    pub forward: f32,
-    /// Right/left strafe axis in `-1..=1`.
-    pub strafe: f32,
-    /// Up/down noclip axis in `-1..=1`.
-    pub vertical: f32,
-    /// Horizontal look delta in radians.
-    pub yaw: f32,
-    /// Vertical look delta in radians.
-    pub pitch: f32,
 }
 
 /// Free-flight camera controlled directly by application input.
@@ -77,85 +62,6 @@ impl NoclipController {
     pub const fn camera(self) -> Camera {
         self.camera
     }
-}
-
-#[derive(Debug, Default)]
-pub(super) struct InputState {
-    pub(super) forward: bool,
-    pub(super) backward: bool,
-    pub(super) left: bool,
-    pub(super) right: bool,
-    pub(super) up: bool,
-    pub(super) down: bool,
-    /// A use press not yet consumed; holding the key does not repeat it.
-    pub(super) use_requested: bool,
-    /// A noclip toggle press not yet consumed.
-    pub(super) noclip_toggle_requested: bool,
-    pub(super) look_x: f32,
-    pub(super) look_y: f32,
-    pub(super) mouse_captured: bool,
-    /// Focus was lost while the mouse was captured, so capture resumes when
-    /// focus returns. Releasing the mouse with Escape does not set this.
-    pub(super) resume_capture: bool,
-}
-
-impl InputState {
-    /// Drops held keys and pending look input for a focus loss, remembering
-    /// whether the mouse was captured. The caller releases the capture.
-    pub(super) fn focus_lost(&mut self) {
-        *self = Self {
-            mouse_captured: self.mouse_captured,
-            resume_capture: self.resume_capture || self.mouse_captured,
-            ..Self::default()
-        };
-    }
-
-    /// Reports, once, whether a capture dropped by focus loss should resume.
-    pub(super) fn focus_gained(&mut self) -> bool {
-        std::mem::take(&mut self.resume_capture)
-    }
-
-    pub(super) fn set_key(&mut self, code: KeyCode, pressed: bool) {
-        match code {
-            KeyCode::KeyW => self.forward = pressed,
-            KeyCode::KeyS => self.backward = pressed,
-            KeyCode::KeyA => self.left = pressed,
-            KeyCode::KeyD => self.right = pressed,
-            KeyCode::Space => {
-                self.up = pressed;
-                self.use_requested |= pressed;
-            }
-            KeyCode::KeyE => self.use_requested |= pressed,
-            KeyCode::KeyN => self.noclip_toggle_requested |= pressed,
-            KeyCode::ControlLeft => self.down = pressed,
-            _ => {}
-        }
-    }
-
-    pub(super) fn take_use_request(&mut self) -> bool {
-        std::mem::take(&mut self.use_requested)
-    }
-
-    pub(super) fn take_noclip_toggle(&mut self) -> bool {
-        std::mem::take(&mut self.noclip_toggle_requested)
-    }
-
-    pub(super) fn take_camera_input(&mut self) -> CameraInput {
-        let input = CameraInput {
-            forward: axis(self.forward, self.backward),
-            strafe: axis(self.right, self.left),
-            vertical: axis(self.up, self.down),
-            yaw: -self.look_x * 0.0025,
-            pitch: -self.look_y * 0.0025,
-        };
-        self.look_x = 0.0;
-        self.look_y = 0.0;
-        input
-    }
-}
-
-fn axis(positive: bool, negative: bool) -> f32 {
-    f32::from(u8::from(positive)) - f32::from(u8::from(negative))
 }
 
 /// App-owned gameplay and view state adapted into renderer inputs.

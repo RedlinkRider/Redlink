@@ -1,0 +1,103 @@
+//! Device-independent gameplay input for the Redlink frontend.
+
+#![forbid(unsafe_code)]
+
+/// An action emitted by a frontend binding.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Action {
+    Forward,
+    Backward,
+    Left,
+    Right,
+    Up,
+    Down,
+    Use,
+    ToggleNoclip,
+}
+
+/// Semantic movement and look input for one update.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CameraInput {
+    /// Forward/backward axis in `-1..=1`.
+    pub forward: f32,
+    /// Right/left strafe axis in `-1..=1`.
+    pub strafe: f32,
+    /// Up/down noclip axis in `-1..=1`.
+    pub vertical: f32,
+    /// Horizontal look delta in radians.
+    pub yaw: f32,
+    /// Vertical look delta in radians.
+    pub pitch: f32,
+}
+
+/// Held actions and pending input between session updates.
+#[derive(Debug, Default)]
+pub struct InputState {
+    forward: bool,
+    backward: bool,
+    left: bool,
+    right: bool,
+    up: bool,
+    down: bool,
+    use_requested: bool,
+    noclip_toggle_requested: bool,
+    look_x: f32,
+    look_y: f32,
+}
+
+impl InputState {
+    /// Records a binding press or release. The frontend filters repeats.
+    pub fn set_action(&mut self, action: Action, pressed: bool) {
+        match action {
+            Action::Forward => self.forward = pressed,
+            Action::Backward => self.backward = pressed,
+            Action::Left => self.left = pressed,
+            Action::Right => self.right = pressed,
+            Action::Up => self.up = pressed,
+            Action::Down => self.down = pressed,
+            Action::Use => self.use_requested |= pressed,
+            Action::ToggleNoclip => self.noclip_toggle_requested |= pressed,
+        }
+    }
+
+    /// Accumulates relative mouse motion in device units.
+    pub fn add_look_delta(&mut self, x: f32, y: f32) {
+        self.look_x += x;
+        self.look_y += y;
+    }
+
+    /// Discards pending look motion when the frontend changes capture.
+    pub fn clear_look(&mut self) {
+        self.look_x = 0.0;
+        self.look_y = 0.0;
+    }
+
+    /// Consumes the pending use request.
+    pub fn take_use_request(&mut self) -> bool {
+        std::mem::take(&mut self.use_requested)
+    }
+
+    /// Consumes the pending noclip toggle.
+    pub fn take_noclip_toggle(&mut self) -> bool {
+        std::mem::take(&mut self.noclip_toggle_requested)
+    }
+
+    /// Samples held movement and consumes the look delta for one update.
+    pub fn take_camera_input(&mut self) -> CameraInput {
+        const LOOK_RADIANS_PER_UNIT: f32 = 0.0025;
+
+        let input = CameraInput {
+            forward: axis(self.forward, self.backward),
+            strafe: axis(self.right, self.left),
+            vertical: axis(self.up, self.down),
+            yaw: -self.look_x * LOOK_RADIANS_PER_UNIT,
+            pitch: -self.look_y * LOOK_RADIANS_PER_UNIT,
+        };
+        self.clear_look();
+        input
+    }
+}
+
+fn axis(positive: bool, negative: bool) -> f32 {
+    f32::from(u8::from(positive)) - f32::from(u8::from(negative))
+}

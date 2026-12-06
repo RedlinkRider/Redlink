@@ -12,6 +12,7 @@ The current dependency direction is:
 redlink application
         |
         +----------> winit
+        +----------> redlink-input
         |
         v
 redlink-render ----> wgpu
@@ -53,8 +54,8 @@ The application/platform layer owns:
 
 * platform initialization and shutdown;
 * window creation, resizing, fullscreen state and high-DPI information;
-* handling window events and translating device input into game commands;
-* relative mouse motion and cursor capture; and
+* handling window events, mapping physical bindings and routing input;
+* cursor capture and delivery of relative mouse motion to `redlink-input`; and
 * coordinating surface recreation with the renderer.
 
 The render crate owns:
@@ -441,13 +442,19 @@ sector light as described in
 [Classic scene rendering](classic-rendering-architecture.md); transparent
 composite holes are discarded.
 
-The application translates physical WASD state and relative mouse movement
-into renderer-neutral command and look values. It retains a player-follow
-camera and a separate free-flight developer camera, and `N` selects which view
-is active. The free-flight camera keeps its own pose while inactive. The
-normal player view derives its position from the engine's `f64` map-space
-body; a checked adapter converts finite, representable values into the
-renderer's `f32` coordinates. Pitch remains presentation-only.
+The dependency-free `redlink-input` crate defines device-independent semantic
+`Action`s and held `InputState`, including one-shot requests, plus per-update
+`CameraInput` values containing movement axes and relative look. The
+app routes winit events to menus, the automap, or the gameplay bindings.
+It maps gameplay keys to actions and delivers captured mouse deltas to
+`redlink-input`. It also owns key repeat filtering, focus handling, and
+session policy. The app translates the resulting gameplay input into engine
+`PlayerCommand`s and applies camera input to its player-follow camera or
+separate free-flight developer camera; `N` selects which view is active. The
+free-flight camera keeps its own pose while inactive. The normal player view
+derives its position from the engine's `f64` map-space body; a checked adapter
+converts finite, representable values into the renderer's `f32` coordinates.
+Pitch remains presentation-only.
 
 Gameplay simulation has a separate boolean control. When enabled, the engine
 advances the player and world; with the developer camera active, player

@@ -2,14 +2,15 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use super::controls::{
-    Camera, CameraInput, CameraViews, InputState, NoclipController,
-    player_view_pose,
+    Camera, CameraViews, NoclipController, player_view_pose,
 };
 use super::startup::select_map_name;
 use super::*;
 use crate::menu::{MenuAction, MenuController, MenuKind};
 use crate::screen::ScreenPictures;
+use crate::window::input::WindowInput;
 use glam::Vec3;
+use redlink_input::CameraInput;
 use redlink_render::AdapterReport;
 use winit::keyboard::KeyCode;
 
@@ -212,58 +213,65 @@ fn warp_names_support_classic_and_commercial_spellings() {
 
 #[test]
 fn input_state_translates_held_keys_and_consumes_mouse_delta() {
-    let mut input = InputState::default();
+    let mut input = WindowInput::default();
     input.set_key(KeyCode::KeyW, true);
     input.set_key(KeyCode::KeyA, true);
-    input.look_x = 4.0;
-    input.look_y = -8.0;
-    let camera = input.take_camera_input();
+    input.gameplay.add_look_delta(1.0, -2.0);
+    input.gameplay.add_look_delta(3.0, -6.0);
+    let camera = input.gameplay.take_camera_input();
     assert_eq!(camera.forward, 1.0);
     assert_eq!(camera.strafe, -1.0);
     assert_eq!(camera.yaw, -0.01);
     assert_eq!(camera.pitch, 0.02);
-    assert_eq!(input.look_x, 0.0);
-    assert_eq!(input.look_y, 0.0);
+    input.set_key(KeyCode::KeyS, true);
+    let next = input.gameplay.take_camera_input();
+    assert_eq!(next, CameraInput { strafe: -1.0, ..CameraInput::default() });
 }
 
 #[test]
 fn use_keys_request_one_use_per_press() {
-    let mut input = InputState::default();
-    assert!(!input.take_use_request());
+    let mut input = WindowInput::default();
+    assert!(!input.gameplay.take_use_request());
     input.set_key(KeyCode::KeyE, true);
-    assert!(input.take_use_request());
+    assert!(input.gameplay.take_use_request());
     // Holding the key does not repeat the use.
-    assert!(!input.take_use_request());
+    assert!(!input.gameplay.take_use_request());
     input.set_key(KeyCode::KeyE, false);
     input.set_key(KeyCode::Space, true);
-    assert!(input.take_use_request());
-    assert!(input.up);
+    assert!(input.gameplay.take_use_request());
+    assert_eq!(input.gameplay.take_camera_input().vertical, 1.0);
+    input.set_key(KeyCode::Space, false);
+    assert_eq!(input.gameplay.take_camera_input().vertical, 0.0);
 }
 
 #[test]
 fn noclip_key_requests_one_toggle_per_press() {
-    let mut input = InputState::default();
-    assert!(!input.take_noclip_toggle());
+    let mut input = WindowInput::default();
+    assert!(!input.gameplay.take_noclip_toggle());
 
     input.set_key(KeyCode::KeyN, true);
-    assert!(input.take_noclip_toggle());
-    assert!(!input.take_noclip_toggle());
+    assert!(input.gameplay.take_noclip_toggle());
+    assert!(!input.gameplay.take_noclip_toggle());
 
     input.set_key(KeyCode::KeyN, false);
-    assert!(!input.take_noclip_toggle());
+    assert!(!input.gameplay.take_noclip_toggle());
     input.set_key(KeyCode::KeyN, true);
-    assert!(input.take_noclip_toggle());
+    assert!(input.gameplay.take_noclip_toggle());
 }
 
 #[test]
 fn focus_loss_drops_held_input_and_resumes_only_a_dropped_capture() {
-    let mut input = InputState::default();
+    let mut input = WindowInput::default();
     input.set_key(KeyCode::KeyW, true);
-    input.look_x = 4.0;
+    input.gameplay.add_look_delta(4.0, 0.0);
     input.mouse_captured = true;
+    input.set_key(KeyCode::KeyE, true);
+    input.set_key(KeyCode::KeyN, true);
 
     input.focus_lost();
-    assert_eq!(input.take_camera_input(), CameraInput::default());
+    assert!(!input.gameplay.take_use_request());
+    assert!(!input.gameplay.take_noclip_toggle());
+    assert_eq!(input.gameplay.take_camera_input(), CameraInput::default());
     // A second loss before focus returns must not forget the capture.
     input.mouse_captured = false;
     input.focus_lost();
@@ -271,7 +279,7 @@ fn focus_loss_drops_held_input_and_resumes_only_a_dropped_capture() {
     assert!(!input.focus_gained(), "capture resumes once per focus loss");
 
     // The mouse was released on purpose before focus was lost.
-    let mut released = InputState::default();
+    let mut released = WindowInput::default();
     released.focus_lost();
     assert!(!released.focus_gained());
 }

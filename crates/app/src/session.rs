@@ -6,6 +6,7 @@ use std::io::{self, Write};
 use web_time::Instant;
 
 use redlink_engine::{SectorMovers, SimulationRate};
+use redlink_input::{CameraInput, InputState};
 use redlink_render::mesh::MapScene;
 use redlink_render::{
     Renderer, ScreenFlash, ScreenSprite, screen_position, screen_space_size,
@@ -14,7 +15,7 @@ use redlink_resources::LumpName;
 
 use crate::AppError;
 use crate::automap::{AutomapController, MARK_DIGITS};
-use crate::controls::{CameraInput, InputState, RuntimeController};
+use crate::controls::RuntimeController;
 use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
 use crate::hud::HudArt;
