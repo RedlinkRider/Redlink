@@ -5,6 +5,9 @@
 - Show live native startup stages in the loading window title while the map
   and game assets are prepared.
 
+- Retain original map-group lump bytes with decoded maps through runtime
+  ownership, preserving source fields for future format features.
+
 - Keep startup running when a wall picture cannot be decoded by rendering an
   opaque diagnostic checker texture with no wall holes.
 

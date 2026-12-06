@@ -113,7 +113,8 @@ pub struct RuntimeThing {
     /// Doom editor number identifying the thing type.
     pub type_id: u16,
     /// Normalized Doom/Boom-MBF spawn flags.
-    /// TODO: Apply them when filtering by skill and game mode.
+    /// TODO: Apply multiplayer and game-mode inclusion flags when those
+    /// launch contexts are supported; `thing_spawned` currently filters skill.
     pub flags: u32,
     pub sector: RuntimeSectorId,
 }
@@ -253,9 +254,8 @@ pub struct RuntimeLevel {
     thing_collision_enabled: bool,
     collected_things: BTreeSet<RuntimeThingId>,
     thing_pickup_revision: u64,
-    /// Full parser-owned map snapshot; keep unused fields for future features.
-    /// TODO: Expose each record through its feature-specific engine API as it
-    /// is implemented; never discard the source data in the meantime.
+    /// Full parser-owned map snapshot, including original map-lump bytes, so
+    /// engine adapters can expose format-specific fields incrementally.
     source_map: Option<Arc<DecodedMap>>,
     teleport_destinations: BTreeMap<RuntimeSectorId, TeleportDestination>,
     pub(crate) keys: Vec<KeyPickup>,

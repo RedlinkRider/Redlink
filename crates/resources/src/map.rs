@@ -158,9 +158,50 @@ pub enum MapFormat {
 pub struct DecodedMap {
     inner: Map,
     bsp: bsp::ClassicBsp,
+    /// Original map marker and data-lump bytes, kept so normalization by the
+    /// parser cannot erase source fields before a later feature can consume
+    /// them. TODO: Decode retained Hexen thing-class/dormant flags; add
+    /// Doom 64 lighting, render leaves and macros; and route retained GL node,
+    /// REJECT and BLOCKMAP data to rendering or gameplay when their consumers
+    /// are implemented.
+    source_lumps: Vec<RawMapLump>,
+}
+
+/// Original bytes for one lump in a decoded map group.
+#[derive(Debug, Clone)]
+pub struct RawMapLump {
+    name: String,
+    bytes: Vec<u8>,
+}
+
+impl RawMapLump {
+    pub(crate) fn new(name: String, bytes: Vec<u8>) -> Self {
+        Self { name, bytes }
+    }
+
+    /// Original directory name for this map lump.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Original bytes, before format-specific record normalization.
+    #[must_use]
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
 }
 
 impl DecodedMap {
+    /// Original bytes of the map marker and its complete data-lump group.
+    ///
+    /// These bytes remain available alongside normalized records so future
+    /// format features can recover fields a current parser projection does
+    /// not yet expose.
+    pub fn source_lumps(&self) -> impl ExactSizeIterator<Item = &RawMapLump> {
+        self.source_lumps.iter()
+    }
+
     /// UDMF namespace declared by this map, when it uses UDMF encoding.
     #[must_use]
     pub fn namespace(&self) -> Option<&str> {
@@ -227,6 +268,9 @@ impl DecodedMap {
     /// Iterates map lines in index order.
     pub fn linedefs(&self) -> impl ExactSizeIterator<Item = MapLinedef> + '_ {
         let classic = self.format() == MapFormat::Doom;
+        // TODO: Expose all five Hexen/UDMF action arguments and activation
+        // metadata when those action dialects are implemented. The parser
+        // graph and original lumps remain retained for that conversion.
         self.inner.linedefs().iter().map(move |line| MapLinedef {
             start: line.start.0,
             end: line.end.0,
@@ -253,6 +297,8 @@ impl DecodedMap {
     /// Iterates sectors in index order.
     pub fn sectors(&self) -> impl ExactSizeIterator<Item = MapSector> + '_ {
         let classic = self.format() == MapFormat::Doom;
+        // TODO: Expose Doom 64 sector colors and raw behavior flags when its
+        // lighting and sector-special features are implemented.
         self.inner.sectors().iter().map(move |sector| MapSector {
             floor_height: sector.floor_height,
             ceiling_height: sector.ceiling_height,
@@ -283,6 +329,8 @@ impl DecodedMap {
 
     /// Iterates placed things in index order.
     pub fn things(&self) -> impl ExactSizeIterator<Item = MapThing> + '_ {
+        // TODO: Expose Hexen/UDMF thing IDs and activation specials/arguments
+        // when scripted and event-driven actors are implemented.
         self.inner.things().iter().map(|thing| MapThing {
             x: thing.x,
             y: thing.y,
@@ -346,9 +394,12 @@ fn classic_texture_name(reference: &TextureRef) -> Option<LumpName> {
         .and_then(|name| LumpName::parse(name).ok())
 }
 
-impl From<Map> for DecodedMap {
-    fn from(inner: Map) -> Self {
+impl DecodedMap {
+    pub(crate) fn from_source(
+        inner: Map,
+        source_lumps: Vec<RawMapLump>,
+    ) -> Self {
         let bsp = bsp::ClassicBsp::new(&inner);
-        Self { inner, bsp }
+        Self { inner, bsp, source_lumps }
     }
 }

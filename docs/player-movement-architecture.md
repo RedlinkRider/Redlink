@@ -105,9 +105,9 @@ Unknown type IDs stay in the retained map snapshot until a feature-specific
 definition exists.
 
 `RuntimeLevel` also retains a shared `DecodedMap` snapshot for the full level
-lifetime. Runtime geometry and actors are derived views; fields and record
-arenas without a current consumer remain available through `source_map()` for
-future features instead of being discarded during startup.
+lifetime. Runtime geometry and actors are derived views; normalized parser
+arenas and the original map marker/data-lump bytes remain available through
+`source_map()` for future features instead of being discarded during startup.
 
 The application owns the active `RuntimeLevel` and `PlayerBody`, but gameplay
 state changes through the engine player's update operation. The app maps

@@ -35,6 +35,8 @@ impl ClassicBsp {
             nodes: map
                 .nodes()
                 .iter()
+                // TODO: Carry child bounding boxes into the renderer's BSP
+                // visibility traversal when the culling strategy is selected.
                 .map(|node| MapNode {
                     x: node.x,
                     y: node.y,

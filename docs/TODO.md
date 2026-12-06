@@ -68,9 +68,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   creating a rendering window.
 - [ ] Finalize and document the complete map-loading pipeline, from resource
   selection through parsed map data to runtime ownership.
-- [ ] Audit every parse-to-runtime boundary so every parsed map field remains
-  retained, including fields with no current consumer; add a feature TODO at
-  the code that leaves each retained field unused.
 - [ ] Decide and document the simulation tick model before actors arrive:
   whether actors run on the fixed mover step with durations defined in
   classic tics and converted at the data boundary, whether the player moves

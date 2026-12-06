@@ -349,14 +349,45 @@ impl ResourceStore {
             .get(id.entry)
             .map(|entry| entry.name)
             .ok_or(ResourceError::InvalidResourceId(id))?;
-        assemble_map(&mount.wad, &group).map(crate::DecodedMap::from).map_err(
-            |error| ResourceError::MapDecode {
+        let source_lumps = std::iter::once(id.entry)
+            .chain(group.data_indices.iter().copied())
+            .map(|entry| {
+                let source_name = mount
+                    .wad
+                    .lump(entry)
+                    .map(|lump| lump.name().to_owned())
+                    .ok_or_else(|| ResourceError::MapDecode {
+                        source_label: mount.source_label.clone(),
+                        entry: id.entry,
+                        name,
+                        detail: format!(
+                            "map group refers to missing source lump at entry {entry}"
+                        ),
+                    })?;
+                let bytes = mount.wad.lump_bytes(entry).ok_or_else(|| {
+                    ResourceError::MapDecode {
+                        source_label: mount.source_label.clone(),
+                        entry: id.entry,
+                        name,
+                        detail: format!(
+                            "map group source lump {source_name} at entry {entry} has no byte view"
+                        ),
+                    }
+                })?;
+                Ok(crate::map::RawMapLump::new(
+                    source_name,
+                    bytes.to_vec(),
+                ))
+            })
+            .collect::<Result<Vec<_>, ResourceError>>()?;
+        assemble_map(&mount.wad, &group)
+            .map(|map| crate::DecodedMap::from_source(map, source_lumps))
+            .map_err(|error| ResourceError::MapDecode {
                 source_label: mount.source_label.clone(),
                 entry: id.entry,
                 name,
                 detail: error.to_string(),
-            },
-        )
+            })
     }
 
     /// Returns metadata for one resource entry.
