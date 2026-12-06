@@ -2,8 +2,6 @@
 
 use crate::compat::CompatibilityProfile;
 use crate::specials::{KeyColor, KeyItem, LineSpecial, SectorSpecial};
-#[cfg(test)]
-use crate::specials::{decode_line_special, decode_sector_special};
 use redlink_resources::{DecodedMap, LumpName, MapNodeChild};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -14,18 +12,15 @@ mod actors;
 mod decoded;
 mod spatial;
 
-use spatial::{LineGrid, ThingGrid};
 #[cfg(test)]
-use spatial::{build_line_grid, build_thing_grid, validate_bsp};
+use spatial::validate_bsp;
+use spatial::{LineGrid, ThingGrid};
 
 use actors::ActorArena;
 pub use actors::{ActorId, ActorSpawnError, RuntimeActor, RuntimeActorSpawn};
 
 const TWO_SIDED: u32 = 0x0004;
 const DOOM_THING_SKILL_FLAGS: u32 = 0x0007;
-#[cfg(test)]
-type TestLine = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
-
 /// A horizontal position in Doom map coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MapPoint {
@@ -317,181 +312,6 @@ pub enum RuntimeLookupError {
 }
 
 impl RuntimeLevel {
-    #[cfg(test)]
-    pub(crate) fn test_level(
-        sector_bounds: &[(f64, f64)],
-        lines: &[TestLine],
-        start: MapPoint,
-    ) -> Self {
-        let sectors: Vec<_> = sector_bounds
-            .iter()
-            .map(|&(floor_height, ceiling_height)| {
-                RuntimeSector::new(floor_height, ceiling_height)
-            })
-            .collect();
-        let lines: Vec<_> = lines
-            .iter()
-            .map(|&(start, end, front, back, flags)| RuntimeLine {
-                start,
-                end,
-                front: front.map(RuntimeSectorId),
-                back: back.map(RuntimeSectorId),
-                flags,
-                special: LineSpecial::NONE,
-                tag: 0,
-            })
-            .collect();
-        let (line_grid, overflow_lines) = build_line_grid(&lines);
-        Self {
-            initial_lines: lines.clone(),
-            lines,
-            line_grid,
-            overflow_lines,
-            thing_grid: ThingGrid::new(),
-            overflow_blocking_things: Vec::new(),
-            initial_sectors: sectors.clone(),
-            sectors,
-            subsector_sectors: vec![RuntimeSectorId(0)],
-            seg_lines: Vec::new(),
-            subsector_segs: Vec::new(),
-            nodes: Vec::new(),
-            player_one_start: PlayerStart {
-                position: start,
-                height: 0.0,
-                angle_degrees: 0,
-                sector: RuntimeSectorId(0),
-            },
-            things: Vec::new(),
-            actors: ActorArena::default(),
-            skill: SkillLevel::default(),
-            thing_collision_enabled: true,
-            collected_things: BTreeSet::new(),
-            thing_pickup_revision: 0,
-            source_map: None,
-            teleport_destinations: BTreeMap::new(),
-            keys: Vec::new(),
-            initial_keys: Vec::new(),
-            profile: CompatibilityProfile::DEFAULT,
-        }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn add_test_thing(
-        &mut self,
-        position: MapPoint,
-        height: f64,
-        type_id: u16,
-        sector_index: usize,
-    ) -> RuntimeThingId {
-        let id = RuntimeThingId(self.things.len());
-        self.things.push(RuntimeThing {
-            id,
-            position,
-            height,
-            angle_degrees: 0,
-            type_id,
-            flags: 0,
-            sector: RuntimeSectorId(sector_index),
-        });
-        let (grid, overflow) =
-            build_thing_grid(&self.things, redlink_resources::MapFormat::Doom);
-        self.thing_grid = grid;
-        self.overflow_blocking_things = overflow;
-        id
-    }
-    /// Builds a test level whose point lookup follows explicit BSP nodes.
-    ///
-    /// Each node is `(origin, direction, right, left)`; the root is last,
-    /// as in classic maps. `subsector_sectors` maps each leaf to a sector.
-    #[cfg(test)]
-    pub(crate) fn test_level_with_bsp(
-        sector_bounds: &[(f64, f64)],
-        lines: &[TestLine],
-        nodes: &[(MapPoint, MapPoint, MapNodeChild, MapNodeChild)],
-        subsector_sectors: &[usize],
-        start: MapPoint,
-    ) -> Self {
-        let mut level = Self::test_level(sector_bounds, lines, start);
-        level.nodes = nodes
-            .iter()
-            .map(|&(origin, direction, right, left)| RuntimeNode {
-                origin,
-                direction,
-                right,
-                left,
-            })
-            .collect();
-        level.subsector_sectors =
-            subsector_sectors.iter().copied().map(RuntimeSectorId).collect();
-        let sector = level.point_sector(start).unwrap();
-        level.player_one_start.sector = sector;
-        level
-    }
-
-    /// Sets a test sector's light level and Doom-format special.
-    #[cfg(test)]
-    pub(crate) fn set_test_sector_light(
-        &mut self,
-        sector: usize,
-        light_level: i32,
-        special: i32,
-    ) {
-        self.sectors[sector].light_level = light_level;
-        self.sectors[sector].special = decode_sector_special(
-            special,
-            redlink_resources::MapFormat::Doom,
-            self.profile,
-        );
-    }
-
-    /// Assigns each test subsector the lines of its segs.
-    #[cfg(test)]
-    pub(crate) fn set_test_subsector_lines(&mut self, subsectors: &[&[usize]]) {
-        self.seg_lines.clear();
-        self.subsector_segs.clear();
-        for lines in subsectors {
-            let first = self.seg_lines.len();
-            self.seg_lines.extend(lines.iter().copied().map(Some));
-            self.subsector_segs.push(first..self.seg_lines.len());
-        }
-    }
-
-    /// Sets a test sector's tag.
-    #[cfg(test)]
-    pub(crate) fn set_test_sector_tag(&mut self, sector: usize, tag: i32) {
-        self.sectors[sector].tag = tag;
-    }
-
-    /// Replaces the profile and retranslates every line special.
-    #[cfg(test)]
-    pub(crate) fn set_test_profile(&mut self, profile: CompatibilityProfile) {
-        self.profile = profile;
-        for line in &mut self.lines {
-            line.special = decode_line_special(
-                line.special.raw,
-                redlink_resources::MapFormat::Doom,
-                profile,
-            );
-        }
-    }
-
-    /// Assigns a Doom-format special, translated under the level's
-    /// profile, to a test line.
-    #[cfg(test)]
-    pub(crate) fn set_test_line_special(&mut self, line: usize, special: i32) {
-        self.lines[line].special = decode_line_special(
-            special,
-            redlink_resources::MapFormat::Doom,
-            self.profile,
-        );
-    }
-
-    /// Sets a test line's tag.
-    #[cfg(test)]
-    pub(crate) fn set_test_line_tag(&mut self, line: usize, tag: i32) {
-        self.lines[line].tag = tag;
-    }
-
     /// Rules this level's specials were translated under.
     #[must_use]
     pub const fn profile(&self) -> CompatibilityProfile {
@@ -615,35 +435,6 @@ impl RuntimeLevel {
     ) -> Option<TeleportDestination> {
         self.tagged_sectors(tag)
             .find_map(|sector| self.teleport_destinations.get(&sector).copied())
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_test_teleport_destination(
-        &mut self,
-        position: MapPoint,
-        angle_degrees: u16,
-    ) {
-        let sector = self.point_sector(position).unwrap();
-        self.teleport_destinations
-            .entry(sector)
-            .or_insert(TeleportDestination { position, angle_degrees });
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_test_key(&mut self, position: MapPoint, type_id: u16) {
-        let sector = self.point_sector(position).unwrap();
-        let (color, item) = KeyPickup::kind(type_id).unwrap();
-        let id = RuntimeThingId(self.things.len());
-        self.things.push(RuntimeThing {
-            id,
-            position,
-            height: 0.0,
-            angle_degrees: 0,
-            type_id,
-            flags: 0,
-            sector,
-        });
-        self.keys.push(KeyPickup { id, position, sector, color, item });
     }
 
     /// Identifier of the sector at `index` in decoded map order.

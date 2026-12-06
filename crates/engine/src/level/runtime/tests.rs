@@ -1,3 +1,5 @@
+mod support;
+
 use super::*;
 use redlink_resources::{LumpName, ResourceStore};
 
