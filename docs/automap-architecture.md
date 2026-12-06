@@ -69,9 +69,12 @@ the behavior documented by that source.
 
 ## Application controls
 
-The app routes physical keys to the automap before forwarding unhandled
-presses and all releases to the gameplay bindings. The automap controller
-owns its key mapping and maps styles to the classic `PLAYPAL` indices.
+After the window's keyboard classifier selects the gameplay-key route, the app
+offers physical keys to the automap before forwarding unhandled presses and
+all releases to the gameplay bindings. Menu and global shortcuts are handled
+before this route, and an active menu consumes gameplay keys and releases. The
+automap controller owns its key mapping and maps styles to the classic
+`PLAYPAL` indices.
 
 | Key | Action |
 |---|---|

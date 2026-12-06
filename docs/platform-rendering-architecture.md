@@ -456,6 +456,16 @@ derives its position from the engine's `f64` map-space body; a checked adapter
 converts finite, representable values into the renderer's `f32` coordinates.
 Pitch remains presentation-only.
 
+Keyboard routing first classifies each physical event against scene, menu,
+quit-setting, and capture state, then applies the resulting app action. Escape
+and F3 menu behavior take precedence when a scene is active; without a scene,
+Escape releases capture or requests window exit. An active menu consumes
+gameplay keys and releases. Outside menus, admitted key presses and releases
+are offered to the automap before gameplay input; repeated and synthetic
+presses are ignored. The classifier changes no window, menu, or automap state;
+the winit adapter applies menu actions, capture changes, redraw requests,
+window exit, and automap state.
+
 Gameplay simulation has a separate boolean control. When enabled, the engine
 advances the player and world; with the developer camera active, player
 movement and use input are neutral while world time continues. When disabled,

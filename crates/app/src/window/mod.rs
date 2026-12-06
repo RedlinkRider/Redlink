@@ -16,7 +16,7 @@ use winit::event::{
 use winit::event_loop::{
     ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy,
 };
-use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowId};
 
 use self::input::WindowInput;
@@ -31,7 +31,10 @@ use crate::startup::StartupScene;
 #[cfg(target_arch = "wasm32")]
 use redlink_resources::ResourceStore;
 
-use events::{focus_changed, handle_key, set_mouse_capture};
+use events::{
+    KeyboardContext, KeyboardEvent, KeyboardRoute, classify_keyboard_route,
+    focus_changed, set_mouse_capture,
+};
 
 #[cfg(target_arch = "wasm32")]
 use crate::web::WebGraphics;
@@ -870,76 +873,51 @@ impl WindowSession {
             }
             WindowEvent::KeyboardInput { event, is_synthetic, .. } => {
                 let pressed = event.state == ElementState::Pressed;
-                let is_escape =
-                    event.physical_key == PhysicalKey::Code(KeyCode::Escape);
-                let is_debug_menu =
-                    event.physical_key == PhysicalKey::Code(KeyCode::F3);
-                if pressed && !event.repeat && !is_synthetic {
-                    if is_escape && self.session.has_scene() {
-                        match self.session.menu_kind() {
-                            Some(MenuKind::Doom)
-                                if self.double_escape_quits =>
-                            {
-                                return Ok(true);
-                            }
-                            Some(MenuKind::Doom) => {
-                                let action =
-                                    self.session.menu_key(KeyCode::Escape);
-                                return self.apply_menu_action(action);
-                            }
-                            Some(_) => self.close_menu_and_resume(),
-                            None => self.open_menu(MenuKind::Doom),
-                        }
-                        return Ok(false);
+                let code = match event.physical_key {
+                    PhysicalKey::Code(code) => Some(code),
+                    _ => None,
+                };
+                let route = classify_keyboard_route(
+                    KeyboardEvent {
+                        code,
+                        pressed,
+                        repeat: event.repeat,
+                        synthetic: is_synthetic,
+                    },
+                    KeyboardContext {
+                        has_scene: self.session.has_scene(),
+                        menu: self.session.menu_kind(),
+                        double_escape_quits: self.double_escape_quits,
+                        mouse_captured: self.input.mouse_captured,
+                    },
+                );
+                match route {
+                    KeyboardRoute::Ignore => {}
+                    KeyboardRoute::OpenMenu(kind) => self.open_menu(kind),
+                    KeyboardRoute::CloseMenu => self.close_menu_and_resume(),
+                    KeyboardRoute::CloseWindow => return Ok(true),
+                    KeyboardRoute::ReleaseMouse => {
+                        set_mouse_capture(&self.window, &mut self.input, false);
                     }
-                    if is_debug_menu && self.session.has_scene() {
-                        match self.session.menu_kind() {
-                            Some(MenuKind::Debug) => {
-                                self.close_menu_and_resume();
-                            }
-                            None => self.open_menu(MenuKind::Debug),
-                            Some(MenuKind::Doom) => {}
-                        }
-                        return Ok(false);
-                    }
-                }
-                if self.session.menu_open() {
-                    if pressed && !event.repeat && !is_synthetic {
-                        let action =
-                            self.session.menu_key(match event.physical_key {
-                                PhysicalKey::Code(code) => code,
-                                _ => return Ok(false),
-                            });
+                    KeyboardRoute::MenuKey(code) => {
+                        let action = self.session.menu_key(code);
                         return self.apply_menu_action(action);
                     }
-                    return Ok(false);
-                }
-                if pressed && !event.repeat && !is_synthetic {
-                    let view_size_direction = match event.physical_key {
-                        PhysicalKey::Code(KeyCode::Equal)
-                        | PhysicalKey::Code(KeyCode::NumpadAdd) => Some(1),
-                        PhysicalKey::Code(KeyCode::Minus)
-                        | PhysicalKey::Code(KeyCode::NumpadSubtract) => {
-                            Some(-1)
-                        }
-                        _ => None,
-                    };
-                    if let Some(direction) = view_size_direction
-                        && self.session.has_scene()
-                    {
+                    KeyboardRoute::ChangeHudSize(direction) => {
                         self.session
                             .change_view_size(&mut self.renderer, direction);
                         self.window.request_redraw();
-                        return Ok(false);
+                    }
+                    KeyboardRoute::ForwardGameplayKey { code, pressed } => {
+                        let handled =
+                            self.session.automap.as_mut().is_some_and(
+                                |automap| automap.set_key(code, pressed),
+                            );
+                        if !pressed || !handled {
+                            self.input.set_key(code, pressed);
+                        }
                     }
                 }
-                return Ok(handle_key(
-                    &self.window,
-                    &mut self.input,
-                    self.session.automap.as_mut(),
-                    event,
-                    is_synthetic,
-                ));
             }
             WindowEvent::MouseInput {
                 state: ElementState::Pressed,

@@ -1,12 +1,113 @@
 //! Keyboard, relative mouse motion and focus handling for the game window.
 
 use tracing::warn;
-use winit::event::{ElementState, KeyEvent};
-use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::keyboard::KeyCode;
 use winit::window::{CursorGrabMode, Window};
 
 use super::input::WindowInput;
 use crate::automap::AutomapController;
+use crate::menu::MenuKind;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum KeyboardRoute {
+    Ignore,
+    OpenMenu(MenuKind),
+    CloseMenu,
+    CloseWindow,
+    ReleaseMouse,
+    MenuKey(KeyCode),
+    ChangeHudSize(i16),
+    ForwardGameplayKey { code: KeyCode, pressed: bool },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct KeyboardEvent {
+    pub(super) code: Option<KeyCode>,
+    pub(super) pressed: bool,
+    pub(super) repeat: bool,
+    pub(super) synthetic: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct KeyboardContext {
+    pub(super) has_scene: bool,
+    pub(super) menu: Option<MenuKind>,
+    pub(super) double_escape_quits: bool,
+    pub(super) mouse_captured: bool,
+}
+
+/// Classifies a physical key event without changing window, menu, or map state.
+pub(super) fn classify_keyboard_route(
+    event: KeyboardEvent,
+    context: KeyboardContext,
+) -> KeyboardRoute {
+    if event.pressed && (event.repeat || event.synthetic) {
+        return KeyboardRoute::Ignore;
+    }
+
+    if !event.pressed {
+        return if context.menu.is_some() {
+            KeyboardRoute::Ignore
+        } else {
+            forward_gameplay_key(event.code, false)
+        };
+    }
+
+    if context.has_scene {
+        match event.code {
+            Some(KeyCode::Escape) => match context.menu {
+                Some(MenuKind::Doom) if context.double_escape_quits => {
+                    return KeyboardRoute::CloseWindow;
+                }
+                Some(MenuKind::Doom) => {
+                    return KeyboardRoute::MenuKey(KeyCode::Escape);
+                }
+                Some(MenuKind::Debug) => return KeyboardRoute::CloseMenu,
+                None => return KeyboardRoute::OpenMenu(MenuKind::Doom),
+            },
+            Some(KeyCode::F3) => match context.menu {
+                Some(MenuKind::Debug) => return KeyboardRoute::CloseMenu,
+                None => return KeyboardRoute::OpenMenu(MenuKind::Debug),
+                Some(MenuKind::Doom) => return KeyboardRoute::Ignore,
+            },
+            _ => {}
+        }
+    }
+
+    if context.menu.is_some() {
+        return event
+            .code
+            .map_or(KeyboardRoute::Ignore, KeyboardRoute::MenuKey);
+    }
+
+    if context.has_scene {
+        match event.code {
+            Some(KeyCode::Equal | KeyCode::NumpadAdd) => {
+                return KeyboardRoute::ChangeHudSize(1);
+            }
+            Some(KeyCode::Minus | KeyCode::NumpadSubtract) => {
+                return KeyboardRoute::ChangeHudSize(-1);
+            }
+            _ => {}
+        }
+    }
+
+    if event.code == Some(KeyCode::Escape) {
+        return if context.mouse_captured {
+            KeyboardRoute::ReleaseMouse
+        } else {
+            KeyboardRoute::CloseWindow
+        };
+    }
+
+    forward_gameplay_key(event.code, true)
+}
+
+fn forward_gameplay_key(code: Option<KeyCode>, pressed: bool) -> KeyboardRoute {
+    code.map_or(KeyboardRoute::Ignore, |code| {
+        KeyboardRoute::ForwardGameplayKey { code, pressed }
+    })
+}
 
 pub(super) fn set_mouse_capture(
     window: &Window,
@@ -47,34 +148,4 @@ pub(super) fn focus_changed(
         }
         set_mouse_capture(window, input, false);
     }
-}
-
-/// Routes physical keys and reports whether Escape should close the window.
-pub(super) fn handle_key(
-    window: &Window,
-    input: &mut WindowInput,
-    mut automap: Option<&mut AutomapController>,
-    event: KeyEvent,
-    is_synthetic: bool,
-) -> bool {
-    let pressed = event.state == ElementState::Pressed;
-    if pressed && (event.repeat || is_synthetic) {
-        return false;
-    }
-    let PhysicalKey::Code(code) = event.physical_key else {
-        return false;
-    };
-    if code == KeyCode::Escape && pressed {
-        if input.mouse_captured {
-            set_mouse_capture(window, input, false);
-            return false;
-        }
-        return true;
-    }
-    let handled =
-        automap.as_mut().is_some_and(|map| map.set_key(code, pressed));
-    if !pressed || !handled {
-        input.set_key(code, pressed);
-    }
-    false
 }

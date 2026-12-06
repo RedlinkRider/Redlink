@@ -1,6 +1,12 @@
 use redlink_render::FrameStatus;
+use winit::keyboard::KeyCode;
 
-use super::{IDLE_FRAME_DELAY, idle_frame_delay};
+use super::{
+    IDLE_FRAME_DELAY, classify_keyboard_route,
+    events::{KeyboardContext, KeyboardEvent, KeyboardRoute},
+    idle_frame_delay,
+};
+use crate::menu::MenuKind;
 
 #[test]
 fn only_frames_that_did_not_present_wait_before_the_next_one() {
@@ -12,4 +18,144 @@ fn only_frames_that_did_not_present_wait_before_the_next_one() {
     {
         assert_eq!(idle_frame_delay(status), None);
     }
+}
+
+fn keyboard_event(code: Option<KeyCode>, pressed: bool) -> KeyboardEvent {
+    KeyboardEvent { code, pressed, repeat: false, synthetic: false }
+}
+
+fn keyboard_context(
+    has_scene: bool,
+    menu: Option<MenuKind>,
+    double_escape_quits: bool,
+    mouse_captured: bool,
+) -> KeyboardContext {
+    KeyboardContext { has_scene, menu, double_escape_quits, mouse_captured }
+}
+
+#[test]
+fn scene_escape_opens_the_menu_before_mouse_capture_is_considered() {
+    assert_eq!(
+        classify_keyboard_route(
+            keyboard_event(Some(KeyCode::Escape), true),
+            keyboard_context(true, None, false, true),
+        ),
+        KeyboardRoute::OpenMenu(MenuKind::Doom),
+    );
+}
+
+#[test]
+fn escape_without_a_scene_releases_capture_or_closes_the_window() {
+    let event = keyboard_event(Some(KeyCode::Escape), true);
+    assert_eq!(
+        classify_keyboard_route(
+            event,
+            keyboard_context(false, None, false, true),
+        ),
+        KeyboardRoute::ReleaseMouse,
+    );
+    assert_eq!(
+        classify_keyboard_route(
+            event,
+            keyboard_context(false, None, false, false),
+        ),
+        KeyboardRoute::CloseWindow,
+    );
+
+    let repeated = KeyboardEvent { repeat: true, ..event };
+    assert_eq!(
+        classify_keyboard_route(
+            repeated,
+            keyboard_context(false, None, false, false),
+        ),
+        KeyboardRoute::Ignore,
+    );
+}
+
+#[test]
+fn escape_routes_by_active_menu_and_quit_setting() {
+    let event = keyboard_event(Some(KeyCode::Escape), true);
+    assert_eq!(
+        classify_keyboard_route(
+            event,
+            keyboard_context(true, Some(MenuKind::Doom), false, false),
+        ),
+        KeyboardRoute::MenuKey(KeyCode::Escape),
+    );
+    assert_eq!(
+        classify_keyboard_route(
+            event,
+            keyboard_context(true, Some(MenuKind::Doom), true, false),
+        ),
+        KeyboardRoute::CloseWindow,
+    );
+    assert_eq!(
+        classify_keyboard_route(
+            event,
+            keyboard_context(true, Some(MenuKind::Debug), false, false),
+        ),
+        KeyboardRoute::CloseMenu,
+    );
+}
+
+#[test]
+fn menu_gating_consumes_releases_and_routes_admitted_presses() {
+    let context = keyboard_context(true, Some(MenuKind::Doom), false, false);
+    assert_eq!(
+        classify_keyboard_route(
+            keyboard_event(Some(KeyCode::ArrowDown), false),
+            context,
+        ),
+        KeyboardRoute::Ignore,
+    );
+    assert_eq!(
+        classify_keyboard_route(
+            keyboard_event(Some(KeyCode::ArrowDown), true),
+            context,
+        ),
+        KeyboardRoute::MenuKey(KeyCode::ArrowDown),
+    );
+    let synthetic = KeyboardEvent {
+        synthetic: true,
+        ..keyboard_event(Some(KeyCode::ArrowDown), true)
+    };
+    assert_eq!(
+        classify_keyboard_route(synthetic, context),
+        KeyboardRoute::Ignore,
+    );
+}
+
+#[test]
+fn app_shortcuts_precede_gameplay_and_unhandled_releases_are_forwarded() {
+    assert_eq!(
+        classify_keyboard_route(
+            keyboard_event(Some(KeyCode::F3), true),
+            keyboard_context(true, None, false, false),
+        ),
+        KeyboardRoute::OpenMenu(MenuKind::Debug),
+    );
+    assert_eq!(
+        classify_keyboard_route(
+            keyboard_event(Some(KeyCode::Minus), true),
+            keyboard_context(true, None, false, false),
+        ),
+        KeyboardRoute::ChangeHudSize(-1),
+    );
+    assert_eq!(
+        classify_keyboard_route(
+            keyboard_event(Some(KeyCode::Minus), true),
+            keyboard_context(true, Some(MenuKind::Doom), false, false),
+        ),
+        KeyboardRoute::MenuKey(KeyCode::Minus),
+    );
+    assert_eq!(
+        classify_keyboard_route(
+            keyboard_event(Some(KeyCode::KeyW), false),
+            keyboard_context(true, None, false, false),
+        ),
+        KeyboardRoute::ForwardGameplayKey {
+            code: KeyCode::KeyW,
+            pressed: false,
+        },
+    );
 }
