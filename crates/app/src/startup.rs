@@ -45,6 +45,7 @@ pub(super) fn load_startup_scene(
     {
         on_composition(artwork);
     }
+    let resources = Arc::new(resources);
     load_mounted_startup_scene(
         &resources,
         iwad_profile,
@@ -53,6 +54,7 @@ pub(super) fn load_startup_scene(
         phases,
         on_status,
     )
+    .map(|startup| startup.map(|scene| scene.with_resources(resources)))
 }
 
 /// Builds the shared CPU scene and prints its geometry-integrity report
@@ -97,7 +99,7 @@ fn mount_request_resources(
 pub(super) fn load_startup_scene_from_bytes(
     bytes: Vec<u8>,
     phases: &mut StartupPhases,
-) -> Result<(StartupScene, ResourceStore), AppError> {
+) -> Result<(StartupScene, Arc<ResourceStore>), AppError> {
     let mut resources = ResourceStore::new();
     let base = resources.mount_wad_bytes("selected IWAD", bytes)?;
     require_iwad_adapter(&resources, base)?;
@@ -113,12 +115,14 @@ pub(super) fn load_startup_scene_from_bytes(
         &mut |_| {},
     )?
     .ok_or(AppError::MissingStartupScene)?;
+    let resources = Arc::new(resources);
+    let startup = startup.with_resources(Arc::clone(&resources));
     Ok((startup, resources))
 }
 
 #[cfg(target_arch = "wasm32")]
 pub(super) fn load_new_game_from_resources(
-    resources: &ResourceStore,
+    resources: &Arc<ResourceStore>,
     episode: Option<u8>,
     skill: SkillLevel,
     phases: &mut StartupPhases,
@@ -138,6 +142,7 @@ pub(super) fn load_new_game_from_resources(
         phases,
         &mut |_| {},
     )?
+    .map(|scene| scene.with_resources(Arc::clone(resources)))
     .ok_or(AppError::MissingStartupScene)
 }
 
@@ -205,6 +210,12 @@ fn load_mounted_startup_scene(
     picture_names.extend(screen::font_glyph_names(resources));
     picture_names.extend(crate::hud::picture_names(resources));
     picture_names.extend(crate::menu::picture_names(iwad_profile));
+    picture_names.extend(crate::campaign::picture_names(
+        resources,
+        iwad_profile.id,
+        iwad_profile.campaign_layout,
+        map_name,
+    ));
     let pictures =
         screen::DecodedPictures::load(resources, &picture_names, &palette);
     let world_things =
@@ -219,6 +230,9 @@ fn load_mounted_startup_scene(
         palette,
         pictures,
         world_things,
+        resources: None,
+        map_name,
+        iwad_profile,
     }))
 }
 
@@ -402,6 +416,16 @@ pub(super) struct StartupScene {
     pub(super) pictures: screen::DecodedPictures,
     /// Static Doom props and pickups decoded from map Things.
     pub(super) world_things: crate::things::WorldThingSprites,
+    pub(super) resources: Option<Arc<ResourceStore>>,
+    pub(super) map_name: LumpName,
+    pub(super) iwad_profile: IwadProfile,
+}
+
+impl StartupScene {
+    fn with_resources(mut self, resources: Arc<ResourceStore>) -> Self {
+        self.resources = Some(resources);
+        self
+    }
 }
 
 fn available_episodes(resources: &ResourceStore) -> Vec<u8> {

@@ -172,10 +172,11 @@ impl RuntimeController {
         use_requested: bool,
         elapsed_seconds: f32,
         simulate_gameplay: bool,
-    ) -> (Camera, bool) {
+    ) -> (Camera, bool, Option<redlink_engine::ExitKind>) {
         let PlayerController { level, movers, body, view, pitch } =
             &mut self.player;
         let mut view_input = input;
+        let mut exit_request = None;
         if simulate_gameplay {
             let elapsed = f64::from(elapsed_seconds);
             let player_active = self.views.player_active();
@@ -196,7 +197,7 @@ impl RuntimeController {
                             self.views.developer =
                                 NoclipController::new(camera, 320.0);
                         }
-                        return (*view, true);
+                        return (*view, true, None);
                     }
                     Err(error) => {
                         warn!(?error, "could not restart the current level");
@@ -223,7 +224,8 @@ impl RuntimeController {
             if let Some(use_outcome) = outcome.use_outcome {
                 report_use(use_outcome);
             }
-            if let Some(kind) = outcome.exit_request {
+            exit_request = outcome.exit_request;
+            if let Some(kind) = exit_request {
                 tracing::info!(?kind, "level exit requested");
             }
             if body.is_alive() && player_active {
@@ -268,7 +270,27 @@ impl RuntimeController {
         if !body.is_alive() {
             view_input = CameraInput::default();
         }
-        (self.views.update(*view, view_input, elapsed_seconds), false)
+        (
+            self.views.update(*view, view_input, elapsed_seconds),
+            false,
+            exit_request,
+        )
+    }
+
+    pub(super) fn campaign_state(
+        &self,
+    ) -> (
+        redlink_engine::SkillLevel,
+        redlink_engine::PlayerInventory,
+        [[bool; 2]; 3],
+        u32,
+    ) {
+        (
+            self.player.level.skill(),
+            self.player.body.inventory_for_next_level(),
+            self.player.body.keys(),
+            self.player.movers.level_tics(),
+        )
     }
 
     /// The gameplay level and body, independent of the selected camera.

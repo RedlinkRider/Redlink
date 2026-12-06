@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod automap;
+mod campaign;
 #[cfg(not(target_arch = "wasm32"))]
 mod cli;
 mod controls;

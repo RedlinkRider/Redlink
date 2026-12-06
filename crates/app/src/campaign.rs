@@ -1,0 +1,185 @@
+use redlink_definitions::CampaignLayout;
+use redlink_engine::ExitKind;
+use redlink_resources::{LumpName, Namespace, ResourceStore};
+
+pub(super) fn picture_names(
+    resources: &ResourceStore,
+    edition: &str,
+    layout: CampaignLayout,
+    current: LumpName,
+) -> Vec<LumpName> {
+    let mut names = vec![
+        intermission_background(layout, current),
+        map_title_picture(current),
+    ];
+    names.extend(
+        [
+            "WIF", "WIENTER", "WIOSTK", "WIOSTI", "WISCRT2", "WITIME",
+            "WICOLON", "WIPCNT", "WIMINUS", "WIPAR",
+        ]
+        .into_iter()
+        .map(|name| LumpName::parse(name).ok()),
+    );
+    names.extend(
+        (0..=9).map(|digit| LumpName::parse(&format!("WINUM{digit}")).ok()),
+    );
+    for exit in [ExitKind::Normal, ExitKind::Secret] {
+        if let Some(destination) =
+            resolve_route(resources, layout, current, exit)
+                .and_then(|route| route.destination)
+        {
+            names.push(map_title_picture(destination));
+        }
+    }
+    names.push(finale_picture(edition, layout, current));
+    names
+        .into_iter()
+        .flatten()
+        .filter(|&name| resources.find(Namespace::Global, name).is_some())
+        .collect()
+}
+
+pub(super) fn finale_picture(
+    edition: &str,
+    layout: CampaignLayout,
+    map: LumpName,
+) -> Option<LumpName> {
+    if layout == CampaignLayout::Numbered && map.as_str() == "MAP30" {
+        return LumpName::parse("ENDPIC").ok();
+    }
+    match (edition, map.as_str()) {
+        ("doom-shareware", "E1M8") => LumpName::parse("HELP2").ok(),
+        (_, "E1M8") => LumpName::parse("CREDIT").ok(),
+        (_, "E2M8") => LumpName::parse("VICTORY2").ok(),
+        (_, "E3M8") => LumpName::parse("PFUB1").ok(),
+        (_, "E4M8") => LumpName::parse("ENDPIC").ok(),
+        _ => None,
+    }
+}
+
+pub(super) fn intermission_background(
+    layout: CampaignLayout,
+    map: LumpName,
+) -> Option<LumpName> {
+    if layout == CampaignLayout::Numbered {
+        return LumpName::parse("INTERPIC").ok();
+    }
+    let bytes = map.as_str().as_bytes();
+    let episode = bytes.get(1).copied()?.checked_sub(b'0')?.checked_sub(1)?;
+    if episode > 3 {
+        return None;
+    }
+    let name = if episode == 3 {
+        "INTERPIC".to_owned()
+    } else {
+        format!("WIMAP{episode}")
+    };
+    LumpName::parse(&name).ok()
+}
+
+pub(super) fn map_title_picture(map: LumpName) -> Option<LumpName> {
+    let name = map.as_str();
+    if let Some(mission) = name.strip_prefix("MAP") {
+        let mission: u8 = mission.parse().ok()?;
+        return LumpName::parse(&format!(
+            "CWILV{:02}",
+            mission.checked_sub(1)?
+        ))
+        .ok();
+    }
+    let (episode, mission) = parse_episode_map(name)?;
+    LumpName::parse(&format!("WILV{}{}", episode - 1, mission - 1)).ok()
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct CampaignRoute {
+    pub(super) destination: Option<LumpName>,
+    pub(super) finale_before_destination: bool,
+    pub(super) secret_exit: bool,
+}
+
+pub(super) fn resolve_route(
+    resources: &ResourceStore,
+    layout: CampaignLayout,
+    current: LumpName,
+    exit: ExitKind,
+) -> Option<CampaignRoute> {
+    let name = current.as_str();
+    let numbered = layout == CampaignLayout::Numbered;
+    let destination = if numbered {
+        doom_ii_destination(resources, name, exit)
+    } else {
+        doom_i_destination(resources, name, exit)
+    };
+    let finale_before_destination = match (numbered, name, exit) {
+        (true, "MAP06" | "MAP11" | "MAP20", ExitKind::Normal) => true,
+        (true, "MAP15" | "MAP31", ExitKind::Secret) => true,
+        (true, "MAP30", ExitKind::Normal) => true,
+        (_, map, ExitKind::Normal) if map.ends_with("M8") => true,
+        _ => false,
+    };
+    Some(CampaignRoute {
+        destination,
+        finale_before_destination,
+        secret_exit: exit == ExitKind::Secret,
+    })
+}
+
+fn doom_i_destination(
+    resources: &ResourceStore,
+    map: &str,
+    exit: ExitKind,
+) -> Option<LumpName> {
+    let (episode, mission) = parse_episode_map(map)?;
+    let next = match (mission, exit) {
+        (_, ExitKind::Secret) => 9,
+        (8, ExitKind::Normal) => return None,
+        (9, ExitKind::Normal) => match episode {
+            1 => 4,
+            2 => 6,
+            3 => 7,
+            4 => 3,
+            _ => return None,
+        },
+        (mission, ExitKind::Normal) => mission.saturating_add(1),
+    };
+    let marker = LumpName::parse(&format!("E{episode}M{next}")).ok()?;
+    resources.find_map(marker).map(|_| marker)
+}
+
+fn doom_ii_destination(
+    resources: &ResourceStore,
+    map: &str,
+    exit: ExitKind,
+) -> Option<LumpName> {
+    let mission = parse_commercial_map(map)?;
+    let next = match (mission, exit) {
+        (15, ExitKind::Secret) => 31,
+        (31, ExitKind::Secret) => 32,
+        (31 | 32, ExitKind::Normal) => 16,
+        (30, ExitKind::Normal) => return None,
+        (mission, ExitKind::Normal) => mission.saturating_add(1),
+        (mission, ExitKind::Secret) => mission.saturating_add(1),
+    };
+    let marker = LumpName::parse(&format!("MAP{next:02}")).ok()?;
+    resources.find_map(marker).map(|_| marker)
+}
+
+fn parse_episode_map(map: &str) -> Option<(u8, u8)> {
+    let bytes = map.as_bytes();
+    if bytes.len() != 4
+        || bytes.first() != Some(&b'E')
+        || bytes.get(2) != Some(&b'M')
+    {
+        return None;
+    }
+    let episode = bytes.get(1).copied()?.checked_sub(b'0')?;
+    let mission = bytes.get(3).copied()?.checked_sub(b'0')?;
+    ((1..=4).contains(&episode) && (1..=9).contains(&mission))
+        .then_some((episode, mission))
+}
+
+fn parse_commercial_map(map: &str) -> Option<u8> {
+    let mission = map.strip_prefix("MAP")?.parse().ok()?;
+    (1..=99).contains(&mission).then_some(mission)
+}

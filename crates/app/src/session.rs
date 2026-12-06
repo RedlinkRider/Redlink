@@ -3,30 +3,40 @@
 //! change from frame to frame.
 
 use std::io::{self, Write};
+use std::sync::Arc;
 use web_time::Instant;
 
-use redlink_engine::{SectorMovers, SimulationRate};
+use redlink_definitions::CampaignLayout;
+use redlink_engine::{
+    DoomThingKind, ExitKind, RuntimeLevel, SectorMovers, SimulationRate,
+    doom_thing_appearance,
+};
 use redlink_input::{CameraInput, InputState};
 use redlink_render::mesh::MapScene;
 use redlink_render::{
     Renderer, ScreenFlash, ScreenSprite, screen_position, screen_space_size,
 };
-use redlink_resources::LumpName;
+use redlink_resources::{LumpName, ResourceStore};
 
 use crate::AppError;
 use crate::automap::{AutomapController, MARK_DIGITS};
+use crate::campaign::{self, CampaignRoute};
 use crate::controls::{Camera, RuntimeController};
 use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
 use crate::hud::HudArt;
 use crate::menu::{MenuAction, MenuController, MenuKind};
 use crate::scene_upload::upload_scene;
+use crate::screen::{ScreenPicture, ScreenPictures};
 use crate::startup::StartupScene;
 use crate::things::{ThingFrame, WorldThingSprites};
 use crate::ui::{ScreenUi, ScreenUiId};
 
 const PICKUP_FLASH_DURATION: f32 = 6.0 / 35.0;
 const PICKUP_FLASH_STRENGTH: f32 = 0.06;
+const SHOW_NEXT_LOCATION_SECONDS: f32 = 4.0;
+const NO_STATE_SECONDS: f32 = 10.0 / 35.0;
+const NUMBERED_FINALE_BUTTON_DELAY: f32 = 50.0 / 35.0;
 
 pub(super) struct Session {
     scene: Option<MapScene>,
@@ -50,6 +60,37 @@ pub(super) struct Session {
     noclip_text: Option<ScreenUiId>,
     hud_art: Option<HudArt>,
     view_size_text: Option<ScreenUiId>,
+    resources: Option<Arc<ResourceStore>>,
+    map_name: Option<LumpName>,
+    edition: Option<&'static str>,
+    campaign_layout: Option<CampaignLayout>,
+    state: SessionState,
+    screen_pictures: Option<ScreenPictures>,
+}
+
+enum SessionState {
+    Playing,
+    Intermission(Box<IntermissionState>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum IntermissionStage {
+    Stats,
+    ShowNextLocation,
+    NoState,
+    Finale,
+    Endgame,
+    Loading,
+}
+
+struct IntermissionState {
+    route: CampaignRoute,
+    campaign_layout: CampaignLayout,
+    stage: IntermissionStage,
+    stage_elapsed: f32,
+    ui: ScreenUi,
+    backdrop: Option<ScreenPicture>,
+    finale_backdrop: Option<ScreenPicture>,
 }
 
 impl Session {
@@ -71,9 +112,19 @@ impl Session {
         let mut noclip_text = None;
         let mut hud_art = None;
         let mut view_size_text = None;
+        let mut resources = None;
+        let mut map_name = None;
+        let mut edition = None;
+        let mut campaign_layout = None;
+        let mut screen_pictures = None;
         let (scene, assets, mut world_things, mut runtime, automap) =
             match startup {
                 Some(startup) => {
+                    resources = startup.resources.clone();
+                    map_name = Some(startup.map_name);
+                    edition = Some(startup.iwad_profile.id);
+                    campaign_layout =
+                        Some(startup.iwad_profile.campaign_layout);
                     let episodes = startup.episodes.clone();
                     sector_lights.extend(
                         startup
@@ -93,6 +144,7 @@ impl Session {
                     )?;
                     let pictures =
                         startup.pictures.upload(renderer, &startup.palette)?;
+                    screen_pictures = Some(pictures.clone());
                     renderer.set_screen_border_fill(pictures.border_fill())?;
                     hud_art = Some(HudArt::new(&pictures));
                     let mut controller =
@@ -169,7 +221,7 @@ impl Session {
             // an automap.
             renderer.set_surface_visibility(automap.is_some());
             if let Some(runtime) = runtime.as_mut() {
-                let (camera, _) =
+                let (camera, _, _) =
                     runtime.update(CameraInput::default(), false, 0.0, !noclip);
                 renderer.set_camera(
                     camera.position.to_array(),
@@ -198,6 +250,12 @@ impl Session {
             noclip_text,
             hud_art,
             view_size_text,
+            resources,
+            map_name,
+            edition,
+            campaign_layout,
+            state: SessionState::Playing,
+            screen_pictures,
             scene,
             runtime,
             world_things,
@@ -217,6 +275,10 @@ impl Session {
 
     pub(super) fn menu_open(&self) -> bool {
         self.menu_kind().is_some()
+    }
+
+    pub(super) fn intermission_active(&self) -> bool {
+        matches!(&self.state, SessionState::Intermission(_))
     }
 
     pub(super) fn open_menu(&mut self, kind: MenuKind) {
@@ -300,6 +362,11 @@ impl Session {
         window_size: (u32, u32),
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
+        if self.intermission_active() {
+            // Intermission art owns the whole screen; the gameplay view-size
+            // border flat must not tile around the reduced 3D viewport.
+            renderer.set_screen_border_fill(None)?;
+        }
         if input.take_noclip_toggle()
             && let Some(runtime) = &mut self.runtime
         {
@@ -313,12 +380,37 @@ impl Session {
         // HUD state is sampled before simulation. World and pickup feedback
         // use the state produced by this update.
         self.prepare_screen_overlays(window_size, renderer.screen_blocks());
-        if let Some(camera) =
-            self.advance_runtime(input, elapsed, simulate_gameplay)
-        {
+        let was_intermission = self.intermission_active();
+        let camera = self.advance_runtime(input, elapsed, simulate_gameplay);
+        if !was_intermission && self.intermission_active() {
+            self.release_current_map(renderer)?;
+        }
+        if let Some(camera) = camera {
             self.sync_world_frame(camera, window_size, elapsed, renderer)?;
         }
         self.finish_screen_frame(elapsed, window_size, renderer)
+    }
+
+    fn release_current_map(
+        &mut self,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), AppError> {
+        self.scene = None;
+        self.runtime = None;
+        self.world_things = None;
+        self.automap = None;
+        self.plane_heights.clear();
+        self.sector_lights.clear();
+        self.batch_materials.clear();
+        self.screen_sprites.clear();
+        self.screen_text = None;
+        self.menu = None;
+        self.hud_art = None;
+        self.pickup_flash_remaining = 0.0;
+        renderer.clear_scene();
+        renderer.set_surface_visibility(false);
+        renderer.set_screen_border_fill(None)?;
+        Ok(())
     }
 
     fn prepare_screen_overlays(
@@ -334,9 +426,11 @@ impl Session {
         let player_hud = self.runtime.as_ref().and_then(|runtime| {
             runtime.player().map(|(_, player)| (player.inventory(), *player))
         });
+        let intermission = self.intermission_active();
         let screen_sprites = self.screen_sprites.next();
-        if let (Some(hud), Some((inventory, player))) =
-            (&self.hud_art, player_hud)
+        if !intermission
+            && let (Some(hud), Some((inventory, player))) =
+                (&self.hud_art, player_hud)
         {
             match screen_blocks {
                 2..=10 => {
@@ -356,7 +450,7 @@ impl Session {
                 _ => {}
             }
         }
-        if let Some(text) = &mut self.screen_text {
+        if !intermission && let Some(text) = &mut self.screen_text {
             if let Some(id) = self.version_text {
                 text.set_position(id, [top_right[0], top_right[1] + 8.0]);
             }
@@ -379,10 +473,16 @@ impl Session {
         elapsed: f32,
         simulate_gameplay: bool,
     ) -> Option<Camera> {
+        if self.intermission_active() {
+            let button = input.take_use_request();
+            self.advance_intermission(button, elapsed);
+            input.take_camera_input();
+            return None;
+        }
         let runtime = self.runtime.as_mut()?;
         let use_requested = input.take_use_request();
         let camera_input = input.take_camera_input();
-        let (camera, restarted) = runtime.update(
+        let (camera, restarted, exit_request) = runtime.update(
             camera_input,
             use_requested,
             elapsed,
@@ -396,10 +496,17 @@ impl Session {
                 automap.reset_for_new_game(level, body);
             }
         }
+        let noclip_active = runtime.noclip_active();
+        if let Some(exit) = exit_request {
+            self.start_campaign(exit);
+            if self.intermission_active() {
+                return None;
+            }
+        }
         if let (Some(text), Some(id)) =
             (&mut self.screen_text, self.noclip_text)
         {
-            text.set_visible(id, runtime.noclip_active());
+            text.set_visible(id, noclip_active);
         }
         Some(camera)
     }
@@ -493,9 +600,10 @@ impl Session {
         } else {
             0.0
         };
-        renderer.set_screen_flash(ScreenFlash {
-            color: [1.0, 0.84, 0.56],
-            strength: flash_strength,
+        renderer.set_screen_flash(if self.intermission_active() {
+            ScreenFlash::default()
+        } else {
+            ScreenFlash { color: [1.0, 0.84, 0.56], strength: flash_strength }
         })?;
         let elapsed = if elapsed.is_finite() { elapsed.max(0.0) } else { 0.0 };
         self.pickup_flash_remaining =
@@ -507,10 +615,362 @@ impl Session {
             menu.set_viewport_width(viewport_width);
             menu.advance(elapsed, self.screen_sprites.next());
         }
+        if let SessionState::Intermission(intermission) = &mut self.state {
+            intermission.ui.append_sprites(self.screen_sprites.next());
+        }
 
         if let Some(sprites) = self.screen_sprites.changed() {
             renderer.set_screen_sprites(sprites)?;
         }
         Ok(())
     }
+
+    fn start_campaign(&mut self, exit: ExitKind) {
+        let (
+            Some(resources),
+            Some(map_name),
+            Some(edition),
+            Some(campaign_layout),
+            Some(runtime),
+        ) = (
+            &self.resources,
+            self.map_name,
+            self.edition,
+            self.campaign_layout,
+            &self.runtime,
+        )
+        else {
+            return;
+        };
+        let Some(route) =
+            campaign::resolve_route(resources, campaign_layout, map_name, exit)
+        else {
+            tracing::warn!(?map_name, ?exit, "no campaign route is available");
+            return;
+        };
+        let (_, _, _, tics) = runtime.campaign_state();
+        let items_percent =
+            runtime.player().map(|(level, _)| item_completion_percent(level));
+        let backdrop_name =
+            campaign::intermission_background(campaign_layout, map_name);
+        let backdrop = backdrop_name
+            .and_then(|name| self.screen_pictures.as_ref()?.get(name));
+        if backdrop.is_none() {
+            tracing::warn!(
+                ?map_name,
+                ?backdrop_name,
+                "campaign intermission background is unavailable"
+            );
+        }
+        let finale_backdrop =
+            campaign::finale_picture(edition, campaign_layout, map_name)
+                .and_then(|name| self.screen_pictures.as_ref()?.get(name))
+                .or(backdrop);
+        let direct_finale = campaign_layout == CampaignLayout::Episodes
+            && map_name.as_str().ends_with("M8");
+        let stage = if direct_finale {
+            IntermissionStage::Finale
+        } else {
+            IntermissionStage::Stats
+        };
+        let ui = if direct_finale {
+            self.build_finale_ui(finale_backdrop, false)
+        } else {
+            self.build_stats_ui(map_name, tics, items_percent, backdrop)
+        };
+        let Some(ui) = ui else { return };
+        self.state = SessionState::Intermission(Box::new(IntermissionState {
+            route,
+            campaign_layout,
+            stage,
+            stage_elapsed: 0.0,
+            ui,
+            backdrop,
+            finale_backdrop,
+        }));
+        tracing::info!(
+            ?map_name,
+            ?exit,
+            ?route,
+            "campaign intermission started"
+        );
+    }
+
+    fn advance_intermission(&mut self, button: bool, elapsed: f32) {
+        let SessionState::Intermission(mut state) =
+            std::mem::replace(&mut self.state, SessionState::Playing)
+        else {
+            return;
+        };
+        let elapsed = if elapsed.is_finite() { elapsed.max(0.0) } else { 0.0 };
+        state.stage_elapsed += elapsed;
+        match state.stage {
+            IntermissionStage::Stats if button => {
+                tracing::info!("intermission stats advanced by Use");
+                state.stage = IntermissionStage::ShowNextLocation;
+                state.stage_elapsed = 0.0;
+                if let Some(ui) = self.build_next_location_ui(
+                    state.route.destination,
+                    state.backdrop,
+                ) {
+                    state.ui = ui;
+                }
+            }
+            IntermissionStage::ShowNextLocation
+                if button
+                    || state.stage_elapsed >= SHOW_NEXT_LOCATION_SECONDS =>
+            {
+                tracing::info!(
+                    button,
+                    elapsed = state.stage_elapsed,
+                    "intermission next-location page advanced"
+                );
+                state.stage = IntermissionStage::NoState;
+                state.stage_elapsed = 0.0;
+            }
+            IntermissionStage::NoState
+                if state.stage_elapsed >= NO_STATE_SECONDS =>
+            {
+                if state.route.finale_before_destination {
+                    state.stage = IntermissionStage::Finale;
+                    state.stage_elapsed = 0.0;
+                    if let Some(ui) =
+                        self.build_finale_ui(state.finale_backdrop, false)
+                    {
+                        state.ui = ui;
+                    }
+                } else if state.route.destination.is_some() {
+                    state.stage = IntermissionStage::Loading;
+                    state.stage_elapsed = 0.0;
+                } else {
+                    state.stage = IntermissionStage::Endgame;
+                    state.stage_elapsed = 0.0;
+                }
+            }
+            IntermissionStage::Finale
+                if state.campaign_layout == CampaignLayout::Numbered
+                    && state.stage_elapsed >= NUMBERED_FINALE_BUTTON_DELAY
+                    && button =>
+            {
+                if state.route.destination.is_some() {
+                    state.stage = IntermissionStage::Loading;
+                    state.stage_elapsed = 0.0;
+                }
+                state.stage = IntermissionStage::Endgame;
+                state.stage_elapsed = 0.0;
+                if let Some(ui) =
+                    self.build_finale_ui(state.finale_backdrop, true)
+                {
+                    state.ui = ui;
+                }
+            }
+            _ => {}
+        }
+        self.state = SessionState::Intermission(state);
+    }
+
+    fn build_stats_ui(
+        &self,
+        map: LumpName,
+        tics: u32,
+        items_percent: Option<u32>,
+        backdrop: Option<ScreenPicture>,
+    ) -> Option<ScreenUi> {
+        let font = self.screen_pictures.as_ref()?.font();
+        let mut builder = crate::ui::ScreenUiBuilder::new(font.clone());
+        if let Some(backdrop) = backdrop {
+            builder.picture(backdrop, [0.0, 0.0]);
+        }
+        let title = campaign::map_title_picture(map)
+            .and_then(|name| self.screen_pictures.as_ref()?.get(name));
+        let finish = self.picture("WIF");
+        let title_bottom = if let Some(title) = title {
+            builder.picture(title, [160.0 - f32::from(title.width) * 0.5, 2.0]);
+            2.0 + f32::from(title.height) * 1.25
+        } else {
+            let title = self
+                .resources
+                .as_ref()
+                .and_then(|resources| resources.map_title(map.as_str()))
+                .unwrap_or_else(|| map.as_str().to_owned());
+            builder.centered_text(&title.to_uppercase(), [160.0, 2.0]);
+            18.0
+        };
+        if let Some(finish) = finish {
+            builder.picture(
+                finish,
+                [160.0 - f32::from(finish.width) * 0.5, title_bottom],
+            );
+        }
+        for (name, label, y, percent) in [
+            ("WIOSTK", "KILLS", 50.0, None),
+            ("WIOSTI", "ITEMS", 75.0, items_percent),
+            ("WISCRT2", "SECRETS", 100.0, None),
+        ] {
+            let label_picture = self.picture(name);
+            if let Some(picture) = label_picture {
+                builder.picture(picture, [50.0, y]);
+            } else {
+                builder.text(label, [50.0, y]);
+            }
+            if let Some(percent) = percent {
+                self.add_wad_percentage(&mut builder, percent, 270.0, y);
+            } else {
+                builder.text("N/A", [270.0, y + 4.0]);
+            }
+        }
+        self.add_centered_time(&mut builder, tics / 35);
+        Some(builder.build())
+    }
+
+    fn add_wad_percentage(
+        &self,
+        builder: &mut crate::ui::ScreenUiBuilder,
+        value: u32,
+        right: f32,
+        y: f32,
+    ) {
+        let value = value.min(100);
+        let digits = if value >= 10 {
+            vec![value / 10, value % 10]
+        } else {
+            vec![value]
+        };
+        let mut pieces: Vec<_> = digits
+            .into_iter()
+            .filter_map(|digit| self.picture(&format!("WINUM{digit}")))
+            .collect();
+        let percent = self.picture("WIPCNT");
+        if let Some(percent) = percent {
+            pieces.push(percent);
+        }
+        let total_width =
+            pieces.iter().map(|piece| f32::from(piece.width)).sum::<f32>()
+                + (pieces.len().saturating_sub(1) as f32 * 2.0);
+        let mut x = right - total_width;
+        for piece in pieces {
+            builder.picture(piece, [x, y]);
+            x += f32::from(piece.width) + 2.0;
+        }
+    }
+
+    fn build_next_location_ui(
+        &self,
+        destination: Option<LumpName>,
+        backdrop: Option<ScreenPicture>,
+    ) -> Option<ScreenUi> {
+        let font = self.screen_pictures.as_ref()?.font();
+        let mut builder = crate::ui::ScreenUiBuilder::new(font);
+        if let Some(backdrop) = backdrop {
+            builder.picture(backdrop, [0.0, 0.0]);
+        }
+        if let Some(entering) = self.picture("WIENTER") {
+            builder.picture(
+                entering,
+                [160.0 - f32::from(entering.width) * 0.5, 2.0],
+            );
+        }
+        if let Some(destination) = destination {
+            if let Some(title) = campaign::map_title_picture(destination)
+                .and_then(|name| self.screen_pictures.as_ref()?.get(name))
+            {
+                builder.picture(
+                    title,
+                    [160.0 - f32::from(title.width) * 0.5, 34.0],
+                );
+            } else {
+                let title = self
+                    .resources
+                    .as_ref()
+                    .and_then(|resources| {
+                        resources.map_title(destination.as_str())
+                    })
+                    .unwrap_or_else(|| destination.as_str().to_owned());
+                builder.centered_text(&title.to_uppercase(), [160.0, 34.0]);
+            }
+        }
+        Some(builder.build())
+    }
+
+    fn build_finale_ui(
+        &self,
+        backdrop: Option<ScreenPicture>,
+        endgame: bool,
+    ) -> Option<ScreenUi> {
+        let font = self.screen_pictures.as_ref()?.font();
+        let mut builder = crate::ui::ScreenUiBuilder::new(font);
+        if let Some(backdrop) = backdrop {
+            builder.picture(backdrop, [0.0, 0.0]);
+        }
+        if endgame {
+            builder.centered_text("THE END", [160.0, 12.0]);
+        } else if self.campaign_layout == Some(CampaignLayout::Numbered) {
+            builder.centered_text("FINALE", [160.0, 12.0]);
+        }
+        Some(builder.build())
+    }
+
+    fn add_centered_time(
+        &self,
+        builder: &mut crate::ui::ScreenUiBuilder,
+        seconds: u32,
+    ) {
+        let mut pieces = Vec::new();
+        if let Some(time) = self.picture("WITIME") {
+            pieces.push(time);
+        }
+        if seconds > 61 * 59 {
+            if let Some(sucks) = self.picture("WISUCKS") {
+                pieces.push(sucks);
+            }
+        } else {
+            let minutes = seconds / 60;
+            let remainder = seconds % 60;
+            let digits = [
+                minutes / 10,
+                minutes % 10,
+                10,
+                remainder / 10,
+                remainder % 10,
+            ];
+            for digit in digits {
+                let lump = if digit == 10 {
+                    "WICOLON".to_owned()
+                } else {
+                    format!("WINUM{digit}")
+                };
+                if let Some(picture) = self.picture(&lump) {
+                    pieces.push(picture);
+                }
+            }
+        }
+        let total_width =
+            pieces.iter().map(|piece| f32::from(piece.width)).sum::<f32>()
+                + (pieces.len().saturating_sub(1) as f32 * 2.0);
+        let mut x = (320.0 - total_width) * 0.5;
+        for piece in pieces {
+            builder.picture(piece, [x, 168.0]);
+            x += f32::from(piece.width) + 2.0;
+        }
+    }
+
+    fn picture(&self, name: &str) -> Option<ScreenPicture> {
+        let name = LumpName::parse(name).ok()?;
+        self.screen_pictures.as_ref()?.get(name)
+    }
+}
+
+fn item_completion_percent(level: &RuntimeLevel) -> u32 {
+    let (total, collected) = level
+        .things()
+        .filter(|thing| {
+            level.thing_spawned(thing.id)
+                && doom_thing_appearance(thing.type_id).is_some_and(
+                    |appearance| appearance.kind == DoomThingKind::Pickup,
+                )
+        })
+        .fold((0_u32, 0_u32), |(total, collected), thing| {
+            (total + 1, collected + u32::from(level.thing_collected(thing.id)))
+        });
+    collected.saturating_mul(100).checked_div(total).unwrap_or_default()
 }

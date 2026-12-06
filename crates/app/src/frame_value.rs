@@ -44,6 +44,11 @@ impl<T: PartialEq> FrameValue<T> {
         }
         self.changed()
     }
+
+    pub(super) fn clear(&mut self) {
+        self.uploaded.clear();
+        self.next.clear();
+    }
 }
 
 #[cfg(test)]
