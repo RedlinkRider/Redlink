@@ -10,10 +10,10 @@ use crustywad::gfx::{Pnames, TextureDef, TextureX};
 use super::picture::decode_pictures;
 
 use super::{
-    IndexedImage, LumpName, Namespace, Palette, ResourceError, ResourceId,
-    ResourceStore, diagnostic_palette_colors, diagnostic_picture,
+    IndexedImage, Palette, diagnostic_palette_colors, diagnostic_picture,
     picture_dimensions, sequence,
 };
+use crate::{LumpName, Namespace, ResourceError, ResourceId, ResourceStore};
 
 /// Mount-aware collection of classic Doom wall textures.
 ///
