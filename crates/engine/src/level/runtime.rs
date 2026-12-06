@@ -5,9 +5,8 @@ use crate::specials::{
     KeyColor, KeyItem, LineSpecial, SectorSpecial, decode_line_special,
     decode_sector_special,
 };
-use crate::things::{DoomThingKind, doom_thing_appearance};
 use redlink_resources::{
-    DecodedMap, LumpName, MapNode, MapNodeChild, WallTextureCatalog,
+    DecodedMap, LumpName, MapNodeChild, WallTextureCatalog,
     resolve_base_subsector_sector,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,13 +15,16 @@ use std::sync::Arc;
 use thiserror::Error;
 
 mod actors;
+mod spatial;
+
+use spatial::{
+    LineGrid, ThingGrid, build_line_grid, build_thing_grid, point_subsector,
+    runtime_node, validate_bsp,
+};
 
 use actors::ActorArena;
 pub use actors::{ActorId, ActorSpawnError, RuntimeActor, RuntimeActorSpawn};
 
-type LineGrid = BTreeMap<(i32, i32), Vec<usize>>;
-type ThingGrid = BTreeMap<(i32, i32), Vec<usize>>;
-const MAX_GRID_CELLS_PER_LINE: i64 = 4_096;
 const TWO_SIDED: u32 = 0x0004;
 const PLAYER_ONE_START: u16 = 1;
 const TELEPORT_DESTINATION: u16 = 14;
@@ -849,93 +851,6 @@ impl RuntimeLevel {
         self.lines.get(index)
     }
 
-    /// Returns indices of linedef candidates overlapping an axis-aligned
-    /// query box. Results are deduplicated and in ascending linedef order.
-    pub(crate) fn line_candidates(
-        &self,
-        min: MapPoint,
-        max: MapPoint,
-    ) -> Vec<usize> {
-        let Some((min_x, max_x, min_y, max_y)) = grid_bounds(min, max) else {
-            return (0..self.lines.len()).collect();
-        };
-        let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
-        else {
-            return (0..self.lines.len()).collect();
-        };
-        if cell_count > MAX_GRID_CELLS_PER_LINE {
-            return (0..self.lines.len()).collect();
-        }
-        let mut found = self.overflow_lines.clone();
-        for x in min_x..=max_x {
-            for y in min_y..=max_y {
-                if let Some(indices) = self.line_grid.get(&(x, y)) {
-                    found.extend_from_slice(indices);
-                }
-            }
-        }
-        found.sort_unstable();
-        found.dedup();
-        found
-    }
-
-    /// Returns nearby blocking map Things in stable map order.
-    pub(crate) fn thing_candidates(
-        &self,
-        min: MapPoint,
-        max: MapPoint,
-    ) -> Vec<&RuntimeThing> {
-        if !self.thing_collision_enabled {
-            return Vec::new();
-        }
-        let Some((min_x, max_x, min_y, max_y)) = grid_bounds(min, max) else {
-            return self
-                .things
-                .iter()
-                .filter(|thing| {
-                    is_interactive_thing(thing.type_id)
-                        && self.thing_spawned(thing.id)
-                })
-                .collect();
-        };
-        let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
-        else {
-            return self
-                .things
-                .iter()
-                .filter(|thing| {
-                    is_interactive_thing(thing.type_id)
-                        && self.thing_spawned(thing.id)
-                })
-                .collect();
-        };
-        if cell_count > MAX_GRID_CELLS_PER_LINE {
-            return self
-                .things
-                .iter()
-                .filter(|thing| {
-                    is_interactive_thing(thing.type_id)
-                        && self.thing_spawned(thing.id)
-                })
-                .collect();
-        }
-        let mut found = self.overflow_blocking_things.clone();
-        for x in min_x..=max_x {
-            for y in min_y..=max_y {
-                if let Some(indices) = self.thing_grid.get(&(x, y)) {
-                    found.extend_from_slice(indices);
-                }
-            }
-        }
-        found.sort_unstable();
-        found.dedup();
-        found
-            .into_iter()
-            .filter_map(|index| self.things.get(index))
-            .filter(|thing| self.thing_spawned(thing.id))
-            .collect()
-    }
-
     /// Removes a line's action special, as one-shot activations do.
     pub(crate) fn clear_line_special(&mut self, index: usize) {
         if let Some(line) = self.lines.get_mut(index) {
@@ -1035,19 +950,6 @@ impl RuntimeLevel {
     pub const fn player_one_start(&self) -> PlayerStart {
         self.player_one_start
     }
-
-    /// Finds the sector containing a finite horizontal point through the BSP.
-    pub fn point_sector(
-        &self,
-        point: MapPoint,
-    ) -> Result<RuntimeSectorId, RuntimeLookupError> {
-        let subsector =
-            point_subsector(&self.nodes, self.subsector_sectors.len(), point)?;
-        self.subsector_sectors
-            .get(subsector)
-            .copied()
-            .ok_or(RuntimeLookupError::InvalidBspTraversal)
-    }
 }
 
 fn sector_for_side(
@@ -1071,250 +973,6 @@ fn sector_for_side(
         });
     }
     Ok(Some(RuntimeSectorId(sidedef.sector)))
-}
-
-const GRID_CELL_SIZE: f64 = 128.0;
-
-fn cell(value: f64) -> Option<i32> {
-    let cell = (value / GRID_CELL_SIZE).floor();
-    (cell.is_finite()
-        && cell >= f64::from(i32::MIN)
-        && cell <= f64::from(i32::MAX))
-    .then_some(cell as i32)
-}
-
-fn grid_bounds(min: MapPoint, max: MapPoint) -> Option<(i32, i32, i32, i32)> {
-    let min_x = cell(min.x.min(max.x))?;
-    let max_x = cell(min.x.max(max.x))?;
-    let min_y = cell(min.y.min(max.y))?;
-    let max_y = cell(min.y.max(max.y))?;
-    Some((min_x, max_x, min_y, max_y))
-}
-
-fn grid_cell_count(
-    min_x: i32,
-    max_x: i32,
-    min_y: i32,
-    max_y: i32,
-) -> Option<i64> {
-    let width =
-        i64::from(max_x).checked_sub(i64::from(min_x))?.checked_add(1)?;
-    let height =
-        i64::from(max_y).checked_sub(i64::from(min_y))?.checked_add(1)?;
-    width.checked_mul(height)
-}
-
-fn build_line_grid(lines: &[RuntimeLine]) -> (LineGrid, Vec<usize>) {
-    let mut grid = BTreeMap::new();
-    let mut overflow_lines = Vec::new();
-    for (index, line) in lines.iter().enumerate() {
-        let Some((min_x, max_x, min_y, max_y)) =
-            grid_bounds(line.start, line.end)
-        else {
-            overflow_lines.push(index);
-            continue;
-        };
-        let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
-        else {
-            overflow_lines.push(index);
-            continue;
-        };
-        if cell_count > MAX_GRID_CELLS_PER_LINE {
-            overflow_lines.push(index);
-            continue;
-        }
-        for x in min_x..=max_x {
-            for y in min_y..=max_y {
-                grid.entry((x, y)).or_insert_with(Vec::new).push(index);
-            }
-        }
-    }
-    (grid, overflow_lines)
-}
-
-fn build_thing_grid(
-    things: &[RuntimeThing],
-    format: redlink_resources::MapFormat,
-) -> (ThingGrid, Vec<usize>) {
-    let mut grid = ThingGrid::new();
-    let mut overflow = Vec::new();
-    if format != redlink_resources::MapFormat::Doom {
-        return (grid, overflow);
-    }
-    for (index, thing) in things.iter().enumerate() {
-        let Some(appearance) = doom_thing_appearance(thing.type_id)
-            .filter(|_| is_interactive_thing(thing.type_id))
-        else {
-            continue;
-        };
-        let radius = if appearance.blocking {
-            f64::from(appearance.blocking_radius)
-        } else {
-            20.0
-        };
-        let min = MapPoint {
-            x: thing.position.x - radius,
-            y: thing.position.y - radius,
-        };
-        let max = MapPoint {
-            x: thing.position.x + radius,
-            y: thing.position.y + radius,
-        };
-        let Some((min_x, max_x, min_y, max_y)) = grid_bounds(min, max) else {
-            overflow.push(index);
-            continue;
-        };
-        let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
-        else {
-            overflow.push(index);
-            continue;
-        };
-        if cell_count > MAX_GRID_CELLS_PER_LINE {
-            overflow.push(index);
-            continue;
-        }
-        for x in min_x..=max_x {
-            for y in min_y..=max_y {
-                grid.entry((x, y)).or_default().push(index);
-            }
-        }
-    }
-    (grid, overflow)
-}
-
-fn is_interactive_thing(type_id: u16) -> bool {
-    doom_thing_appearance(type_id).is_some_and(|appearance| {
-        appearance.blocking || appearance.kind == DoomThingKind::Pickup
-    })
-}
-
-fn runtime_node(node: MapNode) -> RuntimeNode {
-    RuntimeNode {
-        origin: MapPoint { x: f64::from(node.x), y: f64::from(node.y) },
-        direction: MapPoint { x: f64::from(node.dx), y: f64::from(node.dy) },
-        right: node.right,
-        left: node.left,
-    }
-}
-
-fn validate_bsp(
-    nodes: &[RuntimeNode],
-    subsector_count: usize,
-) -> Result<(), RuntimeMapError> {
-    if nodes.is_empty() {
-        return if subsector_count == 1 {
-            Ok(())
-        } else {
-            Err(RuntimeMapError::MissingBspRoot { subsectors: subsector_count })
-        };
-    }
-    for (index, node) in nodes.iter().enumerate() {
-        if node.direction.x == 0.0 && node.direction.y == 0.0 {
-            return Err(RuntimeMapError::ZeroLengthBspPartition {
-                node: index,
-            });
-        }
-        for child in [node.right, node.left] {
-            match child {
-                MapNodeChild::Node(child) if child >= nodes.len() => {
-                    return Err(RuntimeMapError::MissingBspChild {
-                        node: index,
-                        kind: "node",
-                        index: child,
-                    });
-                }
-                MapNodeChild::Subsector(child) if child >= subsector_count => {
-                    return Err(RuntimeMapError::MissingBspChild {
-                        node: index,
-                        kind: "subsector",
-                        index: child,
-                    });
-                }
-                _ => {}
-            }
-        }
-    }
-    let mut states = vec![0_u8; nodes.len()];
-    let mut stack = vec![(nodes.len() - 1, false)];
-    while let Some((index, leaving)) = stack.pop() {
-        let state =
-            *states.get(index).ok_or(RuntimeMapError::MissingBspChild {
-                node: index,
-                kind: "node",
-                index,
-            })?;
-        if leaving {
-            *states.get_mut(index).ok_or(
-                RuntimeMapError::MissingBspChild {
-                    node: index,
-                    kind: "node",
-                    index,
-                },
-            )? = 2;
-            continue;
-        }
-        match state {
-            1 => return Err(RuntimeMapError::BspCycle { node: index }),
-            2 => continue,
-            _ => {}
-        }
-        *states.get_mut(index).ok_or(RuntimeMapError::MissingBspChild {
-            node: index,
-            kind: "node",
-            index,
-        })? = 1;
-        stack.push((index, true));
-        let node =
-            nodes.get(index).ok_or(RuntimeMapError::MissingBspChild {
-                node: index,
-                kind: "node",
-                index,
-            })?;
-        for child in [node.right, node.left] {
-            if let MapNodeChild::Node(child) = child {
-                stack.push((child, false));
-            }
-        }
-    }
-    Ok(())
-}
-
-fn point_subsector(
-    nodes: &[RuntimeNode],
-    subsector_count: usize,
-    point: MapPoint,
-) -> Result<usize, RuntimeLookupError> {
-    if !point.x.is_finite() || !point.y.is_finite() {
-        return Err(RuntimeLookupError::NonFinitePoint);
-    }
-    if nodes.is_empty() {
-        return (subsector_count == 1)
-            .then_some(0)
-            .ok_or(RuntimeLookupError::InvalidBspTraversal);
-    }
-    let mut child = MapNodeChild::Node(nodes.len() - 1);
-    for _ in 0..=nodes.len() {
-        match child {
-            MapNodeChild::Subsector(index) => {
-                return (index < subsector_count)
-                    .then_some(index)
-                    .ok_or(RuntimeLookupError::InvalidBspTraversal);
-            }
-            MapNodeChild::Node(index) => {
-                let node = nodes
-                    .get(index)
-                    .ok_or(RuntimeLookupError::InvalidBspTraversal)?;
-                // Positive is the partition's right-hand (front) side, the
-                // same orientation geometry reconstruction clips with. A
-                // point exactly on the partition belongs to the back child,
-                // as in classic Doom.
-                let side = (point.x - node.origin.x) * node.direction.y
-                    - (point.y - node.origin.y) * node.direction.x;
-                child = if side > 0.0 { node.right } else { node.left };
-            }
-        }
-    }
-    Err(RuntimeLookupError::InvalidBspTraversal)
 }
 
 #[cfg(test)]
