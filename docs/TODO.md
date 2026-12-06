@@ -66,8 +66,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 
 - [ ] Add a headless runtime mode that can load and run the engine without
   creating a rendering window.
-- [ ] Show a loading screen as soon as the window is available, with visible
-  progress or status while a map is being parsed and loaded.
 - [ ] Finalize and document the complete map-loading pipeline, from resource
   selection through parsed map data to runtime ownership.
 - [ ] Audit every parse-to-runtime boundary so every parsed map field remains

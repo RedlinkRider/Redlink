@@ -135,10 +135,16 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
             move |phases: &mut StartupPhases,
                   on_composition: &mut dyn FnMut(
                 loading::LoadingComposition,
-            )| {
-                load_startup_scene(&request, phases, |artwork| {
-                    on_composition(artwork);
-                })
+            ),
+                  on_status: &mut dyn FnMut(&'static str)| {
+                load_startup_scene(
+                    &request,
+                    phases,
+                    |artwork| {
+                        on_composition(artwork);
+                    },
+                    on_status,
+                )
             },
         ) as window::StartupLoader
     });

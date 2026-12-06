@@ -150,6 +150,7 @@ pub(super) type StartupLoader = Box<
     dyn FnOnce(
             &mut StartupPhases,
             &mut dyn FnMut(LoadingComposition),
+            &mut dyn FnMut(&'static str),
         ) -> Result<Option<StartupScene>, AppError>
         + Send,
 >;
@@ -161,6 +162,7 @@ type StartupResult =
 #[cfg(not(target_arch = "wasm32"))]
 enum StartupMessage {
     Composition(LoadingComposition),
+    Status(&'static str),
     Finished(StartupResult),
 }
 
@@ -241,6 +243,13 @@ impl ApplicationHandler for WindowLoop {
                     session.window.request_redraw();
                 }
             }
+            Ok(StartupMessage::Status(status)) => {
+                if let Some(session) = self.session.as_ref() {
+                    session
+                        .window
+                        .set_title(&format!("Redlink — Loading: {status}"));
+                }
+            }
             Ok(StartupMessage::Finished(result)) => {
                 match self.defer_load_result(result) {
                     Ok(()) => return,
@@ -255,7 +264,6 @@ impl ApplicationHandler for WindowLoop {
             }
         }
         if let Some(session) = self.session.as_ref() {
-            session.window.set_title("Redlink");
             session.window.request_redraw();
         }
     }
@@ -542,9 +550,17 @@ impl WindowLoop {
                         .send(StartupMessage::Composition(composition));
                     let _ = artwork_proxy.send_event(());
                 };
-                let result = loader(&mut phases, &mut emit_composition)
-                    .map(|startup| Box::new((startup, phases)))
-                    .map_err(Box::new);
+                let mut emit_status = |status| {
+                    let _ = artwork_sender.send(StartupMessage::Status(status));
+                    let _ = artwork_proxy.send_event(());
+                };
+                let result = loader(
+                    &mut phases,
+                    &mut emit_composition,
+                    &mut emit_status,
+                )
+                .map(|startup| Box::new((startup, phases)))
+                .map_err(Box::new);
                 let _ = sender.send(StartupMessage::Finished(result));
                 let _ = proxy.send_event(());
             });
@@ -588,10 +604,15 @@ impl WindowLoop {
                         .send(StartupMessage::Composition(composition));
                     let _ = artwork_proxy.send_event(());
                 };
+                let mut emit_status = |status| {
+                    let _ = artwork_sender.send(StartupMessage::Status(status));
+                    let _ = artwork_proxy.send_event(());
+                };
                 let result = crate::startup::load_startup_scene(
                     &request,
                     &mut phases,
                     &mut emit_composition,
+                    &mut emit_status,
                 )
                 .map(|startup| Box::new((startup, phases)))
                 .map_err(Box::new);

@@ -31,11 +31,14 @@ pub(super) fn load_startup_scene(
     request: &LaunchRequest,
     phases: &mut StartupPhases,
     mut on_composition: impl FnMut(LoadingComposition),
+    on_status: &mut dyn FnMut(&'static str),
 ) -> Result<Option<StartupScene>, AppError> {
     if request.iwad.is_none() {
         return Ok(None);
     }
+    on_status("Mounting resources");
     let (resources, iwad_profile) = mount_request_resources(request)?;
+    on_status("Selecting map");
     let map_name = select_map_name(&resources, &request.warp)?;
     if resources.find_map(map_name).is_some()
         && let Some(artwork) = doom::load(&resources, map_name)
@@ -48,6 +51,7 @@ pub(super) fn load_startup_scene(
         map_name,
         request.skill,
         phases,
+        on_status,
     )
 }
 
@@ -60,8 +64,13 @@ pub(super) fn inspect_map_geometry(
 ) -> Result<(), AppError> {
     let (resources, _) = mount_request_resources(request)?;
     let map_name = select_map_name(&resources, &request.warp)?;
-    let inputs =
-        prepare_scene_inputs(&resources, map_name, request.skill, phases)?;
+    let inputs = prepare_scene_inputs(
+        &resources,
+        map_name,
+        request.skill,
+        phases,
+        &mut |_| {},
+    )?;
     phases.mark("level", Instant::now());
     let scene = build_cpu_scene(&resources, &inputs, phases)?;
     report_scene(&scene);
@@ -101,6 +110,7 @@ pub(super) fn load_startup_scene_from_bytes(
         map_name,
         None,
         phases,
+        &mut |_| {},
     )?
     .ok_or(AppError::MissingStartupScene)?;
     Ok((startup, resources))
@@ -126,6 +136,7 @@ pub(super) fn load_new_game_from_resources(
         map_name,
         Some(skill.number()),
         phases,
+        &mut |_| {},
     )?
     .ok_or(AppError::MissingStartupScene)
 }
@@ -148,14 +159,18 @@ fn load_mounted_startup_scene(
     map_name: LumpName,
     skill: Option<u8>,
     phases: &mut StartupPhases,
+    on_status: &mut dyn FnMut(&'static str),
 ) -> Result<Option<StartupScene>, AppError> {
     phases.mark("mount", Instant::now());
-    let inputs = prepare_scene_inputs(resources, map_name, skill, phases)?;
+    let inputs =
+        prepare_scene_inputs(resources, map_name, skill, phases, on_status)?;
     let player =
         PlayerBody::spawn(&inputs.level).map_err(AppError::PlayerSpawn)?;
+    on_status("Building map scene");
     phases.mark("level", Instant::now());
     let scene = build_cpu_scene(resources, &inputs, phases)?;
     report_scene(&scene);
+    on_status("Preparing game assets");
     let episodes = available_episodes(resources);
     let SceneInputs { palette, textures, flats, level, .. } = inputs;
     let colormap_id = resources
@@ -222,10 +237,12 @@ fn prepare_scene_inputs(
     map_name: LumpName,
     skill: Option<u8>,
     phases: &mut StartupPhases,
+    on_status: &mut dyn FnMut(&'static str),
 ) -> Result<SceneInputs, AppError> {
     let marker = resources
         .find_map(map_name)
         .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
+    on_status("Parsing map");
     let map = Arc::new(resources.decode_map(marker)?);
     phases.mark("map", Instant::now());
     // Compatibility selection (complevel and per-map metadata) is future
@@ -238,9 +255,11 @@ fn prepare_scene_inputs(
     let palettes = resources.decode_palette_set(palette_id)?;
     let palette =
         palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?;
+    on_status("Decoding map textures");
     let textures = resources.decode_wall_textures_for_map(&map, palette)?;
     let flats = resources.decode_flats()?;
     phases.mark("textures", Instant::now());
+    on_status("Building runtime level");
     let mut level =
         RuntimeLevel::from_decoded(Arc::clone(&map), profile, &textures)?;
     level.start_new_game(SkillLevel::from_number(skill.unwrap_or(3)));

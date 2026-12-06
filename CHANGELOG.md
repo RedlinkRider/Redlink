@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Show live native startup stages in the loading window title while the map
+  and game assets are prepared.
+
 - Keep startup running when a wall picture cannot be decoded by rendering an
   opaque diagnostic checker texture with no wall holes.
 
