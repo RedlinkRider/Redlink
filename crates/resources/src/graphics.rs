@@ -1,14 +1,14 @@
 use crustywad::ParseOptions;
 use std::collections::HashMap;
-use std::collections::hash_map::Entry;
-use std::sync::OnceLock;
 
-use crustywad::gfx::{Colormap, Flat, Playpal, TextureDef};
+use crustywad::gfx::{Colormap, Flat, Playpal};
 
 use crate::{LumpName, Namespace, ResourceError, ResourceId, ResourceStore};
 
 mod picture;
 mod walls;
+
+pub use walls::WallTextureCatalog;
 
 /// One 256-color RGB palette decoded from a Doom `PLAYPAL` lump.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -109,78 +109,6 @@ pub struct RgbaImage {
     pub pixels: Vec<u8>,
 }
 
-/// Mount-aware collection of classic Doom wall textures.
-///
-/// Later texture definitions replace earlier definitions with the same name.
-/// Patch pictures resolve through the final mounted resource namespace, so a
-/// PWAD can reference or replace an IWAD patch without merging WAD bytes.
-///
-/// Definitions are validated and their patches decoded when the catalog is
-/// built; a texture is composed the first time it is requested, since a map
-/// uses only some of the textures its WADs define.
-#[derive(Clone, Debug, Default)]
-pub struct WallTextureCatalog {
-    textures: HashMap<LumpName, WallTexture>,
-    /// Decoded patches, shared by the textures that place them. Failed
-    /// pictures keep their slots so later patch references retain their index.
-    patches: Vec<Option<IndexedImage>>,
-    /// Names in the order they were first defined.
-    order: Vec<LumpName>,
-}
-
-/// A validated wall texture definition and, once requested, its image.
-#[derive(Clone, Debug)]
-struct WallTexture {
-    width: u16,
-    height: u16,
-    placements: Vec<PatchPlacement>,
-    /// Palette-index colors for the opaque diagnostic checker when decoding
-    /// one of this texture's patch pictures failed.
-    diagnostic: Option<(u8, u8)>,
-    image: OnceLock<IndexedImage>,
-}
-
-/// One patch of a wall texture: an index into the catalog's patches and
-/// the patch's top-left corner in the texture.
-#[derive(Clone, Copy, Debug)]
-struct PatchPlacement {
-    patch: usize,
-    x: i32,
-    y: i32,
-}
-
-impl WallTexture {
-    fn compose(&self, patches: &[Option<IndexedImage>]) -> IndexedImage {
-        if let Some(colors) = self.diagnostic {
-            return diagnostic_picture(self.width, self.height, colors);
-        }
-        let pixel_count = usize::from(self.width) * usize::from(self.height);
-        let mut pixels = vec![0; pixel_count];
-        let mut coverage = vec![0; pixel_count];
-        for placement in &self.placements {
-            if let Some(Some(patch)) = patches.get(placement.patch) {
-                composite_patch(
-                    &mut pixels,
-                    &mut coverage,
-                    self.width,
-                    self.height,
-                    patch,
-                    placement.x,
-                    placement.y,
-                );
-            }
-        }
-        IndexedImage {
-            width: self.width,
-            height: self.height,
-            left_offset: 0,
-            top_offset: 0,
-            pixels,
-            coverage,
-        }
-    }
-}
-
 /// Mount-aware collection of decoded classic Doom flats.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct FlatCatalog {
@@ -229,55 +157,6 @@ fn sequence(
         return None;
     }
     Some((start, order.get(start..=end)?))
-}
-
-impl WallTextureCatalog {
-    /// Returns the composed texture with this normalized name, composing
-    /// it on first request.
-    #[must_use]
-    pub fn get(&self, name: LumpName) -> Option<&IndexedImage> {
-        let texture = self.textures.get(&name)?;
-        Some(texture.image.get_or_init(|| texture.compose(&self.patches)))
-    }
-
-    /// Texture height from the definition, without composing any pixels.
-    #[must_use]
-    pub fn height(&self, name: LumpName) -> Option<u16> {
-        self.textures.get(&name).map(|texture| texture.height)
-    }
-
-    /// Height of the texture at classic texture index zero.
-    #[must_use]
-    pub fn first_height(&self) -> Option<u16> {
-        self.order.first().and_then(|&name| self.height(name))
-    }
-
-    /// Textures from `first` to `last` inclusive in definition order, with
-    /// the position of `first`. Classic animations name such a range by
-    /// its ends. `None` when either is absent or `last` precedes `first`.
-    ///
-    /// Definition order is `TEXTURE1` then `TEXTURE2` of each mount in
-    /// mount order; a name keeps the position of its first definition.
-    #[must_use]
-    pub fn sequence(
-        &self,
-        first: LumpName,
-        last: LumpName,
-    ) -> Option<(usize, &[LumpName])> {
-        sequence(&self.order, first, last)
-    }
-
-    /// Number of resolved texture definitions.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.textures.len()
-    }
-
-    /// Whether no texture definitions were found.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.textures.is_empty()
-    }
 }
 
 impl ResourceStore {
@@ -455,155 +334,6 @@ fn checked_picture_dimensions(
 
 /// Validates a texture definition and gives every patch it places a slot
 /// in `ids`, unless `slots` already maps that patch to one.
-fn wall_texture(
-    store: &ResourceStore,
-    definition_id: ResourceId,
-    definition: &TextureDef,
-    pnames: &[LumpName],
-    (ids, slots): (&mut Vec<ResourceId>, &mut HashMap<ResourceId, usize>),
-    max_pixels: usize,
-) -> Result<WallTexture, ResourceError> {
-    let width = u16::try_from(definition.width).map_err(|_| {
-        store.graphics_error(
-            definition_id,
-            "wall texture",
-            format!(
-                "{} has invalid width {}",
-                definition.name, definition.width
-            ),
-        )
-    })?;
-    let height = u16::try_from(definition.height).map_err(|_| {
-        store.graphics_error(
-            definition_id,
-            "wall texture",
-            format!(
-                "{} has invalid height {}",
-                definition.name, definition.height
-            ),
-        )
-    })?;
-    usize::from(width)
-        .checked_mul(usize::from(height))
-        .filter(|count| *count > 0 && *count <= max_pixels)
-        .ok_or_else(|| {
-            store.graphics_error(
-                definition_id,
-                "wall texture",
-                format!(
-                    "{} dimensions {width}x{height} exceed limits",
-                    definition.name
-                ),
-            )
-        })?;
-    let mut placements = Vec::with_capacity(definition.patches.len());
-    for placement in &definition.patches {
-        let patch_index = usize::try_from(placement.patch).map_err(|_| {
-            store.graphics_error(
-                definition_id,
-                "wall texture",
-                format!(
-                    "{} has negative PNAMES index {}",
-                    definition.name, placement.patch
-                ),
-            )
-        })?;
-        let patch_name = pnames.get(patch_index).copied().ok_or_else(|| {
-            store.graphics_error(
-                definition_id,
-                "wall texture",
-                format!(
-                    "{} references PNAMES index {}, but only {} names exist",
-                    definition.name,
-                    placement.patch,
-                    pnames.len()
-                ),
-            )
-        })?;
-        let patch_id =
-            store.find_latest_patch(patch_name).ok_or_else(|| {
-                store.graphics_error(
-                    definition_id,
-                    "wall texture",
-                    format!(
-                        "{} references missing patch {}",
-                        definition.name,
-                        patch_name.as_str()
-                    ),
-                )
-            })?;
-        let patch = match slots.entry(patch_id) {
-            Entry::Occupied(entry) => *entry.get(),
-            Entry::Vacant(entry) => {
-                ids.push(patch_id);
-                *entry.insert(ids.len() - 1)
-            }
-        };
-        placements.push(PatchPlacement {
-            patch,
-            x: i32::from(placement.origin_x),
-            y: i32::from(placement.origin_y),
-        });
-    }
-
-    Ok(WallTexture {
-        width,
-        height,
-        placements,
-        diagnostic: None,
-        image: OnceLock::new(),
-    })
-}
-
-#[allow(clippy::too_many_arguments)]
-fn composite_patch(
-    target_pixels: &mut [u8],
-    target_coverage: &mut [u8],
-    target_width: u16,
-    target_height: u16,
-    patch: &IndexedImage,
-    origin_x: i32,
-    origin_y: i32,
-) {
-    let target_width_usize = usize::from(target_width);
-    for patch_y in 0..usize::from(patch.height) {
-        for patch_x in 0..usize::from(patch.width) {
-            let patch_at = patch_y * usize::from(patch.width) + patch_x;
-            if patch.coverage.get(patch_at).copied().unwrap_or(0) == 0 {
-                continue;
-            }
-            let Ok(patch_x_i32) = i32::try_from(patch_x) else {
-                continue;
-            };
-            let Ok(patch_y_i32) = i32::try_from(patch_y) else {
-                continue;
-            };
-            let x = origin_x + patch_x_i32;
-            let y = origin_y + patch_y_i32;
-            if x < 0
-                || y < 0
-                || x >= i32::from(target_width)
-                || y >= i32::from(target_height)
-            {
-                continue;
-            }
-            let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y))
-            else {
-                continue;
-            };
-            let target_at = y * target_width_usize + x;
-            if let (Some(target_pixel), Some(target_alpha), Some(patch_pixel)) = (
-                target_pixels.get_mut(target_at),
-                target_coverage.get_mut(target_at),
-                patch.pixels.get(patch_at),
-            ) {
-                *target_pixel = *patch_pixel;
-                *target_alpha = 255;
-            }
-        }
-    }
-}
-
 pub(super) fn coverage_bytes(mask: &[bool]) -> Vec<u8> {
     mask.iter().map(|covered| u8::from(*covered) * 255).collect()
 }
