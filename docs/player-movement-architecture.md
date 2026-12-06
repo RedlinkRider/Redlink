@@ -98,6 +98,12 @@ Spawn and pose updates require finite bounds and a point inside the map. This
 establishes identity and ownership only; actor behavior, movement, collision
 integration and combat traces are separate features.
 
+`query_position` accepts a body pose and optional actor to ignore. It reports
+geometry constraints, the lowest nearby floor, contacted lines, and the nearest
+overlapping solid dynamic actor. `line_crossings` returns every crossed line in
+travel order; the player interaction path can continue filtering to active
+specials. These are read-only query results for movement, pickups and triggers.
+
 For every classic Doom map, the app resolves supported static DoomEdNums
 through `engine::things::doom_thing_appearance`. Each definition keeps its
 spawn sprite, floor-or-ceiling placement, source object height where needed,

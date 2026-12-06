@@ -8,7 +8,7 @@ mod bsp;
 pub(crate) mod line_trace;
 mod runtime;
 
-pub use line_trace::LineCrossing;
+pub use line_trace::{LineCrossing, line_crossings};
 pub use runtime::{
     ActorId, ActorSpawnError, MapPoint, PlayerStart, RuntimeActor,
     RuntimeActorSpawn, RuntimeLevel, RuntimeLine, RuntimeLookupError,

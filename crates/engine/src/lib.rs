@@ -22,12 +22,13 @@ pub use level::{
     ActorId, ActorSpawnError, LineCrossing, MapPoint, PlayerStart,
     RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
     RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
-    RuntimeThing, RuntimeThingId, SkillLevel,
+    RuntimeThing, RuntimeThingId, SkillLevel, line_crossings,
 };
 pub use player::{
     AmmoType, MAX_STEP_HEIGHT, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS,
     PlayerBody, PlayerCommand, PlayerInventory, PlayerPowers, PlayerSpawnError,
-    PlayerVector, PositionBlockReason, PositionCheck, check_position,
+    PlayerVector, PositionBlockReason, PositionCheck, PositionQueryInput,
+    PositionQueryResult, check_position, query_position,
 };
 pub use simulation::{PlayerStepOutcome, step_player};
 pub use specials::{

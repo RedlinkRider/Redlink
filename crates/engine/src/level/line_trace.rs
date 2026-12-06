@@ -2,7 +2,7 @@
 
 use super::{MapPoint, RuntimeLevel};
 
-/// A special linedef crossed by an accepted movement segment.
+/// A linedef crossed by a movement or trace segment.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LineCrossing {
     pub line: usize,
@@ -16,14 +16,33 @@ pub(crate) fn crossings(
     from: MapPoint,
     to: MapPoint,
 ) -> impl Iterator<Item = LineCrossing> + use<> {
+    trace_crossings(level, from, to, true)
+}
+
+/// Finds all linedefs crossed in travel order, including nonspecial contacts.
+pub fn line_crossings(
+    level: &RuntimeLevel,
+    from: MapPoint,
+    to: MapPoint,
+) -> impl Iterator<Item = LineCrossing> + use<> {
+    trace_crossings(level, from, to, false)
+}
+
+fn trace_crossings(
+    level: &RuntimeLevel,
+    from: MapPoint,
+    to: MapPoint,
+    special_only: bool,
+) -> impl Iterator<Item = LineCrossing> + use<> {
     let mut hits = Vec::new();
     if from != to {
         for index in level.line_candidates(
             MapPoint { x: from.x.min(to.x), y: from.y.min(to.y) },
             MapPoint { x: from.x.max(to.x), y: from.y.max(to.y) },
         ) {
-            let Some(line) =
-                level.line(index).filter(|line| line.special.is_special())
+            let Some(line) = level.line(index).filter(|line| {
+                !special_only || line.special.is_special()
+            })
             else {
                 continue;
             };

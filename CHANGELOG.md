@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Extend body position queries with actor overlap, drop-off floors, contacted
+  linedefs and all-linedef crossing traces.
+
 - Give dynamic runtime actors generation-checked identities and an engine-owned
   lifecycle separate from immutable map things.
 

@@ -4,7 +4,7 @@ use std::borrow::Borrow;
 use std::ops::ControlFlow;
 
 use crate::level::{
-    MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId, SkillLevel,
+    ActorId, MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId, SkillLevel,
 };
 use crate::things::{
     DoomPickupKind, DoomThingSpawnHeight, doom_thing_appearance,
@@ -904,6 +904,146 @@ impl PositionCheck {
     pub const fn fits(self) -> bool {
         self.blocking_line.is_none()
     }
+}
+
+/// A body's geometry for a read-only position query.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PositionQueryInput {
+    pub position: MapPoint,
+    pub feet_z: f64,
+    pub radius: f64,
+    pub height: f64,
+    /// Actor whose own collision body should be ignored, usually the mover.
+    pub ignore_actor: Option<ActorId>,
+}
+
+/// Geometry, actor overlap, drop-off and linedef contact at a body position.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PositionQueryResult {
+    pub geometry: PositionCheck,
+    /// Lowest floor reached by the body radius, including the base sector.
+    pub dropoff_z: f64,
+    /// Linedef that supplied `dropoff_z`, if it is lower than the base floor.
+    pub dropoff_line: Option<usize>,
+    /// Nearest overlapping solid dynamic actor, if any.
+    pub blocking_actor: Option<ActorId>,
+    /// Every linedef touched by the body's horizontal radius, in index order.
+    pub contacted_lines: Vec<usize>,
+}
+
+impl PositionQueryResult {
+    /// Whether geometry and dynamic actors admit the body at this position.
+    #[must_use]
+    pub const fn fits(&self) -> bool {
+        self.geometry.fits() && self.blocking_actor.is_none()
+    }
+}
+
+/// Checks a body against map geometry and live dynamic actor bodies without
+/// changing either. `None` means the point lies outside map topology or the
+/// query bounds are invalid.
+#[must_use]
+pub fn query_position(
+    level: &RuntimeLevel,
+    input: PositionQueryInput,
+) -> Option<PositionQueryResult> {
+    if !input.position.x.is_finite()
+        || !input.position.y.is_finite()
+        || !input.feet_z.is_finite()
+        || !input.radius.is_finite()
+        || input.radius <= 0.0
+        || !input.height.is_finite()
+        || input.height <= 0.0
+    {
+        return None;
+    }
+    let candidates = level.line_candidates(
+        MapPoint {
+            x: input.position.x - input.radius,
+            y: input.position.y - input.radius,
+        },
+        MapPoint {
+            x: input.position.x + input.radius,
+            y: input.position.y + input.radius,
+        },
+    );
+    let sector = level.point_sector(input.position).ok()?;
+    let base = level.sector(sector)?;
+    let mut geometry = PositionCheck {
+        sector,
+        floor_z: base.floor_height,
+        ceiling_z: base.ceiling_height,
+        blocking_line: None,
+        blocking_reason: None,
+        floor_constraint_line: None,
+        ceiling_constraint_line: None,
+    };
+    let mut nearest_blocking_line = f64::INFINITY;
+    let mut dropoff_z = base.floor_height;
+    let mut dropoff_line = None;
+    let mut contacted_lines = Vec::new();
+    for index in candidates {
+        let line = level.line(index)?;
+        let distance = point_segment_distance(input.position, line.start, line.end);
+        if distance >= input.radius - CONTACT_TOLERANCE {
+            continue;
+        }
+        contacted_lines.push(index);
+        let reason = match line_opening(level, line) {
+            Err(reason) => Some(reason),
+            Ok((floor, ceiling)) => {
+                if floor > geometry.floor_z {
+                    geometry.floor_z = floor;
+                    geometry.floor_constraint_line = Some(index);
+                }
+                if ceiling < geometry.ceiling_z {
+                    geometry.ceiling_z = ceiling;
+                    geometry.ceiling_constraint_line = Some(index);
+                }
+                (ceiling - floor < input.height)
+                    .then_some(PositionBlockReason::ClosedOpening)
+            }
+        };
+        if let Some(reason) = reason && distance < nearest_blocking_line {
+            nearest_blocking_line = distance;
+            geometry.blocking_line = Some(index);
+            geometry.blocking_reason = Some(reason);
+        }
+        if let (Some(front), Some(back)) = (line.front, line.back) {
+            let front_floor = level.sector(front)?.floor_height;
+            let back_floor = level.sector(back)?.floor_height;
+            let adjacent_drop = front_floor.min(back_floor);
+            if adjacent_drop < dropoff_z {
+                dropoff_z = adjacent_drop;
+                dropoff_line = Some(index);
+            }
+        }
+    }
+    let vertical_top = input.feet_z + input.height;
+    let blocking_actor = level
+        .actors()
+        .filter(|actor| actor.is_solid() && Some(actor.id()) != input.ignore_actor)
+        .filter(|actor| {
+            input.feet_z < actor.feet_z() + actor.height()
+                && actor.feet_z() < vertical_top
+        })
+        .filter_map(|actor| {
+            let dx = input.position.x - actor.position().x;
+            let dy = input.position.y - actor.position().y;
+            let distance_squared = dx * dx + dy * dy;
+            let radius = input.radius + actor.radius();
+            (distance_squared < radius * radius)
+                .then_some((distance_squared, actor.id()))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+        .map(|(_, id)| id);
+    Some(PositionQueryResult {
+        geometry,
+        dropoff_z,
+        dropoff_line,
+        blocking_actor,
+        contacted_lines,
+    })
 }
 
 /// Checks collision without changing the level or player. `None` means the destination is outside topology.
