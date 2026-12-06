@@ -163,7 +163,7 @@ impl DecodedPictures {
 }
 
 /// Uploaded pictures by lump name.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct ScreenPictures {
     pictures: Vec<(LumpName, ScreenPicture)>,
     border_fill: Option<u32>,
@@ -313,7 +313,7 @@ impl ScreenFont {
                     x - f32::from(glyph.offset[0]),
                     y - f32::from(glyph.offset[1]),
                 ],
-                scale: 1.0,
+                scale: [1.0, 1.0],
             });
             x += self.advance(character);
         }
@@ -335,9 +335,21 @@ mod tests {
         assert_eq!(
             font.layout("De\nd", [10.0, 20.0]),
             [
-                ScreenSprite { image: 3, position: [9.0, 18.0], scale: 1.0 },
-                ScreenSprite { image: 7, position: [15.0, 20.0], scale: 1.0 },
-                ScreenSprite { image: 3, position: [9.0, 26.0], scale: 1.0 },
+                ScreenSprite {
+                    image: 3,
+                    position: [9.0, 18.0],
+                    scale: [1.0, 1.0]
+                },
+                ScreenSprite {
+                    image: 7,
+                    position: [15.0, 20.0],
+                    scale: [1.0, 1.0]
+                },
+                ScreenSprite {
+                    image: 3,
+                    position: [9.0, 26.0],
+                    scale: [1.0, 1.0]
+                },
             ]
         );
     }
@@ -361,7 +373,11 @@ mod tests {
         layer.append_sprites(&mut sprites);
         assert_eq!(
             sprites,
-            [ScreenSprite { image: 7, position: [3.0, 5.0], scale: 1.0 }]
+            [ScreenSprite {
+                image: 7,
+                position: [3.0, 5.0],
+                scale: [1.0, 1.0]
+            }]
         );
 
         assert!(layer.remove(id));
@@ -381,8 +397,16 @@ mod tests {
         assert_eq!(
             sprites,
             [
-                ScreenSprite { image: 3, position: [19.0, 8.0], scale: 1.0 },
-                ScreenSprite { image: 7, position: [25.0, 10.0], scale: 1.0 },
+                ScreenSprite {
+                    image: 3,
+                    position: [19.0, 8.0],
+                    scale: [1.0, 1.0]
+                },
+                ScreenSprite {
+                    image: 7,
+                    position: [25.0, 10.0],
+                    scale: [1.0, 1.0]
+                },
             ]
         );
 
@@ -391,7 +415,11 @@ mod tests {
         layer.append_sprites(&mut sprites);
         assert_eq!(
             sprites,
-            [ScreenSprite { image: 3, position: [23.0, 8.0], scale: 1.0 }]
+            [ScreenSprite {
+                image: 3,
+                position: [23.0, 8.0],
+                scale: [1.0, 1.0]
+            }]
         );
     }
 

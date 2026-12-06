@@ -299,7 +299,7 @@ impl AutomapController {
                     x - f32::from(digit.offset[0]),
                     y - f32::from(digit.offset[1]),
                 ],
-                scale: 1.0,
+                scale: [1.0, 1.0],
             });
         }
     }

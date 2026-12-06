@@ -12,6 +12,7 @@ pub(crate) struct ScreenUi {
     font: ScreenFont,
     elements: Vec<Option<UiElement>>,
     started: Instant,
+    scale: [f32; 2],
 }
 
 /// Stable handle for one UI element until it is removed.
@@ -70,6 +71,7 @@ impl ScreenUiBuilder {
                 font,
                 elements: Vec::new(),
                 started: Instant::now(),
+                scale: [1.0, 1.0],
             },
         }
     }
@@ -246,20 +248,33 @@ impl ScreenUi {
                         text.sprites = self.font.layout(&text.text, position);
                         text.dirty = false;
                     }
-                    output.extend(text.sprites.iter().copied());
+                    output.extend(text.sprites.iter().copied().map(
+                        |mut sprite| {
+                            sprite.position[0] *= self.scale[0];
+                            sprite.position[1] *= self.scale[1];
+                            sprite.scale[0] *= self.scale[0];
+                            sprite.scale[1] *= self.scale[1];
+                            sprite
+                        },
+                    ));
                 }
                 UiElement::Picture { picture, position, visible } => {
                     if *visible {
                         output.push(ScreenSprite {
                             image: picture.image,
-                            position: *position,
-                            scale: 1.0,
+                            position: [
+                                position[0] * self.scale[0],
+                                position[1] * self.scale[1],
+                            ],
+                            scale: self.scale,
                         });
                     }
                 }
                 UiElement::Animation(animation) => {
                     if animation.visible {
-                        append_animation(animation, elapsed, output);
+                        append_animation(
+                            animation, elapsed, self.scale, output,
+                        );
                     }
                 }
             }
@@ -270,6 +285,7 @@ impl ScreenUi {
 fn append_animation(
     animation: &ScreenAnimation,
     elapsed: f32,
+    scale: [f32; 2],
     output: &mut Vec<ScreenSprite>,
 ) {
     let cycle_duration: f32 =
@@ -295,10 +311,12 @@ fn append_animation(
         output.push(ScreenSprite {
             image: picture.image,
             position: [
-                phase.from[0] + (phase.to[0] - phase.from[0]) * progress,
-                phase.from[1] + (phase.to[1] - phase.from[1]) * progress,
+                (phase.from[0] + (phase.to[0] - phase.from[0]) * progress)
+                    * scale[0],
+                (phase.from[1] + (phase.to[1] - phase.from[1]) * progress)
+                    * scale[1],
             ],
-            scale: 1.0,
+            scale,
         });
         return;
     }

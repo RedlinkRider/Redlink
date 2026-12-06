@@ -216,6 +216,10 @@ concrete need and its prerequisites justify design work.
   remains out of scope.
   - [ ] Maybe, just *maybe*, still consider being able to play back demos.
   - [ ] Maybe don't introduce a custom demo format either, nobody would use it.
+- [ ] Implement Doom-focused UMAPINFO support in stages. Start with map
+  titles, labels and normal/secret route overrides; add intermission, finale,
+  episode, sky/music and boss-action metadata as their owning systems become
+  available. Pin the specification revision and retain parsed metadata.
 - [ ] ZScript compatibility is extremely ambitious and far plan, out of question.
 
 ## Questions to resolve when relevant

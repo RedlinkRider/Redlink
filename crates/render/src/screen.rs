@@ -24,7 +24,7 @@ const ATLAS_WIDTH: u32 = 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 struct GpuSprite {
     position: [f32; 2],
-    scale: f32,
+    scale: [f32; 2],
     rect: [u32; 4],
 }
 
@@ -357,8 +357,10 @@ impl ScreenRenderer {
                     .and_then(|image| rects.get(image))
                     .ok_or(RenderError::InvalidScreenSprite)?;
                 if !sprite.position.iter().all(|value| value.is_finite())
-                    || !sprite.scale.is_finite()
-                    || sprite.scale <= 0.0
+                    || !sprite
+                        .scale
+                        .iter()
+                        .all(|value| value.is_finite() && *value > 0.0)
                 {
                     return Err(RenderError::InvalidScreenSprite);
                 }
@@ -637,7 +639,7 @@ fn create_pipeline(
             buffers: &[Some(wgpu::VertexBufferLayout {
                 array_stride: std::mem::size_of::<GpuSprite>() as u64,
                 step_mode: wgpu::VertexStepMode::Instance,
-                attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32, 2 => Uint32x4],
+                attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Uint32x4],
             })],
         },
         primitive: wgpu::PrimitiveState::default(),

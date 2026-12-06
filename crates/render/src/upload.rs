@@ -195,8 +195,8 @@ pub struct ScreenSprite {
     pub image: u32,
     /// Top-left corner in viewport logical units; may lie off screen.
     pub position: [f32; 2],
-    /// Uniform scale applied to the image's native texel dimensions.
-    pub scale: f32,
+    /// Per-axis scale applied to the image's native texel dimensions.
+    pub scale: [f32; 2],
 }
 
 /// A blended colour wash drawn over the rendered frame before screen sprites.

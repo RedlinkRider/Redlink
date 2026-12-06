@@ -934,7 +934,7 @@ fn append_picture(
             origin[0] - f32::from(picture.offset[0]),
             origin[1] - f32::from(picture.offset[1]),
         ],
-        scale: 1.0,
+        scale: [1.0, 1.0],
     });
     true
 }

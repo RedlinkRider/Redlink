@@ -403,7 +403,7 @@ impl HudArt {
                     top_left[0] + (sprite.position[0] - top_left[0]) * scale,
                     top_left[1] + (sprite.position[1] - top_left[1]) * scale,
                 ];
-                sprite.scale = scale;
+                sprite.scale = [scale, scale];
                 sprite
             },
         ));
@@ -442,7 +442,7 @@ impl HudArt {
                     draw_at[0] - f32::from(picture.offset[0]) * scale,
                     draw_at[1] - f32::from(picture.offset[1]) * scale,
                 ],
-                scale,
+                scale: [scale, scale],
             });
         }
     }
@@ -476,7 +476,7 @@ fn append_number(
                             - f32::from(picture.offset[0]) * scale,
                         y - f32::from(picture.offset[1]) * scale,
                     ],
-                    scale,
+                    scale: [scale, scale],
                 });
             }
             leading = false;
