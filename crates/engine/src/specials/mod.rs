@@ -23,7 +23,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::compat::{CompatibilityProfile, GameFamily};
 use crate::level::{RuntimeLevel, RuntimeSectorId};
-use crate::player::{PLAYER_HEIGHT, PlayerBody, PositionCheck, check_position};
+use crate::player::{
+    PLAYER_HEIGHT, PlayerBody, PositionCheck, PositionQueryInput,
+    check_position, query_position,
+};
 use clock::FixedStepClock;
 use door::{Door, DoorStatus};
 use floor::FloorMover;
@@ -67,6 +70,59 @@ impl MoverOccupant for PlayerBody {
 
     fn follow_floor(&mut self, previous_floor: f64, opening: PositionCheck) {
         PlayerBody::follow_floor(self, previous_floor, opening);
+    }
+}
+
+/// Whether solid actors whose bodies occupy `sector` still fit after its
+/// current plane change.
+fn actors_fit_sector(level: &RuntimeLevel, sector: RuntimeSectorId) -> bool {
+    level.actors().filter(|actor| actor.is_solid()).all(|actor| {
+        if level.point_sector(actor.position()).ok() != Some(sector) {
+            return true;
+        }
+        query_position(
+            level,
+            PositionQueryInput {
+                position: actor.position(),
+                feet_z: actor.feet_z(),
+                radius: actor.radius(),
+                height: actor.height(),
+                ignore_actor: Some(actor.id()),
+            },
+        )
+        .is_some_and(|query| {
+            query.geometry.fits()
+                && query.geometry.ceiling_z
+                    - actor.feet_z().max(query.geometry.floor_z)
+                    >= actor.height()
+        })
+    })
+}
+
+/// Carries grounded actors standing on a floor that advanced successfully.
+fn carry_actors_with_floor(
+    level: &mut RuntimeLevel,
+    sector: RuntimeSectorId,
+    previous_floor: f64,
+) {
+    let Some(next_floor) = level.sector(sector).map(|state| state.floor_height)
+    else {
+        return;
+    };
+    if next_floor == previous_floor {
+        return;
+    }
+    let ids: Vec<_> = level
+        .actors()
+        .filter(|actor| actor.is_solid() && actor.grounded())
+        .filter(|actor| {
+            level.point_sector(actor.position()).ok() == Some(sector)
+        })
+        .filter(|actor| actor.feet_z() == previous_floor)
+        .map(|actor| (actor.id(), actor.position()))
+        .collect();
+    for (id, position) in ids {
+        level.set_actor_pose(id, position, next_floor);
     }
 }
 

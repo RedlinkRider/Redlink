@@ -104,6 +104,12 @@ overlapping solid dynamic actor. `line_crossings` returns every crossed line in
 travel order; the player interaction path can continue filtering to active
 specials. These are read-only query results for movement, pickups and triggers.
 
+Player movement treats solid dynamic actors as cylinder obstacles, and sector
+doors, ceilings and floors include solid actors in clearance checks. Grounded
+actors standing on a successfully moving floor are carried with it.
+`trace_actors` provides ordered cylinder hits along a 3D segment for future
+hitscan weapons; it does not apply damage or choose weapon behavior.
+
 For every classic Doom map, the app resolves supported static DoomEdNums
 through `engine::things::doom_thing_appearance`. Each definition keeps its
 spawn sprite, floor-or-ceiling placement, source object height where needed,

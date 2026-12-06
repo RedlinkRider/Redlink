@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Include dynamic actor bodies in player movement and sector-mover clearance,
+  carry grounded actors with moving floors, and expose ordered 3D actor traces.
+
 - Extend body position queries with actor overlap, drop-off floors, contacted
   linedefs and all-linedef crossing traces.
 

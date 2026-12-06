@@ -544,6 +544,14 @@ impl PlayerBody {
                 PlayerVector::ZERO,
             )
             .is_none()
+            && blocking_actor_normal(
+                level,
+                start.position,
+                feet_z,
+                PlayerVector::ZERO,
+                None,
+            )
+            .is_none()
         {
             Ok(body)
         } else {
@@ -570,6 +578,14 @@ impl PlayerBody {
             PlayerVector::ZERO,
         )
         .is_some()
+            || blocking_actor_normal(
+                level,
+                position,
+                bounds.floor_z,
+                PlayerVector::ZERO,
+                None,
+            )
+            .is_some()
         {
             return false;
         }
@@ -746,8 +762,16 @@ impl PlayerBody {
             let check = check_position(level, attempted);
             let thing_normal =
                 blocking_thing_normal(level, attempted, self.feet_z, remaining);
+            let actor_normal = blocking_actor_normal(
+                level,
+                attempted,
+                self.feet_z,
+                remaining,
+                None,
+            );
             if let Some(check) = check.filter(|check| self.can_enter(*check))
                 && thing_normal.is_none()
+                && actor_normal.is_none()
             {
                 self.position = attempted;
                 // Entering was limited to MAX_STEP_HEIGHT by `can_enter`.
@@ -769,7 +793,11 @@ impl PlayerBody {
             let thing_constraint = thing_normal
                 .map(|normal| (normal, remaining.dot(normal)))
                 .filter(|(_, into)| *into < 0.0);
-            let Some((normal, into)) = line_constraint.or(thing_constraint)
+            let actor_constraint = actor_normal
+                .map(|normal| (normal, remaining.dot(normal)))
+                .filter(|(_, into)| *into < 0.0);
+            let Some((normal, into)) =
+                line_constraint.or(thing_constraint).or(actor_constraint)
             else {
                 break;
             };
@@ -939,6 +967,103 @@ impl PositionQueryResult {
     }
 }
 
+/// A point on a three-dimensional actor trace, in map units.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ActorTracePoint {
+    pub position: MapPoint,
+    pub z: f64,
+}
+
+/// Dynamic actor touched by a 3D segment trace.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ActorTraceHit {
+    pub actor: ActorId,
+    /// Distance along the trace, normalized to `0..=1`.
+    pub fraction: f64,
+}
+
+/// Returns dynamic actor cylinders intersected by a 3D segment, nearest first.
+/// This query only reports candidates; weapon rules and damage stay with combat.
+#[must_use]
+pub fn trace_actors(
+    level: &RuntimeLevel,
+    start: ActorTracePoint,
+    end: ActorTracePoint,
+    ignore_actor: Option<ActorId>,
+) -> Vec<ActorTraceHit> {
+    if !start.position.x.is_finite()
+        || !start.position.y.is_finite()
+        || !start.z.is_finite()
+        || !end.position.x.is_finite()
+        || !end.position.y.is_finite()
+        || !end.z.is_finite()
+    {
+        return Vec::new();
+    }
+    let mut hits: Vec<_> = level
+        .actors()
+        .filter(|actor| Some(actor.id()) != ignore_actor)
+        .filter_map(|actor| {
+            segment_cylinder_fraction(
+                start,
+                end,
+                actor.position(),
+                actor.feet_z(),
+                actor.radius(),
+                actor.height(),
+            )
+            .map(|fraction| ActorTraceHit { actor: actor.id(), fraction })
+        })
+        .collect();
+    hits.sort_unstable_by(|a, b| {
+        a.fraction.total_cmp(&b.fraction).then(a.actor.cmp(&b.actor))
+    });
+    hits
+}
+
+fn segment_cylinder_fraction(
+    start: ActorTracePoint,
+    end: ActorTracePoint,
+    center: MapPoint,
+    feet_z: f64,
+    radius: f64,
+    height: f64,
+) -> Option<f64> {
+    let dx = end.position.x - start.position.x;
+    let dy = end.position.y - start.position.y;
+    let fx = start.position.x - center.x;
+    let fy = start.position.y - center.y;
+    let a = dx * dx + dy * dy;
+    let c = fx * fx + fy * fy - radius * radius;
+    let (horizontal_min, horizontal_max) = if a == 0.0 {
+        if c > 0.0 { return None } else { (0.0, 1.0) }
+    } else {
+        let b = 2.0 * (fx * dx + fy * dy);
+        let discriminant = b * b - 4.0 * a * c;
+        if discriminant < 0.0 {
+            return None;
+        }
+        let root = discriminant.sqrt();
+        let first = (-b - root) / (2.0 * a);
+        let second = (-b + root) / (2.0 * a);
+        (first, second)
+    };
+    let dz = end.z - start.z;
+    let (vertical_min, vertical_max) = if dz == 0.0 {
+        if start.z < feet_z || start.z > feet_z + height {
+            return None;
+        }
+        (0.0, 1.0)
+    } else {
+        let first = (feet_z - start.z) / dz;
+        let second = (feet_z + height - start.z) / dz;
+        (first.min(second), first.max(second))
+    };
+    let first = horizontal_min.max(vertical_min).max(0.0);
+    let last = horizontal_max.min(vertical_max).min(1.0);
+    (first <= last).then_some(first)
+}
+
 /// Checks a body against map geometry and live dynamic actor bodies without
 /// changing either. `None` means the point lies outside map topology or the
 /// query bounds are invalid.
@@ -984,7 +1109,8 @@ pub fn query_position(
     let mut contacted_lines = Vec::new();
     for index in candidates {
         let line = level.line(index)?;
-        let distance = point_segment_distance(input.position, line.start, line.end);
+        let distance =
+            point_segment_distance(input.position, line.start, line.end);
         if distance >= input.radius - CONTACT_TOLERANCE {
             continue;
         }
@@ -1004,7 +1130,9 @@ pub fn query_position(
                     .then_some(PositionBlockReason::ClosedOpening)
             }
         };
-        if let Some(reason) = reason && distance < nearest_blocking_line {
+        if let Some(reason) = reason
+            && distance < nearest_blocking_line
+        {
             nearest_blocking_line = distance;
             geometry.blocking_line = Some(index);
             geometry.blocking_reason = Some(reason);
@@ -1022,7 +1150,9 @@ pub fn query_position(
     let vertical_top = input.feet_z + input.height;
     let blocking_actor = level
         .actors()
-        .filter(|actor| actor.is_solid() && Some(actor.id()) != input.ignore_actor)
+        .filter(|actor| {
+            actor.is_solid() && Some(actor.id()) != input.ignore_actor
+        })
         .filter(|actor| {
             input.feet_z < actor.feet_z() + actor.height()
                 && actor.feet_z() < vertical_top
@@ -1031,7 +1161,8 @@ pub fn query_position(
             let dx = input.position.x - actor.position().x;
             let dy = input.position.y - actor.position().y;
             let distance_squared = dx * dx + dy * dy;
-            let radius = input.radius + actor.radius();
+            let radius =
+                (input.radius + actor.radius() - CONTACT_TOLERANCE).max(0.0);
             (distance_squared < radius * radius)
                 .then_some((distance_squared, actor.id()))
         })
@@ -1197,6 +1328,40 @@ fn blocking_thing_normal(
         });
     }
     None
+}
+
+/// Unit direction away from an overlapping solid dynamic actor.
+fn blocking_actor_normal(
+    level: &RuntimeLevel,
+    position: MapPoint,
+    feet_z: f64,
+    displacement: PlayerVector,
+    ignore: Option<ActorId>,
+) -> Option<PlayerVector> {
+    let query = query_position(
+        level,
+        PositionQueryInput {
+            position,
+            feet_z,
+            radius: PLAYER_RADIUS,
+            height: PLAYER_HEIGHT,
+            ignore_actor: ignore,
+        },
+    )?;
+    let id = query.blocking_actor?;
+    let actor = level.actor(id)?;
+    let offset = offset_between(actor.position(), position);
+    let distance = offset.length();
+    if distance > 0.0 {
+        Some(offset.scale(1.0 / distance))
+    } else {
+        let length = displacement.length();
+        Some(if length > 0.0 {
+            displacement.scale(-1.0 / length)
+        } else {
+            PlayerVector { x: 1.0, y: 0.0 }
+        })
+    }
 }
 
 fn add_point(point: MapPoint, vector: PlayerVector) -> MapPoint {

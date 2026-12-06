@@ -119,9 +119,7 @@ impl CeilingMover {
         };
         let next = if arrived { self.destination } else { attempted };
         set_ceiling(level, id, next);
-        if next < current
-            && occupant.is_some_and(|occupant| !occupant_fits(level, occupant))
-        {
+        if next < current && !occupant_fits(level, id, occupant) {
             set_ceiling(level, id, current);
             if !arrived
                 && self.action == CeilingAction::LowerToFloorWithClearance

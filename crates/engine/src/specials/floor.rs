@@ -2,10 +2,10 @@
 
 use std::collections::BTreeSet;
 
-use super::MoverOccupant;
 use super::{
     FloorAction, SectorMovers, SectorSpecial, SimulationRate, StairAction,
 };
+use super::{MoverOccupant, actors_fit_sector, carry_actors_with_floor};
 use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
 use redlink_resources::LumpName;
 
@@ -330,8 +330,12 @@ impl FloorMover {
         if let Some(sector) = level.sector_mut(id) {
             sector.floor_height = next;
         }
-        let mut blocked = false;
-        if let (Some(occupant), Some(before)) = (occupant, before)
+        let mut blocked = !actors_fit_sector(level, id);
+        if blocked && let Some(sector) = level.sector_mut(id) {
+            sector.floor_height = previous;
+        }
+        if !blocked
+            && let (Some(occupant), Some(before)) = (occupant, before)
             && let Some(after) = occupant.opening(level)
             && after.floor_z != before.floor_z
         {
@@ -343,6 +347,9 @@ impl FloorMover {
             } else {
                 occupant.follow_floor(before.floor_z, after);
             }
+        }
+        if !blocked {
+            carry_actors_with_floor(level, id, previous);
         }
         if past_destination
             && let (Some(surface), Some(sector)) =

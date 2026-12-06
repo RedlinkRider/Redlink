@@ -25,10 +25,11 @@ pub use level::{
     RuntimeThing, RuntimeThingId, SkillLevel, line_crossings,
 };
 pub use player::{
-    AmmoType, MAX_STEP_HEIGHT, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS,
-    PlayerBody, PlayerCommand, PlayerInventory, PlayerPowers, PlayerSpawnError,
-    PlayerVector, PositionBlockReason, PositionCheck, PositionQueryInput,
-    PositionQueryResult, check_position, query_position,
+    ActorTraceHit, ActorTracePoint, AmmoType, MAX_STEP_HEIGHT,
+    PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerCommand,
+    PlayerInventory, PlayerPowers, PlayerSpawnError, PlayerVector,
+    PositionBlockReason, PositionCheck, PositionQueryInput,
+    PositionQueryResult, check_position, query_position, trace_actors,
 };
 pub use simulation::{PlayerStepOutcome, step_player};
 pub use specials::{

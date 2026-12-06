@@ -85,8 +85,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
   lump top offsets and floor clipping; fix the general placement or clipping
   path without per-item Z nudges or changing source sprite coordinates.
-- [ ] Implement actor collision and stable runtime actor identity so player
-  movement, movers and hitscan attacks can query every occupant.
 - [ ] Add definitions for monsters and dynamic actors, then select their
   directional frames. The four remaining miscellaneous IDs are weapon pickups.
 - [ ] Connect stored power-up timers to their gameplay and presentation

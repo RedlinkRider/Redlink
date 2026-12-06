@@ -1,7 +1,7 @@
 //! Vertical door movers acting on a sector ceiling.
 
 use super::clock::SimulationRate;
-use super::{DoorAction, DoorKind, MoverOccupant};
+use super::{DoorAction, DoorKind, MoverOccupant, actors_fit_sector};
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 
 /// Opened doors stop this far below the lowest neighbouring ceiling.
@@ -83,10 +83,7 @@ impl Door {
                 // A snap downwards is undone when it leaves an occupant no
                 // room; the door still counts as arrived, as in the
                 // classic mover.
-                if next < ceiling
-                    && occupant
-                        .is_some_and(|occupant| !occupant_fits(level, occupant))
-                {
+                if next < ceiling && !occupant_fits(level, sector, occupant) {
                     set_ceiling(level, sector, ceiling);
                 }
                 if !reached {
@@ -112,9 +109,7 @@ impl Door {
                 let reached = ceiling - travel <= floor;
                 let next = if reached { floor } else { ceiling - travel };
                 set_ceiling(level, sector, next);
-                if occupant
-                    .is_some_and(|occupant| !occupant_fits(level, occupant))
-                {
+                if !occupant_fits(level, sector, occupant) {
                     // Doors never crush. A closing-only door holds; any
                     // other door goes back up.
                     set_ceiling(level, sector, ceiling);
@@ -170,11 +165,16 @@ pub(super) fn set_ceiling(
 /// standing height stops the mover.
 pub(super) fn occupant_fits(
     level: &RuntimeLevel,
-    occupant: &impl MoverOccupant,
+    sector: RuntimeSectorId,
+    occupant: Option<&impl MoverOccupant>,
 ) -> bool {
-    occupant.opening(level).is_none_or(|opening| {
-        opening.ceiling_z - opening.floor_z >= occupant.standing_height()
-    })
+    actors_fit_sector(level, sector)
+        && occupant.is_none_or(|occupant| {
+            occupant.opening(level).is_none_or(|opening| {
+                opening.ceiling_z - opening.floor_z
+                    >= occupant.standing_height()
+            })
+        })
 }
 
 /// Lowest ceiling among sectors sharing a two-sided line with `sector`.
