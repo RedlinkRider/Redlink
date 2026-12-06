@@ -11,7 +11,7 @@ use crate::map::MapRenderer;
 pub use crate::scene::mesh;
 use crate::scene::{
     DepthTarget, ScenePipelines, UploadedScene, create_camera_layout,
-    create_depth_target, create_material_layout, create_scene_pipelines,
+    create_material_layout, create_scene_pipelines,
 };
 pub use crate::scene::{
     SKY_CAP_FADE_ROWS, SKY_CAP_FADE_START, VERTICAL_FOV_DEGREES,
@@ -104,6 +104,7 @@ mod image;
 mod map;
 mod scene;
 mod screen;
+mod surface;
 mod timing;
 mod upload;
 mod visibility;
@@ -281,199 +282,6 @@ pub struct Renderer<'window> {
 }
 
 impl<'window> Renderer<'window> {
-    /// Initializes wgpu with an owning display handle and a window on that display.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn new(
-        window: impl wgpu::WindowHandle + 'window,
-        display: impl raw_window_handle::HasDisplayHandle
-        + std::fmt::Debug
-        + Send
-        + Sync
-        + 'static,
-        size: SurfaceSize,
-    ) -> Result<Self, RenderError> {
-        // Linux GL needs the display connection at instance creation.
-        let descriptor =
-            wgpu::InstanceDescriptor::new_with_display_handle_from_env(
-                Box::new(display),
-            );
-        pollster::block_on(Self::new_async(window, descriptor, size))
-    }
-
-    /// Initializes a renderer against a browser WebGPU or WebGL2 canvas.
-    #[cfg(target_arch = "wasm32")]
-    pub async fn new_web(
-        canvas: web_sys::HtmlCanvasElement,
-        size: SurfaceSize,
-        backend: BrowserBackend,
-    ) -> Result<Self, RenderError> {
-        let mut descriptor =
-            wgpu::InstanceDescriptor::new_without_display_handle();
-        descriptor.backends = match backend {
-            BrowserBackend::WebGpu => wgpu::Backends::BROWSER_WEBGPU,
-            BrowserBackend::WebGl2 => wgpu::Backends::GL,
-        };
-        let instance = wgpu::Instance::new(descriptor);
-        let surface = instance
-            .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))?;
-        Self::new_from_instance(instance, surface, size, canvas).await
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    async fn new_async(
-        window: impl wgpu::WindowHandle + 'window,
-        descriptor: wgpu::InstanceDescriptor,
-        size: SurfaceSize,
-    ) -> Result<Self, RenderError> {
-        let instance = wgpu::Instance::new(descriptor);
-        let surface = instance.create_surface(
-            wgpu::SurfaceTarget::from_window_without_display(window),
-        )?;
-        Self::new_from_instance(instance, surface, size).await
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    async fn new_from_instance(
-        instance: wgpu::Instance,
-        surface: wgpu::Surface<'window>,
-        size: SurfaceSize,
-        canvas: web_sys::HtmlCanvasElement,
-    ) -> Result<Self, RenderError> {
-        Self::finish_initialization(instance, surface, size, canvas).await
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    async fn new_from_instance(
-        instance: wgpu::Instance,
-        surface: wgpu::Surface<'window>,
-        size: SurfaceSize,
-    ) -> Result<Self, RenderError> {
-        Self::finish_initialization(instance, surface, size).await
-    }
-
-    async fn finish_initialization(
-        instance: wgpu::Instance,
-        surface: wgpu::Surface<'window>,
-        size: SurfaceSize,
-        #[cfg(target_arch = "wasm32")] canvas: web_sys::HtmlCanvasElement,
-    ) -> Result<Self, RenderError> {
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                force_fallback_adapter: false,
-                compatible_surface: Some(&surface),
-                ..Default::default()
-            })
-            .await?;
-        let backend =
-            backend::RendererBackend::from_wgpu(adapter.get_info().backend);
-        let required_limits = backend.required_limits();
-        #[cfg(target_arch = "wasm32")]
-        let required_limits =
-            required_limits.using_resolution(adapter.limits());
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                label: Some("Redlink GPU device"),
-                // Timestamps are optional; timing is reported unsupported
-                // without them.
-                required_features: adapter.features()
-                    & wgpu::Features::TIMESTAMP_QUERY,
-                required_limits,
-                experimental_features: wgpu::ExperimentalFeatures::disabled(),
-                memory_hints: wgpu::MemoryHints::Performance,
-                trace: wgpu::Trace::Off,
-            })
-            .await?;
-
-        let initial = SurfaceSize::new(size.width.max(1), size.height.max(1))
-            .fit_device(device.limits().max_texture_dimension_2d);
-        let configuration = surface
-            .get_default_config(&adapter, initial.width, initial.height)
-            .ok_or(RenderError::UnsupportedSurface)?;
-        let DevicePipelines {
-            image_bind_group_layout,
-            image_pipeline,
-            camera_layout,
-            material_layout,
-            scene_pipeline,
-            scene_surface_pipeline,
-            visibility,
-            map,
-            screen,
-            world_sprites,
-        } = DevicePipelines::new_for_backend(
-            &device,
-            configuration.format,
-            backend,
-        );
-        let depth_target = create_depth_target(
-            &device,
-            configuration.width,
-            configuration.height,
-        );
-        // GL timestamps were observed running backwards between passes
-        // (Mesa, wgpu 30), so GL reports timing as unsupported rather than
-        // misleading numbers.
-        let timer =
-            (device.features().contains(wgpu::Features::TIMESTAMP_QUERY)
-                && adapter.get_info().backend != wgpu::Backend::Gl)
-                .then(|| GpuTimer::new(&device, &queue));
-        let configured = size.is_renderable();
-        if configured {
-            surface.configure(&device, &configuration);
-        }
-
-        Ok(Self {
-            instance,
-            surface,
-            #[cfg(target_arch = "wasm32")]
-            canvas,
-            adapter,
-            device,
-            queue,
-            configuration,
-            image_bind_group_layout,
-            image_pipeline,
-            image: None,
-            camera_layout,
-            material_layout,
-            scene_pipeline,
-            scene_surface_pipeline,
-            scene: None,
-            visibility,
-            visibility_enabled: false,
-            timer,
-            map,
-            map_view: None,
-            screen,
-            world_sprites,
-            backend,
-            depth_target,
-            configured,
-            screen_blocks: 10,
-        })
-    }
-
-    /// Waits for the display's refresh between frames when `enabled`, the
-    /// default; otherwise presents as fast as frames are drawn, as frame
-    /// measurements need. Returns whether the surface can present that
-    /// way: some offer only display-paced presentation, such as wgpu's GL
-    /// backend outside Windows, and then keep waiting for the refresh.
-    pub fn set_vsync(&mut self, enabled: bool) -> bool {
-        self.configuration.present_mode = if enabled {
-            wgpu::PresentMode::AutoVsync
-        } else {
-            wgpu::PresentMode::AutoNoVsync
-        };
-        if self.configured {
-            self.surface.configure(&self.device, &self.configuration);
-        }
-        enabled
-            || presents_unpaced(
-                &self.surface.get_capabilities(&self.adapter).present_modes,
-            )
-    }
-
     /// Frames so far that recorded visible surfaces for a readback.
     #[must_use]
     pub const fn visibility_samples(&self) -> u64 {
@@ -499,76 +307,6 @@ impl<'window> Renderer<'window> {
     #[must_use]
     pub fn adapter(&self) -> AdapterReport {
         self.adapter.get_info().into()
-    }
-
-    /// Replaces a lost surface using another handle provider for the same window.
-    pub fn recreate_surface(
-        &mut self,
-        window: impl wgpu::WindowHandle + 'window,
-    ) -> Result<(), RenderError> {
-        #[cfg(target_arch = "wasm32")]
-        let _ = window;
-        #[cfg(target_arch = "wasm32")]
-        let surface = self
-            .instance
-            .create_surface(wgpu::SurfaceTarget::Canvas(self.canvas.clone()))?;
-        #[cfg(not(target_arch = "wasm32"))]
-        let surface = self.instance.create_surface(
-            wgpu::SurfaceTarget::from_window_without_display(window),
-        )?;
-        let mut configuration = surface
-            .get_default_config(
-                &self.adapter,
-                self.configuration.width,
-                self.configuration.height,
-            )
-            .ok_or(RenderError::UnsupportedSurface)?;
-        configuration.present_mode = self.configuration.present_mode;
-        if self.configured {
-            surface.configure(&self.device, &configuration);
-        }
-        if configuration.format != self.configuration.format {
-            self.image_pipeline = create_pipeline(
-                &self.device,
-                &self.image_bind_group_layout,
-                configuration.format,
-            );
-            self.scene_pipeline = create_scene_pipelines(
-                &self.device,
-                &self.camera_layout,
-                &self.material_layout,
-                configuration.format,
-                false,
-                self.backend,
-            );
-            self.scene_surface_pipeline =
-                self.backend.supports_visibility().then(|| {
-                    create_scene_pipelines(
-                        &self.device,
-                        &self.camera_layout,
-                        &self.material_layout,
-                        configuration.format,
-                        true,
-                        self.backend,
-                    )
-                });
-            self.map.set_surface_format(&self.device, configuration.format);
-            self.screen.set_surface_format(&self.device, configuration.format);
-            self.world_sprites.set_surface_format(
-                &self.device,
-                configuration.format,
-                self.backend.supports_visibility(),
-            );
-        }
-        self.surface = surface;
-        self.configuration = configuration;
-        self.depth_target = create_depth_target(
-            &self.device,
-            self.configuration.width,
-            self.configuration.height,
-        );
-        self.configure_visibility();
-        Ok(())
     }
 
     /// Uploads an indexed, textured scene with its initial plane heights
@@ -891,49 +629,6 @@ impl<'window> Renderer<'window> {
         });
         Ok(())
     }
-
-    /// Reconfigures presentation for a new physical pixel size.
-    pub fn resize(&mut self, size: SurfaceSize) {
-        self.configured = size.is_renderable();
-        if !self.configured {
-            return;
-        }
-
-        let size =
-            size.fit_device(self.device.limits().max_texture_dimension_2d);
-        self.configuration.width = size.width;
-        self.configuration.height = size.height;
-        self.surface.configure(&self.device, &self.configuration);
-        self.depth_target = create_depth_target(
-            &self.device,
-            self.configuration.width,
-            self.configuration.height,
-        );
-        self.configure_visibility();
-    }
-
-    /// Dimensions of the configured render target in pixels.
-    #[must_use]
-    pub const fn surface_size(&self) -> SurfaceSize {
-        SurfaceSize::new(self.configuration.width, self.configuration.height)
-    }
-
-    /// Maximum width or height of one 2D texture on the selected device.
-    #[must_use]
-    pub fn max_texture_dimension_2d(&self) -> u32 {
-        self.device.limits().max_texture_dimension_2d
-    }
-}
-
-/// Whether a surface offering `modes` can present without waiting for the
-/// display refresh, as `PresentMode::AutoNoVsync` then selects.
-fn presents_unpaced(modes: &[wgpu::PresentMode]) -> bool {
-    modes.iter().any(|mode| {
-        matches!(
-            mode,
-            wgpu::PresentMode::Immediate | wgpu::PresentMode::Mailbox
-        )
-    })
 }
 
 #[cfg(test)]
