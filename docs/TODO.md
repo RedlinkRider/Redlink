@@ -50,9 +50,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Re-measure the depth pre-pass once culling cuts the geometry drawn; it
   lost on Ancient Aliens MAP29 by doubling geometry work (see
   platform-rendering-architecture).
-- [ ] Propose upstream to the third-party `crustywad` crate the decoder
-  improvement identified during the texture-loading work; needs the owner's
-  permission.
 - [ ] Find where the GL backend's remaining 1.4–1.8 times longer frames go
   (Freedoom 2 MAP01, Intel UHD Tiger Lake GT1, vsync forced off with
   `vblank_mode=0`), with a GPU profiler since GL has no pass timings. The
