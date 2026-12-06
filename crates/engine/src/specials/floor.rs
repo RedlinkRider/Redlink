@@ -2,11 +2,11 @@
 
 use std::collections::BTreeSet;
 
+use super::MoverOccupant;
 use super::{
     FloorAction, SectorMovers, SectorSpecial, SimulationRate, StairAction,
 };
 use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
-use crate::player::{PLAYER_HEIGHT, PlayerBody, check_position};
 use redlink_resources::LumpName;
 
 /// Classic floors move one map unit per tic.
@@ -310,7 +310,7 @@ impl FloorMover {
         self,
         level: &mut RuntimeLevel,
         id: RuntimeSectorId,
-        body: Option<&mut PlayerBody>,
+        occupant: Option<&mut impl MoverOccupant>,
         rate: SimulationRate,
     ) -> PlaneStepResult {
         let Some(sector) = level.sector(id) else {
@@ -325,24 +325,23 @@ impl FloorMover {
             let proposed = previous - distance;
             (proposed.max(self.destination), proposed < self.destination)
         };
-        let before = body
-            .as_ref()
-            .and_then(|body| check_position(level, body.position()));
+        let before =
+            occupant.as_ref().and_then(|occupant| occupant.opening(level));
         if let Some(sector) = level.sector_mut(id) {
             sector.floor_height = next;
         }
         let mut blocked = false;
-        if let (Some(body), Some(before)) = (body, before)
-            && let Some(after) = check_position(level, body.position())
+        if let (Some(occupant), Some(before)) = (occupant, before)
+            && let Some(after) = occupant.opening(level)
             && after.floor_z != before.floor_z
         {
-            if after.ceiling_z - after.floor_z < PLAYER_HEIGHT {
+            if after.ceiling_z - after.floor_z < occupant.standing_height() {
                 blocked = true;
                 if let Some(sector) = level.sector_mut(id) {
                     sector.floor_height = previous;
                 }
             } else {
-                body.follow_floor(before.floor_z, after);
+                occupant.follow_floor(before.floor_z, after);
             }
         }
         if past_destination

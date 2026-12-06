@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Give sector mover steps a narrow interface for occupant clearance and
+  floor movement.
+
 - Separate player contact handling for pickups and crossed lines from the
   motion integrator.
 

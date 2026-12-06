@@ -1,9 +1,9 @@
 //! Fixed-step classic platform movers for tagged sectors.
 
+use super::MoverOccupant;
 use super::floor::{FLOOR_SPEED, FloorMover, PlaneStepResult};
 use super::{PlatformAction, SectorMovers, SectorSpecial, SimulationRate};
 use crate::level::{RuntimeLevel, RuntimeSectorId};
-use crate::player::PlayerBody;
 
 const PLATFORM_WAIT_SECONDS: f64 = 3.0;
 
@@ -217,7 +217,7 @@ impl PlatformMover {
         &mut self,
         level: &mut RuntimeLevel,
         id: RuntimeSectorId,
-        body: Option<&mut PlayerBody>,
+        occupant: Option<&mut impl MoverOccupant>,
         rate: SimulationRate,
     ) -> bool {
         match self.phase {
@@ -234,7 +234,7 @@ impl PlatformMover {
             }
             PlatformPhase::Up => {
                 match FloorMover::plane(self.high, self.speed, true)
-                    .step(level, id, body, rate)
+                    .step(level, id, occupant, rate)
                 {
                     PlaneStepResult::Blocked => {
                         // A non-crushing rising platform turns downward at once.
@@ -253,7 +253,7 @@ impl PlatformMover {
             }
             PlatformPhase::Down => {
                 match FloorMover::plane(self.low, self.speed, false)
-                    .step(level, id, body, rate)
+                    .step(level, id, occupant, rate)
                 {
                     PlaneStepResult::Blocked | PlaneStepResult::Moving => true,
                     PlaneStepResult::Arrived => {

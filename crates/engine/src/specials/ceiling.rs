@@ -1,11 +1,11 @@
 //! Single-pass classic ceiling movement and tag-scoped stops.
 
-use super::door::{body_fits, set_ceiling};
+use super::door::{occupant_fits, set_ceiling};
 use super::{
-    CeilingAction, FloorAction, SectorMovers, SimulationRate, UseOutcome,
+    CeilingAction, FloorAction, MoverOccupant, SectorMovers, SimulationRate,
+    UseOutcome,
 };
 use crate::level::{RuntimeLevel, RuntimeSectorId};
-use crate::player::PlayerBody;
 
 const CEILING_SPEED: f64 = 35.0;
 const CRUSHER_CLEARANCE: f64 = 8.0;
@@ -101,7 +101,7 @@ impl CeilingMover {
         &mut self,
         level: &mut RuntimeLevel,
         id: RuntimeSectorId,
-        body: Option<&PlayerBody>,
+        occupant: Option<&impl MoverOccupant>,
         rate: SimulationRate,
     ) -> bool {
         if self.stopped {
@@ -119,7 +119,9 @@ impl CeilingMover {
         };
         let next = if arrived { self.destination } else { attempted };
         set_ceiling(level, id, next);
-        if next < current && body.is_some_and(|body| !body_fits(level, body)) {
+        if next < current
+            && occupant.is_some_and(|occupant| !occupant_fits(level, occupant))
+        {
             set_ceiling(level, id, current);
             if !arrived
                 && self.action == CeilingAction::LowerToFloorWithClearance

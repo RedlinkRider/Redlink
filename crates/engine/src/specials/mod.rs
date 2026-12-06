@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::compat::{CompatibilityProfile, GameFamily};
 use crate::level::{RuntimeLevel, RuntimeSectorId};
-use crate::player::PlayerBody;
+use crate::player::{PLAYER_HEIGHT, PlayerBody, PositionCheck, check_position};
 use clock::FixedStepClock;
 use door::{Door, DoorStatus};
 use floor::FloorMover;
@@ -43,6 +43,32 @@ pub use clock::SimulationRate;
 pub use door::DoorPhase;
 pub use platform::PlatformPhase;
 pub use use_line::USE_RANGE;
+
+/// The small part of an occupant that moving sector planes need to observe.
+///
+/// Keep mover collision independent of player inventory, input, and action
+/// state. Implementations may also move the occupant when a floor carries it.
+trait MoverOccupant {
+    fn opening(&self, level: &RuntimeLevel) -> Option<PositionCheck>;
+
+    fn standing_height(&self) -> f64;
+
+    fn follow_floor(&mut self, previous_floor: f64, opening: PositionCheck);
+}
+
+impl MoverOccupant for PlayerBody {
+    fn opening(&self, level: &RuntimeLevel) -> Option<PositionCheck> {
+        check_position(level, self.position())
+    }
+
+    fn standing_height(&self) -> f64 {
+        PLAYER_HEIGHT
+    }
+
+    fn follow_floor(&mut self, previous_floor: f64, opening: PositionCheck) {
+        PlayerBody::follow_floor(self, previous_floor, opening);
+    }
+}
 
 /// Seconds in `count` classic 35 Hz tics.
 fn tics(count: u32) -> f64 {
@@ -472,7 +498,16 @@ impl SectorMovers {
     pub fn advance(
         &mut self,
         level: &mut RuntimeLevel,
-        mut body: Option<&mut PlayerBody>,
+        body: Option<&mut PlayerBody>,
+        elapsed_seconds: f64,
+    ) {
+        self.advance_with_occupant(level, body, elapsed_seconds);
+    }
+
+    fn advance_with_occupant<O: MoverOccupant>(
+        &mut self,
+        level: &mut RuntimeLevel,
+        mut occupant: Option<&mut O>,
         elapsed_seconds: f64,
     ) {
         let rate = self.clock.rate();
@@ -484,18 +519,18 @@ impl SectorMovers {
                     .map(|sector| [sector.floor_height, sector.ceiling_height]),
             );
             self.doors.retain(|&sector, door| {
-                door.step(level, sector, body.as_deref(), rate)
+                door.step(level, sector, occupant.as_deref(), rate)
                     == DoorStatus::Active
             });
             self.ceilings.retain(|&sector, mover| {
-                mover.step(level, sector, body.as_deref(), rate)
+                mover.step(level, sector, occupant.as_deref(), rate)
             });
             self.floors.retain(|&sector, mover| {
-                mover.step(level, sector, body.as_deref_mut(), rate)
+                mover.step(level, sector, occupant.as_deref_mut(), rate)
                     != floor::PlaneStepResult::Arrived
             });
             self.platforms.retain(|&sector, mover| {
-                mover.step(level, sector, body.as_deref_mut(), rate)
+                mover.step(level, sector, occupant.as_deref_mut(), rate)
             });
             self.lights.step(level, rate);
             self.switches.step();

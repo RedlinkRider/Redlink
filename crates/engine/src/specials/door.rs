@@ -1,9 +1,8 @@
 //! Vertical door movers acting on a sector ceiling.
 
 use super::clock::SimulationRate;
-use super::{DoorAction, DoorKind};
+use super::{DoorAction, DoorKind, MoverOccupant};
 use crate::level::{RuntimeLevel, RuntimeSectorId};
-use crate::player::{PLAYER_HEIGHT, PlayerBody, check_position};
 
 /// Opened doors stop this far below the lowest neighbouring ceiling.
 const DOOR_LIP: f64 = 4.0;
@@ -60,13 +59,12 @@ impl Door {
         Some(Self { action, open_height, phase })
     }
 
-    /// Advances one fixed step. `body` is the only occupant that can stop
-    /// a closing door.
+    /// Advances one fixed step. An occupant can stop a closing door.
     pub(crate) fn step(
         &mut self,
         level: &mut RuntimeLevel,
         sector: RuntimeSectorId,
-        body: Option<&PlayerBody>,
+        occupant: Option<&impl MoverOccupant>,
         rate: SimulationRate,
     ) -> DoorStatus {
         let Some(state) = level.sector(sector) else {
@@ -86,7 +84,8 @@ impl Door {
                 // room; the door still counts as arrived, as in the
                 // classic mover.
                 if next < ceiling
-                    && body.is_some_and(|body| !body_fits(level, body))
+                    && occupant
+                        .is_some_and(|occupant| !occupant_fits(level, occupant))
                 {
                     set_ceiling(level, sector, ceiling);
                 }
@@ -113,7 +112,9 @@ impl Door {
                 let reached = ceiling - travel <= floor;
                 let next = if reached { floor } else { ceiling - travel };
                 set_ceiling(level, sector, next);
-                if body.is_some_and(|body| !body_fits(level, body)) {
+                if occupant
+                    .is_some_and(|occupant| !occupant_fits(level, occupant))
+                {
                     // Doors never crush. A closing-only door holds; any
                     // other door goes back up.
                     set_ceiling(level, sector, ceiling);
@@ -162,14 +163,18 @@ pub(super) fn set_ceiling(
     }
 }
 
-/// Whether the body still has standing room at its position.
+/// Whether the occupant still has standing room at its position.
 ///
-/// Matches classic behavior for a non-crushing ceiling: an airborne body is
-/// pushed down by the ceiling and only an opening lower than the body
-/// height stops the mover.
-pub(super) fn body_fits(level: &RuntimeLevel, body: &PlayerBody) -> bool {
-    check_position(level, body.position())
-        .is_none_or(|check| check.ceiling_z - check.floor_z >= PLAYER_HEIGHT)
+/// Matches classic behavior for a non-crushing ceiling: an airborne occupant is
+/// pushed down by the ceiling and only an opening lower than the occupant's
+/// standing height stops the mover.
+pub(super) fn occupant_fits(
+    level: &RuntimeLevel,
+    occupant: &impl MoverOccupant,
+) -> bool {
+    occupant.opening(level).is_none_or(|opening| {
+        opening.ceiling_z - opening.floor_z >= occupant.standing_height()
+    })
 }
 
 /// Lowest ceiling among sectors sharing a two-sided line with `sector`.

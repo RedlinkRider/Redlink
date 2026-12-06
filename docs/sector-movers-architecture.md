@@ -39,6 +39,13 @@ interpolated heights, up to one step behind. Mixed timing between the player
 (elapsed) and movers (fixed) is a transitional state. Whether actors join the
 fixed step remains an open question in the [Working TODO](TODO.md).
 
+Mover steps depend on a small engine-private occupant contract: they query the
+opening at an occupant's position, use its standing height for clearance, and
+can ask it to follow a rising floor. `SectorMovers::advance` adapts the current
+player body to that contract. The mover implementation does not need the
+player's inventory or activation state; monster occupancy and actor movement
+remain future work.
+
 ### Plane heights live on the GPU
 
 Scene vertices no longer bake final heights. Each `SceneVertex` names the
