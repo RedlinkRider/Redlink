@@ -126,7 +126,7 @@ pub(super) struct Cli {
     )]
     pub(super) inspect_iwad: bool,
 
-    /// Build map plane geometry without opening a window.
+    /// Build map geometry and report diagnostics without presentation assets.
     #[arg(long, requires = "iwad", conflicts_with = "inspect_iwad")]
     pub(super) inspect_map_geometry: bool,
 

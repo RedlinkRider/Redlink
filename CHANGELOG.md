@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Run geometry inspection through the shared CPU scene build and stop
+  before player spawn and presentation asset preparation.
+
 - Separate keyboard routing decisions from window and session effects.
 
 - Extract gameplay input state and relative mouse look into the

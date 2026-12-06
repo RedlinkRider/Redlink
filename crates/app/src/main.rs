@@ -43,7 +43,7 @@ use redlink_resources::{LumpNameError, ResourceError};
 #[cfg(not(target_arch = "wasm32"))]
 use redlink_resources::{MountId, ResourceStore};
 #[cfg(not(target_arch = "wasm32"))]
-use startup::load_startup_scene;
+use startup::{inspect_map_geometry, load_startup_scene};
 use thiserror::Error;
 #[cfg(not(target_arch = "wasm32"))]
 use tracing::error;
@@ -114,7 +114,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     }
     let mut phases = StartupPhases::new(Instant::now());
     if request.inspect_map_geometry {
-        load_startup_scene(&request, &mut phases, |_| {})?;
+        inspect_map_geometry(&request, &mut phases)?;
         return Ok(());
     }
 

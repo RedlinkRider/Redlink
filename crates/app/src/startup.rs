@@ -13,8 +13,8 @@ use std::sync::Arc;
 use web_time::Instant;
 
 use redlink_resources::{
-    ColormapSet, IndexedImage, LumpName, MountId, Namespace, Palette,
-    ResourceStore,
+    ColormapSet, DecodedMap, FlatCatalog, IndexedImage, LumpName, MountId,
+    Namespace, Palette, ResourceStore, WallTextureCatalog,
 };
 use tracing::warn;
 
@@ -32,18 +32,10 @@ pub(super) fn load_startup_scene(
     phases: &mut StartupPhases,
     mut on_composition: impl FnMut(LoadingComposition),
 ) -> Result<Option<StartupScene>, AppError> {
-    let Some(iwad) = request.iwad.as_deref() else {
+    if request.iwad.is_none() {
         return Ok(None);
-    };
-
-    let mut resources = ResourceStore::new();
-    let base = resources.mount_wad_path(iwad)?;
-    require_iwad_adapter(&resources, base)?;
-    let iwad_profile =
-        resources.iwad_profile(base).ok_or(AppError::MountedIwadUnavailable)?;
-    for file in &request.files {
-        resources.mount_wad_path(file)?;
     }
+    let (resources, iwad_profile) = mount_request_resources(request)?;
     let map_name = select_map_name(&resources, &request.warp)?;
     if resources.find_map(map_name).is_some()
         && let Some(artwork) = doom::load(&resources, map_name)
@@ -53,10 +45,43 @@ pub(super) fn load_startup_scene(
     load_mounted_startup_scene(
         &resources,
         iwad_profile,
-        &request.warp,
+        map_name,
         request.skill,
         phases,
     )
+}
+
+/// Builds the shared CPU scene and prints its geometry-integrity report
+/// without preparing player or presentation assets.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn inspect_map_geometry(
+    request: &LaunchRequest,
+    phases: &mut StartupPhases,
+) -> Result<(), AppError> {
+    let (resources, _) = mount_request_resources(request)?;
+    let map_name = select_map_name(&resources, &request.warp)?;
+    let inputs =
+        prepare_scene_inputs(&resources, map_name, request.skill, phases)?;
+    phases.mark("level", Instant::now());
+    let scene = build_cpu_scene(&resources, &inputs, phases)?;
+    report_scene(&scene);
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn mount_request_resources(
+    request: &LaunchRequest,
+) -> Result<(ResourceStore, IwadProfile), AppError> {
+    let iwad = request.iwad.as_deref().ok_or(AppError::MissingIwad)?;
+    let mut resources = ResourceStore::new();
+    let base = resources.mount_wad_path(iwad)?;
+    require_iwad_adapter(&resources, base)?;
+    let iwad_profile =
+        resources.iwad_profile(base).ok_or(AppError::MountedIwadUnavailable)?;
+    for file in &request.files {
+        resources.mount_wad_path(file)?;
+    }
+    Ok((resources, iwad_profile))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -69,10 +94,11 @@ pub(super) fn load_startup_scene_from_bytes(
     require_iwad_adapter(&resources, base)?;
     let iwad_profile =
         resources.iwad_profile(base).ok_or(AppError::MountedIwadUnavailable)?;
+    let map_name = select_map_name(&resources, &[])?;
     let startup = load_mounted_startup_scene(
         &resources,
         iwad_profile,
-        &[],
+        map_name,
         None,
         phases,
     )?
@@ -93,10 +119,11 @@ pub(super) fn load_new_game_from_resources(
     );
     let profile =
         resources.base_iwad_profile().ok_or(AppError::MissingStartupScene)?;
+    let map_name = select_map_name(resources, &warp)?;
     load_mounted_startup_scene(
         resources,
         profile,
-        &warp,
+        map_name,
         Some(skill.number()),
         phases,
     )?
@@ -118,68 +145,19 @@ fn require_iwad_adapter(
 fn load_mounted_startup_scene(
     resources: &ResourceStore,
     iwad_profile: IwadProfile,
-    warp: &[String],
+    map_name: LumpName,
     skill: Option<u8>,
     phases: &mut StartupPhases,
 ) -> Result<Option<StartupScene>, AppError> {
     phases.mark("mount", Instant::now());
-    let map_name = select_map_name(resources, warp)?;
-    let episodes = available_episodes(resources);
-    let marker = resources
-        .find_map(map_name)
-        .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
-    let map = Arc::new(resources.decode_map(marker)?);
-    phases.mark("map", Instant::now());
-    // Compatibility selection (complevel and per-map metadata) is future
-    // work. Until then, use vanilla Doom 1.9 action rules for classic maps.
-    // Map-size limits are not part of this compatibility profile.
-    let profile = compatibility_for_map(CompatibilityProfile::DEFAULT, &map);
-    let palette_id = resources
-        .find(Namespace::Global, LumpName::parse("PLAYPAL")?)
-        .ok_or(AppError::MissingStartupResource("PLAYPAL"))?;
-    let palettes = resources.decode_palette_set(palette_id)?;
-    let palette =
-        palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?;
-    let textures = resources.decode_wall_textures_for_map(&map, palette)?;
-    let flats = resources.decode_flats()?;
-    phases.mark("textures", Instant::now());
-    let mut level =
-        RuntimeLevel::from_decoded(Arc::clone(&map), profile, &textures)?;
-    level.start_new_game(SkillLevel::from_number(skill.unwrap_or(3)));
-    let player = PlayerBody::spawn(&level).map_err(AppError::PlayerSpawn)?;
+    let inputs = prepare_scene_inputs(resources, map_name, skill, phases)?;
+    let player =
+        PlayerBody::spawn(&inputs.level).map_err(AppError::PlayerSpawn)?;
     phases.mark("level", Instant::now());
-    let mut scrolling_sides = BTreeMap::<usize, u32>::new();
-    for (decoded, line) in map.linedefs().zip(level.lines()) {
-        if let (Some(side), LineAction::ScrollWall { texels_per_tic }) =
-            (decoded.front, line.special.action)
-        {
-            let rate = scrolling_sides.entry(side).or_default();
-            *rate = rate.saturating_add(u32::from(texels_per_tic));
-        }
-    }
-    let scene = build_map_scene(
-        &map,
-        &textures,
-        &flats,
-        &movable_sectors(&level),
-        &texture_rules(resources, profile)?,
-        &scrolling_sides,
-        &changing_floor_surfaces(&level),
-    )?;
-    phases.mark("scene", Instant::now());
-    warn!(
-        total = scene.diagnostics.subsectors_total,
-        closed_seg_chains = scene.diagnostics.closed_seg_chains,
-        bounded_bsp_cells = scene.diagnostics.bounded_bsp_cells,
-        rejected_bsp_cells = scene.diagnostics.rejected_bsp_cells,
-        valid_plane_polygons = scene.diagnostics.valid_plane_polygons,
-        invalid_plane_polygons = scene.diagnostics.invalid_plane_polygons,
-        mixed_sector_subsectors = scene.diagnostics.mixed_sector_subsectors,
-        rejected_bsp_cell_indices = ?scene.diagnostics.rejected_bsp_cell_indices,
-        invalid_plane_polygon_indices = ?scene.diagnostics.invalid_plane_polygon_indices,
-        mixed_sector_subsector_indices = ?scene.diagnostics.mixed_sector_subsector_indices,
-        "map plane geometry integrity report; this does not establish visual correctness"
-    );
+    let scene = build_cpu_scene(resources, &inputs, phases)?;
+    report_scene(&scene);
+    let episodes = available_episodes(resources);
+    let SceneInputs { palette, textures, flats, level, .. } = inputs;
     let colormap_id = resources
         .find(Namespace::Global, LumpName::parse("COLORMAP")?)
         .ok_or(AppError::MissingStartupResource("COLORMAP"))?;
@@ -203,7 +181,7 @@ fn load_mounted_startup_scene(
         materials,
         colormap_rows: u32::try_from(colormaps.maps().len())
             .map_err(|_| AppError::TooManyColormaps)?,
-        colormap: lit_palette(palette, &colormaps),
+        colormap: lit_palette(&palette, &colormaps),
     };
     let mut picture_names = MARK_DIGITS
         .iter()
@@ -213,9 +191,9 @@ fn load_mounted_startup_scene(
     picture_names.extend(crate::hud::picture_names(resources));
     picture_names.extend(crate::menu::picture_names(iwad_profile));
     let pictures =
-        screen::DecodedPictures::load(resources, &picture_names, palette);
+        screen::DecodedPictures::load(resources, &picture_names, &palette);
     let world_things =
-        crate::things::WorldThingSprites::decode(resources, &level, palette);
+        crate::things::WorldThingSprites::decode(resources, &level, &palette);
     phases.mark("assets", Instant::now());
     Ok(Some(StartupScene {
         scene,
@@ -223,10 +201,100 @@ fn load_mounted_startup_scene(
         level,
         player,
         episodes,
-        palette: palette.clone(),
+        palette,
         pictures,
         world_things,
     }))
+}
+
+/// Resource and runtime inputs shared by startup and geometry inspection.
+struct SceneInputs {
+    map: Arc<DecodedMap>,
+    profile: CompatibilityProfile,
+    palette: Palette,
+    textures: WallTextureCatalog,
+    flats: FlatCatalog,
+    level: RuntimeLevel,
+}
+
+fn prepare_scene_inputs(
+    resources: &ResourceStore,
+    map_name: LumpName,
+    skill: Option<u8>,
+    phases: &mut StartupPhases,
+) -> Result<SceneInputs, AppError> {
+    let marker = resources
+        .find_map(map_name)
+        .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
+    let map = Arc::new(resources.decode_map(marker)?);
+    phases.mark("map", Instant::now());
+    // Compatibility selection (complevel and per-map metadata) is future
+    // work. Until then, use vanilla Doom 1.9 action rules for classic maps.
+    // Map-size limits are not part of this compatibility profile.
+    let profile = compatibility_for_map(CompatibilityProfile::DEFAULT, &map);
+    let palette_id = resources
+        .find(Namespace::Global, LumpName::parse("PLAYPAL")?)
+        .ok_or(AppError::MissingStartupResource("PLAYPAL"))?;
+    let palettes = resources.decode_palette_set(palette_id)?;
+    let palette =
+        palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?;
+    let textures = resources.decode_wall_textures_for_map(&map, palette)?;
+    let flats = resources.decode_flats()?;
+    phases.mark("textures", Instant::now());
+    let mut level =
+        RuntimeLevel::from_decoded(Arc::clone(&map), profile, &textures)?;
+    level.start_new_game(SkillLevel::from_number(skill.unwrap_or(3)));
+    Ok(SceneInputs {
+        map,
+        profile,
+        palette: palette.clone(),
+        textures,
+        flats,
+        level,
+    })
+}
+
+fn build_cpu_scene(
+    resources: &ResourceStore,
+    inputs: &SceneInputs,
+    phases: &mut StartupPhases,
+) -> Result<MapScene, AppError> {
+    let mut scrolling_sides = BTreeMap::<usize, u32>::new();
+    for (decoded, line) in inputs.map.linedefs().zip(inputs.level.lines()) {
+        if let (Some(side), LineAction::ScrollWall { texels_per_tic }) =
+            (decoded.front, line.special.action)
+        {
+            let rate = scrolling_sides.entry(side).or_default();
+            *rate = rate.saturating_add(u32::from(texels_per_tic));
+        }
+    }
+    let scene = build_map_scene(
+        &inputs.map,
+        &inputs.textures,
+        &inputs.flats,
+        &movable_sectors(&inputs.level),
+        &texture_rules(resources, inputs.profile)?,
+        &scrolling_sides,
+        &changing_floor_surfaces(&inputs.level),
+    )?;
+    phases.mark("scene", Instant::now());
+    Ok(scene)
+}
+
+fn report_scene(scene: &MapScene) {
+    warn!(
+        total = scene.diagnostics.subsectors_total,
+        closed_seg_chains = scene.diagnostics.closed_seg_chains,
+        bounded_bsp_cells = scene.diagnostics.bounded_bsp_cells,
+        rejected_bsp_cells = scene.diagnostics.rejected_bsp_cells,
+        valid_plane_polygons = scene.diagnostics.valid_plane_polygons,
+        invalid_plane_polygons = scene.diagnostics.invalid_plane_polygons,
+        mixed_sector_subsectors = scene.diagnostics.mixed_sector_subsectors,
+        rejected_bsp_cell_indices = ?scene.diagnostics.rejected_bsp_cell_indices,
+        invalid_plane_polygon_indices = ?scene.diagnostics.invalid_plane_polygon_indices,
+        mixed_sector_subsector_indices = ?scene.diagnostics.mixed_sector_subsector_indices,
+        "map plane geometry integrity report; this does not establish visual correctness"
+    );
 }
 
 /// Animated ranges and switch pairs for `profile`: Boom's definition lumps

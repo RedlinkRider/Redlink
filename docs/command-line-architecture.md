@@ -74,8 +74,13 @@ each short load visible for at least two seconds.
 
 The developer-only `--inspect-map-geometry` mode is also active. It requires
 `--iwad`, builds the selected map scene, prints subsector and plane-generation
-diagnostics, and exits before initializing winit or creating a wgpu surface.
-Use this mode to iterate on map planes headlessly:
+diagnostics, and exits before player-body spawning, loading-screen artwork,
+colormap/material upload preparation, UI asset loading, or initializing winit
+and a wgpu surface. It uses the same decoded map, texture and flat catalogs,
+runtime level, scene-builder options, and report as normal startup. Runtime
+level construction still requires a player-one start record in the map, even
+though inspection does not spawn the player body. Use this mode to iterate on
+map planes headlessly:
 
 ```sh
 cargo run -p redlink -- --iwad DOOM1.WAD --inspect-map-geometry
