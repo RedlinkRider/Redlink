@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Separate player contact handling for pickups and crossed lines from the
+  motion integrator.
+
 - Share BSP subsector base sector lookup between runtime and scene
   construction, and use explicit source indices for wall scrolling.
 

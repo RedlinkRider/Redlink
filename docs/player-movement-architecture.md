@@ -120,6 +120,9 @@ yaw and grounded state. The application derives a renderer camera from the
 body's eye position; camera pitch does not affect collision, while body yaw
 drives movement.
 
+The crossing-aware player update checks for keys and pickups at the starting
+position and again before dispatching crossings for each accepted substep.
+The motion-only update leaves those interactions to its caller.
 Gameplay can observe linedef crossings after each accepted horizontal substep,
 including a slide. A crossing requires a side change and a hit on the finite
 linedef. Redlink reports hits in travel order and breaks ties by linedef index.

@@ -1,4 +1,6 @@
 use super::*;
+use crate::LineCrossing;
+
 type Line = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
 fn p(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -237,6 +239,30 @@ fn baby_and_nightmare_double_ammo_pickups() {
             .apply_pickup(DoomPickupKind::BulletClip, SkillLevel::Nightmare,)
     );
     assert_eq!(nightmare.ammo(AmmoType::Bullets), 70);
+}
+
+#[test]
+fn player_contacts_are_separate_from_the_motion_only_update() {
+    let mut map = level(&[]);
+    let item = map.add_test_thing(p(8.0, 0.0), 0.0, 2048, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let inventory = body.inventory();
+
+    body.update(&map, PlayerCommand::default(), 0.05);
+    assert_eq!(body.inventory(), inventory);
+    assert!(!map.thing_collected(item));
+
+    let mut movers =
+        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+    crate::step_player(
+        &mut map,
+        &mut movers,
+        &mut body,
+        PlayerCommand::default(),
+        false,
+        0.0,
+    );
+    assert!(map.thing_collected(item));
 }
 
 #[test]
