@@ -141,19 +141,13 @@ summary, so eight intervals after the first face every direction once from
 the same position. Interval *n* then covers the view turned *n* − 1 times.
 The turn is gameplay look input, which is dropped while a menu is open or
 when mouse capture changes; check that the headings advance by 45 degrees.
-One 1024cla2 MAP25 run did not turn at all and was repeated.
 
 The window cannot be resized in this mode. A compositor may otherwise
 maximize it shortly after it opens, which silently mixed 1600x900 and
 1920x1080 runs and changed every pixel-bound pass. A summary whose surface
 changed during its interval says so. Compare runs only at equal surface
 sizes and discard the first interval, which includes warm-up. GPU pass times
-are the steadiest figures: on one Intel UHD Tiger Lake GT1 system (Vulkan,
-KDE Wayland), four runs of Ancient Aliens MAP29 at a fixed 1600x900 gave a
-main pass of 2.353–2.370 ms and a mean frame of 3.81–3.85 ms after the first
-interval. Before the size was fixed, mean frame time varied from 5.6 to
-7.0 ms at the same size and GPU time, so treat frame times from earlier
-records with care.
+are the steadiest figures.
 Frame time is measured between iterations of the main loop on the CPU and
 includes waiting for the GPU. Where the device supports timestamp queries, a
 second line gives the mean GPU time per pass over the frames it timed: the

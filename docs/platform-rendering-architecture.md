@@ -223,17 +223,15 @@ build, Vulkan, Intel UHD Tiger Lake GT1, start view, two runs each):
 |---|---|---|---|---|---|---|---|---|
 | Freedoom 2 MAP01 | 1,274 | 5,258 | 2,306 | 85 | 69 | 1.3–1.6 | 3.3–3.5 | 2.65 |
 | Freedoom 2 MAP12 | 7,245 | 28,124 | 11,191 | 248 | 67–70 | 6.7–7.0 | 9.2–9.7 | 4.6–4.7 |
-| 1024cla2 MAP25 | 8,582 | 35,544 | 12,625 | 160 | 132–133 | 8.0–8.3 | 11.9–12.1 | 4.2–5.4 |
 
 Startup is dominated by composing every wall texture in the mounted WADs,
 although a map uses only some of them; flats take about 1 ms. Resolving each
 patch name by key instead of scanning every lump, and decoding each patch
-once, cut composing from 67 to 47 ms (Freedoom 2) and from 138 to 93 ms
-(with 1024cla2). Composing each texture on first use instead cut texture
-loading to 21 ms and 42 ms, most of it decoding every patch, with 1–2 ms more
-in building the scene, which now composes the textures it uses. Decoding the
-patches in parallel (12 hardware threads) cut texture loading further to
-6–7 ms and 12 ms. Creating the
+once, cut composing from 67 to 47 ms (Freedoom 2). Composing each texture on
+first use instead cut texture loading to 21 ms, most of it decoding every
+patch, with 1–2 ms more in building the scene, which now composes the
+textures it uses. Decoding the patches in parallel (12 hardware threads) cut
+texture loading further to 6–7 ms. Creating the
 window and renderer took a further 48–72 ms. Building the scene takes a few
 milliseconds. Each batch is one draw call, and batches merge only
 consecutive geometry of one material in map order, so the scene has 50 to 80
@@ -251,7 +249,6 @@ setup (second 5 s window, alternating runs):
 |---|---|---|---|
 | Freedoom 2 MAP01 | 2,306 → 79 | 2.67 → 2.28 | 3.32 → 3.06 |
 | Freedoom 2 MAP12 | 11,191 → 251 | 3.60–4.20 → 2.60–2.63 | 6.15–6.98 → 3.14–3.32 |
-| 1024cla2 MAP25 | 12,625 → 168 | 3.25–4.13 → 2.29–2.59 | 6.75–7.86 → 3.41–5.40 |
 
 Ordering adds 0.3–0.5 ms to building the scene. Frame time fell more than
 the main pass did, so issuing the draw calls was much of the earlier cost.
@@ -259,37 +256,30 @@ The pipeline depth-tests every surface without blending, so draw order does
 not change the image, except where two surfaces coincide exactly; there the
 first drawn now differs.
 
-The main pass then scaled with window pixels (a quarter of the pixels took
-0.60 ms instead of 1.96–2.19 ms on 1024cla2 MAP25), and a build that never
+The main pass then scaled with window pixels, and a build that never
 discarded took half as long, because a pipeline whose shader may discard
 loses early depth rejection. Materials with a transparent texel (6 of 248 on
-Freedoom 2 MAP12, 12 of 160 on 1024cla2 MAP25) now use their own pipeline,
+Freedoom 2 MAP12) now use their own pipeline,
 drawn after the opaque one. Measured A/B (valid alternating runs; runs that
 caught keyboard input and showed the automap were discarded): main pass
-1.41–1.59 → 0.81 ms on Freedoom 2 MAP01, 1.91 → 0.85–0.95 ms on MAP12 and
-1.94–2.22 → 1.33–1.89 ms on 1024cla2 MAP25. The rest is overdraw that early
+1.41–1.59 → 0.81 ms on Freedoom 2 MAP01 and 1.91 → 0.85–0.95 ms on MAP12.
+The rest is overdraw that early
 rejection removes only where nearer surfaces happen to be drawn first.
 
 Alternative considered: a depth-only pre-pass over opaque materials, so
 each visible pixel is shaded once. Measured A/B on settled views, two
-alternating runs each, main pass: 0.75 → 0.63 ms on Freedoom 2 MAP01,
-0.93 → 0.81 ms on MAP12 and 1.40 → 1.27 ms on 1024cla2 MAP25, but
-2.28 → 2.53 ms on Ancient Aliens MAP29, because it doubles the geometry
-work. At a quarter of the pixels the main pass took 0.52 ms instead of
-1.27 ms on MAP25 (35,544 triangles, with the pre-pass) and 1.39 ms instead
-of 2.28 ms on MAP29 (143,462 triangles): about 0.3 ms and 1.1 ms of it does
-not scale with pixels. On vast maps geometry is half the pass, so
-view-dependent culling comes first; the pre-pass is worth measuring again
+alternating runs each, main pass: 0.75 → 0.63 ms on Freedoom 2 MAP01 and
+0.93 → 0.81 ms on MAP12. On larger scenes, geometry can dominate the pass,
+so view-dependent culling comes first; the pre-pass can be evaluated again
 once culling has cut the geometry drawn.
 
 For culling, the scene builder then splits each material batch into
 clusters by 1,024-unit map cell (`SceneCluster`), each with an index range
 and its horizontal bounds. Cells are ordered along a Z-order curve, so
 clusters that are neighbours in index order tend to be neighbours on the
-map, and visible ones can be merged into one draw. Cluster counts: 425 on
-1024cla2 MAP25, 1,472 on Freedoom 2 MAP12 and 2,703 on Ancient Aliens MAP29.
-Splitting adds a few milliseconds to MAP29's 40–46 ms scene build, within
-run-to-run noise.
+map, and visible ones can be merged into one draw. Cluster splitting adds
+some scene-build work; track its cost alongside draw-time savings in the
+repeatable workload suite.
 
 Each frame the renderer then tests every cluster's bounds against the view
 frustum (`crates/render/src/scene/culling.rs`) and draws the visible
@@ -297,21 +287,12 @@ clusters of a batch, merging neighbours in index order into one draw. The
 vertical extent of every cluster was then the lowest to highest live plane
 height of the map, so moving sectors and pitched views stayed conservative;
 each cluster now spans the live heights of the planes its own vertices
-follow (see [Visibility and culling](visibility-architecture.md#current-state)). Start
-views face across most of their maps, so culling drew 86% of the indices of
-Ancient Aliens MAP29, 94% on 1024cla2 MAP25 and 66% on Freedoom 2 MAP12;
-over eight view directions from the MAP29 start it drew 1–90%, 37% on
-average. Measured A/B, two alternating runs each, main pass at the start
-view: 2.39 → 2.28 ms on MAP29, 1.40 → 1.39 ms on MAP25 and 0.96 → 0.92 ms
-on MAP12. With the view turned on MAP29 (a temporary probe; the machine
-was slower in this session, so only the pairs compare): 2.70 → 2.11 ms at
-90° and 2.85 → 2.12 ms at 180°. That 2.1 ms with about 5% of the geometry
-left is not geometry work. A probe that shaded the sky one flat colour
-took that view from 1.45 to 0.78 ms (two runs each, in a faster session),
-and a quarter of the pixels took 0.36 ms: shading sky pixels is about half
-of it. Drawing the sky material after all others, so that early depth
-rejection skips sky hidden behind walls, gave inconsistent results while
-other applications shared the GPU, and was not kept.
+follow (see [Visibility and culling](visibility-architecture.md#current-state)).
+Use fixed camera paths and repeated measurements to evaluate culling benefit
+and the remaining per-pixel cost of sky shading across the representative
+workload suite. Drawing the sky material after other opaque surfaces can
+allow early depth rejection of hidden sky pixels, but needs controlled
+measurements before adoption.
 
 ## GPU validation in tests
 
@@ -537,17 +518,15 @@ The earlier title-image upload path remains renderer capability but is not the
 current IWAD startup presentation.
 
 The current map-to-scene and scene-rendering pipeline is an early proof of
-concept, not a scalability baseline. It produces missing plane triangles and
-has shown qualitative performance problems on Ancient Aliens MAP29, whose
-approximate scale is 19,500 vertices, 23,000 linedefs, 40,000 sidedefs and 3,500
-sectors. These figures record the observed workload, not a controlled benchmark
-or an acceptable upper limit. Redlink is intended to support maps substantially
-larger than this.
+concept, not a scalability baseline. It still produces missing plane
+triangles. Redlink is intended to support maps substantially larger than
+ordinary IWAD levels; renderer performance must be characterized with the
+representative workload suite rather than inferred from one map.
 
 No Redlink BSP construction or traversal algorithm has been selected yet.
 Reading a WAD's node records and temporarily using subsector data for geometry
 must not be mistaken for an established BSP architecture. Culling follows
 [Visibility and culling](visibility-architecture.md#decision).
 Future work must revisit plane reconstruction, spatial indexing, visibility,
-batching, GPU uploads and profiling together; it must not optimize around MAP29
-as a maximum-size target.
+batching, GPU uploads and profiling together, and must not treat one map as a
+maximum-size target.

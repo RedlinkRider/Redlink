@@ -44,9 +44,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   - [ ] Add two-phase GPU hierarchical-depth occlusion with indirect draws
     on capability-verified backends. On hold: the draft behind
     `--dev-gpu-occlusion` (hierarchical depth, `cull_first`/`cull_second`,
-    split main pass) renders on Tiger Lake but took 5.2-6.0 ms of main
-    pass against 2.3 ms for CPU culling on MAP29. Still to test, one at a
-    time and back to back:
+    split main pass). Evaluate one cost at a time against the CPU path on
+    suitable representative scenes:
     - Cost of making the depth target sampled, alone (frustum mode).
     - Cost of the pyramid build alone, and of splitting the main pass.
     - Whether occlusion hides geometry it should not: compare screenshots of
@@ -55,9 +54,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
     - The RTX 3050 Ti, to tell Intel-specific costs from design costs.
 - [ ] Cull geometry hidden behind nearer walls; decide between the WAD's BSP
   nodes and engine-owned structures. Helps indoor maps more than vast ones.
-- [ ] Re-measure the depth pre-pass once culling cuts the geometry drawn; it
-  lost on Ancient Aliens MAP29 by doubling geometry work (see
-  platform-rendering-architecture).
+- [ ] Re-evaluate the depth pre-pass after culling reduces the geometry
+  drawn, using the representative renderer workload suite.
 - [ ] Find where the GL backend's remaining 1.4–1.8 times longer frames go
   (Freedoom 2 MAP01, Intel UHD Tiger Lake GT1, vsync forced off with
   `vblank_mode=0`), with a GPU profiler since GL has no pass timings. The
@@ -65,21 +63,18 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Apply the weapon-flash light bonus and the invulnerability and
   radiation-suit palettes.
 - [ ] Replace the pickup tint approximation with Doom's bonus PLAYPAL palette.
-- [ ] Establish renderer performance budgets and aggressively optimize scene
-  construction, culling, batching and uploads against representative maps;
-  avoid legacy source-port bottlenecks rather than preserving them for
-  compatibility.
-- [ ] Build a repeatable renderer benchmark suite. Select small, large and
-  stress maps with fixed start views, backends, resolutions and build settings;
-  record warm-up, repeated runs, hardware and driver details, and compare
-  against a stored baseline. Capture CPU and GPU pass times plus startup,
-  upload, geometry and batch counts. Separate exploratory `--frame-stats`
-  observations from controlled benchmark results, and set regression budgets
-  only after measuring normal run-to-run variance.
+- [ ] Build a repeatable renderer performance suite around a balanced set of
+  ordinary IWAD scenes and generated stress scenes. Replay fixed camera paths
+  with input disabled; cover sparse and dense geometry, masked materials,
+  broad outdoor views and occluded indoor views. Pin resolution, backend,
+  build settings and adapter, report warm-up separately, and collect repeated
+  CPU and GPU timings plus scene-build, upload, geometry and draw counts.
+  Establish variance before setting budgets, and keep correctness captures
+  beside timing results so a faster but incomplete frame cannot pass.
+- [ ] Establish renderer performance budgets from the repeatable suite and
+  optimize scene construction, culling, batching and uploads against those
+  representative workloads.
 - [ ] Compatibility: 32px-wide places
-- [ ] Erase instructions and results that involve specific maps
-  - At least Ancient Aliens MAP29.
-  - Find better benchmarking locations.
 
 ## Next: playable vertical slice
 
@@ -157,12 +152,9 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Prevent the sky from duplicating or mirroring at the screen edges.
 - [ ] Add a vertical-center-look option that disables vertical mouse movement
   when enabled.
-- [ ] Make the sky cheaper to shade: it is about half of Ancient Aliens
-  MAP29's main pass when culling leaves about 5% of its geometry (see
-  platform-rendering-architecture). Find whether the angle maths, the
-  texture reads or the edge fade cost most, then retry drawing the sky
-  last (Git stash "sky-last ordering (unproven)"); measure only on an
-  otherwise idle machine, with no input reaching the test window.
+- [ ] Make the sky cheaper to shade: use a representative scene to isolate
+  angle maths, texture reads and edge-fade costs, then evaluate drawing the
+  sky last with fixed camera input and an otherwise idle machine.
 
 ## Later: platform support
 

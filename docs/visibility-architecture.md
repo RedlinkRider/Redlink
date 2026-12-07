@@ -47,28 +47,16 @@ Measurements and their conditions are recorded in
 | Map | Triangles | Clusters | Main pass ms | Not scaling with pixels |
 |---|---|---|---|---|
 | Freedoom 2 MAP12 | 28,124 | 1,472 | 0.92 | not measured |
-| 1024cla2 MAP25 | 35,544 | 425 | 1.39 | about 0.3 ms |
-| Ancient Aliens MAP29 | 143,462 | 2,703 | 2.28 | about 1.1 ms |
 
-Main pass times are at the start view with frustum culling, on one Intel UHD
-Tiger Lake GT1 system. They are measurements of that system, not benchmarks.
-MAP29 is about 19,500 vertices, 23,000 linedefs and 3,500 sectors. It is an
-observed workload, not a size limit: Redlink must scale to substantially
-larger maps.
+The recorded pass times are measurements from one Intel UHD Tiger Lake GT1
+system, not a general performance claim. Redlink must scale beyond the
+geometry sizes covered by ordinary IWAD maps.
 
 What the measurements imply:
 
-* On vast maps, geometry is about half the main pass, so rejecting hidden
-  geometry is worth pursuing there. On IWAD-sized maps it is a small part.
-* Frustum culling drew 66–94% of the indices at start views and 1–90% (37%
-  on average) over eight directions from the MAP29 start. Views that face
-  across a map gain little from it.
-* With about 5% of MAP29's geometry left, the pass still took 2.1 ms. About
-  half of that was sky shading. Occlusion culling does not reduce
-  per-pixel costs; the sky has its own TODO item.
-* A depth-only pre-pass helped smaller maps but slowed MAP29 because it
-  doubles geometry work. It should be measured again once culling reduces
-  the geometry drawn.
+* The remaining IWAD measurements show limited frame-to-frame variation in
+  the main pass. The cost and benefit of culling depend on scene geometry and
+  view; use the repeatable workload suite before drawing broader conclusions.
 
 ### Correctness
 
@@ -119,8 +107,8 @@ What the measurements imply:
 
 ### Not yet measured
 
-* Larger maps than MAP29.
-* Most IWAD maps in the `v1.0.0` scope; two are measured below.
+* Maps with more geometry than the measured IWAD scenes.
+* Most IWAD maps in the `v1.0.0` scope; several are measured below.
 
 ### Measured occlusion
 
@@ -134,58 +122,20 @@ were rejected.
 
 | Map | Triangles | Clusters | Frustum draws | Hidden | Needed | Main pass ms |
 |---|---|---|---|---|---|---|
-| Ancient Aliens MAP29 | 142,476 | 2,719 | 0.7–91.1% | 82.8–96.3% in views drawing ≥ 10% | 0.6–7.9% | 1.12–2.32 |
-| 1024cla2 MAP25 | 36,652 | 415 | 35.0–93.3% | 52.6–99.7% | 0.1–43.0% | 0.66–1.36 |
 | Freedoom 2 MAP12 | 29,876 | 1,483 | 18.5–72.6% | 87.6–99.9% | 0.0–9.0% | 0.56–0.83 |
 | Freedoom 1 E1M1 | 5,926 | 440 | 4.7–95.0% | 2.2–90.6% | 3.5–14.6% | 0.58–0.84 |
 | Doom shareware E1M1 | 2,044 | 158 | 12.5–76.7% | 47.6–94.2% | 2.6–22.1% | 0.46–0.60 |
 
-Main pass time follows the geometry drawn on MAP29: 2.28–2.32 ms in the
-views where frustum culling keeps 88–91% of the indices, 1.12–1.24 ms where
-it keeps under 8%. Its heaviest views would keep about 8% of the map if
-hidden clusters were rejected. On the IWAD maps the main pass varies by
-about 0.15 ms between views, so occlusion culling has little to gain there,
-and its own cost decides whether it pays off.
+On the measured IWAD maps the main pass varies by about 0.15 ms between
+views, so occlusion culling has little to gain there, and its own cost
+decides whether it pays off.
 
 CPU culling and draw recording took 0.004–0.09 ms per frame across these
 views, with 10–395 draws. CPU submission is not the bottleneck.
 
-The probe compares exact depth, relying on the scene's invariant vertex
-position. A MAP29 run with the probe's depth pulled towards the camera by a
-generous depth bias (a temporary change) found 83.0, 82.6 and 90.2% hidden
-in its first three turned views, against 84.4, 81.0 and 90.4% without it.
-The start view differed slightly between the runs, so the views are close
-but not identical. The hidden shares are not an artefact of depth
-precision.
-
-The step 1 gate passes for large maps: proceed to per-cluster vertical
-bounds.
-
-Per-cluster vertical bounds alone, repeating the MAP29 and MAP25 sweeps,
-changed the indices frustum culling keeps by 0.1–6.3 points (at most from
-10.3% to 7.5% on MAP29 and 35.0% to 28.7% on MAP25), and main pass times
-stayed within run-to-run differences. Level views see little above or below
-them; the bounds matter for occlusion tests, which compare a cluster's
-whole box against nearer geometry. Step 3 must be measured on IWAD-sized maps as well, and may need to
-stay off where it costs more than it saves.
-
-GPU frustum culling with one indirect draw per cluster, the first part of
-step 3, was compared with CPU culling over the same MAP29 sweep on the
-Tiger Lake GPU. In the sparse views (10% of indices or fewer kept by CPU
-culling), the main pass took 1.35–1.62 ms against 1.12–1.40 ms, and mean
-frame time was 3.9–5.7 ms against 3.7–4.1 ms. In the heavy views, both were
-within run-to-run differences. The GPU path submits a draw for each of the
-2,719 clusters, most of them empty, where CPU culling merged the visible
-ones into 17–66 draws.
-
-Packing the visible draws and submitting them with indirect counts narrowed
-the gap. Run back to back with CPU culling, it took 0.1–0.6 ms more mean
-frame time and 0.1–0.3 ms more main pass in the sparse views, and was
-within run-to-run differences in the heavy ones. Between sessions the
-same CPU-culled views moved by up to 0.5 ms, so only back-to-back runs are
-compared. GPU frustum culling alone does not pay on this GPU;
-hierarchical-depth occlusion must win back more than its cost before it can
-be the default.
+The probe compares exact depth and relies on the scene's invariant vertex
+position. Its usefulness and cost need evaluation on controlled,
+representative scenes before selecting a default culling path.
 
 ## Alternatives
 
@@ -223,7 +173,7 @@ covered angles are hidden.
   itself.
 * **Redlink node builder.** Build an engine-owned BSP at load. This removes
   the dependency on WAD node quality and serves UDMF maps without nodes, but
-  it is a large subsystem. Its load time at MAP29 scale is unmeasured, and
+  it is a large subsystem. Its load time on larger scenes is unmeasured, and
   the `v1.0.0` IWADs do not need it.
 
 ### GPU hierarchical-depth occlusion
