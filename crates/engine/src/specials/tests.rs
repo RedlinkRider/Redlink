@@ -18,6 +18,16 @@ fn p(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
 }
 
+fn lock_for_classic_special(special: i32) -> KeyLock {
+    let color = match special {
+        26 | 32 => KeyColor::Blue,
+        27 | 34 => KeyColor::Yellow,
+        28 | 33 => KeyColor::Red,
+        _ => unreachable!(),
+    };
+    KeyLock::Color { color, item: KeyItem::Either }
+}
+
 /// Room A (x < 0, ceiling 128) and room B (x > 16, ceiling 96) joined by a
 /// 16-unit door sector whose lines face outward into the rooms.
 fn corridor(
@@ -375,8 +385,26 @@ fn blazing_doors_open_four_times_faster() {
 #[test]
 fn locked_specials_do_nothing() {
     for (special, expected) in [
-        (26, UseOutcome::Locked { line: WEST_DOOR_LINE }),
-        (34, UseOutcome::Locked { line: WEST_DOOR_LINE }),
+        (
+            26,
+            UseOutcome::Locked {
+                line: WEST_DOOR_LINE,
+                lock: KeyLock::Color {
+                    color: KeyColor::Blue,
+                    item: KeyItem::Either,
+                },
+            },
+        ),
+        (
+            34,
+            UseOutcome::Locked {
+                line: WEST_DOOR_LINE,
+                lock: KeyLock::Color {
+                    color: KeyColor::Yellow,
+                    item: KeyItem::Either,
+                },
+            },
+        ),
     ] {
         let mut level = corridor(0., p(-40., 0.), &[]);
         level.set_test_line_special(WEST_DOOR_LINE, special);
@@ -1434,7 +1462,13 @@ fn classic_blue_doors_accept_a_blue_skull_collected_during_movement() {
         );
         assert_eq!(
             movers.use_line(&mut level, &body),
-            UseOutcome::Locked { line: WEST_DOOR_LINE }
+            UseOutcome::Locked {
+                line: WEST_DOOR_LINE,
+                lock: KeyLock::Color {
+                    color: KeyColor::Blue,
+                    item: KeyItem::Either
+                }
+            }
         );
         assert!(body.has_keys_for(KeyLock::Color {
             color: KeyColor::Red,
@@ -1512,7 +1546,10 @@ fn every_classic_color_locked_door_rejects_a_missing_key() {
 
         assert_eq!(
             movers.use_line(&mut level, &body),
-            UseOutcome::Locked { line: WEST_DOOR_LINE }
+            UseOutcome::Locked {
+                line: WEST_DOOR_LINE,
+                lock: lock_for_classic_special(special)
+            }
         );
         assert_eq!(movers.active_count(), 0);
     }

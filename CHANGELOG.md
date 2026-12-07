@@ -9,6 +9,9 @@
 
 ### Features
 
+- Show timed Doom gameplay messages for collected keys and pickups, failed
+  locked-door uses, and retain the complete pickup, door, and cheat message
+  catalog for later features.
 - Add the `IDCLEV##` level warp for episodic Doom and numbered campaigns,
   show a centered target-map loading message, and safely ignore unavailable
   maps.

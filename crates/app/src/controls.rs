@@ -1,6 +1,7 @@
 //! Player and camera controls for the running session.
 
 use glam::Vec3;
+use redlink_definitions::GameMessage;
 use redlink_engine::{
     PLAYER_EYE_HEIGHT, PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers,
     SimulationRate, UseOutcome, step_player,
@@ -172,11 +173,13 @@ impl RuntimeController {
         use_requested: bool,
         elapsed_seconds: f32,
         simulate_gameplay: bool,
-    ) -> (Camera, bool, Option<redlink_engine::ExitKind>) {
+    ) -> (Camera, bool, Option<redlink_engine::ExitKind>, Vec<GameMessage>)
+    {
         let PlayerController { level, movers, body, view, pitch } =
             &mut self.player;
         let mut view_input = input;
         let mut exit_request = None;
+        let mut messages = Vec::new();
         if simulate_gameplay {
             let elapsed = f64::from(elapsed_seconds);
             let player_active = self.views.player_active();
@@ -197,7 +200,7 @@ impl RuntimeController {
                             self.views.developer =
                                 NoclipController::new(camera, 320.0);
                         }
-                        return (*view, true, None);
+                        return (*view, true, None, Vec::new());
                     }
                     Err(error) => {
                         warn!(?error, "could not restart the current level");
@@ -225,6 +228,7 @@ impl RuntimeController {
                 report_use(use_outcome);
             }
             exit_request = outcome.exit_request;
+            messages = outcome.messages;
             if let Some(kind) = exit_request {
                 tracing::info!(?kind, "level exit requested");
             }
@@ -274,6 +278,7 @@ impl RuntimeController {
             self.views.update(*view, view_input, elapsed_seconds),
             false,
             exit_request,
+            messages,
         )
     }
 
@@ -328,7 +333,7 @@ impl RuntimeController {
 
 fn report_use(outcome: UseOutcome) {
     match outcome {
-        UseOutcome::Locked { line } => {
+        UseOutcome::Locked { line, .. } => {
             warn!(line, "door requires a key");
         }
         UseOutcome::Unsupported { line, special } => {

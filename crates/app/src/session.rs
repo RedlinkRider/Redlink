@@ -5,11 +5,12 @@
 mod intermission;
 mod intermission_ui;
 
+use std::collections::VecDeque;
 use std::io::{self, Write};
 use std::sync::Arc;
 use web_time::Instant;
 
-use redlink_definitions::MapNamingScheme;
+use redlink_definitions::{GameMessage, MapNamingScheme};
 use redlink_engine::{
     CheatInput, PlayerInventory, SectorMovers, SimulationRate, SkillLevel,
 };
@@ -37,6 +38,10 @@ use crate::ui::{ScreenUi, ScreenUiId};
 
 const PICKUP_FLASH_DURATION: f32 = 6.0 / 35.0;
 const PICKUP_FLASH_STRENGTH: f32 = 0.06;
+const GAME_MESSAGE_CAPACITY: usize = 4;
+const GAME_MESSAGE_DURATION_SECONDS: f32 = 4.0;
+const GAME_MESSAGE_POSITION: [f32; 2] = [0.0, 0.0];
+const GAME_MESSAGE_LINE_SPACING: f32 = 10.0;
 pub(super) struct Session {
     scene: Option<MapScene>,
     runtime: Option<RuntimeController>,
@@ -56,6 +61,8 @@ pub(super) struct Session {
     version_text: Option<ScreenUiId>,
     fps_text: Option<ScreenUiId>,
     loading_message_text: Option<ScreenUiId>,
+    game_message_text: Vec<ScreenUiId>,
+    game_messages: VecDeque<(GameMessage, f32)>,
     fps_visible: bool,
     noclip_text: Option<ScreenUiId>,
     hud_art: Option<HudArt>,
@@ -97,6 +104,7 @@ impl Session {
         let mut version_text = None;
         let mut fps_text = None;
         let mut loading_message_text = None;
+        let mut game_message_text = Vec::new();
         let mut noclip_text = None;
         let mut hud_art = None;
         let mut view_size_text = None;
@@ -159,6 +167,11 @@ impl Session {
                     let loading_id = text.add_centered("", [0.0, 0.0]);
                     text.set_visible(loading_id, false);
                     loading_message_text = Some(loading_id);
+                    for _ in 0..GAME_MESSAGE_CAPACITY {
+                        let message_id = text.add("", GAME_MESSAGE_POSITION);
+                        text.set_visible(message_id, false);
+                        game_message_text.push(message_id);
+                    }
                     screen_text = Some(text);
                     let digits = MARK_DIGITS.map(|name| {
                         LumpName::parse(name)
@@ -212,7 +225,7 @@ impl Session {
             // an automap.
             renderer.set_surface_visibility(automap.is_some());
             if let Some(runtime) = runtime.as_mut() {
-                let (camera, _, _) =
+                let (camera, _, _, _) =
                     runtime.update(CameraInput::default(), false, 0.0, !noclip);
                 renderer.set_camera(
                     camera.position.to_array(),
@@ -238,6 +251,8 @@ impl Session {
             version_text,
             fps_text,
             loading_message_text,
+            game_message_text,
+            game_messages: VecDeque::new(),
             fps_visible: true,
             noclip_text,
             hud_art,
@@ -465,6 +480,8 @@ impl Session {
         self.batch_materials.clear();
         self.screen_sprites.clear();
         self.screen_text = None;
+        self.game_message_text.clear();
+        self.game_messages.clear();
         self.menu = None;
         self.hud_art = None;
         self.pickup_flash_remaining = 0.0;
@@ -528,6 +545,22 @@ impl Session {
                 let center = screen_space_size(window_size.0, window_size.1);
                 text.set_position(id, [center[0] * 0.5, center[1] * 0.5]);
             }
+            for (index, id) in self.game_message_text.iter().enumerate() {
+                if let Some((message, _)) = self.game_messages.get(index) {
+                    text.set_text(*id, message.text());
+                    text.set_position(
+                        *id,
+                        [
+                            GAME_MESSAGE_POSITION[0],
+                            GAME_MESSAGE_POSITION[1]
+                                + index as f32 * GAME_MESSAGE_LINE_SPACING,
+                        ],
+                    );
+                    text.set_visible(*id, true);
+                } else {
+                    text.set_visible(*id, false);
+                }
+            }
             text.append_sprites(screen_sprites);
         }
     }
@@ -548,12 +581,21 @@ impl Session {
         let use_requested = input.take_use_request();
         let _ = input.take_attack_request();
         let camera_input = input.take_camera_input();
-        let (camera, restarted, exit_request) = runtime.update(
+        let (camera, restarted, exit_request, message) = runtime.update(
             camera_input,
             use_requested,
             elapsed,
             simulate_gameplay,
         );
+        for message in message {
+            if GAME_MESSAGE_CAPACITY > 0 {
+                if self.game_messages.len() == GAME_MESSAGE_CAPACITY {
+                    self.game_messages.pop_front();
+                }
+                self.game_messages
+                    .push_back((message, GAME_MESSAGE_DURATION_SECONDS));
+            }
+        }
         if restarted && let Some((level, body)) = runtime.player() {
             *input = InputState::default();
             self.pickup_flash_remaining = 0.0;
@@ -674,6 +716,10 @@ impl Session {
         let elapsed = if elapsed.is_finite() { elapsed.max(0.0) } else { 0.0 };
         self.pickup_flash_remaining =
             (self.pickup_flash_remaining - elapsed).max(0.0);
+        for (_, remaining) in &mut self.game_messages {
+            *remaining = (*remaining - elapsed).max(0.0);
+        }
+        self.game_messages.retain(|(_, remaining)| *remaining > 0.0);
 
         if let Some(menu) = &mut self.menu {
             let viewport_width =

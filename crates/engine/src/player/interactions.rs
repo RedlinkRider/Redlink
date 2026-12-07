@@ -2,6 +2,8 @@
 
 use std::ops::ControlFlow;
 
+use redlink_definitions::GameMessage;
+
 use super::{
     PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerCommand, offset_between,
 };
@@ -28,14 +30,14 @@ impl PlayerBody {
             &mut Self,
             LineCrossing,
         ) -> ControlFlow<()>,
-    ) {
-        self.collect_touching_items(level);
+    ) -> Vec<GameMessage> {
+        let mut messages = self.collect_touching_items(level);
         self.update_observed(
             level,
             command,
             elapsed_seconds,
             &mut |level, body, from| {
-                body.collect_touching_items(level);
+                messages.extend(body.collect_touching_items(level));
                 for crossing in crossings(level, from, body.position) {
                     // Earlier callbacks can have consumed a line.
                     if level
@@ -48,14 +50,23 @@ impl PlayerBody {
                 ControlFlow::Continue(())
             },
         );
+        messages.extend(self.collect_touching_items(level));
+        messages
     }
 
-    fn collect_touching_items(&mut self, level: &mut RuntimeLevel) {
-        self.collect_keys(level);
-        self.collect_pickups(level);
+    fn collect_touching_items(
+        &mut self,
+        level: &mut RuntimeLevel,
+    ) -> Vec<GameMessage> {
+        let mut messages = self.collect_keys(level);
+        messages.extend(self.collect_pickups(level));
+        messages
     }
 
-    pub(crate) fn collect_keys(&mut self, level: &mut RuntimeLevel) {
+    pub(crate) fn collect_keys(
+        &mut self,
+        level: &mut RuntimeLevel,
+    ) -> Vec<GameMessage> {
         const REACH: f64 = PLAYER_RADIUS + 20.0;
         if level.keys.is_empty()
             || !level.keys.iter().any(|key| {
@@ -63,14 +74,16 @@ impl PlayerBody {
                 offset.x.abs() < REACH && offset.y.abs() < REACH
             })
         {
-            return;
+            return Vec::new();
         }
-        let Ok(current) = level.point_sector(self.position) else { return };
-        let Some(sector) = level.sector(current) else { return };
+        let Ok(current) = level.point_sector(self.position) else {
+            return Vec::new();
+        };
+        let Some(sector) = level.sector(current) else { return Vec::new() };
         if !(-8.0..=PLAYER_HEIGHT)
             .contains(&(sector.floor_height - self.feet_z))
         {
-            return;
+            return Vec::new();
         }
         let mut collected = Vec::new();
         let spawned_keys: std::collections::BTreeSet<_> = level
@@ -101,15 +114,23 @@ impl PlayerBody {
                 KeyItem::Skull => *skull = true,
                 KeyItem::Either => return true,
             }
-            collected.push(key.id);
+            collected.push((key.id, key_message(key.color, key.item)));
             false
         });
-        for id in collected {
+        let mut messages = Vec::new();
+        for (id, key_message) in collected {
             level.mark_thing_collected(id);
+            if let Some(message) = key_message {
+                messages.push(message);
+            }
         }
+        messages
     }
 
-    fn collect_pickups(&mut self, level: &mut RuntimeLevel) {
+    fn collect_pickups(
+        &mut self,
+        level: &mut RuntimeLevel,
+    ) -> Vec<GameMessage> {
         const REACH: f64 = PLAYER_RADIUS + 20.0;
         let candidates = level.thing_candidates(
             MapPoint {
@@ -157,10 +178,59 @@ impl PlayerBody {
             }
             ready.push((thing.id, pickup));
         }
+        let mut messages = Vec::new();
         for (id, pickup) in ready {
+            let badly_injured = self.inventory.health() < 25;
             if self.inventory.apply_pickup(pickup, level.skill()) {
                 level.mark_thing_collected(id);
+                messages.push(pickup_message(pickup, badly_injured));
             }
         }
+        messages
+    }
+}
+
+fn key_message(color: KeyColor, item: KeyItem) -> Option<GameMessage> {
+    match (color, item) {
+        (KeyColor::Blue, KeyItem::Card) => Some(GameMessage::BlueCard),
+        (KeyColor::Yellow, KeyItem::Card) => Some(GameMessage::YellowCard),
+        (KeyColor::Red, KeyItem::Card) => Some(GameMessage::RedCard),
+        (KeyColor::Blue, KeyItem::Skull) => Some(GameMessage::BlueSkull),
+        (KeyColor::Yellow, KeyItem::Skull) => Some(GameMessage::YellowSkull),
+        (KeyColor::Red, KeyItem::Skull) => Some(GameMessage::RedSkull),
+        (_, KeyItem::Either) => None,
+    }
+}
+
+fn pickup_message(
+    pickup: crate::DoomPickupKind,
+    badly_injured: bool,
+) -> GameMessage {
+    use crate::DoomPickupKind as Pickup;
+    match pickup {
+        Pickup::HealthBonus => GameMessage::HealthBonus,
+        Pickup::ArmorBonus => GameMessage::ArmorBonus,
+        Pickup::Stimpack => GameMessage::Stimpack,
+        Pickup::Medikit if badly_injured => GameMessage::NeededMedikit,
+        Pickup::Medikit => GameMessage::Medikit,
+        Pickup::SoulSphere => GameMessage::SoulSphere,
+        Pickup::GreenArmor => GameMessage::GreenArmor,
+        Pickup::BlueArmor => GameMessage::BlueArmor,
+        Pickup::BulletClip => GameMessage::Clip,
+        Pickup::BulletBox => GameMessage::BulletBox,
+        Pickup::Shells => GameMessage::Shells,
+        Pickup::ShellBox => GameMessage::ShellBox,
+        Pickup::Rocket => GameMessage::Rocket,
+        Pickup::RocketBox => GameMessage::RocketBox,
+        Pickup::EnergyCell => GameMessage::EnergyCell,
+        Pickup::EnergyCellPack => GameMessage::EnergyCellPack,
+        Pickup::Backpack => GameMessage::Backpack,
+        Pickup::Invulnerability => GameMessage::Invulnerability,
+        Pickup::Berserk => GameMessage::Berserk,
+        Pickup::Invisibility => GameMessage::Invisibility,
+        Pickup::RadiationSuit => GameMessage::RadiationSuit,
+        Pickup::ComputerMap => GameMessage::ComputerMap,
+        Pickup::LightAmplification => GameMessage::LightAmplification,
+        Pickup::MegaSphere => GameMessage::MegaSphere,
     }
 }

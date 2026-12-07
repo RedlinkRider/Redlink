@@ -3,11 +3,13 @@
 #![forbid(unsafe_code)]
 
 mod compat;
+mod game_messages;
 mod map_titles;
 
 pub use compat::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
 };
+pub use game_messages::GameMessage;
 
 pub use map_titles::classic_map_title;
 

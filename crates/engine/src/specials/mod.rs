@@ -304,7 +304,7 @@ pub enum UseOutcome {
     /// The special fires on crossing or shooting, not on use.
     NotUseActivated { line: usize },
     /// The player lacks a key required by this door.
-    Locked { line: usize },
+    Locked { line: usize, lock: KeyLock },
     /// A manual door has no back sector or no neighbouring ceiling.
     InvalidDoor { line: usize },
     /// The special is defined but its action is not implemented.

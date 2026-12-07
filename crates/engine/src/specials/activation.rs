@@ -39,7 +39,7 @@ impl SectorMovers {
             && let Some(lock) = door.lock
             && !body.has_keys_for(lock)
         {
-            return UseOutcome::Locked { line };
+            return UseOutcome::Locked { line, lock };
         }
         let outcome = self.run_action(level, line, special, trigger.activation);
         self.finish_use(level, line, trigger, outcome);
@@ -112,7 +112,6 @@ impl SectorMovers {
                 destination.angle_degrees,
             )
         {
-            body.collect_keys(level);
             ControlFlow::Break(())
         } else {
             ControlFlow::Continue(())
