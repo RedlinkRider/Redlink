@@ -110,3 +110,87 @@ What the measurements imply:
 * How much of MAP29's geometry is occluded from typical views. This bounds
   the gain of any occlusion method and should be measured first.
 * Larger maps than MAP29, and the IWAD maps in the `v1.0.0` scope.
+
+## Alternatives
+
+Frustum culling over the renderer's map-cell clusters stays in every
+option: it is measured, needs no WAD nodes and works on every backend. The
+options below differ in how they reject geometry hidden behind walls.
+
+### WAD nodes with a CPU front-to-back walk
+
+Walk the loaded BSP from the camera, nearest leaf first, and track which
+screen angles one-sided walls and closed openings already cover, as the
+classic renderer's seg clipper does. Leaves whose segs fall entirely in
+covered angles are hidden.
+
+* Exact for 2.5D Doom geometry at the current plane heights, so doors are
+  handled without a frame of latency. Testable headlessly, and works on
+  WebGL2.
+* The nodes are already loaded, and the engine already orders leaves front
+  to back.
+* CPU time per frame grows with the leaves walked. Open vistas on large maps
+  walk most of the map.
+* Depends on node quality. Missing or unusable nodes need a fallback to
+  frustum-only culling, or a Redlink node builder.
+* The result is a set of visible leaves, but draws are grouped by material
+  and map cell. Either a cluster is drawn when any of its leaves is visible,
+  which is coarse, or geometry is regrouped by leaf, which adds draws.
+* Slopes, 3D floors and portals each need their own occlusion rules.
+
+### Redlink-built spatial structures
+
+* **Portal graph.** Connect leaves or sectors through two-sided lines and
+  flood from the camera's leaf, narrowing the view through each opening.
+  Its costs resemble the BSP walk's. Convex cells still come from the
+  reconstructed BSP leaves, so it does not remove the node dependency by
+  itself.
+* **Redlink node builder.** Build an engine-owned BSP at load. This removes
+  the dependency on WAD node quality and serves UDMF maps without nodes, but
+  it is a large subsystem. Its load time at MAP29 scale is unmeasured, and
+  the `v1.0.0` IWADs do not need it.
+
+### GPU hierarchical-depth occlusion
+
+Build a depth pyramid from visible geometry, test cluster bounds against it
+in a compute pass, and draw the survivors with indirect draws. A second
+phase in the same frame tests and draws clusters the first phase rejected
+against the new depth, so newly revealed geometry is not a frame late.
+
+* Independent of WAD nodes and of map format. Any geometry with bounds can
+  be culled, including future 3D floors and portals.
+* The per-cluster test runs on the GPU, in line with
+  [Performance](engineering-standards.md#performance). CPU submission no
+  longer tests every cluster.
+* Needs compute and indirect draws. WebGL2 keeps frustum-only culling, and
+  each other backend needs a capability check.
+* Materials are bound per draw, so each material still needs its own
+  indirect draw unless materials become addressable across draws.
+* Occlusion is only as fine as the clusters. A 1,024-unit cell is often
+  partly visible, and every cluster currently spans the whole map's height
+  range, which few walls can hide. Clusters need their own live vertical
+  bounds first.
+* The pyramid and the second phase cost GPU time on every frame, including
+  small maps where geometry is cheap.
+
+### Precomputed visibility
+
+* **REJECT.** A sector-to-sector table for monster sight. Node builders
+  often leave it empty or approximate, and sector pairs are too coarse for
+  rendering. It is not a rendering input.
+* **Load-time cluster PVS.** Expensive to compute at large scale, and
+  conservative wherever doors can open. Not pursued.
+
+### Summary
+
+| Option | Node dependency | Per-frame cost | WebGL2 | Door latency | Future geometry |
+|---|---|---|---|---|---|
+| WAD nodes, CPU walk | yes | CPU, visible leaves | yes | none | per-feature rules |
+| Portal graph | via leaves | CPU, visible cells | yes | none | per-feature rules |
+| Redlink node builder | none | as the CPU walk | yes | none | per-feature rules |
+| GPU hierarchical depth | none | GPU, all clusters | frustum only | none with two phases | bounds only |
+| Precomputed visibility | varies | lookup | yes | conservative | poor |
+
+Tighter per-cluster vertical bounds help every option, and frustum culling
+too. How much geometry is occluded from typical views (see
+[Not yet measured](#not-yet-measured)) bounds the gain of all of them.
