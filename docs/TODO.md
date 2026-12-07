@@ -36,13 +36,10 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   - [ ] Compatibility question: should a map count as compatible when these
     collapsed leaves are skipped, or must every leaf produce a nonzero plane?
 - [ ] Decide the initial visibility/culling approach.
-  - [ ] Record requirements from classic and large modern maps.
-    Geometry not scaling with pixels is about 1.1 ms of Ancient Aliens
-    MAP29's 2.28 ms main pass and 0.3 ms on 1024cla2 MAP25 (see
-    platform-rendering-architecture).
   - [ ] Compare use of loaded WAD nodes with engine-owned spatial structures.
-    Frustum culling uses engine-owned map-cell clusters; occlusion culling
-    (WAD nodes or otherwise) is still open.
+    Frustum culling uses renderer-built map-cell clusters; occlusion culling
+    (WAD nodes or otherwise) is still open. See
+    [Requirements](visibility-architecture.md#requirements).
   - [ ] Document the selected ownership and dependency boundaries.
 - [ ] Make the sky cheaper to shade: it is about half of Ancient Aliens
   MAP29's main pass when culling leaves about 5% of its geometry (see

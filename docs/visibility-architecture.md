@@ -1,0 +1,112 @@
+# Visibility and culling architecture
+
+This document covers how Redlink decides which map geometry a frame submits
+to the GPU. It does not cover automap line mapping, which samples surfaces
+the GPU has already drawn (see
+[Line mapping](automap-architecture.md#line-mapping)), or gameplay sight
+checks, which are not implemented yet.
+
+## Current state
+
+* The scene builder (`redlink-render`, `crates/render/src/scene/mesh/grouping.rs`)
+  splits each material batch into clusters by 1,024-unit map cell, ordered
+  along a Z-order curve. Redlink builds these cells itself; they do not use
+  WAD nodes.
+* Each frame the renderer tests every cluster's bounds against the view
+  frustum and merges visible neighbours into one draw
+  (`crates/render/src/scene/culling.rs`). Every cluster's vertical extent is
+  the lowest to highest live plane height of the whole map.
+* World sprites are culled separately against the camera frustum on the CPU.
+* There is no occlusion culling. Geometry hidden behind walls is drawn and
+  rejected by the depth test.
+* WAD nodes are read for plane reconstruction
+  (`crates/render/src/scene/mesh/geometry.rs`). The engine has a
+  front-to-back leaf ordering over them (`crates/engine/src/level/bsp.rs`)
+  that nothing calls yet. The REJECT lump is not decoded.
+
+Measurements and their conditions are recorded in
+[GPU pass timing](platform-rendering-architecture.md#gpu-pass-timing).
+
+## Requirements
+
+### Workloads
+
+| Map | Triangles | Clusters | Main pass ms | Not scaling with pixels |
+|---|---|---|---|---|
+| Freedoom 2 MAP12 | 28,124 | 1,472 | 0.92 | not measured |
+| 1024cla2 MAP25 | 35,544 | 425 | 1.39 | about 0.3 ms |
+| Ancient Aliens MAP29 | 143,462 | 2,703 | 2.28 | about 1.1 ms |
+
+Main pass times are at the start view with frustum culling, on one Intel UHD
+Tiger Lake GT1 system. They are measurements of that system, not benchmarks.
+MAP29 is about 19,500 vertices, 23,000 linedefs and 3,500 sectors. It is an
+observed workload, not a size limit: Redlink must scale to substantially
+larger maps.
+
+What the measurements imply:
+
+* On vast maps, geometry is about half the main pass, so rejecting hidden
+  geometry is worth pursuing there. On IWAD-sized maps it is a small part.
+* Frustum culling drew 66–94% of the indices at start views and 1–90% (37%
+  on average) over eight directions from the MAP29 start. Views that face
+  across a map gain little from it.
+* With about 5% of MAP29's geometry left, the pass still took 2.1 ms. About
+  half of that was sky shading. Occlusion culling does not reduce
+  per-pixel costs; the sky has its own TODO item.
+* A depth-only pre-pass helped smaller maps but slowed MAP29 because it
+  doubles geometry work. It should be measured again once culling reduces
+  the geometry drawn.
+
+### Correctness
+
+* Culling MUST be conservative. Any surface that would contribute a visible
+  pixel must be drawn: a culled visible surface is a hole, which is a
+  `v1.0.0` blocker.
+* Sector planes move every tic and are interpolated between tics. A door
+  that opens reveals geometry. Bounds and occluders must stay conservative
+  across both interpolation endpoints. Newly revealed geometry should not
+  appear a frame late; a method with a frame of latency must show how it
+  avoids that.
+* Only fully opaque surfaces may occlude. Sky surfaces, masked middle
+  textures, and materials with transparent texels must not hide what is
+  behind them.
+* Culling changes which surfaces automap sampling can see. Conservative
+  culling keeps that sampling correct, because only hidden surfaces are
+  skipped.
+
+### Input data
+
+* WAD nodes are untrusted. They may be missing (a single-subsector map),
+  cyclic, very deep, or rounded so that partitions miss their segs.
+  Extended node formats can collapse leaves to zero area.
+* Future formats (UDMF without nodes, GL nodes, polyobjects, 3D floors,
+  portals, slopes) change what a convex leaf is and what occludes.
+
+### Platforms and cost
+
+* Per-frame CPU work must not be proportional to the whole map when only a
+  visible part matters.
+* GPU-to-CPU readback must be asynchronous and must not stall the frame.
+* The browser build may fall back to WebGL2, which lacks compute shaders
+  and indirect draws. It must keep working with at least frustum culling.
+* Each graphics backend needs its own capability check before a GPU-driven
+  path is enabled (see
+  [Renderer backend support](engineering-standards.md#renderer-backend-support)).
+  GPU timestamps are unavailable on the GL backend, so GL measurements need
+  another method.
+* Classic Doom limits (visplanes, drawsegs, solidsegs) are not targets.
+
+### Ownership
+
+* Culling is a rendering optimization. It must not change gameplay state,
+  and gameplay must not depend on what the renderer culled.
+* Future gameplay sight checks (classic Doom uses REJECT and a BSP line
+  trace) are an engine concern with their own correctness rules. They may
+  share map data with rendering but not the renderer's culling results.
+
+### Not yet measured
+
+* CPU time of the current cluster culling and draw submission per frame.
+* How much of MAP29's geometry is occluded from typical views. This bounds
+  the gain of any occlusion method and should be measured first.
+* Larger maps than MAP29, and the IWAD maps in the `v1.0.0` scope.
