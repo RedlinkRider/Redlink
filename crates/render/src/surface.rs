@@ -100,9 +100,11 @@ impl<'window> Renderer<'window> {
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("Redlink GPU device"),
                 // Timestamps are optional; timing is reported unsupported
-                // without them.
+                // without them. Without indirect counts, GPU culling
+                // submits a draw for every cluster.
                 required_features: adapter.features()
-                    & wgpu::Features::TIMESTAMP_QUERY,
+                    & (wgpu::Features::TIMESTAMP_QUERY
+                        | wgpu::Features::MULTI_DRAW_INDIRECT_COUNT),
                 required_limits,
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 memory_hints: wgpu::MemoryHints::Performance,

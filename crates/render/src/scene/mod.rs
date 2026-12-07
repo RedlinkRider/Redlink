@@ -290,7 +290,7 @@ impl UploadedScene {
                         );
                     } else {
                         stats.clusters_tested += clusters.len() as u64;
-                        gpu.draw(pass, clusters);
+                        gpu.draw(pass, index, clusters);
                     }
                     continue;
                 }

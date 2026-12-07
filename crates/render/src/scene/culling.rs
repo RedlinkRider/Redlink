@@ -185,6 +185,10 @@ impl SceneCulling {
         self.frustum = Some(Frustum::from_view_projection(matrix));
     }
 
+    pub(super) const fn batch_count(&self) -> usize {
+        self.batch_clusters.len()
+    }
+
     pub(super) const fn cluster_count(&self) -> usize {
         self.clusters.len()
     }

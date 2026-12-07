@@ -1,10 +1,12 @@
 //! View culling of scene clusters on the GPU.
 //!
 //! Each frame a compute pass tests every cluster's bounds against the view
-//! frustum and writes one indexed indirect draw per cluster, empty when the
-//! cluster is out of view. The scene pass then draws each batch's clusters
-//! with one multi-draw call, so CPU work no longer depends on how many
-//! clusters a batch has.
+//! frustum and writes indexed indirect draws. The scene pass then draws each
+//! batch's clusters with one multi-draw call, so CPU work no longer depends
+//! on how many clusters a batch has. Where the device can take the draw
+//! count from a buffer, the pass packs each batch's visible draws together
+//! and counts them; otherwise each cluster keeps a draw, empty when out of
+//! view.
 
 use std::ops::Range;
 
@@ -26,6 +28,9 @@ struct GpuCluster {
     first_index: u32,
     max: [f32; 3],
     index_count: u32,
+    batch: u32,
+    batch_start: u32,
+    _padding: [u32; 2],
 }
 
 /// Must match `View` in gpu_culling.wgsl.
@@ -34,7 +39,8 @@ struct GpuCluster {
 struct CullingView {
     planes: [[f32; 4]; 5],
     cluster_count: u32,
-    _padding: [u32; 3],
+    compact: u32,
+    _padding: [u32; 2],
 }
 
 /// The culling compute pipeline, created once per device.
@@ -71,6 +77,7 @@ impl GpuCullingPipeline {
                     },
                     storage(1, true),
                     storage(2, false),
+                    storage(3, false),
                 ],
             });
         let shader =
@@ -105,6 +112,8 @@ pub(super) struct GpuCulling {
     view: wgpu::Buffer,
     clusters: wgpu::Buffer,
     draws: wgpu::Buffer,
+    /// Visible draws per batch; present when compacting.
+    counts: Option<wgpu::Buffer>,
     bind_group: wgpu::BindGroup,
     cluster_count: u32,
     /// Bounds revision last uploaded.
@@ -121,6 +130,17 @@ impl GpuCulling {
     ) -> Option<Self> {
         let count = culling.cluster_count();
         let cluster_count = u32::try_from(count).ok().filter(|n| *n > 0)?;
+        let compact = device
+            .features()
+            .contains(wgpu::Features::MULTI_DRAW_INDIRECT_COUNT);
+        let count_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Redlink GPU culling counts"),
+            size: 4 * culling.batch_count().max(1) as u64,
+            usage: wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::INDIRECT
+                | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let view = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Redlink GPU culling view"),
             size: std::mem::size_of::<CullingView>() as u64,
@@ -159,12 +179,17 @@ impl GpuCulling {
                     binding: 2,
                     resource: draws.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: count_buffer.as_entire_binding(),
+                },
             ],
         });
         Some(Self {
             view,
             clusters,
             draws,
+            counts: compact.then_some(count_buffer),
             bind_group,
             cluster_count,
             uploaded: None,
@@ -190,6 +215,10 @@ impl GpuCulling {
                     first_index: cluster.first_index,
                     max: [cluster.max[0], high, cluster.max[1]],
                     index_count: cluster.index_count,
+                    batch: cluster.batch as u32,
+                    batch_start:
+                        culling.batch_cluster_range(cluster.batch).start as u32,
+                    _padding: [0; 2],
                 },
             ));
             queue.write_buffer(
@@ -210,9 +239,13 @@ impl GpuCulling {
             bytemuck::bytes_of(&CullingView {
                 planes,
                 cluster_count: self.cluster_count,
-                _padding: [0; 3],
+                compact: u32::from(self.counts.is_some()),
+                _padding: [0; 2],
             }),
         );
+        if let Some(counts) = &self.counts {
+            encoder.clear_buffer(counts, 0, None);
+        }
         let mut pass =
             encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("Redlink GPU culling pass"),
@@ -227,18 +260,28 @@ impl GpuCulling {
         );
     }
 
-    /// Draws the clusters `clusters` of one batch with their culled draws.
+    /// Draws `batch`, whose clusters are `clusters`, with their culled
+    /// draws.
     pub(super) fn draw(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
+        batch: usize,
         clusters: Range<usize>,
     ) {
         let count = u32::try_from(clusters.len()).unwrap_or(u32::MAX);
-        pass.multi_draw_indexed_indirect(
-            &self.draws,
-            clusters.start as u64 * DRAW_BYTES,
-            count,
-        );
+        let offset = clusters.start as u64 * DRAW_BYTES;
+        match &self.counts {
+            Some(counts) => pass.multi_draw_indexed_indirect_count(
+                &self.draws,
+                offset,
+                counts,
+                batch as u64 * 4,
+                count,
+            ),
+            None => {
+                pass.multi_draw_indexed_indirect(&self.draws, offset, count);
+            }
+        }
     }
 }
 

@@ -14,9 +14,9 @@ fn culling_shader_is_valid_wgsl() {
 
 #[test]
 fn shader_structs_match_their_rust_layouts() {
-    // `Cluster` packs a vec3 and a u32 twice; `View` is five vec4 planes
-    // and a count, rounded up to 16 bytes.
-    assert_eq!(std::mem::size_of::<GpuCluster>(), 32);
+    // `Cluster` packs a vec3 and a u32 twice and two u32s, rounded up to
+    // 16 bytes; `View` is five vec4 planes and two u32s, likewise.
+    assert_eq!(std::mem::size_of::<GpuCluster>(), 48);
     assert_eq!(std::mem::size_of::<CullingView>(), 96);
     assert_eq!(
         DRAW_BYTES,

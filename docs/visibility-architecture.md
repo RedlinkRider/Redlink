@@ -22,8 +22,10 @@ checks, which are not implemented yet.
   (`crates/render/src/scene/culling/heights.rs`).
 * With the developer-only `--dev-gpu-culling` option, on devices with compute
   shaders and indirect execution, a compute pass makes the same frustum test
-  instead and writes one indirect draw per cluster, empty when out of view.
-  Each batch is then drawn with one multi-draw call
+  instead and writes indirect draws, which each batch draws with one
+  multi-draw call. Where the device takes draw counts from a buffer, the
+  pass packs each batch's visible draws together and counts them; otherwise
+  each cluster keeps a draw, empty when out of view
   (`crates/render/src/scene/gpu_culling.rs`). It is off by default.
 * World sprites are culled separately against the camera frustum on the CPU.
 * There is no occlusion culling. Geometry hidden behind walls is drawn and
@@ -172,9 +174,16 @@ culling), the main pass took 1.35–1.62 ms against 1.12–1.40 ms, and mean
 frame time was 3.9–5.7 ms against 3.7–4.1 ms. In the heavy views, both were
 within run-to-run differences. The GPU path submits a draw for each of the
 2,719 clusters, most of them empty, where CPU culling merged the visible
-ones into 17–66 draws. Hierarchical-depth occlusion must win back more than
-this before it can be the default; compacting the draws, so that empty ones
-are not submitted, is the first thing to try.
+ones into 17–66 draws.
+
+Packing the visible draws and submitting them with indirect counts narrowed
+the gap. Run back to back with CPU culling, it took 0.1–0.6 ms more mean
+frame time and 0.1–0.3 ms more main pass in the sparse views, and was
+within run-to-run differences in the heavy ones. Between sessions the
+same CPU-culled views moved by up to 0.5 ms, so only back-to-back runs are
+compared. GPU frustum culling alone does not pay on this GPU;
+hierarchical-depth occlusion must win back more than its cost before it can
+be the default.
 
 ## Alternatives
 
