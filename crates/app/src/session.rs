@@ -213,12 +213,13 @@ impl Session {
                 writeln!(
                     io::stdout().lock(),
                     "{phases}; scene: {} vertices, {} triangles, {} batches, \
-                     {} clusters, {} materials",
+                     {} clusters, {} materials; adapter: {}",
                     scene.vertices.len(),
                     scene.indices.len() / 3,
                     scene.batches.len(),
                     scene.clusters.len(),
                     scene.materials.len(),
+                    renderer.adapter(),
                 )?;
             }
             // Visible surfaces map automap lines; only a simulated player has

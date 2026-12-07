@@ -134,11 +134,10 @@ impl WindowSession {
         if let Some(fps) = self.fps_counter.record(frame_time) {
             self.session.set_fps(fps);
         }
-        if let Some(summary) = self
-            .frame_stats
-            .as_mut()
-            .and_then(|stats| stats.record(now, frame_time))
-        {
+        let surface = self.renderer.surface_size();
+        if let Some(summary) = self.frame_stats.as_mut().and_then(|stats| {
+            stats.record(now, frame_time, [surface.width, surface.height])
+        }) {
             let samples = self.renderer.visibility_samples();
             writeln!(
                 io::stdout().lock(),

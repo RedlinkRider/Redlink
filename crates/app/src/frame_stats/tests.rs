@@ -22,13 +22,30 @@ fn a_summary_is_reported_once_per_interval() {
     let start = Instant::now();
     let mut stats = FrameStats::new(start, Duration::from_secs(5));
     let frame = Duration::from_millis(10);
-    assert!(stats.record(start + Duration::from_secs(1), frame).is_none());
-    assert!(stats.record(start + Duration::from_secs(4), frame).is_none());
-    let summary = stats.record(start + Duration::from_secs(5), frame).unwrap();
+    let size = [640, 400];
+    let at = |seconds| start + Duration::from_secs(seconds);
+    assert!(stats.record(at(1), frame, size).is_none());
+    assert!(stats.record(at(4), frame, size).is_none());
+    let summary = stats.record(at(5), frame, size).unwrap();
     assert_eq!(summary.frames, 3);
     assert!((summary.p50 - 10.0).abs() < 1e-9);
+    assert_eq!(summary.surface, (size, false));
     // The next interval starts empty.
-    assert!(stats.record(start + Duration::from_secs(6), frame).is_none());
+    assert!(stats.record(at(6), frame, size).is_none());
+}
+
+#[test]
+fn a_resize_during_an_interval_is_reported() {
+    let start = Instant::now();
+    let mut stats = FrameStats::new(start, Duration::from_secs(5));
+    let frame = Duration::from_millis(10);
+    let at = |seconds| start + Duration::from_secs(seconds);
+    assert!(stats.record(at(1), frame, [640, 400]).is_none());
+    let resized = stats.record(at(5), frame, [1280, 800]).unwrap();
+    assert_eq!(resized.surface, ([640, 400], true));
+    // The next interval starts at the new size.
+    let settled = stats.record(at(10), frame, [1280, 800]).unwrap();
+    assert_eq!(settled.surface, ([1280, 800], false));
 }
 
 #[test]
@@ -52,11 +69,18 @@ fn summaries_print_rates_and_milliseconds() {
         p95: 20.0,
         p99: 25.5,
         max: 31.25,
+        surface: ([1280, 800], false),
     };
     assert_eq!(
         summary.to_string(),
         "300 frames in 5.0 s (60 fps); frame ms: mean 16.60, p50 16.00, \
-         p95 20.00, p99 25.50, max 31.25"
+         p95 20.00, p99 25.50, max 31.25; surface 1280x800"
+    );
+    let resized = FrameSummary { surface: ([1280, 800], true), ..summary };
+    assert!(
+        resized
+            .to_string()
+            .ends_with("surface 1280x800 (resized during interval)")
     );
 }
 

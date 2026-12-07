@@ -44,28 +44,41 @@ pub(crate) struct FrameStats {
     started: Instant,
     /// Frame times of the current interval, in milliseconds.
     frames: Vec<f64>,
+    /// Surface size of the interval's first frame, and whether it changed.
+    surface: Option<([u32; 2], bool)>,
 }
 
 impl FrameStats {
     pub(crate) fn new(now: Instant, interval: Duration) -> Self {
-        Self { interval, started: now, frames: Vec::new() }
+        Self { interval, started: now, frames: Vec::new(), surface: None }
     }
 
-    /// Records one frame that took `frame`. Returns the interval's summary
-    /// and starts the next interval once `interval` has passed.
+    /// Records one frame that took `frame` on a surface of `size`. Returns
+    /// the interval's summary and starts the next interval once `interval`
+    /// has passed.
     pub(crate) fn record(
         &mut self,
         now: Instant,
         frame: Duration,
+        size: [u32; 2],
     ) -> Option<FrameSummary> {
         self.frames.push(frame.as_secs_f64() * 1000.0);
+        let (first, resized) = self.surface.get_or_insert((size, false));
+        *resized |= *first != size;
         let seconds = now.duration_since(self.started);
         if seconds < self.interval {
             return None;
         }
         self.started = now;
-        let summary = summarize(&mut self.frames, seconds.as_secs_f64());
+        let summary =
+            summarize(&mut self.frames, seconds.as_secs_f64()).map(|summary| {
+                FrameSummary {
+                    surface: self.surface.unwrap_or_default(),
+                    ..summary
+                }
+            });
         self.frames.clear();
+        self.surface = None;
         summary
     }
 }
@@ -80,6 +93,8 @@ pub(crate) struct FrameSummary {
     pub(crate) p95: f64,
     pub(crate) p99: f64,
     pub(crate) max: f64,
+    /// Surface size at the interval's start, and whether it changed.
+    pub(crate) surface: ([u32; 2], bool),
 }
 
 impl fmt::Display for FrameSummary {
@@ -87,7 +102,7 @@ impl fmt::Display for FrameSummary {
         write!(
             formatter,
             "{} frames in {:.1} s ({:.0} fps); frame ms: mean {:.2}, \
-             p50 {:.2}, p95 {:.2}, p99 {:.2}, max {:.2}",
+             p50 {:.2}, p95 {:.2}, p99 {:.2}, max {:.2}; surface {}x{}{}",
             self.frames,
             self.seconds,
             self.frames as f64 / self.seconds.max(f64::EPSILON),
@@ -96,6 +111,9 @@ impl fmt::Display for FrameSummary {
             self.p95,
             self.p99,
             self.max,
+            self.surface.0[0],
+            self.surface.0[1],
+            if self.surface.1 { " (resized during interval)" } else { "" },
         )
     }
 }
@@ -171,6 +189,7 @@ fn summarize(frames: &mut [f64], seconds: f64) -> Option<FrameSummary> {
         p95: rank(95)?,
         p99: rank(99)?,
         max: *frames.last()?,
+        surface: ([0, 0], false),
     })
 }
 

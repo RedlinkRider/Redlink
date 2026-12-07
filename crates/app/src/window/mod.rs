@@ -496,7 +496,9 @@ impl WindowSession {
                 .create_window(
                     Window::default_attributes()
                         .with_title("Redlink")
-                        .with_inner_size(LogicalSize::new(1280, 720)),
+                        .with_inner_size(LogicalSize::new(1280, 720))
+                        // A fixed size keeps measurements comparable.
+                        .with_resizable(!measure_frames),
                 )
                 .map_err(|error| {
                     platform_error("create the Redlink window", error)
