@@ -91,6 +91,30 @@ visibility ID represents.
 | Physical bindings, input routing and capture, launch, window events, and crate adapters | `redlink` | [Launch options](command-line-architecture.md#initial-option-surface) · [Platform boundary](platform-rendering-architecture.md#dependency-direction) |
 | Check sequence or source counts | `xtask` | [Required verification](engineering-standards.md#required-verification) |
 
+### Source entry points
+
+- The [menu controller](../crates/app/src/menu.rs) owns navigation. The
+  [Doom menu layout](../crates/app/src/menu/layout.rs) owns drawing and hit
+  testing, and the [developer menu](../crates/app/src/menu/debug.rs) has its own controller.
+- The [window loop](../crates/app/src/window/mod.rs) dispatches events.
+  [Window loading](../crates/app/src/window/loading.rs) coordinates launch and map loads.
+  [Session events](../crates/app/src/window/session_events.rs) handle per-window input and drawing.
+- The [session frame loop](../crates/app/src/session.rs) coordinates simulation
+  and presentation. [Intermission progression](../crates/app/src/session/intermission.rs)
+  drives stages, and [intermission UI](../crates/app/src/session/intermission_ui.rs) builds their pages.
+- The [runtime level](../crates/engine/src/level/runtime.rs) owns gameplay map
+  state. Its child modules handle [map construction](../crates/engine/src/level/runtime/decoded.rs),
+  [spatial queries](../crates/engine/src/level/runtime/spatial.rs), and
+  [actor storage](../crates/engine/src/level/runtime/actors.rs).
+- The [player body](../crates/engine/src/player.rs) integrates movement.
+  Its child modules handle [position queries](../crates/engine/src/player/position.rs),
+  [actor traces](../crates/engine/src/player/trace.rs), and [inventory](../crates/engine/src/player/inventory.rs).
+- The renderer separates [surface lifecycle](../crates/render/src/surface.rs)
+  from [frame drawing and presentation](../crates/render/src/frame.rs).
+- Resource graphics separates [picture decoding](../crates/resources/src/graphics/picture.rs),
+  [palettes and colormaps](../crates/resources/src/graphics/palette.rs),
+  [flats](../crates/resources/src/graphics/flats.rs), and [wall textures](../crates/resources/src/graphics/walls.rs).
+
 ## Headless entry points
 
 The resources and engine tests exercise decoding and simulation without a

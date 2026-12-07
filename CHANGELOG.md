@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Split the largest Rust modules along gameplay, window, rendering, and
+  resource boundaries while preserving public interfaces and behavior.
+
 - Connect normal and secret exits to Doom I and Doom II campaign routing,
   mounted-resource map transitions, viewport-scaled intermission stages using
   original IWAD art, fonts and patches, finale breaks, and carried resources.
