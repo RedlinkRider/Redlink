@@ -45,7 +45,7 @@ Agents MUST follow the commit-size rules in
    dedicated version-step commit after all feature, fix and documentation
    commits for that milestone. It updates the workspace version, lockfile,
    user-facing version display and dated changelog entry. Its commit message
-   MUST contain only the target version (for example, `v0.4.0`), with no
+   MUST contain only the target version (for example, `v0.1.0`), with no
    prefix or body.
 4. **Use tags, not GitHub Releases.** Every version-step commit receives a
    matching Git tag (`vX.Y.Z`). The owner creates the tag after committing;

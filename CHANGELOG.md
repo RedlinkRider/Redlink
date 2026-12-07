@@ -2,139 +2,53 @@
 
 ## Unreleased
 
-- Split the largest Rust modules along gameplay, window, rendering, and
-  resource boundaries while preserving public interfaces and behavior.
+## v0.5.0
 
-- Connect normal and secret exits to Doom I and Doom II campaign routing,
-  mounted-resource map transitions, viewport-scaled intermission stages using
-  original IWAD art, fonts and patches, finale breaks, and carried resources.
+Released on 2026-12-07.
 
-- Give each IWAD profile its own campaign layout, so Freedoom Phase 2 MAP01
-  routes to MAP02 and uses the `INTERPIC` intermission background; clear the
-  previous frame at exit, then keep the intermission page visible until the
-  next map is ready.
+### Features
 
-- Cover all six classic card and skull pickups and color-locked doors through
-  player movement, including missing keys, pickup reach, feedback, and key
-  retention after teleport.
+- Add Doom episode and skill selection, Nightmare confirmation, and classic
+  menus with keyboard and pointer input.
+- Render the IWAD status bar and a compact HUD with health, armor, keys, and
+  ammunition values.
+- Scale screen layouts across the viewport while preserving Doom artwork.
+- Build loading screens and menus from mounted WAD art and map metadata.
+- Show native startup progress and allow short loads to remain visible.
+- Route Doom I and Doom II exits through campaigns, intermissions, and finales.
+- Preserve carried resources across mounted map transitions.
+- Route Freedoom Phase 2 MAP01 to MAP02 with its `INTERPIC` background.
+- Support classic keys, locked doors, pickups, and player teleports.
+- Include dynamic actor bodies in movement and sector-mover clearance.
+- Add health, damage, timed hazards, and crushers.
+- Apply Doom death behavior and in-memory level restart.
+- Decode PNG pictures with resource palettes and use direct patch wall textures.
+- Recognize Ultimate Doom, Doom shareware, and Freedoom IWADs at startup.
+- Add an experimental browser launcher with WebGPU and WebGL2 fallback.
 
-- Verify player teleports 39 and 97 across multiple tagged destinations,
-  blocked and undersized destinations, repeatable activation, and the
-  18-tic movement hold.
+### Fixed bugs
 
-- Add player and dynamic-actor health and damage, timed sector hazards with
-  suit and armor protection, and damaging classic floor and ceiling crushers.
-  Crushers deal 10 damage every four classic tics. Type 11 sectors request a
-  normal level exit at 10 health or less. Partial suit leakage uses a
-  deterministic one-in-51 approximation pending shared gameplay randomness.
+- Keep startup running when wall art is invalid or optional artwork exceeds
+  device texture limits.
+- Fit browser rendering to high-DPI limits and retry with WebGL2 after failure.
 
-- Lock gameplay and camera input on player death, center the view pitch, and
-  lower the rendered eye toward the floor at Doom's original rate.
+### Architecture
 
-- Restart the current level in memory when Use is pressed after death, restoring
-  level, player, mover, and automap state without rereading WAD resources.
+- Split app, engine, renderer, and resource code into focused modules.
+- Extract input and shared IWAD definitions into workspace crates.
+- Name Vanilla, Boom, MBF, MBF21, and ID24 compatibility standards.
+- Separate map encodings from game rules and retain UDMF namespaces.
+- Default to Doom 1.9 rules without classic map limits.
+- Reject unsupported encodings and unconfigured compatibility profiles.
+- Separate dynamic actor identity and lifecycle from map things.
+- Define clear boundaries for input, player contacts, motion, and movers.
 
-- Give dynamic runtime actors generation-checked identities and an engine-owned
-  lifecycle separate from immutable map things.
+### Known limitations
 
-- Extend body position queries with actor overlap, drop-off floors, contacted
-  linedefs and all-linedef crossing traces.
-
-- Include dynamic actor bodies in player movement and sector-mover clearance,
-  carry grounded actors with moving floors, and expose ordered 3D actor traces.
-
-- Show live native startup stages in the loading window title while the map
-  and game assets are prepared.
-
-- Log each live startup stage at INFO level through the console diagnostics.
-
-- Retain original map-group lump bytes with decoded maps through runtime
-  ownership, preserving source fields for future format features.
-
-- Document resource selection through map decoding, runtime ownership and
-  renderer upload as one end-to-end startup pipeline.
-
-- Keep startup running when a wall picture cannot be decoded by rendering an
-  opaque diagnostic checker texture with no wall holes.
-
-- Define mover slot ownership independently of zero-tag targeting.
-
-- Give sector mover steps a narrow interface for occupant clearance and
-  floor movement.
-
-- Separate player contact handling for pickups and crossed lines from the
-  motion integrator.
-
-- Share BSP subsector base sector lookup between runtime and scene
-  construction, and use explicit source indices for wall scrolling.
-
-- Centralize gameplay update order in the engine's player step.
-
-- Name the session stages for HUD sampling, gameplay advancement, world
-  rendering data, and screen overlays.
-
-- Run geometry inspection through the shared CPU scene build and stop
-  before player spawn and presentation asset preparation.
-
-- Separate keyboard routing decisions from window and session effects.
-
-- Extract gameplay input state and relative mouse look into the
-  `redlink-input` crate.
-
-- Resolve loading-screen map titles in resources, with classic fallbacks
-  stored in the shared definitions crate.
-
-- Share IWAD identity and compatibility profile definitions through the new
-  `redlink-definitions` crate.
-
-- Document the relationship between IWAD profiles, game editions, map
-  encodings, action dialects, and compatibility levels.
-
-- Define compatibility-note vocabulary for vanilla, limit-removing, Boom, MBF,
-  MBF21 and ID24 claims, and distinguish feature labels from complevel IDs.
-
-- Model Vanilla, Boom, MBF, MBF21 and ID24 as named compatibility standards,
-  default action rules to vanilla Doom 1.9, and reject MBF, MBF21 and ID24
-  runtime profiles until their action parameters are configured. Vanilla rules
-  never impose classic map limits.
-
-- Distinguish each map's record encoding from its game action rules, retain
-  UDMF namespaces, and reject map encodings or game families without action
-  parameters instead of silently ignoring their specials.
-
-- Detect Ultimate Doom, Doom shareware, and Freedoom with IWAD adapters.
-  Require a recognized IWAD at startup and log identification at DEBUG level.
-
-- Declare episode-title picture availability in each IWAD adapter so menus
-  only request episode art expected for the selected edition.
-
-- Add Doom-style episode and skill selection, Nightmare confirmation, and
-  loading of the selected episode's first map with classic skill rules on
-  native builds, plus an experimental, untested WebAssembly path.
-- Match classic menu patch placement and skull selection; wrap prompts and
-  use consistent pointer hover and click selection.
-- Use viewport-sized screen UI coordinates across the full window, preserving
-  Doom artwork proportions while expanding layouts to the surface aspect ratio.
-- Grow the screen-image atlas for larger UI compositions and keep loading if
-  optional artwork exceeds the device texture limit.
-- Add `--dev-loading-screen-min-seconds` to keep short native loads visible
-  while the loader continues running.
-- Render the native loading screen with a viewport-wide tiled WAD flat, mounted
-  art, and resource-backed map metadata; share a UI builder for pictures, text,
-  and animated entities across loading screens, menus, and overlays. Keep
-  built-in map titles in a separate data file, with mounted metadata taking
-  precedence.
-- Mark the WebAssembly browser build experimental and remove it from the
-  `v1.0.0` release target requirements.
-- Use direct patch pictures for map wall names without `TEXTUREx` definitions.
-- Decode PNG pictures with an explicitly selected palette per resource context.
-- Fit the browser render target to the device limits on high-DPI displays.
-- Retry browser graphics startup with WebGL2 after a WebGPU startup error.
-- Render the IWAD status bar with uniformly scaled narrow-screen layout,
-  correctly colored keys, carried and maximum ammo values, and a measured
-  mini HUD with red health/armor and small yellow current ammo values; select
-  the IWAD border flat at runtime.
-- Document measured-artwork layout and overlap checks for custom screen UI.
+- The WebAssembly browser build is experimental and untested; it is outside
+  the `v1.0.0` release target requirements.
+- Partial radiation-suit leakage uses a deterministic one-in-51 approximation
+  pending shared gameplay randomness.
 
 ## v0.4.0
 
