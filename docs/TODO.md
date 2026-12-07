@@ -18,10 +18,10 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   vanilla map corpus with durable coverage checks. Do not advance to modern
   features while these original levels still have holes.
 - [ ] Add deterministic regression fixtures for wall and plane geometry.
-  - [ ] Closed subsector seg chain.
-  - [ ] Open subsector reconstructed from BSP and seg half-planes.
   - [ ] Texture offsets and upper/lower pegging.
-  - [ ] Rejection of genuinely unbounded leaves without void slabs.
+- [ ] Draw floors and ceilings of maps without BSP nodes. A single-subsector
+  map has an empty NODES lump; plane reconstruction currently rejects its
+  only leaf, while classic Doom treats subsector 0 as the root.
 - [ ] Add generated-input testing for untrusted WAD, map and graphics decoders.
   Use property tests for invariants on structured inputs and coverage-guided
   fuzz targets for byte-oriented parsers and decoders, including boundary,

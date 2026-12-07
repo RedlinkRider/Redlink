@@ -9,6 +9,7 @@ use super::switches::{WallPart, switch_part};
 use super::walls::{PendingSwitch, WallBuilder, WallSpan};
 use super::*;
 
+mod leaves;
 mod planes;
 mod sky;
 mod textures;

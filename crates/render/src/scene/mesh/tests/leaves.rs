@@ -1,0 +1,273 @@
+//! Whole-map fixtures for floor and ceiling polygons of BSP leaves.
+
+use super::*;
+
+/// A classic Doom map assembled from typed records.
+struct MapFixture {
+    vertices: &'static [[i16; 2]],
+    /// Start, end and sidedef per side; the front side faces right.
+    lines: &'static [(u16, u16, u16, Option<u16>)],
+    /// Sector of each sidedef.
+    sides: &'static [u16],
+    /// Start, end, linedef and direction.
+    segs: &'static [[u16; 4]],
+    /// Seg count and first seg.
+    subsectors: &'static [[u16; 2]],
+    /// Partition origin and direction with right and left subsector.
+    nodes: &'static [([i16; 4], u16, u16)],
+    /// Floor and ceiling height.
+    sectors: &'static [[i16; 2]],
+}
+
+impl MapFixture {
+    fn scene(&self) -> MapScene {
+        let vertices: Vec<_> = self
+            .vertices
+            .iter()
+            .flatten()
+            .flat_map(|value| value.to_le_bytes())
+            .collect();
+        let linedefs: Vec<_> = self
+            .lines
+            .iter()
+            .flat_map(|&(start, end, front, back)| {
+                [start, end, 0, 0, 0, front, back.unwrap_or(u16::MAX)]
+            })
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        let sidedefs: Vec<_> = self
+            .sides
+            .iter()
+            .flat_map(|sector| {
+                let mut side = [0_u8; 30];
+                side[28..].copy_from_slice(&sector.to_le_bytes());
+                side
+            })
+            .collect();
+        let segs: Vec<_> = self
+            .segs
+            .iter()
+            .flat_map(|&[start, end, line, direction]| {
+                [start, end, 0, line, direction, 0]
+            })
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        let subsectors: Vec<_> = self
+            .subsectors
+            .iter()
+            .flatten()
+            .flat_map(|value| value.to_le_bytes())
+            .collect();
+        let nodes: Vec<_> = self
+            .nodes
+            .iter()
+            .flat_map(|&(partition, right, left)| {
+                let children = [right, left].map(|leaf| leaf | 0x8000);
+                partition
+                    .into_iter()
+                    .chain([0; 8])
+                    .flat_map(i16::to_le_bytes)
+                    .chain(children.into_iter().flat_map(u16::to_le_bytes))
+            })
+            .collect();
+        let sectors: Vec<_> = self
+            .sectors
+            .iter()
+            .flat_map(|&[floor, ceiling]| {
+                let mut sector = [0_u8; 26];
+                sector[..2].copy_from_slice(&floor.to_le_bytes());
+                sector[2..4].copy_from_slice(&ceiling.to_le_bytes());
+                sector[4..12].copy_from_slice(b"ROOMFLAT");
+                sector[12..20].copy_from_slice(b"ROOMFLAT");
+                sector[20..22].copy_from_slice(&160_i16.to_le_bytes());
+                sector
+            })
+            .collect();
+        let bytes = wad(&[
+            ("MAP01", b""),
+            ("THINGS", b""),
+            ("LINEDEFS", &linedefs),
+            ("SIDEDEFS", &sidedefs),
+            ("VERTEXES", &vertices),
+            ("SEGS", &segs),
+            ("SSECTORS", &subsectors),
+            ("NODES", &nodes),
+            ("SECTORS", &sectors),
+            ("REJECT", b""),
+            ("BLOCKMAP", b""),
+        ]);
+        let mut store = ResourceStore::new();
+        store.mount_wad_bytes("leaves.wad", bytes).unwrap();
+        let id = store.find_map(LumpName::parse("MAP01").unwrap()).unwrap();
+        build_map_scene(
+            &store.decode_map(id).unwrap(),
+            &WallTextureCatalog::default(),
+            &flat_catalog(&["ROOMFLAT"]),
+            &BTreeSet::new(),
+            &TextureRules::classic(),
+            &BTreeMap::new(),
+            &BTreeSet::new(),
+        )
+        .unwrap()
+    }
+}
+
+/// Map-space corners and height of one leaf's plane, in emitted order.
+fn leaf_plane(
+    scene: &MapScene,
+    subsector: usize,
+    kind: PlaneKind,
+) -> (Vec<[f32; 2]>, f32) {
+    let vertices: Vec<_> = scene
+        .vertices
+        .iter()
+        .filter(|vertex| {
+            vertex.owner == SurfaceOwner::Subsector(subsector)
+                && vertex.height.plane.kind == kind
+        })
+        .collect();
+    let height = vertices.first().map_or(f32::NAN, |vertex| vertex.position.y);
+    assert!(vertices.iter().all(|vertex| vertex.position.y == height));
+    let corners = vertices
+        .iter()
+        .map(|vertex| [vertex.position.x, -vertex.position.z])
+        .collect();
+    (corners, height)
+}
+
+fn sorted(mut corners: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
+    corners.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    corners
+}
+
+fn area(corners: &[[f32; 2]]) -> f32 {
+    corners
+        .iter()
+        .zip(corners.iter().cycle().skip(1))
+        .map(|(a, b)| a[0] * b[1] - b[0] * a[1])
+        .sum::<f32>()
+        .abs()
+        / 2.0
+}
+
+/// A 128 by 64 room split by a two-sided line at x = 64 into two sectors.
+/// Each leaf's segs form a closed chain around it.
+const CLOSED_CHAINS: MapFixture = MapFixture {
+    vertices: &[[0, 0], [0, 64], [64, 64], [64, 0], [128, 64], [128, 0]],
+    lines: &[
+        (0, 1, 0, None),
+        (1, 2, 1, None),
+        (2, 4, 2, None),
+        (4, 5, 3, None),
+        (5, 3, 4, None),
+        (3, 0, 5, None),
+        (3, 2, 6, Some(7)),
+    ],
+    sides: &[0, 0, 1, 1, 1, 0, 1, 0],
+    segs: &[
+        [0, 1, 0, 0],
+        [1, 2, 1, 0],
+        [2, 3, 6, 1],
+        [3, 0, 5, 0],
+        [3, 2, 6, 0],
+        [2, 4, 2, 0],
+        [4, 5, 3, 0],
+        [5, 3, 4, 0],
+    ],
+    subsectors: &[[4, 0], [4, 4]],
+    nodes: &[([64, 0, 0, 64], 1, 0)],
+    sectors: &[[0, 128], [24, 96]],
+};
+
+#[test]
+fn closed_seg_chains_become_their_leaf_planes() {
+    let scene = CLOSED_CHAINS.scene();
+
+    let diagnostics = &scene.diagnostics;
+    assert_eq!(diagnostics.subsectors_total, 2);
+    assert_eq!(diagnostics.closed_seg_chains, 2);
+    assert_eq!(diagnostics.valid_plane_polygons, 2);
+    assert!(diagnostics.rejected_bsp_cell_indices.is_empty());
+    assert!(diagnostics.invalid_plane_polygon_indices.is_empty());
+    for (subsector, min_x, [floor, ceiling]) in
+        [(0, 0.0, [0.0, 128.0]), (1, 64.0, [24.0, 96.0])]
+    {
+        let max_x = min_x + 64.0;
+        let chain =
+            vec![[min_x, 0.0], [min_x, 64.0], [max_x, 0.0], [max_x, 64.0]];
+        let (corners, height) = leaf_plane(&scene, subsector, PlaneKind::Floor);
+        assert_eq!(sorted(corners), chain);
+        assert_eq!(height, floor);
+        let (corners, height) =
+            leaf_plane(&scene, subsector, PlaneKind::Ceiling);
+        assert_eq!(sorted(corners), chain);
+        assert_eq!(height, ceiling);
+    }
+}
+
+/// A 128 by 64 room split along its diagonal by a partition with no line.
+/// Each leaf has only the two wall segs of its triangle, so the third edge
+/// exists only as the BSP partition.
+const OPEN_LEAVES: MapFixture = MapFixture {
+    vertices: &[[0, 0], [0, 64], [128, 64], [128, 0]],
+    lines: &[
+        (0, 1, 0, None),
+        (1, 2, 1, None),
+        (2, 3, 2, None),
+        (3, 0, 3, None),
+    ],
+    sides: &[0, 0, 0, 0],
+    segs: &[[0, 1, 0, 0], [1, 2, 1, 0], [2, 3, 2, 0], [3, 0, 3, 0]],
+    subsectors: &[[2, 0], [2, 2]],
+    nodes: &[([0, 0, 128, 64], 1, 0)],
+    sectors: &[[0, 128]],
+};
+
+#[test]
+fn open_leaves_are_reconstructed_from_partitions_and_seg_half_planes() {
+    let scene = OPEN_LEAVES.scene();
+
+    let diagnostics = &scene.diagnostics;
+    assert_eq!(diagnostics.closed_seg_chains, 0);
+    assert_eq!(diagnostics.bounded_bsp_cells, 2);
+    assert_eq!(diagnostics.valid_plane_polygons, 2);
+    let (left, _) = leaf_plane(&scene, 0, PlaneKind::Floor);
+    let (right, _) = leaf_plane(&scene, 1, PlaneKind::Floor);
+    assert_eq!(sorted(left.clone()), [[0.0, 0.0], [0.0, 64.0], [128.0, 64.0]]);
+    assert_eq!(
+        sorted(right.clone()),
+        [[0.0, 0.0], [128.0, 0.0], [128.0, 64.0]]
+    );
+    // The two cells tile the room without overlap.
+    assert_eq!(area(&left) + area(&right), 128.0 * 64.0);
+}
+
+/// The diagonal room with its bottom-right corner missing walls: the lower
+/// leaf keeps only the bottom wall and is open to the void on its right.
+const UNBOUNDED_LEAF: MapFixture = MapFixture {
+    segs: &[[0, 1, 0, 0], [1, 2, 1, 0], [3, 0, 3, 0]],
+    subsectors: &[[2, 0], [1, 2]],
+    ..OPEN_LEAVES
+};
+
+#[test]
+fn unbounded_leaves_are_rejected_without_void_slabs() {
+    let scene = UNBOUNDED_LEAF.scene();
+
+    let diagnostics = &scene.diagnostics;
+    assert_eq!(diagnostics.bounded_bsp_cells, 1);
+    assert_eq!(diagnostics.rejected_bsp_cell_indices, [1]);
+    assert!(
+        scene
+            .vertices
+            .iter()
+            .all(|vertex| vertex.owner != SurfaceOwner::Subsector(1))
+    );
+    // No surface reaches past the authored map into the void.
+    assert!(scene.vertices.iter().all(|vertex| {
+        (0.0..=128.0).contains(&vertex.position.x)
+            && (0.0..=64.0).contains(&-vertex.position.z)
+    }));
+    let (bounded, _) = leaf_plane(&scene, 0, PlaneKind::Floor);
+    assert_eq!(area(&bounded), 128.0 * 32.0);
+}
