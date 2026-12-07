@@ -9,7 +9,7 @@ use std::io::{self, Write};
 use std::sync::Arc;
 use web_time::Instant;
 
-use redlink_definitions::CampaignLayout;
+use redlink_definitions::MapNamingScheme;
 use redlink_engine::{
     CheatInput, PlayerInventory, SectorMovers, SimulationRate, SkillLevel,
 };
@@ -62,7 +62,7 @@ pub(super) struct Session {
     resources: Option<Arc<ResourceStore>>,
     map_name: Option<LumpName>,
     edition: Option<&'static str>,
-    campaign_layout: Option<CampaignLayout>,
+    map_naming_scheme: Option<MapNamingScheme>,
     state: SessionState,
     pending_campaign: Option<CampaignTransition>,
     cheat_input: CheatInput,
@@ -100,7 +100,7 @@ impl Session {
         let mut resources = None;
         let mut map_name = None;
         let mut edition = None;
-        let mut campaign_layout = None;
+        let mut map_naming_scheme = None;
         let mut screen_pictures = None;
         let (scene, assets, mut world_things, mut runtime, automap) =
             match startup {
@@ -108,8 +108,8 @@ impl Session {
                     resources = startup.resources.clone();
                     map_name = Some(startup.map_name);
                     edition = Some(startup.iwad_profile.id);
-                    campaign_layout =
-                        Some(startup.iwad_profile.campaign_layout);
+                    map_naming_scheme =
+                        Some(startup.iwad_profile.map_naming_scheme);
                     let episodes = startup.episodes.clone();
                     sector_lights.extend(
                         startup
@@ -238,7 +238,7 @@ impl Session {
             resources,
             map_name,
             edition,
-            campaign_layout,
+            map_naming_scheme,
             state: SessionState::Playing,
             pending_campaign: None,
             cheat_input: CheatInput::default(),
@@ -282,14 +282,16 @@ impl Session {
         let Some(action) = self.cheat_input.push(character) else {
             return;
         };
-        let (Some(resources), Some(layout), Some(runtime)) =
-            (&self.resources, self.campaign_layout, &self.runtime)
+        let (Some(resources), Some(naming_scheme), Some(runtime)) =
+            (&self.resources, self.map_naming_scheme, &self.runtime)
         else {
             return;
         };
-        let Some(map) =
-            crate::campaign::cheat_destination(resources, layout, action)
-        else {
+        let Some(map) = crate::map_progression::cheat_destination(
+            resources,
+            naming_scheme,
+            action,
+        ) else {
             tracing::debug!(?action, "cheat map is not available");
             return;
         };

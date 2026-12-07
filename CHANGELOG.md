@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Architecture
+
+- Name episode and numbered-map progression with `MapNamingScheme` and move
+  map progression helpers into `map_progression`.
+
 ### Features
 
 - Add the `IDCLEV##` level warp for episodic Doom and numbered campaigns;

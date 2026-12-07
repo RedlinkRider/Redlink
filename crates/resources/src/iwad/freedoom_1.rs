@@ -1,9 +1,9 @@
-use super::{Adapter, CampaignLayout, IwadProfile};
+use super::{Adapter, IwadProfile, MapNamingScheme};
 
 pub(super) const ADAPTER: Adapter = Adapter {
     profile: IwadProfile {
         id: "freedoom-phase-1",
-        campaign_layout: CampaignLayout::Episodes,
+        map_naming_scheme: MapNamingScheme::Episodes,
         display_name: "Freedoom: Phase 1",
         episode_title_pictures: &["M_EPI1", "M_EPI2", "M_EPI3"],
     },

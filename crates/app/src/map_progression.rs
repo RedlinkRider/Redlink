@@ -1,15 +1,15 @@
-use redlink_definitions::CampaignLayout;
+use redlink_definitions::MapNamingScheme;
 use redlink_engine::{CheatAction, ExitKind};
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
 pub(super) fn picture_names(
     resources: &ResourceStore,
     edition: &str,
-    layout: CampaignLayout,
+    naming_scheme: MapNamingScheme,
     current: LumpName,
 ) -> Vec<LumpName> {
     let mut names = vec![
-        intermission_background(layout, current),
+        intermission_background(naming_scheme, current),
         map_title_picture(current),
     ];
     names.extend(
@@ -25,13 +25,13 @@ pub(super) fn picture_names(
     );
     for exit in [ExitKind::Normal, ExitKind::Secret] {
         if let Some(destination) =
-            resolve_route(resources, layout, current, exit)
+            resolve_map_exit_route(resources, naming_scheme, current, exit)
                 .and_then(|route| route.destination)
         {
             names.push(map_title_picture(destination));
         }
     }
-    names.push(finale_picture(edition, layout, current));
+    names.push(finale_picture(edition, naming_scheme, current));
     names
         .into_iter()
         .flatten()
@@ -41,10 +41,10 @@ pub(super) fn picture_names(
 
 pub(super) fn finale_picture(
     edition: &str,
-    layout: CampaignLayout,
+    naming_scheme: MapNamingScheme,
     map: LumpName,
 ) -> Option<LumpName> {
-    if layout == CampaignLayout::Numbered && map.as_str() == "MAP30" {
+    if naming_scheme == MapNamingScheme::Numbered && map.as_str() == "MAP30" {
         return LumpName::parse("ENDPIC").ok();
     }
     match (edition, map.as_str()) {
@@ -58,10 +58,10 @@ pub(super) fn finale_picture(
 }
 
 pub(super) fn intermission_background(
-    layout: CampaignLayout,
+    naming_scheme: MapNamingScheme,
     map: LumpName,
 ) -> Option<LumpName> {
-    if layout == CampaignLayout::Numbered {
+    if naming_scheme == MapNamingScheme::Numbered {
         return LumpName::parse("INTERPIC").ok();
     }
     let bytes = map.as_str().as_bytes();
@@ -92,7 +92,7 @@ pub(super) fn map_title_picture(map: LumpName) -> Option<LumpName> {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) struct CampaignRoute {
+pub(super) struct MapExitRoute {
     pub(super) destination: Option<LumpName>,
     pub(super) finale_before_destination: bool,
     pub(super) secret_exit: bool,
@@ -100,17 +100,17 @@ pub(super) struct CampaignRoute {
 
 pub(super) fn cheat_destination(
     resources: &ResourceStore,
-    layout: CampaignLayout,
+    naming_scheme: MapNamingScheme,
     action: CheatAction,
 ) -> Option<LumpName> {
     let CheatAction::LevelWarp { first, second } = action;
-    let name = match layout {
-        CampaignLayout::Episodes
+    let name = match naming_scheme {
+        MapNamingScheme::Episodes
             if (1..=4).contains(&first) && (1..=9).contains(&second) =>
         {
             format!("E{first}M{second}")
         }
-        CampaignLayout::Numbered if first != 0 || second != 0 => {
+        MapNamingScheme::Numbered if first != 0 || second != 0 => {
             format!("MAP{first}{second}")
         }
         _ => return None,
@@ -119,14 +119,14 @@ pub(super) fn cheat_destination(
     resources.find_map(destination).map(|_| destination)
 }
 
-pub(super) fn resolve_route(
+pub(super) fn resolve_map_exit_route(
     resources: &ResourceStore,
-    layout: CampaignLayout,
+    naming_scheme: MapNamingScheme,
     current: LumpName,
     exit: ExitKind,
-) -> Option<CampaignRoute> {
+) -> Option<MapExitRoute> {
     let name = current.as_str();
-    let numbered = layout == CampaignLayout::Numbered;
+    let numbered = naming_scheme == MapNamingScheme::Numbered;
     let destination = if numbered {
         doom_ii_destination(resources, name, exit)
     } else {
@@ -139,7 +139,7 @@ pub(super) fn resolve_route(
         (_, map, ExitKind::Normal) if map.ends_with("M8") => true,
         _ => false,
     };
-    Some(CampaignRoute {
+    Some(MapExitRoute {
         destination,
         finale_before_destination,
         secret_exit: exit == ExitKind::Secret,
@@ -207,7 +207,7 @@ fn parse_commercial_map(map: &str) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
-    use redlink_definitions::CampaignLayout;
+    use redlink_definitions::MapNamingScheme;
     use redlink_engine::CheatAction;
     use redlink_resources::ResourceStore;
 
@@ -219,7 +219,7 @@ mod tests {
         assert_eq!(
             cheat_destination(
                 &resources,
-                CampaignLayout::Episodes,
+                MapNamingScheme::Episodes,
                 CheatAction::LevelWarp { first: 1, second: 2 },
             ),
             None
@@ -227,7 +227,7 @@ mod tests {
         assert_eq!(
             cheat_destination(
                 &resources,
-                CampaignLayout::Numbered,
+                MapNamingScheme::Numbered,
                 CheatAction::LevelWarp { first: 3, second: 0 },
             ),
             None
@@ -240,7 +240,7 @@ mod tests {
         assert_eq!(
             cheat_destination(
                 &resources,
-                CampaignLayout::Episodes,
+                MapNamingScheme::Episodes,
                 CheatAction::LevelWarp { first: 5, second: 1 },
             ),
             None
@@ -248,7 +248,7 @@ mod tests {
         assert_eq!(
             cheat_destination(
                 &resources,
-                CampaignLayout::Numbered,
+                MapNamingScheme::Numbered,
                 CheatAction::LevelWarp { first: 0, second: 0 },
             ),
             None

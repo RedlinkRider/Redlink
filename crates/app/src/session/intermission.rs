@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use redlink_definitions::CampaignLayout;
+use redlink_definitions::MapNamingScheme;
 use redlink_engine::{
     DoomThingKind, ExitKind, PlayerInventory, RuntimeLevel, SkillLevel,
     doom_thing_appearance,
@@ -8,7 +8,7 @@ use redlink_engine::{
 use redlink_resources::LumpName;
 
 use super::{CampaignTransition, Session};
-use crate::campaign::{self, CampaignRoute};
+use crate::map_progression::{self, MapExitRoute};
 use crate::screen::ScreenPicture;
 use crate::ui::ScreenUi;
 
@@ -32,8 +32,8 @@ enum IntermissionStage {
 }
 
 pub(super) struct IntermissionState {
-    route: CampaignRoute,
-    campaign_layout: CampaignLayout,
+    route: MapExitRoute,
+    map_naming_scheme: MapNamingScheme,
     skill: SkillLevel,
     inventory: PlayerInventory,
     keys: [[bool; 2]; 3],
@@ -50,29 +50,34 @@ impl Session {
             Some(resources),
             Some(map_name),
             Some(edition),
-            Some(campaign_layout),
+            Some(map_naming_scheme),
             Some(runtime),
         ) = (
             &self.resources,
             self.map_name,
             self.edition,
-            self.campaign_layout,
+            self.map_naming_scheme,
             &self.runtime,
         )
         else {
             return;
         };
-        let Some(route) =
-            campaign::resolve_route(resources, campaign_layout, map_name, exit)
-        else {
+        let Some(route) = map_progression::resolve_map_exit_route(
+            resources,
+            map_naming_scheme,
+            map_name,
+            exit,
+        ) else {
             tracing::warn!(?map_name, ?exit, "no campaign route is available");
             return;
         };
         let (skill, inventory, keys, tics) = runtime.campaign_state();
         let items_percent =
             runtime.player().map(|(level, _)| item_completion_percent(level));
-        let backdrop_name =
-            campaign::intermission_background(campaign_layout, map_name);
+        let backdrop_name = map_progression::intermission_background(
+            map_naming_scheme,
+            map_name,
+        );
         let backdrop = backdrop_name
             .and_then(|name| self.screen_pictures.as_ref()?.get(name));
         if backdrop.is_none() {
@@ -82,11 +87,14 @@ impl Session {
                 "campaign intermission background is unavailable"
             );
         }
-        let finale_backdrop =
-            campaign::finale_picture(edition, campaign_layout, map_name)
-                .and_then(|name| self.screen_pictures.as_ref()?.get(name))
-                .or(backdrop);
-        let direct_finale = campaign_layout == CampaignLayout::Episodes
+        let finale_backdrop = map_progression::finale_picture(
+            edition,
+            map_naming_scheme,
+            map_name,
+        )
+        .and_then(|name| self.screen_pictures.as_ref()?.get(name))
+        .or(backdrop);
+        let direct_finale = map_naming_scheme == MapNamingScheme::Episodes
             && map_name.as_str().ends_with("M8");
         let stage = if direct_finale {
             IntermissionStage::Finale
@@ -101,7 +109,7 @@ impl Session {
         let Some(ui) = ui else { return };
         self.state = SessionState::Intermission(Box::new(IntermissionState {
             route,
-            campaign_layout,
+            map_naming_scheme,
             skill,
             inventory,
             keys,
@@ -177,7 +185,7 @@ impl Session {
                 }
             }
             IntermissionStage::Finale
-                if state.campaign_layout == CampaignLayout::Numbered
+                if state.map_naming_scheme == MapNamingScheme::Numbered
                     && state.stage_elapsed >= NUMBERED_FINALE_BUTTON_DELAY
                     && button =>
             {

@@ -221,10 +221,10 @@ fn load_mounted_startup_scene(
     picture_names.extend(screen::font_glyph_names(resources));
     picture_names.extend(crate::hud::picture_names(resources));
     picture_names.extend(crate::menu::picture_names(iwad_profile));
-    picture_names.extend(crate::campaign::picture_names(
+    picture_names.extend(crate::map_progression::picture_names(
         resources,
         iwad_profile.id,
-        iwad_profile.campaign_layout,
+        iwad_profile.map_naming_scheme,
         map_name,
     ));
     let pictures =

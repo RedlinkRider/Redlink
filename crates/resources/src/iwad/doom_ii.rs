@@ -1,9 +1,9 @@
-use super::{Adapter, CampaignLayout, IwadProfile};
+use super::{Adapter, IwadProfile, MapNamingScheme};
 
 pub(super) const ADAPTER: Adapter = Adapter {
     profile: IwadProfile {
         id: "doom-ii",
-        campaign_layout: CampaignLayout::Numbered,
+        map_naming_scheme: MapNamingScheme::Numbered,
         display_name: "Doom II: Hell on Earth",
         episode_title_pictures: &[],
     },

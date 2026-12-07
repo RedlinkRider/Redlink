@@ -1,7 +1,7 @@
 //! Identity metadata for known base game archives.
 
 use crustywad::{Wad, map::MapGroup};
-pub use redlink_definitions::{CampaignLayout, IwadProfile};
+pub use redlink_definitions::{IwadProfile, MapNamingScheme};
 
 mod doom_ii;
 mod doom_shareware;

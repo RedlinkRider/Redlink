@@ -1,7 +1,6 @@
 #![forbid(unsafe_code)]
 
 mod automap;
-mod campaign;
 #[cfg(not(target_arch = "wasm32"))]
 mod cli;
 mod controls;
@@ -9,6 +8,7 @@ mod frame_stats;
 mod frame_value;
 mod hud;
 mod loading;
+mod map_progression;
 mod menu;
 mod scene_upload;
 mod screen;

@@ -11,9 +11,9 @@ pub use compat::{
 
 pub use map_titles::classic_map_title;
 
-/// Campaign map organization used to resolve episode or numbered exits.
+/// Map naming and exit progression scheme used by an IWAD.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CampaignLayout {
+pub enum MapNamingScheme {
     /// Doom's episode maps (`E1M1`, `E1M2`, ...).
     Episodes,
     /// Doom II and Freedoom Phase 2 numbered maps (`MAP01`, `MAP02`, ...).
@@ -25,8 +25,8 @@ pub enum CampaignLayout {
 pub struct IwadProfile {
     /// Stable identifier used in diagnostics.
     pub id: &'static str,
-    /// Map progression family for this distinct IWAD profile.
-    pub campaign_layout: CampaignLayout,
+    /// Map naming scheme used by this IWAD's maps and exits.
+    pub map_naming_scheme: MapNamingScheme,
     /// Human-readable name for this edition.
     pub display_name: &'static str,
     /// Episode title pictures this edition's menu is expected to provide.

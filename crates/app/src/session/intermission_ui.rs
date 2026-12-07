@@ -1,8 +1,8 @@
-use redlink_definitions::CampaignLayout;
+use redlink_definitions::MapNamingScheme;
 use redlink_resources::LumpName;
 
 use super::Session;
-use crate::campaign;
+use crate::map_progression;
 use crate::screen::ScreenPicture;
 use crate::ui::{ScreenUi, ScreenUiBuilder};
 
@@ -19,7 +19,7 @@ impl Session {
         if let Some(backdrop) = backdrop {
             builder.picture(backdrop, [0.0, 0.0]);
         }
-        let title = campaign::map_title_picture(map)
+        let title = map_progression::map_title_picture(map)
             .and_then(|name| self.screen_pictures.as_ref()?.get(name));
         let finish = self.picture("WIF");
         let title_bottom = if let Some(title) = title {
@@ -109,7 +109,7 @@ impl Session {
             );
         }
         if let Some(destination) = destination {
-            if let Some(title) = campaign::map_title_picture(destination)
+            if let Some(title) = map_progression::map_title_picture(destination)
                 .and_then(|name| self.screen_pictures.as_ref()?.get(name))
             {
                 builder.picture(
@@ -142,7 +142,7 @@ impl Session {
         }
         if endgame {
             builder.centered_text("THE END", [160.0, 12.0]);
-        } else if self.campaign_layout == Some(CampaignLayout::Numbered) {
+        } else if self.map_naming_scheme == Some(MapNamingScheme::Numbered) {
             builder.centered_text("FINALE", [160.0, 12.0]);
         }
         Some(builder.build())
