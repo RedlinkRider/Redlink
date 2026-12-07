@@ -141,7 +141,9 @@ impl WindowSession {
             let samples = self.renderer.visibility_samples();
             writeln!(
                 io::stdout().lock(),
-                "frame stats: {summary}; visibility samples: {}\n  {}\n  {}\n  {}",
+                "frame stats: {summary}; {}; visibility samples: {}\n  {}\n  \
+                 {}\n  {}",
+                frame_stats::heading_report(self.session.view_forward()),
                 samples - self.visibility_samples,
                 frame_stats::gpu_report(self.renderer.take_gpu_timings()),
                 frame_stats::culling_report(self.renderer.take_culling_stats()),

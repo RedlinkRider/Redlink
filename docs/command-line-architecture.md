@@ -114,12 +114,16 @@ flats, building the scene, preparing assets, creating the window and
 renderer, and uploading the scene, which excludes the GPU finishing the
 copy) and the scene's vertex, triangle, batch and material counts. It then
 prints, every five seconds, the frame count and rate, mean, p50, p95,
-p99 and maximum frame times, the surface size, and how many frames sampled
-visible surfaces. The startup line names the graphics adapter.
+p99 and maximum frame times, the surface size, the heading the view faced
+at the end of the interval (a map angle in degrees), and how many frames
+sampled visible surfaces. The startup line names the graphics adapter.
 
 With `--frame-stats-turn` the view also turns 45 degrees after each
 summary, so eight intervals after the first face every direction once from
 the same position. Interval *n* then covers the view turned *n* − 1 times.
+The turn is gameplay look input, which is dropped while a menu is open or
+when mouse capture changes; check that the headings advance by 45 degrees.
+One 1024cla2 MAP25 run did not turn at all and was repeated.
 
 The window cannot be resized in this mode. A compositor may otherwise
 maximize it shortly after it opens, which silently mixed 1600x900 and

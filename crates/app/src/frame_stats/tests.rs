@@ -145,3 +145,11 @@ fn occlusion_reports_visible_and_hidden_shares() {
          30.0% of their indices; 70.0% hidden"
     );
 }
+
+#[test]
+fn headings_are_map_angles_in_degrees() {
+    assert_eq!(heading_report(None), "heading -");
+    // The world's -Z axis is the map's +Y, so facing it is 90 degrees.
+    assert_eq!(heading_report(Some(Vec3::NEG_Z)), "heading 90°");
+    assert_eq!(heading_report(Some(Vec3::new(1.0, 0.0, 1.0))), "heading 315°");
+}

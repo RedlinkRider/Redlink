@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::time::Duration;
 use web_time::Instant;
 
+use glam::Vec3;
 use redlink_render::{CullingStats, GpuTimings, OcclusionSample, PassTime};
 
 /// A short interval frame-rate estimate for the on-screen counter.
@@ -207,6 +208,18 @@ pub(crate) fn gpu_report(timings: Option<GpuTimings>) -> String {
         }
     }
     report
+}
+
+/// The map angle the view faces, in whole degrees counterclockwise from
+/// east, as classic Doom measures angles.
+pub(crate) fn heading_report(forward: Option<Vec3>) -> String {
+    forward.map_or_else(
+        || "heading -".to_owned(),
+        |forward| {
+            let degrees = (-forward.z).atan2(forward.x).to_degrees();
+            format!("heading {:.0}°", degrees.rem_euclid(360.0))
+        },
+    )
 }
 
 /// Describes the mean scene culling work per frame that drew the scene.

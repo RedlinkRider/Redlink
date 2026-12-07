@@ -5,6 +5,7 @@
 mod intermission;
 mod intermission_ui;
 
+use glam::Vec3;
 use std::collections::VecDeque;
 use std::io::{self, Write};
 use std::sync::Arc;
@@ -47,6 +48,8 @@ pub(super) struct Session {
     runtime: Option<RuntimeController>,
     world_things: Option<WorldThingSprites>,
     pickup_flash_remaining: f32,
+    /// Direction the world was last drawn facing, for `--frame-stats`.
+    view_forward: Option<Vec3>,
     observed_pickup_revision: u64,
     pub(super) automap: Option<AutomapController>,
     plane_heights: FrameValue<f32>,
@@ -271,6 +274,7 @@ impl Session {
             runtime,
             world_things,
             pickup_flash_remaining: 0.0,
+            view_forward: None,
             observed_pickup_revision: 0,
             automap,
         })
@@ -282,6 +286,11 @@ impl Session {
 
     pub(super) fn menu_kind(&self) -> Option<MenuKind> {
         self.menu.as_ref().and_then(MenuController::active)
+    }
+
+    /// Direction the world was last drawn facing.
+    pub(super) const fn view_forward(&self) -> Option<Vec3> {
+        self.view_forward
     }
 
     pub(super) fn menu_open(&self) -> bool {
@@ -633,6 +642,7 @@ impl Session {
             camera.forward.to_array(),
             runtime.level_tics(),
         )?;
+        self.view_forward = Some(camera.forward);
         if let Some((level, _)) = runtime.player() {
             let revision = level.thing_pickup_revision();
             if revision != self.observed_pickup_revision {
