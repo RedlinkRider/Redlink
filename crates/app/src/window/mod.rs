@@ -1,42 +1,33 @@
 //! Native window lifecycle, event dispatch, and frame scheduling.
 
-use std::io::{self, Write};
 use std::sync::Arc;
 use std::time::Duration;
 
 use redlink_engine::SkillLevel;
-use redlink_render::{
-    FrameStatus, Renderer, ScreenFlash, SurfaceSize, screen_position,
-};
+use redlink_render::{FrameStatus, Renderer, ScreenFlash, SurfaceSize};
 use tracing::{info, warn};
 use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
-use winit::event::{
-    DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent,
-};
+use winit::event::{DeviceEvent, DeviceId, WindowEvent};
 use winit::event_loop::{
     ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy,
 };
-use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowId};
 
 use self::input::WindowInput;
 use crate::AppError;
-use crate::frame_stats::{self, FpsCounter, FrameStats, StartupPhases};
+use crate::frame_stats::{FpsCounter, FrameStats, StartupPhases};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::loading::LoadingComposition;
 use crate::loading::LoadingScreen;
-use crate::menu::{MenuAction, MenuKind};
 use crate::session::Session;
 use crate::startup::StartupScene;
 #[cfg(target_arch = "wasm32")]
 use redlink_resources::ResourceStore;
 
-use events::{
-    KeyboardContext, KeyboardEvent, KeyboardRoute, classify_keyboard_route,
-    focus_changed, set_mouse_capture,
-};
+#[cfg(not(target_arch = "wasm32"))]
+use events::set_mouse_capture;
 
 #[cfg(target_arch = "wasm32")]
 use crate::web::WebGraphics;
@@ -48,6 +39,7 @@ use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys};
 mod events;
 pub(super) mod input;
 mod loading;
+mod session_events;
 
 pub(super) struct WindowOptions {
     pub(super) noclip: bool,
@@ -681,216 +673,6 @@ impl WindowSession {
             set_mouse_capture(&self.window, &mut self.input, true);
         }
         self.window.request_redraw();
-    }
-
-    /// Returns true if the window should close.
-    fn handle_event(&mut self, event: WindowEvent) -> Result<bool, AppError> {
-        match event {
-            WindowEvent::CloseRequested => return Ok(true),
-            WindowEvent::RedrawRequested => self.draw()?,
-            WindowEvent::Resized(size) => {
-                self.renderer.resize(SurfaceSize::new(size.width, size.height));
-                self.retry_at = None;
-            }
-            WindowEvent::Focused(focused) => {
-                self.focused = focused;
-                focus_changed(
-                    &self.window,
-                    &mut self.input,
-                    self.session.automap.as_mut(),
-                    focused,
-                );
-                self.last_frame = Instant::now();
-            }
-            WindowEvent::CursorMoved { position, .. } => {
-                self.cursor_position = [position.x as f32, position.y as f32];
-                if self.session.menu_open() && !self.input.mouse_captured {
-                    self.session.menu_cursor_moved(self.menu_cursor_position());
-                }
-            }
-            WindowEvent::KeyboardInput { event, is_synthetic, .. } => {
-                let pressed = event.state == ElementState::Pressed;
-                let code = match event.physical_key {
-                    PhysicalKey::Code(code) => Some(code),
-                    _ => None,
-                };
-                let route = classify_keyboard_route(
-                    KeyboardEvent {
-                        code,
-                        pressed,
-                        repeat: event.repeat,
-                        synthetic: is_synthetic,
-                    },
-                    KeyboardContext {
-                        has_scene: self.session.has_scene(),
-                        menu: self.session.menu_kind(),
-                        double_escape_quits: self.double_escape_quits,
-                        mouse_captured: self.input.mouse_captured,
-                    },
-                );
-                match route {
-                    KeyboardRoute::Ignore => {}
-                    KeyboardRoute::OpenMenu(kind) => self.open_menu(kind),
-                    KeyboardRoute::CloseMenu => self.close_menu_and_resume(),
-                    KeyboardRoute::CloseWindow => return Ok(true),
-                    KeyboardRoute::ReleaseMouse => {
-                        set_mouse_capture(&self.window, &mut self.input, false);
-                    }
-                    KeyboardRoute::MenuKey(code) => {
-                        let action = self.session.menu_key(code);
-                        return self.apply_menu_action(action);
-                    }
-                    KeyboardRoute::ChangeHudSize(direction) => {
-                        self.session
-                            .change_view_size(&mut self.renderer, direction);
-                        self.window.request_redraw();
-                    }
-                    KeyboardRoute::ForwardGameplayKey { code, pressed } => {
-                        let handled =
-                            self.session.automap.as_mut().is_some_and(
-                                |automap| automap.set_key(code, pressed),
-                            );
-                        if !pressed || !handled {
-                            self.input.set_key(code, pressed);
-                        }
-                    }
-                }
-            }
-            WindowEvent::MouseInput {
-                state: ElementState::Pressed,
-                button: MouseButton::Left,
-                ..
-            } if self.session.menu_open() => {
-                let point = self.menu_cursor_position();
-                let action = self.session.menu_click(point);
-                return self.apply_menu_action(action);
-            }
-            WindowEvent::MouseInput {
-                state,
-                button: MouseButton::Left,
-                ..
-            } if self.session.intermission_active() => {
-                self.input.gameplay.set_action(
-                    redlink_input::Action::Attack,
-                    state == ElementState::Pressed,
-                );
-            }
-            WindowEvent::MouseInput {
-                state: ElementState::Pressed, ..
-            } if self.session.has_scene() && !self.input.mouse_captured => {
-                set_mouse_capture(&self.window, &mut self.input, true);
-            }
-            _ => {}
-        }
-        Ok(false)
-    }
-
-    fn draw(&mut self) -> Result<(), AppError> {
-        let now = Instant::now();
-        let frame_time = now.duration_since(self.last_frame);
-        self.last_frame = now;
-        if let Some(fps) = self.fps_counter.record(frame_time) {
-            self.session.set_fps(fps);
-        }
-        if let Some(summary) = self
-            .frame_stats
-            .as_mut()
-            .and_then(|stats| stats.record(now, frame_time))
-        {
-            let samples = self.renderer.visibility_samples();
-            writeln!(
-                io::stdout().lock(),
-                "frame stats: {summary}; visibility samples: {}\n  {}",
-                samples - self.visibility_samples,
-                frame_stats::gpu_report(self.renderer.take_gpu_timings()),
-            )?;
-            self.visibility_samples = samples;
-        }
-        let size = self.renderer.surface_size();
-        let simulate_gameplay =
-            self.simulate_gameplay && !self.session.menu_open();
-        if let Some(loading) = &mut self.loading {
-            loading.draw(&mut self.renderer)?;
-        } else {
-            self.session.update(
-                &mut self.input.gameplay,
-                frame_time.as_secs_f32().min(0.1),
-                simulate_gameplay,
-                (size.width, size.height),
-                &mut self.renderer,
-            )?;
-        }
-        let status = self.renderer.draw(|| {
-            // Wayland aligns future redraw requests with compositor frame callbacks.
-            if self.frame_stats.is_none() {
-                self.window.pre_present_notify();
-            }
-        })?;
-        if status == FrameStatus::Lost {
-            self.renderer.recreate_surface(Arc::clone(&self.window))?;
-        }
-        self.retry_at =
-            idle_frame_delay(status).map(|delay| Instant::now() + delay);
-        Ok(())
-    }
-
-    fn menu_cursor_position(&self) -> [f32; 2] {
-        let window = self.window.inner_size();
-        let surface = self.renderer.surface_size();
-        let [x, y] = self.cursor_position;
-        screen_position(
-            [
-                x * surface.width as f32 / window.width.max(1) as f32,
-                y * surface.height as f32 / window.height.max(1) as f32,
-            ],
-            surface.width,
-            surface.height,
-        )
-    }
-
-    fn apply_menu_action(
-        &mut self,
-        action: Option<MenuAction>,
-    ) -> Result<bool, AppError> {
-        match action {
-            Some(MenuAction::Resume) => {
-                self.close_menu_and_resume();
-                Ok(false)
-            }
-            Some(MenuAction::NewGame { episode, skill }) => {
-                self.session.close_menu();
-                self.input.clear_gameplay();
-                set_mouse_capture(&self.window, &mut self.input, false);
-                self.pending_new_game = Some((episode, skill));
-                Ok(false)
-            }
-            Some(MenuAction::ToggleNoclip) => {
-                self.session.toggle_noclip();
-                Ok(false)
-            }
-            Some(MenuAction::ToggleFps) => {
-                self.session.toggle_fps();
-                Ok(false)
-            }
-            Some(MenuAction::Quit) => Ok(true),
-            None => Ok(false),
-        }
-    }
-
-    fn open_menu(&mut self, kind: MenuKind) {
-        self.input.clear_gameplay();
-        if let Some(automap) = self.session.automap.as_mut() {
-            automap.clear_held_keys();
-        }
-        set_mouse_capture(&self.window, &mut self.input, false);
-        self.session.open_menu(kind);
-    }
-
-    fn close_menu_and_resume(&mut self) {
-        self.session.close_menu();
-        if self.focused && self.session.has_scene() {
-            set_mouse_capture(&self.window, &mut self.input, true);
-        }
     }
 }
 

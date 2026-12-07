@@ -2,8 +2,10 @@ use redlink_render::FrameStatus;
 use winit::keyboard::KeyCode;
 
 use super::{
-    IDLE_FRAME_DELAY, classify_keyboard_route,
-    events::{KeyboardContext, KeyboardEvent, KeyboardRoute},
+    IDLE_FRAME_DELAY,
+    events::{
+        KeyboardContext, KeyboardEvent, KeyboardRoute, classify_keyboard_route,
+    },
     idle_frame_delay,
 };
 use crate::menu::MenuKind;
