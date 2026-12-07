@@ -38,12 +38,7 @@ impl WindowLoop {
             &mut phases,
             &mut |_| {},
         )?;
-        session.finish_loading(
-            Some(startup),
-            self.noclip,
-            self.measure_frames,
-            &mut phases,
-        )?;
+        session.finish_loading(Some(startup), self.flags, &mut phases)?;
         session.window.set_title("Redlink");
         session.window.request_redraw();
         Ok(())
@@ -136,12 +131,8 @@ impl WindowLoop {
             Ok(startup) => {
                 let (startup, mut phases) = *startup;
                 if let Some(session) = self.session.as_mut()
-                    && let Err(error) = session.finish_loading(
-                        startup,
-                        self.noclip,
-                        self.measure_frames,
-                        &mut phases,
-                    )
+                    && let Err(error) =
+                        session.finish_loading(startup, self.flags, &mut phases)
                 {
                     if session.loading_for_new_game {
                         warn!(%error, "could not finish loading the selected new game");

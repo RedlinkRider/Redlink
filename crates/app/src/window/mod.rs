@@ -44,9 +44,7 @@ mod loading;
 mod session_events;
 
 pub(super) struct WindowOptions {
-    pub(super) noclip: bool,
-    pub(super) measure_frames: FrameMeasurement,
-    pub(super) double_escape_quits: bool,
+    pub(super) flags: LaunchFlags,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) loader: Option<StartupLoader>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -82,9 +80,7 @@ pub(super) fn run_window(
         load_receiver,
         #[cfg(not(target_arch = "wasm32"))]
         pending_load_result: None,
-        noclip: options.noclip,
-        measure_frames: options.measure_frames,
-        double_escape_quits: options.double_escape_quits,
+        flags: options.flags,
         session: None,
         error: None,
         #[cfg(target_arch = "wasm32")]
@@ -127,9 +123,7 @@ struct WindowLoop {
     pending_load_result: Option<(Instant, StartupResult)>,
     #[cfg(not(target_arch = "wasm32"))]
     loading_screen_min_seconds: u16,
-    noclip: bool,
-    measure_frames: FrameMeasurement,
-    double_escape_quits: bool,
+    flags: LaunchFlags,
     session: Option<WindowSession>,
     error: Option<AppError>,
     #[cfg(target_arch = "wasm32")]
@@ -183,18 +177,14 @@ impl ApplicationHandler for WindowLoop {
                 let result = if self.loader.is_some() {
                     WindowSession::new_loading(
                         _event_loop,
-                        self.noclip,
-                        self.measure_frames,
-                        self.double_escape_quits,
+                        self.flags,
                         phases.clone(),
                     )
                 } else {
                     WindowSession::new(
                         _event_loop,
                         startup,
-                        self.noclip,
-                        self.measure_frames,
-                        self.double_escape_quits,
+                        self.flags,
                         phases.clone(),
                     )
                 };
@@ -287,9 +277,7 @@ impl ApplicationHandler for WindowLoop {
                         Arc::new(window),
                         renderer,
                         startup,
-                        self.noclip,
-                        self.measure_frames,
-                        self.double_escape_quits,
+                        self.flags,
                         phases,
                     )
                 }) {
@@ -323,8 +311,7 @@ impl ApplicationHandler for WindowLoop {
                 if let Some(session) = self.session.as_mut()
                     && let Err(error) = session.finish_loading(
                         Some(startup),
-                        self.noclip,
-                        self.measure_frames,
+                        self.flags,
                         &mut phases,
                     )
                 {
@@ -488,9 +475,7 @@ impl WindowSession {
     fn new(
         event_loop: &ActiveEventLoop,
         startup: Option<StartupScene>,
-        noclip: bool,
-        measure_frames: FrameMeasurement,
-        double_escape_quits: bool,
+        flags: LaunchFlags,
         phases: StartupPhases,
     ) -> Result<Self, AppError> {
         let window = Arc::new(
@@ -500,7 +485,7 @@ impl WindowSession {
                         .with_title("Redlink")
                         .with_inner_size(LogicalSize::new(1280, 720))
                         // A fixed size keeps measurements comparable.
-                        .with_resizable(!measure_frames.enabled()),
+                        .with_resizable(!flags.measure_frames.enabled()),
                 )
                 .map_err(|error| {
                     platform_error("create the Redlink window", error)
@@ -512,33 +497,16 @@ impl WindowSession {
             event_loop.owned_display_handle(),
             SurfaceSize::new(size.width, size.height),
         )?;
-        Self::with_renderer(
-            window,
-            renderer,
-            startup,
-            noclip,
-            measure_frames,
-            double_escape_quits,
-            phases,
-        )
+        Self::with_renderer(window, renderer, startup, flags, phases)
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     fn new_loading(
         event_loop: &ActiveEventLoop,
-        noclip: bool,
-        measure_frames: FrameMeasurement,
-        double_escape_quits: bool,
+        flags: LaunchFlags,
         phases: StartupPhases,
     ) -> Result<Self, AppError> {
-        let mut session = Self::new(
-            event_loop,
-            None,
-            noclip,
-            measure_frames,
-            double_escape_quits,
-            phases,
-        )?;
+        let mut session = Self::new(event_loop, None, flags, phases)?;
         session.window.set_title("Redlink — Loading");
         session.loading = Some(LoadingScreen::new());
         session.loading_started_at = Some(Instant::now());
@@ -549,32 +517,30 @@ impl WindowSession {
         window: Arc<Window>,
         mut renderer: Renderer<'static>,
         startup: Option<StartupScene>,
-        noclip: bool,
-        measure_frames: FrameMeasurement,
-        double_escape_quits: bool,
+        flags: LaunchFlags,
         mut phases: StartupPhases,
     ) -> Result<Self, AppError> {
         let size = renderer.surface_size();
         info!(adapter = %renderer.adapter(), "graphics adapter selected");
-        if !renderer.set_vsync(!measure_frames.enabled()) {
+        if !renderer.set_vsync(!flags.measure_frames.enabled()) {
             warn!(
                 "this surface waits for the display refresh, so frame times may \
                  be capped at the refresh rate; with Mesa GL, set vblank_mode=0"
             );
         }
-        renderer.set_gpu_timing(measure_frames.enabled());
+        renderer.set_gpu_timing(flags.measure_frames.enabled());
         phases.mark("window", Instant::now());
-        let frame_stats = measure_frames.enabled().then(|| {
+        let frame_stats = flags.measure_frames.enabled().then(|| {
             FrameStats::new(
                 Instant::now(),
                 FRAME_STATS_INTERVAL,
-                measure_frames == FrameMeasurement::Turning,
+                flags.measure_frames == FrameMeasurement::Turning,
             )
         });
         let session = Session::new(
             startup,
-            noclip,
-            measure_frames.enabled(),
+            flags.noclip,
+            flags.measure_frames.enabled(),
             window_aspect(size.width, size.height),
             &mut phases,
             &mut renderer,
@@ -599,8 +565,8 @@ impl WindowSession {
             renderer,
             session,
             loading: None,
-            simulate_gameplay: !noclip,
-            double_escape_quits,
+            simulate_gameplay: !flags.noclip,
+            double_escape_quits: flags.double_escape_quits,
             input,
             cursor_position: [0.0; 2],
             focused,
@@ -618,14 +584,13 @@ impl WindowSession {
     fn finish_loading(
         &mut self,
         startup: Option<StartupScene>,
-        noclip: bool,
-        measure_frames: FrameMeasurement,
+        flags: LaunchFlags,
         phases: &mut StartupPhases,
     ) -> Result<(), AppError> {
         self.session = Session::new(
             startup,
-            noclip,
-            measure_frames.enabled(),
+            flags.noclip,
+            flags.measure_frames.enabled(),
             window_aspect(
                 self.renderer.surface_size().width,
                 self.renderer.surface_size().height,
@@ -636,7 +601,7 @@ impl WindowSession {
         self.loading = None;
         self.loading_for_new_game = false;
         self.loading_started_at = None;
-        self.simulate_gameplay = !noclip;
+        self.simulate_gameplay = !flags.noclip;
         #[cfg(not(target_arch = "wasm32"))]
         if self.session.has_scene() && self.focused {
             set_mouse_capture(&self.window, &mut self.input, true);
@@ -684,6 +649,14 @@ impl WindowSession {
         }
         self.window.request_redraw();
     }
+}
+
+/// Launch options that shape the window session.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct LaunchFlags {
+    pub(super) noclip: bool,
+    pub(super) measure_frames: FrameMeasurement,
+    pub(super) double_escape_quits: bool,
 }
 
 /// How often `--frame-stats` prints a summary.

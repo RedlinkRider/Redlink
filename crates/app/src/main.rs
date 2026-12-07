@@ -159,9 +159,11 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
             loader: startup_loader,
             new_game_request,
             loading_screen_min_seconds,
-            noclip,
-            measure_frames,
-            double_escape_quits,
+            flags: window::LaunchFlags {
+                noclip,
+                measure_frames,
+                double_escape_quits,
+            },
         },
         phases,
     )

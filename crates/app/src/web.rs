@@ -6,7 +6,7 @@ use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{Element, Event, HtmlInputElement};
 
-use crate::frame_stats::{FrameMeasurement, StartupPhases};
+use crate::frame_stats::StartupPhases;
 use crate::startup::load_startup_scene_from_bytes;
 use crate::window::run_window;
 use std::sync::Arc;
@@ -89,9 +89,7 @@ fn start_iwad(bytes: Vec<u8>) -> Result<(), String> {
         Some(startup),
         window::WindowOptions {
             resources,
-            noclip: false,
-            measure_frames: FrameMeasurement::Off,
-            double_escape_quits: false,
+            flags: window::LaunchFlags::default(),
         },
         phases,
     )
