@@ -39,6 +39,7 @@ struct ThingPlacement {
 pub(crate) struct ThingFrame<'a> {
     pub(crate) camera_position: [f32; 3],
     pub(crate) camera_forward: [f32; 3],
+    /// Scene view size, whose aspect sets the projection.
     pub(crate) viewport: (u32, u32),
     pub(crate) plane_heights: &'a [f32],
 }

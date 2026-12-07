@@ -650,6 +650,7 @@ impl Session {
                 self.pickup_flash_remaining = PICKUP_FLASH_DURATION;
             }
         }
+        let view = renderer.scene_view_size();
         runtime.plane_heights(self.plane_heights.next());
         let plane_heights = self.plane_heights.next().as_slice();
         if let (Some(world_things), Some((level, _))) =
@@ -661,7 +662,7 @@ impl Session {
                 ThingFrame {
                     camera_position: camera.position.to_array(),
                     camera_forward: camera.forward.to_array(),
-                    viewport: window_size,
+                    viewport: (view.width, view.height),
                     plane_heights,
                 },
                 renderer,

@@ -101,6 +101,25 @@ fn world_sprite_culling_keeps_front_and_rejects_behind_camera() {
 }
 
 #[test]
+fn world_sprite_culling_follows_the_scene_view_aspect() {
+    // Beside the view edge of a 1600x900 window, but inside the wider scene
+    // view left above a status bar.
+    let in_view = |viewport| {
+        sprite_in_view(
+            [100.0, -8.0, 157.0],
+            16,
+            16,
+            [8, 16],
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            viewport,
+        )
+    };
+    assert!(!in_view((1600, 900)));
+    assert!(in_view((1600, 756)));
+}
+
+#[test]
 fn world_sprite_culling_accounts_for_billboard_size_and_picture_offset() {
     let partly_visible = sprite_in_view(
         [100.0, 0.0, 150.0],

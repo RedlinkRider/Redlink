@@ -554,6 +554,13 @@ impl<'window> Renderer<'window> {
         self.screen_blocks
     }
 
+    /// Size of the area the scene is drawn in, which sets its projection.
+    #[must_use]
+    pub fn scene_view_size(&self) -> SurfaceSize {
+        let (_, _, width, height) = self.scene_viewport();
+        SurfaceSize::new(width, height)
+    }
+
     fn scene_viewport(&self) -> (u32, u32, u32, u32) {
         if self.screen_blocks >= 11 {
             return (0, 0, self.configuration.width, self.configuration.height);
