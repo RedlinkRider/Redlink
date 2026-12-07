@@ -288,8 +288,10 @@ run-to-run noise.
 Each frame the renderer then tests every cluster's bounds against the view
 frustum (`crates/render/src/scene/culling.rs`) and draws the visible
 clusters of a batch, merging neighbours in index order into one draw. The
-vertical extent of every cluster is the lowest to highest live plane height
-of the map, so moving sectors and pitched views stay conservative. Start
+vertical extent of every cluster was then the lowest to highest live plane
+height of the map, so moving sectors and pitched views stayed conservative;
+each cluster now spans the live heights of the planes its own vertices
+follow (see [Visibility and culling](visibility-architecture.md#current-state)). Start
 views face across most of their maps, so culling drew 86% of the indices of
 Ancient Aliens MAP29, 94% on 1024cla2 MAP25 and 66% on Freedoom 2 MAP12;
 over eight view directions from the MAP29 start it drew 1–90%, 37% on

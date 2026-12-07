@@ -8,7 +8,10 @@ use std::time::Duration;
 use glam::{Mat4, Vec3, Vec4};
 
 use crate::RenderError;
+
+mod heights;
 use crate::upload::{SceneBatch, SceneCluster};
+use heights::ClusterHeights;
 
 /// The side, top, bottom and near planes of a view, facing inwards.
 #[derive(Clone, Copy, Debug)]
@@ -72,8 +75,8 @@ pub(super) struct SceneCulling {
     /// Range of `clusters` belonging to each batch; empty for a batch
     /// drawn whole.
     batch_clusters: Vec<Range<usize>>,
-    /// Lowest and highest live plane height, bounding every surface.
-    heights: [f32; 2],
+    /// Live vertical extent of every cluster.
+    heights: ClusterHeights,
     /// Current view; `None` draws everything.
     frustum: Option<Frustum>,
 }
@@ -81,11 +84,13 @@ pub(super) struct SceneCulling {
 impl SceneCulling {
     /// Checks that `clusters` are grouped by batch in batch order and that
     /// the clusters of a batch follow each other in index order and cover
-    /// it exactly.
+    /// it exactly. `cluster_planes` lists, per cluster, the plane-table
+    /// entries its vertex heights follow.
     pub(super) fn new(
         batches: &[SceneBatch],
         clusters: &[SceneCluster],
         plane_heights: &[f32],
+        cluster_planes: &[Vec<u32>],
     ) -> Result<Self, RenderError> {
         let mut batch_clusters = vec![0..0; batches.len()];
         let mut previous: Option<&SceneCluster> = None;
@@ -131,23 +136,16 @@ impl SceneCulling {
                 return Err(RenderError::InvalidSceneCluster);
             }
         }
-        let mut culling = Self {
+        Ok(Self {
             clusters: clusters.to_vec(),
             batch_clusters,
-            heights: [0.0; 2],
+            heights: ClusterHeights::new(cluster_planes, plane_heights),
             frustum: None,
-        };
-        culling.set_plane_heights(plane_heights);
-        Ok(culling)
+        })
     }
 
     pub(super) fn set_plane_heights(&mut self, plane_heights: &[f32]) {
-        let [low, high] = plane_heights
-            .iter()
-            .fold([f32::INFINITY, f32::NEG_INFINITY], |[low, high], height| {
-                [low.min(*height), high.max(*height)]
-            });
-        self.heights = [low, high];
+        self.heights.update(plane_heights);
     }
 
     pub(super) fn set_view_projection(&mut self, matrix: Mat4) {
@@ -158,9 +156,14 @@ impl SceneCulling {
         self.clusters.len()
     }
 
-    /// Whether any part of `cluster` may be inside `frustum`.
-    fn may_see(&self, frustum: &Frustum, cluster: &SceneCluster) -> bool {
-        let [low, high] = self.heights;
+    /// Whether any part of cluster `index` may be inside `frustum`.
+    fn may_see(
+        &self,
+        frustum: &Frustum,
+        index: usize,
+        cluster: &SceneCluster,
+    ) -> bool {
+        let [low, high] = self.heights.bounds(index);
         frustum.may_see(
             Vec3::new(cluster.min[0], low, cluster.min[1]),
             Vec3::new(cluster.max[0], high, cluster.max[1]),
@@ -177,11 +180,13 @@ impl SceneCulling {
         ranges.extend(
             self.clusters
                 .iter()
-                .filter(|cluster| {
-                    self.frustum
-                        .is_none_or(|frustum| self.may_see(&frustum, cluster))
+                .enumerate()
+                .filter(|(index, cluster)| {
+                    self.frustum.is_none_or(|frustum| {
+                        self.may_see(&frustum, *index, cluster)
+                    })
                 })
-                .map(|cluster| {
+                .map(|(_, cluster)| {
                     cluster.first_index
                         ..cluster.first_index + cluster.index_count
                 }),
@@ -204,6 +209,8 @@ impl SceneCulling {
             stats.indices_drawn += u64::from(range.end - range.start);
             draw(range);
         };
+        let first =
+            self.batch_clusters.get(batch_index).map_or(0, |range| range.start);
         let clusters = self
             .batch_clusters
             .get(batch_index)
@@ -217,9 +224,9 @@ impl SceneCulling {
         let mut pending: Option<Range<u32>> = None;
         let mut tested = 0;
         let mut visible = 0;
-        for cluster in clusters {
+        for (index, cluster) in (first..).zip(clusters) {
             tested += 1;
-            if !self.may_see(&frustum, cluster) {
+            if !self.may_see(&frustum, index, cluster) {
                 continue;
             }
             visible += 1;

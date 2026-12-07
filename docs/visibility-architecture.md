@@ -14,8 +14,12 @@ checks, which are not implemented yet.
   WAD nodes.
 * Each frame the renderer tests every cluster's bounds against the view
   frustum and merges visible neighbours into one draw
-  (`crates/render/src/scene/culling.rs`). Every cluster's vertical extent is
-  the lowest to highest live plane height of the whole map.
+  (`crates/render/src/scene/culling.rs`). Each cluster's vertical extent is
+  the lowest to highest live height of the planes its vertices follow, as
+  the scene shader computes heights: a vertex's plane, its limit plane and,
+  for a masked middle edge, both sectors' ceilings. When plane heights
+  change, only clusters following a changed plane are bounded again
+  (`crates/render/src/scene/culling/heights.rs`).
 * World sprites are culled separately against the camera frustum on the CPU.
 * There is no occlusion culling. Geometry hidden behind walls is drawn and
   rejected by the depth test.
@@ -146,7 +150,14 @@ but not identical. The hidden shares are not an artefact of depth
 precision.
 
 The step 1 gate passes for large maps: proceed to per-cluster vertical
-bounds. Step 3 must be measured on IWAD-sized maps as well, and may need to
+bounds.
+
+Per-cluster vertical bounds alone, repeating the MAP29 and MAP25 sweeps,
+changed the indices frustum culling keeps by 0.1–6.3 points (at most from
+10.3% to 7.5% on MAP29 and 35.0% to 28.7% on MAP25), and main pass times
+stayed within run-to-run differences. Level views see little above or below
+them; the bounds matter for occlusion tests, which compare a cluster's
+whole box against nearer geometry. Step 3 must be measured on IWAD-sized maps as well, and may need to
 stay off where it costs more than it saves.
 
 ## Alternatives

@@ -25,7 +25,7 @@ use web_time::Instant;
 use crate::visibility::{NO_SURFACE, surface_words};
 use crate::{
     HeightLimit, MaskedEdge, PALETTE_SIZE, RenderError, SceneBatch,
-    SceneUpload, SceneVertex, SurfaceKind,
+    SceneCluster, SceneUpload, SceneVertex, SurfaceKind,
 };
 
 /// Marks a vertex without a texture anchor; must match `scene.wgsl`.
@@ -496,7 +496,12 @@ impl UploadedScene {
             })
             .collect::<Result<Vec<_>, _>>()?;
         validate_batches(indices.len(), materials.len(), batches)?;
-        let culling = SceneCulling::new(batches, clusters, plane_heights)?;
+        let culling = SceneCulling::new(
+            batches,
+            clusters,
+            plane_heights,
+            &cluster_height_planes(clusters, indices, &vertices),
+        )?;
         Ok(Self {
             vertex_buffer,
             index_buffer,
@@ -653,6 +658,42 @@ fn validate_plane_heights(
         Ok(())
     } else {
         Err(RenderError::InvalidPlaneHeight)
+    }
+}
+
+/// Plane-table entries each cluster's vertex heights follow, sorted.
+fn cluster_height_planes(
+    clusters: &[SceneCluster],
+    indices: &[u32],
+    vertices: &[GpuVertex],
+) -> Vec<Vec<u32>> {
+    clusters
+        .iter()
+        .map(|cluster| {
+            let start = cluster.first_index as usize;
+            let end = start + cluster.index_count as usize;
+            let mut planes: Vec<u32> = indices
+                .get(start..end)
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|index| vertices.get(*index as usize))
+                .flat_map(|vertex| height_planes(vertex.planes))
+                .collect();
+            planes.sort_unstable();
+            planes.dedup();
+            planes
+        })
+        .collect()
+}
+
+/// Plane-table entries a packed vertex's height can take, as the shader
+/// computes it: its plane and limit plane, and for a masked edge also the
+/// ceilings that follow both floors.
+const fn height_planes([height, limit, mode, _]: [u32; 4]) -> [u32; 4] {
+    if mode >= MODE_MASKED {
+        [height, limit, height.saturating_add(1), limit.saturating_add(1)]
+    } else {
+        [height, limit, height, limit]
     }
 }
 

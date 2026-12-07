@@ -376,3 +376,40 @@ fn batch_material_tables_must_match_batches_and_materials() {
         Err(RenderError::InvalidSceneBatch)
     ));
 }
+
+#[test]
+fn cluster_heights_follow_every_plane_the_shader_reads() {
+    // Plane 2, limited by plane 5.
+    assert_eq!(height_planes([2, 5, LIMIT_AT_MOST, 9]), [2, 5, 2, 5]);
+    // Unlimited vertices repeat their own plane as the limit.
+    assert_eq!(height_planes([2, 2, LIMIT_NONE, NO_PLANE]), [2, 2, 2, 2]);
+    // A masked edge reads both floors and the ceilings after them.
+    assert_eq!(height_planes([4, 6, MODE_MASKED + 3, NO_PLANE]), [4, 6, 5, 7]);
+}
+
+#[test]
+fn clusters_list_the_planes_of_their_own_vertices() {
+    let planes = |planes| GpuVertex { planes, ..GpuVertex::zeroed() };
+    let vertices = [
+        planes([0, 0, LIMIT_NONE, NO_PLANE]),
+        planes([1, 0, LIMIT_AT_LEAST, NO_PLANE]),
+        planes([2, 2, LIMIT_NONE, NO_PLANE]),
+        planes([4, 6, MODE_MASKED, NO_PLANE]),
+    ];
+    let cluster = |first_index| SceneCluster {
+        batch: 0,
+        first_index,
+        index_count: 3,
+        min: [0.0; 2],
+        max: [0.0; 2],
+    };
+
+    assert_eq!(
+        cluster_height_planes(
+            &[cluster(0), cluster(3)],
+            &[0, 1, 0, 2, 3, 3],
+            &vertices,
+        ),
+        [vec![0, 1], vec![2, 4, 5, 6, 7]]
+    );
+}

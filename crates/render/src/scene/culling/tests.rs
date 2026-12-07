@@ -67,7 +67,7 @@ fn visible_neighbouring_clusters_merge_and_hidden_ones_are_skipped() {
         cluster(0, 9, 400.0),
     ];
     let mut culling =
-        SceneCulling::new(&batches, &clusters, &[0.0, 128.0]).unwrap();
+        SceneCulling::new(&batches, &clusters, &[0.0, 128.0], &[]).unwrap();
     assert_eq!(drawn(&culling, &batches), [0..12, 12..18]);
     culling.set_view_projection(looking_along_x());
     assert_eq!(drawn(&culling, &batches), [0..3, 6..12, 12..18]);
@@ -83,7 +83,7 @@ fn stats_count_tested_and_drawn_clusters_draws_and_indices() {
         cluster(0, 9, 400.0),
     ];
     let mut culling =
-        SceneCulling::new(&batches, &clusters, &[0.0, 128.0]).unwrap();
+        SceneCulling::new(&batches, &clusters, &[0.0, 128.0], &[]).unwrap();
     culling.set_view_projection(looking_along_x());
     let mut stats = CullingStats::default();
     for (index, batch) in batches.iter().enumerate() {
@@ -113,7 +113,7 @@ fn frustum_visible_clusters_are_listed_unmerged() {
         cluster(0, 9, 400.0),
     ];
     let mut culling =
-        SceneCulling::new(&batches, &clusters, &[0.0, 128.0]).unwrap();
+        SceneCulling::new(&batches, &clusters, &[0.0, 128.0], &[]).unwrap();
     let mut ranges = vec![0..1, 1..2];
     culling.frustum_visible_clusters(&mut ranges);
     assert_eq!(ranges, [0..3, 3..6, 6..9, 9..12]);
@@ -124,11 +124,33 @@ fn frustum_visible_clusters_are_listed_unmerged() {
 }
 
 #[test]
+fn each_cluster_is_bounded_by_its_own_planes() {
+    // Both clusters lie 100 units ahead; the view's top edge passes about
+    // 77 units above the eye there.
+    let batches = [batch(0, 6)];
+    let clusters = [cluster(0, 0, 100.0), cluster(0, 3, 100.0)];
+    let heights = [0.0, 64.0, 500.0, 600.0];
+    let mut culling = SceneCulling::new(
+        &batches,
+        &clusters,
+        &heights,
+        &[vec![0, 1], vec![2, 3]],
+    )
+    .unwrap();
+    culling.set_view_projection(looking_along_x());
+    assert_eq!(drawn(&culling, &batches), vec![0..3]);
+
+    // Lowering the high cluster's floor brings it into view.
+    culling.set_plane_heights(&[0.0, 64.0, 40.0, 600.0]);
+    assert_eq!(drawn(&culling, &batches), vec![0..6]);
+}
+
+#[test]
 fn clusters_must_tile_their_batch_in_order() {
     let batches = [batch(0, 6), batch(6, 3)];
     let heights = [0.0, 1.0];
     let tiled = [cluster(0, 0, 0.0), cluster(0, 3, 0.0), cluster(1, 6, 0.0)];
-    assert!(SceneCulling::new(&batches, &tiled, &heights).is_ok());
+    assert!(SceneCulling::new(&batches, &tiled, &heights, &[]).is_ok());
     for clusters in [
         // A gap, an overlap, a batch left partly uncovered, and batches
         // out of order.
@@ -138,6 +160,6 @@ fn clusters_must_tile_their_batch_in_order() {
         vec![cluster(1, 6, 0.0), cluster(0, 0, 0.0), cluster(0, 3, 0.0)],
         vec![cluster(2, 0, 0.0)],
     ] {
-        assert!(SceneCulling::new(&batches, &clusters, &heights).is_err());
+        assert!(SceneCulling::new(&batches, &clusters, &heights, &[]).is_err());
     }
 }

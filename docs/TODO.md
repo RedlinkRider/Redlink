@@ -35,7 +35,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Pursue occlusion culling as decided in
   [Visibility and culling](visibility-architecture.md#decision), measuring
   each step before the next.
-  - [ ] Give each cluster its own live vertical bounds.
   - [ ] Add two-phase GPU hierarchical-depth occlusion with indirect draws
     on capability-verified backends.
 - [ ] Fix the browser build: `cargo check -p redlink --target
