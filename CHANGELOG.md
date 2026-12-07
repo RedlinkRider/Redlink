@@ -9,8 +9,9 @@
 
 ### Features
 
-- Add the `IDCLEV##` level warp for episodic Doom and numbered campaigns;
-  unavailable maps are ignored safely.
+- Add the `IDCLEV##` level warp for episodic Doom and numbered campaigns,
+  show a centered target-map loading message, and safely ignore unavailable
+  maps.
 
 ## v0.5.0
 

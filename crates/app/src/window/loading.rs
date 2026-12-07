@@ -24,6 +24,9 @@ impl WindowLoop {
         transition: crate::session::CampaignTransition,
     ) -> Result<(), AppError> {
         let Some(session) = self.session.as_mut() else { return Ok(()) };
+        if transition.show_loading_message {
+            session.session.show_map_loading_message(transition.map);
+        }
         session.begin_campaign_loading();
         let mut phases = StartupPhases::new(Instant::now());
         let startup = crate::startup::load_campaign_scene(
@@ -60,6 +63,9 @@ impl WindowLoop {
             return Ok(());
         };
         let Some(session) = self.session.as_mut() else { return Ok(()) };
+        if transition.show_loading_message {
+            session.session.show_map_loading_message(transition.map);
+        }
         session.begin_campaign_loading();
         session.window.request_redraw();
         info!(map = %transition.map.as_str(), "starting campaign map load");

@@ -55,6 +55,7 @@ pub(super) struct Session {
     menu: Option<MenuController>,
     version_text: Option<ScreenUiId>,
     fps_text: Option<ScreenUiId>,
+    loading_message_text: Option<ScreenUiId>,
     fps_visible: bool,
     noclip_text: Option<ScreenUiId>,
     hud_art: Option<HudArt>,
@@ -76,6 +77,7 @@ pub(super) struct CampaignTransition {
     pub(super) skill: SkillLevel,
     pub(super) inventory: PlayerInventory,
     pub(super) keys: [[bool; 2]; 3],
+    pub(super) show_loading_message: bool,
 }
 
 impl Session {
@@ -94,6 +96,7 @@ impl Session {
         let mut menu = None;
         let mut version_text = None;
         let mut fps_text = None;
+        let mut loading_message_text = None;
         let mut noclip_text = None;
         let mut hud_art = None;
         let mut view_size_text = None;
@@ -153,6 +156,9 @@ impl Session {
                         &format!("HUD SIZE: {}", renderer.screen_blocks()),
                         [screen_width, 24.0],
                     ));
+                    let loading_id = text.add_centered("", [0.0, 0.0]);
+                    text.set_visible(loading_id, false);
+                    loading_message_text = Some(loading_id);
                     screen_text = Some(text);
                     let digits = MARK_DIGITS.map(|name| {
                         LumpName::parse(name)
@@ -231,6 +237,7 @@ impl Session {
             menu,
             version_text,
             fps_text,
+            loading_message_text,
             fps_visible: true,
             noclip_text,
             hud_art,
@@ -302,7 +309,34 @@ impl Session {
             skill,
             inventory,
             keys,
+            show_loading_message: true,
         });
+    }
+
+    pub(super) fn show_map_loading_message(&mut self, map: LumpName) {
+        let Some((text, id)) =
+            self.screen_text.as_mut().zip(self.loading_message_text)
+        else {
+            return;
+        };
+        let title = self
+            .resources
+            .as_ref()
+            .and_then(|resources| resources.map_title(map.as_str()));
+        let message = title.map_or_else(
+            || format!("Loading {}...", map.as_str()),
+            |title| format!("Loading {}: {title}...", map.as_str()),
+        );
+        text.set_text(id, &message);
+        text.set_visible(id, true);
+    }
+
+    pub(super) fn clear_map_loading_message(&mut self) {
+        if let (Some(text), Some(id)) =
+            (&mut self.screen_text, self.loading_message_text)
+        {
+            text.set_visible(id, false);
+        }
     }
 
     pub(super) fn open_menu(&mut self, kind: MenuKind) {
@@ -489,6 +523,10 @@ impl Session {
             }
             if let Some(id) = self.view_size_text {
                 text.set_position(id, [top_right[0], top_right[1] + 24.0]);
+            }
+            if let Some(id) = self.loading_message_text {
+                let center = screen_space_size(window_size.0, window_size.1);
+                text.set_position(id, [center[0] * 0.5, center[1] * 0.5]);
             }
             text.append_sprites(screen_sprites);
         }

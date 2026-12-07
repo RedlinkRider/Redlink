@@ -227,6 +227,7 @@ impl Session {
                 skill,
                 inventory,
                 keys,
+                show_loading_message: false,
             });
         }
     }

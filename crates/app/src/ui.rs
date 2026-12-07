@@ -90,13 +90,7 @@ impl ScreenUiBuilder {
         text: &str,
         center: [f32; 2],
     ) -> ScreenUiId {
-        let id = self.text(text, center);
-        if let Some(Some(UiElement::Text(element))) =
-            self.ui.elements.get_mut(id.0)
-        {
-            element.alignment = TextAlignment::Center;
-        }
-        id
+        self.ui.add_centered(text, center)
     }
 
     pub(crate) fn right_aligned_text(
@@ -160,6 +154,14 @@ impl ScreenUi {
         position: [f32; 2],
     ) -> ScreenUiId {
         self.add_aligned(text, position, TextAlignment::Right)
+    }
+
+    pub(crate) fn add_centered(
+        &mut self,
+        text: &str,
+        center: [f32; 2],
+    ) -> ScreenUiId {
+        self.add_aligned(text, center, TextAlignment::Center)
     }
 
     fn add_aligned(

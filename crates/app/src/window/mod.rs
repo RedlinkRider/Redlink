@@ -668,6 +668,7 @@ impl WindowSession {
         self.loading_for_new_game = false;
         self.loading_started_at = None;
         self.window.set_title("Redlink");
+        self.session.clear_map_loading_message();
         #[cfg(not(target_arch = "wasm32"))]
         if self.focused && self.session.has_scene() {
             set_mouse_capture(&self.window, &mut self.input, true);
