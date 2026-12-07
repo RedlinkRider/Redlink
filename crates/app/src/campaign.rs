@@ -1,5 +1,5 @@
 use redlink_definitions::CampaignLayout;
-use redlink_engine::ExitKind;
+use redlink_engine::{CheatAction, ExitKind};
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
 pub(super) fn picture_names(
@@ -98,6 +98,27 @@ pub(super) struct CampaignRoute {
     pub(super) secret_exit: bool,
 }
 
+pub(super) fn cheat_destination(
+    resources: &ResourceStore,
+    layout: CampaignLayout,
+    action: CheatAction,
+) -> Option<LumpName> {
+    let CheatAction::LevelWarp { first, second } = action;
+    let name = match layout {
+        CampaignLayout::Episodes
+            if (1..=4).contains(&first) && (1..=9).contains(&second) =>
+        {
+            format!("E{first}M{second}")
+        }
+        CampaignLayout::Numbered if first != 0 || second != 0 => {
+            format!("MAP{first}{second}")
+        }
+        _ => return None,
+    };
+    let destination = LumpName::parse(&name).ok()?;
+    resources.find_map(destination).map(|_| destination)
+}
+
 pub(super) fn resolve_route(
     resources: &ResourceStore,
     layout: CampaignLayout,
@@ -182,4 +203,55 @@ fn parse_episode_map(map: &str) -> Option<(u8, u8)> {
 fn parse_commercial_map(map: &str) -> Option<u8> {
     let mission = map.strip_prefix("MAP")?.parse().ok()?;
     (1..=99).contains(&mission).then_some(mission)
+}
+
+#[cfg(test)]
+mod tests {
+    use redlink_definitions::CampaignLayout;
+    use redlink_engine::CheatAction;
+    use redlink_resources::ResourceStore;
+
+    use super::cheat_destination;
+
+    #[test]
+    fn missing_cheat_maps_are_ignored() {
+        let resources = ResourceStore::new();
+        assert_eq!(
+            cheat_destination(
+                &resources,
+                CampaignLayout::Episodes,
+                CheatAction::LevelWarp { first: 1, second: 2 },
+            ),
+            None
+        );
+        assert_eq!(
+            cheat_destination(
+                &resources,
+                CampaignLayout::Numbered,
+                CheatAction::LevelWarp { first: 3, second: 0 },
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_episode_and_zero_numbered_map() {
+        let resources = ResourceStore::new();
+        assert_eq!(
+            cheat_destination(
+                &resources,
+                CampaignLayout::Episodes,
+                CheatAction::LevelWarp { first: 5, second: 1 },
+            ),
+            None
+        );
+        assert_eq!(
+            cheat_destination(
+                &resources,
+                CampaignLayout::Numbered,
+                CheatAction::LevelWarp { first: 0, second: 0 },
+            ),
+            None
+        );
+    }
 }

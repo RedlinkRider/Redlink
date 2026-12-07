@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod automap;
+mod cheats;
 mod compat;
 pub(crate) mod level;
 mod player;
@@ -14,6 +15,7 @@ pub use automap::{
     AUTOMAP_MARK_SLOTS, AutomapCheat, AutomapLine, AutomapLineStyle,
     AutomapMarks, AutomapState, AutomapView, AutomapViewInput, player_arrow,
 };
+pub use cheats::{CheatAction, CheatInput};
 pub use compat::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
     compatibility_for_map,

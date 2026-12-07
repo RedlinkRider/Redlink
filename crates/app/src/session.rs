@@ -11,7 +11,7 @@ use web_time::Instant;
 
 use redlink_definitions::CampaignLayout;
 use redlink_engine::{
-    PlayerInventory, SectorMovers, SimulationRate, SkillLevel,
+    CheatInput, PlayerInventory, SectorMovers, SimulationRate, SkillLevel,
 };
 use redlink_input::{CameraInput, InputState};
 use redlink_render::mesh::MapScene;
@@ -65,6 +65,7 @@ pub(super) struct Session {
     campaign_layout: Option<CampaignLayout>,
     state: SessionState,
     pending_campaign: Option<CampaignTransition>,
+    cheat_input: CheatInput,
     screen_pictures: Option<ScreenPictures>,
     intermission_scale: [f32; 2],
 }
@@ -240,6 +241,7 @@ impl Session {
             campaign_layout,
             state: SessionState::Playing,
             pending_campaign: None,
+            cheat_input: CheatInput::default(),
             screen_pictures,
             intermission_scale: [1.0, 1.0],
             scene,
@@ -271,6 +273,34 @@ impl Session {
         &mut self,
     ) -> Option<CampaignTransition> {
         self.pending_campaign.take()
+    }
+
+    pub(super) fn cheat_character(&mut self, character: char) {
+        if !matches!(self.state, SessionState::Playing) {
+            return;
+        }
+        let Some(action) = self.cheat_input.push(character) else {
+            return;
+        };
+        let (Some(resources), Some(layout), Some(runtime)) =
+            (&self.resources, self.campaign_layout, &self.runtime)
+        else {
+            return;
+        };
+        let Some(map) =
+            crate::campaign::cheat_destination(resources, layout, action)
+        else {
+            tracing::debug!(?action, "cheat map is not available");
+            return;
+        };
+        let (skill, inventory, keys, _) = runtime.campaign_state();
+        self.pending_campaign = Some(CampaignTransition {
+            resources: Arc::clone(resources),
+            map,
+            skill,
+            inventory,
+            keys,
+        });
     }
 
     pub(super) fn open_menu(&mut self, kind: MenuKind) {

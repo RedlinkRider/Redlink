@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Features
+
+- Add the `IDCLEV##` level warp for episodic Doom and numbered campaigns;
+  unavailable maps are ignored safely.
+
 ## v0.5.0
 
 Released on 2026-12-07.

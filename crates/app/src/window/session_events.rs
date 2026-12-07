@@ -10,6 +10,7 @@ use super::events::{
     KeyboardContext, KeyboardEvent, KeyboardRoute, classify_keyboard_route,
     focus_changed, set_mouse_capture,
 };
+use super::input::cheat_character;
 use super::{WindowSession, idle_frame_delay};
 use crate::AppError;
 use crate::frame_stats;
@@ -82,6 +83,11 @@ impl WindowSession {
                         self.window.request_redraw();
                     }
                     KeyboardRoute::ForwardGameplayKey { code, pressed } => {
+                        if pressed
+                            && let Some(character) = cheat_character(code)
+                        {
+                            self.session.cheat_character(character);
+                        }
                         let handled =
                             self.session.automap.as_mut().is_some_and(
                                 |automap| automap.set_key(code, pressed),
