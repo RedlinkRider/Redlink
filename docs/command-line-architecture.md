@@ -186,7 +186,7 @@ total: emitting triangles does not establish correct sector coverage, absence
 of void slabs, or correct appearance from a player view. Geometry changes must
 still be checked against rendered views or image-based regression fixtures.
 
-`--iwad`, ordered `--file` mounts, and `--warp` are active. `--warp` accepts an
+`--iwad`, ordered `--file` mounts, `--warp`, and `--skill` are active. `--warp` accepts an
 `E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode and
 map numbers. With no explicit selection, Redlink prefers `E1M1` when present
 and otherwise selects `MAP01`. The remaining options are currently

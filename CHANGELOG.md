@@ -28,6 +28,8 @@
 
 ### Fixed bugs
 
+- Stop warning that `--skill` is not implemented; it already selects the
+  starting skill.
 - Ignore teleport destinations that are not placed on the current skill;
   teleporters could send the player to an easy-only or hard-only spot.
 - Reset player inventory and keys when using `IDCLEV##`; normal campaign

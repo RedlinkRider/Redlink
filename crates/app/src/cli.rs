@@ -218,7 +218,6 @@ impl From<Cli> for LaunchRequest {
 
 impl LaunchRequest {
     pub(super) fn report_placeholders(&self) {
-        report_option(self.skill.is_some(), "--skill");
         report_option(self.config.is_some(), "--config");
         report_option(self.save_dir.is_some(), "--save-dir");
         report_option(self.no_sound, "--no-sound");
