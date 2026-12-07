@@ -536,9 +536,10 @@ sectors. These figures record the observed workload, not a controlled benchmark
 or an acceptable upper limit. Redlink is intended to support maps substantially
 larger than this.
 
-No Redlink BSP construction, traversal, visibility or culling algorithm has
-been selected yet. Reading a WAD's node records and temporarily using subsector
-data for geometry must not be mistaken for an established BSP architecture.
+No Redlink BSP construction or traversal algorithm has been selected yet.
+Reading a WAD's node records and temporarily using subsector data for geometry
+must not be mistaken for an established BSP architecture. Culling follows
+[Visibility and culling](visibility-architecture.md#decision).
 Future work must revisit plane reconstruction, spatial indexing, visibility,
 batching, GPU uploads and profiling together; it must not optimize around MAP29
 as a maximum-size target.

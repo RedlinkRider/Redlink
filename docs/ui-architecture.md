@@ -44,12 +44,12 @@ UI presentation reusable and allows both sides to be checked without a window.
 
 ## Scope and migration
 
-The first two extraction stages move `ScreenFont`, uploaded screen-picture
-handles, `ScreenUi`, and its builder into `redlink-ui`. The app retains
-resource-resolution and session glue behind thin adapters. The HUD, loading,
-menu, intermission, and debug-menu presentation code remains planned for
-focused follow-up changes. Window lifecycle and session transitions remain in
-the app.
+The first extraction moves `ScreenFont`, uploaded screen-picture handles,
+`ScreenUi`, and its builder into `redlink-ui`. During migration, the app may
+retain resource-resolution and session glue behind thin adapters. The remaining
+HUD, loading, menu, intermission, and debug-menu presentation code is planned
+to move in focused follow-up changes. Window lifecycle and session transitions
+remain in the app.
 
 Keep the current IWAD-driven layout behavior during extraction: use actual
 picture dimensions and draw offsets, retain optional-asset fallbacks, and

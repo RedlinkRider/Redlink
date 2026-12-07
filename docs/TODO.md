@@ -35,8 +35,14 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   cells or document genuinely degenerate ones.
   - [ ] Compatibility question: should a map count as compatible when these
     collapsed leaves are skipped, or must every leaf produce a nonzero plane?
-- [ ] Decide the initial visibility/culling approach.
-  - [ ] Document the selected ownership and dependency boundaries.
+- [ ] Pursue occlusion culling as decided in
+  [Visibility and culling](visibility-architecture.md#decision), measuring
+  each step before the next.
+  - [ ] Measure occluded geometry from typical views of large maps, and the
+    CPU time of cluster culling and draw submission.
+  - [ ] Give each cluster its own live vertical bounds.
+  - [ ] Add two-phase GPU hierarchical-depth occlusion with indirect draws
+    on capability-verified backends.
 - [ ] Make the sky cheaper to shade: it is about half of Ancient Aliens
   MAP29's main pass when culling leaves about 5% of its geometry (see
   platform-rendering-architecture). Find whether the angle maths, the

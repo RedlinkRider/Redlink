@@ -13,4 +13,3 @@ workspace = true
 [dependencies]
 redlink-render = { path = "../render" }
 redlink-resources = { path = "../resources" }
-web-time.workspace = true

@@ -194,3 +194,44 @@ against the new depth, so newly revealed geometry is not a frame late.
 Tighter per-cluster vertical bounds help every option, and frustum culling
 too. How much geometry is occluded from typical views (see
 [Not yet measured](#not-yet-measured)) bounds the gain of all of them.
+
+## Decision
+
+The initial approach keeps frustum culling over map-cell clusters and
+pursues GPU hierarchical-depth occlusion over the same clusters, gated by
+measurement. The owner chose this over a CPU walk of the WAD nodes because
+it does not depend on node quality or map format and moves per-cluster work
+to the GPU. This is a direction, not an implemented or measured result.
+
+Order of work, each step measured before the next:
+
+1. Measure how much geometry is occluded from typical views of large maps,
+   and the CPU time of cluster culling and draw submission. If little is
+   occluded, stop here and record why.
+2. Give each cluster its own live vertical bounds, so that walls can hide
+   it. Measure the change to frustum culling alone.
+3. Add the two-phase GPU occlusion pass with indirect draws, on backends
+   whose capabilities are verified. Compare main pass and frame time with
+   frustum-only culling on large and IWAD-sized maps.
+
+Revisit the CPU BSP walk if the GPU pass costs more than it saves on
+IWAD-sized maps, or if cluster granularity hides too little. Revisit
+clusters themselves if their size limits occlusion.
+
+### Ownership and dependency boundaries
+
+* `redlink-render` owns clusters, their bounds, the depth pyramid,
+  occlusion tests and draw submission. It builds clusters from the decoded
+  map and the scene; it does not depend on `redlink-engine`.
+* Live plane heights reach the renderer as they do now, from the
+  application. Culling reads them and never changes them.
+* Culling results stay inside the renderer. No culling result is read back
+  to the CPU for gameplay or the automap. Automap line mapping keeps its
+  own surface sampling, which sees only what culling kept.
+* WAD nodes stay decoded by `redlink-resources`. The renderer uses them for
+  plane reconstruction, not for culling. The engine keeps its leaf ordering
+  for future uses such as gameplay sight checks, which own their own
+  correctness rules and never use render culling.
+* Backends without compute or indirect draws, including WebGL2, use
+  frustum culling only. The renderer selects the path from verified device
+  capabilities, not from the backend's name.
