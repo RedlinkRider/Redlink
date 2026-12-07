@@ -4,8 +4,8 @@
 
 ### Architecture
 
-- Establish `redlink-ui` for reusable WAD-backed screen presentation and
-  document its boundary from app, engine, resources, and renderer.
+- Establish `redlink-ui` for WAD-backed screen fonts and reusable screen
+  composition, and document its boundary from app, engine, resources, and renderer.
 - Name episode and numbered-map progression with `MapNamingScheme` and move
   map progression helpers into `map_progression`.
 - Record visibility and culling requirements and choose GPU

@@ -1566,6 +1566,7 @@ version = "0.5.0"
 dependencies = [
  "redlink-render",
  "redlink-resources",
+ "web-time",
 ]
 
 [[package]]

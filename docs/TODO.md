@@ -138,7 +138,7 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   that when possibility arises.
 - [ ] Verify animations; I suspect frames being cut down here and there.
 - [ ] Doomguy HUD animation.
-- [ ] Mini HUD requires fine-tuning.
+- [ ] Mini HUD requires fine-tuning. It's also obscured by messages.
 - [ ] how can the IoS spawner work on Doom1 loading screens?
 - [ ] Teleportation doesn't spawn a teleport flare thing.
 
