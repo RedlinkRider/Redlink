@@ -10,6 +10,7 @@ use super::walls::{PendingSwitch, WallBuilder, WallSpan};
 use super::*;
 
 mod leaves;
+mod pegging;
 mod planes;
 mod sky;
 mod textures;

@@ -17,8 +17,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   assembly and rendering, then verify the fixes across a representative
   vanilla map corpus with durable coverage checks. Do not advance to modern
   features while these original levels still have holes.
-- [ ] Add deterministic regression fixtures for wall and plane geometry.
-  - [ ] Texture offsets and upper/lower pegging.
 - [ ] Draw floors and ceilings of maps without BSP nodes. A single-subsector
   map has an empty NODES lump; plane reconstruction currently rejects its
   only leaf, while classic Doom treats subsector 0 as the root.
