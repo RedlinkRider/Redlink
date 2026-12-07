@@ -53,16 +53,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
       a fixed view with input ignored, since live input moved the camera.
     - IWAD-sized maps, where occlusion hides little.
     - The RTX 3050 Ti, to tell Intel-specific costs from design costs.
-- [ ] Fix the browser build: `cargo check -p redlink --target
-  wasm32-unknown-unknown` fails in `web.rs` (`window` is unresolved) and in
-  `window/mod.rs` (a startup tuple is dereferenced). Seen at `06c0ce8` and
-  later; the workspace check builds only native targets, so it passes.
-- [ ] Make the sky cheaper to shade: it is about half of Ancient Aliens
-  MAP29's main pass when culling leaves about 5% of its geometry (see
-  platform-rendering-architecture). Find whether the angle maths, the
-  texture reads or the edge fade cost most, then retry drawing the sky
-  last (Git stash "sky-last ordering (unproven)"); measure only on an
-  otherwise idle machine, with no input reaching the test window.
 - [ ] Cull geometry hidden behind nearer walls; decide between the WAD's BSP
   nodes and engine-owned structures. Helps indoor maps more than vast ones.
 - [ ] Re-measure the depth pre-pass once culling cuts the geometry drawn; it
@@ -86,6 +76,10 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   upload, geometry and batch counts. Separate exploratory `--frame-stats`
   observations from controlled benchmark results, and set regression budgets
   only after measuring normal run-to-run variance.
+- [ ] Compatibility: 32px-wide places
+- [ ] Erase instructions and results that involve specific maps
+  - At least Ancient Aliens MAP29.
+  - Find better benchmarking locations.
 
 ## Next: playable vertical slice
 
@@ -148,8 +142,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   decisions, including partial radiation-suit leaks.
 - [ ] Implement secrets and the timed sector doors (types 10 and 14).
 - [ ] More meaningful and live loading of maps.
-- [ ] I suspect minor geometry distortions on lookinng up and doown. Explore
-  that when possibility arises.
 - [ ] Verify animations; I suspect frames being cut down here and there.
 - [ ] Doomguy HUD animation.
 - [ ] Mini HUD requires fine-tuning. It's also obscured by messages.
@@ -166,6 +158,12 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Prevent the sky from duplicating or mirroring at the screen edges.
 - [ ] Add a vertical-center-look option that disables vertical mouse movement
   when enabled.
+- [ ] Make the sky cheaper to shade: it is about half of Ancient Aliens
+  MAP29's main pass when culling leaves about 5% of its geometry (see
+  platform-rendering-architecture). Find whether the angle maths, the
+  texture reads or the edge fade cost most, then retry drawing the sky
+  last (Git stash "sky-last ordering (unproven)"); measure only on an
+  otherwise idle machine, with no input reaching the test window.
 
 ## Later: platform support
 
@@ -226,6 +224,10 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Define platform paths for configuration, saves, logs and resources.
 - [ ] Audit distributed dependencies, assets, licenses and notices.
 - [ ] Test installation and startup failure behavior on clean systems.
+- [ ] Fix the browser build: `cargo check -p redlink --target
+  wasm32-unknown-unknown` fails in `web.rs` (`window` is unresolved) and in
+  `window/mod.rs` (a startup tuple is dereferenced). Seen at `06c0ce8` and
+  later; the workspace check builds only native targets, so it passes.
 
 ## Parking lot
 

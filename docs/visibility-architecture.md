@@ -1,5 +1,7 @@
 # Visibility and culling architecture
 
+TODO: this document may be cut for "decaying" data later on.
+
 This document covers how Redlink decides which map geometry a frame submits
 to the GPU. It does not cover automap line mapping, which samples surfaces
 the GPU has already drawn (see
