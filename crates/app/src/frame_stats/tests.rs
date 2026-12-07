@@ -129,3 +129,19 @@ fn culling_reports_mean_work_per_scene_frame() {
          recording 0.150 ms"
     );
 }
+
+#[test]
+fn occlusion_reports_visible_and_hidden_shares() {
+    assert_eq!(occlusion_report(None), "occlusion probe: no sample");
+    let sample = OcclusionSample {
+        clusters: 40,
+        visible_clusters: 10,
+        indices: 1000,
+        visible_indices: 300,
+    };
+    assert_eq!(
+        occlusion_report(Some(sample)),
+        "occlusion probe: 10 of 40 frustum-visible clusters visible, \
+         30.0% of their indices; 70.0% hidden"
+    );
+}

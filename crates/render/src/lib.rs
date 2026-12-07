@@ -10,8 +10,9 @@ use crate::image::{
 use crate::map::MapRenderer;
 pub use crate::scene::mesh;
 pub use crate::scene::{
-    CullingStats, SKY_CAP_FADE_ROWS, SKY_CAP_FADE_START, VERTICAL_FOV_DEGREES,
-    classic_colormap_row, classic_sky_texel, sky_cap_weight, sky_texture_row,
+    CullingStats, OcclusionSample, SKY_CAP_FADE_ROWS, SKY_CAP_FADE_START,
+    VERTICAL_FOV_DEGREES, classic_colormap_row, classic_sky_texel,
+    sky_cap_weight, sky_texture_row,
 };
 use crate::scene::{
     DepthTarget, ScenePipelines, UploadedScene, create_camera_layout,
@@ -309,6 +310,20 @@ impl<'window> Renderer<'window> {
             .as_mut()
             .map(UploadedScene::take_culling_stats)
             .unwrap_or_default()
+    }
+
+    /// Asks to measure, on the next frame that can, how many frustum-visible
+    /// scene clusters the finished depth buffer hides. A diagnostic: the
+    /// measuring frame draws those clusters a second time.
+    pub fn request_occlusion_sample(&mut self) {
+        if let Some(scene) = &mut self.scene {
+            scene.request_occlusion_sample(&self.device);
+        }
+    }
+
+    /// The latest completed occlusion sample, without blocking.
+    pub fn take_occlusion_sample(&mut self) -> Option<OcclusionSample> {
+        self.scene.as_mut()?.collect_occlusion_sample(&self.device)
     }
 
     /// The adapter this renderer draws with.

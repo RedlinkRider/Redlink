@@ -48,7 +48,8 @@ const SKY_CAP_FADE_START: f32 = 32.0;
 const SKY_CAP_FADE_ROWS: f32 = 64.0;
 
 struct VertexOutput {
-    @builtin(position) clip_position: vec4<f32>,
+    // Invariant, so the occlusion probe reproduces the stored depth.
+    @builtin(position) @invariant clip_position: vec4<f32>,
     @location(0) uv: vec2<f32>,
     // Distance along the view direction, in map units.
     @location(1) depth: f32,

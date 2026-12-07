@@ -141,7 +141,13 @@ timing as unsupported, because its timestamps were observed running
 backwards between passes. A third line gives the mean scene culling work
 per frame that drew the scene: clusters kept of those tested, draw calls,
 the share of scene indices drawn, and the CPU time spent culling and
-recording the scene's draws. Some surfaces cannot present without waiting for
+recording the scene's draws. A fourth line reports an occlusion probe of
+the interval's view: once per interval, the clusters that passed frustum
+culling are drawn again depth-only against the finished depth buffer, each in
+its own occlusion query, and the line gives how many had a visible sample and
+what share of their indices was hidden. It bounds what occlusion culling at
+cluster granularity could reject. The probing frame draws those clusters
+twice, which this frame's time includes. Some surfaces cannot present without waiting for
 the display refresh, among them wgpu's GL backend outside Windows; the option
 then warns that frame times may be capped at the refresh rate. With Mesa GL,
 `vblank_mode=0` lifts the cap. Results are

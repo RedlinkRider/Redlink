@@ -104,6 +104,26 @@ fn stats_count_tested_and_drawn_clusters_draws_and_indices() {
 }
 
 #[test]
+fn frustum_visible_clusters_are_listed_unmerged() {
+    let batches = [batch(0, 12)];
+    let clusters = [
+        cluster(0, 0, 100.0),
+        cluster(0, 3, -200.0),
+        cluster(0, 6, 300.0),
+        cluster(0, 9, 400.0),
+    ];
+    let mut culling =
+        SceneCulling::new(&batches, &clusters, &[0.0, 128.0]).unwrap();
+    let mut ranges = vec![0..1, 1..2];
+    culling.frustum_visible_clusters(&mut ranges);
+    assert_eq!(ranges, [0..3, 3..6, 6..9, 9..12]);
+
+    culling.set_view_projection(looking_along_x());
+    culling.frustum_visible_clusters(&mut ranges);
+    assert_eq!(ranges, [0..3, 6..9, 9..12]);
+}
+
+#[test]
 fn clusters_must_tile_their_batch_in_order() {
     let batches = [batch(0, 6), batch(6, 3)];
     let heights = [0.0, 1.0];

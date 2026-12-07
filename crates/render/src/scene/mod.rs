@@ -14,6 +14,8 @@ use crate::backend::{self, RendererBackend};
 pub use culling::CullingStats;
 use culling::SceneCulling;
 use material::{UploadedMaterial, upload_colormap, upload_material};
+pub use occlusion_probe::OcclusionSample;
+use occlusion_probe::{OcclusionProbe, ProbeTargets};
 pub(super) use pipeline::{
     DepthTarget, ScenePipelines, create_camera_layout, create_depth_target,
     create_material_layout, create_scene_pipelines,
@@ -210,6 +212,8 @@ pub(super) struct UploadedScene {
     pub(super) batch_materials: Vec<usize>,
     culling: SceneCulling,
     culling_stats: CullingStats,
+    /// Created on the first occlusion sample request.
+    occlusion_probe: Option<OcclusionProbe>,
     camera_buffer: wgpu::Buffer,
     plane_buffer: wgpu::Buffer,
     plane_uniform_data: Option<Vec<[f32; 4]>>,
@@ -280,6 +284,56 @@ impl UploadedScene {
         }
         stats.record_time = started.elapsed();
         self.culling_stats += stats;
+    }
+
+    /// Asks to measure occlusion on the next frame that can.
+    pub(super) fn request_occlusion_sample(&mut self, device: &wgpu::Device) {
+        let clusters = self.culling.cluster_count();
+        self.occlusion_probe
+            .get_or_insert_with(|| OcclusionProbe::new(device, clusters))
+            .request();
+    }
+
+    /// Records the occlusion probe after the scene pass when one is due.
+    pub(super) fn record_occlusion_probe(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        depth: &wgpu::TextureView,
+        viewport: (u32, u32, u32, u32),
+        pipeline: &wgpu::RenderPipeline,
+    ) {
+        let Some(probe) =
+            self.occlusion_probe.as_mut().filter(|probe| probe.wants_frame())
+        else {
+            return;
+        };
+        self.culling.frustum_visible_clusters(probe.ranges_mut());
+        probe.record(
+            encoder,
+            &ProbeTargets {
+                depth,
+                viewport,
+                pipeline,
+                camera: &self.camera_bind_group,
+                vertices: &self.vertex_buffer,
+                indices: &self.index_buffer,
+            },
+        );
+    }
+
+    /// Starts reading back a probe recorded this frame.
+    pub(super) fn end_occlusion_probe(&mut self) {
+        if let Some(probe) = &mut self.occlusion_probe {
+            probe.end_frame();
+        }
+    }
+
+    /// A completed occlusion sample, without blocking.
+    pub(super) fn collect_occlusion_sample(
+        &mut self,
+        device: &wgpu::Device,
+    ) -> Option<OcclusionSample> {
+        self.occlusion_probe.as_mut()?.collect(device)
     }
 
     /// Culling work since the last call.
@@ -454,6 +508,7 @@ impl UploadedScene {
                 .collect(),
             culling,
             culling_stats: CullingStats::default(),
+            occlusion_probe: None,
             camera_buffer,
             plane_buffer,
             plane_uniform_data,
@@ -749,6 +804,7 @@ fn validate_batches(
 
 mod culling;
 mod material;
+mod occlusion_probe;
 mod pipeline;
 
 #[cfg(test)]

@@ -154,6 +154,40 @@ impl SceneCulling {
         self.frustum = Some(Frustum::from_view_projection(matrix));
     }
 
+    pub(super) const fn cluster_count(&self) -> usize {
+        self.clusters.len()
+    }
+
+    /// Whether any part of `cluster` may be inside `frustum`.
+    fn may_see(&self, frustum: &Frustum, cluster: &SceneCluster) -> bool {
+        let [low, high] = self.heights;
+        frustum.may_see(
+            Vec3::new(cluster.min[0], low, cluster.min[1]),
+            Vec3::new(cluster.max[0], high, cluster.max[1]),
+        )
+    }
+
+    /// Replaces `ranges` with the index range of every cluster that may be
+    /// in view, unmerged; every cluster without a view.
+    pub(super) fn frustum_visible_clusters(
+        &self,
+        ranges: &mut Vec<Range<u32>>,
+    ) {
+        ranges.clear();
+        ranges.extend(
+            self.clusters
+                .iter()
+                .filter(|cluster| {
+                    self.frustum
+                        .is_none_or(|frustum| self.may_see(&frustum, cluster))
+                })
+                .map(|cluster| {
+                    cluster.first_index
+                        ..cluster.first_index + cluster.index_count
+                }),
+        );
+    }
+
     /// Calls `draw` with each index range of `batch` to draw: the whole
     /// batch when it has no clusters or no view is set, otherwise its
     /// visible clusters, neighbours merged. Adds the work to `stats`.
@@ -180,15 +214,12 @@ impl SceneCulling {
             draw(batch.first_index..batch.first_index + batch.index_count);
             return;
         };
-        let [low, high] = self.heights;
         let mut pending: Option<Range<u32>> = None;
         let mut tested = 0;
         let mut visible = 0;
         for cluster in clusters {
             tested += 1;
-            let min = Vec3::new(cluster.min[0], low, cluster.min[1]);
-            let max = Vec3::new(cluster.max[0], high, cluster.max[1]);
-            if !frustum.may_see(min, max) {
+            if !self.may_see(&frustum, cluster) {
                 continue;
             }
             visible += 1;

@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use std::time::Duration;
 use web_time::Instant;
 
-use redlink_render::{CullingStats, GpuTimings, PassTime};
+use redlink_render::{CullingStats, GpuTimings, OcclusionSample, PassTime};
 
 /// A short interval frame-rate estimate for the on-screen counter.
 #[derive(Debug)]
@@ -224,6 +224,23 @@ pub(crate) fn culling_report(stats: CullingStats) -> String {
         per_frame(stats.draws),
         100.0 * stats.indices_drawn as f64 / stats.indices_total.max(1) as f64,
         stats.record_time.as_secs_f64() * 1e3 / frames,
+    )
+}
+
+/// Describes one occlusion probe of the interval's view.
+pub(crate) fn occlusion_report(sample: Option<OcclusionSample>) -> String {
+    let Some(sample) = sample else {
+        return "occlusion probe: no sample".to_owned();
+    };
+    let percent =
+        |part: u64, whole: u64| 100.0 * part as f64 / whole.max(1) as f64;
+    format!(
+        "occlusion probe: {} of {} frustum-visible clusters visible, \
+         {:.1}% of their indices; {:.1}% hidden",
+        sample.visible_clusters,
+        sample.clusters,
+        percent(sample.visible_indices, sample.indices),
+        percent(sample.indices - sample.visible_indices, sample.indices),
     )
 }
 

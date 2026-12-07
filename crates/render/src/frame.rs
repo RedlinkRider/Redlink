@@ -140,6 +140,17 @@ impl Renderer<'_> {
                 );
             }
         }
+        if self.map_view.is_none()
+            && let (Some(scene), Some(pipeline)) =
+                (self.scene.as_mut(), self.scene_pipeline.depth_test.as_ref())
+        {
+            scene.record_occlusion_probe(
+                &mut encoder,
+                &self.depth_target.view,
+                scene_viewport,
+                pipeline,
+            );
+        }
         let screen_border = (self.map_view.is_none()
             && self.scene.is_some()
             && self.screen_blocks <= 10
@@ -168,6 +179,9 @@ impl Renderer<'_> {
         }
         self.queue.submit([encoder.finish()]);
         self.visibility.end_frame();
+        if let Some(scene) = &mut self.scene {
+            scene.end_occlusion_probe();
+        }
         if let Some(timer) = &mut self.timer {
             timer.end_frame();
         }

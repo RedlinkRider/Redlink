@@ -114,6 +114,10 @@ pub(crate) fn create_material_layout(
 pub(crate) struct ScenePipelines {
     pub(crate) opaque: wgpu::RenderPipeline,
     pub(crate) masked: wgpu::RenderPipeline,
+    /// Depth-tests scene geometry against the finished depth buffer
+    /// without writing, for the occlusion probe; only on the variant
+    /// without surface IDs.
+    pub(crate) depth_test: Option<wgpu::RenderPipeline>,
 }
 
 /// Attributes of [`GpuVertex`], shared by every scene pipeline.
@@ -196,7 +200,56 @@ pub(crate) fn create_scene_pipelines(
     } else {
         ("fragment_main", "fragment_masked")
     };
-    ScenePipelines { opaque: pipeline(opaque), masked: pipeline(masked) }
+    let depth_test = (!surface_ids)
+        .then(|| create_depth_test_pipeline(device, &shader, camera_layout));
+    ScenePipelines {
+        opaque: pipeline(opaque),
+        masked: pipeline(masked),
+        depth_test,
+    }
+}
+
+/// Draws scene geometry depth-only, passing fragments that are not behind
+/// the stored depth, without writing it. The vertex stage is the scene's,
+/// whose invariant position reproduces the stored depth exactly.
+fn create_depth_test_pipeline(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    camera_layout: &wgpu::BindGroupLayout,
+) -> wgpu::RenderPipeline {
+    let layout =
+        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Redlink scene depth test layout"),
+            bind_group_layouts: &[Some(camera_layout)],
+            immediate_size: 0,
+        });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Redlink scene depth test pipeline"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some("vertex_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[Some(scene_vertex_layout())],
+        },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            front_face: wgpu::FrontFace::Ccw,
+            cull_mode: Some(wgpu::Face::Back),
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: None,
+        multiview_mask: None,
+        cache: None,
+    })
 }
 
 fn create_scene_pipeline(

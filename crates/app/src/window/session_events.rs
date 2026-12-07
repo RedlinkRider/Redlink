@@ -141,15 +141,19 @@ impl WindowSession {
             let samples = self.renderer.visibility_samples();
             writeln!(
                 io::stdout().lock(),
-                "frame stats: {summary}; visibility samples: {}\n  {}\n  {}",
+                "frame stats: {summary}; visibility samples: {}\n  {}\n  {}\n  {}",
                 samples - self.visibility_samples,
                 frame_stats::gpu_report(self.renderer.take_gpu_timings()),
                 frame_stats::culling_report(self.renderer.take_culling_stats()),
+                frame_stats::occlusion_report(
+                    self.renderer.take_occlusion_sample()
+                ),
             )?;
             self.visibility_samples = samples;
             if self.frame_stats.as_ref().is_some_and(FrameStats::turns_view) {
                 self.input.gameplay.add_yaw(frame_stats::VIEW_TURN_RADIANS);
             }
+            self.renderer.request_occlusion_sample();
         }
         let size = self.renderer.surface_size();
         let simulate_gameplay =
