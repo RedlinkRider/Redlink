@@ -26,6 +26,12 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   as absence of panics, and add fuzz smoke runs to the regular check workflow.
 - [ ] Investigate and fix remaining missing floor or ceiling triangles using
   the headless geometry diagnostic before changing the reconstruction again.
+  In one large tested map, 43 of 44 rejected leaves already had cells under
+  0.01 square units before seg clipping. One single-seg leaf had a cell of
+  about 7,300 square units on the back side of its seg's linedef, so clipping
+  by the seg emptied it, with or without partition repair. Check whether
+  another leaf covers that area or whether it is a visible hole; if a hole,
+  find which node puts the leaf on the wrong side.
 - [ ] Investigate XNOD BSP rejections in mods: in one tested map, 14,426
   single-seg leaves collapse to zero-area cells before seg clipping. Compare
   source node paths with Redlink's reconstruction, then preserve renderable
