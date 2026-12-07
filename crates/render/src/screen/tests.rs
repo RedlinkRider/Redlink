@@ -1,3 +1,4 @@
+use super::atlas::pack;
 use super::*;
 
 #[test]

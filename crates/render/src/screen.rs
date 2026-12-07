@@ -7,19 +7,17 @@
 //! and every placed image is one instance of one draw.
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::util::DeviceExt;
 
-use crate::{
-    PALETTE_SIZE, RenderError, ScreenFlash, ScreenImage, ScreenSprite,
-};
+use crate::{RenderError, ScreenFlash, ScreenSprite};
+
+mod atlas;
+
+use atlas::Atlas;
 
 /// Logical height used by screen layouts, independent of surface resolution.
 const SCREEN_HEIGHT: f32 = 200.0;
 /// Logical width at the reference height preserves classic 4:3 pixel shape.
 const SCREEN_WIDTH_AT_HEIGHT: f32 = 240.0;
-/// Width of atlas shelves when no image is wider.
-const ATLAS_WIDTH: u32 = 1024;
-
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 struct GpuSprite {
@@ -66,13 +64,6 @@ pub(super) struct ScreenRenderer {
     sprites: Option<wgpu::Buffer>,
     sprite_capacity: usize,
     sprite_count: u32,
-}
-
-struct Atlas {
-    _texture: wgpu::Texture,
-    _palette: wgpu::Texture,
-    bind_group: wgpu::BindGroup,
-    rects: Vec<[u32; 4]>,
 }
 
 impl ScreenRenderer {
@@ -234,109 +225,6 @@ impl ScreenRenderer {
                 ],
             }),
         );
-        Ok(())
-    }
-
-    /// Replaces every image and the palette. Placed sprites are cleared.
-    pub(super) fn set_images(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        images: &[ScreenImage<'_>],
-        palette: &[u8],
-    ) -> Result<(), RenderError> {
-        if palette.len() != PALETTE_SIZE as usize * 4 {
-            return Err(RenderError::InvalidScreenPalette);
-        }
-        for image in images {
-            let expected = (image.width as usize)
-                .checked_mul(image.height as usize)
-                .and_then(|texels| texels.checked_mul(2));
-            if image.width == 0
-                || image.height == 0
-                || expected != Some(image.texels.len())
-            {
-                return Err(RenderError::InvalidScreenImage);
-            }
-        }
-        let maximum = device.limits().max_texture_dimension_2d;
-        let sizes: Vec<_> =
-            images.iter().map(|image| [image.width, image.height]).collect();
-        let (rects, atlas_size) =
-            pack(&sizes, maximum).ok_or(RenderError::ScreenAtlasTooLarge)?;
-        let mut texels =
-            vec![0; atlas_size[0] as usize * atlas_size[1] as usize * 2];
-        for (image, rect) in images.iter().zip(&rects) {
-            let row_bytes = image.width as usize * 2;
-            for (row, source) in
-                image.texels.chunks_exact(row_bytes).enumerate()
-            {
-                let start = ((rect[1] as usize + row) * atlas_size[0] as usize
-                    + rect[0] as usize)
-                    * 2;
-                if let Some(target) = texels.get_mut(start..start + row_bytes) {
-                    target.copy_from_slice(source);
-                }
-            }
-        }
-        let texture = upload(
-            device,
-            queue,
-            "Redlink screen atlas",
-            atlas_size,
-            wgpu::TextureFormat::Rg8Unorm,
-            &texels,
-        );
-        let palette_texture = upload(
-            device,
-            queue,
-            "Redlink screen palette",
-            [PALETTE_SIZE, 1],
-            wgpu::TextureFormat::Rgba8UnormSrgb,
-            palette,
-        );
-        let view = |texture: &wgpu::Texture| {
-            texture.create_view(&wgpu::TextureViewDescriptor::default())
-        };
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Redlink screen bindings"),
-            layout: &self.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: self.uniform.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&view(
-                        &texture,
-                    )),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&view(
-                        &palette_texture,
-                    )),
-                },
-            ],
-        });
-        self.atlas = Some(Atlas {
-            _texture: texture,
-            _palette: palette_texture,
-            bind_group,
-            rects,
-        });
-        self.border_rect = None;
-        self.border_bind_group =
-            Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("Redlink screen-border bindings"),
-                layout: &self.border_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: self.border_buffer.as_entire_binding(),
-                }],
-            }));
-        self.sprite_count = 0;
         Ok(())
     }
 
@@ -541,79 +429,6 @@ pub fn screen_ndc_position(ndc: [f32; 2], width: u32, height: u32) -> [f32; 2] {
         (ndc[0] - transform.origin[0]) / transform.scale[0],
         (ndc[1] - transform.origin[1]) / transform.scale[1],
     ]
-}
-
-/// Packs images into shelves, tallest first. Returns each image's atlas
-/// rectangle in input order and the atlas size, or `None` when the atlas
-/// would exceed `maximum` texels per side.
-fn pack(sizes: &[[u32; 2]], maximum: u32) -> Option<(Vec<[u32; 4]>, [u32; 2])> {
-    let widest = sizes.iter().map(|size| size[0]).max().unwrap_or(1);
-    if widest > maximum || maximum == 0 {
-        return None;
-    }
-    let mut width = ATLAS_WIDTH.min(maximum).max(widest);
-    loop {
-        if let Some(atlas) = pack_at_width(sizes, width, maximum) {
-            return Some(atlas);
-        }
-        if width == maximum {
-            return None;
-        }
-        width = width.saturating_mul(2).min(maximum);
-    }
-}
-
-fn pack_at_width(
-    sizes: &[[u32; 2]],
-    width: u32,
-    maximum: u32,
-) -> Option<(Vec<[u32; 4]>, [u32; 2])> {
-    let mut order: Vec<_> = (0..sizes.len()).collect();
-    order.sort_by_key(|&index| {
-        std::cmp::Reverse(sizes.get(index).map_or(0, |size| size[1]))
-    });
-    let mut rects = vec![[0; 4]; sizes.len()];
-    let (mut x, mut y, mut shelf) = (0_u32, 0_u32, 0_u32);
-    for index in order {
-        let [w, h] = *sizes.get(index)?;
-        if w > width || h > maximum {
-            return None;
-        }
-        if x.checked_add(w)? > width {
-            y = y.checked_add(shelf)?;
-            (x, shelf) = (0, 0);
-        }
-        *rects.get_mut(index)? = [x, y, w, h];
-        x = x.checked_add(w)?;
-        shelf = shelf.max(h);
-    }
-    let height = y.checked_add(shelf)?.max(1);
-    (height <= maximum).then_some((rects, [width, height]))
-}
-
-fn upload(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    label: &str,
-    [width, height]: [u32; 2],
-    format: wgpu::TextureFormat,
-    data: &[u8],
-) -> wgpu::Texture {
-    device.create_texture_with_data(
-        queue,
-        &wgpu::TextureDescriptor {
-            label: Some(label),
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        },
-        wgpu::util::TextureDataOrder::LayerMajor,
-        data,
-    )
 }
 
 fn create_pipeline(
