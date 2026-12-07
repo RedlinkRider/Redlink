@@ -229,6 +229,17 @@ pub(crate) fn culling_report(stats: CullingStats) -> String {
     }
     let frames = stats.frames as f64;
     let per_frame = |total: u64| total as f64 / frames;
+    if stats.gpu_frames > 0 {
+        return format!(
+            "culling per frame: GPU in {} of {} frames, {:.0} clusters, \
+             {:.0} draws, recording {:.3} ms",
+            stats.gpu_frames,
+            stats.frames,
+            per_frame(stats.clusters_tested),
+            per_frame(stats.draws),
+            stats.record_time.as_secs_f64() * 1e3 / frames,
+        );
+    }
     format!(
         "culling per frame: {:.0} of {:.0} clusters, {:.0} draws, \
          {:.1}% of indices, recording {:.3} ms",

@@ -132,6 +132,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
         (true, true) => FrameMeasurement::Turning,
     };
     let double_escape_quits = request.dev_double_escape_quits;
+    let gpu_culling = request.dev_gpu_culling;
     let loading_screen_min_seconds = request.dev_loading_screen_min_seconds;
     let has_iwad = request.iwad.is_some();
     let new_game_request = has_iwad.then(|| request.clone());
@@ -163,6 +164,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
                 noclip,
                 measure_frames,
                 double_escape_quits,
+                gpu_culling,
             },
         },
         phases,

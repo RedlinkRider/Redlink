@@ -36,7 +36,7 @@ impl Renderer<'_> {
             None => wgpu::Color { r: 0.025, g: 0.035, b: 0.055, a: 1.0 },
         };
         let scene_viewport = self.scene_viewport();
-        let scene = self.scene.as_mut().filter(|_| self.map_view.is_none());
+        let mut scene = self.scene.as_mut().filter(|_| self.map_view.is_none());
         let mut encoder = self.device.create_command_encoder(
             &wgpu::CommandEncoderDescriptor {
                 label: Some("Redlink frame encoder"),
@@ -45,6 +45,11 @@ impl Renderer<'_> {
         if let Some(timer) = &mut self.timer {
             timer.collect(&self.device);
             timer.begin_frame();
+        }
+        if let (Some(scene), Some(pipeline)) =
+            (scene.as_deref_mut(), self.gpu_culling.as_ref())
+        {
+            scene.record_gpu_culling(&mut encoder, &self.queue, pipeline);
         }
         let timer = self.timer.as_ref();
         let surface_ids = match &scene {

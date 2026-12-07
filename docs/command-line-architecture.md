@@ -72,6 +72,15 @@ loading screen until the requested time elapses. Its default is `0`, which
 adds no delay. For example, use `--dev-loading-screen-min-seconds 2` to keep
 each short load visible for at least two seconds.
 
+The developer-only `--dev-gpu-culling` option culls scene clusters in a
+compute pass and draws them indirectly instead of culling them on the CPU.
+Where the device lacks compute shaders or indirect execution, Redlink warns
+and culls on the CPU. With `--frame-stats`, the culling line then reports
+`GPU in N of M frames`, the clusters tested and the draws recorded; which
+clusters were drawn is known only to the GPU. See
+[Visibility and culling](visibility-architecture.md#measured-occlusion) for
+its measured cost.
+
 The developer-only `--inspect-map-geometry` mode is also active. It requires
 `--iwad`, builds the selected map scene, prints subsector and plane-generation
 diagnostics, and exits before player-body spawning, loading-screen artwork,

@@ -15,8 +15,8 @@ pub use crate::scene::{
     sky_cap_weight, sky_texture_row,
 };
 use crate::scene::{
-    DepthTarget, ScenePipelines, UploadedScene, create_camera_layout,
-    create_material_layout, create_scene_pipelines,
+    DepthTarget, GpuCullingPipeline, ScenePipelines, UploadedScene,
+    create_camera_layout, create_material_layout, create_scene_pipelines,
 };
 use crate::screen::ScreenRenderer;
 pub use crate::screen::{
@@ -188,6 +188,7 @@ struct DevicePipelines {
     material_layout: wgpu::BindGroupLayout,
     scene_pipeline: ScenePipelines,
     scene_surface_pipeline: Option<ScenePipelines>,
+    gpu_culling: Option<GpuCullingPipeline>,
     visibility: VisibilityPass,
     map: MapRenderer,
     screen: ScreenRenderer,
@@ -230,6 +231,9 @@ impl DevicePipelines {
             material_layout,
             scene_pipeline,
             scene_surface_pipeline,
+            gpu_culling: backend
+                .supports_visibility()
+                .then(|| GpuCullingPipeline::new(device)),
             visibility: VisibilityPass::new(
                 device,
                 backend.supports_visibility(),
@@ -264,6 +268,9 @@ pub struct Renderer<'window> {
     /// The scene pipeline that also writes surface IDs.
     scene_surface_pipeline: Option<ScenePipelines>,
     scene: Option<UploadedScene>,
+    /// Present only on devices that can cull on the GPU.
+    gpu_culling: Option<GpuCullingPipeline>,
+    gpu_culling_enabled: bool,
     visibility: VisibilityPass,
     visibility_enabled: bool,
     /// Per-pass GPU timing, when the device supports timestamps.
@@ -326,6 +333,29 @@ impl<'window> Renderer<'window> {
         self.scene.as_mut()?.collect_occlusion_sample(&self.device)
     }
 
+    /// Culls scene clusters on the GPU while `enabled`, on the CPU
+    /// otherwise. Returns whether the device supports GPU culling.
+    pub fn set_gpu_culling(&mut self, enabled: bool) -> bool {
+        let supported = self.gpu_culling.is_some()
+            && self
+                .adapter
+                .get_downlevel_capabilities()
+                .flags
+                .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION);
+        self.gpu_culling_enabled = enabled && supported;
+        self.configure_gpu_culling();
+        supported
+    }
+
+    fn configure_gpu_culling(&mut self) {
+        if let Some(scene) = &mut self.scene {
+            scene.set_gpu_culling(
+                &self.device,
+                self.gpu_culling.as_ref().filter(|_| self.gpu_culling_enabled),
+            );
+        }
+    }
+
     /// The adapter this renderer draws with.
     #[must_use]
     pub fn adapter(&self) -> AdapterReport {
@@ -349,6 +379,7 @@ impl<'window> Renderer<'window> {
         self.scene = Some(scene);
         self.image = None;
         self.configure_visibility();
+        self.configure_gpu_culling();
         Ok(())
     }
 

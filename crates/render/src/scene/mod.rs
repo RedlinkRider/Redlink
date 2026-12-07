@@ -13,6 +13,8 @@ pub(super) fn native_scene_shader() -> std::borrow::Cow<'static, str> {
 use crate::backend::{self, RendererBackend};
 pub use culling::CullingStats;
 use culling::SceneCulling;
+use gpu_culling::GpuCulling;
+pub(crate) use gpu_culling::GpuCullingPipeline;
 use material::{UploadedMaterial, upload_colormap, upload_material};
 pub use occlusion_probe::OcclusionSample;
 use occlusion_probe::{OcclusionProbe, ProbeTargets};
@@ -214,6 +216,8 @@ pub(super) struct UploadedScene {
     culling_stats: CullingStats,
     /// Created on the first occlusion sample request.
     occlusion_probe: Option<OcclusionProbe>,
+    /// Culls clusters on the GPU when enabled.
+    gpu_culling: Option<GpuCulling>,
     camera_buffer: wgpu::Buffer,
     plane_buffer: wgpu::Buffer,
     plane_uniform_data: Option<Vec<[f32; 4]>>,
@@ -246,7 +250,11 @@ impl UploadedScene {
         pipelines: &ScenePipelines,
     ) {
         let started = Instant::now();
-        let mut stats = CullingStats { frames: 1, ..CullingStats::default() };
+        let mut stats = CullingStats {
+            frames: 1,
+            gpu_frames: u64::from(self.gpu_culling.is_some()),
+            ..CullingStats::default()
+        };
         pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         pass.set_index_buffer(
             self.index_buffer.slice(..),
@@ -267,6 +275,25 @@ impl UploadedScene {
                 else {
                     continue;
                 };
+                if let Some(gpu) = &self.gpu_culling {
+                    let clusters = self.culling.batch_cluster_range(index);
+                    pass.set_bind_group(1, &material.bind_group, &[]);
+                    stats.draws += 1;
+                    stats.indices_total += u64::from(batch.index_count);
+                    if clusters.is_empty() {
+                        stats.indices_drawn += u64::from(batch.index_count);
+                        pass.draw_indexed(
+                            batch.first_index
+                                ..batch.first_index + batch.index_count,
+                            0,
+                            0..1,
+                        );
+                    } else {
+                        stats.clusters_tested += clusters.len() as u64;
+                        gpu.draw(pass, clusters);
+                    }
+                    continue;
+                }
                 let mut bound = false;
                 self.culling.visible_ranges(
                     index,
@@ -284,6 +311,30 @@ impl UploadedScene {
         }
         stats.record_time = started.elapsed();
         self.culling_stats += stats;
+    }
+
+    /// Culls this scene's clusters on the GPU with `pipeline`, or on the
+    /// CPU without one.
+    pub(super) fn set_gpu_culling(
+        &mut self,
+        device: &wgpu::Device,
+        pipeline: Option<&GpuCullingPipeline>,
+    ) {
+        self.gpu_culling = pipeline.and_then(|pipeline| {
+            GpuCulling::new(device, pipeline, &self.culling)
+        });
+    }
+
+    /// Records the GPU culling pass that this frame's scene draws read.
+    pub(super) fn record_gpu_culling(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        queue: &wgpu::Queue,
+        pipeline: &GpuCullingPipeline,
+    ) {
+        if let Some(gpu) = &mut self.gpu_culling {
+            gpu.record(encoder, queue, pipeline, &self.culling);
+        }
     }
 
     /// Asks to measure occlusion on the next frame that can.
@@ -514,6 +565,7 @@ impl UploadedScene {
             culling,
             culling_stats: CullingStats::default(),
             occlusion_probe: None,
+            gpu_culling: None,
             camera_buffer,
             plane_buffer,
             plane_uniform_data,
@@ -844,6 +896,7 @@ fn validate_batches(
 }
 
 mod culling;
+mod gpu_culling;
 mod material;
 mod occlusion_probe;
 mod pipeline;

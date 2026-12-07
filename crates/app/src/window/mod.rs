@@ -529,6 +529,9 @@ impl WindowSession {
             );
         }
         renderer.set_gpu_timing(flags.measure_frames.enabled());
+        if flags.gpu_culling && !renderer.set_gpu_culling(true) {
+            warn!("this device cannot cull on the GPU; culling on the CPU");
+        }
         phases.mark("window", Instant::now());
         let frame_stats = flags.measure_frames.enabled().then(|| {
             FrameStats::new(
@@ -657,6 +660,7 @@ pub(super) struct LaunchFlags {
     pub(super) noclip: bool,
     pub(super) measure_frames: FrameMeasurement,
     pub(super) double_escape_quits: bool,
+    pub(super) gpu_culling: bool,
 }
 
 /// How often `--frame-stats` prints a summary.

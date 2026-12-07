@@ -122,11 +122,30 @@ fn culling_reports_mean_work_per_scene_frame() {
         indices_drawn: 250,
         indices_total: 1000,
         record_time: Duration::from_micros(300),
+        gpu_frames: 0,
     };
     assert_eq!(
         culling_report(stats),
         "culling per frame: 25 of 100 clusters, 15 draws, 25.0% of indices, \
          recording 0.150 ms"
+    );
+}
+
+#[test]
+fn gpu_culling_reports_the_work_the_cpu_still_sees() {
+    let stats = CullingStats {
+        frames: 2,
+        clusters_tested: 200,
+        draws: 30,
+        indices_total: 1000,
+        record_time: Duration::from_micros(100),
+        gpu_frames: 2,
+        ..CullingStats::default()
+    };
+    assert_eq!(
+        culling_report(stats),
+        "culling per frame: GPU in 2 of 2 frames, 100 clusters, 15 draws, \
+         recording 0.050 ms"
     );
 }
 

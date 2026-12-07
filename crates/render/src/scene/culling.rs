@@ -54,6 +54,9 @@ pub struct CullingStats {
     pub indices_total: u64,
     /// CPU time spent culling and recording scene draws.
     pub record_time: Duration,
+    /// Frames whose clusters were culled on the GPU; their clusters count
+    /// as tested, and which were drawn is not known to the CPU.
+    pub gpu_frames: u64,
 }
 
 impl AddAssign for CullingStats {
@@ -65,6 +68,7 @@ impl AddAssign for CullingStats {
         self.indices_drawn += other.indices_drawn;
         self.indices_total += other.indices_total;
         self.record_time += other.record_time;
+        self.gpu_frames += other.gpu_frames;
     }
 }
 
@@ -79,6 +83,8 @@ pub(super) struct SceneCulling {
     heights: ClusterHeights,
     /// Current view; `None` draws everything.
     frustum: Option<Frustum>,
+    /// Changes whenever some cluster's live bounds may have changed.
+    bounds_revision: u64,
 }
 
 impl SceneCulling {
@@ -141,11 +147,38 @@ impl SceneCulling {
             batch_clusters,
             heights: ClusterHeights::new(cluster_planes, plane_heights),
             frustum: None,
+            bounds_revision: 0,
         })
     }
 
     pub(super) fn set_plane_heights(&mut self, plane_heights: &[f32]) {
-        self.heights.update(plane_heights);
+        if self.heights.update(plane_heights) {
+            self.bounds_revision = self.bounds_revision.wrapping_add(1);
+        }
+    }
+
+    pub(super) const fn bounds_revision(&self) -> u64 {
+        self.bounds_revision
+    }
+
+    /// Every cluster with its lowest and highest live height.
+    pub(super) fn cluster_boxes(
+        &self,
+    ) -> impl Iterator<Item = (&SceneCluster, [f32; 2])> {
+        self.clusters
+            .iter()
+            .enumerate()
+            .map(|(index, cluster)| (cluster, self.heights.bounds(index)))
+    }
+
+    /// The current view's planes, facing inwards.
+    pub(super) fn frustum_planes(&self) -> Option<[Vec4; 5]> {
+        self.frustum.map(|frustum| frustum.planes)
+    }
+
+    /// The clusters of `batch`; empty for a batch drawn whole.
+    pub(super) fn batch_cluster_range(&self, batch: usize) -> Range<usize> {
+        self.batch_clusters.get(batch).cloned().unwrap_or(0..0)
     }
 
     pub(super) fn set_view_projection(&mut self, matrix: Mat4) {

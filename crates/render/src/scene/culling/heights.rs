@@ -61,7 +61,7 @@ impl ClusterHeights {
             stale: Vec::new(),
             pending: vec![false; count],
         };
-        heights.update(plane_heights);
+        let _ = heights.update(plane_heights);
         heights
     }
 
@@ -79,7 +79,9 @@ impl ClusterHeights {
     }
 
     /// Bounds again every cluster following a plane whose height changed.
-    pub(super) fn update(&mut self, plane_heights: &[f32]) {
+    /// Returns whether any cluster's bounds may have changed.
+    pub(super) fn update(&mut self, plane_heights: &[f32]) -> bool {
+        let overall = self.overall;
         self.overall = plane_heights
             .iter()
             .fold([f32::INFINITY, f32::NEG_INFINITY], |[low, high], height| {
@@ -110,6 +112,7 @@ impl ClusterHeights {
                 }
             }
         }
+        let changed = !self.stale.is_empty() || overall != self.overall;
         for cluster in self.stale.drain(..) {
             let cluster = cluster as usize;
             if let Some(pending) = self.pending.get_mut(cluster) {
@@ -133,6 +136,7 @@ impl ClusterHeights {
                 },
             );
         }
+        changed
     }
 }
 

@@ -11,6 +11,9 @@
 - Record visibility and culling requirements and choose GPU
   hierarchical-depth occlusion over map-cell clusters, gated by measurement,
   as the initial culling direction.
+- Add GPU frustum culling with indirect draws behind the developer-only
+  `--dev-gpu-culling` option; CPU culling stays the default until it is
+  measured faster.
 
 ### Features
 

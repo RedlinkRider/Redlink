@@ -20,6 +20,11 @@ checks, which are not implemented yet.
   for a masked middle edge, both sectors' ceilings. When plane heights
   change, only clusters following a changed plane are bounded again
   (`crates/render/src/scene/culling/heights.rs`).
+* With the developer-only `--dev-gpu-culling` option, on devices with compute
+  shaders and indirect execution, a compute pass makes the same frustum test
+  instead and writes one indirect draw per cluster, empty when out of view.
+  Each batch is then drawn with one multi-draw call
+  (`crates/render/src/scene/gpu_culling.rs`). It is off by default.
 * World sprites are culled separately against the camera frustum on the CPU.
 * There is no occlusion culling. Geometry hidden behind walls is drawn and
   rejected by the depth test.
@@ -159,6 +164,17 @@ stayed within run-to-run differences. Level views see little above or below
 them; the bounds matter for occlusion tests, which compare a cluster's
 whole box against nearer geometry. Step 3 must be measured on IWAD-sized maps as well, and may need to
 stay off where it costs more than it saves.
+
+GPU frustum culling with one indirect draw per cluster, the first part of
+step 3, was compared with CPU culling over the same MAP29 sweep on the
+Tiger Lake GPU. In the sparse views (10% of indices or fewer kept by CPU
+culling), the main pass took 1.35–1.62 ms against 1.12–1.40 ms, and mean
+frame time was 3.9–5.7 ms against 3.7–4.1 ms. In the heavy views, both were
+within run-to-run differences. The GPU path submits a draw for each of the
+2,719 clusters, most of them empty, where CPU culling merged the visible
+ones into 17–66 draws. Hierarchical-depth occlusion must win back more than
+this before it can be the default; compacting the draws, so that empty ones
+are not submitted, is the first thing to try.
 
 ## Alternatives
 

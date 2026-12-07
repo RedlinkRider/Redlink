@@ -99,6 +99,10 @@ pub(super) struct Cli {
     )]
     pub(super) dev_loading_screen_min_seconds: u16,
 
+    /// Cull scene clusters on the GPU and draw them indirectly, where supported.
+    #[arg(long, conflicts_with_all = ["inspect_iwad", "inspect_map_geometry", "inspect_gpu"])]
+    pub(super) dev_gpu_culling: bool,
+
     /// Parse, mount, and report the selected IWAD, then exit.
     #[arg(
         long,
@@ -165,6 +169,7 @@ pub(super) struct LaunchRequest {
     pub(super) noclip: bool,
     pub(super) dev_double_escape_quits: bool,
     pub(super) dev_loading_screen_min_seconds: u16,
+    pub(super) dev_gpu_culling: bool,
     pub(super) inspect_iwad: bool,
     pub(super) inspect_map_geometry: bool,
     pub(super) inspect_gpu: bool,
@@ -195,6 +200,7 @@ impl From<Cli> for LaunchRequest {
             noclip: cli.noclip,
             dev_double_escape_quits: cli.dev_double_escape_quits,
             dev_loading_screen_min_seconds: cli.dev_loading_screen_min_seconds,
+            dev_gpu_culling: cli.dev_gpu_culling,
             inspect_iwad: cli.inspect_iwad,
             inspect_map_geometry: cli.inspect_map_geometry,
             inspect_gpu: cli.inspect_gpu,
