@@ -28,6 +28,8 @@
 
 ### Fixed bugs
 
+- Ignore teleport destinations that are not placed on the current skill;
+  teleporters could send the player to an easy-only or hard-only spot.
 - Reset player inventory and keys when using `IDCLEV##`; normal campaign
   progression still carries them between maps.
 - Draw the floor and ceiling of maps without BSP nodes, whose only

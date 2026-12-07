@@ -189,6 +189,7 @@ pub struct PlayerStart {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct TeleportDestination {
+    pub(crate) id: RuntimeThingId,
     pub(crate) position: MapPoint,
     pub(crate) angle_degrees: u16,
 }
@@ -254,7 +255,7 @@ pub struct RuntimeLevel {
     /// Full parser-owned map snapshot, including original map-lump bytes, so
     /// engine adapters can expose format-specific fields incrementally.
     source_map: Option<Arc<DecodedMap>>,
-    teleport_destinations: BTreeMap<RuntimeSectorId, TeleportDestination>,
+    teleport_destinations: BTreeMap<RuntimeSectorId, Vec<TeleportDestination>>,
     pub(crate) keys: Vec<KeyPickup>,
     initial_keys: Vec<KeyPickup>,
     profile: CompatibilityProfile,
@@ -433,8 +434,13 @@ impl RuntimeLevel {
         &self,
         tag: i32,
     ) -> Option<TeleportDestination> {
-        self.tagged_sectors(tag)
-            .find_map(|sector| self.teleport_destinations.get(&sector).copied())
+        self.tagged_sectors(tag).find_map(|sector| {
+            self.teleport_destinations
+                .get(&sector)?
+                .iter()
+                .find(|destination| self.thing_spawned(destination.id))
+                .copied()
+        })
     }
 
     /// Identifier of the sector at `index` in decoded map order.

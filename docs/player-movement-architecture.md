@@ -82,7 +82,7 @@ sector. The index is a stable identity while the level lives; the retained
 thing records stay static, with collected state tracked separately. Classic
 Doom skill selection filters map things through the easy, medium, or hard
 spawn flag. The filter applies to supported static thing rendering, pickups,
-and solid-decoration collision. Nightmare currently shares hard-skill thing
+solid-decoration collision, and teleport destinations. Nightmare currently shares hard-skill thing
 eligibility; monster respawning and fast monsters are not implemented because
 actor behavior is not modeled yet. Multiplayer filtering is also not modeled.
 Player-one start selection, key pickups, and teleport destinations are derived

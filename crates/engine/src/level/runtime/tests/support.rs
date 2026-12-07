@@ -197,9 +197,20 @@ impl RuntimeLevel {
         angle_degrees: u16,
     ) {
         let sector = self.point_sector(position).unwrap();
+        let id = RuntimeThingId(self.things.len());
+        self.things.push(RuntimeThing {
+            id,
+            position,
+            height: 0.0,
+            angle_degrees,
+            type_id: 14,
+            flags: 0,
+            sector,
+        });
         self.teleport_destinations
             .entry(sector)
-            .or_insert(TeleportDestination { position, angle_degrees });
+            .or_default()
+            .push(TeleportDestination { id, position, angle_degrees });
     }
 
     #[cfg(test)]

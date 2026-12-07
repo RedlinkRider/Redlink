@@ -98,9 +98,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Select the appropriate player-start thing for the current game and player
   context rather than assuming player one.
 - [ ] Add camera interpolation and view bob without changing the collision body.
-- [ ] Filter engine-owned map things by skill level and
-  single-player/multiplayer flags once the resource model exposes those
-  source flags.
+- [ ] Filter engine-owned map things by their single-player/multiplayer
+  flags; skill flags are already applied.
 - [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
   lump top offsets and floor clipping; fix the general placement or clipping
   path without per-item Z nudges or changing source sprite coordinates.
@@ -171,6 +170,10 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   `wasm32-unknown-unknown` browser build work. The current threading model is
   incompatible with the browser target; design and verify a browser worker or
   executor approach before restoring WebAssembly as a supported target.
+- [ ] Fix the browser build: `cargo check -p redlink --target
+  wasm32-unknown-unknown` fails in `web.rs` (`window` is unresolved) and in
+  `window/mod.rs` (a startup tuple is dereferenced). Seen at `06c0ce8` and
+  later; the workspace check builds only native targets, so it passes.
 
 ## Later: classic Doom completeness
 
@@ -224,10 +227,6 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Define platform paths for configuration, saves, logs and resources.
 - [ ] Audit distributed dependencies, assets, licenses and notices.
 - [ ] Test installation and startup failure behavior on clean systems.
-- [ ] Fix the browser build: `cargo check -p redlink --target
-  wasm32-unknown-unknown` fails in `web.rs` (`window` is unresolved) and in
-  `window/mod.rs` (a startup tuple is dereferenced). Seen at `06c0ce8` and
-  later; the workspace check builds only native targets, so it passes.
 
 ## Parking lot
 

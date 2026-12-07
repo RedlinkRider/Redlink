@@ -122,17 +122,24 @@ fn level() -> RuntimeLevel {
 }
 
 fn one_sector_map_wad() -> Vec<u8> {
+    one_sector_map_wad_with_things(&[
+        (32, 16, 0, 1, 7),
+        (48, 16, 180, 0xFEDC, 0xA55A),
+    ])
+}
+
+/// Things are `(x, y, angle, type, flags)`.
+fn one_sector_map_wad_with_things(
+    placements: &[(i16, i16, u16, u16, u16)],
+) -> Vec<u8> {
     let mut things = Vec::new();
-    things.extend_from_slice(&32_i16.to_le_bytes());
-    things.extend_from_slice(&16_i16.to_le_bytes());
-    things.extend_from_slice(&0_u16.to_le_bytes());
-    things.extend_from_slice(&1_u16.to_le_bytes());
-    things.extend_from_slice(&7_u16.to_le_bytes());
-    things.extend_from_slice(&48_i16.to_le_bytes());
-    things.extend_from_slice(&16_i16.to_le_bytes());
-    things.extend_from_slice(&180_u16.to_le_bytes());
-    things.extend_from_slice(&0xFEDC_u16.to_le_bytes());
-    things.extend_from_slice(&0xA55A_u16.to_le_bytes());
+    for &(x, y, angle, type_id, flags) in placements {
+        things.extend_from_slice(&x.to_le_bytes());
+        things.extend_from_slice(&y.to_le_bytes());
+        things.extend_from_slice(&angle.to_le_bytes());
+        things.extend_from_slice(&type_id.to_le_bytes());
+        things.extend_from_slice(&flags.to_le_bytes());
+    }
     let linedefs = [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF];
     let sidedefs = [0; 30];
     let vertices = [0, 0, 0, 0, 64, 0, 0, 0];
@@ -313,6 +320,39 @@ fn classic_skill_filters_map_things_and_new_game_restores_them() {
     assert!(!level.thing_spawned(RuntimeThingId(1)));
     level.start_new_game(SkillLevel::Hard);
     assert!(!level.thing_spawned(RuntimeThingId(1)));
+}
+
+#[test]
+fn teleport_destinations_follow_the_selected_skill() {
+    let mut resources = ResourceStore::new();
+    resources
+        .mount_wad_bytes(
+            "runtime-map.wad",
+            one_sector_map_wad_with_things(&[
+                (32, 16, 0, 1, 7),
+                (16, 16, 90, 14, 0x0001),
+                (48, 16, 180, 14, 0x0006),
+            ]),
+        )
+        .unwrap();
+    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let source_map = Arc::new(resources.decode_map(marker).unwrap());
+    let textures = resources.decode_wall_textures().unwrap();
+    let mut level = RuntimeLevel::from_decoded(
+        source_map,
+        CompatibilityProfile::DEFAULT,
+        &textures,
+    )
+    .unwrap();
+    level.sectors[0].tag = 5;
+
+    let destination = level.teleport_destination(5).unwrap();
+    assert_eq!(destination.position, MapPoint { x: 48.0, y: 16.0 });
+    level.start_new_game(SkillLevel::Baby);
+    level.sectors[0].tag = 5;
+    let destination = level.teleport_destination(5).unwrap();
+    assert_eq!(destination.position, MapPoint { x: 16.0, y: 16.0 });
+    assert_eq!(destination.angle_degrees, 90);
 }
 
 #[test]

@@ -215,7 +215,7 @@ impl RuntimeLevel {
             angle_degrees: start.angle_degrees,
             sector: start.sector,
         };
-        let mut teleport_destinations = BTreeMap::new();
+        let mut teleport_destinations = BTreeMap::<_, Vec<_>>::new();
         let mut keys = Vec::new();
         if format == redlink_resources::MapFormat::Doom {
             for thing in &things {
@@ -232,12 +232,14 @@ impl RuntimeLevel {
                         item,
                     });
                 } else {
-                    teleport_destinations.entry(thing.sector).or_insert(
-                        TeleportDestination {
+                    teleport_destinations
+                        .entry(thing.sector)
+                        .or_default()
+                        .push(TeleportDestination {
+                            id: thing.id,
                             position: thing.position,
                             angle_degrees: thing.angle_degrees,
-                        },
-                    );
+                        });
                 }
             }
         }

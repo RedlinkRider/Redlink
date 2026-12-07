@@ -380,8 +380,9 @@ front-side crossing places the player at the destination, sets yaw, resets
 momentum, and holds movement and turning for 18 classic tics. The movement
 update drops its remaining displacement. Special 39 clears after the crossing
 attempt, including a backside crossing or an absent destination. Redlink
-rejects destinations that cannot fit a player. Destination thing skill flags,
-fog, sound, telefragging and monster activation remain unsupported.
+rejects destinations that cannot fit a player and skips destination things
+not spawned at the current skill. Fog, sound, telefragging and monster
+activation remain unsupported.
 
 Classic exits 11 and 51 request the normal and secret routes on switch use
 and consume the switch. Walk exits 52 and 124 request those routes without
@@ -398,8 +399,9 @@ effects, while live weapon input and hitscan tracing are pending.
 
 The six classic card and skull thing types can be collected by a player in
 the same sector and within pickup reach. Classic locked doors accept either
-key of the requested colour. The inventory survives teleportation. Map thing
-skill filters, pickup sprites, sounds and HUD feedback are pending.
+key of the requested colour. The inventory survives teleportation. Keys not
+spawned at the current skill cannot be collected. Pickup sprites, sounds and
+HUD feedback are pending.
 
 ## Compatibility status
 
