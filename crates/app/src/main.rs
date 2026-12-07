@@ -34,7 +34,7 @@ use clap::Parser;
 #[cfg(not(target_arch = "wasm32"))]
 use cli::{Cli, LaunchRequest, normalize_legacy_args};
 #[cfg(not(target_arch = "wasm32"))]
-use frame_stats::StartupPhases;
+use frame_stats::{FrameMeasurement, StartupPhases};
 use redlink_engine::{PlayerSpawnError, RuntimeMapError};
 use redlink_render::RenderError;
 use redlink_render::mesh::SceneError;
@@ -126,7 +126,11 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     }
     request.report_placeholders();
     let noclip = request.noclip;
-    let measure_frames = request.frame_stats;
+    let measure_frames = match (request.frame_stats, request.frame_stats_turn) {
+        (false, _) => FrameMeasurement::Off,
+        (true, false) => FrameMeasurement::Still,
+        (true, true) => FrameMeasurement::Turning,
+    };
     let double_escape_quits = request.dev_double_escape_quits;
     let loading_screen_min_seconds = request.dev_loading_screen_min_seconds;
     let has_iwad = request.iwad.is_some();

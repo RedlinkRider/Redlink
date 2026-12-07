@@ -37,6 +37,23 @@ impl FpsCounter {
     }
 }
 
+/// Whether and how `--frame-stats` measures frames.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum FrameMeasurement {
+    #[default]
+    Off,
+    /// The view stays where the game leaves it.
+    Still,
+    /// The view turns after each summary.
+    Turning,
+}
+
+impl FrameMeasurement {
+    pub(crate) const fn enabled(self) -> bool {
+        !matches!(self, Self::Off)
+    }
+}
+
 /// Collects frame times and summarizes them once per interval.
 #[derive(Debug)]
 pub(crate) struct FrameStats {
@@ -46,11 +63,28 @@ pub(crate) struct FrameStats {
     frames: Vec<f64>,
     /// Surface size of the interval's first frame, and whether it changed.
     surface: Option<([u32; 2], bool)>,
+    /// Whether the view turns after each summary.
+    turns_view: bool,
 }
 
 impl FrameStats {
-    pub(crate) fn new(now: Instant, interval: Duration) -> Self {
-        Self { interval, started: now, frames: Vec::new(), surface: None }
+    pub(crate) fn new(
+        now: Instant,
+        interval: Duration,
+        turns_view: bool,
+    ) -> Self {
+        Self {
+            interval,
+            started: now,
+            frames: Vec::new(),
+            surface: None,
+            turns_view,
+        }
+    }
+
+    /// Whether the view turns by [`VIEW_TURN_RADIANS`] after each summary.
+    pub(crate) const fn turns_view(&self) -> bool {
+        self.turns_view
     }
 
     /// Records one frame that took `frame` on a surface of `size`. Returns
@@ -82,6 +116,9 @@ impl FrameStats {
         summary
     }
 }
+
+/// The turn after each summary; eight turns face every way once.
+pub(crate) const VIEW_TURN_RADIANS: f32 = std::f32::consts::FRAC_PI_4;
 
 /// Frame times over one interval, in milliseconds.
 #[derive(Clone, Copy, Debug, PartialEq)]

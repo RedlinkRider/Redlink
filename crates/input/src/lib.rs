@@ -69,6 +69,12 @@ impl InputState {
         self.look_y += y;
     }
 
+    /// Turns the view by `radians` on the next update, counterclockwise
+    /// seen from above, as relative mouse motion would.
+    pub fn add_yaw(&mut self, radians: f32) {
+        self.look_x -= radians / LOOK_RADIANS_PER_UNIT;
+    }
+
     /// Discards pending look motion when the frontend changes capture.
     pub fn clear_look(&mut self) {
         self.look_x = 0.0;
@@ -92,8 +98,6 @@ impl InputState {
 
     /// Samples held movement and consumes the look delta for one update.
     pub fn take_camera_input(&mut self) -> CameraInput {
-        const LOOK_RADIANS_PER_UNIT: f32 = 0.0025;
-
         let input = CameraInput {
             forward: axis(self.forward, self.backward),
             strafe: axis(self.right, self.left),
@@ -106,6 +110,12 @@ impl InputState {
     }
 }
 
+/// View rotation per unit of relative mouse motion.
+const LOOK_RADIANS_PER_UNIT: f32 = 0.0025;
+
 fn axis(positive: bool, negative: bool) -> f32 {
     f32::from(u8::from(positive)) - f32::from(u8::from(negative))
 }
+
+#[cfg(test)]
+mod tests;

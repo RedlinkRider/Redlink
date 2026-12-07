@@ -17,7 +17,9 @@ use winit::window::{Window, WindowId};
 
 use self::input::WindowInput;
 use crate::AppError;
-use crate::frame_stats::{FpsCounter, FrameStats, StartupPhases};
+use crate::frame_stats::{
+    FpsCounter, FrameMeasurement, FrameStats, StartupPhases,
+};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::loading::LoadingComposition;
 use crate::loading::LoadingScreen;
@@ -43,7 +45,7 @@ mod session_events;
 
 pub(super) struct WindowOptions {
     pub(super) noclip: bool,
-    pub(super) measure_frames: bool,
+    pub(super) measure_frames: FrameMeasurement,
     pub(super) double_escape_quits: bool,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) loader: Option<StartupLoader>,
@@ -126,7 +128,7 @@ struct WindowLoop {
     #[cfg(not(target_arch = "wasm32"))]
     loading_screen_min_seconds: u16,
     noclip: bool,
-    measure_frames: bool,
+    measure_frames: FrameMeasurement,
     double_escape_quits: bool,
     session: Option<WindowSession>,
     error: Option<AppError>,
@@ -487,7 +489,7 @@ impl WindowSession {
         event_loop: &ActiveEventLoop,
         startup: Option<StartupScene>,
         noclip: bool,
-        measure_frames: bool,
+        measure_frames: FrameMeasurement,
         double_escape_quits: bool,
         phases: StartupPhases,
     ) -> Result<Self, AppError> {
@@ -498,7 +500,7 @@ impl WindowSession {
                         .with_title("Redlink")
                         .with_inner_size(LogicalSize::new(1280, 720))
                         // A fixed size keeps measurements comparable.
-                        .with_resizable(!measure_frames),
+                        .with_resizable(!measure_frames.enabled()),
                 )
                 .map_err(|error| {
                     platform_error("create the Redlink window", error)
@@ -525,7 +527,7 @@ impl WindowSession {
     fn new_loading(
         event_loop: &ActiveEventLoop,
         noclip: bool,
-        measure_frames: bool,
+        measure_frames: FrameMeasurement,
         double_escape_quits: bool,
         phases: StartupPhases,
     ) -> Result<Self, AppError> {
@@ -548,26 +550,31 @@ impl WindowSession {
         mut renderer: Renderer<'static>,
         startup: Option<StartupScene>,
         noclip: bool,
-        measure_frames: bool,
+        measure_frames: FrameMeasurement,
         double_escape_quits: bool,
         mut phases: StartupPhases,
     ) -> Result<Self, AppError> {
         let size = renderer.surface_size();
         info!(adapter = %renderer.adapter(), "graphics adapter selected");
-        if !renderer.set_vsync(!measure_frames) {
+        if !renderer.set_vsync(!measure_frames.enabled()) {
             warn!(
                 "this surface waits for the display refresh, so frame times may \
                  be capped at the refresh rate; with Mesa GL, set vblank_mode=0"
             );
         }
-        renderer.set_gpu_timing(measure_frames);
+        renderer.set_gpu_timing(measure_frames.enabled());
         phases.mark("window", Instant::now());
-        let frame_stats = measure_frames
-            .then(|| FrameStats::new(Instant::now(), FRAME_STATS_INTERVAL));
+        let frame_stats = measure_frames.enabled().then(|| {
+            FrameStats::new(
+                Instant::now(),
+                FRAME_STATS_INTERVAL,
+                measure_frames == FrameMeasurement::Turning,
+            )
+        });
         let session = Session::new(
             startup,
             noclip,
-            measure_frames,
+            measure_frames.enabled(),
             window_aspect(size.width, size.height),
             &mut phases,
             &mut renderer,
@@ -612,13 +619,13 @@ impl WindowSession {
         &mut self,
         startup: Option<StartupScene>,
         noclip: bool,
-        measure_frames: bool,
+        measure_frames: FrameMeasurement,
         phases: &mut StartupPhases,
     ) -> Result<(), AppError> {
         self.session = Session::new(
             startup,
             noclip,
-            measure_frames,
+            measure_frames.enabled(),
             window_aspect(
                 self.renderer.surface_size().width,
                 self.renderer.surface_size().height,

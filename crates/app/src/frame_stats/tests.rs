@@ -20,7 +20,7 @@ fn an_empty_interval_has_no_summary() {
 #[test]
 fn a_summary_is_reported_once_per_interval() {
     let start = Instant::now();
-    let mut stats = FrameStats::new(start, Duration::from_secs(5));
+    let mut stats = FrameStats::new(start, Duration::from_secs(5), false);
     let frame = Duration::from_millis(10);
     let size = [640, 400];
     let at = |seconds| start + Duration::from_secs(seconds);
@@ -37,7 +37,7 @@ fn a_summary_is_reported_once_per_interval() {
 #[test]
 fn a_resize_during_an_interval_is_reported() {
     let start = Instant::now();
-    let mut stats = FrameStats::new(start, Duration::from_secs(5));
+    let mut stats = FrameStats::new(start, Duration::from_secs(5), false);
     let frame = Duration::from_millis(10);
     let at = |seconds| start + Duration::from_secs(seconds);
     assert!(stats.record(at(1), frame, [640, 400]).is_none());

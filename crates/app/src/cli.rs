@@ -134,6 +134,10 @@ pub(super) struct Cli {
     #[arg(long, conflicts_with_all = ["inspect_iwad", "inspect_map_geometry"])]
     pub(super) frame_stats: bool,
 
+    /// With --frame-stats, turn the view 45 degrees after each summary.
+    #[arg(long, requires = "frame_stats")]
+    pub(super) frame_stats_turn: bool,
+
     /// Report the graphics adapters available without a window, then exit.
     #[arg(long, conflicts_with_all = ["inspect_iwad", "inspect_map_geometry"])]
     pub(super) inspect_gpu: bool,
@@ -165,6 +169,7 @@ pub(super) struct LaunchRequest {
     pub(super) inspect_map_geometry: bool,
     pub(super) inspect_gpu: bool,
     pub(super) frame_stats: bool,
+    pub(super) frame_stats_turn: bool,
 }
 
 impl From<Cli> for LaunchRequest {
@@ -194,6 +199,7 @@ impl From<Cli> for LaunchRequest {
             inspect_map_geometry: cli.inspect_map_geometry,
             inspect_gpu: cli.inspect_gpu,
             frame_stats: cli.frame_stats,
+            frame_stats_turn: cli.frame_stats_turn,
         }
     }
 }

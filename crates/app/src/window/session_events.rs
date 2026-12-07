@@ -13,7 +13,7 @@ use super::events::{
 use super::input::cheat_character;
 use super::{WindowSession, idle_frame_delay};
 use crate::AppError;
-use crate::frame_stats;
+use crate::frame_stats::{self, FrameStats};
 use crate::menu::{MenuAction, MenuKind};
 
 impl WindowSession {
@@ -147,6 +147,9 @@ impl WindowSession {
                 frame_stats::culling_report(self.renderer.take_culling_stats()),
             )?;
             self.visibility_samples = samples;
+            if self.frame_stats.as_ref().is_some_and(FrameStats::turns_view) {
+                self.input.gameplay.add_yaw(frame_stats::VIEW_TURN_RADIANS);
+            }
         }
         let size = self.renderer.surface_size();
         let simulate_gameplay =

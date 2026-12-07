@@ -117,6 +117,10 @@ prints, every five seconds, the frame count and rate, mean, p50, p95,
 p99 and maximum frame times, the surface size, and how many frames sampled
 visible surfaces. The startup line names the graphics adapter.
 
+With `--frame-stats-turn` the view also turns 45 degrees after each
+summary, so eight intervals after the first face every direction once from
+the same position. Interval *n* then covers the view turned *n* − 1 times.
+
 The window cannot be resized in this mode. A compositor may otherwise
 maximize it shortly after it opens, which silently mixed 1600x900 and
 1920x1080 runs and changed every pixel-bound pass. A summary whose surface
