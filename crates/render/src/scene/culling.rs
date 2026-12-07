@@ -2,7 +2,8 @@
 //! outside the view frustum are skipped, and neighbouring visible clusters
 //! of a batch are drawn as one range.
 
-use std::ops::Range;
+use std::ops::{AddAssign, Range};
+use std::time::Duration;
 
 use glam::{Mat4, Vec3, Vec4};
 
@@ -30,6 +31,37 @@ impl Frustum {
                 Vec3::select(plane.truncate().cmpge(Vec3::ZERO), max, min);
             plane.truncate().dot(corner) + plane.w >= 0.0
         })
+    }
+}
+
+/// Scene culling work summed over the frames drawn since the last report.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CullingStats {
+    /// Frames that drew the scene.
+    pub frames: u64,
+    /// Clusters tested against the view.
+    pub clusters_tested: u64,
+    /// Clusters found possibly in view.
+    pub clusters_drawn: u64,
+    /// Indexed draw calls issued.
+    pub draws: u64,
+    /// Indices drawn.
+    pub indices_drawn: u64,
+    /// Indices of every batch considered, drawn or not.
+    pub indices_total: u64,
+    /// CPU time spent culling and recording scene draws.
+    pub record_time: Duration,
+}
+
+impl AddAssign for CullingStats {
+    fn add_assign(&mut self, other: Self) {
+        self.frames += other.frames;
+        self.clusters_tested += other.clusters_tested;
+        self.clusters_drawn += other.clusters_drawn;
+        self.draws += other.draws;
+        self.indices_drawn += other.indices_drawn;
+        self.indices_total += other.indices_total;
+        self.record_time += other.record_time;
     }
 }
 
@@ -124,13 +156,20 @@ impl SceneCulling {
 
     /// Calls `draw` with each index range of `batch` to draw: the whole
     /// batch when it has no clusters or no view is set, otherwise its
-    /// visible clusters, neighbours merged.
+    /// visible clusters, neighbours merged. Adds the work to `stats`.
     pub(super) fn visible_ranges(
         &self,
         batch_index: usize,
         batch: &SceneBatch,
+        stats: &mut CullingStats,
         mut draw: impl FnMut(Range<u32>),
     ) {
+        stats.indices_total += u64::from(batch.index_count);
+        let mut draw = |range: Range<u32>| {
+            stats.draws += 1;
+            stats.indices_drawn += u64::from(range.end - range.start);
+            draw(range);
+        };
         let clusters = self
             .batch_clusters
             .get(batch_index)
@@ -143,12 +182,16 @@ impl SceneCulling {
         };
         let [low, high] = self.heights;
         let mut pending: Option<Range<u32>> = None;
+        let mut tested = 0;
+        let mut visible = 0;
         for cluster in clusters {
+            tested += 1;
             let min = Vec3::new(cluster.min[0], low, cluster.min[1]);
             let max = Vec3::new(cluster.max[0], high, cluster.max[1]);
             if !frustum.may_see(min, max) {
                 continue;
             }
+            visible += 1;
             let range =
                 cluster.first_index..cluster.first_index + cluster.index_count;
             pending = match pending {
@@ -165,6 +208,8 @@ impl SceneCulling {
         if let Some(open) = pending {
             draw(open);
         }
+        stats.clusters_tested += tested;
+        stats.clusters_drawn += visible;
     }
 }
 

@@ -1546,6 +1546,7 @@ dependencies = [
  "redlink-resources",
  "thiserror 2.0.21",
  "web-sys",
+ "web-time",
  "wgpu",
 ]
 

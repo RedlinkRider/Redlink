@@ -134,7 +134,10 @@ second line gives the mean GPU time per pass over the frames it timed: the
 scene or automap pass (separately for frames that wrote surface IDs), the
 visibility reduction and the virtual-screen pass. The GL backend reports GPU
 timing as unsupported, because its timestamps were observed running
-backwards between passes. Some surfaces cannot present without waiting for
+backwards between passes. A third line gives the mean scene culling work
+per frame that drew the scene: clusters kept of those tested, draw calls,
+the share of scene indices drawn, and the CPU time spent culling and
+recording the scene's draws. Some surfaces cannot present without waiting for
 the display refresh, among them wgpu's GL backend outside Windows; the option
 then warns that frame times may be capped at the refresh rate. With Mesa GL,
 `vblank_mode=0` lifts the cap. Results are

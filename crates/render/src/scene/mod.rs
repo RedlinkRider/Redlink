@@ -11,12 +11,14 @@ pub(super) fn native_scene_shader() -> std::borrow::Cow<'static, str> {
 }
 
 use crate::backend::{self, RendererBackend};
+pub use culling::CullingStats;
 use culling::SceneCulling;
 use material::{UploadedMaterial, upload_colormap, upload_material};
 pub(super) use pipeline::{
     DepthTarget, ScenePipelines, create_camera_layout, create_depth_target,
     create_material_layout, create_scene_pipelines,
 };
+use web_time::Instant;
 
 use crate::visibility::{NO_SURFACE, surface_words};
 use crate::{
@@ -207,6 +209,7 @@ pub(super) struct UploadedScene {
     /// Material each batch is currently drawn with, by batch index.
     pub(super) batch_materials: Vec<usize>,
     culling: SceneCulling,
+    culling_stats: CullingStats,
     camera_buffer: wgpu::Buffer,
     plane_buffer: wgpu::Buffer,
     plane_uniform_data: Option<Vec<[f32; 4]>>,
@@ -234,10 +237,12 @@ impl UploadedScene {
     /// material: opaque materials first, then masked ones, each with its
     /// pipeline.
     pub(super) fn draw(
-        &self,
+        &mut self,
         pass: &mut wgpu::RenderPass<'_>,
         pipelines: &ScenePipelines,
     ) {
+        let started = Instant::now();
+        let mut stats = CullingStats { frames: 1, ..CullingStats::default() };
         pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         pass.set_index_buffer(
             self.index_buffer.slice(..),
@@ -259,15 +264,27 @@ impl UploadedScene {
                     continue;
                 };
                 let mut bound = false;
-                self.culling.visible_ranges(index, batch, |range| {
-                    if !bound {
-                        pass.set_bind_group(1, &material.bind_group, &[]);
-                        bound = true;
-                    }
-                    pass.draw_indexed(range, 0, 0..1);
-                });
+                self.culling.visible_ranges(
+                    index,
+                    batch,
+                    &mut stats,
+                    |range| {
+                        if !bound {
+                            pass.set_bind_group(1, &material.bind_group, &[]);
+                            bound = true;
+                        }
+                        pass.draw_indexed(range, 0, 0..1);
+                    },
+                );
             }
         }
+        stats.record_time = started.elapsed();
+        self.culling_stats += stats;
+    }
+
+    /// Culling work since the last call.
+    pub(super) fn take_culling_stats(&mut self) -> CullingStats {
+        std::mem::take(&mut self.culling_stats)
     }
 
     pub(super) fn new(
@@ -436,6 +453,7 @@ impl UploadedScene {
                 .map(|batch| batch.material)
                 .collect(),
             culling,
+            culling_stats: CullingStats::default(),
             camera_buffer,
             plane_buffer,
             plane_uniform_data,

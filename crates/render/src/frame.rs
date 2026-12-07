@@ -35,7 +35,8 @@ impl Renderer<'_> {
             }
             None => wgpu::Color { r: 0.025, g: 0.035, b: 0.055, a: 1.0 },
         };
-        let scene = self.scene.as_ref().filter(|_| self.map_view.is_none());
+        let scene_viewport = self.scene_viewport();
+        let scene = self.scene.as_mut().filter(|_| self.map_view.is_none());
         let mut encoder = self.device.create_command_encoder(
             &wgpu::CommandEncoderDescriptor {
                 label: Some("Redlink frame encoder"),
@@ -46,8 +47,7 @@ impl Renderer<'_> {
             timer.begin_frame();
         }
         let timer = self.timer.as_ref();
-        let scene_viewport = self.scene_viewport();
-        let surface_ids = match scene {
+        let surface_ids = match &scene {
             Some(_) => self.visibility.begin_frame(),
             None => None,
         };
@@ -85,15 +85,16 @@ impl Renderer<'_> {
                 Some(attachments) => attachments.as_slice(),
                 None => std::slice::from_ref(&color),
             };
-            let depth_attachment =
-                scene.map(|_| wgpu::RenderPassDepthStencilAttachment {
+            let depth_attachment = scene.as_ref().map(|_| {
+                wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_target.view,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(1.0),
                         store: wgpu::StoreOp::Store,
                     }),
                     stencil_ops: None,
-                });
+                }
+            });
             let mut pass =
                 encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Redlink clear pass"),

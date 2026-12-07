@@ -9,13 +9,13 @@ use crate::image::{
 };
 use crate::map::MapRenderer;
 pub use crate::scene::mesh;
+pub use crate::scene::{
+    CullingStats, SKY_CAP_FADE_ROWS, SKY_CAP_FADE_START, VERTICAL_FOV_DEGREES,
+    classic_colormap_row, classic_sky_texel, sky_cap_weight, sky_texture_row,
+};
 use crate::scene::{
     DepthTarget, ScenePipelines, UploadedScene, create_camera_layout,
     create_material_layout, create_scene_pipelines,
-};
-pub use crate::scene::{
-    SKY_CAP_FADE_ROWS, SKY_CAP_FADE_START, VERTICAL_FOV_DEGREES,
-    classic_colormap_row, classic_sky_texel, sky_cap_weight, sky_texture_row,
 };
 use crate::screen::ScreenRenderer;
 pub use crate::screen::{
@@ -301,6 +301,14 @@ impl<'window> Renderer<'window> {
     /// supports no timing. Results lag the frames they describe.
     pub fn take_gpu_timings(&mut self) -> Option<GpuTimings> {
         self.timer.as_mut().map(GpuTimer::take)
+    }
+
+    /// Scene culling work since the last call; empty without a scene.
+    pub fn take_culling_stats(&mut self) -> CullingStats {
+        self.scene
+            .as_mut()
+            .map(UploadedScene::take_culling_stats)
+            .unwrap_or_default()
     }
 
     /// The adapter this renderer draws with.

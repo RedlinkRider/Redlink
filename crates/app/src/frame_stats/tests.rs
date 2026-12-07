@@ -107,3 +107,25 @@ fn startup_phases_report_the_time_since_the_previous_mark() {
     phases.mark("scene", start + Duration::from_millis(40));
     assert_eq!(phases.to_string(), "startup ms: map 2.5 scene 37.5");
 }
+
+#[test]
+fn culling_reports_mean_work_per_scene_frame() {
+    assert_eq!(
+        culling_report(CullingStats::default()),
+        "culling: no scene frames"
+    );
+    let stats = CullingStats {
+        frames: 2,
+        clusters_tested: 200,
+        clusters_drawn: 50,
+        draws: 30,
+        indices_drawn: 250,
+        indices_total: 1000,
+        record_time: Duration::from_micros(300),
+    };
+    assert_eq!(
+        culling_report(stats),
+        "culling per frame: 25 of 100 clusters, 15 draws, 25.0% of indices, \
+         recording 0.150 ms"
+    );
+}

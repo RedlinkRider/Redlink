@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use std::time::Duration;
 use web_time::Instant;
 
-use redlink_render::{GpuTimings, PassTime};
+use redlink_render::{CullingStats, GpuTimings, PassTime};
 
 /// A short interval frame-rate estimate for the on-screen counter.
 #[derive(Debug)]
@@ -170,6 +170,24 @@ pub(crate) fn gpu_report(timings: Option<GpuTimings>) -> String {
         }
     }
     report
+}
+
+/// Describes the mean scene culling work per frame that drew the scene.
+pub(crate) fn culling_report(stats: CullingStats) -> String {
+    if stats.frames == 0 {
+        return "culling: no scene frames".to_owned();
+    }
+    let frames = stats.frames as f64;
+    let per_frame = |total: u64| total as f64 / frames;
+    format!(
+        "culling per frame: {:.0} of {:.0} clusters, {:.0} draws, \
+         {:.1}% of indices, recording {:.3} ms",
+        per_frame(stats.clusters_drawn),
+        per_frame(stats.clusters_tested),
+        per_frame(stats.draws),
+        100.0 * stats.indices_drawn as f64 / stats.indices_total.max(1) as f64,
+        stats.record_time.as_secs_f64() * 1e3 / frames,
+    )
 }
 
 /// Summarizes frame times with nearest-rank percentiles; `None` without

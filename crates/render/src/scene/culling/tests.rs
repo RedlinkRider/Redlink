@@ -25,7 +25,12 @@ fn looking_along_x() -> Mat4 {
 fn drawn(culling: &SceneCulling, batches: &[SceneBatch]) -> Vec<Range<u32>> {
     let mut ranges = Vec::new();
     for (index, batch) in batches.iter().enumerate() {
-        culling.visible_ranges(index, batch, |range| ranges.push(range));
+        culling.visible_ranges(
+            index,
+            batch,
+            &mut CullingStats::default(),
+            |range| ranges.push(range),
+        );
     }
     ranges
 }
@@ -66,6 +71,36 @@ fn visible_neighbouring_clusters_merge_and_hidden_ones_are_skipped() {
     assert_eq!(drawn(&culling, &batches), [0..12, 12..18]);
     culling.set_view_projection(looking_along_x());
     assert_eq!(drawn(&culling, &batches), [0..3, 6..12, 12..18]);
+}
+
+#[test]
+fn stats_count_tested_and_drawn_clusters_draws_and_indices() {
+    let batches = [batch(0, 12), batch(12, 6)];
+    let clusters = [
+        cluster(0, 0, 100.0),
+        cluster(0, 3, -200.0),
+        cluster(0, 6, 300.0),
+        cluster(0, 9, 400.0),
+    ];
+    let mut culling =
+        SceneCulling::new(&batches, &clusters, &[0.0, 128.0]).unwrap();
+    culling.set_view_projection(looking_along_x());
+    let mut stats = CullingStats::default();
+    for (index, batch) in batches.iter().enumerate() {
+        culling.visible_ranges(index, batch, &mut stats, |_| {});
+    }
+
+    assert_eq!(
+        stats,
+        CullingStats {
+            clusters_tested: 4,
+            clusters_drawn: 3,
+            draws: 3,
+            indices_drawn: 15,
+            indices_total: 18,
+            ..CullingStats::default()
+        }
+    );
 }
 
 #[test]
