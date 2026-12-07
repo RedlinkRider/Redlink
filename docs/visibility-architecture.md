@@ -106,10 +106,48 @@ What the measurements imply:
 
 ### Not yet measured
 
-* CPU time of the current cluster culling and draw submission per frame.
-* How much of MAP29's geometry is occluded from typical views. This bounds
-  the gain of any occlusion method and should be measured first.
-* Larger maps than MAP29, and the IWAD maps in the `v1.0.0` scope.
+* Larger maps than MAP29.
+* Most IWAD maps in the `v1.0.0` scope; two are measured below.
+
+### Measured occlusion
+
+Measured with `--frame-stats --frame-stats-turn` and its occlusion probe
+(see [Command-line architecture](command-line-architecture.md)): eight
+views 45 degrees apart from each map's start, release build, Vulkan, Intel
+UHD Tiger Lake GT1, fixed 1600x900 surface, one run per map. "Hidden" is
+the share of frustum-visible indices in clusters with no visible sample;
+"needed" is the share of the map's indices still drawn if those clusters
+were rejected.
+
+| Map | Triangles | Clusters | Frustum draws | Hidden | Needed | Main pass ms |
+|---|---|---|---|---|---|---|
+| Ancient Aliens MAP29 | 142,476 | 2,719 | 0.7–91.1% | 82.8–96.3% in views drawing ≥ 10% | 0.6–7.9% | 1.12–2.32 |
+| 1024cla2 MAP25 | 36,652 | 415 | 35.0–93.3% | 52.6–99.7% | 0.1–43.0% | 0.66–1.36 |
+| Freedoom 2 MAP12 | 29,876 | 1,483 | 18.5–72.6% | 87.6–99.9% | 0.0–9.0% | 0.56–0.83 |
+| Freedoom 1 E1M1 | 5,926 | 440 | 4.7–95.0% | 2.2–90.6% | 3.5–14.6% | 0.58–0.84 |
+| Doom shareware E1M1 | 2,044 | 158 | 12.5–76.7% | 47.6–94.2% | 2.6–22.1% | 0.46–0.60 |
+
+Main pass time follows the geometry drawn on MAP29: 2.28–2.32 ms in the
+views where frustum culling keeps 88–91% of the indices, 1.12–1.24 ms where
+it keeps under 8%. Its heaviest views would keep about 8% of the map if
+hidden clusters were rejected. On the IWAD maps the main pass varies by
+about 0.15 ms between views, so occlusion culling has little to gain there,
+and its own cost decides whether it pays off.
+
+CPU culling and draw recording took 0.004–0.09 ms per frame across these
+views, with 10–395 draws. CPU submission is not the bottleneck.
+
+The probe compares exact depth, relying on the scene's invariant vertex
+position. A MAP29 run with the probe's depth pulled towards the camera by a
+generous depth bias (a temporary change) found 83.0, 82.6 and 90.2% hidden
+in its first three turned views, against 84.4, 81.0 and 90.4% without it.
+The start view differed slightly between the runs, so the views are close
+but not identical. The hidden shares are not an artefact of depth
+precision.
+
+The step 1 gate passes for large maps: proceed to per-cluster vertical
+bounds. Step 3 must be measured on IWAD-sized maps as well, and may need to
+stay off where it costs more than it saves.
 
 ## Alternatives
 

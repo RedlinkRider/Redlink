@@ -35,11 +35,13 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Pursue occlusion culling as decided in
   [Visibility and culling](visibility-architecture.md#decision), measuring
   each step before the next.
-  - [ ] Measure occluded geometry from typical views of large maps, and the
-    CPU time of cluster culling and draw submission.
   - [ ] Give each cluster its own live vertical bounds.
   - [ ] Add two-phase GPU hierarchical-depth occlusion with indirect draws
     on capability-verified backends.
+- [ ] Fix the browser build: `cargo check -p redlink --target
+  wasm32-unknown-unknown` fails in `web.rs` (`window` is unresolved) and in
+  `window/mod.rs` (a startup tuple is dereferenced). Seen at `06c0ce8` and
+  later; the workspace check builds only native targets, so it passes.
 - [ ] Make the sky cheaper to shade: it is about half of Ancient Aliens
   MAP29's main pass when culling leaves about 5% of its geometry (see
   platform-rendering-architecture). Find whether the angle maths, the
