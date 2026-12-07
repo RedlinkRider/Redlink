@@ -32,6 +32,8 @@
   subsector covers the whole map.
 - Keep things drawn up to the edge of the view while the status bar or a
   smaller view size is shown; they were culled early at the sides.
+- Keep the full-screen view's scale while the status bar or a smaller view
+  size is shown, cropping the view instead of shrinking the scene into it.
 
 ## v0.5.0
 

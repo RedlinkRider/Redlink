@@ -192,8 +192,19 @@ fn sky_row(direction: [f32; 3], forward: [f32; 2]) -> f32 {
     100.0 - sky_rows_per_slope() * y / depth
 }
 
-/// Vertical field of view of the scene camera.
+/// Vertical field of view of the scene camera on a full-surface view.
 pub const VERTICAL_FOV_DEGREES: f32 = 75.0;
+
+/// Projection whose half view angles have the given horizontal and vertical
+/// tangents.
+pub(crate) fn perspective(tangents: [f32; 2]) -> Mat4 {
+    rh::proj::directx::perspective(
+        2.0 * tangents[1].atan(),
+        tangents[0] / tangents[1],
+        1.0,
+        32_768.0,
+    )
+}
 
 /// Vertical field of view the classic sky is calibrated to: its 100 rows
 /// between the horizon and the top edge of a level view fill this view.
@@ -721,8 +732,7 @@ impl UploadedScene {
         position: [f32; 3],
         forward: [f32; 3],
         level_tics: u32,
-        width: u32,
-        height: u32,
+        tangents: [f32; 2],
     ) -> Result<(), RenderError> {
         let position = Vec3::from_array(position);
         let forward = Vec3::from_array(forward);
@@ -732,16 +742,9 @@ impl UploadedScene {
         {
             return Err(RenderError::InvalidCamera);
         }
-        let aspect = width.max(1) as f32 / height.max(1) as f32;
-        let projection = rh::proj::directx::perspective(
-            VERTICAL_FOV_DEGREES.to_radians(),
-            aspect,
-            1.0,
-            32_768.0,
-        );
         let view =
             rh::view::look_to_mat4(position, forward.normalize(), Vec3::Y);
-        let view_projection = projection * view;
+        let view_projection = perspective(tangents) * view;
         self.culling.set_view_projection(view_projection);
         let uniform = CameraUniform {
             view_projection: view_projection.to_cols_array_2d(),

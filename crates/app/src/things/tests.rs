@@ -4,6 +4,9 @@ use super::{
 };
 use redlink_engine::{DoomThingSpawnHeight, doom_thing_appearance};
 
+/// Full-surface 320x200 view with the 75 degree vertical field of view.
+const VIEW_TANGENTS_320_200: [f32; 2] = [1.2277, 0.7673];
+
 #[test]
 fn map_positions_flip_map_y_into_render_z() {
     assert_eq!(world_position(12.0, -7.0, 24.0), Some([12.0, 24.0, 7.0]));
@@ -85,7 +88,7 @@ fn world_sprite_culling_keeps_front_and_rejects_behind_camera() {
         [16, 48],
         [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
-        (320, 200),
+        VIEW_TANGENTS_320_200,
     );
     let behind = sprite_in_view(
         [-100.0, 0.0, 0.0],
@@ -94,17 +97,15 @@ fn world_sprite_culling_keeps_front_and_rejects_behind_camera() {
         [16, 48],
         [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
-        (320, 200),
+        VIEW_TANGENTS_320_200,
     );
     assert!(visible);
     assert!(!behind);
 }
 
 #[test]
-fn world_sprite_culling_follows_the_scene_view_aspect() {
-    // Beside the view edge of a 1600x900 window, but inside the wider scene
-    // view left above a status bar.
-    let in_view = |viewport| {
+fn world_sprite_culling_follows_the_view_tangents() {
+    let in_view = |view_tangents| {
         sprite_in_view(
             [100.0, -8.0, 157.0],
             16,
@@ -112,11 +113,11 @@ fn world_sprite_culling_follows_the_scene_view_aspect() {
             [8, 16],
             [0.0, 0.0, 0.0],
             [1.0, 0.0, 0.0],
-            viewport,
+            view_tangents,
         )
     };
-    assert!(!in_view((1600, 900)));
-    assert!(in_view((1600, 756)));
+    assert!(!in_view([1.364, 0.767]));
+    assert!(in_view([1.624, 0.767]));
 }
 
 #[test]
@@ -128,7 +129,7 @@ fn world_sprite_culling_accounts_for_billboard_size_and_picture_offset() {
         [128, 128],
         [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
-        (320, 200),
+        VIEW_TANGENTS_320_200,
     );
     let outside = sprite_in_view(
         [100.0, 0.0, 150.0],
@@ -137,7 +138,7 @@ fn world_sprite_culling_accounts_for_billboard_size_and_picture_offset() {
         [0, 16],
         [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
-        (320, 200),
+        VIEW_TANGENTS_320_200,
     );
     assert!(partly_visible);
     assert!(!outside);

@@ -7,6 +7,7 @@
 //! that is a missing capability of the environment, not a passed check.
 
 use crate::backend::{RendererBackend, webgl2};
+use crate::scene_view_tangents;
 use crate::{
     DevicePipelines, ScreenFlash, ScreenImage, ScreenSprite, WorldSprite,
     WorldSpriteImage,
@@ -157,7 +158,12 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
         )
         .unwrap();
     sprites
-        .update_camera(&queue, [0.0, 1.0, 0.0], [1.0, 0.0, 0.0], 64, 48)
+        .update_camera(
+            &queue,
+            [0.0, 1.0, 0.0],
+            [1.0, 0.0, 0.0],
+            scene_view_tangents(48, 11, 64, 48),
+        )
         .unwrap();
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("World sprite smoke-test target"),

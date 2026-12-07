@@ -93,8 +93,9 @@ reference remains useful for classic asset placement, not as the UI boundary.
 
 The Doom view-size control uses `=`/numpad `+` and `-`/numpad `-` to select
 steps 2 through 12. Step 2 is Redlink's smaller extension; the historical
-range begins at step 3. Steps 2–10 scale both viewport dimensions, preserving
-camera aspect as the view shrinks. The area around the view forms the
+range begins at step 3. Steps 2–10 scale both viewport dimensions and keep
+the full-screen view's scale, so the status bar crops the scene rather than
+shrinking it, and nothing is drawn under it. The area around the view forms the
 viewport frame, tiled outside the scene viewport, including the space around
 the HUD when the viewport is reduced or wider than the 320-unit status bar.
 The renderer prefers `GRNROCK` for a base IWAD with commercial `MAP##` maps or

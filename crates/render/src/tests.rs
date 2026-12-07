@@ -83,3 +83,14 @@ fn only_immediate_or_mailbox_presentation_is_unpaced() {
     assert!(presents_unpaced(&[Fifo, Immediate]));
     assert!(presents_unpaced(&[Fifo, Mailbox]));
 }
+
+#[test]
+fn a_reduced_scene_view_crops_the_full_view_at_the_same_scale() {
+    let full = scene_view_tangents(900, 11, 1600, 900);
+    let status_bar = scene_view_tangents(900, 10, 1600, 756);
+    let smaller = scene_view_tangents(900, 5, 800, 378);
+    assert!((status_bar[0] - full[0]).abs() < 1e-5);
+    assert!((status_bar[1] - full[1] * 756.0 / 900.0).abs() < 1e-5);
+    assert!((smaller[0] - full[0]).abs() < 1e-5);
+    assert!((smaller[1] - status_bar[1]).abs() < 1e-5);
+}

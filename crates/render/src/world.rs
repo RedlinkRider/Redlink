@@ -334,8 +334,7 @@ impl WorldSprites {
         queue: &wgpu::Queue,
         position: [f32; 3],
         forward: [f32; 3],
-        width: u32,
-        height: u32,
+        tangents: [f32; 2],
     ) -> Result<(), RenderError> {
         let position = Vec3::from_array(position);
         let forward = Vec3::from_array(forward);
@@ -346,13 +345,7 @@ impl WorldSprites {
             return Err(RenderError::InvalidCamera);
         }
         let forward = forward.normalize();
-        let aspect = width.max(1) as f32 / height.max(1) as f32;
-        let projection = rh::proj::directx::perspective(
-            crate::scene::VERTICAL_FOV_DEGREES.to_radians(),
-            aspect,
-            1.0,
-            32_768.0,
-        );
+        let projection = crate::scene::perspective(tangents);
         let view = rh::view::look_to_mat4(position, forward, Vec3::Y);
         let right = Vec3::new(-forward.z, 0.0, forward.x)
             .try_normalize()

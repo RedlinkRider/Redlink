@@ -521,23 +521,21 @@ impl<'window> Renderer<'window> {
         forward: [f32; 3],
         level_tics: u32,
     ) -> Result<(), RenderError> {
-        let (_, _, viewport_width, viewport_height) = self.scene_viewport();
+        let tangents = self.scene_view_tangents();
         if let Some(scene) = &mut self.scene {
             scene.update_camera(
                 &self.queue,
                 position,
                 forward,
                 level_tics,
-                viewport_width,
-                viewport_height,
+                tangents,
             )?;
         }
         self.world_sprites.update_camera(
             &self.queue,
             position,
             forward,
-            viewport_width,
-            viewport_height,
+            tangents,
         )?;
         Ok(())
     }
@@ -554,11 +552,16 @@ impl<'window> Renderer<'window> {
         self.screen_blocks
     }
 
-    /// Size of the area the scene is drawn in, which sets its projection.
+    /// Tangents of the scene's horizontal and vertical half view angles.
     #[must_use]
-    pub fn scene_view_size(&self) -> SurfaceSize {
+    pub fn scene_view_tangents(&self) -> [f32; 2] {
         let (_, _, width, height) = self.scene_viewport();
-        SurfaceSize::new(width, height)
+        scene_view_tangents(
+            self.configuration.height,
+            self.screen_blocks,
+            width,
+            height,
+        )
     }
 
     fn scene_viewport(&self) -> (u32, u32, u32, u32) {
@@ -737,6 +740,25 @@ impl<'window> Renderer<'window> {
         });
         Ok(())
     }
+}
+
+/// A reduced view keeps the full-surface view's scale and shows its middle,
+/// so the status bar and border crop the scene instead of shrinking it.
+fn scene_view_tangents(
+    surface_height: u32,
+    screen_blocks: u8,
+    width: u32,
+    height: u32,
+) -> [f32; 2] {
+    let full_height = if screen_blocks >= 11 {
+        surface_height as f32
+    } else {
+        surface_height as f32 * f32::from(screen_blocks) / 10.0
+    };
+    let vertical = (VERTICAL_FOV_DEGREES.to_radians() * 0.5).tan()
+        * height.max(1) as f32
+        / full_height.max(1.0);
+    [vertical * width.max(1) as f32 / height.max(1) as f32, vertical]
 }
 
 #[cfg(test)]

@@ -6,9 +6,7 @@ use glam::Vec3;
 use redlink_engine::{
     DoomThingSpawnHeight, RuntimeLevel, RuntimeSectorId, RuntimeThingId,
 };
-use redlink_render::{
-    RenderError, Renderer, VERTICAL_FOV_DEGREES, WorldSprite, WorldSpriteImage,
-};
+use redlink_render::{RenderError, Renderer, WorldSprite, WorldSpriteImage};
 use redlink_resources::{
     IndexedImage, LumpName, MapFormat, Namespace, Palette, ResourceStore,
 };
@@ -39,8 +37,8 @@ struct ThingPlacement {
 pub(crate) struct ThingFrame<'a> {
     pub(crate) camera_position: [f32; 3],
     pub(crate) camera_forward: [f32; 3],
-    /// Scene view size, whose aspect sets the projection.
-    pub(crate) viewport: (u32, u32),
+    /// Tangents of the scene's horizontal and vertical half view angles.
+    pub(crate) view_tangents: [f32; 2],
     pub(crate) plane_heights: &'a [f32],
 }
 
@@ -308,7 +306,7 @@ impl WorldThingSprites {
                     image.offset,
                     frame.camera_position,
                     frame.camera_forward,
-                    frame.viewport,
+                    frame.view_tangents,
                 )
             })
             .collect::<Vec<_>>();
@@ -393,7 +391,7 @@ fn sprite_in_view(
     offset: [i32; 2],
     camera_position: [f32; 3],
     camera_forward: [f32; 3],
-    viewport: (u32, u32),
+    view_tangents: [f32; 2],
 ) -> bool {
     let anchor = Vec3::from_array(anchor);
     let camera_position = Vec3::from_array(camera_position);
@@ -423,9 +421,7 @@ fn sprite_in_view(
     if depth + radius < 1.0 || depth - radius > 32_768.0 {
         return false;
     }
-    let tangent_y = (VERTICAL_FOV_DEGREES.to_radians() * 0.5).tan();
-    let aspect = viewport.0.max(1) as f32 / viewport.1.max(1) as f32;
-    let tangent_x = tangent_y * aspect;
+    let [tangent_x, tangent_y] = view_tangents;
     horizontal <= depth * tangent_x + radius * tangent_x.hypot(1.0)
         && vertical <= depth * tangent_y + radius * tangent_y.hypot(1.0)
 }
