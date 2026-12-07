@@ -271,3 +271,21 @@ fn unbounded_leaves_are_rejected_without_void_slabs() {
     let (bounded, _) = leaf_plane(&scene, 0, PlaneKind::Floor);
     assert_eq!(area(&bounded), 128.0 * 32.0);
 }
+
+/// The diagonal room as one leaf, closed by its own segs, with no nodes.
+const NODELESS: MapFixture = MapFixture {
+    segs: &[[0, 1, 0, 0], [1, 2, 1, 0], [2, 3, 2, 0], [3, 0, 3, 0]],
+    subsectors: &[[4, 0]],
+    nodes: &[],
+    ..OPEN_LEAVES
+};
+
+#[test]
+fn a_map_without_nodes_draws_its_only_leaf() {
+    let scene = NODELESS.scene();
+
+    assert!(scene.diagnostics.rejected_bsp_cell_indices.is_empty());
+    let (floor, height) = leaf_plane(&scene, 0, PlaneKind::Floor);
+    assert_eq!(height, 0.0);
+    assert_eq!(area(&floor), 128.0 * 64.0);
+}

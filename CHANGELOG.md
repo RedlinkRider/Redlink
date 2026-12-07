@@ -21,6 +21,11 @@
   show a centered target-map loading message, and safely ignore unavailable
   maps.
 
+### Fixed bugs
+
+- Draw the floor and ceiling of maps without BSP nodes, whose only
+  subsector covers the whole map.
+
 ## v0.5.0
 
 Released on 2026-12-07.

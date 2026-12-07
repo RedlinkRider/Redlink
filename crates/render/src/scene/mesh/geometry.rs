@@ -66,10 +66,12 @@ pub(crate) fn bsp_cell_polygons(
     let lines: Vec<_> = map.linedefs().collect();
     let mut nodes: Vec<_> = map.nodes().collect();
     repair_bsp_partitions(&mut nodes, &segs, &lines, vertices);
-    let Some(root) = nodes.len().checked_sub(1) else {
-        return polygons;
-    };
-    split_bsp_cells(&nodes, MapNodeChild::Node(root), seed, &mut polygons);
+    // Without nodes, classic Doom draws subsector 0 as the whole map.
+    let root = nodes
+        .len()
+        .checked_sub(1)
+        .map_or(MapNodeChild::Subsector(0), MapNodeChild::Node);
+    split_bsp_cells(&nodes, root, seed, &mut polygons);
 
     for (subsector, polygon) in subsectors.iter().zip(&mut polygons) {
         let Some(end) = subsector.first_seg.checked_add(subsector.seg_count)
