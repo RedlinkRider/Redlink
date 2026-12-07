@@ -225,8 +225,7 @@ impl Session {
                 resources: Arc::clone(resources),
                 map: destination,
                 skill,
-                inventory,
-                keys,
+                player_state: Some((inventory, keys)),
                 show_loading_message: false,
             });
         }

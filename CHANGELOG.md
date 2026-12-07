@@ -28,6 +28,8 @@
 
 ### Fixed bugs
 
+- Reset player inventory and keys when using `IDCLEV##`; normal campaign
+  progression still carries them between maps.
 - Draw the floor and ceiling of maps without BSP nodes, whose only
   subsector covers the whole map.
 - Keep things drawn up to the edge of the view while the status bar or a

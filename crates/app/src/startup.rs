@@ -251,8 +251,7 @@ pub(super) fn load_campaign_scene(
     resources: Arc<ResourceStore>,
     map_name: LumpName,
     skill: redlink_engine::SkillLevel,
-    inventory: redlink_engine::PlayerInventory,
-    keys: [[bool; 2]; 3],
+    player_state: Option<(redlink_engine::PlayerInventory, [[bool; 2]; 3])>,
     phases: &mut StartupPhases,
     on_status: &mut dyn FnMut(&'static str),
 ) -> Result<StartupScene, AppError> {
@@ -264,7 +263,7 @@ pub(super) fn load_campaign_scene(
         profile,
         map_name,
         Some(skill.number()),
-        Some((inventory, keys)),
+        player_state,
         phases,
         on_status,
     )?

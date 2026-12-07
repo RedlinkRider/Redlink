@@ -85,8 +85,7 @@ pub(super) struct CampaignTransition {
     pub(super) resources: Arc<ResourceStore>,
     pub(super) map: LumpName,
     pub(super) skill: SkillLevel,
-    pub(super) inventory: PlayerInventory,
-    pub(super) keys: [[bool; 2]; 3],
+    pub(super) player_state: Option<(PlayerInventory, [[bool; 2]; 3])>,
     pub(super) show_loading_message: bool,
 }
 
@@ -327,13 +326,12 @@ impl Session {
             tracing::debug!(?action, "cheat map is not available");
             return;
         };
-        let (skill, inventory, keys, _) = runtime.campaign_state();
+        let (skill, _, _, _) = runtime.campaign_state();
         self.pending_campaign = Some(CampaignTransition {
             resources: Arc::clone(resources),
             map,
             skill,
-            inventory,
-            keys,
+            player_state: None,
             show_loading_message: true,
         });
     }
