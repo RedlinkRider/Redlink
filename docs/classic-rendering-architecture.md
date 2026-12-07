@@ -83,11 +83,10 @@ reference):
 * 1024 texture columns span a full turn, counted counterclockwise from map
   east, so a 256-wide sky repeats four times and appears mirrored, as in the
   original.
-* Row 100 lies on the horizon and row 0 on the top edge of a level view with
-  a 75° vertical field of view, which matches the classic full-height view.
-  This calibration is fixed (`SKY_REFERENCE_FOV_DEGREES`) rather than taken
-  from the camera, so a different field of view shows more or less of the
-  same world-fixed sky instead of rescaling it. A row is a screen row of a level
+* Row 100 lies on the horizon and row 0 on the top edge of the classic
+  full-height view, at view slope 100/160 (`SKY_TOP_SLOPE`). This calibration
+  is fixed rather than taken from the camera, so a different field of view
+  shows more or less of the same world-fixed sky instead of rescaling it. A row is a screen row of a level
   view, straight across the screen, so it is measured against depth along the
   view direction on the ground rather than against distance. The sky is
   always drawn at full brightness.

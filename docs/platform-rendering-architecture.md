@@ -91,6 +91,11 @@ and vertical scales retain Doom's classic pixel aspect ratio, so WAD artwork
 keeps its proportions while layouts can use the entire viewport. The 320x200
 reference remains useful for classic asset placement, not as the UI boundary.
 
+The scene camera uses the same pixel aspect: world heights are drawn 1.2×
+taller than widths. A full-surface 4:3 view spans 90° horizontally, the
+original's camera; wider surfaces keep its vertical view and show more to the
+sides, and narrower ones keep 90° horizontally.
+
 The Doom view-size control uses `=`/numpad `+` and `-`/numpad `-` to select
 steps 2 through 12. Step 2 is Redlink's smaller extension; the historical
 range begins at step 3. Steps 2–10 scale both viewport dimensions and keep

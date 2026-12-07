@@ -125,7 +125,7 @@ struct CameraUniform {
 /// full turn, counted counterclockwise from map east, so a 256-wide
 /// texture repeats four times and appears mirrored, as in the original.
 /// Row 100 lies on the horizon and row 0 on the top edge of a level view
-/// of [`SKY_REFERENCE_FOV_DEGREES`], as in the classic full-height view. A
+/// at [`SKY_TOP_SLOPE`], as in the classic full-height view. A
 /// screen row of a level view is a constant slope against depth along
 /// `forward`, not against distance, so rows advance by
 /// [`sky_rows_per_slope`] per unit of that slope and are straight across
@@ -192,8 +192,13 @@ fn sky_row(direction: [f32; 3], forward: [f32; 2]) -> f32 {
     100.0 - sky_rows_per_slope() * y / depth
 }
 
-/// Vertical field of view of the scene camera on a full-surface view.
-pub const VERTICAL_FOV_DEGREES: f32 = 75.0;
+/// Display height of a world unit against its width, from the original's
+/// 320x200 view shown at 4:3.
+pub(crate) const PIXEL_STRETCH: f32 = 1.2;
+
+/// Horizontal field of view of a full-surface 4:3 view. Wider surfaces show
+/// more to the sides and narrower ones less above and below.
+pub(crate) const HORIZONTAL_FOV_DEGREES: f32 = 90.0;
 
 /// Projection whose half view angles have the given horizontal and vertical
 /// tangents.
@@ -206,18 +211,15 @@ pub(crate) fn perspective(tangents: [f32; 2]) -> Mat4 {
     )
 }
 
-/// Vertical field of view the classic sky is calibrated to: its 100 rows
-/// between the horizon and the top edge of a level view fill this view.
-///
-/// It is fixed, not the camera's field of view, because the sky is fixed to
-/// the world: a wider or narrower view shows more or less of the same sky
-/// rather than rescaling it.
-const SKY_REFERENCE_FOV_DEGREES: f32 = 75.0;
+/// View slope of the top edge of the original's full-height view: 100 rows
+/// above the horizon on its 160-column projection. The sky's 100 rows above
+/// the horizon fill it at any field of view, because the sky is fixed to the
+/// world.
+const SKY_TOP_SLOPE: f32 = 100.0 / 160.0;
 
-/// Sky rows per unit of view slope: 100 rows between the horizon and the
-/// top edge of the reference view.
+/// Sky rows per unit of view slope.
 fn sky_rows_per_slope() -> f32 {
-    100.0 / (SKY_REFERENCE_FOV_DEGREES / 2.0).to_radians().tan()
+    100.0 / SKY_TOP_SLOPE
 }
 
 pub(super) struct UploadedScene {

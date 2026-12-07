@@ -34,6 +34,9 @@
   smaller view size is shown; they were culled early at the sides.
 - Keep the full-screen view's scale while the status bar or a smaller view
   size is shown, cropping the view instead of shrinking the scene into it.
+- Draw the world 1.2× taller, as on the original's 4:3 screen, with a 90°
+  horizontal view at 4:3 that widens on wider screens; walls and things
+  looked squat beside the status bar and weapon.
 
 ## v0.5.0
 

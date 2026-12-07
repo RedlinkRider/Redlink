@@ -4,8 +4,8 @@ use super::{
 };
 use redlink_engine::{DoomThingSpawnHeight, doom_thing_appearance};
 
-/// Full-surface 320x200 view with the 75 degree vertical field of view.
-const VIEW_TANGENTS_320_200: [f32; 2] = [1.2277, 0.7673];
+/// Full-surface 320x200 view.
+const VIEW_TANGENTS_320_200: [f32; 2] = [1.2, 0.625];
 
 #[test]
 fn map_positions_flip_map_y_into_render_z() {

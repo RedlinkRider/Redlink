@@ -253,7 +253,7 @@ fn sky_texels_follow_view_angle_and_slope() {
     close(classic_sky_texel([0.0, 0.0, 1.0], [0.0, 1.0]), [-256.0, 100.0]);
     // The top edge of a level view shows the top row, and half its slope
     // the row halfway to the horizon.
-    let edge = (SKY_REFERENCE_FOV_DEGREES / 2.0).to_radians().tan();
+    let edge = SKY_TOP_SLOPE;
     close(classic_sky_texel([1.0, edge, 0.0], east), [0.0, 0.0]);
     close(classic_sky_texel([2.0, edge, 0.0], east), [0.0, 50.0]);
     // A row is straight across the screen: 45 degrees to the side at the

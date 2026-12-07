@@ -11,8 +11,8 @@ use crate::map::MapRenderer;
 pub use crate::scene::mesh;
 pub use crate::scene::{
     CullingStats, GpuCullingMode, OcclusionSample, SKY_CAP_FADE_ROWS,
-    SKY_CAP_FADE_START, VERTICAL_FOV_DEGREES, classic_colormap_row,
-    classic_sky_texel, sky_cap_weight, sky_texture_row,
+    SKY_CAP_FADE_START, classic_colormap_row, classic_sky_texel,
+    sky_cap_weight, sky_texture_row,
 };
 use crate::scene::{
     DepthTarget, GpuCullingPipeline, HierarchicalDepth,
@@ -557,7 +557,10 @@ impl<'window> Renderer<'window> {
     pub fn scene_view_tangents(&self) -> [f32; 2] {
         let (_, _, width, height) = self.scene_viewport();
         scene_view_tangents(
-            self.configuration.height,
+            SurfaceSize::new(
+                self.configuration.width,
+                self.configuration.height,
+            ),
             self.screen_blocks,
             width,
             height,
@@ -742,23 +745,31 @@ impl<'window> Renderer<'window> {
     }
 }
 
-/// A reduced view keeps the full-surface view's scale and shows its middle,
-/// so the status bar and border crop the scene instead of shrinking it.
+/// Tangents of the half view angles in world units. A reduced view keeps the
+/// full-surface view's scale and shows its middle, so the status bar and
+/// border crop the scene instead of shrinking it.
 fn scene_view_tangents(
-    surface_height: u32,
+    surface: SurfaceSize,
     screen_blocks: u8,
     width: u32,
     height: u32,
 ) -> [f32; 2] {
+    let surface_width = surface.width.max(1) as f32;
+    let surface_height = surface.height.max(1) as f32;
     let full_height = if screen_blocks >= 11 {
-        surface_height as f32
+        surface_height
     } else {
-        surface_height as f32 * f32::from(screen_blocks) / 10.0
+        surface_height * f32::from(screen_blocks) / 10.0
     };
-    let vertical = (VERTICAL_FOV_DEGREES.to_radians() * 0.5).tan()
-        * height.max(1) as f32
-        / full_height.max(1.0);
-    [vertical * width.max(1) as f32 / height.max(1) as f32, vertical]
+    let aspect = (surface_width / surface_height).min(4.0 / 3.0);
+    let horizontal_4_3 =
+        (scene::HORIZONTAL_FOV_DEGREES.to_radians() * 0.5).tan();
+    let vertical =
+        horizontal_4_3 / aspect * height.max(1) as f32 / full_height.max(1.0);
+    [
+        vertical * width.max(1) as f32 / height.max(1) as f32,
+        vertical / scene::PIXEL_STRETCH,
+    ]
 }
 
 #[cfg(test)]

@@ -200,10 +200,9 @@ Expand these into smaller tasks only as their prerequisites become active.
   - [ ] lost soul limit;
   - [ ] any other later proven to be matter of interest.
 - [ ] Make the field of view configurable: degrees horizontal at 4:3
-  (default 90) and a widescreen mode, either Hor+ (today's fixed 75° vertical
-  view), a fixed 90° horizontal view as in the original, or a 4:3 pillarbox.
-  Consider an optional classic-aspect mode that reproduces the original's
-  1.2× vertical stretch from non-square pixels.
+  (default 90) and a widescreen mode, either Hor+ (today's), a fixed
+  horizontal view as in the original, or a 4:3 pillarbox. Take the 1.2× pixel
+  stretch per map from MAPINFO's `pixelstretch` once MAPINFO is read.
 - [ ] Versioned, validated save and load support.
 - [ ] Activate reserved CLI options as their owning systems are implemented.
 - [ ] Maintain a licensed compatibility corpus with layer-specific results.
