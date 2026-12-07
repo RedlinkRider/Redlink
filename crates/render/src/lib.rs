@@ -10,13 +10,15 @@ use crate::image::{
 use crate::map::MapRenderer;
 pub use crate::scene::mesh;
 pub use crate::scene::{
-    CullingStats, OcclusionSample, SKY_CAP_FADE_ROWS, SKY_CAP_FADE_START,
-    VERTICAL_FOV_DEGREES, classic_colormap_row, classic_sky_texel,
-    sky_cap_weight, sky_texture_row,
+    CullingStats, GpuCullingMode, OcclusionSample, SKY_CAP_FADE_ROWS,
+    SKY_CAP_FADE_START, VERTICAL_FOV_DEGREES, classic_colormap_row,
+    classic_sky_texel, sky_cap_weight, sky_texture_row,
 };
 use crate::scene::{
-    DepthTarget, GpuCullingPipeline, ScenePipelines, UploadedScene,
-    create_camera_layout, create_material_layout, create_scene_pipelines,
+    DepthTarget, GpuCullingPipeline, HierarchicalDepth,
+    HierarchicalDepthPipeline, ScenePipelines, UploadedScene,
+    create_camera_layout, create_depth_target, create_material_layout,
+    create_scene_pipelines,
 };
 use crate::screen::ScreenRenderer;
 pub use crate::screen::{
@@ -189,6 +191,7 @@ struct DevicePipelines {
     scene_pipeline: ScenePipelines,
     scene_surface_pipeline: Option<ScenePipelines>,
     gpu_culling: Option<GpuCullingPipeline>,
+    hierarchical_depth: Option<HierarchicalDepthPipeline>,
     visibility: VisibilityPass,
     map: MapRenderer,
     screen: ScreenRenderer,
@@ -234,6 +237,9 @@ impl DevicePipelines {
             gpu_culling: backend
                 .supports_visibility()
                 .then(|| GpuCullingPipeline::new(device)),
+            hierarchical_depth: backend
+                .supports_visibility()
+                .then(|| HierarchicalDepthPipeline::new(device)),
             visibility: VisibilityPass::new(
                 device,
                 backend.supports_visibility(),
@@ -270,7 +276,10 @@ pub struct Renderer<'window> {
     scene: Option<UploadedScene>,
     /// Present only on devices that can cull on the GPU.
     gpu_culling: Option<GpuCullingPipeline>,
-    gpu_culling_enabled: bool,
+    gpu_culling_mode: GpuCullingMode,
+    hierarchical_depth_pipeline: Option<HierarchicalDepthPipeline>,
+    /// Present while culling by occlusion; built after the scene pass.
+    hierarchical_depth: Option<HierarchicalDepth>,
     visibility: VisibilityPass,
     visibility_enabled: bool,
     /// Per-pass GPU timing, when the device supports timestamps.
@@ -333,27 +342,61 @@ impl<'window> Renderer<'window> {
         self.scene.as_mut()?.collect_occlusion_sample(&self.device)
     }
 
-    /// Culls scene clusters on the GPU while `enabled`, on the CPU
-    /// otherwise. Returns whether the device supports GPU culling.
-    pub fn set_gpu_culling(&mut self, enabled: bool) -> bool {
-        let supported = self.gpu_culling.is_some()
+    /// Culls scene clusters as `mode` asks, as far as the device supports.
+    /// Returns the mode in effect.
+    pub fn set_gpu_culling(&mut self, mode: GpuCullingMode) -> GpuCullingMode {
+        let indirect = self.gpu_culling.is_some()
             && self
                 .adapter
                 .get_downlevel_capabilities()
                 .flags
                 .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION);
-        self.gpu_culling_enabled = enabled && supported;
+        let counts = self
+            .device
+            .features()
+            .contains(wgpu::Features::MULTI_DRAW_INDIRECT_COUNT);
+        self.gpu_culling_mode = match mode {
+            _ if !indirect => GpuCullingMode::Off,
+            GpuCullingMode::Occlusion if !counts => GpuCullingMode::Frustum,
+            mode => mode,
+        };
+        self.configure_depth();
         self.configure_gpu_culling();
-        supported
+        self.gpu_culling_mode
     }
 
     fn configure_gpu_culling(&mut self) {
         if let Some(scene) = &mut self.scene {
             scene.set_gpu_culling(
                 &self.device,
-                self.gpu_culling.as_ref().filter(|_| self.gpu_culling_enabled),
+                self.gpu_culling
+                    .as_ref()
+                    .filter(|_| self.gpu_culling_mode != GpuCullingMode::Off),
             );
         }
+    }
+
+    /// Creates the depth target for the configured size, with its hierarchical depth
+    /// while culling by occlusion.
+    fn configure_depth(&mut self) {
+        let occlusion = self.gpu_culling_mode == GpuCullingMode::Occlusion;
+        self.depth_target = create_depth_target(
+            &self.device,
+            self.configuration.width,
+            self.configuration.height,
+            occlusion,
+        );
+        self.hierarchical_depth = self
+            .hierarchical_depth_pipeline
+            .as_ref()
+            .filter(|_| occlusion)
+            .map(|pipeline| {
+                HierarchicalDepth::new(
+                    &self.device,
+                    pipeline,
+                    &self.depth_target,
+                )
+            });
     }
 
     /// The adapter this renderer draws with.

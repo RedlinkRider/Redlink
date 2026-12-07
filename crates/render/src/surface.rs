@@ -3,7 +3,10 @@ use crate::BrowserBackend;
 use crate::image::create_pipeline;
 use crate::scene::{create_depth_target, create_scene_pipelines};
 use crate::timing::GpuTimer;
-use crate::{DevicePipelines, RenderError, Renderer, SurfaceSize, backend};
+use crate::{
+    DevicePipelines, GpuCullingMode, RenderError, Renderer, SurfaceSize,
+    backend,
+};
 
 impl<'window> Renderer<'window> {
     /// Initializes wgpu with an owning display handle and a window on that display.
@@ -125,6 +128,7 @@ impl<'window> Renderer<'window> {
             scene_pipeline,
             scene_surface_pipeline,
             gpu_culling,
+            hierarchical_depth,
             visibility,
             map,
             screen,
@@ -138,6 +142,7 @@ impl<'window> Renderer<'window> {
             &device,
             configuration.width,
             configuration.height,
+            false,
         );
         // GL timestamps were observed running backwards between passes
         // (Mesa, wgpu 30), so GL reports timing as unsupported rather than
@@ -169,7 +174,9 @@ impl<'window> Renderer<'window> {
             scene_surface_pipeline,
             scene: None,
             gpu_culling,
-            gpu_culling_enabled: false,
+            gpu_culling_mode: GpuCullingMode::Off,
+            hierarchical_depth_pipeline: hierarchical_depth,
+            hierarchical_depth: None,
             visibility,
             visibility_enabled: false,
             timer,
@@ -265,11 +272,7 @@ impl<'window> Renderer<'window> {
         }
         self.surface = surface;
         self.configuration = configuration;
-        self.depth_target = create_depth_target(
-            &self.device,
-            self.configuration.width,
-            self.configuration.height,
-        );
+        self.configure_depth();
         self.configure_visibility();
         Ok(())
     }
@@ -286,11 +289,7 @@ impl<'window> Renderer<'window> {
         self.configuration.width = size.width;
         self.configuration.height = size.height;
         self.surface.configure(&self.device, &self.configuration);
-        self.depth_target = create_depth_target(
-            &self.device,
-            self.configuration.width,
-            self.configuration.height,
-        );
+        self.configure_depth();
         self.configure_visibility();
     }
 

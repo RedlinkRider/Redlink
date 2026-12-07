@@ -14,7 +14,11 @@ use crate::backend::{self, RendererBackend};
 pub use culling::CullingStats;
 use culling::SceneCulling;
 use gpu_culling::GpuCulling;
+pub use gpu_culling::GpuCullingMode;
 pub(crate) use gpu_culling::GpuCullingPipeline;
+pub(crate) use hierarchical_depth::{
+    HierarchicalDepth, HierarchicalDepthPipeline,
+};
 use material::{UploadedMaterial, upload_colormap, upload_material};
 pub use occlusion_probe::OcclusionSample;
 use occlusion_probe::{OcclusionProbe, ProbeTargets};
@@ -897,6 +901,7 @@ fn validate_batches(
 
 mod culling;
 mod gpu_culling;
+mod hierarchical_depth;
 mod material;
 mod occlusion_probe;
 mod pipeline;

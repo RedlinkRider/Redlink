@@ -175,7 +175,7 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
     });
     let target_view =
         target.create_view(&wgpu::TextureViewDescriptor::default());
-    let depth = crate::scene::create_depth_target(&device, 64, 48);
+    let depth = crate::scene::create_depth_target(&device, 64, 48, false);
     let mut encoder =
         device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("World sprite smoke-test encoder"),

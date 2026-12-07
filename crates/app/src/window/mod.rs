@@ -4,7 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use redlink_engine::SkillLevel;
-use redlink_render::{FrameStatus, Renderer, ScreenFlash, SurfaceSize};
+use redlink_render::{
+    FrameStatus, GpuCullingMode, Renderer, ScreenFlash, SurfaceSize,
+};
 use tracing::{info, warn};
 use web_time::Instant;
 use winit::application::ApplicationHandler;
@@ -529,8 +531,13 @@ impl WindowSession {
             );
         }
         renderer.set_gpu_timing(flags.measure_frames.enabled());
-        if flags.gpu_culling && !renderer.set_gpu_culling(true) {
-            warn!("this device cannot cull on the GPU; culling on the CPU");
+        let culling = renderer.set_gpu_culling(flags.gpu_culling);
+        if culling != flags.gpu_culling {
+            warn!(
+                requested = ?flags.gpu_culling,
+                used = ?culling,
+                "this device cannot cull scene clusters as requested"
+            );
         }
         phases.mark("window", Instant::now());
         let frame_stats = flags.measure_frames.enabled().then(|| {
@@ -660,7 +667,7 @@ pub(super) struct LaunchFlags {
     pub(super) noclip: bool,
     pub(super) measure_frames: FrameMeasurement,
     pub(super) double_escape_quits: bool,
-    pub(super) gpu_culling: bool,
+    pub(super) gpu_culling: GpuCullingMode,
 }
 
 /// How often `--frame-stats` prints a summary.

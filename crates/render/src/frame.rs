@@ -146,6 +146,15 @@ impl Renderer<'_> {
             }
         }
         if self.map_view.is_none()
+            && self.scene.is_some()
+            && let (Some(hierarchy), Some(pipeline)) = (
+                self.hierarchical_depth.as_ref(),
+                self.hierarchical_depth_pipeline.as_ref(),
+            )
+        {
+            hierarchy.record(&mut encoder, pipeline);
+        }
+        if self.map_view.is_none()
             && let (Some(scene), Some(pipeline)) =
                 (self.scene.as_mut(), self.scene_pipeline.depth_test.as_ref())
         {

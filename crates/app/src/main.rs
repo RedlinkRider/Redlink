@@ -39,7 +39,7 @@ use redlink_engine::{PlayerSpawnError, RuntimeMapError};
 use redlink_render::RenderError;
 use redlink_render::mesh::SceneError;
 #[cfg(not(target_arch = "wasm32"))]
-use redlink_render::{AdapterProbe, probe_adapters};
+use redlink_render::{AdapterProbe, GpuCullingMode, probe_adapters};
 use redlink_resources::{LumpNameError, ResourceError};
 #[cfg(not(target_arch = "wasm32"))]
 use redlink_resources::{MountId, ResourceStore};
@@ -132,7 +132,12 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
         (true, true) => FrameMeasurement::Turning,
     };
     let double_escape_quits = request.dev_double_escape_quits;
-    let gpu_culling = request.dev_gpu_culling;
+    let gpu_culling = match (request.dev_gpu_culling, request.dev_gpu_occlusion)
+    {
+        (_, true) => GpuCullingMode::Occlusion,
+        (true, false) => GpuCullingMode::Frustum,
+        (false, false) => GpuCullingMode::Off,
+    };
     let loading_screen_min_seconds = request.dev_loading_screen_min_seconds;
     let has_iwad = request.iwad.is_some();
     let new_game_request = has_iwad.then(|| request.clone());

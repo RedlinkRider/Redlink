@@ -312,12 +312,14 @@ fn create_scene_pipeline(
 pub(crate) struct DepthTarget {
     _texture: wgpu::Texture,
     pub(crate) view: wgpu::TextureView,
+    pub(crate) size: [u32; 2],
 }
 
 pub(crate) fn create_depth_target(
     device: &wgpu::Device,
     width: u32,
     height: u32,
+    sampled: bool,
 ) -> DepthTarget {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("Redlink scene depth"),
@@ -330,9 +332,14 @@ pub(crate) fn create_depth_target(
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: DEPTH_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        usage: if sampled {
+            wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+        } else {
+            wgpu::TextureUsages::RENDER_ATTACHMENT
+        },
         view_formats: &[],
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    DepthTarget { _texture: texture, view }
+    DepthTarget { _texture: texture, view, size: [width.max(1), height.max(1)] }
 }

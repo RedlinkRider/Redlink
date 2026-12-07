@@ -81,6 +81,12 @@ clusters were drawn is known only to the GPU. See
 [Visibility and culling](visibility-architecture.md#measured-occlusion) for
 its measured cost.
 
+The developer-only `--dev-gpu-occlusion` option also makes the scene depth
+sampled and reduces it after the scene pass to hierarchical depth, mip
+levels holding the farthest depth of the area each texel covers. It is the
+input of occlusion culling, built alone so that its cost can be measured. It
+falls back like `--dev-gpu-culling`.
+
 The developer-only `--inspect-map-geometry` mode is also active. It requires
 `--iwad`, builds the selected map scene, prints subsector and plane-generation
 diagnostics, and exits before player-body spawning, loading-screen artwork,

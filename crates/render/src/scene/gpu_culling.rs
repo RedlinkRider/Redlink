@@ -20,6 +20,18 @@ const WORKGROUP_SIZE: u32 = 64;
 /// Bytes of one `DrawIndexedIndirectArgs`.
 const DRAW_BYTES: u64 = 20;
 
+/// Where scene clusters are culled.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GpuCullingMode {
+    /// On the CPU, against the view frustum.
+    #[default]
+    Off,
+    /// On the GPU, against the view frustum.
+    Frustum,
+    /// On the GPU, against the view frustum and the depth already drawn.
+    Occlusion,
+}
+
 /// Cluster bounds as the culling shader reads them.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
