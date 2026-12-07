@@ -1507,6 +1507,7 @@ dependencies = [
  "redlink-input",
  "redlink-render",
  "redlink-resources",
+ "redlink-ui",
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
@@ -1557,6 +1558,14 @@ dependencies = [
  "redlink-definitions",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "redlink-ui"
+version = "0.5.0"
+dependencies = [
+ "redlink-render",
+ "redlink-resources",
 ]
 
 [[package]]

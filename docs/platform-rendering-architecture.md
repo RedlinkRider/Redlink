@@ -13,6 +13,7 @@ redlink application
         |
         +----------> winit
         +----------> redlink-input
+        +----------> redlink-ui
         |
         v
 redlink-render ----> wgpu
@@ -20,9 +21,10 @@ redlink-render ----> wgpu
         +----------> redlink-resources
 ```
 
-The application owns process lifetime and the platform event loop. The render
-crate owns CPU scene construction, GPU resources, and rendering implementation. Neither layer owns
-gameplay policy.
+The application owns process lifetime and the platform event loop. The UI
+crate owns WAD-backed screen composition and emits renderer-neutral sprite
+batches. The render crate owns CPU scene construction, GPU resources, and
+rendering implementation. Neither presentation layer owns gameplay policy.
 
 On native desktop startup, the application creates the window and renderer
 before loading the selected WADs and map on a worker thread. While that worker
@@ -141,7 +143,7 @@ or free of collisions.
 * Placed images are drawn in order in a colour-only pass after the scene or
   automap, so one pipeline serves both and frames without placed images pay
   nothing.
-* The application decodes available `STCFN` glyph pictures from mounted WADs
+* `redlink-ui` lays out available `STCFN` glyph pictures from mounted WADs
   and lays out strings as ordinary screen sprites. `ScreenFont` uses each
   glyph's width and draw offset, supports spaces, tabs, line breaks and
   lowercase input. `ScreenUiBuilder` composes pictures, timed animations, and

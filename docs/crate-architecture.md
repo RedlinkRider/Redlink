@@ -1,13 +1,14 @@
 # Rust crate architecture
 
-The [workspace](../Cargo.toml) contains the `redlink` application, five
+The [workspace](../Cargo.toml) contains the `redlink` application, six
 runtime libraries, and the `xtask` developer tool. Arrows point from each
 crate to its direct workspace dependencies.
 
 ```text
-redlink           ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions, redlink-input
+redlink           ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions, redlink-input, redlink-ui
 redlink-engine    ───► redlink-resources, redlink-definitions
 redlink-render    ───► redlink-resources
+redlink-ui        ───► redlink-render, redlink-resources
 redlink-resources ───► redlink-definitions
 redlink-definitions, redlink-input and xtask have no workspace dependencies.
 ```
@@ -20,6 +21,7 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
 | [`redlink-resources`](../crates/resources/src/lib.rs) | Owns WAD mounts, lookup, and decoded content. Keeps parser types behind its public API. |
 | [`redlink-engine`](../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, Doom thing appearance/blocking definitions, specials, and automap. |
 | [`redlink-render`](../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
+| [`redlink-ui`](../crates/ui/src/lib.rs) | Owns reusable WAD-backed screen presentation, including bitmap-font layout and screen composition. It emits renderer sprite batches and UI actions, not gameplay mutations. |
 | [`xtask`](../xtask/src/main.rs) | Runs workspace checks and counts Rust source lines. |
 
 ## Runtime architecture guardrail
@@ -87,6 +89,7 @@ visibility ID represents.
 | Per-map encoding and action interpretation | `redlink-resources::MapFormat` and `redlink-engine::specials` | [Map encoding and action dialect](sector-movers-architecture.md#map-encoding-action-dialect-and-compatibility-profile) |
 | CPU geometry and surface ownership | `redlink-render::mesh` | [Scene source](../crates/render/src/scene/mesh/mod.rs) · [Height-dependent wall geometry](classic-rendering-architecture.md#decision-an-opening-relative-vertex-form) |
 | GPU uploads, culling, shading, or presentation | `redlink-render` | [Renderer responsibilities](platform-rendering-architecture.md#responsibilities) · [Palette and colormap shading](classic-rendering-architecture.md#decision-palette-indices-and-the-colormap-on-the-gpu) |
+| Screen fonts, menus, HUD, loading and intermission composition | `redlink-ui` | [Presentation UI ownership](ui-architecture.md) |
 | Automap semantics, controls, or drawing | Engine, app, or renderer according to the responsibility | [Automap ownership](automap-architecture.md#ownership) · [Controls](automap-architecture.md#application-controls) · [Rendering](automap-architecture.md#rendering) |
 | Physical bindings, input routing and capture, launch, window events, and crate adapters | `redlink` | [Launch options](command-line-architecture.md#initial-option-surface) · [Platform boundary](platform-rendering-architecture.md#dependency-direction) |
 | Check sequence or source counts | `xtask` | [Required verification](engineering-standards.md#required-verification) |

@@ -17,6 +17,7 @@ redlink-engine = { path = "../engine" }
 redlink-input = { path = "../input" }
 redlink-render = { path = "../render" }
 redlink-resources = { path = "../resources" }
+redlink-ui = { path = "../ui" }
 thiserror.workspace = true
 tracing.workspace = true
 web-time.workspace = true

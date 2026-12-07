@@ -1,0 +1,15 @@
+[package]
+name = "redlink-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+redlink-render = { path = "../render" }
+redlink-resources = { path = "../resources" }
