@@ -36,7 +36,17 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   [Visibility and culling](visibility-architecture.md#decision), measuring
   each step before the next.
   - [ ] Add two-phase GPU hierarchical-depth occlusion with indirect draws
-    on capability-verified backends.
+    on capability-verified backends. On hold: an uncommitted draft (depth
+    pyramid, `cull_first`/`cull_second`, split main pass,
+    `--dev-gpu-occlusion`) renders on Tiger Lake but took 5.2-6.0 ms of main
+    pass against 2.3 ms for CPU culling on MAP29. Still to test, one at a
+    time and back to back:
+    - Cost of making the depth target sampled, alone (frustum mode).
+    - Cost of the pyramid build alone, and of splitting the main pass.
+    - Whether occlusion hides geometry it should not: compare screenshots of
+      a fixed view with input ignored, since live input moved the camera.
+    - IWAD-sized maps, where occlusion hides little.
+    - The RTX 3050 Ti, to tell Intel-specific costs from design costs.
 - [ ] Fix the browser build: `cargo check -p redlink --target
   wasm32-unknown-unknown` fails in `web.rs` (`window` is unresolved) and in
   `window/mod.rs` (a startup tuple is dereferenced). Seen at `06c0ce8` and
