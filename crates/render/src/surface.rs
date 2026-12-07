@@ -177,6 +177,7 @@ impl<'window> Renderer<'window> {
             gpu_culling_mode: GpuCullingMode::Off,
             hierarchical_depth_pipeline: hierarchical_depth,
             hierarchical_depth: None,
+            depth_generation: 0,
             visibility,
             visibility_enabled: false,
             timer,

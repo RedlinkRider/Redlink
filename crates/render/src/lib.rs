@@ -278,8 +278,9 @@ pub struct Renderer<'window> {
     gpu_culling: Option<GpuCullingPipeline>,
     gpu_culling_mode: GpuCullingMode,
     hierarchical_depth_pipeline: Option<HierarchicalDepthPipeline>,
-    /// Present while culling by occlusion; built after the scene pass.
+    /// Present while culling by occlusion.
     hierarchical_depth: Option<HierarchicalDepth>,
+    depth_generation: u64,
     visibility: VisibilityPass,
     visibility_enabled: bool,
     /// Per-pass GPU timing, when the device supports timestamps.
@@ -372,6 +373,7 @@ impl<'window> Renderer<'window> {
                 self.gpu_culling
                     .as_ref()
                     .filter(|_| self.gpu_culling_mode != GpuCullingMode::Off),
+                self.gpu_culling_mode == GpuCullingMode::Occlusion,
             );
         }
     }
@@ -391,10 +393,12 @@ impl<'window> Renderer<'window> {
             .as_ref()
             .filter(|_| occlusion)
             .map(|pipeline| {
+                self.depth_generation += 1;
                 HierarchicalDepth::new(
                     &self.device,
                     pipeline,
                     &self.depth_target,
+                    self.depth_generation,
                 )
             });
     }

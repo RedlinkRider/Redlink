@@ -17,13 +17,17 @@ use heights::ClusterHeights;
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Frustum {
     planes: [Vec4; 5],
+    view_projection: Mat4,
 }
 
 impl Frustum {
     /// Planes of a view-projection matrix whose clip depth is `0..=1`.
     pub(super) fn from_view_projection(matrix: Mat4) -> Self {
         let [x, y, z, w] = [0, 1, 2, 3].map(|row| matrix.row(row));
-        Self { planes: [w + x, w - x, w + y, w - y, z] }
+        Self {
+            planes: [w + x, w - x, w + y, w - y, z],
+            view_projection: matrix,
+        }
     }
 
     /// Whether any part of the box from `min` to `max` may be in view.
@@ -174,6 +178,10 @@ impl SceneCulling {
     /// The current view's planes, facing inwards.
     pub(super) fn frustum_planes(&self) -> Option<[Vec4; 5]> {
         self.frustum.map(|frustum| frustum.planes)
+    }
+
+    pub(super) fn view_projection(&self) -> Option<Mat4> {
+        self.frustum.map(|frustum| frustum.view_projection)
     }
 
     /// The clusters of `batch`; empty for a batch drawn whole.

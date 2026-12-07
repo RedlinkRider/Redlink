@@ -47,8 +47,12 @@ impl HierarchicalDepthPipeline {
 
 /// Hierarchical depth of one depth target.
 pub(crate) struct HierarchicalDepth {
+    /// Every level, for occlusion tests.
+    pub(super) view: wgpu::TextureView,
     /// Reduction steps, finest level first.
     levels: Vec<(wgpu::BindGroup, [u32; 2])>,
+    /// Changes whenever it is created, so users rebind it.
+    pub(super) generation: u64,
 }
 
 impl HierarchicalDepth {
@@ -56,6 +60,7 @@ impl HierarchicalDepth {
         device: &wgpu::Device,
         pipeline: &HierarchicalDepthPipeline,
         depth: &DepthTarget,
+        generation: u64,
     ) -> Self {
         let ([width, height], level_count) =
             hierarchical_extent(depth.size[0], depth.size[1]);
@@ -108,7 +113,15 @@ impl HierarchicalDepth {
                 (bind_group, size)
             })
             .collect();
-        Self { levels }
+        Self {
+            view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
+            levels,
+            generation,
+        }
+    }
+
+    pub(crate) fn level_count(&self) -> u32 {
+        self.levels.len() as u32
     }
 
     /// Records the reduction of the depth target into every level.

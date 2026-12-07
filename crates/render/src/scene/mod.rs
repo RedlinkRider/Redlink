@@ -13,9 +13,9 @@ pub(super) fn native_scene_shader() -> std::borrow::Cow<'static, str> {
 use crate::backend::{self, RendererBackend};
 pub use culling::CullingStats;
 use culling::SceneCulling;
-use gpu_culling::GpuCulling;
 pub use gpu_culling::GpuCullingMode;
 pub(crate) use gpu_culling::GpuCullingPipeline;
+use gpu_culling::{CullingPhase, GpuCulling};
 pub(crate) use hierarchical_depth::{
     HierarchicalDepth, HierarchicalDepthPipeline,
 };
@@ -294,7 +294,7 @@ impl UploadedScene {
                         );
                     } else {
                         stats.clusters_tested += clusters.len() as u64;
-                        gpu.draw(pass, index, clusters);
+                        gpu.draw(pass, index, clusters, CullingPhase::First);
                     }
                     continue;
                 }
@@ -317,27 +317,93 @@ impl UploadedScene {
         self.culling_stats += stats;
     }
 
-    /// Culls this scene's clusters on the GPU with `pipeline`, or on the
-    /// CPU without one.
+    /// Draws the clusters found visible after the first phase's depth,
+    /// when the frame culls by occlusion.
+    pub(super) fn draw_second_phase(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        pipelines: &ScenePipelines,
+    ) {
+        let Some(gpu) = self.gpu_culling.as_ref().filter(|gpu| gpu.phased())
+        else {
+            return;
+        };
+        pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+        pass.set_index_buffer(
+            self.index_buffer.slice(..),
+            wgpu::IndexFormat::Uint32,
+        );
+        for (masked, pipeline) in
+            [(false, &pipelines.opaque), (true, &pipelines.masked)]
+        {
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, &self.camera_bind_group, &[]);
+            for (index, material) in self.batch_materials.iter().enumerate() {
+                let clusters = self.culling.batch_cluster_range(index);
+                let Some(material) = self
+                    .materials
+                    .get(*material)
+                    .filter(|material| material.masked == masked)
+                else {
+                    continue;
+                };
+                if clusters.is_empty() {
+                    continue;
+                }
+                pass.set_bind_group(1, &material.bind_group, &[]);
+                gpu.draw(pass, index, clusters, CullingPhase::Second);
+            }
+        }
+    }
+
+    /// Culls this scene's clusters on the GPU with `pipeline`, also by
+    /// occlusion when `occlusion` is set, or on the CPU without a pipeline.
     pub(super) fn set_gpu_culling(
         &mut self,
         device: &wgpu::Device,
         pipeline: Option<&GpuCullingPipeline>,
+        occlusion: bool,
     ) {
         self.gpu_culling = pipeline.and_then(|pipeline| {
-            GpuCulling::new(device, pipeline, &self.culling)
+            GpuCulling::new(device, pipeline, &self.culling, occlusion)
         });
     }
 
-    /// Records the GPU culling pass that this frame's scene draws read.
+    /// Records the GPU culling pass that this frame's first scene draws
+    /// read. With `hierarchy`, the frame culls by occlusion in two phases.
     pub(super) fn record_gpu_culling(
         &mut self,
+        device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
         queue: &wgpu::Queue,
         pipeline: &GpuCullingPipeline,
+        hierarchy: Option<(&HierarchicalDepth, [f32; 4])>,
     ) {
         if let Some(gpu) = &mut self.gpu_culling {
-            gpu.record(encoder, queue, pipeline, &self.culling);
+            gpu.record(
+                device,
+                encoder,
+                queue,
+                pipeline,
+                &self.culling,
+                hierarchy,
+            );
+        }
+    }
+
+    /// Whether the frame recorded last draws a second occlusion phase.
+    pub(super) fn culls_in_two_phases(&self) -> bool {
+        self.gpu_culling.as_ref().is_some_and(GpuCulling::phased)
+    }
+
+    /// Records the second phase's culling against the filled `hierarchy`.
+    pub(super) fn record_second_culling(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        pipeline: &GpuCullingPipeline,
+    ) {
+        if let Some(gpu) = &self.gpu_culling {
+            gpu.record_second(encoder, pipeline);
         }
     }
 

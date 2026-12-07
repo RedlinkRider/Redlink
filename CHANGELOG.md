@@ -14,6 +14,8 @@
 - Add GPU frustum culling with indirect draws behind the developer-only
   `--dev-gpu-culling` option; CPU culling stays the default until it is
   measured faster.
+- Add two-phase GPU occlusion culling against hierarchical depth behind the
+  developer-only `--dev-gpu-occlusion` option; it is not yet faster.
 
 ### Features
 

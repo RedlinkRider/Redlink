@@ -36,9 +36,9 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   [Visibility and culling](visibility-architecture.md#decision), measuring
   each step before the next.
   - [ ] Add two-phase GPU hierarchical-depth occlusion with indirect draws
-    on capability-verified backends. On hold: an uncommitted draft (depth
-    pyramid, `cull_first`/`cull_second`, split main pass,
-    `--dev-gpu-occlusion`) renders on Tiger Lake but took 5.2-6.0 ms of main
+    on capability-verified backends. On hold: the draft behind
+    `--dev-gpu-occlusion` (hierarchical depth, `cull_first`/`cull_second`,
+    split main pass) renders on Tiger Lake but took 5.2-6.0 ms of main
     pass against 2.3 ms for CPU culling on MAP29. Still to test, one at a
     time and back to back:
     - Cost of making the depth target sampled, alone (frustum mode).
