@@ -1,6 +1,6 @@
 use super::{
-    DoomPickupKind, DoomThingKind, DoomThingSpawnHeight, doom_pickup_kind,
-    doom_thing_appearance,
+    DoomPickupKind, DoomThingKind, DoomThingSpawnHeight,
+    doom_monster_definition, doom_pickup_kind, doom_thing_appearance,
 };
 
 #[test]
@@ -146,4 +146,31 @@ fn ceiling_decorations_keep_their_source_spawn_height_and_blocking() {
     let hanging_gibs = doom_thing_appearance(79).unwrap();
     assert!(!hanging_gibs.blocking);
     assert_eq!(hanging_gibs.spawn_height, DoomThingSpawnHeight::Floor);
+}
+
+#[test]
+fn doom_monsters_come_from_their_actor_definitions() {
+    let shotgun_guy = doom_monster_definition(9).unwrap();
+    assert_eq!(
+        (shotgun_guy.sprite, shotgun_guy.frame, shotgun_guy.health),
+        ("SPOS", 'A', 30)
+    );
+    let spectre = doom_monster_definition(58).unwrap();
+    assert_eq!((spectre.sprite, spectre.radius), ("SARG", 30));
+    for type_id in [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16] {
+        let monster = doom_monster_definition(type_id).unwrap();
+        let actor = redlink_definitions::actors::doom_actor(type_id).unwrap();
+        assert_eq!(
+            (monster.health, monster.radius, monster.height),
+            (actor.health, actor.radius, actor.height),
+            "DoomEdNum {type_id}"
+        );
+    }
+}
+
+#[test]
+fn doom_ii_monsters_keep_their_spawn_data() {
+    let revenant = doom_monster_definition(66).unwrap();
+    assert_eq!((revenant.sprite, revenant.health), ("SKEL", 300));
+    assert_eq!(doom_monster_definition(2014), None);
 }

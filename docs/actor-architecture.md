@@ -54,8 +54,8 @@ copied; see [Source and asset provenance](engineering-standards.md#source-and-as
 | `Cyberdemon` | 16 | Yes |
 | `DoomImpBall`, `CacodemonBall`, `BaronBall`, `Rocket` | — | Yes |
 
-Doom II monsters keep only their spawn data in the engine until their
-definitions are added.
+The engine spawns Doom monsters from these definitions. Doom II monsters keep
+only their spawn data in the engine until their definitions are added.
 
 Runtime behavior is not implemented yet: monsters spawn and stand in their
 first `Spawn` frame.

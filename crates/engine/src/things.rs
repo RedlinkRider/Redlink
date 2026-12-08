@@ -1,5 +1,7 @@
 //! Classic Doom map-thing spawn appearances and blocking classification.
 
+use redlink_definitions::actors::{ActorDefinition, doom_actor};
+
 /// Whether a static map thing is scenery or an inventory item.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DoomThingKind {
@@ -400,10 +402,8 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (2049, pickup("SBOXA0")),
 ];
 
-const MONSTERS: &[DoomMonsterDefinition] = &[
-    monster(7, "SPID", 'A', 3000, 128, 100),
-    monster(16, "CYBR", 'A', 4000, 40, 110),
-    monster(58, "SARG", 'A', 150, 30, 56),
+/// Doom II monsters, until their actor definitions are added.
+const DOOM_II_MONSTERS: &[DoomMonsterDefinition] = &[
     monster(64, "VILE", 'A', 700, 20, 56),
     monster(65, "CPOS", 'A', 70, 20, 56),
     monster(66, "SKEL", 'A', 300, 20, 56),
@@ -412,12 +412,6 @@ const MONSTERS: &[DoomMonsterDefinition] = &[
     monster(69, "PAIN", 'A', 400, 31, 56),
     monster(71, "SSWV", 'A', 50, 20, 56),
     monster(72, "KEEN", 'A', 100, 16, 72),
-    monster(3001, "TROO", 'A', 60, 20, 56),
-    monster(3002, "SARG", 'A', 150, 30, 56),
-    monster(3003, "BOSS", 'A', 1000, 24, 64),
-    monster(3004, "POSS", 'A', 20, 20, 56),
-    monster(3005, "HEAD", 'A', 400, 31, 56),
-    monster(3006, "SKUL", 'A', 100, 16, 56),
 ];
 
 const fn monster(
@@ -445,7 +439,30 @@ pub fn doom_thing_appearance(type_id: u16) -> Option<DoomThingAppearance> {
 /// Returns the classic Doom monster definition for a DoomEdNum.
 #[must_use]
 pub fn doom_monster_definition(type_id: u16) -> Option<DoomMonsterDefinition> {
-    MONSTERS.iter().find(|definition| definition.type_id == type_id).copied()
+    doom_actor(type_id).map_or_else(
+        || {
+            DOOM_II_MONSTERS
+                .iter()
+                .find(|definition| definition.type_id == type_id)
+                .copied()
+        },
+        |actor| monster_from_actor(type_id, actor),
+    )
+}
+
+fn monster_from_actor(
+    type_id: u16,
+    actor: &ActorDefinition,
+) -> Option<DoomMonsterDefinition> {
+    let spawn = actor.states.spawn.states.first()?;
+    Some(DoomMonsterDefinition {
+        type_id,
+        sprite: spawn.sprite,
+        frame: spawn.frames.chars().next()?,
+        health: actor.health,
+        radius: actor.radius,
+        height: actor.height,
+    })
 }
 
 /// Returns the implemented nonweapon inventory effect for a DoomEdNum.

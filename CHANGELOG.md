@@ -23,7 +23,8 @@
 ### Architecture
 
 - Define classic Doom actors as data with DECORATE-style states and the
-  original codepointers, and add a glossary of source and community terms.
+  original codepointers, spawn Doom monsters from them, and add a glossary of
+  source and community terms.
 - Choose one classic 35 Hz world tic for movers and actors, and a seeded
   `fastrand` 0–255 generator for gameplay randomness. Sector movers now run
   on that tic instead of 70 Hz, and frame times that add up to an exact tic
