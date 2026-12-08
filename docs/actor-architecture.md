@@ -74,3 +74,14 @@ definitions keep their first spawn frame.
 
 Not implemented yet: codepointers do not run, so monsters only play their
 `Spawn` animation.
+
+## Line of sight
+
+`RuntimeLevel::check_sight` decides whether a looker sees a target as classic
+`P_CheckSight` does. A set REJECT bit for the two sectors means no sight.
+Otherwise a trace runs from the looker's eye, three quarters up its height, toward the
+target's full height. Each crossed line narrows the window of visible slopes
+by its opening: a one-sided line, a line without the two-sided flag or a
+closed opening blocks, and sight fails once the window closes. Lines whose
+two sectors share floor and ceiling heights are skipped. A missing or short
+REJECT lump rejects nothing.

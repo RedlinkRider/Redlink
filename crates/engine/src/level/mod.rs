@@ -13,5 +13,5 @@ pub use runtime::{
     ActorId, ActorSpawnError, ActorState, DoomPlayerNumber, MapPoint,
     PlayerStart, RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
     RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
-    RuntimeThing, RuntimeThingId, SkillLevel,
+    RuntimeThing, RuntimeThingId, SightBody, SkillLevel,
 };

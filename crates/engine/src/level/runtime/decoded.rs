@@ -248,6 +248,11 @@ impl RuntimeLevel {
         let (line_grid, overflow_lines) = build_line_grid(&lines);
         let (thing_grid, overflow_blocking_things) =
             build_thing_grid(&things, format);
+        let reject = source_map
+            .source_lumps()
+            .find(|lump| lump.name() == "REJECT")
+            .map(|lump| lump.bytes().to_vec())
+            .unwrap_or_default();
         Ok(Self {
             initial_lines: lines.clone(),
             lines,
@@ -276,6 +281,7 @@ impl RuntimeLevel {
             keys,
             profile,
             random: crate::random::GameplayRandom::new_game(),
+            reject,
         })
     }
 }

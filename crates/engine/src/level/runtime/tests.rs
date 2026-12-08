@@ -125,6 +125,7 @@ fn level() -> RuntimeLevel {
         ],
         profile: CompatibilityProfile::DEFAULT,
         random: crate::random::GameplayRandom::new_game(),
+        reject: Vec::new(),
     }
 }
 

@@ -11,6 +11,7 @@ use thiserror::Error;
 
 mod actors;
 mod decoded;
+mod sight;
 mod spatial;
 
 #[cfg(test)]
@@ -21,6 +22,7 @@ use actors::ActorArena;
 pub use actors::{
     ActorId, ActorSpawnError, ActorState, RuntimeActor, RuntimeActorSpawn,
 };
+pub use sight::SightBody;
 
 const TWO_SIDED: u32 = 0x0004;
 const DOOM_THING_SKILL_FLAGS: u32 = 0x0007;
@@ -296,6 +298,8 @@ pub struct RuntimeLevel {
     initial_keys: Vec<KeyPickup>,
     profile: CompatibilityProfile,
     random: GameplayRandom,
+    /// Original REJECT bits: whether one sector can never see another.
+    reject: Vec<u8>,
 }
 
 /// Failure while converting validated resource data into gameplay topology.

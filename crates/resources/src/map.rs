@@ -161,9 +161,9 @@ pub struct DecodedMap {
     /// Original map marker and data-lump bytes, kept so normalization by the
     /// parser cannot erase source fields before a later feature can consume
     /// them. TODO: Decode retained Hexen thing-class/dormant flags; add
-    /// Doom 64 lighting, render leaves and macros; and route retained GL node,
-    /// REJECT and BLOCKMAP data to rendering or gameplay when their consumers
-    /// are implemented.
+    /// Doom 64 lighting, render leaves and macros; and route retained GL node
+    /// and BLOCKMAP data to rendering or gameplay when their consumers are
+    /// implemented.
     source_lumps: Vec<RawMapLump>,
 }
 

@@ -30,6 +30,7 @@
   source and community terms.
 - Advance actor states on the 35 Hz world tic, with gameplay randomness from
   one seeded `fastrand` stream per level.
+- Add classic line of sight using the map's REJECT table.
 - Choose one classic 35 Hz world tic for movers and actors, and a seeded
   `fastrand` 0–255 generator for gameplay randomness. Sector movers now run
   on that tic instead of 70 Hz, and frame times that add up to an exact tic
