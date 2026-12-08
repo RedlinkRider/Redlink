@@ -69,6 +69,8 @@ trait MoverOccupant {
     fn step_weapon(&mut self) -> Option<crate::player::WeaponAttack>;
 
     fn angle_degrees(&self) -> f64;
+
+    fn take_weapon_noise(&mut self) -> bool;
 }
 
 impl MoverOccupant for PlayerBody {
@@ -106,6 +108,10 @@ impl MoverOccupant for PlayerBody {
 
     fn angle_degrees(&self) -> f64 {
         self.yaw_radians().to_degrees()
+    }
+
+    fn take_weapon_noise(&mut self) -> bool {
+        PlayerBody::take_weapon_noise(self)
     }
 }
 
@@ -745,15 +751,19 @@ impl SectorMovers {
         }
     }
 
-    /// Steps the occupant's weapon and fires what it attacks with; lines the
-    /// shot hits run their gun activation.
+    /// Steps the occupant's weapon, alerts monsters that hear it start an
+    /// attack and fires the attack; lines the shot hits run their gun
+    /// activation.
     fn fire_weapon<O: MoverOccupant>(
         &mut self,
         level: &mut RuntimeLevel,
         occupant: &mut O,
     ) {
-        let Some(crate::player::WeaponAttack::Pistol { accurate }) =
-            occupant.step_weapon()
+        let attack = occupant.step_weapon();
+        if occupant.take_weapon_noise() {
+            level.noise_alert(occupant.position());
+        }
+        let Some(crate::player::WeaponAttack::Pistol { accurate }) = attack
         else {
             return;
         };

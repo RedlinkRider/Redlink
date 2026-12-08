@@ -3,6 +3,7 @@ use super::*;
 use crate::LineCrossing;
 use crate::level::SkillLevel;
 use crate::things::DoomPickupKind;
+use redlink_definitions::actors::StateLabel;
 
 type Line = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
 fn p(x: f64, y: f64) -> MapPoint {
@@ -875,4 +876,25 @@ fn pistol_bullets_fired_on_world_tics_damage_the_monster_ahead() {
     }
     let health = map.actor(zombieman).unwrap().health();
     assert!([5, 10, 15].contains(&(20 - health)), "{health}");
+}
+
+#[test]
+fn firing_wakes_a_monster_that_faces_away_from_the_player() {
+    let mut map = level(&[]);
+    let zombieman = map.add_test_monster(p(200., 0.), 3004);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let mut movers =
+        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+    let label = |map: &RuntimeLevel| {
+        map.actor(zombieman).unwrap().state().unwrap().label()
+    };
+    for _ in 0..35 {
+        movers.advance(&mut map, Some(&mut body), 1.0 / 35.0);
+    }
+    assert_eq!(label(&map), StateLabel::Spawn);
+    body.hold_attack(true);
+    for _ in 0..35 {
+        movers.advance(&mut map, Some(&mut body), 1.0 / 35.0);
+    }
+    assert_eq!(label(&map), StateLabel::See);
 }

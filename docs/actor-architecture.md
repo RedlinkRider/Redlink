@@ -94,8 +94,16 @@ implemented; the others do nothing yet.
 `Look` runs on each `Spawn` state a monster enters. It targets the live
 player when the monster has line of sight to it and the player is in the front
 half of the monster's view, or behind it within melee range (64 units by the
-classic approximate distance). The monster then enters its `See` state.
-Monsters do not hear sounds yet, so the ambush flag has no effect.
+classic approximate distance). It also targets the player when the
+monster's sector has heard the player attack, unless the monster has the
+ambush flag (map thing flag 8) and no line of sight to the player. The
+monster then enters its `See` state.
+
+Starting an attack, as classic `P_FireWeapon` does, raises a noise alert
+(`P_NoiseAlert`). From the player's sector, the noise floods through every
+two-sided line with an opening and marks each sector reached with the player
+as its sound target. It crosses at most one line flagged to block sound. A
+sector's sound target lasts until the level restarts.
 
 ## Chasing
 

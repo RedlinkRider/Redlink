@@ -60,6 +60,7 @@ impl RuntimeLevel {
                 light_level: sector.light_level,
                 special: decode_sector_special(sector.special, format, profile),
                 tag: sector.tag,
+                sound_target: None,
             })
             .collect();
         let mut lines = Vec::with_capacity(map.linedef_count());

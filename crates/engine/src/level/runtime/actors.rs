@@ -6,6 +6,7 @@ mod actions;
 mod attack;
 mod chase;
 mod missile;
+mod noise;
 mod player_attack;
 mod states;
 
@@ -81,6 +82,9 @@ pub struct RuntimeActor {
     momentum: [f64; 3],
     /// The actor that fired this missile, which it passes through.
     shooter: Option<ActorId>,
+    /// Whether noise alone does not wake this monster; it must also see
+    /// the player. Source: `MF_AMBUSH` from map thing flag 8.
+    ambush: bool,
 }
 
 impl RuntimeActor {
@@ -260,6 +264,7 @@ impl ActorArena {
             just_attacked: false,
             momentum: [0.0; 3],
             shooter: None,
+            ambush: false,
         });
         Ok(id)
     }
@@ -366,6 +371,7 @@ impl RuntimeLevel {
         if let Some(actor) = self.actors.get_mut(id) {
             actor.state = state;
             actor.reaction_time = reaction_time;
+            actor.ambush = thing.flags & super::DOOM_THING_AMBUSH != 0;
         }
         Ok(id)
     }

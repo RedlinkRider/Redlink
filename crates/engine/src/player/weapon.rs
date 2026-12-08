@@ -36,6 +36,8 @@ pub struct PlayerWeapon {
     refire: u8,
     /// Light added to the view while the flash shows. Source: `extralight`.
     extra_light: u8,
+    /// Set when the weapon starts an attack, for the world's noise alert.
+    noise: bool,
 }
 
 impl PlayerWeapon {
@@ -52,6 +54,7 @@ impl PlayerWeapon {
             offset_y: WEAPON_BOTTOM,
             refire: 0,
             extra_light: 0,
+            noise: false,
         })
     }
 
@@ -106,6 +109,11 @@ impl PlayerWeapon {
             }
         }
         fired
+    }
+
+    /// Whether the weapon started an attack since the last call.
+    pub(super) fn take_noise(&mut self) -> bool {
+        std::mem::take(&mut self.noise)
     }
 
     fn definition(&self) -> &'static ActorDefinition {
@@ -179,7 +187,8 @@ impl PlayerWeapon {
         None
     }
 
-    /// Classic `P_FireWeapon`: enters `Fire` when there is enough ammo.
+    /// Classic `P_FireWeapon`: enters `Fire` and makes noise when there is
+    /// enough ammo.
     fn fire(
         &mut self,
         attack: bool,
@@ -189,6 +198,7 @@ impl PlayerWeapon {
         if !self.has_ammo(*inventory) {
             return None;
         }
+        self.noise = true;
         self.set_state(StateLabel::Fire, attack, alive, inventory)
     }
 

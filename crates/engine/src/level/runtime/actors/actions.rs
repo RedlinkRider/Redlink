@@ -57,10 +57,12 @@ impl RuntimeLevel {
         }
     }
 
-    /// `Look`: targets the player as [`Self::look_for_player`] allows and
-    /// enters the `See` state.
+    /// `Look`: targets the player heard as [`Self::hears_player`] allows or
+    /// seen as [`Self::look_for_player`] allows, and enters the `See` state.
     fn look(&mut self, id: ActorId, player: Option<SightBody>) {
-        if self.look_for_player(id, player, false) {
+        if self.hears_player(id, player)
+            || self.look_for_player(id, player, false)
+        {
             self.enter_label(id, StateLabel::See, player);
         }
     }

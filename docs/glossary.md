@@ -100,6 +100,16 @@ differ, both are listed.
   `momx`, `momy`, `momz`; ZDoom: velocity.
 * **Shooter.** The actor that fired a missile, which the missile passes
   through. Source: a missile's `target`.
+* **Noise alert.** The player's attack waking monsters that hear it: the
+  noise floods through open two-sided lines and crosses at most one line that
+  blocks sound. Source: `P_NoiseAlert`.
+* **Sound target.** Who a sector's monsters last heard attacking. Source:
+  `soundtarget`.
+* **Sound-blocking line.** A linedef flagged to block sound, flag 64; noise
+  crosses only one. Source: `ML_SOUNDBLOCK`.
+* **Ambush (deaf).** A monster that noise alone does not wake; it must also
+  see the player. Map thing flag 8. Source: `MTF_AMBUSH`, `MF_AMBUSH`;
+  community: deaf.
 * **Reaction time.** Tics a woken monster waits before it may attack. Source:
   `reactiontime`; DECORATE: `ReactionTime`.
 * **XDeath (gib).** The death used when damage takes health far below zero.

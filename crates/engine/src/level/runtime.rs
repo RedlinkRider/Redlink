@@ -27,6 +27,8 @@ pub use actors::{
 pub use sight::SightBody;
 
 const TWO_SIDED: u32 = 0x0004;
+const SOUND_BLOCK: u32 = 0x0040;
+const DOOM_THING_AMBUSH: u32 = 0x0008;
 const DOOM_THING_SKILL_FLAGS: u32 = 0x0007;
 const DOOM_THING_NOT_SINGLE_PLAYER: u32 = 0x0010;
 /// A horizontal position in Doom map coordinates.
@@ -137,6 +139,8 @@ pub struct RuntimeSector {
     pub special: SectorSpecial,
     /// Tag that tagged line actions select this sector by.
     pub tag: i32,
+    /// Who monsters here last heard attacking. Source: `soundtarget`.
+    pub(crate) sound_target: Option<ActorTarget>,
 }
 
 impl RuntimeSector {
@@ -151,6 +155,7 @@ impl RuntimeSector {
             light_level: 255,
             special: SectorSpecial::NONE,
             tag: 0,
+            sound_target: None,
         }
     }
 }
@@ -175,6 +180,12 @@ pub struct RuntimeLine {
 impl RuntimeLine {
     pub(crate) const fn has_two_sided_flag(&self) -> bool {
         self.flags & TWO_SIDED != 0
+    }
+
+    /// Whether the line is flagged to block sound: noise crosses only one
+    /// such line. Source: `ML_SOUNDBLOCK`.
+    pub(crate) const fn blocks_sound(&self) -> bool {
+        self.flags & SOUND_BLOCK != 0
     }
 
     /// Whether no opening can exist because the line has only one side.

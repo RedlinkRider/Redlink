@@ -480,6 +480,12 @@ impl PlayerBody {
         self.weapon.as_mut()?.tic(attack, alive, &mut self.inventory)
     }
 
+    /// Whether the weapon started an attack since the last call, which
+    /// alerts monsters that hear it.
+    pub(crate) fn take_weapon_noise(&mut self) -> bool {
+        self.weapon.as_mut().is_some_and(PlayerWeapon::take_noise)
+    }
+
     /// Whether this player still has health and can take part in simulation.
     #[must_use]
     pub const fn is_alive(self) -> bool {
