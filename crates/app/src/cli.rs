@@ -142,6 +142,16 @@ pub(super) struct Cli {
     #[arg(long, requires = "iwad", conflicts_with = "inspect_iwad")]
     pub(super) inspect_map_geometry: bool,
 
+    /// Run the map's actors for this many tics without a player, report
+    /// their states and movement, then exit.
+    #[arg(
+        long,
+        value_name = "TICS",
+        requires = "iwad",
+        conflicts_with_all = ["inspect_iwad", "inspect_map_geometry", "inspect_gpu"]
+    )]
+    pub(super) inspect_actor_sim: Option<u32>,
+
     /// Print frame-time statistics every five seconds, with vsync off.
     #[arg(long, conflicts_with_all = ["inspect_iwad", "inspect_map_geometry"])]
     pub(super) frame_stats: bool,
@@ -181,6 +191,7 @@ pub(super) struct LaunchRequest {
     pub(super) dev_gpu_occlusion: bool,
     pub(super) inspect_iwad: bool,
     pub(super) inspect_map_geometry: bool,
+    pub(super) inspect_actor_sim: Option<u32>,
     pub(super) inspect_gpu: bool,
     pub(super) frame_stats: bool,
     pub(super) frame_stats_turn: bool,
@@ -234,6 +245,7 @@ impl From<Cli> for LaunchRequest {
             dev_gpu_occlusion: cli.dev_gpu_occlusion,
             inspect_iwad: cli.inspect_iwad,
             inspect_map_geometry: cli.inspect_map_geometry,
+            inspect_actor_sim: cli.inspect_actor_sim,
             inspect_gpu: cli.inspect_gpu,
             frame_stats: cli.frame_stats,
             frame_stats_turn: cli.frame_stats_turn,

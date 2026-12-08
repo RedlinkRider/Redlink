@@ -118,6 +118,17 @@ Normal startup requires a base IWAD recognized by a supported adapter.
 It reports the detected profile on standard output and can be
 combined with verbosity flags.
 
+The developer-only `--inspect-actor-sim TICS` mode requires `--iwad`. It
+builds the selected map's runtime level at the selected skill, runs that many
+world tics with no player body, and prints one tab-separated row per actor:
+class, spawn position, first and last state, state changes, distance moved
+and the tic it was removed, if any. Compare its output before and after a
+change to monster behavior; columns are added as behaviors are implemented:
+
+```sh
+cargo run -p redlink -- --iwad DOOM1.WAD --skill 4 --inspect-actor-sim 1050
+```
+
 The developer-only `--inspect-gpu` mode needs no IWAD. It lists the graphics
 adapters wgpu finds for the compiled backends (honoring `WGPU_BACKEND`) with
 their backend, device type, driver and PCI identifiers, names the adapter

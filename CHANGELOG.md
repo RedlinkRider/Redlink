@@ -9,6 +9,8 @@
   available. The default, `auto`, leaves backend selection to wgpu.
 - Activate `--no-monsters` to suppress classic monster spawning across level
   restarts and campaign transitions.
+- Add the developer-only `--inspect-actor-sim TICS` report of actor states
+  and movement over headless world tics.
 - Select Doom player starts by player slot, preserving the selected slot on
   death restart.
 - Spawn classic Doom monsters as dynamic collision actors with health and

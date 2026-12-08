@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+#[cfg(not(target_arch = "wasm32"))]
+mod actor_sim;
 mod automap;
 #[cfg(not(target_arch = "wasm32"))]
 mod cli;
@@ -44,7 +46,7 @@ use redlink_resources::{LumpNameError, ResourceError};
 #[cfg(not(target_arch = "wasm32"))]
 use redlink_resources::{MountId, ResourceStore};
 #[cfg(not(target_arch = "wasm32"))]
-use startup::{inspect_map_geometry, load_startup_scene};
+use startup::{inspect_actor_sim, inspect_map_geometry, load_startup_scene};
 use thiserror::Error;
 #[cfg(not(target_arch = "wasm32"))]
 use tracing::error;
@@ -119,6 +121,9 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     if request.inspect_map_geometry {
         inspect_map_geometry(&request, &mut phases)?;
         return Ok(());
+    }
+    if let Some(tics) = request.inspect_actor_sim {
+        return inspect_actor_sim(&request, tics, &mut phases);
     }
 
     if request.iwad.is_none() {

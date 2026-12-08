@@ -122,8 +122,9 @@ visibility ID represents.
 
 The resources and engine tests exercise decoding and simulation without a
 window. Run `cargo test -p redlink-render scene::mesh` for CPU scene tests.
-The app's `--inspect-iwad`, `--inspect-map-geometry`, and `--inspect-gpu`
-flags inspect resources, CPU scene geometry, and adapters respectively.
+The app's `--inspect-iwad`, `--inspect-map-geometry`, `--inspect-actor-sim`,
+and `--inspect-gpu` flags inspect resources, CPU scene geometry, actor
+simulation, and adapters respectively.
 Renderer tests can also exercise pipelines when a GPU adapter is available.
 [GPU validation](platform-rendering-architecture.md#gpu-validation-in-tests) ·
 [Compatibility evidence standard](compatibility-status.md#evidence-standard)

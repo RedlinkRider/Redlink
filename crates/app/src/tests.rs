@@ -171,6 +171,16 @@ fn inspection_requires_an_iwad() {
 }
 
 #[test]
+fn actor_simulation_takes_a_tic_count_and_requires_an_iwad() {
+    let request =
+        parse(&["redlink", "--iwad", "doom.wad", "--inspect-actor-sim", "35"])
+            .unwrap();
+    assert_eq!(request.inspect_actor_sim, Some(35));
+    let error = parse(&["redlink", "--inspect-actor-sim", "35"]).unwrap_err();
+    assert_eq!(error.kind(), clap::error::ErrorKind::MissingRequiredArgument);
+}
+
+#[test]
 fn inspection_rejects_unrelated_launch_options() {
     let error = parse(&[
         "redlink",

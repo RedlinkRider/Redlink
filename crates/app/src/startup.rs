@@ -84,6 +84,31 @@ pub(super) fn inspect_map_geometry(
     Ok(())
 }
 
+/// Runs the selected map's actors headlessly and prints their report.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn inspect_actor_sim(
+    request: &LaunchRequest,
+    tics: u32,
+    phases: &mut StartupPhases,
+) -> Result<(), AppError> {
+    let (resources, _) = mount_request_resources(request)?;
+    let map_name = select_map_name(&resources, &request.warp)?;
+    let mut inputs = prepare_scene_inputs(
+        &resources,
+        map_name,
+        request.skill,
+        request.no_monsters,
+        phases,
+        &mut |_| {},
+    )?;
+    super::actor_sim::write_actor_sim_report(
+        &mut inputs.level,
+        map_name.as_str(),
+        tics,
+        std::io::stdout().lock(),
+    )
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn mount_request_resources(
     request: &LaunchRequest,
