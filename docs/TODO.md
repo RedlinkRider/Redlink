@@ -81,6 +81,16 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Establish renderer performance budgets from the repeatable suite and
   optimize scene construction, culling, batching and uploads against those
   representative workloads.
+- [ ] Prevent window resizing and support preset resolutions.
+  - [ ] OG: 320x200
+  - [ ] 4:3/16:10 native: 640x400, 960x600, 1280x800
+  - [ ] 16:9 widescreen parallels: 854x400, 1280x600
+  - [ ] 4:3 aspect-corrected: 640×480, 800×600, 1024×768, 1280×960, 1600×1200
+  - [ ] 16:9 high-dpi: 2560x1440, 3840x2160
+  - [ ] 16:10 modern: 1440x900, 1920x1200
+  - [ ] 21:9  ultrawide: 2560x1080, 3440x1440
+  - [ ] 5:4 classic: 1280x1024
+  - [ ] others: 1280x720, 1600x900, 1920x1080
 
 ## Next: playable vertical slice
 
@@ -157,6 +167,13 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   angle maths, texture reads and edge-fade costs, then evaluate drawing the
   sky last with fixed camera input and an otherwise idle machine.
 
+## Dev features
+
+- [ ] Have a developer view mode.
+  - [ ] no-weapon, no headbob, no monster-reaction state
+  - [ ] having the "crosshair" on a sector or linedef outlines it
+  - [ ] selected sector/linedef has properties on screen
+
 ## Later: platform support
 
 - [ ] Re-think threading before attempting to make the experimental
@@ -182,6 +199,8 @@ Expand these into smaller tasks only as their prerequisites become active.
   line mapping with classic marking, per
   [Automap architecture](automap-architecture.md).
 - [ ] Classic cheat codes.
+- [ ] Screen melt effect. (toogleable)
+- [ ] Make moving upwards on steps more natural.
 - [ ] Complete authentic finale presentation, including episode story pages
   and Doom II's cast sequence; current finales use compact placeholder text.
 - [ ] Track kills and secret discovery for classic intermission totals; item
@@ -205,6 +224,8 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Serious efforts at optimization, in the future, are going to be necessary.
 - [ ] Prepare early on into the architecture/basics phase for exposing engine
   features for a potential future ZScript implementation.
+  - [ ] Same for DeHackEd and UMAPINFO.
+- [ ] Audio et al. I think it can wait.
 
 ## Later: distribution
 
@@ -249,6 +270,7 @@ concrete need and its prerequisites justify design work.
   remains out of scope.
   - [ ] Maybe, just *maybe*, still consider being able to play back demos.
   - [ ] Maybe don't introduce a custom demo format either, nobody would use it.
+- [ ] Support press release versions.
 - [ ] Implement Doom-focused UMAPINFO support in stages. Start with map
   titles, labels and normal/secret route overrides; add intermission, finale,
   episode, sky/music and boss-action metadata as their owning systems become
