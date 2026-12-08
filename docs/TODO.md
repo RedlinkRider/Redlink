@@ -11,7 +11,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 
 ## Bugs
 
-- [ ] Multiplayer things rendered on single player.
 - [ ] Holes on Vanilla maps. (e.g. Eternal Doom MAP31)
 - [ ] Fake force fields not rendered properly.
 - [ ] I could import ETERNALL.WAD with DOOM1.WAD as IWAD.
@@ -98,8 +97,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Validate traversal manually and with recorded diagnostics across a broader
   contributor-supplied Doom/Doom II and freely licensed map corpus.
 - [ ] Add camera interpolation and view bob without changing the collision body.
-- [ ] Filter engine-owned map things by their single-player/multiplayer
-  flags; skill flags are already applied.
 - [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
   lump top offsets and floor clipping; fix the general placement or clipping
   path without per-item Z nudges or changing source sprite coordinates.

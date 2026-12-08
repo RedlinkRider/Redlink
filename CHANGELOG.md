@@ -16,6 +16,8 @@
 
 ### Fixed bugs
 
+- Hide multiplayer-only things, such as E1M1's extra weapons and ammunition,
+  in single player.
 - Correct monster sprite rotation selection and mirror paired side views.
 
 ### Architecture

@@ -21,6 +21,7 @@ pub use actors::{ActorId, ActorSpawnError, RuntimeActor, RuntimeActorSpawn};
 
 const TWO_SIDED: u32 = 0x0004;
 const DOOM_THING_SKILL_FLAGS: u32 = 0x0007;
+const DOOM_THING_NOT_SINGLE_PLAYER: u32 = 0x0010;
 /// A horizontal position in Doom map coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MapPoint {
@@ -109,8 +110,8 @@ pub struct RuntimeThing {
     /// Doom editor number identifying the thing type.
     pub type_id: u16,
     /// Normalized Doom/Boom-MBF spawn flags.
-    /// TODO: Apply multiplayer and game-mode inclusion flags when those
-    /// launch contexts are supported; `thing_spawned` currently filters skill.
+    /// TODO: Apply Boom deathmatch and cooperative exclusion flags when
+    /// multiplayer is supported; `thing_spawned` assumes single player.
     pub flags: u32,
     pub sector: RuntimeSectorId,
 }
@@ -408,7 +409,8 @@ impl RuntimeLevel {
         self.thing_pickup_revision = self.thing_pickup_revision.wrapping_add(1);
     }
 
-    /// Whether this map thing is eligible for the selected Doom skill.
+    /// Whether this map thing exists in a single-player game at the selected
+    /// Doom skill.
     #[must_use]
     pub fn thing_spawned(&self, id: RuntimeThingId) -> bool {
         let Some(thing) = self.thing(id) else { return false };
@@ -416,8 +418,11 @@ impl RuntimeLevel {
             map.format() == redlink_resources::MapFormat::Doom
         });
         !is_classic_doom
-            || thing.flags & DOOM_THING_SKILL_FLAGS & self.skill.spawn_flag()
-                != 0
+            || (thing.flags & DOOM_THING_NOT_SINGLE_PLAYER == 0
+                && thing.flags
+                    & DOOM_THING_SKILL_FLAGS
+                    & self.skill.spawn_flag()
+                    != 0)
     }
 
     /// The complete decoded source map retained for this level's lifetime.

@@ -340,7 +340,15 @@ fn runtime_rejects_unconfigured_compatibility_standards() {
 #[test]
 fn classic_skill_filters_map_things_and_new_game_restores_them() {
     let mut resources = ResourceStore::new();
-    resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();
+    resources
+        .mount_wad_bytes(
+            "runtime-map.wad",
+            one_sector_map_wad_with_things(&[
+                (32, 16, 0, 1, 7),
+                (48, 16, 180, 0xFEDC, 0x0002),
+            ]),
+        )
+        .unwrap();
     let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
     let source_map = Arc::new(resources.decode_map(marker).unwrap());
     let textures = resources.decode_wall_textures().unwrap();
@@ -365,6 +373,34 @@ fn classic_skill_filters_map_things_and_new_game_restores_them() {
     assert!(!level.thing_spawned(RuntimeThingId(1)));
     level.start_new_game(SkillLevel::Hard);
     assert!(!level.thing_spawned(RuntimeThingId(1)));
+}
+
+#[test]
+fn multiplayer_only_things_are_not_spawned_in_single_player() {
+    let mut resources = ResourceStore::new();
+    resources
+        .mount_wad_bytes(
+            "runtime-map.wad",
+            one_sector_map_wad_with_things(&[
+                (32, 16, 0, 1, 0x0017),
+                (40, 16, 0, 2001, 0x0017),
+                (48, 16, 0, 2001, 0x0007),
+            ]),
+        )
+        .unwrap();
+    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let source_map = Arc::new(resources.decode_map(marker).unwrap());
+    let textures = resources.decode_wall_textures().unwrap();
+    let level = RuntimeLevel::from_decoded(
+        source_map,
+        CompatibilityProfile::DEFAULT,
+        &textures,
+    )
+    .unwrap();
+
+    assert!(level.player_start(DoomPlayerNumber::One).is_some());
+    assert!(!level.thing_spawned(RuntimeThingId(1)));
+    assert!(level.thing_spawned(RuntimeThingId(2)));
 }
 
 #[test]

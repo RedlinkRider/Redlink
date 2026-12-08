@@ -85,7 +85,9 @@ Doom skill selection filters map things through the easy, medium, or hard
 spawn flag. The filter applies to supported static thing rendering, pickups,
 solid-decoration collision, and teleport destinations. Nightmare currently shares hard-skill thing
 eligibility; monster respawning and fast monsters are not implemented because
-actor behavior is not modeled yet. Multiplayer filtering is also not modeled.
+actor behavior is not modeled yet. Things flagged as multiplayer-only are
+never spawned, because only single player exists; player starts are exempt,
+as in Doom.
 Player-one start selection, key pickups, and teleport destinations are derived
 from this shared representation. Map formats with different thing semantics
 retain their raw type identifiers but do not gain Doom actor behavior from
