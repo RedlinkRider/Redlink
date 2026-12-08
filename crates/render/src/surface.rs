@@ -4,8 +4,8 @@ use crate::image::create_pipeline;
 use crate::scene::{create_depth_target, create_scene_pipelines};
 use crate::timing::GpuTimer;
 use crate::{
-    DevicePipelines, GpuCullingMode, RenderError, Renderer, SurfaceSize,
-    backend,
+    DevicePipelines, GpuCullingMode, RenderError, Renderer, RendererSelection,
+    SurfaceSize, backend,
 };
 
 impl<'window> Renderer<'window> {
@@ -20,11 +20,28 @@ impl<'window> Renderer<'window> {
         + 'static,
         size: SurfaceSize,
     ) -> Result<Self, RenderError> {
-        // Linux GL needs the display connection at instance creation.
-        let descriptor =
+        Self::new_with_selection(window, display, size, RendererSelection::Auto)
+    }
+
+    /// Initializes wgpu with a selected native backend and an owning display handle.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn new_with_selection(
+        window: impl wgpu::WindowHandle + 'window,
+        display: impl raw_window_handle::HasDisplayHandle
+        + std::fmt::Debug
+        + Send
+        + Sync
+        + 'static,
+        size: SurfaceSize,
+        selection: RendererSelection,
+    ) -> Result<Self, RenderError> {
+        let mut descriptor =
             wgpu::InstanceDescriptor::new_with_display_handle_from_env(
                 Box::new(display),
             );
+        if let Some(backends) = selection.backends() {
+            descriptor.backends = backends;
+        }
         pollster::block_on(Self::new_async(window, descriptor, size))
     }
 

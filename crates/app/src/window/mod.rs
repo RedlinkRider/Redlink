@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use redlink_engine::SkillLevel;
 use redlink_render::{
-    FrameStatus, GpuCullingMode, Renderer, ScreenFlash, SurfaceSize,
+    FrameStatus, GpuCullingMode, Renderer, RendererSelection, ScreenFlash,
+    SurfaceSize,
 };
 use tracing::{info, warn};
 use web_time::Instant;
@@ -494,10 +495,11 @@ impl WindowSession {
                 })?,
         );
         let size = window.inner_size();
-        let renderer = Renderer::new(
+        let renderer = Renderer::new_with_selection(
             Arc::clone(&window),
             event_loop.owned_display_handle(),
             SurfaceSize::new(size.width, size.height),
+            flags.renderer,
         )?;
         Self::with_renderer(window, renderer, startup, flags, phases)
     }
@@ -665,6 +667,7 @@ impl WindowSession {
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct LaunchFlags {
     pub(super) noclip: bool,
+    pub(super) renderer: RendererSelection,
     pub(super) measure_frames: FrameMeasurement,
     pub(super) double_escape_quits: bool,
     pub(super) gpu_culling: GpuCullingMode,

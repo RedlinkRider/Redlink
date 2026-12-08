@@ -114,6 +114,35 @@ mod visibility;
 mod world;
 
 pub use crate::error::RenderError;
+
+/// Native graphics backend selection for a new renderer.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RendererSelection {
+    /// Honor `WGPU_BACKEND` and wgpu's automatic backend choice.
+    #[default]
+    Auto,
+    /// Vulkan.
+    Vulkan,
+    /// OpenGL or OpenGL ES.
+    Gl,
+    /// Direct3D 12.
+    Dx12,
+    /// Metal.
+    Metal,
+}
+
+impl RendererSelection {
+    fn backends(self) -> Option<wgpu::Backends> {
+        match self {
+            Self::Auto => None,
+            Self::Vulkan => Some(wgpu::Backends::VULKAN),
+            Self::Gl => Some(wgpu::Backends::GL),
+            Self::Dx12 => Some(wgpu::Backends::DX12),
+            Self::Metal => Some(wgpu::Backends::METAL),
+        }
+    }
+}
+
 pub use crate::upload::{
     HeightLimit, LIGHT_ROWS, MapGrid, MapLine, MapLineSet, MapView, MaskedEdge,
     PALETTE_SIZE, SceneBatch, SceneCluster, SceneColormap, SceneMaterial,

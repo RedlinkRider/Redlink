@@ -4,7 +4,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use clap::{ArgAction, Parser};
+use clap::{ArgAction, Parser, ValueEnum};
 use tracing::warn;
 
 #[derive(Debug, Parser)]
@@ -78,9 +78,13 @@ pub(super) struct Cli {
     #[arg(long)]
     pub(super) fast: bool,
 
-    /// Select a rendering backend.
-    #[arg(long, value_name = "BACKEND")]
-    pub(super) renderer: Option<String>,
+    /// Select a rendering backend (`auto`, `vulkan`, `gl`, `dx12` or `metal`).
+    #[arg(
+        long,
+        value_name = "BACKEND",
+        conflicts_with_all = ["inspect_map_geometry", "inspect_gpu"]
+    )]
+    pub(super) renderer: Option<RendererChoice>,
 
     /// Use free-flight camera controls instead of player collision.
     #[arg(long)]
@@ -169,7 +173,7 @@ pub(super) struct LaunchRequest {
     pub(super) no_monsters: bool,
     pub(super) respawn: bool,
     pub(super) fast: bool,
-    pub(super) renderer: Option<String>,
+    pub(super) renderer: Option<RendererChoice>,
     pub(super) noclip: bool,
     pub(super) dev_double_escape_quits: bool,
     pub(super) dev_loading_screen_min_seconds: u16,
@@ -180,6 +184,27 @@ pub(super) struct LaunchRequest {
     pub(super) inspect_gpu: bool,
     pub(super) frame_stats: bool,
     pub(super) frame_stats_turn: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
+pub(super) enum RendererChoice {
+    Auto,
+    Vulkan,
+    Gl,
+    Dx12,
+    Metal,
+}
+
+impl RendererChoice {
+    pub(super) const fn selection(self) -> redlink_render::RendererSelection {
+        match self {
+            Self::Auto => redlink_render::RendererSelection::Auto,
+            Self::Vulkan => redlink_render::RendererSelection::Vulkan,
+            Self::Gl => redlink_render::RendererSelection::Gl,
+            Self::Dx12 => redlink_render::RendererSelection::Dx12,
+            Self::Metal => redlink_render::RendererSelection::Metal,
+        }
+    }
 }
 
 impl From<Cli> for LaunchRequest {
@@ -229,7 +254,6 @@ impl LaunchRequest {
         report_option(self.load_game.is_some(), "--load-game");
         report_option(self.respawn, "--respawn");
         report_option(self.fast, "--fast");
-        report_option(self.renderer.is_some(), "--renderer");
     }
 }
 

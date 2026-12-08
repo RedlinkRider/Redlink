@@ -52,6 +52,20 @@ fn rejects_skill_outside_the_classic_range() {
 }
 
 #[test]
+fn renderer_option_selects_a_supported_native_backend() {
+    let cli = parse(&["redlink", "--renderer", "vulkan"]).unwrap();
+    assert_eq!(cli.renderer, Some(cli::RendererChoice::Vulkan));
+
+    let cli = parse(&["redlink", "--renderer", "auto"]).unwrap();
+    assert_eq!(
+        cli.renderer.map(cli::RendererChoice::selection),
+        Some(redlink_render::RendererSelection::Auto),
+    );
+
+    assert!(parse(&["redlink", "--renderer", "software"]).is_err());
+}
+
+#[test]
 fn new_game_menu_selects_a_skill_and_escape_returns_to_main_menu() {
     let mut menu =
         MenuController::new(&ScreenPictures::default(), vec![1, 2, 3]);

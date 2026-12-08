@@ -126,6 +126,10 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     }
     request.report_placeholders();
     let noclip = request.noclip;
+    let renderer = request
+        .renderer
+        .map(cli::RendererChoice::selection)
+        .unwrap_or_default();
     let measure_frames = match (request.frame_stats, request.frame_stats_turn) {
         (false, _) => FrameMeasurement::Off,
         (true, false) => FrameMeasurement::Still,
@@ -167,6 +171,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
             loading_screen_min_seconds,
             flags: window::LaunchFlags {
                 noclip,
+                renderer,
                 measure_frames,
                 double_escape_quits,
                 gpu_culling,
