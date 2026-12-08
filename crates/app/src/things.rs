@@ -52,9 +52,7 @@ impl ThingPlacement {
             let dx = f64::from(camera_position[0] - self.sprite.position[0]);
             let dy = f64::from(self.sprite.position[2] - camera_position[2]);
             let toward_camera = dy.atan2(dx).to_degrees();
-            let relative = (f64::from(self.angle_degrees) - toward_camera)
-                .rem_euclid(360.0);
-            let direction = ((relative + 22.5) / 45.0).floor() as usize % 8;
+            let direction = direction_index(self.angle_degrees, toward_camera);
             return images.get(direction).copied().unwrap_or(self.sprite.image);
         }
         image_for_tick(&self.frames, self.sprite.image, level_tics)
@@ -103,6 +101,12 @@ impl ThingPlacement {
         )
         .unwrap_or(self.sprite.position)
     }
+}
+
+fn direction_index(actor_angle: u16, toward_camera: f64) -> usize {
+    let relative =
+        (toward_camera - f64::from(actor_angle) + 22.5).rem_euclid(360.0);
+    (relative / 45.0).floor() as usize
 }
 
 /// Sprite images and placements decoded from recognized map things.

@@ -7,6 +7,10 @@
 - Spawn classic Doom monsters as dynamic collision actors with health and
   render their idle sprites using the appropriate directional rotation.
 
+### Fixed bugs
+
+- Correct monster sprite rotation selection for the camera's viewing angle.
+
 ### Architecture
 
 - Establish `redlink-ui` for WAD-backed screen fonts and reusable screen

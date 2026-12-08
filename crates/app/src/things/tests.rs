@@ -1,6 +1,6 @@
 use super::{
-    SpriteFrame, collect_light_levels, image_for_tick, object_base_height,
-    sprite_in_view, world_position,
+    SpriteFrame, collect_light_levels, direction_index, image_for_tick,
+    object_base_height, sprite_in_view, world_position,
 };
 use redlink_engine::{DoomThingSpawnHeight, doom_thing_appearance};
 
@@ -15,6 +15,15 @@ fn map_positions_flip_map_y_into_render_z() {
 #[test]
 fn unrepresentable_map_positions_are_not_uploaded() {
     assert_eq!(world_position(f64::MAX, 0.0, 0.0), None);
+}
+
+#[test]
+fn monster_rotations_follow_dooms_view_to_actor_angle_order() {
+    assert_eq!(direction_index(90, 90.0), 0);
+    assert_eq!(direction_index(90, 45.0), 7);
+    assert_eq!(direction_index(90, 0.0), 6);
+    assert_eq!(direction_index(90, 180.0), 2);
+    assert_eq!(direction_index(90, 270.0), 4);
 }
 
 #[test]
