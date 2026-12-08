@@ -4,18 +4,15 @@
 
 mod intermission;
 mod intermission_ui;
+mod setup;
 
 use glam::Vec3;
 use std::collections::VecDeque;
-use std::io::{self, Write};
 use std::sync::Arc;
-use web_time::Instant;
 
 use redlink_definitions::{GameMessage, MapNamingScheme};
-use redlink_engine::{
-    CheatInput, PlayerInventory, SectorMovers, SimulationRate, SkillLevel,
-};
-use redlink_input::{CameraInput, InputState};
+use redlink_engine::{CheatInput, PlayerInventory, SkillLevel};
+use redlink_input::InputState;
 use redlink_render::mesh::MapScene;
 use redlink_render::{
     Renderer, ScreenFlash, ScreenSprite, screen_position, screen_space_size,
@@ -25,15 +22,12 @@ use redlink_resources::{LumpName, ResourceStore};
 use intermission::SessionState;
 
 use crate::AppError;
-use crate::automap::{AutomapController, MARK_DIGITS};
+use crate::automap::AutomapController;
 use crate::controls::{Camera, RuntimeController};
-use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
 use crate::hud::HudArt;
 use crate::menu::{MenuAction, MenuController, MenuKind};
-use crate::scene_upload::upload_scene;
 use crate::screen::ScreenPictures;
-use crate::startup::StartupScene;
 use crate::things::{ThingFrame, WorldThingSprites};
 use crate::ui::{ScreenUi, ScreenUiId};
 
@@ -92,196 +86,16 @@ pub(super) struct CampaignTransition {
 }
 
 impl Session {
-    /// Uploads the initial scene and prepares its runtime and frame data.
+    /// Builds the initial session state and uploads its renderer data.
     pub(super) fn new(
-        startup: Option<StartupScene>,
+        startup: Option<crate::startup::StartupScene>,
         noclip: bool,
         measure_frames: bool,
         aspect: f64,
-        phases: &mut StartupPhases,
+        phases: &mut crate::frame_stats::StartupPhases,
         renderer: &mut Renderer<'_>,
     ) -> Result<Self, AppError> {
-        let mut plane_heights = Vec::new();
-        let mut sector_lights = Vec::new();
-        let mut screen_text = None;
-        let mut menu = None;
-        let mut version_text = None;
-        let mut fps_text = None;
-        let mut loading_message_text = None;
-        let mut game_message_text = Vec::new();
-        let mut noclip_text = None;
-        let mut hud_art = None;
-        let mut view_size_text = None;
-        let mut resources = None;
-        let mut map_name = None;
-        let mut edition = None;
-        let mut map_naming_scheme = None;
-        let mut no_monsters = false;
-        let mut screen_pictures = None;
-        let (scene, assets, mut world_things, mut runtime, automap) =
-            match startup {
-                Some(startup) => {
-                    no_monsters = !startup.level.monsters_enabled();
-                    resources = startup.resources.clone();
-                    map_name = Some(startup.map_name);
-                    edition = Some(startup.iwad_profile.id);
-                    map_naming_scheme =
-                        Some(startup.iwad_profile.map_naming_scheme);
-                    let episodes = startup.episodes.clone();
-                    sector_lights.extend(
-                        startup
-                            .level
-                            .sectors()
-                            .map(|sector| sector.light_level),
-                    );
-                    SectorMovers::new(&startup.level, SimulationRate::DEFAULT)
-                        .interpolated_plane_heights(
-                            &startup.level,
-                            &mut plane_heights,
-                        );
-                    let runtime = RuntimeController::new(
-                        startup.level,
-                        startup.player,
-                        noclip,
-                    )?;
-                    let pictures =
-                        startup.pictures.upload(renderer, &startup.palette)?;
-                    screen_pictures = Some(pictures.clone());
-                    renderer.set_screen_border_fill(pictures.border_fill())?;
-                    hud_art = Some(HudArt::new(&pictures));
-                    let mut controller =
-                        MenuController::new(&pictures, episodes);
-                    controller.set_viewport_width((aspect * 240.0) as f32);
-                    menu = Some(controller);
-                    let mut text = ScreenUi::new(pictures.font());
-                    version_text = Some(text.add_right_aligned(
-                        concat!("REDLINK V", env!("CARGO_PKG_VERSION")),
-                        [0.0, 0.0],
-                    ));
-                    let noclip_id =
-                        text.add_right_aligned("NOCLIP", [0.0, 8.0]);
-                    text.set_visible(noclip_id, runtime.noclip_active());
-                    noclip_text = Some(noclip_id);
-                    let screen_width = (aspect * 240.0) as f32;
-                    fps_text = Some(
-                        text.add_right_aligned("FPS: 0", [screen_width, 2.0]),
-                    );
-                    view_size_text = Some(text.add_right_aligned(
-                        &format!("HUD SIZE: {}", renderer.screen_blocks()),
-                        [screen_width, 24.0],
-                    ));
-                    let loading_id = text.add_centered("", [0.0, 0.0]);
-                    text.set_visible(loading_id, false);
-                    loading_message_text = Some(loading_id);
-                    for _ in 0..GAME_MESSAGE_CAPACITY {
-                        let message_id = text.add("", GAME_MESSAGE_POSITION);
-                        text.set_visible(message_id, false);
-                        game_message_text.push(message_id);
-                    }
-                    screen_text = Some(text);
-                    let digits = MARK_DIGITS.map(|name| {
-                        LumpName::parse(name)
-                            .ok()
-                            .and_then(|name| pictures.get(name))
-                    });
-                    let automap = runtime.player().and_then(|(level, body)| {
-                        AutomapController::new(
-                            level,
-                            body,
-                            aspect,
-                            startup.palette,
-                            digits,
-                        )
-                    });
-                    (
-                        Some(startup.scene),
-                        Some(startup.assets),
-                        Some(startup.world_things),
-                        Some(runtime),
-                        automap,
-                    )
-                }
-                None => (None, None, None, None, None),
-            };
-        if let (Some(scene), Some(assets)) = (scene.as_ref(), assets.as_ref()) {
-            upload_scene(
-                renderer,
-                scene,
-                assets,
-                &plane_heights,
-                &sector_lights,
-            )?;
-            if let Some(world_things) = &mut world_things {
-                world_things.upload(renderer, assets)?;
-            }
-            phases.mark("upload", Instant::now());
-            if measure_frames {
-                writeln!(
-                    io::stdout().lock(),
-                    "{phases}; scene: {} vertices, {} triangles, {} batches, \
-                     {} clusters, {} materials; adapter: {}",
-                    scene.vertices.len(),
-                    scene.indices.len() / 3,
-                    scene.batches.len(),
-                    scene.clusters.len(),
-                    scene.materials.len(),
-                    renderer.adapter(),
-                )?;
-            }
-            // Visible surfaces map automap lines; only a simulated player has
-            // an automap.
-            renderer.set_surface_visibility(automap.is_some());
-            if let Some(runtime) = runtime.as_mut() {
-                let (camera, _, _, _) =
-                    runtime.update(CameraInput::default(), false, 0.0, !noclip);
-                renderer.set_camera(
-                    camera.position.to_array(),
-                    camera.forward.to_array(),
-                    runtime.level_tics(),
-                )?;
-            }
-        }
-        Ok(Self {
-            plane_heights: FrameValue::new(plane_heights),
-            sector_lights: FrameValue::new(sector_lights),
-            batch_materials: FrameValue::new(
-                scene
-                    .iter()
-                    .flat_map(|scene| {
-                        scene.batches.iter().map(|batch| batch.material)
-                    })
-                    .collect(),
-            ),
-            screen_sprites: FrameValue::new(Vec::new()),
-            screen_text,
-            menu,
-            version_text,
-            fps_text,
-            loading_message_text,
-            game_message_text,
-            game_messages: VecDeque::new(),
-            fps_visible: true,
-            noclip_text,
-            hud_art,
-            view_size_text,
-            resources,
-            map_name,
-            edition,
-            map_naming_scheme,
-            no_monsters,
-            state: SessionState::Playing,
-            pending_campaign: None,
-            cheat_input: CheatInput::default(),
-            screen_pictures,
-            intermission_scale: [1.0, 1.0],
-            scene,
-            runtime,
-            world_things,
-            pickup_flash_remaining: 0.0,
-            view_forward: None,
-            observed_pickup_revision: 0,
-            automap,
-        })
+        setup::new(startup, noclip, measure_frames, aspect, phases, renderer)
     }
 
     pub(super) fn has_scene(&self) -> bool {
