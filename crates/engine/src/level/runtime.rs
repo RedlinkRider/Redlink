@@ -280,6 +280,7 @@ pub struct RuntimeLevel {
     things: Vec<RuntimeThing>,
     actors: ActorArena,
     skill: SkillLevel,
+    monsters_enabled: bool,
     thing_collision_enabled: bool,
     collected_things: BTreeSet<RuntimeThingId>,
     thing_pickup_revision: u64,
@@ -363,6 +364,17 @@ impl RuntimeLevel {
         self.skill
     }
 
+    /// Whether classic Doom monsters are spawned when starting a level.
+    #[must_use]
+    pub const fn monsters_enabled(&self) -> bool {
+        self.monsters_enabled
+    }
+
+    /// Selects whether classic Doom monsters are spawned on new attempts.
+    pub fn set_monsters_enabled(&mut self, enabled: bool) {
+        self.monsters_enabled = enabled;
+    }
+
     /// Starts a fresh level attempt at `skill`, restoring every map thing.
     pub fn start_new_game(&mut self, skill: SkillLevel) {
         self.skill = skill;
@@ -375,9 +387,11 @@ impl RuntimeLevel {
             self.actors.remove(actor);
         }
         self.collected_things.clear();
-        if self.source_map.as_deref().is_some_and(|map| {
-            map.format() == redlink_resources::MapFormat::Doom
-        }) {
+        if self.monsters_enabled
+            && self.source_map.as_deref().is_some_and(|map| {
+                map.format() == redlink_resources::MapFormat::Doom
+            })
+        {
             let monsters = self
                 .things
                 .iter()

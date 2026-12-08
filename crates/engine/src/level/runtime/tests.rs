@@ -104,6 +104,7 @@ fn level() -> RuntimeLevel {
         things: vec![],
         actors: super::ActorArena::default(),
         skill: SkillLevel::default(),
+        monsters_enabled: true,
         thing_collision_enabled: false,
         collected_things: BTreeSet::new(),
         thing_pickup_revision: 0,
@@ -364,6 +365,40 @@ fn classic_skill_filters_map_things_and_new_game_restores_them() {
     assert!(!level.thing_spawned(RuntimeThingId(1)));
     level.start_new_game(SkillLevel::Hard);
     assert!(!level.thing_spawned(RuntimeThingId(1)));
+}
+
+#[test]
+fn monster_spawn_setting_survives_new_game_restarts() {
+    let mut resources = ResourceStore::new();
+    resources
+        .mount_wad_bytes(
+            "runtime-map.wad",
+            one_sector_map_wad_with_things(&[
+                (32, 16, 0, 1, 7),
+                (48, 16, 180, 3001, 7),
+            ]),
+        )
+        .unwrap();
+    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let source_map = Arc::new(resources.decode_map(marker).unwrap());
+    let textures = resources.decode_wall_textures().unwrap();
+    let mut level = RuntimeLevel::from_decoded(
+        source_map,
+        CompatibilityProfile::DEFAULT,
+        &textures,
+    )
+    .unwrap();
+
+    level.start_new_game(SkillLevel::Medium);
+    assert_eq!(level.actors().count(), 1);
+
+    level.set_monsters_enabled(false);
+    level.start_new_game(SkillLevel::Medium);
+    assert_eq!(level.actors().count(), 0);
+    assert!(!level.monsters_enabled());
+
+    level.start_new_game(SkillLevel::Hard);
+    assert_eq!(level.actors().count(), 0);
 }
 
 #[test]

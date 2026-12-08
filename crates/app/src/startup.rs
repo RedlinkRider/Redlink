@@ -50,8 +50,11 @@ pub(super) fn load_startup_scene(
         &resources,
         iwad_profile,
         map_name,
-        request.skill,
-        None,
+        StartupGameOptions {
+            skill: request.skill,
+            no_monsters: request.no_monsters,
+            campaign_state: None,
+        },
         phases,
         on_status,
     )
@@ -71,6 +74,7 @@ pub(super) fn inspect_map_geometry(
         &resources,
         map_name,
         request.skill,
+        false,
         phases,
         &mut |_| {},
     )?;
@@ -111,8 +115,11 @@ pub(super) fn load_startup_scene_from_bytes(
         &resources,
         iwad_profile,
         map_name,
-        None,
-        None,
+        StartupGameOptions {
+            skill: None,
+            no_monsters: false,
+            campaign_state: None,
+        },
         phases,
         &mut |_| {},
     )?
@@ -140,8 +147,11 @@ pub(super) fn load_new_game_from_resources(
         resources,
         profile,
         map_name,
-        Some(skill.number()),
-        None,
+        StartupGameOptions {
+            skill: Some(skill.number()),
+            no_monsters: false,
+            campaign_state: None,
+        },
         phases,
         &mut |_| {},
     )?
@@ -161,19 +171,30 @@ fn require_iwad_adapter(
     Err(AppError::UnsupportedIwad(source.to_owned()))
 }
 
+struct StartupGameOptions {
+    skill: Option<u8>,
+    no_monsters: bool,
+    campaign_state: Option<(redlink_engine::PlayerInventory, [[bool; 2]; 3])>,
+}
+
 fn load_mounted_startup_scene(
     resources: &ResourceStore,
     iwad_profile: IwadProfile,
     map_name: LumpName,
-    skill: Option<u8>,
-    campaign_state: Option<(redlink_engine::PlayerInventory, [[bool; 2]; 3])>,
+    options: StartupGameOptions,
     phases: &mut StartupPhases,
     on_status: &mut dyn FnMut(&'static str),
 ) -> Result<Option<StartupScene>, AppError> {
     phases.mark("mount", Instant::now());
-    let inputs =
-        prepare_scene_inputs(resources, map_name, skill, phases, on_status)?;
-    let player = match campaign_state {
+    let inputs = prepare_scene_inputs(
+        resources,
+        map_name,
+        options.skill,
+        options.no_monsters,
+        phases,
+        on_status,
+    )?;
+    let player = match options.campaign_state {
         Some((inventory, keys)) => {
             PlayerBody::spawn_with_campaign_state_for_player(
                 &inputs.level,
@@ -257,6 +278,7 @@ pub(super) fn load_campaign_scene(
     map_name: LumpName,
     skill: redlink_engine::SkillLevel,
     player_state: Option<(redlink_engine::PlayerInventory, [[bool; 2]; 3])>,
+    no_monsters: bool,
     phases: &mut StartupPhases,
     on_status: &mut dyn FnMut(&'static str),
 ) -> Result<StartupScene, AppError> {
@@ -267,8 +289,11 @@ pub(super) fn load_campaign_scene(
         &resources,
         profile,
         map_name,
-        Some(skill.number()),
-        player_state,
+        StartupGameOptions {
+            skill: Some(skill.number()),
+            no_monsters,
+            campaign_state: player_state,
+        },
         phases,
         on_status,
     )?
@@ -290,6 +315,7 @@ fn prepare_scene_inputs(
     resources: &ResourceStore,
     map_name: LumpName,
     skill: Option<u8>,
+    no_monsters: bool,
     phases: &mut StartupPhases,
     on_status: &mut dyn FnMut(&'static str),
 ) -> Result<SceneInputs, AppError> {
@@ -316,6 +342,7 @@ fn prepare_scene_inputs(
     on_status("Building runtime level");
     let mut level =
         RuntimeLevel::from_decoded(Arc::clone(&map), profile, &textures)?;
+    level.set_monsters_enabled(!no_monsters);
     level.start_new_game(SkillLevel::from_number(skill.unwrap_or(3)));
     Ok(SceneInputs {
         map,

@@ -74,6 +74,7 @@ pub(super) struct Session {
     map_name: Option<LumpName>,
     edition: Option<&'static str>,
     map_naming_scheme: Option<MapNamingScheme>,
+    no_monsters: bool,
     state: SessionState,
     pending_campaign: Option<CampaignTransition>,
     cheat_input: CheatInput,
@@ -86,6 +87,7 @@ pub(super) struct CampaignTransition {
     pub(super) map: LumpName,
     pub(super) skill: SkillLevel,
     pub(super) player_state: Option<(PlayerInventory, [[bool; 2]; 3])>,
+    pub(super) no_monsters: bool,
     pub(super) show_loading_message: bool,
 }
 
@@ -114,10 +116,12 @@ impl Session {
         let mut map_name = None;
         let mut edition = None;
         let mut map_naming_scheme = None;
+        let mut no_monsters = false;
         let mut screen_pictures = None;
         let (scene, assets, mut world_things, mut runtime, automap) =
             match startup {
                 Some(startup) => {
+                    no_monsters = !startup.level.monsters_enabled();
                     resources = startup.resources.clone();
                     map_name = Some(startup.map_name);
                     edition = Some(startup.iwad_profile.id);
@@ -264,6 +268,7 @@ impl Session {
             map_name,
             edition,
             map_naming_scheme,
+            no_monsters,
             state: SessionState::Playing,
             pending_campaign: None,
             cheat_input: CheatInput::default(),
@@ -332,6 +337,7 @@ impl Session {
             map,
             skill,
             player_state: None,
+            no_monsters: self.no_monsters,
             show_loading_message: true,
         });
     }

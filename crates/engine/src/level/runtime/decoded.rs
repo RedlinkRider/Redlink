@@ -265,6 +265,7 @@ impl RuntimeLevel {
             things,
             actors: ActorArena::default(),
             skill: SkillLevel::default(),
+            monsters_enabled: true,
             thing_collision_enabled: format
                 == redlink_resources::MapFormat::Doom,
             collected_things: BTreeSet::new(),

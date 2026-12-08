@@ -227,7 +227,6 @@ impl LaunchRequest {
         report_option(self.record.is_some(), "--record");
         report_option(self.play_demo.is_some(), "--play-demo");
         report_option(self.load_game.is_some(), "--load-game");
-        report_option(self.no_monsters, "--no-monsters");
         report_option(self.respawn, "--respawn");
         report_option(self.fast, "--fast");
         report_option(self.renderer.is_some(), "--renderer");

@@ -67,6 +67,7 @@ impl RuntimeLevel {
             things: Vec::new(),
             actors: ActorArena::default(),
             skill: SkillLevel::default(),
+            monsters_enabled: true,
             thing_collision_enabled: true,
             collected_things: BTreeSet::new(),
             thing_pickup_revision: 0,

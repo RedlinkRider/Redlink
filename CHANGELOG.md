@@ -4,6 +4,8 @@
 
 ### Features
 
+- Activate `--no-monsters` to suppress classic monster spawning across level
+  restarts and campaign transitions.
 - Select Doom player starts by player slot, preserving the selected slot on
   death restart.
 - Spawn classic Doom monsters as dynamic collision actors with health and

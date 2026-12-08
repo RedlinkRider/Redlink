@@ -58,8 +58,9 @@ The initial parser reserves these launch concepts:
 `--skill` selects the classic Doom skill number when loading the initial map.
 The New Game menu offers the five classic labels and restarts the current map
 at the chosen skill. Current gameplay applies easy, medium, and hard map-thing
-spawn flags to supported static things and pickups; monster behavior is not yet
-implemented.
+spawn flags to supported static things, pickups, and monsters. `--no-monsters`
+suppresses classic monster actors and remains active across new-game restarts
+and campaign map transitions.
 
 The developer-only `--dev-double-escape-quits` option makes a second Escape
 press while the Doom menu is open close the game. By default, Escape closes
@@ -180,14 +181,14 @@ total: emitting triangles does not establish correct sector coverage, absence
 of void slabs, or correct appearance from a player view. Geometry changes must
 still be checked against rendered views or image-based regression fixtures.
 
-`--iwad`, ordered `--file` mounts, `--warp`, and `--skill` are active. `--warp` accepts an
-`E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode and
-map numbers. With no explicit selection, Redlink prefers `E1M1` when present
-and otherwise selects `MAP01`. The remaining options are currently
-placeholders. Supplying one must produce an explicit diagnostic
-rather than silently pretending that its behavior exists. Each option should be
-activated only with the subsystem implementation and tests that establish its
-semantics.
+`--iwad`, ordered `--file` mounts, `--warp`, `--skill`, and `--no-monsters` are
+active. `--warp` accepts an `E#M#` or `MAP##` name, a commercial-style numeric
+map, or separate episode and map numbers. With no explicit selection, Redlink
+prefers `E1M1` when present and otherwise selects `MAP01`. Other reserved
+options are currently placeholders. Supplying one must produce an explicit
+diagnostic rather than silently pretending that its behavior exists. Each
+option should be activated only with the subsystem implementation and tests
+that establish its semantics.
 
 Ordered resource arguments must retain user-supplied order because later mounts
 can override earlier mounts. Paths are represented with `PathBuf`; they must not

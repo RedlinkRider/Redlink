@@ -34,6 +34,7 @@ impl WindowLoop {
             transition.map,
             transition.skill,
             transition.player_state,
+            transition.no_monsters,
             &mut phases,
             &mut |_| {},
         )?;
@@ -79,6 +80,7 @@ impl WindowLoop {
                     transition.map,
                     transition.skill,
                     transition.player_state,
+                    transition.no_monsters,
                     &mut phases,
                     &mut emit_status,
                 )

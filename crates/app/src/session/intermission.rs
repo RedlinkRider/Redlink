@@ -226,6 +226,7 @@ impl Session {
                 map: destination,
                 skill,
                 player_state: Some((inventory, keys)),
+                no_monsters: self.no_monsters,
                 show_loading_message: false,
             });
         }
