@@ -33,8 +33,8 @@
   numbers instead of transcribing text from proprietary menu artwork.
 - Use independently authored generic menu fallbacks when game artwork is
   unavailable, rather than transcribing labels from proprietary assets.
-- Restore source-authored Doom confirmation prompts, showing shareware copy
-  only for the shareware IWAD.
+- Keep independently authored menu confirmation and unavailable-episode
+  prompts while preserving shareware episode gating.
 - Establish `redlink-ui` for WAD-backed screen fonts and reusable screen
   composition, and document its boundary from app, engine, resources, and renderer.
 - Name episode and numbered-map progression with `MapNamingScheme` and move

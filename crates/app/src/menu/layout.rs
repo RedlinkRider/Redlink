@@ -143,28 +143,21 @@ impl DoomMenu {
     }
 
     fn append_unavailable_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
-        self.append_message(self.shareware, output);
+        self.append_message(true, output);
     }
 
     fn append_message(
         &mut self,
-        shareware: bool,
+        unavailable: bool,
         output: &mut Vec<ScreenSprite>,
     ) {
         self.hide_main_fallback();
-        if shareware {
-            append_visible_text(
-                &mut self.fallback,
-                &self.unavailable_label_ids,
-                output,
-            );
+        let label_ids = if unavailable {
+            &self.unavailable_label_ids
         } else {
-            append_visible_text(
-                &mut self.fallback,
-                &self.confirm_label_ids,
-                output,
-            );
-        }
+            &self.confirm_label_ids
+        };
+        append_visible_text(&mut self.fallback, label_ids, output);
     }
 
     fn hide_main_fallback(&mut self) {
