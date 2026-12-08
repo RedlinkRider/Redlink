@@ -6,14 +6,7 @@ const INVISIBILITY_TICS: u16 = 60 * 35;
 const RADIATION_SUIT_TICS: u16 = 60 * 35;
 const LIGHT_AMPLIFICATION_TICS: u16 = 120 * 35;
 
-/// Ammunition carried independently of the currently selected weapon.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AmmoType {
-    Bullets,
-    Shells,
-    Rockets,
-    Cells,
-}
+pub use redlink_definitions::actors::AmmoType;
 
 /// Basic health, armor, and ammunition state gained from nonweapon pickups.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

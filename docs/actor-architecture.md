@@ -16,6 +16,11 @@ action function behavior lives in the engine. A definition holds:
 * **States** under the state labels `Spawn`, `See`, `Melee`, `Missile`,
   `Pain`, `Death` and `XDeath`. An absent label means the actor has no such
   behavior.
+* **Weapon** properties for weapon classes: ammo type, ammo use and the
+  states under `Select`, `Deselect`, `Ready`, `Fire` and `Flash`. The
+  `Spawn` state is the pickup picture. A flash sequence ends with `Stop`,
+  which turns the flash and its light off, in place of DECORATE's
+  `Goto LightDone`.
 
 States are written like DECORATE state lines: a sprite, frame letters (one
 state each), a duration in tics with `-1` lasting forever, brightness and an
@@ -53,6 +58,7 @@ copied; see [Source and asset provenance](engineering-standards.md#source-and-as
 | `SpiderMastermind` | 7 | Yes |
 | `Cyberdemon` | 16 | Yes |
 | `DoomImpBall`, `CacodemonBall`, `BaronBall`, `Rocket` | — | Yes |
+| `Pistol` | — | Yes |
 
 The engine spawns Doom monsters from these definitions. Doom II monsters keep
 only their spawn data in the engine until their definitions are added.

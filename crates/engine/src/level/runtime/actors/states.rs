@@ -137,6 +137,20 @@ fn sequence(
         StateLabel::Pain => states.pain.as_ref(),
         StateLabel::Death => states.death.as_ref(),
         StateLabel::XDeath => states.xdeath.as_ref(),
+        StateLabel::Select
+        | StateLabel::Deselect
+        | StateLabel::Ready
+        | StateLabel::Fire
+        | StateLabel::Flash => {
+            let weapon = &definition.weapon.as_ref()?.states;
+            match label {
+                StateLabel::Select => Some(&weapon.select),
+                StateLabel::Deselect => Some(&weapon.deselect),
+                StateLabel::Ready => Some(&weapon.ready),
+                StateLabel::Fire => Some(&weapon.fire),
+                _ => weapon.flash.as_ref(),
+            }
+        }
     }
 }
 

@@ -39,13 +39,24 @@ differ, both are listed.
   next state. Source: `state_t`; DECORATE: state.
 * **State label.** The entry point of one state sequence: `Spawn`, `See`,
   `Melee`, `Missile`, `Pain`, `Death`, `XDeath` (and `Raise` in Doom II).
-  Source: `spawnstate`, `seestate`, …; DECORATE: the same labels.
+  Weapons add `Select`, `Deselect`, `Ready`, `Fire` and `Flash`. Source:
+  `spawnstate`, `seestate`, `upstate`, `downstate`, `readystate`,
+  `atkstate`, `flashstate`; DECORATE: the same labels.
 * **Flow control.** What follows a sequence's last state: `Loop`, `Goto`
   (optionally `Label+offset`) or `Stop`. DECORATE usage.
 * **Action function (codepointer).** Behavior a state runs on entry, such as
   `A_Look`, `A_Chase` or `A_TroopAttack`. ZDoom: action function; DEHACKED/BEX:
   codepointer, named without the `A_` prefix, which Redlink's names follow.
   MBF21 adds parameterized ones such as `A_MonsterBulletAttack`.
+
+## Weapons
+
+* **Weapon.** An actor class whose weapon states the player shows and
+  fires, such as `Pistol`. Source: `weaponinfo_t`; DECORATE: classes derived
+  from `Weapon`.
+* **Ammo type.** The ammunition a weapon uses: bullets, shells, rockets or
+  cells. Source: `ammotype_t`; DECORATE: `Weapon.AmmoType1`.
+* **Ammo use.** Ammunition used per attack. DECORATE: `Weapon.AmmoUse1`.
 
 ## Monster behavior
 

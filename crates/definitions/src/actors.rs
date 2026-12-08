@@ -23,6 +23,7 @@ pub enum ActorClass {
     CacodemonBall,
     BaronBall,
     Rocket,
+    Pistol,
 }
 
 impl ActorClass {
@@ -60,6 +61,40 @@ pub struct ActorDefinition {
     /// Editor number of the item spawned where it dies.
     pub drop_item: Option<u16>,
     pub states: ActorStates,
+    /// Present for weapon classes.
+    pub weapon: Option<WeaponDefinition>,
+}
+
+/// Ammunition a weapon uses and the states it shows in the player's view.
+/// DECORATE: `Weapon.AmmoType1`, `Weapon.AmmoUse1` and the weapon state
+/// labels.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct WeaponDefinition {
+    /// `None` for weapons that use no ammunition.
+    pub ammo_type: Option<AmmoType>,
+    /// Ammunition used per attack.
+    pub ammo_use: u8,
+    pub states: WeaponStates,
+}
+
+/// Classic ammunition types. Source: `ammotype_t`.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum AmmoType {
+    Bullets,
+    Shells,
+    Rockets,
+    Cells,
+}
+
+/// State sequences of a weapon in the player's view.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct WeaponStates {
+    pub select: StateSequence,
+    pub deselect: StateSequence,
+    pub ready: StateSequence,
+    pub fire: StateSequence,
+    /// The muzzle flash drawn over the weapon.
+    pub flash: Option<StateSequence>,
 }
 
 /// Classic actor flags used by these definitions, named as in DECORATE.
@@ -118,6 +153,11 @@ pub enum StateLabel {
     Pain,
     Death,
     XDeath,
+    Select,
+    Deselect,
+    Ready,
+    Fire,
+    Flash,
 }
 
 /// The states under one label and the flow control after the last one.
@@ -178,6 +218,12 @@ pub enum ActionFunction {
     Fall,
     BossDeath,
     Explode,
+    WeaponReady,
+    Lower,
+    Raise,
+    ReFire,
+    FirePistol,
+    Light1,
 }
 
 impl ActionFunction {

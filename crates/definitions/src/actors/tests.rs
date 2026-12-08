@@ -1,6 +1,6 @@
 use super::{
-    ActionFunction, ActorClass, FlowControl, StateLabel, StateSequence,
-    doom::doom_actor,
+    ActionFunction, ActorClass, AmmoType, FlowControl, StateLabel,
+    StateSequence, doom::doom_actor,
 };
 
 const DOOM_MONSTERS: [u16; 10] =
@@ -25,6 +25,16 @@ fn labeled(class: ActorClass) -> Vec<(StateLabel, StateSequence)> {
         (StateLabel::XDeath, s.xdeath),
     ]
     .into_iter()
+    .chain(class.definition().weapon.into_iter().flat_map(|weapon| {
+        let w = weapon.states;
+        [
+            (StateLabel::Select, Some(w.select)),
+            (StateLabel::Deselect, Some(w.deselect)),
+            (StateLabel::Ready, Some(w.ready)),
+            (StateLabel::Fire, Some(w.fire)),
+            (StateLabel::Flash, w.flash),
+        ]
+    }))
     .filter_map(|(label, sequence)| sequence.map(|sequence| (label, sequence)))
     .collect()
 }
@@ -122,4 +132,31 @@ fn spawned_classes_name_the_missiles_monsters_fire() {
     assert_eq!(spawned(ActorClass::Cyberdemon), [ActorClass::Rocket]);
     assert!(spawned(ActorClass::ZombieMan).is_empty());
     assert!(MISSILES.iter().all(|&class| spawned(class).is_empty()));
+}
+
+#[test]
+fn the_pistol_fires_one_bullet_and_flashes_brightly() {
+    assert_well_formed(ActorClass::Pistol);
+    let pistol = ActorClass::Pistol.definition();
+    assert!(pistol.editor_number.is_none());
+    let Some(weapon) = pistol.weapon else { panic!("pistol is a weapon") };
+    assert_eq!(weapon.ammo_type, Some(AmmoType::Bullets));
+    assert_eq!(weapon.ammo_use, 1);
+    let fire: Vec<_> =
+        weapon.states.fire.states.iter().map(|s| (s.tics, s.action)).collect();
+    assert_eq!(
+        fire,
+        [
+            (4, None),
+            (6, Some(ActionFunction::FirePistol)),
+            (4, None),
+            (5, Some(ActionFunction::ReFire)),
+        ]
+    );
+    assert_eq!(
+        weapon.states.fire.flow,
+        FlowControl::Goto { label: StateLabel::Ready, offset: 0 }
+    );
+    let flash = weapon.states.flash.map(|flash| flash.states);
+    assert!(flash.is_some_and(|states| states.iter().all(|s| s.bright)));
 }

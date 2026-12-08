@@ -1,4 +1,4 @@
-//! Doom (1993) monsters and their missiles.
+//! Doom (1993) monsters, their missiles and the player's weapons.
 //!
 //! Properties and state timings are compatibility facts about classic Doom,
 //! written in Redlink's own definitions. They were cross-checked against id
@@ -13,6 +13,8 @@ use super::{
     ActorClass, ActorDefinition, ActorFlags, ActorStates, FlowControl,
     StateLabel, StateSequence, States,
 };
+
+mod weapons;
 
 /// Returns the Doom (1993) actor spawned by map things of `editor_number`.
 #[must_use]
@@ -39,6 +41,7 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::CacodemonBall => &CACODEMON_BALL,
         ActorClass::BaronBall => &BARON_BALL,
         ActorClass::Rocket => &ROCKET,
+        ActorClass::Pistol => &weapons::PISTOL,
     }
 }
 
@@ -187,6 +190,7 @@ const ZOMBIEMAN: ActorDefinition = ActorDefinition {
     min_missile_chance: 200,
     flags: MONSTER,
     drop_item: Some(CLIP),
+    weapon: None,
     states: ActorStates {
         spawn: spawn!("POSS"),
         see: see!("POSS", 4),
@@ -565,6 +569,7 @@ macro_rules! ball {
             min_missile_chance: 200,
             flags: MISSILE,
             drop_item: None,
+            weapon: None,
             states: ActorStates {
                 spawn: seq(&[lit($sprite, "AB", 4, None)], LOOP),
                 see: None,
