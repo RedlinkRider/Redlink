@@ -73,9 +73,9 @@ has one, and draws the frame of the current state. Doom II monsters without
 definitions keep their first spawn frame.
 
 On entering a state, the actor runs the state's codepointer; a codepointer
-that changes state runs the new state's codepointer at once. Only `Look` is
-implemented; the others do nothing yet, so woken monsters play their `See`
-animation in place.
+that changes state runs the new state's codepointer at once. Only `Look` and
+`Chase` are implemented; the others do nothing yet, so monsters do not
+attack.
 
 ## Waking
 
@@ -85,13 +85,32 @@ half of the monster's view, or behind it within melee range (64 units by the
 classic approximate distance). The monster then enters its `See` state.
 Monsters do not hear sounds yet, so the ambush flag has no effect.
 
+## Chasing
+
+`Chase` runs on the `See` states. Each call turns the monster 45 degrees
+toward its move direction. Without a live target it looks all around and,
+seeing nothing, returns to `Spawn`. Otherwise the move count drops by one;
+while it stays non-negative the monster steps its speed in its move direction
+(diagonal steps use the classic 47000/65536 factor). When the count runs out
+or the step fails, it picks a new direction toward the target as classic
+`P_NewChaseDir` does: the diagonal, then each axis (either may come first at
+random), then the old direction, then every other direction in a random
+order, and turning around last. A successful new direction lasts 0 to 15
+more steps.
+
+A step fails on a blocking line, a line flagged to block monsters, another
+actor, a solid map thing, the player, too little standing room, a step up
+of more than 24 units or, unless the monster may drop off or floats, a drop
+of more than 24 units. Walking monsters stand on the floor they reach.
+Floating monsters keep their height for now, and monsters do not use lines.
+
 ## Line of sight
 
 `RuntimeLevel::check_sight` decides whether a looker sees a target as classic
 `P_CheckSight` does. A set REJECT bit for the two sectors means no sight.
 Otherwise a trace runs from the looker's eye, three quarters up its height,
-toward the target's full height. Each crossed line narrows the window of visible slopes
-by its opening: a one-sided line, a line without the two-sided flag or a
-closed opening blocks, and sight fails once the window closes. Lines whose
-two sectors share floor and ceiling heights are skipped. A missing or short
-REJECT lump rejects nothing.
+toward the target's full height. Each crossed line narrows the window of
+visible slopes by its opening: a one-sided line, a line without the two-sided
+flag or a closed opening blocks, and sight fails once the window closes. Lines
+whose two sectors share floor and ceiling heights are skipped. A missing or
+short REJECT lump rejects nothing.

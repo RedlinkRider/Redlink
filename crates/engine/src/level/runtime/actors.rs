@@ -2,9 +2,11 @@ use super::{MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::{StateLabel, doom_actor};
 use thiserror::Error;
 
+mod chase;
 mod codepointers;
 mod states;
 
+use chase::MoveDirection;
 pub use states::ActorState;
 use states::StateTic;
 
@@ -62,6 +64,10 @@ pub struct RuntimeActor {
     angle_degrees: u16,
     state: Option<ActorState>,
     target: Option<ActorTarget>,
+    /// `None` when no direction is open.
+    move_dir: Option<MoveDirection>,
+    /// Steps left before `Chase` picks a new direction.
+    move_count: i16,
 }
 
 impl RuntimeActor {
@@ -211,6 +217,8 @@ impl ActorArena {
             angle_degrees,
             state: None,
             target: None,
+            move_dir: Some(MoveDirection::East),
+            move_count: 0,
         });
         Ok(id)
     }

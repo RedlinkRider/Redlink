@@ -122,7 +122,8 @@ The developer-only `--inspect-actor-sim TICS` mode requires `--iwad`. It
 builds the selected map's runtime level at the selected skill, runs that many
 world tics with player one standing still at its start, and prints one
 tab-separated row per actor: class, spawn position, first and last state,
-state changes, distance moved, and the tics it woke and was removed, if any. Compare its output before and after a
+state changes, distance moved, final distance to the player, and the tics
+it woke and was removed, if any. Compare its output before and after a
 change to monster behavior; columns are added as behaviors are implemented:
 
 ```sh

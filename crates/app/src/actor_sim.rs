@@ -17,6 +17,7 @@ struct ActorRecord {
     last_state: String,
     state_changes: u32,
     moved: f64,
+    position: MapPoint,
     woke_tic: Option<u32>,
     removed_tic: Option<u32>,
 }
@@ -35,6 +36,7 @@ impl ActorRecord {
             last_state: state,
             state_changes: 0,
             moved: 0.0,
+            position: actor.position(),
             woke_tic: None,
             removed_tic: None,
         }
@@ -54,6 +56,7 @@ impl ActorRecord {
             self.last_state = state;
         }
         let position = actor.position();
+        self.position = position;
         self.moved =
             (position.x - self.start.x).hypot(position.y - self.start.y);
     }
@@ -96,12 +99,12 @@ pub(super) fn write_actor_sim_report(
     writeln!(output, "actors\t{}", records.len())?;
     writeln!(
         output,
-        "actor\tclass\tx\ty\tfirst_state\tlast_state\tstate_changes\tmoved\twoke_tic\tremoved_tic"
+        "actor\tclass\tx\ty\tfirst_state\tlast_state\tstate_changes\tmoved\tplayer_distance\twoke_tic\tremoved_tic"
     )?;
     for record in records {
         writeln!(
             output,
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.1}\t{}\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.1}\t{:.1}\t{}\t{}",
             record.id.index(),
             record.class,
             record.start.x,
@@ -110,6 +113,7 @@ pub(super) fn write_actor_sim_report(
             record.last_state,
             record.state_changes,
             record.moved,
+            (record.position.x - start.x).hypot(record.position.y - start.y),
             tic_text(record.woke_tic),
             tic_text(record.removed_tic),
         )?;

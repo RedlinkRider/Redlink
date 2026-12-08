@@ -1,0 +1,282 @@
+//! The classic `Chase` codepointer and monster walking.
+
+use super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::{ActorId, ActorTarget, RuntimeActor};
+use crate::player::{
+    MAX_STEP_HEIGHT, PLAYER_RADIUS, PositionQueryInput,
+    overlapping_solid_thing, query_position,
+};
+use redlink_definitions::actors::{ActorFlags, StateLabel};
+
+/// Line flag that blocks monsters only.
+const BLOCK_MONSTERS: u32 = 0x0002;
+/// Per-axis step of a diagonal move, from the classic tables (47000/65536).
+const DIAGONAL: f64 = 47_000.0 / 65_536.0;
+/// Distance along an axis within which `Chase` does not walk along it.
+const AXIS_DEAD_ZONE: f64 = 10.0;
+
+/// One of the eight directions a monster walks in. Source: `movedir`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum MoveDirection {
+    East,
+    NorthEast,
+    North,
+    NorthWest,
+    West,
+    SouthWest,
+    South,
+    SouthEast,
+}
+
+impl MoveDirection {
+    const fn from_index(index: u8) -> Self {
+        match index % 8 {
+            0 => Self::East,
+            1 => Self::NorthEast,
+            2 => Self::North,
+            3 => Self::NorthWest,
+            4 => Self::West,
+            5 => Self::SouthWest,
+            6 => Self::South,
+            _ => Self::SouthEast,
+        }
+    }
+
+    const fn index(self) -> u8 {
+        self as u8
+    }
+
+    const fn opposite(self) -> Self {
+        Self::from_index(self.index() + 4)
+    }
+
+    const fn step(self) -> (f64, f64) {
+        match self {
+            Self::East => (1.0, 0.0),
+            Self::NorthEast => (DIAGONAL, DIAGONAL),
+            Self::North => (0.0, 1.0),
+            Self::NorthWest => (-DIAGONAL, DIAGONAL),
+            Self::West => (-1.0, 0.0),
+            Self::SouthWest => (-DIAGONAL, -DIAGONAL),
+            Self::South => (0.0, -1.0),
+            Self::SouthEast => (DIAGONAL, -DIAGONAL),
+        }
+    }
+}
+
+impl RuntimeLevel {
+    /// `Chase`: turns toward the move direction and walks toward the target.
+    /// Without a live target the actor looks all around, then returns to its
+    /// `Spawn` state.
+    pub(super) fn chase(&mut self, id: ActorId, player: Option<SightBody>) {
+        let Some(actor) = self.actors.get_mut(id) else { return };
+        if let Some(direction) = actor.move_dir {
+            actor.angle_degrees = turn_toward(actor.angle_degrees, direction);
+        }
+        let target =
+            player.filter(|_| actor.target == Some(ActorTarget::Player));
+        let Some(target) = target else {
+            if !self.look_for_player(id, player, true) {
+                self.enter_label(id, StateLabel::Spawn, player);
+            }
+            return;
+        };
+        actor.move_count = actor.move_count.saturating_sub(1);
+        if actor.move_count < 0 || !self.move_actor(id, player) {
+            self.new_chase_dir(id, target.position, player);
+        }
+    }
+
+    /// Classic `P_NewChaseDir`: picks a direction toward `target`, trying the
+    /// diagonal, then each axis, the old direction and finally every other
+    /// direction, avoiding turning around until last.
+    fn new_chase_dir(
+        &mut self,
+        id: ActorId,
+        target: MapPoint,
+        player: Option<SightBody>,
+    ) {
+        let Some(actor) = self.actors.get(id) else { return };
+        let old = actor.move_dir;
+        let turnaround = old.map(MoveDirection::opposite);
+        let dx = target.x - actor.position.x;
+        let dy = target.y - actor.position.y;
+        let east_west =
+            if dx > 0.0 { MoveDirection::East } else { MoveDirection::West };
+        let north_south =
+            if dy < 0.0 { MoveDirection::South } else { MoveDirection::North };
+        let mut along_x = (dx.abs() > AXIS_DEAD_ZONE).then_some(east_west);
+        let mut along_y = (dy.abs() > AXIS_DEAD_ZONE).then_some(north_south);
+        if along_x.is_some() && along_y.is_some() {
+            let diagonal = match (dy < 0.0, dx > 0.0) {
+                (false, false) => MoveDirection::NorthWest,
+                (false, true) => MoveDirection::NorthEast,
+                (true, false) => MoveDirection::SouthWest,
+                (true, true) => MoveDirection::SouthEast,
+            };
+            if Some(diagonal) != turnaround
+                && self.try_walk(id, diagonal, player)
+            {
+                return;
+            }
+        }
+        if self.random.byte() > 200 || dy.abs() > dx.abs() {
+            std::mem::swap(&mut along_x, &mut along_y);
+        }
+        for direction in [along_x, along_y].into_iter().flatten() {
+            if Some(direction) != turnaround
+                && self.try_walk(id, direction, player)
+            {
+                return;
+            }
+        }
+        if let Some(old) = old
+            && self.try_walk(id, old, player)
+        {
+            return;
+        }
+        let clockwise = self.random.byte() & 1 == 0;
+        for index in 0..8 {
+            let direction = MoveDirection::from_index(if clockwise {
+                7 - index
+            } else {
+                index
+            });
+            if Some(direction) != turnaround
+                && self.try_walk(id, direction, player)
+            {
+                return;
+            }
+        }
+        if let Some(turnaround) = turnaround
+            && self.try_walk(id, turnaround, player)
+        {
+            return;
+        }
+        if let Some(actor) = self.actors.get_mut(id) {
+            actor.move_dir = None;
+        }
+    }
+
+    /// Classic `P_TryWalk`: walks one step in `direction` and, on success,
+    /// keeps that direction for up to 15 more steps.
+    fn try_walk(
+        &mut self,
+        id: ActorId,
+        direction: MoveDirection,
+        player: Option<SightBody>,
+    ) -> bool {
+        if let Some(actor) = self.actors.get_mut(id) {
+            actor.move_dir = Some(direction);
+        }
+        if !self.move_actor(id, player) {
+            return false;
+        }
+        let count = self.random.byte() & 15;
+        if let Some(actor) = self.actors.get_mut(id) {
+            actor.move_count = i16::from(count);
+        }
+        true
+    }
+
+    /// Classic `P_Move`: one step of the actor's speed in its move
+    /// direction. Walking actors stand on the floor they reach.
+    fn move_actor(&mut self, id: ActorId, player: Option<SightBody>) -> bool {
+        let Some(actor) = self.actors.get(id) else { return false };
+        let (Some(direction), Some(state)) = (actor.move_dir, actor.state)
+        else {
+            return false;
+        };
+        let definition = state.definition();
+        let speed = f64::from(definition.speed);
+        let (step_x, step_y) = direction.step();
+        let destination = MapPoint {
+            x: actor.position.x + speed * step_x,
+            y: actor.position.y + speed * step_y,
+        };
+        let Some(floor_z) =
+            self.try_move(actor, destination, definition.flags, player)
+        else {
+            return false;
+        };
+        let feet_z =
+            if definition.flags.float { actor.feet_z } else { floor_z };
+        self.set_actor_pose(id, destination, feet_z)
+    }
+
+    /// Classic `P_TryMove` checks for a monster: blocking lines and bodies,
+    /// standing room, a step of at most 24 units and, unless the actor may
+    /// drop off or float, no drop deeper than a step. Returns the floor
+    /// height at `destination`.
+    fn try_move(
+        &self,
+        actor: &RuntimeActor,
+        destination: MapPoint,
+        flags: ActorFlags,
+        player: Option<SightBody>,
+    ) -> Option<f64> {
+        let query = query_position(
+            self,
+            PositionQueryInput {
+                position: destination,
+                feet_z: actor.feet_z,
+                radius: actor.radius,
+                height: actor.height,
+                ignore_actor: Some(actor.id),
+            },
+        )?;
+        let floor = query.geometry.floor_z;
+        let ceiling = query.geometry.ceiling_z;
+        let blocked = !query.fits()
+            || query.contacted_lines.iter().any(|&index| {
+                self.line(index)
+                    .is_some_and(|line| line.flags & BLOCK_MONSTERS != 0)
+            })
+            || ceiling - floor < actor.height
+            || ceiling - actor.feet_z < actor.height
+            || floor - actor.feet_z > MAX_STEP_HEIGHT
+            || (!flags.dropoff
+                && !flags.float
+                && floor - query.dropoff_z > MAX_STEP_HEIGHT)
+            || overlapping_solid_thing(
+                self,
+                destination,
+                actor.feet_z,
+                actor.radius,
+                actor.height,
+            )
+            .is_some()
+            || player.is_some_and(|player| {
+                overlaps_player(actor, destination, player)
+            });
+        (!blocked).then_some(floor)
+    }
+}
+
+/// Turns 45 degrees toward `direction`, from the angle rounded down to a
+/// multiple of 45, as classic `A_Chase` does each call.
+fn turn_toward(angle_degrees: u16, direction: MoveDirection) -> u16 {
+    let snapped = angle_degrees % 360 / 45 * 45;
+    let target = u16::from(direction.index()) * 45;
+    match (snapped + 360 - target) % 360 {
+        0 => snapped,
+        1..180 => (snapped + 315) % 360,
+        _ => (snapped + 45) % 360,
+    }
+}
+
+fn overlaps_player(
+    actor: &RuntimeActor,
+    destination: MapPoint,
+    player: SightBody,
+) -> bool {
+    let reach = actor.radius + PLAYER_RADIUS;
+    actor.feet_z < player.feet_z + player.height
+        && player.feet_z < actor.feet_z + actor.height
+        && (destination.x - player.position.x)
+            .hypot(destination.y - player.position.y)
+            < reach
+}
+
+#[cfg(test)]
+mod tests;

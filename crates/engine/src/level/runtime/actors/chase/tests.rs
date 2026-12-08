@@ -1,0 +1,103 @@
+use super::{BLOCK_MONSTERS, MoveDirection, turn_toward};
+use crate::level::runtime::{
+    ActorId, MapPoint, RuntimeLevel, SightBody, TWO_SIDED,
+};
+use redlink_definitions::actors::StateLabel;
+
+const ZOMBIEMAN: u16 = 3004;
+
+/// An open room with a zombieman at the origin facing east and, when
+/// `divider` is set, a two-sided line with those flags at `x = 128`.
+fn room(divider: Option<u32>) -> (RuntimeLevel, ActorId) {
+    let point = |x, y| MapPoint { x, y };
+    let mut lines = vec![
+        (point(-512.0, -512.0), point(512.0, -512.0), Some(0), None, 0),
+        (point(512.0, -512.0), point(512.0, 512.0), Some(0), None, 0),
+        (point(512.0, 512.0), point(-512.0, 512.0), Some(0), None, 0),
+        (point(-512.0, 512.0), point(-512.0, -512.0), Some(0), None, 0),
+    ];
+    if let Some(flags) = divider {
+        lines.push((
+            point(128.0, -512.0),
+            point(128.0, 512.0),
+            Some(0),
+            Some(0),
+            flags,
+        ));
+    }
+    let mut level =
+        RuntimeLevel::test_level(&[(0.0, 128.0)], &lines, point(0.0, 0.0));
+    let thing = level.add_test_thing(point(0.0, 0.0), 0.0, ZOMBIEMAN, 0);
+    let thing = *level.thing(thing).unwrap();
+    let definition = crate::doom_monster_definition(ZOMBIEMAN).unwrap();
+    let id = level.spawn_map_monster(&thing, definition).unwrap();
+    (level, id)
+}
+
+const PLAYER: SightBody = SightBody {
+    position: MapPoint { x: 400.0, y: 0.0 },
+    feet_z: 0.0,
+    height: 56.0,
+};
+
+fn run(level: &mut RuntimeLevel, player: Option<SightBody>, tics: u32) {
+    for _ in 0..tics {
+        level.step_actors(player);
+    }
+}
+
+fn distance_to_player(level: &RuntimeLevel, id: ActorId) -> f64 {
+    let position = level.actor(id).unwrap().position();
+    (position.x - PLAYER.position.x).hypot(position.y - PLAYER.position.y)
+}
+
+#[test]
+fn a_woken_monster_walks_up_to_the_player_without_overlapping_it() {
+    let (mut level, id) = room(None);
+    run(&mut level, Some(PLAYER), 20);
+    let woken = distance_to_player(&level, id);
+    run(&mut level, Some(PLAYER), 200);
+    let closer = distance_to_player(&level, id);
+    assert!(closer < woken - 100.0, "{woken} -> {closer}");
+    run(&mut level, Some(PLAYER), 400);
+    assert!(distance_to_player(&level, id) >= 20.0 + 16.0);
+}
+
+#[test]
+fn monster_blocking_lines_stop_monsters_only() {
+    let (mut level, id) = room(Some(TWO_SIDED | BLOCK_MONSTERS));
+    run(&mut level, Some(PLAYER), 600);
+    let actor = level.actor(id).unwrap();
+    assert!(actor.position().x + actor.radius() <= 128.0);
+    assert_eq!(actor.state().unwrap().label(), StateLabel::See);
+
+    let (mut level, id) = room(Some(TWO_SIDED));
+    run(&mut level, Some(PLAYER), 600);
+    assert!(level.actor(id).unwrap().position().x > 128.0);
+}
+
+#[test]
+fn without_a_live_player_a_chasing_monster_returns_to_spawn() {
+    let (mut level, id) = room(None);
+    run(&mut level, Some(PLAYER), 20);
+    assert_eq!(
+        level.actor(id).unwrap().state().unwrap().label(),
+        StateLabel::See
+    );
+    run(&mut level, None, 10);
+    assert_eq!(
+        level.actor(id).unwrap().state().unwrap().label(),
+        StateLabel::Spawn
+    );
+}
+
+#[test]
+fn monsters_turn_45_degrees_per_chase_toward_their_direction() {
+    assert_eq!(turn_toward(0, MoveDirection::East), 0);
+    assert_eq!(turn_toward(0, MoveDirection::North), 45);
+    assert_eq!(turn_toward(90, MoveDirection::East), 45);
+    assert_eq!(turn_toward(0, MoveDirection::West), 45);
+    assert_eq!(turn_toward(30, MoveDirection::SouthEast), 315);
+    assert_eq!(MoveDirection::NorthEast.opposite(), MoveDirection::SouthWest);
+    assert_eq!(MoveDirection::SouthEast.opposite(), MoveDirection::NorthWest);
+}

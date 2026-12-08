@@ -60,6 +60,12 @@ differ, both are listed.
   `target` in `mobj_t`.
 * **Melee range.** The 64-unit reach of melee attacks, within which a monster
   also notices a player behind it. Source: `MELEERANGE`.
+* **Move direction.** One of the eight directions a monster walks in.
+  Source: `movedir`.
+* **Move count.** Steps a monster keeps its move direction before choosing
+  again. Source: `movecount`.
+* **Drop-off.** A floor drop of more than 24 units, which walking monsters
+  refuse to step off. Source: `dropoffz`, `MF_DROPOFF`; DECORATE: `DROPOFF`.
 * **Reaction time.** Tics a woken monster waits before it may attack. Source:
   `reactiontime`; DECORATE: `ReactionTime`.
 * **XDeath (gib).** The death used when damage takes health far below zero.

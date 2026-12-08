@@ -14,8 +14,25 @@ impl RuntimeLevel {
         codepointer: CodePointer,
         player: Option<SightBody>,
     ) {
-        if codepointer == CodePointer::Look {
-            self.look(id, player);
+        match codepointer {
+            CodePointer::Look => self.look(id, player),
+            CodePointer::Chase => self.chase(id, player),
+            _ => {}
+        }
+    }
+
+    /// Enters the first state under `label`, if the actor has one.
+    pub(super) fn enter_label(
+        &mut self,
+        id: ActorId,
+        label: StateLabel,
+        player: Option<SightBody>,
+    ) {
+        let state = self.actors.get(id).and_then(|actor| {
+            ActorState::enter(actor.state?.definition(), label, 0)
+        });
+        if let Some(state) = state {
+            self.enter_state(id, state, player);
         }
     }
 
@@ -33,30 +50,41 @@ impl RuntimeLevel {
         }
     }
 
-    /// `Look`: targets a live player the actor sees in front of it, or
-    /// behind it within melee range, and enters the `See` state.
+    /// `Look`: targets the player as [`Self::look_for_player`] allows and
+    /// enters the `See` state.
     fn look(&mut self, id: ActorId, player: Option<SightBody>) {
+        if self.look_for_player(id, player, false) {
+            self.enter_label(id, StateLabel::See, player);
+        }
+    }
+
+    /// Classic `P_LookForPlayers`: targets a live player the actor sees.
+    /// Unless `all_around`, the player must also be in front of the actor or
+    /// behind it within melee range.
+    pub(super) fn look_for_player(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+        all_around: bool,
+    ) -> bool {
         let (Some(player), Some(actor)) = (player, self.actors.get(id)) else {
-            return;
+            return false;
         };
         let looker = SightBody {
             position: actor.position,
             feet_z: actor.feet_z,
             height: actor.height,
         };
-        let see = actor.state.and_then(|state| {
-            ActorState::enter(state.definition(), StateLabel::See, 0)
-        });
-        let Some(see) = see else { return };
-        if !notices(actor.position, actor.angle_degrees, player.position)
+        if !all_around
+            && !notices(actor.position, actor.angle_degrees, player.position)
             || !self.check_sight(looker, player)
         {
-            return;
+            return false;
         }
         if let Some(actor) = self.actors.get_mut(id) {
             actor.target = Some(ActorTarget::Player);
         }
-        self.enter_state(id, see, Some(player));
+        true
     }
 }
 

@@ -293,17 +293,40 @@ pub(super) fn blocking_thing_normal(
     feet_z: f64,
     displacement: PlayerVector,
 ) -> Option<PlayerVector> {
+    let thing = overlapping_solid_thing(
+        level,
+        position,
+        feet_z,
+        PLAYER_RADIUS,
+        PLAYER_HEIGHT,
+    )?;
+    let offset = offset_between(thing, position);
+    let distance = offset.length();
+    if distance > 0.0 {
+        return Some(offset.scale(1.0 / distance));
+    }
+    let displacement_length = displacement.length();
+    Some(if displacement_length > 0.0 {
+        displacement.scale(-1.0 / displacement_length)
+    } else {
+        PlayerVector::ZERO
+    })
+}
+
+/// Position of the first solid map Thing overlapping a body's cylinder. Its
+/// circle bounds come from the Doom object definition.
+pub(crate) fn overlapping_solid_thing(
+    level: &RuntimeLevel,
+    position: MapPoint,
+    feet_z: f64,
+    radius: f64,
+    height: f64,
+) -> Option<MapPoint> {
     let candidates = level.thing_candidates(
-        MapPoint {
-            x: position.x - PLAYER_RADIUS,
-            y: position.y - PLAYER_RADIUS,
-        },
-        MapPoint {
-            x: position.x + PLAYER_RADIUS,
-            y: position.y + PLAYER_RADIUS,
-        },
+        MapPoint { x: position.x - radius, y: position.y - radius },
+        MapPoint { x: position.x + radius, y: position.y + radius },
     );
-    let player_top = feet_z + PLAYER_HEIGHT;
+    let top = feet_z + height;
     for thing in candidates {
         let Some(appearance) =
             doom_thing_appearance(thing.type_id).filter(|appearance| {
@@ -322,26 +345,15 @@ pub(super) fn blocking_thing_normal(
             }
         };
         let object_top = object_bottom + f64::from(appearance.blocking_height);
-        if object_bottom > player_top || object_top < feet_z {
+        if object_bottom > top || object_top < feet_z {
             continue;
         }
-
-        let offset = offset_between(thing.position, position);
-        let distance = offset.length();
-        let combined_radius =
-            PLAYER_RADIUS + f64::from(appearance.blocking_radius);
-        if distance >= combined_radius - CONTACT_TOLERANCE {
-            continue;
+        let combined_radius = radius + f64::from(appearance.blocking_radius);
+        if offset_between(thing.position, position).length()
+            < combined_radius - CONTACT_TOLERANCE
+        {
+            return Some(thing.position);
         }
-        if distance > 0.0 {
-            return Some(offset.scale(1.0 / distance));
-        }
-        let displacement_length = displacement.length();
-        return Some(if displacement_length > 0.0 {
-            displacement.scale(-1.0 / displacement_length)
-        } else {
-            PlayerVector::ZERO
-        });
     }
     None
 }

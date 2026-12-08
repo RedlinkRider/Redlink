@@ -174,6 +174,13 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   level's `GameplayRandom` stream.
 - [ ] Round map-spawned monster angles down to multiples of 45 degrees, as
   classic Doom does, for facing, `Look` and sprite rotation.
+- [ ] Honor the ambush flag (map thing flag `0x0008`) once monsters hear
+  sounds: an ambushing monster that hears the player wakes only once it also
+  has line of sight.
+- [ ] Let floating monsters rise and sink toward their target while chasing,
+  as classic `P_Move` does.
+- [ ] Let monsters trigger the walk-over line specials classic Doom allows
+  them, such as teleporters.
 
 ## Dev features
 
