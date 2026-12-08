@@ -8,27 +8,29 @@ out.
 
 ## Decisions
 
-### Fixed-step movers at a configurable rate
+### Fixed-step movers on the world tic
 
-Sector movers advance in whole fixed steps. The step rate is a
-`SimulationRate`, which defaults to 70 Hz and accepts 10–1000 Hz. Mover behavior is
-defined in seconds and map units per second, not in steps or Doom tics. Classic
-values are converted once at the special-definition boundary (`2 units/tic`
-becomes 70 units/s; a 150-tic wait becomes 150/35 s). The default is twice
-Doom's 35 Hz, so every classic duration is a whole number of steps while step
-latency halves. It is a resolution choice, not a gameplay constant.
+Sector movers advance in whole fixed steps of the classic 35 Hz
+[world tic](player-movement-architecture.md#world-tic-and-classic-randomness),
+`SimulationRate::DEFAULT`. Mover behavior is defined in seconds and map units
+per second; classic values are converted once at the special-definition
+boundary (`2 units/tic` becomes 70 units/s; a 150-tic wait becomes 150/35 s).
+Tests also run movers at other `SimulationRate` values, from 10 to 1000 Hz,
+to keep that behavior rate-independent.
 
 For a given rate, results do not depend on frame timing. Elapsed frame time
-enters a step accumulator that accepts at most 0.25 s per frame. The
+enters a step accumulator that accepts at most 0.25 s per frame; frame
+times summing to a step boundary within rounding error reach it. The
 renderer receives plane heights interpolated between the last two steps by
 the accumulator's remainder. The player body keeps its existing elapsed-time
 integration; see [Player movement](player-movement-architecture.md).
 
 Alternatives considered:
 
-* **Classic 35 Hz with tic-denominated values.** This is UZDoom's and
-  Doom's model, and it is the most direct to compare against. It bakes the tic
-  rate into data and code, which the project owner chose to move away from.
+* **A configurable 70 Hz default.** Movers used it until the world tic
+  decision. It halved mover step latency, which interpolation already hides,
+  and would have left actors either rounding classic durations or on a
+  second clock.
 * **Pure elapsed time like the player.** This needs no interpolation, but the
   order of discrete events (a door reaching a body, a wait expiring) would vary
   slightly with frame partition. That weakens the reproducibility that later
@@ -36,9 +38,7 @@ Alternatives considered:
 
 Known limitation: collision reads the latest step while the view shows
 interpolated heights, up to one step behind. Mixed timing between the player
-(elapsed) and movers (fixed) is a transitional state. The
-[world tic decision](player-movement-architecture.md#world-tic-and-classic-randomness)
-replaces the configurable rate with one 35 Hz tic shared with actors.
+(elapsed) and movers (fixed) is a transitional state.
 
 Mover steps depend on a small engine-private occupant contract: they query the
 opening at an occupant's position, use its standing height for clearance, and
@@ -246,7 +246,7 @@ write `RuntimeSector::light_level`; rendering reads the live value (see
   48, bounded below by the darkest neighbour plus 16.
 
 Tic durations are converted to seconds and rounded to whole steps, so they are
-exact at the default 70 Hz and at any multiple of 35 Hz; at other rates a
+exact at the default 35 Hz and at any multiple of it; at other rates a
 one-tic duration can be off by up to half a step. Random timing comes from a
 generator private to the level's lights, not from a reproduction of the
 classic random table, so the sequence differs from the original while the

@@ -182,20 +182,20 @@ fn open_wait_close_cycle_takes_classic_durations_in_fixed_steps() {
     let sector = door_sector(&level);
     movers.use_line(&mut level, &body);
 
-    // 70 units/s at 70 Hz is one unit per step.
-    run_steps(&mut movers, &mut level, None, 91);
-    assert_eq!(door_ceiling(&level), 91.0);
+    // Classic doors move two units per tic.
+    run_steps(&mut movers, &mut level, None, 45);
+    assert_eq!(door_ceiling(&level), 90.0);
     assert_eq!(movers.door_phase(sector), Some(DoorPhase::Opening));
     run_steps(&mut movers, &mut level, None, 1);
     assert_eq!(
         movers.door_phase(sector),
-        Some(DoorPhase::Waiting { remaining_steps: 300 })
+        Some(DoorPhase::Waiting { remaining_steps: 150 })
     );
-    run_steps(&mut movers, &mut level, None, 300);
+    run_steps(&mut movers, &mut level, None, 150);
     assert_eq!(movers.door_phase(sector), Some(DoorPhase::Closing));
     assert_eq!(door_ceiling(&level), DOOR_OPEN_HEIGHT);
-    run_steps(&mut movers, &mut level, None, 91);
-    assert_eq!(door_ceiling(&level), 1.0);
+    run_steps(&mut movers, &mut level, None, 45);
+    assert_eq!(door_ceiling(&level), 2.0);
     run_steps(&mut movers, &mut level, None, 1);
     assert_eq!(door_ceiling(&level), 0.0);
     assert_eq!(movers.active_count(), 0);
@@ -379,7 +379,7 @@ fn blazing_doors_open_four_times_faster() {
     let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
     movers.use_line(&mut level, &body);
     run_steps(&mut movers, &mut level, None, 10);
-    assert_eq!(door_ceiling(&level), 40.0);
+    assert_eq!(door_ceiling(&level), 80.0);
 }
 
 #[test]
@@ -422,12 +422,12 @@ fn render_heights_interpolate_between_fixed_steps() {
     let body = PlayerBody::spawn(&level).unwrap();
     let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
     movers.use_line(&mut level, &body);
-    movers.advance(&mut level, None, 1.5 / 70.0);
-    assert_eq!(door_ceiling(&level), 1.0);
+    movers.advance(&mut level, None, 1.5 / 35.0);
+    assert_eq!(door_ceiling(&level), 2.0);
     let mut heights = Vec::new();
     movers.interpolated_plane_heights(&level, &mut heights);
     assert_eq!(heights.len(), 6);
-    assert!((heights[DOOR * 2 + 1] - 0.5).abs() < 1e-4, "{heights:?}");
+    assert!((heights[DOOR * 2 + 1] - 1.0).abs() < 1e-4, "{heights:?}");
     assert_eq!(heights[ROOM_A * 2 + 1], 128.0);
 }
 
@@ -521,7 +521,7 @@ fn generalized_manual_doors_use_their_decoded_parameters() {
         UseOutcome::DoorStarted { line: WEST_DOOR_LINE, sector }
     );
     run_steps(&mut movers, &mut level, None, 10);
-    assert_eq!(door_ceiling(&level), 20.0);
+    assert_eq!(door_ceiling(&level), 40.0);
     // Boom ignores manual use of a busy generalized door.
     assert_eq!(
         movers.use_line(&mut level, &body),

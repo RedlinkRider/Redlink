@@ -23,7 +23,9 @@
 ### Architecture
 
 - Choose one classic 35 Hz world tic for movers and actors, and Doom's
-  original random table for gameplay randomness.
+  original random table for gameplay randomness. Sector movers now run on
+  that tic instead of 70 Hz, and frame times that add up to an exact tic
+  boundary no longer lose a tic.
 - Separate initial session assembly and renderer upload from the app frame loop.
 - Move debug-menu presentation and hit testing into `redlink-ui`; keep app
   input and gameplay action translation in `redlink`.
@@ -31,6 +33,8 @@
   numbers instead of transcribing text from proprietary menu artwork.
 - Use independently authored generic menu fallbacks when game artwork is
   unavailable, rather than transcribing labels from proprietary assets.
+- Restore source-authored Doom confirmation prompts, showing shareware copy
+  only for the shareware IWAD.
 - Establish `redlink-ui` for WAD-backed screen fonts and reusable screen
   composition, and document its boundary from app, engine, resources, and renderer.
 - Name episode and numbered-map progression with `MapNamingScheme` and move

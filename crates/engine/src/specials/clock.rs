@@ -2,19 +2,21 @@
 
 /// Longest elapsed interval one advance accepts, matching the player bound.
 const MAX_ELAPSED_SECONDS: f64 = 0.25;
+/// Fraction of a step treated as reaching it; far above `f64` rounding.
+const STEP_BOUNDARY_TOLERANCE: f64 = 1e-9;
 
 /// Fixed simulation steps per second for discrete world state.
 ///
-/// Behavior is defined in seconds and map units per second, so the rate is
-/// a resolution choice rather than a gameplay constant. Results are
-/// reproducible for a given rate regardless of frame timing.
+/// Gameplay runs at [`Self::DEFAULT`], the classic tic. Mover behavior is
+/// defined in seconds and map units per second, and tests use other rates to
+/// keep it rate-independent. Results are reproducible for a given rate
+/// regardless of frame timing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SimulationRate(f64);
 
 impl SimulationRate {
-    /// Default rate: twice classic Doom's 35 Hz, so every classic duration
-    /// converts to a whole number of steps while halving step latency.
-    pub const DEFAULT: Self = Self(70.0);
+    /// Classic Doom's 35 Hz world tic, shared with actors.
+    pub const DEFAULT: Self = Self(35.0);
     const MIN_HZ: f64 = 10.0;
     const MAX_HZ: f64 = 1_000.0;
 
@@ -76,12 +78,11 @@ impl FixedStepClock {
         }
         let step = self.rate.step_seconds();
         self.accumulated += elapsed_seconds.min(MAX_ELAPSED_SECONDS);
-        let steps = (self.accumulated / step).floor();
-        self.accumulated -= steps * step;
-        // Guard against rounding leaving a remainder of a full step.
-        if self.accumulated >= step {
-            self.accumulated = 0.0;
-        }
+        let due = self.accumulated / step;
+        // Rounding in summed frame times must not move a step across an
+        // exact step boundary.
+        let steps = (due + STEP_BOUNDARY_TOLERANCE).floor();
+        self.accumulated = (due - steps).max(0.0) * step;
         steps as u32
     }
 
@@ -109,7 +110,7 @@ mod tests {
     #[test]
     fn classic_durations_are_whole_steps_at_the_default_rate() {
         // Classic doors wait 150 tics of 1/35 s.
-        assert_eq!(SimulationRate::DEFAULT.steps_for(150.0 / 35.0), 300);
+        assert_eq!(SimulationRate::DEFAULT.steps_for(150.0 / 35.0), 150);
     }
 
     #[test]
@@ -128,11 +129,23 @@ mod tests {
     }
 
     #[test]
+    fn partitions_summing_to_a_step_boundary_reach_it() {
+        let mut whole = FixedStepClock::new(SimulationRate::DEFAULT);
+        let mut split = FixedStepClock::new(SimulationRate::DEFAULT);
+        assert_eq!(whole.advance(0.2), 7);
+        let parts: u32 = [0.013, 0.087, 0.04, 0.06]
+            .into_iter()
+            .map(|elapsed| split.advance(elapsed))
+            .sum();
+        assert_eq!(parts, 7);
+    }
+
+    #[test]
     fn ignores_invalid_elapsed_time_and_bounds_long_frames() {
         let mut clock = FixedStepClock::new(SimulationRate::DEFAULT);
         assert_eq!(clock.advance(f64::INFINITY), 0);
         assert_eq!(clock.advance(-1.0), 0);
-        assert_eq!(clock.advance(10.0), 17);
+        assert_eq!(clock.advance(10.0), 8);
         assert!(clock.alpha() < 1.0);
     }
 }
