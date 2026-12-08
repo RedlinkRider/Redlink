@@ -149,7 +149,7 @@ impl WorldThingSprites {
             // interpreting Hexen, UDMF, Doom 64, or unknown map type IDs.
             return result;
         }
-        let mut image_indices = HashMap::<LumpName, u32>::new();
+        let mut image_indices = HashMap::<(LumpName, bool), u32>::new();
         let mut missing_images = HashSet::<LumpName>::new();
         for thing in level.things() {
             let Some(appearance) =
@@ -516,11 +516,11 @@ fn resolve_sprite_image(
     palette: &Palette,
     name: LumpName,
     thing_type: u16,
-    image_indices: &mut HashMap<LumpName, u32>,
+    image_indices: &mut HashMap<(LumpName, bool), u32>,
     missing_images: &mut HashSet<LumpName>,
     images: &mut Vec<SpriteImage>,
 ) -> Option<u32> {
-    if let Some(image) = image_indices.get(&name).copied() {
+    if let Some(image) = image_indices.get(&(name, false)).copied() {
         return Some(image);
     }
     if missing_images.contains(&name) {
@@ -551,7 +551,7 @@ fn resolve_sprite_image(
         }
     };
     images.push(SpriteImage::from_image(&decoded));
-    image_indices.insert(name, image_index);
+    image_indices.insert((name, false), image_index);
     Some(image_index)
 }
 
@@ -560,7 +560,7 @@ fn resolve_monster_images(
     palette: &Palette,
     definition: redlink_engine::DoomMonsterDefinition,
     type_id: u16,
-    image_indices: &mut HashMap<LumpName, u32>,
+    image_indices: &mut HashMap<(LumpName, bool), u32>,
     missing_images: &mut HashSet<LumpName>,
     images: &mut Vec<SpriteImage>,
 ) -> Option<[u32; 8]> {
@@ -568,34 +568,41 @@ fn resolve_monster_images(
     let frame = definition.frame;
     for direction in 1_u8..=8 {
         let direct = format!("{}{frame}{direction}", definition.sprite);
+        let direct = LumpName::parse(&direct)
+            .ok()
+            .filter(|name| resources.find(Namespace::Sprites, *name).is_some());
         let alias = match direction {
-            2 | 8 => Some(format!(
-                "{}{frame}2{frame}{}",
-                definition.sprite,
-                if direction == 2 { 8 } else { 2 }
-            )),
-            3 | 7 => Some(format!(
-                "{}{frame}3{frame}{}",
-                definition.sprite,
-                if direction == 3 { 7 } else { 3 }
-            )),
-            4 | 6 => Some(format!(
-                "{}{frame}4{frame}{}",
-                definition.sprite,
-                if direction == 4 { 6 } else { 4 }
-            )),
+            2 => {
+                Some((format!("{}{frame}2{frame}8", definition.sprite), false))
+            }
+            8 => Some((format!("{}{frame}2{frame}8", definition.sprite), true)),
+            3 => {
+                Some((format!("{}{frame}3{frame}7", definition.sprite), false))
+            }
+            7 => Some((format!("{}{frame}3{frame}7", definition.sprite), true)),
+            4 => {
+                Some((format!("{}{frame}4{frame}6", definition.sprite), false))
+            }
+            6 => Some((format!("{}{frame}4{frame}6", definition.sprite), true)),
             _ => None,
+        }
+        .and_then(|(name, flipped)| {
+            LumpName::parse(&name)
+                .ok()
+                .filter(|name| {
+                    resources.find(Namespace::Sprites, *name).is_some()
+                })
+                .map(|name| (name, flipped))
+        });
+        let (name, flipped) = if let Some(name) = direct {
+            (name, false)
+        } else if let Some(alias) = alias {
+            alias
+        } else {
+            let fallback = format!("{}{frame}1", definition.sprite);
+            (LumpName::parse(&fallback).ok()?, false)
         };
-        let name = [Some(direct), alias]
-            .into_iter()
-            .flatten()
-            .filter_map(|candidate| LumpName::parse(&candidate).ok())
-            .find(|name| resources.find(Namespace::Sprites, *name).is_some())
-            .or_else(|| {
-                let fallback = format!("{}{frame}1", definition.sprite);
-                LumpName::parse(&fallback).ok()
-            })?;
-        directions.push(resolve_sprite_image(
+        let image = resolve_sprite_image(
             resources,
             palette,
             name,
@@ -603,9 +610,59 @@ fn resolve_monster_images(
             image_indices,
             missing_images,
             images,
-        )?);
+        )?;
+        let image = if flipped {
+            resolve_mirrored_sprite_image(name, image, image_indices, images)?
+        } else {
+            image
+        };
+        directions.push(image);
     }
     directions.try_into().ok()
+}
+
+fn resolve_mirrored_sprite_image(
+    name: LumpName,
+    source: u32,
+    image_indices: &mut HashMap<(LumpName, bool), u32>,
+    images: &mut Vec<SpriteImage>,
+) -> Option<u32> {
+    if let Some(image) = image_indices.get(&(name, true)).copied() {
+        return Some(image);
+    }
+    let source_index = usize::try_from(source).ok()?;
+    let source = images.get(source_index)?;
+    let mirrored = mirror_sprite_image(source)?;
+    let image_index = u32::try_from(images.len()).ok()?;
+    images.push(mirrored);
+    image_indices.insert((name, true), image_index);
+    Some(image_index)
+}
+
+fn mirror_sprite_image(image: &SpriteImage) -> Option<SpriteImage> {
+    let width = usize::from(image.texels.width);
+    let row_bytes = width.checked_mul(2).filter(|bytes| *bytes != 0)?;
+    let source = &image.texels.texels;
+    if !source.len().is_multiple_of(row_bytes) {
+        return None;
+    }
+    let mut texels = Vec::with_capacity(source.len());
+    for row in source.chunks_exact(row_bytes) {
+        for pixel in row.as_chunks::<2>().0.iter().rev() {
+            texels.extend_from_slice(pixel);
+        }
+    }
+    Some(SpriteImage {
+        texels: MaterialTexels {
+            width: image.texels.width,
+            height: image.texels.height,
+            texels,
+        },
+        offset: [
+            i32::from(image.texels.width) - image.offset[0],
+            image.offset[1],
+        ],
+    })
 }
 
 fn image_for_tick(

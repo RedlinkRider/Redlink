@@ -1,7 +1,9 @@
 use super::{
-    SpriteFrame, collect_light_levels, direction_index, image_for_tick,
-    object_base_height, sprite_in_view, world_position,
+    SpriteFrame, SpriteImage, collect_light_levels, direction_index,
+    image_for_tick, mirror_sprite_image, object_base_height, sprite_in_view,
+    world_position,
 };
+use crate::startup::MaterialTexels;
 use redlink_engine::{DoomThingSpawnHeight, doom_thing_appearance};
 
 /// Full-surface 320x200 view.
@@ -24,6 +26,30 @@ fn monster_rotations_follow_dooms_view_to_actor_angle_order() {
     assert_eq!(direction_index(90, 0.0), 6);
     assert_eq!(direction_index(90, 180.0), 2);
     assert_eq!(direction_index(90, 270.0), 4);
+}
+
+#[test]
+fn mirrored_monster_images_reverse_texels_and_origin_offset() {
+    let image = SpriteImage {
+        texels: MaterialTexels {
+            width: 3,
+            height: 2,
+            texels: vec![
+                1, 255, 2, 255, 3, 255, 4, 255, 5, 255, 6, 255, 7, 255, 8, 255,
+                9, 255, 10, 255, 11, 255, 12, 255,
+            ],
+        },
+        offset: [1, 7],
+    };
+    let mirrored = mirror_sprite_image(&image).unwrap();
+    assert_eq!(
+        mirrored.texels.texels,
+        [
+            3, 255, 2, 255, 1, 255, 6, 255, 5, 255, 4, 255, 9, 255, 8, 255, 7,
+            255, 12, 255, 11, 255, 10, 255,
+        ]
+    );
+    assert_eq!(mirrored.offset, [2, 7]);
 }
 
 #[test]

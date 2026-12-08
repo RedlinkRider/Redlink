@@ -9,7 +9,7 @@
 
 ### Fixed bugs
 
-- Correct monster sprite rotation selection for the camera's viewing angle.
+- Correct monster sprite rotation selection and mirror paired side views.
 
 ### Architecture
 
