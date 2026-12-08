@@ -69,8 +69,11 @@ holds; `Stop` removes the actor.
 
 The app resolves the rotations of every sprite frame a monster's states
 show when the level loads, using the single rotation-0 picture where a frame
-has one, and draws the frame of the current state. Doom II monsters without
-definitions keep their first spawn frame.
+has one, and draws the frame of the current state. It picks the rotation
+from the monster's current angle and position and lights it by its current
+sector. Positions are interpolated between the previous world tic and the
+current one, as sector planes are, so monsters move smoothly at any frame
+rate. Doom II monsters without definitions keep their first spawn frame.
 
 On entering a state, the actor runs the state's action function; one that
 changes state runs the new state's action function at once. Only `Look` and

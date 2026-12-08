@@ -698,6 +698,13 @@ impl SectorMovers {
         }
     }
 
+    /// Fraction of the next fixed step already elapsed, for drawing between
+    /// the last two steps.
+    #[must_use]
+    pub fn interpolation_alpha(&self) -> f64 {
+        self.clock.alpha()
+    }
+
     /// Writes `[floor, ceiling]` render heights for every sector, in sector
     /// order, interpolated between the last two fixed steps.
     pub fn interpolated_plane_heights(

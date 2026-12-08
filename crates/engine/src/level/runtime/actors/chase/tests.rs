@@ -101,3 +101,21 @@ fn monsters_turn_45_degrees_per_chase_toward_their_direction() {
     assert_eq!(MoveDirection::NorthEast.opposite(), MoveDirection::SouthWest);
     assert_eq!(MoveDirection::SouthEast.opposite(), MoveDirection::NorthWest);
 }
+
+#[test]
+fn interpolated_poses_run_from_the_previous_tic_to_the_current_one() {
+    let (mut level, id) = room(None);
+    let mut previous = level.actor(id).unwrap().position();
+    for _ in 0..40 {
+        level.step_actors(Some(PLAYER));
+        let actor = level.actor(id).unwrap();
+        assert_eq!(actor.interpolated_pose(0.0).0, previous);
+        assert_eq!(actor.interpolated_pose(1.0).0, actor.position());
+        previous = actor.position();
+    }
+    let actor = level.actor(id).unwrap();
+    assert!(actor.position().x > 0.0);
+    let (start, end) = (actor.interpolated_pose(0.0).0, actor.position());
+    let halfway = actor.interpolated_pose(0.5).0;
+    assert!((halfway.x - (start.x + end.x) / 2.0).abs() < 1e-9);
+}

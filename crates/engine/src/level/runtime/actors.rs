@@ -54,6 +54,8 @@ pub struct RuntimeActor {
     id: ActorId,
     position: MapPoint,
     feet_z: f64,
+    /// Position and feet height at the start of the current tic.
+    previous_pose: (MapPoint, f64),
     radius: f64,
     height: f64,
     health: u16,
@@ -87,6 +89,21 @@ impl RuntimeActor {
     #[must_use]
     pub const fn feet_z(&self) -> f64 {
         self.feet_z
+    }
+
+    /// Position and feet height between the previous tic and this one, for
+    /// drawing; `alpha` 0 is the previous tic and 1 the current one.
+    #[must_use]
+    pub fn interpolated_pose(&self, alpha: f64) -> (MapPoint, f64) {
+        let (position, feet_z) = self.previous_pose;
+        let lerp = |from: f64, to: f64| from + (to - from) * alpha;
+        (
+            MapPoint {
+                x: lerp(position.x, self.position.x),
+                y: lerp(position.y, self.position.y),
+            },
+            lerp(feet_z, self.feet_z),
+        )
     }
 
     /// Collision radius in map units.
@@ -207,6 +224,7 @@ impl ActorArena {
             id,
             position: spawn.position,
             feet_z: spawn.feet_z,
+            previous_pose: (spawn.position, spawn.feet_z),
             radius: spawn.radius,
             height: spawn.height,
             health: spawn.health,
@@ -329,6 +347,11 @@ impl RuntimeLevel {
     /// `player` is the live player's body that monsters look for.
     pub(crate) fn step_actors(&mut self, player: Option<SightBody>) {
         let ids: Vec<_> = self.actors.iter().map(|actor| actor.id).collect();
+        for &id in &ids {
+            if let Some(actor) = self.actors.get_mut(id) {
+                actor.previous_pose = (actor.position, actor.feet_z);
+            }
+        }
         for id in ids {
             let Some(state) =
                 self.actors.get_mut(id).and_then(|actor| actor.state.as_mut())

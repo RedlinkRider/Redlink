@@ -309,6 +309,11 @@ impl RuntimeController {
         self.player.movers.interpolated_plane_heights(&self.player.level, out);
     }
 
+    /// Fraction of the next world tic elapsed, for drawing moving actors.
+    pub(super) fn interpolation_alpha(&self) -> f64 {
+        self.player.movers.interpolation_alpha()
+    }
+
     /// Simulated level time, unchanged while gameplay simulation is stopped.
     pub(super) fn level_tics(&self) -> u32 {
         self.player.movers.level_tics()

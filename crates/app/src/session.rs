@@ -482,6 +482,7 @@ impl Session {
                     camera_forward: camera.forward.to_array(),
                     view_tangents,
                     plane_heights,
+                    interpolation_alpha: runtime.interpolation_alpha(),
                 },
                 renderer,
             )?;

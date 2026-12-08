@@ -16,7 +16,7 @@
 - Spawn classic Doom monsters as dynamic collision actors with health and
   render them in their current state, animating their idle frames, using the
   appropriate directional rotation. Monsters wake when they see the player
-  and chase them with classic movement.
+  and chase them with classic movement, drawn smoothly between tics.
 
 ### Fixed bugs
 

@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use glam::Vec3;
 use redlink_engine::{
-    ActorId, DoomThingSpawnHeight, RuntimeLevel, RuntimeSectorId,
+    ActorId, DoomThingSpawnHeight, MapPoint, RuntimeLevel, RuntimeSectorId,
     RuntimeThingId,
 };
 use redlink_render::{RenderError, Renderer, WorldSprite, WorldSpriteImage};
@@ -52,6 +52,8 @@ pub(crate) struct ThingFrame<'a> {
     /// Tangents of the scene's horizontal and vertical half view angles.
     pub(crate) view_tangents: [f32; 2],
     pub(crate) plane_heights: &'a [f32],
+    /// Fraction of the next world tic elapsed, for drawing moving actors.
+    pub(crate) interpolation_alpha: f64,
 }
 
 impl ThingPlacement {
@@ -62,9 +64,10 @@ impl ThingPlacement {
         camera_position: [f32; 3],
     ) -> u32 {
         if let Some(frames) = &self.directional_images {
-            let state_frame = self.actor.zip(level).and_then(|(id, level)| {
-                level.actor(id)?.state()?.sprite_frame()
-            });
+            let actor =
+                self.actor.zip(level).and_then(|(id, level)| level.actor(id));
+            let state_frame =
+                actor.and_then(|actor| actor.state()?.sprite_frame());
             let images = state_frame
                 .and_then(|(sprite, frame)| {
                     frames.iter().find(|images| {
@@ -73,10 +76,22 @@ impl ThingPlacement {
                 })
                 .or_else(|| frames.first());
             let Some(images) = images else { return self.sprite.image };
-            let dx = f64::from(camera_position[0] - self.sprite.position[0]);
-            let dy = f64::from(self.sprite.position[2] - camera_position[2]);
+            let (position, angle_degrees) = actor.map_or_else(
+                || {
+                    (
+                        MapPoint {
+                            x: f64::from(self.sprite.position[0]),
+                            y: -f64::from(self.sprite.position[2]),
+                        },
+                        self.angle_degrees,
+                    )
+                },
+                |actor| (actor.position(), actor.angle_degrees()),
+            );
+            let dx = f64::from(camera_position[0]) - position.x;
+            let dy = -f64::from(camera_position[2]) - position.y;
             let toward_camera = dy.atan2(dx).to_degrees();
-            let direction = direction_index(self.angle_degrees, toward_camera);
+            let direction = direction_index(angle_degrees, toward_camera);
             return images
                 .images
                 .get(direction)
@@ -86,18 +101,25 @@ impl ThingPlacement {
         image_for_tick(&self.frames, self.sprite.image, level_tics)
     }
 
+    /// Sector the placement is in: an actor's current one, otherwise the
+    /// map thing's.
+    fn sector_in(&self, level: &RuntimeLevel) -> RuntimeSectorId {
+        self.actor
+            .and_then(|id| level.point_sector(level.actor(id)?.position()).ok())
+            .unwrap_or(self.sector)
+    }
+
     fn position_at(
         &self,
         level: &RuntimeLevel,
         plane_heights: &[f32],
+        interpolation_alpha: f64,
     ) -> [f32; 3] {
         if let Some(actor) = self.actor.and_then(|id| level.actor(id)) {
-            return world_position(
-                actor.position().x,
-                actor.position().y,
-                actor.feet_z(),
-            )
-            .unwrap_or(self.sprite.position);
+            let (position, feet_z) =
+                actor.interpolated_pose(interpolation_alpha);
+            return world_position(position.x, position.y, feet_z)
+                .unwrap_or(self.sprite.position);
         }
         let Some(sector) = level.sector(self.sector) else {
             return self.sprite.position;
@@ -401,11 +423,15 @@ impl WorldThingSprites {
             .collect::<Vec<_>>();
         self.next_positions.clear();
         self.next_positions.extend(self.placements.iter().map(|placement| {
-            placement.position_at(level, frame.plane_heights)
+            placement.position_at(
+                level,
+                frame.plane_heights,
+                frame.interpolation_alpha,
+            )
         }));
         collect_light_levels(
             self.placements.iter().map(|placement| {
-                (placement.sector, placement.sprite.light_level)
+                (placement.sector_in(level), placement.sprite.light_level)
             }),
             |sector| level.sector(sector).map(|sector| sector.light_level),
             &mut self.next_light_levels,
