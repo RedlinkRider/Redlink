@@ -29,7 +29,7 @@ impl DoomMenu {
                 return;
             }
             DoomMenuPage::EpisodeUnavailable => {
-                self.append_shareware_sprites(output);
+                self.append_unavailable_sprites(output);
                 return;
             }
             DoomMenuPage::Main => {}
@@ -142,8 +142,8 @@ impl DoomMenu {
         self.append_message(false, output);
     }
 
-    fn append_shareware_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
-        self.append_message(true, output);
+    fn append_unavailable_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
+        self.append_message(self.shareware, output);
     }
 
     fn append_message(
@@ -155,7 +155,7 @@ impl DoomMenu {
         if shareware {
             append_visible_text(
                 &mut self.fallback,
-                &self.shareware_label_ids,
+                &self.unavailable_label_ids,
                 output,
             );
         } else {

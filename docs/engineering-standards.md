@@ -399,10 +399,23 @@ Redlink is (and is strictly expected to be) an independently architected Rust im
 * Commercial IWADs and other proprietary game data MUST NOT be committed, bundled, redistributed, or downloaded automatically.
 * Tests SHOULD use generated or freely licensed WADs. Tests that require commercial data MUST be optional and use a contributor-supplied local copy.
 * Every committed asset and binary fixture MUST have known provenance and a compatible license.
-* UI text MUST NOT be transcribed from proprietary game assets. Prefer text
-  supplied by mounted resources; any fallback text MUST be independently
-  authored and documented as such when its provenance might be unclear.
-* Proprietary artwork, maps, textures, sprites, sounds, music, fonts, story text, and marketing material MUST NOT be copied, traced, extracted, or closely recreated.
+* Engine/source-code text MAY be reproduced when fidelity calls for it, subject
+  to the source license and recorded provenance. Do not mistake text painted
+  into a game's pictures for an engine string.
+* IWADs are runtime content sources, not material to burn into Redlink. Content
+  from any IWAD MUST NOT be transcribed, extracted, copied, bundled, or closely
+  recreated in code or assets. This includes UI and story text, artwork, maps,
+  textures, sprites, sounds, music, and fonts. Resolve it from mounted
+  resources when available; otherwise use a verified engine/source-code string
+  or an independently authored fallback.
+* PWADs MAY supply or override runtime text and content through the resource
+  layer. They may also inform future independent rewrites; do not vendor their
+  content, and record provenance and license for any source-derived work.
+* Abstract identifiers needed for compatibility, such as lump names, format
+  tags, and structural metadata, MAY be represented in code. Keep them as
+  lookup/interpretation keys rather than copying the content they identify.
+* Fallback text MUST be independently authored unless it follows a verified
+  engine/source-code string; document provenance when it might be unclear.
 * Reverse engineering MUST NOT involve leaked material, access-control circumvention, or unlawfully obtained data.
 * AI-assisted research, design, implementation, testing, debugging, and documentation are explicitly permitted and encouraged.
 * Contributors MUST ensure that material supplied to AI tools is lawfully accessible and that its use complies with applicable licensing, confidentiality, privacy, and contractual obligations.

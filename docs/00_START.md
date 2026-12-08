@@ -12,6 +12,7 @@ Subsystem work must also follow the relevant architecture documents:
 * [Platform and rendering architecture](platform-rendering-architecture.md) for windows, input, GPU access and presentation ownership.
 * [Presentation UI architecture](ui-architecture.md) for WAD-backed screen UI, presentation snapshots and UI action boundaries.
 * [Resource and WAD architecture](resource-architecture.md) for WAD/PK3 loading, lump lookup, content decoding and resource ownership.
+  Follow [source and asset provenance](engineering-standards.md#source-and-asset-provenance): resolve IWAD content as data and do not embed it in Redlink.
 * [Game identity, map encoding, and action rules](game-content-model.md) for the separation between IWAD profiles, game editions, per-map encodings, action dialects and compatibility levels.
   Use its [compatibility-note vocabulary](game-content-model.md#compatibility-note-vocabulary)
   when describing vanilla, limit-removing, Boom, MBF, MBF21 or ID24 support.

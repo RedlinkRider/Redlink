@@ -68,7 +68,7 @@ fn renderer_option_selects_a_supported_native_backend() {
 #[test]
 fn new_game_menu_selects_a_skill_and_escape_returns_to_main_menu() {
     let mut menu =
-        MenuController::new(&ScreenPictures::default(), vec![1, 2, 3]);
+        MenuController::new(&ScreenPictures::default(), vec![1, 2, 3], false);
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.key(KeyCode::ArrowDown), None);
@@ -89,7 +89,8 @@ fn new_game_menu_selects_a_skill_and_escape_returns_to_main_menu() {
 
 #[test]
 fn nightmare_requires_confirmation_and_can_be_cancelled() {
-    let mut menu = MenuController::new(&ScreenPictures::default(), vec![1]);
+    let mut menu =
+        MenuController::new(&ScreenPictures::default(), vec![1], true);
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.key(KeyCode::Enter), None);
@@ -109,7 +110,8 @@ fn nightmare_requires_confirmation_and_can_be_cancelled() {
 
 #[test]
 fn episode_hotkeys_match_doom_and_unavailable_shareware_episodes_are_blocked() {
-    let mut menu = MenuController::new(&ScreenPictures::default(), vec![1]);
+    let mut menu =
+        MenuController::new(&ScreenPictures::default(), vec![1], true);
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.key(KeyCode::KeyT), None);
@@ -126,7 +128,8 @@ fn episode_hotkeys_match_doom_and_unavailable_shareware_episodes_are_blocked() {
 
 #[test]
 fn new_game_and_skill_hotkeys_match_the_original_menu() {
-    let mut menu = MenuController::new(&ScreenPictures::default(), vec![1]);
+    let mut menu =
+        MenuController::new(&ScreenPictures::default(), vec![1], true);
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::KeyN), None);
     assert_eq!(menu.key(KeyCode::KeyK), None);
@@ -142,7 +145,7 @@ fn new_game_and_skill_hotkeys_match_the_original_menu() {
 #[test]
 fn registered_episode_four_uses_episode_one_like_doom_110() {
     let mut menu =
-        MenuController::new(&ScreenPictures::default(), vec![1, 2, 3]);
+        MenuController::new(&ScreenPictures::default(), vec![1, 2, 3], false);
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::Enter), None);
     for _ in 0..3 {

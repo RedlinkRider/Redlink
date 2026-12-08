@@ -10,7 +10,7 @@ use layout::item_y;
 use debug::DebugMenu;
 use redlink_definitions::IwadProfile;
 use redlink_definitions::menu_text::{
-    MAIN_ITEM_LABELS, NIGHTMARE_MESSAGE, UNAVAILABLE_EPISODE_MESSAGE,
+    MAIN_ITEM_LABELS, NIGHTMARE_MESSAGE, unavailable_episode_message,
 };
 use redlink_engine::SkillLevel;
 use redlink_render::ScreenSprite;
@@ -67,11 +67,15 @@ pub(super) struct MenuController {
 }
 
 impl MenuController {
-    pub(super) fn new(pictures: &ScreenPictures, episodes: Vec<u8>) -> Self {
+    pub(super) fn new(
+        pictures: &ScreenPictures,
+        episodes: Vec<u8>,
+        shareware: bool,
+    ) -> Self {
         let font = pictures.font();
         Self {
             active: None,
-            doom: DoomMenu::new(pictures, font.clone(), episodes),
+            doom: DoomMenu::new(pictures, font.clone(), episodes, shareware),
             debug: DebugMenu::new(font),
             horizontal_offset: 0.0,
         }
@@ -156,7 +160,7 @@ struct DoomMenu {
     episode_label_ids: [ScreenUiId; 4],
     episode_cursor_id: ScreenUiId,
     confirm_label_ids: Vec<ScreenUiId>,
-    shareware_label_ids: Vec<ScreenUiId>,
+    unavailable_label_ids: Vec<ScreenUiId>,
     skill_pictures: [Option<ScreenPicture>; SKILL_PICTURES.len()],
     episode_pictures: [Option<ScreenPicture>; 4],
     episode_label_widths: [f32; 4],
@@ -165,6 +169,7 @@ struct DoomMenu {
     episode_picture: Option<ScreenPicture>,
     episodes: Vec<u8>,
     available_episodes: Vec<u8>,
+    shareware: bool,
     chosen_episode: Option<u8>,
     episode_selected: usize,
     selected: usize,
@@ -188,6 +193,7 @@ impl DoomMenu {
         pictures: &ScreenPictures,
         font: ScreenFont,
         episodes: Vec<u8>,
+        shareware: bool,
     ) -> Self {
         let picture = |name: &str| {
             LumpName::parse(name).ok().and_then(|name| pictures.get(name))
@@ -237,11 +243,9 @@ impl DoomMenu {
         let episode_cursor_id = fallback.add(">", [SKULL_X, MAIN_ITEM_Y]);
         let confirm_label_ids =
             add_centered_message(&mut fallback, &font, NIGHTMARE_MESSAGE);
-        let shareware_label_ids = add_centered_message(
-            &mut fallback,
-            &font,
-            UNAVAILABLE_EPISODE_MESSAGE,
-        );
+        let unavailable_message = unavailable_episode_message(shareware);
+        let unavailable_label_ids =
+            add_centered_message(&mut fallback, &font, unavailable_message);
         let _ = fallback.set_visible(title_id, false);
         for id in label_ids {
             let _ = fallback.set_visible(id, false);
@@ -261,7 +265,7 @@ impl DoomMenu {
         for id in confirm_label_ids.iter().copied() {
             let _ = fallback.set_visible(id, false);
         }
-        for id in shareware_label_ids.iter().copied() {
+        for id in unavailable_label_ids.iter().copied() {
             let _ = fallback.set_visible(id, false);
         }
         let available_episodes = episodes;
@@ -288,7 +292,7 @@ impl DoomMenu {
             episode_label_ids,
             episode_cursor_id,
             confirm_label_ids,
-            shareware_label_ids,
+            unavailable_label_ids,
             skill_pictures,
             episode_pictures,
             episode_label_widths,
@@ -297,6 +301,7 @@ impl DoomMenu {
             episode_picture,
             episodes,
             available_episodes,
+            shareware,
             chosen_episode: None,
             episode_selected: 0,
             selected: 0,
@@ -646,7 +651,8 @@ mod tests {
     #[test]
     fn main_menu_hover_selects_the_item_under_the_pointer() {
         let pictures = ScreenPictures::default();
-        let mut menu = DoomMenu::new(&pictures, pictures.font(), Vec::new());
+        let mut menu =
+            DoomMenu::new(&pictures, pictures.font(), Vec::new(), false);
         menu.cursor_moved([MAIN_ITEM_X + 1.0, item_y(4) + 1.0]);
         assert_eq!(menu.selected, 4);
     }
@@ -654,7 +660,7 @@ mod tests {
     #[test]
     fn main_menu_click_uses_the_same_hit_test_as_hover() {
         let pictures = ScreenPictures::default();
-        let mut menu = DoomMenu::new(&pictures, pictures.font(), vec![1]);
+        let mut menu = DoomMenu::new(&pictures, pictures.font(), vec![1], true);
         let action = menu.click([MAIN_ITEM_X + 1.0, item_y(0) + 1.0]);
         assert_eq!(action, None);
         assert_eq!(menu.page, DoomMenuPage::Episode);

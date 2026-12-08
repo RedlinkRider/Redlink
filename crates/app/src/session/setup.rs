@@ -96,6 +96,7 @@ impl SessionSetup {
         let resources = startup.resources.clone();
         let map_name = startup.map_name;
         let edition = startup.iwad_profile.id;
+        let shareware = edition == "doom-shareware";
         let map_naming_scheme = startup.iwad_profile.map_naming_scheme;
         let episodes = startup.episodes;
 
@@ -111,6 +112,7 @@ impl SessionSetup {
             &startup.pictures,
             &startup.palette,
             episodes,
+            shareware,
             aspect,
             runtime.noclip_active(),
             renderer,
@@ -278,6 +280,7 @@ impl SessionUiSetup {
         decoded: &crate::screen::DecodedPictures,
         palette: &redlink_resources::Palette,
         episodes: Vec<u8>,
+        shareware: bool,
         aspect: f64,
         noclip_active: bool,
         renderer: &mut Renderer<'_>,
@@ -285,7 +288,7 @@ impl SessionUiSetup {
         let pictures = decoded.upload(renderer, palette)?;
         renderer.set_screen_border_fill(pictures.border_fill())?;
         let hud_art = Some(HudArt::new(&pictures));
-        let mut menu = MenuController::new(&pictures, episodes);
+        let mut menu = MenuController::new(&pictures, episodes, shareware);
         menu.set_viewport_width((aspect * 240.0) as f32);
         let mut screen_text = ScreenUi::new(pictures.font());
         let version_text = Some(screen_text.add_right_aligned(
