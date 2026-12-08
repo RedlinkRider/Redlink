@@ -98,8 +98,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   creating a rendering window.
 - [ ] Decide whether player movement moves from elapsed time onto the
   classic 35 Hz world tic for thrust, friction and bob.
-- [ ] Draw light and platform randomness from the classic random table once
-  it exists, instead of their private generators.
+- [ ] Draw light and platform randomness from the shared gameplay random
+  generator once it exists, instead of their private generators.
 - [ ] Add a generated or freely licensed end-to-end traversal map covering
   equal-height portals, 24/25-unit steps, low openings, ledges, diagonal walls,
   corners and narrow corridors.

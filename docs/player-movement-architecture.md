@@ -59,23 +59,23 @@ state, not renderer mesh construction or window event handling.
   map order, matching classic Doom. The current single-player app selects slot
   one and keeps that slot when restarting after death.
 
-## World tic and classic randomness
+## World tic and gameplay randomness
 
 The world advances on one fixed 35 Hz tic, Doom's original rate. Sector
 movers, actor state machines, actor and projectile movement and weapon states
 all step on it in one order per tic. The renderer draws positions and plane
 heights interpolated between the last two tics. Classic values stay in tics,
-in data and in ported behavior, so actor code can be compared line by line
-with the reference sources. Player movement keeps its elapsed-time
+in data and in behavior code, so timing can be checked directly against the
+reference behavior. Player movement keeps its elapsed-time
 integration; moving it onto the tic for classic thrust, friction and bob is a
 separate decision.
 
-Randomness reproduces Doom's `P_Random`: an 8-bit cursor over the original
-256-entry table, one stream per level, reset on a new game. Gameplay draws
-from it at the same points and in the same order as the reference code;
-presentation effects do not use it. Every draw goes through one engine type,
-so the source can later be split into independent streams without changing
-behavior code.
+Gameplay randomness comes from a seeded `fastrand` generator: one stream per
+level, reset on a new game, yielding bytes 0–255 like Doom's `P_Random`. Chances and ranges documented in classic terms, such as a pain
+chance out of 256, keep their meaning and distribution. Gameplay draws from it
+at the points the reference behavior does; presentation effects do not use it.
+Every draw goes through one engine type, so the source can later be split into
+independent streams without changing behavior code.
 
 Alternatives considered:
 
@@ -89,14 +89,20 @@ Alternatives considered:
   Redlink-specific hybrid kept only for lower mover latency.
 * **A separate actor clock beside the mover clock.** Exact, but two clocks
   leave the order of events within a frame arbitrary.
-* **A modern generator split into named streams**, as UZDoom uses behind
-  0–255 outputs. It avoids correlated draws but loses the original sequence
-  and its quirks; the single entry point keeps this option open.
+* **Doom's original 256-entry random table.** Its exact sequence matters for
+  demo playback, which Redlink does not aim for, and play cannot distinguish
+  it from another byte stream with the same distribution. Its licensing route
+  into a GPL-3.0-only project is unclear, so it is left out.
+* **A generator written for Redlink.** The standard library has none, and
+  `fastrand` is small, dependency-free, MIT or Apache-2.0 licensed and
+  seedable; nothing here needs more.
+* **A generator split into named streams**, as UZDoom uses behind 0–255
+  outputs. The single entry point keeps this option open.
 
-Doom's `m_random.c` and `d_main.c` define the reference behavior. NeuroDoom
-(one `simulate` per tic, table-driven `p_random`) and room4doom (35 Hz
-accumulator with sub-tic interpolation and the original table) confirm the
-model; UZDoom also runs at 35 tics per second.
+Doom's `d_main.c` defines the reference tic. NeuroDoom (one `simulate` per
+tic) and room4doom (35 Hz accumulator with sub-tic interpolation) confirm the
+model; UZDoom also runs at 35 tics per second and uses its own generator
+rather than the original table.
 
 ## Runtime ownership and data flow
 

@@ -15,8 +15,9 @@ Use the released [id Software Doom source](https://github.com/id-Software/DOOM/t
 as the primary behavior reference for classic Doom specials. The local sibling
 checkout is at commit `a77dfb96cb91780ca334d0d4cfd86957558007e0`. The dispatch
 logic is mainly in `p_spec.c`; door, floor, ceiling, and lighting behavior is
-implemented in their corresponding `p_*` modules. The source is licensed under
-GPL-2.0-or-later.
+implemented in their corresponding `p_*` modules. The 1999 source release is
+licensed under GPL-2.0 and names no later version, so it is a behavior
+reference only; its code and tables are not copied.
 
 Use [PrBoom+](https://github.com/coelckers/prboom-plus) to check Boom
 generalized specials and compatibility behavior. Its generalized-special

@@ -22,9 +22,9 @@
 
 ### Architecture
 
-- Choose one classic 35 Hz world tic for movers and actors, and Doom's
-  original random table for gameplay randomness. Sector movers now run on
-  that tic instead of 70 Hz, and frame times that add up to an exact tic
+- Choose one classic 35 Hz world tic for movers and actors, and a seeded
+  `fastrand` 0–255 generator for gameplay randomness. Sector movers now run
+  on that tic instead of 70 Hz, and frame times that add up to an exact tic
   boundary no longer lose a tic.
 - Separate initial session assembly and renderer upload from the app frame loop.
 - Move debug-menu presentation and hit testing into `redlink-ui`; keep app
