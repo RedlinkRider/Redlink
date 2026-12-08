@@ -64,7 +64,7 @@ trait MoverOccupant {
 
     fn follow_floor(&mut self, previous_floor: f64, opening: PositionCheck);
 
-    fn take_crush_damage(&mut self, amount: u16);
+    fn take_damage(&mut self, amount: u16);
 }
 
 impl MoverOccupant for PlayerBody {
@@ -92,7 +92,7 @@ impl MoverOccupant for PlayerBody {
         PlayerBody::follow_floor(self, previous_floor, opening);
     }
 
-    fn take_crush_damage(&mut self, amount: u16) {
+    fn take_damage(&mut self, amount: u16) {
         self.apply_damage(amount);
     }
 }
@@ -127,7 +127,7 @@ fn damage_crushed_occupants<O: MoverOccupant>(
         && (occupant.feet_z() < floor
             || occupant.feet_z() + occupant.standing_height() > ceiling)
     {
-        occupant.take_crush_damage(CRUSH_DAMAGE);
+        occupant.take_damage(CRUSH_DAMAGE);
     }
     let actors: Vec<_> = level
         .actors()
@@ -704,6 +704,11 @@ impl SectorMovers {
             level.step_actors(player);
             for line in level.take_monster_line_uses() {
                 self.open_door_for_monster(level, line);
+            }
+            for damage in level.take_player_damage() {
+                if let Some(occupant) = occupant.as_deref_mut() {
+                    occupant.take_damage(damage);
+                }
             }
             self.doors.retain(|&sector, door| {
                 door.step(level, sector, occupant.as_deref(), rate)

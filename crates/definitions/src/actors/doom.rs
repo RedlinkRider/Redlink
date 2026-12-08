@@ -68,6 +68,7 @@ const NO_FLAGS: ActorFlags = ActorFlags {
     missile: false,
     no_blockmap: false,
     dropoff: false,
+    missile_more: false,
 };
 
 const MONSTER: ActorFlags =
@@ -183,6 +184,7 @@ const ZOMBIEMAN: ActorDefinition = ActorDefinition {
     damage: 0,
     pain_chance: 200,
     reaction_time: 8,
+    min_missile_chance: 200,
     flags: MONSTER,
     drop_item: Some(CLIP),
     states: ActorStates {
@@ -408,7 +410,11 @@ const LOST_SOUL: ActorDefinition = ActorDefinition {
     mass: 50,
     damage: 3,
     pain_chance: 256,
-    flags: ActorFlags { count_kill: false, ..FLYING_MONSTER },
+    flags: ActorFlags {
+        count_kill: false,
+        missile_more: true,
+        ..FLYING_MONSTER
+    },
     drop_item: None,
     states: ActorStates {
         spawn: seq(&[lit("SKUL", "AB", 10, a(Look))], LOOP),
@@ -450,6 +456,7 @@ const SPIDER_MASTERMIND: ActorDefinition = ActorDefinition {
     speed: 12,
     mass: 1000,
     pain_chance: 40,
+    flags: ActorFlags { missile_more: true, ..MONSTER },
     drop_item: None,
     states: ActorStates {
         spawn: spawn!("SPID"),
@@ -498,6 +505,8 @@ const CYBERDEMON: ActorDefinition = ActorDefinition {
     speed: 16,
     mass: 1000,
     pain_chance: 20,
+    min_missile_chance: 160,
+    flags: ActorFlags { missile_more: true, ..MONSTER },
     drop_item: None,
     states: ActorStates {
         spawn: spawn!("CYBR"),
@@ -553,6 +562,7 @@ macro_rules! ball {
             damage: $damage,
             pain_chance: 0,
             reaction_time: 8,
+            min_missile_chance: 200,
             flags: MISSILE,
             drop_item: None,
             states: ActorStates {

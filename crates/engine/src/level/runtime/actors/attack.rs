@@ -1,0 +1,253 @@
+//! Classic monster attack decisions and hitscan attacks.
+
+use super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::actions::{MELEE_RANGE, approx_distance};
+use super::{ActorId, ActorTarget, RuntimeActor};
+use crate::level::line_trace;
+use crate::player::{
+    ActorTracePoint, PLAYER_RADIUS, segment_cylinder_fraction, trace_actors,
+};
+use redlink_definitions::actors::ActorDefinition;
+
+/// Reach of hitscan attacks. Source: `MISSILERANGE`.
+const MISSILE_RANGE: f64 = 2048.0;
+/// Steepest aim up or down, as height change per map unit.
+const MAX_AIM_SLOPE: f64 = 100.0 / 160.0;
+/// Height of a hitscan's origin above the shooter's middle.
+const SHOT_ABOVE_MIDDLE: f64 = 8.0;
+/// Bullet spread per unit of random difference: 2^20 of a 2^32 turn.
+const SPREAD_STEP_DEGREES: f64 = 360.0 / 4096.0;
+
+impl RuntimeActor {
+    pub(super) const fn sight_body(&self) -> SightBody {
+        SightBody {
+            position: self.position,
+            feet_z: self.feet_z,
+            height: self.height,
+        }
+    }
+
+    const fn shot_z(&self) -> f64 {
+        self.feet_z + self.height / 2.0 + SHOT_ABOVE_MIDDLE
+    }
+}
+
+impl RuntimeLevel {
+    /// Classic `P_CheckMeleeRange`: whether the target is within melee reach
+    /// and in sight.
+    pub(super) fn in_melee_range(
+        &self,
+        actor: &RuntimeActor,
+        target: SightBody,
+    ) -> bool {
+        let distance = approx_distance(
+            target.position.x - actor.position.x,
+            target.position.y - actor.position.y,
+        );
+        distance < MELEE_RANGE - 20.0 + PLAYER_RADIUS
+            && self.check_sight(actor.sight_body(), target)
+    }
+
+    /// Classic `P_CheckMissileRange`: whether the actor fires its missile
+    /// attack now. The farther the target, the likelier it holds fire.
+    pub(super) fn decides_missile_attack(
+        &mut self,
+        id: ActorId,
+        target: SightBody,
+    ) -> bool {
+        let Some(actor) = self.actors.get(id) else { return false };
+        let Some(definition) = actor.state.map(|state| state.definition())
+        else {
+            return false;
+        };
+        if !self.check_sight(actor.sight_body(), target)
+            || actor.reaction_time > 0
+        {
+            return false;
+        }
+        let distance = approx_distance(
+            target.position.x - actor.position.x,
+            target.position.y - actor.position.y,
+        );
+        let hold = hold_fire_chance(distance, definition);
+        f64::from(self.random.byte()) >= hold
+    }
+
+    /// `FaceTarget`: turns the actor toward its target. Returns the target
+    /// and the exact angle to it in degrees.
+    pub(super) fn face_target(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) -> Option<(SightBody, f64)> {
+        let actor = self.actors.get_mut(id)?;
+        let target =
+            player.filter(|_| actor.target == Some(ActorTarget::Player))?;
+        let angle = angle_between(actor.position, target.position);
+        actor.angle_degrees = angle.round() as u16 % 360;
+        Some((target, angle))
+    }
+
+    /// `PosAttack`: one bullet of 3 to 15 damage.
+    pub(super) fn pos_attack(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) {
+        let Some((target, angle)) = self.face_target(id, player) else {
+            return;
+        };
+        let slope = self.aim_slope(id, target);
+        let spread = self.bullet_spread();
+        let damage = self.bullet_damage();
+        self.fire_bullet(id, angle + spread, slope, damage, target);
+    }
+
+    /// `SPosAttack`: three bullets of 3 to 15 damage, spread separately.
+    pub(super) fn shotgun_pos_attack(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) {
+        let Some((target, angle)) = self.face_target(id, player) else {
+            return;
+        };
+        let slope = self.aim_slope(id, target);
+        for _ in 0..3 {
+            let spread = self.bullet_spread();
+            let damage = self.bullet_damage();
+            self.fire_bullet(id, angle + spread, slope, damage, target);
+        }
+    }
+
+    fn bullet_spread(&mut self) -> f64 {
+        let first = f64::from(self.random.byte());
+        let second = f64::from(self.random.byte());
+        (first - second) * SPREAD_STEP_DEGREES
+    }
+
+    fn bullet_damage(&mut self) -> u16 {
+        (u16::from(self.random.byte() % 5) + 1) * 3
+    }
+
+    /// Classic `P_AimLineAttack` at the target: the middle of the part of
+    /// it visible within the steepest aim, as height change per map unit.
+    /// Zero when no part is visible.
+    fn aim_slope(&self, id: ActorId, target: SightBody) -> f64 {
+        let Some(actor) = self.actors.get(id) else { return 0.0 };
+        let z = actor.shot_z();
+        let distance = (target.position.x - actor.position.x)
+            .hypot(target.position.y - actor.position.y);
+        let limit = MAX_AIM_SLOPE * distance;
+        let bottom = (target.feet_z - z).max(-limit);
+        let top = (target.feet_z + target.height - z).min(limit);
+        if distance <= 0.0 || top <= bottom {
+            return 0.0;
+        }
+        self.slope_window(actor.position, z, target.position, (bottom, top))
+            .map_or(0.0, |(bottom, top)| (bottom + top) / 2.0 / distance)
+    }
+
+    /// Classic `P_LineAttack` against the player: the bullet travels up to
+    /// [`MISSILE_RANGE`] and stops at the first wall or living actor. Damage
+    /// is queued for the player when the bullet reaches it first.
+    fn fire_bullet(
+        &mut self,
+        id: ActorId,
+        angle_degrees: f64,
+        slope: f64,
+        damage: u16,
+        target: SightBody,
+    ) {
+        let Some(actor) = self.actors.get(id) else { return };
+        let (sin, cos) = angle_degrees.to_radians().sin_cos();
+        let start =
+            ActorTracePoint { position: actor.position, z: actor.shot_z() };
+        let end = ActorTracePoint {
+            position: MapPoint {
+                x: start.position.x + MISSILE_RANGE * cos,
+                y: start.position.y + MISSILE_RANGE * sin,
+            },
+            z: start.z + MISSILE_RANGE * slope,
+        };
+        let Some(player) = segment_cylinder_fraction(
+            start,
+            end,
+            target.position,
+            target.feet_z,
+            PLAYER_RADIUS,
+            target.height,
+        ) else {
+            return;
+        };
+        let blocked_by_actor =
+            trace_actors(self, start, end, Some(id)).iter().any(|hit| {
+                hit.fraction < player
+                    && self.actor(hit.actor).is_some_and(RuntimeActor::is_alive)
+            });
+        if !blocked_by_actor && self.bullet_wall_fraction(start, end) >= player
+        {
+            self.player_damage.push(damage);
+        }
+    }
+
+    /// Fraction along a bullet's path where it hits a wall: a one-sided line
+    /// or an opening it passes above or below. 1 when it hits none.
+    fn bullet_wall_fraction(
+        &self,
+        start: ActorTracePoint,
+        end: ActorTracePoint,
+    ) -> f64 {
+        for crossing in
+            line_trace::line_crossings(self, start.position, end.position)
+        {
+            let Some(line) = self.line(crossing.line) else { continue };
+            let Some(fraction) = line_trace::trace_fraction(
+                start.position,
+                end.position,
+                line.start,
+                line.end,
+            ) else {
+                continue;
+            };
+            let sectors = line
+                .front
+                .and_then(|id| self.sector(id))
+                .zip(line.back.and_then(|id| self.sector(id)));
+            let Some((front, back)) =
+                sectors.filter(|_| line.has_two_sided_flag())
+            else {
+                return fraction;
+            };
+            let z = start.z + (end.z - start.z) * fraction;
+            let below = front.floor_height != back.floor_height
+                && z < front.floor_height.max(back.floor_height);
+            let above = front.ceiling_height != back.ceiling_height
+                && z > front.ceiling_height.min(back.ceiling_height);
+            if below || above {
+                return fraction;
+            }
+        }
+        1.0
+    }
+}
+
+/// Chance out of 256 that a monster holds its missile attack at `distance`:
+/// the distance less 64, less 128 more without a melee attack, halved for
+/// `missile_more` and capped at the class's `min_missile_chance`.
+fn hold_fire_chance(distance: f64, definition: &ActorDefinition) -> f64 {
+    let bias = if definition.states.melee.is_some() { 64.0 } else { 192.0 };
+    let mut chance = (distance - bias).floor();
+    if definition.flags.missile_more {
+        chance = (chance / 2.0).floor();
+    }
+    chance.min(f64::from(definition.min_missile_chance))
+}
+
+/// Angle from `from` to `to` in degrees, `0..360`.
+fn angle_between(from: MapPoint, to: MapPoint) -> f64 {
+    (to.y - from.y).atan2(to.x - from.x).to_degrees().rem_euclid(360.0)
+}
+
+#[cfg(test)]
+mod tests;

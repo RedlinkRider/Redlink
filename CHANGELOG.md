@@ -17,7 +17,7 @@
   render them in their current state, animating their idle frames, using the
   appropriate directional rotation. Monsters wake when they see the player
   and chase them with classic movement, opening manual doors in their way,
-  drawn smoothly between tics.
+  drawn smoothly between tics. Zombiemen and shotgun guys shoot the player.
 
 ### Fixed bugs
 

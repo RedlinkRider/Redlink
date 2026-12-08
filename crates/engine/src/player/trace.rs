@@ -54,7 +54,7 @@ pub fn trace_actors(
     hits
 }
 
-fn segment_cylinder_fraction(
+pub(crate) fn segment_cylinder_fraction(
     start: ActorTracePoint,
     end: ActorTracePoint,
     center: MapPoint,

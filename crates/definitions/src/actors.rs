@@ -53,6 +53,9 @@ pub struct ActorDefinition {
     pub pain_chance: u16,
     /// Tics before a woken monster may attack.
     pub reaction_time: u8,
+    /// Highest chance out of 256 of not firing a missile attack, however far
+    /// the target is. DECORATE: `MinMissileChance`.
+    pub min_missile_chance: u8,
     pub flags: ActorFlags,
     /// Editor number of the item spawned where it dies.
     pub drop_item: Option<u16>,
@@ -71,6 +74,8 @@ pub struct ActorFlags {
     pub missile: bool,
     pub no_blockmap: bool,
     pub dropoff: bool,
+    /// Halves the distance that lowers missile attack chances.
+    pub missile_more: bool,
 }
 
 /// State sequences by state label. Absent labels mean the actor has no such

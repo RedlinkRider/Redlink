@@ -16,6 +16,8 @@ struct ActorRecord {
     first_state: String,
     last_state: String,
     state_changes: u32,
+    /// Melee and missile attacks started.
+    attacks: u32,
     moved: f64,
     position: MapPoint,
     woke_tic: Option<u32>,
@@ -35,6 +37,7 @@ impl ActorRecord {
             first_state: state.clone(),
             last_state: state,
             state_changes: 0,
+            attacks: 0,
             moved: 0.0,
             position: actor.position(),
             woke_tic: None,
@@ -47,11 +50,18 @@ impl ActorRecord {
             self.removed_tic.get_or_insert(tic);
             return;
         };
-        if actor.state().is_some_and(|state| state.label() == StateLabel::See) {
+        let label = actor.state().map(|state| state.label());
+        if label == Some(StateLabel::See) {
             self.woke_tic.get_or_insert(tic);
         }
         let state = state_text(actor);
         if state != self.last_state {
+            let attacking = |text: &str| {
+                text.starts_with("Melee ") || text.starts_with("Missile ")
+            };
+            if attacking(&state) && !attacking(&self.last_state) {
+                self.attacks += 1;
+            }
             self.state_changes += 1;
             self.last_state = state;
         }
@@ -84,8 +94,12 @@ pub(super) fn write_actor_sim_report(
     let mut player = PlayerBody::spawn(level).map_err(AppError::PlayerSpawn)?;
     let mut movers = SectorMovers::new(level, rate);
     let mut records: Vec<_> = level.actors().map(ActorRecord::new).collect();
+    let mut player_death_tic = None;
     for tic in 1..=tics {
         movers.advance(level, Some(&mut player), rate.step_seconds());
+        if !player.is_alive() {
+            player_death_tic.get_or_insert(tic);
+        }
         for record in &mut records {
             record.observe(level.actor(record.id), tic);
         }
@@ -96,15 +110,17 @@ pub(super) fn write_actor_sim_report(
     writeln!(output, "tics\t{tics}")?;
     let start = player.position();
     writeln!(output, "player\t{}\t{}", start.x, start.y)?;
+    writeln!(output, "player_health\t{}", player.inventory().health())?;
+    writeln!(output, "player_death_tic\t{}", tic_text(player_death_tic))?;
     writeln!(output, "actors\t{}", records.len())?;
     writeln!(
         output,
-        "actor\tclass\tx\ty\tfirst_state\tlast_state\tstate_changes\tmoved\tplayer_distance\twoke_tic\tremoved_tic"
+        "actor\tclass\tx\ty\tfirst_state\tlast_state\tstate_changes\tattacks\tmoved\tplayer_distance\twoke_tic\tremoved_tic"
     )?;
     for record in records {
         writeln!(
             output,
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.1}\t{:.1}\t{}\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.1}\t{:.1}\t{}\t{}",
             record.id.index(),
             record.class,
             record.start.x,
@@ -112,6 +128,7 @@ pub(super) fn write_actor_sim_report(
             record.first_state,
             record.last_state,
             record.state_changes,
+            record.attacks,
             record.moved,
             (record.position.x - start.x).hypot(record.position.y - start.y),
             tic_text(record.woke_tic),

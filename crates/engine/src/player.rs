@@ -21,6 +21,7 @@ pub use position::{
     PositionQueryResult, check_position, query_position,
 };
 use position::{blocking_actor_normal, blocking_thing_normal};
+pub(crate) use trace::segment_cylinder_fraction;
 pub use trace::{ActorTraceHit, ActorTracePoint, trace_actors};
 
 /// Radius of the classic player collision cylinder.

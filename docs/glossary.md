@@ -66,6 +66,13 @@ differ, both are listed.
   again. Source: `movecount`.
 * **Drop-off.** A floor drop of more than 24 units, which walking monsters
   refuse to step off. Source: `dropoffz`, `MF_DROPOFF`; DECORATE: `DROPOFF`.
+* **Missile chance.** How likely a chasing monster is to start its missile
+  attack; it falls with distance. Source: `P_CheckMissileRange`; DECORATE:
+  `MinMissileChance`, `MISSILEMORE`.
+* **Missile range.** The 2048-unit reach of hitscan attacks. Source:
+  `MISSILERANGE`.
+* **Just attacked.** Marks a monster that started a missile attack, so its
+  next `Chase` moves instead of attacking. Source: `MF_JUSTATTACKED`.
 * **Reaction time.** Tics a woken monster waits before it may attack. Source:
   `reactiontime`; DECORATE: `ReactionTime`.
 * **XDeath (gib).** The death used when damage takes health far below zero.

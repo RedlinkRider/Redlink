@@ -22,20 +22,36 @@ impl RuntimeLevel {
             return false;
         }
         let eye = looker.feet_z + looker.height * 0.75;
-        let mut top_slope = target.feet_z + target.height - eye;
-        let mut bottom_slope = target.feet_z - eye;
-        for crossing in
-            line_trace::line_crossings(self, looker.position, target.position)
-        {
+        self.slope_window(
+            looker.position,
+            eye,
+            target.position,
+            (target.feet_z - eye, target.feet_z + target.height - eye),
+        )
+        .is_some()
+    }
+
+    /// Narrows `(bottom, top)`, a window of slopes from height `z` at `from`
+    /// toward `to`, by the opening of every line the trace crosses, as
+    /// classic sight and aiming traces do. Slopes are height changes over
+    /// the whole trace. `None` means a line blocks or the window closed.
+    pub(crate) fn slope_window(
+        &self,
+        from: MapPoint,
+        z: f64,
+        to: MapPoint,
+        (mut bottom_slope, mut top_slope): (f64, f64),
+    ) -> Option<(f64, f64)> {
+        for crossing in line_trace::line_crossings(self, from, to) {
             let Some(line) = self.line(crossing.line) else { continue };
             let (Some(front), Some(back)) = (
                 line.front.and_then(|id| self.sector(id)),
                 line.back.and_then(|id| self.sector(id)),
             ) else {
-                return false;
+                return None;
             };
             if !line.has_two_sided_flag() {
-                return false;
+                return None;
             }
             let same_floor = front.floor_height == back.floor_height;
             let same_ceiling = front.ceiling_height == back.ceiling_height;
@@ -45,28 +61,25 @@ impl RuntimeLevel {
             let open_top = front.ceiling_height.min(back.ceiling_height);
             let open_bottom = front.floor_height.max(back.floor_height);
             if open_bottom >= open_top {
-                return false;
+                return None;
             }
-            let Some(fraction) = line_trace::trace_fraction(
-                looker.position,
-                target.position,
-                line.start,
-                line.end,
-            )
-            .filter(|fraction| *fraction > 0.0) else {
+            let Some(fraction) =
+                line_trace::trace_fraction(from, to, line.start, line.end)
+                    .filter(|fraction| *fraction > 0.0)
+            else {
                 continue;
             };
             if !same_floor {
-                bottom_slope = bottom_slope.max((open_bottom - eye) / fraction);
+                bottom_slope = bottom_slope.max((open_bottom - z) / fraction);
             }
             if !same_ceiling {
-                top_slope = top_slope.min((open_top - eye) / fraction);
+                top_slope = top_slope.min((open_top - z) / fraction);
             }
             if top_slope <= bottom_slope {
-                return false;
+                return None;
             }
         }
-        true
+        Some((bottom_slope, top_slope))
     }
 
     /// Whether the REJECT table marks the two points' sectors as never

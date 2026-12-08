@@ -1,0 +1,101 @@
+use super::{SightBody, hold_fire_chance};
+use crate::level::runtime::{ActorId, MapPoint, RuntimeLevel};
+use redlink_definitions::actors::{ActorClass, StateLabel};
+
+const ZOMBIEMAN: u16 = 3004;
+const IMP: u16 = 3001;
+
+fn point(x: f64, y: f64) -> MapPoint {
+    MapPoint { x, y }
+}
+
+/// An open room with a monster of `type_id` at the origin and, when `wall`
+/// is set, a one-sided line across `x = 128`.
+fn room(type_id: u16, wall: bool) -> (RuntimeLevel, ActorId) {
+    let mut lines = vec![
+        (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+        (point(512., -512.), point(512., 512.), Some(0), None, 0),
+        (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+        (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+    ];
+    if wall {
+        lines.push((point(128., -64.), point(128., 64.), Some(0), None, 0));
+    }
+    let mut level =
+        RuntimeLevel::test_level(&[(0., 128.)], &lines, point(0., 0.));
+    let id = level.add_test_monster(point(0., 0.), type_id);
+    (level, id)
+}
+
+fn player_at(x: f64) -> SightBody {
+    SightBody { position: point(x, 0.), feet_z: 0., height: 56. }
+}
+
+fn label(level: &RuntimeLevel, id: ActorId) -> StateLabel {
+    level.actor(id).unwrap().state().unwrap().label()
+}
+
+#[test]
+fn a_zombieman_shoots_the_player_in_sight_for_3_to_15_damage() {
+    let (mut level, id) = room(ZOMBIEMAN, false);
+    let player = player_at(300.);
+    let mut woke = None;
+    let mut first_attack = None;
+    let mut hits = Vec::new();
+    for tic in 0..1050 {
+        level.step_actors(Some(player));
+        hits.extend(level.take_player_damage());
+        match label(&level, id) {
+            StateLabel::See => _ = woke.get_or_insert(tic),
+            StateLabel::Missile => _ = first_attack.get_or_insert(tic),
+            _ => {}
+        }
+    }
+    assert!(!hits.is_empty());
+    assert!(hits.iter().all(|&hit| (3..=15).contains(&hit) && hit % 3 == 0));
+    // Eight chases of 4 tics count the reaction time down first.
+    assert!(first_attack.unwrap() >= woke.unwrap() + 7 * 4);
+}
+
+#[test]
+fn walls_stop_bullets() {
+    for (wall, hit) in [(true, false), (false, true)] {
+        let (mut level, id) = room(ZOMBIEMAN, wall);
+        level.fire_bullet(id, 0., 0., 9, player_at(300.));
+        assert_eq!(level.take_player_damage() == [9], hit);
+    }
+}
+
+#[test]
+fn shots_aim_from_above_the_middle_at_the_targets_middle() {
+    let (level, id) = room(ZOMBIEMAN, false);
+    // The zombieman shoots from 56 / 2 + 8 = 36 units up.
+    for (feet_z, middle) in [(0., 28.), (64., 92.)] {
+        let target = SightBody { feet_z, ..player_at(300.) };
+        let slope = level.aim_slope(id, target);
+        assert!((slope - (middle - 36.) / 300.).abs() < 1e-9, "{slope}");
+    }
+}
+
+#[test]
+fn an_imp_next_to_the_player_attacks_in_melee() {
+    let (mut level, id) = room(IMP, false);
+    let melee = (0..200).any(|_| {
+        level.step_actors(Some(player_at(40.)));
+        label(&level, id) == StateLabel::Melee
+    });
+    assert!(melee);
+}
+
+#[test]
+fn far_targets_lower_missile_chances_up_to_each_class_cap() {
+    let chance = |class: ActorClass, distance| {
+        hold_fire_chance(distance, class.definition())
+    };
+    assert_eq!(chance(ActorClass::ZombieMan, 300.), 108.);
+    assert_eq!(chance(ActorClass::ZombieMan, 1000.), 200.);
+    assert_eq!(chance(ActorClass::DoomImp, 200.), 136.);
+    assert_eq!(chance(ActorClass::Cyberdemon, 300.), 54.);
+    assert_eq!(chance(ActorClass::Cyberdemon, 1000.), 160.);
+    assert_eq!(chance(ActorClass::LostSoul, 400.), 104.);
+}

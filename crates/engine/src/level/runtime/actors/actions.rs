@@ -5,7 +5,7 @@ use super::{ActorId, ActorState, ActorTarget};
 use redlink_definitions::actors::{ActionFunction, StateLabel};
 
 /// Distance within which a monster notices a player behind it, in map units.
-const MELEE_RANGE: f64 = 64.0;
+pub(super) const MELEE_RANGE: f64 = 64.0;
 
 impl RuntimeLevel {
     pub(super) fn call_action(
@@ -17,6 +17,11 @@ impl RuntimeLevel {
         match action {
             ActionFunction::Look => self.look(id, player),
             ActionFunction::Chase => self.chase(id, player),
+            ActionFunction::FaceTarget => {
+                self.face_target(id, player);
+            }
+            ActionFunction::PosAttack => self.pos_attack(id, player),
+            ActionFunction::SPosAttack => self.shotgun_pos_attack(id, player),
             _ => {}
         }
     }
@@ -71,14 +76,9 @@ impl RuntimeLevel {
         let (Some(player), Some(actor)) = (player, self.actors.get(id)) else {
             return false;
         };
-        let looker = SightBody {
-            position: actor.position,
-            feet_z: actor.feet_z,
-            height: actor.height,
-        };
         if !all_around
             && !notices(actor.position, actor.angle_degrees, player.position)
-            || !self.check_sight(looker, player)
+            || !self.check_sight(actor.sight_body(), player)
         {
             return false;
         }

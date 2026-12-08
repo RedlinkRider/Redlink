@@ -1,6 +1,6 @@
 //! The classic `Chase` action function and monster walking.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
 use super::{ActorId, ActorTarget, RuntimeActor};
 use crate::player::{
     MAX_STEP_HEIGHT, PLAYER_RADIUS, PositionQueryInput,
@@ -70,11 +70,13 @@ impl MoveDirection {
 }
 
 impl RuntimeLevel {
-    /// `Chase`: turns toward the move direction and walks toward the target.
-    /// Without a live target the actor looks all around, then returns to its
-    /// `Spawn` state.
+    /// `Chase`: counts down the reaction time, turns toward the move
+    /// direction and attacks or walks toward the target. Without a live
+    /// target the actor looks all around, then returns to its `Spawn` state.
+    /// After a missile attack it moves before it may attack again.
     pub(super) fn chase(&mut self, id: ActorId, player: Option<SightBody>) {
         let Some(actor) = self.actors.get_mut(id) else { return };
+        actor.reaction_time = actor.reaction_time.saturating_sub(1);
         if let Some(direction) = actor.move_direction {
             actor.angle_degrees = turn_toward(actor.angle_degrees, direction);
         }
@@ -86,10 +88,50 @@ impl RuntimeLevel {
             }
             return;
         };
+        if std::mem::take(&mut actor.just_attacked) {
+            if self.skill != SkillLevel::Nightmare {
+                self.new_chase_direction(id, target.position, player);
+            }
+            return;
+        }
+        if self.chase_attack(id, target, player) {
+            return;
+        }
+        let Some(actor) = self.actors.get_mut(id) else { return };
         actor.move_count = actor.move_count.saturating_sub(1);
         if actor.move_count < 0 || !self.move_actor(id, player) {
             self.new_chase_direction(id, target.position, player);
         }
+    }
+
+    /// The attack choice of classic `A_Chase`: a melee attack in melee
+    /// range, otherwise a missile attack once the move count has run out
+    /// (on Nightmare at any time) and `P_CheckMissileRange` agrees.
+    fn chase_attack(
+        &mut self,
+        id: ActorId,
+        target: SightBody,
+        player: Option<SightBody>,
+    ) -> bool {
+        let Some(actor) = self.actors.get(id) else { return false };
+        let Some(states) = actor.state.map(|state| &state.definition().states)
+        else {
+            return false;
+        };
+        if states.melee.is_some() && self.in_melee_range(actor, target) {
+            self.enter_label(id, StateLabel::Melee, player);
+            return true;
+        }
+        let may_fire = states.missile.is_some()
+            && (self.skill == SkillLevel::Nightmare || actor.move_count == 0);
+        if !may_fire || !self.decides_missile_attack(id, target) {
+            return false;
+        }
+        self.enter_label(id, StateLabel::Missile, player);
+        if let Some(actor) = self.actors.get_mut(id) {
+            actor.just_attacked = true;
+        }
+        true
     }
 
     /// Classic `P_NewChaseDir`: picks a direction toward `target`, trying the

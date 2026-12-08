@@ -1,8 +1,9 @@
-use super::{MapPoint, RuntimeLevel, SightBody};
+use super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
 use redlink_definitions::actors::{StateLabel, doom_actor};
 use thiserror::Error;
 
 mod actions;
+mod attack;
 mod chase;
 mod states;
 
@@ -70,6 +71,10 @@ pub struct RuntimeActor {
     move_direction: Option<MoveDirection>,
     /// Steps left before `Chase` picks a new direction.
     move_count: i16,
+    /// Tics left before a woken monster may fire a missile attack.
+    reaction_time: u8,
+    /// Set by a missile attack so the next `Chase` moves instead.
+    just_attacked: bool,
 }
 
 impl RuntimeActor {
@@ -237,6 +242,8 @@ impl ActorArena {
             target: None,
             move_direction: Some(MoveDirection::East),
             move_count: 0,
+            reaction_time: 0,
+            just_attacked: false,
         });
         Ok(id)
     }
@@ -336,8 +343,13 @@ impl RuntimeLevel {
                 state.randomize_tics(self.random.byte());
                 state
             });
+        let reaction_time = match (self.skill, state) {
+            (SkillLevel::Nightmare, _) | (_, None) => 0,
+            (_, Some(state)) => state.definition().reaction_time,
+        };
         if let Some(actor) = self.actors.get_mut(id) {
             actor.state = state;
+            actor.reaction_time = reaction_time;
         }
         Ok(id)
     }
@@ -370,6 +382,12 @@ impl RuntimeLevel {
                 }
             }
         }
+    }
+
+    /// Takes the damage monster attacks dealt the player since the last call,
+    /// one entry per hit in attack order.
+    pub(crate) fn take_player_damage(&mut self) -> Vec<u16> {
+        std::mem::take(&mut self.player_damage)
     }
 
     /// Takes the lines monsters used since the last call, in use order.

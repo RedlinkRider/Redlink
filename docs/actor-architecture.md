@@ -76,9 +76,9 @@ current one, as sector planes are, so monsters move smoothly at any frame
 rate. Doom II monsters without definitions keep their first spawn frame.
 
 On entering a state, the actor runs the state's action function; one that
-changes state runs the new state's action function at once. Only `Look` and
-`Chase` are implemented; the others do nothing yet, so monsters do not
-attack.
+changes state runs the new state's action function at once. `Look`,
+`Chase`, `FaceTarget`, `PosAttack` and `SPosAttack` are implemented; the
+others do nothing yet.
 
 ## Waking
 
@@ -90,8 +90,8 @@ Monsters do not hear sounds yet, so the ambush flag has no effect.
 
 ## Chasing
 
-`Chase` runs on the `See` states. Each call turns the monster 45 degrees
-toward its move direction. Without a live target it looks all around and,
+`Chase` runs on the `See` states. Each call counts the reaction time down
+and turns the monster 45 degrees toward its move direction. Without a live target it looks all around and,
 seeing nothing, returns to `Spawn`. Otherwise the move count drops by one;
 while it stays non-negative the monster steps its speed in its move direction
 (diagonal steps use the classic 47000/65536 factor). When the count runs out
@@ -116,6 +116,30 @@ blocking nor secret. The monster queues the touched lines on the level; the
 sector movers open those doors after the actors step, in the same world
 tic. Monsters reopen a closing door and never close one. They do not cross
 walk-over specials yet.
+
+## Attacking
+
+Before walking, `Chase` decides whether to attack, as classic `A_Chase`
+does. A monster with a melee attack uses it when the target is in sight and
+closer than melee range less 20 plus the target's radius. Otherwise a
+monster with a missile attack considers it when its move count has run out
+(on Nightmare, always), its reaction time is over and the target is in
+sight. It then holds fire with a chance out of 256 equal to the
+approximate distance less 64, less 128 more without a melee attack, halved
+for `MISSILEMORE` classes (Spider Mastermind, Cyberdemon, Lost Soul) and
+capped at the class's `MinMissileChance` (200, the Cyberdemon 160). The
+`Chase` after a missile attack picks a new direction instead of attacking
+again, except on Nightmare. Reaction time starts at the class value (none
+on Nightmare).
+
+`FaceTarget` turns the monster toward its target. `PosAttack` fires one
+bullet and `SPosAttack` three, each with its own spread of up to about 22
+degrees and 3 to 15 damage. Bullets start 8 units above the shooter's
+middle and aim at the middle of the target's visible part, within the
+classic steepest aim. A bullet reaches 2048 units and stops at the first
+wall, opening it passes above or below, or living actor. Damage to the
+player is queued on the level and applied by the sector movers in the same
+world tic. Bullets that hit other monsters do no damage yet.
 
 ## Line of sight
 

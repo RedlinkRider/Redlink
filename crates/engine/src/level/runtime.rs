@@ -303,6 +303,8 @@ pub struct RuntimeLevel {
     reject: Vec<u8>,
     /// Lines monsters used this world tic, for the sector movers to act on.
     monster_line_uses: Vec<usize>,
+    /// Damage monsters dealt the player this world tic, one entry per hit.
+    player_damage: Vec<u16>,
 }
 
 /// Failure while converting validated resource data into gameplay topology.
@@ -395,6 +397,7 @@ impl RuntimeLevel {
         self.sectors.clone_from(&self.initial_sectors);
         self.keys.clone_from(&self.initial_keys);
         self.monster_line_uses.clear();
+        self.player_damage.clear();
         let actors: Vec<_> =
             self.actors.iter().map(|actor| actor.id()).collect();
         for actor in actors {

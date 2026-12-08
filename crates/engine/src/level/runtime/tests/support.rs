@@ -79,6 +79,7 @@ impl RuntimeLevel {
             random: crate::random::GameplayRandom::new_game(),
             reject: Vec::new(),
             monster_line_uses: Vec::new(),
+            player_damage: Vec::new(),
         }
     }
 
