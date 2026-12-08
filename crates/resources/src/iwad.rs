@@ -49,3 +49,14 @@ pub(crate) fn identify(
     let profile = matches.next();
     if matches.next().is_some() { Err(()) } else { Ok(profile) }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn freedoom_phase_one_includes_the_fourth_episode_title_picture() {
+        assert_eq!(
+            super::freedoom_1::ADAPTER.profile.episode_title_pictures,
+            ["M_EPI1", "M_EPI2", "M_EPI3", "M_EPI4"],
+        );
+    }
+}

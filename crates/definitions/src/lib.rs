@@ -5,6 +5,7 @@
 mod compat;
 mod game_messages;
 mod map_titles;
+pub mod menu_text;
 
 pub use compat::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,

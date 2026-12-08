@@ -9,6 +9,9 @@ use layout::item_y;
 
 use debug::DebugMenu;
 use redlink_definitions::IwadProfile;
+use redlink_definitions::menu_text::{
+    MAIN_ITEM_LABELS, NIGHTMARE_MESSAGE, UNAVAILABLE_EPISODE_MESSAGE,
+};
 use redlink_engine::SkillLevel;
 use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
@@ -19,35 +22,12 @@ use crate::ui::{ScreenUi, ScreenUiId};
 
 const MAIN_ITEM_NAMES: [&str; 6] =
     ["M_NGAME", "M_OPTION", "M_LOADG", "M_SAVEG", "M_RDTHIS", "M_QUITG"];
-const MAIN_ITEM_LABELS: [&str; 6] = [
-    "NEW GAME",
-    "OPTIONS",
-    "LOAD GAME",
-    "SAVE GAME",
-    "READ THIS!",
-    "QUIT GAME",
-];
 const MAIN_ITEM_Y: f32 = 64.0;
 const ITEM_STEP: f32 = 16.0;
 const MAIN_ITEM_X: f32 = 97.0;
 const SKULL_X: f32 = 65.0;
 const SKULL_Y_OFFSET: f32 = -5.0;
 const SKULL_FRAME_SECONDS: f32 = 8.0 / 35.0;
-const SKILL_LABELS: [&str; 5] = [
-    "I'M TOO YOUNG TO DIE",
-    "HEY, NOT TOO ROUGH",
-    "HURT ME PLENTY",
-    "ULTRA-VIOLENCE",
-    "NIGHTMARE!",
-];
-const EPISODE_LABELS: [&str; 4] = [
-    "KNEE-DEEP IN THE DEAD",
-    "THE SHORES OF HELL",
-    "INFERNO",
-    "THY FLESH CONSUMED",
-];
-const NIGHTMARE_MESSAGE: &str = "ARE YOU SURE? THIS SKILL LEVEL\nISN'T EVEN REMOTELY FAIR.\n\nPRESS Y OR N.";
-const SHAREWARE_EPISODE_MESSAGE: &str = "THIS IS THE SHAREWARE VERSION OF DOOM.\n\nYOU NEED TO ORDER THE ENTIRE TRILOGY.\n\nPRESS A KEY.";
 const SKILL_PICTURES: [&str; 5] =
     ["M_JKILL", "M_ROUGH", "M_HURT", "M_ULTRA", "M_NMARE"];
 
@@ -169,8 +149,8 @@ struct DoomMenu {
     cursor_id: ScreenUiId,
     new_game_title_id: ScreenUiId,
     skill_title_id: ScreenUiId,
-    skill_label_ids: [ScreenUiId; SKILL_LABELS.len()],
-    skill_label_widths: [f32; SKILL_LABELS.len()],
+    skill_label_ids: [ScreenUiId; 5],
+    skill_label_widths: [f32; 5],
     skill_cursor_id: ScreenUiId,
     episode_title_id: ScreenUiId,
     episode_label_ids: [ScreenUiId; 4],
@@ -234,27 +214,33 @@ impl DoomMenu {
             skill_title,
             [(320.0 - font.measure_width(skill_title)) * 0.5, 38.0],
         );
-        let skill_label_ids =
-            SKILL_LABELS.map(|label| fallback.add(label, [48.0, 63.0]));
+        let skill_labels: [String; 5] =
+            std::array::from_fn(|index| format!("Skill {}", index + 1));
+        let skill_label_ids = skill_labels
+            .each_ref()
+            .map(|label| fallback.add(label, [48.0, 63.0]));
         let skill_label_widths =
-            SKILL_LABELS.map(|label| font.measure_width(label));
+            skill_labels.each_ref().map(|label| font.measure_width(label));
         let skill_cursor_id = fallback.add(">", [SKULL_X, MAIN_ITEM_Y]);
         let episode_title = "CHOOSE EPISODE";
         let episode_title_id = fallback.add(
             episode_title,
             [(320.0 - font.measure_width(episode_title)) * 0.5, 38.0],
         );
-        let episode_label_ids =
-            EPISODE_LABELS.map(|label| fallback.add(label, [48.0, 63.0]));
+        let episode_labels: [String; 4] =
+            std::array::from_fn(|index| format!("Episode {}", index + 1));
+        let episode_label_ids = episode_labels
+            .each_ref()
+            .map(|label| fallback.add(label, [48.0, 63.0]));
         let episode_label_widths =
-            EPISODE_LABELS.map(|label| font.measure_width(label));
+            episode_labels.each_ref().map(|label| font.measure_width(label));
         let episode_cursor_id = fallback.add(">", [SKULL_X, MAIN_ITEM_Y]);
         let confirm_label_ids =
             add_centered_message(&mut fallback, &font, NIGHTMARE_MESSAGE);
         let shareware_label_ids = add_centered_message(
             &mut fallback,
             &font,
-            SHAREWARE_EPISODE_MESSAGE,
+            UNAVAILABLE_EPISODE_MESSAGE,
         );
         let _ = fallback.set_visible(title_id, false);
         for id in label_ids {
@@ -413,7 +399,7 @@ impl DoomMenu {
         let count = match self.page {
             DoomMenuPage::Main => MAIN_ITEM_NAMES.len(),
             DoomMenuPage::Episode => self.episodes.len(),
-            DoomMenuPage::Skill => SKILL_LABELS.len(),
+            DoomMenuPage::Skill => 5,
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable => return,
         };

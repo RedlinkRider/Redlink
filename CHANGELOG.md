@@ -4,6 +4,7 @@
 
 ### Features
 
+- Load the fourth episode-title picture for Freedoom Phase 1.
 - Activate `--renderer` to request Vulkan, GL, Direct3D 12 or Metal where
   available. The default, `auto`, leaves backend selection to wgpu.
 - Activate `--no-monsters` to suppress classic monster spawning across level
@@ -19,6 +20,10 @@
 
 ### Architecture
 
+- Generate independently authored fallback labels from skill and episode
+  numbers instead of transcribing text from proprietary menu artwork.
+- Use independently authored generic menu fallbacks when game artwork is
+  unavailable, rather than transcribing labels from proprietary assets.
 - Establish `redlink-ui` for WAD-backed screen fonts and reusable screen
   composition, and document its boundary from app, engine, resources, and renderer.
 - Name episode and numbered-map progression with `MapNamingScheme` and move
