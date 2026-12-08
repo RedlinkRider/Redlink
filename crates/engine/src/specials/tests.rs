@@ -1757,3 +1757,5 @@ fn crushing_floors_damage_squeezed_actors_and_skip_corpses() {
         24.
     );
 }
+
+mod monsters;

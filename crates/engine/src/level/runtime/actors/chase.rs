@@ -6,10 +6,15 @@ use crate::player::{
     MAX_STEP_HEIGHT, PLAYER_RADIUS, PositionQueryInput,
     overlapping_solid_thing, query_position,
 };
+use crate::specials::{Activation, LineAction};
 use redlink_definitions::actors::{ActorFlags, StateLabel};
 
+/// Line flag that blocks everything.
+const BLOCKING: u32 = 0x0001;
 /// Line flag that blocks monsters only.
 const BLOCK_MONSTERS: u32 = 0x0002;
+/// Line flag that hides a line on the automap; monsters do not use it.
+const SECRET: u32 = 0x0020;
 /// Per-axis step of a diagonal move, from the classic tables (47000/65536).
 const DIAGONAL: f64 = 47_000.0 / 65_536.0;
 /// Distance along an axis within which `Chase` does not walk along it.
@@ -180,7 +185,9 @@ impl RuntimeLevel {
     }
 
     /// Classic `P_Move`: one step of the actor's speed in its move
-    /// direction. Walking actors stand on the floor they reach.
+    /// direction. Walking actors stand on the floor they reach. A step
+    /// blocked by doors the actor may open queues their lines for the sector
+    /// movers, stops the actor and counts as a successful move.
     fn move_actor(&mut self, id: ActorId, player: Option<SightBody>) -> bool {
         let Some(actor) = self.actors.get(id) else { return false };
         let (Some(direction), Some(state)) =
@@ -195,28 +202,53 @@ impl RuntimeLevel {
             x: actor.position.x + speed * step_x,
             y: actor.position.y + speed * step_y,
         };
-        let Some(floor_z) =
-            self.try_move(actor, destination, definition.flags, player)
-        else {
-            return false;
-        };
-        let feet_z =
-            if definition.flags.float { actor.feet_z } else { floor_z };
-        self.set_actor_pose(id, destination, feet_z)
+        let doors =
+            match self.try_move(actor, destination, definition.flags, player) {
+                Ok(floor_z) => {
+                    let feet_z = if definition.flags.float {
+                        actor.feet_z
+                    } else {
+                        floor_z
+                    };
+                    return self.set_actor_pose(id, destination, feet_z);
+                }
+                Err(doors) if doors.is_empty() => return false,
+                Err(doors) => doors,
+            };
+        if let Some(actor) = self.actors.get_mut(id) {
+            actor.move_direction = None;
+        }
+        self.monster_line_uses.extend(doors);
+        true
+    }
+
+    /// Whether a monster walking into `line` opens its door, as classic
+    /// `P_UseSpecialLine` allows: a manual door special monsters may use, on
+    /// a two-sided line that neither blocks nor is secret.
+    fn monster_opens_door(&self, line: usize) -> bool {
+        self.line(line).is_some_and(|line| {
+            line.back.is_some()
+                && line.flags & (BLOCKING | BLOCK_MONSTERS | SECRET) == 0
+                && matches!(line.special.action, LineAction::Door(_))
+                && line.special.trigger.is_some_and(|trigger| {
+                    trigger.monsters && trigger.activation == Activation::Manual
+                })
+        })
     }
 
     /// Classic `P_TryMove` checks for a monster: blocking lines and bodies,
     /// standing room, a step of at most 24 units and, unless the actor may
     /// drop off or float, no drop deeper than a step. Returns the floor
-    /// height at `destination`.
+    /// height at `destination` or, when blocked, the touched lines whose
+    /// doors the actor may open.
     fn try_move(
         &self,
         actor: &RuntimeActor,
         destination: MapPoint,
         flags: ActorFlags,
         player: Option<SightBody>,
-    ) -> Option<f64> {
-        let query = query_position(
+    ) -> Result<f64, Vec<usize>> {
+        let Some(query) = query_position(
             self,
             PositionQueryInput {
                 position: destination,
@@ -225,7 +257,9 @@ impl RuntimeLevel {
                 height: actor.height,
                 ignore_actor: Some(actor.id),
             },
-        )?;
+        ) else {
+            return Err(Vec::new());
+        };
         let floor = query.geometry.floor_z;
         let ceiling = query.geometry.ceiling_z;
         let blocked = !query.fits()
@@ -250,7 +284,14 @@ impl RuntimeLevel {
             || player.is_some_and(|player| {
                 overlaps_player(actor, destination, player)
             });
-        (!blocked).then_some(floor)
+        if !blocked {
+            return Ok(floor);
+        }
+        Err(query
+            .contacted_lines
+            .into_iter()
+            .filter(|&line| self.monster_opens_door(line))
+            .collect())
     }
 }
 

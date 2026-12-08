@@ -372,6 +372,11 @@ impl RuntimeLevel {
         }
     }
 
+    /// Takes the lines monsters used since the last call, in use order.
+    pub(crate) fn take_monster_line_uses(&mut self) -> Vec<usize> {
+        std::mem::take(&mut self.monster_line_uses)
+    }
+
     /// Removes an actor. A later actor may reuse its slot with a new
     /// generation; the removed identity will remain invalid.
     pub fn remove_actor(&mut self, id: ActorId) -> Option<RuntimeActor> {

@@ -282,6 +282,7 @@ impl RuntimeLevel {
             profile,
             random: crate::random::GameplayRandom::new_game(),
             reject,
+            monster_line_uses: Vec::new(),
         })
     }
 }

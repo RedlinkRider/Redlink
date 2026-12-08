@@ -78,6 +78,7 @@ impl RuntimeLevel {
             profile: CompatibilityProfile::DEFAULT,
             random: crate::random::GameplayRandom::new_game(),
             reject: Vec::new(),
+            monster_line_uses: Vec::new(),
         }
     }
 
@@ -194,6 +195,26 @@ impl RuntimeLevel {
             redlink_resources::MapFormat::Doom,
             self.profile,
         );
+    }
+
+    /// Spawns a classic Doom monster of `type_id` at `position`.
+    #[cfg(test)]
+    pub(crate) fn add_test_monster(
+        &mut self,
+        position: MapPoint,
+        type_id: u16,
+    ) -> super::super::ActorId {
+        let sector = self.point_sector(position).unwrap();
+        let thing = self.add_test_thing(position, 0.0, type_id, sector.0);
+        let thing = self.things[thing.0];
+        let definition = crate::doom_monster_definition(type_id).unwrap();
+        self.spawn_map_monster(&thing, definition).unwrap()
+    }
+
+    /// Sets a test line's flags.
+    #[cfg(test)]
+    pub(crate) fn set_test_line_flags(&mut self, line: usize, flags: u32) {
+        self.lines[line].flags = flags;
     }
 
     /// Sets a test line's tag.

@@ -105,7 +105,17 @@ A step fails on a blocking line, a line flagged to block monsters, another
 actor, a solid map thing, the player, too little standing room, a step up
 of more than 24 units or, unless the monster may drop off or floats, a drop
 of more than 24 units. Walking monsters stand on the floor they reach.
-Floating monsters keep their height for now, and monsters do not use lines.
+Floating monsters keep their height for now.
+
+## Opening doors
+
+A step blocked at a door the monster may open stops the monster but counts
+as a successful move, as classic `P_Move` does. Monsters open manual doors
+whose special allows them (classic special 1), on lines that are neither
+blocking nor secret. The monster queues the touched lines on the level; the
+sector movers open those doors after the actors step, in the same world
+tic. Monsters reopen a closing door and never close one. They do not cross
+walk-over specials yet.
 
 ## Line of sight
 

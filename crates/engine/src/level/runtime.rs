@@ -301,6 +301,8 @@ pub struct RuntimeLevel {
     random: GameplayRandom,
     /// Original REJECT bits: whether one sector can never see another.
     reject: Vec<u8>,
+    /// Lines monsters used this world tic, for the sector movers to act on.
+    monster_line_uses: Vec<usize>,
 }
 
 /// Failure while converting validated resource data into gameplay topology.
@@ -392,6 +394,7 @@ impl RuntimeLevel {
         self.lines.clone_from(&self.initial_lines);
         self.sectors.clone_from(&self.initial_sectors);
         self.keys.clone_from(&self.initial_keys);
+        self.monster_line_uses.clear();
         let actors: Vec<_> =
             self.actors.iter().map(|actor| actor.id()).collect();
         for actor in actors {

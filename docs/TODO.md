@@ -181,6 +181,9 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   as classic `P_Move` does.
 - [ ] Let monsters trigger the walk-over line specials classic Doom allows
   them, such as teleporters.
+- [ ] Let monsters stall at locked manual doors (specials 32 to 34) as
+  classic Doom does: their use succeeds without opening the door, so they
+  stop there instead of turning away.
 
 ## Dev features
 

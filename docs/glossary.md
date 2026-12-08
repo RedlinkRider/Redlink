@@ -87,6 +87,9 @@ differ, both are listed.
 * **One-sided and two-sided lines.** A one-sided line has only a front
   sidedef and blocks; a two-sided line joins two sectors. Source:
   `ML_TWOSIDED`.
+* **Line flags.** Linedef flags such as blocking (blocks everything),
+  block monsters and secret (drawn one-sided on the automap; monsters do not
+  open its door). Source: `ML_BLOCKING`, `ML_BLOCKMONSTERS`, `ML_SECRET`.
 * **Sidedef.** One side of a linedef: texture offsets, upper, lower and
   middle textures, and the sector it faces. The front (right) side is
   required, the back (left) side optional. Source: `side_t`, `mapsidedef_t`;

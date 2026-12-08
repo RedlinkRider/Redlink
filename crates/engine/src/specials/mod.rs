@@ -617,6 +617,30 @@ impl SectorMovers {
         UseOutcome::DoorStarted { line, sector }
     }
 
+    /// Opens the manual door of a line a monster walked into. Monsters never
+    /// close doors: they reopen a closing door and leave any other active
+    /// door alone.
+    fn open_door_for_monster(&mut self, level: &RuntimeLevel, line: usize) {
+        let Some(line) = level.line(line) else { return };
+        let (LineAction::Door(action), Some(sector)) =
+            (line.special.action, line.back)
+        else {
+            return;
+        };
+        if let Some(door) = self.doors.get_mut(&sector) {
+            if door.phase == DoorPhase::Closing {
+                door.phase = DoorPhase::Opening;
+            }
+            return;
+        }
+        if self.door_slot_conflicts(level, sector) {
+            return;
+        }
+        if let Some(door) = Door::start(level, sector, action) {
+            self.doors.insert(sector, door);
+        }
+    }
+
     /// Starts `action` in every idle sector the line's tag selects.
     fn start_tagged_doors(
         &mut self,
@@ -678,6 +702,9 @@ impl SectorMovers {
                     height: occupant.standing_height(),
                 });
             level.step_actors(player);
+            for line in level.take_monster_line_uses() {
+                self.open_door_for_monster(level, line);
+            }
             self.doors.retain(|&sector, door| {
                 door.step(level, sector, occupant.as_deref(), rate)
                     == DoorStatus::Active
