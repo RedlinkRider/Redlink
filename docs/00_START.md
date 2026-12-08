@@ -4,6 +4,8 @@ Redlink strives for architectural clarity and excellent engineering practices. H
 
 All implementation work must also follow the concrete coding, testing, verification, dependency, and documentation requirements in [Engineering standards](engineering-standards.md).
 
+Name concepts with the original-source and community terms in the [Glossary](glossary.md); do not invent Redlink-specific terms for them.
+
 The [Rust crate architecture guide](crate-architecture.md) describes the workspace dependency graph and traces how the crates work together at runtime.
 
 Subsystem work must also follow the relevant architecture documents:
@@ -20,7 +22,7 @@ Subsystem work must also follow the relevant architecture documents:
 * [Classic scene rendering](classic-rendering-architecture.md) for sector lighting, the sky, masked middle textures, texture animation and switch textures: the classic software-renderer behaviors reproduced on the GPU.
 * [Line specials and sector movers](sector-movers-architecture.md) for special translation, compatibility profiles, the use action, doors, fixed-step mover scheduling and GPU plane heights.
 * [Visibility and culling](visibility-architecture.md) for which map geometry a frame submits: requirements, alternatives and the selected culling direction.
-* [Actor architecture](actor-architecture.md) for monster and projectile definitions, their animation sequences and implemented actor behavior.
+* [Actor architecture](actor-architecture.md) for actor definitions, their states and codepointers, and implemented actor behavior.
 * [Automap architecture](automap-architecture.md) for automap state, line classification, the map view and GPU-assisted line mapping.
 * [Resource throttling](resource-throttling.md) for the local Linux launch helper and its CPU and memory limits.
 * [Compatibility status](compatibility-status.md) for the evidence required to describe

@@ -1,171 +1,153 @@
-//! Actor definitions: attributes, animation sequences and the behavior each
-//! frame triggers. Behavior itself lives in the engine.
+//! Actor definitions: properties, flags and labeled state sequences.
+//! Codepointer behavior lives in the engine. Terms follow
+//! `docs/glossary.md`.
 
 mod doom;
 
 pub use doom::doom_actor;
 
-/// A monster or other thinking actor placed by map things.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ActorDefinition {
-    /// Editor number of the map thing that spawns it.
-    pub editor_number: u16,
-    pub health: u16,
-    /// Collision radius in map units.
-    pub radius: u8,
-    /// Collision height in map units.
-    pub height: u8,
-    /// Walking distance per chase step, in map units.
-    pub speed: u8,
-    pub mass: u16,
-    /// Chance out of 256 that damage interrupts it with its pain sequence.
-    pub pain_chance: u16,
-    /// Tics it waits after waking before its first attack.
-    pub reaction_tics: u8,
-    /// Whether killing it counts toward the level's kill tally.
-    pub counts_as_kill: bool,
-    /// Whether it flies instead of walking on the floor.
-    pub flies: bool,
-    /// Whether it is drawn with the partial-invisibility effect.
-    pub fuzzy: bool,
-    /// Editor number of the item it drops on death.
-    pub drops: Option<u16>,
-    pub sequences: ActorSequences,
-}
-
-/// Animation sequences an actor switches between.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ActorSequences {
-    /// Waiting for a target.
-    pub idle: Sequence,
-    /// Pursuing its target.
-    pub chase: Sequence,
-    /// Attacking a target within reach.
-    pub melee: Option<Sequence>,
-    /// Attacking a target at range.
-    pub ranged: Option<Sequence>,
-    /// Flinching from damage.
-    pub pain: Option<Sequence>,
-    pub death: Sequence,
-    /// Dying from damage far beyond its health.
-    pub gib: Option<Sequence>,
-}
-
-/// An ordered run of frames and what happens after the last one.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Sequence {
-    pub strips: &'static [FrameStrip],
-    pub end: SequenceEnd,
-}
-
-/// Consecutive frames sharing a sprite, duration, brightness and action.
-/// Each letter in `frames` is one frame; the action runs on entering each.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct FrameStrip {
-    /// Four-character sprite name.
-    pub sprite: &'static str,
-    /// Sprite frame letters, in playback order.
-    pub frames: &'static str,
-    /// Duration of each frame in 35 Hz tics.
-    pub tics: u16,
-    /// Whether the frames ignore sector lighting.
-    pub bright: bool,
-    pub action: Option<ActorAction>,
-}
-
-/// What follows a sequence's last frame.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SequenceEnd {
-    /// Continue from this zero-based frame index of the same sequence.
-    Loop(u8),
-    /// Return to the chase sequence.
-    Chase,
-    /// Stay on the last frame permanently; its duration is ignored.
-    Hold,
-    /// Remove the actor from the level.
-    Vanish,
-}
-
-/// Behavior a frame triggers when it is entered.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ActorAction {
-    /// Look for a target and wake on finding one.
-    Look,
-    /// Move toward the target and decide whether to attack.
-    Chase,
-    /// Chase, with a heavy footstep.
-    ChaseWithStep(Footstep),
-    /// Turn to face the target.
-    FaceTarget,
-    /// Fire instant-hit bullets at the target.
-    Hitscan { pellets: u8, damage: DamageRoll },
-    /// Strike the target if it is within melee reach.
-    Melee(DamageRoll),
-    /// Strike the target within melee reach, otherwise launch a projectile.
-    MeleeOrMissile { melee: DamageRoll, missile: ProjectileKind },
-    /// Launch a projectile at the target.
-    Missile(ProjectileKind),
-    /// Fly at the target, damaging what it hits.
-    Charge { speed: u8, damage: DamageRoll },
-    /// Keep attacking while the target stays visible, and always continue
-    /// with this chance out of 256.
-    Refire { keep_chance: u8 },
-    /// Pain cry.
-    Pain,
-    /// Death cry.
-    Scream,
-    /// Gibbing death cry.
-    GibScream,
-    /// Stop blocking movement, leaving a corpse.
-    Fall,
-    /// Trigger the level's boss-death special once every actor of this kind
-    /// is dead.
-    BossDeath,
-}
-
-/// Damage of `1..=sides`, chosen uniformly, times `multiplier`.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct DamageRoll {
-    pub sides: u8,
-    pub multiplier: u8,
-}
-
-/// Footstep sound played while chasing.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Footstep {
-    Hoof,
-    Metal,
-}
-
-/// Projectiles launched by actors.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ProjectileKind {
-    ImpFireball,
+/// Actor classes, named by their community class names.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum ActorClass {
+    ZombieMan,
+    ShotgunGuy,
+    DoomImp,
+    DoomImpBall,
     CacodemonBall,
     BaronBall,
     Rocket,
 }
 
-/// A projectile in flight and the burst it leaves on impact.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ProjectileDefinition {
-    pub radius: u8,
-    pub height: u8,
-    /// Distance travelled per tic, in map units.
-    pub speed: u8,
-    /// Damage to what it hits directly.
-    pub damage: DamageRoll,
-    /// Damage at the impact point, falling off by one per map unit.
-    pub splash: Option<u8>,
-    pub flight: Sequence,
-    pub burst: Sequence,
+impl ActorClass {
+    #[must_use]
+    pub const fn definition(self) -> &'static ActorDefinition {
+        doom::definition(self)
+    }
 }
 
-impl ProjectileKind {
-    #[must_use]
-    pub const fn definition(self) -> &'static ProjectileDefinition {
-        doom::projectile(self)
-    }
+/// Properties, flags and states of one actor class.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ActorDefinition {
+    pub class: ActorClass,
+    /// Editor number of the map things that spawn it; `None` for actors
+    /// spawned only at runtime.
+    pub doomednum: Option<u16>,
+    pub health: u16,
+    /// Map units.
+    pub radius: u8,
+    /// Map units.
+    pub height: u8,
+    /// Map units per chase step for monsters, per tic for missiles.
+    pub speed: u8,
+    pub mass: u16,
+    /// Missile impact damage multiplier.
+    pub damage: u8,
+    /// Chance out of 256 that damage sends it to its Pain state.
+    pub pain_chance: u16,
+    /// Tics before a woken monster may attack.
+    pub reaction_time: u8,
+    pub flags: ActorFlags,
+    /// Editor number of the item spawned where it dies.
+    pub drop_item: Option<u16>,
+    pub states: ActorStates,
+}
+
+/// Classic actor flags used by these definitions, named as in DECORATE.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ActorFlags {
+    pub solid: bool,
+    pub shootable: bool,
+    pub count_kill: bool,
+    pub float: bool,
+    pub no_gravity: bool,
+    pub shadow: bool,
+    pub missile: bool,
+    pub no_blockmap: bool,
+    pub dropoff: bool,
+}
+
+/// State sequences by state label. Absent labels mean the actor has no such
+/// behavior, such as a monster without a melee attack or that never gibs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ActorStates {
+    pub spawn: StateSequence,
+    pub see: Option<StateSequence>,
+    pub melee: Option<StateSequence>,
+    pub missile: Option<StateSequence>,
+    pub pain: Option<StateSequence>,
+    pub death: Option<StateSequence>,
+    pub xdeath: Option<StateSequence>,
+}
+
+/// State labels a sequence can jump to.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StateLabel {
+    Spawn,
+    See,
+    Melee,
+    Missile,
+    Pain,
+    Death,
+    XDeath,
+}
+
+/// The states under one label and the flow control after the last one.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct StateSequence {
+    pub states: &'static [States],
+    pub flow: FlowControl,
+}
+
+/// One state per frame letter, sharing sprite, duration, brightness and
+/// codepointer, as in a DECORATE state line such as `POSS AB 10 A_Look`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct States {
+    /// Four-character sprite name.
+    pub sprite: &'static str,
+    /// Frame letters, one state each, in order.
+    pub frames: &'static str,
+    /// Duration of each state in tics; `-1` lasts forever.
+    pub tics: i16,
+    /// Full brightness, ignoring sector light.
+    pub bright: bool,
+    /// Runs on entering each state.
+    pub action: Option<CodePointer>,
+}
+
+/// What follows the last state of a sequence, named as in DECORATE.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FlowControl {
+    /// Restart the same sequence.
+    Loop,
+    /// Continue at `offset` states into the sequence under `label`.
+    Goto { label: StateLabel, offset: u8 },
+    /// Remove the actor, unless its last state lasts forever.
+    Stop,
+}
+
+/// Classic codepointers, named as in DEHACKED/BEX without the `A_` prefix.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CodePointer {
+    Look,
+    Chase,
+    FaceTarget,
+    PosAttack,
+    SPosAttack,
+    TroopAttack,
+    SargAttack,
+    HeadAttack,
+    BruisAttack,
+    SkullAttack,
+    CyberAttack,
+    SpidRefire,
+    Metal,
+    Hoof,
+    Pain,
+    Scream,
+    XScream,
+    Fall,
+    BossDeath,
+    Explode,
 }
 
 #[cfg(test)]

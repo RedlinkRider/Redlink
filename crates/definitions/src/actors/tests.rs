@@ -1,82 +1,95 @@
 use super::{
-    ActorAction, ProjectileKind, Sequence, SequenceEnd, doom::doom_actor,
+    ActorClass, CodePointer, FlowControl, StateLabel, StateSequence,
+    doom::doom_actor,
 };
 
 const DOOM_MONSTERS: [u16; 3] = [3004, 9, 3001];
 
-fn sequences(editor_number: u16) -> Vec<Sequence> {
-    let Some(actor) = doom_actor(editor_number) else {
-        return Vec::new();
-    };
-    let s = actor.sequences;
+const MISSILES: [ActorClass; 4] = [
+    ActorClass::DoomImpBall,
+    ActorClass::CacodemonBall,
+    ActorClass::BaronBall,
+    ActorClass::Rocket,
+];
+
+fn labeled(class: ActorClass) -> Vec<(StateLabel, StateSequence)> {
+    let s = class.definition().states;
     [
-        Some(s.idle),
-        Some(s.chase),
-        s.melee,
-        s.ranged,
-        s.pain,
-        Some(s.death),
-        s.gib,
+        (StateLabel::Spawn, Some(s.spawn)),
+        (StateLabel::See, s.see),
+        (StateLabel::Melee, s.melee),
+        (StateLabel::Missile, s.missile),
+        (StateLabel::Pain, s.pain),
+        (StateLabel::Death, s.death),
+        (StateLabel::XDeath, s.xdeath),
     ]
     .into_iter()
-    .flatten()
+    .filter_map(|(label, sequence)| sequence.map(|sequence| (label, sequence)))
     .collect()
 }
 
-fn assert_well_formed(sequence: Sequence) {
-    let frames: usize =
-        sequence.strips.iter().map(|strip| strip.frames.len()).sum();
-    assert!(frames > 0);
-    for strip in sequence.strips {
-        assert_eq!(strip.sprite.len(), 4);
-        assert!(strip.sprite.bytes().all(|b| b.is_ascii_alphanumeric()));
-        assert!(!strip.frames.is_empty());
-        assert!(strip.frames.bytes().all(|b| b.is_ascii_uppercase()));
-    }
-    if let SequenceEnd::Loop(index) = sequence.end {
-        assert!(usize::from(index) < frames);
+fn state_count(sequence: StateSequence) -> usize {
+    sequence.states.iter().map(|states| states.frames.len()).sum()
+}
+
+fn assert_well_formed(class: ActorClass) {
+    let labeled = labeled(class);
+    for (_, sequence) in &labeled {
+        assert!(state_count(*sequence) > 0, "{class:?}");
+        for states in sequence.states {
+            assert_eq!(states.sprite.len(), 4);
+            assert!(states.sprite.bytes().all(|b| b.is_ascii_alphanumeric()));
+            assert!(!states.frames.is_empty());
+            assert!(states.frames.bytes().all(|b| b.is_ascii_uppercase()));
+            assert!(states.tics > 0 || states.tics == -1, "{class:?}");
+        }
+        if let FlowControl::Goto { label, offset } = sequence.flow {
+            let target = labeled.iter().find(|(l, _)| *l == label);
+            assert!(
+                target.is_some_and(|(_, t)| usize::from(offset) < state_count(*t)),
+                "{class:?} jumps to {label:?}+{offset}"
+            );
+        }
     }
 }
 
 #[test]
 fn every_doom_monster_is_defined_once() {
-    for editor_number in DOOM_MONSTERS {
+    for doomednum in DOOM_MONSTERS {
+        let actor = doom_actor(doomednum);
+        assert_eq!(actor.and_then(|actor| actor.doomednum), Some(doomednum));
         assert_eq!(
-            doom_actor(editor_number).map(|actor| actor.editor_number),
-            Some(editor_number)
+            actor.map(|actor| actor.class.definition().doomednum),
+            Some(Some(doomednum))
         );
     }
     assert!(doom_actor(1).is_none());
 }
 
 #[test]
-fn every_sequence_is_well_formed() {
-    for editor_number in DOOM_MONSTERS {
-        let all = sequences(editor_number);
-        assert!(all.len() >= 3, "editor number {editor_number}");
-        all.into_iter().for_each(assert_well_formed);
+fn every_state_sequence_is_well_formed() {
+    for doomednum in DOOM_MONSTERS {
+        let Some(actor) = doom_actor(doomednum) else {
+            panic!("missing {doomednum}");
+        };
+        assert_well_formed(actor.class);
     }
-    for kind in [
-        ProjectileKind::ImpFireball,
-        ProjectileKind::CacodemonBall,
-        ProjectileKind::BaronBall,
-        ProjectileKind::Rocket,
-    ] {
-        assert_well_formed(kind.definition().flight);
-        assert_well_formed(kind.definition().burst);
+    for class in MISSILES {
+        assert_well_formed(class);
+        assert!(class.definition().flags.missile);
+        assert!(class.definition().doomednum.is_none());
     }
 }
 
 #[test]
-fn monsters_wake_from_idle_and_attack_or_chase() {
-    for editor_number in DOOM_MONSTERS {
-        let Some(actor) = doom_actor(editor_number) else {
-            panic!("missing {editor_number}");
+fn monsters_look_when_spawned_and_can_attack() {
+    for doomednum in DOOM_MONSTERS {
+        let Some(actor) = doom_actor(doomednum) else {
+            panic!("missing {doomednum}");
         };
-        let first = actor.sequences.idle.strips.first().and_then(|s| s.action);
-        assert_eq!(first, Some(ActorAction::Look));
-        assert!(
-            actor.sequences.melee.is_some() || actor.sequences.ranged.is_some()
-        );
+        let first = actor.states.spawn.states.first().and_then(|s| s.action);
+        assert_eq!(first, Some(CodePointer::Look));
+        assert!(actor.states.see.is_some());
+        assert!(actor.states.melee.is_some() || actor.states.missile.is_some());
     }
 }
