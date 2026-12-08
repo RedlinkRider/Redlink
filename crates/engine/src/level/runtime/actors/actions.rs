@@ -22,6 +22,7 @@ impl RuntimeLevel {
             }
             ActionFunction::PosAttack => self.pos_attack(id, player),
             ActionFunction::SPosAttack => self.shotgun_pos_attack(id, player),
+            ActionFunction::TroopAttack => self.troop_attack(id, player),
             _ => {}
         }
     }

@@ -7,7 +7,7 @@ use crate::level::line_trace;
 use crate::player::{
     ActorTracePoint, PLAYER_RADIUS, segment_cylinder_fraction, trace_actors,
 };
-use redlink_definitions::actors::ActorDefinition;
+use redlink_definitions::actors::{ActorClass, ActorDefinition};
 
 /// Reach of hitscan attacks. Source: `MISSILERANGE`.
 const MISSILE_RANGE: f64 = 2048.0;
@@ -86,6 +86,26 @@ impl RuntimeLevel {
         let angle = angle_between(actor.position, target.position);
         actor.angle_degrees = angle.round() as u16 % 360;
         Some((target, angle))
+    }
+
+    /// `TroopAttack`: a claw of 3 to 24 damage in melee range, otherwise an
+    /// imp fireball.
+    pub(super) fn troop_attack(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) {
+        let Some((target, _)) = self.face_target(id, player) else { return };
+        let in_melee_range = self
+            .actors
+            .get(id)
+            .is_some_and(|actor| self.in_melee_range(actor, target));
+        if in_melee_range {
+            let damage = (u16::from(self.random.byte() % 8) + 1) * 3;
+            self.player_damage.push(damage);
+        } else {
+            self.spawn_missile(id, ActorClass::DoomImpBall, target);
+        }
     }
 
     /// `PosAttack`: one bullet of 3 to 15 damage.
@@ -183,7 +203,9 @@ impl RuntimeLevel {
         let blocked_by_actor =
             trace_actors(self, start, end, Some(id)).iter().any(|hit| {
                 hit.fraction < player
-                    && self.actor(hit.actor).is_some_and(RuntimeActor::is_alive)
+                    && self
+                        .actor(hit.actor)
+                        .is_some_and(RuntimeActor::is_shootable)
             });
         if !blocked_by_actor && self.bullet_wall_fraction(start, end) >= player
         {
@@ -245,7 +267,7 @@ fn hold_fire_chance(distance: f64, definition: &ActorDefinition) -> f64 {
 }
 
 /// Angle from `from` to `to` in degrees, `0..360`.
-fn angle_between(from: MapPoint, to: MapPoint) -> f64 {
+pub(super) fn angle_between(from: MapPoint, to: MapPoint) -> f64 {
     (to.y - from.y).atan2(to.x - from.x).to_degrees().rem_euclid(360.0)
 }
 

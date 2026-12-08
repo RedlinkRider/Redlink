@@ -73,6 +73,10 @@ differ, both are listed.
   `MISSILERANGE`.
 * **Just attacked.** Marks a monster that started a missile attack, so its
   next `Chase` moves instead of attacking. Source: `MF_JUSTATTACKED`.
+* **Momentum.** An actor's movement per tic along x, y and z. Source:
+  `momx`, `momy`, `momz`; ZDoom: velocity.
+* **Shooter.** The actor that fired a missile, which the missile passes
+  through. Source: a missile's `target`.
 * **Reaction time.** Tics a woken monster waits before it may attack. Source:
   `reactiontime`; DECORATE: `ReactionTime`.
 * **XDeath (gib).** The death used when damage takes health far below zero.

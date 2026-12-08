@@ -74,6 +74,14 @@ impl ActorState {
         }
     }
 
+    /// Shortens the state by `tics`, leaving at least one, as classic
+    /// missiles do when they spawn or explode.
+    pub(crate) fn shorten_tics(&mut self, tics: u8) {
+        if self.tics > 0 {
+            self.tics = (self.tics - i16::from(tics)).max(1);
+        }
+    }
+
     pub(crate) fn tic(&mut self) -> StateTic {
         if self.tics == -1 {
             return StateTic::Continue;

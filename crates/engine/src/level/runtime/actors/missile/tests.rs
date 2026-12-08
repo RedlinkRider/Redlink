@@ -1,0 +1,102 @@
+use super::super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::super::ActorId;
+use redlink_definitions::actors::{ActorClass, StateLabel};
+
+const IMP: u16 = 3001;
+
+fn point(x: f64, y: f64) -> MapPoint {
+    MapPoint { x, y }
+}
+
+/// An open room with an imp at the origin and, when `wall` is set, a
+/// one-sided line across `x = 128`.
+fn room(wall: bool) -> (RuntimeLevel, ActorId) {
+    let mut lines = vec![
+        (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+        (point(512., -512.), point(512., 512.), Some(0), None, 0),
+        (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+        (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+    ];
+    if wall {
+        lines.push((point(128., -64.), point(128., 64.), Some(0), None, 0));
+    }
+    let mut level =
+        RuntimeLevel::test_level(&[(0., 128.)], &lines, point(0., 0.));
+    let id = level.add_test_monster(point(0., 0.), IMP);
+    (level, id)
+}
+
+fn player_at(x: f64) -> SightBody {
+    SightBody { position: point(x, 0.), feet_z: 0., height: 56. }
+}
+
+fn missiles(level: &RuntimeLevel) -> Vec<ActorId> {
+    level
+        .actors()
+        .filter(|actor| {
+            actor.state().is_some_and(|state| {
+                state.definition().class == ActorClass::DoomImpBall
+            })
+        })
+        .map(|actor| actor.id())
+        .collect()
+}
+
+#[test]
+fn imps_throw_fireballs_that_fly_to_the_player_for_3_to_24_damage() {
+    let (mut level, _) = room(false);
+    let mut hits = Vec::new();
+    let mut fireballs = 0;
+    for _ in 0..1050 {
+        level.step_actors(Some(player_at(300.)));
+        hits.extend(level.take_player_damage());
+        fireballs = fireballs.max(missiles(&level).len());
+    }
+    assert!(fireballs > 0);
+    assert!(!hits.is_empty());
+    assert!(hits.iter().all(|&hit| (3..=24).contains(&hit) && hit % 3 == 0));
+}
+
+#[test]
+fn an_imp_next_to_the_player_claws_instead_of_throwing() {
+    let (mut level, _) = room(false);
+    let mut hits = Vec::new();
+    for _ in 0..350 {
+        level.step_actors(Some(player_at(40.)));
+        hits.extend(level.take_player_damage());
+        assert!(missiles(&level).is_empty());
+    }
+    assert!(!hits.is_empty());
+}
+
+/// Fires a fireball from the imp at `target`, then flies it with no player
+/// until it is gone, returning its labels on the way.
+fn fly(
+    level: &mut RuntimeLevel,
+    imp: ActorId,
+    target: SightBody,
+) -> Vec<StateLabel> {
+    level.spawn_missile(imp, ActorClass::DoomImpBall, target);
+    let fireball = missiles(level)[0];
+    let mut labels = Vec::new();
+    for _ in 0..200 {
+        let Some(actor) = level.actor(fireball) else { break };
+        labels.push(actor.state().unwrap().label());
+        level.step_actors(None);
+    }
+    assert!(level.actor(fireball).is_none());
+    labels
+}
+
+#[test]
+fn fireballs_explode_on_walls_and_floors_and_then_vanish() {
+    let (mut level, imp) = room(true);
+    let labels = fly(&mut level, imp, player_at(300.));
+    assert!(labels.contains(&StateLabel::Death));
+    assert!(level.take_player_damage().is_empty());
+
+    let (mut level, imp) = room(false);
+    let below = SightBody { feet_z: -400., ..player_at(400.) };
+    let labels = fly(&mut level, imp, below);
+    assert!(labels.contains(&StateLabel::Death));
+}

@@ -5,6 +5,7 @@ use thiserror::Error;
 mod actions;
 mod attack;
 mod chase;
+mod missile;
 mod states;
 
 use chase::MoveDirection;
@@ -75,6 +76,10 @@ pub struct RuntimeActor {
     reaction_time: u8,
     /// Set by a missile attack so the next `Chase` moves instead.
     just_attacked: bool,
+    /// Map units per tic along x, y and z; only missiles move by it.
+    momentum: [f64; 3],
+    /// The actor that fired this missile, which it passes through.
+    shooter: Option<ActorId>,
 }
 
 impl RuntimeActor {
@@ -133,6 +138,14 @@ impl RuntimeActor {
     #[must_use]
     pub const fn health(&self) -> u16 {
         self.health
+    }
+
+    /// Whether attacks can hurt this actor: a living one whose class, if
+    /// any, is shootable.
+    #[must_use]
+    pub fn is_shootable(&self) -> bool {
+        self.health > 0
+            && self.state.is_none_or(|state| state.definition().flags.shootable)
     }
 
     /// Whether this actor is alive.
@@ -244,6 +257,8 @@ impl ActorArena {
             move_count: 0,
             reaction_time: 0,
             just_attacked: false,
+            momentum: [0.0; 3],
+            shooter: None,
         });
         Ok(id)
     }
@@ -365,6 +380,13 @@ impl RuntimeLevel {
             }
         }
         for id in ids {
+            let flying = self
+                .actors
+                .get(id)
+                .is_some_and(|actor| actor.momentum != [0.0; 3]);
+            if flying && !self.fly_missile(id, player) {
+                continue;
+            }
             let Some(state) =
                 self.actors.get_mut(id).and_then(|actor| actor.state.as_mut())
             else {

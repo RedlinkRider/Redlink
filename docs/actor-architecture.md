@@ -77,8 +77,8 @@ rate. Doom II monsters without definitions keep their first spawn frame.
 
 On entering a state, the actor runs the state's action function; one that
 changes state runs the new state's action function at once. `Look`,
-`Chase`, `FaceTarget`, `PosAttack` and `SPosAttack` are implemented; the
-others do nothing yet.
+`Chase`, `FaceTarget`, `PosAttack`, `SPosAttack` and `TroopAttack` are
+implemented; the others do nothing yet.
 
 ## Waking
 
@@ -140,6 +140,23 @@ classic steepest aim. A bullet reaches 2048 units and stops at the first
 wall, opening it passes above or below, or living actor. Damage to the
 player is queued on the level and applied by the sector movers in the same
 world tic. Bullets that hit other monsters do no damage yet.
+
+`TroopAttack` claws a target in melee range for 3 to 24 damage and
+otherwise throws an imp fireball.
+
+## Missiles
+
+A missile spawns 32 units above its shooter's feet, flying at its speed
+toward the target with the vertical momentum that reaches the target's feet
+in the whole tics the flight takes. It starts half a move ahead with its
+first state shortened by up to 3 tics. Each world tic a missile moves
+horizontally, then vertically, before its state counts down. It passes its
+shooter and lines flagged as blocking, and stops at one-sided lines,
+openings it does not fit, steps of more than 24 units, solid bodies, the
+floor and the ceiling. Hitting the player deals 1 to 8 times the missile's
+damage. A stopped missile enters its `Death` state, shortened by up to 3
+tics, and is removed when the sequence ends; one blocked under a sky
+ceiling vanishes instead. Missiles do not hurt monsters yet.
 
 ## Line of sight
 

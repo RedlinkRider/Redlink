@@ -1,0 +1,298 @@
+//! Missiles: spawning, flight and explosion.
+
+use super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
+use super::actions::approx_distance;
+use super::attack::angle_between;
+use super::{ActorId, ActorState, RuntimeActor, RuntimeActorSpawn};
+use crate::player::{
+    MAX_STEP_HEIGHT, PLAYER_RADIUS, PositionQueryInput,
+    overlapping_solid_thing, query_position,
+};
+use redlink_definitions::actors::{ActorClass, StateLabel};
+
+/// Height above the shooter's feet that missiles start at.
+const SPAWN_HEIGHT: f64 = 32.0;
+const SKY_FLAT: &str = "F_SKY1";
+
+/// What a missile met on one move.
+enum Impact {
+    Nothing,
+    /// The missile hit something and explodes.
+    Explode,
+    /// The missile flew into the sky and vanishes.
+    Sky,
+}
+
+impl RuntimeLevel {
+    /// Classic `P_SpawnMissile`: fires a missile of `class` from 32 units
+    /// above the shooter's feet toward the target, falling or rising to
+    /// reach its feet. It starts half a move ahead and may hit at once.
+    pub(super) fn spawn_missile(
+        &mut self,
+        shooter: ActorId,
+        class: ActorClass,
+        target: SightBody,
+    ) {
+        let definition = class.definition();
+        let Some(source) = self.actors.get(shooter) else { return };
+        let Some(mut state) =
+            ActorState::enter(definition, StateLabel::Spawn, 0)
+        else {
+            return;
+        };
+        let angle = angle_between(source.position, target.position);
+        let speed = f64::from(definition.speed);
+        let distance = approx_distance(
+            target.position.x - source.position.x,
+            target.position.y - source.position.y,
+        );
+        let flight_tics = (distance / speed).trunc().max(1.0);
+        let (sin, cos) = angle.to_radians().sin_cos();
+        let momentum = [
+            speed * cos,
+            speed * sin,
+            (target.feet_z - source.feet_z) / flight_tics,
+        ];
+        let spawn = RuntimeActorSpawn {
+            position: source.position,
+            feet_z: source.feet_z + SPAWN_HEIGHT + momentum[2] / 2.0,
+            radius: f64::from(definition.radius),
+            height: f64::from(definition.height),
+            health: definition.health,
+            solid: false,
+        };
+        let angle_degrees = angle.round() as u16 % 360;
+        let Ok(id) = self.actors.spawn(spawn, false, None, None, angle_degrees)
+        else {
+            return;
+        };
+        state.shorten_tics(self.random.byte() & 3);
+        if let Some(missile) = self.actors.get_mut(id) {
+            missile.state = Some(state);
+            missile.momentum = momentum;
+            missile.shooter = Some(shooter);
+        }
+        let half = [momentum[0] / 2.0, momentum[1] / 2.0];
+        match self.missile_move(id, half, Some(target)) {
+            Impact::Nothing => {}
+            Impact::Explode => self.explode_missile(id),
+            Impact::Sky => _ = self.actors.remove(id),
+        }
+    }
+
+    /// Classic missile flight for one tic: a horizontal move, then a
+    /// vertical one. Returns whether the missile still exists.
+    pub(super) fn fly_missile(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) -> bool {
+        let Some(momentum) = self.actors.get(id).map(|actor| actor.momentum)
+        else {
+            return false;
+        };
+        let [dx, dy, dz] = momentum;
+        let impact = match self.missile_move(id, [dx, dy], player) {
+            Impact::Nothing => self.missile_fall(id, dz),
+            impact => impact,
+        };
+        match impact {
+            Impact::Nothing => {}
+            Impact::Explode => self.explode_missile(id),
+            Impact::Sky => _ = self.actors.remove(id),
+        }
+        self.actors.get(id).is_some()
+    }
+
+    /// Classic `P_TryMove` for a missile: it stops at one-sided lines, at
+    /// openings it does not fit, at a step of more than 24 units and at
+    /// solid bodies other than its shooter. Hitting the player queues
+    /// damage. A missile blocked under a sky ceiling vanishes.
+    fn missile_move(
+        &mut self,
+        id: ActorId,
+        [dx, dy]: [f64; 2],
+        player: Option<SightBody>,
+    ) -> Impact {
+        let Some(missile) = self.actors.get(id) else { return Impact::Sky };
+        let destination =
+            MapPoint { x: missile.position.x + dx, y: missile.position.y + dy };
+        let feet_z = missile.feet_z;
+        if player
+            .is_some_and(|player| hits_player(missile, destination, player))
+        {
+            let multiplier = missile
+                .state
+                .map_or(0, |state| u16::from(state.definition().damage));
+            let damage = (u16::from(self.random.byte() % 8) + 1) * multiplier;
+            self.player_damage.push(damage);
+            return Impact::Explode;
+        }
+        let Some(opening) = self.missile_opening(missile, destination) else {
+            return Impact::Explode;
+        };
+        let blocked_by_lines = opening.one_sided
+            || opening.ceiling - opening.floor < missile.height
+            || opening.ceiling - feet_z < missile.height
+            || opening.floor - feet_z > MAX_STEP_HEIGHT;
+        if blocked_by_lines {
+            return if opening.sky_ceiling_line {
+                Impact::Sky
+            } else {
+                Impact::Explode
+            };
+        }
+        let blocked_by_body = opening
+            .blocking_actor
+            .is_some_and(|actor| Some(actor) != missile.shooter)
+            || overlapping_solid_thing(
+                self,
+                destination,
+                feet_z,
+                missile.radius,
+                missile.height,
+            )
+            .is_some();
+        if blocked_by_body {
+            return Impact::Explode;
+        }
+        self.set_actor_pose(id, destination, feet_z);
+        Impact::Nothing
+    }
+
+    /// Classic `P_ZMovement` for a missile: it explodes on reaching the
+    /// floor or ceiling, and vanishes into a sky ceiling.
+    fn missile_fall(&mut self, id: ActorId, dz: f64) -> Impact {
+        let Some(missile) = self.actors.get(id) else { return Impact::Sky };
+        let Some(sector) = self
+            .point_sector(missile.position)
+            .ok()
+            .and_then(|sector| Some((sector, self.sector(sector)?)))
+        else {
+            return Impact::Explode;
+        };
+        let (sector_id, sector) = sector;
+        let feet_z = missile.feet_z + dz;
+        let (position, height) = (missile.position, missile.height);
+        let floor = sector.floor_height;
+        let ceiling = sector.ceiling_height;
+        if feet_z <= floor {
+            self.set_actor_pose(id, position, floor);
+            return Impact::Explode;
+        }
+        if feet_z + height > ceiling {
+            self.set_actor_pose(id, position, ceiling - height);
+            return if self.has_sky_ceiling(sector_id) {
+                Impact::Sky
+            } else {
+                Impact::Explode
+            };
+        }
+        self.set_actor_pose(id, position, feet_z);
+        Impact::Nothing
+    }
+
+    /// Classic `P_ExplodeMissile`: the missile stops and enters its `Death`
+    /// state, shortened by up to 3 tics.
+    fn explode_missile(&mut self, id: ActorId) {
+        let Some(missile) = self.actors.get_mut(id) else { return };
+        missile.momentum = [0.0; 3];
+        let state = missile.state.and_then(|state| {
+            ActorState::enter(state.definition(), StateLabel::Death, 0)
+        });
+        let Some(mut state) = state else {
+            self.actors.remove(id);
+            return;
+        };
+        state.shorten_tics(self.random.byte() & 3);
+        if let Some(missile) = self.actors.get_mut(id) {
+            missile.state = Some(state);
+        }
+        if let Some(action) = state.action() {
+            self.call_action(id, action, None);
+        }
+    }
+
+    /// The floor and ceiling a missile at `destination` fits between, from
+    /// its sector and every line it touches. Unlike players and monsters,
+    /// missiles pass lines flagged as blocking.
+    fn missile_opening(
+        &self,
+        missile: &RuntimeActor,
+        destination: MapPoint,
+    ) -> Option<MissileOpening> {
+        let query = query_position(
+            self,
+            PositionQueryInput {
+                position: destination,
+                feet_z: missile.feet_z,
+                radius: missile.radius,
+                height: missile.height,
+                ignore_actor: Some(missile.id),
+            },
+        )?;
+        let base = self.sector(query.geometry.sector)?;
+        let mut opening = MissileOpening {
+            floor: base.floor_height,
+            ceiling: base.ceiling_height,
+            one_sided: false,
+            sky_ceiling_line: false,
+            blocking_actor: query.blocking_actor,
+        };
+        for index in query.contacted_lines {
+            let Some(line) = self.line(index) else { continue };
+            let (Some(front), Some(back)) = (line.front, line.back) else {
+                opening.one_sided = true;
+                continue;
+            };
+            let (Some(front_sector), Some(back_sector)) =
+                (self.sector(front), self.sector(back))
+            else {
+                continue;
+            };
+            opening.floor = opening
+                .floor
+                .max(front_sector.floor_height.max(back_sector.floor_height));
+            let ceiling =
+                front_sector.ceiling_height.min(back_sector.ceiling_height);
+            if ceiling < opening.ceiling {
+                opening.ceiling = ceiling;
+                opening.sky_ceiling_line = self.has_sky_ceiling(back);
+            }
+        }
+        Some(opening)
+    }
+
+    /// Whether the sector's ceiling shows the sky.
+    fn has_sky_ceiling(&self, sector: RuntimeSectorId) -> bool {
+        self.source_map()
+            .and_then(|map| map.sectors().nth(sector.index()))
+            .and_then(|sector| sector.ceiling_flat)
+            .is_some_and(|flat| flat.as_str() == SKY_FLAT)
+    }
+}
+
+struct MissileOpening {
+    floor: f64,
+    ceiling: f64,
+    one_sided: bool,
+    /// Whether the line setting the lowest ceiling has a sky ceiling behind.
+    sky_ceiling_line: bool,
+    blocking_actor: Option<ActorId>,
+}
+
+fn hits_player(
+    missile: &RuntimeActor,
+    destination: MapPoint,
+    player: SightBody,
+) -> bool {
+    let reach = missile.radius + PLAYER_RADIUS;
+    missile.feet_z < player.feet_z + player.height
+        && player.feet_z < missile.feet_z + missile.height
+        && (destination.x - player.position.x)
+            .hypot(destination.y - player.position.y)
+            < reach
+}
+
+#[cfg(test)]
+mod tests;
