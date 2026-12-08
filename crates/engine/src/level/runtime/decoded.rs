@@ -275,6 +275,7 @@ impl RuntimeLevel {
             initial_keys: keys.clone(),
             keys,
             profile,
+            random: crate::random::GameplayRandom::new_game(),
         })
     }
 }

@@ -7,6 +7,7 @@ mod cheats;
 mod compat;
 pub(crate) mod level;
 mod player;
+mod random;
 mod simulation;
 mod specials;
 mod things;
@@ -21,10 +22,10 @@ pub use compat::{
     compatibility_for_map,
 };
 pub use level::{
-    ActorId, ActorSpawnError, DoomPlayerNumber, LineCrossing, MapPoint,
-    PlayerStart, RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
-    RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
-    RuntimeThing, RuntimeThingId, SkillLevel, line_crossings,
+    ActorId, ActorSpawnError, ActorState, DoomPlayerNumber, LineCrossing,
+    MapPoint, PlayerStart, RuntimeActor, RuntimeActorSpawn, RuntimeLevel,
+    RuntimeLine, RuntimeLookupError, RuntimeMapError, RuntimeSector,
+    RuntimeSectorId, RuntimeThing, RuntimeThingId, SkillLevel, line_crossings,
 };
 pub use player::{
     ActorTraceHit, ActorTracePoint, AmmoType, MAX_STEP_HEIGHT,

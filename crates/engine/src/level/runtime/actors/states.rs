@@ -1,0 +1,195 @@
+//! Actor state sequences advanced once per tic.
+
+use redlink_definitions::actors::{
+    ActorDefinition, FlowControl, StateLabel, StateSequence, States,
+};
+
+/// The state an actor is in and the tics left in it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ActorState {
+    definition: &'static ActorDefinition,
+    label: StateLabel,
+    /// State within the label's sequence, one per frame letter.
+    index: u8,
+    /// Tics left; `-1` lasts forever.
+    tics: i16,
+}
+
+/// Whether an actor remains after a tic of its state.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum StateTic {
+    Continue,
+    Remove,
+}
+
+impl ActorState {
+    pub(crate) fn enter(
+        definition: &'static ActorDefinition,
+        label: StateLabel,
+        index: u8,
+    ) -> Option<Self> {
+        let (state, _) = state_at(sequence(definition, label)?, index)?;
+        Some(Self { definition, label, index, tics: state.tics })
+    }
+
+    #[must_use]
+    pub const fn definition(&self) -> &'static ActorDefinition {
+        self.definition
+    }
+
+    #[must_use]
+    pub const fn label(&self) -> StateLabel {
+        self.label
+    }
+
+    /// Tics left in this state; `-1` lasts forever.
+    #[must_use]
+    pub const fn tics(&self) -> i16 {
+        self.tics
+    }
+
+    /// Sprite name and frame letter of this state.
+    #[must_use]
+    pub fn sprite_frame(&self) -> Option<(&'static str, char)> {
+        let sequence = sequence(self.definition, self.label)?;
+        state_at(sequence, self.index)
+            .map(|(state, frame)| (state.sprite, frame))
+    }
+
+    /// Shortens the first state of a map-spawned actor, as classic Doom
+    /// does so actors of one kind do not animate in step.
+    pub(crate) fn randomize_tics(&mut self, random_byte: u8) {
+        if self.tics > 0 {
+            self.tics = 1 + i16::from(random_byte) % self.tics;
+        }
+    }
+
+    pub(crate) fn tic(&mut self) -> StateTic {
+        if self.tics == -1 {
+            return StateTic::Continue;
+        }
+        self.tics = self.tics.saturating_sub(1);
+        if self.tics > 0 {
+            return StateTic::Continue;
+        }
+        match self.next().and_then(|(label, index)| {
+            Self::enter(self.definition, label, index)
+        }) {
+            Some(next) => {
+                *self = next;
+                StateTic::Continue
+            }
+            None => StateTic::Remove,
+        }
+    }
+
+    fn next(&self) -> Option<(StateLabel, u8)> {
+        let sequence = sequence(self.definition, self.label)?;
+        let index = self.index.checked_add(1)?;
+        if state_at(sequence, index).is_some() {
+            return Some((self.label, index));
+        }
+        match sequence.flow {
+            FlowControl::Loop => Some((self.label, 0)),
+            FlowControl::Goto { label, offset } => Some((label, offset)),
+            FlowControl::Stop => None,
+        }
+    }
+}
+
+fn sequence(
+    definition: &'static ActorDefinition,
+    label: StateLabel,
+) -> Option<&'static StateSequence> {
+    let states = &definition.states;
+    match label {
+        StateLabel::Spawn => Some(&states.spawn),
+        StateLabel::See => states.see.as_ref(),
+        StateLabel::Melee => states.melee.as_ref(),
+        StateLabel::Missile => states.missile.as_ref(),
+        StateLabel::Pain => states.pain.as_ref(),
+        StateLabel::Death => states.death.as_ref(),
+        StateLabel::XDeath => states.xdeath.as_ref(),
+    }
+}
+
+fn state_at(
+    sequence: &'static StateSequence,
+    index: u8,
+) -> Option<(&'static States, char)> {
+    let mut index = usize::from(index);
+    for states in sequence.states {
+        let count = states.frames.len();
+        if index < count {
+            return Some((states, states.frames.chars().nth(index)?));
+        }
+        index -= count;
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ActorState, StateTic};
+    use redlink_definitions::actors::{ActorClass, StateLabel};
+
+    fn enter(class: ActorClass, label: StateLabel) -> ActorState {
+        ActorState::enter(class.definition(), label, 0).unwrap()
+    }
+
+    fn run(state: &mut ActorState, tics: u32) -> StateTic {
+        (0..tics).fold(StateTic::Continue, |_, _| state.tic())
+    }
+
+    #[test]
+    fn spawn_states_advance_by_frame_and_loop() {
+        let mut state = enter(ActorClass::ZombieMan, StateLabel::Spawn);
+        assert_eq!(state.sprite_frame(), Some(("POSS", 'A')));
+        assert_eq!(state.tics(), 10);
+        run(&mut state, 9);
+        assert_eq!(state.sprite_frame(), Some(("POSS", 'A')));
+        run(&mut state, 1);
+        assert_eq!(state.sprite_frame(), Some(("POSS", 'B')));
+        run(&mut state, 10);
+        assert_eq!(state.sprite_frame(), Some(("POSS", 'A')));
+    }
+
+    #[test]
+    fn goto_continues_under_another_label() {
+        let mut state = enter(ActorClass::DoomImp, StateLabel::Pain);
+        let mut tics = 0;
+        while state.label() == StateLabel::Pain && tics < 100 {
+            assert_eq!(state.tic(), StateTic::Continue);
+            tics += 1;
+        }
+        assert_eq!(state.label(), StateLabel::See);
+        assert_eq!(state.sprite_frame(), Some(("TROO", 'A')));
+    }
+
+    #[test]
+    fn last_states_lasting_forever_hold_and_stop_removes() {
+        let mut corpse = enter(ActorClass::ZombieMan, StateLabel::Death);
+        assert_eq!(run(&mut corpse, 1_000), StateTic::Continue);
+        assert_eq!(corpse.tics(), -1);
+        assert_eq!(corpse.label(), StateLabel::Death);
+
+        let mut ball = enter(ActorClass::DoomImpBall, StateLabel::Death);
+        assert_eq!(run(&mut ball, 17), StateTic::Continue);
+        assert_eq!(ball.sprite_frame(), Some(("BAL1", 'E')));
+        assert_eq!(ball.tic(), StateTic::Remove);
+    }
+
+    #[test]
+    fn randomized_spawn_tics_stay_within_the_first_state() {
+        let mut state = enter(ActorClass::ZombieMan, StateLabel::Spawn);
+        state.randomize_tics(255);
+        assert_eq!(state.tics(), 6);
+        let mut state = enter(ActorClass::ZombieMan, StateLabel::Spawn);
+        state.randomize_tics(0);
+        assert_eq!(state.tics(), 1);
+        let mut corpse = enter(ActorClass::ZombieMan, StateLabel::Death);
+        run(&mut corpse, 1_000);
+        corpse.randomize_tics(7);
+        assert_eq!(corpse.tics(), -1);
+    }
+}

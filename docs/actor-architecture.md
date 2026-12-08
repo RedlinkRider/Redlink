@@ -57,5 +57,15 @@ copied; see [Source and asset provenance](engineering-standards.md#source-and-as
 The engine spawns Doom monsters from these definitions. Doom II monsters keep
 only their spawn data in the engine until their definitions are added.
 
-Runtime behavior is not implemented yet: monsters spawn and stand in their
-first `Spawn` frame.
+## Runtime states
+
+Each map-spawned monster with a definition holds its current state: label,
+state within the sequence and tics left. On spawn, a state with positive tics
+is shortened to `1 + random % tics` so monsters of one kind do not animate in
+step. Every world tic, actors step before the sector movers, in the same
+fixed-step loop: tics count down, and at zero the actor enters the next
+state or follows the sequence's flow control. A state lasting forever (`-1`)
+holds; `Stop` removes the actor.
+
+Not implemented yet: codepointers do not run, and the renderer still draws
+each monster's first `Spawn` frame.

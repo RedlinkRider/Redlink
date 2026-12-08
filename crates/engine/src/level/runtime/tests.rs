@@ -124,6 +124,7 @@ fn level() -> RuntimeLevel {
             None,
         ],
         profile: CompatibilityProfile::DEFAULT,
+        random: crate::random::GameplayRandom::new_game(),
     }
 }
 
@@ -401,6 +402,44 @@ fn multiplayer_only_things_are_not_spawned_in_single_player() {
     assert!(level.player_start(DoomPlayerNumber::One).is_some());
     assert!(!level.thing_spawned(RuntimeThingId(1)));
     assert!(level.thing_spawned(RuntimeThingId(2)));
+}
+
+#[test]
+fn spawned_monsters_advance_their_states_on_the_world_tic() {
+    let mut resources = ResourceStore::new();
+    resources
+        .mount_wad_bytes(
+            "runtime-map.wad",
+            one_sector_map_wad_with_things(&[
+                (32, 16, 0, 1, 7),
+                (48, 16, 180, 3001, 7),
+            ]),
+        )
+        .unwrap();
+    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let source_map = Arc::new(resources.decode_map(marker).unwrap());
+    let textures = resources.decode_wall_textures().unwrap();
+    let mut level = RuntimeLevel::from_decoded(
+        source_map,
+        CompatibilityProfile::DEFAULT,
+        &textures,
+    )
+    .unwrap();
+    level.start_new_game(SkillLevel::Medium);
+    let state =
+        |level: &RuntimeLevel| *level.actors().next().unwrap().state().unwrap();
+    let spawned = state(&level);
+    assert_eq!(spawned.sprite_frame(), Some(("TROO", 'A')));
+    assert!((1..=10).contains(&spawned.tics()));
+
+    level.start_new_game(SkillLevel::Medium);
+    assert_eq!(state(&level), spawned);
+
+    let mut movers =
+        crate::SectorMovers::new(&level, crate::SimulationRate::DEFAULT);
+    movers.advance(&mut level, None, f64::from(spawned.tics()) / 35.0);
+    assert_eq!(state(&level).sprite_frame(), Some(("TROO", 'B')));
+    assert_eq!(state(&level).tics(), 10);
 }
 
 #[test]

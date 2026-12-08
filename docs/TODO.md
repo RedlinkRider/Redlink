@@ -170,6 +170,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   `docs/glossary.md` and rename non-glossary terms in mechanical commits.
   Extend the glossary with further topics (weapons, status bar, menus,
   sound, WAD lumps) as they are implemented.
+- [ ] Move the light flicker and platform direction generators onto the
+  level's `GameplayRandom` stream.
 
 ## Dev features
 

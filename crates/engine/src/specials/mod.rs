@@ -669,6 +669,7 @@ impl SectorMovers {
                     .sectors()
                     .map(|sector| [sector.floor_height, sector.ceiling_height]),
             );
+            level.step_actors();
             self.doors.retain(|&sector, door| {
                 door.step(level, sector, occupant.as_deref(), rate)
                     == DoorStatus::Active

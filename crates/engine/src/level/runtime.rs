@@ -1,6 +1,7 @@
 //! Engine-owned gameplay topology converted from a decoded map.
 
 use crate::compat::CompatibilityProfile;
+use crate::random::GameplayRandom;
 use crate::specials::{KeyColor, KeyItem, LineSpecial, SectorSpecial};
 use redlink_resources::{DecodedMap, LumpName, MapNodeChild};
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,7 +18,9 @@ use spatial::validate_bsp;
 use spatial::{LineGrid, ThingGrid};
 
 use actors::ActorArena;
-pub use actors::{ActorId, ActorSpawnError, RuntimeActor, RuntimeActorSpawn};
+pub use actors::{
+    ActorId, ActorSpawnError, ActorState, RuntimeActor, RuntimeActorSpawn,
+};
 
 const TWO_SIDED: u32 = 0x0004;
 const DOOM_THING_SKILL_FLAGS: u32 = 0x0007;
@@ -292,6 +295,7 @@ pub struct RuntimeLevel {
     pub(crate) keys: Vec<KeyPickup>,
     initial_keys: Vec<KeyPickup>,
     profile: CompatibilityProfile,
+    random: GameplayRandom,
 }
 
 /// Failure while converting validated resource data into gameplay topology.
@@ -379,6 +383,7 @@ impl RuntimeLevel {
     /// Starts a fresh level attempt at `skill`, restoring every map thing.
     pub fn start_new_game(&mut self, skill: SkillLevel) {
         self.skill = skill;
+        self.random = GameplayRandom::new_game();
         self.lines.clone_from(&self.initial_lines);
         self.sectors.clone_from(&self.initial_sectors);
         self.keys.clone_from(&self.initial_keys);

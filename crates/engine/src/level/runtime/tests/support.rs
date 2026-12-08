@@ -76,6 +76,7 @@ impl RuntimeLevel {
             keys: Vec::new(),
             initial_keys: Vec::new(),
             profile: CompatibilityProfile::DEFAULT,
+            random: crate::random::GameplayRandom::new_game(),
         }
     }
 

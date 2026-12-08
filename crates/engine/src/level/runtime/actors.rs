@@ -1,5 +1,11 @@
 use super::{MapPoint, RuntimeLevel};
+use redlink_definitions::actors::{StateLabel, doom_actor};
 use thiserror::Error;
+
+mod states;
+
+pub use states::ActorState;
+use states::StateTic;
 
 /// A generation-checked identity for one dynamic actor in a [`RuntimeLevel`].
 ///
@@ -47,6 +53,7 @@ pub struct RuntimeActor {
     map_thing: Option<super::RuntimeThingId>,
     type_id: Option<u16>,
     angle_degrees: u16,
+    state: Option<ActorState>,
 }
 
 impl RuntimeActor {
@@ -121,6 +128,12 @@ impl RuntimeActor {
     pub const fn angle_degrees(&self) -> u16 {
         self.angle_degrees
     }
+
+    /// Current state for an actor with a definition.
+    #[must_use]
+    pub const fn state(&self) -> Option<&ActorState> {
+        self.state.as_ref()
+    }
 }
 
 /// Why a dynamic actor could not be added to a runtime level.
@@ -182,6 +195,7 @@ impl ActorArena {
             map_thing,
             type_id,
             angle_degrees,
+            state: None,
         });
         Ok(id)
     }
@@ -211,6 +225,10 @@ impl ActorArena {
 
     pub(super) fn iter(&self) -> impl Iterator<Item = &RuntimeActor> {
         self.slots.iter().filter_map(|slot| slot.actor.as_ref())
+    }
+
+    fn iter_mut(&mut self) -> impl Iterator<Item = &mut RuntimeActor> {
+        self.slots.iter_mut().filter_map(|slot| slot.actor.as_mut())
     }
 }
 
@@ -268,13 +286,39 @@ impl RuntimeLevel {
             .ok()
             .and_then(|id| self.sector(id))
             .ok_or(ActorSpawnError::OutsideLevel)?;
-        self.actors.spawn(
+        let id = self.actors.spawn(
             spawn,
             spawn.feet_z == sector.floor_height,
             Some(thing.id),
             Some(definition.type_id),
             thing.angle_degrees,
-        )
+        )?;
+        let state = doom_actor(definition.type_id)
+            .and_then(|actor| ActorState::enter(actor, StateLabel::Spawn, 0))
+            .map(|mut state| {
+                state.randomize_tics(self.random.byte());
+                state
+            });
+        if let Some(actor) = self.actors.get_mut(id) {
+            actor.state = state;
+        }
+        Ok(id)
+    }
+
+    /// Advances every actor's state by one tic and removes actors whose
+    /// sequence ends in `Stop`.
+    pub(crate) fn step_actors(&mut self) {
+        let mut removed = Vec::new();
+        for actor in self.actors.iter_mut() {
+            if let Some(state) = actor.state.as_mut()
+                && state.tic() == StateTic::Remove
+            {
+                removed.push(actor.id);
+            }
+        }
+        for id in removed {
+            self.actors.remove(id);
+        }
     }
 
     /// Removes an actor. A later actor may reuse its slot with a new

@@ -11,6 +11,7 @@ readme.workspace = true
 workspace = true
 
 [dependencies]
+fastrand.workspace = true
 redlink-definitions = { path = "../definitions" }
 redlink-resources = { path = "../resources" }
 thiserror.workspace = true
