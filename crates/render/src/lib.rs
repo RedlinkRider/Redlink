@@ -34,34 +34,18 @@ mod backend {
     //! Backend-specific renderer capabilities.
 
     #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-    pub(super) enum RendererBackend {
-        #[cfg(not(target_arch = "wasm32"))]
-        Native,
-        #[cfg(target_arch = "wasm32")]
-        BrowserWebGpu,
-        #[cfg(target_arch = "wasm32")]
-        BrowserWebGl2,
+    pub(super) struct RendererBackend {
+        pub(super) wgpu_backend: wgpu::Backend,
     }
 
     impl RendererBackend {
-        pub(super) fn from_wgpu(backend: wgpu::Backend) -> Self {
-            #[cfg(target_arch = "wasm32")]
-            {
-                if backend == wgpu::Backend::Gl {
-                    return Self::BrowserWebGl2;
-                }
-                Self::BrowserWebGpu
-            }
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                let _ = backend;
-                Self::Native
-            }
+        pub(super) const fn from_wgpu(backend: wgpu::Backend) -> Self {
+            Self { wgpu_backend: backend }
         }
 
         #[cfg(target_arch = "wasm32")]
         pub(super) const fn supports_visibility(self) -> bool {
-            !matches!(self, Self::BrowserWebGl2)
+            !matches!(self.wgpu_backend, wgpu::Backend::Gl)
         }
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -71,7 +55,7 @@ mod backend {
 
         #[cfg(target_arch = "wasm32")]
         pub(super) const fn uses_uniform_scene_tables(self) -> bool {
-            matches!(self, Self::BrowserWebGl2)
+            matches!(self.wgpu_backend, wgpu::Backend::Gl)
         }
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -80,14 +64,11 @@ mod backend {
         }
 
         pub(super) fn required_limits(self) -> wgpu::Limits {
-            match self {
-                #[cfg(target_arch = "wasm32")]
-                Self::BrowserWebGl2 => webgl2::required_limits(),
-                #[cfg(not(target_arch = "wasm32"))]
-                Self::Native => wgpu::Limits::default(),
-                #[cfg(target_arch = "wasm32")]
-                Self::BrowserWebGpu => wgpu::Limits::default(),
+            #[cfg(target_arch = "wasm32")]
+            if self.wgpu_backend == wgpu::Backend::Gl {
+                return webgl2::required_limits();
             }
+            wgpu::Limits::default()
         }
 
         pub(super) fn scene_shader(self) -> std::borrow::Cow<'static, str> {

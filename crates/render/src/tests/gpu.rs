@@ -13,11 +13,7 @@ use crate::{
 };
 use crate::{SurfaceSize, scene_view_tangents};
 
-fn device() -> Option<wgpu::Device> {
-    device_and_queue().map(|(device, _)| device)
-}
-
-fn device_and_queue() -> Option<(wgpu::Device, wgpu::Queue)> {
+fn device_and_queue() -> Option<(wgpu::Device, wgpu::Queue, wgpu::Backend)> {
     pollster::block_on(async {
         let instance = wgpu::Instance::new(
             wgpu::InstanceDescriptor::new_without_display_handle_from_env(),
@@ -37,13 +33,13 @@ fn device_and_queue() -> Option<(wgpu::Device, wgpu::Queue)> {
             })
             .await
             .ok()?;
-        Some((device, queue))
+        Some((device, queue, adapter.get_info().backend))
     })
 }
 
 #[test]
 fn every_renderer_pipeline_builds_on_an_available_adapter() {
-    let Some(device) = device() else {
+    let Some((device, _, backend)) = device_and_queue() else {
         eprintln!("SKIPPED: no GPU adapter or device is available");
         return;
     };
@@ -54,7 +50,7 @@ fn every_renderer_pipeline_builds_on_an_available_adapter() {
         let mut pipelines = DevicePipelines::new_for_backend(
             &device,
             format,
-            RendererBackend::Native,
+            RendererBackend::from_wgpu(backend),
         );
         pipelines
             .map
@@ -66,7 +62,7 @@ fn every_renderer_pipeline_builds_on_an_available_adapter() {
 
 #[test]
 fn screen_images_upload_and_validate_on_an_available_adapter() {
-    let Some((device, queue)) = device_and_queue() else {
+    let Some((device, queue, backend)) = device_and_queue() else {
         eprintln!("SKIPPED: no GPU adapter or device is available");
         return;
     };
@@ -74,7 +70,7 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
     let mut screen = DevicePipelines::new_for_backend(
         &device,
         format,
-        RendererBackend::Native,
+        RendererBackend::from_wgpu(backend),
     )
     .screen;
     let texels = [7, 255, 9, 0];
@@ -96,14 +92,14 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
 
 #[test]
 fn screen_flash_toggles_the_blended_effect_on_an_available_adapter() {
-    let Some((device, queue)) = device_and_queue() else {
+    let Some((device, queue, backend)) = device_and_queue() else {
         eprintln!("SKIPPED: no GPU adapter or device is available");
         return;
     };
     let mut screen = DevicePipelines::new_for_backend(
         &device,
         wgpu::TextureFormat::Bgra8UnormSrgb,
-        RendererBackend::Native,
+        RendererBackend::from_wgpu(backend),
     )
     .screen;
     screen
@@ -127,14 +123,14 @@ fn screen_flash_toggles_the_blended_effect_on_an_available_adapter() {
 
 #[test]
 fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
-    let Some((device, queue)) = device_and_queue() else {
+    let Some((device, queue, backend)) = device_and_queue() else {
         eprintln!("SKIPPED: no GPU adapter or device is available");
         return;
     };
     let mut sprites = DevicePipelines::new_for_backend(
         &device,
         wgpu::TextureFormat::Bgra8UnormSrgb,
-        RendererBackend::Native,
+        RendererBackend::from_wgpu(backend),
     )
     .world_sprites;
     let texels = [17, 255];

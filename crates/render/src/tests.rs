@@ -3,6 +3,16 @@ use crate::image::{Viewport, aspect_fit_viewport};
 use crate::surface::presents_unpaced;
 
 #[test]
+fn renderer_backend_preserves_wgpu_backend_identity() {
+    for backend in wgpu::Backend::ALL {
+        assert_eq!(
+            backend::RendererBackend::from_wgpu(backend).wgpu_backend,
+            backend
+        );
+    }
+}
+
+#[test]
 fn zero_sized_surfaces_are_not_renderable() {
     assert!(!SurfaceSize::new(0, 720).is_renderable());
     assert!(!SurfaceSize::new(1280, 0).is_renderable());
