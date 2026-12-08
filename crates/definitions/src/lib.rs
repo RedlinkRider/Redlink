@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod actors;
 mod compat;
 mod game_messages;
 mod map_titles;
