@@ -22,6 +22,8 @@
 
 ### Architecture
 
+- Choose one classic 35 Hz world tic for movers and actors, and Doom's
+  original random table for gameplay randomness.
 - Separate initial session assembly and renderer upload from the app frame loop.
 - Move debug-menu presentation and hit testing into `redlink-ui`; keep app
   input and gameplay action translation in `redlink`.

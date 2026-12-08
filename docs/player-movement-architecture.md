@@ -7,9 +7,10 @@ state, not renderer mesh construction or window event handling.
 
 ## Decisions
 
-* Simulation uses elapsed time supplied by the application. It is **not**
-  required to run at Doom's 35 Hz and makes no historical demo-compatibility
-  claim. The application bounds frame elapsed time, and the player update also
+* Player movement uses elapsed time supplied by the application. It is
+  **not** required to run at Doom's 35 Hz and makes no historical
+  demo-compatibility claim; the rest of the world steps on the
+  [classic tic](#world-tic-and-classic-randomness). The application bounds frame elapsed time, and the player update also
   rejects non-finite state and clamps its accepted elapsed interval.
 * Ground movement uses elapsed-time damped thrust toward a bounded target
   speed. One-millisecond command segments keep thrust, gravity and transitions
@@ -57,6 +58,45 @@ state, not renderer mesh construction or window event handling.
   current Doom map. Duplicate starts for a slot resolve to the last thing in
   map order, matching classic Doom. The current single-player app selects slot
   one and keeps that slot when restarting after death.
+
+## World tic and classic randomness
+
+The world advances on one fixed 35 Hz tic, Doom's original rate. Sector
+movers, actor state machines, actor and projectile movement and weapon states
+all step on it in one order per tic. The renderer draws positions and plane
+heights interpolated between the last two tics. Classic values stay in tics,
+in data and in ported behavior, so actor code can be compared line by line
+with the reference sources. Player movement keeps its elapsed-time
+integration; moving it onto the tic for classic thrust, friction and bob is a
+separate decision.
+
+Randomness reproduces Doom's `P_Random`: an 8-bit cursor over the original
+256-entry table, one stream per level, reset on a new game. Gameplay draws
+from it at the same points and in the same order as the reference code;
+presentation effects do not use it. Every draw goes through one engine type,
+so the source can later be split into independent streams without changing
+behavior code.
+
+Alternatives considered:
+
+* **A configurable rate with values in seconds**, as sector movers used at
+  70 Hz until this decision. It is exact only at multiples of 35. Per-tic
+  momentum, friction (×0.90625 per tic) and projectile collision granularity
+  only approximate the original at other rates, and every ported function
+  needs converted constants. Interpolation already provides smoothness, so a
+  higher rate buys little.
+* **A 70 Hz clock with actors acting every second step.** Exact, but a
+  Redlink-specific hybrid kept only for lower mover latency.
+* **A separate actor clock beside the mover clock.** Exact, but two clocks
+  leave the order of events within a frame arbitrary.
+* **A modern generator split into named streams**, as UZDoom uses behind
+  0–255 outputs. It avoids correlated draws but loses the original sequence
+  and its quirks; the single entry point keeps this option open.
+
+Doom's `m_random.c` and `d_main.c` define the reference behavior. NeuroDoom
+(one `simulate` per tic, table-driven `p_random`) and room4doom (35 Hz
+accumulator with sub-tic interpolation and the original table) confirm the
+model; UZDoom also runs at 35 tics per second.
 
 ## Runtime ownership and data flow
 

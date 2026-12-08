@@ -86,11 +86,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 
 - [ ] Add a headless runtime mode that can load and run the engine without
   creating a rendering window.
-- [ ] Decide and document the simulation tick model before actors arrive:
-  whether actors run on the fixed mover step with durations defined in
-  classic tics and converted at the data boundary, whether the player moves
-  from elapsed time onto the same step for classic thrust, friction and bob,
-  and how classic random-number behavior is reproduced.
+- [ ] Decide whether player movement moves from elapsed time onto the
+  classic 35 Hz world tic for thrust, friction and bob.
 - [ ] Add a generated or freely licensed end-to-end traversal map covering
   equal-height portals, 24/25-unit steps, low openings, ledges, diagonal walls,
   corners and narrow corridors.

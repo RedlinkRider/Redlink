@@ -36,8 +36,9 @@ Alternatives considered:
 
 Known limitation: collision reads the latest step while the view shows
 interpolated heights, up to one step behind. Mixed timing between the player
-(elapsed) and movers (fixed) is a transitional state. Whether actors join the
-fixed step remains an open question in the [Working TODO](TODO.md).
+(elapsed) and movers (fixed) is a transitional state. The
+[world tic decision](player-movement-architecture.md#world-tic-and-classic-randomness)
+replaces the configurable rate with one 35 Hz tic shared with actors.
 
 Mover steps depend on a small engine-private occupant contract: they query the
 opening at an occupant's position, use its standing height for clearance, and
