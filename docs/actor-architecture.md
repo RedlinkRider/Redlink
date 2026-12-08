@@ -167,6 +167,18 @@ damage. A stopped missile enters its `Death` state, shortened by up to 3
 tics, and is removed when the sequence ends; one blocked under a sky
 ceiling vanishes instead. Missiles do not hurt monsters yet.
 
+## Player weapon
+
+The player carries the pistol as a weapon sprite and a flash sprite, stepped
+once per world tic before monsters, as classic `P_MovePsprites` does. A new
+player's weapon starts lowered and rises 6 units per tic (`Raise`) to its
+`Ready` state. `WeaponReady` fires while attack is held and the ammo
+suffices; a press shorter than a tic still fires. `FirePistol` uses one
+bullet, shows the flash with extra light and reports an accurate shot for
+the first of a refire run. `ReFire` fires again while attack is held. A dead
+player's weapon lowers out of view and stays there. Weapon switching, the
+fist, weapon bob and the shot itself are not implemented yet.
+
 ## Line of sight
 
 `RuntimeLevel::check_sight` decides whether a looker sees a target as classic

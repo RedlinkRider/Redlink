@@ -841,3 +841,23 @@ fn exit_sector_requests_an_exit_when_health_reaches_ten() {
     assert_eq!(outcome.exit_request, Some(crate::ExitKind::Normal));
     assert_eq!(body.inventory().health(), 10);
 }
+
+#[test]
+fn held_attack_fires_the_pistol_on_world_tics() {
+    let mut map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let mut movers =
+        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+    let mut run_tics = |body: &mut PlayerBody, tics: u32| {
+        for _ in 0..tics {
+            movers.advance(&mut map, Some(body), 1.0 / 35.0);
+        }
+    };
+    body.hold_attack(true);
+    run_tics(&mut body, 21);
+    assert_eq!(body.inventory().ammo(AmmoType::Bullets), 49);
+    body.hold_attack(false);
+    run_tics(&mut body, 35);
+    assert_eq!(body.inventory().ammo(AmmoType::Bullets), 49);
+    assert!(body.weapon().is_some_and(|weapon| weapon.flash().is_none()));
+}

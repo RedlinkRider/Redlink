@@ -9,6 +9,7 @@ pub(crate) mod line_trace;
 mod runtime;
 
 pub use line_trace::{LineCrossing, line_crossings};
+pub(crate) use runtime::StateTic;
 pub use runtime::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
     MapPoint, PlayerStart, RuntimeActor, RuntimeActorSpawn, RuntimeLevel,

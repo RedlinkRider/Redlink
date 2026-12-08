@@ -32,8 +32,9 @@ pub use player::{
     ActorTraceHit, ActorTracePoint, AmmoType, MAX_STEP_HEIGHT,
     PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerCommand,
     PlayerInventory, PlayerPowers, PlayerSpawnError, PlayerVector,
-    PositionBlockReason, PositionCheck, PositionQueryInput,
-    PositionQueryResult, check_position, query_position, trace_actors,
+    PlayerWeapon, PositionBlockReason, PositionCheck, PositionQueryInput,
+    PositionQueryResult, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack,
+    check_position, query_position, trace_actors,
 };
 pub use simulation::{PlayerStepOutcome, step_player};
 pub use specials::{

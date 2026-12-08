@@ -65,6 +65,8 @@ trait MoverOccupant {
     fn follow_floor(&mut self, previous_floor: f64, opening: PositionCheck);
 
     fn take_damage(&mut self, amount: u16);
+
+    fn step_weapon(&mut self) -> Option<crate::player::WeaponAttack>;
 }
 
 impl MoverOccupant for PlayerBody {
@@ -94,6 +96,10 @@ impl MoverOccupant for PlayerBody {
 
     fn take_damage(&mut self, amount: u16) {
         self.apply_damage(amount);
+    }
+
+    fn step_weapon(&mut self) -> Option<crate::player::WeaponAttack> {
+        PlayerBody::step_weapon(self)
     }
 }
 
@@ -693,6 +699,10 @@ impl SectorMovers {
                     .sectors()
                     .map(|sector| [sector.floor_height, sector.ceiling_height]),
             );
+            if let Some(occupant) = occupant.as_deref_mut() {
+                // TODO: Resolve the attack as a hitscan.
+                let _attack = occupant.step_weapon();
+            }
             let player = occupant
                 .as_deref()
                 .filter(|occupant| occupant.is_alive())

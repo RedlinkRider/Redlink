@@ -299,6 +299,12 @@ impl PlayerInventory {
         }
     }
 
+    /// Uses `amount` of `kind`, as far as there is any.
+    pub(super) fn use_ammo(&mut self, kind: AmmoType, amount: u16) {
+        let ammo = self.ammo.get_mut(kind);
+        *ammo = ammo.saturating_sub(amount);
+    }
+
     fn heal(&mut self, amount: u16, maximum: u16) -> bool {
         if self.health >= maximum {
             return false;

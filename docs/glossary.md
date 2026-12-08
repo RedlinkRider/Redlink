@@ -57,6 +57,12 @@ differ, both are listed.
 * **Ammo type.** The ammunition a weapon uses: bullets, shells, rockets or
   cells. Source: `ammotype_t`; DECORATE: `Weapon.AmmoType1`.
 * **Ammo use.** Ammunition used per attack. DECORATE: `Weapon.AmmoUse1`.
+* **Weapon sprite (psprite).** The weapon or its flash drawn in the
+  player's view, with its own state. Source: `pspdef_t`; community: psprite.
+* **Refire.** Shots fired in a row by holding attack; only the first pistol
+  shot is accurate. Source: `refire`.
+* **Extra light.** Light the muzzle flash adds to the view. Source:
+  `extralight`.
 
 ## Monster behavior
 

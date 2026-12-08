@@ -19,6 +19,7 @@ use spatial::validate_bsp;
 use spatial::{LineGrid, ThingGrid};
 
 use actors::ActorArena;
+pub(crate) use actors::StateTic;
 pub use actors::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, RuntimeActor,
     RuntimeActorSpawn,

@@ -13,6 +13,7 @@ mod interactions;
 mod inventory;
 mod position;
 mod trace;
+mod weapon;
 
 pub use inventory::{AmmoType, PlayerInventory, PlayerPowers};
 pub(crate) use position::overlapping_solid_thing;
@@ -23,6 +24,7 @@ pub use position::{
 use position::{blocking_actor_normal, blocking_thing_normal};
 pub(crate) use trace::segment_cylinder_fraction;
 pub use trace::{ActorTraceHit, ActorTracePoint, trace_actors};
+pub use weapon::{PlayerWeapon, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack};
 
 /// Radius of the classic player collision cylinder.
 pub const PLAYER_RADIUS: f64 = 16.0;
@@ -102,6 +104,11 @@ pub struct PlayerBody {
     power_tic_remainder: f64,
     sector_damage_tic_remainder: f64,
     partial_suit_damage_count: u8,
+    weapon: Option<PlayerWeapon>,
+    /// Whether attack is held now.
+    attack_held: bool,
+    /// Whether attack was held since the last world tic.
+    attack_pressed: bool,
 }
 
 impl PlayerBody {
@@ -295,6 +302,9 @@ impl PlayerBody {
             power_tic_remainder: 0.0,
             sector_damage_tic_remainder: 0.0,
             partial_suit_damage_count: 0,
+            weapon: PlayerWeapon::pistol(),
+            attack_held: false,
+            attack_pressed: false,
         };
         let check = check_position(level, start.position)
             .ok_or(PlayerSpawnError::OutsideLevel)?;
@@ -382,6 +392,9 @@ impl PlayerBody {
             power_tic_remainder: self.power_tic_remainder,
             sector_damage_tic_remainder: self.sector_damage_tic_remainder,
             partial_suit_damage_count: self.partial_suit_damage_count,
+            weapon: self.weapon,
+            attack_held: self.attack_held,
+            attack_pressed: self.attack_pressed,
         };
         true
     }
@@ -444,6 +457,27 @@ impl PlayerBody {
     #[must_use]
     pub const fn inventory(self) -> PlayerInventory {
         self.inventory
+    }
+
+    /// The weapon in the player's view.
+    #[must_use]
+    pub const fn weapon(&self) -> Option<&PlayerWeapon> {
+        self.weapon.as_ref()
+    }
+
+    /// Sets whether attack is held. A press shorter than a world tic still
+    /// fires on the next one.
+    pub fn hold_attack(&mut self, held: bool) {
+        self.attack_held = held;
+        self.attack_pressed |= held;
+    }
+
+    /// Steps the weapon one world tic. Returns the attack it fired.
+    pub(crate) fn step_weapon(&mut self) -> Option<WeaponAttack> {
+        let attack = std::mem::replace(&mut self.attack_pressed, false)
+            || self.attack_held;
+        let alive = self.is_alive();
+        self.weapon.as_mut()?.tic(attack, alive, &mut self.inventory)
     }
 
     /// Whether this player still has health and can take part in simulation.

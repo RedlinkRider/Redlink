@@ -10,7 +10,7 @@ mod states;
 
 use chase::MoveDirection;
 pub use states::ActorState;
-use states::StateTic;
+pub(crate) use states::StateTic;
 
 /// A generation-checked identity for one dynamic actor in a [`RuntimeLevel`].
 ///
