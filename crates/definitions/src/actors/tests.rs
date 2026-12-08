@@ -108,3 +108,18 @@ fn bosses_call_boss_death_on_their_last_state() {
         assert_eq!(last, Some((-1, Some(ActionFunction::BossDeath))));
     }
 }
+
+#[test]
+fn spawned_classes_name_the_missiles_monsters_fire() {
+    let spawned = |class: ActorClass| {
+        let mut classes: Vec<_> =
+            class.definition().spawned_classes().collect();
+        classes.dedup();
+        classes
+    };
+    assert_eq!(spawned(ActorClass::DoomImp), [ActorClass::DoomImpBall]);
+    assert_eq!(spawned(ActorClass::BaronOfHell), [ActorClass::BaronBall]);
+    assert_eq!(spawned(ActorClass::Cyberdemon), [ActorClass::Rocket]);
+    assert!(spawned(ActorClass::ZombieMan).is_empty());
+    assert!(MISSILES.iter().all(|&class| spawned(class).is_empty()));
+}

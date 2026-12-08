@@ -180,5 +180,29 @@ pub enum ActionFunction {
     Explode,
 }
 
+impl ActionFunction {
+    /// The missile class this action function fires, if any.
+    #[must_use]
+    pub const fn missile_class(self) -> Option<ActorClass> {
+        match self {
+            Self::TroopAttack => Some(ActorClass::DoomImpBall),
+            Self::HeadAttack => Some(ActorClass::CacodemonBall),
+            Self::BruisAttack => Some(ActorClass::BaronBall),
+            Self::CyberAttack => Some(ActorClass::Rocket),
+            _ => None,
+        }
+    }
+}
+
+impl ActorDefinition {
+    /// Classes this actor's action functions spawn.
+    pub fn spawned_classes(&self) -> impl Iterator<Item = ActorClass> {
+        self.states
+            .sequences()
+            .flat_map(|sequence| sequence.states)
+            .filter_map(|states| states.action?.missile_class())
+    }
+}
+
 #[cfg(test)]
 mod tests;

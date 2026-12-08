@@ -3,8 +3,9 @@
 use std::collections::{HashMap, HashSet};
 
 use glam::Vec3;
+use redlink_definitions::actors::{ActorClass, ActorDefinition};
 use redlink_engine::{
-    ActorId, DoomThingSpawnHeight, MapPoint, RuntimeLevel, RuntimeSectorId,
+    DoomThingSpawnHeight, RuntimeActor, RuntimeLevel, RuntimeSectorId,
     RuntimeThingId,
 };
 use redlink_render::{RenderError, Renderer, WorldSprite, WorldSpriteImage};
@@ -26,17 +27,24 @@ struct SpriteFrame {
     duration_tics: u8,
 }
 
+/// Light level that draws a sprite at full brightness.
+const FULL_BRIGHT: i32 = 255;
+
 struct ThingPlacement {
-    id: Option<RuntimeThingId>,
-    actor: Option<ActorId>,
+    id: RuntimeThingId,
     sector: RuntimeSectorId,
     spawn_height: DoomThingSpawnHeight,
     thing_height: f64,
     sprite: WorldSprite,
     frames: Vec<SpriteFrame>,
-    /// Rotations of every sprite frame an actor's states show, spawn first.
-    directional_images: Option<Vec<ActorFrameImages>>,
-    angle_degrees: u16,
+}
+
+/// What an actor's sprite images are resolved for: its class, or the editor
+/// number of a monster without states, which shows one idle frame.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum ActorImagesKey {
+    Class(ActorClass),
+    EditorNumber(u16),
 }
 
 /// The eight rotations of one actor sprite frame.
@@ -57,70 +65,11 @@ pub(crate) struct ThingFrame<'a> {
 }
 
 impl ThingPlacement {
-    fn image_at(
-        &self,
-        level_tics: u32,
-        level: Option<&RuntimeLevel>,
-        camera_position: [f32; 3],
-    ) -> u32 {
-        if let Some(frames) = &self.directional_images {
-            let actor =
-                self.actor.zip(level).and_then(|(id, level)| level.actor(id));
-            let state_frame =
-                actor.and_then(|actor| actor.state()?.sprite_frame());
-            let images = state_frame
-                .and_then(|(sprite, frame)| {
-                    frames.iter().find(|images| {
-                        images.sprite == sprite && images.frame == frame
-                    })
-                })
-                .or_else(|| frames.first());
-            let Some(images) = images else { return self.sprite.image };
-            let (position, angle_degrees) = actor.map_or_else(
-                || {
-                    (
-                        MapPoint {
-                            x: f64::from(self.sprite.position[0]),
-                            y: -f64::from(self.sprite.position[2]),
-                        },
-                        self.angle_degrees,
-                    )
-                },
-                |actor| (actor.position(), actor.angle_degrees()),
-            );
-            let dx = f64::from(camera_position[0]) - position.x;
-            let dy = -f64::from(camera_position[2]) - position.y;
-            let toward_camera = dy.atan2(dx).to_degrees();
-            let direction = direction_index(angle_degrees, toward_camera);
-            return images
-                .images
-                .get(direction)
-                .copied()
-                .unwrap_or(self.sprite.image);
-        }
-        image_for_tick(&self.frames, self.sprite.image, level_tics)
-    }
-
-    /// Sector the placement is in: an actor's current one, otherwise the
-    /// map thing's.
-    fn sector_in(&self, level: &RuntimeLevel) -> RuntimeSectorId {
-        self.actor
-            .and_then(|id| level.point_sector(level.actor(id)?.position()).ok())
-            .unwrap_or(self.sector)
-    }
-
     fn position_at(
         &self,
         level: &RuntimeLevel,
         plane_heights: &[f32],
-        interpolation_alpha: f64,
     ) -> [f32; 3] {
-        if let Some(actor) = self.actor.and_then(|id| level.actor(id)) {
-            let (position, feet_z) =
-                actor.interpolated_pose(interpolation_alpha);
-            return world_position(position.x, position.y, feet_z)
-                .unwrap_or(self.sprite.position);
-        }
         let Some(sector) = level.sector(self.sector) else {
             return self.sprite.position;
         };
@@ -159,22 +108,22 @@ fn direction_index(actor_angle: u16, toward_camera: f64) -> usize {
     (relative / 45.0).floor() as usize
 }
 
-/// Sprite images and placements decoded from recognized map things.
+/// Sprite images and placements decoded from recognized map things, and
+/// the images of every actor class the level can show.
 pub(crate) struct WorldThingSprites {
     images: Vec<SpriteImage>,
     placements: Vec<ThingPlacement>,
-    uploaded_revision: Option<u64>,
-    uploaded_frames: Vec<u32>,
-    uploaded_visibility: Vec<bool>,
-    uploaded_positions: Vec<[f32; 3]>,
-    uploaded_light_levels: Vec<i32>,
-    next_positions: Vec<[f32; 3]>,
-    next_light_levels: Vec<i32>,
+    /// Rotations of every sprite frame an actor's states show, spawn first.
+    actor_images: HashMap<ActorImagesKey, Vec<ActorFrameImages>>,
+    uploaded: Vec<WorldSprite>,
+    next: Vec<WorldSprite>,
+    light_levels: Vec<i32>,
 }
 
 impl WorldThingSprites {
     /// Resolves Doom spawn-state pictures without removing any map
-    /// records from `RuntimeLevel` or its retained source snapshot.
+    /// records from `RuntimeLevel` or its retained source snapshot, and the
+    /// pictures of the level's actors and the missiles they fire.
     pub(crate) fn decode(
         resources: &ResourceStore,
         level: &RuntimeLevel,
@@ -183,13 +132,10 @@ impl WorldThingSprites {
         let mut result = Self {
             images: Vec::new(),
             placements: Vec::new(),
-            uploaded_revision: None,
-            uploaded_frames: Vec::new(),
-            uploaded_visibility: Vec::new(),
-            uploaded_positions: Vec::new(),
-            uploaded_light_levels: Vec::new(),
-            next_positions: Vec::new(),
-            next_light_levels: Vec::new(),
+            actor_images: HashMap::new(),
+            uploaded: Vec::new(),
+            next: Vec::new(),
+            light_levels: Vec::new(),
         };
         if !level
             .source_map()
@@ -222,7 +168,7 @@ impl WorldThingSprites {
                 resources,
                 palette,
                 name,
-                thing.type_id,
+                Some(thing.type_id),
                 &mut image_indices,
                 &mut missing_images,
                 &mut result.images,
@@ -239,7 +185,7 @@ impl WorldThingSprites {
                             resources,
                             palette,
                             name,
-                            thing.type_id,
+                            Some(thing.type_id),
                             &mut image_indices,
                             &mut missing_images,
                             &mut result.images,
@@ -279,8 +225,7 @@ impl WorldThingSprites {
                 continue;
             };
             result.placements.push(ThingPlacement {
-                id: Some(thing.id),
-                actor: None,
+                id: thing.id,
                 sector: thing.sector,
                 spawn_height: appearance.spawn_height,
                 thing_height: thing.height,
@@ -290,67 +235,37 @@ impl WorldThingSprites {
                     light_level: sector.light_level,
                 },
                 frames,
-                directional_images: None,
-                angle_degrees: 0,
             });
         }
         for actor in level.actors() {
-            let Some(type_id) = actor.type_id() else { continue };
-            let Some(definition) =
-                redlink_engine::doom_monster_definition(type_id)
-            else {
-                continue;
+            let keys: Vec<_> = match actor.state() {
+                Some(state) => {
+                    let definition = state.definition();
+                    std::iter::once(definition.class)
+                        .chain(definition.spawned_classes())
+                        .map(ActorImagesKey::Class)
+                        .collect()
+                }
+                None => actor
+                    .type_id()
+                    .map(ActorImagesKey::EditorNumber)
+                    .into_iter()
+                    .collect(),
             };
-            let state_frames: Vec<_> = actor.state().map_or_else(
-                || vec![(definition.sprite, definition.frame)],
-                |state| actor_sprite_frames(state.definition()),
-            );
-            let images: Vec<_> = state_frames
-                .into_iter()
-                .filter_map(|(sprite, frame)| {
-                    let images = resolve_monster_images(
-                        resources,
-                        palette,
-                        (sprite, frame),
-                        type_id,
-                        &mut image_indices,
-                        &mut missing_images,
-                        &mut result.images,
-                    )?;
-                    Some(ActorFrameImages { sprite, frame, images })
-                })
-                .collect();
-            let Some(first) = images.first().map(|first| first.images[0])
-            else {
-                continue;
-            };
-            let Some(sector_id) = level.point_sector(actor.position()).ok()
-            else {
-                continue;
-            };
-            let Some(sector) = level.sector(sector_id) else { continue };
-            let Some(position) = world_position(
-                actor.position().x,
-                actor.position().y,
-                actor.feet_z(),
-            ) else {
-                continue;
-            };
-            result.placements.push(ThingPlacement {
-                id: actor.map_thing(),
-                actor: Some(actor.id()),
-                sector: sector_id,
-                spawn_height: DoomThingSpawnHeight::Floor,
-                thing_height: 0.0,
-                sprite: WorldSprite {
-                    image: first,
-                    position,
-                    light_level: sector.light_level,
-                },
-                frames: Vec::new(),
-                directional_images: Some(images),
-                angle_degrees: actor.angle_degrees(),
-            });
+            for key in keys {
+                if result.actor_images.contains_key(&key) {
+                    continue;
+                }
+                let images = resolve_actor_images(
+                    resources,
+                    palette,
+                    key,
+                    &mut image_indices,
+                    &mut missing_images,
+                    &mut result.images,
+                );
+                result.actor_images.insert(key, images);
+            }
         }
         result
     }
@@ -376,32 +291,23 @@ impl WorldThingSprites {
             &assets.colormap,
             assets.colormap_rows,
         )?;
-        self.uploaded_frames = self
+        self.uploaded = self
             .placements
             .iter()
-            .map(|placement| {
-                placement.image_at(0, None, placement.sprite.position)
+            .map(|placement| WorldSprite {
+                image: image_for_tick(
+                    &placement.frames,
+                    placement.sprite.image,
+                    0,
+                ),
+                ..placement.sprite
             })
             .collect();
-        self.uploaded_visibility = vec![true; self.placements.len()];
-        self.uploaded_positions = self
-            .placements
-            .iter()
-            .map(|placement| placement.sprite.position)
-            .collect();
-        renderer.set_world_sprites(&self.sprites_at(
-            0,
-            None,
-            &self.uploaded_visibility,
-            &self.uploaded_positions,
-            &self.uploaded_light_levels,
-            [0.0; 3],
-        ))?;
-        self.uploaded_revision = Some(0);
-        Ok(())
+        renderer.set_world_sprites(&self.uploaded)
     }
 
-    /// Advances spawn pictures and hides collected map pickups.
+    /// Advances spawn pictures, hides collected map pickups and draws every
+    /// live actor, including those spawned during play.
     pub(crate) fn sync(
         &mut self,
         level: &RuntimeLevel,
@@ -409,122 +315,110 @@ impl WorldThingSprites {
         frame: ThingFrame<'_>,
         renderer: &mut Renderer<'_>,
     ) -> Result<(), RenderError> {
-        let revision = level.thing_pickup_revision();
-        let frame_images = self
-            .placements
-            .iter()
-            .map(|placement| {
-                placement.image_at(
-                    level_tics,
-                    Some(level),
-                    frame.camera_position,
-                )
-            })
-            .collect::<Vec<_>>();
-        self.next_positions.clear();
-        self.next_positions.extend(self.placements.iter().map(|placement| {
-            placement.position_at(
-                level,
-                frame.plane_heights,
-                frame.interpolation_alpha,
-            )
-        }));
+        let mut next = std::mem::take(&mut self.next);
+        next.clear();
         collect_light_levels(
             self.placements.iter().map(|placement| {
-                (placement.sector_in(level), placement.sprite.light_level)
+                (placement.sector, placement.sprite.light_level)
             }),
             |sector| level.sector(sector).map(|sector| sector.light_level),
-            &mut self.next_light_levels,
+            &mut self.light_levels,
         );
-        let positions = &self.next_positions;
-        let light_levels = &self.next_light_levels;
-        let visibility = frame_images
-            .iter()
-            .zip(positions)
-            .map(|(image, position)| {
-                let Some(image) = usize::try_from(*image)
-                    .ok()
-                    .and_then(|image| self.images.get(image))
-                else {
-                    return true;
-                };
-                sprite_in_view(
-                    *position,
-                    u32::from(image.texels.width),
-                    u32::from(image.texels.height),
-                    image.offset,
-                    frame.camera_position,
-                    frame.camera_forward,
-                    frame.view_tangents,
-                )
-            })
-            .collect::<Vec<_>>();
-        if self.uploaded_revision == Some(revision)
-            && self.uploaded_frames == frame_images
-            && self.uploaded_visibility == visibility
-            && self.uploaded_positions.as_slice() == positions.as_slice()
-            && self.uploaded_light_levels.as_slice() == light_levels.as_slice()
+        for (placement, light_level) in
+            self.placements.iter().zip(&self.light_levels)
         {
-            self.next_positions.clear();
+            if !level.thing_spawned(placement.id)
+                || level.thing_collected(placement.id)
+            {
+                continue;
+            }
+            let sprite = WorldSprite {
+                image: image_for_tick(
+                    &placement.frames,
+                    placement.sprite.image,
+                    level_tics,
+                ),
+                position: placement.position_at(level, frame.plane_heights),
+                light_level: *light_level,
+            };
+            if self.in_view(&sprite, &frame) {
+                next.push(sprite);
+            }
+        }
+        for actor in level.actors() {
+            if let Some(sprite) = self.actor_sprite(level, actor, &frame)
+                && self.in_view(&sprite, &frame)
+            {
+                next.push(sprite);
+            }
+        }
+        if next == self.uploaded {
+            self.next = next;
             return Ok(());
         }
-        let visible = self.sprites_at(
-            level_tics,
-            Some(level),
-            &visibility,
-            positions,
-            light_levels,
-            frame.camera_position,
-        );
-        renderer.set_world_sprites(&visible)?;
-        self.uploaded_revision = Some(revision);
-        self.uploaded_frames = frame_images;
-        self.uploaded_visibility = visibility;
-        std::mem::swap(&mut self.uploaded_positions, &mut self.next_positions);
-        std::mem::swap(
-            &mut self.uploaded_light_levels,
-            &mut self.next_light_levels,
-        );
+        renderer.set_world_sprites(&next)?;
+        self.next = std::mem::replace(&mut self.uploaded, next);
         Ok(())
     }
 
-    fn sprites_at(
+    /// An actor's sprite: its state's frame, rotated toward the camera, at
+    /// its interpolated pose and in its sector's light unless the state is
+    /// bright.
+    fn actor_sprite(
         &self,
-        level_tics: u32,
-        level: Option<&RuntimeLevel>,
-        visibility: &[bool],
-        positions: &[[f32; 3]],
-        light_levels: &[i32],
-        camera_position: [f32; 3],
-    ) -> Vec<WorldSprite> {
-        self.placements
-            .iter()
-            .enumerate()
-            .filter(|(index, placement)| {
-                visibility.get(*index).copied().unwrap_or(true)
-                    && level.is_none_or(|level| {
-                        if let Some(id) = placement.actor {
-                            level.actor(id).is_some()
-                        } else {
-                            placement.id.is_some_and(|id| {
-                                level.thing_spawned(id)
-                                    && !level.thing_collected(id)
-                            })
-                        }
-                    })
+        level: &RuntimeLevel,
+        actor: &RuntimeActor,
+        frame: &ThingFrame<'_>,
+    ) -> Option<WorldSprite> {
+        let state = actor.state();
+        let key = match state {
+            Some(state) => ActorImagesKey::Class(state.definition().class),
+            None => ActorImagesKey::EditorNumber(actor.type_id()?),
+        };
+        let frames = self.actor_images.get(&key)?;
+        let images = state
+            .and_then(|state| state.sprite_frame())
+            .and_then(|(sprite, letter)| {
+                frames.iter().find(|images| {
+                    images.sprite == sprite && images.frame == letter
+                })
             })
-            .map(|(index, placement)| WorldSprite {
-                image: placement.image_at(level_tics, level, camera_position),
-                position: positions
-                    .get(index)
-                    .copied()
-                    .unwrap_or(placement.sprite.position),
-                light_level: light_levels
-                    .get(index)
-                    .copied()
-                    .unwrap_or(placement.sprite.light_level),
-            })
-            .collect()
+            .or_else(|| frames.first())?;
+        let (position, feet_z) =
+            actor.interpolated_pose(frame.interpolation_alpha);
+        let dx = f64::from(frame.camera_position[0]) - position.x;
+        let dy = -f64::from(frame.camera_position[2]) - position.y;
+        let toward_camera = dy.atan2(dx).to_degrees();
+        let direction = direction_index(actor.angle_degrees(), toward_camera);
+        let light_level = if state.is_some_and(|state| state.is_bright()) {
+            FULL_BRIGHT
+        } else {
+            let sector = level.point_sector(actor.position()).ok()?;
+            level.sector(sector)?.light_level
+        };
+        Some(WorldSprite {
+            image: *images.images.get(direction)?,
+            position: world_position(position.x, position.y, feet_z)?,
+            light_level,
+        })
+    }
+
+    fn in_view(&self, sprite: &WorldSprite, frame: &ThingFrame<'_>) -> bool {
+        let Some(image) = usize::try_from(sprite.image)
+            .ok()
+            .and_then(|image| self.images.get(image))
+        else {
+            return true;
+        };
+        sprite_in_view(
+            sprite.position,
+            u32::from(image.texels.width),
+            u32::from(image.texels.height),
+            image.offset,
+            frame.camera_position,
+            frame.camera_forward,
+            frame.view_tangents,
+        )
     }
 }
 
@@ -587,7 +481,7 @@ fn resolve_sprite_image(
     resources: &ResourceStore,
     palette: &Palette,
     name: LumpName,
-    thing_type: u16,
+    thing_type: Option<u16>,
     image_indices: &mut HashMap<(LumpName, bool), u32>,
     missing_images: &mut HashSet<LumpName>,
     images: &mut Vec<SpriteImage>,
@@ -600,7 +494,7 @@ fn resolve_sprite_image(
     }
     let Some(id) = resources.find(Namespace::Sprites, name) else {
         warn!(
-            thing_type,
+            thing_type = ?thing_type,
             sprite = name.as_str(),
             "map-thing spawn sprite is missing"
         );
@@ -610,7 +504,7 @@ fn resolve_sprite_image(
     let decoded = match resources.decode_picture_with_palette(id, palette) {
         Ok(image) => image,
         Err(error) => {
-            warn!(thing_type, %error, "map-thing spawn sprite could not be decoded");
+            warn!(thing_type = ?thing_type, %error, "map-thing spawn sprite could not be decoded");
             missing_images.insert(name);
             return None;
         }
@@ -627,9 +521,47 @@ fn resolve_sprite_image(
     Some(image_index)
 }
 
+/// The rotations of every sprite frame an actor shows.
+fn resolve_actor_images(
+    resources: &ResourceStore,
+    palette: &Palette,
+    key: ActorImagesKey,
+    image_indices: &mut HashMap<(LumpName, bool), u32>,
+    missing_images: &mut HashSet<LumpName>,
+    images: &mut Vec<SpriteImage>,
+) -> Vec<ActorFrameImages> {
+    let (sprite_frames, thing_type) = match key {
+        ActorImagesKey::Class(class) => {
+            let definition = class.definition();
+            (actor_sprite_frames(definition), definition.editor_number)
+        }
+        ActorImagesKey::EditorNumber(editor_number) => (
+            redlink_engine::doom_monster_definition(editor_number)
+                .map(|definition| vec![(definition.sprite, definition.frame)])
+                .unwrap_or_default(),
+            Some(editor_number),
+        ),
+    };
+    sprite_frames
+        .into_iter()
+        .filter_map(|(sprite, frame)| {
+            let rotations = resolve_monster_images(
+                resources,
+                palette,
+                (sprite, frame),
+                thing_type,
+                image_indices,
+                missing_images,
+                images,
+            )?;
+            Some(ActorFrameImages { sprite, frame, images: rotations })
+        })
+        .collect()
+}
+
 /// Sprite frames an actor's states show, in state order without repeats.
 fn actor_sprite_frames(
-    definition: &redlink_definitions::actors::ActorDefinition,
+    definition: &ActorDefinition,
 ) -> Vec<(&'static str, char)> {
     let mut frames = Vec::new();
     for states in
@@ -648,7 +580,7 @@ fn resolve_monster_images(
     resources: &ResourceStore,
     palette: &Palette,
     (sprite, frame): (&str, char),
-    type_id: u16,
+    thing_type: Option<u16>,
     image_indices: &mut HashMap<(LumpName, bool), u32>,
     missing_images: &mut HashSet<LumpName>,
     images: &mut Vec<SpriteImage>,
@@ -661,7 +593,7 @@ fn resolve_monster_images(
             resources,
             palette,
             name,
-            type_id,
+            thing_type,
             image_indices,
             missing_images,
             images,
@@ -703,7 +635,7 @@ fn resolve_monster_images(
             resources,
             palette,
             name,
-            type_id,
+            thing_type,
             image_indices,
             missing_images,
             images,

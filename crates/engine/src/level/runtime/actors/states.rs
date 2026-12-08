@@ -59,6 +59,15 @@ impl ActorState {
             .map(|(state, frame)| (state.sprite, frame))
     }
 
+    /// Whether this state is drawn at full brightness, ignoring sector
+    /// light.
+    #[must_use]
+    pub fn is_bright(&self) -> bool {
+        sequence(self.definition, self.label)
+            .and_then(|sequence| state_at(sequence, self.index))
+            .is_some_and(|(state, _)| state.bright)
+    }
+
     /// Action function this state runs on entry.
     #[must_use]
     pub fn action(&self) -> Option<ActionFunction> {
@@ -204,6 +213,16 @@ mod tests {
         assert_eq!(run(&mut state, 9), StateTic::Continue);
         assert_eq!(state.tic(), StateTic::Entered);
         assert_eq!(state.action(), Some(ActionFunction::Look));
+    }
+
+    #[test]
+    fn bright_states_are_reported_per_state() {
+        assert!(enter(ActorClass::DoomImpBall, StateLabel::Spawn).is_bright());
+        let mut attack = enter(ActorClass::ShotgunGuy, StateLabel::Missile);
+        assert!(!attack.is_bright());
+        run(&mut attack, 10);
+        assert_eq!(attack.sprite_frame(), Some(("SPOS", 'F')));
+        assert!(attack.is_bright());
     }
 
     #[test]

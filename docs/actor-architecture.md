@@ -67,13 +67,16 @@ fixed-step loop: tics count down, and at zero the actor enters the next
 state or follows the sequence's flow control. A state lasting forever (`-1`)
 holds; `Stop` removes the actor.
 
-The app resolves the rotations of every sprite frame a monster's states
-show when the level loads, using the single rotation-0 picture where a frame
-has one, and draws the frame of the current state. It picks the rotation
-from the monster's current angle and position and lights it by its current
-sector. Positions are interpolated between the previous world tic and the
-current one, as sector planes are, so monsters move smoothly at any frame
-rate. Doom II monsters without definitions keep their first spawn frame.
+When the level loads, the app resolves the rotations of every sprite frame
+shown by the states of each class present, and of the missiles their action
+functions fire, using the single rotation-0 picture where a frame has one.
+Each frame it draws every live actor, including those spawned during play,
+with the frame of its current state. It picks the rotation from the actor's
+current angle and position and lights it by its current sector, or at full
+brightness when the state is bright. Positions are interpolated between the
+previous world tic and the current one, as sector planes are, so actors move
+smoothly at any frame rate. Doom II monsters without definitions keep their
+first spawn frame.
 
 On entering a state, the actor runs the state's action function; one that
 changes state runs the new state's action function at once. `Look`,

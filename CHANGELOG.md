@@ -18,7 +18,8 @@
   appropriate directional rotation. Monsters wake when they see the player
   and chase them with classic movement, opening manual doors in their way,
   drawn smoothly between tics. Zombiemen and shotgun guys shoot the player;
-  imps claw and throw fireballs.
+  imps claw and throw fireballs. Fireballs and muzzle flashes are drawn at
+  full brightness.
 
 ### Fixed bugs
 
