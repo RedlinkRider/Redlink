@@ -30,8 +30,10 @@ checks, which are not implemented yet.
   each cluster keeps a draw, empty when out of view
   (`crates/render/src/scene/gpu_culling.rs`). It is off by default.
 * World sprites are culled separately against the camera frustum on the CPU.
-* There is no occlusion culling. Geometry hidden behind walls is drawn and
-  rejected by the depth test.
+* The developer-only `--dev-gpu-occlusion` option performs two-phase
+  hierarchical-depth occlusion culling with indirect draws when the device
+  supports it. It is experimental and measured slower than CPU frustum
+  culling so far. The default remains CPU frustum culling.
 * WAD nodes are read for plane reconstruction
   (`crates/render/src/scene/mesh/geometry.rs`). The engine has a
   front-to-back leaf ordering over them (`crates/engine/src/level/bsp.rs`)
@@ -223,26 +225,13 @@ too. How much geometry is occluded from typical views (see
 
 ## Decision
 
-The initial approach keeps frustum culling over map-cell clusters and
-pursues GPU hierarchical-depth occlusion over the same clusters, gated by
-measurement. The owner chose this over a CPU walk of the WAD nodes because
-it does not depend on node quality or map format and moves per-cluster work
-to the GPU. This is a direction, not an implemented or measured result.
-
-Order of work, each step measured before the next:
-
-1. Measure how much geometry is occluded from typical views of large maps,
-   and the CPU time of cluster culling and draw submission. If little is
-   occluded, stop here and record why.
-2. Give each cluster its own live vertical bounds, so that walls can hide
-   it. Measure the change to frustum culling alone.
-3. Add the two-phase GPU occlusion pass with indirect draws, on backends
-   whose capabilities are verified. Compare main pass and frame time with
-   frustum-only culling on large and IWAD-sized maps.
-
-Revisit the CPU BSP walk if the GPU pass costs more than it saves on
-IWAD-sized maps, or if cluster granularity hides too little. Revisit
-clusters themselves if their size limits occlusion.
+CPU frustum culling over map-cell clusters is the default. Developer options
+provide GPU frustum culling and two-phase GPU hierarchical-depth occlusion
+culling with indirect draws. GPU occlusion remains off by default because
+measurements show that its added passes cost more than they save on the tested
+IWAD scenes. The options provide a comparison path while measurements on larger
+and more representative workloads remain open. See [measured occlusion](#measured-occlusion)
+and the [GPU culling measurement](command-line-architecture.md#initial-option-surface).
 
 ### Ownership and dependency boundaries
 

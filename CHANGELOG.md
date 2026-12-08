@@ -4,8 +4,8 @@
 
 ### Features
 
-- Activate `--renderer` to select the native Vulkan, GL, Direct3D 12 or Metal
-  backend, while `auto` retains wgpu's default selection.
+- Activate `--renderer` to request Vulkan, GL, Direct3D 12 or Metal where
+  available. The default, `auto`, leaves backend selection to wgpu.
 - Activate `--no-monsters` to suppress classic monster spawning across level
   restarts and campaign transitions.
 - Select Doom player starts by player slot, preserving the selected slot on

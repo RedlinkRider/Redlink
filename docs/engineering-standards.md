@@ -316,6 +316,11 @@ a mechanical commit (below).
   renames, formatting-only changes, generated code, and imported tables or
   fixtures with recorded provenance. They MUST contain nothing else, and
   their subject MUST name the mechanical operation.
+* A non-mechanical commit with fewer than 20 staged LOC MUST explain in its
+  body why the change is a complete, independent concern and cannot be combined
+  with adjacent work without obscuring that purpose or violating the one-concern
+  rule. Do not pad commits or combine unrelated changes just to meet this
+  threshold.
 * Documentation of a change belongs in the same commit as the change. A
   commit made only of documentation is allowed and is limited only by the
   total.
@@ -394,6 +399,9 @@ Redlink is (and is strictly expected to be) an independently architected Rust im
 * Commercial IWADs and other proprietary game data MUST NOT be committed, bundled, redistributed, or downloaded automatically.
 * Tests SHOULD use generated or freely licensed WADs. Tests that require commercial data MUST be optional and use a contributor-supplied local copy.
 * Every committed asset and binary fixture MUST have known provenance and a compatible license.
+* UI text MUST NOT be transcribed from proprietary game assets. Prefer text
+  supplied by mounted resources; any fallback text MUST be independently
+  authored and documented as such when its provenance might be unclear.
 * Proprietary artwork, maps, textures, sprites, sounds, music, fonts, story text, and marketing material MUST NOT be copied, traced, extracted, or closely recreated.
 * Reverse engineering MUST NOT involve leaked material, access-control circumvention, or unlawfully obtained data.
 * AI-assisted research, design, implementation, testing, debugging, and documentation are explicitly permitted and encouraged.

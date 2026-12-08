@@ -63,7 +63,8 @@ Builds have been tried on these Rust targets so far:
 
 </details>
 
-Vulkan is the only graphics backend tested in Redlink; OpenGL, Direct3D 12 and Metal are enabled in `wgpu` but remain unverified.
+See [Graphics backend selection](docs/platform-rendering-architecture.md#graphics-backend-selection)
+for the selectable backends and documented frame verification.
 
 ## Architecture
 

@@ -98,7 +98,7 @@ available only with a simulated player, not in noclip mode.
 turn, overwriting the oldest, and is drawn as that slot's `AMMNUM0`–`9`
 picture with its top-left at the mark, less the picture offsets. Marks start
 empty with each level. The application draws them on the virtual screen
-(see [Virtual screen graphics](platform-rendering-architecture.md#virtual-screen-graphics)).
+(see [Screen UI space](platform-rendering-architecture.md#screen-ui-space)).
 Classic Doom skips a mark whose digit would cross the map frame's edge;
 Redlink lets the frame clip it. Classic Doom also shows a "Marked Spot"
 message, which waits for HUD messages.

@@ -349,13 +349,16 @@ at 99.9 Hz under Wayland, 7.0 ms at 144 Hz under XWayland). With Mesa's
 Wayland, and 2.5–2.6 ms against 1.4 ms under XWayland (p50, Freedoom 2 MAP01,
 alternating runs).
 
-wgpu's `WGPU_BACKEND` environment variable can constrain development runs, for
-example to `vulkan` or `gl`. Redlink's existing `--renderer` option remains a
-placeholder until it is replaced or refined into a validated
-`--graphics-backend auto|vulkan|gl|dx12|metal` interface. The
-`--inspect-gpu` command reports the available adapters, their backend, device
-type and driver, and the automatic choice, so backend problems can be
-reproduced without adding temporary logging.
+The [`--renderer` option](command-line-architecture.md#initial-option-surface)
+accepts `auto`, `vulkan`, `gl`, `dx12`, and `metal`. The default, `auto`,
+honors wgpu's `WGPU_BACKEND` setting. An explicit choice overrides that
+setting and restricts adapter discovery to that backend.
+
+The Linux Vulkan and GL runs above are evidence for those tested
+configurations, not a general support claim. Direct3D 12 and Metal frame
+presentation remain unverified. `--inspect-gpu` reports available adapters,
+their backend, device type and driver, and the automatic choice; it does not
+verify that a backend can present a frame.
 
 The surface follows the platform-provided pixel dimensions up to the device's
 texture limit. Above that limit, the renderer scales both dimensions by the

@@ -1,7 +1,7 @@
 # Player movement and runtime-level architecture
 
-This document records the implemented first playable locomotion slice: a player
-can traverse static classic Doom geometry with body collision, steps, floors,
+This document records the implemented player locomotion and level runtime. A
+player can traverse classic Doom geometry with body collision, steps, floors,
 ceilings and falling. It applies to engine-owned simulation and map runtime
 state, not renderer mesh construction or window event handling.
 
@@ -232,21 +232,20 @@ turning it off resumes the physical player at the saved position. The ordinary
 launch path uses the physical player.
 
 It excludes jumping, crouching, slopes, 3D floors, portals, polyobjects,
-actor-to-actor collision, non-key pickup effects, combat, and historical demo
-synchronization. Of line specials and moving sectors, only manual doors exist;
-grounded bodies do not yet follow a moving floor. Pitch may remain a presentation feature, but
-must not change body movement. Noclip is a developer mode, not the normal
-player controller.
+actor-to-actor collision, monster AI, weapon behavior, and historical demo
+synchronization. The engine implements selected doors, floor movers, platforms,
+crushers, pickups, and sector damage. Grounded players and actors follow moving
+floors. See the sector mover document for the implemented action set. Noclip is
+a developer mode, not the normal player controller.
 
 ## Future pressure
 
-Actor contact should extend the position-query contract and add explicit
-runtime identities only when dynamic actors arrive. Successful movement will
-need crossed-line information for triggers. Moving sectors must update runtime
-plane heights through explicit simulation operations, define how grounded
-bodies follow floors, and handle floor/ceiling convergence and crushing.
-Slopes, 3D floors and portals will require a richer floor/ceiling query; they
-must not make `MapScene` gameplay state.
+Monster AI, actor movement, combat and weapon behavior remain future work.
+`RuntimeLevel` already gives dynamic actors explicit identities, collision and
+floor carrying. Movement reports crossed lines, and selected movement-triggered
+actions already run through the sector mover system. Slopes, 3D floors and
+portals will require a richer floor/ceiling query; they must not make
+`MapScene` gameplay state.
 
 ## Verification
 

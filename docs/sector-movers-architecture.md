@@ -482,8 +482,10 @@ HUD feedback are pending.
 
 Partial radiation suit leakage currently uses a deterministic one-in-51
 approximation; matching Doom's random stream awaits shared gameplay RNG.
-Actor simulation and map thing spawning will also supply monster-use and
-crossing paths. Weapon tracing needs to call the existing impact entry point.
+Classic monsters are spawned as dynamic actors with health and collision
+bodies, but monster AI, movement, attacks, and state transitions are not
+implemented. Monster activation remains unavailable. Weapon tracing needs to
+call the existing impact entry point.
 The app consumes player exit requests through Doom I and Doom II campaign
 routes, preserves player resources across maps, and loads destinations from the
 already mounted resource stack. IWAD profiles declare whether their campaigns

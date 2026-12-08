@@ -9,6 +9,14 @@ prerequisites and architecture are understood. Completed items should normally
 be removed; significant completed work belongs in Git history and should be
 summarized in the changelog according to its [policy](changelog-policy.md).
 
+## Bugs
+
+- [ ] Multiplayer things rendered on single player.
+- [ ] Holes on Vanilla maps. (e.g. Eternal Doom MAP31)
+- [ ] Fake force fields not rendered properly.
+- [ ] I could import ETERNALL.WAD with DOOM1.WAD as IWAD.
+- [ ] Compatibility: 32px-wide places
+
 ## Now: dependable map rendering
 
 - [ ] **Blocker before advanced features:** render original 1993–1997 Doom
@@ -74,7 +82,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Establish renderer performance budgets from the repeatable suite and
   optimize scene construction, culling, batching and uploads against those
   representative workloads.
-- [ ] Compatibility: 32px-wide places
 
 ## Next: playable vertical slice
 
@@ -264,6 +271,7 @@ concrete need and its prerequisites justify design work.
   grows beyond elapsed-time player movement?
 - [ ] Which freely licensed maps should form the first committed visual and
   gameplay corpus?
+- [ ] Is this project supposed to be a workspace or a package?
 
 ## Checklist for each active item
 
