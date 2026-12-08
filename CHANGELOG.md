@@ -23,6 +23,8 @@
 ### Architecture
 
 - Separate initial session assembly and renderer upload from the app frame loop.
+- Move debug-menu presentation and hit testing into `redlink-ui`; keep app
+  input and gameplay action translation in `redlink`.
 - Generate independently authored fallback labels from skill and episode
   numbers instead of transcribing text from proprietary menu artwork.
 - Use independently authored generic menu fallbacks when game artwork is
