@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Features
+
+- Spawn classic Doom monsters as dynamic collision actors with health and
+  render their idle sprites using the appropriate directional rotation.
+
 ### Architecture
 
 - Establish `redlink-ui` for WAD-backed screen fonts and reusable screen

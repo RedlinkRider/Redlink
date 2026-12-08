@@ -62,6 +62,23 @@ pub struct DoomThingAppearance {
     pub spawn_height: DoomThingSpawnHeight,
 }
 
+/// Spawn geometry and idle sprite identity for a classic Doom monster.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DoomMonsterDefinition {
+    /// Doom editor number identifying the map thing.
+    pub type_id: u16,
+    /// Four-character sprite family used by the idle spawn state.
+    pub sprite: &'static str,
+    /// Idle spawn-state frame letter.
+    pub frame: char,
+    /// Hit points used by the dynamic actor body.
+    pub health: u16,
+    /// Horizontal collision radius in map units.
+    pub radius: u8,
+    /// Vertical collision height in map units.
+    pub height: u8,
+}
+
 /// How Doom places the bottom of a spawned map object vertically.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DoomThingSpawnHeight {
@@ -274,7 +291,7 @@ const BARREL_FRAMES: &[DoomThingFrame] =
 
 /// Classic Doom editor numbers with a scenery or nonweapon pickup appearance.
 /// Sprite names, spawn cycles, and `MF_SOLID` classification follow Doom 1.10
-/// `info.c`; weapon pickup and moving actor definitions remain TODOs.
+/// `info.c`.
 const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (5, with_frames(pickup("BKEYA0"), BLUE_CARD_FRAMES)),
     (6, with_frames(pickup("YKEYA0"), YELLOW_CARD_FRAMES)),
@@ -383,7 +400,38 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (2049, pickup("SBOXA0")),
 ];
 
-/// Returns the classic static appearance for a Doom map thing.
+const MONSTERS: &[DoomMonsterDefinition] = &[
+    monster(7, "SPID", 'A', 3000, 128, 100),
+    monster(16, "CYBR", 'A', 4000, 40, 110),
+    monster(58, "SARG", 'A', 150, 30, 56),
+    monster(64, "VILE", 'A', 700, 20, 56),
+    monster(65, "CPOS", 'A', 70, 20, 56),
+    monster(66, "SKEL", 'A', 300, 20, 56),
+    monster(67, "FATT", 'A', 600, 48, 64),
+    monster(68, "BSPI", 'A', 500, 64, 64),
+    monster(69, "PAIN", 'A', 400, 31, 56),
+    monster(71, "SSWV", 'A', 50, 20, 56),
+    monster(72, "KEEN", 'A', 100, 16, 72),
+    monster(3001, "TROO", 'A', 60, 20, 56),
+    monster(3002, "SARG", 'A', 150, 30, 56),
+    monster(3003, "BOSS", 'A', 1000, 24, 64),
+    monster(3004, "POSS", 'A', 20, 20, 56),
+    monster(3005, "HEAD", 'A', 400, 31, 56),
+    monster(3006, "SKUL", 'A', 100, 16, 56),
+];
+
+const fn monster(
+    type_id: u16,
+    sprite: &'static str,
+    frame: char,
+    health: u16,
+    radius: u8,
+    height: u8,
+) -> DoomMonsterDefinition {
+    DoomMonsterDefinition { type_id, sprite, frame, health, radius, height }
+}
+
+/// Returns the classic scenery or nonweapon-pickup appearance for a map thing.
 ///
 /// The lookup applies to every classic Doom map. Other map formats keep their
 /// source type identifiers until a format-specific definition API is added.
@@ -392,6 +440,12 @@ pub fn doom_thing_appearance(type_id: u16) -> Option<DoomThingAppearance> {
     APPEARANCES
         .iter()
         .find_map(|(id, appearance)| (*id == type_id).then_some(*appearance))
+}
+
+/// Returns the classic Doom monster definition for a DoomEdNum.
+#[must_use]
+pub fn doom_monster_definition(type_id: u16) -> Option<DoomMonsterDefinition> {
+    MONSTERS.iter().find(|definition| definition.type_id == type_id).copied()
 }
 
 /// Returns the implemented nonweapon inventory effect for a DoomEdNum.

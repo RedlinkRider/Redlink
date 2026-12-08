@@ -47,6 +47,7 @@ pub use specials::{
     changing_floor_surfaces, movable_sectors,
 };
 pub use things::{
-    DoomPickupKind, DoomThingAppearance, DoomThingFrame, DoomThingKind,
-    DoomThingSpawnHeight, doom_pickup_kind, doom_thing_appearance,
+    DoomMonsterDefinition, DoomPickupKind, DoomThingAppearance, DoomThingFrame,
+    DoomThingKind, DoomThingSpawnHeight, doom_monster_definition,
+    doom_pickup_kind, doom_thing_appearance,
 };

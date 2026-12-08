@@ -98,8 +98,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
   lump top offsets and floor clipping; fix the general placement or clipping
   path without per-item Z nudges or changing source sprite coordinates.
-- [ ] Add definitions for monsters and dynamic actors, then select their
-  directional frames. The four remaining miscellaneous IDs are weapon pickups.
+- [ ] Implement monster AI, movement, attacks, and death-state animation.
+- [ ] Add the four remaining miscellaneous weapon pickup IDs.
 - [ ] Connect stored power-up timers to their gameplay and presentation
   effects, including berserk melee strength, invisibility, light amplification,
   automap behavior and MegaSphere game-mode filtering.

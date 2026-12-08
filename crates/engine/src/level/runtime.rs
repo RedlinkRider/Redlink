@@ -346,6 +346,22 @@ impl RuntimeLevel {
             self.actors.remove(actor);
         }
         self.collected_things.clear();
+        if self.source_map.as_deref().is_some_and(|map| {
+            map.format() == redlink_resources::MapFormat::Doom
+        }) {
+            let monsters = self
+                .things
+                .iter()
+                .filter(|thing| self.thing_spawned(thing.id))
+                .filter_map(|thing| {
+                    crate::doom_monster_definition(thing.type_id)
+                        .map(|definition| (*thing, definition))
+                })
+                .collect::<Vec<_>>();
+            for (thing, definition) in monsters {
+                let _ = self.spawn_map_monster(&thing, definition);
+            }
+        }
         self.thing_pickup_revision = self.thing_pickup_revision.wrapping_add(1);
     }
 

@@ -96,8 +96,11 @@ invalidates its ID, and reusing a slot advances its generation. The actor body
 stores map position, feet height, radius, height, solidity and grounded state.
 It also stores hit points. Damage reduces health to zero without removing the
 actor or invalidating its ID; dead actors no longer block movement or movers.
-Spawn and pose updates require finite bounds and a point inside the map. Actor
-behavior, movement and combat traces remain separate features.
+Spawn and pose updates require finite bounds and a point inside the map.
+Classic Doom monster map things are instantiated as dynamic actors when a new
+level attempt starts. Their definitions provide the spawn-state sprite family,
+health and collision body. Monster AI, movement, attacks, and state transitions
+are not implemented.
 
 `query_position` accepts a body pose and optional actor to ignore. It reports
 geometry constraints, the lowest nearby floor, contacted lines, and the nearest
@@ -120,8 +123,9 @@ as reference data. Static scenery and nonweapon pickups are drawn as world
 sprites. Solid decorations now participate in player collision. Key, health,
 armor, and ammunition pickups update engine-owned player state and are removed
 from the world-sprite instances once collected. Supported static Doom spawn
-cycles advance from level tics; directional actor frames and remaining
-power-up and weapon pickup effects remain TODOs.
+cycles advance from level tics. Monster idle sprites select among the eight Doom
+rotations from the monster's map angle and camera direction. Remaining actor
+states and weapon pickup effects remain TODOs.
 Unknown type IDs stay in the retained map snapshot until a feature-specific
 definition exists.
 

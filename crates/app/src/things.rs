@@ -4,7 +4,8 @@ use std::collections::{HashMap, HashSet};
 
 use glam::Vec3;
 use redlink_engine::{
-    DoomThingSpawnHeight, RuntimeLevel, RuntimeSectorId, RuntimeThingId,
+    ActorId, DoomThingSpawnHeight, RuntimeLevel, RuntimeSectorId,
+    RuntimeThingId,
 };
 use redlink_render::{RenderError, Renderer, WorldSprite, WorldSpriteImage};
 use redlink_resources::{
@@ -26,12 +27,15 @@ struct SpriteFrame {
 }
 
 struct ThingPlacement {
-    id: RuntimeThingId,
+    id: Option<RuntimeThingId>,
+    actor: Option<ActorId>,
     sector: RuntimeSectorId,
     spawn_height: DoomThingSpawnHeight,
     thing_height: f64,
     sprite: WorldSprite,
     frames: Vec<SpriteFrame>,
+    directional_images: Option<[u32; 8]>,
+    angle_degrees: u16,
 }
 
 pub(crate) struct ThingFrame<'a> {
@@ -43,7 +47,16 @@ pub(crate) struct ThingFrame<'a> {
 }
 
 impl ThingPlacement {
-    fn image_at(&self, level_tics: u32) -> u32 {
+    fn image_at(&self, level_tics: u32, camera_position: [f32; 3]) -> u32 {
+        if let Some(images) = self.directional_images {
+            let dx = f64::from(camera_position[0] - self.sprite.position[0]);
+            let dy = f64::from(self.sprite.position[2] - camera_position[2]);
+            let toward_camera = dy.atan2(dx).to_degrees();
+            let relative = (f64::from(self.angle_degrees) - toward_camera)
+                .rem_euclid(360.0);
+            let direction = ((relative + 22.5) / 45.0).floor() as usize % 8;
+            return images.get(direction).copied().unwrap_or(self.sprite.image);
+        }
         image_for_tick(&self.frames, self.sprite.image, level_tics)
     }
 
@@ -52,6 +65,14 @@ impl ThingPlacement {
         level: &RuntimeLevel,
         plane_heights: &[f32],
     ) -> [f32; 3] {
+        if let Some(actor) = self.actor.and_then(|id| level.actor(id)) {
+            return world_position(
+                actor.position().x,
+                actor.position().y,
+                actor.feet_z(),
+            )
+            .unwrap_or(self.sprite.position);
+        }
         let Some(sector) = level.sector(self.sector) else {
             return self.sprite.position;
         };
@@ -204,7 +225,8 @@ impl WorldThingSprites {
                 continue;
             };
             result.placements.push(ThingPlacement {
-                id: thing.id,
+                id: Some(thing.id),
+                actor: None,
                 sector: thing.sector,
                 spawn_height: appearance.spawn_height,
                 thing_height: thing.height,
@@ -214,6 +236,54 @@ impl WorldThingSprites {
                     light_level: sector.light_level,
                 },
                 frames,
+                directional_images: None,
+                angle_degrees: 0,
+            });
+        }
+        for actor in level.actors() {
+            let Some(type_id) = actor.type_id() else { continue };
+            let Some(definition) =
+                redlink_engine::doom_monster_definition(type_id)
+            else {
+                continue;
+            };
+            let Some(images) = resolve_monster_images(
+                resources,
+                palette,
+                definition,
+                type_id,
+                &mut image_indices,
+                &mut missing_images,
+                &mut result.images,
+            ) else {
+                continue;
+            };
+            let Some(sector_id) = level.point_sector(actor.position()).ok()
+            else {
+                continue;
+            };
+            let Some(sector) = level.sector(sector_id) else { continue };
+            let Some(position) = world_position(
+                actor.position().x,
+                actor.position().y,
+                actor.feet_z(),
+            ) else {
+                continue;
+            };
+            result.placements.push(ThingPlacement {
+                id: actor.map_thing(),
+                actor: Some(actor.id()),
+                sector: sector_id,
+                spawn_height: DoomThingSpawnHeight::Floor,
+                thing_height: 0.0,
+                sprite: WorldSprite {
+                    image: images[0],
+                    position,
+                    light_level: sector.light_level,
+                },
+                frames: Vec::new(),
+                directional_images: Some(images),
+                angle_degrees: actor.angle_degrees(),
             });
         }
         result
@@ -243,7 +313,7 @@ impl WorldThingSprites {
         self.uploaded_frames = self
             .placements
             .iter()
-            .map(|placement| placement.image_at(0))
+            .map(|placement| placement.image_at(0, placement.sprite.position))
             .collect();
         self.uploaded_visibility = vec![true; self.placements.len()];
         self.uploaded_positions = self
@@ -257,6 +327,7 @@ impl WorldThingSprites {
             &self.uploaded_visibility,
             &self.uploaded_positions,
             &self.uploaded_light_levels,
+            [0.0; 3],
         ))?;
         self.uploaded_revision = Some(0);
         Ok(())
@@ -274,7 +345,9 @@ impl WorldThingSprites {
         let frame_images = self
             .placements
             .iter()
-            .map(|placement| placement.image_at(level_tics))
+            .map(|placement| {
+                placement.image_at(level_tics, frame.camera_position)
+            })
             .collect::<Vec<_>>();
         self.next_positions.clear();
         self.next_positions.extend(self.placements.iter().map(|placement| {
@@ -325,6 +398,7 @@ impl WorldThingSprites {
             &visibility,
             positions,
             light_levels,
+            frame.camera_position,
         );
         renderer.set_world_sprites(&visible)?;
         self.uploaded_revision = Some(revision);
@@ -345,6 +419,7 @@ impl WorldThingSprites {
         visibility: &[bool],
         positions: &[[f32; 3]],
         light_levels: &[i32],
+        camera_position: [f32; 3],
     ) -> Vec<WorldSprite> {
         self.placements
             .iter()
@@ -352,12 +427,18 @@ impl WorldThingSprites {
             .filter(|(index, placement)| {
                 visibility.get(*index).copied().unwrap_or(true)
                     && level.is_none_or(|level| {
-                        level.thing_spawned(placement.id)
-                            && !level.thing_collected(placement.id)
+                        if let Some(id) = placement.actor {
+                            level.actor(id).is_some()
+                        } else {
+                            placement.id.is_some_and(|id| {
+                                level.thing_spawned(id)
+                                    && !level.thing_collected(id)
+                            })
+                        }
                     })
             })
             .map(|(index, placement)| WorldSprite {
-                image: placement.image_at(level_tics),
+                image: placement.image_at(level_tics, camera_position),
                 position: positions
                     .get(index)
                     .copied()
@@ -468,6 +549,59 @@ fn resolve_sprite_image(
     images.push(SpriteImage::from_image(&decoded));
     image_indices.insert(name, image_index);
     Some(image_index)
+}
+
+fn resolve_monster_images(
+    resources: &ResourceStore,
+    palette: &Palette,
+    definition: redlink_engine::DoomMonsterDefinition,
+    type_id: u16,
+    image_indices: &mut HashMap<LumpName, u32>,
+    missing_images: &mut HashSet<LumpName>,
+    images: &mut Vec<SpriteImage>,
+) -> Option<[u32; 8]> {
+    let mut directions = Vec::with_capacity(8);
+    let frame = definition.frame;
+    for direction in 1_u8..=8 {
+        let direct = format!("{}{frame}{direction}", definition.sprite);
+        let alias = match direction {
+            2 | 8 => Some(format!(
+                "{}{frame}2{frame}{}",
+                definition.sprite,
+                if direction == 2 { 8 } else { 2 }
+            )),
+            3 | 7 => Some(format!(
+                "{}{frame}3{frame}{}",
+                definition.sprite,
+                if direction == 3 { 7 } else { 3 }
+            )),
+            4 | 6 => Some(format!(
+                "{}{frame}4{frame}{}",
+                definition.sprite,
+                if direction == 4 { 6 } else { 4 }
+            )),
+            _ => None,
+        };
+        let name = [Some(direct), alias]
+            .into_iter()
+            .flatten()
+            .filter_map(|candidate| LumpName::parse(&candidate).ok())
+            .find(|name| resources.find(Namespace::Sprites, *name).is_some())
+            .or_else(|| {
+                let fallback = format!("{}{frame}1", definition.sprite);
+                LumpName::parse(&fallback).ok()
+            })?;
+        directions.push(resolve_sprite_image(
+            resources,
+            palette,
+            name,
+            type_id,
+            image_indices,
+            missing_images,
+            images,
+        )?);
+    }
+    directions.try_into().ok()
 }
 
 fn image_for_tick(

@@ -44,6 +44,9 @@ pub struct RuntimeActor {
     health: u16,
     solid: bool,
     grounded: bool,
+    map_thing: Option<super::RuntimeThingId>,
+    type_id: Option<u16>,
+    angle_degrees: u16,
 }
 
 impl RuntimeActor {
@@ -100,6 +103,24 @@ impl RuntimeActor {
     pub const fn grounded(&self) -> bool {
         self.grounded
     }
+
+    /// Source map thing when spawned from a monster placement.
+    #[must_use]
+    pub const fn map_thing(&self) -> Option<super::RuntimeThingId> {
+        self.map_thing
+    }
+
+    /// Doom editor number for a map-defined actor.
+    #[must_use]
+    pub const fn type_id(&self) -> Option<u16> {
+        self.type_id
+    }
+
+    /// Facing angle in Doom map coordinates.
+    #[must_use]
+    pub const fn angle_degrees(&self) -> u16 {
+        self.angle_degrees
+    }
 }
 
 /// Why a dynamic actor could not be added to a runtime level.
@@ -130,6 +151,9 @@ impl ActorArena {
         &mut self,
         spawn: RuntimeActorSpawn,
         grounded: bool,
+        map_thing: Option<super::RuntimeThingId>,
+        type_id: Option<u16>,
+        angle_degrees: u16,
     ) -> Result<ActorId, ActorSpawnError> {
         let slot_index = if let Some(index) = self.free.pop() {
             index
@@ -155,6 +179,9 @@ impl ActorArena {
             health: spawn.health,
             solid: spawn.solid,
             grounded,
+            map_thing,
+            type_id,
+            angle_degrees,
         });
         Ok(id)
     }
@@ -213,7 +240,41 @@ impl RuntimeLevel {
             .and_then(|id| self.sector(id))
             .ok_or(ActorSpawnError::OutsideLevel)?;
         let grounded = spawn.feet_z == sector.floor_height;
-        self.actors.spawn(spawn, grounded)
+        self.actors.spawn(spawn, grounded, None, None, 0)
+    }
+
+    pub(super) fn spawn_map_monster(
+        &mut self,
+        thing: &super::RuntimeThing,
+        definition: crate::DoomMonsterDefinition,
+    ) -> Result<ActorId, ActorSpawnError> {
+        let spawn = RuntimeActorSpawn {
+            position: thing.position,
+            feet_z: self
+                .sector(thing.sector)
+                .ok_or(ActorSpawnError::OutsideLevel)?
+                .floor_height
+                + thing.height,
+            radius: f64::from(definition.radius),
+            height: f64::from(definition.height),
+            health: definition.health,
+            solid: true,
+        };
+        if !spawn.feet_z.is_finite() {
+            return Err(ActorSpawnError::InvalidBounds);
+        }
+        let sector = self
+            .point_sector(spawn.position)
+            .ok()
+            .and_then(|id| self.sector(id))
+            .ok_or(ActorSpawnError::OutsideLevel)?;
+        self.actors.spawn(
+            spawn,
+            spawn.feet_z == sector.floor_height,
+            Some(thing.id),
+            Some(definition.type_id),
+            thing.angle_degrees,
+        )
     }
 
     /// Removes an actor. A later actor may reuse its slot with a new
