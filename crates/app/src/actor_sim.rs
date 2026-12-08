@@ -1,8 +1,10 @@
 //! Headless actor simulation report for checking monster behavior.
 
 use super::AppError;
+use redlink_definitions::actors::StateLabel;
 use redlink_engine::{
-    ActorId, MapPoint, RuntimeActor, RuntimeLevel, SectorMovers, SimulationRate,
+    ActorId, MapPoint, PlayerBody, RuntimeActor, RuntimeLevel, SectorMovers,
+    SimulationRate,
 };
 use std::io::Write;
 
@@ -15,6 +17,7 @@ struct ActorRecord {
     last_state: String,
     state_changes: u32,
     moved: f64,
+    woke_tic: Option<u32>,
     removed_tic: Option<u32>,
 }
 
@@ -32,6 +35,7 @@ impl ActorRecord {
             last_state: state,
             state_changes: 0,
             moved: 0.0,
+            woke_tic: None,
             removed_tic: None,
         }
     }
@@ -41,6 +45,9 @@ impl ActorRecord {
             self.removed_tic.get_or_insert(tic);
             return;
         };
+        if actor.state().is_some_and(|state| state.label() == StateLabel::See) {
+            self.woke_tic.get_or_insert(tic);
+        }
         let state = state_text(actor);
         if state != self.last_state {
             self.state_changes += 1;
@@ -62,7 +69,8 @@ fn state_text(actor: &RuntimeActor) -> String {
         .unwrap_or_else(|| "-".to_owned())
 }
 
-/// Runs `tics` world tics with no player and writes one row per actor.
+/// Runs `tics` world tics with player one standing still at its start and
+/// writes one row per actor.
 pub(super) fn write_actor_sim_report(
     level: &mut RuntimeLevel,
     map: &str,
@@ -70,10 +78,11 @@ pub(super) fn write_actor_sim_report(
     mut output: impl Write,
 ) -> Result<(), AppError> {
     let rate = SimulationRate::DEFAULT;
+    let mut player = PlayerBody::spawn(level).map_err(AppError::PlayerSpawn)?;
     let mut movers = SectorMovers::new(level, rate);
     let mut records: Vec<_> = level.actors().map(ActorRecord::new).collect();
     for tic in 1..=tics {
-        movers.advance(level, None, rate.step_seconds());
+        movers.advance(level, Some(&mut player), rate.step_seconds());
         for record in &mut records {
             record.observe(level.actor(record.id), tic);
         }
@@ -82,15 +91,17 @@ pub(super) fn write_actor_sim_report(
     writeln!(output, "map\t{map}")?;
     writeln!(output, "skill\t{:?}", level.skill())?;
     writeln!(output, "tics\t{tics}")?;
+    let start = player.position();
+    writeln!(output, "player\t{}\t{}", start.x, start.y)?;
     writeln!(output, "actors\t{}", records.len())?;
     writeln!(
         output,
-        "actor\tclass\tx\ty\tfirst_state\tlast_state\tstate_changes\tmoved\tremoved_tic"
+        "actor\tclass\tx\ty\tfirst_state\tlast_state\tstate_changes\tmoved\twoke_tic\tremoved_tic"
     )?;
     for record in records {
         writeln!(
             output,
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.1}\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.1}\t{}\t{}",
             record.id.index(),
             record.class,
             record.start.x,
@@ -99,10 +110,13 @@ pub(super) fn write_actor_sim_report(
             record.last_state,
             record.state_changes,
             record.moved,
-            record
-                .removed_tic
-                .map_or_else(|| "-".to_owned(), |tic| tic.to_string()),
+            tic_text(record.woke_tic),
+            tic_text(record.removed_tic),
         )?;
     }
     Ok(())
+}
+
+fn tic_text(tic: Option<u32>) -> String {
+    tic.map_or_else(|| "-".to_owned(), |tic| tic.to_string())
 }

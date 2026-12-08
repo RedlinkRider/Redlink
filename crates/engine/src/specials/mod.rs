@@ -22,7 +22,7 @@ mod use_line;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::compat::{CompatibilityProfile, GameFamily};
-use crate::level::{RuntimeLevel, RuntimeSectorId};
+use crate::level::{RuntimeLevel, RuntimeSectorId, SightBody};
 use crate::player::{
     PLAYER_HEIGHT, PlayerBody, PositionCheck, PositionQueryInput,
     check_position, query_position,
@@ -669,7 +669,15 @@ impl SectorMovers {
                     .sectors()
                     .map(|sector| [sector.floor_height, sector.ceiling_height]),
             );
-            level.step_actors();
+            let player = occupant
+                .as_deref()
+                .filter(|occupant| occupant.is_alive())
+                .map(|occupant| SightBody {
+                    position: occupant.position(),
+                    feet_z: occupant.feet_z(),
+                    height: occupant.standing_height(),
+                });
+            level.step_actors(player);
             self.doors.retain(|&sector, door| {
                 door.step(level, sector, occupant.as_deref(), rate)
                     == DoorStatus::Active

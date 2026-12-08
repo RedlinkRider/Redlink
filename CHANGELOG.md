@@ -15,7 +15,7 @@
   death restart.
 - Spawn classic Doom monsters as dynamic collision actors with health and
   render them in their current state, animating their idle frames, using the
-  appropriate directional rotation.
+  appropriate directional rotation. Monsters wake when they see the player.
 
 ### Fixed bugs
 

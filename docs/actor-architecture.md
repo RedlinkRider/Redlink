@@ -72,15 +72,25 @@ show when the level loads, using the single rotation-0 picture where a frame
 has one, and draws the frame of the current state. Doom II monsters without
 definitions keep their first spawn frame.
 
-Not implemented yet: codepointers do not run, so monsters only play their
-`Spawn` animation.
+On entering a state, the actor runs the state's codepointer; a codepointer
+that changes state runs the new state's codepointer at once. Only `Look` is
+implemented; the others do nothing yet, so woken monsters play their `See`
+animation in place.
+
+## Waking
+
+`Look` runs on each `Spawn` state a monster enters. It targets the live
+player when the monster has line of sight to it and the player is in the front
+half of the monster's view, or behind it within melee range (64 units by the
+classic approximate distance). The monster then enters its `See` state.
+Monsters do not hear sounds yet, so the ambush flag has no effect.
 
 ## Line of sight
 
 `RuntimeLevel::check_sight` decides whether a looker sees a target as classic
 `P_CheckSight` does. A set REJECT bit for the two sectors means no sight.
-Otherwise a trace runs from the looker's eye, three quarters up its height, toward the
-target's full height. Each crossed line narrows the window of visible slopes
+Otherwise a trace runs from the looker's eye, three quarters up its height,
+toward the target's full height. Each crossed line narrows the window of visible slopes
 by its opening: a one-sided line, a line without the two-sided flag or a
 closed opening blocks, and sight fails once the window closes. Lines whose
 two sectors share floor and ceiling heights are skipped. A missing or short

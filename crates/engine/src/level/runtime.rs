@@ -20,7 +20,8 @@ use spatial::{LineGrid, ThingGrid};
 
 use actors::ActorArena;
 pub use actors::{
-    ActorId, ActorSpawnError, ActorState, RuntimeActor, RuntimeActorSpawn,
+    ActorId, ActorSpawnError, ActorState, ActorTarget, RuntimeActor,
+    RuntimeActorSpawn,
 };
 pub use sight::SightBody;
 

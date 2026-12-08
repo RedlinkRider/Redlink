@@ -1,7 +1,8 @@
 //! Actor state sequences advanced once per tic.
 
 use redlink_definitions::actors::{
-    ActorDefinition, FlowControl, StateLabel, StateSequence, States,
+    ActorDefinition, CodePointer, FlowControl, StateLabel, StateSequence,
+    States,
 };
 
 /// The state an actor is in and the tics left in it.
@@ -15,10 +16,12 @@ pub struct ActorState {
     tics: i16,
 }
 
-/// Whether an actor remains after a tic of its state.
+/// What a tic of an actor's state did.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum StateTic {
     Continue,
+    /// The actor entered a new state, whose codepointer runs next.
+    Entered,
     Remove,
 }
 
@@ -56,6 +59,13 @@ impl ActorState {
             .map(|(state, frame)| (state.sprite, frame))
     }
 
+    /// Codepointer this state runs on entry.
+    #[must_use]
+    pub fn action(&self) -> Option<CodePointer> {
+        let sequence = sequence(self.definition, self.label)?;
+        state_at(sequence, self.index).and_then(|(state, _)| state.action)
+    }
+
     /// Shortens the first state of a map-spawned actor, as classic Doom
     /// does so actors of one kind do not animate in step.
     pub(crate) fn randomize_tics(&mut self, random_byte: u8) {
@@ -77,7 +87,7 @@ impl ActorState {
         }) {
             Some(next) => {
                 *self = next;
-                StateTic::Continue
+                StateTic::Entered
             }
             None => StateTic::Remove,
         }
@@ -131,7 +141,7 @@ fn state_at(
 #[cfg(test)]
 mod tests {
     use super::{ActorState, StateTic};
-    use redlink_definitions::actors::{ActorClass, StateLabel};
+    use redlink_definitions::actors::{ActorClass, CodePointer, StateLabel};
 
     fn enter(class: ActorClass, label: StateLabel) -> ActorState {
         ActorState::enter(class.definition(), label, 0).unwrap()
@@ -159,7 +169,7 @@ mod tests {
         let mut state = enter(ActorClass::DoomImp, StateLabel::Pain);
         let mut tics = 0;
         while state.label() == StateLabel::Pain && tics < 100 {
-            assert_eq!(state.tic(), StateTic::Continue);
+            assert_ne!(state.tic(), StateTic::Remove);
             tics += 1;
         }
         assert_eq!(state.label(), StateLabel::See);
@@ -169,14 +179,23 @@ mod tests {
     #[test]
     fn last_states_lasting_forever_hold_and_stop_removes() {
         let mut corpse = enter(ActorClass::ZombieMan, StateLabel::Death);
-        assert_eq!(run(&mut corpse, 1_000), StateTic::Continue);
+        assert_ne!(run(&mut corpse, 1_000), StateTic::Remove);
         assert_eq!(corpse.tics(), -1);
         assert_eq!(corpse.label(), StateLabel::Death);
 
         let mut ball = enter(ActorClass::DoomImpBall, StateLabel::Death);
-        assert_eq!(run(&mut ball, 17), StateTic::Continue);
+        assert_ne!(run(&mut ball, 17), StateTic::Remove);
         assert_eq!(ball.sprite_frame(), Some(("BAL1", 'E')));
         assert_eq!(ball.tic(), StateTic::Remove);
+    }
+
+    #[test]
+    fn entering_a_state_reports_its_codepointer() {
+        let mut state = enter(ActorClass::ZombieMan, StateLabel::Spawn);
+        assert_eq!(state.action(), Some(CodePointer::Look));
+        assert_eq!(run(&mut state, 9), StateTic::Continue);
+        assert_eq!(state.tic(), StateTic::Entered);
+        assert_eq!(state.action(), Some(CodePointer::Look));
     }
 
     #[test]

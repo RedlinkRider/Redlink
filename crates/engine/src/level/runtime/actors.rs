@@ -1,7 +1,8 @@
-use super::{MapPoint, RuntimeLevel};
+use super::{MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::{StateLabel, doom_actor};
 use thiserror::Error;
 
+mod codepointers;
 mod states;
 
 pub use states::ActorState;
@@ -24,6 +25,12 @@ impl ActorId {
     pub const fn index(self) -> usize {
         self.slot
     }
+}
+
+/// What an actor is chasing or attacking.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ActorTarget {
+    Player,
 }
 
 /// Initial collision body for a dynamic actor.
@@ -54,6 +61,7 @@ pub struct RuntimeActor {
     type_id: Option<u16>,
     angle_degrees: u16,
     state: Option<ActorState>,
+    target: Option<ActorTarget>,
 }
 
 impl RuntimeActor {
@@ -134,6 +142,12 @@ impl RuntimeActor {
     pub const fn state(&self) -> Option<&ActorState> {
         self.state.as_ref()
     }
+
+    /// What this actor is chasing, once it has woken.
+    #[must_use]
+    pub const fn target(&self) -> Option<ActorTarget> {
+        self.target
+    }
 }
 
 /// Why a dynamic actor could not be added to a runtime level.
@@ -196,6 +210,7 @@ impl ActorArena {
             type_id,
             angle_degrees,
             state: None,
+            target: None,
         });
         Ok(id)
     }
@@ -225,10 +240,6 @@ impl ActorArena {
 
     pub(super) fn iter(&self) -> impl Iterator<Item = &RuntimeActor> {
         self.slots.iter().filter_map(|slot| slot.actor.as_ref())
-    }
-
-    fn iter_mut(&mut self) -> impl Iterator<Item = &mut RuntimeActor> {
-        self.slots.iter_mut().filter_map(|slot| slot.actor.as_mut())
     }
 }
 
@@ -305,19 +316,28 @@ impl RuntimeLevel {
         Ok(id)
     }
 
-    /// Advances every actor's state by one tic and removes actors whose
-    /// sequence ends in `Stop`.
-    pub(crate) fn step_actors(&mut self) {
-        let mut removed = Vec::new();
-        for actor in self.actors.iter_mut() {
-            if let Some(state) = actor.state.as_mut()
-                && state.tic() == StateTic::Remove
-            {
-                removed.push(actor.id);
+    /// Advances every actor's state by one tic, runs the codepointers of
+    /// states entered and removes actors whose sequence ends in `Stop`.
+    /// `player` is the live player's body that monsters look for.
+    pub(crate) fn step_actors(&mut self, player: Option<SightBody>) {
+        let ids: Vec<_> = self.actors.iter().map(|actor| actor.id).collect();
+        for id in ids {
+            let Some(state) =
+                self.actors.get_mut(id).and_then(|actor| actor.state.as_mut())
+            else {
+                continue;
+            };
+            match state.tic() {
+                StateTic::Continue => {}
+                StateTic::Entered => {
+                    if let Some(codepointer) = state.action() {
+                        self.run_codepointer(id, codepointer, player);
+                    }
+                }
+                StateTic::Remove => {
+                    self.actors.remove(id);
+                }
             }
-        }
-        for id in removed {
-            self.actors.remove(id);
         }
     }
 

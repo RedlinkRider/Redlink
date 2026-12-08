@@ -56,6 +56,10 @@ differ, both are listed.
   attack state label.
 * **Pain chance.** Chance out of 256 that damage sends an actor to its `Pain`
   state. Source: `painchance`; DECORATE: `PainChance`.
+* **Target.** The actor or player a monster chases and attacks. Source:
+  `target` in `mobj_t`.
+* **Melee range.** The 64-unit reach of melee attacks, within which a monster
+  also notices a player behind it. Source: `MELEERANGE`.
 * **Reaction time.** Tics a woken monster waits before it may attack. Source:
   `reactiontime`; DECORATE: `ReactionTime`.
 * **XDeath (gib).** The death used when damage takes health far below zero.

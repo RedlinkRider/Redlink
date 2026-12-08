@@ -10,8 +10,8 @@ mod runtime;
 
 pub use line_trace::{LineCrossing, line_crossings};
 pub use runtime::{
-    ActorId, ActorSpawnError, ActorState, DoomPlayerNumber, MapPoint,
-    PlayerStart, RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
-    RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
-    RuntimeThing, RuntimeThingId, SightBody, SkillLevel,
+    ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
+    MapPoint, PlayerStart, RuntimeActor, RuntimeActorSpawn, RuntimeLevel,
+    RuntimeLine, RuntimeLookupError, RuntimeMapError, RuntimeSector,
+    RuntimeSectorId, RuntimeThing, RuntimeThingId, SightBody, SkillLevel,
 };
