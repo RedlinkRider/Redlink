@@ -3,7 +3,8 @@ use super::{
     doom::doom_actor,
 };
 
-const DOOM_MONSTERS: [u16; 3] = [3004, 9, 3001];
+const DOOM_MONSTERS: [u16; 10] =
+    [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16];
 
 const MISSILES: [ActorClass; 4] = [
     ActorClass::DoomImpBall,
@@ -91,5 +92,16 @@ fn monsters_look_when_spawned_and_can_attack() {
         assert_eq!(first, Some(CodePointer::Look));
         assert!(actor.states.see.is_some());
         assert!(actor.states.melee.is_some() || actor.states.missile.is_some());
+    }
+}
+
+#[test]
+fn bosses_call_boss_death_on_their_last_state() {
+    for doomednum in [3003, 7, 16] {
+        let last = doom_actor(doomednum)
+            .and_then(|actor| actor.states.death)
+            .and_then(|death| death.states.last())
+            .map(|states| (states.tics, states.action));
+        assert_eq!(last, Some((-1, Some(CodePointer::BossDeath))));
     }
 }

@@ -6,7 +6,8 @@
 //! reference; no code or tables were copied.
 
 use super::CodePointer::{
-    self, Chase, Explode, FaceTarget, Fall, Look, Pain, Scream, XScream,
+    self, BossDeath, Chase, Explode, FaceTarget, Fall, Hoof, Look, Metal, Pain,
+    Scream, XScream,
 };
 use super::{
     ActorClass, ActorDefinition, ActorFlags, ActorStates, FlowControl,
@@ -24,6 +25,13 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::ZombieMan => &ZOMBIEMAN,
         ActorClass::ShotgunGuy => &SHOTGUN_GUY,
         ActorClass::DoomImp => &DOOM_IMP,
+        ActorClass::Demon => &DEMON,
+        ActorClass::Spectre => &SPECTRE,
+        ActorClass::Cacodemon => &CACODEMON,
+        ActorClass::BaronOfHell => &BARON_OF_HELL,
+        ActorClass::LostSoul => &LOST_SOUL,
+        ActorClass::SpiderMastermind => &SPIDER_MASTERMIND,
+        ActorClass::Cyberdemon => &CYBERDEMON,
         ActorClass::DoomImpBall => &DOOM_IMP_BALL,
         ActorClass::CacodemonBall => &CACODEMON_BALL,
         ActorClass::BaronBall => &BARON_BALL,
@@ -31,7 +39,18 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
     }
 }
 
-const ACTORS: &[&ActorDefinition] = &[&ZOMBIEMAN, &SHOTGUN_GUY, &DOOM_IMP];
+const ACTORS: &[&ActorDefinition] = &[
+    &ZOMBIEMAN,
+    &SHOTGUN_GUY,
+    &DOOM_IMP,
+    &DEMON,
+    &SPECTRE,
+    &CACODEMON,
+    &BARON_OF_HELL,
+    &LOST_SOUL,
+    &SPIDER_MASTERMIND,
+    &CYBERDEMON,
+];
 
 const CLIP: u16 = 2007;
 const SHOTGUN: u16 = 2001;
@@ -50,6 +69,9 @@ const NO_FLAGS: ActorFlags = ActorFlags {
 
 const MONSTER: ActorFlags =
     ActorFlags { solid: true, shootable: true, count_kill: true, ..NO_FLAGS };
+
+const FLYING_MONSTER: ActorFlags =
+    ActorFlags { float: true, no_gravity: true, ..MONSTER };
 
 const MISSILE: ActorFlags = ActorFlags {
     missile: true,
@@ -243,6 +265,274 @@ const DOOM_IMP: ActorDefinition = ActorDefinition {
             ],
             STOP,
         )),
+    },
+    ..ZOMBIEMAN
+};
+
+const DEMON: ActorDefinition = ActorDefinition {
+    class: ActorClass::Demon,
+    doomednum: Some(3002),
+    health: 150,
+    radius: 30,
+    speed: 10,
+    mass: 400,
+    pain_chance: 180,
+    drop_item: None,
+    states: ActorStates {
+        spawn: spawn!("SARG"),
+        see: see!("SARG", 2),
+        melee: Some(seq(
+            &[
+                s("SARG", "EF", 8, a(FaceTarget)),
+                s("SARG", "G", 8, a(CodePointer::SargAttack)),
+            ],
+            SEE,
+        )),
+        missile: None,
+        pain: pain!("SARG", "H", 2),
+        death: Some(seq(
+            &[
+                s("SARG", "I", 8, None),
+                s("SARG", "J", 8, a(Scream)),
+                s("SARG", "K", 4, None),
+                s("SARG", "L", 4, a(Fall)),
+                s("SARG", "M", 4, None),
+                s("SARG", "N", -1, None),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+    },
+    ..ZOMBIEMAN
+};
+
+const SPECTRE: ActorDefinition = ActorDefinition {
+    class: ActorClass::Spectre,
+    doomednum: Some(58),
+    flags: ActorFlags { shadow: true, ..MONSTER },
+    ..DEMON
+};
+
+const CACODEMON_ATTACK: StateSequence = seq(
+    &[
+        s("HEAD", "BC", 5, a(FaceTarget)),
+        lit("HEAD", "D", 5, a(CodePointer::HeadAttack)),
+    ],
+    SEE,
+);
+
+const CACODEMON: ActorDefinition = ActorDefinition {
+    class: ActorClass::Cacodemon,
+    doomednum: Some(3005),
+    health: 400,
+    radius: 31,
+    mass: 400,
+    pain_chance: 128,
+    flags: FLYING_MONSTER,
+    drop_item: None,
+    states: ActorStates {
+        spawn: seq(&[s("HEAD", "A", 10, a(Look))], LOOP),
+        see: Some(seq(&[s("HEAD", "A", 3, a(Chase))], LOOP)),
+        melee: Some(CACODEMON_ATTACK),
+        missile: Some(CACODEMON_ATTACK),
+        pain: Some(seq(
+            &[
+                s("HEAD", "E", 3, None),
+                s("HEAD", "E", 3, a(Pain)),
+                s("HEAD", "F", 6, None),
+            ],
+            SEE,
+        )),
+        death: Some(seq(
+            &[
+                s("HEAD", "G", 8, None),
+                s("HEAD", "H", 8, a(Scream)),
+                s("HEAD", "IJ", 8, None),
+                s("HEAD", "K", 8, a(Fall)),
+                s("HEAD", "L", -1, None),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+    },
+    ..ZOMBIEMAN
+};
+
+const BARON_ATTACK: StateSequence = seq(
+    &[
+        s("BOSS", "EF", 8, a(FaceTarget)),
+        s("BOSS", "G", 8, a(CodePointer::BruisAttack)),
+    ],
+    SEE,
+);
+
+const BARON_OF_HELL: ActorDefinition = ActorDefinition {
+    class: ActorClass::BaronOfHell,
+    doomednum: Some(3003),
+    health: 1000,
+    radius: 24,
+    height: 64,
+    mass: 1000,
+    pain_chance: 50,
+    drop_item: None,
+    states: ActorStates {
+        spawn: spawn!("BOSS"),
+        see: see!("BOSS", 3),
+        melee: Some(BARON_ATTACK),
+        missile: Some(BARON_ATTACK),
+        pain: pain!("BOSS", "H", 2),
+        death: Some(seq(
+            &[
+                s("BOSS", "I", 8, None),
+                s("BOSS", "J", 8, a(Scream)),
+                s("BOSS", "K", 8, None),
+                s("BOSS", "L", 8, a(Fall)),
+                s("BOSS", "MN", 8, None),
+                s("BOSS", "O", -1, a(BossDeath)),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+    },
+    ..ZOMBIEMAN
+};
+
+const LOST_SOUL: ActorDefinition = ActorDefinition {
+    class: ActorClass::LostSoul,
+    doomednum: Some(3006),
+    health: 100,
+    radius: 16,
+    mass: 50,
+    damage: 3,
+    pain_chance: 256,
+    flags: ActorFlags { count_kill: false, ..FLYING_MONSTER },
+    drop_item: None,
+    states: ActorStates {
+        spawn: seq(&[lit("SKUL", "AB", 10, a(Look))], LOOP),
+        see: Some(seq(&[lit("SKUL", "AB", 6, a(Chase))], LOOP)),
+        melee: None,
+        missile: Some(seq(
+            &[
+                lit("SKUL", "C", 10, a(FaceTarget)),
+                lit("SKUL", "D", 4, a(CodePointer::SkullAttack)),
+                lit("SKUL", "CD", 4, None),
+            ],
+            goto(StateLabel::Missile, 2),
+        )),
+        pain: Some(seq(
+            &[lit("SKUL", "E", 3, None), lit("SKUL", "E", 3, a(Pain))],
+            SEE,
+        )),
+        death: Some(seq(
+            &[
+                lit("SKUL", "F", 6, None),
+                lit("SKUL", "G", 6, a(Scream)),
+                lit("SKUL", "H", 6, None),
+                lit("SKUL", "I", 6, a(Fall)),
+                s("SKUL", "JK", 6, None),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+    },
+    ..ZOMBIEMAN
+};
+
+const SPIDER_MASTERMIND: ActorDefinition = ActorDefinition {
+    class: ActorClass::SpiderMastermind,
+    doomednum: Some(7),
+    health: 3000,
+    radius: 128,
+    height: 100,
+    speed: 12,
+    mass: 1000,
+    pain_chance: 40,
+    drop_item: None,
+    states: ActorStates {
+        spawn: spawn!("SPID"),
+        see: Some(seq(
+            &[
+                s("SPID", "A", 3, a(Metal)),
+                s("SPID", "ABB", 3, a(Chase)),
+                s("SPID", "C", 3, a(Metal)),
+                s("SPID", "CDD", 3, a(Chase)),
+                s("SPID", "E", 3, a(Metal)),
+                s("SPID", "EFF", 3, a(Chase)),
+            ],
+            LOOP,
+        )),
+        melee: None,
+        missile: Some(seq(
+            &[
+                lit("SPID", "A", 20, a(FaceTarget)),
+                lit("SPID", "GH", 4, a(CodePointer::SPosAttack)),
+                lit("SPID", "H", 1, a(CodePointer::SpidRefire)),
+            ],
+            goto(StateLabel::Missile, 1),
+        )),
+        pain: pain!("SPID", "I", 3),
+        death: Some(seq(
+            &[
+                s("SPID", "J", 20, a(Scream)),
+                s("SPID", "K", 10, a(Fall)),
+                s("SPID", "LMNOPQR", 10, None),
+                s("SPID", "S", 30, None),
+                s("SPID", "S", -1, a(BossDeath)),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+    },
+    ..ZOMBIEMAN
+};
+
+const CYBERDEMON: ActorDefinition = ActorDefinition {
+    class: ActorClass::Cyberdemon,
+    doomednum: Some(16),
+    health: 4000,
+    radius: 40,
+    height: 110,
+    speed: 16,
+    mass: 1000,
+    pain_chance: 20,
+    drop_item: None,
+    states: ActorStates {
+        spawn: spawn!("CYBR"),
+        see: Some(seq(
+            &[
+                s("CYBR", "A", 3, a(Hoof)),
+                s("CYBR", "ABBCC", 3, a(Chase)),
+                s("CYBR", "D", 3, a(Metal)),
+                s("CYBR", "D", 3, a(Chase)),
+            ],
+            LOOP,
+        )),
+        melee: None,
+        missile: Some(seq(
+            &[
+                s("CYBR", "E", 6, a(FaceTarget)),
+                s("CYBR", "F", 12, a(CodePointer::CyberAttack)),
+                s("CYBR", "E", 12, a(FaceTarget)),
+                s("CYBR", "F", 12, a(CodePointer::CyberAttack)),
+                s("CYBR", "E", 12, a(FaceTarget)),
+                s("CYBR", "F", 12, a(CodePointer::CyberAttack)),
+            ],
+            SEE,
+        )),
+        pain: Some(seq(&[s("CYBR", "G", 10, a(Pain))], SEE)),
+        death: Some(seq(
+            &[
+                s("CYBR", "H", 10, None),
+                s("CYBR", "I", 10, a(Scream)),
+                s("CYBR", "JKL", 10, None),
+                s("CYBR", "M", 10, a(Fall)),
+                s("CYBR", "NO", 10, None),
+                s("CYBR", "P", 30, None),
+                s("CYBR", "P", -1, a(BossDeath)),
+            ],
+            STOP,
+        )),
+        xdeath: None,
     },
     ..ZOMBIEMAN
 };

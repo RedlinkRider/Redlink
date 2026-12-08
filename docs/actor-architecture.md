@@ -45,7 +45,17 @@ copied; see [Source and asset provenance](engineering-standards.md#source-and-as
 | `ZombieMan` | 3004 | Yes |
 | `ShotgunGuy` | 9 | Yes |
 | `DoomImp` | 3001 | Yes |
+| `Demon` | 3002 | Yes |
+| `Spectre` | 58 | Yes |
+| `Cacodemon` | 3005 | Yes |
+| `BaronOfHell` | 3003 | Yes |
+| `LostSoul` | 3006 | Yes |
+| `SpiderMastermind` | 7 | Yes |
+| `Cyberdemon` | 16 | Yes |
 | `DoomImpBall`, `CacodemonBall`, `BaronBall`, `Rocket` | — | Yes |
+
+Doom II monsters keep only their spawn data in the engine until their
+definitions are added.
 
 Runtime behavior is not implemented yet: monsters spawn and stand in their
 first `Spawn` frame.
