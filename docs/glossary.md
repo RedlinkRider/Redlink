@@ -63,3 +63,63 @@ differ, both are listed.
 * **Drop item.** The pickup a monster leaves when killed. DECORATE: `DropItem`.
 * **Boss death.** The level special triggered when every boss of a kind is
   dead, such as the E1M8 barons lowering a floor. Source: `A_BossDeath`.
+
+## Maps
+
+* **Map.** One level, stored as a marker lump (`E1M1`, `MAP01`) followed by
+  its map lumps. Doom Wiki usage.
+* **Map unit.** The distance unit of map coordinates; the player is 56 units
+  tall. Doom Wiki usage.
+* **Vertex.** A point that linedefs connect. Source: `vertex_t`; lump
+  `VERTEXES`.
+* **Linedef (line).** A line between two vertices with flags, a line special
+  and a tag. Source: `line_t`, `maplinedef_t`; lump `LINEDEFS`.
+* **One-sided and two-sided lines.** A one-sided line has only a front
+  sidedef and blocks; a two-sided line joins two sectors. Source:
+  `ML_TWOSIDED`.
+* **Sidedef.** One side of a linedef: texture offsets, upper, lower and
+  middle textures, and the sector it faces. The front (right) side is
+  required, the back (left) side optional. Source: `side_t`, `mapsidedef_t`;
+  lump `SIDEDEFS`.
+* **Sector.** An area with floor and ceiling heights, flats, light level, a
+  sector special and a tag. Source: `sector_t`; lump `SECTORS`.
+* **Line special (linedef type, action).** The action number on a linedef
+  and what activates it: walk over (`W`), switch or use (`S`), shoot (`G`) or
+  manual door (`D`), once (`1`) or repeatable (`R`), as in `W1` and `SR`.
+  Source: `special`; Doom Wiki: linedef type.
+* **Sector special (sector type).** A sector's damage, light or secret
+  effect. Source: `special` in `sector_t`; Doom Wiki: sector type.
+* **Tag.** The number linking a line special to the sectors it affects.
+  Source: `tag`.
+* **Seg.** A part of a linedef on one side, made by the node builder. Source:
+  `seg_t`; lump `SEGS`.
+* **Subsector.** A convex region bounded by segs; the BSP tree's leaves.
+  Source: `subsector_t`; lump `SSECTORS`.
+* **Node (BSP node).** A partition line splitting space into two children,
+  with their bounding boxes; together the nodes form the BSP tree. Source:
+  `node_t`; lump `NODES`.
+* **Node builder.** The tool that builds segs, subsectors and nodes from a
+  map. Doom Wiki usage.
+* **Blockmap.** A grid of 128-unit blocks listing the linedefs in each, used
+  for collision. Source: `BLOCKMAP`.
+* **REJECT.** A sector-to-sector table that marks pairs that can never see
+  each other, used to skip sight checks. Source: `REJECT`.
+
+## Textures and flats
+
+* **Patch.** A column-based picture used for walls, sprites and menus.
+  Source: `patch_t`; lump `PNAMES` lists the wall patches.
+* **Texture (wall texture).** A wall picture composed of patches. Source:
+  `TEXTURE1`, `TEXTURE2`.
+* **Flat.** A 64 by 64 floor or ceiling picture between `F_START` and
+  `F_END`. Doom Wiki usage.
+* **Sky.** The ceiling flat `F_SKY1` drawn as the level's sky texture.
+  Source: `skyflatnum`.
+
+## Simulation
+
+* **Thinker.** Anything updated once per tic, such as an actor or a moving
+  floor. Source: `thinker_t`.
+* **Mover.** A thinker that moves a sector's floor or ceiling: a door,
+  lift (platform), moving floor, moving ceiling or crusher. Source:
+  `vldoor_t`, `plat_t`, `floormove_t`, `ceiling_t`; ZDoom: `DMover`.

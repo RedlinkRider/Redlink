@@ -166,6 +166,10 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Make the sky cheaper to shade: use a representative scene to isolate
   angle maths, texture reads and edge-fade costs, then evaluate drawing the
   sky last with fixed camera input and an otherwise idle machine.
+- [ ] Audit existing code and documentation names against
+  `docs/glossary.md` and rename non-glossary terms in mechanical commits.
+  Extend the glossary with further topics (weapons, status bar, menus,
+  sound, WAD lumps) as they are implemented.
 
 ## Dev features
 

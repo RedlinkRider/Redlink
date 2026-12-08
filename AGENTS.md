@@ -31,6 +31,15 @@ and override policy in the responsible data layer.
 
 Read and follow `docs/00_START.md` before undertaking any work on Redlink. Consult additional project instruction and architecture documents linked from there when relevant to the task.
 
+## Terminology
+
+Name code, documentation and commit messages with the terms in
+`docs/glossary.md`, which follow the original source and community usage.
+Do not invent Redlink-specific names for concepts that already have one. When
+a concept is missing from the glossary, add its source or community term
+before using it. When existing code uses a non-glossary name, rename it in a
+dedicated mechanical commit or park the rename in `docs/TODO.md`.
+
 ## Commits
 
 Agents MUST follow the commit-size rules in
