@@ -37,6 +37,7 @@ pub(super) struct WorldSprites {
     sprite_buffer: Option<wgpu::Buffer>,
     sprite_count: u32,
     sprite_capacity: usize,
+    gpu_sprites: Vec<GpuSprite>,
 }
 
 struct WorldMaterial {
@@ -54,6 +55,7 @@ impl WorldSprites {
         self.sprite_buffer = None;
         self.sprite_count = 0;
         self.sprite_capacity = 0;
+        self.gpu_sprites.clear();
     }
 
     pub(super) fn new(
@@ -136,6 +138,7 @@ impl WorldSprites {
             sprite_buffer: None,
             sprite_count: 0,
             sprite_capacity: 0,
+            gpu_sprites: Vec::new(),
         }
     }
 
@@ -275,7 +278,8 @@ impl WorldSprites {
             }
             return Err(RenderError::InvalidWorldSprite);
         };
-        let mut gpu = Vec::with_capacity(sprites.len());
+        self.gpu_sprites.clear();
+        self.gpu_sprites.reserve(sprites.len());
         for sprite in sprites {
             let image = usize::try_from(sprite.image)
                 .ok()
@@ -299,7 +303,7 @@ impl WorldSprites {
                 .get(image)
                 .copied()
                 .ok_or(RenderError::InvalidWorldSprite)?;
-            gpu.push(GpuSprite {
+            self.gpu_sprites.push(GpuSprite {
                 position: sprite.position,
                 rect,
                 size,
@@ -307,8 +311,8 @@ impl WorldSprites {
                 light_level: sprite.light_level,
             });
         }
-        if gpu.len() > self.sprite_capacity {
-            let capacity = gpu.len().next_power_of_two();
+        if self.gpu_sprites.len() > self.sprite_capacity {
+            let capacity = self.gpu_sprites.len().next_power_of_two();
             self.sprite_buffer =
                 Some(device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("Redlink world-sprite instances"),
@@ -320,11 +324,15 @@ impl WorldSprites {
             self.sprite_capacity = capacity;
         }
         if let Some(buffer) = &self.sprite_buffer
-            && !gpu.is_empty()
+            && !self.gpu_sprites.is_empty()
         {
-            queue.write_buffer(buffer, 0, bytemuck::cast_slice(&gpu));
+            queue.write_buffer(
+                buffer,
+                0,
+                bytemuck::cast_slice(&self.gpu_sprites),
+            );
         }
-        self.sprite_count = u32::try_from(gpu.len())
+        self.sprite_count = u32::try_from(self.gpu_sprites.len())
             .map_err(|_| RenderError::InvalidWorldSprite)?;
         Ok(())
     }
