@@ -435,6 +435,7 @@ fn wall_texture(
     })
 }
 
+// Keep destination buffers, dimensions, and patch origin explicit.
 #[allow(clippy::too_many_arguments)]
 fn composite_patch(
     target_pixels: &mut [u8],
