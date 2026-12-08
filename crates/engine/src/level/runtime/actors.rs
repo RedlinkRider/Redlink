@@ -6,6 +6,7 @@ mod actions;
 mod attack;
 mod chase;
 mod missile;
+mod player_attack;
 mod states;
 
 use chase::MoveDirection;

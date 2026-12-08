@@ -10,11 +10,11 @@ use crate::player::{
 use redlink_definitions::actors::{ActorClass, ActorDefinition};
 
 /// Reach of hitscan attacks. Source: `MISSILERANGE`.
-const MISSILE_RANGE: f64 = 2048.0;
+pub(super) const MISSILE_RANGE: f64 = 2048.0;
 /// Steepest aim up or down, as height change per map unit.
-const MAX_AIM_SLOPE: f64 = 100.0 / 160.0;
+pub(super) const MAX_AIM_SLOPE: f64 = 100.0 / 160.0;
 /// Height of a hitscan's origin above the shooter's middle.
-const SHOT_ABOVE_MIDDLE: f64 = 8.0;
+pub(super) const SHOT_ABOVE_MIDDLE: f64 = 8.0;
 /// Bullet spread per unit of random difference: 2^20 of a 2^32 turn.
 const SPREAD_STEP_DEGREES: f64 = 360.0 / 4096.0;
 
@@ -215,7 +215,7 @@ impl RuntimeLevel {
 
     /// Fraction along a bullet's path where it hits a wall: a one-sided line
     /// or an opening it passes above or below. 1 when it hits none.
-    fn bullet_wall_fraction(
+    pub(super) fn bullet_wall_fraction(
         &self,
         start: ActorTracePoint,
         end: ActorTracePoint,

@@ -128,6 +128,7 @@ fn level() -> RuntimeLevel {
         reject: Vec::new(),
         monster_line_uses: Vec::new(),
         player_damage: Vec::new(),
+        shot_lines: Vec::new(),
     }
 }
 

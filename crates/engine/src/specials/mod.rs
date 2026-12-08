@@ -67,6 +67,8 @@ trait MoverOccupant {
     fn take_damage(&mut self, amount: u16);
 
     fn step_weapon(&mut self) -> Option<crate::player::WeaponAttack>;
+
+    fn angle_degrees(&self) -> f64;
 }
 
 impl MoverOccupant for PlayerBody {
@@ -100,6 +102,10 @@ impl MoverOccupant for PlayerBody {
 
     fn step_weapon(&mut self) -> Option<crate::player::WeaponAttack> {
         PlayerBody::step_weapon(self)
+    }
+
+    fn angle_degrees(&self) -> f64 {
+        self.yaw_radians().to_degrees()
     }
 }
 
@@ -700,8 +706,7 @@ impl SectorMovers {
                     .map(|sector| [sector.floor_height, sector.ceiling_height]),
             );
             if let Some(occupant) = occupant.as_deref_mut() {
-                // TODO: Resolve the attack as a hitscan.
-                let _attack = occupant.step_weapon();
+                self.fire_weapon(level, occupant);
             }
             let player = occupant
                 .as_deref()
@@ -737,6 +742,29 @@ impl SectorMovers {
             self.lights.step(level, rate);
             self.switches.step();
             self.steps = self.steps.saturating_add(1);
+        }
+    }
+
+    /// Steps the occupant's weapon and fires what it attacks with; lines the
+    /// shot hits run their gun activation.
+    fn fire_weapon<O: MoverOccupant>(
+        &mut self,
+        level: &mut RuntimeLevel,
+        occupant: &mut O,
+    ) {
+        let Some(crate::player::WeaponAttack::Pistol { accurate }) =
+            occupant.step_weapon()
+        else {
+            return;
+        };
+        let shooter = SightBody {
+            position: occupant.position(),
+            feet_z: occupant.feet_z(),
+            height: occupant.standing_height(),
+        };
+        level.fire_player_bullet(shooter, occupant.angle_degrees(), accurate);
+        for line in level.take_shot_lines() {
+            self.shoot_line(level, line, LineActivator::Player);
         }
     }
 

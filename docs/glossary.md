@@ -63,6 +63,12 @@ differ, both are listed.
   shot is accurate. Source: `refire`.
 * **Extra light.** Light the muzzle flash adds to the view. Source:
   `extralight`.
+* **Autoaim.** The vertical aim of the player's attacks at the first
+  shootable actor straight ahead or slightly to either side, since classic
+  Doom has no vertical aiming. Source: `P_BulletSlope`, `P_AimLineAttack`;
+  community: autoaim.
+* **Gun activation.** Triggering a linedef special by hitting it with a
+  hitscan attack, written G1 or GR in action tables. Doom Wiki usage.
 
 ## Monster behavior
 

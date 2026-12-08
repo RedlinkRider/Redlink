@@ -861,3 +861,18 @@ fn held_attack_fires_the_pistol_on_world_tics() {
     assert_eq!(body.inventory().ammo(AmmoType::Bullets), 49);
     assert!(body.weapon().is_some_and(|weapon| weapon.flash().is_none()));
 }
+
+#[test]
+fn pistol_bullets_fired_on_world_tics_damage_the_monster_ahead() {
+    let mut map = level(&[]);
+    let zombieman = map.add_test_monster(p(200., 0.), 3004);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let mut movers =
+        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+    body.hold_attack(true);
+    for _ in 0..21 {
+        movers.advance(&mut map, Some(&mut body), 1.0 / 35.0);
+    }
+    let health = map.actor(zombieman).unwrap().health();
+    assert!([5, 10, 15].contains(&(20 - health)), "{health}");
+}

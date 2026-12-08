@@ -177,7 +177,19 @@ suffices; a press shorter than a tic still fires. `FirePistol` uses one
 bullet, shows the flash with extra light and reports an accurate shot for
 the first of a refire run. `ReFire` fires again while attack is held. A dead
 player's weapon lowers out of view and stays there. Weapon switching, the
-fist, weapon bob and the shot itself are not implemented yet.
+fist and weapon bob are not implemented yet.
+
+`SectorMovers` resolves each reported shot with
+`RuntimeLevel::fire_player_bullet`. Autoaim (`P_BulletSlope`) traces 1024
+units straight ahead, then 5.625 degrees to the left and to the right, for
+the first shootable actor whose height the crossed lines' openings leave
+visible; the slope to the middle of its visible part becomes the shot's
+slope, or level when none is found. The bullet (`P_GunShot`) draws 5, 10 or
+15 damage and, unless accurate, a spread of up to about 5.6 degrees, then
+travels 2048 units from 8 units above the player's middle. It damages the
+first shootable actor before a wall. Every special line it reaches is
+queued, and `SectorMovers` runs their gun activation. Bullet puffs, blood
+and the monsters' pain and death are not implemented yet.
 
 The app draws the weapon and its flash over the scene where classic
 `R_DrawPSprite` does on a 320 by 200 view: the picture origin sits 1 unit
