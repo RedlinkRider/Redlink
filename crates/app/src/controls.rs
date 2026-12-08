@@ -171,6 +171,7 @@ impl RuntimeController {
         &mut self,
         input: CameraInput,
         use_requested: bool,
+        attack: bool,
         elapsed_seconds: f32,
         simulate_gameplay: bool,
     ) -> (Camera, bool, Option<redlink_engine::ExitKind>, Vec<GameMessage>)
@@ -217,6 +218,7 @@ impl RuntimeController {
             } else {
                 PlayerCommand::default()
             };
+            body.hold_attack(player_active && alive_before_step && attack);
             let outcome = step_player(
                 level,
                 movers,

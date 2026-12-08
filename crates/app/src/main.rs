@@ -18,6 +18,7 @@ mod session;
 mod startup;
 mod things;
 mod ui;
+mod weapon_sprite;
 #[cfg(target_arch = "wasm32")]
 // Experimental and runtime-untested; WebAssembly is not a v1.0.0 target.
 mod web;

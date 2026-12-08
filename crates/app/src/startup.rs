@@ -271,6 +271,7 @@ fn load_mounted_startup_scene(
         .collect::<Result<Vec<_>, _>>()?;
     picture_names.extend(screen::font_glyph_names(resources));
     picture_names.extend(crate::hud::picture_names(resources));
+    picture_names.extend(crate::weapon_sprite::picture_names(resources));
     picture_names.extend(crate::menu::picture_names(iwad_profile));
     picture_names.extend(crate::map_progression::picture_names(
         resources,

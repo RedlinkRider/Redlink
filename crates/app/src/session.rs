@@ -332,8 +332,25 @@ impl Session {
         let player_hud = self.runtime.as_ref().and_then(|runtime| {
             runtime.player().map(|(_, player)| (player.inventory(), *player))
         });
+        let weapon = self
+            .runtime
+            .as_ref()
+            .filter(|runtime| !runtime.noclip_active())
+            .and_then(|runtime| runtime.player()?.1.weapon().copied());
         let intermission = self.intermission_active();
         let screen_sprites = self.screen_sprites.next();
+        if !intermission
+            && let (Some(pictures), Some(weapon)) =
+                (&self.screen_pictures, weapon)
+        {
+            crate::weapon_sprite::append(
+                screen_sprites,
+                pictures,
+                &weapon,
+                top_right[0],
+                screen_blocks >= 11,
+            );
+        }
         if !intermission
             && let (Some(hud), Some((inventory, player))) =
                 (&self.hud_art, player_hud)
@@ -407,11 +424,12 @@ impl Session {
         }
         let runtime = self.runtime.as_mut()?;
         let use_requested = input.take_use_request();
-        let _ = input.take_attack_request();
+        let attack = input.take_attack_request() | input.attack_held();
         let camera_input = input.take_camera_input();
         let (camera, restarted, exit_request, message) = runtime.update(
             camera_input,
             use_requested,
+            attack,
             elapsed,
             simulate_gameplay,
         );

@@ -119,7 +119,12 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Complete the classic main-menu entries and their submenus; the current
   pause and developer menus provide navigation and basic actions, while
   new-game, options, load, save and help actions are not implemented.
-- [ ] Render the player's weapon and its weapon states.
+- [ ] Render the player's weapon and its weapon states. The pistol and its
+  flash are drawn; remaining:
+  - [ ] shade the weapon by the player's sector light and extra light, with
+    bright states unshaded; screen sprites have no colormap yet;
+  - [ ] clip the weapon to reduced views (HUD sizes below 10); and
+  - [ ] bob the weapon while the player moves.
 - [ ] Implement one coherent combat slice:
   - [ ] one weapon;
   - [ ] one monster;

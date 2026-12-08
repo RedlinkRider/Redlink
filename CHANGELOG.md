@@ -20,6 +20,9 @@
   drawn smoothly between tics. Zombiemen and shotgun guys shoot the player;
   imps claw and throw fireballs. Fireballs and muzzle flashes are drawn at
   full brightness.
+- Show the pistol in the player's view, raising it at level start and
+  lowering it on death. Holding attack fires it with its classic timing,
+  using bullets and showing the muzzle flash; shots do not hit anything yet.
 
 ### Fixed bugs
 

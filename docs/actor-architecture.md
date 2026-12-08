@@ -179,6 +179,13 @@ the first of a refire run. `ReFire` fires again while attack is held. A dead
 player's weapon lowers out of view and stays there. Weapon switching, the
 fist, weapon bob and the shot itself are not implemented yet.
 
+The app draws the weapon and its flash over the scene where classic
+`R_DrawPSprite` does on a 320 by 200 view: the picture origin sits 1 unit
+right of the view's left edge and at the weapon's height relative to the
+view's middle, so it is 16 units higher above the status bar than in full
+screen. Wide screens center it. The status bar is drawn over it. The weapon
+is not yet shaded by sector light or clipped to reduced views.
+
 ## Line of sight
 
 `RuntimeLevel::check_sight` decides whether a looker sees a target as classic

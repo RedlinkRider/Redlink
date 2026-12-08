@@ -41,6 +41,7 @@ pub struct InputState {
     up: bool,
     down: bool,
     use_requested: bool,
+    attack: bool,
     attack_requested: bool,
     noclip_toggle_requested: bool,
     look_x: f32,
@@ -58,7 +59,10 @@ impl InputState {
             Action::Up => self.up = pressed,
             Action::Down => self.down = pressed,
             Action::Use => self.use_requested |= pressed,
-            Action::Attack => self.attack_requested |= pressed,
+            Action::Attack => {
+                self.attack = pressed;
+                self.attack_requested |= pressed;
+            }
             Action::ToggleNoclip => self.noclip_toggle_requested |= pressed,
         }
     }
@@ -84,6 +88,12 @@ impl InputState {
     /// Consumes the pending use request.
     pub fn take_use_request(&mut self) -> bool {
         std::mem::take(&mut self.use_requested)
+    }
+
+    /// Whether attack is held.
+    #[must_use]
+    pub const fn attack_held(&self) -> bool {
+        self.attack
     }
 
     /// Consumes the pending attack request.

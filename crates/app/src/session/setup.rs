@@ -179,8 +179,13 @@ impl SessionSetup {
         }
         renderer.set_surface_visibility(self.automap.is_some());
         if let Some(runtime) = &mut self.runtime {
-            let (camera, _, _, _) =
-                runtime.update(CameraInput::default(), false, 0.0, !noclip);
+            let (camera, _, _, _) = runtime.update(
+                CameraInput::default(),
+                false,
+                false,
+                0.0,
+                !noclip,
+            );
             renderer.set_camera(
                 camera.position.to_array(),
                 camera.forward.to_array(),
