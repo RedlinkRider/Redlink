@@ -111,12 +111,17 @@ fn level() -> RuntimeLevel {
         teleport_destinations: BTreeMap::new(),
         keys: Vec::new(),
         initial_keys: Vec::new(),
-        player_one_start: PlayerStart {
-            position: MapPoint { x: 1.0, y: 0.0 },
-            height: 0.0,
-            angle_degrees: 0,
-            sector: RuntimeSectorId(0),
-        },
+        player_starts: [
+            Some(PlayerStart {
+                position: MapPoint { x: 1.0, y: 0.0 },
+                height: 0.0,
+                angle_degrees: 0,
+                sector: RuntimeSectorId(0),
+            }),
+            None,
+            None,
+            None,
+        ],
         profile: CompatibilityProfile::DEFAULT,
     }
 }
@@ -240,6 +245,45 @@ fn runtime_retains_the_complete_decoded_map_snapshot() {
         [(1, 7), (0xFEDC, 0xA55A)]
     );
     assert_eq!(level.things().count(), 2);
+}
+
+#[test]
+fn player_spawns_select_the_requested_slot_and_last_duplicate() {
+    let mut resources = ResourceStore::new();
+    resources
+        .mount_wad_bytes(
+            "runtime-map.wad",
+            one_sector_map_wad_with_things(&[
+                (32, 16, 90, 2, 7),
+                (48, 16, 180, 2, 7),
+            ]),
+        )
+        .unwrap();
+    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let source_map = Arc::new(resources.decode_map(marker).unwrap());
+    let textures = resources.decode_wall_textures().unwrap();
+    let level = RuntimeLevel::from_decoded(
+        source_map,
+        CompatibilityProfile::DEFAULT,
+        &textures,
+    )
+    .unwrap();
+
+    assert_eq!(level.player_start(DoomPlayerNumber::One), None);
+    assert_eq!(
+        level.player_start(DoomPlayerNumber::Two).unwrap().position,
+        MapPoint { x: 48.0, y: 16.0 }
+    );
+    assert_eq!(
+        crate::PlayerBody::spawn_for_player(&level, DoomPlayerNumber::One),
+        Err(crate::PlayerSpawnError::MissingStart)
+    );
+    let player =
+        crate::PlayerBody::spawn_for_player(&level, DoomPlayerNumber::Two)
+            .unwrap();
+    assert_eq!(player.position(), MapPoint { x: 48.0, y: 16.0 });
+    assert_eq!(player.yaw_radians(), std::f64::consts::PI);
+    assert_eq!(player.player_number(), DoomPlayerNumber::Two);
 }
 
 #[test]

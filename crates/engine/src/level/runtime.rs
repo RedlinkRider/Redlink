@@ -176,7 +176,7 @@ impl RuntimeLine {
     }
 }
 
-/// Initial placement for the player-one map thing.
+/// A player's initial map placement.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlayerStart {
     pub position: MapPoint,
@@ -185,6 +185,37 @@ pub struct PlayerStart {
     /// Doom editor angle in degrees.
     pub angle_degrees: u16,
     pub sector: RuntimeSectorId,
+}
+
+/// One of Doom's four cooperative player slots.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[repr(u8)]
+pub enum DoomPlayerNumber {
+    /// Player one map thing (type 1).
+    #[default]
+    One = 1,
+    /// Player two map thing (type 2).
+    Two = 2,
+    /// Player three map thing (type 3).
+    Three = 3,
+    /// Player four map thing (type 4).
+    Four = 4,
+}
+
+impl DoomPlayerNumber {
+    pub(crate) const fn index(self) -> usize {
+        self as usize - 1
+    }
+
+    pub(crate) const fn from_thing_type(type_id: u16) -> Option<Self> {
+        match type_id {
+            1 => Some(Self::One),
+            2 => Some(Self::Two),
+            3 => Some(Self::Three),
+            4 => Some(Self::Four),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -245,7 +276,7 @@ pub struct RuntimeLevel {
     /// Seg range of every subsector.
     subsector_segs: Vec<Range<usize>>,
     nodes: Vec<RuntimeNode>,
-    player_one_start: PlayerStart,
+    player_starts: [Option<PlayerStart>; 4],
     things: Vec<RuntimeThing>,
     actors: ActorArena,
     skill: SkillLevel,
@@ -275,8 +306,6 @@ pub enum RuntimeMapError {
         map: String,
         standard: crate::compat::CompatibilityStandard,
     },
-    #[error("map has no player-one start")]
-    MissingPlayerStart,
     #[error("linedef {line} references missing {role} vertex {vertex}")]
     MissingLineVertex { line: usize, role: &'static str, vertex: usize },
     #[error("linedef {line} has a zero-length boundary")]
@@ -495,9 +524,13 @@ impl RuntimeLevel {
             .filter_map(|line| *line)
     }
 
+    /// Returns the last map placement for the selected Doom player slot.
     #[must_use]
-    pub const fn player_one_start(&self) -> PlayerStart {
-        self.player_one_start
+    pub fn player_start(
+        &self,
+        player: DoomPlayerNumber,
+    ) -> Option<PlayerStart> {
+        self.player_starts.get(player.index()).copied().flatten()
     }
 }
 

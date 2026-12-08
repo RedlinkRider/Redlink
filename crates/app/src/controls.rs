@@ -186,10 +186,11 @@ impl RuntimeController {
             let alive_before_step = body.is_alive();
             if !alive_before_step && use_requested {
                 let skill = level.skill();
+                let player_number = body.player_number();
                 level.start_new_game(skill);
                 let rate = movers.rate();
                 **movers = SectorMovers::new(level, rate);
-                match PlayerBody::spawn(level) {
+                match PlayerBody::spawn_for_player(level, player_number) {
                     Ok(spawned) => {
                         *body = spawned;
                         *pitch = 0.0;

@@ -21,8 +21,8 @@ pub use compat::{
     compatibility_for_map,
 };
 pub use level::{
-    ActorId, ActorSpawnError, LineCrossing, MapPoint, PlayerStart,
-    RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
+    ActorId, ActorSpawnError, DoomPlayerNumber, LineCrossing, MapPoint,
+    PlayerStart, RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
     RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
     RuntimeThing, RuntimeThingId, SkillLevel, line_crossings,
 };

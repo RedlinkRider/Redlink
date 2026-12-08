@@ -90,8 +90,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   corners and narrow corridors.
 - [ ] Validate traversal manually and with recorded diagnostics across a broader
   contributor-supplied Doom/Doom II and freely licensed map corpus.
-- [ ] Select the appropriate player-start thing for the current game and player
-  context rather than assuming player one.
 - [ ] Add camera interpolation and view bob without changing the collision body.
 - [ ] Filter engine-owned map things by their single-player/multiplayer
   flags; skill flags are already applied.

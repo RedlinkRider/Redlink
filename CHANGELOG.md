@@ -4,6 +4,8 @@
 
 ### Features
 
+- Select Doom player starts by player slot, preserving the selected slot on
+  death restart.
 - Spawn classic Doom monsters as dynamic collision actors with health and
   render their idle sprites using the appropriate directional rotation.
 

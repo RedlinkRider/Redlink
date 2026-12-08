@@ -2,8 +2,8 @@
 
 use redlink_definitions::{CompatibilityProfile, IwadProfile};
 use redlink_engine::{
-    LineAction, PlayerBody, RuntimeLevel, SkillLevel, changing_floor_surfaces,
-    compatibility_for_map, movable_sectors,
+    DoomPlayerNumber, LineAction, PlayerBody, RuntimeLevel, SkillLevel,
+    changing_floor_surfaces, compatibility_for_map, movable_sectors,
 };
 use redlink_render::mesh::{
     MapScene, SceneError, SceneMaterialKind, TextureRules, build_map_scene,
@@ -174,12 +174,17 @@ fn load_mounted_startup_scene(
     let inputs =
         prepare_scene_inputs(resources, map_name, skill, phases, on_status)?;
     let player = match campaign_state {
-        Some((inventory, keys)) => PlayerBody::spawn_with_campaign_state(
-            &inputs.level,
-            inventory,
-            keys,
-        ),
-        None => PlayerBody::spawn(&inputs.level),
+        Some((inventory, keys)) => {
+            PlayerBody::spawn_with_campaign_state_for_player(
+                &inputs.level,
+                inventory,
+                keys,
+                DoomPlayerNumber::One,
+            )
+        }
+        None => {
+            PlayerBody::spawn_for_player(&inputs.level, DoomPlayerNumber::One)
+        }
     }
     .map_err(AppError::PlayerSpawn)?;
     on_status("Building map scene");

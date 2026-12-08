@@ -53,12 +53,17 @@ impl RuntimeLevel {
             seg_lines: Vec::new(),
             subsector_segs: Vec::new(),
             nodes: Vec::new(),
-            player_one_start: PlayerStart {
-                position: start,
-                height: 0.0,
-                angle_degrees: 0,
-                sector: RuntimeSectorId(0),
-            },
+            player_starts: [
+                Some(PlayerStart {
+                    position: start,
+                    height: 0.0,
+                    angle_degrees: 0,
+                    sector: RuntimeSectorId(0),
+                }),
+                None,
+                None,
+                None,
+            ],
             things: Vec::new(),
             actors: ActorArena::default(),
             skill: SkillLevel::default(),
@@ -122,7 +127,11 @@ impl RuntimeLevel {
         level.subsector_sectors =
             subsector_sectors.iter().copied().map(RuntimeSectorId).collect();
         let sector = level.point_sector(start).unwrap();
-        level.player_one_start.sector = sector;
+        if let Some(start) =
+            level.player_starts.first_mut().and_then(Option::as_mut)
+        {
+            start.sector = sector;
+        }
         level
     }
 

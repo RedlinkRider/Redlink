@@ -3,7 +3,7 @@
 use std::borrow::Borrow;
 use std::ops::ControlFlow;
 
-use crate::level::{MapPoint, RuntimeLevel};
+use crate::level::{DoomPlayerNumber, MapPoint, RuntimeLevel};
 
 use crate::specials::{
     KeyColor, KeyItem, KeyLock, SectorDamage, SuitProtection,
@@ -87,6 +87,7 @@ pub struct PlayerCommand {
 /// A physically simulated player body. Coordinates are Doom map coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlayerBody {
+    player_number: DoomPlayerNumber,
     position: MapPoint,
     feet_z: f64,
     velocity: PlayerVector,
@@ -201,9 +202,22 @@ impl PlayerBody {
         self.advance_displacement(level, elapsed, displacement, after_step)
     }
 
-    /// Builds a player at the level's player-one start.
+    /// Builds player one at the level's player-one start.
     pub fn spawn(level: &RuntimeLevel) -> Result<Self, PlayerSpawnError> {
-        Self::spawn_with_inventory(level, PlayerInventory::new())
+        Self::spawn_for_player(level, DoomPlayerNumber::One)
+    }
+
+    /// Builds a player at the start matching the selected Doom player slot.
+    pub fn spawn_for_player(
+        level: &RuntimeLevel,
+        player_number: DoomPlayerNumber,
+    ) -> Result<Self, PlayerSpawnError> {
+        Self::spawn_with_campaign_state_for_player(
+            level,
+            PlayerInventory::new(),
+            [[false; 2]; 3],
+            player_number,
+        )
     }
 
     /// Builds a player at the level start with inventory carried from the
@@ -212,7 +226,26 @@ impl PlayerBody {
         level: &RuntimeLevel,
         inventory: PlayerInventory,
     ) -> Result<Self, PlayerSpawnError> {
-        Self::spawn_with_campaign_state(level, inventory, [[false; 2]; 3])
+        Self::spawn_with_inventory_for_player(
+            level,
+            inventory,
+            DoomPlayerNumber::One,
+        )
+    }
+
+    /// Builds a selected Doom player with inventory carried from the previous
+    /// map.
+    pub fn spawn_with_inventory_for_player(
+        level: &RuntimeLevel,
+        inventory: PlayerInventory,
+        player_number: DoomPlayerNumber,
+    ) -> Result<Self, PlayerSpawnError> {
+        Self::spawn_with_campaign_state_for_player(
+            level,
+            inventory,
+            [[false; 2]; 3],
+            player_number,
+        )
     }
 
     /// Builds a player with resources and key cards carried between maps.
@@ -221,7 +254,25 @@ impl PlayerBody {
         inventory: PlayerInventory,
         keys: [[bool; 2]; 3],
     ) -> Result<Self, PlayerSpawnError> {
-        let start = level.player_one_start();
+        Self::spawn_with_campaign_state_for_player(
+            level,
+            inventory,
+            keys,
+            DoomPlayerNumber::One,
+        )
+    }
+
+    /// Builds a selected Doom player with resources and key cards carried
+    /// between maps.
+    pub fn spawn_with_campaign_state_for_player(
+        level: &RuntimeLevel,
+        inventory: PlayerInventory,
+        keys: [[bool; 2]; 3],
+        player_number: DoomPlayerNumber,
+    ) -> Result<Self, PlayerSpawnError> {
+        let start = level
+            .player_start(player_number)
+            .ok_or(PlayerSpawnError::MissingStart)?;
         let sector = level
             .point_sector(start.position)
             .map_err(|_| PlayerSpawnError::OutsideLevel)?;
@@ -229,6 +280,7 @@ impl PlayerBody {
             level.sector(sector).ok_or(PlayerSpawnError::OutsideLevel)?;
         let feet_z = bounds.floor_height + start.height;
         let body = Self {
+            player_number,
             position: start.position,
             feet_z,
             velocity: PlayerVector::ZERO,
@@ -315,6 +367,7 @@ impl PlayerBody {
         // Classic map things round the yaw down to a multiple of 45 degrees.
         let yaw_radians = f64::from(angle_degrees / 45 * 45).to_radians();
         *self = Self {
+            player_number: self.player_number,
             position,
             feet_z: bounds.floor_z,
             velocity: PlayerVector::ZERO,
@@ -365,6 +418,12 @@ impl PlayerBody {
     #[must_use]
     pub const fn position(self) -> MapPoint {
         self.position
+    }
+
+    /// Doom player slot used to select this body's map start.
+    #[must_use]
+    pub const fn player_number(self) -> DoomPlayerNumber {
+        self.player_number
     }
     #[must_use]
     pub const fn feet_z(self) -> f64 {
@@ -724,6 +783,7 @@ fn segment_amount(point: MapPoint, start: MapPoint, end: MapPoint) -> f64 {
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PlayerSpawnError {
+    MissingStart,
     OutsideLevel,
     InsufficientClearance,
 }

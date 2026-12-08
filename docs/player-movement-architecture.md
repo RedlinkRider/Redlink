@@ -53,9 +53,10 @@ state, not renderer mesh construction or window event handling.
   the partition's right-hand side and into its left child otherwise, including
   points on the partition. Geometry reconstruction clips with the same
   orientation.
-* The player starts at the last player-one start in thing order. Classic Doom
-  leaves control with the last body it spawns, and maps depend on the earlier
-  duplicates staying inert.
+* Player spawn selects the map start matching a `DoomPlayerNumber` from the
+  current Doom map. Duplicate starts for a slot resolve to the last thing in
+  map order, matching classic Doom. The current single-player app selects slot
+  one and keeps that slot when restarting after death.
 
 ## Runtime ownership and data flow
 

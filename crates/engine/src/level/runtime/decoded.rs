@@ -17,7 +17,6 @@ use super::{
 use crate::compat::CompatibilityProfile;
 use crate::specials::{decode_line_special, decode_sector_special};
 
-const PLAYER_ONE_START: u16 = 1;
 const TELEPORT_DESTINATION: u16 = 14;
 
 impl RuntimeLevel {
@@ -178,6 +177,7 @@ impl RuntimeLevel {
         let nodes: Vec<_> = map.nodes().map(runtime_node).collect();
         validate_bsp(&nodes, subsector_sectors.len())?;
         let mut things = Vec::with_capacity(map.thing_count());
+        let mut player_starts = [None; 4];
         for (index, thing) in map.things().enumerate() {
             let position = MapPoint { x: thing.x, y: thing.y };
             if !thing.x.is_finite()
@@ -194,7 +194,7 @@ impl RuntimeLevel {
             let sector = *subsector_sectors
                 .get(subsector)
                 .ok_or(RuntimeMapError::InvalidThing { thing: index })?;
-            things.push(RuntimeThing {
+            let runtime_thing = RuntimeThing {
                 id: RuntimeThingId(index),
                 position,
                 height: thing.height,
@@ -202,19 +202,20 @@ impl RuntimeLevel {
                 type_id: thing.type_id,
                 flags: thing.flags,
                 sector,
-            });
+            };
+            if let Some(player) =
+                super::DoomPlayerNumber::from_thing_type(runtime_thing.type_id)
+                && let Some(start) = player_starts.get_mut(player.index())
+            {
+                *start = Some(PlayerStart {
+                    position: runtime_thing.position,
+                    height: runtime_thing.height,
+                    angle_degrees: runtime_thing.angle_degrees,
+                    sector: runtime_thing.sector,
+                });
+            }
+            things.push(runtime_thing);
         }
-        let start = things
-            .iter()
-            .rev()
-            .find(|thing| thing.type_id == PLAYER_ONE_START)
-            .ok_or(RuntimeMapError::MissingPlayerStart)?;
-        let start = PlayerStart {
-            position: start.position,
-            height: start.height,
-            angle_degrees: start.angle_degrees,
-            sector: start.sector,
-        };
         let mut teleport_destinations = BTreeMap::<_, Vec<_>>::new();
         let mut keys = Vec::new();
         if format == redlink_resources::MapFormat::Doom {
@@ -260,12 +261,7 @@ impl RuntimeLevel {
             seg_lines,
             subsector_segs,
             nodes,
-            player_one_start: PlayerStart {
-                position: start.position,
-                height: start.height,
-                angle_degrees: start.angle_degrees,
-                sector: start.sector,
-            },
+            player_starts,
             things,
             actors: ActorArena::default(),
             skill: SkillLevel::default(),
