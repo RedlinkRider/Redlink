@@ -1,5 +1,5 @@
 use super::{
-    ActorClass, CodePointer, FlowControl, StateLabel, StateSequence,
+    ActionFunction, ActorClass, FlowControl, StateLabel, StateSequence,
     doom::doom_actor,
 };
 
@@ -56,12 +56,15 @@ fn assert_well_formed(class: ActorClass) {
 
 #[test]
 fn every_doom_monster_is_defined_once() {
-    for doomednum in DOOM_MONSTERS {
-        let actor = doom_actor(doomednum);
-        assert_eq!(actor.and_then(|actor| actor.doomednum), Some(doomednum));
+    for editor_number in DOOM_MONSTERS {
+        let actor = doom_actor(editor_number);
         assert_eq!(
-            actor.map(|actor| actor.class.definition().doomednum),
-            Some(Some(doomednum))
+            actor.and_then(|actor| actor.editor_number),
+            Some(editor_number)
+        );
+        assert_eq!(
+            actor.map(|actor| actor.class.definition().editor_number),
+            Some(Some(editor_number))
         );
     }
     assert!(doom_actor(1).is_none());
@@ -69,27 +72,27 @@ fn every_doom_monster_is_defined_once() {
 
 #[test]
 fn every_state_sequence_is_well_formed() {
-    for doomednum in DOOM_MONSTERS {
-        let Some(actor) = doom_actor(doomednum) else {
-            panic!("missing {doomednum}");
+    for editor_number in DOOM_MONSTERS {
+        let Some(actor) = doom_actor(editor_number) else {
+            panic!("missing {editor_number}");
         };
         assert_well_formed(actor.class);
     }
     for class in MISSILES {
         assert_well_formed(class);
         assert!(class.definition().flags.missile);
-        assert!(class.definition().doomednum.is_none());
+        assert!(class.definition().editor_number.is_none());
     }
 }
 
 #[test]
 fn monsters_look_when_spawned_and_can_attack() {
-    for doomednum in DOOM_MONSTERS {
-        let Some(actor) = doom_actor(doomednum) else {
-            panic!("missing {doomednum}");
+    for editor_number in DOOM_MONSTERS {
+        let Some(actor) = doom_actor(editor_number) else {
+            panic!("missing {editor_number}");
         };
         let first = actor.states.spawn.states.first().and_then(|s| s.action);
-        assert_eq!(first, Some(CodePointer::Look));
+        assert_eq!(first, Some(ActionFunction::Look));
         assert!(actor.states.see.is_some());
         assert!(actor.states.melee.is_some() || actor.states.missile.is_some());
     }
@@ -97,11 +100,11 @@ fn monsters_look_when_spawned_and_can_attack() {
 
 #[test]
 fn bosses_call_boss_death_on_their_last_state() {
-    for doomednum in [3003, 7, 16] {
-        let last = doom_actor(doomednum)
+    for editor_number in [3003, 7, 16] {
+        let last = doom_actor(editor_number)
             .and_then(|actor| actor.states.death)
             .and_then(|death| death.states.last())
             .map(|states| (states.tics, states.action));
-        assert_eq!(last, Some((-1, Some(CodePointer::BossDeath))));
+        assert_eq!(last, Some((-1, Some(ActionFunction::BossDeath))));
     }
 }

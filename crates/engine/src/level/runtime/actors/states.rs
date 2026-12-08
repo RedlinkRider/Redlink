@@ -1,7 +1,7 @@
 //! Actor state sequences advanced once per tic.
 
 use redlink_definitions::actors::{
-    ActorDefinition, CodePointer, FlowControl, StateLabel, StateSequence,
+    ActionFunction, ActorDefinition, FlowControl, StateLabel, StateSequence,
     States,
 };
 
@@ -20,7 +20,7 @@ pub struct ActorState {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum StateTic {
     Continue,
-    /// The actor entered a new state, whose codepointer runs next.
+    /// The actor entered a new state, whose action function runs next.
     Entered,
     Remove,
 }
@@ -59,9 +59,9 @@ impl ActorState {
             .map(|(state, frame)| (state.sprite, frame))
     }
 
-    /// Codepointer this state runs on entry.
+    /// Action function this state runs on entry.
     #[must_use]
-    pub fn action(&self) -> Option<CodePointer> {
+    pub fn action(&self) -> Option<ActionFunction> {
         let sequence = sequence(self.definition, self.label)?;
         state_at(sequence, self.index).and_then(|(state, _)| state.action)
     }
@@ -141,7 +141,7 @@ fn state_at(
 #[cfg(test)]
 mod tests {
     use super::{ActorState, StateTic};
-    use redlink_definitions::actors::{ActorClass, CodePointer, StateLabel};
+    use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
 
     fn enter(class: ActorClass, label: StateLabel) -> ActorState {
         ActorState::enter(class.definition(), label, 0).unwrap()
@@ -190,12 +190,12 @@ mod tests {
     }
 
     #[test]
-    fn entering_a_state_reports_its_codepointer() {
+    fn entering_a_state_reports_its_action_function() {
         let mut state = enter(ActorClass::ZombieMan, StateLabel::Spawn);
-        assert_eq!(state.action(), Some(CodePointer::Look));
+        assert_eq!(state.action(), Some(ActionFunction::Look));
         assert_eq!(run(&mut state, 9), StateTic::Continue);
         assert_eq!(state.tic(), StateTic::Entered);
-        assert_eq!(state.action(), Some(CodePointer::Look));
+        assert_eq!(state.action(), Some(ActionFunction::Look));
     }
 
     #[test]

@@ -119,7 +119,7 @@ fn animated_decorations_keep_each_spawn_cycle_and_duration() {
                 .map(|frame| frame.sprite_lump)
                 .collect::<Vec<_>>(),
             *expected_lumps,
-            "DoomEdNum {type_id} frame lumps"
+            "editor number {type_id} frame lumps"
         );
         assert_eq!(
             appearance
@@ -128,7 +128,7 @@ fn animated_decorations_keep_each_spawn_cycle_and_duration() {
                 .map(|frame| frame.duration_tics)
                 .collect::<Vec<_>>(),
             *expected_tics,
-            "DoomEdNum {type_id} frame durations"
+            "editor number {type_id} frame durations"
         );
     }
 }
@@ -163,7 +163,7 @@ fn doom_monsters_come_from_their_actor_definitions() {
         assert_eq!(
             (monster.health, monster.radius, monster.height),
             (actor.health, actor.radius, actor.height),
-            "DoomEdNum {type_id}"
+            "editor number {type_id}"
         );
     }
 }

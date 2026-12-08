@@ -2,8 +2,8 @@ use super::{MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::{StateLabel, doom_actor};
 use thiserror::Error;
 
+mod actions;
 mod chase;
-mod codepointers;
 mod states;
 
 use chase::MoveDirection;
@@ -65,7 +65,7 @@ pub struct RuntimeActor {
     state: Option<ActorState>,
     target: Option<ActorTarget>,
     /// `None` when no direction is open.
-    move_dir: Option<MoveDirection>,
+    move_direction: Option<MoveDirection>,
     /// Steps left before `Chase` picks a new direction.
     move_count: i16,
 }
@@ -217,7 +217,7 @@ impl ActorArena {
             angle_degrees,
             state: None,
             target: None,
-            move_dir: Some(MoveDirection::East),
+            move_direction: Some(MoveDirection::East),
             move_count: 0,
         });
         Ok(id)
@@ -324,7 +324,7 @@ impl RuntimeLevel {
         Ok(id)
     }
 
-    /// Advances every actor's state by one tic, runs the codepointers of
+    /// Advances every actor's state by one tic, runs the action functions of
     /// states entered and removes actors whose sequence ends in `Stop`.
     /// `player` is the live player's body that monsters look for.
     pub(crate) fn step_actors(&mut self, player: Option<SightBody>) {
@@ -338,8 +338,8 @@ impl RuntimeLevel {
             match state.tic() {
                 StateTic::Continue => {}
                 StateTic::Entered => {
-                    if let Some(codepointer) = state.action() {
-                        self.run_codepointer(id, codepointer, player);
+                    if let Some(action) = state.action() {
+                        self.call_action(id, action, player);
                     }
                 }
                 StateTic::Remove => {

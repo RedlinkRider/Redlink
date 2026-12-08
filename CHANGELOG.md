@@ -27,8 +27,8 @@
 ### Architecture
 
 - Define classic Doom actors as data with DECORATE-style states and the
-  original codepointers, spawn Doom monsters from them, and add a glossary of
-  source and community terms.
+  original action functions, spawn Doom monsters from them, and add a
+  glossary of source and community terms.
 - Advance actor states on the 35 Hz world tic, with gameplay randomness from
   one seeded `fastrand` stream per level.
 - Add classic line of sight using the map's REJECT table.

@@ -7,7 +7,7 @@ here is not implemented. Terms follow the [glossary](glossary.md).
 ## Definitions
 
 Actor definitions live in [`redlink-definitions`](../crates/definitions/src/actors.rs);
-codepointer behavior lives in the engine. A definition holds:
+action function behavior lives in the engine. A definition holds:
 
 * **Properties:** actor class, editor number (none for actors spawned only at
   runtime, such as missiles), health, radius, height, speed, mass, missile
@@ -19,14 +19,14 @@ codepointer behavior lives in the engine. A definition holds:
 
 States are written like DECORATE state lines: a sprite, frame letters (one
 state each), a duration in tics with `-1` lasting forever, brightness and an
-optional codepointer. Each sequence ends with DECORATE flow control: `Loop`,
+optional action function. Each sequence ends with DECORATE flow control: `Loop`,
 `Goto` a label with an optional offset, or `Stop`.
 
-Codepointers are the original ones, named as in DEHACKED/BEX (`Look`,
-`Chase`, `PosAttack`, `TroopAttack`, …). The engine implements them on shared
-routines (bullet attack, melee strike, missile launch), so their classic
-damage and behavior stay exact. Parameterized MBF21 codepointers can later be
-added as further codepointers on the same routines.
+Action functions are the original ones, named as DEHACKED/BEX codepointers
+(`Look`, `Chase`, `PosAttack`, `TroopAttack`, …). The engine implements them
+on shared routines (bullet attack, melee strike, missile launch), so their
+classic damage and behavior stay exact. Parameterized MBF21 action functions
+can later be added on the same routines.
 
 States belong to the actor class that plays them; there is no global
 numbered state table.
@@ -72,8 +72,8 @@ show when the level loads, using the single rotation-0 picture where a frame
 has one, and draws the frame of the current state. Doom II monsters without
 definitions keep their first spawn frame.
 
-On entering a state, the actor runs the state's codepointer; a codepointer
-that changes state runs the new state's codepointer at once. Only `Look` and
+On entering a state, the actor runs the state's action function; one that
+changes state runs the new state's action function at once. Only `Look` and
 `Chase` are implemented; the others do nothing yet, so monsters do not
 attack.
 

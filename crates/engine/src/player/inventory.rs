@@ -296,8 +296,8 @@ impl PlayerInventory {
                 true
             }
             DoomPickupKind::MegaSphere => {
-                // TODO: Only expose DoomEdNum 83 in commercial mode once the
-                // runtime receives the active game mode.
+                // TODO: Only expose editor number 83 in commercial mode once
+                // the runtime receives the active game mode.
                 self.health = 200;
                 self.armor = 200;
                 self.armor_class = 2;

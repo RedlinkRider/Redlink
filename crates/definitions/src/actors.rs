@@ -1,5 +1,5 @@
 //! Actor definitions: properties, flags and labeled state sequences.
-//! Codepointer behavior lives in the engine. Terms follow
+//! Action function behavior lives in the engine. Terms follow
 //! `docs/glossary.md`.
 
 mod doom;
@@ -38,7 +38,7 @@ pub struct ActorDefinition {
     pub class: ActorClass,
     /// Editor number of the map things that spawn it; `None` for actors
     /// spawned only at runtime.
-    pub doomednum: Option<u16>,
+    pub editor_number: Option<u16>,
     pub health: u16,
     /// Map units.
     pub radius: u8,
@@ -123,7 +123,7 @@ pub struct StateSequence {
 }
 
 /// One state per frame letter, sharing sprite, duration, brightness and
-/// codepointer, as in a DECORATE state line such as `POSS AB 10 A_Look`.
+/// action function, as in a DECORATE state line such as `POSS AB 10 A_Look`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct States {
     /// Four-character sprite name.
@@ -135,7 +135,7 @@ pub struct States {
     /// Full brightness, ignoring sector light.
     pub bright: bool,
     /// Runs on entering each state.
-    pub action: Option<CodePointer>,
+    pub action: Option<ActionFunction>,
 }
 
 /// What follows the last state of a sequence, named as in DECORATE.
@@ -149,9 +149,10 @@ pub enum FlowControl {
     Stop,
 }
 
-/// Classic codepointers, named as in DEHACKED/BEX without the `A_` prefix.
+/// Classic action functions, named as in DEHACKED/BEX codepointers, without
+/// the `A_` prefix.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CodePointer {
+pub enum ActionFunction {
     Look,
     Chase,
     FaceTarget,

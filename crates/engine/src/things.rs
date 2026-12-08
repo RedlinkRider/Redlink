@@ -436,7 +436,7 @@ pub fn doom_thing_appearance(type_id: u16) -> Option<DoomThingAppearance> {
         .find_map(|(id, appearance)| (*id == type_id).then_some(*appearance))
 }
 
-/// Returns the classic Doom monster definition for a DoomEdNum.
+/// Returns the classic Doom monster definition for an editor number.
 #[must_use]
 pub fn doom_monster_definition(type_id: u16) -> Option<DoomMonsterDefinition> {
     doom_actor(type_id).map_or_else(
@@ -465,7 +465,7 @@ fn monster_from_actor(
     })
 }
 
-/// Returns the implemented nonweapon inventory effect for a DoomEdNum.
+/// Returns the implemented nonweapon inventory effect for an editor number.
 /// Power-up consumers that are not implemented remain TODOs on the retained
 /// player power state and map data.
 #[must_use]

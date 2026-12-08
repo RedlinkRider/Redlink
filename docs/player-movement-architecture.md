@@ -166,7 +166,7 @@ actors standing on a successfully moving floor are carried with it.
 `trace_actors` provides ordered cylinder hits along a 3D segment for future
 hitscan weapons; weapon behavior remains separate from damage application.
 
-For every classic Doom map, the app resolves supported static DoomEdNums
+For every classic Doom map, the app resolves supported static editor numbers
 through `engine::things::doom_thing_appearance`. Each definition keeps its
 spawn sprite, floor-or-ceiling placement, source object height where needed,
 and whether the object blocks, using the original Doom 1.10

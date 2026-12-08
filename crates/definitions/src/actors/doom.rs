@@ -5,7 +5,7 @@
 //! Software's released source (linuxdoom-1.10, GPL-2.0) used as a behavior
 //! reference; no code or tables were copied.
 
-use super::CodePointer::{
+use super::ActionFunction::{
     self, BossDeath, Chase, Explode, FaceTarget, Fall, Hoof, Look, Metal, Pain,
     Scream, XScream,
 };
@@ -14,10 +14,13 @@ use super::{
     StateLabel, StateSequence, States,
 };
 
-/// Returns the Doom (1993) actor spawned by map things of `doomednum`.
+/// Returns the Doom (1993) actor spawned by map things of `editor_number`.
 #[must_use]
-pub fn doom_actor(doomednum: u16) -> Option<&'static ActorDefinition> {
-    ACTORS.iter().copied().find(|actor| actor.doomednum == Some(doomednum))
+pub fn doom_actor(editor_number: u16) -> Option<&'static ActorDefinition> {
+    ACTORS
+        .iter()
+        .copied()
+        .find(|actor| actor.editor_number == Some(editor_number))
 }
 
 pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
@@ -81,7 +84,7 @@ const MISSILE: ActorFlags = ActorFlags {
     ..NO_FLAGS
 };
 
-const fn a(action: CodePointer) -> Option<CodePointer> {
+const fn a(action: ActionFunction) -> Option<ActionFunction> {
     Some(action)
 }
 
@@ -89,7 +92,7 @@ const fn s(
     sprite: &'static str,
     frames: &'static str,
     tics: i16,
-    action: Option<CodePointer>,
+    action: Option<ActionFunction>,
 ) -> States {
     States { sprite, frames, tics, bright: false, action }
 }
@@ -98,7 +101,7 @@ const fn lit(
     sprite: &'static str,
     frames: &'static str,
     tics: i16,
-    action: Option<CodePointer>,
+    action: Option<ActionFunction>,
 ) -> States {
     States { sprite, frames, tics, bright: true, action }
 }
@@ -171,7 +174,7 @@ macro_rules! zombie_xdeath {
 
 const ZOMBIEMAN: ActorDefinition = ActorDefinition {
     class: ActorClass::ZombieMan,
-    doomednum: Some(3004),
+    editor_number: Some(3004),
     health: 20,
     radius: 20,
     height: 56,
@@ -189,7 +192,7 @@ const ZOMBIEMAN: ActorDefinition = ActorDefinition {
         missile: Some(seq(
             &[
                 s("POSS", "E", 10, a(FaceTarget)),
-                s("POSS", "F", 8, a(CodePointer::PosAttack)),
+                s("POSS", "F", 8, a(ActionFunction::PosAttack)),
                 s("POSS", "E", 8, None),
             ],
             SEE,
@@ -202,7 +205,7 @@ const ZOMBIEMAN: ActorDefinition = ActorDefinition {
 
 const SHOTGUN_GUY: ActorDefinition = ActorDefinition {
     class: ActorClass::ShotgunGuy,
-    doomednum: Some(9),
+    editor_number: Some(9),
     health: 30,
     pain_chance: 170,
     drop_item: Some(SHOTGUN),
@@ -213,7 +216,7 @@ const SHOTGUN_GUY: ActorDefinition = ActorDefinition {
         missile: Some(seq(
             &[
                 s("SPOS", "E", 10, a(FaceTarget)),
-                lit("SPOS", "F", 10, a(CodePointer::SPosAttack)),
+                lit("SPOS", "F", 10, a(ActionFunction::SPosAttack)),
                 s("SPOS", "E", 10, None),
             ],
             SEE,
@@ -228,14 +231,14 @@ const SHOTGUN_GUY: ActorDefinition = ActorDefinition {
 const DOOM_IMP_ATTACK: StateSequence = seq(
     &[
         s("TROO", "EF", 8, a(FaceTarget)),
-        s("TROO", "G", 6, a(CodePointer::TroopAttack)),
+        s("TROO", "G", 6, a(ActionFunction::TroopAttack)),
     ],
     SEE,
 );
 
 const DOOM_IMP: ActorDefinition = ActorDefinition {
     class: ActorClass::DoomImp,
-    doomednum: Some(3001),
+    editor_number: Some(3001),
     health: 60,
     drop_item: None,
     states: ActorStates {
@@ -271,7 +274,7 @@ const DOOM_IMP: ActorDefinition = ActorDefinition {
 
 const DEMON: ActorDefinition = ActorDefinition {
     class: ActorClass::Demon,
-    doomednum: Some(3002),
+    editor_number: Some(3002),
     health: 150,
     radius: 30,
     speed: 10,
@@ -284,7 +287,7 @@ const DEMON: ActorDefinition = ActorDefinition {
         melee: Some(seq(
             &[
                 s("SARG", "EF", 8, a(FaceTarget)),
-                s("SARG", "G", 8, a(CodePointer::SargAttack)),
+                s("SARG", "G", 8, a(ActionFunction::SargAttack)),
             ],
             SEE,
         )),
@@ -308,7 +311,7 @@ const DEMON: ActorDefinition = ActorDefinition {
 
 const SPECTRE: ActorDefinition = ActorDefinition {
     class: ActorClass::Spectre,
-    doomednum: Some(58),
+    editor_number: Some(58),
     flags: ActorFlags { shadow: true, ..MONSTER },
     ..DEMON
 };
@@ -316,14 +319,14 @@ const SPECTRE: ActorDefinition = ActorDefinition {
 const CACODEMON_ATTACK: StateSequence = seq(
     &[
         s("HEAD", "BC", 5, a(FaceTarget)),
-        lit("HEAD", "D", 5, a(CodePointer::HeadAttack)),
+        lit("HEAD", "D", 5, a(ActionFunction::HeadAttack)),
     ],
     SEE,
 );
 
 const CACODEMON: ActorDefinition = ActorDefinition {
     class: ActorClass::Cacodemon,
-    doomednum: Some(3005),
+    editor_number: Some(3005),
     health: 400,
     radius: 31,
     mass: 400,
@@ -361,14 +364,14 @@ const CACODEMON: ActorDefinition = ActorDefinition {
 const BARON_ATTACK: StateSequence = seq(
     &[
         s("BOSS", "EF", 8, a(FaceTarget)),
-        s("BOSS", "G", 8, a(CodePointer::BruisAttack)),
+        s("BOSS", "G", 8, a(ActionFunction::BruisAttack)),
     ],
     SEE,
 );
 
 const BARON_OF_HELL: ActorDefinition = ActorDefinition {
     class: ActorClass::BaronOfHell,
-    doomednum: Some(3003),
+    editor_number: Some(3003),
     health: 1000,
     radius: 24,
     height: 64,
@@ -399,7 +402,7 @@ const BARON_OF_HELL: ActorDefinition = ActorDefinition {
 
 const LOST_SOUL: ActorDefinition = ActorDefinition {
     class: ActorClass::LostSoul,
-    doomednum: Some(3006),
+    editor_number: Some(3006),
     health: 100,
     radius: 16,
     mass: 50,
@@ -414,7 +417,7 @@ const LOST_SOUL: ActorDefinition = ActorDefinition {
         missile: Some(seq(
             &[
                 lit("SKUL", "C", 10, a(FaceTarget)),
-                lit("SKUL", "D", 4, a(CodePointer::SkullAttack)),
+                lit("SKUL", "D", 4, a(ActionFunction::SkullAttack)),
                 lit("SKUL", "CD", 4, None),
             ],
             goto(StateLabel::Missile, 2),
@@ -440,7 +443,7 @@ const LOST_SOUL: ActorDefinition = ActorDefinition {
 
 const SPIDER_MASTERMIND: ActorDefinition = ActorDefinition {
     class: ActorClass::SpiderMastermind,
-    doomednum: Some(7),
+    editor_number: Some(7),
     health: 3000,
     radius: 128,
     height: 100,
@@ -465,8 +468,8 @@ const SPIDER_MASTERMIND: ActorDefinition = ActorDefinition {
         missile: Some(seq(
             &[
                 lit("SPID", "A", 20, a(FaceTarget)),
-                lit("SPID", "GH", 4, a(CodePointer::SPosAttack)),
-                lit("SPID", "H", 1, a(CodePointer::SpidRefire)),
+                lit("SPID", "GH", 4, a(ActionFunction::SPosAttack)),
+                lit("SPID", "H", 1, a(ActionFunction::SpidRefire)),
             ],
             goto(StateLabel::Missile, 1),
         )),
@@ -488,7 +491,7 @@ const SPIDER_MASTERMIND: ActorDefinition = ActorDefinition {
 
 const CYBERDEMON: ActorDefinition = ActorDefinition {
     class: ActorClass::Cyberdemon,
-    doomednum: Some(16),
+    editor_number: Some(16),
     health: 4000,
     radius: 40,
     height: 110,
@@ -511,11 +514,11 @@ const CYBERDEMON: ActorDefinition = ActorDefinition {
         missile: Some(seq(
             &[
                 s("CYBR", "E", 6, a(FaceTarget)),
-                s("CYBR", "F", 12, a(CodePointer::CyberAttack)),
+                s("CYBR", "F", 12, a(ActionFunction::CyberAttack)),
                 s("CYBR", "E", 12, a(FaceTarget)),
-                s("CYBR", "F", 12, a(CodePointer::CyberAttack)),
+                s("CYBR", "F", 12, a(ActionFunction::CyberAttack)),
                 s("CYBR", "E", 12, a(FaceTarget)),
-                s("CYBR", "F", 12, a(CodePointer::CyberAttack)),
+                s("CYBR", "F", 12, a(ActionFunction::CyberAttack)),
             ],
             SEE,
         )),
@@ -541,7 +544,7 @@ macro_rules! ball {
     ($class:ident, $sprite:literal, $speed:literal, $damage:literal) => {
         ActorDefinition {
             class: ActorClass::$class,
-            doomednum: None,
+            editor_number: None,
             health: 1000,
             radius: 6,
             height: 8,

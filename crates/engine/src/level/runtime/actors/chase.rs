@@ -1,4 +1,4 @@
-//! The classic `Chase` codepointer and monster walking.
+//! The classic `Chase` action function and monster walking.
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::{ActorId, ActorTarget, RuntimeActor};
@@ -70,7 +70,7 @@ impl RuntimeLevel {
     /// `Spawn` state.
     pub(super) fn chase(&mut self, id: ActorId, player: Option<SightBody>) {
         let Some(actor) = self.actors.get_mut(id) else { return };
-        if let Some(direction) = actor.move_dir {
+        if let Some(direction) = actor.move_direction {
             actor.angle_degrees = turn_toward(actor.angle_degrees, direction);
         }
         let target =
@@ -83,21 +83,21 @@ impl RuntimeLevel {
         };
         actor.move_count = actor.move_count.saturating_sub(1);
         if actor.move_count < 0 || !self.move_actor(id, player) {
-            self.new_chase_dir(id, target.position, player);
+            self.new_chase_direction(id, target.position, player);
         }
     }
 
     /// Classic `P_NewChaseDir`: picks a direction toward `target`, trying the
     /// diagonal, then each axis, the old direction and finally every other
     /// direction, avoiding turning around until last.
-    fn new_chase_dir(
+    fn new_chase_direction(
         &mut self,
         id: ActorId,
         target: MapPoint,
         player: Option<SightBody>,
     ) {
         let Some(actor) = self.actors.get(id) else { return };
-        let old = actor.move_dir;
+        let old = actor.move_direction;
         let turnaround = old.map(MoveDirection::opposite);
         let dx = target.x - actor.position.x;
         let dy = target.y - actor.position.y;
@@ -154,7 +154,7 @@ impl RuntimeLevel {
             return;
         }
         if let Some(actor) = self.actors.get_mut(id) {
-            actor.move_dir = None;
+            actor.move_direction = None;
         }
     }
 
@@ -167,7 +167,7 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) -> bool {
         if let Some(actor) = self.actors.get_mut(id) {
-            actor.move_dir = Some(direction);
+            actor.move_direction = Some(direction);
         }
         if !self.move_actor(id, player) {
             return false;
@@ -183,7 +183,8 @@ impl RuntimeLevel {
     /// direction. Walking actors stand on the floor they reach.
     fn move_actor(&mut self, id: ActorId, player: Option<SightBody>) -> bool {
         let Some(actor) = self.actors.get(id) else { return false };
-        let (Some(direction), Some(state)) = (actor.move_dir, actor.state)
+        let (Some(direction), Some(state)) =
+            (actor.move_direction, actor.state)
         else {
             return false;
         };

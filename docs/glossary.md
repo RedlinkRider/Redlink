@@ -35,17 +35,17 @@ differ, both are listed.
   (`POSSA1`). DEHACKED also calls states "frames"; Redlink reserves frame for
   the sprite frame.
 * **State.** One step of an actor's animation: sprite, frame, duration in tics
-  (`-1` lasts forever), full brightness and an optional codepointer, and the
+  (`-1` lasts forever), full brightness, an optional action function and the
   next state. Source: `state_t`; DECORATE: state.
 * **State label.** The entry point of one state sequence: `Spawn`, `See`,
   `Melee`, `Missile`, `Pain`, `Death`, `XDeath` (and `Raise` in Doom II).
   Source: `spawnstate`, `seestate`, …; DECORATE: the same labels.
 * **Flow control.** What follows a sequence's last state: `Loop`, `Goto`
   (optionally `Label+offset`) or `Stop`. DECORATE usage.
-* **Codepointer (action function).** Behavior a state runs on entry, such as
-  `A_Look`, `A_Chase` or `A_TroopAttack`. DEHACKED/BEX: codepointer, named
-  without the `A_` prefix; ZDoom: action function. MBF21 adds parameterized
-  codepointers such as `A_MonsterBulletAttack`.
+* **Action function (codepointer).** Behavior a state runs on entry, such as
+  `A_Look`, `A_Chase` or `A_TroopAttack`. ZDoom: action function; DEHACKED/BEX:
+  codepointer, named without the `A_` prefix, which Redlink's names follow.
+  MBF21 adds parameterized ones such as `A_MonsterBulletAttack`.
 
 ## Monster behavior
 
