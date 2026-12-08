@@ -67,5 +67,10 @@ fixed-step loop: tics count down, and at zero the actor enters the next
 state or follows the sequence's flow control. A state lasting forever (`-1`)
 holds; `Stop` removes the actor.
 
-Not implemented yet: codepointers do not run, and the renderer still draws
-each monster's first `Spawn` frame.
+The app resolves the rotations of every sprite frame a monster's states
+show when the level loads, using the single rotation-0 picture where a frame
+has one, and draws the frame of the current state. Doom II monsters without
+definitions keep their first spawn frame.
+
+Not implemented yet: codepointers do not run, so monsters only play their
+`Spawn` animation.

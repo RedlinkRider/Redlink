@@ -86,6 +86,23 @@ pub struct ActorStates {
     pub xdeath: Option<StateSequence>,
 }
 
+impl ActorStates {
+    /// Every defined sequence, starting with `Spawn`.
+    pub fn sequences(&self) -> impl Iterator<Item = &StateSequence> {
+        [
+            Some(&self.spawn),
+            self.see.as_ref(),
+            self.melee.as_ref(),
+            self.missile.as_ref(),
+            self.pain.as_ref(),
+            self.death.as_ref(),
+            self.xdeath.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+    }
+}
+
 /// State labels a sequence can jump to.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StateLabel {

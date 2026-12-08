@@ -1,7 +1,7 @@
 use super::{
-    SpriteFrame, SpriteImage, collect_light_levels, direction_index,
-    image_for_tick, mirror_sprite_image, object_base_height, sprite_in_view,
-    world_position,
+    SpriteFrame, SpriteImage, actor_sprite_frames, collect_light_levels,
+    direction_index, image_for_tick, mirror_sprite_image, object_base_height,
+    sprite_in_view, world_position,
 };
 use crate::startup::MaterialTexels;
 use redlink_engine::{DoomThingSpawnHeight, doom_thing_appearance};
@@ -177,4 +177,14 @@ fn world_sprite_culling_accounts_for_billboard_size_and_picture_offset() {
     );
     assert!(partly_visible);
     assert!(!outside);
+}
+
+#[test]
+fn actor_sprite_frames_cover_every_state_once_in_state_order() {
+    let definition =
+        redlink_definitions::actors::ActorClass::ZombieMan.definition();
+    let frames = actor_sprite_frames(definition);
+    let letters: String = frames.iter().map(|(_, frame)| *frame).collect();
+    assert_eq!(letters, "ABCDEFGHIJKLMNOPQRSTU");
+    assert!(frames.iter().all(|(sprite, _)| *sprite == "POSS"));
 }
