@@ -153,7 +153,9 @@ actor lands on the floor at the teleport destination, takes the
 destination's angle and stops. Unlike the player it never telefrags: a
 shootable actor or the player overlapping the destination refuses the
 teleport. Missiles move by their own path and never cross specials. The
-walk-over door and lift specials monsters may trigger are not crossed yet.
+other walk-over specials monsters may trigger, door 4 and lifts 10 and 88,
+are queued on the level; the sector movers run them after the actors step,
+in the same world tic, through the player's walk-over path.
 
 ## Attacking
 

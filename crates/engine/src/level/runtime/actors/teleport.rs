@@ -1,4 +1,5 @@
-//! Actors crossing teleporter lines.
+//! Actors crossing special lines: teleporters, and the walk-over specials
+//! the sector movers start.
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::{ActorId, spawn_angle_degrees};
@@ -9,7 +10,9 @@ use crate::specials::{LineAction, LineActivator};
 impl RuntimeLevel {
     /// Classic `P_CrossSpecialLine` for an actor that walked or slid from
     /// `from` to its current position: a teleporter line monsters may cross
-    /// teleports it from the front side. Returns whether it teleported.
+    /// teleports it from the front side, and other walk-over lines they may
+    /// cross are queued for the sector movers. Returns whether it
+    /// teleported.
     pub(super) fn cross_special_lines(
         &mut self,
         id: ActorId,
@@ -28,6 +31,7 @@ impl RuntimeLevel {
                 continue;
             };
             if line.special.action != LineAction::Teleport {
+                self.monster_line_crossings.push(crossing);
                 continue;
             }
             let tag = line.tag;

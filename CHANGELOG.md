@@ -34,7 +34,8 @@
   bullets open the doors that monsters may shoot open. Monsters hurt by
   other monsters fight back, sparing their own kind's fireballs. Monsters,
   and corpses knocked across, take teleporters, including the monster-only
-  ones, unless something stands at the destination.
+  ones, unless something stands at the destination, and trigger the
+  walk-over door and lift lines classic monsters may.
 
 ### Fixed bugs
 

@@ -739,6 +739,9 @@ impl SectorMovers {
             for line in level.take_monster_line_uses() {
                 self.open_door_for_monster(level, line);
             }
+            for crossing in level.take_monster_line_crossings() {
+                self.cross_line_by(level, crossing, LineActivator::Monster);
+            }
             for line in level.take_monster_shot_lines() {
                 self.shoot_line(level, line, LineActivator::Monster);
             }

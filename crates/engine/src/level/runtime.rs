@@ -1,5 +1,6 @@
 //! Engine-owned gameplay topology converted from a decoded map.
 
+use super::line_trace::LineCrossing;
 use crate::compat::CompatibilityProfile;
 use crate::random::GameplayRandom;
 use crate::specials::{KeyColor, KeyItem, LineSpecial, SectorSpecial};
@@ -315,6 +316,8 @@ pub struct RuntimeLevel {
     reject: Vec<u8>,
     /// Lines monsters used this world tic, for the sector movers to act on.
     monster_line_uses: Vec<usize>,
+    /// Walk-over lines actors crossed this world tic, for the sector movers.
+    monster_line_crossings: Vec<LineCrossing>,
     /// Monster hits on the player this world tic, in attack order.
     player_hits: Vec<actors::PlayerHit>,
     /// Lines the player's attacks hit this world tic, for gun activation.
@@ -415,6 +418,7 @@ impl RuntimeLevel {
         self.sectors.clone_from(&self.initial_sectors);
         self.keys.clone_from(&self.initial_keys);
         self.monster_line_uses.clear();
+        self.monster_line_crossings.clear();
         self.player_hits.clear();
         self.shot_lines.clear();
         self.monster_shot_lines.clear();

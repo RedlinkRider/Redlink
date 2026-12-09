@@ -94,3 +94,26 @@ fn monsters_stall_at_locked_manual_doors_they_may_use() {
     assert_eq!(sideways(32), 0.);
     assert!(sideways(26) > 0.);
 }
+
+#[test]
+fn monsters_trigger_only_the_walk_over_lines_classic_doom_allows_them() {
+    const TRIGGER_LINE: usize = 10;
+    for (special, opens) in [(4, true), (2, false)] {
+        let trigger =
+            (p(-32., -32.), p(-32., 32.), Some(ROOM_A), Some(ROOM_A), 0);
+        let mut level = corridor(NARROW_DOOR, p(100., 0.), &[trigger]);
+        level.set_test_line_special(WEST_DOOR_LINE, 0);
+        level.set_test_line_flags(WEST_DOOR_LINE, TWO_SIDED);
+        level.set_test_line_flags(EAST_DOOR_LINE, TWO_SIDED);
+        level.set_test_line_flags(TRIGGER_LINE, TWO_SIDED);
+        level.set_test_line_special(TRIGGER_LINE, special);
+        level.set_test_line_tag(TRIGGER_LINE, 1);
+        level.set_test_sector_tag(DOOR, 1);
+        let mut body = PlayerBody::spawn(&level).unwrap();
+        let id = level.add_test_monster(p(-64., 0.), ZOMBIEMAN);
+        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        run_steps(&mut movers, &mut level, Some(&mut body), 140);
+        assert!(monster_x(&level, id) > -32., "special {special}");
+        assert_eq!(door_ceiling(&level) > NARROW_DOOR, opens, "{special}");
+    }
+}

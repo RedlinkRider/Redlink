@@ -1,4 +1,5 @@
 use super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
+use crate::level::LineCrossing;
 use redlink_definitions::actors::{StateLabel, doom_actor};
 use thiserror::Error;
 
@@ -464,6 +465,12 @@ impl RuntimeLevel {
     /// Takes the lines monsters used since the last call, in use order.
     pub(crate) fn take_monster_line_uses(&mut self) -> Vec<usize> {
         std::mem::take(&mut self.monster_line_uses)
+    }
+
+    /// Takes the walk-over lines actors crossed since the last call, in
+    /// crossing order.
+    pub(crate) fn take_monster_line_crossings(&mut self) -> Vec<LineCrossing> {
+        std::mem::take(&mut self.monster_line_crossings)
     }
 
     /// Removes an actor. A later actor may reuse its slot with a new

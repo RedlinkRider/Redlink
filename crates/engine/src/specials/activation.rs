@@ -124,13 +124,23 @@ impl SectorMovers {
         level: &mut RuntimeLevel,
         crossing: LineCrossing,
     ) {
+        self.cross_line_by(level, crossing, LineActivator::Player);
+    }
+
+    /// Runs a classic walk-over action `walker` may trigger at a crossing.
+    pub(super) fn cross_line_by(
+        &mut self,
+        level: &mut RuntimeLevel,
+        crossing: LineCrossing,
+        walker: LineActivator,
+    ) {
         let line = crossing.line;
         let Some(special) = level.line(line).map(|line| line.special) else {
             return;
         };
         let Some(trigger) = special
             .trigger
-            .filter(|trigger| trigger.by_classic_player_crossing())
+            .filter(|trigger| trigger.by_classic_crossing(walker))
         else {
             return;
         };
