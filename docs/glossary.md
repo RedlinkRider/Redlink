@@ -134,6 +134,12 @@ differ, both are listed.
 * **Boss death.** What the death of a map's last boss of a class starts on
   the maps that expect it, such as E1M8's floor lowering once both barons
   die. Source: `A_BossDeath`.
+* **Boss brain.** The brain on Doom II's MAP30 that flinches when hurt and,
+  when it dies, fills its room with explosions until the level ends. Source:
+  `MT_BOSSBRAIN`; community: boss brain.
+* **Brain explosion.** A falling burst from the boss brain's death that
+  starts the next one beside it. Source: `MT_ROCKET` in its
+  `S_BRAINEXPLODE` states, `A_BrainScream`, `A_BrainExplode`.
 * **Shooter.** The actor that fired a missile, which the missile passes
   through. Source: a missile's `target`.
 * **Tracer (seeker missile).** A missile that steers toward its target as

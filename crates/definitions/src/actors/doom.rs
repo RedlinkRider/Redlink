@@ -6,8 +6,8 @@
 //! reference; no code or tables were copied.
 
 use super::ActionFunction::{
-    self, BossDeath, Chase, Explode, FaceTarget, Fall, Hoof, Look, Metal, Pain,
-    Scream, XScream,
+    self, BossDeath, BrainExplode, Chase, Explode, FaceTarget, Fall, Hoof,
+    Look, Metal, Pain, Scream, XScream,
 };
 use super::{
     ActorClass, ActorDefinition, ActorFlags, ActorStates, FlowControl,
@@ -55,6 +55,8 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::RevenantTracer => &doom2::REVENANT_TRACER,
         ActorClass::RevenantTracerSmoke => &doom2::REVENANT_TRACER_SMOKE,
         ActorClass::ArchvileFire => &doom2::ARCHVILE_FIRE,
+        ActorClass::BossBrain => &doom2::BOSS_BRAIN,
+        ActorClass::BrainExplosion => &BRAIN_EXPLOSION,
         ActorClass::BulletPuff => &BULLET_PUFF,
         ActorClass::Blood => &BLOOD,
         ActorClass::Pistol => &weapons::PISTOL,
@@ -81,6 +83,7 @@ const ACTORS: &[&ActorDefinition] = &[
     &doom2::REVENANT,
     &doom2::COMMANDER_KEEN,
     &doom2::ARCHVILE,
+    &doom2::BOSS_BRAIN,
 ];
 
 const CLIP: u16 = 2007;
@@ -671,6 +674,28 @@ const ROCKET: ActorDefinition = ActorDefinition {
         ..DOOM_IMP_BALL.states
     },
     ..DOOM_IMP_BALL
+};
+
+/// The boss brain's explosions, which fall as they burst. Source:
+/// `MT_ROCKET` in its `S_BRAINEXPLODE` states.
+const BRAIN_EXPLOSION: ActorDefinition = ActorDefinition {
+    class: ActorClass::BrainExplosion,
+    editor_number: None,
+    radius: 11,
+    height: 8,
+    flags: ActorFlags { no_blockmap: true, ..NO_FLAGS },
+    states: ActorStates {
+        spawn: seq(
+            &[
+                lit("MISL", "B", 10, None),
+                lit("MISL", "C", 10, None),
+                lit("MISL", "D", 10, a(BrainExplode)),
+            ],
+            STOP,
+        ),
+        ..BULLET_PUFF.states
+    },
+    ..BULLET_PUFF
 };
 
 /// Where a hitscan hits a wall or a bloodless actor. Melee attacks start at

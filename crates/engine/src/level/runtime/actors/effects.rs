@@ -84,7 +84,7 @@ impl RuntimeLevel {
         let behind =
             MapPoint { x: position.x - step[0], y: position.y - step[1] };
         let smoke = ActorClass::RevenantTracerSmoke;
-        self.spawn_rising(smoke, behind, z, 0, SMOKE_RISE);
+        self.spawn_rising(smoke, behind, z, 0, SMOKE_RISE, 3);
     }
 
     /// Spawns a puff or blood at `z`, offset by up to 4 units either way,
@@ -100,19 +100,20 @@ impl RuntimeLevel {
         let first = f64::from(self.random.byte());
         let second = f64::from(self.random.byte());
         let feet_z = z + (first - second) / 64.0;
-        self.spawn_rising(class, position, feet_z, index, rise);
+        self.spawn_rising(class, position, feet_z, index, rise, 3);
     }
 
     /// Spawns an effect at `feet_z` from state `index` of its `Spawn`
     /// sequence, rising at `rise` units per tic, with its first state
-    /// shortened by up to 3 tics.
-    fn spawn_rising(
+    /// shortened by up to `shorten` tics.
+    pub(super) fn spawn_rising(
         &mut self,
         class: ActorClass,
         position: MapPoint,
         feet_z: f64,
         index: u8,
         rise: f64,
+        shorten: u8,
     ) {
         let definition = class.definition();
         let Some(mut state) =
@@ -131,7 +132,7 @@ impl RuntimeLevel {
         let Ok(id) = self.actors.spawn(spawn, false, None, None, 0) else {
             return;
         };
-        state.shorten_tics(self.random.byte() & 3);
+        state.shorten_tics(self.random.byte() & shorten);
         if let Some(effect) = self.actors.get_mut(id) {
             effect.state = Some(state);
             effect.momentum = [0.0, 0.0, rise];

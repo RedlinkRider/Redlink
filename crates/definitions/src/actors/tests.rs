@@ -3,9 +3,9 @@ use super::{
     StateSequence, doom::doom_actor,
 };
 
-const DOOM_MONSTERS: [u16; 19] = [
+const DOOM_MONSTERS: [u16; 20] = [
     3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65, 69, 84, 68, 67, 71,
-    66, 72, 64,
+    66, 72, 64, 88,
 ];
 
 const MISSILES: [ActorClass; 7] = [
@@ -106,7 +106,9 @@ fn every_state_sequence_is_well_formed() {
 
 #[test]
 fn monsters_look_when_spawned_and_can_attack() {
-    for editor_number in DOOM_MONSTERS.into_iter().filter(|&n| n != 72) {
+    for editor_number in
+        DOOM_MONSTERS.into_iter().filter(|&n| n != 72 && n != 88)
+    {
         let Some(actor) = doom_actor(editor_number) else {
             panic!("missing {editor_number}");
         };
@@ -126,6 +128,16 @@ fn commander_keen_never_wakes_or_attacks() {
     );
     assert!(keen.states.see.is_none());
     assert!(keen.states.melee.is_none() && keen.states.missile.is_none());
+}
+
+#[test]
+fn the_boss_brain_never_wakes_or_attacks() {
+    let brain = ActorClass::BossBrain.definition();
+    assert!(
+        matches!(brain.states.spawn.states, [only] if only.action.is_none())
+    );
+    assert!(brain.states.see.is_none());
+    assert!(brain.states.melee.is_none() && brain.states.missile.is_none());
 }
 
 #[test]
@@ -157,6 +169,7 @@ fn spawned_classes_name_the_missiles_monsters_fire() {
     );
     assert_eq!(spawned(ActorClass::Fatso), [ActorClass::FatShot]);
     assert_eq!(spawned(ActorClass::PainElemental), [ActorClass::LostSoul]);
+    assert_eq!(spawned(ActorClass::BossBrain), [ActorClass::BrainExplosion]);
     assert_eq!(
         spawned(ActorClass::Revenant),
         [

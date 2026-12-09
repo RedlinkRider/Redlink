@@ -32,6 +32,7 @@ pub enum ActorClass {
     Revenant,
     CommanderKeen,
     Archvile,
+    BossBrain,
     DoomImpBall,
     CacodemonBall,
     BaronBall,
@@ -41,6 +42,7 @@ pub enum ActorClass {
     RevenantTracer,
     RevenantTracerSmoke,
     ArchvileFire,
+    BrainExplosion,
     BulletPuff,
     Blood,
     Pistol,
@@ -342,6 +344,9 @@ pub enum ActionFunction {
     StartFire,
     Fire,
     FireCrackle,
+    BrainScream,
+    BrainExplode,
+    BrainDie,
     Metal,
     Hoof,
     Pain,
@@ -402,6 +407,9 @@ impl ActionFunction {
         };
         let monster = match self {
             Self::PainAttack | Self::PainDie => Some(ActorClass::LostSoul),
+            Self::BrainScream | Self::BrainExplode => {
+                Some(ActorClass::BrainExplosion)
+            }
             Self::VileTarget => Some(ActorClass::ArchvileFire),
             _ => None,
         };

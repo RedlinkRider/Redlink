@@ -7,6 +7,7 @@ mod actions;
 mod archvile;
 mod attack;
 mod boss_death;
+mod brain;
 mod chase;
 mod damage;
 mod effects;

@@ -1,11 +1,11 @@
 //! Doom II monsters.
 
 use super::super::ActionFunction::{
-    BabyMetal, BossDeath, BruisAttack, BspiAttack, CPosAttack, CPosRefire,
-    Chase, FaceTarget, Fall, FatAttack1, FatAttack2, FatAttack3, FatRaise,
-    Fire, FireCrackle, KeenDie, Look, Pain, PainAttack, PainDie, Scream,
-    SkelFist, SkelMissile, SkelWhoosh, SpidRefire, StartFire, Tracer,
-    VileAttack, VileChase, VileStart, VileTarget, XScream,
+    BabyMetal, BossDeath, BrainDie, BrainScream, BruisAttack, BspiAttack,
+    CPosAttack, CPosRefire, Chase, FaceTarget, Fall, FatAttack1, FatAttack2,
+    FatAttack3, FatRaise, Fire, FireCrackle, KeenDie, Look, Pain, PainAttack,
+    PainDie, Scream, SkelFist, SkelMissile, SkelWhoosh, SpidRefire, StartFire,
+    Tracer, VileAttack, VileChase, VileStart, VileTarget, XScream,
 };
 use super::{
     ActorClass, ActorDefinition, ActorFlags, ActorStates, BARON_OF_HELL,
@@ -498,4 +498,41 @@ pub(super) const ARCHVILE_FIRE: ActorDefinition = ActorDefinition {
         ..BULLET_PUFF.states
     },
     ..BULLET_PUFF
+};
+
+pub(super) const BOSS_BRAIN: ActorDefinition = ActorDefinition {
+    class: ActorClass::BossBrain,
+    editor_number: Some(88),
+    health: 250,
+    radius: 16,
+    height: 16,
+    speed: 0,
+    mass: u16::MAX,
+    pain_chance: 255,
+    reaction_time: 8,
+    flags: ActorFlags { count_kill: false, ..MONSTER },
+    drop_item: None,
+    states: ActorStates {
+        spawn: seq(&[s("BBRN", "A", -1, None)], STOP),
+        see: None,
+        melee: None,
+        missile: None,
+        pain: Some(seq(
+            &[s("BBRN", "B", 36, None)],
+            goto(StateLabel::Spawn, 0),
+        )),
+        death: Some(seq(
+            &[
+                s("BBRN", "A", 100, a(BrainScream)),
+                s("BBRN", "A", 10, None),
+                s("BBRN", "A", 10, None),
+                s("BBRN", "A", -1, a(BrainDie)),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+        raise: None,
+        heal: None,
+    },
+    ..ZOMBIEMAN
 };
