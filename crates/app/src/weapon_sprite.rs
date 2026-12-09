@@ -8,13 +8,15 @@ use redlink_resources::{LumpName, Namespace, ResourceStore};
 use crate::screen::ScreenPictures;
 
 /// Weapon classes whose pictures are loaded.
-pub(crate) const WEAPONS: [ActorClass; 6] = [
+pub(crate) const WEAPONS: [ActorClass; 8] = [
     ActorClass::Pistol,
     ActorClass::Shotgun,
     ActorClass::Chaingun,
     ActorClass::RocketLauncher,
     ActorClass::PlasmaRifle,
     ActorClass::Bfg9000,
+    ActorClass::Chainsaw,
+    ActorClass::SuperShotgun,
 ];
 /// Horizontal weapon position when centered. Source: `sx` of `FRACUNIT`.
 const WEAPON_X: f32 = 1.0;

@@ -218,6 +218,8 @@ fn hitscan_attackers_and_weapons_spawn_bullet_puffs_and_blood() {
         ActorClass::Pistol,
         ActorClass::Shotgun,
         ActorClass::Chaingun,
+        ActorClass::Chainsaw,
+        ActorClass::SuperShotgun,
     ] {
         let spawned: Vec<_> = class.definition().spawned_classes().collect();
         assert!(effects.iter().all(|effect| spawned.contains(effect)));

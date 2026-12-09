@@ -35,6 +35,10 @@ pub enum WeaponAttack {
     /// `count` bullets along the autoaimed line; spread unless `accurate`.
     /// Source: `P_GunShot`.
     GunShots { count: u8, accurate: bool },
+    /// 20 pellets spread wide and up and down. Source: `A_FireShotgun2`.
+    SuperShotgunBlast,
+    /// A chainsaw cut in front of the player. Source: `A_Saw`.
+    Saw,
     /// A missile of `class` along the autoaimed line. Source:
     /// `P_SpawnPlayerMissile`.
     Missile { class: ActorClass },
@@ -178,6 +182,17 @@ impl PlayerWeapon {
                 self.fire_gun(input.inventory, 0, SHOTGUN_PELLETS, false)
             }
             ActionFunction::FireCGun => self.fire_chaingun(input.inventory),
+            ActionFunction::FireShotgun2 => {
+                self.use_ammo(input.inventory);
+                self.show_flash(0);
+                Some(WeaponAttack::SuperShotgunBlast)
+            }
+            ActionFunction::CheckReload => {
+                self.check_ammo(input);
+                None
+            }
+            ActionFunction::CloseShotgun2 => self.refire(input),
+            ActionFunction::Saw => Some(WeaponAttack::Saw),
             ActionFunction::GunFlash => {
                 self.show_flash(0);
                 None

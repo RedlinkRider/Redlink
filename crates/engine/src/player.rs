@@ -465,6 +465,10 @@ impl PlayerBody {
     pub const fn yaw_radians(self) -> f64 {
         self.yaw_radians
     }
+
+    pub(crate) const fn set_yaw_radians(&mut self, yaw_radians: f64) {
+        self.yaw_radians = yaw_radians;
+    }
     #[must_use]
     pub const fn grounded(self) -> bool {
         self.grounded

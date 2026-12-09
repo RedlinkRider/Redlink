@@ -17,8 +17,9 @@
   chainsaw and super shotgun with their classic ammo, half as much when a
   monster dropped them. Killed shotgun guys drop their shotgun. The status
   bar's arms panel lights the weapons owned.
-- Fire the shotgun, chaingun, rocket launcher, plasma rifle and BFG9000.
-  Player missiles autoaim like bullets; rocket splash also hurts the
+- Fire the shotgun, chaingun, rocket launcher, plasma rifle and BFG9000,
+  cut with the chainsaw, which pulls the player toward what it cuts, and
+  blast with the super shotgun's 20 pellets. Player missiles autoaim like bullets; rocket splash also hurts the
   player who fired it, and the BFG9000's explosion sprays 40 tracers from
   the player that hit the monsters ahead. Change weapons with the number
   keys 1 to 7; the player changes to a weapon picked up for the first time, to one

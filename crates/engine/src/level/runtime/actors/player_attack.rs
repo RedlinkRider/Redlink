@@ -1,7 +1,9 @@
 //! The player's hitscan attacks, autoaim and BFG spray.
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::attack::{MAX_AIM_SLOPE, MISSILE_RANGE, SHOT_ABOVE_MIDDLE};
+use super::attack::{
+    MAX_AIM_SLOPE, MISSILE_RANGE, SHOT_ABOVE_MIDDLE, angle_between,
+};
 use super::{ActorId, ActorTarget, RuntimeActor};
 use crate::level::line_trace;
 use crate::player::{ActorTracePoint, segment_circle_fractions, trace_actors};
@@ -19,6 +21,18 @@ const SPREAD_STEP_DEGREES: f64 = 360.0 / 16384.0;
 const BFG_SPRAY_TRACERS: u8 = 40;
 /// Damage rolls of 1 to 8 summed for each BFG spray tracer.
 const BFG_SPRAY_ROLLS: u8 = 15;
+/// Pellets in one super shotgun blast. Source: `A_FireShotgun2`.
+const SUPER_SHOTGUN_PELLETS: u8 = 20;
+/// Super shotgun slope spread per unit of random difference: 2^5 of a
+/// 2^16 slope.
+const SUPER_SHOTGUN_TILT_STEP: f64 = 1.0 / 2048.0;
+/// Reach of the chainsaw, one past melee range so its puff starts at the
+/// first frame. Source: `MELEERANGE+1` in `A_Saw`.
+const SAW_RANGE: f64 = 65.0;
+/// How far the chainsaw turns the player toward what it cuts, and how
+/// close to it the player ends up: 1/20 and 1/21 of a quarter turn.
+const SAW_TURN_DEGREES: f64 = 90.0 / 20.0;
+const SAW_TURN_SETTLE_DEGREES: f64 = 90.0 / 21.0;
 
 /// Where autoaim points: the turned angle and the slope.
 #[derive(Clone, Copy, Debug)]
@@ -44,12 +58,62 @@ impl RuntimeLevel {
             let damage = 5 * (u16::from(self.random.byte() % 3) + 1);
             let mut angle = angle_degrees;
             if !accurate {
-                let first = f64::from(self.random.byte());
-                let second = f64::from(self.random.byte());
-                angle += (first - second) * SPREAD_STEP_DEGREES;
+                angle += self.random_difference() * SPREAD_STEP_DEGREES;
             }
-            self.player_line_attack(player, start, angle, slope, damage);
+            let end = shot_end(start, angle, slope, MISSILE_RANGE);
+            self.player_line_attack(player, start, end, damage);
         }
+    }
+
+    /// Classic `A_FireShotgun2`: 20 pellets of 5 to 15 damage along the
+    /// autoaimed slope, spread twice as wide as other guns and up and down.
+    pub(crate) fn fire_super_shotgun(
+        &mut self,
+        player: SightBody,
+        angle_degrees: f64,
+    ) {
+        let start = player_shot_start(player);
+        let slope = self.bullet_slope(start, angle_degrees);
+        for _ in 0..SUPER_SHOTGUN_PELLETS {
+            let damage = 5 * (u16::from(self.random.byte() % 3) + 1);
+            let turn = self.random_difference() * 2.0 * SPREAD_STEP_DEGREES;
+            let tilt = self.random_difference() * SUPER_SHOTGUN_TILT_STEP;
+            let end = shot_end(
+                start,
+                angle_degrees + turn,
+                slope + tilt,
+                MISSILE_RANGE,
+            );
+            self.player_line_attack(player, start, end, damage);
+        }
+    }
+
+    /// Classic `A_Saw`: a cut of 2 to 20 damage within 65 units, slightly
+    /// off `angle_degrees`. When it finds an actor, returns the angle the
+    /// player turns to, pulled toward it.
+    pub(crate) fn player_saw(
+        &mut self,
+        player: SightBody,
+        angle_degrees: f64,
+    ) -> Option<f64> {
+        let damage = 2 * (u16::from(self.random.byte() % 10) + 1);
+        let angle =
+            angle_degrees + self.random_difference() * SPREAD_STEP_DEGREES;
+        let start = player_shot_start(player);
+        let aim = self.aim_line(start, angle, SAW_RANGE);
+        let slope = aim.map_or(0.0, |(_, slope)| slope);
+        let end = shot_end(start, angle, slope, SAW_RANGE);
+        self.player_line_attack(player, start, end, damage);
+        let target = self.actors.get(aim?.0)?.position;
+        let toward = angle_between(player.position, target);
+        Some(saw_turn(angle_degrees, toward))
+    }
+
+    /// The difference of two random bytes, as classic spread uses.
+    fn random_difference(&mut self) -> f64 {
+        let first = f64::from(self.random.byte());
+        let second = f64::from(self.random.byte());
+        first - second
     }
 
     /// The level's gameplay random stream, for the player's weapon.
@@ -107,7 +171,7 @@ impl RuntimeLevel {
         [0.0, AUTOAIM_TURN_DEGREES, -AUTOAIM_TURN_DEGREES].into_iter().find_map(
             |turn| {
                 let angle = angle_degrees + turn;
-                let (_, slope) = self.aim_line(start, angle)?;
+                let (_, slope) = self.aim_line(start, angle, AUTOAIM_RANGE)?;
                 Some(Aim { angle, slope })
             },
         )
@@ -128,7 +192,8 @@ impl RuntimeLevel {
         let step = 90.0 / f64::from(BFG_SPRAY_TRACERS);
         for tracer in 0..BFG_SPRAY_TRACERS {
             let angle = first + step * f64::from(tracer);
-            let Some((target, _)) = self.aim_line(start, angle) else {
+            let Some((target, _)) = self.aim_line(start, angle, AUTOAIM_RANGE)
+            else {
                 continue;
             };
             let Some(actor) = self.actors.get(target) else { continue };
@@ -142,14 +207,16 @@ impl RuntimeLevel {
         }
     }
 
-    /// Classic `P_AimLineAttack`: the first shootable actor along
-    /// `angle_degrees` and the slope to the middle of its visible part.
+    /// Classic `P_AimLineAttack`: the first shootable actor within `range`
+    /// along `angle_degrees` and the slope to the middle of its visible
+    /// part.
     fn aim_line(
         &self,
         start: ActorTracePoint,
         angle_degrees: f64,
+        range: f64,
     ) -> Option<(ActorId, f64)> {
-        let end = point_at(start.position, angle_degrees, AUTOAIM_RANGE);
+        let end = point_at(start.position, angle_degrees, range);
         let mut candidates: Vec<(f64, &RuntimeActor)> = self
             .actors()
             .filter(|actor| actor.is_shootable())
@@ -167,7 +234,7 @@ impl RuntimeLevel {
             a.0.total_cmp(&b.0).then(a.1.id.cmp(&b.1.id))
         });
         for (fraction, actor) in candidates {
-            let distance = fraction * AUTOAIM_RANGE;
+            let distance = fraction * range;
             let limit = MAX_AIM_SLOPE * distance;
             let hit_point = point_at(start.position, angle_degrees, distance);
             let (bottom, top) = self.slope_window(
@@ -189,22 +256,17 @@ impl RuntimeLevel {
         None
     }
 
-    /// Classic `P_LineAttack` from the player: the bullet travels up to
-    /// [`MISSILE_RANGE`] and damages the first shootable actor before a
+    /// Classic `P_LineAttack` from the player: the bullet travels from
+    /// `start` to `end` and damages the first shootable actor before a
     /// wall, leaving blood on the actor or a bullet puff on the wall. Every
     /// special line it reaches is queued for gun activation.
     fn player_line_attack(
         &mut self,
         player: SightBody,
         start: ActorTracePoint,
-        angle_degrees: f64,
-        slope: f64,
+        end: ActorTracePoint,
         damage: u16,
     ) {
-        let end = ActorTracePoint {
-            position: point_at(start.position, angle_degrees, MISSILE_RANGE),
-            z: start.z + MISSILE_RANGE * slope,
-        };
         let wall_hit = self.bullet_wall_hit(start, end);
         let wall = wall_hit.map_or(1.0, |wall| wall.fraction);
         let hit =
@@ -232,6 +294,38 @@ pub(super) fn player_shot_start(player: SightBody) -> ActorTracePoint {
         position: player.position,
         z: player.feet_z + player.height / 2.0 + SHOT_ABOVE_MIDDLE,
     }
+}
+
+/// Where a shot from `start` along `angle_degrees` and `slope` ends after
+/// `range`.
+fn shot_end(
+    start: ActorTracePoint,
+    angle_degrees: f64,
+    slope: f64,
+    range: f64,
+) -> ActorTracePoint {
+    ActorTracePoint {
+        position: point_at(start.position, angle_degrees, range),
+        z: start.z + range * slope,
+    }
+}
+
+/// The angle the chainsaw leaves a player facing `facing` who cut
+/// something at `toward`: a small turn toward it, or else just short of it.
+fn saw_turn(facing: f64, toward: f64) -> f64 {
+    let delta = (toward - facing).rem_euclid(360.0);
+    let turned = if delta > 180.0 {
+        if delta - 360.0 < -SAW_TURN_DEGREES {
+            toward + SAW_TURN_SETTLE_DEGREES
+        } else {
+            facing - SAW_TURN_DEGREES
+        }
+    } else if delta > SAW_TURN_DEGREES {
+        toward - SAW_TURN_SETTLE_DEGREES
+    } else {
+        facing + SAW_TURN_DEGREES
+    };
+    turned.rem_euclid(360.0)
 }
 
 fn point_at(origin: MapPoint, angle_degrees: f64, distance: f64) -> MapPoint {

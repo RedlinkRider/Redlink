@@ -1,7 +1,7 @@
 //! Bullet puffs and blood.
 
 use super::super::{MapPoint, RuntimeLevel};
-use super::attack::{MISSILE_RANGE, WallHit};
+use super::attack::WallHit;
 use super::{ActorState, RuntimeActorSpawn};
 use crate::player::ActorTracePoint;
 use redlink_definitions::actors::{ActorClass, StateLabel};
@@ -32,7 +32,7 @@ impl RuntimeLevel {
         let (position, z) = trace_point(
             start,
             end,
-            wall.fraction - PUFF_BEFORE_WALL / MISSILE_RANGE,
+            wall.fraction - PUFF_BEFORE_WALL / trace_length(start, end),
         );
         let Some(line) = self.line(wall.line) else { return };
         let (front, back) = (line.front, line.back);
@@ -62,7 +62,7 @@ impl RuntimeLevel {
         let (position, z) = trace_point(
             start,
             end,
-            fraction - BLOOD_BEFORE_BODY / MISSILE_RANGE,
+            fraction - BLOOD_BEFORE_BODY / trace_length(start, end),
         );
         let index = match damage {
             9..=12 => 1,
@@ -140,6 +140,11 @@ impl RuntimeLevel {
             effect.momentum = [0.0, 0.0, rise];
         }
     }
+}
+
+/// Horizontal length of a bullet's path.
+fn trace_length(start: ActorTracePoint, end: ActorTracePoint) -> f64 {
+    (end.position.x - start.position.x).hypot(end.position.y - start.position.y)
 }
 
 /// The point at `fraction` along a bullet's path, and its height.

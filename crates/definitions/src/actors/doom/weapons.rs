@@ -2,9 +2,10 @@
 
 use super::super::{
     ActionFunction::{
-        BfgSound, BfgSpray, FireBfg, FireCGun, FireMissile, FirePistol,
-        FirePlasma, FireShotgun, GunFlash, Light1, Light2, Lower, Raise,
-        ReFire, WeaponReady,
+        BfgSound, BfgSpray, CheckReload, CloseShotgun2, FireBfg, FireCGun,
+        FireMissile, FirePistol, FirePlasma, FireShotgun, FireShotgun2,
+        GunFlash, Light1, Light2, LoadShotgun2, Lower, OpenShotgun2, Raise,
+        ReFire, Saw, WeaponReady,
     },
     AmmoType, WeaponDefinition, WeaponStates,
 };
@@ -205,6 +206,56 @@ pub(super) const BFG9000: ActorDefinition = weapon(
         ),
         flash: Some(seq(
             &[lit("BFGF", "A", 11, a(Light1)), lit("BFGF", "B", 6, a(Light2))],
+            STOP,
+        )),
+    },
+);
+
+pub(super) const CHAINSAW: ActorDefinition = ActorDefinition {
+    class: ActorClass::Chainsaw,
+    weapon: Some(WeaponDefinition {
+        ammo_type: None,
+        ammo_use: 0,
+        states: WeaponStates {
+            select: seq(&[s("SAWG", "C", 1, a(Raise))], LOOP),
+            deselect: seq(&[s("SAWG", "C", 1, a(Lower))], LOOP),
+            ready: seq(&[s("SAWG", "CD", 4, a(WeaponReady))], LOOP),
+            fire: seq(
+                &[s("SAWG", "AB", 4, a(Saw)), s("SAWG", "B", 0, a(ReFire))],
+                goto(StateLabel::Ready, 0),
+            ),
+            flash: None,
+        },
+    }),
+    ..PISTOL
+};
+
+/// Closing the barrels fires again while attack is held.
+pub(super) const SUPER_SHOTGUN: ActorDefinition = weapon(
+    ActorClass::SuperShotgun,
+    AmmoType::Shells,
+    2,
+    WeaponStates {
+        select: seq(&[s("SHT2", "A", 1, a(Raise))], LOOP),
+        deselect: seq(&[s("SHT2", "A", 1, a(Lower))], LOOP),
+        ready: seq(&[s("SHT2", "A", 1, a(WeaponReady))], LOOP),
+        fire: seq(
+            &[
+                s("SHT2", "A", 3, None),
+                s("SHT2", "A", 7, a(FireShotgun2)),
+                s("SHT2", "B", 7, None),
+                s("SHT2", "C", 7, a(CheckReload)),
+                s("SHT2", "D", 7, a(OpenShotgun2)),
+                s("SHT2", "E", 7, None),
+                s("SHT2", "F", 7, a(LoadShotgun2)),
+                s("SHT2", "G", 6, None),
+                s("SHT2", "H", 6, a(CloseShotgun2)),
+                s("SHT2", "A", 5, a(ReFire)),
+            ],
+            goto(StateLabel::Ready, 0),
+        ),
+        flash: Some(seq(
+            &[lit("SHT2", "I", 5, a(Light1)), lit("SHT2", "J", 4, a(Light2))],
             STOP,
         )),
     },

@@ -40,7 +40,7 @@ fn shots(
     (1..=tics)
         .filter_map(|tic| match step(weapon, attack(tic), true, inventory)? {
             WeaponAttack::GunShots { accurate, .. } => Some((tic, accurate)),
-            WeaponAttack::Missile { .. } => None,
+            _ => None,
         })
         .collect()
 }
@@ -232,7 +232,7 @@ fn missiles(
     (1..=tics)
         .filter_map(|tic| match step(weapon, true, true, inventory)? {
             WeaponAttack::Missile { class } => Some((tic, class)),
-            WeaponAttack::GunShots { .. } => None,
+            _ => None,
         })
         .collect()
 }
@@ -306,4 +306,35 @@ fn a_chaingun_flash_ends_after_its_frame_when_the_second_bullet_is_missing() {
         shown += u32::from(weapon.flash().is_some());
     }
     assert_eq!(shown, 4);
+}
+
+/// Tics, counted from 1, on which the ready `weapon` attacked while attack
+/// was held.
+fn attack_tics(
+    weapon: &mut PlayerWeapon,
+    inventory: &mut PlayerInventory,
+    tics: u32,
+) -> Vec<u32> {
+    (1..=tics)
+        .filter(|_| step(weapon, true, true, inventory).is_some())
+        .collect()
+}
+
+#[test]
+fn the_super_shotgun_blasts_every_51_tics_using_two_shells() {
+    let (mut weapon, mut inventory) = ready_with(WeaponType::SuperShotgun);
+    let shells = inventory.ammo(AmmoType::Shells);
+    assert_eq!(attack_tics(&mut weapon, &mut inventory, 57), [4, 55]);
+    assert_eq!(inventory.ammo(AmmoType::Shells), shells - 4);
+    let flash = weapon.flash().map(|flash| flash.sprite_frame());
+    assert_eq!(flash, Some(Some(("SHT2", 'I'))));
+}
+
+#[test]
+fn the_chainsaw_cuts_every_four_tics_without_ammo() {
+    let (mut weapon, mut inventory) = ready_with(WeaponType::Chainsaw);
+    let bullets = inventory.ammo(AmmoType::Bullets);
+    assert_eq!(attack_tics(&mut weapon, &mut inventory, 13), [4, 8, 12]);
+    assert_eq!(inventory.ammo(AmmoType::Bullets), bullets);
+    assert_eq!(weapon.flash(), None);
 }

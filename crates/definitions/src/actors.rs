@@ -59,6 +59,8 @@ pub enum ActorClass {
     RocketLauncher,
     PlasmaRifle,
     Bfg9000,
+    Chainsaw,
+    SuperShotgun,
 }
 
 impl ActorClass {
@@ -180,7 +182,9 @@ impl WeaponType {
             Self::RocketLauncher => Some(ActorClass::RocketLauncher),
             Self::PlasmaRifle => Some(ActorClass::PlasmaRifle),
             Self::Bfg9000 => Some(ActorClass::Bfg9000),
-            _ => None,
+            Self::Chainsaw => Some(ActorClass::Chainsaw),
+            Self::SuperShotgun => Some(ActorClass::SuperShotgun),
+            Self::Fist => None,
         }
     }
 
@@ -412,6 +416,12 @@ pub enum ActionFunction {
     FirePistol,
     FireShotgun,
     FireCGun,
+    FireShotgun2,
+    CheckReload,
+    OpenShotgun2,
+    LoadShotgun2,
+    CloseShotgun2,
+    Saw,
     FireMissile,
     FirePlasma,
     FireBfg,
@@ -453,7 +463,9 @@ impl ActionFunction {
                 | Self::CPosAttack
                 | Self::FirePistol
                 | Self::FireShotgun
+                | Self::FireShotgun2
                 | Self::FireCGun
+                | Self::Saw
         )
     }
 

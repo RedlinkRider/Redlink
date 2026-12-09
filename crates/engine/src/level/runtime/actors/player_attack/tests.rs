@@ -160,3 +160,33 @@ fn the_bfg_spray_misses_monsters_behind_the_ball() {
     run(&mut level, player(), 50);
     assert_eq!(health_lost(&level, id), 0);
 }
+
+#[test]
+fn a_close_super_shotgun_blast_lands_all_twenty_pellets() {
+    let (mut level, id) = room(point(40., 0.), false);
+    level.actors.get_mut(id).unwrap().health = 1000;
+    level.fire_super_shotgun(player(), 0.);
+    let lost = 1000 - level.actor(id).unwrap().health();
+    assert!((100..=300).contains(&lost) && lost % 5 == 0, "{lost}");
+}
+
+#[test]
+fn the_chainsaw_cuts_only_within_65_units_and_pulls_toward_its_victim() {
+    let (mut level, id) = room(point(60., 2.), false);
+    let facing = level.player_saw(player(), 0.);
+    let lost = health_lost(&level, id);
+    assert!((2..=20).contains(&lost) && lost.is_multiple_of(2), "{lost}");
+    assert_eq!(facing, Some(4.5));
+    let (mut level, id) = room(point(100., 0.), false);
+    assert_eq!(level.player_saw(player(), 0.), None);
+    assert_eq!(health_lost(&level, id), 0);
+}
+
+#[test]
+fn the_chainsaw_turns_a_small_step_or_settles_just_short() {
+    let near = |angle: f64, expected: f64| (angle - expected).abs() < 1e-9;
+    assert!(near(super::saw_turn(0., 30.), 30. - 90. / 21.));
+    assert!(near(super::saw_turn(0., 2.), 4.5));
+    assert!(near(super::saw_turn(0., 330.), 330. + 90. / 21.));
+    assert!(near(super::saw_turn(0., 358.), 355.5));
+}
