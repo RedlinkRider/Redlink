@@ -4,6 +4,8 @@
 
 ### Features
 
+- The chainsaw no longer pushes what it cuts, so it stays locked on as in
+  the original.
 - The player now telefrags shootable monsters standing on a teleport
   destination, and decorations no longer block it. Damage of 1000 or more
   gets through god mode and invulnerability.

@@ -51,8 +51,11 @@ impl RuntimeLevel {
                     .then_some((actor.id(), damage))
             })
             .collect();
-        let source =
-            shooter.map(|attacker| DamageSource { attacker, inflictor: spot });
+        let source = shooter.map(|attacker| DamageSource {
+            attacker,
+            inflictor: spot,
+            thrusts: true,
+        });
         for (victim, damage) in victims {
             self.damage_by(victim, damage, source, player);
         }

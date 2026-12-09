@@ -183,6 +183,16 @@ fn the_chainsaw_cuts_only_within_65_units_and_pulls_toward_its_victim() {
 }
 
 #[test]
+fn the_chainsaw_pushes_nothing_but_a_punch_does() {
+    let (mut level, id) = room(point(60., 0.), false);
+    level.actors.get_mut(id).unwrap().health = 1000;
+    level.player_saw(player(), 0.);
+    assert_eq!(level.actor(id).unwrap().momentum, [0.0; 3]);
+    level.player_punch(player(), 0., false);
+    assert_ne!(level.actor(id).unwrap().momentum, [0.0; 3]);
+}
+
+#[test]
 fn the_chainsaw_turns_a_small_step_or_settles_just_short() {
     let near = |angle: f64, expected: f64| (angle - expected).abs() < 1e-9;
     assert!(near(super::saw_turn(0., 30.), 30. - 90. / 21.));

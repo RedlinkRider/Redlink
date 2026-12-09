@@ -20,6 +20,9 @@ pub(super) struct DamageSource {
     pub(super) attacker: ActorTarget,
     /// The attacker itself or its missile, which thrust pushes away from.
     pub(super) inflictor: SightBody,
+    /// Whether the damage pushes the victim. Source: the chainsaw case in
+    /// `P_DamageMobj`.
+    pub(super) thrusts: bool,
 }
 
 impl RuntimeLevel {
@@ -53,8 +56,24 @@ impl RuntimeLevel {
         let source = attacker.map(|inflictor| DamageSource {
             attacker: ActorTarget::Player,
             inflictor,
+            thrusts: true,
         });
         self.damage_by(id, amount, source, attacker)
+    }
+
+    /// [`Self::damage_actor`] without the thrust, as the chainsaw cuts.
+    pub(super) fn damage_actor_unpushed(
+        &mut self,
+        id: ActorId,
+        amount: u16,
+        attacker: SightBody,
+    ) -> Option<u16> {
+        let source = DamageSource {
+            attacker: ActorTarget::Player,
+            inflictor: attacker,
+            thrusts: false,
+        };
+        self.damage_by(id, amount, Some(source), Some(attacker))
     }
 
     /// Classic `P_DamageMobj`: takes `amount` from a living shootable
@@ -79,7 +98,7 @@ impl RuntimeLevel {
         {
             actor.momentum = [0.0; 3];
         }
-        if let Some(source) = source {
+        if let Some(source) = source.filter(|source| source.thrusts) {
             self.thrust_actor(id, amount, source.inflictor);
         }
         let actor = self.actors.get_mut(id)?;

@@ -67,7 +67,7 @@ impl RuntimeLevel {
                 angle += self.random_difference() * SPREAD_STEP_DEGREES;
             }
             let end = shot_end(start, angle, slope, MISSILE_RANGE);
-            self.player_line_attack(player, start, end, damage, 0);
+            self.player_line_attack(player, start, end, damage, 0, true);
         }
     }
 
@@ -90,7 +90,7 @@ impl RuntimeLevel {
                 slope + tilt,
                 MISSILE_RANGE,
             );
-            self.player_line_attack(player, start, end, damage, 0);
+            self.player_line_attack(player, start, end, damage, 0, true);
         }
     }
 
@@ -114,7 +114,14 @@ impl RuntimeLevel {
         let aim = self.aim_line(start, angle, MELEE_RANGE);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
         let end = shot_end(start, angle, slope, MELEE_RANGE);
-        self.player_line_attack(player, start, end, damage, PUNCH_PUFF_INDEX);
+        self.player_line_attack(
+            player,
+            start,
+            end,
+            damage,
+            PUNCH_PUFF_INDEX,
+            true,
+        );
         let target = self.actors.get(aim?.0)?.position;
         Some(angle_between(player.position, target))
     }
@@ -134,7 +141,7 @@ impl RuntimeLevel {
         let aim = self.aim_line(start, angle, SAW_RANGE);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
         let end = shot_end(start, angle, slope, SAW_RANGE);
-        self.player_line_attack(player, start, end, damage, 0);
+        self.player_line_attack(player, start, end, damage, 0, false);
         let target = self.actors.get(aim?.0)?.position;
         let toward = angle_between(player.position, target);
         Some(saw_turn(angle_degrees, toward))
@@ -299,6 +306,7 @@ impl RuntimeLevel {
         end: ActorTracePoint,
         damage: u16,
         puff_index: u8,
+        thrusts: bool,
     ) {
         let wall_hit = self.bullet_wall_hit(start, end);
         let wall = wall_hit.map_or(1.0, |wall| wall.fraction);
@@ -314,7 +322,11 @@ impl RuntimeLevel {
         self.shot_lines.extend(lines);
         if let Some(hit) = hit {
             self.spawn_blood(start, end, hit.fraction, damage);
-            self.damage_actor(hit.actor, damage, Some(player));
+            if thrusts {
+                self.damage_actor(hit.actor, damage, Some(player));
+            } else {
+                self.damage_actor_unpushed(hit.actor, damage, player);
+            }
         } else if let Some(wall) = wall_hit {
             self.spawn_wall_puff(start, end, wall, puff_index);
         }

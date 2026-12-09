@@ -284,8 +284,11 @@ impl RuntimeLevel {
             .map_or(0, |state| u16::from(state.definition().damage));
         let inflictor = missile.sight_body();
         let damage = (u16::from(self.random.byte() % 8) + 1) * multiplier;
-        let source =
-            shooter.map(|attacker| DamageSource { attacker, inflictor });
+        let source = shooter.map(|attacker| DamageSource {
+            attacker,
+            inflictor,
+            thrusts: true,
+        });
         self.damage_by(victim, damage, source, player);
     }
 

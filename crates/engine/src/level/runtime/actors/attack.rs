@@ -273,8 +273,11 @@ impl RuntimeLevel {
         else {
             return;
         };
-        let source =
-            DamageSource { attacker: ActorTarget::Actor(attacker), inflictor };
+        let source = DamageSource {
+            attacker: ActorTarget::Actor(attacker),
+            inflictor,
+            thrusts: true,
+        };
         self.damage_by(victim, damage, Some(source), player);
     }
 
