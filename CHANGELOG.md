@@ -20,6 +20,7 @@
   drops, turns toward whoever hurt the player, says ouch on a heavy hit,
   grins at a new weapon, rages while firing, and shows the god mode and
   death faces.
+- Demons and spectres bite the player in reach for 4 to 40 damage.
 
 ## v0.6.0
 

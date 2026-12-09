@@ -4,6 +4,7 @@ use redlink_definitions::actors::{ActorClass, StateLabel};
 
 const ZOMBIEMAN: u16 = 3004;
 const IMP: u16 = 3001;
+const DEMON: u16 = 3002;
 
 fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -85,6 +86,31 @@ fn an_imp_next_to_the_player_attacks_in_melee() {
         label(&level, id) == StateLabel::Melee
     });
     assert!(melee);
+}
+
+#[test]
+fn a_demon_bites_the_player_next_to_it_for_4_to_40_damage() {
+    let (mut level, _) = room(DEMON, false);
+    let mut hits = Vec::new();
+    for _ in 0..350 {
+        level.step_actors(Some(player_at(40.)));
+        hits.extend(level.take_player_damage());
+    }
+    assert!(!hits.is_empty());
+    assert!(hits.iter().all(|&hit| (4..=40).contains(&hit) && hit % 4 == 0));
+}
+
+#[test]
+fn a_demon_out_of_reach_does_not_bite() {
+    let (mut level, id) = room(DEMON, false);
+    let far = player_at(400.);
+    let woke = (0..200).any(|_| {
+        level.step_actors(Some(far));
+        label(&level, id) == StateLabel::See
+    });
+    assert!(woke);
+    level.sarg_attack(id, Some(far));
+    assert!(level.take_player_damage().is_empty());
 }
 
 #[test]

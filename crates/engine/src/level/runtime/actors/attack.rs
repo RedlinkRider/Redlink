@@ -130,21 +130,45 @@ impl RuntimeLevel {
         id: ActorId,
         player: Option<SightBody>,
     ) {
+        let claw = MeleeDamage { sides: 8, multiplier: 3 };
+        self.melee_or_missile(id, player, claw, Some(ActorClass::DoomImpBall));
+    }
+
+    /// `SargAttack`: a bite of 4 to 40 damage in melee range.
+    pub(super) fn sarg_attack(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) {
+        let bite = MeleeDamage { sides: 10, multiplier: 4 };
+        self.melee_or_missile(id, player, bite, None);
+    }
+
+    /// Faces the target and hits it with `melee` in melee range, otherwise
+    /// fires `missile`, if any.
+    fn melee_or_missile(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+        melee: MeleeDamage,
+        missile: Option<ActorClass>,
+    ) {
         let Some((target, _)) = self.face_target(id, player) else { return };
         let in_melee_range = self
             .actors
             .get(id)
             .is_some_and(|actor| self.in_melee_range(actor, target));
         if in_melee_range {
-            let damage = (u16::from(self.random.byte() % 8) + 1) * 3;
+            let roll = u16::from(self.random.byte() % melee.sides);
+            let damage = (roll + 1) * melee.multiplier;
             match self.actors.get(id).and_then(|actor| actor.target) {
                 Some(ActorTarget::Actor(victim)) => {
                     self.damage_by_actor(victim, damage, id, player);
                 }
                 _ => self.hit_player(id, damage),
             }
-        } else {
-            self.spawn_missile(id, ActorClass::DoomImpBall, target);
+        } else if let Some(missile) = missile {
+            self.spawn_missile(id, missile, target);
         }
     }
 
@@ -348,6 +372,13 @@ impl RuntimeLevel {
         }
         None
     }
+}
+
+/// Melee damage: a random multiple of `multiplier`, from 1 to `sides` times.
+#[derive(Clone, Copy)]
+struct MeleeDamage {
+    sides: u8,
+    multiplier: u16,
 }
 
 /// A bullet's hit on a wall.
