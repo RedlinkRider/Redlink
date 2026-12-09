@@ -265,8 +265,8 @@ fn a_killed_zombieman_drops_a_clip_on_the_floor_beneath_it() {
 }
 
 #[test]
-fn killed_shotgun_guys_and_heavy_weapon_dudes_drop_their_guns() {
-    for (monster, gun) in [(9, 2001), (65, 2002)] {
+fn killed_gunners_drop_their_ammo_or_guns() {
+    for (monster, gun) in [(9, 2001), (65, 2002), (84, 2007)] {
         let (mut level, _) = room();
         let id = level.add_test_monster(point(100., 0.), monster);
         level.damage_actor(id, 70, Some(player()));

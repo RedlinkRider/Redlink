@@ -5,8 +5,8 @@ use super::super::ActionFunction::{
     Scream, XScream,
 };
 use super::{
-    ActorClass, ActorDefinition, ActorStates, BARON_OF_HELL, LOOP, SEE, STOP,
-    ZOMBIEMAN, a, goto, lit, s, seq,
+    ActorClass, ActorDefinition, ActorStates, BARON_OF_HELL, CLIP, LOOP, SEE,
+    STOP, ZOMBIEMAN, a, goto, lit, s, seq,
 };
 use crate::actors::{StateLabel, StateSequence};
 
@@ -84,4 +84,49 @@ pub(super) const HELL_KNIGHT: ActorDefinition = ActorDefinition {
         xdeath: None,
     },
     ..BARON_OF_HELL
+};
+
+pub(super) const WOLFENSTEIN_SS: ActorDefinition = ActorDefinition {
+    class: ActorClass::WolfensteinSS,
+    editor_number: Some(84),
+    health: 50,
+    pain_chance: 170,
+    drop_item: Some(CLIP),
+    states: ActorStates {
+        spawn: spawn!("SSWV"),
+        see: see!("SSWV", 3),
+        melee: None,
+        missile: Some(seq(
+            &[
+                s("SSWV", "EF", 10, a(FaceTarget)),
+                lit("SSWV", "G", 4, a(CPosAttack)),
+                s("SSWV", "F", 6, a(FaceTarget)),
+                lit("SSWV", "G", 4, a(CPosAttack)),
+                s("SSWV", "F", 1, a(CPosRefire)),
+            ],
+            goto(StateLabel::Missile, 1),
+        )),
+        pain: pain!("SSWV", "H", 3),
+        death: Some(seq(
+            &[
+                s("SSWV", "I", 5, None),
+                s("SSWV", "J", 5, a(Scream)),
+                s("SSWV", "K", 5, a(Fall)),
+                s("SSWV", "L", 5, None),
+                s("SSWV", "M", -1, None),
+            ],
+            STOP,
+        )),
+        xdeath: Some(seq(
+            &[
+                s("SSWV", "N", 5, None),
+                s("SSWV", "O", 5, a(XScream)),
+                s("SSWV", "P", 5, a(Fall)),
+                s("SSWV", "QRSTU", 5, None),
+                s("SSWV", "V", -1, None),
+            ],
+            STOP,
+        )),
+    },
+    ..ZOMBIEMAN
 };

@@ -25,6 +25,7 @@ pub enum ActorClass {
     Cyberdemon,
     ChaingunGuy,
     HellKnight,
+    WolfensteinSS,
     DoomImpBall,
     CacodemonBall,
     BaronBall,

@@ -3,8 +3,8 @@ use super::{
     StateSequence, doom::doom_actor,
 };
 
-const DOOM_MONSTERS: [u16; 12] =
-    [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65, 69];
+const DOOM_MONSTERS: [u16; 13] =
+    [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65, 69, 84];
 
 const MISSILES: [ActorClass; 4] = [
     ActorClass::DoomImpBall,
@@ -141,6 +141,7 @@ fn hitscan_attackers_and_weapons_spawn_bullet_puffs_and_blood() {
         ActorClass::ZombieMan,
         ActorClass::ShotgunGuy,
         ActorClass::ChaingunGuy,
+        ActorClass::WolfensteinSS,
         ActorClass::Pistol,
     ] {
         let spawned: Vec<_> = class.definition().spawned_classes().collect();

@@ -37,6 +37,7 @@
   target stays in sight and drops its chaingun when killed.
 - Add Doom II's hell knight, a weaker baron of Hell. Barons and hell
   knights spare each other from their fireballs.
+- Add Doom II's Wolfenstein SS, who fires two-shot bursts and drops a clip.
 
 ## v0.6.0
 
