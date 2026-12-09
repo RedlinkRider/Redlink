@@ -37,6 +37,9 @@ pub enum WeaponAttack {
     GunShots { count: u8, accurate: bool },
     /// 20 pellets spread wide and up and down. Source: `A_FireShotgun2`.
     SuperShotgunBlast,
+    /// A punch in front of the player, ten times as hard with berserk.
+    /// Source: `A_Punch`.
+    Punch { berserk: bool },
     /// A chainsaw cut in front of the player. Source: `A_Saw`.
     Saw,
     /// A missile of `class` along the autoaimed line. Source:
@@ -71,8 +74,7 @@ impl PlayerWeapon {
     /// The pending weapon, or else the one in hand, starting lowered and
     /// raising. Source: `P_BringUpWeapon`.
     pub(super) fn bring_up(inventory: &mut PlayerInventory) -> Option<Self> {
-        let class =
-            inventory.bring_up_weapon().class().unwrap_or(ActorClass::Pistol);
+        let class = inventory.bring_up_weapon().class();
         let weapon =
             ActorState::enter(class.definition(), StateLabel::Select, 0)?;
         Some(Self {
@@ -192,6 +194,9 @@ impl PlayerWeapon {
                 None
             }
             ActionFunction::CloseShotgun2 => self.refire(input),
+            ActionFunction::Punch => Some(WeaponAttack::Punch {
+                berserk: input.inventory.powers().berserk(),
+            }),
             ActionFunction::Saw => Some(WeaponAttack::Saw),
             ActionFunction::GunFlash => {
                 self.show_flash(0);
@@ -361,7 +366,7 @@ impl PlayerWeapon {
         if !input.alive {
             return None;
         }
-        let class = input.inventory.bring_up_weapon().class()?;
+        let class = input.inventory.bring_up_weapon().class();
         self.weapon =
             ActorState::enter(class.definition(), StateLabel::Select, 0)?;
         self.run_entered(input)

@@ -268,7 +268,6 @@ impl PlayerInventory {
         .into_iter()
         .find(|&(weapon, needed)| {
             self.owns_weapon(weapon)
-                && weapon.class().is_some()
                 && weapon
                     .ammo_type()
                     .is_none_or(|kind| self.ammo(kind) >= needed)
@@ -278,11 +277,9 @@ impl PlayerInventory {
         }
     }
 
-    /// Sets `weapon` to change to, for the weapons defined so far.
-    fn change_weapon(&mut self, weapon: WeaponType) {
-        if weapon.class().is_some() {
-            self.pending_weapon = Some(weapon);
-        }
+    /// Sets `weapon` to change to.
+    const fn change_weapon(&mut self, weapon: WeaponType) {
+        self.pending_weapon = Some(weapon);
     }
 
     /// Classic `P_GiveAmmo` changing weapons when the player had none of
@@ -428,6 +425,9 @@ impl PlayerInventory {
             DoomPickupKind::Berserk => {
                 self.powers.berserk = true;
                 self.heal(100, 100);
+                if self.ready_weapon != WeaponType::Fist {
+                    self.change_weapon(WeaponType::Fist);
+                }
                 true
             }
             DoomPickupKind::Invisibility => {

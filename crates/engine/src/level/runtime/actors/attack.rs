@@ -419,7 +419,7 @@ impl RuntimeLevel {
             }
             _ => {
                 if let Some(wall) = wall {
-                    self.spawn_wall_puff(start, end, wall);
+                    self.spawn_wall_puff(start, end, wall, 0);
                 }
             }
         }

@@ -98,7 +98,6 @@ fn the_pistol_does_not_fire_without_bullets() {
     let (mut weapon, mut inventory) = raised();
     inventory.use_ammo(AmmoType::Bullets, 50);
     assert!(shots(&mut weapon, &mut inventory, |_| true, 40).is_empty());
-    assert_eq!(weapon.state().label(), StateLabel::Ready);
 }
 
 #[test]
@@ -337,4 +336,24 @@ fn the_chainsaw_cuts_every_four_tics_without_ammo() {
     assert_eq!(attack_tics(&mut weapon, &mut inventory, 13), [4, 8, 12]);
     assert_eq!(inventory.ammo(AmmoType::Bullets), bullets);
     assert_eq!(weapon.flash(), None);
+}
+
+#[test]
+fn the_fist_punches_every_17_tics_and_berserk_changes_to_it() {
+    let (mut weapon, mut inventory) = raised();
+    give(&mut inventory, DoomPickupKind::Berserk);
+    assert_eq!(inventory.pending_weapon(), Some(WeaponType::Fist));
+    tics_until_ready(&mut weapon, &mut inventory);
+    assert_eq!(sprite(&weapon), "PUNG");
+    assert_eq!(attack_tics(&mut weapon, &mut inventory, 30), [5, 22]);
+}
+
+#[test]
+fn an_empty_pistol_changes_to_the_fist() {
+    let (mut weapon, mut inventory) = raised();
+    inventory.use_ammo(AmmoType::Bullets, 100);
+    step(&mut weapon, true, true, &mut inventory);
+    assert_eq!(inventory.pending_weapon(), Some(WeaponType::Fist));
+    tics_until_ready(&mut weapon, &mut inventory);
+    assert_eq!(sprite(&weapon), "PUNG");
 }

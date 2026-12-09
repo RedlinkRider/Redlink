@@ -21,13 +21,14 @@ const SMOKE_RISE: f64 = 1.0;
 
 impl RuntimeLevel {
     /// Classic `P_SpawnPuff` where a bullet from `start` toward `end` hits
-    /// `wall`. A bullet that flies into the sky, or hits a wall between two
-    /// sky ceilings, leaves none.
+    /// `wall`, starting at state `index`. A bullet that flies into the sky,
+    /// or hits a wall between two sky ceilings, leaves none.
     pub(super) fn spawn_wall_puff(
         &mut self,
         start: ActorTracePoint,
         end: ActorTracePoint,
         wall: WallHit,
+        index: u8,
     ) {
         let (position, z) = trace_point(
             start,
@@ -46,7 +47,8 @@ impl RuntimeLevel {
                 return;
             }
         }
-        self.spawn_effect(ActorClass::BulletPuff, position, z, 0, PUFF_RISE);
+        let puff = ActorClass::BulletPuff;
+        self.spawn_effect(puff, position, z, index, PUFF_RISE);
     }
 
     /// Classic `P_SpawnBlood` before the actor a bullet hit at `fraction`.

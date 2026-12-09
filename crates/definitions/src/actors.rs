@@ -53,6 +53,7 @@ pub enum ActorClass {
     TeleportFog,
     BulletPuff,
     Blood,
+    Fist,
     Pistol,
     Shotgun,
     Chaingun,
@@ -171,20 +172,19 @@ impl WeaponType {
         Self::SuperShotgun,
     ];
 
-    /// The class holding this weapon's states, for the weapons defined so
-    /// far.
+    /// The class holding this weapon's states.
     #[must_use]
-    pub const fn class(self) -> Option<ActorClass> {
+    pub const fn class(self) -> ActorClass {
         match self {
-            Self::Pistol => Some(ActorClass::Pistol),
-            Self::Shotgun => Some(ActorClass::Shotgun),
-            Self::Chaingun => Some(ActorClass::Chaingun),
-            Self::RocketLauncher => Some(ActorClass::RocketLauncher),
-            Self::PlasmaRifle => Some(ActorClass::PlasmaRifle),
-            Self::Bfg9000 => Some(ActorClass::Bfg9000),
-            Self::Chainsaw => Some(ActorClass::Chainsaw),
-            Self::SuperShotgun => Some(ActorClass::SuperShotgun),
-            Self::Fist => None,
+            Self::Fist => ActorClass::Fist,
+            Self::Pistol => ActorClass::Pistol,
+            Self::Shotgun => ActorClass::Shotgun,
+            Self::Chaingun => ActorClass::Chaingun,
+            Self::RocketLauncher => ActorClass::RocketLauncher,
+            Self::PlasmaRifle => ActorClass::PlasmaRifle,
+            Self::Bfg9000 => ActorClass::Bfg9000,
+            Self::Chainsaw => ActorClass::Chainsaw,
+            Self::SuperShotgun => ActorClass::SuperShotgun,
         }
     }
 
@@ -413,6 +413,7 @@ pub enum ActionFunction {
     Lower,
     Raise,
     ReFire,
+    Punch,
     FirePistol,
     FireShotgun,
     FireCGun,
@@ -465,6 +466,7 @@ impl ActionFunction {
                 | Self::FireShotgun
                 | Self::FireShotgun2
                 | Self::FireCGun
+                | Self::Punch
                 | Self::Saw
         )
     }

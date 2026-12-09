@@ -29,6 +29,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] BOSSBRAIN doesn't spawn some monsters
 - [ ] Spawnfrag/telefrag works?
 - [ ] Monsters and all things in fact are very bright
+- [ ] Shooting plasma at walls make the particle spawn behind the camera
+- [ ] On dying, the weapon is removed from hand with massive delay
 
 ## Now: dependable map rendering
 
@@ -127,17 +129,15 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   - [ ] offer the super shotgun only in Doom II; and
   - [ ] show the ready weapon's ammo in the status bar's large counter.
 - [ ] Add the boss brain.
-- [ ] Add the fist and its berserk punch, ten times as strong while the
-  berserk power lasts for the level, as classic `A_Punch` does.
 - [ ] Connect stored power-up timers to their gameplay and presentation
-  effects, including berserk melee strength, invisibility, light amplification,
-  automap behavior and MegaSphere game-mode filtering.
+  effects, including invisibility, light amplification, automap behavior
+  and MegaSphere game-mode filtering.
 - [ ] Add a pickup notification system for item names and acquired amounts;
   the brief screen flash is only pickup feedback, not a notification.
 - [ ] Complete the classic main-menu entries and their submenus; the current
   pause and developer menus provide navigation and basic actions, while
   new-game, options, load, save and help actions are not implemented.
-- [ ] Render the player's weapon and its weapon states. The pistol and its
+- [ ] Render the player's weapon and its weapon states. Every weapon and its
   flash are drawn; remaining:
   - [ ] shade the weapon by the player's sector light and extra light, with
     bright states unshaded; screen sprites have no colormap yet;

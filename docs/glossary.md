@@ -79,6 +79,9 @@ differ, both are listed.
   shootable actor straight ahead or slightly to either side, since classic
   Doom has no vertical aiming. Source: `P_BulletSlope`, `P_AimLineAttack`;
   community: autoaim.
+* **Berserk.** The power from the berserk pack that makes the fist's punch
+  ten times as hard for the rest of the level. Source: `pw_strength`,
+  `A_Punch`; DECORATE: `PowerStrength`.
 * **Gun flash.** Showing the muzzle flash without firing, as the rocket
   launcher and BFG9000 do before they fire. Source: `A_GunFlash`.
 * **BFG spray.** The 40 tracers the BFG9000's ball sends out from the

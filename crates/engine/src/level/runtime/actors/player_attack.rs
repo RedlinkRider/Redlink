@@ -1,6 +1,7 @@
 //! The player's hitscan attacks, autoaim and BFG spray.
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::actions::MELEE_RANGE;
 use super::attack::{
     MAX_AIM_SLOPE, MISSILE_RANGE, SHOT_ABOVE_MIDDLE, angle_between,
 };
@@ -29,6 +30,11 @@ const SUPER_SHOTGUN_TILT_STEP: f64 = 1.0 / 2048.0;
 /// Reach of the chainsaw, one past melee range so its puff starts at the
 /// first frame. Source: `MELEERANGE+1` in `A_Saw`.
 const SAW_RANGE: f64 = 65.0;
+/// The bullet puff state a punch's puff starts at, past the bright frames.
+/// Source: `S_PUFF3` in `P_SpawnPuff`.
+const PUNCH_PUFF_INDEX: u8 = 2;
+/// Damage a punch multiplies by with berserk. Source: `A_Punch`.
+const BERSERK_MULTIPLIER: u16 = 10;
 /// How far the chainsaw turns the player toward what it cuts, and how
 /// close to it the player ends up: 1/20 and 1/21 of a quarter turn.
 const SAW_TURN_DEGREES: f64 = 90.0 / 20.0;
@@ -61,7 +67,7 @@ impl RuntimeLevel {
                 angle += self.random_difference() * SPREAD_STEP_DEGREES;
             }
             let end = shot_end(start, angle, slope, MISSILE_RANGE);
-            self.player_line_attack(player, start, end, damage);
+            self.player_line_attack(player, start, end, damage, 0);
         }
     }
 
@@ -84,8 +90,33 @@ impl RuntimeLevel {
                 slope + tilt,
                 MISSILE_RANGE,
             );
-            self.player_line_attack(player, start, end, damage);
+            self.player_line_attack(player, start, end, damage, 0);
         }
+    }
+
+    /// Classic `A_Punch`: a punch of 2 to 20 damage, or ten times that
+    /// with `berserk`, within melee range, slightly off `angle_degrees`.
+    /// When it finds an actor, returns the angle the player turns to, facing
+    /// it.
+    pub(crate) fn player_punch(
+        &mut self,
+        player: SightBody,
+        angle_degrees: f64,
+        berserk: bool,
+    ) -> Option<f64> {
+        let mut damage = 2 * (u16::from(self.random.byte() % 10) + 1);
+        if berserk {
+            damage *= BERSERK_MULTIPLIER;
+        }
+        let angle =
+            angle_degrees + self.random_difference() * SPREAD_STEP_DEGREES;
+        let start = player_shot_start(player);
+        let aim = self.aim_line(start, angle, MELEE_RANGE);
+        let slope = aim.map_or(0.0, |(_, slope)| slope);
+        let end = shot_end(start, angle, slope, MELEE_RANGE);
+        self.player_line_attack(player, start, end, damage, PUNCH_PUFF_INDEX);
+        let target = self.actors.get(aim?.0)?.position;
+        Some(angle_between(player.position, target))
     }
 
     /// Classic `A_Saw`: a cut of 2 to 20 damage within 65 units, slightly
@@ -103,7 +134,7 @@ impl RuntimeLevel {
         let aim = self.aim_line(start, angle, SAW_RANGE);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
         let end = shot_end(start, angle, slope, SAW_RANGE);
-        self.player_line_attack(player, start, end, damage);
+        self.player_line_attack(player, start, end, damage, 0);
         let target = self.actors.get(aim?.0)?.position;
         let toward = angle_between(player.position, target);
         Some(saw_turn(angle_degrees, toward))
@@ -258,7 +289,8 @@ impl RuntimeLevel {
 
     /// Classic `P_LineAttack` from the player: the bullet travels from
     /// `start` to `end` and damages the first shootable actor before a
-    /// wall, leaving blood on the actor or a bullet puff on the wall. Every
+    /// wall, leaving blood on the actor or a bullet puff from state
+    /// `puff_index` on the wall. Every
     /// special line it reaches is queued for gun activation.
     fn player_line_attack(
         &mut self,
@@ -266,6 +298,7 @@ impl RuntimeLevel {
         start: ActorTracePoint,
         end: ActorTracePoint,
         damage: u16,
+        puff_index: u8,
     ) {
         let wall_hit = self.bullet_wall_hit(start, end);
         let wall = wall_hit.map_or(1.0, |wall| wall.fraction);
@@ -283,7 +316,7 @@ impl RuntimeLevel {
             self.spawn_blood(start, end, hit.fraction, damage);
             self.damage_actor(hit.actor, damage, Some(player));
         } else if let Some(wall) = wall_hit {
-            self.spawn_wall_puff(start, end, wall);
+            self.spawn_wall_puff(start, end, wall, puff_index);
         }
     }
 }

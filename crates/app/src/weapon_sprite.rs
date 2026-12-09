@@ -8,7 +8,8 @@ use redlink_resources::{LumpName, Namespace, ResourceStore};
 use crate::screen::ScreenPictures;
 
 /// Weapon classes whose pictures are loaded.
-pub(crate) const WEAPONS: [ActorClass; 8] = [
+pub(crate) const WEAPONS: [ActorClass; 9] = [
+    ActorClass::Fist,
     ActorClass::Pistol,
     ActorClass::Shotgun,
     ActorClass::Chaingun,

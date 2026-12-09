@@ -4,8 +4,8 @@ use super::super::{
     ActionFunction::{
         BfgSound, BfgSpray, CheckReload, CloseShotgun2, FireBfg, FireCGun,
         FireMissile, FirePistol, FirePlasma, FireShotgun, FireShotgun2,
-        GunFlash, Light1, Light2, LoadShotgun2, Lower, OpenShotgun2, Raise,
-        ReFire, Saw, WeaponReady,
+        GunFlash, Light1, Light2, LoadShotgun2, Lower, OpenShotgun2, Punch,
+        Raise, ReFire, Saw, WeaponReady,
     },
     AmmoType, WeaponDefinition, WeaponStates,
 };
@@ -222,6 +222,31 @@ pub(super) const CHAINSAW: ActorDefinition = ActorDefinition {
             ready: seq(&[s("SAWG", "CD", 4, a(WeaponReady))], LOOP),
             fire: seq(
                 &[s("SAWG", "AB", 4, a(Saw)), s("SAWG", "B", 0, a(ReFire))],
+                goto(StateLabel::Ready, 0),
+            ),
+            flash: None,
+        },
+    }),
+    ..PISTOL
+};
+
+pub(super) const FIST: ActorDefinition = ActorDefinition {
+    class: ActorClass::Fist,
+    weapon: Some(WeaponDefinition {
+        ammo_type: None,
+        ammo_use: 0,
+        states: WeaponStates {
+            select: seq(&[s("PUNG", "A", 1, a(Raise))], LOOP),
+            deselect: seq(&[s("PUNG", "A", 1, a(Lower))], LOOP),
+            ready: seq(&[s("PUNG", "A", 1, a(WeaponReady))], LOOP),
+            fire: seq(
+                &[
+                    s("PUNG", "B", 4, None),
+                    s("PUNG", "C", 4, a(Punch)),
+                    s("PUNG", "D", 5, None),
+                    s("PUNG", "C", 4, None),
+                    s("PUNG", "B", 5, a(ReFire)),
+                ],
                 goto(StateLabel::Ready, 0),
             ),
             flash: None,

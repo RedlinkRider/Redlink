@@ -190,3 +190,24 @@ fn the_chainsaw_turns_a_small_step_or_settles_just_short() {
     assert!(near(super::saw_turn(0., 330.), 330. + 90. / 21.));
     assert!(near(super::saw_turn(0., 358.), 355.5));
 }
+
+#[test]
+fn a_punch_reaches_64_units_and_turns_the_player_to_face_its_victim() {
+    let (mut level, id) = room(point(60., 10.), false);
+    let facing = level.player_punch(player(), 0., false);
+    let lost = health_lost(&level, id);
+    assert!((2..=20).contains(&lost) && lost.is_multiple_of(2), "{lost}");
+    assert_eq!(facing, Some(10_f64.atan2(60.).to_degrees()));
+    let (mut level, id) = room(point(100., 0.), false);
+    assert_eq!(level.player_punch(player(), 0., false), None);
+    assert_eq!(health_lost(&level, id), 0);
+}
+
+#[test]
+fn berserk_makes_a_punch_ten_times_as_hard() {
+    let (mut level, id) = room(point(60., 0.), false);
+    level.actors.get_mut(id).unwrap().health = 1000;
+    level.player_punch(player(), 0., true);
+    let lost = 1000 - level.actor(id).unwrap().health();
+    assert!((20..=200).contains(&lost) && lost % 20 == 0, "{lost}");
+}

@@ -919,6 +919,13 @@ impl SectorMovers {
             Some(WeaponAttack::SuperShotgunBlast) => {
                 level.fire_super_shotgun(shooter, angle);
             }
+            Some(WeaponAttack::Punch { berserk }) => {
+                if let Some(facing) =
+                    level.player_punch(shooter, angle, berserk)
+                {
+                    occupant.set_angle_degrees(facing);
+                }
+            }
             Some(WeaponAttack::Saw) => {
                 if let Some(facing) = level.player_saw(shooter, angle) {
                     occupant.set_angle_degrees(facing);
