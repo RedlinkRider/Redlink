@@ -69,7 +69,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   earlier 2.7 times was GL waiting for the display refresh.
 - [ ] Apply the weapon-flash light bonus and the invulnerability and
   radiation-suit palettes.
-- [ ] Replace the pickup tint approximation with Doom's bonus PLAYPAL palette.
+- [ ] Replace the pickup and pain tint approximations with Doom's bonus and
+  red PLAYPAL palettes.
 - [ ] Build a repeatable renderer performance suite around a balanced set of
   ordinary IWAD scenes and generated stress scenes. Replay fixed camera paths
   with input disabled; cover sparse and dense geometry, masked materials,
@@ -192,6 +193,7 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   `PIT_ChangeSector` does.
 - [ ] Examine weird gun puff drifting bug.
 - [ ] Automap is half-assed.
+- [ ] Teleport thing-effect missing fro Nightmare respawn and teleporters.
 
 ## Dev features
 

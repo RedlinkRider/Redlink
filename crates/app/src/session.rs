@@ -33,6 +33,10 @@ use crate::ui::{ScreenUi, ScreenUiId};
 
 const PICKUP_FLASH_DURATION: f32 = 6.0 / 35.0;
 const PICKUP_FLASH_STRENGTH: f32 = 0.06;
+/// Red flash strength per classic red palette.
+const PAIN_FLASH_STEP: f32 = 0.1;
+/// Classic Doom's red palettes. Source: `NUMREDPALS`.
+const RED_PALETTES: u8 = 8;
 const GAME_MESSAGE_CAPACITY: usize = 4;
 const GAME_MESSAGE_DURATION_SECONDS: f32 = 4.0;
 const GAME_MESSAGE_POSITION: [f32; 2] = [0.0, 0.0];
@@ -557,10 +561,18 @@ impl Session {
         } else {
             0.0
         };
+        let damage_count = self
+            .runtime
+            .as_ref()
+            .and_then(|runtime| runtime.player())
+            .map_or(0, |(_, body)| body.damage_count());
         renderer.set_screen_flash(if self.intermission_active() {
             ScreenFlash::default()
         } else {
-            ScreenFlash { color: [1.0, 0.84, 0.56], strength: flash_strength }
+            pain_flash(damage_count).unwrap_or(ScreenFlash {
+                color: [1.0, 0.84, 0.56],
+                strength: flash_strength,
+            })
         })?;
         let elapsed = if elapsed.is_finite() { elapsed.max(0.0) } else { 0.0 };
         self.pickup_flash_remaining =
@@ -587,3 +599,17 @@ impl Session {
         Ok(())
     }
 }
+
+/// The red flash for the player's damage count, which takes precedence over
+/// the pickup flash: classic Doom's red palette for an eighth of the count,
+/// rounded up.
+fn pain_flash(damage_count: u8) -> Option<ScreenFlash> {
+    let palette = damage_count.div_ceil(8).min(RED_PALETTES);
+    (palette > 0).then(|| ScreenFlash {
+        color: [1.0, 0.0, 0.0],
+        strength: f32::from(palette) * PAIN_FLASH_STEP,
+    })
+}
+
+#[cfg(test)]
+mod tests;

@@ -12,6 +12,8 @@
   run, bite and flinch twice as fast, and monster fireballs fly at 20 units
   per tic. Monster corpses may rise again at their map spot after lying
   12 seconds, unless something stands there.
+- Redden the view when the player is hurt, by how much damage they took
+  recently, fading over up to three seconds as in classic Doom.
 
 ## v0.6.0
 
