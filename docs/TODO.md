@@ -178,9 +178,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   level's `GameplayRandom` stream.
 - [ ] Round map-spawned monster angles down to multiples of 45 degrees, as
   classic Doom does, for facing, `Look` and sprite rotation.
-- [ ] Honor the ambush flag (map thing flag `0x0008`) once monsters hear
-  sounds: an ambushing monster that hears the player wakes only once it also
-  has line of sight.
 - [ ] Let floating monsters rise and sink toward their target while chasing,
   as classic `P_Move` does.
 - [ ] Let monsters trigger the walk-over line specials classic Doom allows
@@ -188,15 +185,12 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Let monsters stall at locked manual doors (specials 32 to 34) as
   classic Doom does: their use succeeds without opening the door, so they
   stop there instead of turning away.
-- [ ] Push the player and monsters away from attacks, as classic
-  `P_DamageMobj` thrust does, scaled by damage over the victim's mass. Small
-  hits that kill a monster standing well above the attacker may push it the
-  other way, four times as hard, using a random draw.
+- [ ] Push the player away from attacks, as classic `P_DamageMobj` thrust
+  does for monsters, scaled by damage over the player's mass of 100.
 - [ ] Let monsters hurt each other and fight back (infighting), keeping a new
   target for a while as classic `threshold` does.
 - [ ] Widen monster aim against an invisible (shadow) player, as classic
   `A_FaceTarget` does.
-- [ ] Show bullet puffs on walls and blood on hit bodies.
 - [ ] Drop the items killed monsters leave (clip, shotgun, chaingun) as
   classic `P_KillMobj` does, marked as dropped.
 - [ ] Crush corpses into gibs under closing sectors, as classic

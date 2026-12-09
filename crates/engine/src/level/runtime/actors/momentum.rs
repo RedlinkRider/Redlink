@@ -1,0 +1,172 @@
+//! Classic momentum of actors that are not missiles: thrust from damage,
+//! sliding with friction, and gravity.
+
+use super::super::{RuntimeLevel, SightBody};
+use super::ActorId;
+use super::attack::angle_between;
+use crate::player::{PositionQueryInput, query_position};
+
+/// Fall per tic gravity adds. Source: `GRAVITY`.
+const GRAVITY: f64 = 1.0;
+/// Fastest horizontal momentum. Source: `MAXMOVE`.
+const MAX_MOVE: f64 = 30.0;
+/// Momentum below which friction stops an actor. Source: `STOPSPEED`.
+const STOP_SPEED: f64 = 1.0 / 16.0;
+/// Momentum kept per tic on the floor. Source: `FRICTION`, `0xe800`.
+const FRICTION: f64 = 0.90625;
+/// Thrust per point of damage against a mass of 1. Source: `FRACUNIT>>3`
+/// times 100 in `P_DamageMobj`.
+const THRUST_PER_DAMAGE: f64 = 12.5;
+/// Height above the attacker from which a killing hit may throw the actor
+/// toward it.
+const FALL_FORWARD_HEIGHT: f64 = 64.0;
+
+impl RuntimeLevel {
+    /// The thrust of classic `P_DamageMobj`: pushes the actor away from
+    /// `attacker` by `amount` over its mass. A hit of under 40 that kills an
+    /// actor standing more than 64 units above the attacker throws it toward
+    /// the attacker four times as hard, on half of such hits.
+    pub(super) fn thrust_actor(
+        &mut self,
+        id: ActorId,
+        amount: u16,
+        attacker: SightBody,
+    ) {
+        let Some(actor) = self.actors.get(id) else { return };
+        let Some(state) = actor.state else { return };
+        let mass = f64::from(state.definition().mass.max(1));
+        let mut angle = angle_between(attacker.position, actor.position);
+        let mut thrust = f64::from(amount) * THRUST_PER_DAMAGE / mass;
+        let falls_forward = amount < 40
+            && amount > actor.health
+            && actor.feet_z - attacker.feet_z > FALL_FORWARD_HEIGHT;
+        if falls_forward && self.random.byte() & 1 != 0 {
+            angle += 180.0;
+            thrust *= 4.0;
+        }
+        let (sin, cos) = angle.to_radians().sin_cos();
+        if let Some(actor) = self.actors.get_mut(id) {
+            actor.momentum[0] += thrust * cos;
+            actor.momentum[1] += thrust * sin;
+        }
+    }
+
+    /// Classic `P_XYMovement` for an actor that is not a missile: it moves
+    /// by its horizontal momentum, at most 30 units per tic, in steps of at
+    /// most 15 units in the positive directions, as the original splits
+    /// them. A blocked step stops it. On the floor, friction slows it,
+    /// except a corpse still sliding off a step.
+    pub(super) fn move_horizontally(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) {
+        let Some(actor) = self.actors.get_mut(id) else { return };
+        let Some(state) = actor.state else { return };
+        let [x, y, _] = &mut actor.momentum;
+        *x = x.clamp(-MAX_MOVE, MAX_MOVE);
+        *y = y.clamp(-MAX_MOVE, MAX_MOVE);
+        let (mut dx, mut dy) = (*x, *y);
+        let corpse = actor.health == 0;
+        let mut flags = state.definition().flags;
+        flags.dropoff |= corpse;
+        let mut floor = None;
+        while dx != 0.0 || dy != 0.0 {
+            let (step_x, step_y) = if dx > MAX_MOVE / 2.0 || dy > MAX_MOVE / 2.0
+            {
+                dx /= 2.0;
+                dy /= 2.0;
+                (dx, dy)
+            } else {
+                let step = (dx, dy);
+                (dx, dy) = (0.0, 0.0);
+                step
+            };
+            let Some(actor) = self.actors.get(id) else { return };
+            let destination = super::super::MapPoint {
+                x: actor.position.x + step_x,
+                y: actor.position.y + step_y,
+            };
+            let feet_z = actor.feet_z;
+            let Ok(floor_z) = self.try_move(actor, destination, flags, player)
+            else {
+                if let Some(actor) = self.actors.get_mut(id) {
+                    actor.momentum[0] = 0.0;
+                    actor.momentum[1] = 0.0;
+                }
+                return;
+            };
+            self.set_actor_pose(id, destination, feet_z);
+            floor = Some(floor_z);
+        }
+        let Some(actor) = self.actors.get(id) else { return };
+        let Some(floor) = floor.filter(|&floor| actor.feet_z <= floor) else {
+            return;
+        };
+        let [x, y, _] = actor.momentum;
+        let sliding_off_step = corpse
+            && (x.abs() > 0.25 || y.abs() > 0.25)
+            && self
+                .point_sector(actor.position)
+                .ok()
+                .and_then(|sector| self.sector(sector))
+                .is_some_and(|sector| sector.floor_height != floor);
+        if sliding_off_step {
+            return;
+        }
+        let Some(actor) = self.actors.get_mut(id) else { return };
+        if x.abs() < STOP_SPEED && y.abs() < STOP_SPEED {
+            actor.momentum[0] = 0.0;
+            actor.momentum[1] = 0.0;
+        } else {
+            actor.momentum[0] *= FRICTION;
+            actor.momentum[1] *= FRICTION;
+        }
+    }
+
+    /// Classic `P_ZMovement` for an actor that is not a missile: it moves by
+    /// its vertical momentum and stops at the highest floor and the lowest
+    /// ceiling its radius reaches. Above that floor, gravity pulls it down
+    /// unless it has `NOGRAVITY`.
+    pub(super) fn move_vertically(&mut self, id: ActorId) {
+        let Some(actor) = self.actors.get(id) else { return };
+        let Some(query) = query_position(
+            self,
+            PositionQueryInput {
+                position: actor.position,
+                feet_z: actor.feet_z,
+                radius: actor.radius,
+                height: actor.height,
+                ignore_actor: Some(id),
+            },
+        ) else {
+            return;
+        };
+        let (floor, ceiling) =
+            (query.geometry.floor_z, query.geometry.ceiling_z);
+        let no_gravity = actor
+            .state
+            .is_some_and(|state| state.definition().flags.no_gravity);
+        let mut rise = actor.momentum[2];
+        let mut feet_z = actor.feet_z + rise;
+        if feet_z <= floor {
+            feet_z = floor;
+            rise = rise.max(0.0);
+        } else if !no_gravity {
+            rise = if rise == 0.0 { -2.0 * GRAVITY } else { rise - GRAVITY };
+        }
+        if feet_z + actor.height > ceiling {
+            rise = rise.min(0.0);
+            feet_z = ceiling - actor.height;
+        }
+        let position = actor.position;
+        self.set_actor_pose(id, position, feet_z);
+        if let Some(actor) = self.actors.get_mut(id) {
+            actor.momentum[2] = rise;
+            actor.grounded |= feet_z == floor && rise == 0.0;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

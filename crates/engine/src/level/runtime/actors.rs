@@ -8,6 +8,7 @@ mod chase;
 mod damage;
 mod effects;
 mod missile;
+mod momentum;
 mod noise;
 mod player_attack;
 mod states;
@@ -82,7 +83,7 @@ pub struct RuntimeActor {
     just_attacked: bool,
     /// Set by pain so the next missile range check attacks at once.
     just_hit: bool,
-    /// Map units per tic along x, y and z. Only missiles move horizontally.
+    /// Map units per tic along x, y and z.
     momentum: [f64; 3],
     /// The actor that fired this missile, which it passes through.
     shooter: Option<ActorId>,
@@ -402,10 +403,16 @@ impl RuntimeLevel {
                 if actor.momentum != [0.0; 3] && !self.fly_missile(id, player) {
                     continue;
                 }
-            } else if actor.state.is_some()
-                && (actor.momentum[2] != 0.0 || !actor.grounded)
-            {
-                self.move_vertically(id);
+            } else if actor.state.is_some() {
+                if actor.momentum[0] != 0.0 || actor.momentum[1] != 0.0 {
+                    self.move_horizontally(id, player);
+                }
+                let falls = self.actors.get(id).is_some_and(|actor| {
+                    actor.momentum[2] != 0.0 || !actor.grounded
+                });
+                if falls {
+                    self.move_vertically(id);
+                }
             }
             let Some(state) =
                 self.actors.get_mut(id).and_then(|actor| actor.state.as_mut())

@@ -283,7 +283,7 @@ impl RuntimeLevel {
     /// drop off or float, no drop deeper than a step. Returns the floor
     /// height at `destination` or, when blocked, the touched lines whose
     /// doors the actor may open.
-    fn try_move(
+    pub(super) fn try_move(
         &self,
         actor: &RuntimeActor,
         destination: MapPoint,

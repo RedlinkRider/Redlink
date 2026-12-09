@@ -21,7 +21,8 @@ impl RuntimeLevel {
     }
 
     /// Classic `P_DamageMobj` against an actor: takes `amount` from a living
-    /// shootable actor's health and returns the health lost. A survivor
+    /// shootable actor's health and returns the health lost. Damage from
+    /// `attacker` thrusts the actor away from it. A survivor
     /// may enter its `Pain` state by its pain chance. When `attacker`, the
     /// player, dealt the damage, the actor targets it and, if still in its
     /// first `Spawn` state, wakes up.
@@ -31,10 +32,13 @@ impl RuntimeLevel {
         amount: u16,
         attacker: Option<SightBody>,
     ) -> Option<u16> {
-        let actor = self.actors.get_mut(id)?;
-        if !actor.is_shootable() {
+        if !self.actors.get(id)?.is_shootable() {
             return Some(0);
         }
+        if let Some(attacker) = attacker {
+            self.thrust_actor(id, amount, attacker);
+        }
+        let actor = self.actors.get_mut(id)?;
         let previous = actor.health;
         actor.health = previous.saturating_sub(amount);
         let lost = previous - actor.health;

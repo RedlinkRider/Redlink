@@ -122,29 +122,3 @@ fn monster_bullets_bleed_the_player_or_puff_on_a_wall() {
     }));
     assert_eq!(effects(&level, ActorClass::BulletPuff).len(), 20 - hits);
 }
-
-#[test]
-fn actors_rest_on_the_highest_floor_their_radius_reaches() {
-    // The zombieman's centre is over the lower floor; its radius reaches
-    // the step at x = 10.
-    let lines = [
-        (point(-512., -512.), point(512., -512.), Some(0), None, 0),
-        (point(512., -512.), point(512., 512.), Some(0), None, 0),
-        (point(512., 512.), point(-512., 512.), Some(0), None, 0),
-        (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
-        (point(10., -512.), point(10., 512.), Some(0), Some(1), 0),
-    ];
-    let mut level = RuntimeLevel::test_level(
-        &[(0., 256.), (16., 256.)],
-        &lines,
-        point(-300., 0.),
-    );
-    let id = level.add_test_monster(point(0., 0.), ZOMBIEMAN);
-    assert!(level.set_actor_pose(id, point(0., 0.), 16.));
-    for _ in 0..10 {
-        level.step_actors(None);
-    }
-    let zombieman = level.actor(id).unwrap();
-    assert_eq!(zombieman.feet_z(), 16.);
-    assert!(zombieman.grounded());
-}

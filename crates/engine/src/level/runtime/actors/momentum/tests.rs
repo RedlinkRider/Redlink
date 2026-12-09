@@ -1,0 +1,147 @@
+use super::super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::super::ActorId;
+
+const ZOMBIEMAN: u16 = 3004;
+
+fn point(x: f64, y: f64) -> MapPoint {
+    MapPoint { x, y }
+}
+
+/// An open room with a zombieman at `monster` and, when `wall` is set, a
+/// one-sided line across `x = 128`.
+fn room(monster: MapPoint, wall: bool) -> (RuntimeLevel, ActorId) {
+    let mut lines = vec![
+        (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+        (point(512., -512.), point(512., 512.), Some(0), None, 0),
+        (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+        (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+    ];
+    if wall {
+        lines.push((point(128., -64.), point(128., 64.), Some(0), None, 0));
+    }
+    let mut level =
+        RuntimeLevel::test_level(&[(0., 256.)], &lines, point(-300., 0.));
+    let id = level.add_test_monster(monster, ZOMBIEMAN);
+    (level, id)
+}
+
+fn attacker() -> SightBody {
+    SightBody { position: point(-300., 0.), feet_z: 0., height: 56. }
+}
+
+fn momentum(level: &RuntimeLevel, id: ActorId) -> [f64; 3] {
+    level.actors.get(id).unwrap().momentum
+}
+
+#[test]
+fn damage_thrusts_the_actor_away_by_damage_over_mass() {
+    let (mut level, id) = room(point(0., 0.), false);
+    // A zombieman's mass is 100: 8 damage pushes 1 unit per tic.
+    level.damage_actor(id, 8, Some(attacker()));
+    assert_eq!(momentum(&level, id), [1., 0., 0.]);
+    level.step_actors(None);
+    assert_eq!(level.actor(id).unwrap().position(), point(1., 0.));
+    assert_eq!(momentum(&level, id)[0], 0.90625);
+}
+
+#[test]
+fn friction_stops_a_sliding_actor() {
+    let (mut level, id) = room(point(0., 0.), false);
+    level.damage_actor(id, 8, Some(attacker()));
+    for _ in 0..35 {
+        level.step_actors(None);
+    }
+    assert_eq!(momentum(&level, id), [0., 0., 0.]);
+    // Under the 1 / (1 - 0.90625) the momentum would add up to.
+    let x = level.actor(id).unwrap().position().x;
+    assert!(x > 9. && x < 32. / 3.);
+}
+
+#[test]
+fn damage_without_an_attacker_does_not_thrust() {
+    let (mut level, id) = room(point(0., 0.), false);
+    level.damage_actor(id, 8, None);
+    assert_eq!(momentum(&level, id), [0., 0., 0.]);
+}
+
+#[test]
+fn a_blocked_slide_stops_the_actor() {
+    let (mut level, id) = room(point(100., 0.), true);
+    level.damage_actor(id, 19, Some(attacker()));
+    for _ in 0..6 {
+        level.step_actors(None);
+    }
+    assert_eq!(momentum(&level, id), [0., 0., 0.]);
+    assert!(level.actor(id).unwrap().position().x <= 108.);
+}
+
+#[test]
+fn corpses_slide_off_ledges_that_stop_the_living() {
+    // A drop of 64 units beyond x = 30.
+    let lines = [
+        (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+        (point(512., -512.), point(512., 512.), Some(0), None, 0),
+        (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+        (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+        (point(30., -512.), point(30., 512.), Some(0), Some(1), 0),
+    ];
+    for killed in [false, true] {
+        let mut level = RuntimeLevel::test_level(
+            &[(64., 256.), (0., 256.)],
+            &lines,
+            point(-300., 0.),
+        );
+        let id = level.add_test_monster(point(0., 0.), ZOMBIEMAN);
+        let damage = if killed { 30 } else { 19 };
+        level.damage_actor(id, damage, Some(attacker()));
+        for _ in 0..10 {
+            level.step_actors(None);
+        }
+        let x = level.actor(id).unwrap().position().x;
+        assert_eq!(x > 10., killed, "x = {x}");
+    }
+}
+
+#[test]
+fn small_killing_hits_from_far_below_may_throw_the_actor_forward() {
+    let mut directions = Vec::new();
+    for draws in 0..8 {
+        let (mut level, id) = room(point(0., 0.), false);
+        assert!(level.set_actor_pose(id, point(0., 0.), 100.));
+        for _ in 0..draws {
+            level.random.byte();
+        }
+        // 30 damage against a mass of 100: 3.75, or 15 thrown forward.
+        level.damage_actor(id, 30, Some(attacker()));
+        directions.push(momentum(&level, id)[0]);
+    }
+    assert!(directions.contains(&3.75));
+    assert!(directions.contains(&-15.));
+    assert!(directions.iter().all(|x| [3.75, -15.].contains(x)));
+}
+
+#[test]
+fn actors_rest_on_the_highest_floor_their_radius_reaches() {
+    // The zombieman's centre is over the lower floor; its radius reaches
+    // the step at x = 10.
+    let lines = [
+        (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+        (point(512., -512.), point(512., 512.), Some(0), None, 0),
+        (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+        (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+        (point(10., -512.), point(10., 512.), Some(0), Some(1), 0),
+    ];
+    let mut level = RuntimeLevel::test_level(
+        &[(0., 256.), (16., 256.)],
+        &lines,
+        point(-300., 0.),
+    );
+    let id = level.add_test_monster(point(0., 0.), ZOMBIEMAN);
+    assert!(level.set_actor_pose(id, point(0., 0.), 16.));
+    for _ in 0..10 {
+        level.step_actors(None);
+    }
+    let zombieman = level.actor(id).unwrap();
+    assert_eq!(zombieman.feet_z(), 16.);
+    assert!(zombieman.grounded());
+}

@@ -176,8 +176,20 @@ when a random byte falls below its pain chance, and is marked just hit: its
 next missile range check attacks at once, even before its reaction time has
 run out. Damage clears the reaction time. When the player dealt the damage,
 the actor targets the player, and an actor still in its first `Spawn` state
-enters `See`. Crushers deal damage without an attacker. Thrust and
-infighting are not implemented yet.
+enters `See`. Crushers deal damage without an attacker. Infighting is not
+implemented yet.
+
+Damage from an attacker thrusts the actor away from it by the damage times
+12.5 over the actor's mass, in map units per tic. A hit of under 40 that
+kills an actor standing more than 64 units above the attacker throws it
+toward the attacker four times as hard instead, on half of such hits. Each
+world tic, before falling, an actor that is not a missile moves by its
+horizontal momentum as classic `P_XYMovement` does: at most 30 units, in
+steps of at most 15 units in the positive directions as the original
+splits them, with the same checks as a monster's step. Corpses may drop
+off ledges. A blocked step stops the actor. On the floor, friction keeps
+0.90625 of the momentum each tic and stops it below 1/16 unit, except for
+a corpse still sliding off a step. The player is not thrust yet.
 
 Damage that takes the last of an actor's health kills it, as classic
 `P_KillMobj` does. The corpse shrinks to a quarter of its height and enters

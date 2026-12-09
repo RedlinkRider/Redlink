@@ -1,10 +1,9 @@
-//! Bullet puffs and blood, and the vertical movement of actors that are not
-//! missiles.
+//! Bullet puffs and blood.
 
 use super::super::{MapPoint, RuntimeLevel};
 use super::attack::{MISSILE_RANGE, WallHit};
-use super::{ActorId, ActorState, RuntimeActorSpawn};
-use crate::player::{ActorTracePoint, PositionQueryInput, query_position};
+use super::{ActorState, RuntimeActorSpawn};
+use crate::player::ActorTracePoint;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// How far before the wall a bullet puff appears. Source: `4*FRACUNIT` in
@@ -17,8 +16,6 @@ const BLOOD_BEFORE_BODY: f64 = 10.0;
 const PUFF_RISE: f64 = 1.0;
 /// Rise per tic of new blood, before gravity slows it.
 const BLOOD_RISE: f64 = 2.0;
-/// Fall per tic gravity adds. Source: `GRAVITY`.
-const GRAVITY: f64 = 1.0;
 
 impl RuntimeLevel {
     /// Classic `P_SpawnPuff` where a bullet from `start` toward `end` hits
@@ -107,49 +104,6 @@ impl RuntimeLevel {
         if let Some(effect) = self.actors.get_mut(id) {
             effect.state = Some(state);
             effect.momentum = [0.0, 0.0, rise];
-        }
-    }
-
-    /// Classic `P_ZMovement` for an actor that is not a missile: it moves by
-    /// its vertical momentum and stops at the highest floor and the lowest
-    /// ceiling its radius reaches. Above that floor, gravity pulls it down
-    /// unless it has `NOGRAVITY`.
-    pub(super) fn move_vertically(&mut self, id: ActorId) {
-        let Some(actor) = self.actors.get(id) else { return };
-        let Some(query) = query_position(
-            self,
-            PositionQueryInput {
-                position: actor.position,
-                feet_z: actor.feet_z,
-                radius: actor.radius,
-                height: actor.height,
-                ignore_actor: Some(id),
-            },
-        ) else {
-            return;
-        };
-        let (floor, ceiling) =
-            (query.geometry.floor_z, query.geometry.ceiling_z);
-        let no_gravity = actor
-            .state
-            .is_some_and(|state| state.definition().flags.no_gravity);
-        let mut rise = actor.momentum[2];
-        let mut feet_z = actor.feet_z + rise;
-        if feet_z <= floor {
-            feet_z = floor;
-            rise = rise.max(0.0);
-        } else if !no_gravity {
-            rise = if rise == 0.0 { -2.0 * GRAVITY } else { rise - GRAVITY };
-        }
-        if feet_z + actor.height > ceiling {
-            rise = rise.min(0.0);
-            feet_z = ceiling - actor.height;
-        }
-        let position = actor.position;
-        self.set_actor_pose(id, position, feet_z);
-        if let Some(actor) = self.actors.get_mut(id) {
-            actor.momentum[2] = rise;
-            actor.grounded |= feet_z == floor && rise == 0.0;
         }
     }
 }
