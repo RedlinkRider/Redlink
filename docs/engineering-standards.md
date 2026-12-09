@@ -422,3 +422,16 @@ Redlink is (and is strictly expected to be) an independently architected Rust im
 * AI-assisted contributions are subject to the same licensing, provenance, correctness, and quality requirements as all other contributions.
 * AI-assisted rewriting, translation, refactoring, or paraphrasing of external code MUST NOT be used to circumvent licensing or attribution requirements.
 * When provenance or licensing is unclear, leave the material out until it is resolved.
+
+### Reference sources
+
+* id Software's linuxdoom-1.10 source: read freely for behavior. Its text
+  strings MAY be included verbatim in the language data with provenance,
+  as GPL-3 Doom ports do. Its code and tables MUST NOT be copied or
+  mechanically extracted; re-derive constants and author data independently.
+* room4doom (MIT): the main behavior cross-reference. Ideas MAY be borrowed
+  and are credited in the architecture document they shape.
+* NeuroDoom (GPL-2.0-only, incompatible with GPL-3.0-only): ideas only; never
+  its code, tables, comments or text.
+* Helion (GPL-3.0): a study reference for modern-port behavior, such as the
+  mouse model.

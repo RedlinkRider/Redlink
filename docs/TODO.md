@@ -197,12 +197,15 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   - [ ] selected sector/linedef has properties on screen
   - [ ] When cheat codes are about to enter, display the buffer somewhere
 - [ ] Version display is in the debug menu only; remove it from top right corner.
+- [ ] Move the debug menu off F3 before vanilla's F3 load exists.
 
 ## Later: classic Doom completeness
 
 Expand these into smaller tasks only as their prerequisites become active.
 
-- [ ] Sound propagation, positional audio, music and volume controls.
+- [ ] Sound propagation, positional audio, music and volume controls,
+  including the Options menu's Sound Volume page and F4, which stay inert
+  until then.
 - [ ] Show the ready weapon's ammo in the status bar's large counter.
 - [ ] Automap: cheat things display, mark messages, and a comparison of GPU
   line mapping with classic marking, per
@@ -215,7 +218,10 @@ Expand these into smaller tasks only as their prerequisites become active.
   and Doom II's cast sequence; current finales use compact placeholder text.
 - [ ] Track secret discovery for classic intermission totals; kills and
   items are now reported.
-- [ ] Configuration persistence and input binding.
+- [ ] Configuration persistence and control rebinding: save every setting
+  (mouse sensitivity, always-run, the free-look toggle, gamma, messages,
+  screen size and compatibility flags) and let controls be rebound. The
+  session-only settings and one default binding table come first.
 - [ ] Implement compatibility with notable engine bugs (on/off):
   - [ ] invulnerability colormap bug;
   - [ ] lost soul limit;
@@ -224,7 +230,8 @@ Expand these into smaller tasks only as their prerequisites become active.
   (default 90) and a widescreen mode, either Hor+ (today's), a fixed
   horizontal view as in the original, or a 4:3 pillarbox. Take the 1.2× pixel
   stretch per map from MAPINFO's `pixelstretch` once MAPINFO is read.
-- [ ] Versioned, validated save and load support.
+- [ ] Versioned, validated save and load support, with the Load and Save
+  menus and the quicksave and quickload keys (F2, F3, F6, F9).
 - [ ] Activate reserved CLI options as their owning systems are implemented.
 - [ ] Maintain a licensed compatibility corpus with layer-specific results.
 - [ ] Complete documented Doom and Doom II campaign smoke checks using
@@ -270,7 +277,8 @@ concrete need and its prerequisites justify design work.
 - [ ] Detect loaded mod map formats and activate the appropriate compatibility
   path (vanilla, limit-removing, Boom, Hexen or UDMF). The scene builder
   rejects Hexen-format maps today (Sonic.wad MAP27).
-- [ ] DeHackEd support.
+- [ ] DeHackEd support, including Freedoom's own strings from its IWAD's
+  embedded DEHACKED lump.
 - [ ] UDMF and extended map formats.
 - [ ] Data-driven actors, weapons, states and game definitions.
 - [ ] Additional game families in release-order preference.
@@ -284,7 +292,8 @@ concrete need and its prerequisites justify design work.
   project owner to commit.
 - [ ] Evaluate `cargo-mutants` on selected resource decoding and gameplay tests.
 - [ ] Controller and accessibility expansion.
-- [ ] Multiplayer after simulation ownership and determinism are established.
+- [ ] Multiplayer after simulation ownership and determinism are established:
+  co-op, deathmatch and the chat line.
 - [ ] Redlink-defined demo recording/playback; historical demo compatibility
   remains out of scope.
   - [ ] Maybe, just *maybe*, still consider being able to play back demos.

@@ -7,17 +7,24 @@ state, not renderer mesh construction or window event handling.
 
 ## Decisions
 
-* Player movement uses elapsed time supplied by the application. It is
-  **not** required to run at Doom's 35 Hz and makes no historical
-  demo-compatibility claim; the rest of the world steps on the
-  [classic tic](#world-tic-and-classic-randomness). The application bounds frame elapsed time, and the player update also
-  rejects non-finite state and clamps its accepted elapsed interval.
-* Ground movement uses elapsed-time damped thrust toward a bounded target
-  speed. One-millisecond command segments keep thrust, gravity and transitions
-  between grounded and airborne motion responsive and stable across common
-  frame partitions. These segments are numerical integration, not a fixed
-  simulation tick. Collision displacement is independently split into bounded
-  map-space distances with a finite substep count.
+* Player movement moves onto the
+  [classic tic](#world-tic-and-gameplay-randomness) (decided 2026-12-09):
+  tic commands with classic forward, side and turn amounts, run and strafe;
+  thrust only on the ground; classic friction, stop speed and gravity; view
+  height with landing squat, step-up smoothing and bob; and weapon bob. It
+  still makes no demo-compatibility claim. Until that lands, movement uses
+  elapsed-time damped thrust toward a bounded target speed, integrated in
+  one-millisecond segments; collision displacement is split into bounded
+  map-space substeps either way.
+* Mouse turning follows Helion's model. Mouse yaw and pitch gathered since
+  the last tic are added to the rendered view every frame, without lag or
+  interpolation; the next tic command applies them to the player, so aim and
+  movement use them from that tic on. Keyboard turning goes through the tic.
+  The camera position, view height and keyboard turning interpolate between
+  tics.
+* Free look stays: vertical mouse motion changes pitch, which is
+  presentation-only. A later setting turns pitch off and centres the view,
+  giving the classic level view.
 * The engine owns gameplay state and `PlayerCommand`. The dependency-free
   `redlink-input` crate represents device-independent actions, held state, and
   per-update camera input. The app maps winit events to actions and builds
@@ -66,9 +73,8 @@ movers, actor state machines, actor and projectile movement and weapon states
 all step on it in one order per tic. The renderer draws positions and plane
 heights interpolated between the last two tics. Classic values stay in tics,
 in data and in behavior code, so timing can be checked directly against the
-reference behavior. Player movement keeps its elapsed-time
-integration; moving it onto the tic for classic thrust, friction and bob is a
-separate decision.
+reference behavior. Player movement moves onto the tic as well; see
+[Decisions](#decisions).
 
 Gameplay randomness comes from a seeded `fastrand` generator: one stream per
 level, reset on a new game, yielding bytes 0–255 like Doom's `P_Random`. Chances and ranges documented in classic terms, such as a pain
