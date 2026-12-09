@@ -4,6 +4,8 @@
 
 ### Features
 
+- The debug menu is tighter, sits on the load and save slot stripes, and
+  shows the version as its title; the top right corner reads `DEBUG: F3`.
 - Floating monsters rise and sink toward a nearby target and float over
   ledges too high to step. Monsters aim up to 45 degrees off against an
   invisible player or a spectre.

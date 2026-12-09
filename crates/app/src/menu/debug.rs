@@ -2,15 +2,15 @@ use redlink_render::ScreenSprite;
 use redlink_ui::{DebugMenu as Presentation, DebugMenuInput};
 use winit::keyboard::KeyCode;
 
-use crate::screen::ScreenFont;
+use crate::screen::{ScreenFont, ScreenPictures};
 
 use super::MenuAction;
 
 pub(super) struct DebugMenu(Presentation);
 
 impl DebugMenu {
-    pub(super) fn new(font: ScreenFont) -> Self {
-        Self(Presentation::new(font))
+    pub(super) fn new(font: ScreenFont, pictures: &ScreenPictures) -> Self {
+        Self(Presentation::new(font, pictures))
     }
 
     pub(super) fn key(&mut self, key: KeyCode) -> Option<MenuAction> {

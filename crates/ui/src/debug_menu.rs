@@ -1,8 +1,20 @@
 use redlink_render::ScreenSprite;
 
-use crate::{ScreenFont, ScreenUi, ScreenUiId};
+use redlink_resources::LumpName;
 
-const ITEM_STEP: f32 = 16.0;
+use crate::{
+    ScreenFont, ScreenPicture, ScreenPictures, ScreenUi, ScreenUiBuilder,
+    ScreenUiId,
+};
+
+const ITEM_STEP: f32 = 14.0;
+const FIRST_ITEM_Y: f32 = 88.0;
+const TITLE_Y: f32 = 64.0;
+const TEXT_INSET: f32 = 12.0;
+const STRIPE_TOP_OFFSET: f32 = 3.0;
+const CURSOR_GAP: f32 = 10.0;
+const STRIPE_TILE_WIDTH: f32 = 8.0;
+const SCREEN_WIDTH: f32 = 320.0;
 const DEBUG_ITEMS: [&str; 5] = [
     "RESUME GAME",
     "TOGGLE NOCLIP",
@@ -11,6 +23,8 @@ const DEBUG_ITEMS: [&str; 5] = [
     "QUIT GAME",
 ];
 const GHOST_MONSTERS_ITEM: usize = 3;
+const GHOST_MONSTERS_OFF: &str = "GHOST MONSTERS: OFF";
+const TITLE: &str = concat!("REDLINK V", env!("CARGO_PKG_VERSION"));
 
 /// Input that moves or activates a debug-menu selection.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -37,22 +51,49 @@ pub struct DebugMenu {
     label_ids: [ScreenUiId; DEBUG_ITEMS.len()],
     cursor_id: ScreenUiId,
     selected: usize,
+    bar_left: f32,
+    bar_width: f32,
 }
 
 impl DebugMenu {
     #[must_use]
-    pub fn new(font: ScreenFont) -> Self {
-        let mut labels = ScreenUi::new(font.clone());
-        let title = "REDLINK DEBUG";
-        let title_x = (320.0 - font.measure_width(title)) * 0.5;
-        let title_id = labels.add(title, [title_x, 64.0]);
-        let label_ids =
-            DEBUG_ITEMS.map(|label| labels.add(label, [74.0, 88.0]));
-        for (index, id) in label_ids.iter().copied().enumerate() {
-            let _ = labels.set_position(id, [74.0, item_y(index)]);
+    pub fn new(font: ScreenFont, pictures: &ScreenPictures) -> Self {
+        let picture = |name: &str| {
+            LumpName::parse(name).ok().and_then(|name| pictures.get(name))
+        };
+        let stripe =
+            [picture("M_LSLEFT"), picture("M_LSCNTR"), picture("M_LSRGHT")];
+        let widest = DEBUG_ITEMS
+            .iter()
+            .copied()
+            .chain([GHOST_MONSTERS_OFF])
+            .map(|label| font.measure_width(label))
+            .fold(0.0_f32, f32::max);
+        let tiles =
+            ((widest + TEXT_INSET * 2.0) / STRIPE_TILE_WIDTH).ceil() as usize;
+        let bar_width = (tiles + 2) as f32 * STRIPE_TILE_WIDTH;
+        let bar_left = ((SCREEN_WIDTH - bar_width) * 0.5).floor();
+        let mut builder = ScreenUiBuilder::new(font.clone());
+        add_stripes(&mut builder, stripe, tiles, bar_left);
+        let title_x = (SCREEN_WIDTH - font.measure_width(TITLE)) * 0.5;
+        let title_id = builder.text(TITLE, [title_x, TITLE_Y]);
+        let label_x = bar_left + TEXT_INSET;
+        let mut index = 0;
+        let label_ids = DEBUG_ITEMS.map(|label| {
+            let id = builder.text(label, [label_x, item_y(index)]);
+            index += 1;
+            id
+        });
+        let cursor_id = builder.text(">", [bar_left - CURSOR_GAP, item_y(0)]);
+        Self {
+            labels: builder.build(),
+            title_id,
+            label_ids,
+            cursor_id,
+            selected: 0,
+            bar_left,
+            bar_width,
         }
-        let cursor_id = labels.add(">", [58.0, item_y(0)]);
-        Self { labels, title_id, label_ids, cursor_id, selected: 0 }
     }
 
     pub fn input(&mut self, input: DebugMenuInput) -> Option<DebugMenuAction> {
@@ -70,13 +111,13 @@ impl DebugMenu {
     }
 
     pub fn cursor_moved(&mut self, point: [f32; 2]) {
-        if let Some(index) = hit_item(point) {
+        if let Some(index) = self.hit_item(point) {
             self.select(index);
         }
     }
 
     pub fn click(&mut self, point: [f32; 2]) -> Option<DebugMenuAction> {
-        let index = hit_item(point)?;
+        let index = self.hit_item(point)?;
         self.select(index);
         action(index)
     }
@@ -86,16 +127,17 @@ impl DebugMenu {
         for id in self.label_ids {
             let _ = self.labels.set_visible(id, true);
         }
-        let _ = self
-            .labels
-            .set_position(self.cursor_id, [58.0, item_y(self.selected)]);
+        let _ = self.labels.set_position(
+            self.cursor_id,
+            [self.bar_left - CURSOR_GAP, item_y(self.selected)],
+        );
         self.labels.append_sprites(output);
     }
 
     /// Shows whether arch-viles raise crushed corpses as ghost monsters.
     pub fn show_ghost_monsters(&mut self, enabled: bool) {
         let label =
-            if enabled { "GHOST MONSTERS: ON" } else { "GHOST MONSTERS: OFF" };
+            if enabled { "GHOST MONSTERS: ON" } else { GHOST_MONSTERS_OFF };
         if let Some(&id) = self.label_ids.get(GHOST_MONSTERS_ITEM) {
             let _ = self.labels.set_text(id, label);
         }
@@ -104,20 +146,45 @@ impl DebugMenu {
     fn select(&mut self, index: usize) {
         self.selected = index % DEBUG_ITEMS.len();
     }
+
+    fn hit_item(&self, point: [f32; 2]) -> Option<usize> {
+        if point[0] < self.bar_left || point[0] > self.bar_left + self.bar_width
+        {
+            return None;
+        }
+        (0..DEBUG_ITEMS.len()).find(|&index| {
+            let top = item_y(index) - STRIPE_TOP_OFFSET;
+            point[1] >= top && point[1] < top + ITEM_STEP
+        })
+    }
+}
+
+fn add_stripes(
+    builder: &mut ScreenUiBuilder,
+    [left, center, right]: [Option<ScreenPicture>; 3],
+    tiles: usize,
+    bar_left: f32,
+) {
+    for index in 0..DEBUG_ITEMS.len() {
+        let top = item_y(index) - STRIPE_TOP_OFFSET;
+        if let Some(picture) = left {
+            builder.picture(picture, [bar_left, top]);
+        }
+        if let Some(picture) = center {
+            for tile in 0..tiles {
+                let x = bar_left + (tile + 1) as f32 * STRIPE_TILE_WIDTH;
+                builder.picture(picture, [x, top]);
+            }
+        }
+        if let Some(picture) = right {
+            let x = bar_left + (tiles + 1) as f32 * STRIPE_TILE_WIDTH;
+            builder.picture(picture, [x, top]);
+        }
+    }
 }
 
 fn item_y(index: usize) -> f32 {
-    88.0 + index as f32 * ITEM_STEP
-}
-
-fn hit_item(point: [f32; 2]) -> Option<usize> {
-    if point[0] < 58.0 || point[0] > 262.0 {
-        return None;
-    }
-    DEBUG_ITEMS.iter().enumerate().find_map(|(index, _)| {
-        let y = item_y(index);
-        (point[1] >= y - 3.0 && point[1] < y + ITEM_STEP - 3.0).then_some(index)
-    })
+    FIRST_ITEM_Y + index as f32 * ITEM_STEP
 }
 
 fn action(index: usize) -> Option<DebugMenuAction> {

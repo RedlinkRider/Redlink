@@ -36,7 +36,8 @@ pub(super) fn picture_names(profile: IwadProfile) -> Vec<LumpName> {
     let names = [
         "M_DOOM", "M_NGAME", "M_OPTION", "M_LOADG", "M_SAVEG", "M_RDTHIS",
         "M_QUITG", "M_SKULL1", "M_SKULL2", "M_NEWG", "M_SKILL", "M_EPISOD",
-        "M_JKILL", "M_ROUGH", "M_HURT", "M_ULTRA", "M_NMARE",
+        "M_JKILL", "M_ROUGH", "M_HURT", "M_ULTRA", "M_NMARE", "M_LSLEFT",
+        "M_LSCNTR", "M_LSRGHT",
     ]
     .into_iter()
     .chain(profile.episode_title_pictures.iter().copied());
@@ -73,7 +74,7 @@ impl MenuController {
         Self {
             active: None,
             doom: DoomMenu::new(pictures, font.clone(), episodes),
-            debug: DebugMenu::new(font),
+            debug: DebugMenu::new(font, pictures),
             horizontal_offset: 0.0,
         }
     }
