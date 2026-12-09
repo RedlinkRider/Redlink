@@ -38,6 +38,8 @@
 - Add Doom II's hell knight, a weaker baron of Hell. Barons and hell
   knights spare each other from their fireballs.
 - Add Doom II's Wolfenstein SS, who fires two-shot bursts and drops a clip.
+- Add Doom II's arachnotron, which fires plasma bursts while its target
+  stays in sight.
 
 ## v0.6.0
 

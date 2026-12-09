@@ -9,6 +9,7 @@ const CACODEMON: u16 = 3005;
 const BARON: u16 = 3003;
 const SPIDER_MASTERMIND: u16 = 7;
 const HEAVY_WEAPON_DUDE: u16 = 65;
+const ARACHNOTRON: u16 = 68;
 
 fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -202,6 +203,20 @@ fn a_heavy_weapon_dude_fires_bursts_until_its_target_is_gone() {
         label(&level, id) != StateLabel::Missile
     });
     assert!(stopped);
+}
+
+#[test]
+fn an_arachnotron_fires_plasma_bursts_for_5_to_40_damage() {
+    let (mut level, id) = room(ARACHNOTRON, false);
+    let player = player_at(300.);
+    let mut hits = Vec::new();
+    for _ in 0..1050 {
+        level.step_actors(Some(player));
+        hits.extend(level.take_player_damage());
+    }
+    assert_eq!(label(&level, id), StateLabel::Missile);
+    assert!(hits.len() > 10);
+    assert!(hits.iter().all(|&hit| (5..=40).contains(&hit) && hit % 5 == 0));
 }
 
 #[test]

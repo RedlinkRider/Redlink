@@ -52,7 +52,7 @@ fn splash_damage_falls_off_with_distance_to_the_edge() {
 fn a_cyberdemon_fires_a_rocket() {
     let (mut level, id) = room();
     assert_eq!(rocket(&level), None);
-    level.cyber_attack(id, Some(player_at(400., 0.)));
+    level.missile_attack(id, Some(player_at(400., 0.)), ActorClass::Rocket);
     assert!(rocket(&level).is_some());
 }
 
@@ -62,7 +62,7 @@ fn explosions_hurt_bodies_in_reach_but_not_the_cyberdemon() {
     let imp = level.add_test_monster(point(0., 70.), IMP);
     let far_imp = level.add_test_monster(point(0., -300.), IMP);
     let player = player_at(100., 0.);
-    level.cyber_attack(id, Some(player));
+    level.missile_attack(id, Some(player), ActorClass::Rocket);
     let bomb = rocket(&level).unwrap();
     let cyber_health = level.actor(id).unwrap().health();
     level.explode(bomb, Some(player));

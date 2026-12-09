@@ -1,12 +1,12 @@
 //! Doom II monsters.
 
 use super::super::ActionFunction::{
-    BruisAttack, CPosAttack, CPosRefire, Chase, FaceTarget, Fall, Look, Pain,
-    Scream, XScream,
+    BabyMetal, BossDeath, BruisAttack, BspiAttack, CPosAttack, CPosRefire,
+    Chase, FaceTarget, Fall, Look, Pain, Scream, SpidRefire, XScream,
 };
 use super::{
-    ActorClass, ActorDefinition, ActorStates, BARON_OF_HELL, CLIP, LOOP, SEE,
-    STOP, ZOMBIEMAN, a, goto, lit, s, seq,
+    ActorClass, ActorDefinition, ActorStates, BARON_OF_HELL, CLIP,
+    DOOM_IMP_BALL, LOOP, SEE, STOP, ZOMBIEMAN, a, goto, lit, s, seq,
 };
 use crate::actors::{StateLabel, StateSequence};
 
@@ -129,4 +129,68 @@ pub(super) const WOLFENSTEIN_SS: ActorDefinition = ActorDefinition {
         )),
     },
     ..ZOMBIEMAN
+};
+
+pub(super) const ARACHNOTRON: ActorDefinition = ActorDefinition {
+    class: ActorClass::Arachnotron,
+    editor_number: Some(68),
+    health: 500,
+    radius: 64,
+    height: 64,
+    speed: 12,
+    mass: 600,
+    pain_chance: 128,
+    drop_item: None,
+    states: ActorStates {
+        spawn: spawn!("BSPI"),
+        see: Some(seq(
+            &[
+                s("BSPI", "A", 20, None),
+                s("BSPI", "A", 3, a(BabyMetal)),
+                s("BSPI", "ABBCC", 3, a(Chase)),
+                s("BSPI", "D", 3, a(BabyMetal)),
+                s("BSPI", "DEEFF", 3, a(Chase)),
+            ],
+            goto(StateLabel::See, 1),
+        )),
+        melee: None,
+        missile: Some(seq(
+            &[
+                lit("BSPI", "A", 20, a(FaceTarget)),
+                lit("BSPI", "G", 4, a(BspiAttack)),
+                lit("BSPI", "H", 4, None),
+                lit("BSPI", "H", 1, a(SpidRefire)),
+            ],
+            goto(StateLabel::Missile, 1),
+        )),
+        pain: Some(seq(
+            &[s("BSPI", "I", 3, None), s("BSPI", "I", 3, a(Pain))],
+            goto(StateLabel::See, 1),
+        )),
+        death: Some(seq(
+            &[
+                s("BSPI", "J", 20, a(Scream)),
+                s("BSPI", "K", 7, a(Fall)),
+                s("BSPI", "LMNO", 7, None),
+                s("BSPI", "P", -1, a(BossDeath)),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+    },
+    ..ZOMBIEMAN
+};
+
+pub(super) const ARACHNOTRON_PLASMA: ActorDefinition = ActorDefinition {
+    class: ActorClass::ArachnotronPlasma,
+    radius: 13,
+    speed: 25,
+    damage: 5,
+    fast_speed: None,
+    states: ActorStates {
+        spawn: seq(&[lit("APLS", "AB", 5, None)], LOOP),
+        death: Some(seq(&[lit("APBX", "ABCDE", 5, None)], STOP)),
+        ..DOOM_IMP_BALL.states
+    },
+    ..DOOM_IMP_BALL
 };

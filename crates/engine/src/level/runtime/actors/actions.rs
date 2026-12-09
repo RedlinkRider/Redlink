@@ -27,7 +27,11 @@ impl RuntimeLevel {
             ActionFunction::BruisAttack => self.bruis_attack(id, player),
             ActionFunction::BossDeath => self.boss_death(id, player),
             ActionFunction::SkullAttack => self.skull_attack(id, player),
-            ActionFunction::CyberAttack => self.cyber_attack(id, player),
+            ActionFunction::CyberAttack | ActionFunction::BspiAttack => {
+                if let Some(class) = action.missile_class() {
+                    self.missile_attack(id, player, class);
+                }
+            }
             ActionFunction::PosAttack | ActionFunction::CPosAttack => {
                 self.pos_attack(id, player);
             }

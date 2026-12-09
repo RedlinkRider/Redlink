@@ -188,14 +188,16 @@ impl RuntimeLevel {
         }
     }
 
-    /// `CyberAttack`: a rocket.
-    pub(super) fn cyber_attack(
+    /// `CyberAttack` and `BspiAttack`: faces the target and fires a missile
+    /// of `class` at it.
+    pub(super) fn missile_attack(
         &mut self,
         id: ActorId,
         player: Option<SightBody>,
+        class: ActorClass,
     ) {
         let Some((target, _)) = self.face_target(id, player) else { return };
-        self.spawn_missile(id, ActorClass::Rocket, target);
+        self.spawn_missile(id, class, target);
     }
 
     /// Faces the target and hits it with `melee` in melee range, otherwise
