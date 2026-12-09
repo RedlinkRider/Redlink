@@ -54,8 +54,9 @@
   beyond about 1,100 units. A moving arch-vile raises the corpses of
   zombiemen, shotgun guys, chaingun guys, imps and Wolfenstein SS in its
   stride, healing as it does.
-- Add Doom II's boss brain, which flinches when hurt. When it dies, its
-  room fills with falling explosions and the level ends.
+- Add Doom II's boss brain, which flinches when hurt. Its eyes spit cubes at
+  its targets, and each cube brings a random monster out. When the brain
+  dies, its room fills with falling explosions and the level ends.
 
 ## v0.6.0
 

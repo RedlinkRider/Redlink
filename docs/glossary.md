@@ -140,6 +140,15 @@ differ, both are listed.
 * **Brain explosion.** A falling burst from the boss brain's death that
   starts the next one beside it. Source: `MT_ROCKET` in its
   `S_BRAINEXPLODE` states, `A_BrainScream`, `A_BrainExplode`.
+* **Boss spit.** The eye that, once awake, spits spawn shots at the boss
+  brain's targets in turn. Source: `MT_BOSSSPIT`, `A_BrainSpit`.
+* **Boss target.** An invisible spot the boss brain's spawn shots fly to.
+  Source: `MT_BOSSTARGET`.
+* **Spawn shot.** The cube a boss spit fires, which flies to its target and
+  brings a random monster there. Source: `MT_SPAWNSHOT`, `A_SpawnFly`;
+  community: spawn cube.
+* **Spawn fire.** The teleport fog where a spawn shot brings its monster.
+  Source: `MT_SPAWNFIRE`.
 * **Shooter.** The actor that fired a missile, which the missile passes
   through. Source: a missile's `target`.
 * **Tracer (seeker missile).** A missile that steers toward its target as

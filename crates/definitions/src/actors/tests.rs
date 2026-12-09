@@ -3,9 +3,9 @@ use super::{
     StateSequence, doom::doom_actor,
 };
 
-const DOOM_MONSTERS: [u16; 20] = [
+const DOOM_MONSTERS: [u16; 22] = [
     3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65, 69, 84, 68, 67, 71,
-    66, 72, 64, 88,
+    66, 72, 64, 88, 89, 87,
 ];
 
 const MISSILES: [ActorClass; 7] = [
@@ -107,7 +107,7 @@ fn every_state_sequence_is_well_formed() {
 #[test]
 fn monsters_look_when_spawned_and_can_attack() {
     for editor_number in
-        DOOM_MONSTERS.into_iter().filter(|&n| n != 72 && n != 88)
+        DOOM_MONSTERS.into_iter().filter(|&n| !matches!(n, 72 | 87 | 88 | 89))
     {
         let Some(actor) = doom_actor(editor_number) else {
             panic!("missing {editor_number}");
@@ -138,6 +138,17 @@ fn the_boss_brain_never_wakes_or_attacks() {
     );
     assert!(brain.states.see.is_none());
     assert!(brain.states.melee.is_none() && brain.states.missile.is_none());
+}
+
+#[test]
+fn boss_spit_spits_spawn_shots_that_bring_monsters() {
+    let spawned: Vec<_> =
+        ActorClass::BossSpit.definition().spawned_classes().collect();
+    assert!(spawned.contains(&ActorClass::SpawnShot));
+    assert!(spawned.contains(&ActorClass::SpawnFire));
+    let shot = ActorClass::SpawnShot.definition();
+    assert!(shot.flags.missile && shot.flags.no_clip);
+    assert!(ActorClass::BossTarget.definition().flags.no_sector);
 }
 
 #[test]

@@ -1,6 +1,9 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::super::ActorId;
+use super::super::super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
+use super::super::{ActorId, ActorTarget};
 use redlink_definitions::actors::{ActorClass, BossDeathEffect, StateLabel};
+
+const BOSS_SPIT: u16 = 89;
+const BOSS_TARGET: u16 = 87;
 
 const BOSS_BRAIN: u16 = 88;
 /// Long enough for the brain's death states to finish, which take 120 tics.
@@ -89,4 +92,79 @@ fn an_explosion_starts_the_next_one_beside_it() {
         .collect();
     let &[position] = spawned.as_slice() else { panic!() };
     assert!((position.x).abs() < 8.0 && position.y.abs() < 1e-9);
+}
+
+fn spit_room() -> (RuntimeLevel, ActorId, [ActorId; 2]) {
+    let lines = [
+        (point(-1024., -1024.), point(1024., -1024.), Some(0), None, 0),
+        (point(1024., -1024.), point(1024., 1024.), Some(0), None, 0),
+        (point(1024., 1024.), point(-1024., 1024.), Some(0), None, 0),
+        (point(-1024., 1024.), point(-1024., -1024.), Some(0), None, 0),
+    ];
+    let mut level =
+        RuntimeLevel::test_level(&[(0., 128.)], &lines, point(-900., 0.));
+    let eye = level.add_test_monster(point(0., 0.), BOSS_SPIT);
+    let first = level.add_test_monster(point(300., 100.), BOSS_TARGET);
+    let second = level.add_test_monster(point(-300., 100.), BOSS_TARGET);
+    (level, eye, [first, second])
+}
+
+fn shots(level: &RuntimeLevel) -> Vec<ActorId> {
+    level
+        .actors()
+        .filter(|actor| {
+            actor.state().is_some_and(|state| {
+                state.definition().class == ActorClass::SpawnShot
+            })
+        })
+        .map(|actor| actor.id())
+        .collect()
+}
+
+#[test]
+fn each_spit_aims_a_spawn_shot_at_the_next_boss_target() {
+    let (mut level, eye, [first, second]) = spit_room();
+    level.brain_awake();
+    level.brain_spit(eye);
+    level.brain_spit(eye);
+    let aims: Vec<_> = shots(&level)
+        .into_iter()
+        .filter_map(|shot| level.actor(shot)?.target)
+        .collect();
+    assert_eq!(aims, [ActorTarget::Actor(first), ActorTarget::Actor(second)]);
+}
+
+#[test]
+fn easy_skill_fires_every_other_spit() {
+    let (mut level, eye, _) = spit_room();
+    level.skill = SkillLevel::Easy;
+    level.brain_awake();
+    level.brain_spit(eye);
+    level.brain_spit(eye);
+    assert_eq!(shots(&level).len(), 1);
+}
+
+#[test]
+fn a_spawn_shot_brings_one_monster_to_its_target() {
+    let (mut level, eye, _) = spit_room();
+    level.brain_awake();
+    level.brain_spit(eye);
+    for _ in 0..200 {
+        level.step_actors(None);
+    }
+    assert!(shots(&level).is_empty());
+    let monsters = level
+        .actors()
+        .filter(|actor| {
+            actor.state().is_some_and(|state| {
+                let class = state.definition().class;
+                class.definition().editor_number.is_some()
+                    && !matches!(
+                        class,
+                        ActorClass::BossSpit | ActorClass::BossTarget
+                    )
+            })
+        })
+        .count();
+    assert_eq!(monsters, 1);
 }

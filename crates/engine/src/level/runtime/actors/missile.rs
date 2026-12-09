@@ -138,6 +138,10 @@ impl RuntimeLevel {
         let destination =
             MapPoint { x: missile.position.x + dx, y: missile.position.y + dy };
         let feet_z = missile.feet_z;
+        if missile.state.is_some_and(|state| state.definition().flags.no_clip) {
+            self.set_actor_pose(id, destination, feet_z);
+            return Impact::Nothing;
+        }
         if player
             .is_some_and(|player| hits_player(missile, destination, player))
         {

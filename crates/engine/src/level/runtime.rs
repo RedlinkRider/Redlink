@@ -335,6 +335,15 @@ pub struct RuntimeLevel {
     boss_deaths: &'static [BossDeathSpecial],
     /// Boss death effects due this world tic, for the sector movers.
     boss_death_effects: Vec<BossDeathEffect>,
+    /// The boss targets the boss brain's spit cycles through. Source:
+    /// `braintargets`.
+    brain_targets: Vec<ActorId>,
+    /// Index of the boss target the next spit aims at. Source:
+    /// `braintargeton`.
+    brain_target_next: usize,
+    /// Toggled by each spit; on Easy skill only every other spit fires.
+    /// Source: `easy`.
+    brain_spit_toggle: bool,
 }
 
 /// Failure while converting validated resource data into gameplay topology.

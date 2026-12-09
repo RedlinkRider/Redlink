@@ -57,6 +57,10 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::ArchvileFire => &doom2::ARCHVILE_FIRE,
         ActorClass::BossBrain => &doom2::BOSS_BRAIN,
         ActorClass::BrainExplosion => &BRAIN_EXPLOSION,
+        ActorClass::BossSpit => &doom2::BOSS_SPIT,
+        ActorClass::BossTarget => &doom2::BOSS_TARGET,
+        ActorClass::SpawnShot => &doom2::SPAWN_SHOT,
+        ActorClass::SpawnFire => &doom2::SPAWN_FIRE,
         ActorClass::BulletPuff => &BULLET_PUFF,
         ActorClass::Blood => &BLOOD,
         ActorClass::Pistol => &weapons::PISTOL,
@@ -84,6 +88,8 @@ const ACTORS: &[&ActorDefinition] = &[
     &doom2::COMMANDER_KEEN,
     &doom2::ARCHVILE,
     &doom2::BOSS_BRAIN,
+    &doom2::BOSS_SPIT,
+    &doom2::BOSS_TARGET,
 ];
 
 const CLIP: u16 = 2007;
@@ -101,6 +107,8 @@ const NO_FLAGS: ActorFlags = ActorFlags {
     dropoff: false,
     missile_more: false,
     spawn_ceiling: false,
+    no_sector: false,
+    no_clip: false,
 };
 
 const MONSTER: ActorFlags =

@@ -405,7 +405,7 @@ impl RuntimeLevel {
             radius: f64::from(definition.radius),
             height: f64::from(definition.height),
             health: definition.health,
-            solid: true,
+            solid: actor.is_none_or(|actor| !actor.flags.no_blockmap),
         };
         if !spawn.feet_z.is_finite() {
             return Err(ActorSpawnError::InvalidBounds);

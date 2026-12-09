@@ -381,6 +381,9 @@ impl WorldThingSprites {
         frame: &ThingFrame<'_>,
     ) -> Option<WorldSprite> {
         let state = actor.state();
+        if state.is_some_and(|state| state.definition().flags.no_sector) {
+            return None;
+        }
         let key = match state {
             Some(state) => ActorImagesKey::Class(state.definition().class),
             None => ActorImagesKey::EditorNumber(actor.type_id()?),

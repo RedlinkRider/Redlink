@@ -60,6 +60,11 @@ impl RuntimeLevel {
             ActionFunction::BrainScream => self.brain_scream(id),
             ActionFunction::BrainExplode => self.brain_explode(id),
             ActionFunction::BrainDie => self.brain_die(),
+            ActionFunction::BrainAwake => self.brain_awake(),
+            ActionFunction::BrainSpit => self.brain_spit(id),
+            ActionFunction::SpawnSound | ActionFunction::SpawnFly => {
+                self.spawn_fly(id, player);
+            }
             ActionFunction::VileChase => self.vile_chase(id, player),
             ActionFunction::VileTarget => self.vile_target(id, player),
             ActionFunction::VileAttack => self.vile_attack(id, player),

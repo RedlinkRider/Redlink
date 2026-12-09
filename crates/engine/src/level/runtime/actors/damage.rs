@@ -30,9 +30,10 @@ impl RuntimeLevel {
         let total = self
             .actors()
             .filter(|actor| {
-                actor
-                    .state
-                    .is_some_and(|state| state.definition().flags.count_kill)
+                actor.map_thing.is_some()
+                    && actor.state.is_some_and(|state| {
+                        state.definition().flags.count_kill
+                    })
             })
             .count();
         (self.kills, u32::try_from(total).unwrap_or(u32::MAX))
@@ -140,7 +141,7 @@ impl RuntimeLevel {
             actor.solid = false;
             return;
         };
-        if definition.flags.count_kill {
+        if definition.flags.count_kill && actor.map_thing.is_some() {
             self.kills = self.kills.saturating_add(1);
         }
         let label = if overkill && definition.states.xdeath.is_some() {

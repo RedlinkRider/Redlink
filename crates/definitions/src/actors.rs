@@ -43,6 +43,10 @@ pub enum ActorClass {
     RevenantTracerSmoke,
     ArchvileFire,
     BrainExplosion,
+    BossSpit,
+    BossTarget,
+    SpawnShot,
+    SpawnFire,
     BulletPuff,
     Blood,
     Pistol,
@@ -211,6 +215,11 @@ pub struct ActorFlags {
     pub missile_more: bool,
     /// Hangs from the ceiling when spawned on a map.
     pub spawn_ceiling: bool,
+    /// Hidden and outside every sector, so it is never drawn. Source:
+    /// `MF_NOSECTOR`.
+    pub no_sector: bool,
+    /// Moves through walls and bodies. Source: `MF_NOCLIP`.
+    pub no_clip: bool,
 }
 
 /// State sequences by state label. Absent labels mean the actor has no such
@@ -347,6 +356,10 @@ pub enum ActionFunction {
     BrainScream,
     BrainExplode,
     BrainDie,
+    BrainAwake,
+    BrainSpit,
+    SpawnSound,
+    SpawnFly,
     Metal,
     Hoof,
     Pain,
@@ -410,6 +423,8 @@ impl ActionFunction {
             Self::BrainScream | Self::BrainExplode => {
                 Some(ActorClass::BrainExplosion)
             }
+            Self::BrainSpit => Some(ActorClass::SpawnShot),
+            Self::SpawnSound | Self::SpawnFly => Some(ActorClass::SpawnFire),
             Self::VileTarget => Some(ActorClass::ArchvileFire),
             _ => None,
         };

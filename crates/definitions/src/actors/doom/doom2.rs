@@ -1,16 +1,17 @@
 //! Doom II monsters.
 
 use super::super::ActionFunction::{
-    BabyMetal, BossDeath, BrainDie, BrainScream, BruisAttack, BspiAttack,
-    CPosAttack, CPosRefire, Chase, FaceTarget, Fall, FatAttack1, FatAttack2,
-    FatAttack3, FatRaise, Fire, FireCrackle, KeenDie, Look, Pain, PainAttack,
-    PainDie, Scream, SkelFist, SkelMissile, SkelWhoosh, SpidRefire, StartFire,
-    Tracer, VileAttack, VileChase, VileStart, VileTarget, XScream,
+    BabyMetal, BossDeath, BrainAwake, BrainDie, BrainScream, BrainSpit,
+    BruisAttack, BspiAttack, CPosAttack, CPosRefire, Chase, FaceTarget, Fall,
+    FatAttack1, FatAttack2, FatAttack3, FatRaise, Fire, FireCrackle, KeenDie,
+    Look, Pain, PainAttack, PainDie, Scream, SkelFist, SkelMissile, SkelWhoosh,
+    SpawnFly, SpawnSound, SpidRefire, StartFire, Tracer, VileAttack, VileChase,
+    VileStart, VileTarget, XScream,
 };
 use super::{
     ActorClass, ActorDefinition, ActorFlags, ActorStates, BARON_OF_HELL,
-    BULLET_PUFF, CLIP, DOOM_IMP_BALL, FLYING_MONSTER, LOOP, MONSTER, SEE, STOP,
-    ZOMBIEMAN, a, goto, lit, s, seq,
+    BULLET_PUFF, CLIP, DOOM_IMP_BALL, FLYING_MONSTER, LOOP, MONSTER, NO_FLAGS,
+    SEE, STOP, ZOMBIEMAN, a, goto, lit, s, seq,
 };
 use crate::actors::{StateLabel, StateSequence};
 
@@ -535,4 +536,102 @@ pub(super) const BOSS_BRAIN: ActorDefinition = ActorDefinition {
         heal: None,
     },
     ..ZOMBIEMAN
+};
+
+pub(super) const BOSS_SPIT: ActorDefinition = ActorDefinition {
+    class: ActorClass::BossSpit,
+    editor_number: Some(89),
+    health: 1000,
+    radius: 20,
+    height: 32,
+    speed: 0,
+    mass: 100,
+    pain_chance: 0,
+    flags: ActorFlags { no_blockmap: true, no_sector: true, ..NO_FLAGS },
+    drop_item: None,
+    states: ActorStates {
+        spawn: seq(&[s("SSWV", "A", 10, a(Look))], LOOP),
+        see: Some(seq(
+            &[
+                s("SSWV", "A", 181, a(BrainAwake)),
+                s("SSWV", "A", 150, a(BrainSpit)),
+            ],
+            goto(StateLabel::See, 1),
+        )),
+        melee: None,
+        missile: None,
+        pain: None,
+        death: None,
+        xdeath: None,
+        raise: None,
+        heal: None,
+    },
+    ..ZOMBIEMAN
+};
+
+pub(super) const BOSS_TARGET: ActorDefinition = ActorDefinition {
+    class: ActorClass::BossTarget,
+    editor_number: Some(87),
+    health: 1000,
+    radius: 20,
+    height: 32,
+    speed: 0,
+    mass: 100,
+    pain_chance: 0,
+    flags: ActorFlags { no_blockmap: true, no_sector: true, ..NO_FLAGS },
+    drop_item: None,
+    states: ActorStates {
+        spawn: seq(&[s("SSWV", "A", -1, None)], STOP),
+        see: None,
+        melee: None,
+        missile: None,
+        pain: None,
+        death: None,
+        xdeath: None,
+        raise: None,
+        heal: None,
+    },
+    ..ZOMBIEMAN
+};
+
+pub(super) const SPAWN_SHOT: ActorDefinition = ActorDefinition {
+    class: ActorClass::SpawnShot,
+    editor_number: None,
+    health: 1000,
+    radius: 6,
+    height: 32,
+    speed: 10,
+    damage: 3,
+    flags: ActorFlags {
+        missile: true,
+        no_blockmap: true,
+        dropoff: true,
+        no_gravity: true,
+        no_clip: true,
+        ..NO_FLAGS
+    },
+    drop_item: None,
+    states: ActorStates {
+        spawn: seq(
+            &[
+                lit("BOSF", "A", 3, a(SpawnSound)),
+                lit("BOSF", "B", 3, a(SpawnFly)),
+                lit("BOSF", "C", 3, a(SpawnFly)),
+                lit("BOSF", "D", 3, a(SpawnFly)),
+            ],
+            LOOP,
+        ),
+        ..BULLET_PUFF.states
+    },
+    ..BULLET_PUFF
+};
+
+pub(super) const SPAWN_FIRE: ActorDefinition = ActorDefinition {
+    class: ActorClass::SpawnFire,
+    editor_number: None,
+    states: ActorStates {
+        spawn: seq(&[lit("FIRE", "ABCDEFGH", 4, None)], STOP),
+        ..BULLET_PUFF.states
+    },
+    ..BULLET_PUFF
 };
