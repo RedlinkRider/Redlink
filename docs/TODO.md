@@ -18,11 +18,13 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Examine weird gun puff drifting bug.
   - [ ] The Spider Mastermind is buggy too.
 - [ ] Automap is half-assed.
+- [ ] Teleport thing-effect missing fro Nightmare respawn and teleporters.
 - [ ] Non-IDCLEV cheats shouldn't work on Nightmare.
 - [ ] Still finding invisible walls here and there...
 - [ ] Verify animations; I suspect frames being cut down here and there.
 - [ ] Mini HUD requires fine-tuning. It's also obscured by messages.
 - [ ] how can the IoS spawner work on Doom1 loading screens?
+- [ ] Teleportation doesn't spawn a teleport flare thing.
 - [ ] Many texts are still not read from IWADS...or is that deh?
 - [ ] BOSSBRAIN doesn't spawn some monsters
 - [ ] Spawnfrag/telefrag works?
@@ -189,8 +191,15 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   sound, WAD lumps) as they are implemented.
 - [ ] Move the light flicker and platform direction generators and the
   partial radiation-suit leak onto the level's `GameplayRandom` stream.
+- [ ] Let floating monsters rise and sink toward their target while chasing,
+  as classic `P_Move` does.
+- [ ] Widen monster aim against an invisible (shadow) player, as classic
+  `A_FaceTarget` does.
+- [ ] Spawn teleport fog where a Nightmare corpse was and where its monster
+  rises, as classic `P_NightmareRespawn` does.
 - [ ] Crush corpses into gibs under closing sectors, as classic
   `PIT_ChangeSector` does.
+- [ ] Batch identical messages. Time "countdown" is then reset.
 
 ## Dev features
 
@@ -199,17 +208,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   - [ ] having the "crosshair" on a sector or linedef outlines it
   - [ ] selected sector/linedef has properties on screen
   - [ ] When cheat codes are about to enter, display the buffer somewhere
-
-## Later: platform support
-
-- [ ] Re-think threading before attempting to make the experimental
-  `wasm32-unknown-unknown` browser build work. The current threading model is
-  incompatible with the browser target; design and verify a browser worker or
-  executor approach before restoring WebAssembly as a supported target.
-- [ ] Fix the browser build: `cargo check -p redlink --target
-  wasm32-unknown-unknown` fails in `web.rs` (`window` is unresolved) and in
-  `window/mod.rs` (a startup tuple is dereferenced). Seen at `06c0ce8` and
-  later; the workspace check builds only native targets, so it passes.
 
 ## Later: classic Doom completeness
 
@@ -267,6 +265,17 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Define platform paths for configuration, saves, logs and resources.
 - [ ] Audit distributed dependencies, assets, licenses and notices.
 - [ ] Test installation and startup failure behavior on clean systems.
+
+## Later: platform support
+
+- [ ] Re-think threading before attempting to make the experimental
+  `wasm32-unknown-unknown` browser build work. The current threading model is
+  incompatible with the browser target; design and verify a browser worker or
+  executor approach before restoring WebAssembly as a supported target.
+- [ ] Fix the browser build: `cargo check -p redlink --target
+  wasm32-unknown-unknown` fails in `web.rs` (`window` is unresolved) and in
+  `window/mod.rs` (a startup tuple is dereferenced). Seen at `06c0ce8` and
+  later; the workspace check builds only native targets, so it passes.
 
 ## Parking lot
 
