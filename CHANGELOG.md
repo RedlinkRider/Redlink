@@ -4,6 +4,8 @@
 
 ### Features
 
+- Leaving a numbered-map finale that leads to another map now loads that
+  map instead of replacing the loading screen with the end screen.
 - The weapon drops at once when the player dies, even mid-shot, as the
   original does.
 - The debug menu is tighter, sits on the load and save slot stripes, and

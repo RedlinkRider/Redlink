@@ -205,13 +205,14 @@ impl Session {
                     );
                     state.stage = IntermissionStage::Loading;
                     state.stage_elapsed = 0.0;
-                }
-                state.stage = IntermissionStage::Endgame;
-                state.stage_elapsed = 0.0;
-                if let Some(ui) =
-                    self.build_finale_ui(state.finale_backdrop, true)
-                {
-                    state.ui = ui;
+                } else {
+                    state.stage = IntermissionStage::Endgame;
+                    state.stage_elapsed = 0.0;
+                    if let Some(ui) =
+                        self.build_finale_ui(state.finale_backdrop, true)
+                    {
+                        state.ui = ui;
+                    }
                 }
             }
             _ => {}
