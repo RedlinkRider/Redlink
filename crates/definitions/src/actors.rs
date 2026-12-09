@@ -37,6 +37,9 @@ pub enum ActorClass {
     CacodemonBall,
     BaronBall,
     Rocket,
+    PlasmaBall,
+    BfgBall,
+    BfgExtra,
     ArachnotronPlasma,
     FatShot,
     RevenantTracer,
@@ -53,6 +56,9 @@ pub enum ActorClass {
     Pistol,
     Shotgun,
     Chaingun,
+    RocketLauncher,
+    PlasmaRifle,
+    Bfg9000,
 }
 
 impl ActorClass {
@@ -171,6 +177,9 @@ impl WeaponType {
             Self::Pistol => Some(ActorClass::Pistol),
             Self::Shotgun => Some(ActorClass::Shotgun),
             Self::Chaingun => Some(ActorClass::Chaingun),
+            Self::RocketLauncher => Some(ActorClass::RocketLauncher),
+            Self::PlasmaRifle => Some(ActorClass::PlasmaRifle),
+            Self::Bfg9000 => Some(ActorClass::Bfg9000),
             _ => None,
         }
     }
@@ -327,6 +336,9 @@ pub struct States {
     pub fast: bool,
     /// Runs on entering each state.
     pub action: Option<ActionFunction>,
+    /// What follows the last frame instead of the next line, as a DECORATE
+    /// `Goto` or `Stop` within a sequence.
+    pub flow: Option<FlowControl>,
 }
 
 /// What follows the last state of a sequence, named as in DECORATE.
@@ -400,6 +412,12 @@ pub enum ActionFunction {
     FirePistol,
     FireShotgun,
     FireCGun,
+    FireMissile,
+    FirePlasma,
+    FireBfg,
+    BfgSound,
+    BfgSpray,
+    GunFlash,
     Light1,
     Light2,
 }
@@ -412,7 +430,9 @@ impl ActionFunction {
             Self::TroopAttack => Some(ActorClass::DoomImpBall),
             Self::HeadAttack => Some(ActorClass::CacodemonBall),
             Self::BruisAttack => Some(ActorClass::BaronBall),
-            Self::CyberAttack => Some(ActorClass::Rocket),
+            Self::CyberAttack | Self::FireMissile => Some(ActorClass::Rocket),
+            Self::FirePlasma => Some(ActorClass::PlasmaBall),
+            Self::FireBfg => Some(ActorClass::BfgBall),
             Self::BspiAttack => Some(ActorClass::ArachnotronPlasma),
             Self::SkelMissile => Some(ActorClass::RevenantTracer),
             Self::FatAttack1 | Self::FatAttack2 | Self::FatAttack3 => {
@@ -456,6 +476,7 @@ impl ActionFunction {
             Self::BrainSpit => Some(ActorClass::SpawnShot),
             Self::SpawnSound | Self::SpawnFly => Some(ActorClass::SpawnFire),
             Self::VileTarget => Some(ActorClass::ArchvileFire),
+            Self::BfgSpray => Some(ActorClass::BfgExtra),
             _ => None,
         };
         self.missile_class()

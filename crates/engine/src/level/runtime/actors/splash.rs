@@ -2,7 +2,7 @@
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::damage::DamageSource;
-use super::{ActorId, ActorTarget, PlayerHit};
+use super::{ActorId, PlayerHit};
 use crate::player::PLAYER_RADIUS;
 use redlink_definitions::actors::ActorClass;
 
@@ -51,10 +51,8 @@ impl RuntimeLevel {
                     .then_some((actor.id(), damage))
             })
             .collect();
-        let source = shooter.map(|shooter| DamageSource {
-            attacker: ActorTarget::Actor(shooter),
-            inflictor: spot,
-        });
+        let source =
+            shooter.map(|attacker| DamageSource { attacker, inflictor: spot });
         for (victim, damage) in victims {
             self.damage_by(victim, damage, source, player);
         }
@@ -65,9 +63,9 @@ impl RuntimeLevel {
             return;
         };
         if self.check_sight(player, spot) {
-            let attacker = shooter
-                .and_then(|shooter| self.actors.get(shooter))
-                .map_or(spot.position, |shooter| shooter.position);
+            let attacker = self
+                .shooter_position(shooter, Some(player))
+                .unwrap_or(spot.position);
             self.player_hits.push(PlayerHit {
                 damage,
                 rise: None,

@@ -17,8 +17,11 @@
   chainsaw and super shotgun with their classic ammo, half as much when a
   monster dropped them. Killed shotgun guys drop their shotgun. The status
   bar's arms panel lights the weapons owned.
-- Fire the shotgun and chaingun. Change weapons with the number keys 1 to
-  7; the player changes to a weapon picked up for the first time, to one
+- Fire the shotgun, chaingun, rocket launcher, plasma rifle and BFG9000.
+  Player missiles autoaim like bullets; rocket splash also hurts the
+  player who fired it, and the BFG9000's explosion sprays 40 tracers from
+  the player that hit the monsters ahead. Change weapons with the number
+  keys 1 to 7; the player changes to a weapon picked up for the first time, to one
   whose ammo was picked up after running out, and to the best weapon with
   ammo when the one in hand runs dry.
 - Make monsters fast on Nightmare, as in classic Doom: demons and spectres
@@ -42,8 +45,8 @@
 - Lost souls charge: they fly at their target at 20 units per tic and ram
   the first body they meet for 3 to 24 damage, stopping at walls.
 - Cyberdemons fire rockets, whose explosions deal splash damage of up to
-  128 to bodies in sight nearby; cyberdemons and spider masterminds are
-  immune to it.
+  128 to bodies in sight nearby, the player included; cyberdemons and
+  spider masterminds are immune to it.
 - Spider masterminds keep their chaingun firing while their target lives
   and stays in sight.
 - Add Doom II's heavy weapon dude: it fires chaingun bursts while its

@@ -74,6 +74,7 @@ impl RuntimeLevel {
             ActionFunction::SpidRefire => self.refire(id, player, 10),
             ActionFunction::CPosRefire => self.refire(id, player, 40),
             ActionFunction::Explode => self.explode(id, player),
+            ActionFunction::BfgSpray => self.bfg_spray(id, player),
             ActionFunction::Fall => {
                 if let Some(actor) = self.actors.get_mut(id) {
                     actor.solid = false;

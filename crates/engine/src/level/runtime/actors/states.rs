@@ -150,11 +150,17 @@ impl ActorState {
 
     fn next(&self) -> Option<(StateLabel, u8)> {
         let sequence = sequence(self.definition, self.label)?;
+        let (states, _) = state_at(sequence, self.index)?;
         let index = self.index.checked_add(1)?;
-        if state_at(sequence, index).is_some() {
-            return Some((self.label, index));
-        }
-        match sequence.flow {
+        let next = state_at(sequence, index);
+        let line_ends =
+            next.is_none_or(|(next, _)| !std::ptr::eq(next, states));
+        let flow = match states.flow {
+            Some(flow) if line_ends => flow,
+            _ if next.is_some() => return Some((self.label, index)),
+            _ => sequence.flow,
+        };
+        match flow {
             FlowControl::Loop => Some((self.label, 0)),
             FlowControl::Goto { label, offset } => Some((label, offset)),
             FlowControl::Stop => None,
@@ -307,5 +313,16 @@ mod tests {
         run(&mut corpse, 1_000);
         corpse.randomize_tics(7);
         assert_eq!(corpse.tics(), -1);
+    }
+
+    #[test]
+    fn a_stop_within_a_sequence_ends_it_after_that_line() {
+        for index in [0, 1] {
+            let plasma = ActorClass::PlasmaRifle.definition();
+            let mut flash =
+                ActorState::enter(plasma, StateLabel::Flash, index).unwrap();
+            assert_eq!(run(&mut flash, 3), StateTic::Continue);
+            assert_eq!(run(&mut flash, 1), StateTic::Remove);
+        }
     }
 }

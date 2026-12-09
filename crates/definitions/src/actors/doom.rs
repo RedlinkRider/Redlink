@@ -50,6 +50,9 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::CacodemonBall => &CACODEMON_BALL,
         ActorClass::BaronBall => &BARON_BALL,
         ActorClass::Rocket => &ROCKET,
+        ActorClass::PlasmaBall => &weapons::PLASMA_BALL,
+        ActorClass::BfgBall => &weapons::BFG_BALL,
+        ActorClass::BfgExtra => &weapons::BFG_EXTRA,
         ActorClass::ArachnotronPlasma => &doom2::ARACHNOTRON_PLASMA,
         ActorClass::FatShot => &doom2::FAT_SHOT,
         ActorClass::RevenantTracer => &doom2::REVENANT_TRACER,
@@ -67,6 +70,9 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::Pistol => &weapons::PISTOL,
         ActorClass::Shotgun => &weapons::SHOTGUN,
         ActorClass::Chaingun => &weapons::CHAINGUN,
+        ActorClass::RocketLauncher => &weapons::ROCKET_LAUNCHER,
+        ActorClass::PlasmaRifle => &weapons::PLASMA_RIFLE,
+        ActorClass::Bfg9000 => &weapons::BFG9000,
     }
 }
 
@@ -138,7 +144,15 @@ const fn s(
     tics: i16,
     action: Option<ActionFunction>,
 ) -> States {
-    States { sprite, frames, tics, bright: false, fast: false, action }
+    States {
+        sprite,
+        frames,
+        tics,
+        bright: false,
+        fast: false,
+        action,
+        flow: None,
+    }
 }
 
 const fn lit(
@@ -147,12 +161,17 @@ const fn lit(
     tics: i16,
     action: Option<ActionFunction>,
 ) -> States {
-    States { sprite, frames, tics, bright: true, fast: false, action }
+    States { bright: true, ..s(sprite, frames, tics, action) }
 }
 
 /// Marks `states` to last half as long with fast monsters.
 const fn fast(states: States) -> States {
     States { fast: true, ..states }
+}
+
+/// Ends `states` with `flow` instead of continuing to the next line.
+const fn then(states: States, flow: FlowControl) -> States {
+    States { flow: Some(flow), ..states }
 }
 
 const fn seq(states: &'static [States], flow: FlowControl) -> StateSequence {

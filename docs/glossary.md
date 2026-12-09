@@ -79,6 +79,13 @@ differ, both are listed.
   shootable actor straight ahead or slightly to either side, since classic
   Doom has no vertical aiming. Source: `P_BulletSlope`, `P_AimLineAttack`;
   community: autoaim.
+* **Gun flash.** Showing the muzzle flash without firing, as the rocket
+  launcher and BFG9000 do before they fire. Source: `A_GunFlash`.
+* **BFG spray.** The 40 tracers the BFG9000's ball sends out from the
+  player who fired it as it explodes, spread over a quarter turn along its
+  flight. Each hits the first shootable actor autoaim finds for 15 to 120
+  damage and shows a burst on it. Source: `A_BFGSpray`, `MT_EXTRABFG`;
+  community: BFG tracers.
 * **Gun activation.** Triggering a linedef special by hitting it with a
   hitscan attack, written G1 or GR in action tables. Doom Wiki usage.
 
@@ -156,8 +163,8 @@ differ, both are listed.
   Source: `MT_SPAWNFIRE`.
 * **Teleport fog.** The green flash where something teleports or a monster
   rises again on Nightmare. Source: `MT_TFOG`.
-* **Shooter.** The actor that fired a missile, which the missile passes
-  through. Source: a missile's `target`.
+* **Shooter.** The player or actor that fired a missile, which the missile
+  passes through. Source: a missile's `target`.
 * **Tracer (seeker missile).** A missile that steers toward its target as
   it flies, such as the revenant's. Source: `tracer`, `A_Tracer`; DECORATE:
   `RevenantTracer`.

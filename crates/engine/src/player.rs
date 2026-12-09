@@ -4,6 +4,7 @@ use std::borrow::Borrow;
 use std::ops::ControlFlow;
 
 use crate::level::{DoomPlayerNumber, MapPoint, RuntimeLevel};
+use crate::random::GameplayRandom;
 
 use crate::specials::{
     KeyColor, KeyItem, KeyLock, SectorDamage, SuitProtection,
@@ -24,6 +25,7 @@ pub use position::{
 use position::{blocking_actor_normal, blocking_thing_normal};
 pub use trace::{ActorTraceHit, ActorTracePoint, trace_actors};
 pub(crate) use trace::{segment_circle_fractions, segment_cylinder_fraction};
+use weapon::WeaponInput;
 pub use weapon::{PlayerWeapon, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack};
 
 /// Radius of the classic player collision cylinder.
@@ -502,11 +504,19 @@ impl PlayerBody {
     }
 
     /// Steps the weapon one world tic. Returns the attack it fired.
-    pub(crate) fn step_weapon(&mut self) -> Option<WeaponAttack> {
+    pub(crate) fn step_weapon(
+        &mut self,
+        random: &mut GameplayRandom,
+    ) -> Option<WeaponAttack> {
         let attack = std::mem::replace(&mut self.attack_pressed, false)
             || self.attack_held;
         let alive = self.is_alive();
-        self.weapon.as_mut()?.tic(attack, alive, &mut self.inventory)
+        self.weapon.as_mut()?.tic(&mut WeaponInput {
+            attack,
+            alive,
+            inventory: &mut self.inventory,
+            random,
+        })
     }
 
     /// Whether the weapon started an attack since the last call, which

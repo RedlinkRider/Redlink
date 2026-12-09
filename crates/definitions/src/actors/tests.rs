@@ -8,11 +8,13 @@ const DOOM_MONSTERS: [u16; 22] = [
     66, 72, 64, 88, 89, 87,
 ];
 
-const MISSILES: [ActorClass; 7] = [
+const MISSILES: [ActorClass; 9] = [
     ActorClass::DoomImpBall,
     ActorClass::CacodemonBall,
     ActorClass::BaronBall,
     ActorClass::Rocket,
+    ActorClass::PlasmaBall,
+    ActorClass::BfgBall,
     ActorClass::ArachnotronPlasma,
     ActorClass::FatShot,
     ActorClass::RevenantTracer,
@@ -193,8 +195,15 @@ fn spawned_classes_name_the_missiles_monsters_fire() {
         spawned(ActorClass::RevenantTracer),
         [ActorClass::BulletPuff, ActorClass::RevenantTracerSmoke]
     );
-    let mut plain =
-        MISSILES.iter().filter(|&&class| class != ActorClass::RevenantTracer);
+    assert_eq!(spawned(ActorClass::RocketLauncher), [ActorClass::Rocket]);
+    assert_eq!(spawned(ActorClass::PlasmaRifle), [ActorClass::PlasmaBall]);
+    assert_eq!(
+        spawned(ActorClass::Bfg9000),
+        [ActorClass::BfgBall, ActorClass::BfgExtra]
+    );
+    let mut plain = MISSILES.iter().filter(|&&class| {
+        !matches!(class, ActorClass::RevenantTracer | ActorClass::BfgBall)
+    });
     assert!(plain.all(|&class| spawned(class).is_empty()));
 }
 

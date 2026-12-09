@@ -1,17 +1,30 @@
-use redlink_definitions::actors::StateLabel;
+use redlink_definitions::actors::{ActorClass, StateLabel};
 
 use super::super::inventory::PlayerInventory;
-use super::{PlayerWeapon, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack};
+use super::{
+    PlayerWeapon, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack, WeaponInput,
+};
 use crate::AmmoType;
 use crate::level::SkillLevel;
 use crate::player::inventory::WeaponType;
+use crate::random::GameplayRandom;
 use crate::things::DoomPickupKind;
+
+fn step(
+    weapon: &mut PlayerWeapon,
+    attack: bool,
+    alive: bool,
+    inventory: &mut PlayerInventory,
+) -> Option<WeaponAttack> {
+    let random = &mut GameplayRandom::new_game();
+    weapon.tic(&mut WeaponInput { attack, alive, inventory, random })
+}
 
 fn raised() -> (PlayerWeapon, PlayerInventory) {
     let mut weapon = PlayerWeapon::pistol().unwrap();
     let mut inventory = PlayerInventory::new();
     for _ in 0..16 {
-        assert_eq!(weapon.tic(false, true, &mut inventory), None);
+        assert_eq!(step(&mut weapon, false, true, &mut inventory), None);
     }
     (weapon, inventory)
 }
@@ -25,10 +38,9 @@ fn shots(
     tics: u32,
 ) -> Vec<(u32, bool)> {
     (1..=tics)
-        .filter_map(|tic| {
-            weapon
-                .tic(attack(tic), true, inventory)
-                .map(|WeaponAttack::GunShots { accurate, .. }| (tic, accurate))
+        .filter_map(|tic| match step(weapon, attack(tic), true, inventory)? {
+            WeaponAttack::GunShots { accurate, .. } => Some((tic, accurate)),
+            WeaponAttack::Missile { .. } => None,
         })
         .collect()
 }
@@ -39,11 +51,11 @@ fn the_pistol_raises_from_the_bottom_in_sixteen_tics() {
     let mut inventory = PlayerInventory::new();
     assert_eq!(weapon.offset_y(), WEAPON_BOTTOM);
     for _ in 0..15 {
-        weapon.tic(false, true, &mut inventory);
+        step(&mut weapon, false, true, &mut inventory);
     }
     assert_eq!(weapon.state().label(), StateLabel::Select);
     assert_eq!(weapon.offset_y(), WEAPON_TOP + 6.0);
-    weapon.tic(false, true, &mut inventory);
+    step(&mut weapon, false, true, &mut inventory);
     assert_eq!(weapon.state().label(), StateLabel::Ready);
     assert_eq!(weapon.offset_y(), WEAPON_TOP);
 }
@@ -93,7 +105,7 @@ fn the_pistol_does_not_fire_without_bullets() {
 fn a_dead_player_lowers_the_weapon_out_of_view_and_keeps_it_there() {
     let (mut weapon, mut inventory) = raised();
     for _ in 0..40 {
-        assert_eq!(weapon.tic(true, false, &mut inventory), None);
+        assert_eq!(step(&mut weapon, true, false, &mut inventory), None);
     }
     assert_eq!(weapon.state().label(), StateLabel::Deselect);
     assert_eq!(weapon.offset_y(), WEAPON_BOTTOM);
@@ -109,7 +121,7 @@ fn tics_until_ready(
     inventory: &mut PlayerInventory,
 ) -> u32 {
     for tic in 1..=100 {
-        weapon.tic(false, true, inventory);
+        step(weapon, false, true, inventory);
         if weapon.state().label() == StateLabel::Ready {
             return tic;
         }
@@ -157,7 +169,7 @@ fn the_shotgun_fires_seven_pellets_every_37_tics_with_a_two_step_flash() {
     let mut fired = Vec::new();
     let mut lights = Vec::new();
     for tic in 1..=80 {
-        if let Some(attack) = weapon.tic(true, true, &mut inventory) {
+        if let Some(attack) = step(&mut weapon, true, true, &mut inventory) {
             fired.push((tic, attack));
         }
         lights.push(weapon.extra_light());
@@ -175,7 +187,7 @@ fn the_chaingun_fires_every_four_tics_flashing_its_firing_frame() {
     tics_until_ready(&mut weapon, &mut inventory);
     let mut fired = Vec::new();
     for tic in 1..=16 {
-        if weapon.tic(true, true, &mut inventory).is_some() {
+        if step(&mut weapon, true, true, &mut inventory).is_some() {
             let flash = weapon.flash().unwrap().sprite_frame().unwrap();
             fired.push((tic, flash.1));
         }
@@ -192,7 +204,7 @@ fn an_empty_weapon_changes_to_the_best_one_with_ammo() {
     tics_until_ready(&mut weapon, &mut inventory);
     assert_eq!(sprite(&weapon), "PISG");
     inventory.use_ammo(AmmoType::Bullets, 100);
-    weapon.tic(true, true, &mut inventory);
+    step(&mut weapon, true, true, &mut inventory);
     assert_eq!(inventory.pending_weapon(), Some(WeaponType::Shotgun));
     tics_until_ready(&mut weapon, &mut inventory);
     assert_eq!(sprite(&weapon), "SHTG");
@@ -208,4 +220,90 @@ fn ammo_for_an_owned_weapon_after_none_changes_from_the_pistol() {
     inventory.use_ammo(AmmoType::Shells, 8);
     give(&mut inventory, DoomPickupKind::Shells);
     assert_eq!(inventory.pending_weapon(), Some(WeaponType::Shotgun));
+}
+
+/// Tics, counted from 1, on which the ready `weapon` fired a missile while
+/// attack was held.
+fn missiles(
+    weapon: &mut PlayerWeapon,
+    inventory: &mut PlayerInventory,
+    tics: u32,
+) -> Vec<(u32, ActorClass)> {
+    (1..=tics)
+        .filter_map(|tic| match step(weapon, true, true, inventory)? {
+            WeaponAttack::Missile { class } => Some((tic, class)),
+            WeaponAttack::GunShots { .. } => None,
+        })
+        .collect()
+}
+
+fn ready_with(weapon_type: WeaponType) -> (PlayerWeapon, PlayerInventory) {
+    let (mut weapon, mut inventory) = raised();
+    give(&mut inventory, DoomPickupKind::Weapon(weapon_type));
+    tics_until_ready(&mut weapon, &mut inventory);
+    (weapon, inventory)
+}
+
+#[test]
+fn the_rocket_launcher_flashes_then_fires_a_rocket_every_20_tics() {
+    let (mut weapon, mut inventory) = ready_with(WeaponType::RocketLauncher);
+    let mut lights = Vec::new();
+    let mut fired = Vec::new();
+    for tic in 1..=45 {
+        if let Some(attack) = step(&mut weapon, tic <= 21, true, &mut inventory)
+        {
+            fired.push((tic, attack));
+        }
+        lights.push(weapon.extra_light());
+    }
+    let rocket = WeaponAttack::Missile { class: ActorClass::Rocket };
+    assert_eq!(fired, [(9, rocket), (29, rocket)]);
+    let expected = [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0];
+    assert_eq!(lights.get(..15), Some(&expected[..]));
+    assert_eq!(inventory.ammo(AmmoType::Rockets), 2 - 2);
+}
+
+#[test]
+fn the_plasma_rifle_fires_every_three_tics_while_held() {
+    let (mut weapon, mut inventory) = ready_with(WeaponType::PlasmaRifle);
+    let fired: Vec<_> = missiles(&mut weapon, &mut inventory, 10)
+        .into_iter()
+        .map(|(tic, _)| tic)
+        .collect();
+    assert_eq!(fired, [1, 4, 7, 10]);
+}
+
+#[test]
+fn a_plasma_shot_shows_one_flash_frame_then_cools_down_for_20_tics() {
+    let (mut weapon, mut inventory) = ready_with(WeaponType::PlasmaRifle);
+    let mut flashes = Vec::new();
+    for tic in 1..=24 {
+        step(&mut weapon, tic == 1, true, &mut inventory);
+        flashes.push(weapon.flash().is_some());
+    }
+    assert_eq!(flashes.iter().filter(|&&shown| shown).count(), 3);
+    assert_eq!(weapon.state().label(), StateLabel::Ready);
+    assert_eq!(missiles(&mut weapon, &mut inventory, 1).len(), 1);
+}
+
+#[test]
+fn the_bfg_fires_after_30_tics_using_40_cells() {
+    let (mut weapon, mut inventory) = ready_with(WeaponType::Bfg9000);
+    let cells = inventory.ammo(AmmoType::Cells);
+    let fired = missiles(&mut weapon, &mut inventory, 40);
+    assert_eq!(fired, [(31, ActorClass::BfgBall)]);
+    assert_eq!(inventory.ammo(AmmoType::Cells), cells - 40);
+}
+
+#[test]
+fn a_chaingun_flash_ends_after_its_frame_when_the_second_bullet_is_missing() {
+    let (mut weapon, mut inventory) = ready_with(WeaponType::Chaingun);
+    let bullets = inventory.ammo(AmmoType::Bullets);
+    inventory.use_ammo(AmmoType::Bullets, bullets - 1);
+    let mut shown = 0;
+    for _ in 0..12 {
+        step(&mut weapon, true, true, &mut inventory);
+        shown += u32::from(weapon.flash().is_some());
+    }
+    assert_eq!(shown, 4);
 }

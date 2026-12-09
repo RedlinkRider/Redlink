@@ -1,4 +1,5 @@
 use crate::level::runtime::{ActorId, MapPoint, RuntimeLevel, SightBody};
+use redlink_definitions::actors::ActorClass;
 
 const ZOMBIEMAN: u16 = 3004;
 const WALL: usize = 4;
@@ -94,4 +95,68 @@ fn a_close_shotgun_blast_lands_all_seven_pellets() {
     level.fire_player_bullets(player(), 0., 7, false);
     let lost = 1000 - level.actor(id).unwrap().health();
     assert!((35..=105).contains(&lost) && lost % 5 == 0, "{lost}");
+}
+
+fn first_of(level: &RuntimeLevel, class: ActorClass) -> Option<ActorId> {
+    level
+        .actors()
+        .find(|actor| {
+            actor.state().map(|state| state.definition().class) == Some(class)
+        })
+        .map(|actor| actor.id())
+}
+
+fn run(level: &mut RuntimeLevel, player: SightBody, tics: u32) {
+    for _ in 0..tics {
+        level.step_actors(Some(player));
+    }
+}
+
+#[test]
+fn a_player_rocket_passes_its_shooter_and_kills_a_zombieman() {
+    let (mut level, id) = room(point(300., 0.), false);
+    assert!(
+        level.fire_player_missile(player(), 0., ActorClass::Rocket).is_some()
+    );
+    run(&mut level, player(), 20);
+    assert!(!level.actor(id).unwrap().is_alive());
+    assert!(level.take_player_damage().is_empty());
+}
+
+#[test]
+fn a_rocket_fired_into_a_near_wall_hurts_the_player() {
+    let (mut level, _) = room(point(-300., 0.), true);
+    let player = SightBody { position: point(100., 0.), ..player() };
+    level.fire_player_missile(player, 0., ActorClass::Rocket);
+    run(&mut level, player, 3);
+    assert!(!level.take_player_damage().is_empty());
+}
+
+#[test]
+fn player_missiles_autoaim_up_at_a_monster() {
+    let (mut level, id) = room(point(300., 0.), false);
+    assert!(level.set_actor_pose(id, point(300., 0.), 100.));
+    let ball = level
+        .fire_player_missile(player(), 0., ActorClass::PlasmaBall)
+        .unwrap();
+    assert!(level.actors.get(ball).unwrap().momentum[2] > 0.0);
+}
+
+#[test]
+fn the_bfg_spray_hurts_monsters_ahead_of_the_player_with_bursts() {
+    let (mut level, id) = room(point(300., 150.), false);
+    level.actors.get_mut(id).unwrap().health = 1000;
+    level.fire_player_missile(player(), 0., ActorClass::BfgBall);
+    run(&mut level, player(), 50);
+    let lost = 1000 - level.actor(id).unwrap().health();
+    assert!(lost >= 15, "{lost}");
+    assert!(first_of(&level, ActorClass::BfgExtra).is_some());
+}
+
+#[test]
+fn the_bfg_spray_misses_monsters_behind_the_ball() {
+    let (mut level, id) = room(point(300., 150.), false);
+    level.fire_player_missile(player(), 180., ActorClass::BfgBall);
+    run(&mut level, player(), 50);
+    assert_eq!(health_lost(&level, id), 0);
 }

@@ -6,6 +6,7 @@ use redlink_definitions::actors::{
 
 use super::inventory::PlayerInventory;
 use crate::level::{ActorState, StateTic};
+use crate::random::GameplayRandom;
 
 /// Weapon height below the view's top edge when fully raised. Source:
 /// `WEAPONTOP`.
@@ -20,12 +21,23 @@ const SHOTGUN_PELLETS: u8 = 7;
 /// Most zero-tic states a weapon passes through in one tic.
 const MAX_ZERO_TIC_STATES: usize = 8;
 
+/// What the player does with the weapon this tic.
+pub(super) struct WeaponInput<'a> {
+    pub(super) attack: bool,
+    pub(super) alive: bool,
+    pub(super) inventory: &'a mut PlayerInventory,
+    pub(super) random: &'a mut GameplayRandom,
+}
+
 /// An attack the weapon fired this tic, for the world to resolve.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WeaponAttack {
     /// `count` bullets along the autoaimed line; spread unless `accurate`.
     /// Source: `P_GunShot`.
     GunShots { count: u8, accurate: bool },
+    /// A missile of `class` along the autoaimed line. Source:
+    /// `P_SpawnPlayerMissile`.
+    Missile { class: ActorClass },
 }
 
 /// The weapon in the player's view: its state, its flash and how far it is
@@ -97,13 +109,11 @@ impl PlayerWeapon {
     /// runs the action functions of states entered.
     pub(super) fn tic(
         &mut self,
-        attack: bool,
-        alive: bool,
-        inventory: &mut PlayerInventory,
+        input: &mut WeaponInput<'_>,
     ) -> Option<WeaponAttack> {
         let mut fired = None;
         if self.weapon.tic() == StateTic::Entered {
-            fired = self.run_entered(attack, alive, inventory);
+            fired = self.run_entered(input);
         }
         if let Some(flash) = &mut self.flash {
             match flash.tic() {
@@ -135,14 +145,12 @@ impl PlayerWeapon {
     /// zero-tic states that follow, as classic `P_SetPsprite` does.
     fn run_entered(
         &mut self,
-        attack: bool,
-        alive: bool,
-        inventory: &mut PlayerInventory,
+        input: &mut WeaponInput<'_>,
     ) -> Option<WeaponAttack> {
         let mut fired = None;
         for _ in 0..MAX_ZERO_TIC_STATES {
             let entered = self.weapon;
-            fired = self.run_weapon_action(attack, alive, inventory).or(fired);
+            fired = self.run_weapon_action(input).or(fired);
             if self.weapon != entered || self.weapon.tics() != 0 {
                 break;
             }
@@ -154,25 +162,33 @@ impl PlayerWeapon {
 
     fn run_weapon_action(
         &mut self,
-        attack: bool,
-        alive: bool,
-        inventory: &mut PlayerInventory,
+        input: &mut WeaponInput<'_>,
     ) -> Option<WeaponAttack> {
-        match self.weapon.action()? {
-            ActionFunction::WeaponReady => {
-                self.weapon_ready(attack, alive, inventory)
-            }
-            ActionFunction::Raise => self.raise(attack, alive, inventory),
-            ActionFunction::Lower => self.lower(attack, alive, inventory),
-            ActionFunction::ReFire => self.refire(attack, alive, inventory),
+        let action = self.weapon.action()?;
+        match action {
+            ActionFunction::WeaponReady => self.weapon_ready(input),
+            ActionFunction::Raise => self.raise(input),
+            ActionFunction::Lower => self.lower(input),
+            ActionFunction::ReFire => self.refire(input),
             ActionFunction::FirePistol => {
                 let accurate = self.refire == 0;
-                self.fire_gun(inventory, 0, 1, accurate)
+                self.fire_gun(input.inventory, 0, 1, accurate)
             }
             ActionFunction::FireShotgun => {
-                self.fire_gun(inventory, 0, SHOTGUN_PELLETS, false)
+                self.fire_gun(input.inventory, 0, SHOTGUN_PELLETS, false)
             }
-            ActionFunction::FireCGun => self.fire_chaingun(inventory),
+            ActionFunction::FireCGun => self.fire_chaingun(input.inventory),
+            ActionFunction::GunFlash => {
+                self.show_flash(0);
+                None
+            }
+            ActionFunction::FirePlasma => {
+                self.show_flash(input.random.byte() & 1);
+                self.fire_missile(input.inventory, action)
+            }
+            ActionFunction::FireMissile | ActionFunction::FireBfg => {
+                self.fire_missile(input.inventory, action)
+            }
             _ => None,
         }
     }
@@ -181,82 +197,61 @@ impl PlayerWeapon {
     fn set_state(
         &mut self,
         label: StateLabel,
-        attack: bool,
-        alive: bool,
-        inventory: &mut PlayerInventory,
+        input: &mut WeaponInput<'_>,
     ) -> Option<WeaponAttack> {
         self.weapon = ActorState::enter(self.definition(), label, 0)?;
-        self.run_entered(attack, alive, inventory)
+        self.run_entered(input)
     }
 
     /// `WeaponReady`: lowers the weapon to change it or once the player is
     /// dead, otherwise fires while attack is held.
     fn weapon_ready(
         &mut self,
-        attack: bool,
-        alive: bool,
-        inventory: &mut PlayerInventory,
+        input: &mut WeaponInput<'_>,
     ) -> Option<WeaponAttack> {
-        if !alive || inventory.pending_weapon().is_some() {
-            return self.set_state(
-                StateLabel::Deselect,
-                attack,
-                alive,
-                inventory,
-            );
+        if !input.alive || input.inventory.pending_weapon().is_some() {
+            return self.set_state(StateLabel::Deselect, input);
         }
-        if attack {
-            return self.fire(attack, alive, inventory);
+        if input.attack {
+            return self.fire(input);
         }
         None
     }
 
     /// `ReFire`: fires again while attack is held and no change is
     /// pending, counting the shots; otherwise changes weapon if out of ammo.
-    fn refire(
-        &mut self,
-        attack: bool,
-        alive: bool,
-        inventory: &mut PlayerInventory,
-    ) -> Option<WeaponAttack> {
-        if attack && alive && inventory.pending_weapon().is_none() {
+    fn refire(&mut self, input: &mut WeaponInput<'_>) -> Option<WeaponAttack> {
+        if input.attack
+            && input.alive
+            && input.inventory.pending_weapon().is_none()
+        {
             self.refire = self.refire.saturating_add(1);
-            return self.fire(attack, alive, inventory);
+            return self.fire(input);
         }
         self.refire = 0;
-        self.check_ammo(attack, alive, inventory);
+        self.check_ammo(input);
         None
     }
 
     /// Classic `P_FireWeapon`: enters `Fire` and makes noise when there is
     /// enough ammo.
-    fn fire(
-        &mut self,
-        attack: bool,
-        alive: bool,
-        inventory: &mut PlayerInventory,
-    ) -> Option<WeaponAttack> {
-        if !self.check_ammo(attack, alive, inventory) {
+    fn fire(&mut self, input: &mut WeaponInput<'_>) -> Option<WeaponAttack> {
+        if !self.check_ammo(input) {
             return None;
         }
         self.noise = true;
-        self.set_state(StateLabel::Fire, attack, alive, inventory)
+        self.set_state(StateLabel::Fire, input)
     }
 
     /// Classic `P_CheckAmmo`: whether there is ammo for an attack; if not,
     /// picks another weapon and lowers this one.
-    fn check_ammo(
-        &mut self,
-        attack: bool,
-        alive: bool,
-        inventory: &mut PlayerInventory,
-    ) -> bool {
-        if self.has_ammo(*inventory) {
+    fn check_ammo(&mut self, input: &mut WeaponInput<'_>) -> bool {
+        if self.has_ammo(*input.inventory) {
             return true;
         }
-        inventory.change_for_ammo();
-        if inventory.pending_weapon().is_some() {
-            self.set_state(StateLabel::Deselect, attack, alive, inventory);
+        input.inventory.change_for_ammo();
+        if input.inventory.pending_weapon().is_some() {
+            self.set_state(StateLabel::Deselect, input);
         }
         false
     }
@@ -292,11 +287,32 @@ impl PlayerWeapon {
         count: u8,
         accurate: bool,
     ) -> Option<WeaponAttack> {
+        self.use_ammo(inventory);
+        self.show_flash(flash_index);
+        Some(WeaponAttack::GunShots { count, accurate })
+    }
+
+    /// `FireMissile`, `FirePlasma` and `FireBfg`: uses one attack's ammo
+    /// and fires the action function's missile.
+    fn fire_missile(
+        &self,
+        inventory: &mut PlayerInventory,
+        action: ActionFunction,
+    ) -> Option<WeaponAttack> {
+        self.use_ammo(inventory);
+        Some(WeaponAttack::Missile { class: action.missile_class()? })
+    }
+
+    fn use_ammo(&self, inventory: &mut PlayerInventory) {
         if let Some(weapon) = self.definition().weapon
             && let Some(ammo) = weapon.ammo_type
         {
             inventory.use_ammo(ammo, u16::from(weapon.ammo_use));
         }
+    }
+
+    /// Shows the flash from its state `flash_index`. Source: `A_GunFlash`.
+    fn show_flash(&mut self, flash_index: u8) {
         self.flash = ActorState::enter(
             self.definition(),
             StateLabel::Flash,
@@ -307,44 +323,33 @@ impl PlayerWeapon {
         {
             self.extra_light = light;
         }
-        Some(WeaponAttack::GunShots { count, accurate })
     }
 
     /// `Raise`: lifts the weapon until it is ready.
-    fn raise(
-        &mut self,
-        attack: bool,
-        alive: bool,
-        inventory: &mut PlayerInventory,
-    ) -> Option<WeaponAttack> {
+    fn raise(&mut self, input: &mut WeaponInput<'_>) -> Option<WeaponAttack> {
         self.offset_y -= RAISE_SPEED;
         if self.offset_y > WEAPON_TOP {
             return None;
         }
         self.offset_y = WEAPON_TOP;
-        self.set_state(StateLabel::Ready, attack, alive, inventory)
+        self.set_state(StateLabel::Ready, input)
     }
 
     /// `Lower`: drops the weapon out of view, where it stays while the
     /// player is dead, and then raises the pending weapon.
-    fn lower(
-        &mut self,
-        attack: bool,
-        alive: bool,
-        inventory: &mut PlayerInventory,
-    ) -> Option<WeaponAttack> {
+    fn lower(&mut self, input: &mut WeaponInput<'_>) -> Option<WeaponAttack> {
         self.offset_y += RAISE_SPEED;
         if self.offset_y < WEAPON_BOTTOM {
             return None;
         }
         self.offset_y = WEAPON_BOTTOM;
-        if !alive {
+        if !input.alive {
             return None;
         }
-        let class = inventory.bring_up_weapon().class()?;
+        let class = input.inventory.bring_up_weapon().class()?;
         self.weapon =
             ActorState::enter(class.definition(), StateLabel::Select, 0)?;
-        self.run_entered(attack, alive, inventory)
+        self.run_entered(input)
     }
 }
 

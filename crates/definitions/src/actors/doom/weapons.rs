@@ -2,14 +2,15 @@
 
 use super::super::{
     ActionFunction::{
-        FireCGun, FirePistol, FireShotgun, Light1, Light2, Lower, Raise,
+        BfgSound, BfgSpray, FireBfg, FireCGun, FireMissile, FirePistol,
+        FirePlasma, FireShotgun, GunFlash, Light1, Light2, Lower, Raise,
         ReFire, WeaponReady,
     },
     AmmoType, WeaponDefinition, WeaponStates,
 };
 use super::{
-    ActorClass, ActorDefinition, ActorStates, LOOP, NO_FLAGS, STOP, a, goto,
-    lit, s, seq,
+    ActorClass, ActorDefinition, ActorStates, BULLET_PUFF, DOOM_IMP_BALL, LOOP,
+    NO_FLAGS, STOP, a, goto, lit, s, seq, then,
 };
 use crate::actors::StateLabel;
 
@@ -62,17 +63,18 @@ pub(super) const PISTOL: ActorDefinition = ActorDefinition {
     }),
 };
 
-/// A weapon held in view that uses one `ammo_type` per attack.
+/// A weapon held in view that uses `ammo_use` of `ammo_type` per attack.
 const fn weapon(
     class: ActorClass,
     ammo_type: AmmoType,
+    ammo_use: u8,
     states: WeaponStates,
 ) -> ActorDefinition {
     ActorDefinition {
         class,
         weapon: Some(WeaponDefinition {
             ammo_type: Some(ammo_type),
-            ammo_use: 1,
+            ammo_use,
             states,
         }),
         ..PISTOL
@@ -82,6 +84,7 @@ const fn weapon(
 pub(super) const SHOTGUN: ActorDefinition = weapon(
     ActorClass::Shotgun,
     AmmoType::Shells,
+    1,
     WeaponStates {
         select: seq(&[s("SHTG", "A", 1, a(Raise))], LOOP),
         deselect: seq(&[s("SHTG", "A", 1, a(Lower))], LOOP),
@@ -105,10 +108,12 @@ pub(super) const SHOTGUN: ActorDefinition = weapon(
     },
 );
 
-/// Each firing frame shows the flash frame of the same index.
+/// Each firing frame shows the flash frame of the same index, which ends
+/// after its own frame.
 pub(super) const CHAINGUN: ActorDefinition = weapon(
     ActorClass::Chaingun,
     AmmoType::Bullets,
+    1,
     WeaponStates {
         select: seq(&[s("CHGG", "A", 1, a(Raise))], LOOP),
         deselect: seq(&[s("CHGG", "A", 1, a(Lower))], LOOP),
@@ -122,8 +127,127 @@ pub(super) const CHAINGUN: ActorDefinition = weapon(
             goto(StateLabel::Ready, 0),
         ),
         flash: Some(seq(
-            &[lit("CHGF", "A", 5, a(Light1)), lit("CHGF", "B", 5, a(Light2))],
+            &[
+                then(lit("CHGF", "A", 5, a(Light1)), STOP),
+                lit("CHGF", "B", 5, a(Light2)),
+            ],
             STOP,
         )),
     },
 );
+
+pub(super) const ROCKET_LAUNCHER: ActorDefinition = weapon(
+    ActorClass::RocketLauncher,
+    AmmoType::Rockets,
+    1,
+    WeaponStates {
+        select: seq(&[s("MISG", "A", 1, a(Raise))], LOOP),
+        deselect: seq(&[s("MISG", "A", 1, a(Lower))], LOOP),
+        ready: seq(&[s("MISG", "A", 1, a(WeaponReady))], LOOP),
+        fire: seq(
+            &[
+                s("MISG", "B", 8, a(GunFlash)),
+                s("MISG", "B", 12, a(FireMissile)),
+                s("MISG", "B", 0, a(ReFire)),
+            ],
+            goto(StateLabel::Ready, 0),
+        ),
+        flash: Some(seq(
+            &[
+                lit("MISF", "A", 3, a(Light1)),
+                lit("MISF", "B", 4, None),
+                lit("MISF", "CD", 4, a(Light2)),
+            ],
+            STOP,
+        )),
+    },
+);
+
+/// Each shot shows one of the two flash frames at random.
+pub(super) const PLASMA_RIFLE: ActorDefinition = weapon(
+    ActorClass::PlasmaRifle,
+    AmmoType::Cells,
+    1,
+    WeaponStates {
+        select: seq(&[s("PLSG", "A", 1, a(Raise))], LOOP),
+        deselect: seq(&[s("PLSG", "A", 1, a(Lower))], LOOP),
+        ready: seq(&[s("PLSG", "A", 1, a(WeaponReady))], LOOP),
+        fire: seq(
+            &[s("PLSG", "A", 3, a(FirePlasma)), s("PLSG", "B", 20, a(ReFire))],
+            goto(StateLabel::Ready, 0),
+        ),
+        flash: Some(seq(
+            &[
+                then(lit("PLSF", "A", 4, a(Light1)), STOP),
+                lit("PLSF", "B", 4, a(Light1)),
+            ],
+            STOP,
+        )),
+    },
+);
+
+pub(super) const BFG9000: ActorDefinition = weapon(
+    ActorClass::Bfg9000,
+    AmmoType::Cells,
+    40,
+    WeaponStates {
+        select: seq(&[s("BFGG", "A", 1, a(Raise))], LOOP),
+        deselect: seq(&[s("BFGG", "A", 1, a(Lower))], LOOP),
+        ready: seq(&[s("BFGG", "A", 1, a(WeaponReady))], LOOP),
+        fire: seq(
+            &[
+                s("BFGG", "A", 20, a(BfgSound)),
+                s("BFGG", "B", 10, a(GunFlash)),
+                s("BFGG", "B", 10, a(FireBfg)),
+                s("BFGG", "B", 20, a(ReFire)),
+            ],
+            goto(StateLabel::Ready, 0),
+        ),
+        flash: Some(seq(
+            &[lit("BFGF", "A", 11, a(Light1)), lit("BFGF", "B", 6, a(Light2))],
+            STOP,
+        )),
+    },
+);
+
+pub(super) const PLASMA_BALL: ActorDefinition = ActorDefinition {
+    class: ActorClass::PlasmaBall,
+    radius: 13,
+    speed: 25,
+    damage: 5,
+    fast_speed: None,
+    states: ActorStates {
+        spawn: seq(&[lit("PLSS", "AB", 6, None)], LOOP),
+        death: Some(seq(&[lit("PLSE", "ABCDE", 4, None)], STOP)),
+        ..DOOM_IMP_BALL.states
+    },
+    ..DOOM_IMP_BALL
+};
+
+pub(super) const BFG_BALL: ActorDefinition = ActorDefinition {
+    class: ActorClass::BfgBall,
+    damage: 100,
+    states: ActorStates {
+        spawn: seq(&[lit("BFS1", "AB", 4, None)], LOOP),
+        death: Some(seq(
+            &[
+                lit("BFE1", "AB", 8, None),
+                lit("BFE1", "C", 8, a(BfgSpray)),
+                lit("BFE1", "DEF", 8, None),
+            ],
+            STOP,
+        )),
+        ..DOOM_IMP_BALL.states
+    },
+    ..PLASMA_BALL
+};
+
+/// The burst on each actor a BFG spray hits.
+pub(super) const BFG_EXTRA: ActorDefinition = ActorDefinition {
+    class: ActorClass::BfgExtra,
+    states: ActorStates {
+        spawn: seq(&[lit("BFE2", "ABCD", 8, None)], STOP),
+        ..BULLET_PUFF.states
+    },
+    ..BULLET_PUFF
+};

@@ -101,8 +101,9 @@ pub struct RuntimeActor {
     threshold: u8,
     /// Map units per tic along x, y and z.
     momentum: [f64; 3],
-    /// The actor that fired this missile, which it passes through.
-    shooter: Option<ActorId>,
+    /// The player or actor that fired this missile, which it passes
+    /// through.
+    shooter: Option<ActorTarget>,
     /// Whether noise alone does not wake this monster; it must also see
     /// the player. Source: `MF_AMBUSH` from map thing flag 8.
     ambush: bool,

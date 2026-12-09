@@ -6,6 +6,7 @@ use super::super::{
 use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::damage::DamageSource;
+use super::player_attack::player_shot_start;
 use super::{
     ActorId, ActorState, ActorTarget, PlayerHit, RuntimeActor,
     RuntimeActorSpawn,
@@ -51,15 +52,10 @@ impl RuntimeLevel {
         target: SightBody,
         raise: f64,
     ) -> Option<ActorId> {
-        let definition = class.definition();
         let source = self.actors.get(shooter)?;
         let source_z = source.feet_z + raise;
-        let mut state = ActorState::enter(definition, StateLabel::Spawn, 0)?;
         let angle = angle_between(source.position, target.position);
-        let speed = f64::from(match definition.fast_speed {
-            Some(fast) if self.skill == SkillLevel::Nightmare => fast,
-            _ => definition.speed,
-        });
+        let speed = self.missile_speed(class);
         let distance = approx_distance(
             target.position.x - source.position.x,
             target.position.y - source.position.y,
@@ -71,27 +67,86 @@ impl RuntimeLevel {
             speed * sin,
             (target.feet_z - source_z) / flight_tics,
         ];
-        let spawn = RuntimeActorSpawn {
+        let launch = MissileLaunch {
+            shooter: ActorTarget::Actor(shooter),
             position: source.position,
-            feet_z: source_z + SPAWN_HEIGHT + momentum[2] / 2.0,
+            feet_z: source_z,
+            angle,
+            momentum,
+        };
+        self.launch_missile(class, launch, target)
+    }
+
+    /// Classic `P_SpawnPlayerMissile`: fires a missile of `class` from 32
+    /// units above the player's feet along the autoaimed line, or level
+    /// along `angle_degrees` when autoaim finds no target.
+    pub(crate) fn fire_player_missile(
+        &mut self,
+        player: SightBody,
+        angle_degrees: f64,
+        class: ActorClass,
+    ) -> Option<ActorId> {
+        let (angle, slope) = self
+            .autoaim(player_shot_start(player), angle_degrees)
+            .map_or((angle_degrees, 0.0), |aim| (aim.angle, aim.slope));
+        let speed = self.missile_speed(class);
+        let (sin, cos) = angle.to_radians().sin_cos();
+        let launch = MissileLaunch {
+            shooter: ActorTarget::Player,
+            position: player.position,
+            feet_z: player.feet_z,
+            angle,
+            momentum: [speed * cos, speed * sin, speed * slope],
+        };
+        self.launch_missile(class, launch, player)
+    }
+
+    /// Classic missile speed, faster for some on Nightmare.
+    fn missile_speed(&self, class: ActorClass) -> f64 {
+        let definition = class.definition();
+        f64::from(match definition.fast_speed {
+            Some(fast) if self.skill == SkillLevel::Nightmare => fast,
+            _ => definition.speed,
+        })
+    }
+
+    /// Spawns a missile 32 units above `launch.feet_z`, half a move ahead,
+    /// and checks that first move as classic `P_CheckMissileSpawn` does.
+    /// `body` is the player it may hit at once, or a monster's target.
+    fn launch_missile(
+        &mut self,
+        class: ActorClass,
+        launch: MissileLaunch,
+        body: SightBody,
+    ) -> Option<ActorId> {
+        let definition = class.definition();
+        let mut state = ActorState::enter(definition, StateLabel::Spawn, 0)?;
+        let momentum = launch.momentum;
+        let spawn = RuntimeActorSpawn {
+            position: launch.position,
+            feet_z: launch.feet_z + SPAWN_HEIGHT + momentum[2] / 2.0,
             radius: f64::from(definition.radius),
             height: f64::from(definition.height),
             health: definition.health,
             solid: false,
         };
-        let angle_degrees = angle.round() as u16 % 360;
+        let angle_degrees = launch.angle.rem_euclid(360.0).round() as u16 % 360;
         let id =
             self.actors.spawn(spawn, false, None, None, angle_degrees).ok()?;
         state.shorten_tics(self.random.byte() & 3);
         if let Some(missile) = self.actors.get_mut(id) {
             missile.state = Some(state);
             missile.momentum = momentum;
-            missile.shooter = Some(shooter);
+            missile.shooter = Some(launch.shooter);
         }
         let half = [momentum[0] / 2.0, momentum[1] / 2.0];
-        match self.missile_move(id, half, Some(target)) {
+        match self.missile_move(id, half, Some(body)) {
             Impact::Nothing => {}
-            Impact::Explode => self.explode_missile(id),
+            Impact::Explode => {
+                let player =
+                    (launch.shooter == ActorTarget::Player).then_some(body);
+                self.explode_missile(id, player);
+            }
             Impact::Sky => {
                 self.actors.remove(id);
                 return None;
@@ -118,7 +173,7 @@ impl RuntimeLevel {
         };
         match impact {
             Impact::Nothing => {}
-            Impact::Explode => self.explode_missile(id),
+            Impact::Explode => self.explode_missile(id, player),
             Impact::Sky => _ = self.actors.remove(id),
         }
         self.actors.get(id).is_some()
@@ -142,18 +197,18 @@ impl RuntimeLevel {
             self.set_actor_pose(id, destination, feet_z);
             return Impact::Nothing;
         }
-        if player
-            .is_some_and(|player| hits_player(missile, destination, player))
+        if let Some(player) = player
+            && missile.shooter != Some(ActorTarget::Player)
+            && hits_player(missile, destination, player)
         {
             let multiplier = missile
                 .state
                 .map_or(0, |state| u16::from(state.definition().damage));
             let damage = (u16::from(self.random.byte() % 8) + 1) * multiplier;
             let inflictor = missile.sight_body();
-            let attacker = missile
-                .shooter
-                .and_then(|shooter| self.actors.get(shooter))
-                .map_or(missile.position, |shooter| shooter.position);
+            let attacker = self
+                .shooter_position(missile.shooter, Some(player))
+                .unwrap_or(missile.position);
             self.player_hits.push(PlayerHit {
                 damage,
                 rise: None,
@@ -178,7 +233,7 @@ impl RuntimeLevel {
         }
         if let Some(victim) = opening
             .blocking_actor
-            .filter(|&actor| Some(actor) != missile.shooter)
+            .filter(|&actor| Some(ActorTarget::Actor(actor)) != missile.shooter)
         {
             self.missile_hits_actor(id, victim, player);
             return Impact::Explode;
@@ -212,8 +267,12 @@ impl RuntimeLevel {
             actor.state.map(|state| state.definition().class.species())
         };
         let shooter = missile.shooter;
-        let shooter_class = shooter
-            .and_then(|shooter| self.actors.get(shooter).and_then(&class));
+        let shooter_class = match shooter {
+            Some(ActorTarget::Actor(shooter)) => {
+                self.actors.get(shooter).and_then(&class)
+            }
+            _ => None,
+        };
         let Some(target) = self.actors.get(victim) else { return };
         if !target.is_shootable()
             || shooter_class.is_some() && shooter_class == class(target)
@@ -225,10 +284,8 @@ impl RuntimeLevel {
             .map_or(0, |state| u16::from(state.definition().damage));
         let inflictor = missile.sight_body();
         let damage = (u16::from(self.random.byte() % 8) + 1) * multiplier;
-        let source = shooter.map(|shooter| DamageSource {
-            attacker: ActorTarget::Actor(shooter),
-            inflictor,
-        });
+        let source =
+            shooter.map(|attacker| DamageSource { attacker, inflictor });
         self.damage_by(victim, damage, source, player);
     }
 
@@ -265,8 +322,9 @@ impl RuntimeLevel {
     }
 
     /// Classic `P_ExplodeMissile`: the missile stops and enters its `Death`
-    /// state, shortened by up to 3 tics.
-    fn explode_missile(&mut self, id: ActorId) {
+    /// state, shortened by up to 3 tics. `player` is the live player's
+    /// body.
+    fn explode_missile(&mut self, id: ActorId, player: Option<SightBody>) {
         let Some(missile) = self.actors.get_mut(id) else { return };
         missile.momentum = [0.0; 3];
         let state = missile.state.and_then(|state| {
@@ -281,7 +339,7 @@ impl RuntimeLevel {
             missile.state = Some(state);
         }
         if let Some(action) = state.action() {
-            self.call_action(id, action, None);
+            self.call_action(id, action, player);
         }
     }
 
@@ -335,6 +393,19 @@ impl RuntimeLevel {
         Some(opening)
     }
 
+    /// Where the player or actor `shooter` stands, for the direction its
+    /// damage comes from.
+    pub(super) fn shooter_position(
+        &self,
+        shooter: Option<ActorTarget>,
+        player: Option<SightBody>,
+    ) -> Option<MapPoint> {
+        match shooter? {
+            ActorTarget::Player => player.map(|player| player.position),
+            ActorTarget::Actor(id) => self.actors.get(id).map(|a| a.position),
+        }
+    }
+
     /// Whether the sector's ceiling shows the sky.
     pub(super) fn has_sky_ceiling(&self, sector: RuntimeSectorId) -> bool {
         self.source_map()
@@ -342,6 +413,16 @@ impl RuntimeLevel {
             .and_then(|sector| sector.ceiling_flat)
             .is_some_and(|flat| flat.as_str() == SKY_FLAT)
     }
+}
+
+/// Where and how a missile sets off.
+struct MissileLaunch {
+    shooter: ActorTarget,
+    position: MapPoint,
+    /// The shooter's feet.
+    feet_z: f64,
+    angle: f64,
+    momentum: [f64; 3],
 }
 
 struct MissileOpening {

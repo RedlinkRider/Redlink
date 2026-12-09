@@ -1,10 +1,12 @@
-//! The player's hitscan attacks.
+//! The player's hitscan attacks, autoaim and BFG spray.
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::RuntimeActor;
 use super::attack::{MAX_AIM_SLOPE, MISSILE_RANGE, SHOT_ABOVE_MIDDLE};
+use super::{ActorId, ActorTarget, RuntimeActor};
 use crate::level::line_trace;
 use crate::player::{ActorTracePoint, segment_circle_fractions, trace_actors};
+use crate::random::GameplayRandom;
+use redlink_definitions::actors::ActorClass;
 
 /// Reach of the player's autoaim. Source: `16*64*FRACUNIT` in
 /// `P_BulletSlope`.
@@ -13,6 +15,17 @@ const AUTOAIM_RANGE: f64 = 1024.0;
 const AUTOAIM_TURN_DEGREES: f64 = 360.0 / 64.0;
 /// Player bullet spread per unit of random difference: 2^18 of a 2^32 turn.
 const SPREAD_STEP_DEGREES: f64 = 360.0 / 16384.0;
+/// Tracers in a BFG spray, spread over a quarter turn. Source: `A_BFGSpray`.
+const BFG_SPRAY_TRACERS: u8 = 40;
+/// Damage rolls of 1 to 8 summed for each BFG spray tracer.
+const BFG_SPRAY_ROLLS: u8 = 15;
+
+/// Where autoaim points: the turned angle and the slope.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Aim {
+    pub(super) angle: f64,
+    pub(super) slope: f64,
+}
 
 impl RuntimeLevel {
     /// `count` bullets as classic `P_BulletSlope` and `P_GunShot` fire
@@ -25,10 +38,7 @@ impl RuntimeLevel {
         count: u8,
         accurate: bool,
     ) {
-        let start = ActorTracePoint {
-            position: player.position,
-            z: player.feet_z + player.height / 2.0 + SHOT_ABOVE_MIDDLE,
-        };
+        let start = player_shot_start(player);
         let slope = self.bullet_slope(start, angle_degrees);
         for _ in 0..count {
             let damage = 5 * (u16::from(self.random.byte() % 3) + 1);
@@ -40,6 +50,11 @@ impl RuntimeLevel {
             }
             self.player_line_attack(player, start, angle, slope, damage);
         }
+    }
+
+    /// The level's gameplay random stream, for the player's weapon.
+    pub(crate) const fn random_mut(&mut self) -> &mut GameplayRandom {
+        &mut self.random
     }
 
     /// Takes the lines the player's attacks hit since the last call, for gun
@@ -78,22 +93,62 @@ impl RuntimeLevel {
             .collect()
     }
 
-    /// Classic `P_BulletSlope`: autoaims straight ahead, then to the left,
-    /// then to the right. Level when no actor is in reach.
+    /// Classic `P_BulletSlope`: the [`Self::autoaim`] slope, or level.
     fn bullet_slope(&self, start: ActorTracePoint, angle_degrees: f64) -> f64 {
-        [0.0, AUTOAIM_TURN_DEGREES, -AUTOAIM_TURN_DEGREES]
-            .into_iter()
-            .find_map(|turn| self.aim_line(start, angle_degrees + turn))
-            .unwrap_or(0.0)
+        self.autoaim(start, angle_degrees).map_or(0.0, |aim| aim.slope)
     }
 
-    /// Classic `P_AimLineAttack`: the slope to the middle of the visible
-    /// part of the first shootable actor along `angle_degrees`.
+    /// Autoaims straight ahead, then to the left, then to the right.
+    pub(super) fn autoaim(
+        &self,
+        start: ActorTracePoint,
+        angle_degrees: f64,
+    ) -> Option<Aim> {
+        [0.0, AUTOAIM_TURN_DEGREES, -AUTOAIM_TURN_DEGREES].into_iter().find_map(
+            |turn| {
+                let angle = angle_degrees + turn;
+                let (_, slope) = self.aim_line(start, angle)?;
+                Some(Aim { angle, slope })
+            },
+        )
+    }
+
+    /// `BfgSpray`: 40 tracers from the player who fired BFG ball `id`,
+    /// spread over a quarter turn centered on the ball's flight. Each
+    /// autoaimed actor takes 15 to 120 damage and shows a BFG burst.
+    pub(super) fn bfg_spray(&mut self, id: ActorId, player: Option<SightBody>) {
+        let (Some(ball), Some(player)) = (self.actors.get(id), player) else {
+            return;
+        };
+        if ball.shooter != Some(ActorTarget::Player) {
+            return;
+        }
+        let start = player_shot_start(player);
+        let first = f64::from(ball.angle_degrees) - 45.0;
+        let step = 90.0 / f64::from(BFG_SPRAY_TRACERS);
+        for tracer in 0..BFG_SPRAY_TRACERS {
+            let angle = first + step * f64::from(tracer);
+            let Some((target, _)) = self.aim_line(start, angle) else {
+                continue;
+            };
+            let Some(actor) = self.actors.get(target) else { continue };
+            let (position, z) =
+                (actor.position, actor.feet_z + actor.height / 4.0);
+            self.spawn_rising(ActorClass::BfgExtra, position, z, 0, 0.0, 0);
+            let damage = (0..BFG_SPRAY_ROLLS)
+                .map(|_| u16::from(self.random.byte() & 7) + 1)
+                .sum();
+            self.damage_actor(target, damage, Some(player));
+        }
+    }
+
+    /// Classic `P_AimLineAttack`: the first shootable actor along
+    /// `angle_degrees` and the slope to the middle of its visible part.
     fn aim_line(
         &self,
         start: ActorTracePoint,
         angle_degrees: f64,
-    ) -> Option<f64> {
+    ) -> Option<(ActorId, f64)> {
         let end = point_at(start.position, angle_degrees, AUTOAIM_RANGE);
         let mut candidates: Vec<(f64, &RuntimeActor)> = self
             .actors()
@@ -126,11 +181,10 @@ impl RuntimeLevel {
             if actor_top < bottom || actor_bottom > top {
                 continue;
             }
-            return Some(
-                (actor_bottom.max(bottom) + actor_top.min(top))
-                    / 2.0
-                    / distance,
-            );
+            let slope = (actor_bottom.max(bottom) + actor_top.min(top))
+                / 2.0
+                / distance;
+            return Some((actor.id, slope));
         }
         None
     }
@@ -169,6 +223,14 @@ impl RuntimeLevel {
         } else if let Some(wall) = wall_hit {
             self.spawn_wall_puff(start, end, wall);
         }
+    }
+}
+
+/// Where the player's attacks start: 8 units above the body's middle.
+pub(super) fn player_shot_start(player: SightBody) -> ActorTracePoint {
+    ActorTracePoint {
+        position: player.position,
+        z: player.feet_z + player.height / 2.0 + SHOT_ABOVE_MIDDLE,
     }
 }
 

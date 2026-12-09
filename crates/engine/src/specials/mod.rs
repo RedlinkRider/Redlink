@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::compat::{CompatibilityProfile, GameFamily};
 use crate::level::{RuntimeLevel, RuntimeSectorId, SightBody};
 use crate::player::{
-    PLAYER_HEIGHT, PlayerBody, PositionCheck, PositionQueryInput,
+    PLAYER_HEIGHT, PlayerBody, PositionCheck, PositionQueryInput, WeaponAttack,
     check_position, query_position,
 };
 use clock::FixedStepClock;
@@ -79,7 +79,10 @@ trait MoverOccupant {
 
     fn launch(&mut self, rise: f64);
 
-    fn step_weapon(&mut self) -> Option<crate::player::WeaponAttack>;
+    fn step_weapon(
+        &mut self,
+        random: &mut crate::random::GameplayRandom,
+    ) -> Option<crate::player::WeaponAttack>;
 
     /// Fades the pain flash by one tic.
     fn fade_damage_count(&mut self);
@@ -136,8 +139,11 @@ impl MoverOccupant for PlayerBody {
         PlayerBody::launch(self, rise);
     }
 
-    fn step_weapon(&mut self) -> Option<crate::player::WeaponAttack> {
-        PlayerBody::step_weapon(self)
+    fn step_weapon(
+        &mut self,
+        random: &mut crate::random::GameplayRandom,
+    ) -> Option<crate::player::WeaponAttack> {
+        PlayerBody::step_weapon(self, random)
     }
 
     fn fade_damage_count(&mut self) {
@@ -889,26 +895,25 @@ impl SectorMovers {
         level: &mut RuntimeLevel,
         occupant: &mut O,
     ) {
-        let attack = occupant.step_weapon();
+        let attack = occupant.step_weapon(level.random_mut());
         if occupant.take_weapon_noise() {
             level.noise_alert(occupant.position());
         }
-        let Some(crate::player::WeaponAttack::GunShots { count, accurate }) =
-            attack
-        else {
-            return;
-        };
         let shooter = SightBody {
             position: occupant.position(),
             feet_z: occupant.feet_z(),
             height: occupant.standing_height(),
         };
-        level.fire_player_bullets(
-            shooter,
-            occupant.angle_degrees(),
-            count,
-            accurate,
-        );
+        let angle = occupant.angle_degrees();
+        match attack {
+            Some(WeaponAttack::GunShots { count, accurate }) => {
+                level.fire_player_bullets(shooter, angle, count, accurate);
+            }
+            Some(WeaponAttack::Missile { class }) => {
+                level.fire_player_missile(shooter, angle, class);
+            }
+            None => {}
+        }
         for line in level.take_shot_lines() {
             self.shoot_line(level, line, LineActivator::Player);
         }

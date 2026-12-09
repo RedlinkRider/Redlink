@@ -149,7 +149,7 @@ impl RuntimeLevel {
         };
         if let Some(actor) = self.actors.get_mut(fire) {
             actor.state = Some(state);
-            actor.shooter = Some(id);
+            actor.shooter = Some(ActorTarget::Actor(id));
             actor.target = victim;
         }
         if let Some(vile) = self.actors.get_mut(id) {
@@ -163,8 +163,8 @@ impl RuntimeLevel {
     /// victim faces, at its feet.
     pub(super) fn fire(&mut self, id: ActorId, player: Option<SightBody>) {
         let Some(fire) = self.actors.get(id) else { return };
-        let Some(vile) = fire.shooter.and_then(|vile| self.actors.get(vile))
-        else {
+        let Some(ActorTarget::Actor(vile)) = fire.shooter else { return };
+        let Some(vile) = self.actors.get(vile) else {
             return;
         };
         let Some(victim) = self.target_body(id, player) else { return };

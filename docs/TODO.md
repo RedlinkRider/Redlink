@@ -126,10 +126,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Add the other weapons; their pickups already give the weapon and its
   ammo:
   - [ ] define each weapon's states in the player's view and fire the
-    rocket launcher, plasma rifle, BFG9000, chainsaw and super shotgun;
-  - [ ] offer the super shotgun only in Doom II;
-  - [ ] end a chaingun flash after its own frame when the second bullet
-    finds no ammo, rather than running on into the other flash frame; and
+    chainsaw and super shotgun;
+  - [ ] offer the super shotgun only in Doom II; and
   - [ ] show the ready weapon's ammo in the status bar's large counter.
 - [ ] Add the boss brain.
 - [ ] Add the fist and its berserk punch, ten times as strong while the
@@ -197,6 +195,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Carry corpses and dropped items on moving floors.
 - [ ] Default ghost monsters from the compatibility level (off from Boom on)
   and keep the debug menu's choice with configuration persistence.
+- [ ] Hit only the player, not a monster's target, with a monster missile
+  that explodes as it spawns.
 - [ ] Batch identical messages. Time "countdown" is then reset.
 
 ## Dev features
