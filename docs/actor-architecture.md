@@ -77,8 +77,9 @@ state or follows the sequence's flow control. A state lasting forever (`-1`)
 holds; `Stop` removes the actor.
 
 When the level loads, the app resolves the rotations of every sprite frame
-shown by the states of each class present, and of the missiles their action
-functions fire, using the single rotation-0 picture where a frame has one.
+shown by the states of each class present and of the classes their action
+functions or the player's weapons spawn, such as missiles, bullet puffs and
+blood. It uses the single rotation-0 picture where a frame has one.
 Each frame it draws every live actor, including those spawned during play,
 with the frame of its current state. It picks the rotation from the actor's
 current angle and position and lights it by its current sector, or at full

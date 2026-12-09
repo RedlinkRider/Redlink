@@ -15,6 +15,7 @@ use redlink_resources::{
 use tracing::warn;
 
 use crate::startup::{MaterialTexels, SceneAssets};
+use crate::weapon_sprite::WEAPONS;
 
 struct SpriteImage {
     texels: MaterialTexels,
@@ -237,8 +238,12 @@ impl WorldThingSprites {
                 frames,
             });
         }
-        for actor in level.actors() {
-            let keys: Vec<_> = match actor.state() {
+        let weapon_effects = WEAPONS
+            .iter()
+            .flat_map(|weapon| weapon.definition().spawned_classes())
+            .map(ActorImagesKey::Class);
+        let actor_keys = level.actors().flat_map(|actor| -> Vec<_> {
+            match actor.state() {
                 Some(state) => {
                     let definition = state.definition();
                     std::iter::once(definition.class)
@@ -251,21 +256,21 @@ impl WorldThingSprites {
                     .map(ActorImagesKey::EditorNumber)
                     .into_iter()
                     .collect(),
-            };
-            for key in keys {
-                if result.actor_images.contains_key(&key) {
-                    continue;
-                }
-                let images = resolve_actor_images(
-                    resources,
-                    palette,
-                    key,
-                    &mut image_indices,
-                    &mut missing_images,
-                    &mut result.images,
-                );
-                result.actor_images.insert(key, images);
             }
+        });
+        for key in weapon_effects.chain(actor_keys) {
+            if result.actor_images.contains_key(&key) {
+                continue;
+            }
+            let images = resolve_actor_images(
+                resources,
+                palette,
+                key,
+                &mut image_indices,
+                &mut missing_images,
+                &mut result.images,
+            );
+            result.actor_images.insert(key, images);
         }
         result
     }
