@@ -107,10 +107,16 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
   lump top offsets and floor clipping; fix the general placement or clipping
   path without per-item Z nudges or changing source sprite coordinates.
-- [ ] Switch to a weapon when it is first picked up, and fire the shotgun,
-  chaingun, rocket launcher, plasma rifle, BFG9000, chainsaw and super
-  shotgun; their pickups already give the weapon and its ammo. Offer the
-  super shotgun only in Doom II.
+- [ ] Add the other weapons; their pickups already give the weapon and its
+  ammo:
+  - [ ] select owned weapons with the number keys, and switch to a weapon
+    when it is first picked up or when the current one runs out of ammo;
+  - [ ] define each weapon's states in the player's view and fire the
+    shotgun, chaingun, rocket launcher, plasma rifle, BFG9000, chainsaw
+    and super shotgun; and
+  - [ ] offer the super shotgun only in Doom II.
+- [ ] Add the fist and its berserk punch, ten times as strong while the
+  berserk power lasts for the level, as classic `A_Punch` does.
 - [ ] Connect stored power-up timers to their gameplay and presentation
   effects, including berserk melee strength, invisibility, light amplification,
   automap behavior and MegaSphere game-mode filtering.
@@ -125,8 +131,12 @@ summarized in the changelog according to its [policy](changelog-policy.md).
     bright states unshaded; screen sprites have no colormap yet;
   - [ ] clip the weapon to reduced views (HUD sizes below 10); and
   - [ ] bob the weapon while the player moves.
-- [ ] Add positional sound effects to the combat slice: the pistol,
-  monster sight, attack, pain and death sounds, and pickups.
+- [ ] Add sounds once an audio system exists:
+  - [ ] positional sound effects for weapons, pickups, doors and lifts;
+  - [ ] monster sight, active, attack, pain and death sounds, which the
+    `Pain`, `Scream`, `XScream`, `Metal` and `Hoof` action functions now
+    skip; and
+  - [ ] the player's pain and death sounds.
 - [ ] Test gun-activated actions 24, 46 and 47 in a playable map, including
   switch feedback.
 - [ ] Run an end-to-end linedef action map that exercises floors, lifts,
