@@ -2,10 +2,15 @@
 //! the sector movers start.
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::{ActorId, spawn_angle_degrees};
+use super::{ActorId, RuntimeActor, spawn_angle_degrees};
 use crate::level::line_trace;
 use crate::player::PLAYER_RADIUS;
 use crate::specials::{LineAction, LineActivator};
+use redlink_definitions::actors::ActorClass;
+
+/// How far in front of a teleport destination its fog appears. Source:
+/// `20*finecosine[an]` in `EV_Teleport`.
+const FOG_AHEAD: f64 = 20.0;
 
 impl RuntimeLevel {
     /// Classic `P_CrossSpecialLine` for an actor that walked or slid from
@@ -58,7 +63,10 @@ impl RuntimeLevel {
         let Some(destination) = self.teleport_destination(tag) else {
             return false;
         };
-        let Some(radius) = self.actors.get(id).map(|actor| actor.radius) else {
+        let Some(&RuntimeActor {
+            radius, position: from, feet_z: from_z, ..
+        }) = self.actors.get(id)
+        else {
             return false;
         };
         let position = destination.position;
@@ -80,13 +88,44 @@ impl RuntimeLevel {
         if blocked || !self.set_actor_pose(id, position, floor) {
             return false;
         }
+        let angle_degrees = spawn_angle_degrees(destination.angle_degrees);
         if let Some(actor) = self.actors.get_mut(id) {
             actor.previous_pose = (position, floor);
-            actor.angle_degrees =
-                spawn_angle_degrees(destination.angle_degrees);
+            actor.angle_degrees = angle_degrees;
             actor.momentum = [0.0; 3];
         }
+        self.spawn_teleport_fogs(
+            (from, from_z),
+            (position, floor),
+            f64::from(angle_degrees),
+        );
         true
+    }
+
+    /// The fogs of classic `EV_Teleport`: one where the body left from and
+    /// one 20 units in front of where it arrived, facing `angle_degrees`.
+    pub(crate) fn spawn_teleport_fogs(
+        &mut self,
+        from: (MapPoint, f64),
+        to: (MapPoint, f64),
+        angle_degrees: f64,
+    ) {
+        let (sin, cos) = angle_degrees.to_radians().sin_cos();
+        let ahead = MapPoint {
+            x: to.0.x + FOG_AHEAD * cos,
+            y: to.0.y + FOG_AHEAD * sin,
+        };
+        self.spawn_teleport_fog(from.0, from.1);
+        self.spawn_teleport_fog(ahead, to.1);
+    }
+
+    /// Spawns a teleport fog at `position` and `feet_z`.
+    pub(super) fn spawn_teleport_fog(
+        &mut self,
+        position: MapPoint,
+        feet_z: f64,
+    ) {
+        self.spawn_rising(ActorClass::TeleportFog, position, feet_z, 0, 0.0, 0);
     }
 }
 

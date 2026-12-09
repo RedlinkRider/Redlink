@@ -7,6 +7,8 @@
 - Floating monsters rise and sink toward a nearby target and float over
   ledges too high to step. Monsters aim up to 45 degrees off against an
   invisible player or a spectre.
+- Spawn teleport fog where the player or a monster teleports from and in
+  front of where it arrives, and where a Nightmare corpse lay and rises.
 - Pick up the shotgun, chaingun, rocket launcher, plasma rifle, BFG9000,
   chainsaw and super shotgun with their classic ammo, half as much when a
   monster dropped them. Killed shotgun guys drop their shotgun. The status

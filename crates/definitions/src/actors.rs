@@ -47,6 +47,7 @@ pub enum ActorClass {
     BossTarget,
     SpawnShot,
     SpawnFire,
+    TeleportFog,
     BulletPuff,
     Blood,
     Pistol,

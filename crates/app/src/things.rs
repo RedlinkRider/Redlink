@@ -241,6 +241,7 @@ impl WorldThingSprites {
         let weapon_effects = WEAPONS
             .iter()
             .flat_map(|weapon| weapon.definition().spawned_classes())
+            .chain([ActorClass::TeleportFog])
             .map(ActorImagesKey::Class);
         let actor_keys = level.actors().flat_map(|actor| -> Vec<_> {
             match actor.state() {

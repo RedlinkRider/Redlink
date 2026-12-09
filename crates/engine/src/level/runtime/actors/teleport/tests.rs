@@ -1,5 +1,6 @@
 use super::super::super::{MapPoint, RuntimeLevel, SightBody, TWO_SIDED};
 use super::super::ActorId;
+use redlink_definitions::actors::ActorClass;
 
 const ZOMBIEMAN: u16 = 3004;
 const IMP: u16 = 3001;
@@ -108,4 +109,24 @@ fn a_chasing_monster_walks_into_a_teleporter() {
         }
     }
     panic!("never teleported: {:?}", position(&level, id));
+}
+
+#[test]
+fn a_teleporting_monster_leaves_fog_behind_and_20_units_ahead_of_it() {
+    let (mut level, id) = room(39);
+    slide(&mut level, id, 30.);
+    assert_eq!(position(&level, id), DESTINATION);
+    let fogs: Vec<_> = level
+        .actors()
+        .filter(|actor| {
+            actor.state().is_some_and(|state| {
+                state.definition().class == ActorClass::TeleportFog
+            })
+        })
+        .map(|fog| fog.position())
+        .collect();
+    let [behind, ahead] = fogs[..] else { panic!("{fogs:?}") };
+    assert!(behind.x > 128. && behind.y == 0.);
+    assert!((ahead.x - DESTINATION.x).abs() < 1e-9);
+    assert!((ahead.y - (DESTINATION.y + 20.)).abs() < 1e-9);
 }

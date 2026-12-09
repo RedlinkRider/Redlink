@@ -105,7 +105,7 @@ impl RuntimeLevel {
 
     /// Spawns an effect at `feet_z` from state `index` of its `Spawn`
     /// sequence, rising at `rise` units per tic, with its first state
-    /// shortened by up to `shorten` tics.
+    /// shortened by a random amount masked by `shorten`.
     pub(super) fn spawn_rising(
         &mut self,
         class: ActorClass,
@@ -132,7 +132,9 @@ impl RuntimeLevel {
         let Ok(id) = self.actors.spawn(spawn, false, None, None, 0) else {
             return;
         };
-        state.shorten_tics(self.random.byte() & shorten);
+        if shorten != 0 {
+            state.shorten_tics(self.random.byte() & shorten);
+        }
         if let Some(effect) = self.actors.get_mut(id) {
             effect.state = Some(state);
             effect.momentum = [0.0, 0.0, rise];

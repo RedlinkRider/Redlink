@@ -104,6 +104,7 @@ impl SectorMovers {
         if !trigger.repeatable {
             level.clear_line_special(crossing.line);
         }
+        let from = (body.position(), body.feet_z());
         if crossing.from_front
             && let Some(destination) = destination
             && body.teleport_to(
@@ -112,6 +113,11 @@ impl SectorMovers {
                 destination.angle_degrees,
             )
         {
+            level.spawn_teleport_fogs(
+                from,
+                (body.position(), body.feet_z()),
+                body.yaw_radians().to_degrees(),
+            );
             ControlFlow::Break(())
         } else {
             ControlFlow::Continue(())

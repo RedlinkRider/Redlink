@@ -61,6 +61,7 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::BossTarget => &doom2::BOSS_TARGET,
         ActorClass::SpawnShot => &doom2::SPAWN_SHOT,
         ActorClass::SpawnFire => &doom2::SPAWN_FIRE,
+        ActorClass::TeleportFog => &TELEPORT_FOG,
         ActorClass::BulletPuff => &BULLET_PUFF,
         ActorClass::Blood => &BLOOD,
         ActorClass::Pistol => &weapons::PISTOL,
@@ -701,6 +702,17 @@ const BRAIN_EXPLOSION: ActorDefinition = ActorDefinition {
             ],
             STOP,
         ),
+        ..BULLET_PUFF.states
+    },
+    ..BULLET_PUFF
+};
+
+/// The flash where something teleports or a monster rises again on
+/// Nightmare. Source: `MT_TFOG`.
+const TELEPORT_FOG: ActorDefinition = ActorDefinition {
+    class: ActorClass::TeleportFog,
+    states: ActorStates {
+        spawn: seq(&[lit("TFOG", "ABABCDEFGHIJ", 6, None)], STOP),
         ..BULLET_PUFF.states
     },
     ..BULLET_PUFF

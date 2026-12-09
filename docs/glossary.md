@@ -149,6 +149,8 @@ differ, both are listed.
   community: spawn cube.
 * **Spawn fire.** The teleport fog where a spawn shot brings its monster.
   Source: `MT_SPAWNFIRE`.
+* **Teleport fog.** The green flash where something teleports or a monster
+  rises again on Nightmare. Source: `MT_TFOG`.
 * **Shooter.** The actor that fired a missile, which the missile passes
   through. Source: a missile's `target`.
 * **Tracer (seeker missile).** A missile that steers toward its target as

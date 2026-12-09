@@ -1204,6 +1204,18 @@ fn player_teleport_uses_the_accepted_crossing_and_cancels_remaining_motion() {
     assert_eq!(body.position(), destination);
     assert_eq!(body.yaw_radians(), 90_f64.to_radians());
     assert!(!level.line(WEST_DOOR_LINE).unwrap().special.is_special());
+    let fog = redlink_definitions::actors::ActorClass::TeleportFog;
+    let fogs: Vec<_> = level
+        .actors()
+        .filter(|actor| {
+            actor.state().is_some_and(|state| state.definition().class == fog)
+        })
+        .map(|fog| fog.position())
+        .collect();
+    let [behind, ahead] = fogs[..] else { panic!("{fogs:?}") };
+    assert!(behind.x > 0. && behind.x < 1. && behind.y == 0.);
+    assert!((ahead.x - destination.x).abs() < 1e-9);
+    assert!((ahead.y - (destination.y + 20.)).abs() < 1e-9);
     for _ in 0..5 {
         body.update(&level, command, 0.1);
     }

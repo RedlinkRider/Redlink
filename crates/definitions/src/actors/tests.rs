@@ -220,6 +220,17 @@ fn hitscan_attackers_and_weapons_spawn_bullet_puffs_and_blood() {
 }
 
 #[test]
+fn teleport_fog_flashes_brightly_and_vanishes() {
+    let fog = ActorClass::TeleportFog;
+    assert_well_formed(fog);
+    let spawn = fog.definition().states.spawn;
+    assert_eq!(state_count(spawn), 12);
+    assert_eq!(spawn.flow, FlowControl::Stop);
+    assert!(spawn.states.iter().all(|s| s.bright && s.tics == 6));
+    assert!(fog.definition().flags.no_blockmap);
+}
+
+#[test]
 fn puffs_flash_their_first_frame_and_blood_runs_backward() {
     let frames = |class: ActorClass| -> Vec<_> {
         class

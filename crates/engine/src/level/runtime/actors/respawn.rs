@@ -79,7 +79,8 @@ impl RuntimeLevel {
     }
 
     /// Classic `P_NightmareRespawn`: replaces the corpse with a new monster
-    /// at its map spot, unless the spot is blocked.
+    /// at its map spot, unless the spot is blocked, with teleport fog on
+    /// the floor at both.
     fn respawn_monster(&mut self, id: ActorId, player: Option<SightBody>) {
         let Some(corpse) = self.actors.get(id).copied() else { return };
         let Some(thing) =
@@ -101,6 +102,13 @@ impl RuntimeLevel {
         if !self.spot_is_clear(corpse, thing.position, feet_z, player) {
             return;
         }
+        let corpse_floor = self
+            .point_sector(corpse.position)
+            .ok()
+            .and_then(|sector| self.sector(sector))
+            .map_or(corpse.feet_z, |sector| sector.floor_height);
+        self.spawn_teleport_fog(corpse.position, corpse_floor);
+        self.spawn_teleport_fog(thing.position, floor_height);
         self.actors.remove(id);
         if let Ok(monster) = self.spawn_map_monster(&thing, definition)
             && let Some(monster) = self.actors.get_mut(monster)

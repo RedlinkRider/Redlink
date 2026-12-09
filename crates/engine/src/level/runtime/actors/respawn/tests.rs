@@ -1,5 +1,6 @@
 use super::super::super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
 use super::super::ActorId;
+use redlink_definitions::actors::ActorClass;
 
 const ZOMBIEMAN: u16 = 3004;
 /// Long enough for a corpse to lie 12 seconds and then win its chance.
@@ -33,8 +34,20 @@ fn wait_for_rise(
 ) -> Option<u32> {
     (1..=WAIT_TICS).find(|_| {
         level.step_actors(player);
-        level.actors().any(|actor| actor.is_alive())
+        level.actors().any(|actor| actor.is_alive() && actor.is_shootable())
     })
+}
+
+fn teleport_fogs(level: &RuntimeLevel) -> Vec<(MapPoint, f64)> {
+    level
+        .actors()
+        .filter(|actor| {
+            actor.state().is_some_and(|state| {
+                state.definition().class == ActorClass::TeleportFog
+            })
+        })
+        .map(|fog| (fog.position(), fog.feet_z()))
+        .collect()
 }
 
 #[test]
@@ -43,11 +56,26 @@ fn nightmare_corpses_rise_at_their_map_spot_after_12_seconds() {
     let tics = wait_for_rise(&mut level, None).unwrap();
     assert!(tics > 12 * 35);
     assert!(level.actor(corpse).is_none());
-    let monster = level.actors().find(|actor| actor.is_alive()).unwrap();
+    let monster = level
+        .actors()
+        .find(|actor| actor.is_alive() && actor.is_shootable())
+        .unwrap();
     assert_eq!(monster.position(), point(0., 0.));
     assert_eq!(monster.health(), 20);
     assert_eq!(monster.reaction_time, 18);
     assert_eq!(level.kill_totals(), (1, 1));
+}
+
+#[test]
+fn a_rising_corpse_leaves_teleport_fog_where_it_lay_and_where_it_rises() {
+    let (mut level, corpse) = corpse_room(SkillLevel::Nightmare);
+    // Pushed off its spot, the corpse lies apart from where it rises.
+    assert!(level.set_actor_pose(corpse, point(100., 0.), 0.));
+    wait_for_rise(&mut level, None).unwrap();
+    assert_eq!(
+        teleport_fogs(&level),
+        [(point(100., 0.), 0.), (point(0., 0.), 0.)]
+    );
 }
 
 #[test]
