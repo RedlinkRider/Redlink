@@ -319,6 +319,8 @@ pub struct RuntimeLevel {
     player_damage: Vec<u16>,
     /// Lines the player's attacks hit this world tic, for gun activation.
     shot_lines: Vec<usize>,
+    /// Lines monsters' attacks hit this world tic, for gun activation.
+    monster_shot_lines: Vec<usize>,
     /// Counted monsters killed this level. Source: `killcount`.
     kills: u32,
 }
@@ -415,6 +417,7 @@ impl RuntimeLevel {
         self.monster_line_uses.clear();
         self.player_damage.clear();
         self.shot_lines.clear();
+        self.monster_shot_lines.clear();
         self.kills = 0;
         let actors: Vec<_> =
             self.actors.iter().map(|actor| actor.id()).collect();

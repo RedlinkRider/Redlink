@@ -44,6 +44,36 @@ impl RuntimeLevel {
         std::mem::take(&mut self.shot_lines)
     }
 
+    /// Takes the lines monsters' attacks hit since the last call, for gun
+    /// activation, in hit order.
+    pub(crate) fn take_monster_shot_lines(&mut self) -> Vec<usize> {
+        std::mem::take(&mut self.monster_shot_lines)
+    }
+
+    /// The special lines a bullet's path crosses up to `reach`, the fraction
+    /// of the path where the bullet stops, in crossing order.
+    pub(super) fn shot_special_lines(
+        &self,
+        start: ActorTracePoint,
+        end: ActorTracePoint,
+        reach: f64,
+    ) -> Vec<usize> {
+        line_trace::line_crossings(self, start.position, end.position)
+            .filter_map(|crossing| {
+                let line = self.line(crossing.line)?;
+                let fraction = line_trace::trace_fraction(
+                    start.position,
+                    end.position,
+                    line.start,
+                    line.end,
+                )?;
+                Some((crossing.line, fraction, line.special.is_special()))
+            })
+            .take_while(|&(_, fraction, _)| fraction <= reach)
+            .filter_map(|(line, _, special)| special.then_some(line))
+            .collect()
+    }
+
     /// Classic `P_BulletSlope`: autoaims straight ahead, then to the left,
     /// then to the right. Level when no actor is in reach.
     fn bullet_slope(&self, start: ActorTracePoint, angle_degrees: f64) -> f64 {
@@ -127,24 +157,8 @@ impl RuntimeLevel {
                         .is_some_and(RuntimeActor::is_shootable)
             });
         let reach = hit.map_or(wall, |hit| hit.fraction);
-        for crossing in
-            line_trace::line_crossings(self, start.position, end.position)
-        {
-            let Some(line) = self.line(crossing.line) else { continue };
-            let reached = line_trace::trace_fraction(
-                start.position,
-                end.position,
-                line.start,
-                line.end,
-            )
-            .is_some_and(|fraction| fraction <= reach);
-            if !reached {
-                break;
-            }
-            if line.special.is_special() {
-                self.shot_lines.push(crossing.line);
-            }
-        }
+        let lines = self.shot_special_lines(start, end, reach);
+        self.shot_lines.extend(lines);
         if let Some(hit) = hit {
             self.spawn_blood(start, end, hit.fraction, damage);
             self.damage_actor(hit.actor, damage, Some(player));

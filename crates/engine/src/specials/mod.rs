@@ -726,6 +726,9 @@ impl SectorMovers {
             for line in level.take_monster_line_uses() {
                 self.open_door_for_monster(level, line);
             }
+            for line in level.take_monster_shot_lines() {
+                self.shoot_line(level, line, LineActivator::Monster);
+            }
             for damage in level.take_player_damage() {
                 if let Some(occupant) = occupant.as_deref_mut() {
                     occupant.take_damage(damage);

@@ -99,3 +99,19 @@ fn far_targets_lower_missile_chances_up_to_each_class_cap() {
     assert_eq!(chance(ActorClass::Cyberdemon, 1000.), 160.);
     assert_eq!(chance(ActorClass::LostSoul, 400.), 104.);
 }
+
+#[test]
+fn monster_bullets_queue_the_special_lines_they_reach_for_gun_activation() {
+    const WALL: usize = 4;
+    const SHOOT_OPEN_DOOR: i32 = 46;
+    let (mut level, id) = room(ZOMBIEMAN, true);
+    level.set_test_line_special(WALL, SHOOT_OPEN_DOOR);
+    level.actors.get_mut(id).unwrap().target =
+        Some(super::super::ActorTarget::Player);
+    for _ in 0..10 {
+        level.pos_attack(id, Some(player_at(300.)));
+    }
+    assert_eq!(level.take_monster_shot_lines(), [WALL; 10]);
+    assert!(level.take_shot_lines().is_empty());
+    assert!(level.take_player_damage().is_empty());
+}

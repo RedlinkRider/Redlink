@@ -179,7 +179,8 @@ impl RuntimeLevel {
     /// Classic `P_LineAttack` against the player: the bullet travels up to
     /// [`MISSILE_RANGE`] and stops at the first wall, living actor or the
     /// player, leaving a bullet puff or blood there. Damage is queued for
-    /// the player when the bullet reaches it first.
+    /// the player when the bullet reaches it first, and the special lines
+    /// it reaches for gun activation.
     fn fire_bullet(
         &mut self,
         id: ActorId,
@@ -219,6 +220,9 @@ impl RuntimeLevel {
                         .is_some_and(RuntimeActor::is_shootable)
             })
             .map(|hit| hit.fraction);
+        let stop = [body, player].into_iter().flatten().fold(reach, f64::min);
+        let lines = self.shot_special_lines(start, end, stop);
+        self.monster_shot_lines.extend(lines);
         match (body, player) {
             (Some(body), player)
                 if player.is_none_or(|player| body < player) =>

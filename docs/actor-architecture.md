@@ -161,7 +161,9 @@ classic steepest aim. A bullet reaches 2048 units and stops at the first
 wall, opening it passes above or below, or living actor, leaving a bullet
 puff or blood there as the player's bullets do. Damage to the player is
 queued on the level and applied by the sector movers in the same world tic.
-Bullets that hit other monsters do no damage yet.
+Every special line a bullet reaches is queued too, and the sector movers
+run the gun activation monsters may trigger: classic special 46, which
+opens a door. Bullets that hit other monsters do no damage yet.
 
 `TroopAttack` claws a target in melee range for 3 to 24 damage and
 otherwise throws an imp fireball.

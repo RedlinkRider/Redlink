@@ -131,9 +131,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   - [ ] attacks, damage and death;
   - [ ] one pickup; and
   - [ ] positional sound effects.
-- [ ] Let monster hitscan attacks gun-activate line 46, as classic
-  `P_ShootSpecialLine` allows. Test actions 24, 46 and 47 in a playable map,
-  including switch feedback.
+- [ ] Test gun-activated actions 24, 46 and 47 in a playable map, including
+  switch feedback.
 - [ ] Implement monster-only teleport specials 125 and 126 once dynamic actors
   can move across linedefs.
 - [ ] Run an end-to-end linedef action map that exercises floors, lifts,
