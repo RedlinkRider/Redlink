@@ -62,6 +62,9 @@ pub struct ActorDefinition {
     pub flags: ActorFlags,
     /// Editor number of the item spawned where it dies.
     pub drop_item: Option<u16>,
+    /// Speed with fast monsters, as on Nightmare, if it differs. DECORATE:
+    /// `FastSpeed`.
+    pub fast_speed: Option<u8>,
     pub states: ActorStates,
     /// Present for weapon classes.
     pub weapon: Option<WeaponDefinition>,
@@ -225,6 +228,9 @@ pub struct States {
     pub tics: i16,
     /// Full brightness, ignoring sector light.
     pub bright: bool,
+    /// Lasts half as long with fast monsters, as on Nightmare. DECORATE:
+    /// `Fast`.
+    pub fast: bool,
     /// Runs on entering each state.
     pub action: Option<ActionFunction>,
 }

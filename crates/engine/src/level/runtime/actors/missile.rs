@@ -1,6 +1,8 @@
 //! Missiles: spawning, flight and explosion.
 
-use super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
+use super::super::{
+    MapPoint, RuntimeLevel, RuntimeSectorId, SightBody, SkillLevel,
+};
 use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::damage::DamageSource;
@@ -45,7 +47,10 @@ impl RuntimeLevel {
             return;
         };
         let angle = angle_between(source.position, target.position);
-        let speed = f64::from(definition.speed);
+        let speed = f64::from(match definition.fast_speed {
+            Some(fast) if self.skill == SkillLevel::Nightmare => fast,
+            _ => definition.speed,
+        });
         let distance = approx_distance(
             target.position.x - source.position.x,
             target.position.y - source.position.y,

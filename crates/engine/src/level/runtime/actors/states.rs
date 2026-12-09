@@ -14,6 +14,8 @@ pub struct ActorState {
     index: u8,
     /// Tics left; `-1` lasts forever.
     tics: i16,
+    /// Whether fast states last half as long, as with fast monsters.
+    fast: bool,
 }
 
 /// What a tic of an actor's state did.
@@ -32,7 +34,26 @@ impl ActorState {
         index: u8,
     ) -> Option<Self> {
         let (state, _) = state_at(sequence(definition, label)?, index)?;
-        Some(Self { definition, label, index, tics: state.tics })
+        Some(Self { definition, label, index, tics: state.tics, fast: false })
+    }
+
+    /// Makes fast states last half as long from this one on, as classic
+    /// Doom does for monsters on Nightmare. Call on a newly entered state.
+    pub(crate) fn with_fast_monsters(mut self, fast: bool) -> Self {
+        self.fast = fast;
+        let fast_state = sequence(self.definition, self.label)
+            .and_then(|sequence| state_at(sequence, self.index))
+            .is_some_and(|(state, _)| state.fast);
+        if fast && fast_state && self.tics > 1 {
+            self.tics /= 2;
+        }
+        self
+    }
+
+    /// The first state under `label` of the same actor class.
+    pub(crate) fn enter_label(&self, label: StateLabel) -> Option<Self> {
+        Self::enter(self.definition, label, 0)
+            .map(|state| state.with_fast_monsters(self.fast))
     }
 
     /// Whether this is the first state under `label`.
@@ -106,6 +127,7 @@ impl ActorState {
         }
         match self.next().and_then(|(label, index)| {
             Self::enter(self.definition, label, index)
+                .map(|next| next.with_fast_monsters(self.fast))
         }) {
             Some(next) => {
                 *self = next;
@@ -198,6 +220,21 @@ mod tests {
         assert_eq!(state.sprite_frame(), Some(("POSS", 'B')));
         run(&mut state, 10);
         assert_eq!(state.sprite_frame(), Some(("POSS", 'A')));
+    }
+
+    #[test]
+    fn fast_monsters_halve_only_the_states_marked_fast() {
+        let mut demon =
+            enter(ActorClass::Demon, StateLabel::See).with_fast_monsters(true);
+        assert_eq!(demon.tics(), 1);
+        run(&mut demon, 1);
+        assert_eq!(demon.sprite_frame(), Some(("SARG", 'A')));
+        assert_eq!(demon.tics(), 1);
+        assert_eq!(demon.enter_label(StateLabel::Melee).unwrap().tics(), 4);
+        assert_eq!(demon.enter_label(StateLabel::Death).unwrap().tics(), 8);
+        assert_eq!(enter(ActorClass::Demon, StateLabel::See).tics(), 2);
+        let imp = enter(ActorClass::DoomImp, StateLabel::See);
+        assert_eq!(imp.with_fast_monsters(true).tics(), 3);
     }
 
     #[test]

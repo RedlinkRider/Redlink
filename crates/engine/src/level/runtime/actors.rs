@@ -401,7 +401,9 @@ impl RuntimeLevel {
         )?;
         let state = doom_actor(definition.type_id)
             .and_then(|actor| ActorState::enter(actor, StateLabel::Spawn, 0))
-            .map(|mut state| {
+            .map(|state| {
+                let mut state = state
+                    .with_fast_monsters(self.skill == SkillLevel::Nightmare);
                 state.randomize_tics(self.random.byte());
                 state
             });

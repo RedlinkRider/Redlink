@@ -100,7 +100,7 @@ const fn s(
     tics: i16,
     action: Option<ActionFunction>,
 ) -> States {
-    States { sprite, frames, tics, bright: false, action }
+    States { sprite, frames, tics, bright: false, fast: false, action }
 }
 
 const fn lit(
@@ -109,7 +109,12 @@ const fn lit(
     tics: i16,
     action: Option<ActionFunction>,
 ) -> States {
-    States { sprite, frames, tics, bright: true, action }
+    States { sprite, frames, tics, bright: true, fast: false, action }
+}
+
+/// Marks `states` to last half as long with fast monsters.
+const fn fast(states: States) -> States {
+    States { fast: true, ..states }
 }
 
 const fn seq(states: &'static [States], flow: FlowControl) -> StateSequence {
@@ -192,6 +197,7 @@ const ZOMBIEMAN: ActorDefinition = ActorDefinition {
     min_missile_chance: 200,
     flags: MONSTER,
     drop_item: Some(CLIP),
+    fast_speed: None,
     weapon: None,
     states: ActorStates {
         spawn: spawn!("POSS"),
@@ -291,16 +297,19 @@ const DEMON: ActorDefinition = ActorDefinition {
     drop_item: None,
     states: ActorStates {
         spawn: spawn!("SARG"),
-        see: see!("SARG", 2),
+        see: Some(seq(&[fast(s("SARG", "AABBCCDD", 2, a(Chase)))], LOOP)),
         melee: Some(seq(
             &[
-                s("SARG", "EF", 8, a(FaceTarget)),
-                s("SARG", "G", 8, a(ActionFunction::SargAttack)),
+                fast(s("SARG", "EF", 8, a(FaceTarget))),
+                fast(s("SARG", "G", 8, a(ActionFunction::SargAttack))),
             ],
             SEE,
         )),
         missile: None,
-        pain: pain!("SARG", "H", 2),
+        pain: Some(seq(
+            &[fast(s("SARG", "H", 2, None)), fast(s("SARG", "H", 2, a(Pain)))],
+            SEE,
+        )),
         death: Some(seq(
             &[
                 s("SARG", "I", 8, None),
@@ -571,6 +580,7 @@ macro_rules! ball {
             min_missile_chance: 200,
             flags: MISSILE,
             drop_item: None,
+            fast_speed: Some(20),
             weapon: None,
             states: ActorStates {
                 spawn: seq(&[lit($sprite, "AB", 4, None)], LOOP),
@@ -593,6 +603,7 @@ const ROCKET: ActorDefinition = ActorDefinition {
     class: ActorClass::Rocket,
     radius: 11,
     speed: 20,
+    fast_speed: None,
     damage: 20,
     states: ActorStates {
         spawn: seq(&[lit("MISL", "A", 1, None)], LOOP),
@@ -625,6 +636,7 @@ const BULLET_PUFF: ActorDefinition = ActorDefinition {
     min_missile_chance: 200,
     flags: ActorFlags { no_blockmap: true, no_gravity: true, ..NO_FLAGS },
     drop_item: None,
+    fast_speed: None,
     weapon: None,
     states: ActorStates {
         spawn: seq(

@@ -8,6 +8,9 @@
   chainsaw and super shotgun with their classic ammo, half as much when a
   monster dropped them. Killed shotgun guys drop their shotgun. The status
   bar's arms panel lights the weapons owned. Only the pistol fires so far.
+- Make monsters fast on Nightmare, as in classic Doom: demons and spectres
+  run, bite and flinch twice as fast, and monster fireballs fly at 20 units
+  per tic.
 
 ## v0.6.0
 

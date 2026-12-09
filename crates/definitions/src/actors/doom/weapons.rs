@@ -33,6 +33,7 @@ pub(super) const PISTOL: ActorDefinition = ActorDefinition {
         death: None,
         xdeath: None,
     },
+    fast_speed: None,
     weapon: Some(WeaponDefinition {
         ammo_type: Some(AmmoType::Bullets),
         ammo_use: 1,

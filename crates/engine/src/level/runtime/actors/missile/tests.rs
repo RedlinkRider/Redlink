@@ -113,3 +113,18 @@ fn fireballs_explode_on_walls_and_floors_and_then_vanish() {
     let labels = fly(&mut level, imp, below);
     assert!(labels.contains(&StateLabel::Death));
 }
+
+#[test]
+fn fireballs_fly_at_their_fast_speed_on_nightmare() {
+    for (skill, speed) in [
+        (super::super::super::SkillLevel::Medium, 10.),
+        (super::super::super::SkillLevel::Nightmare, 20.),
+    ] {
+        let (mut level, imp) = room(false);
+        level.skill = skill;
+        level.spawn_missile(imp, ActorClass::DoomImpBall, player_at(300.));
+        let fireball = missiles(&level)[0];
+        let momentum = level.actor(fireball).unwrap().momentum;
+        assert_eq!(momentum[0], speed);
+    }
+}

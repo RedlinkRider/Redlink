@@ -130,6 +130,9 @@ differ, both are listed.
   Doom Wiki usage.
 * **Reaction time.** Tics a woken monster waits before it may attack. Source:
   `reactiontime`; DECORATE: `ReactionTime`.
+* **Fast monsters.** Nightmare's faster monsters: states marked fast last
+  half as long and missiles fly at their fast speed. Source: `fastparm`;
+  DECORATE: `Fast` state flag, `FastSpeed`.
 * **XDeath (gib).** The death used when damage takes health far below zero.
   Source: `xdeathstate`; DECORATE: `XDeath`; community: gibbing.
 * **Drop item.** The pickup a monster leaves when killed. DECORATE: `DropItem`.

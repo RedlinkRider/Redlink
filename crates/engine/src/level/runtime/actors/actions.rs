@@ -39,9 +39,10 @@ impl RuntimeLevel {
         label: StateLabel,
         player: Option<SightBody>,
     ) {
-        let state = self.actors.get(id).and_then(|actor| {
-            ActorState::enter(actor.state?.definition(), label, 0)
-        });
+        let state = self
+            .actors
+            .get(id)
+            .and_then(|actor| actor.state?.enter_label(label));
         if let Some(state) = state {
             self.enter_state(id, state, player);
         }
