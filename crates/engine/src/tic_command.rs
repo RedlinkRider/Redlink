@@ -46,7 +46,7 @@ pub struct TicCommand {
 }
 
 /// Builds tic commands, remembering how long a turn key has been held.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct TicCommandBuilder {
     turn_held_tics: u32,
 }
@@ -91,7 +91,7 @@ impl TicCommandBuilder {
     }
 }
 
-fn clamp_move(amount: i16) -> i8 {
+pub(crate) fn clamp_move(amount: i16) -> i8 {
     let limit = i16::from(MAX_MOVE);
     i8::try_from(amount.clamp(-limit, limit)).unwrap_or(0)
 }

@@ -4,6 +4,9 @@
 
 ### Features
 
+- The player moves once per 35 Hz tic with classic thrust, friction and
+  stop speed: walking and running differ, momentum carries, and a released
+  player slides to a stop. Gravity, view bob and mouse timing follow.
 - Arrow keys move and turn, Shift runs and Alt strafes, building the
   original's tic commands; the keys sit in one default binding table. The
   player does not use the commands yet.

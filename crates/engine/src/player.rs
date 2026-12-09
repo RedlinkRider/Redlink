@@ -1,10 +1,12 @@
 //! Player-body movement and collision against a runtime map.
 
 use std::borrow::Borrow;
+use std::f64::consts::TAU;
 use std::ops::ControlFlow;
 
 use crate::level::{DoomPlayerNumber, MapPoint, RuntimeLevel};
 use crate::random::GameplayRandom;
+use crate::tic_command::{TicCommand, TicCommandBuilder, TicInput, clamp_move};
 
 use crate::specials::{
     KeyColor, KeyItem, KeyLock, SectorDamage, SuitProtection,
@@ -42,18 +44,32 @@ pub const MAX_STEP_HEIGHT: f64 = 24.0;
 const MAX_DAMAGE_COUNT: u8 = 100;
 
 const GRAVITY: f64 = 800.0;
-const MAX_SUBSTEP_DISTANCE: f64 = 8.0;
+const MAX_SUBSTEP_DISTANCE: f64 = 0.5;
 const MAX_SUBSTEPS: u32 = 128;
 /// Constraints one displacement substep may slide along before stopping.
 const MAX_SLIDE_PASSES: usize = 4;
 /// Maximum event-response interval; this is numerical integration, not a simulation tick.
-const MAX_COMMAND_SEGMENT_SECONDS: f64 = 0.001;
 const MAX_ELAPSED_SECONDS: f64 = 0.25;
 const TIC_RATE: f64 = 35.0;
-const PLAYER_ACCELERATION: f64 = 1_800.0;
-/// Grounded damping; full-strength thrust reaches MAX_SPEED asymptotically.
-const GROUND_DAMPING: f64 = PLAYER_ACCELERATION / MAX_SPEED;
-const MAX_SPEED: f64 = 400.0;
+/// Absorbs float error when counting whole tics in an elapsed time.
+const TIC_EPSILON: f64 = 1e-9;
+/// Momentum a tic command adds per unit of move, in map units per tic.
+/// Source: `forwardmove*2048` in `P_MovePlayer`.
+const THRUST_PER_MOVE: f64 = 2048.0 / 65536.0;
+/// Most momentum along either axis, in map units per tic. Source: `MAXMOVE`.
+const MAX_MOMENTUM: f64 = 30.0;
+/// What ground friction leaves of the momentum each tic. Source: `FRICTION`.
+const FRICTION: f64 = 0xE800 as f64 / 65536.0;
+/// Momentum below this on both axes, with no move held, stops the player.
+/// Source: `STOPSPEED`.
+const STOP_SPEED: f64 = 0x1000 as f64 / 65536.0;
+/// Tics the player stands still after a teleport. Source: `reactiontime`.
+const TELEPORT_HOLD_TICS: u8 = 18;
+/// Tic command turn units in a full turn.
+const TURN_UNITS: f64 = 65536.0;
+/// Largest move a tic command carries, and the move of full analog input.
+const FULL_FORWARD_MOVE: f64 = 50.0;
+const FULL_SIDE_MOVE: f64 = 40.0;
 
 /// A two-dimensional simulation vector in Doom map coordinates.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -88,9 +104,13 @@ impl PlayerVector {
 /// Intent sampled by the platform layer for one elapsed-time update.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerCommand {
+    /// Analog forward move in `-1..=1`, added to the held keys' move.
     pub forward: f64,
+    /// Analog side move in `-1..=1`, positive to the right.
     pub strafe: f64,
     pub yaw_delta_radians: f64,
+    /// The movement keys held, built into classic tic commands.
+    pub input: TicInput,
 }
 
 /// A physically simulated player body. Coordinates are Doom map coordinates.
@@ -103,10 +123,11 @@ pub struct PlayerBody {
     vertical_velocity: f64,
     yaw_radians: f64,
     grounded: bool,
-    teleport_hold_seconds: f64,
+    teleport_hold_tics: u8,
+    tic_remainder: f64,
+    tic_builder: TicCommandBuilder,
     keys: [[bool; 2]; 3],
     inventory: PlayerInventory,
-    power_tic_remainder: f64,
     sector_damage_tic_remainder: f64,
     partial_suit_damage_count: u8,
     /// Recent damage, at most [`MAX_DAMAGE_COUNT`], fading by one per tic;
@@ -154,51 +175,89 @@ impl PlayerBody {
             || !command.strafe.is_finite()
             || !command.yaw_delta_radians.is_finite()
             || !self.is_finite()
+            || !self.is_alive()
         {
             return;
         }
-        if !self.is_alive() {
-            return;
-        }
+        self.yaw_radians += command.yaw_delta_radians;
         let elapsed = elapsed_seconds.clamp(0.0, MAX_ELAPSED_SECONDS);
-        self.advance_power_timers(elapsed);
-        let held = elapsed.min(self.teleport_hold_seconds);
-        self.teleport_hold_seconds -= held;
-        if self.teleport_hold_seconds > 0.0 || (held > 0.0 && held == elapsed) {
-            return;
-        }
-        if elapsed == 0.0 {
-            self.yaw_radians += command.yaw_delta_radians;
-            return;
-        }
-        let mut remaining = elapsed - held;
-        while remaining > 0.0 {
-            let segment = remaining.min(MAX_COMMAND_SEGMENT_SECONDS);
-            if self
-                .update_segment(
-                    level,
-                    command,
-                    segment,
-                    command.yaw_delta_radians * (segment / elapsed),
-                    after_step,
-                )
-                .is_break()
-            {
+        let accrued = self.tic_remainder + elapsed * TIC_RATE;
+        let tics = (accrued + TIC_EPSILON).floor();
+        self.tic_remainder = (accrued - tics).max(0.0);
+        for _ in 0..tics as u32 {
+            if self.tic_move(level, command, after_step).is_break() {
                 break;
             }
-            remaining -= segment;
         }
     }
 
-    fn update_segment<L: Borrow<RuntimeLevel>>(
+    /// One tic of player movement: turn, thrust on the ground, move by the
+    /// momentum and apply friction. Source: `P_PlayerThink`, `P_MovePlayer`
+    /// and `P_XYMovement`.
+    pub(crate) fn tic_move<L: Borrow<RuntimeLevel>>(
         &mut self,
         level: &mut L,
         command: PlayerCommand,
-        elapsed: f64,
-        yaw_delta: f64,
         after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
-        self.yaw_radians += yaw_delta;
+        self.inventory.powers.advance(1);
+        if self.teleport_hold_tics > 0 {
+            self.teleport_hold_tics -= 1;
+            return ControlFlow::Continue(());
+        }
+        let tic = self.tic_command(command);
+        self.yaw_radians += f64::from(tic.turn) / TURN_UNITS * TAU;
+        if self.grounded {
+            self.thrust_by_command(tic);
+        }
+        self.velocity = PlayerVector {
+            x: self
+                .velocity
+                .x
+                .clamp(-MAX_MOMENTUM * TIC_RATE, MAX_MOMENTUM * TIC_RATE),
+            y: self
+                .velocity
+                .y
+                .clamp(-MAX_MOMENTUM * TIC_RATE, MAX_MOMENTUM * TIC_RATE),
+        };
+        let flow = self.advance_displacement(
+            level,
+            1.0 / TIC_RATE,
+            self.velocity.scale(1.0 / TIC_RATE),
+            after_step,
+        );
+        if self.grounded {
+            let idle = tic.forward_move == 0 && tic.side_move == 0;
+            self.velocity = self.velocity.scale(FRICTION);
+            let stop = STOP_SPEED * TIC_RATE;
+            if idle
+                && self.velocity.x.abs() < stop
+                && self.velocity.y.abs() < stop
+            {
+                self.velocity = PlayerVector::ZERO;
+            }
+        }
+        flow
+    }
+
+    /// The tic command for `command`: its held keys built the classic way,
+    /// plus any analog move.
+    fn tic_command(&mut self, command: PlayerCommand) -> TicCommand {
+        let mut tic = self.tic_builder.build(command.input);
+        let analog = |amount: f64, full: f64| {
+            (amount.clamp(-1.0, 1.0) * full).round() as i16
+        };
+        tic.forward_move = clamp_move(
+            i16::from(tic.forward_move)
+                + analog(command.forward, FULL_FORWARD_MOVE),
+        );
+        tic.side_move = clamp_move(
+            i16::from(tic.side_move) + analog(command.strafe, FULL_SIDE_MOVE),
+        );
+        tic
+    }
+
+    fn thrust_by_command(&mut self, tic: TicCommand) {
         let forward = PlayerVector {
             x: self.yaw_radians.cos(),
             y: self.yaw_radians.sin(),
@@ -206,24 +265,11 @@ impl PlayerBody {
         // Map coordinates are counter-clockwise positive, so the body's
         // right-hand side is its forward direction rotated clockwise.
         let right = PlayerVector { x: forward.y, y: -forward.x };
-        let intent = forward
-            .scale(command.forward.clamp(-1.0, 1.0))
-            .add(right.scale(command.strafe.clamp(-1.0, 1.0)))
-            .clamp_length(1.0);
-        let initial_velocity = self.velocity;
-        let displacement = if self.grounded {
-            let terminal = intent.scale(MAX_SPEED);
-            let decay = (-GROUND_DAMPING * elapsed).exp();
-            let difference = initial_velocity.add(terminal.scale(-1.0));
-            self.velocity = terminal.add(difference.scale(decay));
-            terminal
-                .scale(elapsed)
-                .add(difference.scale((1.0 - decay) / GROUND_DAMPING))
-        } else {
-            // Airborne commands do not change horizontal momentum.
-            initial_velocity.scale(elapsed)
-        };
-        self.advance_displacement(level, elapsed, displacement, after_step)
+        let push = forward
+            .scale(f64::from(tic.forward_move))
+            .add(right.scale(f64::from(tic.side_move)))
+            .scale(THRUST_PER_MOVE * TIC_RATE);
+        self.velocity = self.velocity.add(push);
     }
 
     /// Builds player one at the level's player-one start.
@@ -314,10 +360,11 @@ impl PlayerBody {
             vertical_velocity: 0.0,
             yaw_radians: f64::from(start.angle_degrees).to_radians(),
             grounded: true,
-            teleport_hold_seconds: 0.0,
+            teleport_hold_tics: 0,
+            tic_remainder: 0.0,
+            tic_builder: TicCommandBuilder::default(),
             keys,
             inventory,
-            power_tic_remainder: 0.0,
             sector_damage_tic_remainder: 0.0,
             partial_suit_damage_count: 0,
             damage_count: 0,
@@ -388,10 +435,11 @@ impl PlayerBody {
             vertical_velocity: 0.0,
             yaw_radians,
             grounded: true,
-            teleport_hold_seconds: 18.0 / 35.0,
+            teleport_hold_tics: TELEPORT_HOLD_TICS,
+            tic_remainder: self.tic_remainder,
+            tic_builder: self.tic_builder,
             keys: self.keys,
             inventory: self.inventory,
-            power_tic_remainder: self.power_tic_remainder,
             sector_damage_tic_remainder: self.sector_damage_tic_remainder,
             partial_suit_damage_count: self.partial_suit_damage_count,
             damage_count: self.damage_count,
@@ -663,14 +711,6 @@ impl PlayerBody {
             }
         }
         self.apply_damage(damage.amount)
-    }
-
-    fn advance_power_timers(&mut self, elapsed_seconds: f64) {
-        let accrued_tics =
-            self.power_tic_remainder + elapsed_seconds * TIC_RATE;
-        let elapsed_tics = accrued_tics.floor() as u16;
-        self.power_tic_remainder = accrued_tics - f64::from(elapsed_tics);
-        self.inventory.powers.advance(elapsed_tics);
     }
 
     /// Updates feet after an accepted change to the effective floor.

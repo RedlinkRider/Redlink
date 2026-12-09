@@ -4,9 +4,9 @@ use glam::Vec3;
 use redlink_definitions::GameMessage;
 use redlink_engine::{
     PLAYER_EYE_HEIGHT, PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers,
-    SimulationRate, UseOutcome, step_player,
+    SimulationRate, TicInput, UseOutcome, step_player,
 };
-use redlink_input::CameraInput;
+use redlink_input::{CameraInput, HeldMovement};
 use redlink_render::RenderError;
 use tracing::warn;
 
@@ -189,6 +189,7 @@ impl RuntimeController {
     pub(super) fn update(
         &mut self,
         input: CameraInput,
+        held: HeldMovement,
         use_requested: bool,
         attack: bool,
         elapsed_seconds: f32,
@@ -230,9 +231,9 @@ impl RuntimeController {
             }
             let command = if player_active && alive_before_step {
                 PlayerCommand {
-                    forward: f64::from(input.forward),
-                    strafe: f64::from(input.strafe),
                     yaw_delta_radians: f64::from(input.yaw),
+                    input: tic_input(held),
+                    ..PlayerCommand::default()
                 }
             } else {
                 PlayerCommand::default()
@@ -355,6 +356,20 @@ impl RuntimeController {
         out.extend(
             self.player.level.sectors().map(|sector| sector.light_level),
         );
+    }
+}
+
+fn tic_input(held: HeldMovement) -> TicInput {
+    TicInput {
+        forward: held.forward,
+        backward: held.backward,
+        strafe_left: held.strafe_left,
+        strafe_right: held.strafe_right,
+        turn_left: held.turn_left,
+        turn_right: held.turn_right,
+        run: held.run,
+        strafe: held.strafe,
+        ..TicInput::default()
     }
 }
 

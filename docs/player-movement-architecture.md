@@ -12,10 +12,10 @@ state, not renderer mesh construction or window event handling.
   tic commands with classic forward, side and turn amounts, run and strafe;
   thrust only on the ground; classic friction, stop speed and gravity; view
   height with landing squat, step-up smoothing and bob; and weapon bob. It
-  still makes no demo-compatibility claim. Until that lands, movement uses
-  elapsed-time damped thrust toward a bounded target speed, integrated in
-  one-millisecond segments; collision displacement is split into bounded
-  map-space substeps either way.
+  still makes no demo-compatibility claim. Thrust, the momentum cap, friction
+  and the stop speed already run once per tic; gravity, view height and bob
+  are still to land. Collision displacement is split into bounded map-space
+  substeps of half a unit.
 * Mouse turning follows Helion's model. Mouse yaw and pitch gathered since
   the last tic are added to the rendered view every frame, without lag or
   interpolation; the next tic command applies them to the player, so aim and
@@ -275,7 +275,7 @@ constraints. It stops, and the body loses its horizontal velocity, when no
 responsible line opposes the displacement or when sliding along one
 constraint would re-enter an earlier one, which is a concave corner.
 
-Acceleration, grounded damping, gravity, speed, elapsed-time limits and
+Thrust, friction, the momentum cap, gravity, elapsed-time limits and
 substep bounds are engine gameplay parameters with focused tests. Changing
 them is gameplay behavior, not a rendering adjustment.
 

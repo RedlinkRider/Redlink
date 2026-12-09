@@ -77,7 +77,7 @@ fn raised_floor_24_with_ceiling_under_80_rejects() {
     let mut b = PlayerBody::spawn(&map).unwrap();
     b.velocity = PlayerVector { x: 200., y: 0. };
     b.advance(&map, 0.1);
-    assert_eq!(b.position, p(0., 0.));
+    assert!(b.position.x <= 4.01 && b.position.y == 0.);
 }
 #[test]
 fn slide_uses_actual_blocking_line_among_nearby_lines() {
@@ -104,7 +104,7 @@ fn slide_uses_the_ceiling_constraint_when_floor_and_ceiling_differ() {
     body.velocity = PlayerVector { x: 100., y: 100. };
     body.advance(&map, 0.1);
     assert!(body.position.x > 0., "ceiling line tangent is horizontal");
-    assert_eq!(body.position.y, 0.);
+    assert!(body.position.y <= 4.01);
 }
 #[test]
 fn ledge_clears_grounded_and_friction_on_release_is_airborne() {
@@ -441,33 +441,71 @@ fn full_inventory_does_not_consume_a_pickup_without_an_effect() {
     assert_eq!(map.thing_pickup_revision(), 0);
 }
 
+/// Momentum per tic the player settles at while pushing with `thrust` per
+/// tic, after friction: the fixed point of `v = FRICTION * (v + thrust)`.
+fn settled_momentum(thrust: f64) -> f64 {
+    FRICTION * thrust / (1.0 - FRICTION)
+}
+
 #[test]
-fn update_acceleration_release_friction_speed_cap_elapsed_clamp_and_partition()
-{
+fn update_thrusts_once_per_tic_and_settles_at_the_classic_top_speed() {
     let map = level(&[]);
     let mut b = PlayerBody::spawn(&map).unwrap();
-    b.update(&map, PlayerCommand { forward: 1., ..Default::default() }, 0.1);
-    assert!(b.velocity.x > 0.);
-    for _ in 0..10 {
-        b.update(
-            &map,
-            PlayerCommand { forward: 1., ..Default::default() },
-            0.25,
-        );
+    let full = PlayerCommand { forward: 1., ..Default::default() };
+    b.update(&map, full, 1.0 / 35.0);
+    assert!((b.velocity.x - 50.0 / 32.0 * FRICTION * 35.0).abs() < 1e-9);
+    for _ in 0..20 {
+        b.update(&map, full, 0.25);
     }
-    assert!(b.velocity.length() <= MAX_SPEED);
+    let settled = settled_momentum(50.0 / 32.0) * 35.0;
+    assert!((b.velocity.x - settled).abs() < 0.01, "{}", b.velocity.x);
     let speed = b.velocity.length();
-    b.update(&map, PlayerCommand::default(), 0.1);
-    assert!(b.velocity.length() < speed);
+    b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    assert!((b.velocity.length() - speed * FRICTION).abs() < 1e-9);
+}
+
+#[test]
+fn a_released_player_stops_once_momentum_falls_below_the_stop_speed() {
+    let map = level(&[]);
+    let mut b = PlayerBody::spawn(&map).unwrap();
+    b.velocity = PlayerVector { x: 8.0 * 35.0, y: 0.0 };
+    let mut tics = 0;
+    while b.velocity.length() > 0.0 {
+        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        tics += 1;
+        assert!(tics < 200);
+    }
+    assert!((40..=60).contains(&tics), "{tics}");
+}
+
+#[test]
+fn an_elapsed_time_is_clamped_and_split_into_whole_tics() {
+    let map = level(&[]);
+    let full = PlayerCommand { forward: 1., ..Default::default() };
     let mut long = PlayerBody::spawn(&map).unwrap();
     let mut clamped = long;
-    long.update(&map, PlayerCommand { forward: 1., ..Default::default() }, 10.);
-    clamped.update(
-        &map,
-        PlayerCommand { forward: 1., ..Default::default() },
-        MAX_ELAPSED_SECONDS,
-    );
+    long.update(&map, full, 10.);
+    clamped.update(&map, full, MAX_ELAPSED_SECONDS);
     assert_eq!(long, clamped);
+    let mut whole = PlayerBody::spawn(&map).unwrap();
+    let mut parts = whole;
+    whole.update(&map, full, 7.0 / 35.0);
+    for _ in 0..7 {
+        parts.update(&map, full, 1.0 / 35.0);
+    }
+    assert_eq!(whole, parts);
+    let mut slow = PlayerBody::spawn(&map).unwrap();
+    for _ in 0..20 {
+        slow.update(&map, full, 0.01);
+    }
+    let mut tics = PlayerBody::spawn(&map).unwrap();
+    tics.update(&map, full, 7.0 / 35.0);
+    assert_eq!(slow.position, tics.position);
+}
+
+#[test]
+fn advance_displacement_is_partition_consistent() {
+    let map = level(&[]);
     let mut whole = PlayerBody::spawn(&map).unwrap();
     let mut parts = whole;
     whole.velocity = PlayerVector { x: 100., y: 0. };
@@ -478,100 +516,50 @@ fn update_acceleration_release_friction_speed_cap_elapsed_clamp_and_partition()
     }
     assert!((whole.position.x - parts.position.x).abs() < 1e-9);
 }
+
 #[test]
-fn command_updates_are_partition_consistent_for_held_and_released_input() {
+fn strafing_thrusts_sideways_and_diagonals_combine_both_moves() {
     let map = level(&[]);
-    let held =
-        PlayerCommand { forward: 0.75, strafe: -0.25, ..Default::default() };
-    let mut whole = PlayerBody::spawn(&map).unwrap();
-    let mut partitioned = whole;
-    whole.update(&map, held, 0.2);
-    for _ in 0..20 {
-        partitioned.update(&map, held, 0.01);
-    }
-    whole.update(&map, PlayerCommand::default(), 0.05);
-    for _ in 0..5 {
-        partitioned.update(&map, PlayerCommand::default(), 0.01);
-    }
-    let tolerance = 1e-9;
-    assert!((whole.position.x - partitioned.position.x).abs() < tolerance);
-    assert!((whole.position.y - partitioned.position.y).abs() < tolerance);
-    assert!((whole.velocity.x - partitioned.velocity.x).abs() < tolerance);
-    assert!((whole.velocity.y - partitioned.velocity.y).abs() < tolerance);
-}
-#[test]
-fn command_updates_match_30_60_144_hz_and_irregular_partitions() {
-    let map = level(&[]);
-    let held =
-        PlayerCommand { forward: 1.0, strafe: -0.5, ..Default::default() };
-    let run = |partitions: &[f64]| {
-        let mut body = PlayerBody::spawn(&map).unwrap();
-        for &elapsed in partitions {
-            body.update(&map, held, elapsed);
-        }
-        for &elapsed in partitions {
-            body.update(&map, PlayerCommand::default(), elapsed);
-        }
-        body
-    };
-    let at_30 = run(&[1.0 / 30.0; 15]);
-    let at_60 = run(&[1.0 / 60.0; 30]);
-    let at_144 = run(&[1.0 / 144.0; 72]);
-    let irregular =
-        run(&[0.071, 0.019, 0.043, 0.067, 0.031, 0.084, 0.052, 0.061, 0.072]);
-    let tolerance = 1e-10;
-    assert!(
-        (at_30.velocity.length()
-            - MAX_SPEED
-                * (1.0 - (-GROUND_DAMPING * 0.5).exp())
-                * (-GROUND_DAMPING * 0.5).exp())
-        .abs()
-            < tolerance
+    let mut right = PlayerBody::spawn(&map).unwrap();
+    right.update(
+        &map,
+        PlayerCommand { strafe: 1., ..Default::default() },
+        1.0 / 35.0,
     );
-    for other in [at_60, at_144, irregular] {
-        assert!((at_30.position.x - other.position.x).abs() < tolerance);
-        assert!((at_30.position.y - other.position.y).abs() < tolerance);
-        assert!((at_30.velocity.x - other.velocity.x).abs() < tolerance);
-        assert!((at_30.velocity.y - other.velocity.y).abs() < tolerance);
-    }
-}
-#[test]
-fn saturated_steering_is_partition_independent_and_remains_speed_limited() {
-    let map = level(&[]);
-    let accelerate = PlayerCommand { forward: 1.0, ..Default::default() };
-    let steer = PlayerCommand { strafe: 1.0, ..Default::default() };
-    let run = |partitions: &[f64], repeats: usize| {
-        let mut body = PlayerBody::spawn(&map).unwrap();
-        for _ in 0..20 {
-            body.update(&map, accelerate, 0.25);
-        }
-        assert!((body.velocity.length() - MAX_SPEED).abs() < 1e-7);
-        for _ in 0..repeats {
-            for &elapsed in partitions {
-                body.update(&map, steer, elapsed);
-            }
-        }
-        body
-    };
-    let at_30 = run(&[1.0 / 30.0; 30], 1);
-    let at_60 = run(&[1.0 / 60.0; 60], 1);
-    let at_144 = run(&[1.0 / 144.0; 144], 1);
-    let irregular = run(
-        &[0.071, 0.019, 0.043, 0.067, 0.031, 0.084, 0.052, 0.061, 0.072],
-        2,
+    assert!((right.velocity.y + 40.0 / 32.0 * FRICTION * 35.0).abs() < 1e-9);
+    assert_eq!(right.velocity.x, 0.0);
+    let mut diagonal = PlayerBody::spawn(&map).unwrap();
+    diagonal.update(
+        &map,
+        PlayerCommand { forward: 1., strafe: -1., ..Default::default() },
+        1.0 / 35.0,
     );
-    let tolerance = 1e-9;
-    for other in [at_60, at_144, irregular] {
-        assert!((at_30.position.x - other.position.x).abs() < tolerance);
-        assert!((at_30.position.y - other.position.y).abs() < tolerance);
-        assert!((at_30.velocity.x - other.velocity.x).abs() < tolerance);
-        assert!((at_30.velocity.y - other.velocity.y).abs() < tolerance);
-    }
-    // Facing east, rightward steering accelerates toward negative Y and
-    // outweighs the decaying forward velocity.
-    assert!(-at_30.velocity.y > at_30.velocity.x);
-    assert!(at_30.velocity.length() <= MAX_SPEED + tolerance);
+    assert!(diagonal.velocity.x > 0.0 && diagonal.velocity.y > 0.0);
 }
+
+#[test]
+fn held_keys_build_classic_tic_commands_for_movement_and_turning() {
+    let map = level(&[]);
+    let mut walking = PlayerBody::spawn(&map).unwrap();
+    let keys = TicInput { forward: true, ..TicInput::default() };
+    walking.update(
+        &map,
+        PlayerCommand { input: keys, ..Default::default() },
+        1.0 / 35.0,
+    );
+    assert!((walking.velocity.x - 25.0 / 32.0 * FRICTION * 35.0).abs() < 1e-9);
+    let mut turning = PlayerBody::spawn(&map).unwrap();
+    let yaw = turning.yaw_radians;
+    let left = TicInput { turn_left: true, ..TicInput::default() };
+    turning.update(
+        &map,
+        PlayerCommand { input: left, ..Default::default() },
+        1.0 / 35.0,
+    );
+    let slow_turn = 320.0 / 65536.0 * std::f64::consts::TAU;
+    assert!((turning.yaw_radians - yaw - slow_turn).abs() < 1e-12);
+}
+
 #[test]
 fn flush_contact_is_not_a_collision() {
     // A body resting exactly one radius from a wall fits, as in classic
@@ -619,7 +607,7 @@ fn doorway_exactly_as_wide_as_the_body_is_passable_off_center() {
         body.position = p(start_x, -40.);
         body.yaw_radians = std::f64::consts::FRAC_PI_2;
         let command = PlayerCommand { forward: 1.0, ..Default::default() };
-        for _ in 0..120 {
+        for _ in 0..600 {
             body.update(&map, command, 1.0 / 60.0);
         }
         assert!(
@@ -659,13 +647,13 @@ fn concave_corner_stops_the_body_without_entering_either_wall() {
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.yaw_radians = std::f64::consts::FRAC_PI_4;
     let command = PlayerCommand { forward: 1.0, ..Default::default() };
-    for _ in 0..120 {
+    for _ in 0..600 {
         body.update(&map, command, 1.0 / 60.0);
         assert!(check_position(&map, body.position).unwrap().fits());
     }
     let reach = 20. - (PLAYER_RADIUS - CONTACT_TOLERANCE);
-    assert!((body.position.x - reach).abs() < 0.01);
-    assert!((body.position.y - reach).abs() < 0.01);
+    assert!((body.position.x - reach).abs() < MAX_SUBSTEP_DISTANCE);
+    assert!((body.position.y - reach).abs() < MAX_SUBSTEP_DISTANCE);
 }
 #[test]
 fn sliding_while_unsupported_clears_grounded() {

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use redlink_definitions::MapNamingScheme;
 use redlink_engine::{SectorMovers, SimulationRate};
-use redlink_input::CameraInput;
+use redlink_input::{CameraInput, HeldMovement};
 use redlink_render::mesh::MapScene;
 use redlink_render::{Renderer, ScreenSprite};
 use redlink_resources::{LumpName, ResourceStore};
@@ -181,6 +181,7 @@ impl SessionSetup {
         if let Some(runtime) = &mut self.runtime {
             let (camera, _, _, _) = runtime.update(
                 CameraInput::default(),
+                HeldMovement::default(),
                 false,
                 false,
                 0.0,

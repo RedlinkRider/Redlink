@@ -482,9 +482,11 @@ impl Session {
         }
         let use_requested = input.take_use_request();
         let attack = input.take_attack_request() | input.attack_held();
+        let held = input.held_movement();
         let camera_input = input.take_camera_input();
         let (camera, restarted, exit_request, message) = runtime.update(
             camera_input,
+            held,
             use_requested,
             attack,
             elapsed,
