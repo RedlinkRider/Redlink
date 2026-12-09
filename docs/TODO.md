@@ -18,13 +18,11 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Examine weird gun puff drifting bug.
   - [ ] The Spider Mastermind is buggy too.
 - [ ] Automap is half-assed.
-- [ ] Teleport thing-effect missing fro Nightmare respawn and teleporters.
 - [ ] Non-IDCLEV cheats shouldn't work on Nightmare.
 - [ ] Still finding invisible walls here and there...
 - [ ] Verify animations; I suspect frames being cut down here and there.
 - [ ] Mini HUD requires fine-tuning. It's also obscured by messages.
 - [ ] how can the IoS spawner work on Doom1 loading screens?
-- [ ] Teleportation doesn't spawn a teleport flare thing.
 - [ ] Many texts are still not read from IWADS...or is that deh?
 - [ ] BOSSBRAIN doesn't spawn some monsters
 - [ ] Spawnfrag/telefrag works?
@@ -83,8 +81,7 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   (Freedoom 2 MAP01, Intel UHD Tiger Lake GT1, vsync forced off with
   `vblank_mode=0`), with a GPU profiler since GL has no pass timings. The
   earlier 2.7 times was GL waiting for the display refresh.
-- [ ] Apply the weapon-flash light bonus and the invulnerability and
-  radiation-suit palettes.
+- [ ] Apply the invulnerability and radiation-suit palettes.
 - [ ] Replace the pickup and pain tint approximations with Doom's bonus and
   red PLAYPAL palettes.
 - [ ] Build a repeatable renderer performance suite around a balanced set of
@@ -112,8 +109,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 
 ## Next: playable vertical slice
 
-- [ ] Add a headless runtime mode that can load and run the engine without
-  creating a rendering window.
+- [ ] Extend headless running beyond `--inspect-actor-sim`: run the whole
+  engine (player, sector movers and actors) without a rendering window.
 - [ ] Decide whether player movement moves from elapsed time onto the
   classic 35 Hz world tic for thrust, friction and bob.
 - [ ] Add a generated or freely licensed end-to-end traversal map covering
@@ -125,8 +122,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
   lump top offsets and floor clipping; fix the general placement or clipping
   path without per-item Z nudges or changing source sprite coordinates.
-- [ ] Show the ready weapon's ammo in the status bar's large counter.
-- [ ] Add the boss brain.
 - [ ] Connect stored power-up timers to their gameplay and presentation
   effects, including invisibility, light amplification, automap behavior
   and MegaSphere game-mode filtering.
@@ -159,9 +154,9 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   `COMPLVL` lump, UMAPINFO or IWAD identification, instead of the fixed
   default.
 - [ ] Verify door motion and pegging visually against a rendered oracle.
-- [ ] Add a shared 35 Hz level clock with an observable tick counter for a
-  debug display near the "Redlink" label; keep render-frame counts separate.
-- [ ] Implement secrets and the timed sector doors (types 10 and 14).
+- [ ] Show the shared 35 Hz world tic count in a debug display near the
+  "Redlink" label; keep render-frame counts separate.
+- [ ] Implement secret sectors and the timed sector doors (types 10 and 14).
 - [ ] More meaningful and live loading of maps.
 - [ ] More comment in codes.
 
@@ -207,16 +202,13 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 
 Expand these into smaller tasks only as their prerequisites become active.
 
-- [ ] Classic actor states, monsters, weapons, pickups and projectiles.
-- [ ] Derive the classic state and object tables as data, recording their
-  provenance from id Software's released GPL-2.0 source.
-- [ ] Linedef and sector specials, movers, triggers and secrets.
 - [ ] Sound propagation, positional audio, music and volume controls.
-- [ ] Status bar and HUD messages.
+- [ ] Show the ready weapon's ammo in the status bar's large counter.
 - [ ] Automap: cheat things display, mark messages, and a comparison of GPU
   line mapping with classic marking, per
   [Automap architecture](automap-architecture.md).
-- [ ] Classic cheat codes.
+- [ ] The remaining classic cheat codes: `IDCLIP`/`IDSPISPOPD`, `IDBEHOLD`,
+  `IDCHOPPERS`, `IDMYPOS` and `IDMUS`.
 - [ ] Screen melt effect. (toogleable)
 - [ ] Make moving upwards on steps more natural.
 - [ ] Complete authentic finale presentation, including episode story pages
@@ -241,7 +233,6 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Prepare early on into the architecture/basics phase for exposing engine
   features for a potential future ZScript implementation.
   - [ ] Same for DECORATE, DeHackEd and UMAPINFO.
-- [ ] Audio et al. I think it can wait.
 - [ ] Editable seed.
 
 ## Later: distribution
