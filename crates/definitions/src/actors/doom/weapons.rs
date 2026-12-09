@@ -23,6 +23,7 @@ pub(super) const PISTOL: ActorDefinition = ActorDefinition {
     reaction_time: 8,
     min_missile_chance: 200,
     melee_threshold: 0,
+    max_target_range: 0,
     flags: NO_FLAGS,
     drop_item: None,
     states: ActorStates {

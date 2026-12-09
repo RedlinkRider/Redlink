@@ -410,21 +410,6 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (2049, pickup("SBOXA0")),
 ];
 
-/// Doom II monsters, until their actor definitions are added.
-const DOOM_II_MONSTERS: &[DoomMonsterDefinition] =
-    &[monster(64, "VILE", 'A', 700, 20, 56)];
-
-const fn monster(
-    type_id: u16,
-    sprite: &'static str,
-    frame: char,
-    health: u16,
-    radius: u8,
-    height: u8,
-) -> DoomMonsterDefinition {
-    DoomMonsterDefinition { type_id, sprite, frame, health, radius, height }
-}
-
 /// Returns the classic scenery or pickup appearance for a map thing.
 ///
 /// The lookup applies to every classic Doom map. Other map formats keep their
@@ -439,15 +424,7 @@ pub fn doom_thing_appearance(type_id: u16) -> Option<DoomThingAppearance> {
 /// Returns the classic Doom monster definition for an editor number.
 #[must_use]
 pub fn doom_monster_definition(type_id: u16) -> Option<DoomMonsterDefinition> {
-    doom_actor(type_id).map_or_else(
-        || {
-            DOOM_II_MONSTERS
-                .iter()
-                .find(|definition| definition.type_id == type_id)
-                .copied()
-        },
-        |actor| monster_from_actor(type_id, actor),
-    )
+    doom_actor(type_id).and_then(|actor| monster_from_actor(type_id, actor))
 }
 
 fn monster_from_actor(

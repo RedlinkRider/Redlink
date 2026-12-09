@@ -3,9 +3,9 @@ use super::{
     StateSequence, doom::doom_actor,
 };
 
-const DOOM_MONSTERS: [u16; 18] = [
+const DOOM_MONSTERS: [u16; 19] = [
     3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65, 69, 84, 68, 67, 71,
-    66, 72,
+    66, 72, 64,
 ];
 
 const MISSILES: [ActorClass; 7] = [

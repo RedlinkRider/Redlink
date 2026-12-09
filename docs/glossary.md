@@ -142,6 +142,9 @@ differ, both are listed.
 * **Melee threshold.** The distance within which a monster holds its
   missile attack to fight in melee, such as the revenant's. Source: the
   `MT_UNDEAD` check in `P_CheckMissileRange`; DECORATE: `MeleeThreshold`.
+* **Max target range.** The distance beyond which a monster holds its
+  missile attack, such as the arch-vile's. Source: the `MT_VILE` check in
+  `P_CheckMissileRange`; DECORATE: `MaxTargetRange`.
 * **Noise alert.** The player's attack waking monsters that hear it: the
   noise floods through open two-sided lines and crosses at most one line that
   blocks sound. Source: `P_NoiseAlert`.

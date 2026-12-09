@@ -3,8 +3,9 @@
 use super::super::ActionFunction::{
     BabyMetal, BossDeath, BruisAttack, BspiAttack, CPosAttack, CPosRefire,
     Chase, FaceTarget, Fall, FatAttack1, FatAttack2, FatAttack3, FatRaise,
-    KeenDie, Look, Pain, PainAttack, PainDie, Scream, SkelFist, SkelMissile,
-    SkelWhoosh, SpidRefire, Tracer, XScream,
+    Fire, FireCrackle, KeenDie, Look, Pain, PainAttack, PainDie, Scream,
+    SkelFist, SkelMissile, SkelWhoosh, SpidRefire, StartFire, Tracer,
+    VileAttack, VileChase, VileStart, VileTarget, XScream,
 };
 use super::{
     ActorClass, ActorDefinition, ActorFlags, ActorStates, BARON_OF_HELL,
@@ -411,4 +412,65 @@ pub(super) const COMMANDER_KEEN: ActorDefinition = ActorDefinition {
         xdeath: None,
     },
     ..ZOMBIEMAN
+};
+
+pub(super) const ARCHVILE: ActorDefinition = ActorDefinition {
+    class: ActorClass::Archvile,
+    editor_number: Some(64),
+    health: 700,
+    speed: 15,
+    mass: 500,
+    pain_chance: 10,
+    max_target_range: 896,
+    drop_item: None,
+    states: ActorStates {
+        spawn: spawn!("VILE"),
+        see: Some(seq(&[s("VILE", "AABBCCDDEEFF", 2, a(VileChase))], LOOP)),
+        melee: None,
+        missile: Some(seq(
+            &[
+                lit("VILE", "G", 0, a(VileStart)),
+                lit("VILE", "G", 10, a(FaceTarget)),
+                lit("VILE", "H", 8, a(VileTarget)),
+                lit("VILE", "IJKLMN", 8, a(FaceTarget)),
+                lit("VILE", "O", 8, a(VileAttack)),
+                lit("VILE", "P", 20, None),
+            ],
+            SEE,
+        )),
+        pain: pain!("VILE", "Q", 5),
+        death: Some(seq(
+            &[
+                s("VILE", "Q", 7, None),
+                s("VILE", "R", 7, a(Scream)),
+                s("VILE", "S", 7, a(Fall)),
+                s("VILE", "TUVW", 7, None),
+                s("VILE", "XY", 5, None),
+                s("VILE", "Z", -1, None),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+    },
+    ..ZOMBIEMAN
+};
+
+/// The arch-vile's fire, which burns in front of its victim.
+pub(super) const ARCHVILE_FIRE: ActorDefinition = ActorDefinition {
+    class: ActorClass::ArchvileFire,
+    states: ActorStates {
+        spawn: seq(
+            &[
+                lit("FIRE", "A", 2, a(StartFire)),
+                lit("FIRE", "BAB", 2, a(Fire)),
+                lit("FIRE", "C", 2, a(FireCrackle)),
+                lit("FIRE", "BCBCDCDCDEDED", 2, a(Fire)),
+                lit("FIRE", "E", 2, a(FireCrackle)),
+                lit("FIRE", "FEFEFGHGHGH", 2, a(Fire)),
+            ],
+            STOP,
+        ),
+        ..BULLET_PUFF.states
+    },
+    ..BULLET_PUFF
 };

@@ -42,10 +42,10 @@ fn rocket(level: &RuntimeLevel) -> Option<ActorId> {
 #[test]
 fn splash_damage_falls_off_with_distance_to_the_edge() {
     let spot = point(0., 0.);
-    assert_eq!(splash_damage(spot, point(10., 0.), 20.), Some(128));
-    assert_eq!(splash_damage(spot, point(100., 60.), 20.), Some(48));
-    assert_eq!(splash_damage(spot, point(-60., 100.5), 20.), Some(48));
-    assert_eq!(splash_damage(spot, point(148., 0.), 20.), None);
+    assert_eq!(splash_damage(128, spot, point(10., 0.), 20.), Some(128));
+    assert_eq!(splash_damage(128, spot, point(100., 60.), 20.), Some(48));
+    assert_eq!(splash_damage(128, spot, point(-60., 100.5), 20.), Some(48));
+    assert_eq!(splash_damage(128, spot, point(148., 0.), 20.), None);
 }
 
 #[test]
@@ -71,6 +71,6 @@ fn explosions_hurt_bodies_in_reach_but_not_the_cyberdemon() {
     assert!(!level.actor(imp).unwrap().is_alive());
     assert_eq!(level.actor(far_imp).unwrap().health(), 60);
     let spot = level.actor(bomb).unwrap().position();
-    let expected = splash_damage(spot, player.position, 16.).unwrap();
+    let expected = splash_damage(128, spot, player.position, 16.).unwrap();
     assert_eq!(level.take_player_damage(), [expected]);
 }

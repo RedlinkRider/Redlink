@@ -4,6 +4,7 @@ use redlink_definitions::actors::{StateLabel, doom_actor};
 use thiserror::Error;
 
 mod actions;
+mod archvile;
 mod attack;
 mod boss_death;
 mod chase;
@@ -108,6 +109,8 @@ pub struct RuntimeActor {
     dropped: bool,
     /// Whether this lost soul is charging. Source: `MF_SKULLFLY`.
     skull_fly: bool,
+    /// The arch-vile's fire. Source: `tracer`.
+    fire: Option<ActorId>,
 }
 
 impl RuntimeActor {
@@ -231,6 +234,8 @@ impl RuntimeActor {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct PlayerHit {
     pub(crate) damage: u16,
+    /// Upward momentum the hit sets, in map units per tic, if any.
+    pub(crate) rise: Option<f64>,
     /// What dealt the damage: the attacker, or its missile. Source:
     /// `inflictor`.
     pub(crate) inflictor: SightBody,
@@ -318,6 +323,7 @@ impl ActorArena {
             ambush: false,
             dropped: false,
             skull_fly: false,
+            fire: None,
         });
         Ok(id)
     }
@@ -493,6 +499,11 @@ impl RuntimeLevel {
             }
         }
         self.level_tics = self.level_tics.wrapping_add(1);
+    }
+
+    /// Sets where the player faces, in degrees.
+    pub(crate) const fn set_player_angle_degrees(&mut self, degrees: f64) {
+        self.player_angle_degrees = degrees;
     }
 
     /// Takes the monster hits on the player since the last call, in attack

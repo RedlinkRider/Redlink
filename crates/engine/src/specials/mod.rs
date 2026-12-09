@@ -77,6 +77,8 @@ trait MoverOccupant {
     /// Adds a push in map units per tic to the occupant's movement.
     fn thrust(&mut self, push: [f64; 2]);
 
+    fn launch(&mut self, rise: f64);
+
     fn step_weapon(&mut self) -> Option<crate::player::WeaponAttack>;
 
     /// Fades the pain flash by one tic.
@@ -126,6 +128,10 @@ impl MoverOccupant for PlayerBody {
 
     fn thrust(&mut self, push: [f64; 2]) {
         PlayerBody::thrust(self, push);
+    }
+
+    fn launch(&mut self, rise: f64) {
+        PlayerBody::launch(self, rise);
     }
 
     fn step_weapon(&mut self) -> Option<crate::player::WeaponAttack> {
@@ -805,6 +811,9 @@ impl SectorMovers {
                     feet_z: occupant.feet_z(),
                     height: occupant.standing_height(),
                 });
+            if let Some(occupant) = occupant.as_deref() {
+                level.set_player_angle_degrees(occupant.angle_degrees());
+            }
             level.step_actors(player);
             for effect in level.take_boss_death_effects() {
                 self.start_boss_death(level, effect);
@@ -829,6 +838,9 @@ impl SectorMovers {
                     let push =
                         level.player_thrust(hit, body, occupant.health());
                     occupant.thrust(push);
+                    if let Some(rise) = hit.rise {
+                        occupant.launch(rise);
+                    }
                 }
                 occupant.take_damage(hit.damage, Some(hit.attacker));
             }

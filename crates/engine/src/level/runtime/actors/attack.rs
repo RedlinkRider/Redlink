@@ -258,7 +258,12 @@ impl RuntimeLevel {
         if let Some(actor) = self.actors.get(id) {
             let inflictor = actor.sight_body();
             let attacker = actor.position;
-            self.player_hits.push(PlayerHit { damage, inflictor, attacker });
+            self.player_hits.push(PlayerHit {
+                damage,
+                rise: None,
+                inflictor,
+                attacker,
+            });
         }
     }
 
@@ -454,7 +459,8 @@ pub(super) struct WallHit {
 /// Chance out of 256 that a monster holds its missile attack at `distance`:
 /// the distance less 64, less 128 more without a melee attack, halved for
 /// `missile_more` and capped at the class's `min_missile_chance`. `None`
-/// when it always holds, below its `melee_threshold`.
+/// when it always holds, below its `melee_threshold` or beyond its
+/// `max_target_range`.
 fn hold_fire_chance(
     distance: f64,
     definition: &ActorDefinition,
@@ -462,7 +468,10 @@ fn hold_fire_chance(
     let bias = if definition.states.melee.is_some() { 64.0 } else { 192.0 };
     let mut chance = (distance - bias).floor();
     let threshold = definition.melee_threshold;
-    if threshold > 0 && chance < f64::from(threshold) {
+    let max_range = definition.max_target_range;
+    if threshold > 0 && chance < f64::from(threshold)
+        || max_range > 0 && chance > f64::from(max_range)
+    {
         return None;
     }
     if definition.flags.missile_more {

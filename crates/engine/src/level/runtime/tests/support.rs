@@ -85,6 +85,7 @@ impl RuntimeLevel {
             monster_shot_lines: Vec::new(),
             kills: 0,
             level_tics: 0,
+            player_angle_degrees: 0.0,
             boss_deaths: &[],
             boss_death_effects: Vec::new(),
         }

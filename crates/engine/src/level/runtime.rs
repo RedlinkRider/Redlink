@@ -329,6 +329,8 @@ pub struct RuntimeLevel {
     kills: u32,
     /// Tics since the level started. Source: `leveltime`.
     level_tics: u32,
+    /// Where the player faces, in degrees, for the arch-vile's fire.
+    player_angle_degrees: f64,
     /// This map's boss death specials.
     boss_deaths: &'static [BossDeathSpecial],
     /// Boss death effects due this world tic, for the sector movers.

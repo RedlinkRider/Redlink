@@ -1,0 +1,94 @@
+use super::super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::super::{ActorId, ActorTarget};
+use redlink_definitions::actors::ActorClass;
+
+const ARCHVILE: u16 = 64;
+const BARON: u16 = 3003;
+
+fn point(x: f64, y: f64) -> MapPoint {
+    MapPoint { x, y }
+}
+
+fn player() -> SightBody {
+    SightBody { position: point(300., 0.), feet_z: 0., height: 56. }
+}
+
+/// An open room with an arch-vile at the origin targeting `target`.
+fn room(target: ActorTarget) -> (RuntimeLevel, ActorId) {
+    let lines = [
+        (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+        (point(512., -512.), point(512., 512.), Some(0), None, 0),
+        (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+        (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+    ];
+    let mut level =
+        RuntimeLevel::test_level(&[(0., 128.)], &lines, point(0., 0.));
+    let vile = level.add_test_monster(point(0., 0.), ARCHVILE);
+    level.actors.get_mut(vile).unwrap().target = Some(target);
+    (level, vile)
+}
+
+fn fire(level: &RuntimeLevel) -> ActorId {
+    let fires: Vec<_> = level
+        .actors()
+        .filter(|actor| {
+            actor.state().is_some_and(|state| {
+                state.definition().class == ActorClass::ArchvileFire
+            })
+        })
+        .map(|actor| actor.id())
+        .collect();
+    let &[fire] = fires.as_slice() else { panic!("{fires:?}") };
+    fire
+}
+
+#[test]
+fn the_fire_burns_24_units_in_front_of_where_the_player_faces() {
+    let (mut level, vile) = room(ActorTarget::Player);
+    level.set_player_angle_degrees(90.);
+    level.vile_target(vile, Some(player()));
+    let fire = level.actor(fire(&level)).unwrap();
+    assert!((fire.position().x - 300.).abs() < 1e-9);
+    assert!((fire.position().y - 24.).abs() < 1e-9);
+    assert_eq!(fire.target(), Some(ActorTarget::Player));
+}
+
+#[test]
+fn the_attack_hurts_and_launches_the_player_then_the_fire_explodes() {
+    let (mut level, vile) = room(ActorTarget::Player);
+    level.vile_target(vile, Some(player()));
+    level.vile_attack(vile, Some(player()));
+    let hits: Vec<_> = level
+        .take_player_hits()
+        .iter()
+        .map(|hit| (hit.damage, hit.rise))
+        .collect();
+    // The fire explodes 24 units before the player, 8 from its edge.
+    assert_eq!(hits, [(20, Some(10.)), (62, None)]);
+}
+
+#[test]
+fn the_attack_launches_monsters_by_their_mass() {
+    let (mut level, _) = room(ActorTarget::Player);
+    let baron = level.add_test_monster(point(300., 0.), BARON);
+    let vile = level.add_test_monster(point(0., 100.), ARCHVILE);
+    level.actors.get_mut(vile).unwrap().target =
+        Some(ActorTarget::Actor(baron));
+    level.vile_target(vile, None);
+    level.vile_attack(vile, None);
+    let baron = level.actor(baron).unwrap();
+    assert!((baron.momentum[2] - 1.).abs() < 1e-9);
+    assert!(baron.health() < 1000);
+}
+
+#[test]
+fn an_archvile_wakes_and_burns_the_player_in_sight() {
+    let (mut level, vile) = room(ActorTarget::Player);
+    level.actors.get_mut(vile).unwrap().target = None;
+    let mut hits = Vec::new();
+    for _ in 0..1050 {
+        level.step_actors(Some(player()));
+        hits.extend(level.take_player_hits());
+    }
+    assert!(hits.iter().any(|hit| hit.damage == 20 && hit.rise == Some(10.)));
+}

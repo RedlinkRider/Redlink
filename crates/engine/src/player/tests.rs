@@ -1054,3 +1054,17 @@ fn the_player_remembers_where_the_monster_that_hurt_them_stood() {
     body.apply_damage(1);
     assert_eq!(body.attacker(), None);
 }
+
+#[test]
+fn a_launch_throws_the_player_up_until_gravity_brings_them_down() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let floor = body.feet_z();
+    body.launch(10.0);
+    body.advance(&map, 0.1);
+    assert!(body.feet_z() > floor);
+    for _ in 0..40 {
+        body.advance(&map, 0.1);
+    }
+    assert_eq!(body.feet_z(), floor);
+}

@@ -244,6 +244,15 @@ fn revenants_hold_their_missile_within_196_units_past_melee_range() {
 }
 
 #[test]
+fn archviles_hold_their_missile_beyond_896_units_past_their_bias() {
+    let chance = |distance| {
+        hold_fire_chance(distance, ActorClass::Archvile.definition())
+    };
+    assert_eq!(chance(1088.), Some(200.));
+    assert_eq!(chance(1089.), None);
+}
+
+#[test]
 fn a_revenant_punches_the_player_next_to_it_for_6_to_60_damage() {
     let (mut level, _) = room(REVENANT, false);
     let mut hits = Vec::new();

@@ -31,6 +31,7 @@ pub enum ActorClass {
     PainElemental,
     Revenant,
     CommanderKeen,
+    Archvile,
     DoomImpBall,
     CacodemonBall,
     BaronBall,
@@ -39,6 +40,7 @@ pub enum ActorClass {
     FatShot,
     RevenantTracer,
     RevenantTracerSmoke,
+    ArchvileFire,
     BulletPuff,
     Blood,
     Pistol,
@@ -88,6 +90,9 @@ pub struct ActorDefinition {
     /// Distance within which a monster with a melee attack holds its
     /// missile attack; 0 for none. DECORATE: `MeleeThreshold`.
     pub melee_threshold: u16,
+    /// Distance beyond which a monster holds its missile attack; 0 for
+    /// none. DECORATE: `MaxTargetRange`.
+    pub max_target_range: u16,
     pub flags: ActorFlags,
     /// Editor number of the item spawned where it dies.
     pub drop_item: Option<u16>,
@@ -321,6 +326,13 @@ pub enum ActionFunction {
     SkelMissile,
     Tracer,
     KeenDie,
+    VileChase,
+    VileStart,
+    VileTarget,
+    VileAttack,
+    StartFire,
+    Fire,
+    FireCrackle,
     Metal,
     Hoof,
     Pain,
@@ -379,8 +391,11 @@ impl ActionFunction {
             }
             _ => &[],
         };
-        let monster = matches!(self, Self::PainAttack | Self::PainDie)
-            .then_some(ActorClass::LostSoul);
+        let monster = match self {
+            Self::PainAttack | Self::PainDie => Some(ActorClass::LostSoul),
+            Self::VileTarget => Some(ActorClass::ArchvileFire),
+            _ => None,
+        };
         self.missile_class()
             .into_iter()
             .chain(monster)

@@ -7,14 +7,25 @@ use crate::player::PLAYER_RADIUS;
 use redlink_definitions::actors::ActorClass;
 
 /// Damage at the center of an explosion. Source: `A_Explode`.
-const EXPLOSION_DAMAGE: f64 = 128.0;
+const EXPLOSION_DAMAGE: u16 = 128;
 
 impl RuntimeLevel {
-    /// `Explode`: every shootable body in sight of the explosion takes 128
-    /// damage less its distance, along the farther axis, from the
-    /// explosion to its edge. Cyberdemons and spider masterminds take none.
-    /// Source: `P_RadiusAttack`.
+    /// `Explode`: a [`Self::radius_attack`] of 128 damage.
     pub(super) fn explode(&mut self, id: ActorId, player: Option<SightBody>) {
+        self.radius_attack(id, EXPLOSION_DAMAGE, player);
+    }
+
+    /// Classic `P_RadiusAttack` from actor `id` on behalf of its shooter:
+    /// every shootable body in sight takes `damage` less its distance,
+    /// along the farther axis, from `id` to its edge. Cyberdemons and spider
+    /// masterminds take none.
+    pub(super) fn radius_attack(
+        &mut self,
+        id: ActorId,
+        damage: u16,
+        player: Option<SightBody>,
+    ) {
+        let full = damage;
         let Some(bomb) = self.actors.get(id) else { return };
         let spot = bomb.sight_body();
         let shooter = bomb.shooter;
@@ -30,8 +41,12 @@ impl RuntimeLevel {
                 )
             })
             .filter_map(|actor| {
-                let damage =
-                    splash_damage(spot.position, actor.position, actor.radius)?;
+                let damage = splash_damage(
+                    full,
+                    spot.position,
+                    actor.position,
+                    actor.radius,
+                )?;
                 self.check_sight(actor.sight_body(), spot)
                     .then_some((actor.id(), damage))
             })
@@ -45,7 +60,7 @@ impl RuntimeLevel {
         }
         let Some(player) = player else { return };
         let Some(damage) =
-            splash_damage(spot.position, player.position, PLAYER_RADIUS)
+            splash_damage(full, spot.position, player.position, PLAYER_RADIUS)
         else {
             return;
         };
@@ -55,6 +70,7 @@ impl RuntimeLevel {
                 .map_or(spot.position, |shooter| shooter.position);
             self.player_hits.push(PlayerHit {
                 damage,
+                rise: None,
                 inflictor: spot,
                 attacker,
             });
@@ -62,12 +78,18 @@ impl RuntimeLevel {
     }
 }
 
-/// The splash damage at a body of `radius` centered at `center`, if any.
-fn splash_damage(spot: MapPoint, center: MapPoint, radius: f64) -> Option<u16> {
+/// The splash damage of `full` at a body of `radius` centered at `center`,
+/// if any.
+fn splash_damage(
+    full: u16,
+    spot: MapPoint,
+    center: MapPoint,
+    radius: f64,
+) -> Option<u16> {
+    let full = f64::from(full);
     let reach = (spot.x - center.x).abs().max((spot.y - center.y).abs());
     let distance = (reach - radius).floor().max(0.0);
-    (distance < EXPLOSION_DAMAGE)
-        .then_some((EXPLOSION_DAMAGE - distance) as u16)
+    (distance < full).then_some((full - distance) as u16)
 }
 
 #[cfg(test)]

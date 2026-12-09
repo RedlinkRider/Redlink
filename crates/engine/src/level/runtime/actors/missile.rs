@@ -150,7 +150,12 @@ impl RuntimeLevel {
                 .shooter
                 .and_then(|shooter| self.actors.get(shooter))
                 .map_or(missile.position, |shooter| shooter.position);
-            self.player_hits.push(PlayerHit { damage, inflictor, attacker });
+            self.player_hits.push(PlayerHit {
+                damage,
+                rise: None,
+                inflictor,
+                attacker,
+            });
             return Impact::Explode;
         }
         let Some(opening) = self.missile_opening(missile, destination) else {

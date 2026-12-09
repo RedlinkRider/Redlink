@@ -519,6 +519,12 @@ impl PlayerBody {
             .add(PlayerVector { x: x * TIC_RATE, y: y * TIC_RATE });
     }
 
+    /// Sets the body's upward momentum to `rise` map units per tic.
+    pub(crate) fn launch(&mut self, rise: f64) {
+        self.vertical_velocity = rise * TIC_RATE;
+        self.grounded = false;
+    }
+
     /// Applies damage after invulnerability and armor. Returns health lost.
     pub fn apply_damage(&mut self, amount: u16) -> u16 {
         self.apply_damage_from(amount, None)

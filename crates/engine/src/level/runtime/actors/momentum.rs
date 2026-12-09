@@ -18,7 +18,7 @@ const FRICTION: f64 = 0.90625;
 /// times 100 in `P_DamageMobj`.
 const THRUST_PER_DAMAGE: f64 = 12.5;
 /// The player's mass. Source: `mass` of `MT_PLAYER`.
-const PLAYER_MASS: u16 = 100;
+pub(super) const PLAYER_MASS: u16 = 100;
 /// Height above the inflictor from which a killing hit may throw the
 /// target toward it.
 const FALL_FORWARD_HEIGHT: f64 = 64.0;

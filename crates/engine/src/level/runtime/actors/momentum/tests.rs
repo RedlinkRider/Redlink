@@ -152,6 +152,7 @@ fn monster_hits_push_the_player_away_from_the_inflictor() {
     let player = SightBody { position: point(0., 100.), ..attacker() };
     let hit = PlayerHit {
         damage: 8,
+        rise: None,
         inflictor: attacker(),
         attacker: attacker().position,
     };

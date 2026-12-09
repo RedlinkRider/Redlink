@@ -49,6 +49,9 @@
   homing tracers that trail smoke, holding fire within about 260 units.
 - Add Commander Keen, who hangs from the ceiling; killing the last one
   opens the doors tagged 666.
+- Add Doom II's arch-vile, whose fire burns in front of its victim and
+  explodes after it hurts and throws them upward. It does not attack from
+  beyond about 1,100 units, and does not yet raise the dead.
 
 ## v0.6.0
 

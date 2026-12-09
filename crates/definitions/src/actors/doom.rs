@@ -45,6 +45,7 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::PainElemental => &doom2::PAIN_ELEMENTAL,
         ActorClass::Revenant => &doom2::REVENANT,
         ActorClass::CommanderKeen => &doom2::COMMANDER_KEEN,
+        ActorClass::Archvile => &doom2::ARCHVILE,
         ActorClass::DoomImpBall => &DOOM_IMP_BALL,
         ActorClass::CacodemonBall => &CACODEMON_BALL,
         ActorClass::BaronBall => &BARON_BALL,
@@ -53,6 +54,7 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::FatShot => &doom2::FAT_SHOT,
         ActorClass::RevenantTracer => &doom2::REVENANT_TRACER,
         ActorClass::RevenantTracerSmoke => &doom2::REVENANT_TRACER_SMOKE,
+        ActorClass::ArchvileFire => &doom2::ARCHVILE_FIRE,
         ActorClass::BulletPuff => &BULLET_PUFF,
         ActorClass::Blood => &BLOOD,
         ActorClass::Pistol => &weapons::PISTOL,
@@ -78,6 +80,7 @@ const ACTORS: &[&ActorDefinition] = &[
     &doom2::PAIN_ELEMENTAL,
     &doom2::REVENANT,
     &doom2::COMMANDER_KEEN,
+    &doom2::ARCHVILE,
 ];
 
 const CLIP: u16 = 2007;
@@ -219,6 +222,7 @@ const ZOMBIEMAN: ActorDefinition = ActorDefinition {
     reaction_time: 8,
     min_missile_chance: 200,
     melee_threshold: 0,
+    max_target_range: 0,
     flags: MONSTER,
     drop_item: Some(CLIP),
     fast_speed: None,
@@ -603,6 +607,7 @@ macro_rules! ball {
             reaction_time: 8,
             min_missile_chance: 200,
             melee_threshold: 0,
+            max_target_range: 0,
             flags: MISSILE,
             drop_item: None,
             fast_speed: Some(20),
@@ -660,6 +665,7 @@ const BULLET_PUFF: ActorDefinition = ActorDefinition {
     reaction_time: 8,
     min_missile_chance: 200,
     melee_threshold: 0,
+    max_target_range: 0,
     flags: ActorFlags { no_blockmap: true, no_gravity: true, ..NO_FLAGS },
     drop_item: None,
     fast_speed: None,
