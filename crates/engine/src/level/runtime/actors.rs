@@ -96,6 +96,9 @@ pub struct RuntimeActor {
     /// Whether noise alone does not wake this monster; it must also see
     /// the player. Source: `MF_AMBUSH` from map thing flag 8.
     ambush: bool,
+    /// Whether this is an item a killed monster dropped. Source:
+    /// `MF_DROPPED`.
+    dropped: bool,
 }
 
 impl RuntimeActor {
@@ -207,6 +210,12 @@ impl RuntimeActor {
     pub const fn target(&self) -> Option<ActorTarget> {
         self.target
     }
+
+    /// Whether this is an item a killed monster dropped.
+    #[must_use]
+    pub const fn is_dropped(&self) -> bool {
+        self.dropped
+    }
 }
 
 /// A monster attack's hit on the player, for the sector movers to apply.
@@ -296,6 +305,7 @@ impl ActorArena {
             momentum: [0.0; 3],
             shooter: None,
             ambush: false,
+            dropped: false,
         });
         Ok(id)
     }

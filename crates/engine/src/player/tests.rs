@@ -228,20 +228,27 @@ fn solid_thing_collision_respects_vertical_spawn_height() {
 #[test]
 fn baby_and_nightmare_double_ammo_pickups() {
     let mut baby = PlayerInventory::new();
-    assert!(baby.apply_pickup(DoomPickupKind::BulletClip, SkillLevel::Baby));
+    assert!(baby.apply_pickup(
+        DoomPickupKind::BulletClip,
+        SkillLevel::Baby,
+        false
+    ));
     assert_eq!(baby.ammo(AmmoType::Bullets), 70);
 
     let mut medium = PlayerInventory::new();
-    assert!(
-        medium.apply_pickup(DoomPickupKind::BulletClip, SkillLevel::Medium,)
-    );
+    assert!(medium.apply_pickup(
+        DoomPickupKind::BulletClip,
+        SkillLevel::Medium,
+        false
+    ));
     assert_eq!(medium.ammo(AmmoType::Bullets), 60);
 
     let mut nightmare = PlayerInventory::new();
-    assert!(
-        nightmare
-            .apply_pickup(DoomPickupKind::BulletClip, SkillLevel::Nightmare,)
-    );
+    assert!(nightmare.apply_pickup(
+        DoomPickupKind::BulletClip,
+        SkillLevel::Nightmare,
+        false
+    ));
     assert_eq!(nightmare.ammo(AmmoType::Bullets), 70);
 }
 
@@ -927,4 +934,24 @@ fn thrust_adds_classic_momentum_per_tic_to_the_velocity() {
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.thrust([1., -2.]);
     assert_eq!(body.velocity, PlayerVector { x: 35., y: -70. });
+}
+
+#[test]
+fn a_dropped_clip_gives_half_the_ammo_and_disappears() {
+    let mut map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let zombieman = map.add_test_monster(p(30.0, 0.0), 3004);
+    map.damage_actor(zombieman, 20, None);
+    let revision = map.thing_pickup_revision();
+
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| std::ops::ControlFlow::Continue(()),
+    );
+
+    assert_eq!(body.inventory().ammo(AmmoType::Bullets), 55);
+    assert!(!map.actors().any(|actor| actor.is_dropped()));
+    assert_eq!(map.thing_pickup_revision(), revision + 1);
 }

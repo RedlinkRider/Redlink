@@ -35,7 +35,8 @@
   other monsters fight back, sparing their own kind's fireballs. Monsters,
   and corpses knocked across, take teleporters, including the monster-only
   ones, unless something stands at the destination, and trigger the
-  walk-over door and lift lines classic monsters may.
+  walk-over door and lift lines classic monsters may. Killed zombiemen
+  drop a clip holding half the ammo of a placed one.
 
 ### Fixed bugs
 

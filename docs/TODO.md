@@ -180,8 +180,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   knights are defined, as classic `PIT_CheckThing` treats them as one kind.
 - [ ] Widen monster aim against an invisible (shadow) player, as classic
   `A_FaceTarget` does.
-- [ ] Drop the items killed monsters leave (clip, shotgun, chaingun) as
-  classic `P_KillMobj` does, marked as dropped.
+- [ ] Drop the shotgun and chaingun from killed shotgun guys and heavy
+  weapon dudes once their weapon pickups exist; only the clip drops now.
 - [ ] Crush corpses into gibs under closing sectors, as classic
   `PIT_ChangeSector` does.
 

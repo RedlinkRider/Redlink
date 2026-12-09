@@ -8,7 +8,9 @@ use super::{
     PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerCommand, offset_between,
 };
 use crate::level::line_trace::crossings;
-use crate::level::{LineCrossing, MapPoint, RuntimeLevel};
+use crate::level::{
+    ActorId, LineCrossing, MapPoint, RuntimeLevel, RuntimeThingId,
+};
 use crate::specials::{KeyColor, KeyItem};
 use crate::things::{
     DoomThingKind, DoomThingSpawnHeight, doom_pickup_kind,
@@ -176,18 +178,44 @@ impl PlayerBody {
             if bottom_from_feet > PLAYER_HEIGHT || bottom_from_feet < -8.0 {
                 continue;
             }
-            ready.push((thing.id, pickup));
+            ready.push((PickupSource::Thing(thing.id), pickup));
+        }
+        for actor in level.actors().filter(|actor| actor.is_dropped()) {
+            let Some(pickup) = actor.type_id().and_then(doom_pickup_kind)
+            else {
+                continue;
+            };
+            let offset = offset_between(self.position, actor.position());
+            let bottom_from_feet = actor.feet_z() - self.feet_z;
+            if offset.x.abs() < REACH
+                && offset.y.abs() < REACH
+                && (-8.0..=PLAYER_HEIGHT).contains(&bottom_from_feet)
+            {
+                ready.push((PickupSource::Dropped(actor.id()), pickup));
+            }
         }
         let mut messages = Vec::new();
-        for (id, pickup) in ready {
+        for (source, pickup) in ready {
             let badly_injured = self.inventory.health() < 25;
-            if self.inventory.apply_pickup(pickup, level.skill()) {
-                level.mark_thing_collected(id);
-                messages.push(pickup_message(pickup, badly_injured));
+            let dropped = matches!(source, PickupSource::Dropped(_));
+            if !self.inventory.apply_pickup(pickup, level.skill(), dropped) {
+                continue;
             }
+            match source {
+                PickupSource::Thing(id) => _ = level.mark_thing_collected(id),
+                PickupSource::Dropped(id) => level.collect_dropped_item(id),
+            }
+            messages.push(pickup_message(pickup, badly_injured));
         }
         messages
     }
+}
+
+/// Where a pickup lies: a map thing, or an item a killed monster dropped.
+#[derive(Clone, Copy)]
+enum PickupSource {
+    Thing(RuntimeThingId),
+    Dropped(ActorId),
 }
 
 fn key_message(color: KeyColor, item: KeyItem) -> Option<GameMessage> {

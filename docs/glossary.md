@@ -130,6 +130,8 @@ differ, both are listed.
 * **XDeath (gib).** The death used when damage takes health far below zero.
   Source: `xdeathstate`; DECORATE: `XDeath`; community: gibbing.
 * **Drop item.** The pickup a monster leaves when killed. DECORATE: `DropItem`.
+  The item is marked dropped; a dropped clip holds half the ammo. Source:
+  `MF_DROPPED`; DECORATE: `DROPPED`.
 * **Boss death.** The level special triggered when every boss of a kind is
   dead, such as the E1M8 barons lowering a floor. Source: `A_BossDeath`.
 

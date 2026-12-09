@@ -1,12 +1,17 @@
 //! Classic damage to actors: pain, waking up and death.
 
 use super::super::{RuntimeLevel, SightBody};
-use super::{ActorId, ActorTarget};
+use super::{ActorId, ActorTarget, RuntimeActorSpawn};
+use crate::things::doom_pickup_kind;
 use redlink_definitions::actors::StateLabel;
 
 /// `Chase` calls a damaged actor keeps its new target. Source:
 /// `BASETHRESHOLD`.
 const BASE_THRESHOLD: u8 = 100;
+/// Collision radius and height of a dropped item. Source: the `MT_CLIP`
+/// size in `mobjinfo`.
+const DROP_ITEM_RADIUS: f64 = 20.0;
+const DROP_ITEM_HEIGHT: f64 = 16.0;
 
 /// Who damaged an actor, and what hit it.
 #[derive(Clone, Copy, Debug)]
@@ -114,8 +119,8 @@ impl RuntimeLevel {
     /// Classic `P_KillMobj`: a counted monster's death adds to the player's
     /// kills, as every death does in single player. The actor shrinks to a
     /// quarter of its height and enters its `XDeath` state on an `overkill` hit, or else its
-    /// `Death` state, shortened by up to 3 tics. An actor without states
-    /// stops blocking at once.
+    /// `Death` state, shortened by up to 3 tics, and leaves its drop item.
+    /// An actor without states stops blocking at once.
     fn kill_actor(
         &mut self,
         id: ActorId,
@@ -143,6 +148,44 @@ impl RuntimeLevel {
             self.actors.get_mut(id).and_then(|actor| actor.state.as_mut())
         {
             state.shorten_tics(shorten);
+        }
+        if let Some(item) = definition.drop_item {
+            self.spawn_drop_item(id, item);
+        }
+    }
+
+    /// Leaves `item` on the floor beneath the killed actor `id`, marked as
+    /// dropped. Items the player cannot pick up yet are not dropped.
+    fn spawn_drop_item(&mut self, id: ActorId, item: u16) {
+        if doom_pickup_kind(item).is_none() {
+            return;
+        }
+        let Some(position) = self.actors.get(id).map(|actor| actor.position)
+        else {
+            return;
+        };
+        let Some(floor_height) = self
+            .point_sector(position)
+            .ok()
+            .and_then(|sector| self.sector(sector))
+            .map(|sector| sector.floor_height)
+        else {
+            return;
+        };
+        let spawn = RuntimeActorSpawn {
+            position,
+            feet_z: floor_height,
+            radius: DROP_ITEM_RADIUS,
+            height: DROP_ITEM_HEIGHT,
+            health: 0,
+            solid: false,
+        };
+        let Ok(drop) = self.actors.spawn(spawn, true, None, Some(item), 0)
+        else {
+            return;
+        };
+        if let Some(actor) = self.actors.get_mut(drop) {
+            actor.dropped = true;
         }
     }
 }

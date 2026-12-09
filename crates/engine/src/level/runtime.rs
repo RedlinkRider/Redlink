@@ -491,6 +491,14 @@ impl RuntimeLevel {
         self.thing_pickup_revision
     }
 
+    /// Removes a dropped item the player picked up.
+    pub(crate) fn collect_dropped_item(&mut self, id: ActorId) {
+        if self.actors.remove(id).is_some() {
+            self.thing_pickup_revision =
+                self.thing_pickup_revision.wrapping_add(1);
+        }
+    }
+
     pub(crate) fn mark_thing_collected(&mut self, id: RuntimeThingId) -> bool {
         if self.collected_things.insert(id) {
             self.thing_pickup_revision =

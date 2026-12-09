@@ -245,3 +245,18 @@ fn monsters_hurt_by_each_other_fight_back() {
     assert!(level.actor(imp).unwrap().health() < 60);
     assert!(level.actor(zombieman).unwrap().health() < 19);
 }
+
+#[test]
+fn a_killed_zombieman_drops_a_clip_on_the_floor_beneath_it() {
+    let (mut level, id) = room();
+    let imp = level.add_test_monster(point(100., 0.), 3001);
+    level.damage_actor(id, 20, Some(player()));
+    level.damage_actor(imp, 60, Some(player()));
+    let drops: Vec<_> =
+        level.actors().filter(|actor| actor.is_dropped()).collect();
+    assert_eq!(drops.len(), 1);
+    let clip = drops[0];
+    assert_eq!(clip.type_id(), Some(2007));
+    assert_eq!((clip.position(), clip.feet_z()), (point(0., 0.), 0.));
+    assert!(!clip.is_solid() && !clip.is_shootable());
+}

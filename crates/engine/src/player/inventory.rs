@@ -179,10 +179,12 @@ impl PlayerInventory {
         self.powers
     }
 
+    /// Gives `pickup` to the player. A dropped clip holds half the ammo.
     pub(super) fn apply_pickup(
         &mut self,
         pickup: DoomPickupKind,
         skill: SkillLevel,
+        dropped: bool,
     ) -> bool {
         let ammo_amount = |amount: u16| {
             if matches!(skill, SkillLevel::Baby | SkillLevel::Nightmare) {
@@ -223,7 +225,8 @@ impl PlayerInventory {
                 true
             }
             DoomPickupKind::BulletClip => {
-                self.add_ammo(AmmoType::Bullets, ammo_amount(10))
+                let clip = if dropped { 5 } else { 10 };
+                self.add_ammo(AmmoType::Bullets, ammo_amount(clip))
             }
             DoomPickupKind::BulletBox => {
                 self.add_ammo(AmmoType::Bullets, ammo_amount(50))
