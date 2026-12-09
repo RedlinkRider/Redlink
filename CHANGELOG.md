@@ -4,6 +4,8 @@
 
 ### Features
 
+- Draw the player's view between tics, so walking is smooth at any frame
+  rate; mouse turning still applies at once.
 - The player moves once per 35 Hz tic with classic thrust, friction and
   stop speed: walking and running differ, momentum carries, and a released
   player slides to a stop. Gravity, view bob and mouse timing follow.

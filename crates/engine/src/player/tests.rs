@@ -1122,3 +1122,46 @@ fn a_hitscan_tests_the_whole_box_not_a_circle() {
     );
     assert!(past.is_none());
 }
+
+#[test]
+fn the_view_pose_lies_between_the_last_two_tics_and_leaves_the_mouse_alone() {
+    let map = level(&[]);
+    let mut b = PlayerBody::spawn(&map).unwrap();
+    let forward = PlayerCommand { forward: 1., ..Default::default() };
+    b.update(&map, forward, 3.0 / 35.0);
+    let end = b.position;
+    b.tic_remainder = 0.0;
+    assert_eq!(b.view_pose().0, b.tic_start_position);
+    b.update(&map, forward, 0.5 / 35.0);
+    let (half, _) = b.view_pose();
+    let start = b.tic_start_position;
+    assert!((half.x - (start.x + end.x) * 0.5).abs() < 1e-9);
+    assert_eq!(b.position, end);
+    let mouse = PlayerCommand { yaw_delta_radians: 0.25, ..Default::default() };
+    let yaw = b.view_pose().1;
+    b.update(&map, mouse, 0.0);
+    assert!((b.view_pose().1 - yaw - 0.25).abs() < 1e-9);
+}
+
+#[test]
+fn a_teleport_is_not_interpolated_and_a_keyboard_turn_is() {
+    let map = level(&[]);
+    let mut b = PlayerBody::spawn(&map).unwrap();
+    let forward = PlayerCommand { forward: 1., ..Default::default() };
+    b.update(&map, forward, 5.0 / 35.0);
+    assert!(b.teleport_to(&map, p(50., 0.), 90));
+    b.tic_remainder = 0.5;
+    assert_eq!(b.view_pose().0, p(50., 0.));
+    for _ in 0..18 {
+        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    }
+    let turning = PlayerCommand {
+        input: TicInput { turn_left: true, ..TicInput::default() },
+        ..Default::default()
+    };
+    b.update(&map, turning, 1.0 / 35.0);
+    b.tic_remainder = 0.5;
+    let (_, yaw) = b.view_pose();
+    assert!((b.yaw_radians - yaw - b.tic_turn_radians * 0.5).abs() < 1e-9);
+    assert!(b.tic_turn_radians > 0.0);
+}

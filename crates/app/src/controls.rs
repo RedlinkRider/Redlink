@@ -401,12 +401,12 @@ fn camera_from_player_at_height(
     pitch: f32,
     eye_height: f64,
 ) -> Option<Camera> {
-    let position = body.position();
+    let (position, yaw_radians) = body.view_pose();
     let (position, forward) = player_view_pose(
         position.x,
         position.y,
         eye_height,
-        body.yaw_radians(),
+        yaw_radians,
         pitch,
     )?;
     Some(Camera { position: position.into(), forward: forward.into() })

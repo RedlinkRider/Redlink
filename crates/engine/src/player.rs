@@ -125,6 +125,10 @@ pub struct PlayerBody {
     grounded: bool,
     teleport_hold_tics: u8,
     tic_remainder: f64,
+    /// Where the last tic began and how far it turned the player, so a view
+    /// between tics can be drawn.
+    tic_start_position: MapPoint,
+    tic_turn_radians: f64,
     tic_builder: TicCommandBuilder,
     keys: [[bool; 2]; 3],
     inventory: PlayerInventory,
@@ -201,12 +205,15 @@ impl PlayerBody {
         after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
         self.inventory.powers.advance(1);
+        self.tic_start_position = self.position;
+        self.tic_turn_radians = 0.0;
         if self.teleport_hold_tics > 0 {
             self.teleport_hold_tics -= 1;
             return ControlFlow::Continue(());
         }
         let tic = self.tic_command(command);
-        self.yaw_radians += f64::from(tic.turn) / TURN_UNITS * TAU;
+        self.tic_turn_radians = f64::from(tic.turn) / TURN_UNITS * TAU;
+        self.yaw_radians += self.tic_turn_radians;
         if self.grounded {
             self.thrust_by_command(tic);
         }
@@ -362,6 +369,8 @@ impl PlayerBody {
             grounded: true,
             teleport_hold_tics: 0,
             tic_remainder: 0.0,
+            tic_start_position: start.position,
+            tic_turn_radians: 0.0,
             tic_builder: TicCommandBuilder::default(),
             keys,
             inventory,
@@ -437,6 +446,8 @@ impl PlayerBody {
             grounded: true,
             teleport_hold_tics: TELEPORT_HOLD_TICS,
             tic_remainder: self.tic_remainder,
+            tic_start_position: position,
+            tic_turn_radians: 0.0,
             tic_builder: self.tic_builder,
             keys: self.keys,
             inventory: self.inventory,
@@ -482,6 +493,25 @@ impl PlayerBody {
     pub fn eye_position(self) -> (MapPoint, f64) {
         (self.position, self.feet_z + PLAYER_EYE_HEIGHT)
     }
+    /// Position and yaw to draw between tics: the last tic's movement and
+    /// keyboard turn, shown in part as far as the next tic has elapsed. Mouse
+    /// turning is already in the yaw, so it is never delayed.
+    #[must_use]
+    pub fn view_pose(self) -> (MapPoint, f64) {
+        if !self.is_alive() {
+            return (self.position, self.yaw_radians);
+        }
+        let alpha = self.tic_remainder.clamp(0.0, 1.0);
+        let start = self.tic_start_position;
+        (
+            MapPoint {
+                x: start.x + (self.position.x - start.x) * alpha,
+                y: start.y + (self.position.y - start.y) * alpha,
+            },
+            self.yaw_radians - self.tic_turn_radians * (1.0 - alpha),
+        )
+    }
+
     #[must_use]
     pub const fn position(self) -> MapPoint {
         self.position
