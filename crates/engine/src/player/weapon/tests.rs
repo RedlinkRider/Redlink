@@ -110,6 +110,17 @@ fn a_dead_player_lowers_the_weapon_out_of_view_and_keeps_it_there() {
     assert_eq!(weapon.offset_y(), WEAPON_BOTTOM);
 }
 
+#[test]
+fn a_weapon_dropped_mid_shot_starts_lowering_on_the_next_tic() {
+    let (mut weapon, mut inventory) = raised();
+    step(&mut weapon, true, true, &mut inventory);
+    assert_ne!(weapon.state().label(), StateLabel::Deselect);
+    let raised_offset = weapon.offset_y();
+    step(&mut weapon, false, false, &mut inventory);
+    assert_eq!(weapon.state().label(), StateLabel::Deselect);
+    assert!(weapon.offset_y() > raised_offset);
+}
+
 fn give(inventory: &mut PlayerInventory, pickup: DoomPickupKind) {
     inventory.apply_pickup(pickup, SkillLevel::Medium, false);
 }

@@ -118,6 +118,10 @@ impl PlayerWeapon {
         input: &mut WeaponInput<'_>,
     ) -> Option<WeaponAttack> {
         let mut fired = None;
+        if !input.alive && self.weapon.label() != StateLabel::Deselect {
+            self.refire = 0;
+            self.set_state(StateLabel::Deselect, input);
+        }
         if self.weapon.tic() == StateTic::Entered {
             fired = self.run_entered(input);
         }

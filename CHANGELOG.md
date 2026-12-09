@@ -4,6 +4,8 @@
 
 ### Features
 
+- The weapon drops at once when the player dies, even mid-shot, as the
+  original does.
 - The debug menu is tighter, sits on the load and save slot stripes, and
   shows the version as its title. F12 opens it, as the top right corner
   says, so F3 stays free for the original game's load key.
