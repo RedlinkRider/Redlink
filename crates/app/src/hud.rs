@@ -2,6 +2,7 @@
 
 use redlink_engine::{
     AmmoType, KeyColor, KeyItem, KeyLock, PlayerBody, PlayerInventory,
+    WeaponType,
 };
 use redlink_render::ScreenSprite;
 use redlink_resources::{LumpName, Namespace, ResourceStore};
@@ -10,6 +11,16 @@ use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
 
 const STATUS_BAR_TOP: f32 = 168.0;
 const STATUS_BAR_WIDTH: f32 = 320.0;
+/// The weapons the arms panel's numbers 2 to 7 light up for. Classic Doom
+/// lights 3 for the shotgun only, not the super shotgun.
+const ARMS: [WeaponType; 6] = [
+    WeaponType::Pistol,
+    WeaponType::Shotgun,
+    WeaponType::Chaingun,
+    WeaponType::RocketLauncher,
+    WeaponType::PlasmaRifle,
+    WeaponType::Bfg9000,
+];
 
 /// Available patches required to compose the normal single-player HUD.
 pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
@@ -116,10 +127,8 @@ impl HudArt {
         );
         self.push(output, self.percent, at(221.0, 171.0), scale);
 
-        // The current gameplay slice has the starting pistol and fists only;
-        // the wider weapon model will provide live ownership and selection.
-        for (index, number) in (2_u8..=7).enumerate() {
-            let picture = if number == 2 {
+        for (index, (number, weapon)) in (2_u8..=7).zip(ARMS).enumerate() {
+            let picture = if inventory.owns_weapon(weapon) {
                 self.short_digits.get(usize::from(number)).copied().flatten()
             } else {
                 self.gray_digits.get(usize::from(number)).copied().flatten()
