@@ -15,6 +15,20 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Fake force fields not rendered properly.
 - [ ] I could import ETERNALL.WAD with DOOM1.WAD as IWAD.
 - [ ] Compatibility: 32px-wide places
+- [ ] Examine weird gun puff drifting bug.
+  - [ ] The Spider Mastermind is buggy too.
+- [ ] Automap is half-assed.
+- [ ] Teleport thing-effect missing fro Nightmare respawn and teleporters.
+- [ ] Non-IDCLEV cheats shouldn't work on Nightmare.
+- [ ] Still finding invisible walls here and there...
+- [ ] Verify animations; I suspect frames being cut down here and there.
+- [ ] Mini HUD requires fine-tuning. It's also obscured by messages.
+- [ ] how can the IoS spawner work on Doom1 loading screens?
+- [ ] Teleportation doesn't spawn a teleport flare thing.
+- [ ] Many texts are still not read from IWADS...or is that deh?
+- [ ] BOSSBRAIN doesn't spawn some monsters
+- [ ] Spawnfrag/telefrag works?
+- [ ] Monsters and all things in fact are very bright
 
 ## Now: dependable map rendering
 
@@ -82,6 +96,7 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Establish renderer performance budgets from the repeatable suite and
   optimize scene construction, culling, batching and uploads against those
   representative workloads.
+- [ ] Any extra optimization coming to one's mind; with enemies it's horrible.
 - [ ] Prevent window resizing and support preset resolutions.
   - [ ] OG: 320x200
   - [ ] 4:3/16:10 native: 640x400, 960x600, 1280x800
@@ -116,6 +131,7 @@ summarized in the changelog according to its [policy](changelog-policy.md).
     shotgun, chaingun, rocket launcher, plasma rifle, BFG9000, chainsaw
     and super shotgun; and
   - [ ] offer the super shotgun only in Doom II.
+- [ ] Add the boss brain.
 - [ ] Add the fist and its berserk punch, ten times as strong while the
   berserk power lasts for the level, as classic `A_Punch` does.
 - [ ] Connect stored power-up timers to their gameplay and presentation
@@ -154,10 +170,7 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   debug display near the "Redlink" label; keep render-frame counts separate.
 - [ ] Implement secrets and the timed sector doors (types 10 and 14).
 - [ ] More meaningful and live loading of maps.
-- [ ] Verify animations; I suspect frames being cut down here and there.
-- [ ] Mini HUD requires fine-tuning. It's also obscured by messages.
-- [ ] how can the IoS spawner work on Doom1 loading screens?
-- [ ] Teleportation doesn't spawn a teleport flare thing.
+- [ ] More comment in codes.
 
 ## Next: movement and visual polish
 
@@ -186,9 +199,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   rises, as classic `P_NightmareRespawn` does.
 - [ ] Crush corpses into gibs under closing sectors, as classic
   `PIT_ChangeSector` does.
-- [ ] Examine weird gun puff drifting bug.
-- [ ] Automap is half-assed.
-- [ ] Teleport thing-effect missing fro Nightmare respawn and teleporters.
 
 ## Dev features
 
@@ -196,6 +206,7 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   - [ ] no-weapon, no headbob, no monster-reaction state
   - [ ] having the "crosshair" on a sector or linedef outlines it
   - [ ] selected sector/linedef has properties on screen
+  - [ ] When cheat codes are about to enter, display the buffer somewhere
 
 ## Later: platform support
 
@@ -229,7 +240,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Track secret discovery for classic intermission totals; kills and
   items are now reported.
 - [ ] Configuration persistence and input binding.
-- [ ] Implement compatibility with notable engine bugs:
+- [ ] Implement compatibility with notable engine bugs (on/off):
   - [ ] ghost monsters;
   - [ ] invulnerability colormap bug;
   - [ ] lost soul limit;
@@ -300,6 +311,12 @@ concrete need and its prerequisites justify design work.
   episode, sky/music and boss-action metadata as their owning systems become
   available. Pin the specification revision and retain parsed metadata.
 - [ ] ZScript compatibility is extremely ambitious and far plan, out of question.
+
+## Unhinged ideas for the very far future
+
+- [ ] Integration of outer software via modding and engine APIs.
+  - [ ] Reading data of other games like Qud-in-Doom
+  - [ ] Spotify?
 
 ## Questions to resolve when relevant
 

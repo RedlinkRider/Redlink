@@ -181,15 +181,21 @@ confirm the operation names and geometric prerequisites. These links support
 observed Doom 1.10 behavior; they do not imply that every behavior is
 implemented by Redlink.
 
-Cross-checks used the Doom-derived `room` checkout at
-`ef803d00f3dd5b2aad93648f65efbaa625f303a9`: `room/vendor/doomgeneric/p_spec.c`
-and the Rust dispatch in `room/room/src/doom/p_spec.rs` and `p_switch.rs` preserve
-the same action IDs and trigger split. The independent `room4doom` checkout at
+Cross-checks used the Doom-derived [`room` revision][room-revision] at commit
+`ef803d00f3dd5b2aad93648f65efbaa625f303a9`. Its [`p_spec.c`][room-p-spec-c]
+and Rust [`p_spec.rs`][room-p-spec-rs] and [`p_switch.rs`][room-p-switch-rs]
+preserve the same action IDs and trigger split. The independent `room4doom`
+checkout at
 `5a07fcb8d30e429fabe0bd699748418b5a1e19fc`, particularly
 `tools/rbsp/src/special_encode.rs` and `gameplay/src/env/activate.rs`, was used
 to cross-check once/repeatable, switch/manual, monster-only teleport and key
 door distinctions. These are corroborating implementations, not the source
 of the inventory; discrepancies are resolved against the pinned Doom source.
+
+[room-revision]: https://github.com/sunsided/room/tree/ef803d00f3dd5b2aad93648f65efbaa625f303a9
+[room-p-spec-c]: https://github.com/sunsided/room/blob/ef803d00f3dd5b2aad93648f65efbaa625f303a9/vendor/doomgeneric/p_spec.c
+[room-p-spec-rs]: https://github.com/sunsided/room/blob/ef803d00f3dd5b2aad93648f65efbaa625f303a9/room/src/doom/p_spec.rs
+[room-p-switch-rs]: https://github.com/sunsided/room/blob/ef803d00f3dd5b2aad93648f65efbaa625f303a9/room/src/doom/p_switch.rs
 
 ## Verification
 
