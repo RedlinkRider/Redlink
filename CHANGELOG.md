@@ -16,8 +16,8 @@
 - Spawn classic Doom monsters as dynamic collision actors with health and
   render them in their current state, animating their idle frames, using the
   appropriate directional rotation. Monsters wake when they see the player
-  or hear them shoot, and chase them with classic movement, opening manual doors in their way,
-  drawn smoothly between tics. Zombiemen and shotgun guys shoot the player;
+  or hear them shoot, and chase them with classic movement, opening manual
+  doors in their way, drawn smoothly between tics. Zombiemen and shotgun guys shoot the player;
   imps claw and throw fireballs. Fireballs and muzzle flashes are drawn at
   full brightness.
 - Show the pistol in the player's view, raising it at level start and
@@ -27,7 +27,7 @@
   switches and doors. Hurt monsters flinch by their classic pain chance,
   shoot back at once and wake up against the player. Killed monsters play
   their death or, from a big enough hit, gib animation and leave corpses
-  that can be walked over.
+  that can be walked over. The intermission shows the kill percentage.
 
 ### Fixed bugs
 

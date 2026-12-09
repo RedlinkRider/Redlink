@@ -74,6 +74,8 @@ impl Session {
         let (skill, inventory, keys, tics) = runtime.campaign_state();
         let items_percent =
             runtime.player().map(|(level, _)| item_completion_percent(level));
+        let kills_percent =
+            runtime.player().map(|(level, _)| kill_percent(level));
         let backdrop_name = map_progression::intermission_background(
             map_naming_scheme,
             map_name,
@@ -104,7 +106,12 @@ impl Session {
         let ui = if direct_finale {
             self.build_finale_ui(finale_backdrop, false)
         } else {
-            self.build_stats_ui(map_name, tics, items_percent, backdrop)
+            self.build_stats_ui(
+                map_name,
+                tics,
+                [kills_percent, items_percent],
+                backdrop,
+            )
         };
         let Some(ui) = ui else { return };
         self.state = SessionState::Intermission(Box::new(IntermissionState {
@@ -246,4 +253,10 @@ fn item_completion_percent(level: &RuntimeLevel) -> u32 {
             (total + 1, collected + u32::from(level.thing_collected(thing.id)))
         });
     collected.saturating_mul(100).checked_div(total).unwrap_or_default()
+}
+
+/// Classic intermission kill percentage; zero when nothing counts.
+fn kill_percent(level: &RuntimeLevel) -> u32 {
+    let (killed, total) = level.kill_totals();
+    killed.saturating_mul(100).checked_div(total).unwrap_or_default()
 }

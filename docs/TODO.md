@@ -239,9 +239,8 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Make moving upwards on steps more natural.
 - [ ] Complete authentic finale presentation, including episode story pages
   and Doom II's cast sequence; current finales use compact placeholder text.
-- [ ] Track kills and secret discovery for classic intermission totals; item
-  completion is now reported. Monsters die now: count the player's kills of
-  monsters marked to count, as classic `P_KillMobj` does.
+- [ ] Track secret discovery for classic intermission totals; kills and
+  items are now reported.
 - [ ] Configuration persistence and input binding.
 - [ ] Implement compatibility with notable engine bugs:
   - [ ] ghost monsters;

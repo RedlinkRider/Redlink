@@ -5,6 +5,21 @@ use super::{ActorId, ActorTarget};
 use redlink_definitions::actors::StateLabel;
 
 impl RuntimeLevel {
+    /// Monsters killed and monsters counted for the intermission, as
+    /// classic `killcount` and `totalkills`.
+    #[must_use]
+    pub fn kill_totals(&self) -> (u32, u32) {
+        let total = self
+            .actors()
+            .filter(|actor| {
+                actor
+                    .state
+                    .is_some_and(|state| state.definition().flags.count_kill)
+            })
+            .count();
+        (self.kills, u32::try_from(total).unwrap_or(u32::MAX))
+    }
+
     /// Classic `P_DamageMobj` against an actor: takes `amount` from a living
     /// shootable actor's health and returns the health lost. A survivor
     /// may enter its `Pain` state by its pain chance. When `attacker`, the
@@ -53,8 +68,9 @@ impl RuntimeLevel {
         Some(lost)
     }
 
-    /// Classic `P_KillMobj`: the actor shrinks to a quarter of its height
-    /// and enters its `XDeath` state on an `overkill` hit, or else its
+    /// Classic `P_KillMobj`: a counted monster's death adds to the player's
+    /// kills, as every death does in single player. The actor shrinks to a
+    /// quarter of its height and enters its `XDeath` state on an `overkill` hit, or else its
     /// `Death` state, shortened by up to 3 tics. An actor without states
     /// stops blocking at once.
     fn kill_actor(
@@ -70,6 +86,9 @@ impl RuntimeLevel {
             actor.solid = false;
             return;
         };
+        if definition.flags.count_kill {
+            self.kills = self.kills.saturating_add(1);
+        }
         let label = if overkill && definition.states.xdeath.is_some() {
             StateLabel::XDeath
         } else {

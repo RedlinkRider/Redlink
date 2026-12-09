@@ -119,3 +119,15 @@ fn dead_monsters_stop_attacking() {
     }
     assert!(level.take_player_damage().is_empty());
 }
+
+#[test]
+fn every_counted_monster_death_adds_a_kill_in_single_player() {
+    let (mut level, id) = room();
+    let other = level.add_test_monster(point(200., 0.), ZOMBIEMAN);
+    assert_eq!(level.kill_totals(), (0, 2));
+    level.damage_actor(id, 20, Some(player()));
+    assert_eq!(level.kill_totals(), (1, 2));
+    // Classic Doom credits the player with deaths it did not cause too.
+    level.damage_actor(other, 20, None);
+    assert_eq!(level.kill_totals(), (2, 2));
+}

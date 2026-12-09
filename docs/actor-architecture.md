@@ -177,8 +177,10 @@ Damage that takes the last of an actor's health kills it, as classic
 its `XDeath` state when the hit exceeds its remaining health plus its spawn
 health, otherwise its `Death` state. The state's first tics are shortened by
 up to 3. The corpse blocks until its `Fall` action runs; an actor without
-states stops blocking at once. Kill counts and item drops are not
-implemented yet.
+states stops blocking at once. Each death of a monster marked to count
+adds a kill, whoever caused it, as single-player classic Doom does; the
+intermission shows kills as a percentage of the counted monsters. Item drops
+are not implemented yet.
 
 ## Missiles
 
