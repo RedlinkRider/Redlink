@@ -168,7 +168,7 @@ impl RuntimeLevel {
 }
 
 /// Whether `actor` is in a state of `class`.
-fn is_class(actor: &RuntimeActor, class: ActorClass) -> bool {
+pub(super) fn is_class(actor: &RuntimeActor, class: ActorClass) -> bool {
     actor.state().is_some_and(|state| state.definition().class == class)
 }
 

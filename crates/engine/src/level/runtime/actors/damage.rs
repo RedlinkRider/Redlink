@@ -1,9 +1,10 @@
 //! Classic damage to actors: pain, waking up and death.
 
 use super::super::{RuntimeLevel, SightBody};
+use super::brain::is_class;
 use super::{ActorId, ActorTarget, RuntimeActorSpawn};
 use crate::things::doom_pickup_kind;
-use redlink_definitions::actors::StateLabel;
+use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// `Chase` calls a damaged actor keeps its new target. Source:
 /// `BASETHRESHOLD`.
@@ -121,13 +122,14 @@ impl RuntimeLevel {
             }
             self.enter_label(id, StateLabel::Pain, player);
         }
-        let actor = self.actors.get_mut(id)?;
-        actor.reaction_time = 0;
         let attacker = source
             .map(|source| source.attacker)
-            .filter(|&attacker| attacker != ActorTarget::Actor(id));
+            .filter(|&attacker| attacker != ActorTarget::Actor(id))
+            .filter(|&attacker| !self.is_archvile_target(attacker));
+        let actor = self.actors.get_mut(id)?;
+        actor.reaction_time = 0;
         if let Some(attacker) = attacker
-            && actor.threshold == 0
+            && (actor.threshold == 0 || is_class(actor, ActorClass::Archvile))
         {
             actor.target = Some(attacker);
             actor.threshold = BASE_THRESHOLD;
@@ -139,6 +141,15 @@ impl RuntimeLevel {
             }
         }
         Some(lost)
+    }
+
+    /// Whether `target` is an arch-vile, which nothing retargets toward.
+    /// Source: `source->type != MT_VILE` in `P_DamageMobj`.
+    fn is_archvile_target(&self, target: ActorTarget) -> bool {
+        matches!(target, ActorTarget::Actor(id)
+        if self.actors.get(id).is_some_and(|actor| {
+            is_class(actor, ActorClass::Archvile)
+        }))
     }
 
     /// Classic `P_KillMobj`: a counted monster's death adds to the player's

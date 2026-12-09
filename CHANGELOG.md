@@ -4,6 +4,8 @@
 
 ### Features
 
+- A hurt arch-vile always turns on its attacker, and no monster turns on an
+  arch-vile that hurt it, as in the original.
 - The player takes half damage on I'm Too Young To Die, thrust included.
 - The chainsaw no longer pushes what it cuts, so it stays locked on as in
   the original.

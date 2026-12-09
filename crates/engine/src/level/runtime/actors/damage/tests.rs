@@ -163,6 +163,26 @@ fn the_threshold_keeps_the_target_until_it_runs_out() {
     assert_eq!(target(&level, zombieman), Some(ActorTarget::Player));
 }
 
+const ARCHVILE: u16 = 64;
+
+#[test]
+fn a_hurt_archvile_retargets_whatever_its_threshold() {
+    let (mut level, _) = room();
+    let imp = level.add_test_monster(point(200., 0.), IMP);
+    let vile = level.add_test_monster(point(-100., 100.), ARCHVILE);
+    level.damage_by_actor(vile, 1, imp, None);
+    level.damage_actor(vile, 1, Some(player()));
+    assert_eq!(target(&level, vile), Some(ActorTarget::Player));
+}
+
+#[test]
+fn nothing_retargets_toward_an_archvile_that_hurt_it() {
+    let (mut level, zombieman) = room();
+    let vile = level.add_test_monster(point(200., 0.), ARCHVILE);
+    level.damage_by_actor(zombieman, 1, vile, None);
+    assert_eq!(target(&level, zombieman), None);
+}
+
 #[test]
 fn hurting_itself_does_not_retarget_a_monster() {
     let (mut level, zombieman) = room();
