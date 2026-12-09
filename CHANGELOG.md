@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Features
+
+- Pick up the shotgun, chaingun, rocket launcher, plasma rifle, BFG9000,
+  chainsaw and super shotgun with their classic ammo, half as much when a
+  monster dropped them. Killed shotgun guys drop their shotgun. Only the
+  pistol fires so far.
+
 ## v0.6.0
 
 Released on 2026-12-09.

@@ -54,6 +54,9 @@ differ, both are listed.
 * **Weapon.** An actor class whose weapon states the player shows and
   fires, such as `Pistol`. Source: `weaponinfo_t`; DECORATE: classes derived
   from `Weapon`.
+* **Weapon type.** One of the player's weapons, which the player owns once
+  picked up. Source: `weapontype_t`, `weaponowned`; DECORATE: the weapon
+  class names.
 * **Ammo type.** The ammunition a weapon uses: bullets, shells, rockets or
   cells. Source: `ammotype_t`; DECORATE: `Weapon.AmmoType1`.
 * **Ammo use.** Ammunition used per attack. DECORATE: `Weapon.AmmoUse1`.

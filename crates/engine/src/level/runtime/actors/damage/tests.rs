@@ -260,3 +260,12 @@ fn a_killed_zombieman_drops_a_clip_on_the_floor_beneath_it() {
     assert_eq!((clip.position(), clip.feet_z()), (point(0., 0.), 0.));
     assert!(!clip.is_solid() && !clip.is_shootable());
 }
+
+#[test]
+fn a_killed_shotgun_guy_drops_a_shotgun() {
+    let (mut level, _) = room();
+    let shotgun_guy = level.add_test_monster(point(100., 0.), 9);
+    level.damage_actor(shotgun_guy, 30, Some(player()));
+    let drop = level.actors().find(|actor| actor.is_dropped()).unwrap();
+    assert_eq!(drop.type_id(), Some(2001));
+}

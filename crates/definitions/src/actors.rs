@@ -88,6 +88,35 @@ pub enum AmmoType {
     Cells,
 }
 
+/// The player's weapons. Source: `weapontype_t`; DECORATE: the weapon
+/// class names.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum WeaponType {
+    Fist,
+    Pistol,
+    Shotgun,
+    Chaingun,
+    RocketLauncher,
+    PlasmaRifle,
+    Bfg9000,
+    Chainsaw,
+    SuperShotgun,
+}
+
+impl WeaponType {
+    /// The ammunition this weapon uses; `None` for melee weapons.
+    #[must_use]
+    pub const fn ammo_type(self) -> Option<AmmoType> {
+        match self {
+            Self::Fist | Self::Chainsaw => None,
+            Self::Pistol | Self::Chaingun => Some(AmmoType::Bullets),
+            Self::Shotgun | Self::SuperShotgun => Some(AmmoType::Shells),
+            Self::RocketLauncher => Some(AmmoType::Rockets),
+            Self::PlasmaRifle | Self::Bfg9000 => Some(AmmoType::Cells),
+        }
+    }
+}
+
 /// State sequences of a weapon in the player's view.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct WeaponStates {

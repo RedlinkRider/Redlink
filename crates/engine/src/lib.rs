@@ -33,7 +33,7 @@ pub use player::{
     PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerCommand,
     PlayerInventory, PlayerPowers, PlayerSpawnError, PlayerVector,
     PlayerWeapon, PositionBlockReason, PositionCheck, PositionQueryInput,
-    PositionQueryResult, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack,
+    PositionQueryResult, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack, WeaponType,
     check_position, query_position, trace_actors,
 };
 pub use simulation::{PlayerStepOutcome, step_player};

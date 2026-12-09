@@ -205,7 +205,7 @@ impl PlayerBody {
                 PickupSource::Thing(id) => _ = level.mark_thing_collected(id),
                 PickupSource::Dropped(id) => level.collect_dropped_item(id),
             }
-            messages.push(pickup_message(pickup, badly_injured));
+            messages.extend(pickup_message(pickup, badly_injured));
         }
         messages
     }
@@ -230,12 +230,14 @@ fn key_message(color: KeyColor, item: KeyItem) -> Option<GameMessage> {
     }
 }
 
+/// The message for `pickup`; none for weapons that are never picked up.
 fn pickup_message(
     pickup: crate::DoomPickupKind,
     badly_injured: bool,
-) -> GameMessage {
+) -> Option<GameMessage> {
     use crate::DoomPickupKind as Pickup;
-    match pickup {
+    use crate::WeaponType as Weapon;
+    Some(match pickup {
         Pickup::HealthBonus => GameMessage::HealthBonus,
         Pickup::ArmorBonus => GameMessage::ArmorBonus,
         Pickup::Stimpack => GameMessage::Stimpack,
@@ -260,5 +262,13 @@ fn pickup_message(
         Pickup::ComputerMap => GameMessage::ComputerMap,
         Pickup::LightAmplification => GameMessage::LightAmplification,
         Pickup::MegaSphere => GameMessage::MegaSphere,
-    }
+        Pickup::Weapon(Weapon::Fist | Weapon::Pistol) => return None,
+        Pickup::Weapon(Weapon::Shotgun) => GameMessage::Shotgun,
+        Pickup::Weapon(Weapon::Chaingun) => GameMessage::Chaingun,
+        Pickup::Weapon(Weapon::RocketLauncher) => GameMessage::RocketLauncher,
+        Pickup::Weapon(Weapon::PlasmaRifle) => GameMessage::PlasmaGun,
+        Pickup::Weapon(Weapon::Bfg9000) => GameMessage::Bfg9000,
+        Pickup::Weapon(Weapon::Chainsaw) => GameMessage::Chainsaw,
+        Pickup::Weapon(Weapon::SuperShotgun) => GameMessage::SuperShotgun,
+    })
 }

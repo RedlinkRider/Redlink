@@ -1,6 +1,6 @@
 //! Classic Doom map-thing spawn appearances and blocking classification.
 
-use redlink_definitions::actors::{ActorDefinition, doom_actor};
+use redlink_definitions::actors::{ActorDefinition, WeaponType, doom_actor};
 
 /// Whether a static map thing is scenery or an inventory item.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -9,7 +9,7 @@ pub enum DoomThingKind {
     Pickup,
 }
 
-/// A classic nonweapon pickup with an implemented inventory effect.
+/// A classic pickup with an implemented inventory effect.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DoomPickupKind {
     HealthBonus,
@@ -35,6 +35,7 @@ pub enum DoomPickupKind {
     ComputerMap,
     LightAmplification,
     MegaSphere,
+    Weapon(WeaponType),
 }
 
 /// One picture and duration in a Doom map Thing's spawn-state cycle.
@@ -369,9 +370,16 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (78, ceiling_decoration("HDB6A0", true, 64)),
     (79, decoration("POB1A0", false)),
     (80, decoration("POB2A0", false)),
+    (82, pickup("SGN2A0")),
     (83, with_frames(pickup("MEGAA0"), MEGA_SPHERE_FRAMES)),
     (85, with_frames(decoration("TLMPA0", true), TALL_TORCH_FRAMES)),
     (86, with_frames(decoration("TLP2A0", true), SHORT_TORCH_FRAMES)),
+    (2001, pickup("SHOTA0")),
+    (2002, pickup("MGUNA0")),
+    (2003, pickup("LAUNA0")),
+    (2004, pickup("PLASA0")),
+    (2005, pickup("CSAWA0")),
+    (2006, pickup("BFUGA0")),
     (2007, pickup("CLIPA0")),
     (2008, pickup("SHELA0")),
     (2010, pickup("ROCKA0")),
@@ -425,7 +433,7 @@ const fn monster(
     DoomMonsterDefinition { type_id, sprite, frame, health, radius, height }
 }
 
-/// Returns the classic scenery or nonweapon-pickup appearance for a map thing.
+/// Returns the classic scenery or pickup appearance for a map thing.
 ///
 /// The lookup applies to every classic Doom map. Other map formats keep their
 /// source type identifiers until a format-specific definition API is added.
@@ -465,7 +473,7 @@ fn monster_from_actor(
     })
 }
 
-/// Returns the implemented nonweapon inventory effect for an editor number.
+/// Returns the implemented inventory effect for an editor number.
 /// Power-up consumers that are not implemented remain TODOs on the retained
 /// player power state and map data.
 #[must_use]
@@ -473,7 +481,14 @@ pub fn doom_pickup_kind(type_id: u16) -> Option<DoomPickupKind> {
     Some(match type_id {
         8 => DoomPickupKind::Backpack,
         17 => DoomPickupKind::EnergyCellPack,
+        82 => DoomPickupKind::Weapon(WeaponType::SuperShotgun),
         83 => DoomPickupKind::MegaSphere,
+        2001 => DoomPickupKind::Weapon(WeaponType::Shotgun),
+        2002 => DoomPickupKind::Weapon(WeaponType::Chaingun),
+        2003 => DoomPickupKind::Weapon(WeaponType::RocketLauncher),
+        2004 => DoomPickupKind::Weapon(WeaponType::PlasmaRifle),
+        2005 => DoomPickupKind::Weapon(WeaponType::Chainsaw),
+        2006 => DoomPickupKind::Weapon(WeaponType::Bfg9000),
         2007 => DoomPickupKind::BulletClip,
         2008 => DoomPickupKind::Shells,
         2010 => DoomPickupKind::Rocket,

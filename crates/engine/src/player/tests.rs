@@ -955,3 +955,29 @@ fn a_dropped_clip_gives_half_the_ammo_and_disappears() {
     assert!(!map.actors().any(|actor| actor.is_dropped()));
     assert_eq!(map.thing_pickup_revision(), revision + 1);
 }
+
+#[test]
+fn weapon_pickups_give_the_weapon_and_two_clips_or_one_when_dropped() {
+    let shotgun = DoomPickupKind::Weapon(WeaponType::Shotgun);
+    let mut inventory = PlayerInventory::new();
+    assert!(inventory.owns_weapon(WeaponType::Fist));
+    assert!(inventory.owns_weapon(WeaponType::Pistol));
+    assert!(!inventory.owns_weapon(WeaponType::Shotgun));
+
+    assert!(inventory.apply_pickup(shotgun, SkillLevel::Medium, false));
+    assert!(inventory.owns_weapon(WeaponType::Shotgun));
+    assert_eq!(inventory.ammo(AmmoType::Shells), 8);
+    assert!(inventory.apply_pickup(shotgun, SkillLevel::Medium, true));
+    assert_eq!(inventory.ammo(AmmoType::Shells), 12);
+    assert!(inventory.apply_pickup(shotgun, SkillLevel::Baby, true));
+    assert_eq!(inventory.ammo(AmmoType::Shells), 20);
+}
+
+#[test]
+fn an_owned_weapon_without_ammo_stays_where_it_lies() {
+    let chainsaw = DoomPickupKind::Weapon(WeaponType::Chainsaw);
+    let mut inventory = PlayerInventory::new();
+    assert!(inventory.apply_pickup(chainsaw, SkillLevel::Medium, false));
+    assert!(inventory.owns_weapon(WeaponType::Chainsaw));
+    assert!(!inventory.apply_pickup(chainsaw, SkillLevel::Medium, false));
+}

@@ -98,8 +98,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   creating a rendering window.
 - [ ] Decide whether player movement moves from elapsed time onto the
   classic 35 Hz world tic for thrust, friction and bob.
-- [ ] Draw light and platform randomness from the shared gameplay random
-  generator once it exists, instead of their private generators.
 - [ ] Add a generated or freely licensed end-to-end traversal map covering
   equal-height portals, 24/25-unit steps, low openings, ledges, diagonal walls,
   corners and narrow corridors.
@@ -109,8 +107,10 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
   lump top offsets and floor clipping; fix the general placement or clipping
   path without per-item Z nudges or changing source sprite coordinates.
-- [ ] Implement monster AI, movement, attacks, and death-state animation.
-- [ ] Add the four remaining miscellaneous weapon pickup IDs.
+- [ ] Switch to a weapon when it is first picked up, and fire the shotgun,
+  chaingun, rocket launcher, plasma rifle, BFG9000, chainsaw and super
+  shotgun; their pickups already give the weapon and its ammo. Offer the
+  super shotgun only in Doom II.
 - [ ] Connect stored power-up timers to their gameplay and presentation
   effects, including berserk melee strength, invisibility, light amplification,
   automap behavior and MegaSphere game-mode filtering.
@@ -125,12 +125,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
     bright states unshaded; screen sprites have no colormap yet;
   - [ ] clip the weapon to reduced views (HUD sizes below 10); and
   - [ ] bob the weapon while the player moves.
-- [ ] Implement one coherent combat slice:
-  - [ ] one weapon;
-  - [ ] one monster;
-  - [ ] attacks, damage and death;
-  - [ ] one pickup; and
-  - [ ] positional sound effects.
+- [ ] Add positional sound effects to the combat slice: the pistol,
+  monster sight, attack, pain and death sounds, and pickups.
 - [ ] Test gun-activated actions 24, 46 and 47 in a playable map, including
   switch feedback.
 - [ ] Run an end-to-end linedef action map that exercises floors, lifts,
@@ -145,8 +141,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Verify door motion and pegging visually against a rendered oracle.
 - [ ] Add a shared 35 Hz level clock with an observable tick counter for a
   debug display near the "Redlink" label; keep render-frame counts separate.
-- [ ] Add a shared deterministic gameplay random stream for Doom's stochastic
-  decisions, including partial radiation-suit leaks.
 - [ ] Implement secrets and the timed sector doors (types 10 and 14).
 - [ ] More meaningful and live loading of maps.
 - [ ] Verify animations; I suspect frames being cut down here and there.
@@ -172,16 +166,16 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   `docs/glossary.md` and rename non-glossary terms in mechanical commits.
   Extend the glossary with further topics (weapons, status bar, menus,
   sound, WAD lumps) as they are implemented.
-- [ ] Move the light flicker and platform direction generators onto the
-  level's `GameplayRandom` stream.
+- [ ] Move the light flicker and platform direction generators and the
+  partial radiation-suit leak onto the level's `GameplayRandom` stream.
 - [ ] Let floating monsters rise and sink toward their target while chasing,
   as classic `P_Move` does.
 - [ ] Let barons and hell knights spare each other's missiles once hell
   knights are defined, as classic `PIT_CheckThing` treats them as one kind.
 - [ ] Widen monster aim against an invisible (shadow) player, as classic
   `A_FaceTarget` does.
-- [ ] Drop the shotgun and chaingun from killed shotgun guys and heavy
-  weapon dudes once their weapon pickups exist; only the clip drops now.
+- [ ] Drop the chaingun from killed heavy weapon dudes once they are
+  defined.
 - [ ] Crush corpses into gibs under closing sectors, as classic
   `PIT_ChangeSector` does.
 - [ ] Examine weird gun puff drifting bug.

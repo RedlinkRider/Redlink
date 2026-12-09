@@ -15,7 +15,7 @@ mod position;
 mod trace;
 mod weapon;
 
-pub use inventory::{AmmoType, PlayerInventory, PlayerPowers};
+pub use inventory::{AmmoType, PlayerInventory, PlayerPowers, WeaponType};
 pub(crate) use position::overlapping_solid_thing;
 pub use position::{
     PositionBlockReason, PositionCheck, PositionQueryInput,

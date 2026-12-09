@@ -6,9 +6,9 @@ const INVISIBILITY_TICS: u16 = 60 * 35;
 const RADIATION_SUIT_TICS: u16 = 60 * 35;
 const LIGHT_AMPLIFICATION_TICS: u16 = 120 * 35;
 
-pub use redlink_definitions::actors::AmmoType;
+pub use redlink_definitions::actors::{AmmoType, WeaponType};
 
-/// Basic health, armor, and ammunition state gained from nonweapon pickups.
+/// Health, armor, ammunition, weapons and powers gained from pickups.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PlayerInventory {
     pub(super) health: u16,
@@ -16,7 +16,23 @@ pub struct PlayerInventory {
     pub(super) armor_class: u8,
     ammo: Ammunition,
     backpack: bool,
+    /// One bit per [`WeaponType`] the player owns. Source: `weaponowned`.
+    weapons: u16,
     pub(super) powers: PlayerPowers,
+}
+
+const fn weapon_bit(weapon: WeaponType) -> u16 {
+    1 << weapon as u16
+}
+
+/// Ammunition in one clip, the unit pickups give. Source: `clipammo`.
+const fn clip_ammo(kind: AmmoType) -> u16 {
+    match kind {
+        AmmoType::Bullets => 10,
+        AmmoType::Shells => 4,
+        AmmoType::Rockets => 1,
+        AmmoType::Cells => 20,
+    }
 }
 
 /// Active Doom power-up state, with timed effects measured in classic tics.
@@ -127,6 +143,8 @@ impl PlayerInventory {
             armor_class: 0,
             ammo: Ammunition::new(),
             backpack: false,
+            weapons: weapon_bit(WeaponType::Fist)
+                | weapon_bit(WeaponType::Pistol),
             powers: PlayerPowers::new(),
         }
     }
@@ -158,6 +176,12 @@ impl PlayerInventory {
         self.ammo.get(kind)
     }
 
+    /// Whether the player owns `weapon`.
+    #[must_use]
+    pub const fn owns_weapon(self, weapon: WeaponType) -> bool {
+        self.weapons & weapon_bit(weapon) != 0
+    }
+
     /// Maximum carried ammunition, including the backpack capacity increase.
     #[must_use]
     pub const fn max_ammo(self, kind: AmmoType) -> u16 {
@@ -179,7 +203,8 @@ impl PlayerInventory {
         self.powers
     }
 
-    /// Gives `pickup` to the player. A dropped clip holds half the ammo.
+    /// Gives `pickup` to the player. A dropped clip holds half the ammo, and
+    /// a dropped weapon one clip instead of two.
     pub(super) fn apply_pickup(
         &mut self,
         pickup: DoomPickupKind,
@@ -225,27 +250,31 @@ impl PlayerInventory {
                 true
             }
             DoomPickupKind::BulletClip => {
-                let clip = if dropped { 5 } else { 10 };
-                self.add_ammo(AmmoType::Bullets, ammo_amount(clip))
+                let clip = clip_ammo(AmmoType::Bullets);
+                let amount = if dropped { clip / 2 } else { clip };
+                self.add_ammo(AmmoType::Bullets, ammo_amount(amount))
             }
             DoomPickupKind::BulletBox => {
                 self.add_ammo(AmmoType::Bullets, ammo_amount(50))
             }
-            DoomPickupKind::Shells => {
-                self.add_ammo(AmmoType::Shells, ammo_amount(4))
-            }
+            DoomPickupKind::Shells => self.add_ammo(
+                AmmoType::Shells,
+                ammo_amount(clip_ammo(AmmoType::Shells)),
+            ),
             DoomPickupKind::ShellBox => {
                 self.add_ammo(AmmoType::Shells, ammo_amount(20))
             }
-            DoomPickupKind::Rocket => {
-                self.add_ammo(AmmoType::Rockets, ammo_amount(1))
-            }
+            DoomPickupKind::Rocket => self.add_ammo(
+                AmmoType::Rockets,
+                ammo_amount(clip_ammo(AmmoType::Rockets)),
+            ),
             DoomPickupKind::RocketBox => {
                 self.add_ammo(AmmoType::Rockets, ammo_amount(5))
             }
-            DoomPickupKind::EnergyCell => {
-                self.add_ammo(AmmoType::Cells, ammo_amount(20))
-            }
+            DoomPickupKind::EnergyCell => self.add_ammo(
+                AmmoType::Cells,
+                ammo_amount(clip_ammo(AmmoType::Cells)),
+            ),
             DoomPickupKind::EnergyCellPack => {
                 self.add_ammo(AmmoType::Cells, ammo_amount(100))
             }
@@ -253,13 +282,14 @@ impl PlayerInventory {
                 let newly_acquired = !self.backpack;
                 self.backpack = true;
                 let mut changed = newly_acquired;
-                for (kind, amount) in [
-                    (AmmoType::Bullets, 10),
-                    (AmmoType::Shells, 4),
-                    (AmmoType::Rockets, 1),
-                    (AmmoType::Cells, 20),
+                for kind in [
+                    AmmoType::Bullets,
+                    AmmoType::Shells,
+                    AmmoType::Rockets,
+                    AmmoType::Cells,
                 ] {
-                    changed |= self.add_ammo(kind, ammo_amount(amount));
+                    changed |=
+                        self.add_ammo(kind, ammo_amount(clip_ammo(kind)));
                 }
                 changed
             }
@@ -298,6 +328,15 @@ impl PlayerInventory {
                 self.armor = 200;
                 self.armor_class = 2;
                 true
+            }
+            DoomPickupKind::Weapon(weapon) => {
+                let clips = if dropped { 1 } else { 2 };
+                let gave_ammo = weapon.ammo_type().is_some_and(|kind| {
+                    self.add_ammo(kind, ammo_amount(clips * clip_ammo(kind)))
+                });
+                let gave_weapon = !self.owns_weapon(weapon);
+                self.weapons |= weapon_bit(weapon);
+                gave_ammo || gave_weapon
             }
         }
     }

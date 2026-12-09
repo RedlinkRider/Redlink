@@ -174,3 +174,25 @@ fn doom_ii_monsters_keep_their_spawn_data() {
     assert_eq!((revenant.sprite, revenant.health), ("SKEL", 300));
     assert_eq!(doom_monster_definition(2014), None);
 }
+
+#[test]
+fn weapon_pickups_show_their_sprite_and_give_their_weapon() {
+    use redlink_definitions::actors::WeaponType;
+    for (editor_number, sprite, weapon) in [
+        (82, "SGN2A0", WeaponType::SuperShotgun),
+        (2001, "SHOTA0", WeaponType::Shotgun),
+        (2002, "MGUNA0", WeaponType::Chaingun),
+        (2003, "LAUNA0", WeaponType::RocketLauncher),
+        (2004, "PLASA0", WeaponType::PlasmaRifle),
+        (2005, "CSAWA0", WeaponType::Chainsaw),
+        (2006, "BFUGA0", WeaponType::Bfg9000),
+    ] {
+        let appearance = doom_thing_appearance(editor_number).unwrap();
+        assert_eq!(appearance.sprite_lump, sprite);
+        assert_eq!(appearance.kind, DoomThingKind::Pickup);
+        assert_eq!(
+            doom_pickup_kind(editor_number),
+            Some(DoomPickupKind::Weapon(weapon))
+        );
+    }
+}
