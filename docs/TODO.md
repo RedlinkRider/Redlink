@@ -186,6 +186,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   `A_FaceTarget` does.
 - [ ] Drop the chaingun from killed heavy weapon dudes once they are
   defined.
+- [ ] Spawn teleport fog where a Nightmare corpse was and where its monster
+  rises, as classic `P_NightmareRespawn` does.
 - [ ] Crush corpses into gibs under closing sectors, as classic
   `PIT_ChangeSector` does.
 - [ ] Examine weird gun puff drifting bug.

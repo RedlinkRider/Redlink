@@ -10,7 +10,8 @@
   bar's arms panel lights the weapons owned. Only the pistol fires so far.
 - Make monsters fast on Nightmare, as in classic Doom: demons and spectres
   run, bite and flinch twice as fast, and monster fireballs fly at 20 units
-  per tic.
+  per tic. Monster corpses may rise again at their map spot after lying
+  12 seconds, unless something stands there.
 
 ## v0.6.0
 

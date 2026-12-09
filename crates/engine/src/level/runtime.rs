@@ -326,6 +326,8 @@ pub struct RuntimeLevel {
     monster_shot_lines: Vec<usize>,
     /// Counted monsters killed this level. Source: `killcount`.
     kills: u32,
+    /// Tics since the level started. Source: `leveltime`.
+    level_tics: u32,
 }
 
 /// Failure while converting validated resource data into gameplay topology.
@@ -423,6 +425,7 @@ impl RuntimeLevel {
         self.shot_lines.clear();
         self.monster_shot_lines.clear();
         self.kills = 0;
+        self.level_tics = 0;
         let actors: Vec<_> =
             self.actors.iter().map(|actor| actor.id()).collect();
         for actor in actors {

@@ -132,6 +132,7 @@ fn level() -> RuntimeLevel {
         shot_lines: Vec::new(),
         monster_shot_lines: Vec::new(),
         kills: 0,
+        level_tics: 0,
     }
 }
 

@@ -12,6 +12,7 @@ mod missile;
 mod momentum;
 mod noise;
 mod player_attack;
+mod respawn;
 mod states;
 mod teleport;
 
@@ -449,6 +450,15 @@ impl RuntimeLevel {
                     self.move_vertically(id);
                 }
             }
+            let lasts_forever = self
+                .actors
+                .get(id)
+                .and_then(|actor| actor.state)
+                .is_some_and(|state| state.tics() == -1);
+            if lasts_forever {
+                self.count_down_respawn(id, player);
+                continue;
+            }
             let Some(state) =
                 self.actors.get_mut(id).and_then(|actor| actor.state.as_mut())
             else {
@@ -466,6 +476,7 @@ impl RuntimeLevel {
                 }
             }
         }
+        self.level_tics = self.level_tics.wrapping_add(1);
     }
 
     /// Takes the monster hits on the player since the last call, in attack

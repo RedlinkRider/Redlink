@@ -133,6 +133,9 @@ differ, both are listed.
 * **Fast monsters.** Nightmare's faster monsters: states marked fast last
   half as long and missiles fly at their fast speed. Source: `fastparm`;
   DECORATE: `Fast` state flag, `FastSpeed`.
+* **Nightmare respawn.** A Nightmare monster corpse rising again at its map
+  spot. Source: `respawnmonsters`, `P_NightmareRespawn`.
+* **Level time.** Tics since the level started. Source: `leveltime`.
 * **XDeath (gib).** The death used when damage takes health far below zero.
   Source: `xdeathstate`; DECORATE: `XDeath`; community: gibbing.
 * **Drop item.** The pickup a monster leaves when killed. DECORATE: `DropItem`.

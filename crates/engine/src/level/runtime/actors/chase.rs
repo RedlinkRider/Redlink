@@ -12,7 +12,7 @@ use redlink_definitions::actors::{ActorFlags, StateLabel};
 /// Line flag that blocks everything.
 const BLOCKING: u32 = 0x0001;
 /// Line flag that blocks monsters only.
-const BLOCK_MONSTERS: u32 = 0x0002;
+pub(super) const BLOCK_MONSTERS: u32 = 0x0002;
 /// Line flag that hides a line on the automap; monsters do not use it.
 const SECRET: u32 = 0x0020;
 /// Per-axis step of a diagonal move, from the classic tables (47000/65536).
@@ -373,7 +373,7 @@ fn turn_toward(angle_degrees: u16, direction: MoveDirection) -> u16 {
     }
 }
 
-fn overlaps_player(
+pub(super) fn overlaps_player(
     actor: &RuntimeActor,
     destination: MapPoint,
     player: SightBody,
