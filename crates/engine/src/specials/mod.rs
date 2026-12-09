@@ -86,6 +86,8 @@ trait MoverOccupant {
 
     fn angle_degrees(&self) -> f64;
 
+    fn is_invisible(&self) -> bool;
+
     fn take_weapon_noise(&mut self) -> bool;
 }
 
@@ -144,6 +146,10 @@ impl MoverOccupant for PlayerBody {
 
     fn angle_degrees(&self) -> f64 {
         self.yaw_radians().to_degrees()
+    }
+
+    fn is_invisible(&self) -> bool {
+        self.inventory().powers().invisibility_tics() > 0
     }
 
     fn take_weapon_noise(&mut self) -> bool {
@@ -813,6 +819,7 @@ impl SectorMovers {
                 });
             if let Some(occupant) = occupant.as_deref() {
                 level.set_player_angle_degrees(occupant.angle_degrees());
+                level.set_player_shadow(occupant.is_invisible());
             }
             level.step_actors(player);
             for effect in level.take_boss_death_effects() {

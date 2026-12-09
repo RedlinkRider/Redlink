@@ -1,7 +1,8 @@
 use super::super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::super::{ActorId, PlayerHit};
+use super::super::{ActorId, ActorTarget, PlayerHit};
 
 const ZOMBIEMAN: u16 = 3004;
+const CACODEMON: u16 = 3005;
 
 fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -160,4 +161,22 @@ fn monster_hits_push_the_player_away_from_the_inflictor() {
     // 8 damage against the player's mass of 100: 1 unit per tic.
     assert!((x.hypot(y) - 1.).abs() < 1e-9);
     assert!(x > 0. && y > 0.);
+}
+
+#[test]
+fn floating_monsters_rise_or_sink_toward_a_close_target() {
+    let feet_after = |target: SightBody| {
+        let (mut level, _) = room(point(400., 400.), false);
+        let id = level.add_test_monster(point(0., 0.), CACODEMON);
+        assert!(level.set_actor_pose(id, point(0., 0.), 100.));
+        level.actors.get_mut(id).unwrap().target = Some(ActorTarget::Player);
+        level.move_vertically(id, Some(target));
+        level.actor(id).unwrap().feet_z()
+    };
+    let target =
+        |x, feet_z| SightBody { position: point(x, 0.), feet_z, height: 56. };
+    assert_eq!(feet_after(target(100., 200.)), 104.);
+    assert_eq!(feet_after(target(100., 0.)), 96.);
+    // Farther than three times the height difference: no change.
+    assert_eq!(feet_after(target(400., 200.)), 100.);
 }

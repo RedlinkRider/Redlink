@@ -2,8 +2,10 @@
 //! sliding with friction, and gravity.
 
 use super::super::{RuntimeLevel, SightBody};
+use super::actions::approx_distance;
 use super::attack::angle_between;
-use super::{ActorId, PlayerHit};
+use super::chase::FLOAT_SPEED;
+use super::{ActorId, PlayerHit, RuntimeActor};
 use crate::player::{PositionQueryInput, query_position};
 
 /// Fall per tic gravity adds. Source: `GRAVITY`.
@@ -155,8 +157,13 @@ impl RuntimeLevel {
     /// Classic `P_ZMovement` for an actor that is not a missile: it moves by
     /// its vertical momentum and stops at the highest floor and the lowest
     /// ceiling its radius reaches. Above that floor, gravity pulls it down
-    /// unless it has `NOGRAVITY`.
-    pub(super) fn move_vertically(&mut self, id: ActorId) {
+    /// unless it has `NOGRAVITY`. A floating monster also rises or sinks 4
+    /// units toward a target it is close to.
+    pub(super) fn move_vertically(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) {
         let Some(actor) = self.actors.get(id) else { return };
         let Some(query) = query_position(
             self,
@@ -172,15 +179,19 @@ impl RuntimeLevel {
         };
         let (floor, ceiling) =
             (query.geometry.floor_z, query.geometry.ceiling_z);
-        let no_gravity = actor
-            .state
-            .is_some_and(|state| state.definition().flags.no_gravity);
+        let Some(flags) = actor.state.map(|state| state.definition().flags)
+        else {
+            return;
+        };
         let mut rise = actor.momentum[2];
         let mut feet_z = actor.feet_z + rise;
+        if flags.float && !actor.skull_fly && !actor.in_float {
+            feet_z += self.float_toward_target(actor, feet_z, player);
+        }
         if feet_z <= floor {
             feet_z = floor;
             rise = rise.max(0.0);
-        } else if !no_gravity {
+        } else if !flags.no_gravity {
             rise = if rise == 0.0 { -2.0 * GRAVITY } else { rise - GRAVITY };
         }
         if feet_z + actor.height > ceiling {
@@ -192,6 +203,33 @@ impl RuntimeLevel {
         if let Some(actor) = self.actors.get_mut(id) {
             actor.momentum[2] = rise;
             actor.grounded |= feet_z == floor && rise == 0.0;
+        }
+    }
+
+    /// The rise of classic `P_ZMovement` for a floating monster at `feet_z`:
+    /// 4 units toward its target when the target is more than a third as
+    /// far above or below as it is away. The original measures from the
+    /// target's feet plus half the floater's own height.
+    fn float_toward_target(
+        &self,
+        actor: &RuntimeActor,
+        feet_z: f64,
+        player: Option<SightBody>,
+    ) -> f64 {
+        let Some(target) = self.target_body(actor.id, player) else {
+            return 0.0;
+        };
+        let distance = approx_distance(
+            actor.position.x - target.position.x,
+            actor.position.y - target.position.y,
+        );
+        let delta = target.feet_z + actor.height / 2.0 - feet_z;
+        if delta < 0.0 && distance < -delta * 3.0 {
+            -FLOAT_SPEED
+        } else if delta > 0.0 && distance < delta * 3.0 {
+            FLOAT_SPEED
+        } else {
+            0.0
         }
     }
 }

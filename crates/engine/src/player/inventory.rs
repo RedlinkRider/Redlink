@@ -39,8 +39,8 @@ const fn clip_ammo(kind: AmmoType) -> u16 {
 
 /// Active Doom power-up state, with timed effects measured in classic tics.
 ///
-/// TODO: Connect invisibility and light amplification to actor and renderer
-/// consumers, and connect computer-map state to automap behavior.
+/// TODO: Connect invisibility and light amplification to renderer consumers,
+/// and connect computer-map state to automap behavior.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct PlayerPowers {
     pub(super) invulnerability_tics: u16,

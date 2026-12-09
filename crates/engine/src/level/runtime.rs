@@ -331,6 +331,9 @@ pub struct RuntimeLevel {
     level_tics: u32,
     /// Where the player faces, in degrees, for the arch-vile's fire.
     player_angle_degrees: f64,
+    /// Whether the player is invisible, which spoils monsters' aim.
+    /// Source: `MF_SHADOW` on the player.
+    player_shadow: bool,
     /// This map's boss death specials.
     boss_deaths: &'static [BossDeathSpecial],
     /// Boss death effects due this world tic, for the sector movers.

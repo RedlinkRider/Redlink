@@ -18,6 +18,9 @@ pub(super) const MAX_AIM_SLOPE: f64 = 100.0 / 160.0;
 pub(super) const SHOT_ABOVE_MIDDLE: f64 = 8.0;
 /// Bullet spread per unit of random difference: 2^20 of a 2^32 turn.
 const SPREAD_STEP_DEGREES: f64 = 360.0 / 4096.0;
+/// Aim error against a shadow per unit of random difference: 2^21 of a
+/// 2^32 turn.
+const SHADOW_AIM_STEP_DEGREES: f64 = 360.0 / 2048.0;
 
 impl RuntimeActor {
     pub(super) const fn sight_body(&self) -> SightBody {
@@ -66,6 +69,20 @@ impl RuntimeLevel {
         }
     }
 
+    /// Whether the actor's target is a shadow: a spectre, or the player
+    /// while invisible.
+    fn target_is_shadow(&self, actor: &RuntimeActor) -> bool {
+        match actor.target {
+            Some(ActorTarget::Player) => self.player_shadow,
+            Some(ActorTarget::Actor(other)) => self
+                .actors
+                .get(other)
+                .and_then(|other| other.state)
+                .is_some_and(|state| state.definition().flags.shadow),
+            None => false,
+        }
+    }
+
     /// The radius of the actor's target.
     fn target_radius(&self, actor: &RuntimeActor) -> f64 {
         match actor.target {
@@ -109,16 +126,24 @@ impl RuntimeLevel {
             .is_some_and(|hold| f64::from(self.random.byte()) >= hold)
     }
 
-    /// `FaceTarget`: turns the actor toward its target. Returns the target
-    /// and the exact angle to it in degrees.
+    /// `FaceTarget`: turns the actor toward its target, off by up to 45
+    /// degrees either way against a shadow target. Returns the target and
+    /// the exact angle faced in degrees.
     pub(super) fn face_target(
         &mut self,
         id: ActorId,
         player: Option<SightBody>,
     ) -> Option<(SightBody, f64)> {
         let target = self.target_body(id, player)?;
+        let actor = self.actors.get(id)?;
+        let mut angle = angle_between(actor.position, target.position);
+        if self.target_is_shadow(actor) {
+            let first = f64::from(self.random.byte());
+            let second = f64::from(self.random.byte());
+            angle = (angle + (first - second) * SHADOW_AIM_STEP_DEGREES)
+                .rem_euclid(360.0);
+        }
         let actor = self.actors.get_mut(id)?;
-        let angle = angle_between(actor.position, target.position);
         actor.angle_degrees = angle.round() as u16 % 360;
         Some((target, angle))
     }

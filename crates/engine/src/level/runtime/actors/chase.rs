@@ -19,6 +19,8 @@ const SECRET: u32 = 0x0020;
 const DIAGONAL: f64 = 47_000.0 / 65_536.0;
 /// Distance along an axis within which `Chase` does not walk along it.
 const AXIS_DEAD_ZONE: f64 = 10.0;
+/// How far a floating monster rises or sinks per tic. Source: `FLOATSPEED`.
+pub(super) const FLOAT_SPEED: f64 = 4.0;
 
 /// One of the eight directions a monster walks in. Source: `movedir`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -230,10 +232,11 @@ impl RuntimeLevel {
     }
 
     /// Classic `P_Move`: one step of the actor's speed in its move
-    /// direction. Walking actors stand on the floor they reach. A step
-    /// blocked by lines the actor uses stops the actor and counts as a
-    /// successful move; the doors among them are queued for the sector
-    /// movers to open.
+    /// direction. Walking actors stand on the floor they reach. A floating
+    /// actor that only lacks the height to move rises or sinks 4 units
+    /// instead. A step blocked by lines the actor uses stops the actor and
+    /// counts as a successful move; the doors among them are queued for the
+    /// sector movers to open.
     fn move_actor(&mut self, id: ActorId, player: Option<SightBody>) -> bool {
         let Some(actor) = self.actors.get(id) else { return false };
         let (Some(direction), Some(state)) =
@@ -249,7 +252,7 @@ impl RuntimeLevel {
             y: actor.position.y + speed * step_y,
         };
         let from = actor.position;
-        let lines =
+        let blocked =
             match self.try_move(actor, destination, definition.flags, player) {
                 Ok(floor_z) => {
                     let feet_z = if definition.flags.float {
@@ -259,17 +262,38 @@ impl RuntimeLevel {
                     };
                     let moved = self.set_actor_pose(id, destination, feet_z);
                     if moved {
+                        if let Some(actor) = self.actors.get_mut(id) {
+                            actor.in_float = false;
+                        }
                         self.cross_special_lines(id, from, player);
                     }
                     return moved;
                 }
-                Err(lines) if lines.is_empty() => return false,
-                Err(lines) => lines,
+                Err(blocked) => blocked,
             };
+        if definition.flags.float
+            && let Some(floor_z) = blocked.float_floor
+        {
+            let (position, feet_z) = (actor.position, actor.feet_z);
+            let feet_z = if feet_z < floor_z {
+                feet_z + FLOAT_SPEED
+            } else {
+                feet_z - FLOAT_SPEED
+            };
+            self.set_actor_pose(id, position, feet_z);
+            if let Some(actor) = self.actors.get_mut(id) {
+                actor.in_float = true;
+            }
+            return true;
+        }
+        if blocked.lines.is_empty() {
+            return false;
+        }
         if let Some(actor) = self.actors.get_mut(id) {
             actor.move_direction = None;
         }
-        let doors: Vec<_> = lines
+        let doors: Vec<_> = blocked
+            .lines
             .into_iter()
             .filter(|&line| self.monster_opens_door(line))
             .collect();
@@ -305,15 +329,14 @@ impl RuntimeLevel {
     /// Classic `P_TryMove` checks for a monster: blocking lines and bodies,
     /// standing room, a step of at most 24 units and, unless the actor may
     /// drop off or float, no drop deeper than a step. Returns the floor
-    /// height at `destination` or, when blocked, the touched lines the
-    /// actor uses.
+    /// height at `destination`, or why the move is blocked.
     pub(super) fn try_move(
         &self,
         actor: &RuntimeActor,
         destination: MapPoint,
         flags: ActorFlags,
         player: Option<SightBody>,
-    ) -> Result<f64, Vec<usize>> {
+    ) -> Result<f64, MoveBlocked> {
         let Some(query) = query_position(
             self,
             PositionQueryInput {
@@ -324,21 +347,15 @@ impl RuntimeLevel {
                 ignore_actor: Some(actor.id),
             },
         ) else {
-            return Err(Vec::new());
+            return Err(MoveBlocked { lines: Vec::new(), float_floor: None });
         };
         let floor = query.geometry.floor_z;
         let ceiling = query.geometry.ceiling_z;
-        let blocked = !query.fits()
+        let position_blocked = !query.fits()
             || query.contacted_lines.iter().any(|&index| {
                 self.line(index)
                     .is_some_and(|line| line.flags & BLOCK_MONSTERS != 0)
             })
-            || ceiling - floor < actor.height
-            || ceiling - actor.feet_z < actor.height
-            || floor - actor.feet_z > MAX_STEP_HEIGHT
-            || (!flags.dropoff
-                && !flags.float
-                && floor - query.dropoff_z > MAX_STEP_HEIGHT)
             || overlapping_solid_thing(
                 self,
                 destination,
@@ -350,15 +367,32 @@ impl RuntimeLevel {
             || player.is_some_and(|player| {
                 overlaps_player(actor, destination, player)
             });
+        let fits_opening = !position_blocked && ceiling - floor >= actor.height;
+        let blocked = !fits_opening
+            || ceiling - actor.feet_z < actor.height
+            || floor - actor.feet_z > MAX_STEP_HEIGHT
+            || (!flags.dropoff
+                && !flags.float
+                && floor - query.dropoff_z > MAX_STEP_HEIGHT);
         if !blocked {
             return Ok(floor);
         }
-        Err(query
+        let lines = query
             .contacted_lines
             .into_iter()
             .filter(|&line| self.monster_uses_line(line))
-            .collect())
+            .collect();
+        Err(MoveBlocked { lines, float_floor: fits_opening.then_some(floor) })
     }
+}
+
+/// Why classic `P_TryMove` refused a move.
+pub(super) struct MoveBlocked {
+    /// The touched lines the actor uses. Source: `spechit`.
+    lines: Vec<usize>,
+    /// The floor height at the destination when the actor would fit there
+    /// at another height. Source: `floatok` and `tmfloorz`.
+    float_floor: Option<f64>,
 }
 
 /// Turns 45 degrees toward `direction`, from the angle rounded down to a

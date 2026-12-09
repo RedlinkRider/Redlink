@@ -134,6 +134,7 @@ fn level() -> RuntimeLevel {
         kills: 0,
         level_tics: 0,
         player_angle_degrees: 0.0,
+        player_shadow: false,
         boss_deaths: &[],
         boss_death_effects: Vec::new(),
         brain_targets: Vec::new(),

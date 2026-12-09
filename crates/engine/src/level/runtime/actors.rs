@@ -112,6 +112,9 @@ pub struct RuntimeActor {
     skull_fly: bool,
     /// The arch-vile's fire. Source: `tracer`.
     fire: Option<ActorId>,
+    /// Whether this floating monster last rose or sank to fit a move, so
+    /// it does not also float toward its target. Source: `MF_INFLOAT`.
+    in_float: bool,
 }
 
 impl RuntimeActor {
@@ -325,6 +328,7 @@ impl ActorArena {
             dropped: false,
             skull_fly: false,
             fire: None,
+            in_float: false,
         });
         Ok(id)
     }
@@ -471,7 +475,7 @@ impl RuntimeLevel {
                     actor.momentum[2] != 0.0 || !actor.grounded
                 });
                 if falls {
-                    self.move_vertically(id);
+                    self.move_vertically(id, player);
                 }
             }
             let lasts_forever = self
@@ -505,6 +509,11 @@ impl RuntimeLevel {
     /// Sets where the player faces, in degrees.
     pub(crate) const fn set_player_angle_degrees(&mut self, degrees: f64) {
         self.player_angle_degrees = degrees;
+    }
+
+    /// Sets whether the player is invisible.
+    pub(crate) const fn set_player_shadow(&mut self, shadow: bool) {
+        self.player_shadow = shadow;
     }
 
     /// Takes the monster hits on the player since the last call, in attack

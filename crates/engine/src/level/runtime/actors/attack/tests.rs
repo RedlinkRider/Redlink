@@ -1,3 +1,4 @@
+use super::super::ActorTarget;
 use super::{SightBody, hold_fire_chance};
 use crate::level::runtime::{ActorId, MapPoint, RuntimeLevel};
 use redlink_definitions::actors::{ActorClass, StateLabel};
@@ -5,6 +6,7 @@ use redlink_definitions::actors::{ActorClass, StateLabel};
 const ZOMBIEMAN: u16 = 3004;
 const IMP: u16 = 3001;
 const DEMON: u16 = 3002;
+const SPECTRE: u16 = 58;
 const CACODEMON: u16 = 3005;
 const BARON: u16 = 3003;
 const SPIDER_MASTERMIND: u16 = 7;
@@ -278,4 +280,34 @@ fn monster_bullets_queue_the_special_lines_they_reach_for_gun_activation() {
     assert_eq!(level.take_monster_shot_lines(), [WALL; 10]);
     assert!(level.take_shot_lines().is_empty());
     assert!(level.take_player_damage().is_empty());
+}
+
+#[test]
+fn monsters_aim_up_to_45_degrees_off_against_a_shadow() {
+    let angles = |target: Option<u16>, player_shadow: bool| -> Vec<f64> {
+        (0..16)
+            .map(|draws| {
+                let (mut level, id) = room(ZOMBIEMAN, false);
+                level.player_shadow = player_shadow;
+                let target = target.map_or(ActorTarget::Player, |type_id| {
+                    let other =
+                        level.add_test_monster(point(200., 0.), type_id);
+                    ActorTarget::Actor(other)
+                });
+                level.actors.get_mut(id).unwrap().target = Some(target);
+                for _ in 0..draws {
+                    level.random.byte();
+                }
+                let (_, angle) =
+                    level.face_target(id, Some(player_at(200.))).unwrap();
+                if angle > 180. { angle - 360. } else { angle }
+            })
+            .collect()
+    };
+    assert!(angles(Some(DEMON), false).iter().all(|&angle| angle == 0.));
+    assert!(angles(None, false).iter().all(|&angle| angle == 0.));
+    for shadow in [angles(Some(SPECTRE), false), angles(None, true)] {
+        assert!(shadow.iter().any(|&angle| angle != 0.));
+        assert!(shadow.iter().all(|&angle| angle.abs() <= 45.), "{shadow:?}");
+    }
 }

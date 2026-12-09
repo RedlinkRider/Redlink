@@ -5,6 +5,7 @@ use crate::level::runtime::{
 use redlink_definitions::actors::StateLabel;
 
 const ZOMBIEMAN: u16 = 3004;
+const CACODEMON: u16 = 3005;
 
 /// An open room with a zombieman at the origin facing east and, when
 /// `divider` is set, a two-sided line with those flags at `x = 128`.
@@ -118,4 +119,37 @@ fn interpolated_poses_run_from_the_previous_tic_to_the_current_one() {
     let (start, end) = (actor.interpolated_pose(0.0).0, actor.position());
     let halfway = actor.interpolated_pose(0.5).0;
     assert!((halfway.x - (start.x + end.x) / 2.0).abs() < 1e-9);
+}
+
+#[test]
+fn floating_monsters_rise_over_ledges_too_high_to_step() {
+    // A ledge 64 units up beyond x = 128, with the player on it.
+    let point = |x, y| MapPoint { x, y };
+    let lines = [
+        (point(-512.0, -512.0), point(512.0, -512.0), Some(0), None, 0),
+        (point(512.0, -512.0), point(512.0, 512.0), Some(1), None, 0),
+        (point(512.0, 512.0), point(-512.0, 512.0), Some(0), None, 0),
+        (point(-512.0, 512.0), point(-512.0, -512.0), Some(0), None, 0),
+        (
+            point(128.0, -512.0),
+            point(128.0, 512.0),
+            Some(0),
+            Some(1),
+            TWO_SIDED,
+        ),
+    ];
+    let player = SightBody { feet_z: 64.0, ..PLAYER };
+    let reached = |type_id| {
+        let mut level = RuntimeLevel::test_level(
+            &[(0.0, 256.0), (64.0, 256.0)],
+            &lines,
+            point(0.0, 0.0),
+        );
+        let id = level.add_test_monster(point(0.0, 0.0), type_id);
+        run(&mut level, Some(player), 400);
+        let monster = level.actor(id).unwrap();
+        (monster.position().x > 128.0, monster.feet_z() >= 64.0)
+    };
+    assert_eq!(reached(CACODEMON), (true, true));
+    assert_eq!(reached(ZOMBIEMAN), (false, false));
 }
