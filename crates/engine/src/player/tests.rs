@@ -981,3 +981,32 @@ fn an_owned_weapon_without_ammo_stays_where_it_lies() {
     assert!(inventory.owns_weapon(WeaponType::Chainsaw));
     assert!(!inventory.apply_pickup(chainsaw, SkillLevel::Medium, false));
 }
+
+#[test]
+fn damage_adds_to_the_pain_flash_up_to_100_and_fades_once_a_tic() {
+    let mut map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.inventory.health = 200;
+    body.apply_damage(30);
+    assert_eq!(body.damage_count(), 30);
+    body.inventory.powers.invulnerability_tics = 1;
+    body.apply_damage(30);
+    assert_eq!(body.damage_count(), 30);
+    body.inventory.powers.invulnerability_tics = 0;
+
+    let mut movers =
+        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+    for _ in 0..10 {
+        crate::step_player(
+            &mut map,
+            &mut movers,
+            &mut body,
+            PlayerCommand::default(),
+            false,
+            1.0 / TIC_RATE,
+        );
+    }
+    assert_eq!(body.damage_count(), 20);
+    body.apply_damage(150);
+    assert_eq!(body.damage_count(), 100);
+}

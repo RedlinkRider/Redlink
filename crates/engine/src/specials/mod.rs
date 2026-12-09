@@ -73,6 +73,9 @@ trait MoverOccupant {
 
     fn step_weapon(&mut self) -> Option<crate::player::WeaponAttack>;
 
+    /// Fades the pain flash by one tic.
+    fn fade_damage_count(&mut self);
+
     fn angle_degrees(&self) -> f64;
 
     fn take_weapon_noise(&mut self) -> bool;
@@ -117,6 +120,10 @@ impl MoverOccupant for PlayerBody {
 
     fn step_weapon(&mut self) -> Option<crate::player::WeaponAttack> {
         PlayerBody::step_weapon(self)
+    }
+
+    fn fade_damage_count(&mut self) {
+        self.damage_count = self.damage_count.saturating_sub(1);
     }
 
     fn angle_degrees(&self) -> f64 {
@@ -725,6 +732,7 @@ impl SectorMovers {
                     .map(|sector| [sector.floor_height, sector.ceiling_height]),
             );
             if let Some(occupant) = occupant.as_deref_mut() {
+                occupant.fade_damage_count();
                 self.fire_weapon(level, occupant);
             }
             let player = occupant

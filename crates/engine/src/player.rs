@@ -36,6 +36,9 @@ pub const PLAYER_EYE_HEIGHT: f64 = 41.0;
 /// Highest ledge the player can walk up.
 pub const MAX_STEP_HEIGHT: f64 = 24.0;
 
+/// Most damage the pain flash remembers. Source: `100` in `P_DamageMobj`.
+const MAX_DAMAGE_COUNT: u8 = 100;
+
 const GRAVITY: f64 = 800.0;
 const MAX_SUBSTEP_DISTANCE: f64 = 8.0;
 const MAX_SUBSTEPS: u32 = 128;
@@ -104,6 +107,9 @@ pub struct PlayerBody {
     power_tic_remainder: f64,
     sector_damage_tic_remainder: f64,
     partial_suit_damage_count: u8,
+    /// Recent damage, at most [`MAX_DAMAGE_COUNT`], fading by one per tic;
+    /// it reddens the view. Source: `damagecount`.
+    pub(crate) damage_count: u8,
     weapon: Option<PlayerWeapon>,
     /// Whether attack is held now.
     attack_held: bool,
@@ -302,6 +308,7 @@ impl PlayerBody {
             power_tic_remainder: 0.0,
             sector_damage_tic_remainder: 0.0,
             partial_suit_damage_count: 0,
+            damage_count: 0,
             weapon: PlayerWeapon::pistol(),
             attack_held: false,
             attack_pressed: false,
@@ -392,6 +399,7 @@ impl PlayerBody {
             power_tic_remainder: self.power_tic_remainder,
             sector_damage_tic_remainder: self.sector_damage_tic_remainder,
             partial_suit_damage_count: self.partial_suit_damage_count,
+            damage_count: self.damage_count,
             weapon: self.weapon,
             attack_held: self.attack_held,
             attack_pressed: self.attack_pressed,
@@ -505,7 +513,17 @@ impl PlayerBody {
         if self.inventory.powers.invulnerability_tics > 0 {
             return 0;
         }
-        self.inventory.apply_damage(amount)
+        let lost = self.inventory.apply_damage(amount);
+        let count = u16::from(self.damage_count).saturating_add(lost);
+        self.damage_count =
+            u8::try_from(count.min(MAX_DAMAGE_COUNT.into())).unwrap_or(0);
+        lost
+    }
+
+    /// Recent damage that reddens the view, fading by one per tic.
+    #[must_use]
+    pub const fn damage_count(&self) -> u8 {
+        self.damage_count
     }
 
     /// Applies Doom sector damage while standing on a damaging floor.

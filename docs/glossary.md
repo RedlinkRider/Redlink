@@ -111,6 +111,8 @@ differ, both are listed.
 * **Inflictor.** What deals damage directly: the attacker itself, or the
   missile it fired. Thrust pushes away from it. Source: `inflictor` in
   `P_DamageMobj`.
+* **Damage count.** The player's recent damage, at most 100, fading by one
+  per tic; it reddens the view. Source: `damagecount`.
 * **Shooter.** The actor that fired a missile, which the missile passes
   through. Source: a missile's `target`.
 * **Noise alert.** The player's attack waking monsters that hear it: the
