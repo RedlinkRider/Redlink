@@ -5,6 +5,8 @@ use redlink_definitions::actors::{ActorClass, StateLabel};
 const ZOMBIEMAN: u16 = 3004;
 const IMP: u16 = 3001;
 const DEMON: u16 = 3002;
+const CACODEMON: u16 = 3005;
+const BARON: u16 = 3003;
 
 fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -111,6 +113,49 @@ fn a_demon_out_of_reach_does_not_bite() {
     assert!(woke);
     level.sarg_attack(id, Some(far));
     assert!(level.take_player_damage().is_empty());
+}
+
+#[test]
+fn cacodemons_and_barons_strike_in_reach_and_throw_balls_from_afar() {
+    type Attack = fn(&mut RuntimeLevel, ActorId, Option<SightBody>);
+    let attacks: [(u16, Attack, u16, u16, ActorClass); 2] = [
+        (
+            CACODEMON,
+            RuntimeLevel::head_attack,
+            6,
+            10,
+            ActorClass::CacodemonBall,
+        ),
+        (BARON, RuntimeLevel::bruis_attack, 8, 10, ActorClass::BaronBall),
+    ];
+    for (type_id, attack, sides, multiplier, ball) in attacks {
+        let (mut level, id) = room(type_id, false);
+        let far = player_at(400.);
+        let woke = (0..200).any(|_| {
+            level.step_actors(Some(far));
+            label(&level, id) == StateLabel::See
+        });
+        assert!(woke);
+        let balls = |level: &RuntimeLevel| {
+            level
+                .actors()
+                .filter(|actor| {
+                    actor.state().map(|state| state.definition().class)
+                        == Some(ball)
+                })
+                .count()
+        };
+        let before = balls(&level);
+        attack(&mut level, id, Some(far));
+        assert_eq!(balls(&level), before + 1);
+        assert!(level.take_player_damage().is_empty());
+
+        attack(&mut level, id, Some(player_at(40.)));
+        let hits = level.take_player_damage();
+        let &[hit] = hits.as_slice() else { panic!("{hits:?}") };
+        assert_eq!(hit % multiplier, 0);
+        assert!((1..=sides).contains(&(hit / multiplier)), "{hit}");
+    }
 }
 
 #[test]

@@ -20,7 +20,8 @@
   drops, turns toward whoever hurt the player, says ouch on a heavy hit,
   grins at a new weapon, rages while firing, and shows the god mode and
   death faces.
-- Demons and spectres bite the player in reach for 4 to 40 damage.
+- Demons and spectres bite the player in reach. Cacodemons bite and barons
+  of Hell claw in reach, and throw their fireballs from afar.
 
 ## v0.6.0
 

@@ -144,6 +144,29 @@ impl RuntimeLevel {
         self.melee_or_missile(id, player, bite, None);
     }
 
+    /// `HeadAttack`: a bite of 10 to 60 damage in melee range, otherwise a
+    /// cacodemon ball.
+    pub(super) fn head_attack(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) {
+        let bite = MeleeDamage { sides: 6, multiplier: 10 };
+        let ball = Some(ActorClass::CacodemonBall);
+        self.melee_or_missile(id, player, bite, ball);
+    }
+
+    /// `BruisAttack`: a claw of 10 to 80 damage in melee range, otherwise a
+    /// baron ball.
+    pub(super) fn bruis_attack(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) {
+        let claw = MeleeDamage { sides: 8, multiplier: 10 };
+        self.melee_or_missile(id, player, claw, Some(ActorClass::BaronBall));
+    }
+
     /// Faces the target and hits it with `melee` in melee range, otherwise
     /// fires `missile`, if any.
     fn melee_or_missile(
