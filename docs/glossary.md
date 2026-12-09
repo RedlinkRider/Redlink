@@ -74,6 +74,11 @@ differ, both are listed.
 
 * **Hitscan.** An attack that hits instantly along a line, such as bullets.
   Doom Wiki usage.
+* **Bullet puff.** The small smoke a hitscan leaves where it hits a wall or
+  a bloodless actor. Source: `MT_PUFF`, `P_SpawnPuff`; DECORATE:
+  `BulletPuff`.
+* **Blood.** The spray a hitscan leaves where it hits a bleeding actor.
+  Source: `MT_BLOOD`, `P_SpawnBlood`; DECORATE: `Blood`.
 * **Missile (projectile).** An actor that flies and damages what it hits.
   Source: `MF_MISSILE`; DECORATE uses `Missile` for both the flag and the
   attack state label.

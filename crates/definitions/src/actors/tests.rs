@@ -130,8 +130,53 @@ fn spawned_classes_name_the_missiles_monsters_fire() {
     assert_eq!(spawned(ActorClass::DoomImp), [ActorClass::DoomImpBall]);
     assert_eq!(spawned(ActorClass::BaronOfHell), [ActorClass::BaronBall]);
     assert_eq!(spawned(ActorClass::Cyberdemon), [ActorClass::Rocket]);
-    assert!(spawned(ActorClass::ZombieMan).is_empty());
     assert!(MISSILES.iter().all(|&class| spawned(class).is_empty()));
+}
+
+#[test]
+fn hitscan_attackers_and_weapons_spawn_bullet_puffs_and_blood() {
+    let effects = [ActorClass::BulletPuff, ActorClass::Blood];
+    for class in
+        [ActorClass::ZombieMan, ActorClass::ShotgunGuy, ActorClass::Pistol]
+    {
+        let spawned: Vec<_> = class.definition().spawned_classes().collect();
+        assert!(effects.iter().all(|effect| spawned.contains(effect)));
+    }
+    for effect in effects {
+        assert_well_formed(effect);
+        let definition = effect.definition();
+        assert!(definition.editor_number.is_none());
+        assert!(definition.flags.no_blockmap && !definition.flags.shootable);
+    }
+}
+
+#[test]
+fn puffs_flash_their_first_frame_and_blood_runs_backward() {
+    let frames = |class: ActorClass| -> Vec<_> {
+        class
+            .definition()
+            .states
+            .spawn
+            .states
+            .iter()
+            .flat_map(|states| {
+                states
+                    .frames
+                    .chars()
+                    .map(|frame| (frame, states.tics, states.bright))
+            })
+            .collect()
+    };
+    assert_eq!(
+        frames(ActorClass::BulletPuff),
+        [('A', 4, true), ('B', 4, false), ('C', 4, false), ('D', 4, false)]
+    );
+    assert_eq!(
+        frames(ActorClass::Blood),
+        [('C', 8, false), ('B', 8, false), ('A', 8, false)]
+    );
+    assert!(ActorClass::BulletPuff.definition().flags.no_gravity);
+    assert!(!ActorClass::Blood.definition().flags.no_gravity);
 }
 
 #[test]

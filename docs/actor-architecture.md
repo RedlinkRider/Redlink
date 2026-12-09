@@ -58,9 +58,12 @@ copied; see [Source and asset provenance](engineering-standards.md#source-and-as
 | `SpiderMastermind` | 7 | Yes |
 | `Cyberdemon` | 16 | Yes |
 | `DoomImpBall`, `CacodemonBall`, `BaronBall`, `Rocket` | — | Yes |
+| `BulletPuff`, `Blood` | — | Yes |
 | `Pistol` | — | Yes |
 
-The engine spawns Doom monsters from these definitions. Doom II monsters keep
+Hitscan action functions name `BulletPuff` and `Blood` among the classes
+they spawn, so their pictures load with the attacker or weapon. The engine
+spawns Doom monsters from these definitions. Doom II monsters keep
 only their spawn data in the engine until their definitions are added.
 
 ## Runtime states

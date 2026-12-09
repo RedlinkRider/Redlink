@@ -41,6 +41,8 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::CacodemonBall => &CACODEMON_BALL,
         ActorClass::BaronBall => &BARON_BALL,
         ActorClass::Rocket => &ROCKET,
+        ActorClass::BulletPuff => &BULLET_PUFF,
+        ActorClass::Blood => &BLOOD,
         ActorClass::Pistol => &weapons::PISTOL,
     }
 }
@@ -605,4 +607,47 @@ const ROCKET: ActorDefinition = ActorDefinition {
         ..DOOM_IMP_BALL.states
     },
     ..DOOM_IMP_BALL
+};
+
+/// Where a hitscan hits a wall or a bloodless actor. Melee attacks start at
+/// frame `C`.
+const BULLET_PUFF: ActorDefinition = ActorDefinition {
+    class: ActorClass::BulletPuff,
+    editor_number: None,
+    health: 1000,
+    radius: 20,
+    height: 16,
+    speed: 0,
+    mass: 100,
+    damage: 0,
+    pain_chance: 0,
+    reaction_time: 8,
+    min_missile_chance: 200,
+    flags: ActorFlags { no_blockmap: true, no_gravity: true, ..NO_FLAGS },
+    drop_item: None,
+    weapon: None,
+    states: ActorStates {
+        spawn: seq(
+            &[lit("PUFF", "A", 4, None), s("PUFF", "BCD", 4, None)],
+            STOP,
+        ),
+        see: None,
+        melee: None,
+        missile: None,
+        pain: None,
+        death: None,
+        xdeath: None,
+    },
+};
+
+/// Where a hitscan hits a bleeding actor. Smaller hits start at frame `B`
+/// or `A`.
+const BLOOD: ActorDefinition = ActorDefinition {
+    class: ActorClass::Blood,
+    flags: ActorFlags { no_blockmap: true, ..NO_FLAGS },
+    states: ActorStates {
+        spawn: seq(&[s("BLUD", "CBA", 8, None)], STOP),
+        ..BULLET_PUFF.states
+    },
+    ..BULLET_PUFF
 };

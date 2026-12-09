@@ -23,6 +23,8 @@ pub enum ActorClass {
     CacodemonBall,
     BaronBall,
     Rocket,
+    BulletPuff,
+    Blood,
     Pistol,
 }
 
@@ -95,6 +97,21 @@ pub struct WeaponStates {
     pub fire: StateSequence,
     /// The muzzle flash drawn over the weapon.
     pub flash: Option<StateSequence>,
+}
+
+impl WeaponStates {
+    /// Every defined sequence, starting with `Select`.
+    pub fn sequences(&self) -> impl Iterator<Item = &StateSequence> {
+        [
+            Some(&self.select),
+            Some(&self.deselect),
+            Some(&self.ready),
+            Some(&self.fire),
+            self.flash.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+    }
 }
 
 /// Classic actor flags used by these definitions, named as in DECORATE.
@@ -238,15 +255,36 @@ impl ActionFunction {
             _ => None,
         }
     }
+
+    /// Whether this action function fires a hitscan attack, which leaves a
+    /// bullet puff or blood where it hits.
+    #[must_use]
+    pub const fn is_hitscan(self) -> bool {
+        matches!(self, Self::PosAttack | Self::SPosAttack | Self::FirePistol)
+    }
+
+    /// Classes this action function spawns.
+    pub fn spawned_classes(self) -> impl Iterator<Item = ActorClass> {
+        let hitscan_effects: &[ActorClass] = if self.is_hitscan() {
+            &[ActorClass::BulletPuff, ActorClass::Blood]
+        } else {
+            &[]
+        };
+        self.missile_class().into_iter().chain(hitscan_effects.iter().copied())
+    }
 }
 
 impl ActorDefinition {
-    /// Classes this actor's action functions spawn.
+    /// Classes this actor's or weapon's action functions spawn.
     pub fn spawned_classes(&self) -> impl Iterator<Item = ActorClass> {
+        let weapon_sequences =
+            self.weapon.iter().flat_map(|weapon| weapon.states.sequences());
         self.states
             .sequences()
+            .chain(weapon_sequences)
             .flat_map(|sequence| sequence.states)
-            .filter_map(|states| states.action?.missile_class())
+            .filter_map(|states| states.action)
+            .flat_map(ActionFunction::spawned_classes)
     }
 }
 
