@@ -631,7 +631,10 @@ impl PlayerBody {
             return false;
         }
         for _ in 0..damage_tics {
-            self.apply_sector_damage(damage);
+            self.apply_sector_damage(SectorDamage {
+                amount: level.player_damage(damage.amount),
+                ..damage
+            });
             if !self.is_alive() {
                 break;
             }

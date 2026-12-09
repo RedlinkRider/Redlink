@@ -699,3 +699,11 @@ fn grid_prunes_unrelated_candidates_without_reordering() {
     );
     assert_eq!(far, [2, 3]);
 }
+
+#[test]
+fn only_the_easiest_skill_halves_the_damage_the_player_takes() {
+    let mut level = level();
+    assert_eq!(level.player_damage(21), 21);
+    level.start_new_game(SkillLevel::Baby);
+    assert_eq!(level.player_damage(21), 10);
+}

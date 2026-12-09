@@ -519,9 +519,22 @@ impl RuntimeLevel {
     }
 
     /// Takes the monster hits on the player since the last call, in attack
-    /// order.
+    /// order, halved on the easiest skill. Source: `P_DamageMobj`.
     pub(crate) fn take_player_hits(&mut self) -> Vec<PlayerHit> {
-        std::mem::take(&mut self.player_hits)
+        let mut hits = std::mem::take(&mut self.player_hits);
+        for hit in &mut hits {
+            hit.damage = self.player_damage(hit.damage);
+        }
+        hits
+    }
+
+    /// `damage` after the easiest skill halves what the player takes.
+    pub(crate) const fn player_damage(&self, damage: u16) -> u16 {
+        if matches!(self.skill, SkillLevel::Baby) {
+            damage >> 1
+        } else {
+            damage
+        }
     }
 
     /// Takes the lines monsters used since the last call, in use order.
