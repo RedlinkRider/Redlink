@@ -1,5 +1,5 @@
 use super::super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::super::ActorId;
+use super::super::{ActorId, PlayerHit};
 
 const ZOMBIEMAN: u16 = 3004;
 
@@ -144,4 +144,15 @@ fn actors_rest_on_the_highest_floor_their_radius_reaches() {
     let zombieman = level.actor(id).unwrap();
     assert_eq!(zombieman.feet_z(), 16.);
     assert!(zombieman.grounded());
+}
+
+#[test]
+fn monster_hits_push_the_player_away_from_the_inflictor() {
+    let (mut level, _) = room(point(0., 0.), false);
+    let player = SightBody { position: point(0., 100.), ..attacker() };
+    let hit = PlayerHit { damage: 8, inflictor: attacker() };
+    let [x, y] = level.player_thrust(hit, player, 100);
+    // 8 damage against the player's mass of 100: 1 unit per tic.
+    assert!((x.hypot(y) - 1.).abs() < 1e-9);
+    assert!(x > 0. && y > 0.);
 }

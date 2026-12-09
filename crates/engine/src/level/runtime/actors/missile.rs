@@ -3,7 +3,7 @@
 use super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
 use super::actions::approx_distance;
 use super::attack::angle_between;
-use super::{ActorId, ActorState, RuntimeActor, RuntimeActorSpawn};
+use super::{ActorId, ActorState, PlayerHit, RuntimeActor, RuntimeActorSpawn};
 use crate::player::{
     MAX_STEP_HEIGHT, PLAYER_RADIUS, PositionQueryInput,
     overlapping_solid_thing, query_position,
@@ -125,7 +125,8 @@ impl RuntimeLevel {
                 .state
                 .map_or(0, |state| u16::from(state.definition().damage));
             let damage = (u16::from(self.random.byte() % 8) + 1) * multiplier;
-            self.player_damage.push(damage);
+            let inflictor = missile.sight_body();
+            self.player_hits.push(PlayerHit { damage, inflictor });
             return Impact::Explode;
         }
         let Some(opening) = self.missile_opening(missile, destination) else {

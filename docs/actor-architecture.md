@@ -189,7 +189,15 @@ steps of at most 15 units in the positive directions as the original
 splits them, with the same checks as a monster's step. Corpses may drop
 off ledges. A blocked step stops the actor. On the floor, friction keeps
 0.90625 of the momentum each tic and stops it below 1/16 unit, except for
-a corpse still sliding off a step. The player is not thrust yet.
+a corpse still sliding off a step.
+
+Monster hits on the player are queued with their damage and inflictor: the
+attacking monster, or its missile. The sector movers push the player away
+from the inflictor by the same rule, with the player's mass of 100, before
+applying the damage. The push, in map units per tic, adds 35 times as much
+to the player's velocity in units per second. The player's elapsed-time
+movement then slows it with its own ground damping, so a push carries the
+player about three quarters as far as classic friction would.
 
 Damage that takes the last of an actor's health kills it, as classic
 `P_KillMobj` does. The corpse shrinks to a quarter of its height and enters

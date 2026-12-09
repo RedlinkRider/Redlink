@@ -44,7 +44,7 @@ const MAX_SLIDE_PASSES: usize = 4;
 /// Maximum event-response interval; this is numerical integration, not a simulation tick.
 const MAX_COMMAND_SEGMENT_SECONDS: f64 = 0.001;
 const MAX_ELAPSED_SECONDS: f64 = 0.25;
-const POWER_TIC_RATE: f64 = 35.0;
+const TIC_RATE: f64 = 35.0;
 const PLAYER_ACCELERATION: f64 = 1_800.0;
 /// Grounded damping; full-strength thrust reaches MAX_SPEED asymptotically.
 const GROUND_DAMPING: f64 = PLAYER_ACCELERATION / MAX_SPEED;
@@ -492,6 +492,14 @@ impl PlayerBody {
         self.inventory.health > 0
     }
 
+    /// Adds a push of classic momentum, in map units per tic, to the
+    /// body's velocity.
+    pub(crate) fn thrust(&mut self, [x, y]: [f64; 2]) {
+        self.velocity = self
+            .velocity
+            .add(PlayerVector { x: x * TIC_RATE, y: y * TIC_RATE });
+    }
+
     /// Applies damage after invulnerability and armor. Returns health lost.
     pub fn apply_damage(&mut self, amount: u16) -> u16 {
         if self.inventory.powers.invulnerability_tics > 0 {
@@ -530,7 +538,7 @@ impl PlayerBody {
             return true;
         }
         let accrued =
-            self.sector_damage_tic_remainder + elapsed_seconds * POWER_TIC_RATE;
+            self.sector_damage_tic_remainder + elapsed_seconds * TIC_RATE;
         let damage_tics = (accrued / 32.0).floor() as u16;
         self.sector_damage_tic_remainder = accrued % 32.0;
         if damage_tics == 0 {
@@ -567,7 +575,7 @@ impl PlayerBody {
 
     fn advance_power_timers(&mut self, elapsed_seconds: f64) {
         let accrued_tics =
-            self.power_tic_remainder + elapsed_seconds * POWER_TIC_RATE;
+            self.power_tic_remainder + elapsed_seconds * TIC_RATE;
         let elapsed_tics = accrued_tics.floor() as u16;
         self.power_tic_remainder = accrued_tics - f64::from(elapsed_tics);
         self.inventory.powers.advance(elapsed_tics);

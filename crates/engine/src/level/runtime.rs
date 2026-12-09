@@ -315,8 +315,8 @@ pub struct RuntimeLevel {
     reject: Vec<u8>,
     /// Lines monsters used this world tic, for the sector movers to act on.
     monster_line_uses: Vec<usize>,
-    /// Damage monsters dealt the player this world tic, one entry per hit.
-    player_damage: Vec<u16>,
+    /// Monster hits on the player this world tic, in attack order.
+    player_hits: Vec<actors::PlayerHit>,
     /// Lines the player's attacks hit this world tic, for gun activation.
     shot_lines: Vec<usize>,
     /// Lines monsters' attacks hit this world tic, for gun activation.
@@ -415,7 +415,7 @@ impl RuntimeLevel {
         self.sectors.clone_from(&self.initial_sectors);
         self.keys.clone_from(&self.initial_keys);
         self.monster_line_uses.clear();
-        self.player_damage.clear();
+        self.player_hits.clear();
         self.shot_lines.clear();
         self.monster_shot_lines.clear();
         self.kills = 0;

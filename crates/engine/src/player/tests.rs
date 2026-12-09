@@ -797,13 +797,13 @@ fn sector_hazards_damage_every_32_classic_tics_and_respect_suit_protection() {
     let mut map = level(&[]);
     map.set_test_sector_light(0, 255, 5);
     let mut body = PlayerBody::spawn(&map).unwrap();
-    body.advance_sector_damage(&map, 31.0 / POWER_TIC_RATE);
+    body.advance_sector_damage(&map, 31.0 / TIC_RATE);
     assert_eq!(body.inventory().health(), 100);
-    body.advance_sector_damage(&map, 1.0 / POWER_TIC_RATE);
+    body.advance_sector_damage(&map, 1.0 / TIC_RATE);
     assert_eq!(body.inventory().health(), 90);
 
     body.inventory.powers.radiation_suit_tics = 100;
-    body.advance_sector_damage(&map, 32.0 / POWER_TIC_RATE);
+    body.advance_sector_damage(&map, 32.0 / TIC_RATE);
     assert_eq!(body.inventory().health(), 90);
 }
 
@@ -814,10 +814,10 @@ fn partial_suit_protection_leaks_at_a_repeatable_one_in_fifty_one_rate() {
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.inventory.powers.radiation_suit_tics = 1000;
     for _ in 0..50 {
-        body.advance_sector_damage(&map, 32.0 / POWER_TIC_RATE);
+        body.advance_sector_damage(&map, 32.0 / TIC_RATE);
         assert_eq!(body.inventory().health(), 100);
     }
-    body.advance_sector_damage(&map, 32.0 / POWER_TIC_RATE);
+    body.advance_sector_damage(&map, 32.0 / TIC_RATE);
     assert_eq!(body.inventory().health(), 80);
 }
 
@@ -836,7 +836,7 @@ fn exit_sector_requests_an_exit_when_health_reaches_ten() {
         &mut body,
         PlayerCommand::default(),
         false,
-        1.0 / POWER_TIC_RATE,
+        1.0 / TIC_RATE,
     );
 
     assert_eq!(outcome.exit_request, Some(crate::ExitKind::Normal));
@@ -897,4 +897,34 @@ fn firing_wakes_a_monster_that_faces_away_from_the_player() {
         movers.advance(&mut map, Some(&mut body), 1.0 / 35.0);
     }
     assert_ne!(label(&map), StateLabel::Spawn);
+}
+
+#[test]
+fn monster_hits_on_world_tics_push_the_player_away() {
+    let mut map = level(&[]);
+    map.add_test_monster(p(60., 0.), 3001);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let mut movers =
+        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+    for _ in 0..350 {
+        movers.advance(&mut map, Some(&mut body), 1.0 / 35.0);
+        if body.inventory().health() < 100 {
+            break;
+        }
+    }
+    let lost = 100 - body.inventory().health();
+    assert!(lost > 0);
+    // The imp's claw pushes `lost` times 12.5 over the player's mass of 100
+    // map units per tic, 35 tics per second.
+    let expected = -f64::from(lost) * 12.5 / 100. * 35.;
+    assert!((body.velocity.x - expected).abs() < 1e-9, "{:?}", body.velocity);
+    assert!(body.velocity.y.abs() < 1e-9);
+}
+
+#[test]
+fn thrust_adds_classic_momentum_per_tic_to_the_velocity() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.thrust([1., -2.]);
+    assert_eq!(body.velocity, PlayerVector { x: 35., y: -70. });
 }

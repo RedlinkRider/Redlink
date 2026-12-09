@@ -66,6 +66,11 @@ trait MoverOccupant {
 
     fn take_damage(&mut self, amount: u16);
 
+    fn health(&self) -> u16;
+
+    /// Adds a push in map units per tic to the occupant's movement.
+    fn thrust(&mut self, push: [f64; 2]);
+
     fn step_weapon(&mut self) -> Option<crate::player::WeaponAttack>;
 
     fn angle_degrees(&self) -> f64;
@@ -100,6 +105,14 @@ impl MoverOccupant for PlayerBody {
 
     fn take_damage(&mut self, amount: u16) {
         self.apply_damage(amount);
+    }
+
+    fn health(&self) -> u16 {
+        self.inventory().health()
+    }
+
+    fn thrust(&mut self, push: [f64; 2]) {
+        PlayerBody::thrust(self, push);
     }
 
     fn step_weapon(&mut self) -> Option<crate::player::WeaponAttack> {
@@ -729,10 +742,19 @@ impl SectorMovers {
             for line in level.take_monster_shot_lines() {
                 self.shoot_line(level, line, LineActivator::Monster);
             }
-            for damage in level.take_player_damage() {
-                if let Some(occupant) = occupant.as_deref_mut() {
-                    occupant.take_damage(damage);
+            for hit in level.take_player_hits() {
+                let Some(occupant) = occupant.as_deref_mut() else { continue };
+                if occupant.is_alive() {
+                    let body = SightBody {
+                        position: occupant.position(),
+                        feet_z: occupant.feet_z(),
+                        height: occupant.standing_height(),
+                    };
+                    let push =
+                        level.player_thrust(hit, body, occupant.health());
+                    occupant.thrust(push);
                 }
+                occupant.take_damage(hit.damage);
             }
             self.doors.retain(|&sector, door| {
                 door.step(level, sector, occupant.as_deref(), rate)

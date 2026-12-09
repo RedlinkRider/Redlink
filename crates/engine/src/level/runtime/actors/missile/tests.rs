@@ -63,10 +63,23 @@ fn an_imp_next_to_the_player_claws_instead_of_throwing() {
     let mut hits = Vec::new();
     for _ in 0..350 {
         level.step_actors(Some(player_at(40.)));
-        hits.extend(level.take_player_damage());
+        hits.extend(level.take_player_hits());
         assert!(missiles(&level).is_empty());
     }
     assert!(!hits.is_empty());
+    assert!(hits.iter().all(|hit| hit.inflictor.position == point(0., 0.)));
+}
+
+#[test]
+fn fireball_hits_name_the_fireball_as_the_inflictor() {
+    let (mut level, _) = room(false);
+    let mut hits = Vec::new();
+    for _ in 0..1050 {
+        level.step_actors(Some(player_at(300.)));
+        hits.extend(level.take_player_hits());
+    }
+    assert!(!hits.is_empty());
+    assert!(hits.iter().all(|hit| hit.inflictor.position.x > 200.));
 }
 
 /// Fires a fireball from the imp at `target`, then flies it with no player

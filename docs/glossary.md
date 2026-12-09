@@ -105,6 +105,9 @@ differ, both are listed.
   missile range check attacks at once. Source: `MF_JUSTHIT`.
 * **Momentum.** An actor's movement per tic along x, y and z. Source:
   `momx`, `momy`, `momz`; ZDoom: velocity.
+* **Inflictor.** What deals damage directly: the attacker itself, or the
+  missile it fired. Thrust pushes away from it. Source: `inflictor` in
+  `P_DamageMobj`.
 * **Shooter.** The actor that fired a missile, which the missile passes
   through. Source: a missile's `target`.
 * **Noise alert.** The player's attack waking monsters that hear it: the

@@ -2,8 +2,8 @@
 //! sliding with friction, and gravity.
 
 use super::super::{RuntimeLevel, SightBody};
-use super::ActorId;
 use super::attack::angle_between;
+use super::{ActorId, PlayerHit};
 use crate::player::{PositionQueryInput, query_position};
 
 /// Fall per tic gravity adds. Source: `GRAVITY`.
@@ -17,15 +17,15 @@ const FRICTION: f64 = 0.90625;
 /// Thrust per point of damage against a mass of 1. Source: `FRACUNIT>>3`
 /// times 100 in `P_DamageMobj`.
 const THRUST_PER_DAMAGE: f64 = 12.5;
-/// Height above the attacker from which a killing hit may throw the actor
-/// toward it.
+/// The player's mass. Source: `mass` of `MT_PLAYER`.
+const PLAYER_MASS: u16 = 100;
+/// Height above the inflictor from which a killing hit may throw the
+/// target toward it.
 const FALL_FORWARD_HEIGHT: f64 = 64.0;
 
 impl RuntimeLevel {
-    /// The thrust of classic `P_DamageMobj`: pushes the actor away from
-    /// `attacker` by `amount` over its mass. A hit of under 40 that kills an
-    /// actor standing more than 64 units above the attacker throws it toward
-    /// the attacker four times as hard, on half of such hits.
+    /// The thrust of classic `P_DamageMobj` on an actor, away from
+    /// `attacker`. See [`Self::thrust`].
     pub(super) fn thrust_actor(
         &mut self,
         id: ActorId,
@@ -34,21 +34,55 @@ impl RuntimeLevel {
     ) {
         let Some(actor) = self.actors.get(id) else { return };
         let Some(state) = actor.state else { return };
-        let mass = f64::from(state.definition().mass.max(1));
-        let mut angle = angle_between(attacker.position, actor.position);
-        let mut thrust = f64::from(amount) * THRUST_PER_DAMAGE / mass;
+        let mass = state.definition().mass;
+        let push = self.thrust(
+            actor.sight_body(),
+            actor.health,
+            mass,
+            amount,
+            attacker,
+        );
+        if let Some(actor) = self.actors.get_mut(id) {
+            actor.momentum[0] += push[0];
+            actor.momentum[1] += push[1];
+        }
+    }
+
+    /// The thrust of a monster's `hit` on the player, whose mass is 100, in
+    /// map units per tic. See [`Self::thrust`].
+    pub(crate) fn player_thrust(
+        &mut self,
+        hit: PlayerHit,
+        player: SightBody,
+        health: u16,
+    ) -> [f64; 2] {
+        self.thrust(player, health, PLAYER_MASS, hit.damage, hit.inflictor)
+    }
+
+    /// The thrust of classic `P_DamageMobj`: a push away from `inflictor` of
+    /// `amount` over `mass`. A hit of under 40 that kills a target standing
+    /// more than 64 units above the inflictor throws it toward the
+    /// inflictor four times as hard, on half of such hits.
+    fn thrust(
+        &mut self,
+        target: SightBody,
+        health: u16,
+        mass: u16,
+        amount: u16,
+        inflictor: SightBody,
+    ) -> [f64; 2] {
+        let mut angle = angle_between(inflictor.position, target.position);
+        let mut thrust =
+            f64::from(amount) * THRUST_PER_DAMAGE / f64::from(mass.max(1));
         let falls_forward = amount < 40
-            && amount > actor.health
-            && actor.feet_z - attacker.feet_z > FALL_FORWARD_HEIGHT;
+            && amount > health
+            && target.feet_z - inflictor.feet_z > FALL_FORWARD_HEIGHT;
         if falls_forward && self.random.byte() & 1 != 0 {
             angle += 180.0;
             thrust *= 4.0;
         }
         let (sin, cos) = angle.to_radians().sin_cos();
-        if let Some(actor) = self.actors.get_mut(id) {
-            actor.momentum[0] += thrust * cos;
-            actor.momentum[1] += thrust * sin;
-        }
+        [thrust * cos, thrust * sin]
     }
 
     /// Classic `P_XYMovement` for an actor that is not a missile: it moves

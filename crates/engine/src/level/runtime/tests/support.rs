@@ -79,7 +79,7 @@ impl RuntimeLevel {
             random: crate::random::GameplayRandom::new_game(),
             reject: Vec::new(),
             monster_line_uses: Vec::new(),
-            player_damage: Vec::new(),
+            player_hits: Vec::new(),
             shot_lines: Vec::new(),
             monster_shot_lines: Vec::new(),
             kills: 0,
@@ -199,6 +199,13 @@ impl RuntimeLevel {
             redlink_resources::MapFormat::Doom,
             self.profile,
         );
+    }
+
+    /// Takes the damage of the monster hits on the player since the last
+    /// call, in attack order.
+    #[cfg(test)]
+    pub(crate) fn take_player_damage(&mut self) -> Vec<u16> {
+        self.take_player_hits().iter().map(|hit| hit.damage).collect()
     }
 
     /// Spawns a classic Doom monster of `type_id` at `position`.

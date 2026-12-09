@@ -2,7 +2,7 @@
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::actions::{MELEE_RANGE, approx_distance};
-use super::{ActorId, ActorTarget, RuntimeActor};
+use super::{ActorId, ActorTarget, PlayerHit, RuntimeActor};
 use crate::level::line_trace;
 use crate::player::{
     ActorTracePoint, PLAYER_RADIUS, segment_cylinder_fraction, trace_actors,
@@ -110,9 +110,17 @@ impl RuntimeLevel {
             .is_some_and(|actor| self.in_melee_range(actor, target));
         if in_melee_range {
             let damage = (u16::from(self.random.byte() % 8) + 1) * 3;
-            self.player_damage.push(damage);
+            self.hit_player(id, damage);
         } else {
             self.spawn_missile(id, ActorClass::DoomImpBall, target);
+        }
+    }
+
+    /// Queues `damage` to the player from actor `id`.
+    fn hit_player(&mut self, id: ActorId, damage: u16) {
+        if let Some(actor) = self.actors.get(id) {
+            let inflictor = actor.sight_body();
+            self.player_hits.push(PlayerHit { damage, inflictor });
         }
     }
 
@@ -231,7 +239,7 @@ impl RuntimeLevel {
             }
             (_, Some(player)) => {
                 self.spawn_blood(start, end, player, damage);
-                self.player_damage.push(damage);
+                self.hit_player(id, damage);
             }
             _ => {
                 if let Some(wall) = wall {

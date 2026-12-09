@@ -24,8 +24,8 @@
   lowering it on death. Holding attack fires it with its classic timing,
   using bullets and showing the muzzle flash. Bullets aim up or down at the
   monster ahead, damage the first one they reach and trigger shootable
-  switches and doors. Hit monsters are knocked back by their classic
-  weight, and corpses may slide off ledges. Hurt monsters flinch by their
+  switches and doors. Hits knock monsters and the player back by their
+  classic weight, and corpses may slide off ledges. Hurt monsters flinch by their
   classic pain chance, shoot back at once and wake up against the player. Killed monsters play
   their death or, from a big enough hit, gib animation and leave corpses
   that can be walked over. The intermission shows the kill percentage.

@@ -203,6 +203,15 @@ impl RuntimeActor {
     }
 }
 
+/// A monster attack's hit on the player, for the sector movers to apply.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct PlayerHit {
+    pub(crate) damage: u16,
+    /// What dealt the damage: the attacker, or its missile. Source:
+    /// `inflictor`.
+    pub(crate) inflictor: SightBody,
+}
+
 /// Why a dynamic actor could not be added to a runtime level.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Error)]
 pub enum ActorSpawnError {
@@ -433,10 +442,10 @@ impl RuntimeLevel {
         }
     }
 
-    /// Takes the damage monster attacks dealt the player since the last call,
-    /// one entry per hit in attack order.
-    pub(crate) fn take_player_damage(&mut self) -> Vec<u16> {
-        std::mem::take(&mut self.player_damage)
+    /// Takes the monster hits on the player since the last call, in attack
+    /// order.
+    pub(crate) fn take_player_hits(&mut self) -> Vec<PlayerHit> {
+        std::mem::take(&mut self.player_hits)
     }
 
     /// Takes the lines monsters used since the last call, in use order.
