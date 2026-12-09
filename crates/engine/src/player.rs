@@ -110,6 +110,9 @@ pub struct PlayerBody {
     /// Recent damage, at most [`MAX_DAMAGE_COUNT`], fading by one per tic;
     /// it reddens the view. Source: `damagecount`.
     pub(crate) damage_count: u8,
+    /// Where the monster that last hurt the player stood. Source:
+    /// `attacker`.
+    attacker: Option<MapPoint>,
     weapon: Option<PlayerWeapon>,
     /// Whether attack is held now.
     attack_held: bool,
@@ -309,6 +312,7 @@ impl PlayerBody {
             sector_damage_tic_remainder: 0.0,
             partial_suit_damage_count: 0,
             damage_count: 0,
+            attacker: None,
             weapon: PlayerWeapon::pistol(),
             attack_held: false,
             attack_pressed: false,
@@ -400,6 +404,7 @@ impl PlayerBody {
             sector_damage_tic_remainder: self.sector_damage_tic_remainder,
             partial_suit_damage_count: self.partial_suit_damage_count,
             damage_count: self.damage_count,
+            attacker: self.attacker,
             weapon: self.weapon,
             attack_held: self.attack_held,
             attack_pressed: self.attack_pressed,
@@ -510,14 +515,31 @@ impl PlayerBody {
 
     /// Applies damage after invulnerability and armor. Returns health lost.
     pub fn apply_damage(&mut self, amount: u16) -> u16 {
+        self.apply_damage_from(amount, None)
+    }
+
+    /// Applies damage from a monster standing at `attacker`, or from none.
+    pub fn apply_damage_from(
+        &mut self,
+        amount: u16,
+        attacker: Option<MapPoint>,
+    ) -> u16 {
         if self.inventory.powers.invulnerability_tics > 0 {
             return 0;
         }
+        self.attacker = attacker;
         let lost = self.inventory.apply_damage(amount);
         let count = u16::from(self.damage_count).saturating_add(lost);
         self.damage_count =
             u8::try_from(count.min(MAX_DAMAGE_COUNT.into())).unwrap_or(0);
         lost
+    }
+
+    /// Where the monster that last hurt the player stood; `None` after
+    /// damage from no monster.
+    #[must_use]
+    pub const fn attacker(&self) -> Option<MapPoint> {
+        self.attacker
     }
 
     /// Recent damage that reddens the view, fading by one per tic.

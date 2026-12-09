@@ -135,7 +135,11 @@ impl RuntimeLevel {
                 .map_or(0, |state| u16::from(state.definition().damage));
             let damage = (u16::from(self.random.byte() % 8) + 1) * multiplier;
             let inflictor = missile.sight_body();
-            self.player_hits.push(PlayerHit { damage, inflictor });
+            let attacker = missile
+                .shooter
+                .and_then(|shooter| self.actors.get(shooter))
+                .map_or(missile.position, |shooter| shooter.position);
+            self.player_hits.push(PlayerHit { damage, inflictor, attacker });
             return Impact::Explode;
         }
         let Some(opening) = self.missile_opening(missile, destination) else {

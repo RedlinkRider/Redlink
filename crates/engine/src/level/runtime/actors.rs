@@ -226,6 +226,8 @@ pub(crate) struct PlayerHit {
     /// What dealt the damage: the attacker, or its missile. Source:
     /// `inflictor`.
     pub(crate) inflictor: SightBody,
+    /// Where the monster that attacked stood. Source: `source`.
+    pub(crate) attacker: MapPoint,
 }
 
 /// Why a dynamic actor could not be added to a runtime level.

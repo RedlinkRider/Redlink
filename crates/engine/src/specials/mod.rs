@@ -64,7 +64,12 @@ trait MoverOccupant {
 
     fn follow_floor(&mut self, previous_floor: f64, opening: PositionCheck);
 
-    fn take_damage(&mut self, amount: u16);
+    /// Damages the occupant, from a monster standing at `attacker` if any.
+    fn take_damage(
+        &mut self,
+        amount: u16,
+        attacker: Option<crate::level::MapPoint>,
+    );
 
     fn health(&self) -> u16;
 
@@ -106,8 +111,12 @@ impl MoverOccupant for PlayerBody {
         PlayerBody::follow_floor(self, previous_floor, opening);
     }
 
-    fn take_damage(&mut self, amount: u16) {
-        self.apply_damage(amount);
+    fn take_damage(
+        &mut self,
+        amount: u16,
+        attacker: Option<crate::level::MapPoint>,
+    ) {
+        self.apply_damage_from(amount, attacker);
     }
 
     fn health(&self) -> u16 {
@@ -165,7 +174,7 @@ fn damage_crushed_occupants<O: MoverOccupant>(
         && (occupant.feet_z() < floor
             || occupant.feet_z() + occupant.standing_height() > ceiling)
     {
-        occupant.take_damage(CRUSH_DAMAGE);
+        occupant.take_damage(CRUSH_DAMAGE, None);
     }
     let actors: Vec<_> = level
         .actors()
@@ -765,7 +774,7 @@ impl SectorMovers {
                         level.player_thrust(hit, body, occupant.health());
                     occupant.thrust(push);
                 }
-                occupant.take_damage(hit.damage);
+                occupant.take_damage(hit.damage, Some(hit.attacker));
             }
             self.doors.retain(|&sector, door| {
                 door.step(level, sector, occupant.as_deref(), rate)

@@ -1010,3 +1010,31 @@ fn damage_adds_to_the_pain_flash_up_to_100_and_fades_once_a_tic() {
     body.apply_damage(150);
     assert_eq!(body.damage_count(), 100);
 }
+
+#[test]
+fn the_player_remembers_where_the_monster_that_hurt_them_stood() {
+    let mut map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let zombieman = map.add_test_monster(p(-200.0, 0.0), 3004);
+    let mut movers =
+        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+    for _ in 0..35 * 30 {
+        crate::step_player(
+            &mut map,
+            &mut movers,
+            &mut body,
+            PlayerCommand::default(),
+            false,
+            1.0 / TIC_RATE,
+        );
+        if body.inventory().health() < 100 {
+            break;
+        }
+    }
+    assert!(body.inventory().health() < 100);
+    let position = map.actor(zombieman).unwrap().position();
+    assert_eq!(body.attacker(), Some(position));
+
+    body.apply_damage(1);
+    assert_eq!(body.attacker(), None);
+}

@@ -171,7 +171,8 @@ impl RuntimeLevel {
     fn hit_player(&mut self, id: ActorId, damage: u16) {
         if let Some(actor) = self.actors.get(id) {
             let inflictor = actor.sight_body();
-            self.player_hits.push(PlayerHit { damage, inflictor });
+            let attacker = actor.position;
+            self.player_hits.push(PlayerHit { damage, inflictor, attacker });
         }
     }
 

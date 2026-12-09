@@ -113,6 +113,8 @@ differ, both are listed.
   `P_DamageMobj`.
 * **Damage count.** The player's recent damage, at most 100, fading by one
   per tic; it reddens the view. Source: `damagecount`.
+* **Attacker.** The monster that last hurt the player, which the status
+  bar face looks toward. Source: `attacker` in `player_t`.
 * **Shooter.** The actor that fired a missile, which the missile passes
   through. Source: a missile's `target`.
 * **Noise alert.** The player's attack waking monsters that hear it: the
