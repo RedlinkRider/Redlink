@@ -120,6 +120,11 @@ differ, both are listed.
 * **Ambush (deaf).** A monster that noise alone does not wake; it must also
   see the player. Map thing flag 8. Source: `MTF_AMBUSH`, `MF_AMBUSH`;
   community: deaf.
+* **Threshold.** `Chase` calls a monster keeps the target that last hurt
+  it before more damage may switch its target. Source: `threshold`,
+  `BASETHRESHOLD`.
+* **Infighting.** Monsters fighting each other after one hurts another.
+  Doom Wiki usage.
 * **Reaction time.** Tics a woken monster waits before it may attack. Source:
   `reactiontime`; DECORATE: `ReactionTime`.
 * **XDeath (gib).** The death used when damage takes health far below zero.

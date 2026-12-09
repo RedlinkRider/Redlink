@@ -40,6 +40,7 @@ impl ActorId {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ActorTarget {
     Player,
+    Actor(ActorId),
 }
 
 /// Initial collision body for a dynamic actor.
@@ -83,6 +84,9 @@ pub struct RuntimeActor {
     just_attacked: bool,
     /// Set by pain so the next missile range check attacks at once.
     just_hit: bool,
+    /// `Chase` calls left before damage may switch the target. Source:
+    /// `threshold`.
+    threshold: u8,
     /// Map units per tic along x, y and z.
     momentum: [f64; 3],
     /// The actor that fired this missile, which it passes through.
@@ -279,6 +283,7 @@ impl ActorArena {
             reaction_time: 0,
             just_attacked: false,
             just_hit: false,
+            threshold: 0,
             momentum: [0.0; 3],
             shooter: None,
             ambush: false,

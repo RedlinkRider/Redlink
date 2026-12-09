@@ -2,6 +2,7 @@
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::actions::{MELEE_RANGE, approx_distance};
+use super::damage::DamageSource;
 use super::{ActorId, ActorTarget, PlayerHit, RuntimeActor};
 use crate::level::line_trace;
 use crate::player::{
@@ -44,8 +45,35 @@ impl RuntimeLevel {
             target.position.x - actor.position.x,
             target.position.y - actor.position.y,
         );
-        distance < MELEE_RANGE - 20.0 + PLAYER_RADIUS
+        distance < MELEE_RANGE - 20.0 + self.target_radius(actor)
             && self.check_sight(actor.sight_body(), target)
+    }
+
+    /// The body of the actor's target while it lives: the live `player`,
+    /// or another actor that can still be shot.
+    pub(super) fn target_body(
+        &self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) -> Option<SightBody> {
+        match self.actors.get(id)?.target? {
+            ActorTarget::Player => player,
+            ActorTarget::Actor(other) => self
+                .actors
+                .get(other)
+                .filter(|other| other.id != id && other.is_shootable())
+                .map(RuntimeActor::sight_body),
+        }
+    }
+
+    /// The radius of the actor's target.
+    fn target_radius(&self, actor: &RuntimeActor) -> f64 {
+        match actor.target {
+            Some(ActorTarget::Actor(other)) => {
+                self.actors.get(other).map_or(0.0, |other| other.radius)
+            }
+            _ => PLAYER_RADIUS,
+        }
     }
 
     /// Classic `P_CheckMissileRange`: whether the actor fires its missile
@@ -88,9 +116,8 @@ impl RuntimeLevel {
         id: ActorId,
         player: Option<SightBody>,
     ) -> Option<(SightBody, f64)> {
+        let target = self.target_body(id, player)?;
         let actor = self.actors.get_mut(id)?;
-        let target =
-            player.filter(|_| actor.target == Some(ActorTarget::Player))?;
         let angle = angle_between(actor.position, target.position);
         actor.angle_degrees = angle.round() as u16 % 360;
         Some((target, angle))
@@ -110,10 +137,34 @@ impl RuntimeLevel {
             .is_some_and(|actor| self.in_melee_range(actor, target));
         if in_melee_range {
             let damage = (u16::from(self.random.byte() % 8) + 1) * 3;
-            self.hit_player(id, damage);
+            match self.actors.get(id).and_then(|actor| actor.target) {
+                Some(ActorTarget::Actor(victim)) => {
+                    self.damage_by_actor(victim, damage, id, player);
+                }
+                _ => self.hit_player(id, damage),
+            }
         } else {
             self.spawn_missile(id, ActorClass::DoomImpBall, target);
         }
+    }
+
+    /// Damages actor `victim` with `damage` from actor `attacker`'s own
+    /// attack.
+    pub(super) fn damage_by_actor(
+        &mut self,
+        victim: ActorId,
+        damage: u16,
+        attacker: ActorId,
+        player: Option<SightBody>,
+    ) {
+        let Some(inflictor) =
+            self.actors.get(attacker).map(RuntimeActor::sight_body)
+        else {
+            return;
+        };
+        let source =
+            DamageSource { attacker: ActorTarget::Actor(attacker), inflictor };
+        self.damage_by(victim, damage, Some(source), player);
     }
 
     /// Queues `damage` to the player from actor `id`.
@@ -136,7 +187,7 @@ impl RuntimeLevel {
         let slope = self.aim_slope(id, target);
         let spread = self.bullet_spread();
         let damage = self.bullet_damage();
-        self.fire_bullet(id, angle + spread, slope, damage, target);
+        self.fire_bullet(id, angle + spread, slope, damage, player);
     }
 
     /// `SPosAttack`: three bullets of 3 to 15 damage, spread separately.
@@ -152,7 +203,7 @@ impl RuntimeLevel {
         for _ in 0..3 {
             let spread = self.bullet_spread();
             let damage = self.bullet_damage();
-            self.fire_bullet(id, angle + spread, slope, damage, target);
+            self.fire_bullet(id, angle + spread, slope, damage, player);
         }
     }
 
@@ -184,18 +235,18 @@ impl RuntimeLevel {
             .map_or(0.0, |(bottom, top)| (bottom + top) / 2.0 / distance)
     }
 
-    /// Classic `P_LineAttack` against the player: the bullet travels up to
+    /// Classic `P_LineAttack` from a monster: the bullet travels up to
     /// [`MISSILE_RANGE`] and stops at the first wall, living actor or the
-    /// player, leaving a bullet puff or blood there. Damage is queued for
-    /// the player when the bullet reaches it first, and the special lines
-    /// it reaches for gun activation.
+    /// live `player`, leaving a bullet puff or blood there and damaging
+    /// what it hit. The special lines it reaches are queued for gun
+    /// activation.
     fn fire_bullet(
         &mut self,
         id: ActorId,
         angle_degrees: f64,
         slope: f64,
         damage: u16,
-        target: SightBody,
+        player: Option<SightBody>,
     ) {
         let Some(actor) = self.actors.get(id) else { return };
         let (sin, cos) = angle_degrees.to_radians().sin_cos();
@@ -210,15 +261,19 @@ impl RuntimeLevel {
         };
         let wall = self.bullet_wall_hit(start, end);
         let reach = wall.map_or(1.0, |wall| wall.fraction);
-        let player = segment_cylinder_fraction(
-            start,
-            end,
-            target.position,
-            target.feet_z,
-            PLAYER_RADIUS,
-            target.height,
-        )
-        .filter(|&player| player <= reach);
+        let player_body = player;
+        let player = player
+            .and_then(|player| {
+                segment_cylinder_fraction(
+                    start,
+                    end,
+                    player.position,
+                    player.feet_z,
+                    PLAYER_RADIUS,
+                    player.height,
+                )
+            })
+            .filter(|&player| player <= reach);
         let body = trace_actors(self, start, end, Some(id))
             .into_iter()
             .find(|hit| {
@@ -227,15 +282,19 @@ impl RuntimeLevel {
                         .actor(hit.actor)
                         .is_some_and(RuntimeActor::is_shootable)
             })
-            .map(|hit| hit.fraction);
-        let stop = [body, player].into_iter().flatten().fold(reach, f64::min);
+            .map(|hit| (hit.fraction, hit.actor));
+        let stop = [body.map(|(fraction, _)| fraction), player]
+            .into_iter()
+            .flatten()
+            .fold(reach, f64::min);
         let lines = self.shot_special_lines(start, end, stop);
         self.monster_shot_lines.extend(lines);
         match (body, player) {
-            (Some(body), player)
+            (Some((body, victim)), player)
                 if player.is_none_or(|player| body < player) =>
             {
                 self.spawn_blood(start, end, body, damage);
+                self.damage_by_actor(victim, damage, id, player_body);
             }
             (_, Some(player)) => {
                 self.spawn_blood(start, end, player, damage);

@@ -1,7 +1,7 @@
 //! The classic `Chase` action function and monster walking.
 
 use super::super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
-use super::{ActorId, ActorTarget, RuntimeActor};
+use super::{ActorId, RuntimeActor};
 use crate::player::{
     MAX_STEP_HEIGHT, PLAYER_RADIUS, PositionQueryInput,
     overlapping_solid_thing, query_position,
@@ -70,18 +70,21 @@ impl MoveDirection {
 }
 
 impl RuntimeLevel {
-    /// `Chase`: counts down the reaction time, turns toward the move
+    /// `Chase`: counts down the reaction time and threshold, turns toward the move
     /// direction and attacks or walks toward the target. Without a live
     /// target the actor looks all around, then returns to its `Spawn` state.
     /// After a missile attack it moves before it may attack again.
     pub(super) fn chase(&mut self, id: ActorId, player: Option<SightBody>) {
+        let target = self.target_body(id, player);
         let Some(actor) = self.actors.get_mut(id) else { return };
         actor.reaction_time = actor.reaction_time.saturating_sub(1);
+        actor.threshold = match target {
+            Some(_) => actor.threshold.saturating_sub(1),
+            None => 0,
+        };
         if let Some(direction) = actor.move_direction {
             actor.angle_degrees = turn_toward(actor.angle_degrees, direction);
         }
-        let target =
-            player.filter(|_| actor.target == Some(ActorTarget::Player));
         let Some(target) = target else {
             if !self.look_for_player(id, player, true) {
                 self.enter_label(id, StateLabel::Spawn, player);

@@ -30,7 +30,8 @@
   their death or, from a big enough hit, gib animation and leave corpses
   that can be walked over. The intermission shows the kill percentage.
   Bullets leave rising puffs on walls and blood on what they hit. Monster
-  bullets open the doors that monsters may shoot open.
+  bullets open the doors that monsters may shoot open. Monsters hurt by
+  other monsters fight back, sparing their own kind's fireballs.
 
 ### Fixed bugs
 

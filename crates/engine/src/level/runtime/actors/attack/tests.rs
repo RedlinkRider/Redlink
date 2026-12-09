@@ -61,7 +61,7 @@ fn a_zombieman_shoots_the_player_in_sight_for_3_to_15_damage() {
 fn walls_stop_bullets() {
     for (wall, hit) in [(true, false), (false, true)] {
         let (mut level, id) = room(ZOMBIEMAN, wall);
-        level.fire_bullet(id, 0., 0., 9, player_at(300.));
+        level.fire_bullet(id, 0., 0., 9, Some(player_at(300.)));
         assert_eq!(level.take_player_damage() == [9], hit);
     }
 }

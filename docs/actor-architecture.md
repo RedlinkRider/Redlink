@@ -111,8 +111,11 @@ sector's sound target lasts until the level restarts.
 
 ## Chasing
 
-`Chase` runs on the `See` states. Each call counts the reaction time down
-and turns the monster 45 degrees toward its move direction. Without a live target it looks all around and,
+`Chase` runs on the `See` states. Each call counts the reaction time and
+the threshold down and turns the monster 45 degrees toward its move
+direction. Its target is the live player or another monster that can still
+be shot. Without a live target the threshold clears and the monster looks
+all around for the player and,
 seeing nothing, returns to `Spawn`. Otherwise the move count drops by one;
 while it stays non-negative the monster steps its speed in its move direction
 (diagonal steps use the classic 47000/65536 factor). When the count runs out
@@ -158,15 +161,16 @@ bullet and `SPosAttack` three, each with its own spread of up to about 22
 degrees and 3 to 15 damage. Bullets start 8 units above the shooter's
 middle and aim at the middle of the target's visible part, within the
 classic steepest aim. A bullet reaches 2048 units and stops at the first
-wall, opening it passes above or below, or living actor, leaving a bullet
-puff or blood there as the player's bullets do. Damage to the player is
-queued on the level and applied by the sector movers in the same world tic.
-Every special line a bullet reaches is queued too, and the sector movers
-run the gun activation monsters may trigger: classic special 46, which
-opens a door. Bullets that hit other monsters do no damage yet.
+wall, opening it passes above or below, living actor or the player,
+whatever it targets, leaving a bullet puff or blood there as the player's
+bullets do. A monster it hits takes the damage at once. Damage to the
+player is queued on the level and applied by the sector movers in the same
+world tic. Every special line a bullet reaches is queued too, and the sector
+movers run the gun activation monsters may trigger: classic special 46,
+which opens a door.
 
 `TroopAttack` claws a target in melee range for 3 to 24 damage and
-otherwise throws an imp fireball.
+otherwise throws an imp fireball. Melee range adds the target's radius.
 
 ## Damage
 
@@ -174,10 +178,13 @@ otherwise throws an imp fireball.
 Only living shootable actors take damage. A survivor enters its `Pain` state
 when a random byte falls below its pain chance, and is marked just hit: its
 next missile range check attacks at once, even before its reaction time has
-run out. Damage clears the reaction time. When the player dealt the damage,
-the actor targets the player, and an actor still in its first `Spawn` state
-enters `See`. Crushers deal damage without an attacker. Infighting is not
-implemented yet.
+run out. Damage clears the reaction time. The actor then targets its
+attacker, the player or another monster, unless that is itself or its
+threshold is still running. A new target sets the threshold to 100 `Chase`
+calls (`BASETHRESHOLD`), and an actor still in its first `Spawn` state
+enters `See`. So monsters that hurt each other fight (infighting), and a
+monster keeps fighting its new enemy for a while even when the player
+shoots it. Crushers deal damage without an attacker.
 
 Damage from an attacker thrusts the actor away from it by the damage times
 12.5 over the actor's mass, in map units per tic. A hit of under 40 that
@@ -218,10 +225,11 @@ first state shortened by up to 3 tics. Each world tic a missile moves
 horizontally, then vertically, before its state counts down. It passes its
 shooter and lines flagged as blocking, and stops at one-sided lines,
 openings it does not fit, steps of more than 24 units, solid bodies, the
-floor and the ceiling. Hitting the player deals 1 to 8 times the missile's
-damage. A stopped missile enters its `Death` state, shortened by up to 3
-tics, and is removed when the sequence ends; one blocked under a sky
-ceiling vanishes instead. Missiles do not hurt monsters yet.
+floor and the ceiling. Hitting the player or another monster deals 1 to 8
+times the missile's damage, from its shooter; a monster of the shooter's
+own kind takes none, as in classic `PIT_CheckThing`. A stopped missile
+enters its `Death` state, shortened by up to 3 tics, and is removed when the
+sequence ends; one blocked under a sky ceiling vanishes instead.
 
 ## Player weapon
 

@@ -3,7 +3,11 @@
 use super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
 use super::actions::approx_distance;
 use super::attack::angle_between;
-use super::{ActorId, ActorState, PlayerHit, RuntimeActor, RuntimeActorSpawn};
+use super::damage::DamageSource;
+use super::{
+    ActorId, ActorState, ActorTarget, PlayerHit, RuntimeActor,
+    RuntimeActorSpawn,
+};
 use crate::player::{
     MAX_STEP_HEIGHT, PLAYER_RADIUS, PositionQueryInput,
     overlapping_solid_thing, query_position,
@@ -143,22 +147,60 @@ impl RuntimeLevel {
                 Impact::Explode
             };
         }
-        let blocked_by_body = opening
+        if let Some(victim) = opening
             .blocking_actor
-            .is_some_and(|actor| Some(actor) != missile.shooter)
-            || overlapping_solid_thing(
-                self,
-                destination,
-                feet_z,
-                missile.radius,
-                missile.height,
-            )
-            .is_some();
+            .filter(|&actor| Some(actor) != missile.shooter)
+        {
+            self.missile_hits_actor(id, victim, player);
+            return Impact::Explode;
+        }
+        let blocked_by_body = overlapping_solid_thing(
+            self,
+            destination,
+            feet_z,
+            missile.radius,
+            missile.height,
+        )
+        .is_some();
         if blocked_by_body {
             return Impact::Explode;
         }
         self.set_actor_pose(id, destination, feet_z);
         Impact::Nothing
+    }
+
+    /// Classic `PIT_CheckThing` for a missile that hit actor `victim`: a
+    /// shootable victim takes 1 to 8 times the missile's damage from its
+    /// shooter, unless it is of the shooter's own kind.
+    fn missile_hits_actor(
+        &mut self,
+        id: ActorId,
+        victim: ActorId,
+        player: Option<SightBody>,
+    ) {
+        let Some(missile) = self.actors.get(id) else { return };
+        let class = |actor: &RuntimeActor| {
+            actor.state.map(|state| state.definition().class)
+        };
+        let shooter = missile.shooter;
+        let shooter_class = shooter
+            .and_then(|shooter| self.actors.get(shooter).and_then(&class));
+        let Some(target) = self.actors.get(victim) else { return };
+        if !target.is_shootable()
+            || shooter_class.is_some() && shooter_class == class(target)
+        {
+            return;
+        }
+        let multiplier = missile
+            .state
+            .map_or(0, |state| u16::from(state.definition().damage));
+        let inflictor = missile.sight_body();
+        let damage = (u16::from(self.random.byte() % 8) + 1) * multiplier;
+        let source = shooter.map(|shooter| DamageSource {
+            attacker: ActorTarget::Actor(shooter),
+            inflictor,
+        });
+        self.damage_by(victim, damage, source, player);
     }
 
     /// Classic `P_ZMovement` for a missile: it explodes on reaching the

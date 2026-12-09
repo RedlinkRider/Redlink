@@ -131,3 +131,117 @@ fn every_counted_monster_death_adds_a_kill_in_single_player() {
     level.damage_actor(other, 20, None);
     assert_eq!(level.kill_totals(), (2, 2));
 }
+
+const IMP: u16 = 3001;
+
+fn target(level: &RuntimeLevel, id: ActorId) -> Option<ActorTarget> {
+    level.actor(id).unwrap().target
+}
+
+#[test]
+fn a_monster_hurt_by_another_targets_it_and_wakes() {
+    let (mut level, zombieman) = room();
+    let imp = level.add_test_monster(point(200., 0.), IMP);
+    level.damage_by_actor(zombieman, 1, imp, None);
+    assert_eq!(target(&level, zombieman), Some(ActorTarget::Actor(imp)));
+    assert_eq!(level.actors.get(zombieman).unwrap().threshold, 100);
+    assert!(matches!(
+        label(&level, zombieman),
+        StateLabel::See | StateLabel::Pain
+    ));
+}
+
+#[test]
+fn the_threshold_keeps_the_target_until_it_runs_out() {
+    let (mut level, zombieman) = room();
+    let imp = level.add_test_monster(point(200., 0.), IMP);
+    level.damage_by_actor(zombieman, 1, imp, None);
+    level.damage_actor(zombieman, 1, Some(player()));
+    assert_eq!(target(&level, zombieman), Some(ActorTarget::Actor(imp)));
+    level.actors.get_mut(zombieman).unwrap().threshold = 0;
+    level.damage_actor(zombieman, 1, Some(player()));
+    assert_eq!(target(&level, zombieman), Some(ActorTarget::Player));
+}
+
+#[test]
+fn hurting_itself_does_not_retarget_a_monster() {
+    let (mut level, zombieman) = room();
+    level.damage_by_actor(zombieman, 1, zombieman, None);
+    assert_eq!(target(&level, zombieman), None);
+    assert_eq!(level.actors.get(zombieman).unwrap().threshold, 0);
+}
+
+#[test]
+fn chase_counts_the_threshold_down_and_clears_it_when_the_target_dies() {
+    let (mut level, zombieman) = room();
+    let imp = level.add_test_monster(point(200., 0.), IMP);
+    level.damage_by_actor(zombieman, 1, imp, None);
+    level.chase(zombieman, None);
+    assert_eq!(level.actors.get(zombieman).unwrap().threshold, 99);
+    level.damage_actor(imp, 1000, None);
+    level.chase(zombieman, None);
+    assert_eq!(level.actors.get(zombieman).unwrap().threshold, 0);
+    assert_eq!(label(&level, zombieman), StateLabel::Spawn);
+}
+
+#[test]
+fn monster_bullets_hurt_the_monster_in_their_way() {
+    let (mut level, zombieman) = room();
+    let imp = level.add_test_monster(point(150., 0.), IMP);
+    let player = SightBody { position: point(300., 0.), ..player() };
+    level.actors.get_mut(zombieman).unwrap().target = Some(ActorTarget::Player);
+    for _ in 0..20 {
+        level.pos_attack(zombieman, Some(player));
+    }
+    assert!(level.actor(imp).unwrap().health() < 60);
+    assert_eq!(target(&level, imp), Some(ActorTarget::Actor(zombieman)));
+}
+
+#[test]
+fn fireballs_spare_monsters_of_the_shooters_kind() {
+    for (victim_type, hurt) in [(IMP, false), (ZOMBIEMAN, true)] {
+        let (mut level, _) = room();
+        // Clear of the room's zombieman at the origin.
+        let shooter = level.add_test_monster(point(-200., 100.), IMP);
+        let victim = level.add_test_monster(point(150., 100.), victim_type);
+        let health = level.actor(victim).unwrap().health();
+        let player = SightBody { position: point(300., 100.), ..player() };
+        level.spawn_missile(
+            shooter,
+            redlink_definitions::actors::ActorClass::DoomImpBall,
+            player,
+        );
+        let mut exploded_at = None;
+        for _ in 0..70 {
+            level.step_actors(None);
+            exploded_at = exploded_at.or_else(|| {
+                level
+                    .actors()
+                    .find(|actor| {
+                        actor.state().is_some_and(|state| {
+                            state.label() == StateLabel::Death
+                                && !state.definition().flags.shootable
+                        })
+                    })
+                    .map(|fireball| fireball.position().x)
+            });
+        }
+        // The fireball explodes against the victim's front.
+        assert!(exploded_at.is_some_and(|x| (100.0..150.0).contains(&x)));
+        let victim = level.actor(victim).unwrap();
+        assert_eq!(victim.health() < health, hurt);
+        assert_eq!(victim.target.is_some(), hurt);
+    }
+}
+
+#[test]
+fn monsters_hurt_by_each_other_fight_back() {
+    let (mut level, zombieman) = room();
+    let imp = level.add_test_monster(point(300., 0.), IMP);
+    level.damage_by_actor(zombieman, 1, imp, None);
+    for _ in 0..1050 {
+        level.step_actors(None);
+    }
+    assert!(level.actor(imp).unwrap().health() < 60);
+    assert!(level.actor(zombieman).unwrap().health() < 19);
+}

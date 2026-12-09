@@ -4,6 +4,19 @@ use super::super::{RuntimeLevel, SightBody};
 use super::{ActorId, ActorTarget};
 use redlink_definitions::actors::StateLabel;
 
+/// `Chase` calls a damaged actor keeps its new target. Source:
+/// `BASETHRESHOLD`.
+const BASE_THRESHOLD: u8 = 100;
+
+/// Who damaged an actor, and what hit it.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct DamageSource {
+    /// The player or monster to retarget to. Source: `source`.
+    pub(super) attacker: ActorTarget,
+    /// The attacker itself or its missile, which thrust pushes away from.
+    pub(super) inflictor: SightBody,
+}
+
 impl RuntimeLevel {
     /// Monsters killed and monsters counted for the intermission, as
     /// classic `killcount` and `totalkills`.
@@ -20,23 +33,43 @@ impl RuntimeLevel {
         (self.kills, u32::try_from(total).unwrap_or(u32::MAX))
     }
 
-    /// Classic `P_DamageMobj` against an actor: takes `amount` from a living
-    /// shootable actor's health and returns the health lost. Damage from
-    /// `attacker` thrusts the actor away from it. A survivor
-    /// may enter its `Pain` state by its pain chance. When `attacker`, the
-    /// player, dealt the damage, the actor targets it and, if still in its
-    /// first `Spawn` state, wakes up.
+    /// Classic `P_DamageMobj` against an actor by the player's attack:
+    /// takes `amount` from a living shootable actor's health and returns
+    /// the health lost. With `attacker`, the player's body, the damage
+    /// thrusts the actor away and may make it target the player. See
+    /// [`Self::damage_by`].
     pub fn damage_actor(
         &mut self,
         id: ActorId,
         amount: u16,
         attacker: Option<SightBody>,
     ) -> Option<u16> {
+        let source = attacker.map(|inflictor| DamageSource {
+            attacker: ActorTarget::Player,
+            inflictor,
+        });
+        self.damage_by(id, amount, source, attacker)
+    }
+
+    /// Classic `P_DamageMobj`: takes `amount` from a living shootable
+    /// actor's health and returns the health lost. The damage thrusts the
+    /// actor away from the source's inflictor. A survivor may enter its
+    /// `Pain` state by its pain chance. Unless its threshold is still
+    /// running, it then targets the source's attacker for the next 100
+    /// `Chase` calls and, if still in its first `Spawn` state, wakes up.
+    /// `player` is the live player's body.
+    pub(super) fn damage_by(
+        &mut self,
+        id: ActorId,
+        amount: u16,
+        source: Option<DamageSource>,
+        player: Option<SightBody>,
+    ) -> Option<u16> {
         if !self.actors.get(id)?.is_shootable() {
             return Some(0);
         }
-        if let Some(attacker) = attacker {
-            self.thrust_actor(id, amount, attacker);
+        if let Some(source) = source {
+            self.thrust_actor(id, amount, source.inflictor);
         }
         let actor = self.actors.get_mut(id)?;
         let previous = actor.health;
@@ -47,7 +80,7 @@ impl RuntimeLevel {
                 u32::from(amount)
                     > u32::from(previous) + u32::from(state.definition().health)
             });
-            self.kill_actor(id, overkill, attacker);
+            self.kill_actor(id, overkill, player);
             return Some(lost);
         }
         let pain_chance =
@@ -56,17 +89,23 @@ impl RuntimeLevel {
             if let Some(actor) = self.actors.get_mut(id) {
                 actor.just_hit = true;
             }
-            self.enter_label(id, StateLabel::Pain, attacker);
+            self.enter_label(id, StateLabel::Pain, player);
         }
         let actor = self.actors.get_mut(id)?;
         actor.reaction_time = 0;
-        if attacker.is_some() {
-            actor.target = Some(ActorTarget::Player);
+        let attacker = source
+            .map(|source| source.attacker)
+            .filter(|&attacker| attacker != ActorTarget::Actor(id));
+        if let Some(attacker) = attacker
+            && actor.threshold == 0
+        {
+            actor.target = Some(attacker);
+            actor.threshold = BASE_THRESHOLD;
             let idle = actor
                 .state
                 .is_some_and(|state| state.is_entry(StateLabel::Spawn));
             if idle {
-                self.enter_label(id, StateLabel::See, attacker);
+                self.enter_label(id, StateLabel::See, player);
             }
         }
         Some(lost)
@@ -81,7 +120,7 @@ impl RuntimeLevel {
         &mut self,
         id: ActorId,
         overkill: bool,
-        attacker: Option<SightBody>,
+        player: Option<SightBody>,
     ) {
         let Some(actor) = self.actors.get_mut(id) else { return };
         actor.height /= 4.0;
@@ -98,7 +137,7 @@ impl RuntimeLevel {
         } else {
             StateLabel::Death
         };
-        self.enter_label(id, label, attacker);
+        self.enter_label(id, label, player);
         let shorten = self.random.byte() & 3;
         if let Some(state) =
             self.actors.get_mut(id).and_then(|actor| actor.state.as_mut())
