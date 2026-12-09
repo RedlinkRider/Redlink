@@ -25,7 +25,9 @@
   using bullets and showing the muzzle flash. Bullets aim up or down at the
   monster ahead, damage the first one they reach and trigger shootable
   switches and doors. Hurt monsters flinch by their classic pain chance,
-  shoot back at once and wake up against the player.
+  shoot back at once and wake up against the player. Killed monsters play
+  their death or, from a big enough hit, gib animation and leave corpses
+  that can be walked over.
 
 ### Fixed bugs
 

@@ -1,4 +1,4 @@
-//! Classic damage to actors: pain and waking up.
+//! Classic damage to actors: pain, waking up and death.
 
 use super::super::{RuntimeLevel, SightBody};
 use super::{ActorId, ActorTarget};
@@ -24,6 +24,11 @@ impl RuntimeLevel {
         actor.health = previous.saturating_sub(amount);
         let lost = previous - actor.health;
         if actor.health == 0 {
+            let overkill = actor.state.is_some_and(|state| {
+                u32::from(amount)
+                    > u32::from(previous) + u32::from(state.definition().health)
+            });
+            self.kill_actor(id, overkill, attacker);
             return Some(lost);
         }
         let pain_chance =
@@ -46,6 +51,37 @@ impl RuntimeLevel {
             }
         }
         Some(lost)
+    }
+
+    /// Classic `P_KillMobj`: the actor shrinks to a quarter of its height
+    /// and enters its `XDeath` state on an `overkill` hit, or else its
+    /// `Death` state, shortened by up to 3 tics. An actor without states
+    /// stops blocking at once.
+    fn kill_actor(
+        &mut self,
+        id: ActorId,
+        overkill: bool,
+        attacker: Option<SightBody>,
+    ) {
+        let Some(actor) = self.actors.get_mut(id) else { return };
+        actor.height /= 4.0;
+        let Some(definition) = actor.state.map(|state| state.definition())
+        else {
+            actor.solid = false;
+            return;
+        };
+        let label = if overkill && definition.states.xdeath.is_some() {
+            StateLabel::XDeath
+        } else {
+            StateLabel::Death
+        };
+        self.enter_label(id, label, attacker);
+        let shorten = self.random.byte() & 3;
+        if let Some(state) =
+            self.actors.get_mut(id).and_then(|actor| actor.state.as_mut())
+        {
+            state.shorten_tics(shorten);
+        }
     }
 }
 

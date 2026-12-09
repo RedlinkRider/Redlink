@@ -136,10 +136,11 @@ impl RuntimeActor {
         self.height
     }
 
-    /// Whether this actor blocks other occupants.
+    /// Whether this actor blocks other occupants. A dying monster blocks
+    /// until its `Fall` action.
     #[must_use]
     pub const fn is_solid(&self) -> bool {
-        self.solid && self.health > 0
+        self.solid
     }
 
     /// Current hit points; zero means this actor is dead.
@@ -254,7 +255,7 @@ impl ActorArena {
             radius: spawn.radius,
             height: spawn.height,
             health: spawn.health,
-            solid: spawn.solid,
+            solid: spawn.solid && spawn.health > 0,
             grounded,
             map_thing,
             type_id,

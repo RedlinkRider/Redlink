@@ -198,6 +198,10 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Widen monster aim against an invisible (shadow) player, as classic
   `A_FaceTarget` does.
 - [ ] Show bullet puffs on walls and blood on hit bodies.
+- [ ] Drop the items killed monsters leave (clip, shotgun, chaingun) as
+  classic `P_KillMobj` does, marked as dropped.
+- [ ] Crush corpses into gibs under closing sectors, as classic
+  `PIT_ChangeSector` does.
 
 ## Dev features
 
@@ -236,8 +240,8 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Complete authentic finale presentation, including episode story pages
   and Doom II's cast sequence; current finales use compact placeholder text.
 - [ ] Track kills and secret discovery for classic intermission totals; item
-  completion is now reported, while actor simulation and secret counters remain
-  unimplemented.
+  completion is now reported. Monsters die now: count the player's kills of
+  monsters marked to count, as classic `P_KillMobj` does.
 - [ ] Configuration persistence and input binding.
 - [ ] Implement compatibility with notable engine bugs:
   - [ ] ghost monsters;

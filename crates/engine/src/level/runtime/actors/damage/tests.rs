@@ -83,3 +83,39 @@ fn dead_monsters_take_no_more_damage() {
     assert_eq!(level.damage_actor(id, 30, Some(player())), Some(20));
     assert_eq!(level.damage_actor(id, 5, Some(player())), Some(0));
 }
+
+#[test]
+fn a_killed_monster_dies_shrinks_and_stops_blocking_when_it_falls() {
+    let (mut level, id) = room();
+    level.damage_actor(id, 20, Some(player()));
+    let corpse = level.actor(id).unwrap();
+    assert_eq!(label(&level, id), StateLabel::Death);
+    assert_eq!(corpse.height(), 14.);
+    assert!(corpse.is_solid());
+    for _ in 0..35 {
+        level.step_actors(Some(player()));
+    }
+    assert_eq!(label(&level, id), StateLabel::Death);
+    assert!(!level.actor(id).unwrap().is_solid());
+}
+
+#[test]
+fn a_hit_beyond_twice_the_spawn_health_gibs_the_monster() {
+    // A zombieman spawns with 20 health.
+    for (damage, death) in [(40, StateLabel::Death), (41, StateLabel::XDeath)] {
+        let (mut level, id) = room();
+        level.damage_actor(id, damage, Some(player()));
+        assert_eq!(label(&level, id), death);
+    }
+}
+
+#[test]
+fn dead_monsters_stop_attacking() {
+    let (mut level, id) = room();
+    level.damage_actor(id, 1, Some(player()));
+    level.damage_actor(id, 19, Some(player()));
+    for _ in 0..350 {
+        level.step_actors(Some(player()));
+    }
+    assert!(level.take_player_damage().is_empty());
+}

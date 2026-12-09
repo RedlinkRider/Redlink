@@ -172,6 +172,14 @@ the actor targets the player, and an actor still in its first `Spawn` state
 enters `See`. Crushers deal damage without an attacker. Thrust and
 infighting are not implemented yet.
 
+Damage that takes the last of an actor's health kills it, as classic
+`P_KillMobj` does. The corpse shrinks to a quarter of its height and enters
+its `XDeath` state when the hit exceeds its remaining health plus its spawn
+health, otherwise its `Death` state. The state's first tics are shortened by
+up to 3. The corpse blocks until its `Fall` action runs; an actor without
+states stops blocking at once. Kill counts and item drops are not
+implemented yet.
+
 ## Missiles
 
 A missile spawns 32 units above its shooter's feet, flying at its speed
@@ -207,8 +215,8 @@ slope, or level when none is found. The bullet (`P_GunShot`) draws 5, 10 or
 15 damage and, unless accurate, a spread of up to about 5.6 degrees, then
 travels 2048 units from 8 units above the player's middle. It damages the
 first shootable actor before a wall. Every special line it reaches is
-queued, and `SectorMovers` runs their gun activation. Bullet puffs, blood
-and the monsters' pain and death are not implemented yet.
+queued, and `SectorMovers` runs their gun activation. Bullet puffs and
+blood are not implemented yet.
 
 The app draws the weapon and its flash over the scene where classic
 `R_DrawPSprite` does on a 320 by 200 view: the picture origin sits 1 unit
