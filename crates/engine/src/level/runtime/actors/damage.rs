@@ -116,7 +116,7 @@ impl RuntimeLevel {
         }
         let pain_chance =
             actor.state.map_or(0, |state| state.definition().pain_chance);
-        if u16::from(self.random.byte()) < pain_chance {
+        if u16::from(self.random.byte()) < pain_chance && !actor.skull_fly {
             if let Some(actor) = self.actors.get_mut(id) {
                 actor.just_hit = true;
             }

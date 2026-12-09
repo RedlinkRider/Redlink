@@ -84,3 +84,14 @@ fn a_wall_ends_the_charge_on_the_next_tic() {
     assert!(!soul.skull_fly);
     assert!(soul.position().x > -512.);
 }
+
+#[test]
+fn a_lost_soul_shot_mid_charge_gets_no_pain_and_no_just_hit() {
+    let (mut level, id) = room();
+    charge(&mut level, id, player_at(300.));
+    level.damage_actor(id, 1, Some(player_at(300.)));
+    let soul = level.actor(id).unwrap();
+    assert!(soul.skull_fly);
+    assert!(!soul.just_hit);
+    assert_ne!(soul.state().unwrap().label(), StateLabel::Pain);
+}

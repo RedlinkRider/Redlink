@@ -4,6 +4,8 @@
 
 ### Features
 
+- A lost soul shot while it charges is hurt but flinches no more, so it
+  keeps charging as in the original.
 - A hurt arch-vile always turns on its attacker, and no monster turns on an
   arch-vile that hurt it, as in the original.
 - The player takes half damage on I'm Too Young To Die, thrust included.
