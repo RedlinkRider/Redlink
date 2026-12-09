@@ -116,7 +116,7 @@ summarized in the changelog according to its [policy](changelog-policy.md).
     shotgun, chaingun, rocket launcher, plasma rifle, BFG9000, chainsaw
     and super shotgun; and
   - [ ] offer the super shotgun only in Doom II.
-- [ ] Let the arch-vile raise dead monsters, and add the boss brain.
+- [ ] Add the boss brain.
 - [ ] Add the fist and its berserk punch, ten times as strong while the
   berserk power lasts for the level, as classic `A_Punch` does.
 - [ ] Connect stored power-up timers to their gameplay and presentation

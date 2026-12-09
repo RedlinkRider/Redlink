@@ -1,9 +1,11 @@
 use super::super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::super::{ActorId, ActorTarget};
-use redlink_definitions::actors::ActorClass;
+use redlink_definitions::actors::{ActorClass, StateLabel};
 
 const ARCHVILE: u16 = 64;
 const BARON: u16 = 3003;
+const ZOMBIEMAN: u16 = 3004;
+const DEMON: u16 = 3002;
 
 fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -91,4 +93,63 @@ fn an_archvile_wakes_and_burns_the_player_in_sight() {
         hits.extend(level.take_player_hits());
     }
     assert!(hits.iter().any(|hit| hit.damage == 20 && hit.rise == Some(10.)));
+}
+
+fn label(level: &RuntimeLevel, id: ActorId) -> StateLabel {
+    level.actor(id).unwrap().state().unwrap().label()
+}
+
+/// Kills a monster of `type_id` at `at` and lets its death play out.
+fn corpse(
+    level: &mut RuntimeLevel,
+    type_id: u16,
+    at: MapPoint,
+    health: u16,
+) -> ActorId {
+    let id = level.add_test_monster(at, type_id);
+    level.damage_actor(id, health, None);
+    for _ in 0..100 {
+        level.step_actors(None);
+    }
+    id
+}
+
+#[test]
+fn a_moving_archvile_raises_a_corpse_in_its_stride_and_heals() {
+    let (mut level, vile) = room(ActorTarget::Player);
+    level.actors.get_mut(vile).unwrap().target = None;
+    let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
+    assert_eq!(label(&level, dead), StateLabel::Death);
+    level.vile_chase(vile, None);
+    assert_eq!(label(&level, dead), StateLabel::Raise);
+    assert_eq!(level.actor(dead).unwrap().health(), 20);
+    assert_eq!(label(&level, vile), StateLabel::Heal);
+}
+
+#[test]
+fn only_corpses_of_classes_that_rise_and_lie_in_reach_are_raised() {
+    let (mut level, vile) = room(ActorTarget::Player);
+    level.actors.get_mut(vile).unwrap().target = None;
+    let demon = corpse(&mut level, DEMON, point(50., 0.), 150);
+    let far = corpse(&mut level, ZOMBIEMAN, point(200., 0.), 20);
+    level.vile_chase(vile, None);
+    assert_eq!(label(&level, demon), StateLabel::Death);
+    assert_eq!(label(&level, far), StateLabel::Death);
+    assert_ne!(label(&level, vile), StateLabel::Heal);
+}
+
+#[test]
+fn a_raised_zombieman_stands_up_and_is_alive_again() {
+    let (mut level, vile) = room(ActorTarget::Player);
+    level.actors.get_mut(vile).unwrap().target = None;
+    let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
+    level.vile_chase(vile, None);
+    for _ in 0..40 {
+        level.step_actors(None);
+    }
+    assert!(level.actor(dead).unwrap().is_alive());
+    assert!(!matches!(
+        label(&level, dead),
+        StateLabel::Raise | StateLabel::Death
+    ));
 }

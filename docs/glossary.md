@@ -145,6 +145,8 @@ differ, both are listed.
 * **Max target range.** The distance beyond which a monster holds its
   missile attack, such as the arch-vile's. Source: the `MT_VILE` check in
   `P_CheckMissileRange`; DECORATE: `MaxTargetRange`.
+* **Raise.** A corpse standing up again at its spot with full health, as the
+  arch-vile does. Source: `raisestate`, `A_VileChase`.
 * **Noise alert.** The player's attack waking monsters that hear it: the
   noise floods through open two-sided lines and crosses at most one line that
   blocks sound. Source: `P_NoiseAlert`.

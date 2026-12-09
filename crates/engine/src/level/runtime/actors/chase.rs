@@ -55,7 +55,7 @@ impl MoveDirection {
         Self::from_index(self.index() + 4)
     }
 
-    const fn step(self) -> (f64, f64) {
+    pub(super) const fn step(self) -> (f64, f64) {
         match self {
             Self::East => (1.0, 0.0),
             Self::NorthEast => (DIAGONAL, DIAGONAL),

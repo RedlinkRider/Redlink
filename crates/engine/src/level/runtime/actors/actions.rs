@@ -57,7 +57,7 @@ impl RuntimeLevel {
             ActionFunction::SkelMissile => self.skel_missile(id, player),
             ActionFunction::Tracer => self.tracer(id, player),
             ActionFunction::KeenDie => self.keen_die(id),
-            ActionFunction::VileChase => self.chase(id, player),
+            ActionFunction::VileChase => self.vile_chase(id, player),
             ActionFunction::VileTarget => self.vile_target(id, player),
             ActionFunction::VileAttack => self.vile_attack(id, player),
             ActionFunction::StartFire

@@ -55,6 +55,8 @@ pub(super) const CHAINGUN_GUY: ActorDefinition = ActorDefinition {
             ],
             STOP,
         )),
+        raise: Some(seq(&[s("CPOS", "NMLKJIH", 5, None)], SEE)),
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -86,6 +88,8 @@ pub(super) const HELL_KNIGHT: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
+        raise: None,
+        heal: None,
     },
     ..BARON_OF_HELL
 };
@@ -131,6 +135,8 @@ pub(super) const WOLFENSTEIN_SS: ActorDefinition = ActorDefinition {
             ],
             STOP,
         )),
+        raise: Some(seq(&[s("SSWV", "MLKJI", 5, None)], SEE)),
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -181,6 +187,8 @@ pub(super) const ARACHNOTRON: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
+        raise: None,
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -236,6 +244,8 @@ pub(super) const FATSO: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
+        raise: None,
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -296,6 +306,8 @@ pub(super) const PAIN_ELEMENTAL: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
+        raise: None,
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -343,6 +355,8 @@ pub(super) const REVENANT: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
+        raise: None,
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -410,6 +424,8 @@ pub(super) const COMMANDER_KEEN: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
+        raise: None,
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -451,6 +467,15 @@ pub(super) const ARCHVILE: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
+        raise: None,
+        heal: Some(seq(
+            &[
+                lit("VILE", "[", 10, None),
+                lit("VILE", "\\", 10, None),
+                lit("VILE", "]", 10, None),
+            ],
+            SEE,
+        )),
     },
     ..ZOMBIEMAN
 };

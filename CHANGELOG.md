@@ -51,7 +51,9 @@
   opens the doors tagged 666.
 - Add Doom II's arch-vile, whose fire burns in front of its victim and
   explodes after it hurts and throws them upward. It does not attack from
-  beyond about 1,100 units, and does not yet raise the dead.
+  beyond about 1,100 units. A moving arch-vile raises the corpses of
+  zombiemen, shotgun guys, chaingun guys, imps and Wolfenstein SS in its
+  stride, healing as it does.
 
 ## v0.6.0
 

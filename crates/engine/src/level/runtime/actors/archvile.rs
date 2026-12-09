@@ -2,7 +2,10 @@
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::momentum::PLAYER_MASS;
-use super::{ActorId, ActorState, ActorTarget, PlayerHit, RuntimeActorSpawn};
+use super::{
+    ActorId, ActorState, ActorTarget, PlayerHit, RuntimeActor,
+    RuntimeActorSpawn,
+};
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// How far in front of its victim the fire burns.
@@ -15,6 +18,98 @@ const VILE_LAUNCH: f64 = 1000.0;
 const FIRE_DAMAGE: u16 = 70;
 
 impl RuntimeLevel {
+    /// `VileChase`: a moving arch-vile first raises a corpse its front
+    /// reaches and then heals, as classic `A_VileChase` does; otherwise it
+    /// chases.
+    pub(super) fn vile_chase(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) {
+        if let Some(corpse) = self.raisable_corpse(id, player) {
+            self.raise(corpse, player);
+            self.enter_label(id, StateLabel::Heal, player);
+            return;
+        }
+        self.chase(id, player);
+    }
+
+    /// The first corpse within reach of the point an arch-vile's stride
+    /// lands on that can rise where it lies.
+    fn raisable_corpse(
+        &self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) -> Option<ActorId> {
+        let vile = self.actors.get(id)?;
+        let (step_x, step_y) = vile.move_direction?.step();
+        let stride =
+            vile.state.map_or(0.0, |state| f64::from(state.definition().speed));
+        let front = MapPoint {
+            x: vile.position.x + step_x * stride,
+            y: vile.position.y + step_y * stride,
+        };
+        let vile_radius = vile.radius;
+        self.actors
+            .iter()
+            .find(|corpse| {
+                corpse.id() != id
+                    && self.is_raisable_corpse(corpse, front, vile_radius)
+                    && self.revives_in_place(corpse, player)
+            })
+            .map(RuntimeActor::id)
+    }
+
+    /// Whether `corpse` is a finished corpse of a class that rises, within
+    /// reach of `front`.
+    fn is_raisable_corpse(
+        &self,
+        corpse: &RuntimeActor,
+        front: MapPoint,
+        vile_radius: f64,
+    ) -> bool {
+        let Some(state) = corpse.state else { return false };
+        let definition = state.definition();
+        let reach = f64::from(definition.radius) + vile_radius;
+        definition.states.raise.is_some()
+            && !corpse.is_alive()
+            && state.tics() == -1
+            && (front.x - corpse.position.x).abs() <= reach
+            && (front.y - corpse.position.y).abs() <= reach
+    }
+
+    /// Whether `corpse` fits at its spot with its living size.
+    fn revives_in_place(
+        &self,
+        corpse: &RuntimeActor,
+        player: Option<SightBody>,
+    ) -> bool {
+        let Some(state) = corpse.state else { return false };
+        let living = RuntimeActor {
+            radius: f64::from(state.definition().radius),
+            height: f64::from(state.definition().height),
+            ..*corpse
+        };
+        self.spot_is_clear(living, corpse.position, corpse.feet_z, player)
+    }
+
+    /// Stands a corpse up at its spot with full health and its raise
+    /// states, as classic `A_VileChase` does.
+    fn raise(&mut self, corpse: ActorId, player: Option<SightBody>) {
+        let Some(state) = self.actors.get(corpse).and_then(|actor| actor.state)
+        else {
+            return;
+        };
+        let definition = state.definition();
+        let Some(actor) = self.actors.get_mut(corpse) else { return };
+        actor.health = definition.health;
+        actor.radius = f64::from(definition.radius);
+        actor.height = f64::from(definition.height);
+        actor.solid = true;
+        actor.target = None;
+        self.enter_label(corpse, StateLabel::Raise, player);
+    }
+
     /// `VileTarget`: faces the target and lights a fire at it, then moves
     /// the fire as [`Self::fire`] does.
     pub(super) fn vile_target(

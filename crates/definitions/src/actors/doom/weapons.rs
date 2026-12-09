@@ -34,6 +34,8 @@ pub(super) const PISTOL: ActorDefinition = ActorDefinition {
         pain: None,
         death: None,
         xdeath: None,
+        raise: None,
+        heal: None,
     },
     fast_speed: None,
     weapon: Some(WeaponDefinition {

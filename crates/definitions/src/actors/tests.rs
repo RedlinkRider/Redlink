@@ -28,6 +28,8 @@ fn labeled(class: ActorClass) -> Vec<(StateLabel, StateSequence)> {
         (StateLabel::Pain, s.pain),
         (StateLabel::Death, s.death),
         (StateLabel::XDeath, s.xdeath),
+        (StateLabel::Raise, s.raise),
+        (StateLabel::Heal, s.heal),
     ]
     .into_iter()
     .chain(class.definition().weapon.into_iter().flat_map(|weapon| {
@@ -56,7 +58,9 @@ fn assert_well_formed(class: ActorClass) {
             assert_eq!(states.sprite.len(), 4);
             assert!(states.sprite.bytes().all(|b| b.is_ascii_alphanumeric()));
             assert!(!states.frames.is_empty());
-            assert!(states.frames.bytes().all(|b| b.is_ascii_uppercase()));
+            assert!(states.frames.bytes().all(|b| {
+                b.is_ascii_uppercase() || matches!(b, b'[' | b'\\' | b']')
+            }));
             assert!(states.tics >= -1, "{class:?}");
         }
         if let FlowControl::Goto { label, offset } = sequence.flow {

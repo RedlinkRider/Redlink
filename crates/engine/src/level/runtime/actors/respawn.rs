@@ -1,8 +1,9 @@
 //! Monster corpses rising again on Nightmare.
 
+use super::super::MapPoint;
 use super::super::{RuntimeLevel, SightBody, SkillLevel};
-use super::ActorId;
 use super::chase::{BLOCK_MONSTERS, overlaps_player};
+use super::{ActorId, RuntimeActor};
 use crate::player::{PositionQueryInput, query_position};
 
 /// Tics a corpse lies before it may rise. Source: `12*TICRATE` in
@@ -44,6 +45,39 @@ impl RuntimeLevel {
         self.respawn_monster(id, player);
     }
 
+    /// Whether `body` fits at `position` and `feet_z` with no blocking line
+    /// or the player in its way.
+    pub(super) fn spot_is_clear(
+        &self,
+        body: RuntimeActor,
+        position: MapPoint,
+        feet_z: f64,
+        player: Option<SightBody>,
+    ) -> bool {
+        let Some(query) = query_position(
+            self,
+            PositionQueryInput {
+                position,
+                feet_z,
+                radius: body.radius,
+                height: body.height,
+                ignore_actor: Some(body.id),
+            },
+        ) else {
+            return false;
+        };
+        let blocked_by_line = query.contacted_lines.iter().any(|&index| {
+            self.line(index)
+                .is_some_and(|line| line.flags & BLOCK_MONSTERS != 0)
+        });
+        let at_spot = RuntimeActor { feet_z, ..body };
+        query.fits()
+            && !blocked_by_line
+            && !player.is_some_and(|player| {
+                overlaps_player(&at_spot, position, player)
+            })
+    }
+
     /// Classic `P_NightmareRespawn`: replaces the corpse with a new monster
     /// at its map spot, unless the spot is blocked.
     fn respawn_monster(&mut self, id: ActorId, player: Option<SightBody>) {
@@ -64,28 +98,7 @@ impl RuntimeLevel {
             return;
         };
         let feet_z = floor_height + thing.height;
-        let Some(query) = query_position(
-            self,
-            PositionQueryInput {
-                position: thing.position,
-                feet_z,
-                radius: corpse.radius,
-                height: corpse.height,
-                ignore_actor: Some(id),
-            },
-        ) else {
-            return;
-        };
-        let at_spot = super::RuntimeActor { feet_z, ..corpse };
-        let blocked = !query.fits()
-            || query.contacted_lines.iter().any(|&index| {
-                self.line(index)
-                    .is_some_and(|line| line.flags & BLOCK_MONSTERS != 0)
-            })
-            || player.is_some_and(|player| {
-                overlaps_player(&at_spot, thing.position, player)
-            });
-        if blocked {
+        if !self.spot_is_clear(corpse, thing.position, feet_z, player) {
             return;
         }
         self.actors.remove(id);

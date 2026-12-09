@@ -242,6 +242,8 @@ const ZOMBIEMAN: ActorDefinition = ActorDefinition {
         pain: pain!("POSS", "G", 3),
         death: zombie_death!("POSS"),
         xdeath: zombie_xdeath!("POSS"),
+        raise: Some(seq(&[s("POSS", "KJIH", 5, None)], SEE)),
+        heal: None,
     },
 };
 
@@ -266,6 +268,8 @@ const SHOTGUN_GUY: ActorDefinition = ActorDefinition {
         pain: pain!("SPOS", "G", 3),
         death: zombie_death!("SPOS"),
         xdeath: zombie_xdeath!("SPOS"),
+        raise: Some(seq(&[s("SPOS", "LKJIH", 5, None)], SEE)),
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -310,6 +314,11 @@ const DOOM_IMP: ActorDefinition = ActorDefinition {
             ],
             STOP,
         )),
+        raise: Some(seq(
+            &[s("TROO", "ML", 8, None), s("TROO", "KJI", 6, None)],
+            SEE,
+        )),
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -350,6 +359,8 @@ const DEMON: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
+        raise: None,
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -402,6 +413,8 @@ const CACODEMON: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
+        raise: None,
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -441,6 +454,8 @@ const BARON_OF_HELL: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
+        raise: None,
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -486,6 +501,8 @@ const LOST_SOUL: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
+        raise: None,
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -535,6 +552,8 @@ const SPIDER_MASTERMIND: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
+        raise: None,
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -588,6 +607,8 @@ const CYBERDEMON: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
+        raise: None,
+        heal: None,
     },
     ..ZOMBIEMAN
 };
@@ -620,6 +641,8 @@ macro_rules! ball {
                 pain: None,
                 death: Some(seq(&[lit($sprite, "CDE", 6, None)], STOP)),
                 xdeath: None,
+                raise: None,
+                heal: None,
             },
         }
     };
@@ -681,6 +704,8 @@ const BULLET_PUFF: ActorDefinition = ActorDefinition {
         pain: None,
         death: None,
         xdeath: None,
+        raise: None,
+        heal: None,
     },
 };
 

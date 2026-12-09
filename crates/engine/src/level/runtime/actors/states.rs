@@ -169,6 +169,8 @@ fn sequence(
         StateLabel::Pain => states.pain.as_ref(),
         StateLabel::Death => states.death.as_ref(),
         StateLabel::XDeath => states.xdeath.as_ref(),
+        StateLabel::Raise => states.raise.as_ref(),
+        StateLabel::Heal => states.heal.as_ref(),
         StateLabel::Select
         | StateLabel::Deselect
         | StateLabel::Ready

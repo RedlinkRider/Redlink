@@ -222,6 +222,11 @@ pub struct ActorStates {
     pub pain: Option<StateSequence>,
     pub death: Option<StateSequence>,
     pub xdeath: Option<StateSequence>,
+    /// Rising from a corpse the arch-vile can raise. Source: `raisestate`.
+    pub raise: Option<StateSequence>,
+    /// The arch-vile's healing after it raises a corpse. Source:
+    /// `S_VILE_HEAL1`.
+    pub heal: Option<StateSequence>,
 }
 
 impl ActorStates {
@@ -235,6 +240,8 @@ impl ActorStates {
             self.pain.as_ref(),
             self.death.as_ref(),
             self.xdeath.as_ref(),
+            self.raise.as_ref(),
+            self.heal.as_ref(),
         ]
         .into_iter()
         .flatten()
@@ -251,6 +258,8 @@ pub enum StateLabel {
     Pain,
     Death,
     XDeath,
+    Raise,
+    Heal,
     Select,
     Deselect,
     Ready,
