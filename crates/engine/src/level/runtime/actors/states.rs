@@ -71,6 +71,12 @@ impl ActorState {
         self.label
     }
 
+    /// Position of this state within its label's sequence.
+    #[must_use]
+    pub const fn index(&self) -> u8 {
+        self.index
+    }
+
     /// Tics left in this state; `-1` lasts forever.
     #[must_use]
     pub const fn tics(&self) -> i16 {

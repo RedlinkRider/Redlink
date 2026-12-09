@@ -893,7 +893,8 @@ impl SectorMovers {
         if occupant.take_weapon_noise() {
             level.noise_alert(occupant.position());
         }
-        let Some(crate::player::WeaponAttack::Pistol { accurate }) = attack
+        let Some(crate::player::WeaponAttack::GunShots { count, accurate }) =
+            attack
         else {
             return;
         };
@@ -902,7 +903,12 @@ impl SectorMovers {
             feet_z: occupant.feet_z(),
             height: occupant.standing_height(),
         };
-        level.fire_player_bullet(shooter, occupant.angle_degrees(), accurate);
+        level.fire_player_bullets(
+            shooter,
+            occupant.angle_degrees(),
+            count,
+            accurate,
+        );
         for line in level.take_shot_lines() {
             self.shoot_line(level, line, LineActivator::Player);
         }

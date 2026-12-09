@@ -15,12 +15,14 @@ const AUTOAIM_TURN_DEGREES: f64 = 360.0 / 64.0;
 const SPREAD_STEP_DEGREES: f64 = 360.0 / 16384.0;
 
 impl RuntimeLevel {
-    /// The pistol's bullet, as classic `P_BulletSlope` and `P_GunShot`
-    /// fire it: autoaimed, 5 to 15 damage, and spread unless `accurate`.
-    pub(crate) fn fire_player_bullet(
+    /// `count` bullets as classic `P_BulletSlope` and `P_GunShot` fire
+    /// them: autoaimed once, 5 to 15 damage each, and spread unless
+    /// `accurate`.
+    pub(crate) fn fire_player_bullets(
         &mut self,
         player: SightBody,
         angle_degrees: f64,
+        count: u8,
         accurate: bool,
     ) {
         let start = ActorTracePoint {
@@ -28,14 +30,16 @@ impl RuntimeLevel {
             z: player.feet_z + player.height / 2.0 + SHOT_ABOVE_MIDDLE,
         };
         let slope = self.bullet_slope(start, angle_degrees);
-        let damage = 5 * (u16::from(self.random.byte() % 3) + 1);
-        let mut angle = angle_degrees;
-        if !accurate {
-            let first = f64::from(self.random.byte());
-            let second = f64::from(self.random.byte());
-            angle += (first - second) * SPREAD_STEP_DEGREES;
+        for _ in 0..count {
+            let damage = 5 * (u16::from(self.random.byte() % 3) + 1);
+            let mut angle = angle_degrees;
+            if !accurate {
+                let first = f64::from(self.random.byte());
+                let second = f64::from(self.random.byte());
+                angle += (first - second) * SPREAD_STEP_DEGREES;
+            }
+            self.player_line_attack(player, start, angle, slope, damage);
         }
-        self.player_line_attack(player, start, angle, slope, damage);
     }
 
     /// Takes the lines the player's attacks hit since the last call, for gun

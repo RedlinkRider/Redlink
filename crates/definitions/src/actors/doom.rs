@@ -65,6 +65,8 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::BulletPuff => &BULLET_PUFF,
         ActorClass::Blood => &BLOOD,
         ActorClass::Pistol => &weapons::PISTOL,
+        ActorClass::Shotgun => &weapons::SHOTGUN,
+        ActorClass::Chaingun => &weapons::CHAINGUN,
     }
 }
 

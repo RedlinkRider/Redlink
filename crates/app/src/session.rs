@@ -461,6 +461,9 @@ impl Session {
             return None;
         }
         let runtime = self.runtime.as_mut()?;
+        if let Some(slot) = input.take_weapon_slot() {
+            runtime.select_weapon_slot(slot);
+        }
         let use_requested = input.take_use_request();
         let attack = input.take_attack_request() | input.attack_held();
         let camera_input = input.take_camera_input();

@@ -39,6 +39,13 @@ impl WindowInput {
             }
             KeyCode::KeyE => Action::Use,
             KeyCode::KeyN => Action::ToggleNoclip,
+            KeyCode::Digit1 => Action::WeaponSlot(1),
+            KeyCode::Digit2 => Action::WeaponSlot(2),
+            KeyCode::Digit3 => Action::WeaponSlot(3),
+            KeyCode::Digit4 => Action::WeaponSlot(4),
+            KeyCode::Digit5 => Action::WeaponSlot(5),
+            KeyCode::Digit6 => Action::WeaponSlot(6),
+            KeyCode::Digit7 => Action::WeaponSlot(7),
             KeyCode::ControlLeft => {
                 self.gameplay.set_action(Action::Attack, pressed);
                 Action::Down

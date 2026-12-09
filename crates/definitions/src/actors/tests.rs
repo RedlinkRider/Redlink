@@ -207,6 +207,8 @@ fn hitscan_attackers_and_weapons_spawn_bullet_puffs_and_blood() {
         ActorClass::ChaingunGuy,
         ActorClass::WolfensteinSS,
         ActorClass::Pistol,
+        ActorClass::Shotgun,
+        ActorClass::Chaingun,
     ] {
         let spawned: Vec<_> = class.definition().spawned_classes().collect();
         assert!(effects.iter().all(|effect| spawned.contains(effect)));
@@ -295,4 +297,26 @@ fn the_pistol_fires_one_bullet_and_flashes_brightly() {
     );
     let flash = weapon.states.flash.map(|flash| flash.states);
     assert!(flash.is_some_and(|states| states.iter().all(|s| s.bright)));
+}
+
+#[test]
+fn the_shotgun_and_chaingun_flash_in_two_brightening_steps() {
+    for (class, ammo) in [
+        (ActorClass::Shotgun, AmmoType::Shells),
+        (ActorClass::Chaingun, AmmoType::Bullets),
+    ] {
+        assert_well_formed(class);
+        let Some(weapon) = class.definition().weapon else { panic!() };
+        assert_eq!((weapon.ammo_type, weapon.ammo_use), (Some(ammo), 1));
+        let flash = weapon.states.flash.map(|flash| flash.states);
+        let actions: Vec<_> =
+            flash.into_iter().flatten().map(|s| (s.bright, s.action)).collect();
+        assert_eq!(
+            actions,
+            [
+                (true, Some(ActionFunction::Light1)),
+                (true, Some(ActionFunction::Light2))
+            ]
+        );
+    }
 }

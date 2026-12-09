@@ -66,6 +66,11 @@ differ, both are listed.
 * **Ammo use.** Ammunition used per attack. DECORATE: `Weapon.AmmoUse1`.
 * **Weapon sprite (psprite).** The weapon or its flash drawn in the
   player's view, with its own state. Source: `pspdef_t`; community: psprite.
+* **Ready weapon.** The weapon in the player's hands. Source: `readyweapon`.
+* **Pending weapon.** The weapon the player changes to once the ready
+  weapon is lowered, chosen with a number key, by picking up a new weapon
+  or ammo, or when the ready weapon runs out of ammo. Source:
+  `pendingweapon`, `P_CheckAmmo`.
 * **Refire.** Shots fired in a row by holding attack; only the first pistol
   shot is accurate. Source: `refire`.
 * **Extra light.** Light the muzzle flash adds to the view. Source:

@@ -37,14 +37,14 @@ fn health_lost(level: &RuntimeLevel, id: ActorId) -> u16 {
 #[test]
 fn a_pistol_bullet_deals_5_10_or_15_damage() {
     let (mut level, id) = room(point(300., 0.), false);
-    level.fire_player_bullet(player(), 0., true);
+    level.fire_player_bullets(player(), 0., 1, true);
     assert!([5, 10, 15].contains(&health_lost(&level, id)));
 }
 
 #[test]
 fn walls_stop_the_players_bullets() {
     let (mut level, id) = room(point(300., 0.), true);
-    level.fire_player_bullet(player(), 0., true);
+    level.fire_player_bullets(player(), 0., 1, true);
     assert_eq!(health_lost(&level, id), 0);
 }
 
@@ -52,7 +52,7 @@ fn walls_stop_the_players_bullets() {
 fn autoaim_raises_the_shot_to_a_monster_above_the_player() {
     let (mut level, id) = room(point(300., 0.), false);
     assert!(level.set_actor_pose(id, point(300., 0.), 100.));
-    level.fire_player_bullet(player(), 0., true);
+    level.fire_player_bullets(player(), 0., 1, true);
     assert!(health_lost(&level, id) > 0);
 }
 
@@ -81,8 +81,17 @@ fn autoaim_is_level_without_a_monster_in_reach() {
 fn bullets_queue_the_special_lines_they_reach_for_gun_activation() {
     let (mut level, _) = room(point(300., 0.), true);
     level.set_test_line_special(WALL, SHOOT_OPEN_DOOR);
-    level.fire_player_bullet(player(), 0., true);
+    level.fire_player_bullets(player(), 0., 1, true);
     assert_eq!(level.take_shot_lines(), [WALL]);
-    level.fire_player_bullet(player(), 180., true);
+    level.fire_player_bullets(player(), 180., 1, true);
     assert!(level.take_shot_lines().is_empty());
+}
+
+#[test]
+fn a_close_shotgun_blast_lands_all_seven_pellets() {
+    let (mut level, id) = room(point(40., 0.), false);
+    level.actors.get_mut(id).unwrap().health = 1000;
+    level.fire_player_bullets(player(), 0., 7, false);
+    let lost = 1000 - level.actor(id).unwrap().health();
+    assert!((35..=105).contains(&lost) && lost % 5 == 0, "{lost}");
 }

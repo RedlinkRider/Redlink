@@ -14,6 +14,8 @@ pub enum Action {
     Use,
     Attack,
     ToggleNoclip,
+    /// A number key choosing the weapon in that slot.
+    WeaponSlot(u8),
 }
 
 /// Semantic movement and look input for one update.
@@ -44,6 +46,7 @@ pub struct InputState {
     attack: bool,
     attack_requested: bool,
     noclip_toggle_requested: bool,
+    weapon_slot: Option<u8>,
     look_x: f32,
     look_y: f32,
 }
@@ -64,6 +67,10 @@ impl InputState {
                 self.attack_requested |= pressed;
             }
             Action::ToggleNoclip => self.noclip_toggle_requested |= pressed,
+            Action::WeaponSlot(slot) if pressed => {
+                self.weapon_slot = Some(slot);
+            }
+            Action::WeaponSlot(_) => {}
         }
     }
 
@@ -104,6 +111,11 @@ impl InputState {
     /// Consumes the pending noclip toggle.
     pub fn take_noclip_toggle(&mut self) -> bool {
         std::mem::take(&mut self.noclip_toggle_requested)
+    }
+
+    /// Consumes the last weapon slot pressed.
+    pub fn take_weapon_slot(&mut self) -> Option<u8> {
+        self.weapon_slot.take()
     }
 
     /// Samples held movement and consumes the look delta for one update.

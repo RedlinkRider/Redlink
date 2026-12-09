@@ -125,12 +125,12 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   path without per-item Z nudges or changing source sprite coordinates.
 - [ ] Add the other weapons; their pickups already give the weapon and its
   ammo:
-  - [ ] select owned weapons with the number keys, and switch to a weapon
-    when it is first picked up or when the current one runs out of ammo;
   - [ ] define each weapon's states in the player's view and fire the
-    shotgun, chaingun, rocket launcher, plasma rifle, BFG9000, chainsaw
-    and super shotgun; and
-  - [ ] offer the super shotgun only in Doom II.
+    rocket launcher, plasma rifle, BFG9000, chainsaw and super shotgun;
+  - [ ] offer the super shotgun only in Doom II;
+  - [ ] end a chaingun flash after its own frame when the second bullet
+    finds no ammo, rather than running on into the other flash frame; and
+  - [ ] show the ready weapon's ammo in the status bar's large counter.
 - [ ] Add the boss brain.
 - [ ] Add the fist and its berserk punch, ten times as strong while the
   berserk power lasts for the level, as classic `A_Punch` does.

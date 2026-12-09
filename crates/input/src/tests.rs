@@ -21,3 +21,13 @@ fn attack_is_held_until_released_and_requested_once_per_press() {
     input.set_action(Action::Attack, false);
     assert!(!input.attack_held());
 }
+
+#[test]
+fn the_last_weapon_slot_pressed_is_taken_once() {
+    let mut input = InputState::default();
+    input.set_action(Action::WeaponSlot(3), true);
+    input.set_action(Action::WeaponSlot(4), true);
+    input.set_action(Action::WeaponSlot(4), false);
+    assert_eq!(input.take_weapon_slot(), Some(4));
+    assert_eq!(input.take_weapon_slot(), None);
+}

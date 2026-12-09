@@ -51,6 +51,8 @@ pub enum ActorClass {
     BulletPuff,
     Blood,
     Pistol,
+    Shotgun,
+    Chaingun,
 }
 
 impl ActorClass {
@@ -160,6 +162,18 @@ impl WeaponType {
         Self::Chainsaw,
         Self::SuperShotgun,
     ];
+
+    /// The class holding this weapon's states, for the weapons defined so
+    /// far.
+    #[must_use]
+    pub const fn class(self) -> Option<ActorClass> {
+        match self {
+            Self::Pistol => Some(ActorClass::Pistol),
+            Self::Shotgun => Some(ActorClass::Shotgun),
+            Self::Chaingun => Some(ActorClass::Chaingun),
+            _ => None,
+        }
+    }
 
     /// The ammunition this weapon uses; `None` for melee weapons.
     #[must_use]
@@ -384,7 +398,10 @@ pub enum ActionFunction {
     Raise,
     ReFire,
     FirePistol,
+    FireShotgun,
+    FireCGun,
     Light1,
+    Light2,
 }
 
 impl ActionFunction {
@@ -415,6 +432,8 @@ impl ActionFunction {
                 | Self::SPosAttack
                 | Self::CPosAttack
                 | Self::FirePistol
+                | Self::FireShotgun
+                | Self::FireCGun
         )
     }
 

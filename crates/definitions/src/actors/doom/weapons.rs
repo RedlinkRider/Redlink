@@ -1,7 +1,10 @@
 //! The player's weapons.
 
 use super::super::{
-    ActionFunction::{FirePistol, Light1, Lower, Raise, ReFire, WeaponReady},
+    ActionFunction::{
+        FireCGun, FirePistol, FireShotgun, Light1, Light2, Lower, Raise,
+        ReFire, WeaponReady,
+    },
     AmmoType, WeaponDefinition, WeaponStates,
 };
 use super::{
@@ -58,3 +61,69 @@ pub(super) const PISTOL: ActorDefinition = ActorDefinition {
         },
     }),
 };
+
+/// A weapon held in view that uses one `ammo_type` per attack.
+const fn weapon(
+    class: ActorClass,
+    ammo_type: AmmoType,
+    states: WeaponStates,
+) -> ActorDefinition {
+    ActorDefinition {
+        class,
+        weapon: Some(WeaponDefinition {
+            ammo_type: Some(ammo_type),
+            ammo_use: 1,
+            states,
+        }),
+        ..PISTOL
+    }
+}
+
+pub(super) const SHOTGUN: ActorDefinition = weapon(
+    ActorClass::Shotgun,
+    AmmoType::Shells,
+    WeaponStates {
+        select: seq(&[s("SHTG", "A", 1, a(Raise))], LOOP),
+        deselect: seq(&[s("SHTG", "A", 1, a(Lower))], LOOP),
+        ready: seq(&[s("SHTG", "A", 1, a(WeaponReady))], LOOP),
+        fire: seq(
+            &[
+                s("SHTG", "A", 3, None),
+                s("SHTG", "A", 7, a(FireShotgun)),
+                s("SHTG", "BC", 5, None),
+                s("SHTG", "D", 4, None),
+                s("SHTG", "CB", 5, None),
+                s("SHTG", "A", 3, None),
+                s("SHTG", "A", 7, a(ReFire)),
+            ],
+            goto(StateLabel::Ready, 0),
+        ),
+        flash: Some(seq(
+            &[lit("SHTF", "A", 4, a(Light1)), lit("SHTF", "B", 3, a(Light2))],
+            STOP,
+        )),
+    },
+);
+
+/// Each firing frame shows the flash frame of the same index.
+pub(super) const CHAINGUN: ActorDefinition = weapon(
+    ActorClass::Chaingun,
+    AmmoType::Bullets,
+    WeaponStates {
+        select: seq(&[s("CHGG", "A", 1, a(Raise))], LOOP),
+        deselect: seq(&[s("CHGG", "A", 1, a(Lower))], LOOP),
+        ready: seq(&[s("CHGG", "A", 1, a(WeaponReady))], LOOP),
+        fire: seq(
+            &[
+                s("CHGG", "A", 4, a(FireCGun)),
+                s("CHGG", "B", 4, a(FireCGun)),
+                s("CHGG", "B", 0, a(ReFire)),
+            ],
+            goto(StateLabel::Ready, 0),
+        ),
+        flash: Some(seq(
+            &[lit("CHGF", "A", 5, a(Light1)), lit("CHGF", "B", 5, a(Light2))],
+            STOP,
+        )),
+    },
+);

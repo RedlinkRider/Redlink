@@ -16,7 +16,11 @@
 - Pick up the shotgun, chaingun, rocket launcher, plasma rifle, BFG9000,
   chainsaw and super shotgun with their classic ammo, half as much when a
   monster dropped them. Killed shotgun guys drop their shotgun. The status
-  bar's arms panel lights the weapons owned. Only the pistol fires so far.
+  bar's arms panel lights the weapons owned.
+- Fire the shotgun and chaingun. Change weapons with the number keys 1 to
+  7; the player changes to a weapon picked up for the first time, to one
+  whose ammo was picked up after running out, and to the best weapon with
+  ammo when the one in hand runs dry.
 - Make monsters fast on Nightmare, as in classic Doom: demons and spectres
   run, bite and flinch twice as fast, and monster fireballs fly at 20 units
   per tic. Monster corpses may rise again at their map spot after lying

@@ -168,6 +168,10 @@ impl RuntimeController {
         self.player.body.toggle_god_mode()
     }
 
+    pub(super) fn select_weapon_slot(&mut self, slot: u8) {
+        self.player.body.select_weapon_slot(slot);
+    }
+
     pub(super) fn set_ghost_monsters(&mut self, enabled: bool) {
         self.player.level.set_ghost_monsters(enabled);
     }

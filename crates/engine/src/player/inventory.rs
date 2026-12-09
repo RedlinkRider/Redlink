@@ -18,6 +18,11 @@ pub struct PlayerInventory {
     backpack: bool,
     /// One bit per [`WeaponType`] the player owns. Source: `weaponowned`.
     weapons: u16,
+    /// The weapon in hand. Source: `readyweapon`.
+    ready_weapon: WeaponType,
+    /// The weapon to change to once the one in hand is lowered. Source:
+    /// `pendingweapon`.
+    pending_weapon: Option<WeaponType>,
     pub(super) powers: PlayerPowers,
     /// Whether damage is ignored. Source: `CF_GODMODE`.
     pub(super) god_mode: bool,
@@ -147,6 +152,8 @@ impl PlayerInventory {
             backpack: false,
             weapons: weapon_bit(WeaponType::Fist)
                 | weapon_bit(WeaponType::Pistol),
+            ready_weapon: WeaponType::Pistol,
+            pending_weapon: None,
             powers: PlayerPowers::new(),
             god_mode: false,
         }
@@ -189,6 +196,118 @@ impl PlayerInventory {
     #[must_use]
     pub const fn owns_weapon(self, weapon: WeaponType) -> bool {
         self.weapons & weapon_bit(weapon) != 0
+    }
+
+    /// The weapon in hand.
+    #[must_use]
+    pub const fn ready_weapon(self) -> WeaponType {
+        self.ready_weapon
+    }
+
+    /// The weapon to change to once the one in hand is lowered.
+    #[must_use]
+    pub const fn pending_weapon(self) -> Option<WeaponType> {
+        self.pending_weapon
+    }
+
+    /// Classic weapon change from the number keys in `P_PlayerThink`: slot
+    /// 1 picks the chainsaw over the fist unless it is in hand with
+    /// berserk, and slot 3 the super shotgun over the shotgun unless it is
+    /// in hand.
+    pub(super) fn select_slot(&mut self, slot: u8) {
+        let Some(&weapon) =
+            WeaponType::ALL.get(usize::from(slot.wrapping_sub(1)))
+        else {
+            return;
+        };
+        let weapon = match weapon {
+            WeaponType::Fist
+                if self.owns_weapon(WeaponType::Chainsaw)
+                    && !(self.ready_weapon == WeaponType::Chainsaw
+                        && self.powers.berserk) =>
+            {
+                WeaponType::Chainsaw
+            }
+            WeaponType::Shotgun
+                if self.owns_weapon(WeaponType::SuperShotgun)
+                    && self.ready_weapon != WeaponType::SuperShotgun =>
+            {
+                WeaponType::SuperShotgun
+            }
+            WeaponType::Chainsaw | WeaponType::SuperShotgun => return,
+            weapon => weapon,
+        };
+        if self.owns_weapon(weapon) && weapon != self.ready_weapon {
+            self.change_weapon(weapon);
+        }
+    }
+
+    /// Readies the pending weapon, or keeps the one in hand, and returns
+    /// it. Source: `P_BringUpWeapon`.
+    pub(super) fn bring_up_weapon(&mut self) -> WeaponType {
+        if let Some(weapon) = self.pending_weapon.take() {
+            self.ready_weapon = weapon;
+        }
+        self.ready_weapon
+    }
+
+    /// The weapon classic `P_CheckAmmo` changes to when the one in hand is
+    /// out of ammo, best first.
+    pub(super) fn change_for_ammo(&mut self) {
+        let choice = [
+            (WeaponType::PlasmaRifle, 1),
+            (WeaponType::SuperShotgun, 3),
+            (WeaponType::Chaingun, 1),
+            (WeaponType::Shotgun, 1),
+            (WeaponType::Pistol, 1),
+            (WeaponType::Chainsaw, 0),
+            (WeaponType::RocketLauncher, 1),
+            (WeaponType::Bfg9000, 41),
+            (WeaponType::Fist, 0),
+        ]
+        .into_iter()
+        .find(|&(weapon, needed)| {
+            self.owns_weapon(weapon)
+                && weapon.class().is_some()
+                && weapon
+                    .ammo_type()
+                    .is_none_or(|kind| self.ammo(kind) >= needed)
+        });
+        if let Some((weapon, _)) = choice {
+            self.pending_weapon = Some(weapon);
+        }
+    }
+
+    /// Sets `weapon` to change to, for the weapons defined so far.
+    fn change_weapon(&mut self, weapon: WeaponType) {
+        if weapon.class().is_some() {
+            self.pending_weapon = Some(weapon);
+        }
+    }
+
+    /// Classic `P_GiveAmmo` changing weapons when the player had none of
+    /// `kind`: to a weapon that uses it over the fist or the pistol.
+    fn change_for_new_ammo(&mut self, kind: AmmoType) {
+        let ready = self.ready_weapon;
+        let weak = matches!(ready, WeaponType::Fist | WeaponType::Pistol);
+        let weapon = match kind {
+            AmmoType::Bullets if ready == WeaponType::Fist => {
+                if self.owns_weapon(WeaponType::Chaingun) {
+                    WeaponType::Chaingun
+                } else {
+                    WeaponType::Pistol
+                }
+            }
+            AmmoType::Shells if weak => WeaponType::Shotgun,
+            AmmoType::Cells if weak => WeaponType::PlasmaRifle,
+            AmmoType::Rockets if ready == WeaponType::Fist => {
+                WeaponType::RocketLauncher
+            }
+            _ => return,
+        };
+        if self.owns_weapon(weapon) {
+            self.change_weapon(weapon);
+        }
     }
 
     /// Maximum carried ammunition, including the backpack capacity increase.
@@ -345,6 +464,9 @@ impl PlayerInventory {
                 });
                 let gave_weapon = !self.owns_weapon(weapon);
                 self.weapons |= weapon_bit(weapon);
+                if gave_weapon {
+                    self.change_weapon(weapon);
+                }
                 gave_ammo || gave_weapon
             }
         }
@@ -369,7 +491,11 @@ impl PlayerInventory {
         let ammo = self.ammo.get_mut(kind);
         let previous = *ammo;
         *ammo = previous.saturating_add(amount).min(maximum);
-        *ammo > previous
+        let gained = *ammo > previous;
+        if gained && previous == 0 {
+            self.change_for_new_ammo(kind);
+        }
+        gained
     }
 
     pub(super) fn apply_damage(&mut self, amount: u16) -> u16 {

@@ -297,6 +297,8 @@ impl PlayerBody {
         let bounds =
             level.sector(sector).ok_or(PlayerSpawnError::OutsideLevel)?;
         let feet_z = bounds.floor_height + start.height;
+        let mut inventory = inventory;
+        let weapon = PlayerWeapon::bring_up(&mut inventory);
         let body = Self {
             player_number,
             position: start.position,
@@ -313,7 +315,7 @@ impl PlayerBody {
             partial_suit_damage_count: 0,
             damage_count: 0,
             attacker: None,
-            weapon: PlayerWeapon::pistol(),
+            weapon,
             attack_held: false,
             attack_pressed: false,
         };
@@ -489,6 +491,14 @@ impl PlayerBody {
     pub fn hold_attack(&mut self, held: bool) {
         self.attack_held = held;
         self.attack_pressed |= held;
+    }
+
+    /// Changes to the weapon in number key `slot`, as classic Doom's keys
+    /// 1 to 7 do.
+    pub fn select_weapon_slot(&mut self, slot: u8) {
+        if self.is_alive() {
+            self.inventory.select_slot(slot);
+        }
     }
 
     /// Steps the weapon one world tic. Returns the attack it fired.
