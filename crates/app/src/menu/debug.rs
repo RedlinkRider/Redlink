@@ -9,14 +9,20 @@ use super::MenuAction;
 pub(super) struct DebugMenu(Presentation);
 
 impl DebugMenu {
-    pub(super) fn new(font: ScreenFont, pictures: &ScreenPictures) -> Self {
-        Self(Presentation::new(font, pictures))
+    pub(super) fn new(
+        font: ScreenFont,
+        pictures: &ScreenPictures,
+        screen_width: f32,
+    ) -> Self {
+        Self(Presentation::new(font, pictures, screen_width))
     }
 
     pub(super) fn key(&mut self, key: KeyCode) -> Option<MenuAction> {
         let input = match key {
             KeyCode::ArrowUp => DebugMenuInput::Previous,
             KeyCode::ArrowDown => DebugMenuInput::Next,
+            KeyCode::ArrowLeft => DebugMenuInput::Left,
+            KeyCode::ArrowRight => DebugMenuInput::Right,
             KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
                 DebugMenuInput::Activate
             }
@@ -33,8 +39,24 @@ impl DebugMenu {
         self.0.click(point).map(Into::into)
     }
 
+    pub(super) fn set_viewport_width(&mut self, width: f32) {
+        self.0.set_viewport_width(width);
+    }
+
     pub(super) fn show_ghost_monsters(&mut self, enabled: bool) {
         self.0.show_ghost_monsters(enabled);
+    }
+
+    pub(super) fn show_always_run(&mut self, enabled: bool) {
+        self.0.show_always_run(enabled);
+    }
+
+    pub(super) fn show_field_of_view(&mut self, degrees: f32) {
+        self.0.show_field_of_view(degrees);
+    }
+
+    pub(super) fn show_hud_size(&mut self, blocks: u8) {
+        self.0.show_hud_size(blocks);
     }
 
     pub(super) fn append_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
@@ -51,6 +73,13 @@ impl From<redlink_ui::DebugMenuAction> for MenuAction {
             redlink_ui::DebugMenuAction::ToggleGhostMonsters => {
                 Self::ToggleGhostMonsters
             }
+            redlink_ui::DebugMenuAction::ToggleAlwaysRun => {
+                Self::ToggleAlwaysRun
+            }
+            redlink_ui::DebugMenuAction::ToggleFieldOfView => {
+                Self::ToggleFieldOfView
+            }
+            redlink_ui::DebugMenuAction::ChangeHudSize => Self::ChangeHudSize,
             redlink_ui::DebugMenuAction::Quit => Self::Quit,
         }
     }

@@ -57,6 +57,9 @@ pub(super) enum MenuAction {
     ToggleNoclip,
     ToggleFps,
     ToggleGhostMonsters,
+    ToggleAlwaysRun,
+    ToggleFieldOfView,
+    ChangeHudSize,
     Quit,
 }
 
@@ -69,22 +72,48 @@ pub(super) struct MenuController {
 }
 
 impl MenuController {
-    pub(super) fn new(pictures: &ScreenPictures, episodes: Vec<u8>) -> Self {
+    pub(super) fn new(
+        pictures: &ScreenPictures,
+        episodes: Vec<u8>,
+        screen_width: f32,
+    ) -> Self {
         let font = pictures.font();
         Self {
             active: None,
             doom: DoomMenu::new(pictures, font.clone(), episodes),
-            debug: DebugMenu::new(font, pictures),
+            debug: DebugMenu::new(font, pictures, screen_width),
             horizontal_offset: 0.0,
         }
     }
 
     pub(super) fn set_viewport_width(&mut self, width: f32) {
         self.horizontal_offset = (width - 320.0) * 0.5;
+        self.debug.set_viewport_width(width);
+    }
+
+    /// The classic menu is laid out in 320 wide units and centred; the
+    /// developer menu already spans the viewport.
+    fn offset(&self) -> f32 {
+        match self.active {
+            Some(MenuKind::Doom) => self.horizontal_offset,
+            _ => 0.0,
+        }
     }
 
     pub(super) fn show_ghost_monsters(&mut self, enabled: bool) {
         self.debug.show_ghost_monsters(enabled);
+    }
+
+    pub(super) fn show_always_run(&mut self, enabled: bool) {
+        self.debug.show_always_run(enabled);
+    }
+
+    pub(super) fn show_field_of_view(&mut self, degrees: f32) {
+        self.debug.show_field_of_view(degrees);
+    }
+
+    pub(super) fn show_hud_size(&mut self, blocks: u8) {
+        self.debug.show_hud_size(blocks);
     }
 
     pub(super) fn active(&self) -> Option<MenuKind> {
@@ -111,7 +140,7 @@ impl MenuController {
     }
 
     pub(super) fn cursor_moved(&mut self, point: [f32; 2]) {
-        let point = [point[0] - self.horizontal_offset, point[1]];
+        let point = [point[0] - self.offset(), point[1]];
         match self.active {
             Some(MenuKind::Doom) => self.doom.cursor_moved(point),
             Some(MenuKind::Debug) => self.debug.cursor_moved(point),
@@ -120,7 +149,7 @@ impl MenuController {
     }
 
     pub(super) fn click(&mut self, point: [f32; 2]) -> Option<MenuAction> {
-        let point = [point[0] - self.horizontal_offset, point[1]];
+        let point = [point[0] - self.offset(), point[1]];
         match self.active? {
             MenuKind::Doom => self.doom.click(point),
             MenuKind::Debug => self.debug.click(point),
@@ -138,8 +167,9 @@ impl MenuController {
             Some(MenuKind::Debug) => self.debug.append_sprites(output),
             None => {}
         }
+        let offset = self.offset();
         for sprite in output.get_mut(first_sprite..).into_iter().flatten() {
-            sprite.position[0] += self.horizontal_offset;
+            sprite.position[0] += offset;
         }
     }
 }

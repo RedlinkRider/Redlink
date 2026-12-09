@@ -2,7 +2,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use super::controls::{
-    Camera, CameraViews, NoclipController, player_view_pose,
+    Camera, CameraViews, NoclipController, player_view_pose, tic_input,
 };
 use super::startup::select_map_name;
 use super::*;
@@ -10,7 +10,7 @@ use crate::menu::{MenuAction, MenuController, MenuKind};
 use crate::screen::ScreenPictures;
 use crate::window::input::WindowInput;
 use glam::Vec3;
-use redlink_input::CameraInput;
+use redlink_input::{CameraInput, HeldMovement};
 use redlink_render::AdapterReport;
 use winit::keyboard::KeyCode;
 
@@ -68,7 +68,7 @@ fn renderer_option_selects_a_supported_native_backend() {
 #[test]
 fn new_game_menu_selects_a_skill_and_escape_returns_to_main_menu() {
     let mut menu =
-        MenuController::new(&ScreenPictures::default(), vec![1, 2, 3]);
+        MenuController::new(&ScreenPictures::default(), vec![1, 2, 3], 320.0);
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.key(KeyCode::ArrowDown), None);
@@ -89,7 +89,8 @@ fn new_game_menu_selects_a_skill_and_escape_returns_to_main_menu() {
 
 #[test]
 fn nightmare_requires_confirmation_and_can_be_cancelled() {
-    let mut menu = MenuController::new(&ScreenPictures::default(), vec![1]);
+    let mut menu =
+        MenuController::new(&ScreenPictures::default(), vec![1], 320.0);
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.key(KeyCode::Enter), None);
@@ -109,7 +110,8 @@ fn nightmare_requires_confirmation_and_can_be_cancelled() {
 
 #[test]
 fn episode_hotkeys_match_doom_and_unavailable_shareware_episodes_are_blocked() {
-    let mut menu = MenuController::new(&ScreenPictures::default(), vec![1]);
+    let mut menu =
+        MenuController::new(&ScreenPictures::default(), vec![1], 320.0);
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.key(KeyCode::KeyT), None);
@@ -126,7 +128,8 @@ fn episode_hotkeys_match_doom_and_unavailable_shareware_episodes_are_blocked() {
 
 #[test]
 fn new_game_and_skill_hotkeys_match_the_original_menu() {
-    let mut menu = MenuController::new(&ScreenPictures::default(), vec![1]);
+    let mut menu =
+        MenuController::new(&ScreenPictures::default(), vec![1], 320.0);
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::KeyN), None);
     assert_eq!(menu.key(KeyCode::KeyK), None);
@@ -142,7 +145,7 @@ fn new_game_and_skill_hotkeys_match_the_original_menu() {
 #[test]
 fn registered_episode_four_uses_episode_one_like_doom_110() {
     let mut menu =
-        MenuController::new(&ScreenPictures::default(), vec![1, 2, 3]);
+        MenuController::new(&ScreenPictures::default(), vec![1, 2, 3], 320.0);
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::Enter), None);
     for _ in 0..3 {
@@ -413,4 +416,14 @@ fn developer_camera_keeps_its_pose_separate_from_player_view() {
     assert_eq!(views.update(player, CameraInput::default(), 0.0), player);
     views.toggle();
     assert_eq!(views.update(player, CameraInput::default(), 0.0), developer);
+}
+
+#[test]
+fn always_run_inverts_the_run_key() {
+    let walking = HeldMovement::default();
+    let running = HeldMovement { run: true, ..HeldMovement::default() };
+    assert!(!tic_input(walking, false).run);
+    assert!(tic_input(running, false).run);
+    assert!(tic_input(walking, true).run);
+    assert!(!tic_input(running, true).run);
 }

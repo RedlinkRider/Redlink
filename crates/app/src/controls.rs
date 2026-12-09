@@ -70,6 +70,7 @@ pub(super) struct RuntimeController {
     player: PlayerController,
     views: CameraViews,
     death_eye_height: Option<f64>,
+    always_run: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -153,6 +154,7 @@ impl RuntimeController {
             player,
             views: CameraViews::new(initial_view, noclip),
             death_eye_height: None,
+            always_run: false,
         })
     }
 
@@ -180,6 +182,10 @@ impl RuntimeController {
 
     pub(super) fn set_ghost_monsters(&mut self, enabled: bool) {
         self.player.level.set_ghost_monsters(enabled);
+    }
+
+    pub(super) fn set_always_run(&mut self, enabled: bool) {
+        self.always_run = enabled;
     }
 
     pub(super) fn noclip_active(&self) -> bool {
@@ -232,7 +238,7 @@ impl RuntimeController {
             let command = if player_active && alive_before_step {
                 PlayerCommand {
                     yaw_delta_radians: f64::from(input.yaw),
-                    input: tic_input(held),
+                    input: tic_input(held, self.always_run),
                     ..PlayerCommand::default()
                 }
             } else {
@@ -359,7 +365,7 @@ impl RuntimeController {
     }
 }
 
-fn tic_input(held: HeldMovement) -> TicInput {
+pub(super) fn tic_input(held: HeldMovement, always_run: bool) -> TicInput {
     TicInput {
         forward: held.forward,
         backward: held.backward,
@@ -367,7 +373,7 @@ fn tic_input(held: HeldMovement) -> TicInput {
         strafe_right: held.strafe_right,
         turn_left: held.turn_left,
         turn_right: held.turn_right,
-        run: held.run,
+        run: held.run != always_run,
         strafe: held.strafe,
         ..TicInput::default()
     }

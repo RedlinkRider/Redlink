@@ -15,6 +15,7 @@ mod menu;
 mod scene_upload;
 mod screen;
 mod session;
+mod settings;
 mod startup;
 mod things;
 mod ui;

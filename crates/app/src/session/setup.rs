@@ -221,7 +221,6 @@ impl SessionSetup {
             game_message_text,
             noclip_text,
             hud_art,
-            view_size_text,
             screen_pictures,
         } = ui;
         let batch_materials = scene
@@ -244,7 +243,6 @@ impl SessionSetup {
             noclip_text,
             hud_art,
             status_face: Default::default(),
-            view_size_text,
             resources,
             map_name,
             edition,
@@ -276,7 +274,6 @@ struct SessionUiSetup {
     game_message_text: Vec<ScreenUiId>,
     noclip_text: Option<ScreenUiId>,
     hud_art: Option<HudArt>,
-    view_size_text: Option<ScreenUiId>,
     screen_pictures: Option<ScreenPictures>,
 }
 
@@ -292,20 +289,17 @@ impl SessionUiSetup {
         let pictures = decoded.upload(renderer, palette)?;
         renderer.set_screen_border_fill(pictures.border_fill())?;
         let hud_art = Some(HudArt::new(&pictures));
-        let mut menu = MenuController::new(&pictures, episodes);
+        let screen_width = (aspect * 240.0) as f32;
+        let mut menu = MenuController::new(&pictures, episodes, screen_width);
+        menu.show_hud_size(renderer.screen_blocks());
         menu.set_viewport_width((aspect * 240.0) as f32);
         let mut screen_text = ScreenUi::new(pictures.font());
         let version_text =
             Some(screen_text.add_right_aligned("DEBUG: F12", [0.0, 0.0]));
         let noclip_id = screen_text.add_right_aligned("NOCLIP", [0.0, 8.0]);
         screen_text.set_visible(noclip_id, noclip_active);
-        let screen_width = (aspect * 240.0) as f32;
         let fps_text =
             Some(screen_text.add_right_aligned("FPS: 0", [screen_width, 2.0]));
-        let view_size_text = Some(screen_text.add_right_aligned(
-            &format!("HUD SIZE: {}", renderer.screen_blocks()),
-            [screen_width, 24.0],
-        ));
         let loading_id = screen_text.add_centered("", [0.0, 0.0]);
         screen_text.set_visible(loading_id, false);
         let game_message_text = (0..GAME_MESSAGE_CAPACITY)
@@ -324,7 +318,6 @@ impl SessionUiSetup {
             game_message_text,
             noclip_text: Some(noclip_id),
             hud_art,
-            view_size_text,
             screen_pictures: Some(pictures),
         })
     }

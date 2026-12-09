@@ -291,6 +291,8 @@ differ, both are listed.
   `G_BuildTiccmd`.
 * **Slow turn.** The reduced turn speed for the first tics a turn key is
   held, so a tap turns a small angle. Source: `SLOWTURNTICS`.
+* **Always run.** A preference that inverts the run key, so the player runs
+  unless it is held. Source: `G_BuildTiccmd` (`speed = alwaysrun ^ run key`).
 * **Mover.** A thinker that moves a sector's floor or ceiling: a door,
   lift (platform), moving floor, moving ceiling or crusher. Source:
   `vldoor_t`, `plat_t`, `floormove_t`, `ceiling_t`; ZDoom: `DMover`.

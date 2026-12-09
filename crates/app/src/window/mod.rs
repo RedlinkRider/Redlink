@@ -27,6 +27,7 @@ use crate::frame_stats::{
 use crate::loading::LoadingComposition;
 use crate::loading::LoadingScreen;
 use crate::session::Session;
+use crate::settings::Settings;
 use crate::startup::StartupScene;
 #[cfg(target_arch = "wasm32")]
 use redlink_resources::ResourceStore;
@@ -472,6 +473,7 @@ struct WindowSession {
     loading_for_new_game: bool,
     loading_started_at: Option<Instant>,
     ghost_monsters: bool,
+    settings: Settings,
 }
 
 impl WindowSession {
@@ -592,7 +594,14 @@ impl WindowSession {
             loading_for_new_game: false,
             loading_started_at: None,
             ghost_monsters: true,
+            settings: Settings::default(),
         })
+    }
+
+    fn apply_settings(&mut self) {
+        self.session.apply_settings(self.settings);
+        self.renderer
+            .set_field_of_view_degrees(self.settings.field_of_view_degrees);
     }
 
     fn finish_loading(
@@ -613,6 +622,7 @@ impl WindowSession {
             &mut self.renderer,
         )?;
         self.session.set_ghost_monsters(self.ghost_monsters);
+        self.apply_settings();
         self.loading = None;
         self.loading_for_new_game = false;
         self.loading_started_at = None;

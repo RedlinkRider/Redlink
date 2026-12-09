@@ -29,6 +29,7 @@ use crate::hud::HudArt;
 use crate::hud::face::{FaceInput, StatusFace};
 use crate::menu::{MenuAction, MenuController, MenuKind};
 use crate::screen::ScreenPictures;
+use crate::settings::Settings;
 use crate::things::{ThingFrame, WorldThingSprites};
 use crate::ui::{ScreenUi, ScreenUiId};
 
@@ -69,7 +70,6 @@ pub(super) struct Session {
     noclip_text: Option<ScreenUiId>,
     hud_art: Option<HudArt>,
     status_face: StatusFace,
-    view_size_text: Option<ScreenUiId>,
     resources: Option<Arc<ResourceStore>>,
     map_name: Option<LumpName>,
     edition: Option<&'static str>,
@@ -265,6 +265,17 @@ impl Session {
         }
     }
 
+    /// Applies the player's preferences to the running session.
+    pub(super) fn apply_settings(&mut self, settings: Settings) {
+        if let Some(runtime) = &mut self.runtime {
+            runtime.set_always_run(settings.always_run);
+        }
+        if let Some(menu) = &mut self.menu {
+            menu.show_always_run(settings.always_run);
+            menu.show_field_of_view(settings.field_of_view_degrees);
+        }
+    }
+
     pub(super) fn toggle_fps(&mut self) {
         self.fps_visible = !self.fps_visible;
         if let (Some(text), Some(id)) = (&mut self.screen_text, self.fps_text) {
@@ -280,11 +291,15 @@ impl Session {
         let blocks = (i16::from(renderer.screen_blocks()) + direction)
             .clamp(2, 12) as u8;
         renderer.set_screen_blocks(blocks);
-        if let (Some(text), Some(id)) =
-            (&mut self.screen_text, self.view_size_text)
-        {
-            text.set_text(id, &format!("HUD SIZE: {blocks}"));
+        if let Some(menu) = &mut self.menu {
+            menu.show_hud_size(blocks);
         }
+    }
+
+    /// Steps the view size up, wrapping from the largest to the smallest.
+    pub(super) fn cycle_view_size(&mut self, renderer: &mut Renderer<'_>) {
+        let direction = if renderer.screen_blocks() >= 12 { -10 } else { 1 };
+        self.change_view_size(renderer, direction);
     }
 
     /// Updates the right-aligned FPS overlay without changing its anchor.
@@ -436,9 +451,6 @@ impl Session {
             }
             if let Some(id) = self.fps_text {
                 text.set_position(id, top_right);
-            }
-            if let Some(id) = self.view_size_text {
-                text.set_position(id, [top_right[0], top_right[1] + 24.0]);
             }
             if let Some(id) = self.loading_message_text {
                 let center = screen_space_size(window_size.0, window_size.1);

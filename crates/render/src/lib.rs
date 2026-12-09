@@ -307,7 +307,14 @@ pub struct Renderer<'window> {
     /// View size: 2..=10 reserves a border and status area, 11 shows a mini
     /// HUD over a full view, and 12 hides the HUD.
     screen_blocks: u8,
+    field_of_view_degrees: f32,
 }
+
+/// Horizontal field of view of a full-surface 4:3 view. Wider surfaces show
+/// more to the sides and narrower ones less above and below.
+pub const DEFAULT_FIELD_OF_VIEW_DEGREES: f32 = 90.0;
+/// Narrowest and widest selectable field of view, in degrees at 4:3.
+pub const FIELD_OF_VIEW_RANGE_DEGREES: (f32, f32) = (60.0, 120.0);
 
 impl<'window> Renderer<'window> {
     /// Frames so far that recorded visible surfaces for a readback.
@@ -556,6 +563,15 @@ impl<'window> Renderer<'window> {
         self.screen_blocks = blocks.clamp(2, 12);
     }
 
+    /// Sets the horizontal field of view of a 4:3 view in degrees, clamped to
+    /// [`FIELD_OF_VIEW_RANGE_DEGREES`].
+    pub fn set_field_of_view_degrees(&mut self, degrees: f32) {
+        let (narrowest, widest) = FIELD_OF_VIEW_RANGE_DEGREES;
+        if degrees.is_finite() {
+            self.field_of_view_degrees = degrees.clamp(narrowest, widest);
+        }
+    }
+
     /// Current view-size step.
     #[must_use]
     pub const fn screen_blocks(&self) -> u8 {
@@ -572,6 +588,7 @@ impl<'window> Renderer<'window> {
                 self.configuration.height,
             ),
             self.screen_blocks,
+            self.field_of_view_degrees,
             width,
             height,
         )
@@ -761,6 +778,7 @@ impl<'window> Renderer<'window> {
 fn scene_view_tangents(
     surface: SurfaceSize,
     screen_blocks: u8,
+    field_of_view_degrees: f32,
     width: u32,
     height: u32,
 ) -> [f32; 2] {
@@ -772,8 +790,7 @@ fn scene_view_tangents(
         surface_height * f32::from(screen_blocks) / 10.0
     };
     let aspect = (surface_width / surface_height).min(4.0 / 3.0);
-    let horizontal_4_3 =
-        (scene::HORIZONTAL_FOV_DEGREES.to_radians() * 0.5).tan();
+    let horizontal_4_3 = (field_of_view_degrees.to_radians() * 0.5).tan();
     let vertical =
         horizontal_4_3 / aspect * height.max(1) as f32 / full_height.max(1.0);
     [

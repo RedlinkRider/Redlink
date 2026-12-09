@@ -7,11 +7,11 @@
 //! that is a missing capability of the environment, not a passed check.
 
 use crate::backend::{RendererBackend, webgl2};
+use crate::{DEFAULT_FIELD_OF_VIEW_DEGREES, SurfaceSize, scene_view_tangents};
 use crate::{
     DevicePipelines, ScreenFlash, ScreenImage, ScreenSprite, WorldSprite,
     WorldSpriteImage,
 };
-use crate::{SurfaceSize, scene_view_tangents};
 
 fn device_and_queue() -> Option<(wgpu::Device, wgpu::Queue, wgpu::Backend)> {
     pollster::block_on(async {
@@ -158,7 +158,13 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
             &queue,
             [0.0, 1.0, 0.0],
             [1.0, 0.0, 0.0],
-            scene_view_tangents(SurfaceSize::new(64, 48), 11, 64, 48),
+            scene_view_tangents(
+                SurfaceSize::new(64, 48),
+                11,
+                DEFAULT_FIELD_OF_VIEW_DEGREES,
+                64,
+                48,
+            ),
         )
         .unwrap();
     let target = device.create_texture(&wgpu::TextureDescriptor {

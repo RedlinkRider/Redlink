@@ -96,18 +96,35 @@ fn only_immediate_or_mailbox_presentation_is_unpaced() {
 
 #[test]
 fn scene_view_matches_the_classic_4_3_camera() {
-    let [horizontal, vertical] =
-        scene_view_tangents(SurfaceSize::new(640, 480), 11, 640, 480);
+    let [horizontal, vertical] = scene_view_tangents(
+        SurfaceSize::new(640, 480),
+        11,
+        DEFAULT_FIELD_OF_VIEW_DEGREES,
+        640,
+        480,
+    );
     assert!((horizontal - 1.0).abs() < 1e-5);
     assert!((vertical - 0.625).abs() < 1e-5);
 }
 
 #[test]
 fn scene_view_widens_on_wide_surfaces_and_heightens_on_narrow_ones() {
-    let wide = scene_view_tangents(SurfaceSize::new(1600, 900), 11, 1600, 900);
+    let wide = scene_view_tangents(
+        SurfaceSize::new(1600, 900),
+        11,
+        DEFAULT_FIELD_OF_VIEW_DEGREES,
+        1600,
+        900,
+    );
     assert!((wide[0] - 0.75 * 16.0 / 9.0).abs() < 1e-5);
     assert!((wide[1] - 0.625).abs() < 1e-5);
-    let narrow = scene_view_tangents(SurfaceSize::new(900, 900), 11, 900, 900);
+    let narrow = scene_view_tangents(
+        SurfaceSize::new(900, 900),
+        11,
+        DEFAULT_FIELD_OF_VIEW_DEGREES,
+        900,
+        900,
+    );
     assert!((narrow[0] - 1.0).abs() < 1e-5);
     assert!((narrow[1] - 1.0 / 1.2).abs() < 1e-5);
 }
@@ -115,11 +132,37 @@ fn scene_view_widens_on_wide_surfaces_and_heightens_on_narrow_ones() {
 #[test]
 fn a_reduced_scene_view_crops_the_full_view_at_the_same_scale() {
     let surface = SurfaceSize::new(1600, 900);
-    let full = scene_view_tangents(surface, 11, 1600, 900);
-    let status_bar = scene_view_tangents(surface, 10, 1600, 756);
-    let smaller = scene_view_tangents(surface, 5, 800, 378);
+    let full = scene_view_tangents(
+        surface,
+        11,
+        DEFAULT_FIELD_OF_VIEW_DEGREES,
+        1600,
+        900,
+    );
+    let status_bar = scene_view_tangents(
+        surface,
+        10,
+        DEFAULT_FIELD_OF_VIEW_DEGREES,
+        1600,
+        756,
+    );
+    let smaller = scene_view_tangents(
+        surface,
+        5,
+        DEFAULT_FIELD_OF_VIEW_DEGREES,
+        800,
+        378,
+    );
     assert!((status_bar[0] - full[0]).abs() < 1e-5);
     assert!((status_bar[1] - full[1] * 756.0 / 900.0).abs() < 1e-5);
     assert!((smaller[0] - full[0]).abs() < 1e-5);
     assert!((smaller[1] - status_bar[1]).abs() < 1e-5);
+}
+
+#[test]
+fn a_narrower_field_of_view_shrinks_the_tangents() {
+    let [horizontal, vertical] =
+        scene_view_tangents(SurfaceSize::new(640, 480), 11, 60.0, 640, 480);
+    assert!((horizontal - 30.0_f32.to_radians().tan()).abs() < 1e-5);
+    assert!((vertical - horizontal * 0.75 / 1.2).abs() < 1e-5);
 }

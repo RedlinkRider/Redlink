@@ -10,28 +10,36 @@ use crate::{
 const ITEM_STEP: f32 = 14.0;
 const FIRST_ITEM_Y: f32 = 88.0;
 const TITLE_Y: f32 = 64.0;
-const TEXT_INSET: f32 = 12.0;
+const TEXT_INSET: f32 = 4.0;
+const SCREEN_MARGIN: f32 = 4.0;
 const STRIPE_TOP_OFFSET: f32 = 3.0;
 const TEXT_DROP: f32 = 1.0;
-const CURSOR_GAP: f32 = 10.0;
+const CURSOR_GAP: f32 = 8.0;
 const STRIPE_TILE_WIDTH: f32 = 8.0;
-const SCREEN_WIDTH: f32 = 320.0;
-const DEBUG_ITEMS: [&str; 5] = [
-    "RESUME GAME",
-    "TOGGLE NOCLIP",
-    "TOGGLE FPS",
-    "GHOST MONSTERS: ON",
-    "QUIT GAME",
-];
-const GHOST_MONSTERS_ITEM: usize = 3;
-const GHOST_MONSTERS_OFF: &str = "GHOST MONSTERS: OFF";
 const TITLE: &str = concat!("REDLINK V", env!("CARGO_PKG_VERSION"));
+
+/// Items by column: session, developer switches, then settings.
+const COLUMNS: [&[DebugMenuAction]; 3] = [
+    &[DebugMenuAction::Resume, DebugMenuAction::Quit],
+    &[
+        DebugMenuAction::ToggleNoclip,
+        DebugMenuAction::ToggleFps,
+        DebugMenuAction::ToggleGhostMonsters,
+    ],
+    &[
+        DebugMenuAction::ToggleAlwaysRun,
+        DebugMenuAction::ToggleFieldOfView,
+        DebugMenuAction::ChangeHudSize,
+    ],
+];
 
 /// Input that moves or activates a debug-menu selection.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DebugMenuInput {
     Previous,
     Next,
+    Left,
+    Right,
     Activate,
 }
 
@@ -42,160 +50,304 @@ pub enum DebugMenuAction {
     ToggleNoclip,
     ToggleFps,
     ToggleGhostMonsters,
+    ToggleAlwaysRun,
+    ToggleFieldOfView,
+    ChangeHudSize,
     Quit,
 }
 
-/// Clickable developer menu presentation using the mounted bitmap font.
+impl DebugMenuAction {
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Resume => "RESUME",
+            Self::ToggleNoclip => "NOCLIP",
+            Self::ToggleFps => "FPS",
+            Self::ToggleGhostMonsters => "GHOSTS: ON",
+            Self::ToggleAlwaysRun => "AUTORUN: OFF",
+            Self::ToggleFieldOfView => "FOV: 90",
+            Self::ChangeHudSize => "HUD SIZE: 10",
+            Self::Quit => "QUIT",
+        }
+    }
+
+    const fn widest_label(self) -> &'static str {
+        match self {
+            Self::ToggleGhostMonsters => "GHOSTS: OFF",
+            Self::ToggleFieldOfView => "FOV: 120",
+            Self::ChangeHudSize => "HUD SIZE: 12",
+            other => other.label(),
+        }
+    }
+}
+
+struct Item {
+    action: DebugMenuAction,
+    label: String,
+    label_id: ScreenUiId,
+    column: usize,
+    row: usize,
+    left: f32,
+    width: f32,
+}
+
+/// Clickable developer menu presentation using the mounted bitmap font. Its
+/// coordinates span the whole viewport, so the columns centre in it.
 pub struct DebugMenu {
+    font: ScreenFont,
+    stripe: [Option<ScreenPicture>; 3],
     labels: ScreenUi,
     title_id: ScreenUiId,
-    label_ids: [ScreenUiId; DEBUG_ITEMS.len()],
+    items: Vec<Item>,
     cursor_id: ScreenUiId,
-    selected: usize,
-    bar_left: f32,
-    bar_width: f32,
+    column: usize,
+    row: usize,
+    width: f32,
 }
 
 impl DebugMenu {
     #[must_use]
-    pub fn new(font: ScreenFont, pictures: &ScreenPictures) -> Self {
+    pub fn new(
+        font: ScreenFont,
+        pictures: &ScreenPictures,
+        width: f32,
+    ) -> Self {
         let picture = |name: &str| {
             LumpName::parse(name).ok().and_then(|name| pictures.get(name))
         };
         let stripe =
             [picture("M_LSLEFT"), picture("M_LSCNTR"), picture("M_LSRGHT")];
-        let widest = DEBUG_ITEMS
+        let labels = COLUMNS
             .iter()
-            .copied()
-            .chain([GHOST_MONSTERS_OFF])
-            .map(|label| font.measure_width(label))
-            .fold(0.0_f32, f32::max);
-        let tiles =
-            ((widest + TEXT_INSET * 2.0) / STRIPE_TILE_WIDTH).ceil() as usize;
-        let bar_width = (tiles + 2) as f32 * STRIPE_TILE_WIDTH;
-        let bar_left = ((SCREEN_WIDTH - bar_width) * 0.5).floor();
-        let mut builder = ScreenUiBuilder::new(font.clone());
-        add_stripes(&mut builder, stripe, tiles, bar_left);
-        let title_x = (SCREEN_WIDTH - font.measure_width(TITLE)) * 0.5;
-        let title_id = builder.text(TITLE, [title_x, TITLE_Y]);
-        let label_x = bar_left + TEXT_INSET;
-        let mut index = 0;
-        let label_ids = DEBUG_ITEMS.map(|label| {
-            let id = builder.text(label, [label_x, item_y(index) + TEXT_DROP]);
-            index += 1;
-            id
-        });
-        let cursor_id =
-            builder.text(">", [bar_left - CURSOR_GAP, item_y(0) + TEXT_DROP]);
+            .flat_map(|actions| actions.iter())
+            .map(|action| (*action, action.label().to_owned()))
+            .collect();
+        let (ui, title_id, items, cursor_id) =
+            build(&font, stripe, width, labels);
         Self {
-            labels: builder.build(),
+            font,
+            stripe,
+            labels: ui,
             title_id,
-            label_ids,
+            items,
             cursor_id,
-            selected: 0,
-            bar_left,
-            bar_width,
+            column: 0,
+            row: 0,
+            width,
         }
+    }
+
+    /// Re-lays the columns out when the viewport width changes, keeping the
+    /// labels and selection.
+    pub fn set_viewport_width(&mut self, width: f32) {
+        if (width - self.width).abs() < 0.5 {
+            return;
+        }
+        let labels = self
+            .items
+            .iter()
+            .map(|item| (item.action, item.label.clone()))
+            .collect();
+        (self.labels, self.title_id, self.items, self.cursor_id) =
+            build(&self.font, self.stripe, width, labels);
+        self.width = width;
     }
 
     pub fn input(&mut self, input: DebugMenuInput) -> Option<DebugMenuAction> {
+        let rows = column_len(self.column);
         match input {
-            DebugMenuInput::Previous => {
-                self.select(self.selected.wrapping_add(DEBUG_ITEMS.len() - 1));
-                None
+            DebugMenuInput::Previous => self.row = (self.row + rows - 1) % rows,
+            DebugMenuInput::Next => self.row = (self.row + 1) % rows,
+            DebugMenuInput::Left => {
+                self.move_to_column(self.column + COLUMNS.len() - 1);
             }
-            DebugMenuInput::Next => {
-                self.select(self.selected + 1);
-                None
+            DebugMenuInput::Right => self.move_to_column(self.column + 1),
+            DebugMenuInput::Activate => {
+                return self.selected().map(|item| item.action);
             }
-            DebugMenuInput::Activate => action(self.selected),
         }
+        None
     }
 
     pub fn cursor_moved(&mut self, point: [f32; 2]) {
-        if let Some(index) = self.hit_item(point) {
-            self.select(index);
+        if let Some((column, row)) =
+            self.hit_item(point).map(|item| (item.column, item.row))
+        {
+            (self.column, self.row) = (column, row);
         }
     }
 
     pub fn click(&mut self, point: [f32; 2]) -> Option<DebugMenuAction> {
-        let index = self.hit_item(point)?;
-        self.select(index);
-        action(index)
+        let (column, row, action) = self
+            .hit_item(point)
+            .map(|item| (item.column, item.row, item.action))?;
+        (self.column, self.row) = (column, row);
+        Some(action)
     }
 
     pub fn append_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
         let _ = self.labels.set_visible(self.title_id, true);
-        for id in self.label_ids {
-            let _ = self.labels.set_visible(id, true);
+        for item in &self.items {
+            let _ = self.labels.set_visible(item.label_id, true);
         }
-        let _ = self.labels.set_position(
-            self.cursor_id,
-            [self.bar_left - CURSOR_GAP, item_y(self.selected) + TEXT_DROP],
-        );
+        if let Some(position) = self
+            .selected()
+            .map(|item| [item.left - CURSOR_GAP, item_y(item.row) + TEXT_DROP])
+        {
+            let _ = self.labels.set_position(self.cursor_id, position);
+        }
         self.labels.append_sprites(output);
     }
 
     /// Shows whether arch-viles raise crushed corpses as ghost monsters.
     pub fn show_ghost_monsters(&mut self, enabled: bool) {
-        let label =
-            if enabled { "GHOST MONSTERS: ON" } else { GHOST_MONSTERS_OFF };
-        if let Some(&id) = self.label_ids.get(GHOST_MONSTERS_ITEM) {
-            let _ = self.labels.set_text(id, label);
-        }
+        let label = if enabled { "GHOSTS: ON" } else { "GHOSTS: OFF" };
+        self.set_label(DebugMenuAction::ToggleGhostMonsters, label);
     }
 
-    fn select(&mut self, index: usize) {
-        self.selected = index % DEBUG_ITEMS.len();
+    /// Shows whether the run key is inverted so the player runs by default.
+    pub fn show_always_run(&mut self, enabled: bool) {
+        let label = if enabled { "AUTORUN: ON" } else { "AUTORUN: OFF" };
+        self.set_label(DebugMenuAction::ToggleAlwaysRun, label);
     }
 
-    fn hit_item(&self, point: [f32; 2]) -> Option<usize> {
-        if point[0] < self.bar_left || point[0] > self.bar_left + self.bar_width
+    /// Shows the horizontal field of view of a 4:3 view in degrees.
+    pub fn show_field_of_view(&mut self, degrees: f32) {
+        self.set_label(
+            DebugMenuAction::ToggleFieldOfView,
+            &format!("FOV: {degrees:.0}"),
+        );
+    }
+
+    /// Shows the view-size step.
+    pub fn show_hud_size(&mut self, blocks: u8) {
+        self.set_label(
+            DebugMenuAction::ChangeHudSize,
+            &format!("HUD SIZE: {blocks}"),
+        );
+    }
+
+    fn set_label(&mut self, action: DebugMenuAction, label: &str) {
+        if let Some(item) =
+            self.items.iter_mut().find(|item| item.action == action)
         {
-            return None;
+            label.clone_into(&mut item.label);
+            let _ = self.labels.set_text(item.label_id, label);
         }
-        (0..DEBUG_ITEMS.len()).find(|&index| {
-            let top = item_y(index) - STRIPE_TOP_OFFSET;
-            point[1] >= top && point[1] < top + ITEM_STEP
+    }
+
+    fn move_to_column(&mut self, column: usize) {
+        self.column = column % COLUMNS.len();
+        self.row = self.row.min(column_len(self.column) - 1);
+    }
+
+    fn selected(&self) -> Option<&Item> {
+        self.items
+            .iter()
+            .find(|item| item.column == self.column && item.row == self.row)
+    }
+
+    fn hit_item(&self, [x, y]: [f32; 2]) -> Option<&Item> {
+        self.items.iter().find(|item| {
+            let top = item_y(item.row) - STRIPE_TOP_OFFSET;
+            x >= item.left
+                && x <= item.left + item.width
+                && y >= top
+                && y < top + ITEM_STEP
         })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn bars(&self) -> Vec<(f32, f32)> {
+        self.items.iter().map(|item| (item.left, item.width)).collect()
     }
 }
 
-fn add_stripes(
+/// Lays the title, stripes, labels and cursor out for `width`. Equal columns
+/// are as wide as their widest label needs, and wider when the viewport has
+/// room.
+fn build(
+    font: &ScreenFont,
+    stripe: [Option<ScreenPicture>; 3],
+    width: f32,
+    labels: Vec<(DebugMenuAction, String)>,
+) -> (ScreenUi, ScreenUiId, Vec<Item>, ScreenUiId) {
+    let widest = COLUMNS
+        .iter()
+        .flat_map(|actions| actions.iter())
+        .map(|action| font.measure_width(action.widest_label()))
+        .fold(0.0_f32, f32::max);
+    let fit_width = tile_ceil(widest + TEXT_INSET * 2.0);
+    let room = (width - 2.0 * SCREEN_MARGIN - 2.0 * CURSOR_GAP) / 3.0;
+    let column_width = fit_width.max(tile_floor(room));
+    let total = 3.0 * column_width + 2.0 * CURSOR_GAP;
+    let mut builder = ScreenUiBuilder::new(font.clone());
+    let title_x = (width - font.measure_width(TITLE)) * 0.5;
+    let title_id = builder.text(TITLE, [title_x, TITLE_Y]);
+    let mut items = Vec::new();
+    let mut left = ((width - total) * 0.5).floor() + CURSOR_GAP;
+    for (column, actions) in COLUMNS.iter().enumerate() {
+        for (row, &action) in actions.iter().enumerate() {
+            add_stripe(&mut builder, stripe, left, column_width, item_y(row));
+            let label = labels
+                .iter()
+                .find(|(candidate, _)| *candidate == action)
+                .map_or_else(
+                    || action.label().to_owned(),
+                    |(_, text)| text.clone(),
+                );
+            let label_id = builder
+                .text(&label, [left + TEXT_INSET, item_y(row) + TEXT_DROP]);
+            items.push(Item {
+                action,
+                label,
+                label_id,
+                column,
+                row,
+                left,
+                width: column_width,
+            });
+        }
+        left += column_width + CURSOR_GAP;
+    }
+    let cursor_id = builder.text(">", [0.0, 0.0]);
+    (builder.build(), title_id, items, cursor_id)
+}
+
+fn column_len(column: usize) -> usize {
+    COLUMNS.get(column).map_or(1, |actions| actions.len().max(1))
+}
+
+fn add_stripe(
     builder: &mut ScreenUiBuilder,
     [left, center, right]: [Option<ScreenPicture>; 3],
-    tiles: usize,
     bar_left: f32,
+    width: f32,
+    y: f32,
 ) {
-    for index in 0..DEBUG_ITEMS.len() {
-        let top = item_y(index) - STRIPE_TOP_OFFSET;
-        if let Some(picture) = left {
-            builder.picture(picture, [bar_left, top]);
-        }
-        if let Some(picture) = center {
-            for tile in 0..tiles {
-                let x = bar_left + (tile + 1) as f32 * STRIPE_TILE_WIDTH;
-                builder.picture(picture, [x, top]);
-            }
-        }
-        if let Some(picture) = right {
-            let x = bar_left + (tiles + 1) as f32 * STRIPE_TILE_WIDTH;
+    let top = y - STRIPE_TOP_OFFSET;
+    let tiles = (width / STRIPE_TILE_WIDTH) as usize;
+    if let Some(picture) = left {
+        builder.picture(picture, [bar_left, top]);
+    }
+    if let Some(picture) = center {
+        for tile in 1..tiles.saturating_sub(1) {
+            let x = bar_left + tile as f32 * STRIPE_TILE_WIDTH;
             builder.picture(picture, [x, top]);
         }
     }
-}
-
-fn item_y(index: usize) -> f32 {
-    FIRST_ITEM_Y + index as f32 * ITEM_STEP
-}
-
-fn action(index: usize) -> Option<DebugMenuAction> {
-    match index {
-        0 => Some(DebugMenuAction::Resume),
-        1 => Some(DebugMenuAction::ToggleNoclip),
-        2 => Some(DebugMenuAction::ToggleFps),
-        GHOST_MONSTERS_ITEM => Some(DebugMenuAction::ToggleGhostMonsters),
-        4 => Some(DebugMenuAction::Quit),
-        _ => None,
+    if let Some(picture) = right {
+        builder.picture(picture, [bar_left + width - STRIPE_TILE_WIDTH, top]);
     }
+}
+
+fn tile_ceil(width: f32) -> f32 {
+    (width / STRIPE_TILE_WIDTH).ceil() * STRIPE_TILE_WIDTH
+}
+
+fn tile_floor(width: f32) -> f32 {
+    (width / STRIPE_TILE_WIDTH).floor() * STRIPE_TILE_WIDTH
+}
+
+fn item_y(row: usize) -> f32 {
+    FIRST_ITEM_Y + row as f32 * ITEM_STEP
 }

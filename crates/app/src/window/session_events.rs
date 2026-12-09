@@ -228,6 +228,20 @@ impl WindowSession {
                 self.session.set_ghost_monsters(self.ghost_monsters);
                 Ok(false)
             }
+            Some(MenuAction::ToggleAlwaysRun) => {
+                self.settings.always_run = !self.settings.always_run;
+                self.apply_settings();
+                Ok(false)
+            }
+            Some(MenuAction::ToggleFieldOfView) => {
+                self.settings.cycle_field_of_view();
+                self.apply_settings();
+                Ok(false)
+            }
+            Some(MenuAction::ChangeHudSize) => {
+                self.session.cycle_view_size(&mut self.renderer);
+                Ok(false)
+            }
             Some(MenuAction::Quit) => Ok(true),
             None => Ok(false),
         }

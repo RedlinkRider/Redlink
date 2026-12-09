@@ -168,10 +168,6 @@ fn sky_row(direction: [f32; 3], forward: [f32; 2]) -> f32 {
 /// 320x200 view shown at 4:3.
 pub(crate) const PIXEL_STRETCH: f32 = 1.2;
 
-/// Horizontal field of view of a full-surface 4:3 view. Wider surfaces show
-/// more to the sides and narrower ones less above and below.
-pub(crate) const HORIZONTAL_FOV_DEGREES: f32 = 90.0;
-
 /// Projection whose half view angles have the given horizontal and vertical
 /// tangents.
 pub(crate) fn perspective(tangents: [f32; 2]) -> Mat4 {

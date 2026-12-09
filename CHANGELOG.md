@@ -4,6 +4,9 @@
 
 ### Features
 
+- Add always-run and field-of-view settings and a HUD size item to the
+  debug menu (F12), laid out in three equal columns that widen on wider
+  screens and stay on screen on 4:3.
 - Draw the player's view between tics, so walking is smooth at any frame
   rate; mouse turning still applies at once.
 - The player moves once per 35 Hz tic with classic thrust, friction and

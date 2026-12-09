@@ -206,6 +206,7 @@ impl<'window> Renderer<'window> {
             depth_target,
             configured,
             screen_blocks: 10,
+            field_of_view_degrees: crate::DEFAULT_FIELD_OF_VIEW_DEGREES,
         })
     }
 
