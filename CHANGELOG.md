@@ -45,6 +45,10 @@
   and the last arachnotron raises those tagged 667.
 - Add Doom II's pain elemental, which spits charging lost souls at its
   target and three more as it dies, while there are no more than 20.
+- Add Doom II's revenant, which punches in reach and otherwise fires
+  homing tracers that trail smoke, holding fire within about 260 units.
+- Add Commander Keen, who hangs from the ceiling; killing the last one
+  opens the doors tagged 666.
 
 ## v0.6.0
 

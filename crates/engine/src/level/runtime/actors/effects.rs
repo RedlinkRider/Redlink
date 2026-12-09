@@ -16,6 +16,8 @@ const BLOOD_BEFORE_BODY: f64 = 10.0;
 const PUFF_RISE: f64 = 1.0;
 /// Rise per tic of new blood, before gravity slows it.
 const BLOOD_RISE: f64 = 2.0;
+/// Rise per tic of a tracer's smoke.
+const SMOKE_RISE: f64 = 1.0;
 
 impl RuntimeLevel {
     /// Classic `P_SpawnPuff` where a bullet from `start` toward `end` hits
@@ -70,9 +72,23 @@ impl RuntimeLevel {
         self.spawn_effect(ActorClass::Blood, position, z, index, BLOOD_RISE);
     }
 
+    /// The trail a tracer at `position` and `z` leaves: a bullet puff where
+    /// it is and smoke one `step` behind.
+    pub(super) fn spawn_tracer_trail(
+        &mut self,
+        position: MapPoint,
+        z: f64,
+        step: [f64; 2],
+    ) {
+        self.spawn_effect(ActorClass::BulletPuff, position, z, 0, PUFF_RISE);
+        let behind =
+            MapPoint { x: position.x - step[0], y: position.y - step[1] };
+        let smoke = ActorClass::RevenantTracerSmoke;
+        self.spawn_rising(smoke, behind, z, 0, SMOKE_RISE);
+    }
+
     /// Spawns a puff or blood at `z`, offset by up to 4 units either way,
-    /// rising at `rise` units per tic, with its first state shortened by up
-    /// to 3 tics.
+    /// as [`Self::spawn_rising`] does.
     fn spawn_effect(
         &mut self,
         class: ActorClass,
@@ -81,9 +97,24 @@ impl RuntimeLevel {
         index: u8,
         rise: f64,
     ) {
-        let definition = class.definition();
         let first = f64::from(self.random.byte());
         let second = f64::from(self.random.byte());
+        let feet_z = z + (first - second) / 64.0;
+        self.spawn_rising(class, position, feet_z, index, rise);
+    }
+
+    /// Spawns an effect at `feet_z` from state `index` of its `Spawn`
+    /// sequence, rising at `rise` units per tic, with its first state
+    /// shortened by up to 3 tics.
+    fn spawn_rising(
+        &mut self,
+        class: ActorClass,
+        position: MapPoint,
+        feet_z: f64,
+        index: u8,
+        rise: f64,
+    ) {
+        let definition = class.definition();
         let Some(mut state) =
             ActorState::enter(definition, StateLabel::Spawn, index)
         else {
@@ -91,7 +122,7 @@ impl RuntimeLevel {
         };
         let spawn = RuntimeActorSpawn {
             position,
-            feet_z: z + (first - second) / 64.0,
+            feet_z,
             radius: f64::from(definition.radius),
             height: f64::from(definition.height),
             health: definition.health,

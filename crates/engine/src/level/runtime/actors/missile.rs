@@ -40,8 +40,20 @@ impl RuntimeLevel {
         class: ActorClass,
         target: SightBody,
     ) -> Option<ActorId> {
+        self.spawn_raised_missile(shooter, class, target, 0.0)
+    }
+
+    /// [`Self::spawn_missile`] from `raise` units higher.
+    pub(super) fn spawn_raised_missile(
+        &mut self,
+        shooter: ActorId,
+        class: ActorClass,
+        target: SightBody,
+        raise: f64,
+    ) -> Option<ActorId> {
         let definition = class.definition();
         let source = self.actors.get(shooter)?;
+        let source_z = source.feet_z + raise;
         let mut state = ActorState::enter(definition, StateLabel::Spawn, 0)?;
         let angle = angle_between(source.position, target.position);
         let speed = f64::from(match definition.fast_speed {
@@ -57,11 +69,11 @@ impl RuntimeLevel {
         let momentum = [
             speed * cos,
             speed * sin,
-            (target.feet_z - source.feet_z) / flight_tics,
+            (target.feet_z - source_z) / flight_tics,
         ];
         let spawn = RuntimeActorSpawn {
             position: source.position,
-            feet_z: source.feet_z + SPAWN_HEIGHT + momentum[2] / 2.0,
+            feet_z: source_z + SPAWN_HEIGHT + momentum[2] / 2.0,
             radius: f64::from(definition.radius),
             height: f64::from(definition.height),
             health: definition.health,

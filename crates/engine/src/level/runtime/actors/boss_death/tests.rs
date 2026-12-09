@@ -99,6 +99,35 @@ fn map07_lowers_666_after_the_mancubi_and_raises_667_after_the_arachnotrons() {
 }
 
 #[test]
+fn killing_the_last_commander_keen_opens_doors_tagged_666_on_any_map() {
+    const COMMANDER_KEEN: u16 = 72;
+    let (mut level, keens) = boss_room(
+        "MAP01",
+        &[(point(0., 0.), COMMANDER_KEEN), (point(200., 200.), COMMANDER_KEEN)],
+    );
+    let [first, second] = keens[..] else { panic!() };
+    level.damage_actor(first, 1000, player());
+    assert!(effects_after_death(&mut level, player()).is_empty());
+    level.damage_actor(second, 1000, None);
+    assert_eq!(
+        effects_after_death(&mut level, None),
+        [BossDeathEffect::OpenDoor { tag: 666 }]
+    );
+}
+
+#[test]
+fn commander_keen_hangs_from_the_ceiling_alive_and_dead() {
+    let (mut level, keens) = boss_room("MAP32", &[(point(0., 0.), 72)]);
+    let [keen] = keens[..] else { panic!() };
+    // The room's ceiling is 128 units up and Keen is 72 tall.
+    let feet_z = |level: &RuntimeLevel| level.actor(keen).unwrap().feet_z();
+    assert_eq!(feet_z(&level), 56.);
+    level.damage_actor(keen, 1000, player());
+    effects_after_death(&mut level, player());
+    assert_eq!(feet_z(&level), 56.);
+}
+
+#[test]
 fn only_classic_boss_maps_have_boss_death_specials() {
     assert!(boss_death_specials("E1M7").is_empty());
     assert!(boss_death_specials("MAP08").is_empty());

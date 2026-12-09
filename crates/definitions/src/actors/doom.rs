@@ -43,12 +43,16 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::Arachnotron => &doom2::ARACHNOTRON,
         ActorClass::Fatso => &doom2::FATSO,
         ActorClass::PainElemental => &doom2::PAIN_ELEMENTAL,
+        ActorClass::Revenant => &doom2::REVENANT,
+        ActorClass::CommanderKeen => &doom2::COMMANDER_KEEN,
         ActorClass::DoomImpBall => &DOOM_IMP_BALL,
         ActorClass::CacodemonBall => &CACODEMON_BALL,
         ActorClass::BaronBall => &BARON_BALL,
         ActorClass::Rocket => &ROCKET,
         ActorClass::ArachnotronPlasma => &doom2::ARACHNOTRON_PLASMA,
         ActorClass::FatShot => &doom2::FAT_SHOT,
+        ActorClass::RevenantTracer => &doom2::REVENANT_TRACER,
+        ActorClass::RevenantTracerSmoke => &doom2::REVENANT_TRACER_SMOKE,
         ActorClass::BulletPuff => &BULLET_PUFF,
         ActorClass::Blood => &BLOOD,
         ActorClass::Pistol => &weapons::PISTOL,
@@ -72,6 +76,8 @@ const ACTORS: &[&ActorDefinition] = &[
     &doom2::ARACHNOTRON,
     &doom2::FATSO,
     &doom2::PAIN_ELEMENTAL,
+    &doom2::REVENANT,
+    &doom2::COMMANDER_KEEN,
 ];
 
 const CLIP: u16 = 2007;
@@ -88,6 +94,7 @@ const NO_FLAGS: ActorFlags = ActorFlags {
     no_blockmap: false,
     dropoff: false,
     missile_more: false,
+    spawn_ceiling: false,
 };
 
 const MONSTER: ActorFlags =
@@ -211,6 +218,7 @@ const ZOMBIEMAN: ActorDefinition = ActorDefinition {
     pain_chance: 200,
     reaction_time: 8,
     min_missile_chance: 200,
+    melee_threshold: 0,
     flags: MONSTER,
     drop_item: Some(CLIP),
     fast_speed: None,
@@ -594,6 +602,7 @@ macro_rules! ball {
             pain_chance: 0,
             reaction_time: 8,
             min_missile_chance: 200,
+            melee_threshold: 0,
             flags: MISSILE,
             drop_item: None,
             fast_speed: Some(20),
@@ -650,6 +659,7 @@ const BULLET_PUFF: ActorDefinition = ActorDefinition {
     pain_chance: 0,
     reaction_time: 8,
     min_missile_chance: 200,
+    melee_threshold: 0,
     flags: ActorFlags { no_blockmap: true, no_gravity: true, ..NO_FLAGS },
     drop_item: None,
     fast_speed: None,

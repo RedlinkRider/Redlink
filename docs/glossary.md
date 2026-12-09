@@ -26,7 +26,8 @@ differ, both are listed.
   other, such as the baron of Hell and the hell knight. Source: the type
   check in `PIT_CheckThing`; ZDoom: `Species`.
 * **Flags.** Boolean actor properties such as `SOLID`, `SHOOTABLE`,
-  `COUNTKILL`, `FLOAT`, `NOGRAVITY`, `SHADOW` and `MISSILE`. Source: `MF_*`;
+  `COUNTKILL`, `FLOAT`, `NOGRAVITY`, `SHADOW`, `MISSILE` and
+  `SPAWNCEILING`, which hangs a map's actor from the ceiling. Source: `MF_*`;
   DECORATE uses the same names without the prefix.
 
 ## States and animation
@@ -135,6 +136,12 @@ differ, both are listed.
   die. Source: `A_BossDeath`.
 * **Shooter.** The actor that fired a missile, which the missile passes
   through. Source: a missile's `target`.
+* **Tracer (seeker missile).** A missile that steers toward its target as
+  it flies, such as the revenant's. Source: `tracer`, `A_Tracer`; DECORATE:
+  `RevenantTracer`.
+* **Melee threshold.** The distance within which a monster holds its
+  missile attack to fight in melee, such as the revenant's. Source: the
+  `MT_UNDEAD` check in `P_CheckMissileRange`; DECORATE: `MeleeThreshold`.
 * **Noise alert.** The player's attack waking monsters that hear it: the
   noise floods through open two-sided lines and crosses at most one line that
   blocks sound. Source: `P_NoiseAlert`.

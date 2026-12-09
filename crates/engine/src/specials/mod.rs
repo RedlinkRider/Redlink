@@ -746,6 +746,13 @@ impl SectorMovers {
                     FloorAction::RaiseByLowerTexture,
                 );
             }
+            BossDeathEffect::OpenDoor { tag } => {
+                self.start_doors_by_tag(
+                    level,
+                    i32::from(tag),
+                    doom::keen_death_door(),
+                );
+            }
             BossDeathEffect::BlazeOpenDoor { tag } => {
                 self.start_doors_by_tag(
                     level,

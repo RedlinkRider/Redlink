@@ -105,8 +105,8 @@ impl RuntimeLevel {
             target.position.x - actor.position.x,
             target.position.y - actor.position.y,
         );
-        let hold = hold_fire_chance(distance, definition);
-        f64::from(self.random.byte()) >= hold
+        hold_fire_chance(distance, definition)
+            .is_some_and(|hold| f64::from(self.random.byte()) >= hold)
     }
 
     /// `FaceTarget`: turns the actor toward its target. Returns the target
@@ -198,6 +198,12 @@ impl RuntimeLevel {
     ) {
         let Some((target, _)) = self.face_target(id, player) else { return };
         self.spawn_missile(id, class, target);
+    }
+
+    /// `SkelFist`: a punch of 6 to 60 damage in melee range.
+    pub(super) fn skel_fist(&mut self, id: ActorId, player: Option<SightBody>) {
+        let punch = MeleeDamage { sides: 10, multiplier: 6 };
+        self.melee_or_missile(id, player, punch, None);
     }
 
     /// Faces the target and hits it with `melee` in melee range, otherwise
@@ -447,14 +453,22 @@ pub(super) struct WallHit {
 
 /// Chance out of 256 that a monster holds its missile attack at `distance`:
 /// the distance less 64, less 128 more without a melee attack, halved for
-/// `missile_more` and capped at the class's `min_missile_chance`.
-fn hold_fire_chance(distance: f64, definition: &ActorDefinition) -> f64 {
+/// `missile_more` and capped at the class's `min_missile_chance`. `None`
+/// when it always holds, below its `melee_threshold`.
+fn hold_fire_chance(
+    distance: f64,
+    definition: &ActorDefinition,
+) -> Option<f64> {
     let bias = if definition.states.melee.is_some() { 64.0 } else { 192.0 };
     let mut chance = (distance - bias).floor();
+    let threshold = definition.melee_threshold;
+    if threshold > 0 && chance < f64::from(threshold) {
+        return None;
+    }
     if definition.flags.missile_more {
         chance = (chance / 2.0).floor();
     }
-    chance.min(f64::from(definition.min_missile_chance))
+    Some(chance.min(f64::from(definition.min_missile_chance)))
 }
 
 /// Angle from `from` to `to` in degrees, `0..360`.

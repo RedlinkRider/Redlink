@@ -3,16 +3,19 @@ use super::{
     StateSequence, doom::doom_actor,
 };
 
-const DOOM_MONSTERS: [u16; 16] =
-    [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65, 69, 84, 68, 67, 71];
+const DOOM_MONSTERS: [u16; 18] = [
+    3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65, 69, 84, 68, 67, 71,
+    66, 72,
+];
 
-const MISSILES: [ActorClass; 6] = [
+const MISSILES: [ActorClass; 7] = [
     ActorClass::DoomImpBall,
     ActorClass::CacodemonBall,
     ActorClass::BaronBall,
     ActorClass::Rocket,
     ActorClass::ArachnotronPlasma,
     ActorClass::FatShot,
+    ActorClass::RevenantTracer,
 ];
 
 fn labeled(class: ActorClass) -> Vec<(StateLabel, StateSequence)> {
@@ -99,7 +102,7 @@ fn every_state_sequence_is_well_formed() {
 
 #[test]
 fn monsters_look_when_spawned_and_can_attack() {
-    for editor_number in DOOM_MONSTERS {
+    for editor_number in DOOM_MONSTERS.into_iter().filter(|&n| n != 72) {
         let Some(actor) = doom_actor(editor_number) else {
             panic!("missing {editor_number}");
         };
@@ -108,6 +111,17 @@ fn monsters_look_when_spawned_and_can_attack() {
         assert!(actor.states.see.is_some());
         assert!(actor.states.melee.is_some() || actor.states.missile.is_some());
     }
+}
+
+#[test]
+fn commander_keen_never_wakes_or_attacks() {
+    let keen = ActorClass::CommanderKeen.definition();
+    let spawn = keen.states.spawn.states;
+    assert!(
+        matches!(spawn, [only] if only.tics == -1 && only.action.is_none())
+    );
+    assert!(keen.states.see.is_none());
+    assert!(keen.states.melee.is_none() && keen.states.missile.is_none());
 }
 
 #[test]
@@ -139,7 +153,21 @@ fn spawned_classes_name_the_missiles_monsters_fire() {
     );
     assert_eq!(spawned(ActorClass::Fatso), [ActorClass::FatShot]);
     assert_eq!(spawned(ActorClass::PainElemental), [ActorClass::LostSoul]);
-    assert!(MISSILES.iter().all(|&class| spawned(class).is_empty()));
+    assert_eq!(
+        spawned(ActorClass::Revenant),
+        [
+            ActorClass::RevenantTracer,
+            ActorClass::BulletPuff,
+            ActorClass::RevenantTracerSmoke
+        ]
+    );
+    assert_eq!(
+        spawned(ActorClass::RevenantTracer),
+        [ActorClass::BulletPuff, ActorClass::RevenantTracerSmoke]
+    );
+    let mut plain =
+        MISSILES.iter().filter(|&&class| class != ActorClass::RevenantTracer);
+    assert!(plain.all(|&class| spawned(class).is_empty()));
 }
 
 #[test]

@@ -50,6 +50,13 @@ impl RuntimeLevel {
             }
             ActionFunction::PainAttack => self.pain_attack(id, player),
             ActionFunction::PainDie => self.pain_die(id, player),
+            ActionFunction::SkelWhoosh => {
+                self.face_target(id, player);
+            }
+            ActionFunction::SkelFist => self.skel_fist(id, player),
+            ActionFunction::SkelMissile => self.skel_missile(id, player),
+            ActionFunction::Tracer => self.tracer(id, player),
+            ActionFunction::KeenDie => self.keen_die(id),
             ActionFunction::SpidRefire => self.refire(id, player, 10),
             ActionFunction::CPosRefire => self.refire(id, player, 40),
             ActionFunction::Explode => self.explode(id, player),

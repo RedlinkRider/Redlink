@@ -411,11 +411,8 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
 ];
 
 /// Doom II monsters, until their actor definitions are added.
-const DOOM_II_MONSTERS: &[DoomMonsterDefinition] = &[
-    monster(64, "VILE", 'A', 700, 20, 56),
-    monster(66, "SKEL", 'A', 300, 20, 56),
-    monster(72, "KEEN", 'A', 100, 16, 72),
-];
+const DOOM_II_MONSTERS: &[DoomMonsterDefinition] =
+    &[monster(64, "VILE", 'A', 700, 20, 56)];
 
 const fn monster(
     type_id: u16,

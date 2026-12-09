@@ -480,6 +480,18 @@ fn boss_deaths_blaze_open_doors_tagged_666_and_exit() {
 }
 
 #[test]
+fn commander_keens_death_opens_doors_tagged_666_at_normal_speed() {
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_sector_tag(DOOR, 666);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    movers.start_boss_death(&mut level, BossDeathEffect::OpenDoor { tag: 666 });
+    run_seconds(&mut movers, &mut level, None, 1.0);
+    assert!(door_ceiling(&level) < DOOR_OPEN_HEIGHT);
+    run_seconds(&mut movers, &mut level, None, 1.0);
+    assert_eq!(door_ceiling(&level), DOOR_OPEN_HEIGHT);
+}
+
+#[test]
 fn a_switch_whose_targets_are_busy_keeps_its_special() {
     let mut level = corridor(0., p(-40., 0.), &[]);
     level.set_test_sector_tag(DOOR, 5);

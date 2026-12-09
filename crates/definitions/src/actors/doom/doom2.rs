@@ -3,12 +3,13 @@
 use super::super::ActionFunction::{
     BabyMetal, BossDeath, BruisAttack, BspiAttack, CPosAttack, CPosRefire,
     Chase, FaceTarget, Fall, FatAttack1, FatAttack2, FatAttack3, FatRaise,
-    Look, Pain, PainAttack, PainDie, Scream, SpidRefire, XScream,
+    KeenDie, Look, Pain, PainAttack, PainDie, Scream, SkelFist, SkelMissile,
+    SkelWhoosh, SpidRefire, Tracer, XScream,
 };
 use super::{
-    ActorClass, ActorDefinition, ActorStates, BARON_OF_HELL, CLIP,
-    DOOM_IMP_BALL, FLYING_MONSTER, LOOP, SEE, STOP, ZOMBIEMAN, a, goto, lit, s,
-    seq,
+    ActorClass, ActorDefinition, ActorFlags, ActorStates, BARON_OF_HELL,
+    BULLET_PUFF, CLIP, DOOM_IMP_BALL, FLYING_MONSTER, LOOP, MONSTER, SEE, STOP,
+    ZOMBIEMAN, a, goto, lit, s, seq,
 };
 use crate::actors::{StateLabel, StateSequence};
 
@@ -290,6 +291,120 @@ pub(super) const PAIN_ELEMENTAL: ActorDefinition = ActorDefinition {
                 lit("PAIN", "JK", 8, None),
                 lit("PAIN", "L", 8, a(PainDie)),
                 lit("PAIN", "M", 8, None),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+    },
+    ..ZOMBIEMAN
+};
+
+pub(super) const REVENANT: ActorDefinition = ActorDefinition {
+    class: ActorClass::Revenant,
+    editor_number: Some(66),
+    health: 300,
+    speed: 10,
+    mass: 500,
+    pain_chance: 100,
+    melee_threshold: 196,
+    flags: ActorFlags { missile_more: true, ..MONSTER },
+    drop_item: None,
+    states: ActorStates {
+        spawn: spawn!("SKEL"),
+        see: Some(seq(&[s("SKEL", "AABBCCDDEEFF", 2, a(Chase))], LOOP)),
+        melee: Some(seq(
+            &[
+                s("SKEL", "G", 0, a(FaceTarget)),
+                s("SKEL", "G", 6, a(SkelWhoosh)),
+                s("SKEL", "H", 6, a(FaceTarget)),
+                s("SKEL", "I", 6, a(SkelFist)),
+            ],
+            SEE,
+        )),
+        missile: Some(seq(
+            &[
+                lit("SKEL", "J", 0, a(FaceTarget)),
+                lit("SKEL", "J", 10, a(FaceTarget)),
+                s("SKEL", "K", 10, a(SkelMissile)),
+                s("SKEL", "K", 10, a(FaceTarget)),
+            ],
+            SEE,
+        )),
+        pain: pain!("SKEL", "L", 5),
+        death: Some(seq(
+            &[
+                s("SKEL", "LM", 7, None),
+                s("SKEL", "N", 7, a(Scream)),
+                s("SKEL", "O", 7, a(Fall)),
+                s("SKEL", "P", 7, None),
+                s("SKEL", "Q", -1, None),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+    },
+    ..ZOMBIEMAN
+};
+
+pub(super) const REVENANT_TRACER: ActorDefinition = ActorDefinition {
+    class: ActorClass::RevenantTracer,
+    radius: 11,
+    speed: 10,
+    damage: 10,
+    fast_speed: None,
+    states: ActorStates {
+        spawn: seq(&[lit("FATB", "AB", 2, a(Tracer))], LOOP),
+        death: Some(seq(
+            &[
+                lit("FBXP", "A", 8, None),
+                lit("FBXP", "B", 6, None),
+                lit("FBXP", "C", 4, None),
+            ],
+            STOP,
+        )),
+        ..DOOM_IMP_BALL.states
+    },
+    ..DOOM_IMP_BALL
+};
+
+pub(super) const REVENANT_TRACER_SMOKE: ActorDefinition = ActorDefinition {
+    class: ActorClass::RevenantTracerSmoke,
+    states: ActorStates {
+        spawn: seq(&[s("PUFF", "BCBCD", 4, None)], STOP),
+        ..BULLET_PUFF.states
+    },
+    ..BULLET_PUFF
+};
+
+/// The source's mass of 10,000,000 does not fit; the largest `mass` is as
+/// immovable.
+pub(super) const COMMANDER_KEEN: ActorDefinition = ActorDefinition {
+    class: ActorClass::CommanderKeen,
+    editor_number: Some(72),
+    health: 100,
+    radius: 16,
+    height: 72,
+    speed: 0,
+    mass: u16::MAX,
+    pain_chance: 256,
+    flags: ActorFlags { no_gravity: true, spawn_ceiling: true, ..MONSTER },
+    drop_item: None,
+    states: ActorStates {
+        spawn: seq(&[s("KEEN", "A", -1, None)], STOP),
+        see: None,
+        melee: None,
+        missile: None,
+        pain: Some(seq(
+            &[s("KEEN", "M", 4, None), s("KEEN", "M", 8, a(Pain))],
+            goto(StateLabel::Spawn, 0),
+        )),
+        death: Some(seq(
+            &[
+                s("KEEN", "AB", 6, None),
+                s("KEEN", "C", 6, a(Scream)),
+                s("KEEN", "DEFGHIJ", 6, None),
+                s("KEEN", "K", 6, a(KeenDie)),
+                s("KEEN", "L", -1, None),
             ],
             STOP,
         )),

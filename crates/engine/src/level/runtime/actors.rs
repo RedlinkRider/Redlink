@@ -16,6 +16,7 @@ mod noise;
 mod pain_elemental;
 mod player_attack;
 mod respawn;
+mod revenant;
 mod skull;
 mod splash;
 mod states;
@@ -383,13 +384,17 @@ impl RuntimeLevel {
         thing: &super::RuntimeThing,
         definition: crate::DoomMonsterDefinition,
     ) -> Result<ActorId, ActorSpawnError> {
+        let actor = doom_actor(definition.type_id);
+        let sector =
+            self.sector(thing.sector).ok_or(ActorSpawnError::OutsideLevel)?;
+        let feet_z = if actor.is_some_and(|actor| actor.flags.spawn_ceiling) {
+            sector.ceiling_height - f64::from(definition.height)
+        } else {
+            sector.floor_height + thing.height
+        };
         let spawn = RuntimeActorSpawn {
             position: thing.position,
-            feet_z: self
-                .sector(thing.sector)
-                .ok_or(ActorSpawnError::OutsideLevel)?
-                .floor_height
-                + thing.height,
+            feet_z,
             radius: f64::from(definition.radius),
             height: f64::from(definition.height),
             health: definition.health,
@@ -410,7 +415,7 @@ impl RuntimeLevel {
             Some(definition.type_id),
             spawn_angle_degrees(thing.angle_degrees),
         )?;
-        let state = doom_actor(definition.type_id)
+        let state = actor
             .and_then(|actor| ActorState::enter(actor, StateLabel::Spawn, 0))
             .map(|state| {
                 let mut state = state

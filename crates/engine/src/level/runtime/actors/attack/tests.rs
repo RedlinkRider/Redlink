@@ -10,6 +10,7 @@ const BARON: u16 = 3003;
 const SPIDER_MASTERMIND: u16 = 7;
 const HEAVY_WEAPON_DUDE: u16 = 65;
 const ARACHNOTRON: u16 = 68;
+const REVENANT: u16 = 66;
 
 fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -224,12 +225,34 @@ fn far_targets_lower_missile_chances_up_to_each_class_cap() {
     let chance = |class: ActorClass, distance| {
         hold_fire_chance(distance, class.definition())
     };
-    assert_eq!(chance(ActorClass::ZombieMan, 300.), 108.);
-    assert_eq!(chance(ActorClass::ZombieMan, 1000.), 200.);
-    assert_eq!(chance(ActorClass::DoomImp, 200.), 136.);
-    assert_eq!(chance(ActorClass::Cyberdemon, 300.), 54.);
-    assert_eq!(chance(ActorClass::Cyberdemon, 1000.), 160.);
-    assert_eq!(chance(ActorClass::LostSoul, 400.), 104.);
+    assert_eq!(chance(ActorClass::ZombieMan, 300.), Some(108.));
+    assert_eq!(chance(ActorClass::ZombieMan, 1000.), Some(200.));
+    assert_eq!(chance(ActorClass::DoomImp, 200.), Some(136.));
+    assert_eq!(chance(ActorClass::Cyberdemon, 300.), Some(54.));
+    assert_eq!(chance(ActorClass::Cyberdemon, 1000.), Some(160.));
+    assert_eq!(chance(ActorClass::LostSoul, 400.), Some(104.));
+}
+
+#[test]
+fn revenants_hold_their_missile_within_196_units_past_melee_range() {
+    let chance = |distance| {
+        hold_fire_chance(distance, ActorClass::Revenant.definition())
+    };
+    assert_eq!(chance(259.), None);
+    assert_eq!(chance(260.), Some(98.));
+    assert_eq!(chance(1000.), Some(200.));
+}
+
+#[test]
+fn a_revenant_punches_the_player_next_to_it_for_6_to_60_damage() {
+    let (mut level, _) = room(REVENANT, false);
+    let mut hits = Vec::new();
+    for _ in 0..350 {
+        level.step_actors(Some(player_at(40.)));
+        hits.extend(level.take_player_damage());
+    }
+    assert!(!hits.is_empty());
+    assert!(hits.iter().all(|&hit| (6..=60).contains(&hit) && hit % 6 == 0));
 }
 
 #[test]

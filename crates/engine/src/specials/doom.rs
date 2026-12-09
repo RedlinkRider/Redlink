@@ -129,6 +129,12 @@ pub(super) fn boss_death_door() -> DoorAction {
     }
 }
 
+/// The door the last Commander Keen's death opens: tagged, at normal speed
+/// and staying open.
+pub(super) fn keen_death_door() -> DoorAction {
+    DoorAction { speed: DOOR_SPEED, ..boss_death_door() }
+}
+
 /// Translates a classic Doom line special.
 pub(super) fn line_special(
     raw: i32,

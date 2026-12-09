@@ -2,7 +2,9 @@
 
 use super::super::{RuntimeLevel, SightBody};
 use super::ActorId;
-use redlink_definitions::actors::BossDeathEffect;
+use redlink_definitions::actors::{
+    ActorClass, BossDeathEffect, KEEN_DEATH_EFFECT,
+};
 
 impl RuntimeLevel {
     /// `BossDeath`: once no other actor of the dying boss's class lives,
@@ -13,22 +15,36 @@ impl RuntimeLevel {
         id: ActorId,
         player: Option<SightBody>,
     ) {
-        let class = |actor: &super::RuntimeActor| {
-            actor.state().map(|state| state.definition().class)
-        };
-        let Some(boss) = self.actors.get(id).and_then(class) else { return };
         if player.is_none() {
             return;
         }
-        let others_live = self.actors.iter().any(|actor| {
-            actor.id() != id && actor.is_alive() && class(actor) == Some(boss)
-        });
-        if others_live {
-            return;
-        }
+        let Some(boss) = self.last_of_class(id) else { return };
         let effects =
             self.boss_deaths.iter().filter(|special| special.class == boss);
         self.boss_death_effects.extend(effects.map(|special| special.effect));
+    }
+
+    /// `KeenDie`: drops the corpse and, once no other Commander Keen lives,
+    /// queues the doors tagged 666 to open.
+    pub(super) fn keen_die(&mut self, id: ActorId) {
+        if let Some(actor) = self.actors.get_mut(id) {
+            actor.solid = false;
+        }
+        if self.last_of_class(id).is_some() {
+            self.boss_death_effects.push(KEEN_DEATH_EFFECT);
+        }
+    }
+
+    /// The class of actor `id` when no other actor of its class lives.
+    fn last_of_class(&self, id: ActorId) -> Option<ActorClass> {
+        let class = |actor: &super::RuntimeActor| {
+            actor.state().map(|state| state.definition().class)
+        };
+        let boss = self.actors.get(id).and_then(class)?;
+        let others_live = self.actors.iter().any(|actor| {
+            actor.id() != id && actor.is_alive() && class(actor) == Some(boss)
+        });
+        (!others_live).then_some(boss)
     }
 
     /// Takes the boss death effects due since the last call.

@@ -5,7 +5,9 @@
 mod boss_death;
 mod doom;
 
-pub use boss_death::{BossDeathEffect, BossDeathSpecial, boss_death_specials};
+pub use boss_death::{
+    BossDeathEffect, BossDeathSpecial, KEEN_DEATH_EFFECT, boss_death_specials,
+};
 pub use doom::doom_actor;
 
 /// Actor classes, named by their community class names.
@@ -27,12 +29,16 @@ pub enum ActorClass {
     Arachnotron,
     Fatso,
     PainElemental,
+    Revenant,
+    CommanderKeen,
     DoomImpBall,
     CacodemonBall,
     BaronBall,
     Rocket,
     ArachnotronPlasma,
     FatShot,
+    RevenantTracer,
+    RevenantTracerSmoke,
     BulletPuff,
     Blood,
     Pistol,
@@ -79,6 +85,9 @@ pub struct ActorDefinition {
     /// Highest chance out of 256 of not firing a missile attack, however far
     /// the target is. DECORATE: `MinMissileChance`.
     pub min_missile_chance: u8,
+    /// Distance within which a monster with a melee attack holds its
+    /// missile attack; 0 for none. DECORATE: `MeleeThreshold`.
+    pub melee_threshold: u16,
     pub flags: ActorFlags,
     /// Editor number of the item spawned where it dies.
     pub drop_item: Option<u16>,
@@ -193,6 +202,8 @@ pub struct ActorFlags {
     pub dropoff: bool,
     /// Halves the distance that lowers missile attack chances.
     pub missile_more: bool,
+    /// Hangs from the ceiling when spawned on a map.
+    pub spawn_ceiling: bool,
 }
 
 /// State sequences by state label. Absent labels mean the actor has no such
@@ -305,6 +316,11 @@ pub enum ActionFunction {
     FatAttack3,
     PainAttack,
     PainDie,
+    SkelWhoosh,
+    SkelFist,
+    SkelMissile,
+    Tracer,
+    KeenDie,
     Metal,
     Hoof,
     Pain,
@@ -331,6 +347,7 @@ impl ActionFunction {
             Self::BruisAttack => Some(ActorClass::BaronBall),
             Self::CyberAttack => Some(ActorClass::Rocket),
             Self::BspiAttack => Some(ActorClass::ArachnotronPlasma),
+            Self::SkelMissile => Some(ActorClass::RevenantTracer),
             Self::FatAttack1 | Self::FatAttack2 | Self::FatAttack3 => {
                 Some(ActorClass::FatShot)
             }
@@ -353,23 +370,35 @@ impl ActionFunction {
 
     /// Classes this action function spawns.
     pub fn spawned_classes(self) -> impl Iterator<Item = ActorClass> {
-        let hitscan_effects: &[ActorClass] = if self.is_hitscan() {
-            &[ActorClass::BulletPuff, ActorClass::Blood]
-        } else {
-            &[]
+        let effects: &[ActorClass] = match self {
+            _ if self.is_hitscan() => {
+                &[ActorClass::BulletPuff, ActorClass::Blood]
+            }
+            Self::Tracer => {
+                &[ActorClass::BulletPuff, ActorClass::RevenantTracerSmoke]
+            }
+            _ => &[],
         };
         let monster = matches!(self, Self::PainAttack | Self::PainDie)
             .then_some(ActorClass::LostSoul);
         self.missile_class()
             .into_iter()
             .chain(monster)
-            .chain(hitscan_effects.iter().copied())
+            .chain(effects.iter().copied())
     }
 }
 
 impl ActorDefinition {
-    /// Classes this actor's or weapon's action functions spawn.
+    /// Classes this actor's or weapon's action functions spawn, each
+    /// followed by the classes its own action functions spawn.
     pub fn spawned_classes(&self) -> impl Iterator<Item = ActorClass> {
+        self.directly_spawned_classes().flat_map(|class| {
+            std::iter::once(class)
+                .chain(class.definition().directly_spawned_classes())
+        })
+    }
+
+    fn directly_spawned_classes(&self) -> impl Iterator<Item = ActorClass> {
         let weapon_sequences =
             self.weapon.iter().flat_map(|weapon| weapon.states.sequences());
         self.states

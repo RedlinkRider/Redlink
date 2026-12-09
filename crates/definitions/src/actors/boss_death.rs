@@ -19,12 +19,21 @@ pub enum BossDeathEffect {
     RaiseFloorByLowerTexture {
         tag: u16,
     },
+    /// Opens doors to stay open.
+    OpenDoor {
+        tag: u16,
+    },
     /// Opens doors at blazing speed to stay open.
     BlazeOpenDoor {
         tag: u16,
     },
     ExitLevel,
 }
+
+/// What the death of the last Commander Keen does on any map. Source:
+/// `A_KeenDie`.
+pub const KEEN_DEATH_EFFECT: BossDeathEffect =
+    BossDeathEffect::OpenDoor { tag: TAG };
 
 /// A boss death special: `effect` happens once no `class` actor lives.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
