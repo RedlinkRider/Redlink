@@ -66,6 +66,32 @@ fn without_a_live_player_monsters_keep_looking() {
 }
 
 #[test]
+fn map_monsters_face_their_angle_rounded_down_to_45_degrees() {
+    for (map_angle, facing) in [
+        (0, 0),
+        (44, 0),
+        (100, 90),
+        (359, 315),
+        (405, 45),
+        (-44, 0),
+        (-90, 270),
+    ] {
+        let (mut level, _) = room_with_zombieman();
+        let thing = level.add_test_thing(
+            MapPoint { x: 0.0, y: 200.0 },
+            0.0,
+            ZOMBIEMAN,
+            0,
+        );
+        let mut thing = *level.thing(thing).unwrap();
+        thing.angle_degrees = u16::from_ne_bytes(i16::to_ne_bytes(map_angle));
+        let definition = crate::doom_monster_definition(ZOMBIEMAN).unwrap();
+        let id = level.spawn_map_monster(&thing, definition).unwrap();
+        assert_eq!(level.actor(id).unwrap().angle_degrees(), facing);
+    }
+}
+
+#[test]
 fn approximate_distance_follows_the_classic_octagon() {
     assert!((approx_distance(3.0, -4.0) - 5.5).abs() < f64::EPSILON);
     assert!((approx_distance(-64.0, 0.0) - 64.0).abs() < f64::EPSILON);

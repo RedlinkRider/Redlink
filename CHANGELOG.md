@@ -15,7 +15,8 @@
   death restart.
 - Spawn classic Doom monsters as dynamic collision actors with health and
   render them in their current state, animating their idle frames, using the
-  appropriate directional rotation. Monsters wake when they see the player
+  appropriate directional rotation. Map angles round down to multiples of
+  45 degrees, as in classic Doom. Monsters wake when they see the player
   or hear them shoot, and chase them with classic movement, opening manual
   doors in their way, drawn smoothly between tics. Zombiemen and shotgun guys shoot the player;
   imps claw and throw fireballs. Fireballs and muzzle flashes are drawn at

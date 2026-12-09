@@ -239,6 +239,13 @@ struct ActorSlot {
     actor: Option<RuntimeActor>,
 }
 
+/// A map thing's angle rounded down to a multiple of 45 degrees, as classic
+/// `P_SpawnMapThing` sets it. Maps store the angle as a signed 16-bit value.
+fn spawn_angle_degrees(map_angle: u16) -> u16 {
+    let angle = i16::from_ne_bytes(map_angle.to_ne_bytes());
+    (angle / 45).rem_euclid(8).unsigned_abs() * 45
+}
+
 impl ActorArena {
     fn spawn(
         &mut self,
@@ -378,7 +385,7 @@ impl RuntimeLevel {
             spawn.feet_z == sector.floor_height,
             Some(thing.id),
             Some(definition.type_id),
-            thing.angle_degrees,
+            spawn_angle_degrees(thing.angle_degrees),
         )?;
         let state = doom_actor(definition.type_id)
             .and_then(|actor| ActorState::enter(actor, StateLabel::Spawn, 0))

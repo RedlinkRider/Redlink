@@ -176,8 +176,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   sound, WAD lumps) as they are implemented.
 - [ ] Move the light flicker and platform direction generators onto the
   level's `GameplayRandom` stream.
-- [ ] Round map-spawned monster angles down to multiples of 45 degrees, as
-  classic Doom does, for facing, `Look` and sprite rotation.
 - [ ] Let floating monsters rise and sink toward their target while chasing,
   as classic `P_Move` does.
 - [ ] Let monsters trigger the walk-over line specials classic Doom allows
