@@ -8,7 +8,7 @@ use crate::level::line_trace;
 use crate::player::{
     ActorTracePoint, PLAYER_RADIUS, segment_cylinder_fraction, trace_actors,
 };
-use redlink_definitions::actors::{ActorClass, ActorDefinition};
+use redlink_definitions::actors::{ActorClass, ActorDefinition, StateLabel};
 
 /// Reach of hitscan attacks. Source: `MISSILERANGE`.
 pub(super) const MISSILE_RANGE: f64 = 2048.0;
@@ -165,6 +165,25 @@ impl RuntimeLevel {
     ) {
         let claw = MeleeDamage { sides: 8, multiplier: 10 };
         self.melee_or_missile(id, player, claw, Some(ActorClass::BaronBall));
+    }
+
+    /// `SpidRefire`: keeps firing, except that on 246 in 256 chances it
+    /// returns to the `See` state when the target is dead or out of sight.
+    pub(super) fn spid_refire(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) {
+        let target = self.face_target(id, player);
+        if self.random.byte() < 10 {
+            return;
+        }
+        let sees = target.zip(self.actors.get(id)).is_some_and(
+            |((target, _), actor)| self.check_sight(actor.sight_body(), target),
+        );
+        if !sees {
+            self.enter_label(id, StateLabel::See, player);
+        }
     }
 
     /// `CyberAttack`: a rocket.

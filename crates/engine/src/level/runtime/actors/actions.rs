@@ -29,6 +29,7 @@ impl RuntimeLevel {
             ActionFunction::BossDeath => self.boss_death(id, player),
             ActionFunction::SkullAttack => self.skull_attack(id, player),
             ActionFunction::CyberAttack => self.cyber_attack(id, player),
+            ActionFunction::SpidRefire => self.spid_refire(id, player),
             ActionFunction::Explode => self.explode(id, player),
             ActionFunction::Fall => {
                 if let Some(actor) = self.actors.get_mut(id) {

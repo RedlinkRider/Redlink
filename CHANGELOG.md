@@ -31,6 +31,8 @@
 - Cyberdemons fire rockets, whose explosions deal splash damage of up to
   128 to bodies in sight nearby; cyberdemons and spider masterminds are
   immune to it.
+- Spider masterminds keep their chaingun firing while their target lives
+  and stays in sight.
 
 ## v0.6.0
 

@@ -7,6 +7,7 @@ const IMP: u16 = 3001;
 const DEMON: u16 = 3002;
 const CACODEMON: u16 = 3005;
 const BARON: u16 = 3003;
+const SPIDER_MASTERMIND: u16 = 7;
 
 fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -156,6 +157,26 @@ fn cacodemons_and_barons_strike_in_reach_and_throw_balls_from_afar() {
         assert_eq!(hit % multiplier, 0);
         assert!((1..=sides).contains(&(hit / multiplier)), "{hit}");
     }
+}
+
+#[test]
+fn a_spider_mastermind_keeps_firing_until_its_target_is_gone() {
+    let (mut level, id) = room(SPIDER_MASTERMIND, false);
+    let player = player_at(300.);
+    let attacked = (0..700).any(|_| {
+        level.step_actors(Some(player));
+        label(&level, id) == StateLabel::Missile
+    });
+    assert!(attacked);
+    for _ in 0..100 {
+        level.spid_refire(id, Some(player));
+        assert_eq!(label(&level, id), StateLabel::Missile);
+    }
+    let stopped = (0..100).any(|_| {
+        level.spid_refire(id, None);
+        label(&level, id) == StateLabel::See
+    });
+    assert!(stopped);
 }
 
 #[test]
