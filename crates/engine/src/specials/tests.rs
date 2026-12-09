@@ -463,6 +463,20 @@ fn switches_start_doors_in_tagged_sectors_and_are_consumed() {
 }
 
 #[test]
+fn boss_deaths_blaze_open_doors_tagged_666_and_exit() {
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_sector_tag(DOOR, 666);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    movers.start_boss_death(&mut level, BossDeathEffect::BlazeOpenDoor);
+    run_seconds(&mut movers, &mut level, None, 1.0);
+    assert_eq!(door_ceiling(&level), DOOR_OPEN_HEIGHT);
+    assert_eq!(movers.take_exit_request(), None);
+
+    movers.start_boss_death(&mut level, BossDeathEffect::ExitLevel);
+    assert_eq!(movers.take_exit_request(), Some(ExitKind::Normal));
+}
+
+#[test]
 fn a_switch_whose_targets_are_busy_keeps_its_special() {
     let mut level = corridor(0., p(-40., 0.), &[]);
     level.set_test_sector_tag(DOOR, 5);

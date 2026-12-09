@@ -5,6 +5,7 @@ use thiserror::Error;
 
 mod actions;
 mod attack;
+mod boss_death;
 mod chase;
 mod damage;
 mod effects;

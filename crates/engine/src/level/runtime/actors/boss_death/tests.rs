@@ -1,0 +1,76 @@
+use super::super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::super::ActorId;
+use redlink_definitions::actors::{BossDeathEffect, boss_death_specials};
+
+const BARON: u16 = 3003;
+/// Long enough for a baron's death states to finish.
+const DEATH_TICS: u32 = 35 * 5;
+
+fn point(x: f64, y: f64) -> MapPoint {
+    MapPoint { x, y }
+}
+
+/// An open room with the given barons, using E1M8's boss death special.
+fn e1m8_room(barons: &[MapPoint]) -> (RuntimeLevel, Vec<ActorId>) {
+    let lines = [
+        (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+        (point(512., -512.), point(512., 512.), Some(0), None, 0),
+        (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+        (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+    ];
+    let mut level =
+        RuntimeLevel::test_level(&[(0., 128.)], &lines, point(-300., 0.));
+    level.boss_deaths = boss_death_specials("E1M8");
+    let ids =
+        barons.iter().map(|&at| level.add_test_monster(at, BARON)).collect();
+    (level, ids)
+}
+
+fn player() -> Option<SightBody> {
+    Some(SightBody { position: point(-300., 0.), feet_z: 0., height: 56. })
+}
+
+fn effects_after_death(
+    level: &mut RuntimeLevel,
+    player: Option<SightBody>,
+) -> Vec<BossDeathEffect> {
+    let mut effects = Vec::new();
+    for _ in 0..DEATH_TICS {
+        level.step_actors(player);
+        effects.extend(level.take_boss_death_effects());
+    }
+    effects
+}
+
+#[test]
+fn killing_the_last_baron_on_e1m8_lowers_the_floor() {
+    let (mut level, barons) = e1m8_room(&[point(0., 0.)]);
+    let [baron] = barons[..] else { panic!() };
+    level.damage_actor(baron, 1000, player());
+    assert_eq!(
+        effects_after_death(&mut level, player()),
+        [BossDeathEffect::LowerFloorToLowest]
+    );
+}
+
+#[test]
+fn nothing_happens_while_another_baron_lives_or_the_player_is_dead() {
+    let (mut level, barons) = e1m8_room(&[point(0., 0.), point(200., 200.)]);
+    let [first, _] = barons[..] else { panic!() };
+    level.damage_actor(first, 1000, player());
+    assert!(effects_after_death(&mut level, player()).is_empty());
+
+    let (mut level, barons) = e1m8_room(&[point(0., 0.)]);
+    let [baron] = barons[..] else { panic!() };
+    level.damage_actor(baron, 1000, None);
+    assert!(effects_after_death(&mut level, None).is_empty());
+}
+
+#[test]
+fn only_doom_1_boss_maps_have_boss_death_specials() {
+    assert!(boss_death_specials("E1M7").is_empty());
+    assert!(boss_death_specials("MAP08").is_empty());
+    for map in ["E1M8", "e2m8", "E3M8", "E4M6", "E4M8"] {
+        assert_eq!(boss_death_specials(map).len(), 1, "{map}");
+    }
+}

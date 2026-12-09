@@ -2,8 +2,12 @@
 //! Action function behavior lives in the engine. Terms follow
 //! `docs/glossary.md`.
 
+mod boss_death;
 mod doom;
 
+pub use boss_death::{
+    BOSS_DEATH_TAG, BossDeathEffect, BossDeathSpecial, boss_death_specials,
+};
 pub use doom::doom_actor;
 
 /// Actor classes, named by their community class names.

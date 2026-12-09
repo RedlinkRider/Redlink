@@ -4,6 +4,7 @@ use super::line_trace::LineCrossing;
 use crate::compat::CompatibilityProfile;
 use crate::random::GameplayRandom;
 use crate::specials::{KeyColor, KeyItem, LineSpecial, SectorSpecial};
+use redlink_definitions::actors::{BossDeathEffect, BossDeathSpecial};
 use redlink_resources::{DecodedMap, LumpName, MapNodeChild};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -328,6 +329,10 @@ pub struct RuntimeLevel {
     kills: u32,
     /// Tics since the level started. Source: `leveltime`.
     level_tics: u32,
+    /// This map's boss death specials.
+    boss_deaths: &'static [BossDeathSpecial],
+    /// Boss death effects due this world tic, for the sector movers.
+    boss_death_effects: Vec<BossDeathEffect>,
 }
 
 /// Failure while converting validated resource data into gameplay topology.
@@ -424,6 +429,7 @@ impl RuntimeLevel {
         self.player_hits.clear();
         self.shot_lines.clear();
         self.monster_shot_lines.clear();
+        self.boss_death_effects.clear();
         self.kills = 0;
         self.level_tics = 0;
         let actors: Vec<_> =

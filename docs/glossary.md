@@ -121,6 +121,9 @@ differ, both are listed.
   health drops, looking toward the attacker, grinning at a new weapon and
   raging while attack is held. Source: `ST_updateFaceWidget`; community:
   Doomguy's face, mugshot.
+* **Boss death.** What the death of a map's last boss of a class starts on
+  the maps that expect it, such as E1M8's floor lowering once both barons
+  die. Source: `A_BossDeath`.
 * **Shooter.** The actor that fired a missile, which the missile passes
   through. Source: a missile's `target`.
 * **Noise alert.** The player's attack waking monsters that hear it: the

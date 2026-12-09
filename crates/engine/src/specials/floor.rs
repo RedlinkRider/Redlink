@@ -57,12 +57,35 @@ impl SectorMovers {
         action: FloorAction,
     ) -> usize {
         let Some(line) = level.line(line) else { return 0 };
-        let mut count = 0;
         let front = line
             .front
             .and_then(|id| level.sector(id))
             .map(FloorSurface::from_sector);
-        let sectors: Vec<_> = level.tagged_sectors(line.tag).collect();
+        self.start_floors(level, line.tag, front, action)
+    }
+
+    /// Starts `action` in every idle sector tagged `tag`, for specials
+    /// without an activating line.
+    pub(super) fn start_floors_by_tag(
+        &mut self,
+        level: &mut RuntimeLevel,
+        tag: i32,
+        action: FloorAction,
+    ) -> usize {
+        self.start_floors(level, tag, None, action)
+    }
+
+    /// Starts `action` in every idle sector tagged `tag`. `front` is the
+    /// activating line's front sector surface, for actions that copy it.
+    fn start_floors(
+        &mut self,
+        level: &mut RuntimeLevel,
+        tag: i32,
+        front: Option<FloorSurface>,
+        action: FloorAction,
+    ) -> usize {
+        let mut count = 0;
+        let sectors: Vec<_> = level.tagged_sectors(tag).collect();
         for sector in sectors {
             if !self.floor_slot_available(level, sector) {
                 continue;

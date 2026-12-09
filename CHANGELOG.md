@@ -22,6 +22,10 @@
   death faces.
 - Demons and spectres bite the player in reach. Cacodemons bite and barons
   of Hell claw in reach, and throw their fireballs from afar.
+- Run the classic boss deaths: killing the last baron on E1M8 or spider
+  mastermind on E4M8 lowers the floors tagged 666, the last cyberdemon on
+  E4M6 opens the doors tagged 666, and the last cyberdemon on E2M8 or
+  spider mastermind on E3M8 ends the map.
 
 ## v0.6.0
 

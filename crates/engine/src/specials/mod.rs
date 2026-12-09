@@ -31,6 +31,7 @@ use clock::FixedStepClock;
 use door::{Door, DoorStatus};
 use floor::FloorMover;
 use light::SectorLights;
+use redlink_definitions::actors::{BOSS_DEATH_TAG, BossDeathEffect};
 use redlink_resources::MapFormat;
 use switch::Switches;
 use use_line::{UseTarget, find_use_target};
@@ -696,6 +697,21 @@ impl SectorMovers {
         action: DoorAction,
     ) -> UseOutcome {
         let tag = level.line(line).map_or(0, |line| line.tag);
+        let count = self.start_doors_by_tag(level, tag, action);
+        if count == 0 {
+            UseOutcome::NoEffect { line }
+        } else {
+            UseOutcome::DoorsStarted { line, count }
+        }
+    }
+
+    /// Starts `action` in every idle sector tagged `tag`.
+    fn start_doors_by_tag(
+        &mut self,
+        level: &RuntimeLevel,
+        tag: i32,
+        action: DoorAction,
+    ) -> usize {
         let mut count = 0;
         for sector in level.tagged_sectors(tag) {
             if !self.ceiling_slot_available(level, sector) {
@@ -706,10 +722,30 @@ impl SectorMovers {
                 count += 1;
             }
         }
-        if count == 0 {
-            UseOutcome::NoEffect { line }
-        } else {
-            UseOutcome::DoorsStarted { line, count }
+        count
+    }
+
+    /// Starts what the death of a map's last boss does.
+    fn start_boss_death(
+        &mut self,
+        level: &mut RuntimeLevel,
+        effect: BossDeathEffect,
+    ) {
+        let tag = i32::from(BOSS_DEATH_TAG);
+        match effect {
+            BossDeathEffect::LowerFloorToLowest => {
+                self.start_floors_by_tag(
+                    level,
+                    tag,
+                    FloorAction::LowerToLowest,
+                );
+            }
+            BossDeathEffect::BlazeOpenDoor => {
+                self.start_doors_by_tag(level, tag, doom::boss_death_door());
+            }
+            BossDeathEffect::ExitLevel => {
+                self.exit.get_or_insert(ExitKind::Normal);
+            }
         }
     }
 
@@ -753,6 +789,9 @@ impl SectorMovers {
                     height: occupant.standing_height(),
                 });
             level.step_actors(player);
+            for effect in level.take_boss_death_effects() {
+                self.start_boss_death(level, effect);
+            }
             for line in level.take_monster_line_uses() {
                 self.open_door_for_monster(level, line);
             }

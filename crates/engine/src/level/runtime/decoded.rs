@@ -254,6 +254,8 @@ impl RuntimeLevel {
             .find(|lump| lump.name() == "REJECT")
             .map(|lump| lump.bytes().to_vec())
             .unwrap_or_default();
+        let boss_deaths =
+            redlink_definitions::actors::boss_death_specials(map.name());
         Ok(Self {
             initial_lines: lines.clone(),
             lines,
@@ -290,6 +292,8 @@ impl RuntimeLevel {
             monster_shot_lines: Vec::new(),
             kills: 0,
             level_tics: 0,
+            boss_deaths,
+            boss_death_effects: Vec::new(),
         })
     }
 }

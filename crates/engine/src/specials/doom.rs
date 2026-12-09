@@ -117,6 +117,18 @@ fn door(
     special(raw, trigger, LineAction::Door(action))
 }
 
+/// The door a boss death opens: tagged, blazing and staying open.
+pub(super) fn boss_death_door() -> DoorAction {
+    DoorAction {
+        target: SectorTarget::Tagged,
+        kind: DoorKind::OpenStay,
+        speed: BLAZING_DOOR_SPEED,
+        wait_seconds: tics(DOOR_WAIT_TICS),
+        lock: None,
+        reuse: ActiveDoorUse::Ignore,
+    }
+}
+
 /// Translates a classic Doom line special.
 pub(super) fn line_special(
     raw: i32,
