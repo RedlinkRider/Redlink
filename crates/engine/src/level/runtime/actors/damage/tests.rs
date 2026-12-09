@@ -262,10 +262,12 @@ fn a_killed_zombieman_drops_a_clip_on_the_floor_beneath_it() {
 }
 
 #[test]
-fn a_killed_shotgun_guy_drops_a_shotgun() {
-    let (mut level, _) = room();
-    let shotgun_guy = level.add_test_monster(point(100., 0.), 9);
-    level.damage_actor(shotgun_guy, 30, Some(player()));
-    let drop = level.actors().find(|actor| actor.is_dropped()).unwrap();
-    assert_eq!(drop.type_id(), Some(2001));
+fn killed_shotgun_guys_and_heavy_weapon_dudes_drop_their_guns() {
+    for (monster, gun) in [(9, 2001), (65, 2002)] {
+        let (mut level, _) = room();
+        let id = level.add_test_monster(point(100., 0.), monster);
+        level.damage_actor(id, 70, Some(player()));
+        let drop = level.actors().find(|actor| actor.is_dropped()).unwrap();
+        assert_eq!(drop.type_id(), Some(gun));
+    }
 }

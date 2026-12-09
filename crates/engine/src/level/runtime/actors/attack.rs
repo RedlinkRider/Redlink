@@ -167,15 +167,17 @@ impl RuntimeLevel {
         self.melee_or_missile(id, player, claw, Some(ActorClass::BaronBall));
     }
 
-    /// `SpidRefire`: keeps firing, except that on 246 in 256 chances it
-    /// returns to the `See` state when the target is dead or out of sight.
-    pub(super) fn spid_refire(
+    /// `SpidRefire` and `CPosRefire`: keeps firing, except that on all but
+    /// `keep_firing` in 256 chances it returns to the `See` state when the
+    /// target is dead or out of sight.
+    pub(super) fn refire(
         &mut self,
         id: ActorId,
         player: Option<SightBody>,
+        keep_firing: u8,
     ) {
         let target = self.face_target(id, player);
-        if self.random.byte() < 10 {
+        if self.random.byte() < keep_firing {
             return;
         }
         let sees = target.zip(self.actors.get(id)).is_some_and(

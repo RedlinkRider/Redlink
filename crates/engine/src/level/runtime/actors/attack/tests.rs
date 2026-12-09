@@ -8,6 +8,7 @@ const DEMON: u16 = 3002;
 const CACODEMON: u16 = 3005;
 const BARON: u16 = 3003;
 const SPIDER_MASTERMIND: u16 = 7;
+const HEAVY_WEAPON_DUDE: u16 = 65;
 
 fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -169,12 +170,36 @@ fn a_spider_mastermind_keeps_firing_until_its_target_is_gone() {
     });
     assert!(attacked);
     for _ in 0..100 {
-        level.spid_refire(id, Some(player));
+        level.refire(id, Some(player), 10);
         assert_eq!(label(&level, id), StateLabel::Missile);
     }
     let stopped = (0..100).any(|_| {
-        level.spid_refire(id, None);
+        level.refire(id, None, 10);
         label(&level, id) == StateLabel::See
+    });
+    assert!(stopped);
+}
+
+#[test]
+fn a_heavy_weapon_dude_fires_bursts_until_its_target_is_gone() {
+    let (mut level, id) = room(HEAVY_WEAPON_DUDE, false);
+    let player = player_at(300.);
+    let mut hits = Vec::new();
+    let mut burst = 0;
+    for _ in 0..1050 {
+        level.step_actors(Some(player));
+        hits.extend(level.take_player_damage());
+        if label(&level, id) == StateLabel::Missile {
+            burst += 1;
+        } else if burst < 30 {
+            burst = 0;
+        }
+    }
+    assert!(burst >= 30, "no burst longer than one round");
+    assert!(hits.iter().all(|&hit| (3..=15).contains(&hit) && hit % 3 == 0));
+    let stopped = (0..100).any(|_| {
+        level.refire(id, None, 40);
+        label(&level, id) != StateLabel::Missile
     });
     assert!(stopped);
 }

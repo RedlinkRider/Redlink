@@ -20,7 +20,6 @@ impl RuntimeLevel {
             ActionFunction::FaceTarget => {
                 self.face_target(id, player);
             }
-            ActionFunction::PosAttack => self.pos_attack(id, player),
             ActionFunction::SPosAttack => self.shotgun_pos_attack(id, player),
             ActionFunction::TroopAttack => self.troop_attack(id, player),
             ActionFunction::SargAttack => self.sarg_attack(id, player),
@@ -29,7 +28,11 @@ impl RuntimeLevel {
             ActionFunction::BossDeath => self.boss_death(id, player),
             ActionFunction::SkullAttack => self.skull_attack(id, player),
             ActionFunction::CyberAttack => self.cyber_attack(id, player),
-            ActionFunction::SpidRefire => self.spid_refire(id, player),
+            ActionFunction::PosAttack | ActionFunction::CPosAttack => {
+                self.pos_attack(id, player);
+            }
+            ActionFunction::SpidRefire => self.refire(id, player, 10),
+            ActionFunction::CPosRefire => self.refire(id, player, 40),
             ActionFunction::Explode => self.explode(id, player),
             ActionFunction::Fall => {
                 if let Some(actor) = self.actors.get_mut(id) {

@@ -3,8 +3,8 @@ use super::{
     StateSequence, doom::doom_actor,
 };
 
-const DOOM_MONSTERS: [u16; 10] =
-    [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16];
+const DOOM_MONSTERS: [u16; 11] =
+    [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65];
 
 const MISSILES: [ActorClass; 4] = [
     ActorClass::DoomImpBall,
@@ -136,9 +136,12 @@ fn spawned_classes_name_the_missiles_monsters_fire() {
 #[test]
 fn hitscan_attackers_and_weapons_spawn_bullet_puffs_and_blood() {
     let effects = [ActorClass::BulletPuff, ActorClass::Blood];
-    for class in
-        [ActorClass::ZombieMan, ActorClass::ShotgunGuy, ActorClass::Pistol]
-    {
+    for class in [
+        ActorClass::ZombieMan,
+        ActorClass::ShotgunGuy,
+        ActorClass::ChaingunGuy,
+        ActorClass::Pistol,
+    ] {
         let spawned: Vec<_> = class.definition().spawned_classes().collect();
         assert!(effects.iter().all(|effect| spawned.contains(effect)));
     }

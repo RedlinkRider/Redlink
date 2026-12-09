@@ -187,8 +187,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   knights are defined, as classic `PIT_CheckThing` treats them as one kind.
 - [ ] Widen monster aim against an invisible (shadow) player, as classic
   `A_FaceTarget` does.
-- [ ] Drop the chaingun from killed heavy weapon dudes once they are
-  defined.
 - [ ] Spawn teleport fog where a Nightmare corpse was and where its monster
   rises, as classic `P_NightmareRespawn` does.
 - [ ] Crush corpses into gibs under closing sectors, as classic

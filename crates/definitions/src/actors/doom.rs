@@ -37,6 +37,7 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::LostSoul => &LOST_SOUL,
         ActorClass::SpiderMastermind => &SPIDER_MASTERMIND,
         ActorClass::Cyberdemon => &CYBERDEMON,
+        ActorClass::ChaingunGuy => &doom2::CHAINGUN_GUY,
         ActorClass::DoomImpBall => &DOOM_IMP_BALL,
         ActorClass::CacodemonBall => &CACODEMON_BALL,
         ActorClass::BaronBall => &BARON_BALL,
@@ -58,6 +59,7 @@ const ACTORS: &[&ActorDefinition] = &[
     &LOST_SOUL,
     &SPIDER_MASTERMIND,
     &CYBERDEMON,
+    &doom2::CHAINGUN_GUY,
 ];
 
 const CLIP: u16 = 2007;
@@ -152,6 +154,8 @@ macro_rules! pain {
         ))
     };
 }
+
+mod doom2;
 
 macro_rules! zombie_death {
     ($sprite:literal) => {

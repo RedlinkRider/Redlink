@@ -23,6 +23,7 @@ pub enum ActorClass {
     LostSoul,
     SpiderMastermind,
     Cyberdemon,
+    ChaingunGuy,
     DoomImpBall,
     CacodemonBall,
     BaronBall,
@@ -279,6 +280,8 @@ pub enum ActionFunction {
     SkullAttack,
     CyberAttack,
     SpidRefire,
+    CPosAttack,
+    CPosRefire,
     Metal,
     Hoof,
     Pain,
@@ -312,7 +315,13 @@ impl ActionFunction {
     /// bullet puff or blood where it hits.
     #[must_use]
     pub const fn is_hitscan(self) -> bool {
-        matches!(self, Self::PosAttack | Self::SPosAttack | Self::FirePistol)
+        matches!(
+            self,
+            Self::PosAttack
+                | Self::SPosAttack
+                | Self::CPosAttack
+                | Self::FirePistol
+        )
     }
 
     /// Classes this action function spawns.

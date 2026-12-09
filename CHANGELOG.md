@@ -33,6 +33,8 @@
   immune to it.
 - Spider masterminds keep their chaingun firing while their target lives
   and stays in sight.
+- Add Doom II's heavy weapon dude: it fires chaingun bursts while its
+  target stays in sight and drops its chaingun when killed.
 
 ## v0.6.0
 
