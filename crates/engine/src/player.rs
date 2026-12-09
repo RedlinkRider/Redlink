@@ -122,6 +122,10 @@ pub struct PlayerBody {
     attack_pressed: bool,
 }
 
+/// Damage that god mode and invulnerability cannot stop. Source:
+/// `P_DamageMobj`.
+const UNBLOCKABLE_DAMAGE: u16 = 1000;
+
 impl PlayerBody {
     /// Applies player intent and advances collision simulation by elapsed seconds.
     pub fn update(
@@ -374,24 +378,6 @@ impl PlayerBody {
         if !bounds.fits() || bounds.ceiling_z - bounds.floor_z < PLAYER_HEIGHT {
             return false;
         }
-        if blocking_thing_normal(
-            level,
-            position,
-            bounds.floor_z,
-            PlayerVector::ZERO,
-        )
-        .is_some()
-            || blocking_actor_normal(
-                level,
-                position,
-                bounds.floor_z,
-                PlayerVector::ZERO,
-                None,
-            )
-            .is_some()
-        {
-            return false;
-        }
         // Classic map things round the yaw down to a multiple of 45 degrees.
         let yaw_radians = f64::from(angle_degrees / 45 * 45).to_radians();
         *self = Self {
@@ -561,8 +547,9 @@ impl PlayerBody {
         amount: u16,
         attacker: Option<MapPoint>,
     ) -> u16 {
-        if self.inventory.god_mode
-            || self.inventory.powers.invulnerability_tics > 0
+        if amount < UNBLOCKABLE_DAMAGE
+            && (self.inventory.god_mode
+                || self.inventory.powers.invulnerability_tics > 0)
         {
             return 0;
         }

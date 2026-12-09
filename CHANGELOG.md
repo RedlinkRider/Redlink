@@ -4,6 +4,9 @@
 
 ### Features
 
+- The player now telefrags shootable monsters standing on a teleport
+  destination, and decorations no longer block it. Damage of 1000 or more
+  gets through god mode and invulnerability.
 - Leaving a numbered-map finale that leads to another map now loads that
   map instead of replacing the loading screen with the end screen.
 - The weapon drops at once when the player dies, even mid-shot, as the

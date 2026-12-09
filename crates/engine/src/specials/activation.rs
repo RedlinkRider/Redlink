@@ -107,6 +107,11 @@ impl SectorMovers {
         let from = (body.position(), body.feet_z());
         if crossing.from_front
             && let Some(destination) = destination
+        {
+            level.telefrag_at(destination.position);
+        }
+        if crossing.from_front
+            && let Some(destination) = destination
             && body.teleport_to(
                 level,
                 destination.position,

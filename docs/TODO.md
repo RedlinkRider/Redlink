@@ -26,7 +26,7 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] how can the IoS spawner work on Doom1 loading screens?
 - [ ] Many texts are still not read from IWADS...or is that deh?
 - [ ] BOSSBRAIN doesn't spawn some monsters
-- [ ] Spawnfrag/telefrag works?
+- [ ] Monsters telefrag only on MAP30, where the boss cube spawns can kill the player; the level has no map identity yet.
 - [ ] Monsters and all things in fact are very bright
 - [ ] Shooting plasma at walls make the particle spawn behind the camera
 - [ ] On dying, the weapon is removed from hand with massive delay

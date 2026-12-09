@@ -1306,15 +1306,15 @@ fn player_teleports_choose_the_first_tagged_sector_and_repeat_when_requested() {
 }
 
 #[test]
-fn blocked_and_undersized_destinations_fail_without_fallback() {
-    let mut blocked = corridor(128., p(-32., 0.), &[]);
-    blocked.set_test_sector_tag(ROOM_A, 5);
-    blocked.set_test_sector_tag(ROOM_B, 5);
-    blocked.set_test_line_tag(WEST_DOOR_LINE, 5);
-    blocked.set_test_line_special(WEST_DOOR_LINE, 39);
-    blocked.set_test_teleport_destination(p(90., 0.), 90);
-    blocked.set_test_teleport_destination(p(-80., 0.), 180);
-    blocked
+fn a_player_teleport_kills_a_shootable_actor_on_the_destination() {
+    let mut level = corridor(128., p(-32., 0.), &[]);
+    level.set_test_sector_tag(ROOM_A, 5);
+    level.set_test_sector_tag(ROOM_B, 5);
+    level.set_test_line_tag(WEST_DOOR_LINE, 5);
+    level.set_test_line_special(WEST_DOOR_LINE, 39);
+    level.set_test_teleport_destination(p(90., 0.), 90);
+    level.set_test_teleport_destination(p(-80., 0.), 180);
+    let victim = level
         .spawn_actor(RuntimeActorSpawn {
             position: p(-80., 0.),
             feet_z: 0.,
@@ -1324,22 +1324,24 @@ fn blocked_and_undersized_destinations_fail_without_fallback() {
             solid: true,
         })
         .unwrap();
-    let mut body = PlayerBody::spawn(&blocked).unwrap();
-    let start = body.position();
-    let mut movers = SectorMovers::new(&blocked, SimulationRate::DEFAULT);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
 
     assert!(
         movers
             .cross_player_line(
-                &mut blocked,
+                &mut level,
                 &mut body,
                 crate::LineCrossing { line: WEST_DOOR_LINE, from_front: true }
             )
-            .is_continue()
+            .is_break()
     );
-    assert_eq!(body.position(), start);
-    assert!(!blocked.line(WEST_DOOR_LINE).unwrap().special.is_special());
+    assert_eq!(body.position(), p(-80., 0.));
+    assert_eq!(level.actor(victim).unwrap().health(), 0);
+}
 
+#[test]
+fn undersized_destinations_fail_without_fallback() {
     let mut undersized = corridor(0., p(-32., 0.), &[]);
     undersized.set_test_sector_tag(DOOR, 5);
     undersized.set_test_sector_tag(ROOM_B, 5);

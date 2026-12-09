@@ -811,6 +811,11 @@ fn god_mode_restores_health_ignores_damage_and_lasts_to_the_next_level() {
     assert_eq!(body.damage_count(), 30);
     assert!(body.inventory_for_next_level().god_mode());
 
+    assert!(body.apply_damage(1000) > 0);
+    assert!(!body.is_alive());
+
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    assert!(body.toggle_god_mode());
     assert!(!body.toggle_god_mode());
     assert_eq!(body.apply_damage(50), 50);
 }

@@ -12,6 +12,9 @@ use redlink_definitions::actors::ActorClass;
 /// `20*finecosine[an]` in `EV_Teleport`.
 const FOG_AHEAD: f64 = 20.0;
 
+/// Damage of a telefrag. Source: `PIT_StompThing`.
+const TELEFRAG_DAMAGE: u16 = 10_000;
+
 impl RuntimeLevel {
     /// Classic `P_CrossSpecialLine` for an actor that walked or slid from
     /// `from` to its current position: a teleporter line monsters may cross
@@ -100,6 +103,26 @@ impl RuntimeLevel {
             f64::from(angle_degrees),
         );
         true
+    }
+
+    /// Classic `PIT_StompThing` for the player's teleport: every shootable
+    /// actor within reach of a player at `position` is killed.
+    pub(crate) fn telefrag_at(&mut self, position: MapPoint) {
+        let victims: Vec<_> = self
+            .actors()
+            .filter(|other| {
+                other.is_shootable()
+                    && overlaps(
+                        other.position,
+                        other.radius + PLAYER_RADIUS,
+                        position,
+                    )
+            })
+            .map(|other| other.id)
+            .collect();
+        for id in victims {
+            self.damage_by(id, TELEFRAG_DAMAGE, None, None);
+        }
     }
 
     /// The fogs of classic `EV_Teleport`: one where the body left from and
