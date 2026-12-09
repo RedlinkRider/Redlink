@@ -235,7 +235,8 @@ up to 3 tics. Blood starts at its second state for 9 to 12 damage and at its
 third below 9. Puffs rise 1 unit per tic; blood starts rising 2 units per
 tic and falls back to the floor under classic gravity (`P_ZMovement`), which
 also moves every other actor that is not a missile while it has vertical
-momentum or stands above the floor.
+momentum or stands above the floor. An actor stops on the highest floor and
+below the lowest ceiling its radius reaches.
 
 The app draws the weapon and its flash over the scene where classic
 `R_DrawPSprite` does on a 320 by 200 view: the picture origin sits 1 unit

@@ -164,7 +164,8 @@ impl RuntimeActor {
         self.health > 0
     }
 
-    /// Whether this actor stands on its current floor plane.
+    /// Whether this actor stands on its current floor plane, or at rest on
+    /// the highest floor its radius reaches.
     #[must_use]
     pub const fn grounded(&self) -> bool {
         self.grounded
