@@ -2,108 +2,61 @@
 
 ## Unreleased
 
+## v0.6.0
+
+Released on 2026-12-09.
+
+Adds classic Doom monster combat. Introduces pistol use plus broader actor
+interaction.
+
 ### Features
 
-- Load the fourth episode-title picture for Freedoom Phase 1.
-- Activate `--renderer` to request Vulkan, GL, Direct3D 12 or Metal where
-  available. The default, `auto`, leaves backend selection to wgpu.
-- Activate `--no-monsters` to suppress classic monster spawning across level
-  restarts and campaign transitions.
-- Add the developer-only `--inspect-actor-sim TICS` report of actor states
-  and movement over headless world tics.
-- Select Doom player starts by player slot, preserving the selected slot on
-  death restart.
-- Spawn classic Doom monsters as dynamic collision actors with health and
-  render them in their current state, animating their idle frames, using the
-  appropriate directional rotation. Map angles round down to multiples of
-  45 degrees, as in classic Doom. Monsters wake when they see the player
-  or hear them shoot, and chase them with classic movement, opening manual
-  doors in their way and stalling at locked ones, drawn smoothly between tics. Zombiemen and shotgun guys shoot the player;
-  imps claw and throw fireballs. Fireballs and muzzle flashes are drawn at
-  full brightness.
-- Show the pistol in the player's view, raising it at level start and
-  lowering it on death. Holding attack fires it with its classic timing,
-  using bullets and showing the muzzle flash. Bullets aim up or down at the
-  monster ahead, damage the first one they reach and trigger shootable
-  switches and doors. Hits knock monsters and the player back by their
-  classic weight, and corpses may slide off ledges. Hurt monsters flinch by their
-  classic pain chance, shoot back at once and wake up against the player. Killed monsters play
-  their death or, from a big enough hit, gib animation and leave corpses
-  that can be walked over. The intermission shows the kill percentage.
-  Bullets leave rising puffs on walls and blood on what they hit. Monster
-  bullets open the doors that monsters may shoot open. Monsters hurt by
-  other monsters fight back, sparing their own kind's fireballs. Monsters,
-  and corpses knocked across, take teleporters, including the monster-only
-  ones, unless something stands at the destination, and trigger the
-  walk-over door and lift lines classic monsters may. Killed zombiemen
-  drop a clip holding half the ammo of a placed one.
+- Add monster sight.
+- Add monster sound awareness.
+- Add monster chasing.
+- Add monster attacks.
+- Add monster damage reactions.
+- Add monster death states.
+- Add monster infighting.
+- Let monsters teleport.
+- Let monsters activate permitted lines.
+- Drop clips from killed zombiemen.
+- Add the pistol with classic firing.
+- Add pistol autoaim.
+- Show muzzle flashes.
+- Show bullet puffs.
+- Show blood effects.
+- Show monster kill totals at intermission.
+- Add `IDCLEV##` level warping.
+- Show timed gameplay messages.
+- Select player starts by slot.
+- Add `--renderer` backend selection.
+- Add the `--no-monsters` option.
+- Add the developer-only `--inspect-actor-sim TICS` option.
+- Load Freedoom Phase 1's fourth episode title picture.
 
 ### Fixed bugs
 
-- Hide multiplayer-only things, such as E1M1's extra weapons and ammunition,
-  in single player.
-- Correct monster sprite rotation selection and mirror paired side views.
+- Hide multiplayer-only map things in single player.
+- Correct monster sprite rotations.
+- Mirror paired monster views correctly.
+- Honor skill requirements for teleport destinations.
+- Reset player inventory after `IDCLEV##`.
+- Draw maps without BSP nodes.
+- Fix view-edge culling.
+- Preserve full-screen scaling.
 
 ### Architecture
 
-- Define classic Doom actors as data with DECORATE-style states and the
-  original action functions, spawn Doom monsters from them, and add a
-  glossary of source and community terms.
-- Advance actor states on the 35 Hz world tic, with gameplay randomness from
-  one seeded `fastrand` stream per level.
-- Add classic line of sight using the map's REJECT table.
-- Choose one classic 35 Hz world tic for movers and actors, and a seeded
-  `fastrand` 0–255 generator for gameplay randomness. Sector movers now run
-  on that tic instead of 70 Hz, and frame times that add up to an exact tic
-  boundary no longer lose a tic.
-- Separate initial session assembly and renderer upload from the app frame loop.
-- Move debug-menu presentation and hit testing into `redlink-ui`; keep app
-  input and gameplay action translation in `redlink`.
-- Generate independently authored fallback labels from skill and episode
-  numbers instead of transcribing text from proprietary menu artwork.
-- Use independently authored generic menu fallbacks when game artwork is
-  unavailable, rather than transcribing labels from proprietary assets.
-- Keep independently authored menu confirmation and unavailable-episode
-  prompts while preserving shareware episode gating.
-- Establish `redlink-ui` for WAD-backed screen fonts and reusable screen
-  composition, and document its boundary from app, engine, resources, and renderer.
-- Name episode and numbered-map progression with `MapNamingScheme` and move
-  map progression helpers into `map_progression`.
-- Record visibility and culling requirements and choose GPU
-  hierarchical-depth occlusion over map-cell clusters, gated by measurement,
-  as the initial culling direction.
-- Add GPU frustum culling with indirect draws behind the developer-only
-  `--dev-gpu-culling` option; CPU culling stays the default until it is
-  measured faster.
-- Add two-phase GPU occlusion culling against hierarchical depth behind the
-  developer-only `--dev-gpu-occlusion` option; it is not yet faster.
-
-### Features
-
-- Show timed Doom gameplay messages for collected keys and pickups, failed
-  locked-door uses, and retain the complete pickup, door, and cheat message
-  catalog for later features.
-- Add the `IDCLEV##` level warp for episodic Doom and numbered campaigns,
-  show a centered target-map loading message, and safely ignore unavailable
-  maps.
-
-### Fixed bugs
-
-- Stop warning that `--skill` is not implemented; it already selects the
-  starting skill.
-- Ignore teleport destinations that are not placed on the current skill;
-  teleporters could send the player to an easy-only or hard-only spot.
-- Reset player inventory and keys when using `IDCLEV##`; normal campaign
-  progression still carries them between maps.
-- Draw the floor and ceiling of maps without BSP nodes, whose only
-  subsector covers the whole map.
-- Keep things drawn up to the edge of the view while the status bar or a
-  smaller view size is shown; they were culled early at the sides.
-- Keep the full-screen view's scale while the status bar or a smaller view
-  size is shown, cropping the view instead of shrinking the scene into it.
-- Draw the world 1.2× taller, as on the original's 4:3 screen, with a 90°
-  horizontal view at 4:3 that widens on wider screens; walls and things
-  looked squat beside the status bar and weapon.
+- Define actors with DECORATE-style states.
+- Use classic action functions for actor behavior.
+- Advance actor states on a seeded 35 Hz world tic.
+- Run sector movers on the same 35 Hz tic.
+- Separate UI composition from app input handling.
+- Separate session setup from the app frame loop.
+- Add optional GPU frustum culling.
+- Add optional hierarchical-depth occlusion culling; CPU culling remains the
+  default pending measured performance gains.
 
 ## v0.5.0
 

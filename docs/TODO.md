@@ -184,6 +184,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   weapon dudes once their weapon pickups exist; only the clip drops now.
 - [ ] Crush corpses into gibs under closing sectors, as classic
   `PIT_ChangeSector` does.
+- [ ] Examine weird gun puff drifting bug.
+- [ ] Automap is half-assed.
 
 ## Dev features
 
@@ -241,8 +243,9 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Serious efforts at optimization, in the future, are going to be necessary.
 - [ ] Prepare early on into the architecture/basics phase for exposing engine
   features for a potential future ZScript implementation.
-  - [ ] Same for DeHackEd and UMAPINFO.
+  - [ ] Same for DECORATE, DeHackEd and UMAPINFO.
 - [ ] Audio et al. I think it can wait.
+- [ ] Editable seed.
 
 ## Later: distribution
 
@@ -287,6 +290,7 @@ concrete need and its prerequisites justify design work.
   remains out of scope.
   - [ ] Maybe, just *maybe*, still consider being able to play back demos.
   - [ ] Maybe don't introduce a custom demo format either, nobody would use it.
+  - [ ] This would require original Doom random generator though...
 - [ ] Support press release versions.
 - [ ] Implement Doom-focused UMAPINFO support in stages. Start with map
   titles, labels and normal/secret route overrides; add intermission, finale,
