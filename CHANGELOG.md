@@ -4,6 +4,8 @@
 
 ### Features
 
+- Players, monsters and missiles collide as the original's square bodies,
+  not circles, so corners touch and sliding follows the square's sides.
 - Compatibility flags join the profile, with `docs/compatibility-flags.md`
   documenting each quirk switch, its default and the original behaviour.
 - The red damage flash counts the full damage taken after armour, even

@@ -415,9 +415,8 @@ pub(super) fn overlaps_player(
     let reach = actor.radius + PLAYER_RADIUS;
     actor.feet_z < player.feet_z + player.height
         && player.feet_z < actor.feet_z + actor.height
-        && (destination.x - player.position.x)
-            .hypot(destination.y - player.position.y)
-            < reach
+        && (destination.x - player.position.x).abs() < reach
+        && (destination.y - player.position.y).abs() < reach
 }
 
 #[cfg(test)]

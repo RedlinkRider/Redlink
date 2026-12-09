@@ -445,9 +445,8 @@ fn hits_player(
     let reach = missile.radius + PLAYER_RADIUS;
     missile.feet_z < player.feet_z + player.height
         && player.feet_z < missile.feet_z + missile.height
-        && (destination.x - player.position.x)
-            .hypot(destination.y - player.position.y)
-            < reach
+        && (destination.x - player.position.x).abs() < reach
+        && (destination.y - player.position.y).abs() < reach
 }
 
 #[cfg(test)]

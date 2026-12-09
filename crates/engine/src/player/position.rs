@@ -176,11 +176,10 @@ pub fn query_position(
         .filter_map(|actor| {
             let dx = input.position.x - actor.position().x;
             let dy = input.position.y - actor.position().y;
-            let distance_squared = dx * dx + dy * dy;
-            let radius =
+            let reach =
                 (input.radius + actor.radius() - CONTACT_TOLERANCE).max(0.0);
-            (distance_squared < radius * radius)
-                .then_some((distance_squared, actor.id()))
+            (dx.abs() < reach && dy.abs() < reach)
+                .then_some((dx * dx + dy * dy, actor.id()))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
         .map(|(_, id)| id);
@@ -286,7 +285,7 @@ fn line_opening(
 }
 
 /// Unit direction from an overlapping solid map Thing toward the attempted
-/// player position. Its circle bounds come from the Doom object definition.
+/// player position. Its square bounds come from the Doom object definition.
 pub(super) fn blocking_thing_normal(
     level: &RuntimeLevel,
     position: MapPoint,
@@ -301,9 +300,8 @@ pub(super) fn blocking_thing_normal(
         PLAYER_HEIGHT,
     )?;
     let offset = offset_between(thing, position);
-    let distance = offset.length();
-    if distance > 0.0 {
-        return Some(offset.scale(1.0 / distance));
+    if offset.length() > 0.0 {
+        return Some(square_normal(offset));
     }
     let displacement_length = displacement.length();
     Some(if displacement_length > 0.0 {
@@ -349,9 +347,9 @@ pub(crate) fn overlapping_solid_thing(
             continue;
         }
         let combined_radius = radius + f64::from(appearance.blocking_radius);
-        if offset_between(thing.position, position).length()
-            < combined_radius - CONTACT_TOLERANCE
-        {
+        let offset = offset_between(thing.position, position);
+        let reach = combined_radius - CONTACT_TOLERANCE;
+        if offset.x.abs() < reach && offset.y.abs() < reach {
             return Some(thing.position);
         }
     }
@@ -379,9 +377,8 @@ pub(super) fn blocking_actor_normal(
     let id = query.blocking_actor?;
     let actor = level.actor(id)?;
     let offset = offset_between(actor.position(), position);
-    let distance = offset.length();
-    if distance > 0.0 {
-        Some(offset.scale(1.0 / distance))
+    if offset.length() > 0.0 {
+        Some(square_normal(offset))
     } else {
         let length = displacement.length();
         Some(if length > 0.0 {
@@ -389,6 +386,16 @@ pub(super) fn blocking_actor_normal(
         } else {
             PlayerVector { x: 1.0, y: 0.0 }
         })
+    }
+}
+
+/// The axis-aligned unit direction of `offset`'s larger component: the side
+/// of a square body that was hit.
+fn square_normal(offset: PlayerVector) -> PlayerVector {
+    if offset.x.abs() >= offset.y.abs() {
+        PlayerVector { x: offset.x.signum(), y: 0.0 }
+    } else {
+        PlayerVector { x: 0.0, y: offset.y.signum() }
     }
 }
 

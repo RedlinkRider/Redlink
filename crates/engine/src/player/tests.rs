@@ -193,7 +193,7 @@ fn solid_decorations_block_and_slide_while_nonblocking_things_do_not() {
     slide_map.add_test_thing(p(48.0, 0.0), 0.0, 2028, 0);
     let mut sliding = PlayerBody::spawn(&slide_map).unwrap();
     sliding.position = p(0.0, -24.0);
-    sliding.velocity = PlayerVector { x: 400.0, y: 0.0 };
+    sliding.velocity = PlayerVector { x: 400.0, y: -200.0 };
     sliding.advance(&slide_map, 0.1);
     assert!(sliding.position.x > 16.0);
     assert!(sliding.position.y < -24.0);
@@ -1102,4 +1102,16 @@ fn the_damage_count_takes_the_full_damage_even_past_the_health_left() {
     body.inventory.health = 5;
     assert_eq!(body.apply_damage(30), 5);
     assert_eq!(body.damage_count(), 30);
+}
+
+#[test]
+fn bodies_collide_as_squares_so_corners_touch_where_circles_would_not() {
+    let mut map = level(&[]);
+    map.add_test_thing(p(0.0, 0.0), 0.0, 2028, 0);
+    let touching = |at: MapPoint| {
+        super::overlapping_solid_thing(&map, at, 0.0, PLAYER_RADIUS, 56.0)
+            .is_some()
+    };
+    assert!(touching(p(30.0, 30.0)));
+    assert!(!touching(p(33.0, 0.0)));
 }
