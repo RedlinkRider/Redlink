@@ -15,6 +15,7 @@ mod noise;
 mod player_attack;
 mod respawn;
 mod skull;
+mod splash;
 mod states;
 mod teleport;
 

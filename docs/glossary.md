@@ -121,6 +121,9 @@ differ, both are listed.
   health drops, looking toward the attacker, grinning at a new weapon and
   raging while attack is held. Source: `ST_updateFaceWidget`; community:
   Doomguy's face, mugshot.
+* **Splash damage.** Damage an explosion deals to every shootable body in
+  sight around it, less with distance. Source: `P_RadiusAttack`; community:
+  splash damage.
 * **Skull fly.** A lost soul's charge: it flies at the target at 20 units
   per tic without slowing until it rams something. Source: `MF_SKULLFLY`,
   `A_SkullAttack`.

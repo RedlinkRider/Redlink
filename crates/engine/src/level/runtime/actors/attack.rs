@@ -167,6 +167,16 @@ impl RuntimeLevel {
         self.melee_or_missile(id, player, claw, Some(ActorClass::BaronBall));
     }
 
+    /// `CyberAttack`: a rocket.
+    pub(super) fn cyber_attack(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) {
+        let Some((target, _)) = self.face_target(id, player) else { return };
+        self.spawn_missile(id, ActorClass::Rocket, target);
+    }
+
     /// Faces the target and hits it with `melee` in melee range, otherwise
     /// fires `missile`, if any.
     fn melee_or_missile(

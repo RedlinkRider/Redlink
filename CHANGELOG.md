@@ -28,6 +28,9 @@
   spider mastermind on E3M8 ends the map.
 - Lost souls charge: they fly at their target at 20 units per tic and ram
   the first body they meet for 3 to 24 damage, stopping at walls.
+- Cyberdemons fire rockets, whose explosions deal splash damage of up to
+  128 to bodies in sight nearby; cyberdemons and spider masterminds are
+  immune to it.
 
 ## v0.6.0
 
