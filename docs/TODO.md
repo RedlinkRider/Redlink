@@ -29,8 +29,12 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Monsters telefrag only on MAP30, where the boss cube spawns can kill the player; the level has no map identity yet.
 - [ ] Monsters and all things in fact are very bright
 - [ ] Shooting plasma at walls make the particle spawn behind the camera
+- [ ] Related: shooting rockets at walls does the same and maybe even swallows them?
 - [ ] On dying, the weapon is removed from hand with massive delay
 - [ ] missing lower peg textures here and there (e.g. E1M8)
+- [ ] Rockets are not spawned at where the user is looking (vertically)
+- [ ] Shooting a lower texture (I presume upper to) autopushes particle effects to the edge
+- [ ] FPS counter acting weird
 
 ## Now: dependable map rendering
 
@@ -168,6 +172,10 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   against reference implementations.
 - [ ] Add an always-run option and verify normal and running speed values
   against reference implementations.
+  - [ ] Compare against Helion on a real map: same thrust, friction and
+    momentum cap; the walking top speed is about 292 units per second and
+    running about 583. The remaining difference is the lack of camera
+    interpolation (B5) and view bob (B4).
 - [ ] Stop moving platforms from vibrating while in motion.
 - [ ] Prevent the sky from duplicating or mirroring at the screen edges.
 - [ ] Add a vertical-center-look option that disables vertical mouse movement
@@ -191,6 +199,37 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   that explodes as it spawns.
 - [ ] Batch identical messages. Time "countdown" is then reset.
 
+## Next: engine crate shape
+
+Findings from the engine-as-a-library review. Do these after Phase B of the
+parity plan unless a step is needed sooner.
+
+- [ ] Add one `World` (or `Simulation`) type in `redlink-engine` that owns the
+  level, sector movers, player and the single tic clock. Its entry point is
+  `tick(commands)`, so a caller no longer keeps three objects in step.
+  - [ ] Run the player tic from that clock instead of the body's own
+    `tic_remainder`, so the player and the movers cannot differ by a tic.
+  - [ ] Move the per-frame orchestration of `step_player` and the app's
+    restart, exit and message handling behind it.
+  - [ ] Build the determinism check (F1) and the allocation check (F2) on it.
+- [ ] Narrow the engine's public API. `lib.rs` re-exports about 100 items.
+  Make internals such as `PositionBlockReason`, `LineCrossing` and the
+  per-special action enums crate-private, and give the app one small query
+  surface instead.
+- [ ] Rename and split the `level` module, which holds about half of the crate:
+  separate the level data from the actors, their AI and missiles, and the
+  player's attacks (for example `level`, `actors`, `combat`).
+- [ ] Remove the engine's dependency on `redlink-resources`: build the level
+  from a plain map description defined in the engine or `redlink-definitions`,
+  and keep the `DecodedMap` conversion in an adapter (app or resources).
+- [ ] Move game rules that live in the app into the engine: the pickup bonus
+  count (C3), the intermission and finale flow, and the level restart.
+- [ ] Count the test lines separately in `cargo xtask stats` so the crate
+  sizes show production code only.
+- [ ] Reassess splitting `redlink-engine` into smaller crates (for example
+  world data, simulation and automap) once the `World` type and the narrower
+  API have settled.
+
 ## Dev features
 
 - [ ] Have a developer view mode.
@@ -198,6 +237,7 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   - [ ] having the "crosshair" on a sector or linedef outlines it
   - [ ] selected sector/linedef has properties on screen
   - [ ] When cheat codes are about to enter, display the buffer somewhere
+- [ ] Fine tune debug menu for multiple resolutions.
 
 ## Later: classic Doom completeness
 
@@ -226,6 +266,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   - [ ] invulnerability colormap bug;
   - [ ] lost soul limit;
   - [ ] any other later proven to be matter of interest.
+  - [ ] Also do a more thorough research for neede compatibility options.
 - [ ] Make the field of view configurable: degrees horizontal at 4:3
   (default 90) and a widescreen mode, either Hor+ (today's), a fixed
   horizontal view as in the original, or a 4:3 pillarbox. Take the 1.2× pixel
