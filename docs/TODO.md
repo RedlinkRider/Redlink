@@ -191,12 +191,12 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   sound, WAD lumps) as they are implemented.
 - [ ] Move the light flicker and platform direction generators and the
   partial radiation-suit leak onto the level's `GameplayRandom` stream.
-- [ ] Let floating monsters rise and sink toward their target while chasing,
-  as classic `P_Move` does.
-- [ ] Widen monster aim against an invisible (shadow) player, as classic
-  `A_FaceTarget` does.
-- [ ] Spawn teleport fog where a Nightmare corpse was and where its monster
-  rises, as classic `P_NightmareRespawn` does.
+- [ ] Crush corpses in every sector their radius touches, not only the one
+  under their centre, and check after each plane move rather than once per
+  world tic, as classic `P_ChangeSector` does.
+- [ ] Carry corpses and dropped items on moving floors.
+- [ ] Default ghost monsters from the compatibility level (off from Boom on)
+  and keep the debug menu's choice with configuration persistence.
 - [ ] Batch identical messages. Time "countdown" is then reset.
 
 ## Dev features
