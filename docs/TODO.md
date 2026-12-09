@@ -336,3 +336,4 @@ concrete need and its prerequisites justify design work.
 - [ ] Update architecture and compatibility documentation when facts change.
 - [ ] Run the narrowest relevant check while iterating.
 - [ ] Run `cargo xtask check` before completing implementation work.
+- [ ] Take double damage on Nightmare, the counterpart of the Baby halving (not in the original; as a setting).
