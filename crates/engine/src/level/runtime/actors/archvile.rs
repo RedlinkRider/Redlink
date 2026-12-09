@@ -61,7 +61,8 @@ impl RuntimeLevel {
     }
 
     /// Whether `corpse` is a finished corpse of a class that rises, within
-    /// reach of `front`.
+    /// reach of `front`. Crushed corpses stay down; the original raised
+    /// them as ghost monsters.
     fn is_raisable_corpse(
         &self,
         corpse: &RuntimeActor,
@@ -74,6 +75,7 @@ impl RuntimeLevel {
         definition.states.raise.is_some()
             && !corpse.is_alive()
             && state.tics() == -1
+            && state.label() != StateLabel::Crush
             && (front.x - corpse.position.x).abs() <= reach
             && (front.y - corpse.position.y).abs() <= reach
     }

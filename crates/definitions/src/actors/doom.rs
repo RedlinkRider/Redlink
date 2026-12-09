@@ -707,6 +707,9 @@ const BRAIN_EXPLOSION: ActorDefinition = ActorDefinition {
     ..BULLET_PUFF
 };
 
+/// The pool of remains a crushed corpse becomes. Source: `S_GIBS`.
+pub(super) const GIBS: StateSequence = seq(&[s("POL5", "A", -1, None)], STOP);
+
 /// The flash where something teleports or a monster rises again on
 /// Nightmare. Source: `MT_TFOG`.
 const TELEPORT_FOG: ActorDefinition = ActorDefinition {

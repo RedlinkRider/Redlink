@@ -189,6 +189,9 @@ differ, both are listed.
 * **Level time.** Tics since the level started. Source: `leveltime`.
 * **XDeath (gib).** The death used when damage takes health far below zero.
   Source: `xdeathstate`; DECORATE: `XDeath`; community: gibbing.
+* **Crush (gibs).** The pool of remains a corpse becomes when a moving
+  sector leaves it too little room. Source: `S_GIBS` in `PIT_ChangeSector`;
+  DECORATE: `Crush`.
 * **Drop item.** The pickup a monster leaves when killed. DECORATE: `DropItem`.
   The item is marked dropped; a dropped clip holds half the ammo. Source:
   `MF_DROPPED`; DECORATE: `DROPPED`.

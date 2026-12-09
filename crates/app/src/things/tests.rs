@@ -184,9 +184,11 @@ fn actor_sprite_frames_cover_every_state_once_in_state_order() {
     let definition =
         redlink_definitions::actors::ActorClass::ZombieMan.definition();
     let frames = actor_sprite_frames(definition);
-    let letters: String = frames.iter().map(|(_, frame)| *frame).collect();
+    let (gibs, own) = frames.split_last().unwrap();
+    let letters: String = own.iter().map(|(_, frame)| *frame).collect();
     assert_eq!(letters, "ABCDEFGHIJKLMNOPQRSTU");
-    assert!(frames.iter().all(|(sprite, _)| *sprite == "POSS"));
+    assert!(own.iter().all(|(sprite, _)| *sprite == "POSS"));
+    assert_eq!(*gibs, ("POL5", 'A'));
 }
 
 #[test]

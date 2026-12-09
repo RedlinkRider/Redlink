@@ -139,6 +139,20 @@ fn only_corpses_of_classes_that_rise_and_lie_in_reach_are_raised() {
 }
 
 #[test]
+fn crushed_corpses_are_not_raised() {
+    let (mut level, vile) = room(ActorTarget::Player);
+    level.actors.get_mut(vile).unwrap().target = None;
+    let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
+    let sector = level.sector_id(0).unwrap();
+    level.sector_mut(sector).unwrap().ceiling_height = 10.;
+    level.crush_corpses(&[sector]);
+    level.sector_mut(sector).unwrap().ceiling_height = 128.;
+    level.vile_chase(vile, None);
+    assert_eq!(label(&level, dead), StateLabel::Crush);
+    assert_ne!(label(&level, vile), StateLabel::Heal);
+}
+
+#[test]
 fn a_raised_zombieman_stands_up_and_is_alive_again() {
     let (mut level, vile) = room(ActorTarget::Player);
     level.actors.get_mut(vile).unwrap().target = None;

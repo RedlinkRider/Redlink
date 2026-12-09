@@ -865,6 +865,16 @@ impl SectorMovers {
             self.platforms.retain(|&sector, mover| {
                 mover.step(level, sector, occupant.as_deref_mut(), rate)
             });
+            let moved: Vec<_> = level
+                .sectors()
+                .enumerate()
+                .filter(|&(index, sector)| {
+                    self.previous_planes.get(index)
+                        != Some(&[sector.floor_height, sector.ceiling_height])
+                })
+                .filter_map(|(index, _)| level.sector_id(index))
+                .collect();
+            level.crush_corpses(&moved);
             self.lights.step(level, rate);
             self.switches.step();
             self.steps = self.steps.saturating_add(1);

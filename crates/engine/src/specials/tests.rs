@@ -270,6 +270,23 @@ fn closing_door_reopens_instead_of_crushing_the_player() {
 }
 
 #[test]
+fn a_closing_door_crushes_a_corpse_under_it_into_gibs() {
+    let mut level = corridor(72., p(-40., 0.), &[]);
+    let user = PlayerBody::spawn(&level).unwrap();
+    let zombieman = level.add_test_monster(p(8., 0.), 3004);
+    level.damage_actor(zombieman, 30, None);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    movers.use_line(&mut level, &user);
+    run_steps(&mut movers, &mut level, None, 700);
+    assert_eq!(door_ceiling(&level), 0.);
+    let label = level.actor(zombieman).and_then(|actor| actor.state());
+    assert_eq!(
+        label.map(|state| state.label()),
+        Some(redlink_definitions::actors::StateLabel::Crush)
+    );
+}
+
+#[test]
 fn player_walks_through_an_opened_door_but_not_a_closed_one() {
     let walk = |open: bool| {
         let mut level = corridor(0., p(-40., 0.), &[]);

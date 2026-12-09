@@ -220,6 +220,17 @@ fn hitscan_attackers_and_weapons_spawn_bullet_puffs_and_blood() {
 }
 
 #[test]
+fn actors_that_die_share_the_gibs_crush_state() {
+    let crush = ActorClass::ZombieMan.definition().states.crush();
+    let states = crush.map(|crush| crush.states);
+    assert!(states.is_some_and(|states| {
+        matches!(states, [gibs] if gibs.sprite == "POL5" && gibs.tics == -1)
+    }));
+    assert_eq!(ActorClass::Cyberdemon.definition().states.crush(), crush);
+    assert!(ActorClass::BulletPuff.definition().states.crush().is_none());
+}
+
+#[test]
 fn teleport_fog_flashes_brightly_and_vanishes() {
     let fog = ActorClass::TeleportFog;
     assert_well_formed(fog);

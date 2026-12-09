@@ -197,8 +197,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   `A_FaceTarget` does.
 - [ ] Spawn teleport fog where a Nightmare corpse was and where its monster
   rises, as classic `P_NightmareRespawn` does.
-- [ ] Crush corpses into gibs under closing sectors, as classic
-  `PIT_ChangeSector` does.
 - [ ] Batch identical messages. Time "countdown" is then reset.
 
 ## Dev features

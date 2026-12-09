@@ -9,6 +9,8 @@
   invisible player or a spectre.
 - Spawn teleport fog where the player or a monster teleports from and in
   front of where it arrives, and where a Nightmare corpse lay and rises.
+- Closing doors and other moving sectors crush corpses into gibs, which
+  arch-viles cannot raise, and crush away items monsters dropped.
 - Pick up the shotgun, chaingun, rocket launcher, plasma rifle, BFG9000,
   chainsaw and super shotgun with their classic ammo, half as much when a
   monster dropped them. Killed shotgun guys drop their shotgun. The status

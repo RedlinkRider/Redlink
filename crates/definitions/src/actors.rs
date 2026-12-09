@@ -242,6 +242,12 @@ pub struct ActorStates {
 }
 
 impl ActorStates {
+    /// The `Crush` sequence, for actors that can die.
+    #[must_use]
+    pub fn crush(&self) -> Option<&'static StateSequence> {
+        self.death.is_some().then_some(&doom::GIBS)
+    }
+
     /// Every defined sequence, starting with `Spawn`.
     pub fn sequences(&self) -> impl Iterator<Item = &StateSequence> {
         [
@@ -254,6 +260,7 @@ impl ActorStates {
             self.xdeath.as_ref(),
             self.raise.as_ref(),
             self.heal.as_ref(),
+            self.crush(),
         ]
         .into_iter()
         .flatten()
@@ -277,6 +284,9 @@ pub enum StateLabel {
     Ready,
     Fire,
     Flash,
+    /// The gibs a corpse becomes when a moving sector crushes it, shared by
+    /// every actor with a `Death` sequence. Source: `S_GIBS`.
+    Crush,
 }
 
 /// The states under one label and the flow control after the last one.

@@ -171,6 +171,7 @@ fn sequence(
         StateLabel::XDeath => states.xdeath.as_ref(),
         StateLabel::Raise => states.raise.as_ref(),
         StateLabel::Heal => states.heal.as_ref(),
+        StateLabel::Crush => states.crush(),
         StateLabel::Select
         | StateLabel::Deselect
         | StateLabel::Ready

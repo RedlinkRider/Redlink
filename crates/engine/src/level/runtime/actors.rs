@@ -9,6 +9,7 @@ mod attack;
 mod boss_death;
 mod brain;
 mod chase;
+mod crush;
 mod damage;
 mod effects;
 mod fatso;
