@@ -35,6 +35,8 @@
   and stays in sight.
 - Add Doom II's heavy weapon dude: it fires chaingun bursts while its
   target stays in sight and drops its chaingun when killed.
+- Add Doom II's hell knight, a weaker baron of Hell. Barons and hell
+  knights spare each other from their fireballs.
 
 ## v0.6.0
 

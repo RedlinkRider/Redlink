@@ -1,14 +1,14 @@
 //! Doom II monsters.
 
 use super::super::ActionFunction::{
-    CPosAttack, CPosRefire, Chase, FaceTarget, Fall, Look, Pain, Scream,
-    XScream,
+    BruisAttack, CPosAttack, CPosRefire, Chase, FaceTarget, Fall, Look, Pain,
+    Scream, XScream,
 };
 use super::{
-    ActorClass, ActorDefinition, ActorStates, LOOP, SEE, STOP, ZOMBIEMAN, a,
-    goto, lit, s, seq,
+    ActorClass, ActorDefinition, ActorStates, BARON_OF_HELL, LOOP, SEE, STOP,
+    ZOMBIEMAN, a, goto, lit, s, seq,
 };
-use crate::actors::StateLabel;
+use crate::actors::{StateLabel, StateSequence};
 
 const CHAINGUN: u16 = 2002;
 
@@ -53,4 +53,35 @@ pub(super) const CHAINGUN_GUY: ActorDefinition = ActorDefinition {
         )),
     },
     ..ZOMBIEMAN
+};
+
+const HELL_KNIGHT_ATTACK: StateSequence = seq(
+    &[s("BOS2", "EF", 8, a(FaceTarget)), s("BOS2", "G", 8, a(BruisAttack))],
+    SEE,
+);
+
+pub(super) const HELL_KNIGHT: ActorDefinition = ActorDefinition {
+    class: ActorClass::HellKnight,
+    editor_number: Some(69),
+    health: 500,
+    states: ActorStates {
+        spawn: spawn!("BOS2"),
+        see: see!("BOS2", 3),
+        melee: Some(HELL_KNIGHT_ATTACK),
+        missile: Some(HELL_KNIGHT_ATTACK),
+        pain: pain!("BOS2", "H", 2),
+        death: Some(seq(
+            &[
+                s("BOS2", "I", 8, None),
+                s("BOS2", "J", 8, a(Scream)),
+                s("BOS2", "K", 8, None),
+                s("BOS2", "L", 8, a(Fall)),
+                s("BOS2", "MN", 8, None),
+                s("BOS2", "O", -1, None),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+    },
+    ..BARON_OF_HELL
 };

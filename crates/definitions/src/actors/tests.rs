@@ -3,8 +3,8 @@ use super::{
     StateSequence, doom::doom_actor,
 };
 
-const DOOM_MONSTERS: [u16; 11] =
-    [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65];
+const DOOM_MONSTERS: [u16; 12] =
+    [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65, 69];
 
 const MISSILES: [ActorClass; 4] = [
     ActorClass::DoomImpBall,
@@ -129,6 +129,7 @@ fn spawned_classes_name_the_missiles_monsters_fire() {
     };
     assert_eq!(spawned(ActorClass::DoomImp), [ActorClass::DoomImpBall]);
     assert_eq!(spawned(ActorClass::BaronOfHell), [ActorClass::BaronBall]);
+    assert_eq!(spawned(ActorClass::HellKnight), [ActorClass::BaronBall]);
     assert_eq!(spawned(ActorClass::Cyberdemon), [ActorClass::Rocket]);
     assert!(MISSILES.iter().all(|&class| spawned(class).is_empty()));
 }

@@ -22,6 +22,9 @@ differ, both are listed.
 * **Actor class (thing type).** One kind of actor, such as `ZombieMan` or
   `DoomImpBall`. Source: `mobjtype_t` (`MT_POSSESSED`); DEHACKED: `Thing n`;
   ZDoom: class names, which Redlink uses.
+* **Species.** Actor classes treated as one kind, whose missiles spare each
+  other, such as the baron of Hell and the hell knight. Source: the type
+  check in `PIT_CheckThing`; ZDoom: `Species`.
 * **Flags.** Boolean actor properties such as `SOLID`, `SHOOTABLE`,
   `COUNTKILL`, `FLOAT`, `NOGRAVITY`, `SHADOW` and `MISSILE`. Source: `MF_*`;
   DECORATE uses the same names without the prefix.

@@ -1,7 +1,7 @@
 use crate::level::runtime::{
     ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody,
 };
-use redlink_definitions::actors::StateLabel;
+use redlink_definitions::actors::{ActorClass, StateLabel};
 
 const ZOMBIEMAN: u16 = 3004;
 
@@ -198,19 +198,22 @@ fn monster_bullets_hurt_the_monster_in_their_way() {
 }
 
 #[test]
-fn fireballs_spare_monsters_of_the_shooters_kind() {
-    for (victim_type, hurt) in [(IMP, false), (ZOMBIEMAN, true)] {
+fn fireballs_spare_monsters_of_the_shooters_species() {
+    const BARON: u16 = 3003;
+    const HELL_KNIGHT: u16 = 69;
+    for (shooter_type, ball, victim_type, hurt) in [
+        (IMP, ActorClass::DoomImpBall, IMP, false),
+        (IMP, ActorClass::DoomImpBall, ZOMBIEMAN, true),
+        (BARON, ActorClass::BaronBall, HELL_KNIGHT, false),
+        (HELL_KNIGHT, ActorClass::BaronBall, BARON, false),
+    ] {
         let (mut level, _) = room();
         // Clear of the room's zombieman at the origin.
-        let shooter = level.add_test_monster(point(-200., 100.), IMP);
+        let shooter = level.add_test_monster(point(-200., 100.), shooter_type);
         let victim = level.add_test_monster(point(150., 100.), victim_type);
         let health = level.actor(victim).unwrap().health();
         let player = SightBody { position: point(300., 100.), ..player() };
-        level.spawn_missile(
-            shooter,
-            redlink_definitions::actors::ActorClass::DoomImpBall,
-            player,
-        );
+        level.spawn_missile(shooter, ball, player);
         let mut exploded_at = None;
         for _ in 0..70 {
             level.step_actors(None);

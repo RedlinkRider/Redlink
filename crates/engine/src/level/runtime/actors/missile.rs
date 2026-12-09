@@ -180,7 +180,7 @@ impl RuntimeLevel {
 
     /// Classic `PIT_CheckThing` for a missile that hit actor `victim`: a
     /// shootable victim takes 1 to 8 times the missile's damage from its
-    /// shooter, unless it is of the shooter's own kind.
+    /// shooter, unless it is of the shooter's own species.
     fn missile_hits_actor(
         &mut self,
         id: ActorId,
@@ -189,7 +189,7 @@ impl RuntimeLevel {
     ) {
         let Some(missile) = self.actors.get(id) else { return };
         let class = |actor: &RuntimeActor| {
-            actor.state.map(|state| state.definition().class)
+            actor.state.map(|state| state.definition().class.species())
         };
         let shooter = missile.shooter;
         let shooter_class = shooter

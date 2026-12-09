@@ -24,6 +24,7 @@ pub enum ActorClass {
     SpiderMastermind,
     Cyberdemon,
     ChaingunGuy,
+    HellKnight,
     DoomImpBall,
     CacodemonBall,
     BaronBall,
@@ -37,6 +38,16 @@ impl ActorClass {
     #[must_use]
     pub const fn definition(self) -> &'static ActorDefinition {
         doom::definition(self)
+    }
+
+    /// The class this one counts as when sparing its own kind from
+    /// missiles: hell knights count as barons of Hell.
+    #[must_use]
+    pub const fn species(self) -> Self {
+        match self {
+            Self::HellKnight => Self::BaronOfHell,
+            class => class,
+        }
     }
 }
 

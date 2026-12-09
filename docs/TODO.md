@@ -183,8 +183,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   partial radiation-suit leak onto the level's `GameplayRandom` stream.
 - [ ] Let floating monsters rise and sink toward their target while chasing,
   as classic `P_Move` does.
-- [ ] Let barons and hell knights spare each other's missiles once hell
-  knights are defined, as classic `PIT_CheckThing` treats them as one kind.
 - [ ] Widen monster aim against an invisible (shadow) player, as classic
   `A_FaceTarget` does.
 - [ ] Spawn teleport fog where a Nightmare corpse was and where its monster
