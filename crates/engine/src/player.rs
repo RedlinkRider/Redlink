@@ -478,6 +478,12 @@ impl PlayerBody {
         self.weapon.as_ref()
     }
 
+    /// Whether attack is held now.
+    #[must_use]
+    pub const fn attack_held(&self) -> bool {
+        self.attack_held
+    }
+
     /// Sets whether attack is held. A press shorter than a world tic still
     /// fires on the next one.
     pub fn hold_attack(&mut self, held: bool) {

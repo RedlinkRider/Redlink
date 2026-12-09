@@ -117,6 +117,10 @@ differ, both are listed.
   bar face looks toward. Source: `attacker` in `player_t`.
 * **God mode.** A cheat, typed as `IDDQD`, under which the player takes no
   damage. Source: `CF_GODMODE`; community: god mode, degreelessness mode.
+* **Status bar face.** The player's face in the status bar, bloodier as
+  health drops, looking toward the attacker, grinning at a new weapon and
+  raging while attack is held. Source: `ST_updateFaceWidget`; community:
+  Doomguy's face, mugshot.
 * **Shooter.** The actor that fired a missile, which the missile passes
   through. Source: a missile's `target`.
 * **Noise alert.** The player's attack waking monsters that hear it: the

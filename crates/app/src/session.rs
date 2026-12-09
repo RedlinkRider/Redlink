@@ -26,6 +26,7 @@ use crate::automap::AutomapController;
 use crate::controls::{Camera, RuntimeController};
 use crate::frame_value::FrameValue;
 use crate::hud::HudArt;
+use crate::hud::face::{FaceInput, StatusFace};
 use crate::menu::{MenuAction, MenuController, MenuKind};
 use crate::screen::ScreenPictures;
 use crate::things::{ThingFrame, WorldThingSprites};
@@ -67,6 +68,7 @@ pub(super) struct Session {
     fps_visible: bool,
     noclip_text: Option<ScreenUiId>,
     hud_art: Option<HudArt>,
+    status_face: StatusFace,
     view_size_text: Option<ScreenUiId>,
     resources: Option<Arc<ResourceStore>>,
     map_name: Option<LumpName>,
@@ -327,6 +329,7 @@ impl Session {
         self.game_messages.clear();
         self.menu = None;
         self.hud_art = None;
+        self.status_face = StatusFace::default();
         self.pickup_flash_remaining = 0.0;
         renderer.clear_scene();
         renderer.set_surface_visibility(false);
@@ -352,6 +355,15 @@ impl Session {
             .as_ref()
             .filter(|runtime| !runtime.noclip_active())
             .and_then(|runtime| runtime.player()?.1.weapon().copied());
+        if let Some(runtime) = &self.runtime
+            && let Some((_, player)) = &player_hud
+        {
+            self.status_face.advance_to(
+                runtime.level_tics(),
+                &FaceInput::from_player(player),
+            );
+        }
+        let face = self.status_face.face();
         let intermission = self.intermission_active();
         let screen_sprites = self.screen_sprites.next();
         if !intermission
@@ -377,6 +389,7 @@ impl Session {
                         top_right[0],
                         inventory,
                         &player,
+                        face,
                     );
                 }
                 11 => hud.append_mini(

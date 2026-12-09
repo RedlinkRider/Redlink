@@ -242,6 +242,7 @@ impl SessionSetup {
             fps_visible: true,
             noclip_text,
             hud_art,
+            status_face: Default::default(),
             view_size_text,
             resources,
             map_name,

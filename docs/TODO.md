@@ -155,7 +155,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Implement secrets and the timed sector doors (types 10 and 14).
 - [ ] More meaningful and live loading of maps.
 - [ ] Verify animations; I suspect frames being cut down here and there.
-- [ ] Doomguy HUD animation.
 - [ ] Mini HUD requires fine-tuning. It's also obscured by messages.
 - [ ] how can the IoS spawner work on Doom1 loading screens?
 - [ ] Teleportation doesn't spawn a teleport flare thing.

@@ -16,6 +16,10 @@
   recently, fading over up to three seconds as in classic Doom.
 - Add the `IDDQD` god mode cheat: it restores full health, keeps the
   player from taking damage and lasts into the next map.
+- Animate the status bar face: it glances around, bloodies as health
+  drops, turns toward whoever hurt the player, says ouch on a heavy hit,
+  grins at a new weapon, rages while firing, and shows the god mode and
+  death faces.
 
 ## v0.6.0
 

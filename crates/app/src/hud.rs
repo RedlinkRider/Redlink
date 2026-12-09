@@ -9,6 +9,10 @@ use redlink_resources::{LumpName, Namespace, ResourceStore};
 
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
 
+pub(crate) mod face;
+
+use face::{DEAD_PICTURE, Face, GOD_PICTURE, expression_picture_names};
+
 const STATUS_BAR_TOP: f32 = 168.0;
 const STATUS_BAR_WIDTH: f32 = 320.0;
 /// The weapons the arms panel's numbers 2 to 7 light up for. Classic Doom
@@ -24,9 +28,11 @@ const ARMS: [WeaponType; 6] = [
 
 /// Available patches required to compose the normal single-player HUD.
 pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
-    let patches = ["STBAR", "STARMS", "STTPRCNT", "STTMINUS", "STFST00"]
+    let patches = ["STBAR", "STARMS", "STTPRCNT", "STTMINUS"]
         .into_iter()
+        .chain([GOD_PICTURE, DEAD_PICTURE])
         .map(str::to_owned)
+        .chain((0..face::pain_level_count()).flat_map(expression_picture_names))
         .chain((0..10).flat_map(|digit| {
             [
                 format!("STTNUM{digit}"),
@@ -51,7 +57,11 @@ pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
 pub(crate) struct HudArt {
     status_bar: Option<ScreenPicture>,
     arms_background: Option<ScreenPicture>,
-    face: Option<ScreenPicture>,
+    /// Face patches per pain level, in [`face::Expression::picture_index`]
+    /// order.
+    faces: Vec<[Option<ScreenPicture>; 8]>,
+    god_face: Option<ScreenPicture>,
+    dead_face: Option<ScreenPicture>,
     tall_digits: [Option<ScreenPicture>; 10],
     short_digits: [Option<ScreenPicture>; 10],
     gray_digits: [Option<ScreenPicture>; 10],
@@ -68,7 +78,14 @@ impl HudArt {
         Self {
             status_bar: picture(pictures, "STBAR"),
             arms_background: picture(pictures, "STARMS"),
-            face: picture(pictures, "STFST00"),
+            faces: (0..face::pain_level_count())
+                .map(|level| {
+                    expression_picture_names(level)
+                        .map(|name| picture(pictures, &name))
+                })
+                .collect(),
+            god_face: picture(pictures, GOD_PICTURE),
+            dead_face: picture(pictures, DEAD_PICTURE),
             tall_digits: digits(pictures, "STTNUM"),
             short_digits: digits(pictures, "STYSNUM"),
             gray_digits: digits(pictures, "STGNUM"),
@@ -91,6 +108,7 @@ impl HudArt {
         screen_width: f32,
         inventory: PlayerInventory,
         player: &PlayerBody,
+        face: Face,
     ) {
         let scale = (screen_width / STATUS_BAR_WIDTH).min(1.0);
         let left = (screen_width - STATUS_BAR_WIDTH * scale) * 0.5;
@@ -104,7 +122,12 @@ impl HudArt {
             at(104.0, STATUS_BAR_TOP),
             scale,
         );
-        self.push(output, self.face, at(143.0, STATUS_BAR_TOP), scale);
+        self.push(
+            output,
+            self.face_picture(face),
+            at(143.0, STATUS_BAR_TOP),
+            scale,
+        );
 
         append_number(
             output,
@@ -435,6 +458,17 @@ impl HudArt {
             ],
             scale,
         );
+    }
+
+    fn face_picture(&self, face: Face) -> Option<ScreenPicture> {
+        match face {
+            Face::Expression { expression, pain_level } => *self
+                .faces
+                .get(usize::from(pain_level))?
+                .get(expression.picture_index())?,
+            Face::God => self.god_face,
+            Face::Dead => self.dead_face,
+        }
     }
 
     fn push(

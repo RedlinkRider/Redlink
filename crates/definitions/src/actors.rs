@@ -107,6 +107,19 @@ pub enum WeaponType {
 }
 
 impl WeaponType {
+    /// Every weapon type, in `weapontype_t` order.
+    pub const ALL: [Self; 9] = [
+        Self::Fist,
+        Self::Pistol,
+        Self::Shotgun,
+        Self::Chaingun,
+        Self::RocketLauncher,
+        Self::PlasmaRifle,
+        Self::Bfg9000,
+        Self::Chainsaw,
+        Self::SuperShotgun,
+    ];
+
     /// The ammunition this weapon uses; `None` for melee weapons.
     #[must_use]
     pub const fn ammo_type(self) -> Option<AmmoType> {
