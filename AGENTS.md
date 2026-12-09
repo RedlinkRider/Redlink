@@ -84,8 +84,8 @@ Agents MUST follow the commit-size rules in
 
 ## Changelog maintenance
 
-We maintain a changelog in `CHANGELOG.md`. Agents MUST update the current
-`Unreleased` section when they complete meaningful changelog-worthy work,
+We maintain a changelog in `CHANGELOG.md`. Agents MUST update
+the current `Unreleased` section when they complete meaningful changelog-worthy work,
 including features, bug fixes and architecture changes. Prioritize
 user-visible changes such as documented public API changes, significant bug
 fixes and new functionality.
@@ -96,7 +96,13 @@ useful. Do not rewrite committed version entries except to correct factual
 errors. If it is unclear whether work belongs in the changelog or how to
 describe it, ask the project owner.
 
-Follow `docs/changelog-policy.md`.
+Follow `docs/versioning/changelog-policy.md`.
+
+For historical version dates and LOC changes, use only
+`docs/versioning/versions.md`. Do not reconstruct or source those facts from
+Git history, tags, or the changelog. Add one row to that register during every
+version step, using the milestone date and the bundled version LOC diff
+workflow.
 
 ## Scope control
 

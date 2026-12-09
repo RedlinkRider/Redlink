@@ -340,7 +340,7 @@ a mechanical commit (below).
   rename, or formatting pass.
 * The dedicated version-step commit is the exception: its subject MUST contain
   only the exact target version (`vX.Y.Z`), as specified by the
-  [changelog policy](changelog-policy.md).
+  [changelog policy](versioning/changelog-policy.md).
 * Each commit MUST build and pass `cargo xtask check` on its own snapshot,
   not only at the end of a series.
 * Pure code movement and behavior changes SHOULD be separate commits.

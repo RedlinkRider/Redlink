@@ -29,8 +29,8 @@ Subsystem work must also follow the relevant architecture documents:
   IWAD, map, gameplay, renderer, and mod-support behavior accurately.
 * [Research findings](research.md) for revision-specific investigations and measurements.
 * [Working TODO](TODO.md) for the mutable development queue.
-* [Changelog policy](changelog-policy.md) for milestone scope, publication
-  status and owner-directed changelog maintenance.
+* [Versioning](versioning/README.md) for the version history register,
+  changelog and milestone policy.
 
 ## Core principles
 

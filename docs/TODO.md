@@ -7,7 +7,8 @@ It is not a release plan, compatibility promise or permanent record.
 Keep near-term items concrete. Keep distant items coarse until their
 prerequisites and architecture are understood. Completed items should normally
 be removed; significant completed work belongs in Git history and should be
-summarized in the changelog according to its [policy](changelog-policy.md).
+summarized in the [changelog](../CHANGELOG.md) according to its
+[policy](versioning/changelog-policy.md).
 
 ## Bugs
 

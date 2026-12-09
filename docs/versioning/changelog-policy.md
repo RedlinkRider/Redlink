@@ -21,6 +21,12 @@ commit message is only the target version (for example, `v0.1.0`). Tag that
 commit with the matching `vX.Y.Z` name after the owner commits it. Redlink uses
 version tags instead of GitHub Release entries.
 
+During each version step, add a row to the authoritative
+[version history](versions.md), including the milestone date and LOC diff
+against the previous version boundary. Use the bundled `version-loc-diff`
+workflow to measure the diff. For `v0.0.1`, use an empty repository baseline.
+Do not revise historical rows except to correct a factual error.
+
 ## Ongoing changelog edits
 
 Treat the current `Unreleased` text as a living summary, not an append-only

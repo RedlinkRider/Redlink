@@ -1,0 +1,21 @@
+# Version history
+
+Release dates and LOC changes recorded here are the authoritative historical
+version data. Use this file for those facts instead of reconstructing them from
+Git history, tags, or the changelog.
+
+`LOC changed` is insertions plus deletions in the Git diff from the preceding
+version boundary. `Net growth` is insertions minus deletions. The initial
+`v0.0.1` boundary compares with an empty repository. Release dates are the
+milestone dates recorded in the changelog.
+
+| Version | Date | Base | LOC changed | Insertions | Deletions | Net growth | Text files | Binary files |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| v0.0.1 | 2026-11-29 | Empty repository | 8,048 | 8,048 | 0 | 8,048 | 43 | 0 |
+| v0.0.2 | 2026-11-29 | v0.0.1 | 2,874 | 2,762 | 112 | 2,650 | 22 | 0 |
+| v0.1.0 | 2026-11-30 | v0.0.2 | 15,333 | 14,653 | 680 | 13,973 | 89 | 0 |
+| v0.2.0 | 2026-12-03 | v0.1.0 | 11,891 | 7,183 | 4,708 | 2,475 | 62 | 0 |
+| v0.3.0 | 2026-12-03 | v0.2.0 | 10,772 | 8,540 | 2,232 | 6,308 | 96 | 0 |
+| v0.4.0 | 2026-12-05 | v0.3.0 | 5,886 | 5,581 | 305 | 5,276 | 61 | 0 |
+| v0.5.0 | 2026-12-07 | v0.4.0 | 19,002 | 14,623 | 4,379 | 10,244 | 136 | 1 |
+| v0.6.0 | 2026-12-09 | v0.5.0 | 16,771 | 14,712 | 2,059 | 12,653 | 155 | 0 |
