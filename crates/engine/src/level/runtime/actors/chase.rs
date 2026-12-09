@@ -6,7 +6,7 @@ use crate::player::{
     MAX_STEP_HEIGHT, PLAYER_RADIUS, PositionQueryInput,
     overlapping_solid_thing, query_position,
 };
-use crate::specials::{Activation, LineAction};
+use crate::specials::{Activation, LineAction, Trigger};
 use redlink_definitions::actors::{ActorFlags, StateLabel};
 
 /// Line flag that blocks everything.
@@ -231,8 +231,9 @@ impl RuntimeLevel {
 
     /// Classic `P_Move`: one step of the actor's speed in its move
     /// direction. Walking actors stand on the floor they reach. A step
-    /// blocked by doors the actor may open queues their lines for the sector
-    /// movers, stops the actor and counts as a successful move.
+    /// blocked by lines the actor uses stops the actor and counts as a
+    /// successful move; the doors among them are queued for the sector
+    /// movers to open.
     fn move_actor(&mut self, id: ActorId, player: Option<SightBody>) -> bool {
         let Some(actor) = self.actors.get(id) else { return false };
         let (Some(direction), Some(state)) =
@@ -247,7 +248,7 @@ impl RuntimeLevel {
             x: actor.position.x + speed * step_x,
             y: actor.position.y + speed * step_y,
         };
-        let doors =
+        let lines =
             match self.try_move(actor, destination, definition.flags, player) {
                 Ok(floor_z) => {
                     let feet_z = if definition.flags.float {
@@ -257,35 +258,50 @@ impl RuntimeLevel {
                     };
                     return self.set_actor_pose(id, destination, feet_z);
                 }
-                Err(doors) if doors.is_empty() => return false,
-                Err(doors) => doors,
+                Err(lines) if lines.is_empty() => return false,
+                Err(lines) => lines,
             };
         if let Some(actor) = self.actors.get_mut(id) {
             actor.move_direction = None;
         }
+        let doors: Vec<_> = lines
+            .into_iter()
+            .filter(|&line| self.monster_opens_door(line))
+            .collect();
         self.monster_line_uses.extend(doors);
         true
     }
 
-    /// Whether a monster walking into `line` opens its door, as classic
-    /// `P_UseSpecialLine` allows: a manual door special monsters may use, on
-    /// a two-sided line that neither blocks nor is secret.
+    /// Whether a monster walking into `line` uses it, as classic
+    /// `P_UseSpecialLine` allows: a manual door special monsters may open
+    /// or stall at, on a two-sided line that neither blocks nor is secret.
+    fn monster_uses_line(&self, line: usize) -> bool {
+        self.manual_door_trigger(line)
+            .is_some_and(|trigger| trigger.monsters || trigger.monsters_stall)
+    }
+
+    /// Whether a monster walking into `line` opens its door.
     fn monster_opens_door(&self, line: usize) -> bool {
-        self.line(line).is_some_and(|line| {
-            line.back.is_some()
-                && line.flags & (BLOCKING | BLOCK_MONSTERS | SECRET) == 0
-                && matches!(line.special.action, LineAction::Door(_))
-                && line.special.trigger.is_some_and(|trigger| {
-                    trigger.monsters && trigger.activation == Activation::Manual
-                })
-        })
+        self.manual_door_trigger(line).is_some_and(|trigger| trigger.monsters)
+    }
+
+    /// The trigger of a manual door special on a two-sided line that neither
+    /// blocks nor is secret.
+    fn manual_door_trigger(&self, line: usize) -> Option<Trigger> {
+        let line = self.line(line)?;
+        let trigger = line.special.trigger?;
+        (line.back.is_some()
+            && line.flags & (BLOCKING | BLOCK_MONSTERS | SECRET) == 0
+            && matches!(line.special.action, LineAction::Door(_))
+            && trigger.activation == Activation::Manual)
+            .then_some(trigger)
     }
 
     /// Classic `P_TryMove` checks for a monster: blocking lines and bodies,
     /// standing room, a step of at most 24 units and, unless the actor may
     /// drop off or float, no drop deeper than a step. Returns the floor
-    /// height at `destination` or, when blocked, the touched lines whose
-    /// doors the actor may open.
+    /// height at `destination` or, when blocked, the touched lines the
+    /// actor uses.
     pub(super) fn try_move(
         &self,
         actor: &RuntimeActor,
@@ -335,7 +351,7 @@ impl RuntimeLevel {
         Err(query
             .contacted_lines
             .into_iter()
-            .filter(|&line| self.monster_opens_door(line))
+            .filter(|&line| self.monster_uses_line(line))
             .collect())
     }
 }

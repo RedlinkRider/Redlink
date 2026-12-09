@@ -55,6 +55,7 @@ const fn trigger(class: Class, monsters: bool) -> Trigger {
         repeatable,
         players: true,
         monsters,
+        monsters_stall: false,
     }
 }
 
@@ -109,7 +110,11 @@ fn door(
         lock: lock.map(|color| KeyLock::Color { color, item: KeyItem::Either }),
         reuse,
     };
-    special(raw, trigger(class, monsters), LineAction::Door(action))
+    let trigger = Trigger {
+        monsters_stall: matches!(raw, 32..=34),
+        ..trigger(class, monsters)
+    };
+    special(raw, trigger, LineAction::Door(action))
 }
 
 /// Translates a classic Doom line special.

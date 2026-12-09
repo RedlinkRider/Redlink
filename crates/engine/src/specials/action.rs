@@ -52,6 +52,9 @@ pub struct Trigger {
     pub players: bool,
     /// Whether monsters may activate it.
     pub monsters: bool,
+    /// Whether a monster walking into it uses it to no effect and stops
+    /// there, as at classic locked manual doors 32 to 34.
+    pub monsters_stall: bool,
 }
 
 impl Trigger {

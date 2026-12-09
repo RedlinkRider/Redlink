@@ -180,9 +180,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   as classic `P_Move` does.
 - [ ] Let monsters trigger the walk-over line specials classic Doom allows
   them, such as teleporters.
-- [ ] Let monsters stall at locked manual doors (specials 32 to 34) as
-  classic Doom does: their use succeeds without opening the door, so they
-  stop there instead of turning away.
 - [ ] Let barons and hell knights spare each other's missiles once hell
   knights are defined, as classic `PIT_CheckThing` treats them as one kind.
 - [ ] Widen monster aim against an invisible (shadow) player, as classic

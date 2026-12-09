@@ -83,6 +83,10 @@ fn classic_triggers_follow_the_released_source() {
     // 46 is the only special a monster's attack can trigger.
     assert!(monsters(46) && !monsters(24) && !monsters(47));
     assert!(!monsters(26) && !monsters(29) && !monsters(31));
+    let stall =
+        |raw| line(raw, CompatLevel::Doom19).trigger.unwrap().monsters_stall;
+    assert!(stall(32) && stall(33) && stall(34));
+    assert!(!stall(1) && !stall(26) && !stall(99));
     let teleport = line(125, CompatLevel::Doom19).trigger.unwrap();
     assert!(teleport.monsters && !teleport.players);
 }

@@ -77,3 +77,20 @@ fn door_action(level: &RuntimeLevel) -> DoorAction {
         _ => unreachable!(),
     }
 }
+
+#[test]
+fn monsters_stall_at_locked_manual_doors_they_may_use() {
+    let sideways = |special| {
+        let (mut level, mut body, id) = monster_behind_door(special, 0);
+        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        let mut widest: f64 = 0.;
+        for _ in 0..210 {
+            run_steps(&mut movers, &mut level, Some(&mut body), 1);
+            widest = widest.max(level.actor(id).unwrap().position().y.abs());
+        }
+        assert_eq!(door_ceiling(&level), NARROW_DOOR);
+        widest
+    };
+    assert_eq!(sideways(32), 0.);
+    assert!(sideways(26) > 0.);
+}

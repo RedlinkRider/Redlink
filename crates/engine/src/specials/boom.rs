@@ -47,6 +47,7 @@ fn trigger(raw: i32, monsters: bool) -> Trigger {
         repeatable,
         players: true,
         monsters,
+        monsters_stall: false,
     }
 }
 

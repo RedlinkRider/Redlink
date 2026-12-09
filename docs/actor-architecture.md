@@ -138,8 +138,10 @@ as a successful move, as classic `P_Move` does. Monsters open manual doors
 whose special allows them (classic special 1), on lines that are neither
 blocking nor secret. The monster queues the touched lines on the level; the
 sector movers open those doors after the actors step, in the same world
-tic. Monsters reopen a closing door and never close one. They do not cross
-walk-over specials yet.
+tic. Monsters reopen a closing door and never close one. Classic locked
+manual doors (specials 32 to 34) also count as used, though they stay shut,
+so a monster stalls against one instead of turning away; the trigger's
+`monsters_stall` marks them. Monsters do not cross walk-over specials yet.
 
 ## Attacking
 

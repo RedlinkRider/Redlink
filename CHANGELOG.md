@@ -18,7 +18,7 @@
   appropriate directional rotation. Map angles round down to multiples of
   45 degrees, as in classic Doom. Monsters wake when they see the player
   or hear them shoot, and chase them with classic movement, opening manual
-  doors in their way, drawn smoothly between tics. Zombiemen and shotgun guys shoot the player;
+  doors in their way and stalling at locked ones, drawn smoothly between tics. Zombiemen and shotgun guys shoot the player;
   imps claw and throw fireballs. Fireballs and muzzle flashes are drawn at
   full brightness.
 - Show the pistol in the player's view, raising it at level start and
