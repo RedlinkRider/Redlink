@@ -15,7 +15,7 @@ pub struct ActorTraceHit {
     pub fraction: f64,
 }
 
-/// Returns dynamic actor cylinders intersected by a 3D segment, nearest first.
+/// Returns dynamic actor boxes intersected by a 3D segment, nearest first.
 /// This query only reports candidates; weapon rules and damage stay with combat.
 #[must_use]
 pub fn trace_actors(
@@ -55,29 +55,31 @@ pub fn trace_actors(
 }
 
 /// Fractions along `start -> end`, unbounded, where the line through them
-/// enters and leaves a circle.
-pub(crate) fn segment_circle_fractions(
+/// enters and leaves the square of half-width `radius` around `center`.
+pub(crate) fn segment_box_fractions(
     start: MapPoint,
     end: MapPoint,
     center: MapPoint,
     radius: f64,
 ) -> Option<(f64, f64)> {
-    let dx = end.x - start.x;
-    let dy = end.y - start.y;
-    let fx = start.x - center.x;
-    let fy = start.y - center.y;
-    let a = dx * dx + dy * dy;
-    let c = fx * fx + fy * fy - radius * radius;
-    if a == 0.0 {
-        return (c <= 0.0).then_some((0.0, 1.0));
+    let mut enter = f64::NEG_INFINITY;
+    let mut leave = f64::INFINITY;
+    for (from, to, middle) in
+        [(start.x, end.x, center.x), (start.y, end.y, center.y)]
+    {
+        let delta = to - from;
+        let (low, high) = (middle - radius - from, middle + radius - from);
+        if delta == 0.0 {
+            if low > 0.0 || high < 0.0 {
+                return None;
+            }
+            continue;
+        }
+        let (first, second) = (low / delta, high / delta);
+        enter = enter.max(first.min(second));
+        leave = leave.min(first.max(second));
     }
-    let b = 2.0 * (fx * dx + fy * dy);
-    let discriminant = b * b - 4.0 * a * c;
-    if discriminant < 0.0 {
-        return None;
-    }
-    let root = discriminant.sqrt();
-    Some(((-b - root) / (2.0 * a), (-b + root) / (2.0 * a)))
+    (enter <= leave).then_some((enter, leave))
 }
 
 pub(crate) fn segment_cylinder_fraction(
@@ -89,7 +91,7 @@ pub(crate) fn segment_cylinder_fraction(
     height: f64,
 ) -> Option<f64> {
     let (horizontal_min, horizontal_max) =
-        segment_circle_fractions(start.position, end.position, center, radius)?;
+        segment_box_fractions(start.position, end.position, center, radius)?;
     let dz = end.z - start.z;
     let (vertical_min, vertical_max) = if dz == 0.0 {
         if start.z < feet_z || start.z > feet_z + height {

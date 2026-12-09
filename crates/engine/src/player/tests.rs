@@ -1115,3 +1115,22 @@ fn bodies_collide_as_squares_so_corners_touch_where_circles_would_not() {
     assert!(touching(p(30.0, 30.0)));
     assert!(!touching(p(33.0, 0.0)));
 }
+
+#[test]
+fn a_hitscan_tests_the_whole_box_not_a_circle() {
+    let center = p(0.0, 0.0);
+    let through_corner = super::segment_box_fractions(
+        p(-40.0, 14.0),
+        p(40.0, 14.0),
+        center,
+        16.0,
+    );
+    assert!(through_corner.is_some());
+    let past = super::segment_box_fractions(
+        p(-40.0, 17.0),
+        p(40.0, 17.0),
+        center,
+        16.0,
+    );
+    assert!(past.is_none());
+}

@@ -7,7 +7,7 @@ use super::attack::{
 };
 use super::{ActorId, ActorTarget, RuntimeActor};
 use crate::level::line_trace;
-use crate::player::{ActorTracePoint, segment_circle_fractions, trace_actors};
+use crate::player::{ActorTracePoint, segment_box_fractions, trace_actors};
 use crate::random::GameplayRandom;
 use redlink_definitions::actors::ActorClass;
 
@@ -259,7 +259,7 @@ impl RuntimeLevel {
             .actors()
             .filter(|actor| actor.is_shootable())
             .filter_map(|actor| {
-                let (enter, _) = segment_circle_fractions(
+                let (enter, _) = segment_box_fractions(
                     start.position,
                     end,
                     actor.position,

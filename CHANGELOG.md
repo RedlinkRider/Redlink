@@ -4,6 +4,8 @@
 
 ### Features
 
+- Hitscans and autoaim test the whole square body of a thing, as modern
+  ports do; the original's diagonal test is a documented, unbuilt flag.
 - Players, monsters and missiles collide as the original's square bodies,
   not circles, so corners touch and sliding follows the square's sides.
 - Compatibility flags join the profile, with `docs/compatibility-flags.md`

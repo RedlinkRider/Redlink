@@ -8,7 +8,7 @@ the commit that adds it.
 
 | Flag | Default | Implemented |
 | --- | --- | --- |
-| `hitscan_thing_diagonal` | off | no |
+| `hitscan_thing_diagonal` | off | the whole-box default only |
 | `blockmap_hitscan_miss` | on | no |
 | ghost monsters | on | yes, outside the profile |
 | invulnerability colormap bug | off | no, documented only |

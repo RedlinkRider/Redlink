@@ -115,10 +115,10 @@ fn monster_bullets_bleed_the_player_or_puff_on_a_wall() {
     let blood = effects(&level, ActorClass::Blood);
     assert!(hits > 0);
     assert_eq!(blood.len(), hits);
-    // 10 units before the player's 16-unit radius, toward the zombieman.
+    // 10 units before the player's 16-unit square, toward the zombieman.
     assert!(blood.iter().all(|blood| {
         let at = blood.position();
-        at.x > 0. && (16.0..=26.0).contains(&at.x.hypot(at.y))
+        at.x > 0. && (16.0..=26.0).contains(&at.x.max(at.y.abs()))
     }));
     assert_eq!(effects(&level, ActorClass::BulletPuff).len(), 20 - hits);
 }

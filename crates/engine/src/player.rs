@@ -24,7 +24,7 @@ pub use position::{
 };
 use position::{blocking_actor_normal, blocking_thing_normal};
 pub use trace::{ActorTraceHit, ActorTracePoint, trace_actors};
-pub(crate) use trace::{segment_circle_fractions, segment_cylinder_fraction};
+pub(crate) use trace::{segment_box_fractions, segment_cylinder_fraction};
 use weapon::WeaponInput;
 pub use weapon::{PlayerWeapon, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack};
 
