@@ -532,21 +532,24 @@ impl PlayerInventory {
         gained
     }
 
-    pub(super) fn apply_damage(&mut self, amount: u16) -> u16 {
+    /// Takes `amount` after armour absorbs its share. Returns the health
+    /// lost and the damage that got past the armour.
+    pub(super) fn apply_damage(&mut self, amount: u16) -> (u16, u16) {
         if amount == 0 || self.health == 0 {
-            return 0;
+            return (0, 0);
         }
         let absorbed = match self.armor_class {
             1 => 3,
             2 => 2,
-            _ => return self.apply_health_damage(amount),
+            _ => return (self.apply_health_damage(amount), amount),
         };
         let absorbed = (amount / absorbed).min(self.armor);
         self.armor -= absorbed;
         if self.armor == 0 {
             self.armor_class = 0;
         }
-        self.apply_health_damage(amount - absorbed)
+        let taken = amount - absorbed;
+        (self.apply_health_damage(taken), taken)
     }
 
     fn apply_health_damage(&mut self, amount: u16) -> u16 {

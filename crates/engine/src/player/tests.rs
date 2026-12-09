@@ -872,6 +872,27 @@ fn exit_sector_requests_an_exit_when_health_reaches_ten() {
 }
 
 #[test]
+fn the_exit_sector_turns_god_mode_off() {
+    let mut map = level(&[]);
+    map.set_test_sector_light(0, 255, 11);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    assert!(body.toggle_god_mode());
+    let mut movers =
+        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+
+    crate::step_player(
+        &mut map,
+        &mut movers,
+        &mut body,
+        PlayerCommand::default(),
+        false,
+        1.0 / TIC_RATE,
+    );
+
+    assert!(!body.inventory().god_mode());
+}
+
+#[test]
 fn held_attack_fires_the_pistol_on_world_tics() {
     let mut map = level(&[]);
     let mut body = PlayerBody::spawn(&map).unwrap();
@@ -1072,4 +1093,13 @@ fn a_launch_throws_the_player_up_until_gravity_brings_them_down() {
         body.advance(&map, 0.1);
     }
     assert_eq!(body.feet_z(), floor);
+}
+
+#[test]
+fn the_damage_count_takes_the_full_damage_even_past_the_health_left() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.inventory.health = 5;
+    assert_eq!(body.apply_damage(30), 5);
+    assert_eq!(body.damage_count(), 30);
 }

@@ -554,8 +554,8 @@ impl PlayerBody {
             return 0;
         }
         self.attacker = attacker;
-        let lost = self.inventory.apply_damage(amount);
-        let count = u16::from(self.damage_count).saturating_add(lost);
+        let (lost, taken) = self.inventory.apply_damage(amount);
+        let count = u16::from(self.damage_count).saturating_add(taken);
         self.damage_count =
             u8::try_from(count.min(MAX_DAMAGE_COUNT.into())).unwrap_or(0);
         lost
@@ -620,8 +620,11 @@ impl PlayerBody {
             self.sector_damage_tic_remainder = 0.0;
             return false;
         };
-        if damage.ends_level && self.inventory.health <= 10 {
-            return true;
+        if damage.ends_level {
+            self.inventory.god_mode = false;
+            if self.inventory.health <= 10 {
+                return true;
+            }
         }
         let accrued =
             self.sector_damage_tic_remainder + elapsed_seconds * TIC_RATE;

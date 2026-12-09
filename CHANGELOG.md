@@ -4,6 +4,9 @@
 
 ### Features
 
+- The red damage flash counts the full damage taken after armour, even
+  beyond the health left.
+- Standing in the exit damage sector turns god mode off, as in the original.
 - A lost soul shot while it charges is hurt but flinches no more, so it
   keeps charging as in the original.
 - A hurt arch-vile always turns on its attacker, and no monster turns on an
