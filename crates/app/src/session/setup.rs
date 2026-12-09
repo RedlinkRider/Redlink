@@ -295,7 +295,7 @@ impl SessionUiSetup {
         menu.set_viewport_width((aspect * 240.0) as f32);
         let mut screen_text = ScreenUi::new(pictures.font());
         let version_text =
-            Some(screen_text.add_right_aligned("DEBUG: F3", [0.0, 0.0]));
+            Some(screen_text.add_right_aligned("DEBUG: F12", [0.0, 0.0]));
         let noclip_id = screen_text.add_right_aligned("NOCLIP", [0.0, 8.0]);
         screen_text.set_visible(noclip_id, noclip_active);
         let screen_width = (aspect * 240.0) as f32;

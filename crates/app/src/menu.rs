@@ -1,4 +1,4 @@
-//! Doom's WAD-art main menu and Redlink's F3 developer menu.
+//! Doom's WAD-art main menu and Redlink's F12 developer menu.
 
 mod debug;
 mod layout;

@@ -131,7 +131,7 @@ fn menu_gating_consumes_releases_and_routes_admitted_presses() {
 fn app_shortcuts_precede_gameplay_and_unhandled_releases_are_forwarded() {
     assert_eq!(
         classify_keyboard_route(
-            keyboard_event(Some(KeyCode::F3), true),
+            keyboard_event(Some(KeyCode::F12), true),
             keyboard_context(true, None, false, false),
         ),
         KeyboardRoute::OpenMenu(MenuKind::Debug),

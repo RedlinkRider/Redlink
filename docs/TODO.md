@@ -29,6 +29,7 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Monsters and all things in fact are very bright
 - [ ] Shooting plasma at walls make the particle spawn behind the camera
 - [ ] On dying, the weapon is removed from hand with massive delay
+- [ ] missing lower peg textures here and there (e.g. E1M8)
 
 ## Now: dependable map rendering
 
@@ -196,8 +197,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   - [ ] having the "crosshair" on a sector or linedef outlines it
   - [ ] selected sector/linedef has properties on screen
   - [ ] When cheat codes are about to enter, display the buffer somewhere
-- [ ] Version display is in the debug menu only; remove it from top right corner.
-- [ ] Move the debug menu off F3 before vanilla's F3 load exists.
 
 ## Later: classic Doom completeness
 

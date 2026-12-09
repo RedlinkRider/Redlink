@@ -65,7 +65,7 @@ pub(super) fn classify_keyboard_route(
                 Some(MenuKind::Debug) => return KeyboardRoute::CloseMenu,
                 None => return KeyboardRoute::OpenMenu(MenuKind::Doom),
             },
-            Some(KeyCode::F3) => match context.menu {
+            Some(KeyCode::F12) => match context.menu {
                 Some(MenuKind::Debug) => return KeyboardRoute::CloseMenu,
                 None => return KeyboardRoute::OpenMenu(MenuKind::Debug),
                 Some(MenuKind::Doom) => return KeyboardRoute::Ignore,

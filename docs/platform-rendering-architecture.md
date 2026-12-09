@@ -161,7 +161,7 @@ or free of collisions.
   `M_SKULL` cursor frames). The Doom-font fallback covers missing patches. It
   pauses the running map and releases mouse capture; arrow keys, pointer hover
   and left-click select entries. Resume closes it and recaptures the pointer;
-  unsupported game actions remain visible but inactive. F3 opens a separate
+  unsupported game actions remain visible but inactive. F12 opens a separate
   Redlink developer menu. `--dev-double-escape-quits` restores quitting on a
   second Escape press while the classic menu is open. Doom menu artwork remains
   centered as the viewport expands; developer labels and mouse hit testing use
@@ -452,7 +452,7 @@ Pitch remains presentation-only.
 
 Keyboard routing first classifies each physical event against scene, menu,
 quit-setting, and capture state, then applies the resulting app action. Escape
-and F3 menu behavior take precedence when a scene is active; without a scene,
+and F12 menu behavior take precedence when a scene is active; without a scene,
 Escape releases capture or requests window exit. An active menu consumes
 gameplay keys and releases. Outside menus, admitted key presses and releases
 are offered to the automap before gameplay input; repeated and synthetic
@@ -469,7 +469,7 @@ simulation disabled, preserving its launch behavior. `N` changes the view only
 and does not change the simulation flag.
 Escape opens the Doom menu and releases the mouse; closing the menu resumes
 play and recaptures it. `--dev-double-escape-quits` changes the second Escape
-to quit, and F3 toggles the developer menu. A click outside a menu captures an
+to quit, and F12 toggles the developer menu. A click outside a menu captures an
 uncaptured mouse. Focus loss clears held input and releases the mouse; a
 capture dropped that way resumes when focus returns, while a mouse released
 by opening a menu stays released. Capture tries a cursor lock first and falls

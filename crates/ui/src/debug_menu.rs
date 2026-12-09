@@ -12,6 +12,7 @@ const FIRST_ITEM_Y: f32 = 88.0;
 const TITLE_Y: f32 = 64.0;
 const TEXT_INSET: f32 = 12.0;
 const STRIPE_TOP_OFFSET: f32 = 3.0;
+const TEXT_DROP: f32 = 1.0;
 const CURSOR_GAP: f32 = 10.0;
 const STRIPE_TILE_WIDTH: f32 = 8.0;
 const SCREEN_WIDTH: f32 = 320.0;
@@ -80,11 +81,12 @@ impl DebugMenu {
         let label_x = bar_left + TEXT_INSET;
         let mut index = 0;
         let label_ids = DEBUG_ITEMS.map(|label| {
-            let id = builder.text(label, [label_x, item_y(index)]);
+            let id = builder.text(label, [label_x, item_y(index) + TEXT_DROP]);
             index += 1;
             id
         });
-        let cursor_id = builder.text(">", [bar_left - CURSOR_GAP, item_y(0)]);
+        let cursor_id =
+            builder.text(">", [bar_left - CURSOR_GAP, item_y(0) + TEXT_DROP]);
         Self {
             labels: builder.build(),
             title_id,
@@ -129,7 +131,7 @@ impl DebugMenu {
         }
         let _ = self.labels.set_position(
             self.cursor_id,
-            [self.bar_left - CURSOR_GAP, item_y(self.selected)],
+            [self.bar_left - CURSOR_GAP, item_y(self.selected) + TEXT_DROP],
         );
         self.labels.append_sprites(output);
     }
