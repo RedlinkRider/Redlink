@@ -48,6 +48,8 @@ impl RuntimeLevel {
             ActionFunction::FatAttack3 => {
                 self.fat_attack(id, player, FatVolley::Third);
             }
+            ActionFunction::PainAttack => self.pain_attack(id, player),
+            ActionFunction::PainDie => self.pain_die(id, player),
             ActionFunction::SpidRefire => self.refire(id, player, 10),
             ActionFunction::CPosRefire => self.refire(id, player, 40),
             ActionFunction::Explode => self.explode(id, player),
@@ -86,8 +88,28 @@ impl RuntimeLevel {
     ) {
         let Some(actor) = self.actors.get_mut(id) else { return };
         actor.state = Some(state);
+        self.run_entered_state(id, state, player);
+    }
+
+    /// Runs the action function of `state`, just entered, and passes
+    /// straight through it when it lasts no tics, as classic
+    /// `P_SetMobjState` does.
+    pub(super) fn run_entered_state(
+        &mut self,
+        id: ActorId,
+        state: ActorState,
+        player: Option<SightBody>,
+    ) {
         if let Some(action) = state.action() {
             self.call_action(id, action, player);
+        }
+        let current = self.actors.get(id).and_then(|actor| actor.state);
+        if state.tics() != 0 || current != Some(state) {
+            return;
+        }
+        match state.following() {
+            Some(next) => self.enter_state(id, next, player),
+            None => _ = self.actors.remove(id),
         }
     }
 

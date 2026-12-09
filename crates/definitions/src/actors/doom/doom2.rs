@@ -3,11 +3,12 @@
 use super::super::ActionFunction::{
     BabyMetal, BossDeath, BruisAttack, BspiAttack, CPosAttack, CPosRefire,
     Chase, FaceTarget, Fall, FatAttack1, FatAttack2, FatAttack3, FatRaise,
-    Look, Pain, Scream, SpidRefire, XScream,
+    Look, Pain, PainAttack, PainDie, Scream, SpidRefire, XScream,
 };
 use super::{
     ActorClass, ActorDefinition, ActorStates, BARON_OF_HELL, CLIP,
-    DOOM_IMP_BALL, LOOP, SEE, STOP, ZOMBIEMAN, a, goto, lit, s, seq,
+    DOOM_IMP_BALL, FLYING_MONSTER, LOOP, SEE, STOP, ZOMBIEMAN, a, goto, lit, s,
+    seq,
 };
 use crate::actors::{StateLabel, StateSequence};
 
@@ -255,4 +256,44 @@ pub(super) const FAT_SHOT: ActorDefinition = ActorDefinition {
         ..DOOM_IMP_BALL.states
     },
     ..DOOM_IMP_BALL
+};
+
+pub(super) const PAIN_ELEMENTAL: ActorDefinition = ActorDefinition {
+    class: ActorClass::PainElemental,
+    editor_number: Some(71),
+    health: 400,
+    radius: 31,
+    mass: 400,
+    pain_chance: 128,
+    flags: FLYING_MONSTER,
+    drop_item: None,
+    states: ActorStates {
+        spawn: seq(&[s("PAIN", "A", 10, a(Look))], LOOP),
+        see: Some(seq(&[s("PAIN", "AABBCC", 3, a(Chase))], LOOP)),
+        melee: None,
+        missile: Some(seq(
+            &[
+                s("PAIN", "DE", 5, a(FaceTarget)),
+                lit("PAIN", "F", 5, a(FaceTarget)),
+                lit("PAIN", "F", 0, a(PainAttack)),
+            ],
+            SEE,
+        )),
+        pain: Some(seq(
+            &[s("PAIN", "G", 6, None), s("PAIN", "G", 6, a(Pain))],
+            SEE,
+        )),
+        death: Some(seq(
+            &[
+                lit("PAIN", "H", 8, None),
+                lit("PAIN", "I", 8, a(Scream)),
+                lit("PAIN", "JK", 8, None),
+                lit("PAIN", "L", 8, a(PainDie)),
+                lit("PAIN", "M", 8, None),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+    },
+    ..ZOMBIEMAN
 };

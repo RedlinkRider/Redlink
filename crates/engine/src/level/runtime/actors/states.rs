@@ -125,16 +125,21 @@ impl ActorState {
         if self.tics > 0 {
             return StateTic::Continue;
         }
-        match self.next().and_then(|(label, index)| {
-            Self::enter(self.definition, label, index)
-                .map(|next| next.with_fast_monsters(self.fast))
-        }) {
+        match self.following() {
             Some(next) => {
                 *self = next;
                 StateTic::Entered
             }
             None => StateTic::Remove,
         }
+    }
+
+    /// The state after this one; `None` when the sequence stops.
+    pub(crate) fn following(&self) -> Option<Self> {
+        self.next().and_then(|(label, index)| {
+            Self::enter(self.definition, label, index)
+                .map(|next| next.with_fast_monsters(self.fast))
+        })
     }
 
     fn next(&self) -> Option<(StateLabel, u8)> {

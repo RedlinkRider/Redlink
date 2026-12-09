@@ -3,8 +3,8 @@ use super::{
     StateSequence, doom::doom_actor,
 };
 
-const DOOM_MONSTERS: [u16; 15] =
-    [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65, 69, 84, 68, 67];
+const DOOM_MONSTERS: [u16; 16] =
+    [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65, 69, 84, 68, 67, 71];
 
 const MISSILES: [ActorClass; 6] = [
     ActorClass::DoomImpBall,
@@ -54,7 +54,7 @@ fn assert_well_formed(class: ActorClass) {
             assert!(states.sprite.bytes().all(|b| b.is_ascii_alphanumeric()));
             assert!(!states.frames.is_empty());
             assert!(states.frames.bytes().all(|b| b.is_ascii_uppercase()));
-            assert!(states.tics > 0 || states.tics == -1, "{class:?}");
+            assert!(states.tics >= -1, "{class:?}");
         }
         if let FlowControl::Goto { label, offset } = sequence.flow {
             let target = labeled.iter().find(|(l, _)| *l == label);
@@ -138,6 +138,7 @@ fn spawned_classes_name_the_missiles_monsters_fire() {
         [ActorClass::ArachnotronPlasma]
     );
     assert_eq!(spawned(ActorClass::Fatso), [ActorClass::FatShot]);
+    assert_eq!(spawned(ActorClass::PainElemental), [ActorClass::LostSoul]);
     assert!(MISSILES.iter().all(|&class| spawned(class).is_empty()));
 }
 

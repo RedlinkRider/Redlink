@@ -13,6 +13,7 @@ mod fatso;
 mod missile;
 mod momentum;
 mod noise;
+mod pain_elemental;
 mod player_attack;
 mod respawn;
 mod skull;
@@ -478,9 +479,8 @@ impl RuntimeLevel {
             match state.tic() {
                 StateTic::Continue => {}
                 StateTic::Entered => {
-                    if let Some(action) = state.action() {
-                        self.call_action(id, action, player);
-                    }
+                    let entered = *state;
+                    self.run_entered_state(id, entered, player);
                 }
                 StateTic::Remove => {
                     self.actors.remove(id);

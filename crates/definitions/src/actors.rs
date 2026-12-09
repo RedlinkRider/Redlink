@@ -26,6 +26,7 @@ pub enum ActorClass {
     WolfensteinSS,
     Arachnotron,
     Fatso,
+    PainElemental,
     DoomImpBall,
     CacodemonBall,
     BaronBall,
@@ -302,6 +303,8 @@ pub enum ActionFunction {
     FatAttack1,
     FatAttack2,
     FatAttack3,
+    PainAttack,
+    PainDie,
     Metal,
     Hoof,
     Pain,
@@ -355,7 +358,12 @@ impl ActionFunction {
         } else {
             &[]
         };
-        self.missile_class().into_iter().chain(hitscan_effects.iter().copied())
+        let monster = matches!(self, Self::PainAttack | Self::PainDie)
+            .then_some(ActorClass::LostSoul);
+        self.missile_class()
+            .into_iter()
+            .chain(monster)
+            .chain(hitscan_effects.iter().copied())
     }
 }
 

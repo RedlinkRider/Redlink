@@ -42,6 +42,7 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::WolfensteinSS => &doom2::WOLFENSTEIN_SS,
         ActorClass::Arachnotron => &doom2::ARACHNOTRON,
         ActorClass::Fatso => &doom2::FATSO,
+        ActorClass::PainElemental => &doom2::PAIN_ELEMENTAL,
         ActorClass::DoomImpBall => &DOOM_IMP_BALL,
         ActorClass::CacodemonBall => &CACODEMON_BALL,
         ActorClass::BaronBall => &BARON_BALL,
@@ -70,6 +71,7 @@ const ACTORS: &[&ActorDefinition] = &[
     &doom2::WOLFENSTEIN_SS,
     &doom2::ARACHNOTRON,
     &doom2::FATSO,
+    &doom2::PAIN_ELEMENTAL,
 ];
 
 const CLIP: u16 = 2007;

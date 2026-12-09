@@ -43,6 +43,8 @@
 - Add Doom II's mancubus, which fires three volleys of two spread fat
   shots. On MAP07, killing the last mancubus lowers the floors tagged 666
   and the last arachnotron raises those tagged 667.
+- Add Doom II's pain elemental, which spits charging lost souls at its
+  target and three more as it dies, while there are no more than 20.
 
 ## v0.6.0
 

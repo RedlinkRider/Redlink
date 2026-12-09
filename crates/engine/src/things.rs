@@ -413,12 +413,7 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
 /// Doom II monsters, until their actor definitions are added.
 const DOOM_II_MONSTERS: &[DoomMonsterDefinition] = &[
     monster(64, "VILE", 'A', 700, 20, 56),
-    monster(65, "CPOS", 'A', 70, 20, 56),
     monster(66, "SKEL", 'A', 300, 20, 56),
-    monster(67, "FATT", 'A', 600, 48, 64),
-    monster(68, "BSPI", 'A', 500, 64, 64),
-    monster(69, "PAIN", 'A', 400, 31, 56),
-    monster(71, "SSWV", 'A', 50, 20, 56),
     monster(72, "KEEN", 'A', 100, 16, 72),
 ];
 
