@@ -69,9 +69,17 @@ impl Trigger {
 
     /// Whether this trigger uses classic player crossing rules.
     pub(crate) fn by_classic_player_crossing(self) -> bool {
+        self.by_classic_crossing(LineActivator::Player)
+    }
+
+    /// Whether `walker` may cross this trigger under classic rules.
+    pub(crate) fn by_classic_crossing(self, walker: LineActivator) -> bool {
         self.rules == TriggerRules::Classic
             && self.activation == Activation::Walk
-            && self.players
+            && match walker {
+                LineActivator::Player => self.players,
+                LineActivator::Monster => self.monsters,
+            }
     }
 }
 

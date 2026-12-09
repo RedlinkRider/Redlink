@@ -32,7 +32,9 @@
   that can be walked over. The intermission shows the kill percentage.
   Bullets leave rising puffs on walls and blood on what they hit. Monster
   bullets open the doors that monsters may shoot open. Monsters hurt by
-  other monsters fight back, sparing their own kind's fireballs.
+  other monsters fight back, sparing their own kind's fireballs. Monsters,
+  and corpses knocked across, take teleporters, including the monster-only
+  ones, unless something stands at the destination.
 
 ### Fixed bugs
 

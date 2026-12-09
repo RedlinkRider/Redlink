@@ -133,8 +133,6 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   - [ ] positional sound effects.
 - [ ] Test gun-activated actions 24, 46 and 47 in a playable map, including
   switch feedback.
-- [ ] Implement monster-only teleport specials 125 and 126 once dynamic actors
-  can move across linedefs.
 - [ ] Run an end-to-end linedef action map that exercises floors, lifts,
   stairs, donuts, ceilings, lights, scrolling, keys, teleports, shot actions,
   crushers and exits through player controls. Compare observed behavior with
@@ -178,8 +176,8 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   level's `GameplayRandom` stream.
 - [ ] Let floating monsters rise and sink toward their target while chasing,
   as classic `P_Move` does.
-- [ ] Let monsters trigger the walk-over line specials classic Doom allows
-  them, such as teleporters.
+- [ ] Let monsters trigger the walk-over door and lift specials classic
+  Doom allows them (4, 10 and 88).
 - [ ] Let barons and hell knights spare each other's missiles once hell
   knights are defined, as classic `PIT_CheckThing` treats them as one kind.
 - [ ] Widen monster aim against an invisible (shadow) player, as classic

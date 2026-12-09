@@ -12,6 +12,7 @@ mod momentum;
 mod noise;
 mod player_attack;
 mod states;
+mod teleport;
 
 use chase::MoveDirection;
 pub use states::ActorState;

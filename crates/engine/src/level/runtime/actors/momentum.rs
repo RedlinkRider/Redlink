@@ -121,7 +121,7 @@ impl RuntimeLevel {
                 x: actor.position.x + step_x,
                 y: actor.position.y + step_y,
             };
-            let feet_z = actor.feet_z;
+            let (from, feet_z) = (actor.position, actor.feet_z);
             let Ok(floor_z) = self.try_move(actor, destination, flags, player)
             else {
                 if let Some(actor) = self.actors.get_mut(id) {
@@ -131,6 +131,9 @@ impl RuntimeLevel {
                 return;
             };
             self.set_actor_pose(id, destination, feet_z);
+            if self.cross_special_lines(id, from, player) {
+                return;
+            }
             floor = Some(floor_z);
         }
         let Some(actor) = self.actors.get(id) else { return };

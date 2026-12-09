@@ -174,6 +174,9 @@ differ, both are listed.
   map. Doom Wiki usage.
 * **Blockmap.** A grid of 128-unit blocks listing the linedefs in each, used
   for collision. Source: `BLOCKMAP`.
+* **Teleport destination.** The thing (editor number 14) a teleporter line
+  sends actors to, found in a sector carrying the line's tag. Source:
+  `MT_TELEPORTMAN`; DECORATE: `TeleportDest`.
 * **REJECT.** A sector-to-sector table that marks pairs that can never see
   each other, used to skip sight checks. Source: `REJECT`.
 

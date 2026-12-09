@@ -248,6 +248,7 @@ impl RuntimeLevel {
             x: actor.position.x + speed * step_x,
             y: actor.position.y + speed * step_y,
         };
+        let from = actor.position;
         let lines =
             match self.try_move(actor, destination, definition.flags, player) {
                 Ok(floor_z) => {
@@ -256,7 +257,11 @@ impl RuntimeLevel {
                     } else {
                         floor_z
                     };
-                    return self.set_actor_pose(id, destination, feet_z);
+                    let moved = self.set_actor_pose(id, destination, feet_z);
+                    if moved {
+                        self.cross_special_lines(id, from, player);
+                    }
+                    return moved;
                 }
                 Err(lines) if lines.is_empty() => return false,
                 Err(lines) => lines,

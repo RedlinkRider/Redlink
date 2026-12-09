@@ -141,7 +141,19 @@ sector movers open those doors after the actors step, in the same world
 tic. Monsters reopen a closing door and never close one. Classic locked
 manual doors (specials 32 to 34) also count as used, though they stay shut,
 so a monster stalls against one instead of turning away; the trigger's
-`monsters_stall` marks them. Monsters do not cross walk-over specials yet.
+`monsters_stall` marks them.
+
+## Crossing lines
+
+Every move an actor makes through `try_move`, walking or sliding on
+momentum, checks the special lines it crossed, as classic `P_TryMove` does.
+A teleporter line monsters may cross teleports the actor at once when it
+crossed from the front; one-shot lines are used up from either side. The
+actor lands on the floor at the teleport destination, takes the
+destination's angle and stops. Unlike the player it never telefrags: a
+shootable actor or the player overlapping the destination refuses the
+teleport. Missiles move by their own path and never cross specials. The
+walk-over door and lift specials monsters may trigger are not crossed yet.
 
 ## Attacking
 
