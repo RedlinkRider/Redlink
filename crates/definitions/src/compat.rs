@@ -82,22 +82,49 @@ impl CompatLevel {
     }
 }
 
+/// Switches for single engine quirks, documented in
+/// `docs/compatibility-flags.md`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CompatibilityFlags {
+    /// Hitscans and autoaim test a thing along the diagonal of its box, as
+    /// the original does, not the whole box.
+    pub hitscan_thing_diagonal: bool,
+    /// Hitscans miss a thing whose centre is outside the blockmap blocks
+    /// the shot crosses.
+    pub blockmap_hitscan_miss: bool,
+}
+
+impl CompatibilityFlags {
+    pub const DEFAULT: Self =
+        Self { hitscan_thing_diagonal: false, blockmap_hitscan_miss: true };
+}
+
+impl Default for CompatibilityFlags {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
 /// Rules used to translate and execute one map's specials.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CompatibilityProfile {
     pub game: GameFamily,
     pub level: CompatLevel,
+    pub flags: CompatibilityFlags,
 }
 
 impl CompatibilityProfile {
     /// Doom 1.9 rules. Vanilla maps are always limit-removing; this profile
     /// does not restore original map-size limits.
-    pub const DEFAULT: Self =
-        Self { game: GameFamily::Doom, level: CompatLevel::Doom19 };
+    pub const DEFAULT: Self = Self {
+        game: GameFamily::Doom,
+        level: CompatLevel::Doom19,
+        flags: CompatibilityFlags::DEFAULT,
+    };
 
     #[must_use]
     pub const fn new(game: GameFamily, level: CompatLevel) -> Self {
-        Self { game, level }
+        Self { game, level, flags: CompatibilityFlags::DEFAULT }
     }
 
     /// Whether classic line specials 99–141 exist.

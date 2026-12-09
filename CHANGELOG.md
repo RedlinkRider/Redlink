@@ -4,6 +4,8 @@
 
 ### Features
 
+- Compatibility flags join the profile, with `docs/compatibility-flags.md`
+  documenting each quirk switch, its default and the original behaviour.
 - The red damage flash counts the full damage taken after armour, even
   beyond the health left.
 - Standing in the exit damage sector turns god mode off, as in the original.

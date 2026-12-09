@@ -1,0 +1,54 @@
+# Compatibility flags
+
+Single engine quirks that a profile can switch. They live in
+`CompatibilityFlags`, part of `CompatibilityProfile`
+(`crates/definitions/src/compat.rs`). There is no menu yet; flags change in
+code or in the debug menu where wired. Each later quirk adds its entry in
+the commit that adds it.
+
+| Flag | Default | Implemented |
+| --- | --- | --- |
+| `hitscan_thing_diagonal` | off | no |
+| `blockmap_hitscan_miss` | on | no |
+| ghost monsters | on | yes, outside the profile |
+| invulnerability colormap bug | off | no, documented only |
+| lost soul limit | off | no, documented only |
+
+## `hitscan_thing_diagonal`
+
+- **Vanilla:** a hitscan or autoaim line tests a thing along the diagonal of
+  its square box, corner to corner (`PTR_ShootTraverse`, `PTR_AimTraverse`).
+- **Modern ports:** test the whole box.
+- **Default:** off, the whole box.
+- **Boom:** no `comp_*` equivalent.
+
+## `blockmap_hitscan_miss`
+
+- **Vanilla:** a thing counts for a shot only through the blockmap blocks the
+  shot crosses and the thing's centre lies in (`P_PathTraverse`).
+- **Modern ports:** most keep it, as a side effect of the blockmap.
+- **Default:** on, as the owner chose to reproduce it.
+- **Boom:** no `comp_*` equivalent.
+
+## Ghost monsters
+
+- **Vanilla:** an arch-vile raises a crushed corpse that has no height as a
+  ghost monster (`A_VileChase`).
+- **Boom:** `comp_vile` restores the class's size.
+- **Default:** on. It lives in the runtime level's `set_ghost_monsters`, not
+  in the profile, and has a debug menu entry.
+
+## Invulnerability colormap bug
+
+- **Vanilla:** the invulnerability colormap shows wrongly in some cases, a
+  known quirk of the original's colormap handling.
+- **Default:** off. Not implemented; the rendering phase decides and fills
+  in the source function.
+
+## Lost soul limit
+
+- **Vanilla:** a Pain Elemental's `A_PainShootSkull` spawns lost souls
+  without a limit.
+- **Boom:** limits the count of lost souls to 20; its `comp_pain` flag
+  restores the vanilla behaviour.
+- **Default:** off, the vanilla behaviour. Not implemented.
