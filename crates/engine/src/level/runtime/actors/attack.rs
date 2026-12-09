@@ -215,7 +215,7 @@ impl RuntimeLevel {
     }
 
     /// Queues `damage` to the player from actor `id`.
-    fn hit_player(&mut self, id: ActorId, damage: u16) {
+    pub(super) fn hit_player(&mut self, id: ActorId, damage: u16) {
         if let Some(actor) = self.actors.get(id) {
             let inflictor = actor.sight_body();
             let attacker = actor.position;

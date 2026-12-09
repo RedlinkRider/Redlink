@@ -14,6 +14,7 @@ mod momentum;
 mod noise;
 mod player_attack;
 mod respawn;
+mod skull;
 mod states;
 mod teleport;
 
@@ -101,6 +102,8 @@ pub struct RuntimeActor {
     /// Whether this is an item a killed monster dropped. Source:
     /// `MF_DROPPED`.
     dropped: bool,
+    /// Whether this lost soul is charging. Source: `MF_SKULLFLY`.
+    skull_fly: bool,
 }
 
 impl RuntimeActor {
@@ -310,6 +313,7 @@ impl ActorArena {
             shooter: None,
             ambush: false,
             dropped: false,
+            skull_fly: false,
         });
         Ok(id)
     }
@@ -438,7 +442,9 @@ impl RuntimeLevel {
             let missile = actor
                 .state
                 .is_some_and(|state| state.definition().flags.missile);
-            if missile {
+            if actor.skull_fly {
+                self.fly_skull(id, player);
+            } else if missile {
                 if actor.momentum != [0.0; 3] && !self.fly_missile(id, player) {
                     continue;
                 }

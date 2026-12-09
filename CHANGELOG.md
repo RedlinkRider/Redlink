@@ -26,6 +26,8 @@
   mastermind on E4M8 lowers the floors tagged 666, the last cyberdemon on
   E4M6 opens the doors tagged 666, and the last cyberdemon on E2M8 or
   spider mastermind on E3M8 ends the map.
+- Lost souls charge: they fly at their target at 20 units per tic and ram
+  the first body they meet for 3 to 24 damage, stopping at walls.
 
 ## v0.6.0
 

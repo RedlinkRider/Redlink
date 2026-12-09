@@ -73,6 +73,11 @@ impl RuntimeLevel {
         if !self.actors.get(id)?.is_shootable() {
             return Some(0);
         }
+        if let Some(actor) = self.actors.get_mut(id)
+            && actor.skull_fly
+        {
+            actor.momentum = [0.0; 3];
+        }
         if let Some(source) = source {
             self.thrust_actor(id, amount, source.inflictor);
         }
@@ -129,6 +134,7 @@ impl RuntimeLevel {
     ) {
         let Some(actor) = self.actors.get_mut(id) else { return };
         actor.height /= 4.0;
+        actor.skull_fly = false;
         let Some(definition) = actor.state.map(|state| state.definition())
         else {
             actor.solid = false;

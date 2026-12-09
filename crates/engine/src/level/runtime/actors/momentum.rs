@@ -106,16 +106,7 @@ impl RuntimeLevel {
         flags.dropoff |= corpse;
         let mut floor = None;
         while dx != 0.0 || dy != 0.0 {
-            let (step_x, step_y) = if dx > MAX_MOVE / 2.0 || dy > MAX_MOVE / 2.0
-            {
-                dx /= 2.0;
-                dy /= 2.0;
-                (dx, dy)
-            } else {
-                let step = (dx, dy);
-                (dx, dy) = (0.0, 0.0);
-                step
-            };
+            let (step_x, step_y) = next_move_step(&mut dx, &mut dy);
             let Some(actor) = self.actors.get(id) else { return };
             let destination = super::super::MapPoint {
                 x: actor.position.x + step_x,
@@ -202,6 +193,21 @@ impl RuntimeLevel {
             actor.momentum[2] = rise;
             actor.grounded |= feet_z == floor && rise == 0.0;
         }
+    }
+}
+
+/// Takes the next step of a horizontal move with `dx`, `dy` left: half of
+/// it while either exceeds 15 units in the positive direction, as the
+/// original splits moves, otherwise all of it.
+pub(super) fn next_move_step(dx: &mut f64, dy: &mut f64) -> (f64, f64) {
+    if *dx > MAX_MOVE / 2.0 || *dy > MAX_MOVE / 2.0 {
+        *dx /= 2.0;
+        *dy /= 2.0;
+        (*dx, *dy)
+    } else {
+        let step = (*dx, *dy);
+        (*dx, *dy) = (0.0, 0.0);
+        step
     }
 }
 

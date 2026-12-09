@@ -27,6 +27,7 @@ impl RuntimeLevel {
             ActionFunction::HeadAttack => self.head_attack(id, player),
             ActionFunction::BruisAttack => self.bruis_attack(id, player),
             ActionFunction::BossDeath => self.boss_death(id, player),
+            ActionFunction::SkullAttack => self.skull_attack(id, player),
             ActionFunction::Fall => {
                 if let Some(actor) = self.actors.get_mut(id) {
                     actor.solid = false;

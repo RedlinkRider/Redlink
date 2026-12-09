@@ -121,6 +121,9 @@ differ, both are listed.
   health drops, looking toward the attacker, grinning at a new weapon and
   raging while attack is held. Source: `ST_updateFaceWidget`; community:
   Doomguy's face, mugshot.
+* **Skull fly.** A lost soul's charge: it flies at the target at 20 units
+  per tic without slowing until it rams something. Source: `MF_SKULLFLY`,
+  `A_SkullAttack`.
 * **Boss death.** What the death of a map's last boss of a class starts on
   the maps that expect it, such as E1M8's floor lowering once both barons
   die. Source: `A_BossDeath`.
