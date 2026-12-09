@@ -28,6 +28,7 @@
   shoot back at once and wake up against the player. Killed monsters play
   their death or, from a big enough hit, gib animation and leave corpses
   that can be walked over. The intermission shows the kill percentage.
+  Bullets leave rising puffs on walls and blood on what they hit.
 
 ### Fixed bugs
 

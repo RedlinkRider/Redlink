@@ -103,7 +103,8 @@ impl RuntimeLevel {
 
     /// Classic `P_LineAttack` from the player: the bullet travels up to
     /// [`MISSILE_RANGE`] and damages the first shootable actor before a
-    /// wall. Every special line it reaches is queued for gun activation.
+    /// wall, leaving blood on the actor or a bullet puff on the wall. Every
+    /// special line it reaches is queued for gun activation.
     fn player_line_attack(
         &mut self,
         player: SightBody,
@@ -116,7 +117,8 @@ impl RuntimeLevel {
             position: point_at(start.position, angle_degrees, MISSILE_RANGE),
             z: start.z + MISSILE_RANGE * slope,
         };
-        let wall = self.bullet_wall_fraction(start, end);
+        let wall_hit = self.bullet_wall_hit(start, end);
+        let wall = wall_hit.map_or(1.0, |wall| wall.fraction);
         let hit =
             trace_actors(self, start, end, None).into_iter().find(|hit| {
                 hit.fraction <= wall
@@ -144,7 +146,10 @@ impl RuntimeLevel {
             }
         }
         if let Some(hit) = hit {
+            self.spawn_blood(start, end, hit.fraction, damage);
             self.damage_actor(hit.actor, damage, Some(player));
+        } else if let Some(wall) = wall_hit {
+            self.spawn_wall_puff(start, end, wall);
         }
     }
 }

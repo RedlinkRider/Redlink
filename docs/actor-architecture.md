@@ -157,9 +157,10 @@ bullet and `SPosAttack` three, each with its own spread of up to about 22
 degrees and 3 to 15 damage. Bullets start 8 units above the shooter's
 middle and aim at the middle of the target's visible part, within the
 classic steepest aim. A bullet reaches 2048 units and stops at the first
-wall, opening it passes above or below, or living actor. Damage to the
-player is queued on the level and applied by the sector movers in the same
-world tic. Bullets that hit other monsters do no damage yet.
+wall, opening it passes above or below, or living actor, leaving a bullet
+puff or blood there as the player's bullets do. Damage to the player is
+queued on the level and applied by the sector movers in the same world tic.
+Bullets that hit other monsters do no damage yet.
 
 `TroopAttack` claws a target in melee range for 3 to 24 damage and
 otherwise throws an imp fireball.
@@ -220,8 +221,18 @@ slope, or level when none is found. The bullet (`P_GunShot`) draws 5, 10 or
 15 damage and, unless accurate, a spread of up to about 5.6 degrees, then
 travels 2048 units from 8 units above the player's middle. It damages the
 first shootable actor before a wall. Every special line it reaches is
-queued, and `SectorMovers` runs their gun activation. Bullet puffs and
-blood are not implemented yet.
+queued, and `SectorMovers` runs their gun activation.
+
+A bullet that stops at a wall leaves a bullet puff 4 units before it, as
+classic `P_SpawnPuff` does, unless it flies above a sky ceiling or hits a
+wall between two sky ceilings. One that hits an actor leaves blood 10 units
+before it (`P_SpawnBlood`), spawned before the damage. Both appear up to 4
+units above or below the bullet's height with their first state shortened by
+up to 3 tics. Blood starts at its second state for 9 to 12 damage and at its
+third below 9. Puffs rise 1 unit per tic; blood starts rising 2 units per
+tic and falls back to the floor under classic gravity (`P_ZMovement`), which
+also moves every other actor that is not a missile while it has vertical
+momentum or stands above the floor.
 
 The app draws the weapon and its flash over the scene where classic
 `R_DrawPSprite` does on a 320 by 200 view: the picture origin sits 1 unit

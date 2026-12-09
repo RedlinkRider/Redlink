@@ -1,0 +1,124 @@
+use super::super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::super::{ActorId, RuntimeActor};
+use redlink_definitions::actors::ActorClass;
+
+const ZOMBIEMAN: u16 = 3004;
+
+fn point(x: f64, y: f64) -> MapPoint {
+    MapPoint { x, y }
+}
+
+/// A tall open room with a zombieman at `monster` and, when `wall` is set,
+/// a one-sided line across `x = 128`. The player stands at the origin.
+fn room(monster: MapPoint, wall: bool) -> (RuntimeLevel, ActorId) {
+    let mut lines = vec![
+        (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+        (point(512., -512.), point(512., 512.), Some(0), None, 0),
+        (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+        (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+    ];
+    if wall {
+        lines.push((point(128., -64.), point(128., 64.), Some(0), None, 0));
+    }
+    let mut level =
+        RuntimeLevel::test_level(&[(0., 256.)], &lines, point(0., 0.));
+    let id = level.add_test_monster(monster, ZOMBIEMAN);
+    (level, id)
+}
+
+fn player() -> SightBody {
+    SightBody { position: point(0., 0.), feet_z: 0., height: 56. }
+}
+
+fn effects(level: &RuntimeLevel, class: ActorClass) -> Vec<&RuntimeActor> {
+    level
+        .actors()
+        .filter(|actor| {
+            actor.state().is_some_and(|state| state.definition().class == class)
+        })
+        .collect()
+}
+
+/// The player's bullets start 8 units above the player's middle.
+const SHOT_Z: f64 = 36.0;
+
+#[test]
+fn player_bullets_leave_a_puff_4_units_before_the_wall() {
+    let (mut level, _) = room(point(-300., 0.), true);
+    level.fire_player_bullet(player(), 0., true);
+    let puffs = effects(&level, ActorClass::BulletPuff);
+    let [puff] = puffs.as_slice() else { panic!("one puff: {puffs:?}") };
+    assert!((puff.position().x - 124.).abs() < 1e-9);
+    assert!((puff.feet_z() - SHOT_Z).abs() <= 4.);
+    let state = puff.state().unwrap();
+    assert_eq!(state.sprite_frame(), Some(("PUFF", 'A')));
+    assert!((1..=4).contains(&state.tics()));
+    assert!(effects(&level, ActorClass::Blood).is_empty());
+}
+
+#[test]
+fn player_bullets_bleed_the_monster_they_hit_by_damage() {
+    for _ in 0..8 {
+        let (mut level, id) = room(point(300., 0.), false);
+        level.fire_player_bullet(player(), 0., true);
+        let damage = 20 - level.actor(id).unwrap().health();
+        let blood = effects(&level, ActorClass::Blood);
+        let [blood] = blood.as_slice() else { panic!("one blood: {blood:?}") };
+        assert!((blood.position().x - 270.).abs() < 1.);
+        let frame = match damage {
+            5 => 'A',
+            10 => 'B',
+            _ => 'C',
+        };
+        assert_eq!(
+            blood.state().unwrap().sprite_frame(),
+            Some(("BLUD", frame))
+        );
+        assert!(effects(&level, ActorClass::BulletPuff).is_empty());
+    }
+}
+
+#[test]
+fn puffs_rise_and_blood_falls_to_the_floor() {
+    let (mut level, _) = room(point(-300., 0.), false);
+    level.spawn_effect(ActorClass::BulletPuff, point(0., 100.), 40., 0, 1.);
+    level.spawn_effect(ActorClass::Blood, point(0., -100.), 10., 0, 2.);
+    let heights = |level: &RuntimeLevel| {
+        [ActorClass::BulletPuff, ActorClass::Blood]
+            .map(|class| effects(level, class).first().unwrap().feet_z())
+    };
+    let [puff, blood] = heights(&level);
+    let mut blood_heights = Vec::new();
+    for _ in 0..3 {
+        level.step_actors(None);
+        blood_heights.push(heights(&level)[1] - blood);
+    }
+    assert!((heights(&level)[0] - puff - 3.).abs() < 1e-9);
+    assert_eq!(blood_heights, [2., 3., 3.]);
+    for _ in 0..12 {
+        level.step_actors(None);
+    }
+    let blood = effects(&level, ActorClass::Blood);
+    assert_eq!(blood.first().unwrap().feet_z(), 0.);
+    assert!(blood.first().unwrap().grounded());
+}
+
+#[test]
+fn monster_bullets_bleed_the_player_or_puff_on_a_wall() {
+    let (mut level, id) = room(point(300., 0.), false);
+    assert!(level.look_for_player(id, Some(player()), true));
+    let mut hits = 0;
+    for _ in 0..20 {
+        level.pos_attack(id, Some(player()));
+        hits += level.take_player_damage().len();
+    }
+    let blood = effects(&level, ActorClass::Blood);
+    assert!(hits > 0);
+    assert_eq!(blood.len(), hits);
+    // 10 units before the player's 16-unit radius, toward the zombieman.
+    assert!(blood.iter().all(|blood| {
+        let at = blood.position();
+        at.x > 0. && (16.0..=26.0).contains(&at.x.hypot(at.y))
+    }));
+    assert_eq!(effects(&level, ActorClass::BulletPuff).len(), 20 - hits);
+}

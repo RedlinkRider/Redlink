@@ -177,8 +177,9 @@ impl RuntimeLevel {
     }
 
     /// Classic `P_LineAttack` against the player: the bullet travels up to
-    /// [`MISSILE_RANGE`] and stops at the first wall or living actor. Damage
-    /// is queued for the player when the bullet reaches it first.
+    /// [`MISSILE_RANGE`] and stops at the first wall, living actor or the
+    /// player, leaving a bullet puff or blood there. Damage is queued for
+    /// the player when the bullet reaches it first.
     fn fire_bullet(
         &mut self,
         id: ActorId,
@@ -198,36 +199,51 @@ impl RuntimeLevel {
             },
             z: start.z + MISSILE_RANGE * slope,
         };
-        let Some(player) = segment_cylinder_fraction(
+        let wall = self.bullet_wall_hit(start, end);
+        let reach = wall.map_or(1.0, |wall| wall.fraction);
+        let player = segment_cylinder_fraction(
             start,
             end,
             target.position,
             target.feet_z,
             PLAYER_RADIUS,
             target.height,
-        ) else {
-            return;
-        };
-        let blocked_by_actor =
-            trace_actors(self, start, end, Some(id)).iter().any(|hit| {
-                hit.fraction < player
+        )
+        .filter(|&player| player <= reach);
+        let body = trace_actors(self, start, end, Some(id))
+            .into_iter()
+            .find(|hit| {
+                hit.fraction <= reach
                     && self
                         .actor(hit.actor)
                         .is_some_and(RuntimeActor::is_shootable)
-            });
-        if !blocked_by_actor && self.bullet_wall_fraction(start, end) >= player
-        {
-            self.player_damage.push(damage);
+            })
+            .map(|hit| hit.fraction);
+        match (body, player) {
+            (Some(body), player)
+                if player.is_none_or(|player| body < player) =>
+            {
+                self.spawn_blood(start, end, body, damage);
+            }
+            (_, Some(player)) => {
+                self.spawn_blood(start, end, player, damage);
+                self.player_damage.push(damage);
+            }
+            _ => {
+                if let Some(wall) = wall {
+                    self.spawn_wall_puff(start, end, wall);
+                }
+            }
         }
     }
 
-    /// Fraction along a bullet's path where it hits a wall: a one-sided line
-    /// or an opening it passes above or below. 1 when it hits none.
-    pub(super) fn bullet_wall_fraction(
+    /// Where a bullet's path hits a wall: a one-sided line or an opening it
+    /// passes above or below.
+    pub(super) fn bullet_wall_hit(
         &self,
         start: ActorTracePoint,
         end: ActorTracePoint,
-    ) -> f64 {
+    ) -> Option<WallHit> {
         for crossing in
             line_trace::line_crossings(self, start.position, end.position)
         {
@@ -247,7 +263,7 @@ impl RuntimeLevel {
             let Some((front, back)) =
                 sectors.filter(|_| line.has_two_sided_flag())
             else {
-                return fraction;
+                return Some(WallHit { fraction, line: crossing.line });
             };
             let z = start.z + (end.z - start.z) * fraction;
             let below = front.floor_height != back.floor_height
@@ -255,11 +271,19 @@ impl RuntimeLevel {
             let above = front.ceiling_height != back.ceiling_height
                 && z > front.ceiling_height.min(back.ceiling_height);
             if below || above {
-                return fraction;
+                return Some(WallHit { fraction, line: crossing.line });
             }
         }
-        1.0
+        None
     }
+}
+
+/// A bullet's hit on a wall.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct WallHit {
+    /// Fraction along the bullet's path.
+    pub(super) fraction: f64,
+    pub(super) line: usize,
 }
 
 /// Chance out of 256 that a monster holds its missile attack at `distance`:
