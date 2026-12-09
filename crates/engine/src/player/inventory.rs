@@ -19,6 +19,8 @@ pub struct PlayerInventory {
     /// One bit per [`WeaponType`] the player owns. Source: `weaponowned`.
     weapons: u16,
     pub(super) powers: PlayerPowers,
+    /// Whether damage is ignored. Source: `CF_GODMODE`.
+    pub(super) god_mode: bool,
 }
 
 const fn weapon_bit(weapon: WeaponType) -> u16 {
@@ -146,6 +148,7 @@ impl PlayerInventory {
             weapons: weapon_bit(WeaponType::Fist)
                 | weapon_bit(WeaponType::Pistol),
             powers: PlayerPowers::new(),
+            god_mode: false,
         }
     }
 
@@ -154,6 +157,12 @@ impl PlayerInventory {
     pub fn for_next_level(mut self) -> Self {
         self.powers = PlayerPowers::new();
         self
+    }
+
+    /// Whether the god mode cheat is on.
+    #[must_use]
+    pub const fn god_mode(self) -> bool {
+        self.god_mode
     }
 
     #[must_use]

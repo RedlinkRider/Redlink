@@ -103,7 +103,9 @@ pub(super) fn cheat_destination(
     naming_scheme: MapNamingScheme,
     action: CheatAction,
 ) -> Option<LumpName> {
-    let CheatAction::LevelWarp { first, second } = action;
+    let CheatAction::LevelWarp { first, second } = action else {
+        return None;
+    };
     let name = match naming_scheme {
         MapNamingScheme::Episodes
             if (1..=4).contains(&first) && (1..=9).contains(&second) =>

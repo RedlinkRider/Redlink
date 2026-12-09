@@ -163,6 +163,11 @@ impl RuntimeController {
         }
     }
 
+    /// Toggles the god mode cheat and returns whether it is now on.
+    pub(super) fn toggle_god_mode(&mut self) -> bool {
+        self.player.body.toggle_god_mode()
+    }
+
     pub(super) fn noclip_active(&self) -> bool {
         !self.views.player_active()
     }

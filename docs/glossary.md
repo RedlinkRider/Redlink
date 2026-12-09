@@ -115,6 +115,8 @@ differ, both are listed.
   per tic; it reddens the view. Source: `damagecount`.
 * **Attacker.** The monster that last hurt the player, which the status
   bar face looks toward. Source: `attacker` in `player_t`.
+* **God mode.** A cheat, typed as `IDDQD`, under which the player takes no
+  damage. Source: `CF_GODMODE`; community: god mode, degreelessness mode.
 * **Shooter.** The actor that fired a missile, which the missile passes
   through. Source: a missile's `target`.
 * **Noise alert.** The player's attack waking monsters that hear it: the

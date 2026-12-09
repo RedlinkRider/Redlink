@@ -800,6 +800,22 @@ fn player_damage_applies_armor_invulnerability_and_death() {
 }
 
 #[test]
+fn god_mode_restores_health_ignores_damage_and_lasts_to_the_next_level() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.apply_damage(30);
+
+    assert!(body.toggle_god_mode());
+    assert_eq!(body.inventory().health(), 100);
+    assert_eq!(body.apply_damage(50), 0);
+    assert_eq!(body.damage_count(), 30);
+    assert!(body.inventory_for_next_level().god_mode());
+
+    assert!(!body.toggle_god_mode());
+    assert_eq!(body.apply_damage(50), 50);
+}
+
+#[test]
 fn sector_hazards_damage_every_32_classic_tics_and_respect_suit_protection() {
     let mut map = level(&[]);
     map.set_test_sector_light(0, 255, 5);

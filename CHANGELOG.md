@@ -14,6 +14,8 @@
   12 seconds, unless something stands there.
 - Redden the view when the player is hurt, by how much damage they took
   recently, fading over up to three seconds as in classic Doom.
+- Add the `IDDQD` god mode cheat: it restores full health, keeps the
+  player from taking damage and lasts into the next map.
 
 ## v0.6.0
 

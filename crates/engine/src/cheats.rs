@@ -5,6 +5,8 @@
 pub enum CheatAction {
     /// Warp using the two digits following `IDCLEV`.
     LevelWarp { first: u8, second: u8 },
+    /// Toggle god mode with `IDDQD`.
+    GodMode,
 }
 
 /// Recognizes cheat sequences from individual ASCII key presses.
@@ -29,6 +31,10 @@ impl CheatInput {
         *self.recent.get_mut(self.len)? = character as u8;
         self.len += 1;
         let input = self.recent.get(..self.len)?;
+        if input.ends_with(b"iddqd") {
+            self.len = 0;
+            return Some(CheatAction::GodMode);
+        }
         let prefix = b"idclev";
         let prefix_start = input.len().checked_sub(8)?;
         let prefix_end = input.len().checked_sub(2)?;
@@ -58,6 +64,14 @@ mod tests {
             action,
             Some(CheatAction::LevelWarp { first: 1, second: 2 })
         );
+    }
+
+    #[test]
+    fn recognizes_iddqd_after_other_input() {
+        let mut input = CheatInput::default();
+        let actions: Vec<_> = "xiddqd".chars().map(|c| input.push(c)).collect();
+        assert_eq!(actions.last(), Some(&Some(CheatAction::GodMode)));
+        assert!(actions.iter().rev().skip(1).all(Option::is_none));
     }
 
     #[test]

@@ -11,7 +11,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use redlink_definitions::{GameMessage, MapNamingScheme};
-use redlink_engine::{CheatInput, PlayerInventory, SkillLevel};
+use redlink_engine::{CheatAction, CheatInput, PlayerInventory, SkillLevel};
 use redlink_input::InputState;
 use redlink_render::mesh::MapScene;
 use redlink_render::{
@@ -136,6 +136,17 @@ impl Session {
         let Some(action) = self.cheat_input.push(character) else {
             return;
         };
+        if action == CheatAction::GodMode {
+            if let Some(runtime) = &mut self.runtime {
+                let message = if runtime.toggle_god_mode() {
+                    GameMessage::DegreelessnessOn
+                } else {
+                    GameMessage::DegreelessnessOff
+                };
+                push_game_message(&mut self.game_messages, message);
+            }
+            return;
+        }
         let (Some(resources), Some(naming_scheme), Some(runtime)) =
             (&self.resources, self.map_naming_scheme, &self.runtime)
         else {
@@ -438,13 +449,7 @@ impl Session {
             simulate_gameplay,
         );
         for message in message {
-            if GAME_MESSAGE_CAPACITY > 0 {
-                if self.game_messages.len() == GAME_MESSAGE_CAPACITY {
-                    self.game_messages.pop_front();
-                }
-                self.game_messages
-                    .push_back((message, GAME_MESSAGE_DURATION_SECONDS));
-            }
+            push_game_message(&mut self.game_messages, message);
         }
         if restarted && let Some((level, body)) = runtime.player() {
             *input = InputState::default();
@@ -609,6 +614,18 @@ fn pain_flash(damage_count: u8) -> Option<ScreenFlash> {
         color: [1.0, 0.0, 0.0],
         strength: f32::from(palette) * PAIN_FLASH_STEP,
     })
+}
+
+fn push_game_message(
+    messages: &mut VecDeque<(GameMessage, f32)>,
+    message: GameMessage,
+) {
+    if GAME_MESSAGE_CAPACITY > 0 {
+        if messages.len() == GAME_MESSAGE_CAPACITY {
+            messages.pop_front();
+        }
+        messages.push_back((message, GAME_MESSAGE_DURATION_SECONDS));
+    }
 }
 
 #[cfg(test)]

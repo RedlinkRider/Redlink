@@ -524,7 +524,9 @@ impl PlayerBody {
         amount: u16,
         attacker: Option<MapPoint>,
     ) -> u16 {
-        if self.inventory.powers.invulnerability_tics > 0 {
+        if self.inventory.god_mode
+            || self.inventory.powers.invulnerability_tics > 0
+        {
             return 0;
         }
         self.attacker = attacker;
@@ -533,6 +535,17 @@ impl PlayerBody {
         self.damage_count =
             u8::try_from(count.min(MAX_DAMAGE_COUNT.into())).unwrap_or(0);
         lost
+    }
+
+    /// Toggles god mode, restoring full health when it turns on, and
+    /// returns whether it is now on.
+    pub fn toggle_god_mode(&mut self) -> bool {
+        let inventory = &mut self.inventory;
+        inventory.god_mode = !inventory.god_mode;
+        if inventory.god_mode && inventory.health > 0 {
+            inventory.health = 100;
+        }
+        inventory.god_mode
     }
 
     /// Where the monster that last hurt the player stood; `None` after
