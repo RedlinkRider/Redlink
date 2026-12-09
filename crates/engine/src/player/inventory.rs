@@ -23,6 +23,8 @@ pub struct PlayerInventory {
     /// The weapon to change to once the one in hand is lowered. Source:
     /// `pendingweapon`.
     pending_weapon: Option<WeaponType>,
+    /// One bit per [`WeaponType`] the game lacks, never selected.
+    missing_weapons: u16,
     pub(super) powers: PlayerPowers,
     /// Whether damage is ignored. Source: `CF_GODMODE`.
     pub(super) god_mode: bool,
@@ -30,6 +32,10 @@ pub struct PlayerInventory {
 
 const fn weapon_bit(weapon: WeaponType) -> u16 {
     1 << weapon as u16
+}
+
+fn weapon_bits(weapons: &[WeaponType]) -> u16 {
+    weapons.iter().fold(0, |bits, &weapon| bits | weapon_bit(weapon))
 }
 
 /// Ammunition in one clip, the unit pickups give. Source: `clipammo`.
@@ -154,6 +160,7 @@ impl PlayerInventory {
                 | weapon_bit(WeaponType::Pistol),
             ready_weapon: WeaponType::Pistol,
             pending_weapon: None,
+            missing_weapons: 0,
             powers: PlayerPowers::new(),
             god_mode: false,
         }
@@ -210,6 +217,33 @@ impl PlayerInventory {
         self.pending_weapon
     }
 
+    /// Whether the player owns `weapon` and the game has it.
+    const fn can_select(self, weapon: WeaponType) -> bool {
+        self.owns_weapon(weapon)
+            && self.missing_weapons & weapon_bit(weapon) == 0
+    }
+
+    /// Sets the weapons the game lacks, which are never selected.
+    pub(super) fn set_missing_weapons(&mut self, weapons: &[WeaponType]) {
+        self.missing_weapons = weapon_bits(weapons);
+    }
+
+    /// The `IDFA` cheat: every weapon, full ammunition and blue armor.
+    /// Source: `cheat_ammonokey` in `ST_Responder`.
+    pub(super) fn give_all_weapons(&mut self) {
+        self.weapons = weapon_bits(&WeaponType::ALL);
+        for kind in [
+            AmmoType::Bullets,
+            AmmoType::Shells,
+            AmmoType::Rockets,
+            AmmoType::Cells,
+        ] {
+            *self.ammo.get_mut(kind) = self.max_ammo(kind);
+        }
+        self.armor = 200;
+        self.armor_class = 2;
+    }
+
     /// Classic weapon change from the number keys in `P_PlayerThink`: slot
     /// 1 picks the chainsaw over the fist unless it is in hand with
     /// berserk, and slot 3 the super shotgun over the shotgun unless it is
@@ -222,14 +256,14 @@ impl PlayerInventory {
         };
         let weapon = match weapon {
             WeaponType::Fist
-                if self.owns_weapon(WeaponType::Chainsaw)
+                if self.can_select(WeaponType::Chainsaw)
                     && !(self.ready_weapon == WeaponType::Chainsaw
                         && self.powers.berserk) =>
             {
                 WeaponType::Chainsaw
             }
             WeaponType::Shotgun
-                if self.owns_weapon(WeaponType::SuperShotgun)
+                if self.can_select(WeaponType::SuperShotgun)
                     && self.ready_weapon != WeaponType::SuperShotgun =>
             {
                 WeaponType::SuperShotgun
@@ -237,7 +271,7 @@ impl PlayerInventory {
             WeaponType::Chainsaw | WeaponType::SuperShotgun => return,
             weapon => weapon,
         };
-        if self.owns_weapon(weapon) && weapon != self.ready_weapon {
+        if self.can_select(weapon) && weapon != self.ready_weapon {
             self.change_weapon(weapon);
         }
     }
@@ -267,7 +301,7 @@ impl PlayerInventory {
         ]
         .into_iter()
         .find(|&(weapon, needed)| {
-            self.owns_weapon(weapon)
+            self.can_select(weapon)
                 && weapon
                     .ammo_type()
                     .is_none_or(|kind| self.ammo(kind) >= needed)
@@ -289,7 +323,7 @@ impl PlayerInventory {
         let weak = matches!(ready, WeaponType::Fist | WeaponType::Pistol);
         let weapon = match kind {
             AmmoType::Bullets if ready == WeaponType::Fist => {
-                if self.owns_weapon(WeaponType::Chaingun) {
+                if self.can_select(WeaponType::Chaingun) {
                     WeaponType::Chaingun
                 } else {
                     WeaponType::Pistol
@@ -302,7 +336,7 @@ impl PlayerInventory {
             }
             _ => return,
         };
-        if self.owns_weapon(weapon) {
+        if self.can_select(weapon) {
             self.change_weapon(weapon);
         }
     }

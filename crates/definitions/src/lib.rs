@@ -36,4 +36,7 @@ pub struct IwadProfile {
     /// Episode title pictures this edition's menu is expected to provide.
     /// Other optional menu pictures are resolved from the mounted resources.
     pub episode_title_pictures: &'static [&'static str],
+    /// Weapons this edition lacks, which the player never selects. Source:
+    /// the `gamemode` checks in `P_PlayerThink` and `P_CheckAmmo`.
+    pub missing_weapons: &'static [actors::WeaponType],
 }

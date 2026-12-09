@@ -35,6 +35,10 @@
   recently, fading over up to three seconds as in classic Doom.
 - Add the `IDDQD` god mode cheat: it restores full health, keeps the
   player from taking damage and lasts into the next map.
+- Add the `IDFA` and `IDKFA` cheats with their messages: every weapon,
+  full ammunition and blue armor, and with `IDKFA` every key. Weapons the
+  edition lacks are never selected: the super shotgun outside Doom II,
+  and also the plasma rifle and BFG9000 in shareware.
 - Animate the status bar face: it glances around, bloodies as health
   drops, turns toward whoever hurt the player, says ouch on a heavy hit,
   grins at a new weapon, rages while firing, and shows the god mode and

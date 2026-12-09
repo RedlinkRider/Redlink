@@ -7,6 +7,10 @@ pub enum CheatAction {
     LevelWarp { first: u8, second: u8 },
     /// Toggle god mode with `IDDQD`.
     GodMode,
+    /// Every weapon, full ammunition and blue armor with `IDFA`.
+    AllWeapons,
+    /// The same and every key with `IDKFA`.
+    AllWeaponsAndKeys,
 }
 
 /// Recognizes cheat sequences from individual ASCII key presses.
@@ -31,9 +35,16 @@ impl CheatInput {
         *self.recent.get_mut(self.len)? = character as u8;
         self.len += 1;
         let input = self.recent.get(..self.len)?;
-        if input.ends_with(b"iddqd") {
+        let codes = [
+            (&b"iddqd"[..], CheatAction::GodMode),
+            (b"idfa", CheatAction::AllWeapons),
+            (b"idkfa", CheatAction::AllWeaponsAndKeys),
+        ];
+        if let Some(&(_, action)) =
+            codes.iter().find(|(code, _)| input.ends_with(code))
+        {
             self.len = 0;
-            return Some(CheatAction::GodMode);
+            return Some(action);
         }
         let prefix = b"idclev";
         let prefix_start = input.len().checked_sub(8)?;
@@ -72,6 +83,17 @@ mod tests {
         let actions: Vec<_> = "xiddqd".chars().map(|c| input.push(c)).collect();
         assert_eq!(actions.last(), Some(&Some(CheatAction::GodMode)));
         assert!(actions.iter().rev().skip(1).all(Option::is_none));
+    }
+
+    #[test]
+    fn recognizes_idfa_and_idkfa() {
+        let mut input = CheatInput::default();
+        let actions: Vec<_> =
+            "idfaidkfa".chars().filter_map(|c| input.push(c)).collect();
+        assert_eq!(
+            actions,
+            [CheatAction::AllWeapons, CheatAction::AllWeaponsAndKeys]
+        );
     }
 
     #[test]

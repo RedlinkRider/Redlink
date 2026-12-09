@@ -138,15 +138,31 @@ impl Session {
         let Some(action) = self.cheat_input.push(character) else {
             return;
         };
-        if action == CheatAction::GodMode {
-            if let Some(runtime) = &mut self.runtime {
-                let message = if runtime.toggle_god_mode() {
+        let message = match action {
+            CheatAction::GodMode => self.runtime.as_mut().map(|runtime| {
+                if runtime.toggle_god_mode() {
                     GameMessage::DegreelessnessOn
                 } else {
                     GameMessage::DegreelessnessOff
-                };
-                push_game_message(&mut self.game_messages, message);
+                }
+            }),
+            CheatAction::AllWeapons | CheatAction::AllWeaponsAndKeys => {
+                let keys = action == CheatAction::AllWeaponsAndKeys;
+                self.runtime.as_mut().map(|runtime| {
+                    runtime.give_all_weapons(keys);
+                    if keys {
+                        GameMessage::AllWeaponsAndKeys
+                    } else {
+                        GameMessage::AllWeapons
+                    }
+                })
             }
+            CheatAction::LevelWarp { .. } => None,
+        };
+        if let Some(message) = message {
+            push_game_message(&mut self.game_messages, message);
+        }
+        if !matches!(action, CheatAction::LevelWarp { .. }) {
             return;
         }
         let (Some(resources), Some(naming_scheme), Some(runtime)) =

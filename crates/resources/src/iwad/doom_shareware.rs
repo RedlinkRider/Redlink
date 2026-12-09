@@ -1,4 +1,5 @@
 use super::{Adapter, IwadProfile, MapNamingScheme};
+use redlink_definitions::actors::WeaponType;
 
 pub(super) const ADAPTER: Adapter = Adapter {
     profile: IwadProfile {
@@ -6,6 +7,11 @@ pub(super) const ADAPTER: Adapter = Adapter {
         map_naming_scheme: MapNamingScheme::Episodes,
         display_name: "Doom (shareware)",
         episode_title_pictures: &["M_EPI1", "M_EPI2", "M_EPI3"],
+        missing_weapons: &[
+            WeaponType::PlasmaRifle,
+            WeaponType::Bfg9000,
+            WeaponType::SuperShotgun,
+        ],
     },
     required_maps: &[
         "E1M1", "E1M2", "E1M3", "E1M4", "E1M5", "E1M6", "E1M7", "E1M8", "E1M9",

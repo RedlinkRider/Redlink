@@ -4,7 +4,9 @@ use super::line_trace::LineCrossing;
 use crate::compat::CompatibilityProfile;
 use crate::random::GameplayRandom;
 use crate::specials::{KeyColor, KeyItem, LineSpecial, SectorSpecial};
-use redlink_definitions::actors::{BossDeathEffect, BossDeathSpecial};
+use redlink_definitions::actors::{
+    BossDeathEffect, BossDeathSpecial, WeaponType,
+};
 use redlink_resources::{DecodedMap, LumpName, MapNodeChild};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -337,6 +339,8 @@ pub struct RuntimeLevel {
     /// Whether arch-viles raise crushed corpses as ghost monsters, as the
     /// original does. Source: Boom's `comp_vile`.
     ghost_monsters: bool,
+    /// Weapons the game lacks, which the player never selects.
+    missing_weapons: &'static [WeaponType],
     /// This map's boss death specials.
     boss_deaths: &'static [BossDeathSpecial],
     /// Boss death effects due this world tic, for the sector movers.
@@ -439,6 +443,20 @@ impl RuntimeLevel {
     /// as the original does, or with their full size, as Boom does.
     pub const fn set_ghost_monsters(&mut self, enabled: bool) {
         self.ghost_monsters = enabled;
+    }
+
+    /// Weapons the game lacks, which the player never selects.
+    #[must_use]
+    pub const fn missing_weapons(&self) -> &'static [WeaponType] {
+        self.missing_weapons
+    }
+
+    /// Sets the weapons the game lacks, as its edition lists them.
+    pub const fn set_missing_weapons(
+        &mut self,
+        weapons: &'static [WeaponType],
+    ) {
+        self.missing_weapons = weapons;
     }
 
     /// Selects whether classic Doom monsters are spawned on new attempts.

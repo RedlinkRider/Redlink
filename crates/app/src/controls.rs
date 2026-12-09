@@ -168,6 +168,12 @@ impl RuntimeController {
         self.player.body.toggle_god_mode()
     }
 
+    /// Gives every weapon, full ammunition, blue armor and, with `keys`,
+    /// every key.
+    pub(super) fn give_all_weapons(&mut self, keys: bool) {
+        self.player.body.give_all_weapons(keys);
+    }
+
     pub(super) fn select_weapon_slot(&mut self, slot: u8) {
         self.player.body.select_weapon_slot(slot);
     }

@@ -300,6 +300,7 @@ impl PlayerBody {
             level.sector(sector).ok_or(PlayerSpawnError::OutsideLevel)?;
         let feet_z = bounds.floor_height + start.height;
         let mut inventory = inventory;
+        inventory.set_missing_weapons(level.missing_weapons());
         let weapon = PlayerWeapon::bring_up(&mut inventory);
         let body = Self {
             player_number,
@@ -582,6 +583,15 @@ impl PlayerBody {
             inventory.health = 100;
         }
         inventory.god_mode
+    }
+
+    /// The `IDFA` cheat, and with `keys` the `IDKFA` cheat: every weapon,
+    /// full ammunition, blue armor and, with `keys`, every key.
+    pub fn give_all_weapons(&mut self, keys: bool) {
+        self.inventory.give_all_weapons();
+        if keys {
+            self.keys = [[true; 2]; 3];
+        }
     }
 
     /// Where the monster that last hurt the player stood; `None` after

@@ -136,6 +136,7 @@ fn level() -> RuntimeLevel {
         player_angle_degrees: 0.0,
         player_shadow: false,
         ghost_monsters: true,
+        missing_weapons: &[],
         boss_deaths: &[],
         boss_death_effects: Vec::new(),
         brain_targets: Vec::new(),

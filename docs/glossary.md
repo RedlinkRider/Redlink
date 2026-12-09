@@ -82,6 +82,10 @@ differ, both are listed.
 * **Berserk.** The power from the berserk pack that makes the fist's punch
   ten times as hard for the rest of the level. Source: `pw_strength`,
   `A_Punch`; DECORATE: `PowerStrength`.
+* **Missing weapons.** Weapons an edition lacks, which the player never
+  selects even when owned through a cheat: the super shotgun outside Doom
+  II, and also the plasma rifle and BFG9000 in shareware. Source: the
+  `gamemode` checks in `P_PlayerThink` and `P_CheckAmmo`.
 * **Gun flash.** Showing the muzzle flash without firing, as the rocket
   launcher and BFG9000 do before they fire. Source: `A_GunFlash`.
 * **BFG spray.** The 40 tracers the BFG9000's ball sends out from the
@@ -136,6 +140,9 @@ differ, both are listed.
   bar face looks toward. Source: `attacker` in `player_t`.
 * **God mode.** A cheat, typed as `IDDQD`, under which the player takes no
   damage. Source: `CF_GODMODE`; community: god mode, degreelessness mode.
+* **All weapons cheat.** `IDFA` gives every weapon, full ammunition and
+  blue armor; `IDKFA` also gives every key. Source: `cheat_ammonokey`,
+  `cheat_ammo`; community: IDFA, IDKFA.
 * **Status bar face.** The player's face in the status bar, bloodier as
   health drops, looking toward the attacker, grinning at a new weapon and
   raging while attack is held. Source: `ST_updateFaceWidget`; community:

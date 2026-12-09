@@ -357,3 +357,31 @@ fn an_empty_pistol_changes_to_the_fist() {
     tics_until_ready(&mut weapon, &mut inventory);
     assert_eq!(sprite(&weapon), "PUNG");
 }
+
+#[test]
+fn all_weapons_gives_full_ammo_and_blue_armor() {
+    let (_, mut inventory) = raised();
+    inventory.give_all_weapons();
+    assert!(
+        WeaponType::ALL.iter().all(|&weapon| inventory.owns_weapon(weapon))
+    );
+    assert_eq!(inventory.ammo(AmmoType::Cells), 300);
+    assert_eq!((inventory.armor(), inventory.armor_class()), (200, 2));
+}
+
+#[test]
+fn weapons_the_game_lacks_are_never_selected() {
+    let (_, mut inventory) = raised();
+    inventory.set_missing_weapons(&[
+        WeaponType::PlasmaRifle,
+        WeaponType::Bfg9000,
+        WeaponType::SuperShotgun,
+    ]);
+    inventory.give_all_weapons();
+    inventory.select_slot(6);
+    assert_eq!(inventory.pending_weapon(), None);
+    inventory.select_slot(3);
+    assert_eq!(inventory.pending_weapon(), Some(WeaponType::Shotgun));
+    inventory.change_for_ammo();
+    assert_eq!(inventory.pending_weapon(), Some(WeaponType::Chaingun));
+}

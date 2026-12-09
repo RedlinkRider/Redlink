@@ -125,9 +125,7 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
   lump top offsets and floor clipping; fix the general placement or clipping
   path without per-item Z nudges or changing source sprite coordinates.
-- [ ] Finish the weapons:
-  - [ ] offer the super shotgun only in Doom II; and
-  - [ ] show the ready weapon's ammo in the status bar's large counter.
+- [ ] Show the ready weapon's ammo in the status bar's large counter.
 - [ ] Add the boss brain.
 - [ ] Connect stored power-up timers to their gameplay and presentation
   effects, including invisibility, light amplification, automap behavior

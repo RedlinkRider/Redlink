@@ -369,6 +369,9 @@ fn prepare_scene_inputs(
     let mut level =
         RuntimeLevel::from_decoded(Arc::clone(&map), profile, &textures)?;
     level.set_monsters_enabled(!no_monsters);
+    if let Some(iwad) = resources.base_iwad_profile() {
+        level.set_missing_weapons(iwad.missing_weapons);
+    }
     level.start_new_game(SkillLevel::from_number(skill.unwrap_or(3)));
     Ok(SceneInputs {
         map,
