@@ -3,15 +3,16 @@ use super::{
     StateSequence, doom::doom_actor,
 };
 
-const DOOM_MONSTERS: [u16; 14] =
-    [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65, 69, 84, 68];
+const DOOM_MONSTERS: [u16; 15] =
+    [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65, 69, 84, 68, 67];
 
-const MISSILES: [ActorClass; 5] = [
+const MISSILES: [ActorClass; 6] = [
     ActorClass::DoomImpBall,
     ActorClass::CacodemonBall,
     ActorClass::BaronBall,
     ActorClass::Rocket,
     ActorClass::ArachnotronPlasma,
+    ActorClass::FatShot,
 ];
 
 fn labeled(class: ActorClass) -> Vec<(StateLabel, StateSequence)> {
@@ -111,7 +112,7 @@ fn monsters_look_when_spawned_and_can_attack() {
 
 #[test]
 fn bosses_call_boss_death_on_their_last_state() {
-    for editor_number in [3003, 7, 16, 68] {
+    for editor_number in [3003, 7, 16, 68, 67] {
         let last = doom_actor(editor_number)
             .and_then(|actor| actor.states.death)
             .and_then(|death| death.states.last())
@@ -136,6 +137,7 @@ fn spawned_classes_name_the_missiles_monsters_fire() {
         spawned(ActorClass::Arachnotron),
         [ActorClass::ArachnotronPlasma]
     );
+    assert_eq!(spawned(ActorClass::Fatso), [ActorClass::FatShot]);
     assert!(MISSILES.iter().all(|&class| spawned(class).is_empty()));
 }
 

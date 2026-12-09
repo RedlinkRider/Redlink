@@ -9,6 +9,7 @@ mod boss_death;
 mod chase;
 mod damage;
 mod effects;
+mod fatso;
 mod missile;
 mod momentum;
 mod noise;

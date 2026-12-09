@@ -1,6 +1,7 @@
 //! Classic action functions that actor states run on entry.
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::fatso::FatVolley;
 use super::{ActorId, ActorState, ActorTarget};
 use redlink_definitions::actors::{ActionFunction, StateLabel};
 
@@ -34,6 +35,18 @@ impl RuntimeLevel {
             }
             ActionFunction::PosAttack | ActionFunction::CPosAttack => {
                 self.pos_attack(id, player);
+            }
+            ActionFunction::FatRaise => {
+                self.face_target(id, player);
+            }
+            ActionFunction::FatAttack1 => {
+                self.fat_attack(id, player, FatVolley::First);
+            }
+            ActionFunction::FatAttack2 => {
+                self.fat_attack(id, player, FatVolley::Second);
+            }
+            ActionFunction::FatAttack3 => {
+                self.fat_attack(id, player, FatVolley::Third);
             }
             ActionFunction::SpidRefire => self.refire(id, player, 10),
             ActionFunction::CPosRefire => self.refire(id, player, 40),

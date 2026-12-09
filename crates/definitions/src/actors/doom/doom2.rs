@@ -2,7 +2,8 @@
 
 use super::super::ActionFunction::{
     BabyMetal, BossDeath, BruisAttack, BspiAttack, CPosAttack, CPosRefire,
-    Chase, FaceTarget, Fall, Look, Pain, Scream, SpidRefire, XScream,
+    Chase, FaceTarget, Fall, FatAttack1, FatAttack2, FatAttack3, FatRaise,
+    Look, Pain, Scream, SpidRefire, XScream,
 };
 use super::{
     ActorClass, ActorDefinition, ActorStates, BARON_OF_HELL, CLIP,
@@ -190,6 +191,67 @@ pub(super) const ARACHNOTRON_PLASMA: ActorDefinition = ActorDefinition {
     states: ActorStates {
         spawn: seq(&[lit("APLS", "AB", 5, None)], LOOP),
         death: Some(seq(&[lit("APBX", "ABCDE", 5, None)], STOP)),
+        ..DOOM_IMP_BALL.states
+    },
+    ..DOOM_IMP_BALL
+};
+
+pub(super) const FATSO: ActorDefinition = ActorDefinition {
+    class: ActorClass::Fatso,
+    editor_number: Some(67),
+    health: 600,
+    radius: 48,
+    height: 64,
+    mass: 1000,
+    pain_chance: 80,
+    drop_item: None,
+    states: ActorStates {
+        spawn: seq(&[s("FATT", "AB", 15, a(Look))], LOOP),
+        see: Some(seq(&[s("FATT", "AABBCCDDEEFF", 4, a(Chase))], LOOP)),
+        melee: None,
+        missile: Some(seq(
+            &[
+                s("FATT", "G", 20, a(FatRaise)),
+                lit("FATT", "H", 10, a(FatAttack1)),
+                s("FATT", "IG", 5, a(FaceTarget)),
+                lit("FATT", "H", 10, a(FatAttack2)),
+                s("FATT", "IG", 5, a(FaceTarget)),
+                lit("FATT", "H", 10, a(FatAttack3)),
+                s("FATT", "IG", 5, a(FaceTarget)),
+            ],
+            SEE,
+        )),
+        pain: pain!("FATT", "J", 3),
+        death: Some(seq(
+            &[
+                s("FATT", "K", 6, None),
+                s("FATT", "L", 6, a(Scream)),
+                s("FATT", "M", 6, a(Fall)),
+                s("FATT", "NOPQRS", 6, None),
+                s("FATT", "T", -1, a(BossDeath)),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+    },
+    ..ZOMBIEMAN
+};
+
+pub(super) const FAT_SHOT: ActorDefinition = ActorDefinition {
+    class: ActorClass::FatShot,
+    speed: 20,
+    damage: 8,
+    fast_speed: None,
+    states: ActorStates {
+        spawn: seq(&[lit("MANF", "AB", 4, None)], LOOP),
+        death: Some(seq(
+            &[
+                lit("MISL", "B", 8, None),
+                lit("MISL", "C", 6, None),
+                lit("MISL", "D", 4, None),
+            ],
+            STOP,
+        )),
         ..DOOM_IMP_BALL.states
     },
     ..DOOM_IMP_BALL

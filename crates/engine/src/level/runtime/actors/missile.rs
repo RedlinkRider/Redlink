@@ -33,19 +33,16 @@ impl RuntimeLevel {
     /// Classic `P_SpawnMissile`: fires a missile of `class` from 32 units
     /// above the shooter's feet toward the target, falling or rising to
     /// reach its feet. It starts half a move ahead and may hit at once.
+    /// Returns the missile unless it vanished into the sky.
     pub(super) fn spawn_missile(
         &mut self,
         shooter: ActorId,
         class: ActorClass,
         target: SightBody,
-    ) {
+    ) -> Option<ActorId> {
         let definition = class.definition();
-        let Some(source) = self.actors.get(shooter) else { return };
-        let Some(mut state) =
-            ActorState::enter(definition, StateLabel::Spawn, 0)
-        else {
-            return;
-        };
+        let source = self.actors.get(shooter)?;
+        let mut state = ActorState::enter(definition, StateLabel::Spawn, 0)?;
         let angle = angle_between(source.position, target.position);
         let speed = f64::from(match definition.fast_speed {
             Some(fast) if self.skill == SkillLevel::Nightmare => fast,
@@ -71,10 +68,8 @@ impl RuntimeLevel {
             solid: false,
         };
         let angle_degrees = angle.round() as u16 % 360;
-        let Ok(id) = self.actors.spawn(spawn, false, None, None, angle_degrees)
-        else {
-            return;
-        };
+        let id =
+            self.actors.spawn(spawn, false, None, None, angle_degrees).ok()?;
         state.shorten_tics(self.random.byte() & 3);
         if let Some(missile) = self.actors.get_mut(id) {
             missile.state = Some(state);
@@ -85,8 +80,12 @@ impl RuntimeLevel {
         match self.missile_move(id, half, Some(target)) {
             Impact::Nothing => {}
             Impact::Explode => self.explode_missile(id),
-            Impact::Sky => _ = self.actors.remove(id),
+            Impact::Sky => {
+                self.actors.remove(id);
+                return None;
+            }
         }
+        Some(id)
     }
 
     /// Classic missile flight for one tic: a horizontal move, then a

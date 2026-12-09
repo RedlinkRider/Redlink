@@ -31,7 +31,7 @@ use clock::FixedStepClock;
 use door::{Door, DoorStatus};
 use floor::FloorMover;
 use light::SectorLights;
-use redlink_definitions::actors::{BOSS_DEATH_TAG, BossDeathEffect};
+use redlink_definitions::actors::BossDeathEffect;
 use redlink_resources::MapFormat;
 use switch::Switches;
 use use_line::{UseTarget, find_use_target};
@@ -731,17 +731,27 @@ impl SectorMovers {
         level: &mut RuntimeLevel,
         effect: BossDeathEffect,
     ) {
-        let tag = i32::from(BOSS_DEATH_TAG);
         match effect {
-            BossDeathEffect::LowerFloorToLowest => {
+            BossDeathEffect::LowerFloorToLowest { tag } => {
                 self.start_floors_by_tag(
                     level,
-                    tag,
+                    i32::from(tag),
                     FloorAction::LowerToLowest,
                 );
             }
-            BossDeathEffect::BlazeOpenDoor => {
-                self.start_doors_by_tag(level, tag, doom::boss_death_door());
+            BossDeathEffect::RaiseFloorByLowerTexture { tag } => {
+                self.start_floors_by_tag(
+                    level,
+                    i32::from(tag),
+                    FloorAction::RaiseByLowerTexture,
+                );
+            }
+            BossDeathEffect::BlazeOpenDoor { tag } => {
+                self.start_doors_by_tag(
+                    level,
+                    i32::from(tag),
+                    doom::boss_death_door(),
+                );
             }
             BossDeathEffect::ExitLevel => {
                 self.exit.get_or_insert(ExitKind::Normal);

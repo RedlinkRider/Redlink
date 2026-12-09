@@ -10,8 +10,11 @@ fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
 }
 
-/// An open room with the given barons, using E1M8's boss death special.
-fn e1m8_room(barons: &[MapPoint]) -> (RuntimeLevel, Vec<ActorId>) {
+/// An open room on `map` with the given monsters.
+fn boss_room(
+    map: &str,
+    monsters: &[(MapPoint, u16)],
+) -> (RuntimeLevel, Vec<ActorId>) {
     let lines = [
         (point(-512., -512.), point(512., -512.), Some(0), None, 0),
         (point(512., -512.), point(512., 512.), Some(0), None, 0),
@@ -20,10 +23,18 @@ fn e1m8_room(barons: &[MapPoint]) -> (RuntimeLevel, Vec<ActorId>) {
     ];
     let mut level =
         RuntimeLevel::test_level(&[(0., 128.)], &lines, point(-300., 0.));
-    level.boss_deaths = boss_death_specials("E1M8");
-    let ids =
-        barons.iter().map(|&at| level.add_test_monster(at, BARON)).collect();
+    level.boss_deaths = boss_death_specials(map);
+    let ids = monsters
+        .iter()
+        .map(|&(at, type_id)| level.add_test_monster(at, type_id))
+        .collect();
     (level, ids)
+}
+
+/// An open room with the given barons, using E1M8's boss death special.
+fn e1m8_room(barons: &[MapPoint]) -> (RuntimeLevel, Vec<ActorId>) {
+    let barons: Vec<_> = barons.iter().map(|&at| (at, BARON)).collect();
+    boss_room("E1M8", &barons)
 }
 
 fn player() -> Option<SightBody> {
@@ -49,7 +60,7 @@ fn killing_the_last_baron_on_e1m8_lowers_the_floor() {
     level.damage_actor(baron, 1000, player());
     assert_eq!(
         effects_after_death(&mut level, player()),
-        [BossDeathEffect::LowerFloorToLowest]
+        [BossDeathEffect::LowerFloorToLowest { tag: 666 }]
     );
 }
 
@@ -67,10 +78,32 @@ fn nothing_happens_while_another_baron_lives_or_the_player_is_dead() {
 }
 
 #[test]
-fn only_doom_1_boss_maps_have_boss_death_specials() {
+fn map07_lowers_666_after_the_mancubi_and_raises_667_after_the_arachnotrons() {
+    const MANCUBUS: u16 = 67;
+    const ARACHNOTRON: u16 = 68;
+    let (mut level, ids) = boss_room(
+        "MAP07",
+        &[(point(0., 0.), MANCUBUS), (point(200., 200.), ARACHNOTRON)],
+    );
+    let [mancubus, arachnotron] = ids[..] else { panic!() };
+    level.damage_actor(mancubus, 1000, player());
+    assert_eq!(
+        effects_after_death(&mut level, player()),
+        [BossDeathEffect::LowerFloorToLowest { tag: 666 }]
+    );
+    level.damage_actor(arachnotron, 1000, player());
+    assert_eq!(
+        effects_after_death(&mut level, player()),
+        [BossDeathEffect::RaiseFloorByLowerTexture { tag: 667 }]
+    );
+}
+
+#[test]
+fn only_classic_boss_maps_have_boss_death_specials() {
     assert!(boss_death_specials("E1M7").is_empty());
     assert!(boss_death_specials("MAP08").is_empty());
     for map in ["E1M8", "e2m8", "E3M8", "E4M6", "E4M8"] {
         assert_eq!(boss_death_specials(map).len(), 1, "{map}");
     }
+    assert_eq!(boss_death_specials("MAP07").len(), 2);
 }

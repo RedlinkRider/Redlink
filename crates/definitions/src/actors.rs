@@ -5,9 +5,7 @@
 mod boss_death;
 mod doom;
 
-pub use boss_death::{
-    BOSS_DEATH_TAG, BossDeathEffect, BossDeathSpecial, boss_death_specials,
-};
+pub use boss_death::{BossDeathEffect, BossDeathSpecial, boss_death_specials};
 pub use doom::doom_actor;
 
 /// Actor classes, named by their community class names.
@@ -27,11 +25,13 @@ pub enum ActorClass {
     HellKnight,
     WolfensteinSS,
     Arachnotron,
+    Fatso,
     DoomImpBall,
     CacodemonBall,
     BaronBall,
     Rocket,
     ArachnotronPlasma,
+    FatShot,
     BulletPuff,
     Blood,
     Pistol,
@@ -298,6 +298,10 @@ pub enum ActionFunction {
     CPosRefire,
     BspiAttack,
     BabyMetal,
+    FatRaise,
+    FatAttack1,
+    FatAttack2,
+    FatAttack3,
     Metal,
     Hoof,
     Pain,
@@ -324,6 +328,9 @@ impl ActionFunction {
             Self::BruisAttack => Some(ActorClass::BaronBall),
             Self::CyberAttack => Some(ActorClass::Rocket),
             Self::BspiAttack => Some(ActorClass::ArachnotronPlasma),
+            Self::FatAttack1 | Self::FatAttack2 | Self::FatAttack3 => {
+                Some(ActorClass::FatShot)
+            }
             _ => None,
         }
     }

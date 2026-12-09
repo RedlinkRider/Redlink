@@ -40,6 +40,9 @@
 - Add Doom II's Wolfenstein SS, who fires two-shot bursts and drops a clip.
 - Add Doom II's arachnotron, which fires plasma bursts while its target
   stays in sight.
+- Add Doom II's mancubus, which fires three volleys of two spread fat
+  shots. On MAP07, killing the last mancubus lowers the floors tagged 666
+  and the last arachnotron raises those tagged 667.
 
 ## v0.6.0
 

@@ -3,17 +3,26 @@
 
 use super::ActorClass;
 
-/// The sector tag boss deaths act on.
-pub const BOSS_DEATH_TAG: u16 = 666;
+/// The sector tag most boss deaths act on.
+const TAG: u16 = 666;
+/// The sector tag the arachnotrons' death on MAP07 acts on.
+const MAP07_ARACHNOTRON_TAG: u16 = 667;
 
-/// The effect of a boss death.
+/// The effect of a boss death on the sectors tagged `tag`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BossDeathEffect {
-    /// Lowers floors tagged [`BOSS_DEATH_TAG`] to the lowest neighboring
-    /// floor.
-    LowerFloorToLowest,
-    /// Opens doors tagged [`BOSS_DEATH_TAG`] at blazing speed to stay open.
-    BlazeOpenDoor,
+    /// Lowers floors to the lowest neighboring floor.
+    LowerFloorToLowest {
+        tag: u16,
+    },
+    /// Raises floors by the height of their shortest lower texture.
+    RaiseFloorByLowerTexture {
+        tag: u16,
+    },
+    /// Opens doors at blazing speed to stay open.
+    BlazeOpenDoor {
+        tag: u16,
+    },
     ExitLevel,
 }
 
@@ -31,24 +40,37 @@ const fn special(
     BossDeathSpecial { class, effect }
 }
 
-/// The boss death specials of the map named `map`, as in Doom 1.9.
+/// The boss death specials of the map named `map`, as in Doom 1.9 and
+/// Doom II.
 #[must_use]
 pub fn boss_death_specials(map: &str) -> &'static [BossDeathSpecial] {
-    use ActorClass::{BaronOfHell, Cyberdemon, SpiderMastermind};
-    use BossDeathEffect::{BlazeOpenDoor, ExitLevel, LowerFloorToLowest};
-    const E1M8: [BossDeathSpecial; 1] =
-        [special(BaronOfHell, LowerFloorToLowest)];
+    use ActorClass::{
+        Arachnotron, BaronOfHell, Cyberdemon, Fatso, SpiderMastermind,
+    };
+    use BossDeathEffect::{
+        BlazeOpenDoor, ExitLevel, LowerFloorToLowest, RaiseFloorByLowerTexture,
+    };
+    const LOWER: BossDeathEffect = LowerFloorToLowest { tag: TAG };
+    const E1M8: [BossDeathSpecial; 1] = [special(BaronOfHell, LOWER)];
     const E2M8: [BossDeathSpecial; 1] = [special(Cyberdemon, ExitLevel)];
     const E3M8: [BossDeathSpecial; 1] = [special(SpiderMastermind, ExitLevel)];
-    const E4M6: [BossDeathSpecial; 1] = [special(Cyberdemon, BlazeOpenDoor)];
-    const E4M8: [BossDeathSpecial; 1] =
-        [special(SpiderMastermind, LowerFloorToLowest)];
+    const E4M6: [BossDeathSpecial; 1] =
+        [special(Cyberdemon, BlazeOpenDoor { tag: TAG })];
+    const E4M8: [BossDeathSpecial; 1] = [special(SpiderMastermind, LOWER)];
+    const MAP07: [BossDeathSpecial; 2] = [
+        special(Fatso, LOWER),
+        special(
+            Arachnotron,
+            RaiseFloorByLowerTexture { tag: MAP07_ARACHNOTRON_TAG },
+        ),
+    ];
     match map.to_ascii_uppercase().as_str() {
         "E1M8" => &E1M8,
         "E2M8" => &E2M8,
         "E3M8" => &E3M8,
         "E4M6" => &E4M6,
         "E4M8" => &E4M8,
+        "MAP07" => &MAP07,
         _ => &[],
     }
 }
