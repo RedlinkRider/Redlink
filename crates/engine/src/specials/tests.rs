@@ -1635,14 +1635,14 @@ fn dynamic_actors_retain_identity_when_damage_kills_them() {
             solid: true,
         })
         .unwrap();
-    assert_eq!(level.damage_actor(id, 10), Some(10));
+    assert_eq!(level.damage_actor(id, 10, None), Some(10));
     assert_eq!(level.actor(id).map(|actor| actor.health()), Some(5));
-    assert_eq!(level.damage_actor(id, 10), Some(5));
+    assert_eq!(level.damage_actor(id, 10, None), Some(5));
     let dead = level.actor(id).unwrap();
     assert!(!dead.is_alive());
     assert!(!dead.is_solid());
     assert_eq!(dead.health(), 0);
-    assert_eq!(level.damage_actor(id, 10), Some(0));
+    assert_eq!(level.damage_actor(id, 10, None), Some(0));
 }
 
 #[test]

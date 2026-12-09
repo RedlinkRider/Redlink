@@ -35,7 +35,7 @@ impl RuntimeLevel {
             let second = f64::from(self.random.byte());
             angle += (first - second) * SPREAD_STEP_DEGREES;
         }
-        self.player_line_attack(start, angle, slope, damage);
+        self.player_line_attack(player, start, angle, slope, damage);
     }
 
     /// Takes the lines the player's attacks hit since the last call, for gun
@@ -106,6 +106,7 @@ impl RuntimeLevel {
     /// wall. Every special line it reaches is queued for gun activation.
     fn player_line_attack(
         &mut self,
+        player: SightBody,
         start: ActorTracePoint,
         angle_degrees: f64,
         slope: f64,
@@ -143,7 +144,7 @@ impl RuntimeLevel {
             }
         }
         if let Some(hit) = hit {
-            self.damage_actor(hit.actor, damage);
+            self.damage_actor(hit.actor, damage, Some(player));
         }
     }
 }

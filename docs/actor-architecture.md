@@ -161,6 +161,17 @@ world tic. Bullets that hit other monsters do no damage yet.
 `TroopAttack` claws a target in melee range for 3 to 24 damage and
 otherwise throws an imp fireball.
 
+## Damage
+
+`RuntimeLevel::damage_actor` hurts actors as classic `P_DamageMobj` does.
+Only living shootable actors take damage. A survivor enters its `Pain` state
+when a random byte falls below its pain chance, and is marked just hit: its
+next missile range check attacks at once, even before its reaction time has
+run out. Damage clears the reaction time. When the player dealt the damage,
+the actor targets the player, and an actor still in its first `Spawn` state
+enters `See`. Crushers deal damage without an attacker. Thrust and
+infighting are not implemented yet.
+
 ## Missiles
 
 A missile spawns 32 units above its shooter's feet, flying at its speed

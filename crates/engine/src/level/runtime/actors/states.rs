@@ -35,6 +35,11 @@ impl ActorState {
         Some(Self { definition, label, index, tics: state.tics })
     }
 
+    /// Whether this is the first state under `label`.
+    pub(crate) fn is_entry(&self, label: StateLabel) -> bool {
+        self.label == label && self.index == 0
+    }
+
     #[must_use]
     pub const fn definition(&self) -> &'static ActorDefinition {
         self.definition

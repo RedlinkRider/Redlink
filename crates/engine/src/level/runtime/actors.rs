@@ -5,6 +5,7 @@ use thiserror::Error;
 mod actions;
 mod attack;
 mod chase;
+mod damage;
 mod missile;
 mod noise;
 mod player_attack;
@@ -78,6 +79,8 @@ pub struct RuntimeActor {
     reaction_time: u8,
     /// Set by a missile attack so the next `Chase` moves instead.
     just_attacked: bool,
+    /// Set by pain so the next missile range check attacks at once.
+    just_hit: bool,
     /// Map units per tic along x, y and z; only missiles move by it.
     momentum: [f64; 3],
     /// The actor that fired this missile, which it passes through.
@@ -262,6 +265,7 @@ impl ActorArena {
             move_count: 0,
             reaction_time: 0,
             just_attacked: false,
+            just_hit: false,
             momentum: [0.0; 3],
             shooter: None,
             ambush: false,
@@ -434,15 +438,6 @@ impl RuntimeLevel {
     #[must_use]
     pub fn actor(&self, id: ActorId) -> Option<&RuntimeActor> {
         self.actors.get(id)
-    }
-
-    /// Applies hit-point damage to an actor. Returns the health actually lost;
-    /// dead actors retain identity but no longer block collision or movers.
-    pub fn damage_actor(&mut self, id: ActorId, amount: u16) -> Option<u16> {
-        let actor = self.actors.get_mut(id)?;
-        let previous = actor.health;
-        actor.health = previous.saturating_sub(amount);
-        Some(previous - actor.health)
     }
 
     /// Iterates live dynamic actors in arena order.

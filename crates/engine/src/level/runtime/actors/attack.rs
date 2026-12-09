@@ -49,7 +49,8 @@ impl RuntimeLevel {
     }
 
     /// Classic `P_CheckMissileRange`: whether the actor fires its missile
-    /// attack now. The farther the target, the likelier it holds fire.
+    /// attack now. Pain makes it fire at once; otherwise the farther the
+    /// target, the likelier it holds fire.
     pub(super) fn decides_missile_attack(
         &mut self,
         id: ActorId,
@@ -60,9 +61,16 @@ impl RuntimeLevel {
         else {
             return false;
         };
-        if !self.check_sight(actor.sight_body(), target)
-            || actor.reaction_time > 0
-        {
+        if !self.check_sight(actor.sight_body(), target) {
+            return false;
+        }
+        if actor.just_hit {
+            if let Some(actor) = self.actors.get_mut(id) {
+                actor.just_hit = false;
+            }
+            return true;
+        }
+        if actor.reaction_time > 0 {
             return false;
         }
         let distance = approx_distance(

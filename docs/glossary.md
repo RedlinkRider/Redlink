@@ -96,6 +96,8 @@ differ, both are listed.
   `MISSILERANGE`.
 * **Just attacked.** Marks a monster that started a missile attack, so its
   next `Chase` moves instead of attacking. Source: `MF_JUSTATTACKED`.
+* **Just hit.** Marks a monster that entered its pain state, so its next
+  missile range check attacks at once. Source: `MF_JUSTHIT`.
 * **Momentum.** An actor's movement per tic along x, y and z. Source:
   `momx`, `momy`, `momz`; ZDoom: velocity.
 * **Shooter.** The actor that fired a missile, which the missile passes

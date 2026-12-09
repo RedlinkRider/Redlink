@@ -24,7 +24,8 @@
   lowering it on death. Holding attack fires it with its classic timing,
   using bullets and showing the muzzle flash. Bullets aim up or down at the
   monster ahead, damage the first one they reach and trigger shootable
-  switches and doors.
+  switches and doors. Hurt monsters flinch by their classic pain chance,
+  shoot back at once and wake up against the player.
 
 ### Fixed bugs
 

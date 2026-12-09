@@ -189,8 +189,12 @@ summarized in the changelog according to its [policy](changelog-policy.md).
 - [ ] Let monsters stall at locked manual doors (specials 32 to 34) as
   classic Doom does: their use succeeds without opening the door, so they
   stop there instead of turning away.
-- [ ] Push the player away from monster attacks, as classic `P_DamageMobj`
-  thrust does, scaled by damage over the player's mass.
+- [ ] Push the player and monsters away from attacks, as classic
+  `P_DamageMobj` thrust does, scaled by damage over the victim's mass. Small
+  hits that kill a monster standing well above the attacker may push it the
+  other way, four times as hard, using a random draw.
+- [ ] Let monsters hurt each other and fight back (infighting), keeping a new
+  target for a while as classic `threshold` does.
 - [ ] Widen monster aim against an invisible (shadow) player, as classic
   `A_FaceTarget` does.
 - [ ] Show bullet puffs on walls and blood on hit bodies.

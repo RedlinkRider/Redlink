@@ -159,7 +159,7 @@ fn damage_crushed_occupants<O: MoverOccupant>(
         .map(|actor| actor.id())
         .collect();
     for actor in actors {
-        level.damage_actor(actor, CRUSH_DAMAGE);
+        level.damage_actor(actor, CRUSH_DAMAGE, None);
     }
 }
 
