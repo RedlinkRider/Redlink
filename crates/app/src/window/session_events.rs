@@ -223,6 +223,11 @@ impl WindowSession {
                 self.session.toggle_fps();
                 Ok(false)
             }
+            Some(MenuAction::ToggleGhostMonsters) => {
+                self.ghost_monsters = !self.ghost_monsters;
+                self.session.set_ghost_monsters(self.ghost_monsters);
+                Ok(false)
+            }
             Some(MenuAction::Quit) => Ok(true),
             None => Ok(false),
         }

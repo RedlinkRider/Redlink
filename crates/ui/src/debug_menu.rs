@@ -3,8 +3,14 @@ use redlink_render::ScreenSprite;
 use crate::{ScreenFont, ScreenUi, ScreenUiId};
 
 const ITEM_STEP: f32 = 16.0;
-const DEBUG_ITEMS: [&str; 4] =
-    ["RESUME GAME", "TOGGLE NOCLIP", "TOGGLE FPS", "QUIT GAME"];
+const DEBUG_ITEMS: [&str; 5] = [
+    "RESUME GAME",
+    "TOGGLE NOCLIP",
+    "TOGGLE FPS",
+    "GHOST MONSTERS: ON",
+    "QUIT GAME",
+];
+const GHOST_MONSTERS_ITEM: usize = 3;
 
 /// Input that moves or activates a debug-menu selection.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -20,6 +26,7 @@ pub enum DebugMenuAction {
     Resume,
     ToggleNoclip,
     ToggleFps,
+    ToggleGhostMonsters,
     Quit,
 }
 
@@ -85,6 +92,15 @@ impl DebugMenu {
         self.labels.append_sprites(output);
     }
 
+    /// Shows whether arch-viles raise crushed corpses as ghost monsters.
+    pub fn show_ghost_monsters(&mut self, enabled: bool) {
+        let label =
+            if enabled { "GHOST MONSTERS: ON" } else { "GHOST MONSTERS: OFF" };
+        if let Some(&id) = self.label_ids.get(GHOST_MONSTERS_ITEM) {
+            let _ = self.labels.set_text(id, label);
+        }
+    }
+
     fn select(&mut self, index: usize) {
         self.selected = index % DEBUG_ITEMS.len();
     }
@@ -109,7 +125,8 @@ fn action(index: usize) -> Option<DebugMenuAction> {
         0 => Some(DebugMenuAction::Resume),
         1 => Some(DebugMenuAction::ToggleNoclip),
         2 => Some(DebugMenuAction::ToggleFps),
-        3 => Some(DebugMenuAction::Quit),
+        GHOST_MONSTERS_ITEM => Some(DebugMenuAction::ToggleGhostMonsters),
+        4 => Some(DebugMenuAction::Quit),
         _ => None,
     }
 }

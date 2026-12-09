@@ -192,6 +192,10 @@ differ, both are listed.
 * **Crush (gibs).** The pool of remains a corpse becomes when a moving
   sector leaves it too little room. Source: `S_GIBS` in `PIT_ChangeSector`;
   DECORATE: `Crush`.
+* **Ghost monster.** A monster an arch-vile raised from gibs. The original
+  restores only the height the death quartered, so it rises with no radius
+  or height: hitscans pass through it, while projectiles and splash still
+  hurt it. Community: ghost monster; Boom: `comp_vile`.
 * **Drop item.** The pickup a monster leaves when killed. DECORATE: `DropItem`.
   The item is marked dropped; a dropped clip holds half the ammo. Source:
   `MF_DROPPED`; DECORATE: `DROPPED`.

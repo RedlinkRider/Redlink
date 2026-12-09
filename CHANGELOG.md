@@ -9,8 +9,10 @@
   invisible player or a spectre.
 - Spawn teleport fog where the player or a monster teleports from and in
   front of where it arrives, and where a Nightmare corpse lay and rises.
-- Closing doors and other moving sectors crush corpses into gibs, which
-  arch-viles cannot raise, and crush away items monsters dropped.
+- Closing doors and other moving sectors crush corpses into gibs and crush
+  away items monsters dropped. Arch-viles raise gibs as ghost monsters,
+  which hitscans pass through, as in the original; the debug menu's
+  `GHOST MONSTERS` item turns this off so gibs rise whole, as in Boom.
 - Pick up the shotgun, chaingun, rocket launcher, plasma rifle, BFG9000,
   chainsaw and super shotgun with their classic ammo, half as much when a
   monster dropped them. Killed shotgun guys drop their shotgun. The status

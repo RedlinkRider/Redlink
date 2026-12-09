@@ -229,7 +229,6 @@ Expand these into smaller tasks only as their prerequisites become active.
   items are now reported.
 - [ ] Configuration persistence and input binding.
 - [ ] Implement compatibility with notable engine bugs (on/off):
-  - [ ] ghost monsters;
   - [ ] invulnerability colormap bug;
   - [ ] lost soul limit;
   - [ ] any other later proven to be matter of interest.

@@ -55,6 +55,7 @@ pub(super) enum MenuAction {
     NewGame { episode: Option<u8>, skill: SkillLevel },
     ToggleNoclip,
     ToggleFps,
+    ToggleGhostMonsters,
     Quit,
 }
 
@@ -79,6 +80,10 @@ impl MenuController {
 
     pub(super) fn set_viewport_width(&mut self, width: f32) {
         self.horizontal_offset = (width - 320.0) * 0.5;
+    }
+
+    pub(super) fn show_ghost_monsters(&mut self, enabled: bool) {
+        self.debug.show_ghost_monsters(enabled);
     }
 
     pub(super) fn active(&self) -> Option<MenuKind> {

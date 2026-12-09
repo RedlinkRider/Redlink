@@ -61,8 +61,7 @@ impl RuntimeLevel {
     }
 
     /// Whether `corpse` is a finished corpse of a class that rises, within
-    /// reach of `front`. Crushed corpses stay down; the original raised
-    /// them as ghost monsters.
+    /// reach of `front`.
     fn is_raisable_corpse(
         &self,
         corpse: &RuntimeActor,
@@ -75,38 +74,49 @@ impl RuntimeLevel {
         definition.states.raise.is_some()
             && !corpse.is_alive()
             && state.tics() == -1
-            && state.label() != StateLabel::Crush
             && (front.x - corpse.position.x).abs() <= reach
             && (front.y - corpse.position.y).abs() <= reach
     }
 
-    /// Whether `corpse` fits at its spot with its living size.
+    /// Whether `corpse` fits at its spot with its raised size.
     fn revives_in_place(
         &self,
         corpse: &RuntimeActor,
         player: Option<SightBody>,
     ) -> bool {
-        let Some(state) = corpse.state else { return false };
-        let living = RuntimeActor {
-            radius: f64::from(state.definition().radius),
-            height: f64::from(state.definition().height),
-            ..*corpse
+        let Some((radius, height)) = self.raised_size(corpse) else {
+            return false;
         };
+        let living = RuntimeActor { radius, height, ..*corpse };
         self.spot_is_clear(living, corpse.position, corpse.feet_z, player)
+    }
+
+    /// The radius and height `corpse` rises with. The original only undoes
+    /// the death's quartering of the height, so a crushed corpse, which has
+    /// no size, rises as a ghost monster; Boom restores the class's size.
+    fn raised_size(&self, corpse: &RuntimeActor) -> Option<(f64, f64)> {
+        let definition = corpse.state?.definition();
+        Some(if self.ghost_monsters {
+            (corpse.radius, corpse.height * 4.0)
+        } else {
+            (f64::from(definition.radius), f64::from(definition.height))
+        })
     }
 
     /// Stands a corpse up at its spot with full health and its raise
     /// states, as classic `A_VileChase` does.
     fn raise(&mut self, corpse: ActorId, player: Option<SightBody>) {
-        let Some(state) = self.actors.get(corpse).and_then(|actor| actor.state)
+        let Some((state, (radius, height))) = self
+            .actors
+            .get(corpse)
+            .and_then(|actor| actor.state.zip(self.raised_size(actor)))
         else {
             return;
         };
-        let definition = state.definition();
         let Some(actor) = self.actors.get_mut(corpse) else { return };
-        actor.health = definition.health;
-        actor.radius = f64::from(definition.radius);
-        actor.height = f64::from(definition.height);
+        actor.health = state.definition().health;
+        actor.radius = radius;
+        actor.height = height;
         actor.solid = true;
         actor.target = None;
         self.enter_label(corpse, StateLabel::Raise, player);

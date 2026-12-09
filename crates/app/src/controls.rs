@@ -168,6 +168,10 @@ impl RuntimeController {
         self.player.body.toggle_god_mode()
     }
 
+    pub(super) fn set_ghost_monsters(&mut self, enabled: bool) {
+        self.player.level.set_ghost_monsters(enabled);
+    }
+
     pub(super) fn noclip_active(&self) -> bool {
         !self.views.player_active()
     }

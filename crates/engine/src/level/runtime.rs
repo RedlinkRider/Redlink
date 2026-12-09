@@ -334,6 +334,9 @@ pub struct RuntimeLevel {
     /// Whether the player is invisible, which spoils monsters' aim.
     /// Source: `MF_SHADOW` on the player.
     player_shadow: bool,
+    /// Whether arch-viles raise crushed corpses as ghost monsters, as the
+    /// original does. Source: Boom's `comp_vile`.
+    ghost_monsters: bool,
     /// This map's boss death specials.
     boss_deaths: &'static [BossDeathSpecial],
     /// Boss death effects due this world tic, for the sector movers.
@@ -424,6 +427,18 @@ impl RuntimeLevel {
     #[must_use]
     pub const fn monsters_enabled(&self) -> bool {
         self.monsters_enabled
+    }
+
+    /// Whether arch-viles raise crushed corpses as ghost monsters.
+    #[must_use]
+    pub const fn ghost_monsters(&self) -> bool {
+        self.ghost_monsters
+    }
+
+    /// Selects whether arch-viles raise crushed corpses as ghost monsters,
+    /// as the original does, or with their full size, as Boom does.
+    pub const fn set_ghost_monsters(&mut self, enabled: bool) {
+        self.ghost_monsters = enabled;
     }
 
     /// Selects whether classic Doom monsters are spawned on new attempts.

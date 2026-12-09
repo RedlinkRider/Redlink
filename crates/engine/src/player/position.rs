@@ -92,9 +92,9 @@ pub fn query_position(
         || !input.position.y.is_finite()
         || !input.feet_z.is_finite()
         || !input.radius.is_finite()
-        || input.radius <= 0.0
+        || input.radius < 0.0
         || !input.height.is_finite()
-        || input.height <= 0.0
+        || input.height < 0.0
     {
         return None;
     }

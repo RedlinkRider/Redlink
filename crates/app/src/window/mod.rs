@@ -471,6 +471,7 @@ struct WindowSession {
     pending_new_game: Option<(Option<u8>, SkillLevel)>,
     loading_for_new_game: bool,
     loading_started_at: Option<Instant>,
+    ghost_monsters: bool,
 }
 
 impl WindowSession {
@@ -590,6 +591,7 @@ impl WindowSession {
             pending_new_game: None,
             loading_for_new_game: false,
             loading_started_at: None,
+            ghost_monsters: true,
         })
     }
 
@@ -610,6 +612,7 @@ impl WindowSession {
             phases,
             &mut self.renderer,
         )?;
+        self.session.set_ghost_monsters(self.ghost_monsters);
         self.loading = None;
         self.loading_for_new_game = false;
         self.loading_started_at = None;

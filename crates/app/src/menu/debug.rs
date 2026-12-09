@@ -33,6 +33,10 @@ impl DebugMenu {
         self.0.click(point).map(Into::into)
     }
 
+    pub(super) fn show_ghost_monsters(&mut self, enabled: bool) {
+        self.0.show_ghost_monsters(enabled);
+    }
+
     pub(super) fn append_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
         self.0.append_sprites(output);
     }
@@ -44,6 +48,9 @@ impl From<redlink_ui::DebugMenuAction> for MenuAction {
             redlink_ui::DebugMenuAction::Resume => Self::Resume,
             redlink_ui::DebugMenuAction::ToggleNoclip => Self::ToggleNoclip,
             redlink_ui::DebugMenuAction::ToggleFps => Self::ToggleFps,
+            redlink_ui::DebugMenuAction::ToggleGhostMonsters => {
+                Self::ToggleGhostMonsters
+            }
             redlink_ui::DebugMenuAction::Quit => Self::Quit,
         }
     }

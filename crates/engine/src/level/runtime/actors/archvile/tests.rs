@@ -1,5 +1,6 @@
 use super::super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::super::{ActorId, ActorTarget};
+use crate::player::{ActorTracePoint, trace_actors};
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 const ARCHVILE: u16 = 64;
@@ -138,9 +139,10 @@ fn only_corpses_of_classes_that_rise_and_lie_in_reach_are_raised() {
     assert_ne!(label(&level, vile), StateLabel::Heal);
 }
 
-#[test]
-fn crushed_corpses_are_not_raised() {
+/// A zombieman corpse crushed into gibs, then raised by the arch-vile.
+fn raised_gibs(ghost_monsters: bool) -> (RuntimeLevel, ActorId) {
     let (mut level, vile) = room(ActorTarget::Player);
+    level.set_ghost_monsters(ghost_monsters);
     level.actors.get_mut(vile).unwrap().target = None;
     let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
     let sector = level.sector_id(0).unwrap();
@@ -148,8 +150,39 @@ fn crushed_corpses_are_not_raised() {
     level.crush_corpses(&[sector]);
     level.sector_mut(sector).unwrap().ceiling_height = 128.;
     level.vile_chase(vile, None);
-    assert_eq!(label(&level, dead), StateLabel::Crush);
-    assert_ne!(label(&level, vile), StateLabel::Heal);
+    assert_eq!(label(&level, vile), StateLabel::Heal);
+    for _ in 0..40 {
+        level.step_actors(None);
+    }
+    (level, dead)
+}
+
+#[test]
+fn crushed_corpses_rise_as_ghost_monsters_that_hitscans_miss() {
+    let (level, ghost) = raised_gibs(true);
+    let actor = level.actor(ghost).unwrap();
+    assert!(actor.is_alive() && actor.is_shootable() && actor.is_solid());
+    assert_eq!((actor.radius(), actor.height()), (0., 0.));
+    let shot = |y| ActorTracePoint { position: point(50., y), z: 28. };
+    assert!(trace_actors(&level, shot(-100.), shot(100.), None).is_empty());
+}
+
+#[test]
+fn ghost_monsters_still_walk() {
+    let (mut level, ghost) = raised_gibs(true);
+    let before = level.actor(ghost).unwrap().position();
+    for _ in 0..200 {
+        level.step_actors(Some(player()));
+    }
+    assert_ne!(level.actor(ghost).unwrap().position(), before);
+}
+
+#[test]
+fn without_ghost_monsters_crushed_corpses_rise_whole() {
+    let (level, raised) = raised_gibs(false);
+    let actor = level.actor(raised).unwrap();
+    assert!(actor.is_alive());
+    assert_eq!((actor.radius(), actor.height()), (20., 56.));
 }
 
 #[test]

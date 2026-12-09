@@ -239,6 +239,16 @@ impl Session {
         }
     }
 
+    /// Selects whether arch-viles raise crushed corpses as ghost monsters.
+    pub(super) fn set_ghost_monsters(&mut self, enabled: bool) {
+        if let Some(runtime) = &mut self.runtime {
+            runtime.set_ghost_monsters(enabled);
+        }
+        if let Some(menu) = &mut self.menu {
+            menu.show_ghost_monsters(enabled);
+        }
+    }
+
     pub(super) fn toggle_fps(&mut self) {
         self.fps_visible = !self.fps_visible;
         if let (Some(text), Some(id)) = (&mut self.screen_text, self.fps_text) {
