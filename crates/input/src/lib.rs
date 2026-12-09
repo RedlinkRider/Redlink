@@ -9,6 +9,12 @@ pub enum Action {
     Backward,
     Left,
     Right,
+    TurnLeft,
+    TurnRight,
+    /// Doubles the move and turn speed while held.
+    Run,
+    /// Turns the turn keys into side steps while held.
+    Strafe,
     Up,
     Down,
     Use,
@@ -33,6 +39,19 @@ pub struct CameraInput {
     pub pitch: f32,
 }
 
+/// The movement keys held at one moment, for building a tic command.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HeldMovement {
+    pub forward: bool,
+    pub backward: bool,
+    pub strafe_left: bool,
+    pub strafe_right: bool,
+    pub turn_left: bool,
+    pub turn_right: bool,
+    pub run: bool,
+    pub strafe: bool,
+}
+
 /// Held actions and pending input between session updates.
 #[derive(Debug, Default)]
 pub struct InputState {
@@ -40,6 +59,10 @@ pub struct InputState {
     backward: bool,
     left: bool,
     right: bool,
+    turn_left: bool,
+    turn_right: bool,
+    run: bool,
+    strafe: bool,
     up: bool,
     down: bool,
     use_requested: bool,
@@ -59,6 +82,10 @@ impl InputState {
             Action::Backward => self.backward = pressed,
             Action::Left => self.left = pressed,
             Action::Right => self.right = pressed,
+            Action::TurnLeft => self.turn_left = pressed,
+            Action::TurnRight => self.turn_right = pressed,
+            Action::Run => self.run = pressed,
+            Action::Strafe => self.strafe = pressed,
             Action::Up => self.up = pressed,
             Action::Down => self.down = pressed,
             Action::Use => self.use_requested |= pressed,
@@ -90,6 +117,21 @@ impl InputState {
     pub fn clear_look(&mut self) {
         self.look_x = 0.0;
         self.look_y = 0.0;
+    }
+
+    /// The movement keys held now.
+    #[must_use]
+    pub const fn held_movement(&self) -> HeldMovement {
+        HeldMovement {
+            forward: self.forward,
+            backward: self.backward,
+            strafe_left: self.left,
+            strafe_right: self.right,
+            turn_left: self.turn_left,
+            turn_right: self.turn_right,
+            run: self.run,
+            strafe: self.strafe,
+        }
     }
 
     /// Consumes the pending use request.

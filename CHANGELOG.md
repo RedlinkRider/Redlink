@@ -4,6 +4,9 @@
 
 ### Features
 
+- Arrow keys move and turn, Shift runs and Alt strafes, building the
+  original's tic commands; the keys sit in one default binding table. The
+  player does not use the commands yet.
 - Hitscans and autoaim test the whole square body of a thing, as modern
   ports do; the original's diagonal test is a documented, unbuilt flag.
 - Players, monsters and missiles collide as the original's square bodies,

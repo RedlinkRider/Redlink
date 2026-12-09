@@ -286,6 +286,11 @@ differ, both are listed.
 
 * **Thinker.** Anything updated once per tic, such as an actor or a moving
   floor. Source: `thinker_t`.
+* **Tic command.** The player's intent for one tic: forward move, side
+  move, turn and buttons, built from the held keys. Source: `ticcmd_t`,
+  `G_BuildTiccmd`.
+* **Slow turn.** The reduced turn speed for the first tics a turn key is
+  held, so a tap turns a small angle. Source: `SLOWTURNTICS`.
 * **Mover.** A thinker that moves a sector's floor or ceiling: a door,
   lift (platform), moving floor, moving ceiling or crusher. Source:
   `vldoor_t`, `plat_t`, `floormove_t`, `ceiling_t`; ZDoom: `DMover`.

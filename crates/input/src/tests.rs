@@ -31,3 +31,14 @@ fn the_last_weapon_slot_pressed_is_taken_once() {
     assert_eq!(input.take_weapon_slot(), Some(4));
     assert_eq!(input.take_weapon_slot(), None);
 }
+
+#[test]
+fn held_movement_follows_presses_and_releases() {
+    let mut input = InputState::default();
+    input.set_action(Action::Run, true);
+    input.set_action(Action::TurnLeft, true);
+    input.set_action(Action::Forward, true);
+    input.set_action(Action::Forward, false);
+    let held = input.held_movement();
+    assert!(held.run && held.turn_left && !held.forward && !held.strafe);
+}

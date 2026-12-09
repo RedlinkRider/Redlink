@@ -28,33 +28,43 @@ impl WindowInput {
     }
 
     pub(crate) fn set_key(&mut self, code: KeyCode, pressed: bool) {
-        let action = match code {
-            KeyCode::KeyW => Action::Forward,
-            KeyCode::KeyS => Action::Backward,
-            KeyCode::KeyA => Action::Left,
-            KeyCode::KeyD => Action::Right,
-            KeyCode::Space => {
-                self.gameplay.set_action(Action::Use, pressed);
-                Action::Up
+        for &(key, actions) in DEFAULT_BINDINGS {
+            if key == code {
+                for &action in actions {
+                    self.gameplay.set_action(action, pressed);
+                }
             }
-            KeyCode::KeyE => Action::Use,
-            KeyCode::KeyN => Action::ToggleNoclip,
-            KeyCode::Digit1 => Action::WeaponSlot(1),
-            KeyCode::Digit2 => Action::WeaponSlot(2),
-            KeyCode::Digit3 => Action::WeaponSlot(3),
-            KeyCode::Digit4 => Action::WeaponSlot(4),
-            KeyCode::Digit5 => Action::WeaponSlot(5),
-            KeyCode::Digit6 => Action::WeaponSlot(6),
-            KeyCode::Digit7 => Action::WeaponSlot(7),
-            KeyCode::ControlLeft => {
-                self.gameplay.set_action(Action::Attack, pressed);
-                Action::Down
-            }
-            _ => return,
-        };
-        self.gameplay.set_action(action, pressed);
+        }
     }
 }
+
+/// The default key for each gameplay action, the one place to change when
+/// rebinding arrives.
+const DEFAULT_BINDINGS: &[(KeyCode, &[Action])] = &[
+    (KeyCode::KeyW, &[Action::Forward]),
+    (KeyCode::ArrowUp, &[Action::Forward]),
+    (KeyCode::KeyS, &[Action::Backward]),
+    (KeyCode::ArrowDown, &[Action::Backward]),
+    (KeyCode::KeyA, &[Action::Left]),
+    (KeyCode::KeyD, &[Action::Right]),
+    (KeyCode::ArrowLeft, &[Action::TurnLeft]),
+    (KeyCode::ArrowRight, &[Action::TurnRight]),
+    (KeyCode::ShiftLeft, &[Action::Run]),
+    (KeyCode::ShiftRight, &[Action::Run]),
+    (KeyCode::AltLeft, &[Action::Strafe]),
+    (KeyCode::AltRight, &[Action::Strafe]),
+    (KeyCode::Space, &[Action::Use, Action::Up]),
+    (KeyCode::KeyE, &[Action::Use]),
+    (KeyCode::KeyN, &[Action::ToggleNoclip]),
+    (KeyCode::Digit1, &[Action::WeaponSlot(1)]),
+    (KeyCode::Digit2, &[Action::WeaponSlot(2)]),
+    (KeyCode::Digit3, &[Action::WeaponSlot(3)]),
+    (KeyCode::Digit4, &[Action::WeaponSlot(4)]),
+    (KeyCode::Digit5, &[Action::WeaponSlot(5)]),
+    (KeyCode::Digit6, &[Action::WeaponSlot(6)]),
+    (KeyCode::Digit7, &[Action::WeaponSlot(7)]),
+    (KeyCode::ControlLeft, &[Action::Attack, Action::Down]),
+];
 
 pub(super) fn cheat_character(code: KeyCode) -> Option<char> {
     let character = match code {
