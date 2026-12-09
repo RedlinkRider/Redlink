@@ -1,7 +1,7 @@
 use super::{
     SpriteFrame, SpriteImage, actor_sprite_frames, collect_light_levels,
     direction_index, image_for_tick, mirror_sprite_image, object_base_height,
-    sprite_in_view, world_position,
+    sprite_in_view, thing_sprite_frame, world_position,
 };
 use crate::startup::MaterialTexels;
 use redlink_engine::{DoomThingSpawnHeight, doom_thing_appearance};
@@ -187,4 +187,10 @@ fn actor_sprite_frames_cover_every_state_once_in_state_order() {
     let letters: String = frames.iter().map(|(_, frame)| *frame).collect();
     assert_eq!(letters, "ABCDEFGHIJKLMNOPQRSTU");
     assert!(frames.iter().all(|(sprite, _)| *sprite == "POSS"));
+}
+
+#[test]
+fn dropped_items_draw_their_map_thing_picture() {
+    assert_eq!(thing_sprite_frame(2007), Some(("CLIP", 'A')));
+    assert_eq!(thing_sprite_frame(2014), Some(("BON1", 'A')));
 }

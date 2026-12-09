@@ -249,6 +249,11 @@ impl WorldThingSprites {
                     std::iter::once(definition.class)
                         .chain(definition.spawned_classes())
                         .map(ActorImagesKey::Class)
+                        .chain(
+                            definition
+                                .drop_item
+                                .map(ActorImagesKey::EditorNumber),
+                        )
                         .collect()
                 }
                 None => actor
@@ -542,8 +547,10 @@ fn resolve_actor_images(
         }
         ActorImagesKey::EditorNumber(editor_number) => (
             redlink_engine::doom_monster_definition(editor_number)
-                .map(|definition| vec![(definition.sprite, definition.frame)])
-                .unwrap_or_default(),
+                .map(|definition| (definition.sprite, definition.frame))
+                .or_else(|| thing_sprite_frame(editor_number))
+                .into_iter()
+                .collect(),
             Some(editor_number),
         ),
     };
@@ -562,6 +569,17 @@ fn resolve_actor_images(
             Some(ActorFrameImages { sprite, frame, images: rotations })
         })
         .collect()
+}
+
+/// The sprite and frame of a map thing's first picture, such as the item a
+/// killed monster drops.
+fn thing_sprite_frame(editor_number: u16) -> Option<(&'static str, char)> {
+    let appearance = redlink_engine::doom_thing_appearance(editor_number)?;
+    let lump = appearance
+        .sprite_frames
+        .first()
+        .map_or(appearance.sprite_lump, |frame| frame.sprite_lump);
+    Some((lump.get(..4)?, lump.chars().nth(4)?))
 }
 
 /// Sprite frames an actor's states show, in state order without repeats.
