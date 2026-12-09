@@ -206,6 +206,7 @@ summarized in the changelog according to its [policy](changelog-policy.md).
   - [ ] having the "crosshair" on a sector or linedef outlines it
   - [ ] selected sector/linedef has properties on screen
   - [ ] When cheat codes are about to enter, display the buffer somewhere
+- [ ] Version display is in the debug menu only; remove it from top right corner.
 
 ## Later: classic Doom completeness
 
