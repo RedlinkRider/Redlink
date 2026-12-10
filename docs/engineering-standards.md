@@ -33,6 +33,17 @@ These requirements apply to all Redlink-owned code.
 * Unsupported, partial, placeholder, and experimental behavior MUST be identified as such. It MUST NOT be presented as complete compatibility.
 * Significant gameplay behavior SHOULD be testable without an interactive window or renderer.
 
+### Screen aspect
+
+Every graphical feature MUST be accommodated for 16:9 and other wide aspect ratios; the original's 4:3, 320 by 200
+layout is only the baseline. For each screen, menu, HUD element, full-screen picture and effect:
+
+* Lay it out in the classic 320-wide space centred in the viewport, as the menus do, unless it should span the full
+  width (the view, the automap, wipes, fades and tints).
+* Decide what fills the area outside the 4:3 frame (the game view, the border flat, or black) rather than leaving it
+  to chance.
+* Test or check it at 16:9 as well as 4:3 before calling it done.
+
 ### Renderer backend support
 
 Treat every graphics backend as its own capability set, even when wgpu exposes

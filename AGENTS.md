@@ -22,6 +22,10 @@ For Rust code quality and conventions, follow [Lints and code quality](docs/engi
 
 When practical, mirror the layout and interaction patterns of the original game or application being reproduced. Inspect its source or a reliable reference when available, and keep the same visual hierarchy and spatial relationships unless the platform requires an adaptation.
 
+Every graphical feature MUST also work in 16:9 (and other wide aspect ratios). The original's 4:3, 320 by 200 layout is
+only the baseline: design and check each screen, menu, HUD element, picture and effect for wide screens too. See
+[Screen aspect](docs/engineering-standards.md#screen-aspect).
+
 ## Data and logic separation
 
 Keep data separate from behavior. Do not embed substantial or externally
