@@ -657,23 +657,30 @@ impl WindowSession {
         Ok(())
     }
 
-    fn begin_loading(&mut self) -> Result<(), AppError> {
+    /// Shows the loading screen for a new game in `episode` from the next
+    /// frame on, and returns whether its artwork is already composed.
+    fn begin_loading(&mut self, episode: Option<u8>) -> Result<bool, AppError> {
         self.carried_did_secret = false;
         self.renderer.capture_wipe_start();
-        // Cover the last gameplay frame immediately. The loading renderer may
-        // not have its artwork composed yet, so the first loading frame must
-        // still be a clean surface instead of the previous map.
+        // Hide the previous screen behind the loading artwork.
         self.renderer.set_screen_flash(ScreenFlash {
             color: [0.0, 0.0, 0.0],
             strength: 1.0,
         })?;
         self.renderer.set_screen_border_fill(None)?;
-        self.loading = Some(LoadingScreen::new());
+        let mut loading = LoadingScreen::new();
+        // Compose from the mounted resources, so no blank frame shows while
+        // the loader mounts them again.
+        let composed = match self.session.new_game_loading_art(episode) {
+            Some(art) => loading.set_composition(&mut self.renderer, art)?,
+            None => false,
+        };
+        self.loading = Some(loading);
         self.loading_for_new_game = true;
         self.loading_started_at = Some(Instant::now());
         self.window.set_title("Redlink — Loading");
         self.window.request_redraw();
-        Ok(())
+        Ok(composed)
     }
 
     fn begin_campaign_loading(&mut self) {

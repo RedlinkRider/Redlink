@@ -221,10 +221,7 @@ impl WindowLoop {
         let Some(mut request) = self.new_game_request.clone() else {
             return Ok(());
         };
-        request.warp = episode.map_or_else(
-            || vec!["1".to_owned()],
-            |episode| vec![episode.to_string(), "1".to_owned()],
-        );
+        request.warp = crate::startup::new_game_warp(episode);
         request.skill = Some(skill.number());
         let Some(sender) = self.load_sender.as_ref().cloned() else {
             return Ok(());
@@ -235,7 +232,7 @@ impl WindowLoop {
         let Some(session) = self.session.as_mut() else {
             return Ok(());
         };
-        session.begin_loading()?;
+        let composed = session.begin_loading(episode)?;
         let mut phases = StartupPhases::new(Instant::now());
         let artwork_sender = sender.clone();
         let artwork_proxy = proxy.clone();
@@ -243,6 +240,9 @@ impl WindowLoop {
             .name("redlink-new-game".to_owned())
             .spawn(move || {
                 let mut emit_composition = |composition| {
+                    if composed {
+                        return;
+                    }
                     let _ = artwork_sender
                         .send(StartupMessage::Composition(composition));
                     let _ = artwork_proxy.send_event(());
@@ -289,7 +289,7 @@ impl WindowLoop {
                 "window session is unavailable",
             ));
         };
-        session.begin_loading()?;
+        session.begin_loading(episode)?;
         session.window.request_redraw();
 
         let resources = Arc::clone(&self.resources);

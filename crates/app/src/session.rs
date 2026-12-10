@@ -135,6 +135,19 @@ impl Session {
         self.view_forward
     }
 
+    /// The loading screen of a new game in `episode`, built from the
+    /// mounted resources.
+    pub(super) fn new_game_loading_art(
+        &self,
+        episode: Option<u8>,
+    ) -> Option<crate::loading::LoadingComposition> {
+        let resources = self.resources.as_deref()?;
+        let warp = crate::startup::new_game_warp(episode);
+        let map = crate::startup::select_map_name(resources, &warp).ok()?;
+        resources.find_map(map)?;
+        crate::loading::doom::load(resources, map)
+    }
+
     pub(super) fn menu_open(&self) -> bool {
         self.menu_kind().is_some()
     }

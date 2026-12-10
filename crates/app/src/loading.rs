@@ -108,11 +108,12 @@ impl LoadingScreen {
         Self { ui: ScreenUi::new(ScreenFont::from_glyphs([])) }
     }
 
+    /// Shows `composition`, and returns whether the GPU could hold it.
     pub(crate) fn set_composition(
         &mut self,
         renderer: &mut Renderer<'_>,
         composition: LoadingComposition,
-    ) -> Result<(), AppError> {
+    ) -> Result<bool, AppError> {
         let viewport_width = viewport_width(renderer);
         let background = match composition.background {
             LoadingBackground::Solid(color) => {
@@ -204,12 +205,12 @@ impl LoadingScreen {
                 warn!(
                     "loading artwork exceeds the GPU texture limit; keeping the placeholder screen"
                 );
-                return Ok(());
+                return Ok(false);
             }
             return Err(error.into());
         }
         self.ui = ui;
-        Ok(())
+        Ok(true)
     }
 
     pub(crate) fn draw(
