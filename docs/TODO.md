@@ -180,6 +180,12 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Prevent the sky from duplicating or mirroring at the screen edges.
 - [ ] Add a vertical-center-look option that disables vertical mouse movement
   when enabled.
+- [ ] Strafe with the mouse while the strafe key is held, as
+  `G_BuildTiccmd` does (see `docs/vanilla-feel-audit.md`).
+- [ ] Use on a double click of the forward mouse button, as the original
+  does, behind a setting.
+- [ ] Keep a corpse's momentum while it hangs over a ledge, as
+  `P_XYMovement` does.
 - [ ] Make the sky cheaper to shade: use a representative scene to isolate
   angle maths, texture reads and edge-fade costs, then evaluate drawing the
   sky last with fixed camera input and an otherwise idle machine.

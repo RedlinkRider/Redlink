@@ -19,6 +19,7 @@ Subsystem work must also follow the relevant architecture documents:
   Use its [compatibility-note vocabulary](game-content-model.md#compatibility-note-vocabulary)
   when describing vanilla, limit-removing, Boom, MBF, MBF21 or ID24 support.
 * [Player movement and runtime-level architecture](player-movement-architecture.md) for elapsed-time player simulation, collision and gameplay map ownership.
+* [Player feel audit](vanilla-feel-audit.md) for how player movement, view and weapon behaviour compare with the original source.
 * [Classic scene rendering](classic-rendering-architecture.md) for sector lighting, the sky, masked middle textures, texture animation and switch textures: the classic software-renderer behaviors reproduced on the GPU.
 * [Line specials and sector movers](sector-movers-architecture.md) for special translation, compatibility profiles, the use action, doors, fixed-step mover scheduling and GPU plane heights.
 * [Visibility and culling](visibility-architecture.md) for which map geometry a frame submits: requirements, alternatives and the selected culling direction.
