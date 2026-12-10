@@ -27,7 +27,7 @@ differ).
 | Turn by the command, then thrust along the new angle | `tic_move` | match |
 | Thrust only on the ground, `move * 2048` per tic | `thrust_by_command` | match |
 | During the teleport pause, only the command is skipped; momentum, height and bob still run | `tic_move` | match |
-| A chainsaw hit makes the next command a straight lunge of forward move 100 (`MF_JUSTATTACKED`); room4doom has it | missing | deviation, to fix |
+| A chainsaw hit makes the next command a straight lunge of forward move 100 (`MF_JUSTATTACKED`); room4doom has it | `tic_move` | match |
 | Use acts on the press, not while held | the app sends one use per press | match |
 | Number keys toggle fist and chainsaw, shotgun and super shotgun | `select_slot` | match |
 
@@ -120,5 +120,5 @@ the blockmap; whether to do it is the owner's decision after the feel test.
 | The weapon lowers at once on death (`P_DropWeapon`) | `weapon.rs` | match |
 | Weapon bob on a 64-tic cycle, sideways and downward | `weapon_ready` | match |
 | Holding attack fires again from `A_ReFire`; the first bullet is accurate | `refire` | match |
-| The rocket launcher and BFG fire from the ready state only on a new press (`attackdown`) | they fire while held | deviation, to fix |
+| The rocket launcher and BFG fire from the ready state only on a new press (`attackdown`) | `weapon_ready` | match |
 | Punch and chainsaw hits turn the player toward the target | `player_punch`, `player_saw` | match |

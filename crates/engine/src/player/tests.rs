@@ -491,6 +491,23 @@ fn the_stop_test_sees_the_momentum_before_friction() {
 }
 
 #[test]
+fn a_chainsaw_hit_lunges_straight_forward_on_the_next_tic() {
+    let map = level(&[]);
+    let mut b = PlayerBody::spawn(&map).unwrap();
+    let turning = PlayerCommand {
+        input: TicInput { turn_left: true, ..TicInput::default() },
+        ..Default::default()
+    };
+    b.lunge();
+    b.update(&map, turning, 1.0 / 35.0);
+    let lunge = 100.0 * THRUST_PER_MOVE * FRICTION * 35.0;
+    assert!((b.velocity.x - lunge).abs() < 1e-9, "{}", b.velocity.x);
+    assert_eq!(b.yaw_radians, 0.0);
+    b.update(&map, turning, 1.0 / 35.0);
+    assert!(b.yaw_radians > 0.0);
+}
+
+#[test]
 fn the_teleport_pause_holds_the_command_but_not_a_push() {
     let map = level(&[]);
     let mut b = PlayerBody::spawn(&map).unwrap();

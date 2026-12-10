@@ -281,6 +281,17 @@ fn the_rocket_launcher_flashes_then_fires_a_rocket_every_20_tics() {
 }
 
 #[test]
+fn the_rocket_launcher_waits_for_a_new_press_after_a_change() {
+    let (mut weapon, mut inventory) = raised();
+    assert!(!shots(&mut weapon, &mut inventory, |_| true, 5).is_empty());
+    give(&mut inventory, DoomPickupKind::Weapon(WeaponType::RocketLauncher));
+    assert!(missiles(&mut weapon, &mut inventory, 80).is_empty());
+    assert_eq!(weapon.state().label(), StateLabel::Ready);
+    step(&mut weapon, false, true, &mut inventory);
+    assert_eq!(missiles(&mut weapon, &mut inventory, 9).len(), 1);
+}
+
+#[test]
 fn the_plasma_rifle_fires_every_three_tics_while_held() {
     let (mut weapon, mut inventory) = ready_with(WeaponType::PlasmaRifle);
     let fired: Vec<_> = missiles(&mut weapon, &mut inventory, 10)

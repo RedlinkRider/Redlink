@@ -93,6 +93,9 @@ const TURN_UNITS: f64 = 65536.0;
 /// Largest move a tic command carries, and the move of full analog input.
 const FULL_FORWARD_MOVE: f64 = 50.0;
 const FULL_SIDE_MOVE: f64 = 40.0;
+/// Forward move of the tic after a chainsaw hit, beyond the usual limit.
+/// Source: `0xc800/512` in `P_PlayerThink`.
+const LUNGE_MOVE: i8 = 100;
 
 /// A two-dimensional simulation vector in Doom map coordinates.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -181,6 +184,9 @@ pub struct PlayerBody {
     attack_held: bool,
     /// Whether attack was held since the last world tic.
     attack_pressed: bool,
+    /// Set by a chainsaw hit: the next tic's command is a straight lunge.
+    /// Source: `MF_JUSTATTACKED`.
+    just_attacked: bool,
 }
 
 /// Damage that god mode and invulnerability cannot stop. Source:
@@ -248,7 +254,15 @@ impl PlayerBody {
         self.tic_turn_radians = 0.0;
         let tic = if self.is_alive() {
             self.inventory.powers.advance(1);
-            let tic = self.tic_command(command);
+            let mut tic = self.tic_command(command);
+            if std::mem::take(&mut self.just_attacked) {
+                tic = TicCommand {
+                    forward_move: LUNGE_MOVE,
+                    side_move: 0,
+                    turn: 0,
+                    ..tic
+                };
+            }
             if self.teleport_hold_tics > 0 {
                 self.teleport_hold_tics -= 1;
             } else {
@@ -525,6 +539,7 @@ impl PlayerBody {
             weapon,
             attack_held: false,
             attack_pressed: false,
+            just_attacked: false,
         };
         let check = check_position(level, start.position)
             .ok_or(PlayerSpawnError::OutsideLevel)?;
@@ -607,6 +622,7 @@ impl PlayerBody {
             weapon: self.weapon,
             attack_held: self.attack_held,
             attack_pressed: self.attack_pressed,
+            just_attacked: self.just_attacked,
         };
         true
     }
@@ -738,6 +754,12 @@ impl PlayerBody {
             inventory: &mut self.inventory,
             random,
         })
+    }
+
+    /// Makes the next tic a straight lunge forward, as a chainsaw hit
+    /// does.
+    pub(crate) const fn lunge(&mut self) {
+        self.just_attacked = true;
     }
 
     /// Whether the weapon started an attack since the last call, which

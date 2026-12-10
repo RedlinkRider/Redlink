@@ -3,7 +3,7 @@
 use std::f64::consts::TAU;
 
 use redlink_definitions::actors::{
-    ActionFunction, ActorClass, ActorDefinition, StateLabel,
+    ActionFunction, ActorClass, ActorDefinition, StateLabel, WeaponType,
 };
 
 use super::inventory::PlayerInventory;
@@ -70,6 +70,10 @@ pub struct PlayerWeapon {
     previous_offset: [f64; 2],
     /// Shots fired in a row by holding attack. Source: `refire`.
     refire: u8,
+    /// Whether attack was held when the weapon last fired from ready, so
+    /// the rocket launcher and BFG wait for a new press. Source:
+    /// `attackdown`.
+    attack_down: bool,
     /// Light added to the view while the flash shows. Source: `extralight`.
     extra_light: u8,
     /// Set when the weapon starts an attack, for the world's noise alert.
@@ -96,6 +100,7 @@ impl PlayerWeapon {
             offset_y: WEAPON_BOTTOM,
             previous_offset: [0.0, WEAPON_BOTTOM],
             refire: 0,
+            attack_down: false,
             extra_light: 0,
             noise: false,
         })
@@ -252,8 +257,8 @@ impl PlayerWeapon {
     }
 
     /// `WeaponReady`: lowers the weapon to change it or once the player is
-    /// dead, fires while attack is held, and otherwise sways it with the
-    /// player's bob.
+    /// dead, fires while attack is held, the rocket launcher and BFG only on
+    /// a new press, and otherwise sways it with the player's bob.
     fn weapon_ready(
         &mut self,
         input: &mut WeaponInput<'_>,
@@ -262,7 +267,16 @@ impl PlayerWeapon {
             return self.set_state(StateLabel::Deselect, input);
         }
         if input.attack {
-            return self.fire(input);
+            let repeats = !matches!(
+                input.inventory.ready_weapon(),
+                WeaponType::RocketLauncher | WeaponType::Bfg9000
+            );
+            if !self.attack_down || repeats {
+                self.attack_down = true;
+                return self.fire(input);
+            }
+        } else {
+            self.attack_down = false;
         }
         let angle = f64::from(input.level_tics) / WEAPON_BOB_PERIOD_TICS * TAU;
         self.offset_x = input.bob * angle.cos();

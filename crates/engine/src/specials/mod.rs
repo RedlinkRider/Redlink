@@ -97,6 +97,9 @@ trait MoverOccupant {
     /// Turns to face `angle_degrees`, as the chainsaw pulls the player.
     fn set_angle_degrees(&mut self, angle_degrees: f64);
 
+    /// Lunges forward on the next tic, as a chainsaw hit pulls the player.
+    fn lunge(&mut self);
+
     fn is_invisible(&self) -> bool;
 
     fn take_weapon_noise(&mut self) -> bool;
@@ -171,6 +174,10 @@ impl MoverOccupant for PlayerBody {
 
     fn set_angle_degrees(&mut self, angle_degrees: f64) {
         self.set_yaw_radians(angle_degrees.to_radians());
+    }
+
+    fn lunge(&mut self) {
+        Self::lunge(self);
     }
 
     fn is_invisible(&self) -> bool {
@@ -945,6 +952,7 @@ impl SectorMovers {
             Some(WeaponAttack::Saw) => {
                 if let Some(facing) = level.player_saw(shooter, angle) {
                     occupant.set_angle_degrees(facing);
+                    occupant.lunge();
                 }
             }
             Some(WeaponAttack::Missile { class }) => {

@@ -4,6 +4,8 @@
 
 ### Features
 
+- A chainsaw hit pulls the player forward, and the rocket launcher and BFG
+  fire from ready only on a new press, as in the original.
 - The player stops a tic later, as in the original, and a push still moves
   them during the pause after a teleport.
 - Damaging floors hit on every 32nd tic of level time, and no damage can

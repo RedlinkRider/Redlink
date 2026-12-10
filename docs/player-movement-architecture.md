@@ -278,7 +278,9 @@ momentum per tic, at most 16, and a grounded view rises and falls by half of it
 on a sine of 20 level tics. The drawn eye stays 4 units below the ceiling. A ready
 weapon sways by the full bob on a 64-tic cycle, sideways on a cosine and down
 on the sine's magnitude, as `A_WeaponReady` does; it keeps its offset while it
-fires. The app draws the weapon between world tics.
+fires. The app draws the weapon between world tics. A chainsaw hit makes the
+next tic's command a straight lunge forward of move 100, beyond the usual
+limit of 50, as `MF_JUSTATTACKED` does in `P_PlayerThink`.
 
 A dead player still moves by its momentum, slows by friction and falls, as
 the original's map object does. Each tic its view height sinks by 1 unit to
