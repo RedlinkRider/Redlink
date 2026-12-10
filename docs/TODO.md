@@ -311,6 +311,9 @@ Expand these into smaller tasks only as their prerequisites become active.
   stretch per map from MAPINFO's `pixelstretch` once MAPINFO is read.
 - [ ] Versioned, validated save and load support, with the Load and Save
   menus and the quicksave and quickload keys (F2, F3, F6, F9).
+- [ ] Screenshots: Print Screen saves the finished frame as a numbered PNG,
+  as the original's `M_ScreenShot` saves PCX files (Helion saves PNGs under
+  its user-data folder). Parked by the owner as unimportant.
 - [ ] Activate reserved CLI options as their owning systems are implemented.
 - [ ] Maintain a licensed compatibility corpus with layer-specific results.
 - [ ] Complete documented Doom and Doom II campaign smoke checks using
