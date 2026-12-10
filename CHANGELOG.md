@@ -4,6 +4,8 @@
 
 ### Features
 
+- Show the map title on the automap, and the original's follow, grid and
+  mark messages.
 - Show the ready weapon's ammunition in the status bar's large counter.
 - Melt the old screen away column by column when the game changes screens,
   starts or restarts a level, as the original's wipe does. The debug menu

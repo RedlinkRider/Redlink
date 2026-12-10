@@ -13,6 +13,7 @@ use redlink_render::{
 };
 
 use crate::screen::ScreenPicture;
+use redlink_definitions::GameMessage;
 use redlink_resources::Palette;
 use winit::keyboard::KeyCode;
 
@@ -111,6 +112,8 @@ pub(crate) struct AutomapController {
     marks: AutomapMarks,
     /// Digit picture of every mark slot, when the IWAD provides it.
     digits: [Option<ScreenPicture>; AUTOMAP_MARK_SLOTS],
+    /// The message the last automap key gave.
+    message: Option<GameMessage>,
 }
 
 impl AutomapController {
@@ -137,6 +140,7 @@ impl AutomapController {
             sampling: SamplePacer::new(),
             marks: AutomapMarks::default(),
             digits,
+            message: None,
         })
     }
 
@@ -177,12 +181,31 @@ impl AutomapController {
         }
         let panning = !self.view.follows_player();
         match code {
-            KeyCode::KeyF if pressed => self.view.toggle_follow(),
-            KeyCode::KeyG if pressed => self.view.toggle_grid(),
-            KeyCode::KeyM if pressed => {
-                self.marks.add(self.view.center());
+            KeyCode::KeyF if pressed => {
+                self.view.toggle_follow();
+                self.message = Some(if self.view.follows_player() {
+                    GameMessage::FollowOn
+                } else {
+                    GameMessage::FollowOff
+                });
             }
-            KeyCode::KeyC if pressed => self.marks.clear(),
+            KeyCode::KeyG if pressed => {
+                self.view.toggle_grid();
+                self.message = Some(if self.view.grid().is_some() {
+                    GameMessage::GridOn
+                } else {
+                    GameMessage::GridOff
+                });
+            }
+            KeyCode::KeyM if pressed => {
+                let slot = self.marks.add(self.view.center());
+                self.message =
+                    u8::try_from(slot).ok().map(GameMessage::MarkedSpot);
+            }
+            KeyCode::KeyC if pressed => {
+                self.marks.clear();
+                self.message = Some(GameMessage::MarksCleared);
+            }
             KeyCode::Digit0 | KeyCode::Numpad0 if pressed => {
                 self.view.toggle_whole_map();
             }
@@ -203,6 +226,14 @@ impl AutomapController {
             _ => return false,
         }
         true
+    }
+
+    pub(crate) const fn take_message(&mut self) -> Option<GameMessage> {
+        self.message.take()
+    }
+
+    pub(crate) const fn is_open(&self) -> bool {
+        self.open
     }
 
     /// Requests reclassification, for example after sector heights moved.

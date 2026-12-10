@@ -67,6 +67,13 @@ pub enum GameMessage {
     ChangingLevel,
     /// The gamma correction level just chosen, 0 for off.
     Gamma(u8),
+    FollowOn,
+    FollowOff,
+    GridOn,
+    GridOff,
+    /// The automap mark slot just placed.
+    MarkedSpot(u8),
+    MarksCleared,
 }
 
 impl GameMessage {
@@ -140,10 +147,27 @@ impl GameMessage {
         Self::Gamma(2),
         Self::Gamma(3),
         Self::Gamma(4),
+        Self::FollowOn,
+        Self::FollowOff,
+        Self::GridOn,
+        Self::GridOff,
+        Self::MarkedSpot(0),
+        Self::MarksCleared,
     ];
 
+    /// The message as shown; a marked spot adds its slot number. Source:
+    /// `AM_Responder`.
     #[must_use]
-    pub const fn text(self) -> &'static str {
+    pub fn text(self) -> std::borrow::Cow<'static, str> {
+        match self {
+            Self::MarkedSpot(slot) => {
+                format!("{} {slot}", self.fixed_text()).into()
+            }
+            other => other.fixed_text().into(),
+        }
+    }
+
+    const fn fixed_text(self) -> &'static str {
         match self {
             Self::GreenArmor => "Picked up the armor.",
             Self::BlueArmor => "Picked up the MegaArmor!",
@@ -224,6 +248,23 @@ impl GameMessage {
             Self::Gamma(2) => "Gamma correction level 2",
             Self::Gamma(3) => "Gamma correction level 3",
             Self::Gamma(_) => "Gamma correction level 4",
+            Self::FollowOn => "Follow Mode ON",
+            Self::FollowOff => "Follow Mode OFF",
+            Self::GridOn => "Grid ON",
+            Self::GridOff => "Grid OFF",
+            Self::MarkedSpot(_) => "Marked Spot",
+            Self::MarksCleared => "All Marks Cleared",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::GameMessage;
+
+    #[test]
+    fn a_marked_spot_names_its_slot() {
+        assert_eq!(GameMessage::MarkedSpot(3).text(), "Marked Spot 3");
+        assert_eq!(GameMessage::GridOn.text(), "Grid ON");
     }
 }

@@ -69,6 +69,8 @@ pub(super) struct Session {
     game_messages: VecDeque<(GameMessage, f32)>,
     fps_visible: bool,
     noclip_text: Option<ScreenUiId>,
+    /// The map's title, shown on the automap.
+    map_title_text: Option<ScreenUiId>,
     hud_art: Option<HudArt>,
     status_face: StatusFace,
     resources: Option<Arc<ResourceStore>>,
@@ -407,6 +409,19 @@ impl Session {
             window_size.0,
             window_size.1,
         );
+        if let Some(message) =
+            self.automap.as_mut().and_then(AutomapController::take_message)
+        {
+            push_game_message(&mut self.game_messages, message);
+        }
+        if let (Some(text), Some(id)) =
+            (&mut self.screen_text, self.map_title_text)
+        {
+            text.set_visible(
+                id,
+                self.automap.as_ref().is_some_and(AutomapController::is_open),
+            );
+        }
         let player_hud = self.runtime.as_ref().and_then(|runtime| {
             runtime.player().map(|(_, player)| (player.inventory(), *player))
         });
@@ -489,7 +504,7 @@ impl Session {
             }
             for (index, id) in self.game_message_text.iter().enumerate() {
                 if let Some((message, _)) = self.game_messages.get(index) {
-                    text.set_text(*id, message.text());
+                    text.set_text(*id, &message.text());
                     text.set_position(
                         *id,
                         [

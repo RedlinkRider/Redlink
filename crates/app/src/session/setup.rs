@@ -26,6 +26,11 @@ use crate::startup::{SceneAssets, StartupScene};
 use crate::things::WorldThingSprites;
 use crate::ui::{ScreenUi, ScreenUiId};
 
+/// Where the automap's map title sits, its bottom on the status bar's top.
+/// Source: `HU_TITLEX`, `HU_TITLEY`.
+const MAP_TITLE_LEFT: f32 = 0.0;
+const MAP_TITLE_BOTTOM: f32 = 167.0;
+
 pub(super) fn new(
     startup: Option<StartupScene>,
     noclip: bool,
@@ -215,16 +220,27 @@ impl SessionSetup {
             ..
         } = self;
         let SessionUiSetup {
-            screen_text,
+            mut screen_text,
             menu,
             version_text,
             fps_text,
             loading_message_text,
             game_message_text,
             noclip_text,
+            map_title_text,
             hud_art,
             screen_pictures,
         } = ui;
+        if let (Some(text), Some(id), Some(title)) = (
+            &mut screen_text,
+            map_title_text,
+            resources
+                .as_ref()
+                .zip(map_name)
+                .and_then(|(resources, map)| resources.map_title(map.as_str())),
+        ) {
+            text.set_text(id, &title);
+        }
         let batch_materials = scene
             .iter()
             .flat_map(|scene| scene.batches.iter().map(|batch| batch.material))
@@ -243,6 +259,7 @@ impl SessionSetup {
             game_messages: VecDeque::new(),
             fps_visible: true,
             noclip_text,
+            map_title_text,
             hud_art,
             status_face: Default::default(),
             resources,
@@ -278,6 +295,7 @@ struct SessionUiSetup {
     loading_message_text: Option<ScreenUiId>,
     game_message_text: Vec<ScreenUiId>,
     noclip_text: Option<ScreenUiId>,
+    map_title_text: Option<ScreenUiId>,
     hud_art: Option<HudArt>,
     screen_pictures: Option<ScreenPictures>,
 }
@@ -306,6 +324,10 @@ impl SessionUiSetup {
         screen_text.set_visible(noclip_id, noclip_active);
         let fps_text =
             Some(screen_text.add_right_aligned("FPS: 0", [screen_width, 2.0]));
+        let font_height = f32::from(pictures.font().line_height());
+        let map_title_id = screen_text
+            .add("", [MAP_TITLE_LEFT, MAP_TITLE_BOTTOM - font_height]);
+        screen_text.set_visible(map_title_id, false);
         let loading_id = screen_text.add_centered("", [0.0, 0.0]);
         screen_text.set_visible(loading_id, false);
         let game_message_text = (0..GAME_MESSAGE_CAPACITY)
@@ -323,6 +345,7 @@ impl SessionUiSetup {
             loading_message_text: Some(loading_id),
             game_message_text,
             noclip_text: Some(noclip_id),
+            map_title_text: Some(map_title_id),
             hud_art,
             screen_pictures: Some(pictures),
         })

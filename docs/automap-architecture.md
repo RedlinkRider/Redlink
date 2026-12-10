@@ -100,8 +100,15 @@ picture with its top-left at the mark, less the picture offsets. Marks start
 empty with each level. The application draws them on the virtual screen
 (see [Screen UI space](platform-rendering-architecture.md#screen-ui-space)).
 Classic Doom skips a mark whose digit would cross the map frame's edge;
-Redlink lets the frame clip it. Classic Doom also shows a "Marked Spot"
-message, which waits for HUD messages.
+Redlink lets the frame clip it.
+
+### Messages and title
+
+As `AM_Responder` does, the follow, grid, mark and clear keys report
+"Follow Mode ON" or "OFF", "Grid ON" or "OFF", "Marked Spot" with the
+slot's number, and "All Marks Cleared" as game messages. While the map is
+open, the map's title shows in the HUD font at the left, its bottom on the
+status bar's top (`HU_TITLEX`, `HU_TITLEY`).
 
 ## Line mapping
 
@@ -206,6 +213,7 @@ Known limitations:
 | Input and application wiring | implemented, not visually verified |
 | Grid | implemented, not visually verified |
 | Marks | implemented, unit-tested; rendering checked once by screenshot (Freedoom 2 MAP01) |
+| Messages and map title | implemented, not visually verified |
 | Things display (cheat) | not implemented |
 | GPU visible-surface sampling (renderer) | implemented, smoke-tested |
 | Line mapping from visible surfaces | implemented, unit-tested and probed; not compared with classic marking |
