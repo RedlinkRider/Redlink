@@ -203,10 +203,15 @@ impl ResourceStore {
     ) -> Result<MountId, ResourceError> {
         let path = path.as_ref();
         let source_label = path.display().to_string();
-        let wad = Wad::from_path(path).map_err(|error| {
-            ResourceError::Parse { source_label: source_label.clone(), error }
-        })?;
-        self.mount_wad(source_label, wad)
+        let bytes =
+            std::fs::read(path).map_err(|source| ResourceError::Parse {
+                source_label: source_label.clone(),
+                error: crustywad::ParseError::Io {
+                    path: source_label.clone(),
+                    source,
+                },
+            })?;
+        self.mount_wad_bytes(source_label, bytes)
     }
 
     /// Parses and mounts a WAD from owned bytes.
@@ -216,16 +221,20 @@ impl ResourceStore {
         bytes: impl Into<Vec<u8>>,
     ) -> Result<MountId, ResourceError> {
         let source_label = source_label.into();
+        let bytes = bytes.into();
+        let checksum =
+            bytes.starts_with(b"IWAD").then(|| iwad::checksum(&bytes));
         let wad = Wad::from_bytes(bytes).map_err(|error| {
             ResourceError::Parse { source_label: source_label.clone(), error }
         })?;
-        self.mount_wad(source_label, wad)
+        self.mount_wad(source_label, wad, checksum.as_deref())
     }
 
     fn mount_wad(
         &mut self,
         source_label: String,
         wad: Wad,
+        checksum: Option<&str>,
     ) -> Result<MountId, ResourceError> {
         let mount = MountId(
             u32::try_from(self.mounts.len())
@@ -239,14 +248,23 @@ impl ResourceStore {
                 .file_name()
                 .and_then(|name| name.to_str())
                 .unwrap_or_default();
-            let detected = iwad::identify(file_name, &wad, &map_groups);
-            let outcome = match detected {
-                Ok(Some(profile)) => profile.id,
-                Ok(None) => "unknown",
-                Err(()) => "ambiguous",
-            };
-            debug!(source = %source_label, profile = outcome, "IWAD identification");
-            detected.ok().flatten()
+            let detected =
+                iwad::identify(checksum, file_name, &wad, &map_groups);
+            match detected {
+                Ok(Some((profile, method))) => debug!(
+                    source = %source_label,
+                    profile = profile.id,
+                    method = ?method,
+                    "IWAD identification"
+                ),
+                Ok(None) => {
+                    debug!(source = %source_label, profile = "unknown", "IWAD identification")
+                }
+                Err(()) => {
+                    debug!(source = %source_label, profile = "ambiguous", "IWAD identification")
+                }
+            }
+            detected.ok().flatten().map(|(profile, _)| profile)
         } else {
             None
         };

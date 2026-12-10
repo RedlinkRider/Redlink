@@ -10,6 +10,10 @@ pub(super) const ADAPTER: Adapter = Adapter {
         missing_weapons: &[],
     },
     file_name: Some("plutonia.wad"),
+    checksums: &[
+        "75c8cf89566741fa9d22447604053bd7",
+        "3493be7e1e2588bc9c8b31eab2587a04",
+    ],
     required_maps: &["MAP01", "MAP15", "MAP30"],
     excluded_maps: &["E1M1"],
     required_lumps: &["PLAYPAL", "COLORMAP", "CAMO1"],

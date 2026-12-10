@@ -10,6 +10,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         missing_weapons: &[],
     },
     file_name: Some("freedoom2.wad"),
+    checksums: &[],
     required_maps: &["MAP01"],
     excluded_maps: &["E1M1"],
     required_lumps: &["FREEDOOM"],

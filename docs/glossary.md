@@ -361,6 +361,14 @@ differ, both are listed.
   lift (platform), moving floor, moving ceiling or crusher. Source:
   `vldoor_t`, `plat_t`, `floormove_t`, `ceiling_t`; ZDoom: `DMover`.
 
+## Resources
+
+* **IWAD.** The base game archive, such as `DOOM2.WAD`, that every other
+  archive (PWAD) adds to or overrides. Source: `D_IdentifyVersion`.
+* **IWAD identification.** Recognizing which edition an IWAD is: by the
+  checksum of a known release, then its file name, then its contents.
+  Redlink's per-edition record is the IWAD profile.
+
 ## Text
 
 * **Source name.** The original's identifier for a game string, such as

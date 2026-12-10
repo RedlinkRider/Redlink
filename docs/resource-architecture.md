@@ -145,15 +145,24 @@ enabled or integrated those features yet.
 [IWAD adapters](../crates/resources/src/iwad/) keep each edition's identity
 metadata and matching rules in a dedicated Rust module. They return the
 shared [`IwadProfile`](../crates/definitions/src/lib.rs) type from
-`redlink-definitions`. The detector first matches the file name the
-original executable looks for (`D_IdentifyVersion`), case-insensitively:
-`doom1.wad`, `doom2.wad`, `tnt.wad`, `plutonia.wad`, `freedoom1.wad` or
-`freedoom2.wad`; Helion also matches file names after its checksum lookup.
-`doom.wad` names both registered and Ultimate Doom, so it is left to the
-content rules. Failing a name match, the detector uses discovered map
-groups and lump names from the base IWAD before add-ons are mounted, so a
-renamed file is still recognized by its contents. A file named as another
-edition is taken as that edition, as in the original.
+`redlink-definitions`. Every adapter declares the same three kinds of
+evidence, and the detector tries them in order, each needing exactly one
+matching adapter before it falls through to the next:
+
+1. **Checksum:** the MD5 of the whole file against the adapter's known
+   releases, cross-checked against Helion's table. Registered Doom has no
+   adapter, so its checksums are not listed.
+2. **File name:** the name the original executable looks for
+   (`D_IdentifyVersion`), case-insensitively: `doom1.wad`, `doom2.wad`,
+   `tnt.wad`, `plutonia.wad`, `freedoom1.wad` or `freedoom2.wad`. `doom.wad`
+   names both registered and Ultimate Doom, so it is left to the contents.
+3. **Contents:** discovered map groups and lump names from the base IWAD
+   before add-ons are mounted.
+
+A known release is recognized whatever its name; an unknown build named
+as another edition is taken as that edition, as in the original; a renamed
+unknown build is recognized by its contents. DEBUG logging names the step
+that matched.
 
 Doom shareware and Freedoom Phase 2 are the owner's reference IWADs.
 Ultimate Doom, Freedoom Phase 1, TNT and Plutonia also have adapters. TNT

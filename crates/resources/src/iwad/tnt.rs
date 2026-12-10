@@ -10,6 +10,10 @@ pub(super) const ADAPTER: Adapter = Adapter {
         missing_weapons: &[],
     },
     file_name: Some("tnt.wad"),
+    checksums: &[
+        "4e158d9953c79ccf97bd0663244cc6b6",
+        "1d39e405bf6ee3df69a8d2646c8d5c49",
+    ],
     required_maps: &["MAP01", "MAP15", "MAP30"],
     excluded_maps: &["E1M1"],
     required_lumps: &["PLAYPAL", "COLORMAP", "REDTNT2"],

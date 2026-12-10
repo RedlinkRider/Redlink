@@ -16,3 +16,4 @@ crustywad.workspace = true
 png.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+md-5.workspace = true

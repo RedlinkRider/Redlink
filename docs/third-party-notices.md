@@ -27,3 +27,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Helion IWAD checksums
+
+The MD5 checksums of the known IWAD releases in `crates/resources/src/iwad/`
+were cross-checked against the Helion team's table in
+`Core/Resources/IWad/IWadInfo.cs`
+(<https://github.com/Helion-Engine/Helion>, GPL-3.0). Checksums identify
+files and carry no code; the Doom 1.9 shareware entry was verified against a
+local copy.

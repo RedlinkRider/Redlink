@@ -6,8 +6,8 @@
 
 - Map titles read as the original's, with their level prefix, and TNT and
   Plutonia are recognized and show their own map names.
-- IWADs are recognized by their classic file name first, as the original
-  does, and by their contents when the name is not one of them.
+- IWADs are recognized by the checksum of a known release, then by their
+  classic file name, as the original does, then by their contents.
 - Game strings come from a language data file holding the original texts
   under their source names; the Nightmare and shareware prompts now read as
   the original's.
