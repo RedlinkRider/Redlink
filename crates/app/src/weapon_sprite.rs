@@ -59,13 +59,18 @@ pub(crate) fn append(
     output: &mut Vec<ScreenSprite>,
     pictures: &ScreenPictures,
     weapon: &PlayerWeapon,
+    alpha: f64,
     screen_width: f32,
     full_screen: bool,
 ) {
     let view_height =
         if full_screen { VIEW_HEIGHT } else { STATUS_BAR_VIEW_HEIGHT };
-    let draw_at =
-        weapon_position(screen_width, view_height, weapon.offset_y() as f32);
+    let [offset_x, offset_y] = weapon.offset(alpha);
+    let draw_at = weapon_position(
+        screen_width,
+        view_height,
+        [offset_x as f32, offset_y as f32],
+    );
     for state in std::iter::once(weapon.state()).chain(weapon.flash()) {
         let Some(picture) = frame_picture(pictures, state) else { continue };
         output.push(ScreenSprite {
@@ -84,10 +89,10 @@ pub(crate) fn append(
 fn weapon_position(
     screen_width: f32,
     view_height: f32,
-    offset_y: f32,
+    [offset_x, offset_y]: [f32; 2],
 ) -> [f32; 2] {
     [
-        (screen_width - VIEW_WIDTH) / 2.0 + WEAPON_X,
+        (screen_width - VIEW_WIDTH) / 2.0 + WEAPON_X + offset_x,
         (view_height - VIEW_HEIGHT) / 2.0 + offset_y,
     ]
 }

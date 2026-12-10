@@ -81,6 +81,7 @@ trait MoverOccupant {
 
     fn step_weapon(
         &mut self,
+        level_tics: u32,
         random: &mut crate::random::GameplayRandom,
     ) -> Option<crate::player::WeaponAttack>;
 
@@ -144,9 +145,10 @@ impl MoverOccupant for PlayerBody {
 
     fn step_weapon(
         &mut self,
+        level_tics: u32,
         random: &mut crate::random::GameplayRandom,
     ) -> Option<crate::player::WeaponAttack> {
-        PlayerBody::step_weapon(self, random)
+        PlayerBody::step_weapon(self, level_tics, random)
     }
 
     fn fade_damage_count(&mut self) {
@@ -902,7 +904,8 @@ impl SectorMovers {
         level: &mut RuntimeLevel,
         occupant: &mut O,
     ) {
-        let attack = occupant.step_weapon(level.random_mut());
+        let level_tics = level.level_tics();
+        let attack = occupant.step_weapon(level_tics, level.random_mut());
         if occupant.take_weapon_noise() {
             level.noise_alert(occupant.position());
         }

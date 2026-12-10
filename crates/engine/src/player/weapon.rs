@@ -1,5 +1,7 @@
 //! The player's weapon and its muzzle flash, stepped once per world tic.
 
+use std::f64::consts::TAU;
+
 use redlink_definitions::actors::{
     ActionFunction, ActorClass, ActorDefinition, StateLabel,
 };
@@ -18,6 +20,9 @@ pub const WEAPON_BOTTOM: f64 = 128.0;
 const RAISE_SPEED: f64 = 6.0;
 /// Pellets in one shotgun blast. Source: `A_FireShotgun`.
 const SHOTGUN_PELLETS: u8 = 7;
+/// Level tics per weapon bob cycle. Source: `128` fine angles per tic in
+/// `A_WeaponReady`.
+const WEAPON_BOB_PERIOD_TICS: f64 = 64.0;
 /// Most zero-tic states a weapon passes through in one tic.
 const MAX_ZERO_TIC_STATES: usize = 8;
 
@@ -25,6 +30,9 @@ const MAX_ZERO_TIC_STATES: usize = 8;
 pub(super) struct WeaponInput<'a> {
     pub(super) attack: bool,
     pub(super) alive: bool,
+    /// The player's bob, which sways a ready weapon.
+    pub(super) bob: f64,
+    pub(super) level_tics: u32,
     pub(super) inventory: &'a mut PlayerInventory,
     pub(super) random: &'a mut GameplayRandom,
 }
@@ -53,9 +61,13 @@ pub enum WeaponAttack {
 pub struct PlayerWeapon {
     weapon: ActorState,
     flash: Option<ActorState>,
+    /// Sideways sway from the bob. Source: `sx` less its `FRACUNIT`.
+    offset_x: f64,
     /// Height below the view's top edge, from [`WEAPON_TOP`] raised to
     /// [`WEAPON_BOTTOM`] lowered.
     offset_y: f64,
+    /// Both offsets when the last tic began, to draw the weapon between tics.
+    previous_offset: [f64; 2],
     /// Shots fired in a row by holding attack. Source: `refire`.
     refire: u8,
     /// Light added to the view while the flash shows. Source: `extralight`.
@@ -80,7 +92,9 @@ impl PlayerWeapon {
         Some(Self {
             weapon,
             flash: None,
+            offset_x: 0.0,
             offset_y: WEAPON_BOTTOM,
+            previous_offset: [0.0, WEAPON_BOTTOM],
             refire: 0,
             extra_light: 0,
             noise: false,
@@ -105,6 +119,15 @@ impl PlayerWeapon {
         self.offset_y
     }
 
+    /// Sideways and downward offsets to draw, `alpha` of the way from the
+    /// last tic's start to now.
+    #[must_use]
+    pub fn offset(&self, alpha: f64) -> [f64; 2] {
+        let alpha = alpha.clamp(0.0, 1.0);
+        let [x, y] = self.previous_offset;
+        [x + (self.offset_x - x) * alpha, y + (self.offset_y - y) * alpha]
+    }
+
     /// Light added to the view by the muzzle flash.
     #[must_use]
     pub const fn extra_light(&self) -> u8 {
@@ -118,6 +141,7 @@ impl PlayerWeapon {
         input: &mut WeaponInput<'_>,
     ) -> Option<WeaponAttack> {
         let mut fired = None;
+        self.previous_offset = [self.offset_x, self.offset_y];
         if !input.alive && self.weapon.label() != StateLabel::Deselect {
             self.refire = 0;
             self.set_state(StateLabel::Deselect, input);
@@ -228,7 +252,8 @@ impl PlayerWeapon {
     }
 
     /// `WeaponReady`: lowers the weapon to change it or once the player is
-    /// dead, otherwise fires while attack is held.
+    /// dead, fires while attack is held, and otherwise sways it with the
+    /// player's bob.
     fn weapon_ready(
         &mut self,
         input: &mut WeaponInput<'_>,
@@ -239,6 +264,9 @@ impl PlayerWeapon {
         if input.attack {
             return self.fire(input);
         }
+        let angle = f64::from(input.level_tics) / WEAPON_BOB_PERIOD_TICS * TAU;
+        self.offset_x = input.bob * angle.cos();
+        self.offset_y = WEAPON_TOP + input.bob * angle.sin().abs();
         None
     }
 

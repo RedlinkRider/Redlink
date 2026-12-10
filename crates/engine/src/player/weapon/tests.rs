@@ -17,7 +17,14 @@ fn step(
     inventory: &mut PlayerInventory,
 ) -> Option<WeaponAttack> {
     let random = &mut GameplayRandom::new_game();
-    weapon.tic(&mut WeaponInput { attack, alive, inventory, random })
+    weapon.tic(&mut WeaponInput {
+        attack,
+        alive,
+        bob: 0.0,
+        level_tics: 0,
+        inventory,
+        random,
+    })
 }
 
 fn raised() -> (PlayerWeapon, PlayerInventory) {
@@ -395,4 +402,32 @@ fn weapons_the_game_lacks_are_never_selected() {
     assert_eq!(inventory.pending_weapon(), Some(WeaponType::Shotgun));
     inventory.change_for_ammo();
     assert_eq!(inventory.pending_weapon(), Some(WeaponType::Chaingun));
+}
+
+#[test]
+fn a_ready_weapon_sways_with_the_bob_and_is_drawn_between_tics() {
+    let (mut weapon, mut inventory) = raised();
+    let random = &mut GameplayRandom::new_game();
+    let mut sway = |weapon: &mut PlayerWeapon, level_tics| {
+        weapon.tic(&mut WeaponInput {
+            attack: false,
+            alive: true,
+            bob: 16.0,
+            level_tics,
+            inventory: &mut inventory,
+            random,
+        });
+        weapon.offset(1.0)
+    };
+    let [x, y] = sway(&mut weapon, 0);
+    assert!((x - 16.0).abs() < 1e-9 && (y - WEAPON_TOP).abs() < 1e-9);
+    let [x, y] = sway(&mut weapon, 16);
+    assert!(x.abs() < 1e-9 && (y - (WEAPON_TOP + 16.0)).abs() < 1e-9);
+    let [x, y] = sway(&mut weapon, 48);
+    assert!(x.abs() < 1e-9 && (y - (WEAPON_TOP + 16.0)).abs() < 1e-9);
+    let [x, y] = weapon.offset(0.5);
+    assert!(x.abs() < 1e-9 && (y - (WEAPON_TOP + 16.0)).abs() < 1e-9);
+    sway(&mut weapon, 32);
+    let [x, y] = weapon.offset(0.5);
+    assert!((x + 8.0).abs() < 1e-9 && (y - (WEAPON_TOP + 8.0)).abs() < 1e-9);
 }

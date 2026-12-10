@@ -683,6 +683,7 @@ impl PlayerBody {
     /// Steps the weapon one world tic. Returns the attack it fired.
     pub(crate) fn step_weapon(
         &mut self,
+        level_tics: u32,
         random: &mut GameplayRandom,
     ) -> Option<WeaponAttack> {
         let attack = std::mem::replace(&mut self.attack_pressed, false)
@@ -691,6 +692,8 @@ impl PlayerBody {
         self.weapon.as_mut()?.tic(&mut WeaponInput {
             attack,
             alive,
+            bob: self.bob,
+            level_tics,
             inventory: &mut self.inventory,
             random,
         })

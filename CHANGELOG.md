@@ -4,6 +4,8 @@
 
 ### Features
 
+- A ready weapon sways as the player moves and is drawn smoothly between
+  tics.
 - The view bobs as the player moves, as in the original, and stays clear of
   the ceiling.
 - The player falls with classic per-tic gravity, the view squats on hard

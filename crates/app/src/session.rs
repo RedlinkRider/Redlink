@@ -395,7 +395,10 @@ impl Session {
             .runtime
             .as_ref()
             .filter(|runtime| !runtime.noclip_active())
-            .and_then(|runtime| runtime.player()?.1.weapon().copied());
+            .and_then(|runtime| {
+                let weapon = runtime.player()?.1.weapon().copied()?;
+                Some((weapon, runtime.interpolation_alpha()))
+            });
         if let Some(runtime) = &self.runtime
             && let Some((_, player)) = &player_hud
         {
@@ -408,13 +411,14 @@ impl Session {
         let intermission = self.intermission_active();
         let screen_sprites = self.screen_sprites.next();
         if !intermission
-            && let (Some(pictures), Some(weapon)) =
+            && let (Some(pictures), Some((weapon, alpha))) =
                 (&self.screen_pictures, weapon)
         {
             crate::weapon_sprite::append(
                 screen_sprites,
                 pictures,
                 &weapon,
+                alpha,
                 top_right[0],
                 screen_blocks >= 11,
             );

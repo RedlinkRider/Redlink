@@ -289,6 +289,8 @@ differ, both are listed.
 * **Tic command.** The player's intent for one tic: forward move, side
   move, turn and buttons, built from the held keys. Source: `ticcmd_t`,
   `G_BuildTiccmd`.
+* **Weapon bob.** The sway of a ready weapon while the player moves, by up
+  to 16 units on a 64-tic cycle. Source: `A_WeaponReady`.
 * **View bob.** The rise and fall of a grounded player's view while moving,
   by up to 8 units on a 20-tic cycle. Source: `bob`, `MAXBOB`,
   `P_CalcHeight`.

@@ -13,8 +13,8 @@ state, not renderer mesh construction or window event handling.
   thrust only on the ground; classic friction, stop speed and gravity; view
   height with landing squat, step-up smoothing and bob; and weapon bob. It
   still makes no demo-compatibility claim. Thrust, the momentum cap, friction,
-  the stop speed, gravity, the view height and view bob already run once per
-  tic; weapon bob is still to land. Collision displacement is split into bounded map-space
+  the stop speed, gravity, the view height, view bob and weapon bob run once
+  per tic. Collision displacement is split into bounded map-space
   substeps of half a unit.
 * Mouse turning follows Helion's model. Mouse yaw and pitch gathered since
   the last tic are added to the rendered view every frame, without lag or
@@ -270,7 +270,10 @@ after the vertical move.
 
 View bob follows `P_CalcHeight`. Each tic the bob is a quarter of the squared
 momentum per tic, at most 16, and a grounded view rises and falls by half of it
-on a sine of 20 level tics. The drawn eye stays 4 units below the ceiling.
+on a sine of 20 level tics. The drawn eye stays 4 units below the ceiling. A ready
+weapon sways by the full bob on a 64-tic cycle, sideways on a cosine and down
+on the sine's magnitude, as `A_WeaponReady` does; it keeps its offset while it
+fires. The app draws the weapon between world tics.
 
 A rejected displacement slides. The constraint is the blocking line, or
 otherwise the line that raised the floor beyond a step, or the line that
