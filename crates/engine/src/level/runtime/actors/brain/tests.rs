@@ -168,3 +168,21 @@ fn a_spawn_shot_brings_one_monster_to_its_target() {
         .count();
     assert_eq!(monsters, 1);
 }
+
+#[test]
+fn a_spawned_monster_adds_a_kill_beyond_the_map_total() {
+    let (mut level, _) = room();
+    level.spawn_monster_at(ActorClass::DoomImp, point(200., 0.), 0., player());
+    let imp = level
+        .actors()
+        .find(|actor| {
+            actor.state().is_some_and(|state| {
+                state.definition().class == ActorClass::DoomImp
+            })
+        })
+        .map(|actor| actor.id)
+        .unwrap();
+    assert_eq!(level.kill_totals(), (0, 0));
+    level.damage_actor(imp, 60, player());
+    assert_eq!(level.kill_totals(), (1, 0));
+}

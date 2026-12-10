@@ -24,6 +24,8 @@
   screens instead of stretching them or leaving them at the left edge.
 - Show the revenant's, arch-vile's and arachnotron's walking frames, which
   their lumps store as mirrors of other frames.
+- Count kills of monsters spawned in play, such as the boss cube's, so the
+  kill percentage can pass 100% as in the original.
 
 ### Breaking changes
 

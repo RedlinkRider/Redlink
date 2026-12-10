@@ -153,7 +153,8 @@ impl RuntimeLevel {
     }
 
     /// Classic `P_KillMobj`: a counted monster's death adds to the player's
-    /// kills, as every death does in single player. The actor shrinks to a
+    /// kills, as every death does in single player, even of a monster
+    /// spawned in play, so kills may pass the map's total. The actor shrinks to a
     /// quarter of its height and enters its `XDeath` state on an `overkill` hit, or else its
     /// `Death` state, shortened by up to 3 tics, and leaves its drop item.
     /// An actor without states stops blocking at once.
@@ -171,7 +172,7 @@ impl RuntimeLevel {
             actor.solid = false;
             return;
         };
-        if definition.flags.count_kill && actor.map_thing.is_some() {
+        if definition.flags.count_kill {
             self.kills = self.kills.saturating_add(1);
         }
         let label = if overkill && definition.states.xdeath.is_some() {
