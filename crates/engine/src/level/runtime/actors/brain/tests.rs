@@ -95,6 +95,12 @@ fn an_explosion_starts_the_next_one_beside_it() {
 }
 
 fn spit_room() -> (RuntimeLevel, ActorId, [ActorId; 2]) {
+    spit_room_under(128.)
+}
+
+/// A large room with a boss spitter, two boss targets and its ceiling at
+/// `ceiling`.
+fn spit_room_under(ceiling: f64) -> (RuntimeLevel, ActorId, [ActorId; 2]) {
     let lines = [
         (point(-1024., -1024.), point(1024., -1024.), Some(0), None, 0),
         (point(1024., -1024.), point(1024., 1024.), Some(0), None, 0),
@@ -102,7 +108,7 @@ fn spit_room() -> (RuntimeLevel, ActorId, [ActorId; 2]) {
         (point(-1024., 1024.), point(-1024., -1024.), Some(0), None, 0),
     ];
     let mut level =
-        RuntimeLevel::test_level(&[(0., 128.)], &lines, point(-900., 0.));
+        RuntimeLevel::test_level(&[(0., ceiling)], &lines, point(-900., 0.));
     let eye = level.add_test_monster(point(0., 0.), BOSS_SPIT);
     let first = level.add_test_monster(point(300., 100.), BOSS_TARGET);
     let second = level.add_test_monster(point(-300., 100.), BOSS_TARGET);
@@ -146,7 +152,14 @@ fn easy_skill_fires_every_other_spit() {
 
 #[test]
 fn a_spawn_shot_brings_one_monster_to_its_target() {
-    let (mut level, eye, _) = spit_room();
+    // Under a low ceiling the shot is held at it instead of exploding.
+    for ceiling in [128., 48.] {
+        a_spawn_shot_brings_one_monster_under(ceiling);
+    }
+}
+
+fn a_spawn_shot_brings_one_monster_under(ceiling: f64) {
+    let (mut level, eye, _) = spit_room_under(ceiling);
     level.brain_awake();
     level.brain_spit(eye);
     for _ in 0..200 {
@@ -166,7 +179,7 @@ fn a_spawn_shot_brings_one_monster_to_its_target() {
             })
         })
         .count();
-    assert_eq!(monsters, 1);
+    assert_eq!(monsters, 1, "ceiling {ceiling}");
 }
 
 #[test]

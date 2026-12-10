@@ -306,9 +306,12 @@ impl RuntimeLevel {
     }
 
     /// Classic `P_ZMovement` for a missile: it explodes on reaching the
-    /// floor or ceiling, and vanishes into a sky ceiling.
+    /// floor or ceiling, and vanishes into a sky ceiling. A no-clip one,
+    /// the boss brain's spawn shot, stops rising or falling there instead.
     fn missile_fall(&mut self, id: ActorId, dz: f64) -> Impact {
         let Some(missile) = self.actors.get(id) else { return Impact::Sky };
+        let no_clip =
+            missile.state.is_some_and(|state| state.definition().flags.no_clip);
         let Some(sector) = self
             .point_sector(missile.position)
             .ok()
@@ -323,10 +326,19 @@ impl RuntimeLevel {
         let ceiling = sector.ceiling_height;
         if feet_z <= floor {
             self.set_actor_pose(id, position, floor);
-            return Impact::Explode;
+            return if no_clip {
+                self.stop_vertical(id, |dz| dz < 0.0);
+                Impact::Nothing
+            } else {
+                Impact::Explode
+            };
         }
         if feet_z + height > ceiling {
             self.set_actor_pose(id, position, ceiling - height);
+            if no_clip {
+                self.stop_vertical(id, |dz| dz > 0.0);
+                return Impact::Nothing;
+            }
             return if self.has_sky_ceiling(sector_id) {
                 Impact::Sky
             } else {
@@ -335,6 +347,15 @@ impl RuntimeLevel {
         }
         self.set_actor_pose(id, position, feet_z);
         Impact::Nothing
+    }
+
+    /// Zeroes the vertical momentum of `id` when `toward` holds for it.
+    fn stop_vertical(&mut self, id: ActorId, toward: impl Fn(f64) -> bool) {
+        if let Some(actor) = self.actors.get_mut(id)
+            && toward(actor.momentum[2])
+        {
+            actor.momentum[2] = 0.0;
+        }
     }
 
     /// Classic `P_ExplodeMissile`: the missile stops and enters its `Death`

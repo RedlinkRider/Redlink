@@ -186,7 +186,8 @@ vertically, before its state counts down. It passes its shooter and lines flagge
 lines, openings it does not fit, steps of more than 24 units, solid bodies, the floor and the ceiling. Hitting the
 player or another monster deals 1 to 8 times the missile's damage, from its shooter; a monster of the shooter's own kind
 takes none, as in classic `PIT_CheckThing`. A stopped missile enters its `Death` state, shortened by up to 3 tics, and
-is removed when the sequence ends; one blocked under a sky ceiling vanishes instead.
+is removed when the sequence ends; one blocked under a sky ceiling vanishes instead. A no-clip missile, the boss brain's
+spawn shot, passes through everything and is held at the floor or ceiling it reaches, as in classic `P_ZMovement`.
 
 ## Player weapon
 

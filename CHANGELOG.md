@@ -39,6 +39,9 @@
 - Explode rockets, plasma and fireballs fired point-blank into a wall half a
   move ahead, as the original does, instead of inside the shooter, where the
   player could not see the explosion.
+- Let the boss brain's spawn cubes fly on along a floor or ceiling they reach,
+  as the original does, instead of exploding there without bringing their
+  monster.
 
 ### Architecture
 
