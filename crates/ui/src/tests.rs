@@ -137,3 +137,22 @@ fn a_mirrored_picture_fills_the_same_box_drawn_leftward() {
     assert_eq!(sprite.position, [260.0, 100.0]);
     assert_eq!(sprite.scale, [-2.0, 2.0]);
 }
+
+#[test]
+fn a_column_stacks_rows_apart_above_its_held_bottom() {
+    use crate::{ScreenAnchor, ScreenColumn};
+
+    let mut column = ScreenColumn::new(10.0, 200.0, 5.0);
+    assert_eq!(column.hold_bottom(40.0), Some(160.0));
+    assert_eq!(column.place(60.0), Some(10.0));
+    assert!(column.fits(&[30.0, 45.0]));
+    assert!(!column.fits(&[30.0, 46.0]));
+    assert_eq!(column.place(30.0), Some(75.0));
+    assert_eq!(column.place(46.0), None);
+    assert_eq!(column.place(45.0), Some(110.0));
+    assert_eq!(column.hold_bottom(1.0), None);
+
+    assert_eq!(ScreenAnchor::Left(4.0).x(320.0, 20.0), 4.0);
+    assert_eq!(ScreenAnchor::Center(-30.0).x(320.0, 20.0), 120.0);
+    assert_eq!(ScreenAnchor::Right(4.0).x(320.0, 20.0), 296.0);
+}

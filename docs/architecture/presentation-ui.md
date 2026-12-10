@@ -44,6 +44,11 @@ translates platform keys and UI actions at the boundary. The app retains resourc
 thin adapters. The Doom main menu, HUD, loading screens, and intermission composition remain planned for focused
 follow-up changes. Window lifecycle and session transitions remain in the app.
 
+Screens lay their items out with `ScreenAnchor`, a position from the left edge, the centre or the right edge, and
+`ScreenColumn`, which stacks rows down a screen a gap apart above a space held at the bottom. A screen measures its items
+from their lumps and asks the column whether they fit, so no item covers another, and an item that does not fit is left
+out rather than pushing the others off the screen. The loading screen is the first to use them.
+
 Keep the current IWAD-driven layout behavior during extraction: use actual picture dimensions and draw offsets, retain
 optional-asset fallbacks, and preserve the existing logical screen coordinates. A move must not silently replace missing
 WAD artwork with bundled artwork or change menu behavior.
