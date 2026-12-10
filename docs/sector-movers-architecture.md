@@ -494,9 +494,11 @@ use episode maps or numbered maps; Freedoom Phase 2 keeps its distinct profile
 while using the numbered-map layout. Intermission is a separate runtime state.
 Its 320×200 composition scales per axis to fill the viewport, including the
 original 50/320 left and right margins. Pages use IWAD backdrops, labels, fonts
-and number patches. Attack and Use advance classic pages; the next-location
-page also advances after four seconds. Item completion is reported; kills and
-secrets remain unavailable while their tracking systems are unimplemented.
+and number patches. The stats page counts kills, items and secrets up by 2%
+a tic and the time and par time by three seconds a tic, pausing a second
+before each, as `WI_updateStats` does; Attack or Use shows them in full, and
+a second press advances. Par times come from the definitions crate's
+`par_seconds`. The next-location page also advances after four seconds.
 Finale story pages and Doom II's cast sequence remain pending. Boom and MBF
 numbered additions, generalized mover families, and sound effects remain
 outside the classic slice.

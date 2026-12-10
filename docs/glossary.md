@@ -306,6 +306,9 @@ differ, both are listed.
 * **Secret sector.** A sector of type 9; standing on its floor counts it
   once toward the intermission's secret tally. Source: `secretcount`,
   `totalsecret`.
+* **Par time.** The target time the intermission shows beside the level
+  time; Doom's fourth episode has none. Source: `pars`, `cpars`,
+  `wminfo.partime`.
 * **Timed door.** A door sector that runs itself: type 10 closes 30
   seconds into the level, type 14 opens after five minutes. Source:
   `P_SpawnDoorCloseIn30`, `P_SpawnDoorRaiseIn5Mins`.

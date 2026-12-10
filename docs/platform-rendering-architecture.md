@@ -187,7 +187,8 @@ or free of collisions.
   `(sensitivity + 5) / 10`, so the default of 5 leaves it unchanged. Both last
   for the session. End Game asks with `ENDGAME` and, on Y, leaves the level,
   intermission or finale for the title screen with a wipe; outside a game it
-  does nothing, as with `usergame` unset. Sound Volume waits for sound. The menu also opens over the intermission and finale, which wait while
+  does nothing, as with `usergame` unset. Sound Volume waits for sound. The
+  menu also opens over the intermission and finale, which wait while
   it is open. In the game, the function keys work as in `M_Responder`: F1 opens
   Read This, F5 toggles the detail level, F8 messages, F11 gamma, and F10
   asks to quit, where N returns straight to the game. F7 asks to end the game

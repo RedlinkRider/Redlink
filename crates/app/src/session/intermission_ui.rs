@@ -2,16 +2,23 @@ use redlink_definitions::MapNamingScheme;
 use redlink_resources::LumpName;
 
 use super::Session;
+use super::intermission_stats::StatsCount;
 use crate::map_progression;
 use crate::screen::ScreenPicture;
 use crate::ui::{ScreenUi, ScreenUiBuilder};
+
+/// Where the tallies and times sit. Source: `SP_STATSX`, `SP_STATSY`,
+/// `SP_TIMEX`, `SP_TIMEY`.
+const STATS_LEFT: f32 = 50.0;
+const STATS_TOP: f32 = 50.0;
+const TIME_LEFT: f32 = 16.0;
+const TIME_TOP: f32 = 168.0;
 
 impl Session {
     pub(super) fn build_stats_ui(
         &self,
         map: LumpName,
-        tics: u32,
-        [kills_percent, items_percent, secrets_percent]: [Option<u32>; 3],
+        stats: &StatsCount,
         backdrop: Option<ScreenPicture>,
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
@@ -40,56 +47,97 @@ impl Session {
                 [160.0 - f32::from(finish.width) * 0.5, title_bottom],
             );
         }
-        for (name, label, y, percent) in [
-            ("WIOSTK", "KILLS", 50.0, kills_percent),
-            ("WIOSTI", "ITEMS", 75.0, items_percent),
-            ("WISCRT2", "SECRETS", 100.0, secrets_percent),
-        ] {
-            let label_picture = self.picture(name);
-            if let Some(picture) = label_picture {
-                builder.picture(picture, [50.0, y]);
+        let line_height = self
+            .picture("WINUM0")
+            .map_or(18.0, |digit| f32::from(digit.height * 3 / 2));
+        for (index, (name, label)) in
+            [("WIOSTK", "KILLS"), ("WIOSTI", "ITEMS"), ("WISCRT2", "SECRET")]
+                .into_iter()
+                .enumerate()
+        {
+            let y = STATS_TOP + index as f32 * line_height;
+            if let Some(picture) = self.picture(name) {
+                builder.picture(picture, [STATS_LEFT, y]);
             } else {
-                builder.text(label, [50.0, y]);
+                builder.text(label, [STATS_LEFT, y]);
             }
-            if let Some(percent) = percent {
-                self.add_wad_percentage(&mut builder, percent, 270.0, y);
-            } else {
-                builder.right_aligned_text("N/A", [270.0, y + 4.0]);
+            if let Some(percent) = stats.percent(index) {
+                self.add_percent(&mut builder, 320.0 - STATS_LEFT, y, percent);
             }
         }
-        self.add_centered_time(&mut builder, tics / 35);
+        self.add_label(&mut builder, "WITIME", "TIME", [TIME_LEFT, TIME_TOP]);
+        if let Some(seconds) = stats.seconds() {
+            self.add_time(&mut builder, 160.0 - TIME_LEFT, seconds);
+        }
+        if let Some(par) = stats.par_seconds() {
+            self.add_label(
+                &mut builder,
+                "WIPAR",
+                "PAR",
+                [160.0 + TIME_LEFT, TIME_TOP],
+            );
+            if let Some(par) = par {
+                self.add_time(&mut builder, 320.0 - TIME_LEFT, par);
+            }
+        }
         Some(builder.build())
     }
 
-    fn add_wad_percentage(
+    fn add_label(
         &self,
         builder: &mut ScreenUiBuilder,
-        value: u32,
+        name: &str,
+        fallback: &str,
+        origin: [f32; 2],
+    ) {
+        if let Some(picture) = self.picture(name) {
+            builder.picture(picture, origin);
+        } else {
+            builder.text(fallback, origin);
+        }
+    }
+
+    /// Draws `value`'s digits right to left, ending at `right`, `digits`
+    /// wide or as wide as the number, and returns the left edge. Source:
+    /// `WI_drawNum`.
+    fn add_number(
+        &self,
+        builder: &mut ScreenUiBuilder,
         right: f32,
         y: f32,
-    ) {
-        let value = value.min(100);
-        let digits = if value >= 10 {
-            vec![value / 10, value % 10]
-        } else {
-            vec![value]
+        mut value: u32,
+        digits: Option<u32>,
+    ) -> f32 {
+        let Some(width) =
+            self.picture("WINUM0").map(|digit| f32::from(digit.width))
+        else {
+            return right;
         };
-        let mut pieces: Vec<_> = digits
-            .into_iter()
-            .filter_map(|digit| self.picture(&format!("WINUM{digit}")))
-            .collect();
-        let percent = self.picture("WIPCNT");
-        if let Some(percent) = percent {
-            pieces.push(percent);
+        let digits = digits.unwrap_or_else(|| value.max(1).ilog10() + 1);
+        let mut x = right;
+        for _ in 0..digits {
+            x -= width;
+            if let Some(digit) = self.picture(&format!("WINUM{}", value % 10)) {
+                builder.picture(digit, [x, y]);
+            }
+            value /= 10;
         }
-        let total_width =
-            pieces.iter().map(|piece| f32::from(piece.width)).sum::<f32>()
-                + (pieces.len().saturating_sub(1) as f32 * 2.0);
-        let mut x = right - total_width;
-        for piece in pieces {
-            builder.picture(piece, [x, y]);
-            x += f32::from(piece.width) + 2.0;
+        x
+    }
+
+    /// The number ends where the percent sign starts. Source:
+    /// `WI_drawPercent`.
+    fn add_percent(
+        &self,
+        builder: &mut ScreenUiBuilder,
+        x: f32,
+        y: f32,
+        percent: u32,
+    ) {
+        if let Some(sign) = self.picture("WIPCNT") {
+            builder.picture(sign, [x, y]);
         }
+        self.add_number(builder, x, y, percent, None);
     }
 
     pub(super) fn build_next_location_ui(
@@ -148,43 +196,38 @@ impl Session {
         Some(builder.build())
     }
 
-    fn add_centered_time(&self, builder: &mut ScreenUiBuilder, seconds: u32) {
-        let mut pieces = Vec::new();
-        if let Some(time) = self.picture("WITIME") {
-            pieces.push(time);
-        }
+    /// Draws `seconds` as two-digit fields separated by colons, ending at
+    /// `right`; past 61:59 the original says it sucks. Source: `WI_drawTime`.
+    fn add_time(
+        &self,
+        builder: &mut ScreenUiBuilder,
+        right: f32,
+        seconds: u32,
+    ) {
         if seconds > 61 * 59 {
             if let Some(sucks) = self.picture("WISUCKS") {
-                pieces.push(sucks);
+                builder
+                    .picture(sucks, [right - f32::from(sucks.width), TIME_TOP]);
             }
-        } else {
-            let minutes = seconds / 60;
-            let remainder = seconds % 60;
-            let digits = [
-                minutes / 10,
-                minutes % 10,
-                10,
-                remainder / 10,
-                remainder % 10,
-            ];
-            for digit in digits {
-                let lump = if digit == 10 {
-                    "WICOLON".to_owned()
-                } else {
-                    format!("WINUM{digit}")
-                };
-                if let Some(picture) = self.picture(&lump) {
-                    pieces.push(picture);
-                }
-            }
+            return;
         }
-        let total_width =
-            pieces.iter().map(|piece| f32::from(piece.width)).sum::<f32>()
-                + (pieces.len().saturating_sub(1) as f32 * 2.0);
-        let mut x = (320.0 - total_width) * 0.5;
-        for piece in pieces {
-            builder.picture(piece, [x, 168.0]);
-            x += f32::from(piece.width) + 2.0;
+        let colon = self.picture("WICOLON");
+        let colon_width = colon.map_or(0.0, |colon| f32::from(colon.width));
+        let mut x = right;
+        let mut divisor = 1;
+        loop {
+            let field = seconds / divisor % 60;
+            x = self.add_number(builder, x, TIME_TOP, field, Some(2))
+                - colon_width;
+            divisor *= 60;
+            if (divisor == 60 || seconds / divisor > 0)
+                && let Some(colon) = colon
+            {
+                builder.picture(colon, [x, TIME_TOP]);
+            }
+            if seconds / divisor == 0 {
+                break;
+            }
         }
     }
 

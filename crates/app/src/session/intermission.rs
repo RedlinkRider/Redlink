@@ -7,6 +7,7 @@ use redlink_engine::{
 };
 use redlink_resources::LumpName;
 
+use super::intermission_stats::StatsCount;
 use super::{CampaignTransition, Session};
 use crate::map_progression::{self, MapExitRoute};
 use crate::screen::ScreenPicture;
@@ -51,6 +52,9 @@ pub(super) struct IntermissionState {
     stage: IntermissionStage,
     stage_elapsed: f32,
     pub(super) ui: ScreenUi,
+    /// The map just finished.
+    map: LumpName,
+    stats: StatsCount,
     backdrop: Option<ScreenPicture>,
     finale_backdrop: Option<ScreenPicture>,
 }
@@ -96,12 +100,18 @@ impl Session {
             return;
         };
         let (skill, inventory, keys, tics) = runtime.campaign_state();
-        let items_percent =
-            runtime.player().map(|(level, _)| item_completion_percent(level));
-        let kills_percent =
-            runtime.player().map(|(level, _)| kill_percent(level));
-        let secrets_percent =
-            runtime.player().map(|(level, _)| secret_percent(level));
+        let percents = runtime.player().map_or([0; 3], |(level, _)| {
+            [
+                kill_percent(level),
+                item_completion_percent(level),
+                secret_percent(level),
+            ]
+        });
+        let stats = StatsCount::new(
+            percents,
+            tics / 35,
+            redlink_definitions::par_seconds(map_name.as_str()).map(u32::from),
+        );
         let backdrop_name = map_progression::intermission_background(
             map_naming_scheme,
             map_name,
@@ -132,12 +142,7 @@ impl Session {
         let ui = if direct_finale {
             self.build_finale_ui(finale_backdrop, false)
         } else {
-            self.build_stats_ui(
-                map_name,
-                tics,
-                [kills_percent, items_percent, secrets_percent],
-                backdrop,
-            )
+            self.build_stats_ui(map_name, &stats, backdrop)
         };
         let Some(ui) = ui else { return };
         self.state = SessionState::Intermission(Box::new(IntermissionState {
@@ -149,6 +154,8 @@ impl Session {
             stage,
             stage_elapsed: 0.0,
             ui,
+            map: map_name,
+            stats,
             backdrop,
             finale_backdrop,
         }));
@@ -169,6 +176,20 @@ impl Session {
         let elapsed = if elapsed.is_finite() { elapsed.max(0.0) } else { 0.0 };
         state.stage_elapsed += elapsed;
         match state.stage {
+            IntermissionStage::Stats if !state.stats.done() => {
+                if button {
+                    state.stats.finish();
+                }
+                if (button | state.stats.advance(elapsed))
+                    && let Some(ui) = self.build_stats_ui(
+                        state.map,
+                        &state.stats,
+                        state.backdrop,
+                    )
+                {
+                    state.ui = ui;
+                }
+            }
             IntermissionStage::Stats if button => {
                 tracing::info!("intermission stats advanced by Attack/Use");
                 state.stage = IntermissionStage::ShowNextLocation;

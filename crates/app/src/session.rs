@@ -3,6 +3,7 @@
 //! change from frame to frame.
 
 mod intermission;
+mod intermission_stats;
 mod intermission_ui;
 mod setup;
 mod title;

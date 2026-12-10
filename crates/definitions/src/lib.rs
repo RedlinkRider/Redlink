@@ -8,6 +8,7 @@ mod game_messages;
 mod language;
 mod map_titles;
 pub mod menu_text;
+mod par_times;
 mod title_pages;
 
 pub use compat::{
@@ -17,6 +18,7 @@ pub use game_messages::GameMessage;
 pub use language::original_string;
 
 pub use map_titles::classic_map_title;
+pub use par_times::par_seconds;
 pub use title_pages::{
     COMMERCIAL_TITLE_PAGES, REGISTERED_TITLE_PAGES, RETAIL_TITLE_PAGES,
     TitlePage,

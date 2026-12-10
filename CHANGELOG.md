@@ -9,6 +9,8 @@
   at once.
 - End the game from Options or with F7, after the original's confirmation,
   and return to the title screen.
+- Count up the intermission's kills, items, secrets and time as the
+  original does, with Doom's and Doom II's par times.
 
 ### Breaking changes
 
