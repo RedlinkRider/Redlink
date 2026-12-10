@@ -47,6 +47,18 @@ layout is only the baseline. For each screen, menu, HUD element, full-screen pic
 Full-screen pictures (help, title and finale pages) are pillarboxed with black, as Helion draws them. Art wider than
 320 keeps its width so it fills a wide screen, and shrinks whole when the viewport is narrower.
 
+### Screen transitions
+
+When the display switches to another screen (title, menu, loading screen, level, intermission, finale), the first frame
+after the switch MUST already show the new screen, or the melt from the old one. Never present a black frame, a
+cleared surface or the previous screen in between:
+
+* Prepare the new screen's images before the frame that shows it. Build them from resources already mounted rather
+  than waiting for a worker thread to load them again.
+* Cover with black only what the new screen leaves undrawn, never in place of it.
+* Trace every path into the screen (start-up, new game, episode change, level restart, cancelled load) and check the
+  frames at the switch, not only the settled screen.
+
 ### Renderer backend support
 
 Treat every graphics backend as its own capability set, even when wgpu exposes

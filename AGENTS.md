@@ -26,6 +26,9 @@ Every graphical feature MUST also work in 16:9 (and other wide aspect ratios). T
 only the baseline: design and check each screen, menu, HUD element, picture and effect for wide screens too. See
 [Screen aspect](docs/engineering-standards.md#screen-aspect).
 
+Switching screens MUST never show a black frame or the previous screen in between: the first frame after a switch
+shows the new screen or the melt into it. See [Screen transitions](docs/engineering-standards.md#screen-transitions).
+
 ## Data and logic separation
 
 Keep data separate from behavior. Do not embed substantial or externally
