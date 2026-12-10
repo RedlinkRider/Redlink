@@ -1,11 +1,9 @@
 # Player feel audit against the original source
 
-This audit compares the functions that shape how the player moves, looks and
-fights with Redlink, as of the classic tic movement work (plan phase B). The
-reference is linuxdoom 1.10. room4doom is noted where it helps as a second
-reading. Each row is one behaviour: **match**, **deviation** (with the
-planned fix or the reason to keep it) or **decided** (an owner decision to
-differ).
+This audit compares the functions that shape how the player moves, looks and fights with Redlink, as of the classic tic
+movement work (plan phase B). The reference is linuxdoom 1.10. room4doom is noted where it helps as a second reading.
+Each row is one behaviour: **match**, **deviation** (with the planned fix or the reason to keep it) or **decided** (an
+owner decision to differ).
 
 ## `G_BuildTiccmd`
 
@@ -94,16 +92,13 @@ differ).
 
 ## `P_SlideMove` and `P_HitSlideLine`
 
-The original traces from the three leading corners of the box, finds the
-nearest line, moves up to it and keeps 31/32 of the rest along it. When
-nothing can be found it tries moving along one axis, then the other
-("stairstep"). Corners therefore catch the box and slow it along walls.
+The original traces from the three leading corners of the box, finds the nearest line, moves up to it and keeps 31/32 of
+the rest along it. When nothing can be found it tries moving along one axis, then the other ("stairstep"). Corners
+therefore catch the box and slow it along walls.
 
-Redlink does the same by default, behind the compatibility flag
-`classic_wall_sliding`; with it off, the move is projected along each wall
-at full speed. One deviation is kept: a short corner trace in the original
-tests a line's whole extent rather than its segment, and Redlink tests the
-segment.
+Redlink does the same by default, behind the compatibility flag `classic_wall_sliding`; with it off, the move is
+projected along each wall at full speed. One deviation is kept: a short corner trace in the original tests a line's
+whole extent rather than its segment, and Redlink tests the segment.
 
 ## `P_UseLines`
 

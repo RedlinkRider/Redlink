@@ -1,21 +1,16 @@
 # Original game strings
 
-Redlink's language data (`crates/definitions/language/`) holds the original
-game's text strings verbatim under their source names. Nothing else from the
-source is included: no engine code and no tables.
+Redlink's language data (`crates/definitions/language/`) holds the original game's text strings verbatim under their
+source names. Nothing else from the source is included: no engine code and no tables.
 
-- **Source:** id Software's `linuxdoom-1.10/d_englsh.h`, from the released
-  Doom source (https://github.com/id-Software/DOOM).
-- **Extraction:** each `#define` with a string value, its macro
-  concatenations resolved, such as `PRESSYN` inside `NIGHTMARE`. The text is
-  otherwise unchanged.
-- **Licence as found:** the release's README says "Licensed under the GNU
-  General Public License 2.0" and ships the GPL v2 text. The file headers
-  still carry the older DOOM Source Code License notice.
-- **Owner decision (2026-12-09):** the strings are taken as
-  GPL-2.0-or-later, which Redlink's GPL-3.0-only may include, as other GPL-3
-  Doom ports include them.
-- **Open point:** the release states no explicit "or any later version"
-  grant. Confirm that reading before a public release.
-- **Overrides:** a mounted `LANGUAGE` or DEHACKED lump will replace strings
-  by name; IWAD text is never bundled.
+- **Source:** id Software's `linuxdoom-1.10/d_englsh.h`, from the released Doom source
+  (https://github.com/id-Software/DOOM).
+- **Extraction:** each `#define` with a string value, its macro concatenations resolved, such as `PRESSYN` inside
+  `NIGHTMARE`. The text is otherwise unchanged.
+- **Licence as found:** the release's README says "Licensed under the GNU General Public License 2.0" and ships the GPL
+  v2 text. The file headers still carry the older DOOM Source Code License notice.
+- **Owner decision (2026-12-09):** the strings are taken as GPL-2.0-or-later, which Redlink's GPL-3.0-only may include,
+  as other GPL-3 Doom ports include them.
+- **Open point:** the release states no explicit "or any later version" grant. Confirm that reading before a public
+  release.
+- **Overrides:** a mounted `LANGUAGE` or DEHACKED lump will replace strings by name; IWAD text is never bundled.
