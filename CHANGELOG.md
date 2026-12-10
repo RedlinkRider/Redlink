@@ -42,6 +42,8 @@
 - Let the boss brain's spawn cubes fly on along a floor or ceiling they reach,
   as the original does, instead of exploding there without bringing their
   monster.
+- Refuse `--file` with the shareware IWAD, as the original does, instead of
+  playing other games' maps on it.
 
 ### Architecture
 

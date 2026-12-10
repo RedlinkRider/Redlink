@@ -12,6 +12,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         missing_weapons: &[],
         title_pages: COMMERCIAL_TITLE_PAGES,
         language: Language::Plutonia,
+        shareware: false,
     },
     file_name: Some("plutonia.wad"),
     checksums: &[

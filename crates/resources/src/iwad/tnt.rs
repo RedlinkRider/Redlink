@@ -12,6 +12,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         missing_weapons: &[],
         title_pages: COMMERCIAL_TITLE_PAGES,
         language: Language::Tnt,
+        shareware: false,
     },
     file_name: Some("tnt.wad"),
     checksums: &[

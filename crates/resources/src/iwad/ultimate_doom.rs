@@ -13,6 +13,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         missing_weapons: &[WeaponType::SuperShotgun],
         title_pages: RETAIL_TITLE_PAGES,
         language: Language::Doom,
+        shareware: false,
     },
     file_name: None,
     checksums: &[

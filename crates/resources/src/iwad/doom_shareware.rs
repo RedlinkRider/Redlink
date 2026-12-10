@@ -17,6 +17,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         ],
         title_pages: REGISTERED_TITLE_PAGES,
         language: Language::Doom,
+        shareware: true,
     },
     file_name: Some("doom1.wad"),
     checksums: &[

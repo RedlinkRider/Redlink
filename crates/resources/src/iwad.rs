@@ -144,6 +144,16 @@ mod tests {
     }
 
     #[test]
+    fn only_the_shareware_edition_refuses_pwads() {
+        let shareware: Vec<_> = super::ADAPTERS
+            .iter()
+            .filter(|adapter| adapter.profile.shareware)
+            .map(|adapter| adapter.profile.id)
+            .collect();
+        assert_eq!(shareware, ["doom-shareware"]);
+    }
+
+    #[test]
     fn freedoom_phase_one_includes_the_fourth_episode_title_picture() {
         assert_eq!(
             super::freedoom_1::ADAPTER.profile.episode_title_pictures,

@@ -160,7 +160,8 @@ a player view. Geometry changes must still be checked against rendered views or 
 
 `--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, and `--renderer` are active. `--warp` accepts
 an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode and map numbers. With `--skill` alone,
-Redlink prefers `E1M1` when present and otherwise selects `MAP01`. Other reserved options are currently placeholders.
+Redlink prefers `E1M1` when present and otherwise selects `MAP01`. The shareware IWAD refuses `--file`, as the original
+does. Other reserved options are currently placeholders.
 Supplying one must produce an explicit diagnostic rather than silently pretending that its behavior exists. Each option
 should be activated only with the subsystem implementation and tests that establish its semantics.
 

@@ -12,6 +12,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         missing_weapons: &[],
         title_pages: COMMERCIAL_TITLE_PAGES,
         language: Language::DoomII,
+        shareware: false,
     },
     file_name: Some("doom2.wad"),
     checksums: &[

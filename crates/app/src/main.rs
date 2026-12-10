@@ -72,6 +72,10 @@ enum AppError {
     #[error("IWAD did not produce a startup scene")]
     #[cfg(target_arch = "wasm32")]
     MissingStartupScene,
+    /// Source: `D_DoomMain`.
+    #[error("You cannot -file with the shareware version. Register!")]
+    #[cfg(not(target_arch = "wasm32"))]
+    SharewareFiles,
     #[error("the newly mounted IWAD is unavailable in the resource store")]
     MountedIwadUnavailable,
     #[error("resource metadata is unavailable for directory entry {0}")]

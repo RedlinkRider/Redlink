@@ -63,4 +63,7 @@ pub struct IwadProfile {
     pub title_pages: &'static [TitlePage],
     /// The game whose original strings this edition uses.
     pub language: Language,
+    /// Whether this is the shareware edition, which plays no PWADs.
+    /// Source: `gamemode == shareware` in `D_DoomMain`.
+    pub shareware: bool,
 }

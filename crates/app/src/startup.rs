@@ -153,6 +153,9 @@ fn mount_request_resources(
     require_iwad_adapter(&resources, base)?;
     let iwad_profile =
         resources.iwad_profile(base).ok_or(AppError::MountedIwadUnavailable)?;
+    if iwad_profile.shareware && !request.files.is_empty() {
+        return Err(AppError::SharewareFiles);
+    }
     for file in &request.files {
         resources.mount_wad_path(file)?;
     }
