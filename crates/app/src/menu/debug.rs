@@ -51,6 +51,10 @@ impl DebugMenu {
         self.0.show_always_run(enabled);
     }
 
+    pub(super) fn show_screen_melt(&mut self, enabled: bool) {
+        self.0.show_screen_melt(enabled);
+    }
+
     pub(super) fn show_field_of_view(&mut self, degrees: f32) {
         self.0.show_field_of_view(degrees);
     }
@@ -80,6 +84,9 @@ impl From<redlink_ui::DebugMenuAction> for MenuAction {
                 Self::ToggleFieldOfView
             }
             redlink_ui::DebugMenuAction::ChangeHudSize => Self::ChangeHudSize,
+            redlink_ui::DebugMenuAction::ToggleScreenMelt => {
+                Self::ToggleScreenMelt
+            }
             redlink_ui::DebugMenuAction::Quit => Self::Quit,
         }
     }

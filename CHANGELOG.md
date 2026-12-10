@@ -5,7 +5,8 @@
 ### Features
 
 - Melt the old screen away column by column when the game changes screens,
-  starts or restarts a level, as the original's wipe does.
+  starts or restarts a level, as the original's wipe does. The debug menu
+  turns it off.
 - Shrink the weapon with the view and keep it inside a reduced view.
 - Step through five gamma correction levels with F11, with the original's
   messages. The level lasts for the run.

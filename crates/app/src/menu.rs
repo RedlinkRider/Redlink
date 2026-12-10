@@ -58,6 +58,7 @@ pub(super) enum MenuAction {
     ToggleFps,
     ToggleGhostMonsters,
     ToggleAlwaysRun,
+    ToggleScreenMelt,
     ToggleFieldOfView,
     ChangeHudSize,
     Quit,
@@ -106,6 +107,10 @@ impl MenuController {
 
     pub(super) fn show_always_run(&mut self, enabled: bool) {
         self.debug.show_always_run(enabled);
+    }
+
+    pub(super) fn show_screen_melt(&mut self, enabled: bool) {
+        self.debug.show_screen_melt(enabled);
     }
 
     pub(super) fn show_field_of_view(&mut self, degrees: f32) {

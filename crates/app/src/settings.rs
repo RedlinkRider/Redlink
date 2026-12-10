@@ -6,6 +6,8 @@ const FIELD_OF_VIEW_STEPS: [f32; 5] = [75.0, 90.0, 100.0, 110.0, 120.0];
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Settings {
     pub always_run: bool,
+    /// Whether changes of screen melt the old screen away.
+    pub screen_melt: bool,
     /// Horizontal field of view of a 4:3 view, in degrees.
     pub field_of_view_degrees: f32,
 }
@@ -14,6 +16,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             always_run: false,
+            screen_melt: true,
             field_of_view_degrees: DEFAULT_FIELD_OF_VIEW_DEGREES,
         }
     }

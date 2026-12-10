@@ -204,6 +204,8 @@ impl WindowSession {
             } else {
                 self.renderer.set_wipe(Some(melt.distances()));
             }
+        } else if !self.settings.screen_melt {
+            self.renderer.set_wipe(None);
         } else if self.renderer.has_wipe_start()
             && self.loading.is_none()
             && !self.loading_for_new_game
@@ -263,6 +265,11 @@ impl WindowSession {
             }
             Some(MenuAction::ToggleAlwaysRun) => {
                 self.settings.always_run = !self.settings.always_run;
+                self.apply_settings();
+                Ok(false)
+            }
+            Some(MenuAction::ToggleScreenMelt) => {
+                self.settings.screen_melt = !self.settings.screen_melt;
                 self.apply_settings();
                 Ok(false)
             }

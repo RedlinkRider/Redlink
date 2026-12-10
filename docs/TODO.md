@@ -264,16 +264,16 @@ Expand these into smaller tasks only as their prerequisites become active.
   [Automap architecture](automap-architecture.md).
 - [ ] The remaining classic cheat codes: `IDCLIP`/`IDSPISPOPD`, `IDBEHOLD`,
   `IDCHOPPERS`, `IDMYPOS` and `IDMUS`.
-- [ ] Screen melt effect. (toogleable) The melt is done; the toggle remains.
 - [ ] Make moving upwards on steps more natural.
 - [ ] Complete authentic finale presentation, including episode story pages
   and Doom II's cast sequence; current finales use compact placeholder text.
 - [ ] Track secret discovery for classic intermission totals; kills and
   items are now reported.
 - [ ] Configuration persistence and control rebinding: save every setting
-  (mouse sensitivity, always-run, the free-look toggle, gamma, messages,
-  screen size and compatibility flags) and let controls be rebound. The
-  session-only settings and one default binding table come first.
+  (mouse sensitivity, always-run, the screen melt, the free-look toggle,
+  gamma, messages, screen size and compatibility flags) and let controls be
+  rebound. The session-only settings and one default binding table come
+  first.
 - [ ] Implement compatibility with notable engine bugs (on/off):
   - [ ] invulnerability colormap bug;
   - [ ] lost soul limit;

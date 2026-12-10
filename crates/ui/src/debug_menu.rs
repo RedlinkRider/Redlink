@@ -30,6 +30,7 @@ const COLUMNS: [&[DebugMenuAction]; 3] = [
         DebugMenuAction::ToggleAlwaysRun,
         DebugMenuAction::ToggleFieldOfView,
         DebugMenuAction::ChangeHudSize,
+        DebugMenuAction::ToggleScreenMelt,
     ],
 ];
 
@@ -53,6 +54,7 @@ pub enum DebugMenuAction {
     ToggleAlwaysRun,
     ToggleFieldOfView,
     ChangeHudSize,
+    ToggleScreenMelt,
     Quit,
 }
 
@@ -66,6 +68,7 @@ impl DebugMenuAction {
             Self::ToggleAlwaysRun => "AUTORUN: OFF",
             Self::ToggleFieldOfView => "FOV: 90",
             Self::ChangeHudSize => "HUD SIZE: 10",
+            Self::ToggleScreenMelt => "MELT: ON",
             Self::Quit => "QUIT",
         }
     }
@@ -75,6 +78,7 @@ impl DebugMenuAction {
             Self::ToggleGhostMonsters => "GHOSTS: OFF",
             Self::ToggleFieldOfView => "FOV: 120",
             Self::ChangeHudSize => "HUD SIZE: 12",
+            Self::ToggleScreenMelt => "MELT: OFF",
             other => other.label(),
         }
     }
@@ -208,6 +212,12 @@ impl DebugMenu {
     pub fn show_always_run(&mut self, enabled: bool) {
         let label = if enabled { "AUTORUN: ON" } else { "AUTORUN: OFF" };
         self.set_label(DebugMenuAction::ToggleAlwaysRun, label);
+    }
+
+    /// Shows whether changes of screen melt the old screen away.
+    pub fn show_screen_melt(&mut self, enabled: bool) {
+        let label = if enabled { "MELT: ON" } else { "MELT: OFF" };
+        self.set_label(DebugMenuAction::ToggleScreenMelt, label);
     }
 
     /// Shows the horizontal field of view of a 4:3 view in degrees.

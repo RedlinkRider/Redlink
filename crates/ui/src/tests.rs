@@ -69,6 +69,7 @@ fn value_labels_update_without_moving_the_selection() {
     let mut menu = DebugMenu::new(font(), &ScreenPictures::default(), 320.0);
     menu.show_ghost_monsters(false);
     menu.show_always_run(true);
+    menu.show_screen_melt(false);
     menu.show_field_of_view(100.0);
     menu.show_hud_size(12);
     assert_eq!(
