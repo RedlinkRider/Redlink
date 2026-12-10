@@ -389,6 +389,9 @@ differ, both are listed.
 * **Finale text.** The story text typed out over a flat after an episode, or
   between Doom II's map groups. Source: `E1TEXT` to `E4TEXT`, `C1TEXT` to
   `C6TEXT`, `T1TEXT` to `T6TEXT`, `P1TEXT` to `P6TEXT`; `f_finale.c`.
+* **Bunny scroll.** The end of Doom's third episode: the art scrolls
+  sideways to a second picture, then "THE END" is spelled out. Source:
+  `PFUB1`, `PFUB2`, `END0` to `END6`; `F_BunnyScroll`.
 * **Cast call.** Doom II's closing roll of monsters, each named under its
   picture. Source: `CC_*`, `F_StartCast`.
 * **Quit message.** The line the quit confirmation picks to plead with the

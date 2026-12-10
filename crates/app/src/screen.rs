@@ -14,8 +14,9 @@ pub(crate) struct DecodedPictures {
 }
 
 impl DecodedPictures {
-    /// Decodes the named pictures. A missing or malformed picture is
-    /// reported and left out; whatever draws it is then not drawn.
+    /// Decodes the named pictures, or flats when no picture has the name.
+    /// A missing or malformed picture is reported and left out; whatever
+    /// draws it is then not drawn.
     pub(crate) fn load(
         resources: &ResourceStore,
         names: &[LumpName],
@@ -27,11 +28,22 @@ impl DecodedPictures {
                 let id = resources
                     .find(Namespace::Global, name)
                     .or_else(|| resources.find(Namespace::Sprites, name));
-                let Some(id) = id else {
-                    warn!(picture = name.as_str(), "screen picture is missing");
-                    return None;
+                let decoded = match id {
+                    Some(id) => {
+                        resources.decode_picture_with_palette(id, palette)
+                    }
+                    None => match resources.find(Namespace::Flats, name) {
+                        Some(id) => resources.decode_flat(id),
+                        None => {
+                            warn!(
+                                picture = name.as_str(),
+                                "screen picture is missing"
+                            );
+                            return None;
+                        }
+                    },
                 };
-                match resources.decode_picture_with_palette(id, palette) {
+                match decoded {
                     Ok(image) => Some((
                         name,
                         MaterialTexels::from_image(&image),

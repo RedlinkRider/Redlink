@@ -504,7 +504,12 @@ the definitions crate's `episode_map` data, and the next-location page splats
 the finished levels, the secret level once a secret exit was taken, and blinks
 the "you are here" pointer at the level entered. Dying clears the secret exit,
 as the original's player rebirth does.
-Finale story pages and Doom II's cast sequence remain pending. Boom and MBF
+The finale types its story text over a tiled flat at three tics a character,
+from the definitions crate's `finale_text` data and the original strings. In
+Doom the text stands 250 tics once typed, then wipes to the end picture, or
+after episode 3 to the bunny scroll and its spelled-out end, as `F_Ticker`
+and `F_BunnyScroll` do. In Doom II, Attack or Use after 50 tics moves on.
+Doom II's cast sequence remains pending. Boom and MBF
 numbered additions, generalized mover families, and sound effects remain
 outside the classic slice.
 

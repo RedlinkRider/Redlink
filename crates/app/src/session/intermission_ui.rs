@@ -1,7 +1,7 @@
-use redlink_definitions::MapNamingScheme;
 use redlink_resources::LumpName;
 
 use super::Session;
+use super::intermission::{FINALE_TEXT_TICS, FinalePage};
 use super::intermission_map::IntermissionMap;
 use super::intermission_stats::StatsCount;
 use crate::map_progression;
@@ -202,8 +202,63 @@ impl Session {
         }
         if endgame {
             builder.centered_text("THE END", [160.0, 12.0]);
-        } else if self.map_naming_scheme == Some(MapNamingScheme::Numbered) {
-            builder.centered_text("FINALE", [160.0, 12.0]);
+        }
+        Some(builder.build())
+    }
+
+    /// The story text typed so far over its tiled flat. Source:
+    /// `F_TextWrite`.
+    pub(super) fn build_finale_text_ui(
+        &self,
+        finale: &FinalePage,
+        tics: u32,
+    ) -> Option<ScreenUi> {
+        let font = self.screen_pictures.as_ref()?.font();
+        let mut builder = ScreenUiBuilder::new(font);
+        if let Some(flat) = finale.flat {
+            let [width, height] = [flat.width, flat.height].map(f32::from);
+            for row in 0..(200.0 / height).ceil() as u16 {
+                for column in 0..(320.0 / width).ceil() as u16 {
+                    let origin =
+                        [f32::from(column) * width, f32::from(row) * height];
+                    builder.picture(flat, origin);
+                }
+            }
+        }
+        let typed = (tics.saturating_sub(10) / FINALE_TEXT_TICS) as usize;
+        let text: String = finale.text.chars().take(typed).collect();
+        for (line, text) in text.split('\n').enumerate() {
+            builder.text(text, [10.0, 10.0 + line as f32 * 11.0]);
+        }
+        Some(builder.build())
+    }
+
+    /// Scrolls from the bunny's second picture to its first, then spells
+    /// out the end. Source: `F_BunnyScroll`.
+    pub(super) fn build_bunny_ui(&self, tics: u32) -> Option<ScreenUi> {
+        let font = self.screen_pictures.as_ref()?.font();
+        let mut builder = ScreenUiBuilder::new(font);
+        let tics = i32::try_from(tics).unwrap_or(i32::MAX);
+        let scrolled = (320 - (tics - 230) / 2).clamp(0, 320) as f32;
+        for (name, left) in [("PFUB2", -scrolled), ("PFUB1", 320.0 - scrolled)]
+        {
+            if let Some(picture) = self.picture(name) {
+                builder.picture(picture, [left, 0.0]);
+            }
+        }
+        if tics >= 1130 {
+            let stage =
+                if tics < 1180 { 0 } else { ((tics - 1180) / 5).min(6) };
+            if let Some(end) = self.picture(&format!("END{stage}")) {
+                let [x, y] = end.offset.map(f32::from);
+                builder.picture(
+                    end,
+                    [
+                        (320.0 - 13.0 * 8.0) / 2.0 - x,
+                        (200.0 - 8.0 * 8.0) / 2.0 - y,
+                    ],
+                );
+            }
         }
         Some(builder.build())
     }

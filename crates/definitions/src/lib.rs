@@ -4,6 +4,7 @@
 
 pub mod actors;
 mod compat;
+mod finales;
 mod game_messages;
 mod intermission_maps;
 mod language;
@@ -15,6 +16,7 @@ mod title_pages;
 pub use compat::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
 };
+pub use finales::{FinaleText, finale_text};
 pub use game_messages::GameMessage;
 pub use intermission_maps::{
     EpisodeMap, IntermissionAnimation, IntermissionAnimationKind, episode_map,

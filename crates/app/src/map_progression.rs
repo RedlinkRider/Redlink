@@ -32,6 +32,21 @@ pub(super) fn picture_names(
         }
     }
     names.push(finale_picture(edition, naming_scheme, current));
+    let title_prefix = resources
+        .base_iwad_profile()
+        .map_or("HUSTR_", |profile| profile.map_title_prefix);
+    if let Some(finale) =
+        redlink_definitions::finale_text(current.as_str(), title_prefix)
+    {
+        names.push(LumpName::parse(finale.flat).ok());
+    }
+    if current.as_str() == BUNNY_MAP {
+        names.extend(
+            std::iter::once("PFUB2".to_owned())
+                .chain((0..=6).map(|stage| format!("END{stage}")))
+                .map(|name| LumpName::parse(&name).ok()),
+        );
+    }
     names.extend(
         episode_map_picture_names(current)
             .map(|name| LumpName::parse(&name).ok()),
@@ -39,7 +54,10 @@ pub(super) fn picture_names(
     names
         .into_iter()
         .flatten()
-        .filter(|&name| resources.find(Namespace::Global, name).is_some())
+        .filter(|&name| {
+            resources.find(Namespace::Global, name).is_some()
+                || resources.find(Namespace::Flats, name).is_some()
+        })
         .collect()
 }
 
@@ -63,6 +81,9 @@ fn episode_map_picture_names(map: LumpName) -> impl Iterator<Item = String> {
         .map(str::to_owned);
     frames.chain(markers)
 }
+
+/// The map whose finale scrolls to the bunny. Source: `F_BunnyScroll`.
+pub(super) const BUNNY_MAP: &str = "E3M8";
 
 pub(super) fn finale_picture(
     edition: &str,

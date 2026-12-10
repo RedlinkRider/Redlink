@@ -13,6 +13,8 @@
   original does, with Doom's and Doom II's par times.
 - Animate Doom's episode maps at the intermission, splat the finished
   levels and point at the next one.
+- Type out the finale's story text over its flat, then show Doom's end
+  picture or the bunny scroll.
 
 ### Breaking changes
 

@@ -17,6 +17,10 @@ use crate::ui::ScreenUi;
 const SHOW_NEXT_LOCATION_SECONDS: f32 = 4.0;
 const NO_STATE_SECONDS: f32 = 10.0 / 35.0;
 const NUMBERED_FINALE_BUTTON_DELAY: f32 = 50.0 / 35.0;
+/// Tics per typed character, and how long Doom's text stands once typed.
+/// Source: `TEXTSPEED`, `TEXTWAIT`.
+pub(super) const FINALE_TEXT_TICS: u32 = 3;
+const FINALE_TEXT_WAIT: u32 = 250;
 
 pub(super) enum SessionState {
     Playing,
@@ -32,6 +36,9 @@ pub(super) enum GameScreen {
     Level,
     Intermission,
     Finale,
+    /// Doom's end art, which the original wipes to from the text by
+    /// forcing `wipegamestate`.
+    FinaleArt,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +46,10 @@ enum IntermissionStage {
     Stats,
     ShowNextLocation,
     NoState,
+    /// The story text, typed over a flat.
     Finale,
+    /// Doom's end picture or bunny scroll after the text.
+    FinaleArt,
     Endgame,
     Loading,
 }
@@ -60,9 +70,21 @@ pub(super) struct IntermissionState {
     episode_map: Option<IntermissionMap>,
     backdrop: Option<ScreenPicture>,
     finale_backdrop: Option<ScreenPicture>,
+    finale: FinalePage,
+}
+
+/// A finale's story text and the flat it is typed over.
+pub(super) struct FinalePage {
+    pub(super) flat: Option<ScreenPicture>,
+    pub(super) text: &'static str,
 }
 
 impl IntermissionState {
+    /// Tics into the current stage. Source: `finalecount`.
+    fn stage_tics(&self) -> u32 {
+        (self.stage_elapsed * 35.0) as u32
+    }
+
     /// Whether the "you are here" pointer shows: it blinks on the next
     /// location page. Source: `snl_pointeron`, `WI_updateShowNextLoc`.
     fn pointer_on(&self) -> bool {
@@ -86,6 +108,7 @@ impl Session {
                 IntermissionStage::Finale | IntermissionStage::Endgame => {
                     GameScreen::Finale
                 }
+                IntermissionStage::FinaleArt => GameScreen::FinaleArt,
                 _ => GameScreen::Intermission,
             },
         }
@@ -157,6 +180,19 @@ impl Session {
         )
         .and_then(|name| self.screen_pictures.as_ref()?.get(name))
         .or(backdrop);
+        let title_prefix = resources
+            .base_iwad_profile()
+            .map_or("HUSTR_", |profile| profile.map_title_prefix);
+        let finale_text =
+            redlink_definitions::finale_text(map_name.as_str(), title_prefix);
+        let finale = FinalePage {
+            flat: finale_text.as_ref().and_then(|text| self.picture(text.flat)),
+            text: finale_text
+                .and_then(|text| {
+                    redlink_definitions::original_string(&text.text)
+                })
+                .unwrap_or_default(),
+        };
         let direct_finale = map_naming_scheme == MapNamingScheme::Episodes
             && map_name.as_str().ends_with("M8");
         let stage = if direct_finale {
@@ -165,7 +201,7 @@ impl Session {
             IntermissionStage::Stats
         };
         let ui = if direct_finale {
-            self.build_finale_ui(finale_backdrop, false)
+            self.build_finale_text_ui(&finale, 0)
         } else {
             self.build_stats_ui(
                 map_name,
@@ -189,6 +225,7 @@ impl Session {
             episode_map,
             backdrop,
             finale_backdrop,
+            finale,
         }));
         tracing::info!(
             ?map_name,
@@ -207,6 +244,7 @@ impl Session {
         let elapsed = if elapsed.is_finite() { elapsed.max(0.0) } else { 0.0 };
         let stage = state.stage;
         let pointer_on = state.pointer_on();
+        let stage_tics = state.stage_tics();
         state.stage_elapsed += elapsed;
         let mut redraw = state.episode_map.as_mut().is_some_and(|map| {
             matches!(
@@ -249,11 +287,6 @@ impl Session {
                 if state.route.finale_before_destination {
                     state.stage = IntermissionStage::Finale;
                     state.stage_elapsed = 0.0;
-                    if let Some(ui) =
-                        self.build_finale_ui(state.finale_backdrop, false)
-                    {
-                        state.ui = ui;
-                    }
                 } else if let Some(destination) = state.route.destination {
                     self.queue_campaign_transition(
                         destination,
@@ -267,6 +300,17 @@ impl Session {
                     state.stage = IntermissionStage::Endgame;
                     state.stage_elapsed = 0.0;
                 }
+            }
+            // Doom's text cannot be skipped; its art follows once the text
+            // has stood for a while. Source: `F_Ticker`.
+            IntermissionStage::Finale
+                if state.map_naming_scheme == MapNamingScheme::Episodes
+                    && state.stage_tics()
+                        > state.finale.text.len() as u32 * FINALE_TEXT_TICS
+                            + FINALE_TEXT_WAIT =>
+            {
+                state.stage = IntermissionStage::FinaleArt;
+                state.stage_elapsed = 0.0;
             }
             IntermissionStage::Finale
                 if state.map_naming_scheme == MapNamingScheme::Numbered
@@ -294,6 +338,14 @@ impl Session {
             }
             _ => {}
         }
+        let finale_moves = match state.stage {
+            IntermissionStage::Finale => true,
+            IntermissionStage::FinaleArt => {
+                state.map.as_str() == map_progression::BUNNY_MAP
+            }
+            _ => false,
+        };
+        redraw |= finale_moves && state.stage_tics() != stage_tics;
         if (redraw || state.stage != stage || state.pointer_on() != pointer_on)
             && let Some(ui) = self.intermission_page_ui(&state)
         {
@@ -322,6 +374,17 @@ impl Session {
                 state.episode_map.as_ref(),
                 state.pointer_on(),
             ),
+            IntermissionStage::Finale => {
+                self.build_finale_text_ui(&state.finale, state.stage_tics())
+            }
+            IntermissionStage::FinaleArt
+                if state.map.as_str() == map_progression::BUNNY_MAP =>
+            {
+                self.build_bunny_ui(state.stage_tics())
+            }
+            IntermissionStage::FinaleArt => {
+                self.build_finale_ui(state.finale_backdrop, false)
+            }
             _ => None,
         }
     }
