@@ -87,6 +87,8 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
     assert!(screen.has_sprites());
     let unlit_palette = ScreenSprite { colormap: Some(0), ..sprite };
     assert!(screen.set_sprites(&device, &queue, &[unlit_palette]).is_err());
+    assert!(screen.set_palette(&queue, &[255; 1024]).is_ok());
+    assert!(screen.set_palette(&queue, &[255; 2048]).is_err());
     let unknown = ScreenSprite { image: 1, ..sprite };
     assert!(screen.set_sprites(&device, &queue, &[unknown]).is_err());
     let short = ScreenImage { texels: &texels[..3], ..image };

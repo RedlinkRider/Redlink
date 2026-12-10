@@ -42,7 +42,7 @@ pub(super) struct WorldSprites {
 
 struct WorldMaterial {
     _atlas: wgpu::Texture,
-    _palette: wgpu::Texture,
+    palette: wgpu::Texture,
     bind_group: wgpu::BindGroup,
     rects: Vec<[u32; 4]>,
     sizes: Vec<[u32; 2]>,
@@ -166,6 +166,21 @@ impl WorldSprites {
         });
     }
 
+    /// Rewrites the lit palette with another PLAYPAL palette's rows.
+    pub(super) fn set_palette(
+        &self,
+        queue: &wgpu::Queue,
+        colormap: &[u8],
+    ) -> Result<(), RenderError> {
+        self.material.as_ref().map_or(Ok(()), |material| {
+            crate::image::rewrite_palette_rows(
+                queue,
+                &material.palette,
+                colormap,
+            )
+        })
+    }
+
     pub(super) fn set_images(
         &mut self,
         device: &wgpu::Device,
@@ -252,7 +267,7 @@ impl WorldSprites {
         });
         self.material = Some(WorldMaterial {
             _atlas: atlas,
-            _palette: palette_texture,
+            palette: palette_texture,
             bind_group,
             rects,
             sizes: images

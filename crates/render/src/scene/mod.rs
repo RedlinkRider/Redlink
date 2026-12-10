@@ -216,7 +216,7 @@ pub(super) struct UploadedScene {
     light_buffer: wgpu::Buffer,
     light_uniform_data: Option<Vec<[i32; 4]>>,
     light_count: usize,
-    _colormap: wgpu::Texture,
+    colormap: wgpu::Texture,
     pub(super) camera_bind_group: wgpu::BindGroup,
     /// Bitset words covering the largest surface ID; zero without IDs.
     pub(super) surface_words: u32,
@@ -631,7 +631,7 @@ impl UploadedScene {
             light_buffer,
             light_uniform_data,
             light_count: sector_lights.len(),
-            _colormap: colormap,
+            colormap,
             camera_bind_group,
             surface_words,
         })
@@ -701,6 +701,15 @@ impl UploadedScene {
             );
         }
         Ok(())
+    }
+
+    /// Rewrites the colormap with another PLAYPAL palette's lit rows.
+    pub(super) fn set_palette(
+        &self,
+        queue: &wgpu::Queue,
+        colormap: &[u8],
+    ) -> Result<(), RenderError> {
+        crate::image::rewrite_palette_rows(queue, &self.colormap, colormap)
     }
 
     pub(super) fn update_camera(

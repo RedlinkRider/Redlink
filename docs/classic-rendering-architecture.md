@@ -56,7 +56,14 @@ Alternatives considered:
 * **Bake the row or light level into vertices.** This avoids the table but
   requires a vertex re-upload for every flickering or glowing sector.
 
-Limitations: the invulnerability and radiation-suit palettes are not
+The player's view palette (see the glossary) switches the whole screen to
+another PLAYPAL palette, as the original's `I_SetPalette` does: the scene
+colormap, the world-sprite lit palette and the screen palette are rewritten
+in place from colours prepared for all 14 palettes at load, so the pain,
+pickup and radiation suit tints are PLAYPAL's own colours, not overlays.
+The automap's line colours are not yet tinted.
+
+Limitations: the invulnerability and light amplification colormaps are not
 applied. Light is constant across a surface in
 depth bands exactly as in the original, so there is no smooth falloff. A
 resource set without `COLORMAP` cannot start a map.

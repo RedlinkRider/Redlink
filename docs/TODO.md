@@ -87,9 +87,10 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   (Freedoom 2 MAP01, Intel UHD Tiger Lake GT1, vsync forced off with
   `vblank_mode=0`), with a GPU profiler since GL has no pass timings. The
   earlier 2.7 times was GL waiting for the display refresh.
-- [ ] Apply the invulnerability and radiation-suit palettes.
-- [ ] Replace the pickup and pain tint approximations with Doom's bonus and
-  red PLAYPAL palettes.
+- [ ] Apply the invulnerability and light amplification colormaps.
+- [x] Apply the radiation-suit palette, and replace the pickup and pain tint
+  approximations with Doom's bonus and red PLAYPAL palettes.
+- [ ] Tint the automap's line colours with the view palette.
 - [ ] Build a repeatable renderer performance suite around a balanced set of
   ordinary IWAD scenes and generated stress scenes. Replay fixed camera paths
   with input disabled; cover sparse and dense geometry, masked materials,

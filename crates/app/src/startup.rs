@@ -14,7 +14,7 @@ use web_time::Instant;
 
 use redlink_resources::{
     ColormapSet, DecodedMap, FlatCatalog, IndexedImage, LumpName, MountId,
-    Namespace, Palette, ResourceStore, WallTextureCatalog,
+    Namespace, Palette, PaletteSet, ResourceStore, WallTextureCatalog,
 };
 use tracing::warn;
 
@@ -239,7 +239,7 @@ fn load_mounted_startup_scene(
     report_scene(&scene);
     on_status("Preparing game assets");
     let episodes = available_episodes(resources);
-    let SceneInputs { palette, textures, flats, level, .. } = inputs;
+    let SceneInputs { palette, palettes, textures, flats, level, .. } = inputs;
     let colormap_id = resources
         .find(Namespace::Global, LumpName::parse("COLORMAP")?)
         .ok_or(AppError::MissingStartupResource("COLORMAP"))?;
@@ -264,6 +264,14 @@ fn load_mounted_startup_scene(
         colormap_rows: u32::try_from(colormaps.maps().len())
             .map_err(|_| AppError::TooManyColormaps)?,
         colormap: lit_palette(&palette, &colormaps),
+        view_palettes: palettes
+            .palettes()
+            .iter()
+            .map(|palette| ViewPalette {
+                plain: plain_palette(palette),
+                lit: lit_palette(palette, &colormaps),
+            })
+            .collect(),
     };
     let mut picture_names = MARK_DIGITS
         .iter()
@@ -332,6 +340,7 @@ struct SceneInputs {
     map: Arc<DecodedMap>,
     profile: CompatibilityProfile,
     palette: Palette,
+    palettes: PaletteSet,
     textures: WallTextureCatalog,
     flats: FlatCatalog,
     level: RuntimeLevel,
@@ -377,6 +386,7 @@ fn prepare_scene_inputs(
         map,
         profile,
         palette: palette.clone(),
+        palettes: palettes.clone(),
         textures,
         flats,
         level,
@@ -485,6 +495,24 @@ pub(super) struct SceneAssets {
     /// Row-major RGBA8 lit palette, 256 texels per colormap row.
     pub(super) colormap: Vec<u8>,
     pub(super) colormap_rows: u32,
+    /// Every PLAYPAL palette, for the red, gold and green view palettes.
+    pub(super) view_palettes: Vec<ViewPalette>,
+}
+
+/// One PLAYPAL palette's colours, plain and under every colormap row.
+pub(super) struct ViewPalette {
+    pub(super) plain: Vec<u8>,
+    pub(super) lit: Vec<u8>,
+}
+
+/// A palette's 256 colours as RGBA8.
+pub(super) fn plain_palette(palette: &Palette) -> Vec<u8> {
+    (0..=u8::MAX)
+        .flat_map(|index| {
+            let [red, green, blue] = palette.color(index);
+            [red, green, blue, 255]
+        })
+        .collect()
 }
 
 /// Colours every palette index takes under every colormap, as RGBA8 rows.

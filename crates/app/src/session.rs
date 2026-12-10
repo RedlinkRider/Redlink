@@ -17,7 +17,7 @@ use redlink_engine::{
 use redlink_input::InputState;
 use redlink_render::mesh::MapScene;
 use redlink_render::{
-    Renderer, ScreenFlash, ScreenSprite, screen_position, screen_space_size,
+    Renderer, ScreenSprite, screen_position, screen_space_size,
 };
 use redlink_resources::{LumpName, ResourceStore};
 
@@ -32,15 +32,10 @@ use crate::hud::face::{FaceInput, StatusFace};
 use crate::menu::{MenuAction, MenuController, MenuKind};
 use crate::screen::ScreenPictures;
 use crate::settings::Settings;
+use crate::startup::ViewPalette;
 use crate::things::{ThingFrame, WorldThingSprites};
 use crate::ui::{ScreenUi, ScreenUiId};
 
-const PICKUP_FLASH_DURATION: f32 = 6.0 / 35.0;
-const PICKUP_FLASH_STRENGTH: f32 = 0.06;
-/// Red flash strength per classic red palette.
-const PAIN_FLASH_STEP: f32 = 0.1;
-/// Classic Doom's red palettes. Source: `NUMREDPALS`.
-const RED_PALETTES: u8 = 8;
 const GAME_MESSAGE_CAPACITY: usize = 4;
 const GAME_MESSAGE_DURATION_SECONDS: f32 = 4.0;
 const GAME_MESSAGE_POSITION: [f32; 2] = [0.0, 0.0];
@@ -49,10 +44,12 @@ pub(super) struct Session {
     scene: Option<MapScene>,
     runtime: Option<RuntimeController>,
     world_things: Option<WorldThingSprites>,
-    pickup_flash_remaining: f32,
+    /// Every PLAYPAL palette, plain and lit.
+    view_palettes: Vec<ViewPalette>,
+    /// The PLAYPAL palette the renderer draws with.
+    applied_palette: u8,
     /// Direction the world was last drawn facing, for `--frame-stats`.
     view_forward: Option<Vec3>,
-    observed_pickup_revision: u64,
     pub(super) automap: Option<AutomapController>,
     plane_heights: FrameValue<f32>,
     sector_lights: FrameValue<i32>,
@@ -373,7 +370,7 @@ impl Session {
         self.menu = None;
         self.hud_art = None;
         self.status_face = StatusFace::default();
-        self.pickup_flash_remaining = 0.0;
+        self.applied_palette = 0;
         renderer.clear_scene();
         renderer.set_surface_visibility(false);
         renderer.set_screen_border_fill(None)?;
@@ -519,8 +516,6 @@ impl Session {
         }
         if restarted && let Some((level, body)) = runtime.player() {
             *input = InputState::default();
-            self.pickup_flash_remaining = 0.0;
-            self.observed_pickup_revision = level.thing_pickup_revision();
             if let Some(automap) = &mut self.automap {
                 automap.reset_for_new_game(level, body);
             }
@@ -557,13 +552,6 @@ impl Session {
             runtime.level_tics(),
         )?;
         self.view_forward = Some(camera.forward);
-        if let Some((level, _)) = runtime.player() {
-            let revision = level.thing_pickup_revision();
-            if revision != self.observed_pickup_revision {
-                self.observed_pickup_revision = revision;
-                self.pickup_flash_remaining = PICKUP_FLASH_DURATION;
-            }
-        }
         let view_tangents = renderer.scene_view_tangents();
         runtime.plane_heights(self.plane_heights.next());
         let plane_heights = self.plane_heights.next().as_slice();
@@ -622,35 +610,43 @@ impl Session {
         Ok(())
     }
 
+    /// Draws with the player's PLAYPAL palette, the plain one during the
+    /// intermission. The renderer's palettes are rewritten only on a change.
+    fn apply_view_palette(
+        &mut self,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), AppError> {
+        let palette = if self.intermission_active() {
+            0
+        } else {
+            self.runtime
+                .as_ref()
+                .and_then(|runtime| runtime.player())
+                .map_or(0, |(_, body)| body.view_palette())
+        };
+        if palette == self.applied_palette {
+            return Ok(());
+        }
+        let Some(colours) = self
+            .view_palettes
+            .get(usize::from(palette))
+            .or_else(|| self.view_palettes.first())
+        else {
+            return Ok(());
+        };
+        renderer.set_palette(&colours.plain, &colours.lit)?;
+        self.applied_palette = palette;
+        Ok(())
+    }
+
     fn finish_screen_frame(
         &mut self,
         elapsed: f32,
         window_size: (u32, u32),
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
-        let flash_strength = if self.pickup_flash_remaining > 0.0 {
-            PICKUP_FLASH_STRENGTH
-                * (self.pickup_flash_remaining / PICKUP_FLASH_DURATION)
-                    .clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        let damage_count = self
-            .runtime
-            .as_ref()
-            .and_then(|runtime| runtime.player())
-            .map_or(0, |(_, body)| body.damage_count());
-        renderer.set_screen_flash(if self.intermission_active() {
-            ScreenFlash::default()
-        } else {
-            pain_flash(damage_count).unwrap_or(ScreenFlash {
-                color: [1.0, 0.84, 0.56],
-                strength: flash_strength,
-            })
-        })?;
+        self.apply_view_palette(renderer)?;
         let elapsed = if elapsed.is_finite() { elapsed.max(0.0) } else { 0.0 };
-        self.pickup_flash_remaining =
-            (self.pickup_flash_remaining - elapsed).max(0.0);
         for (_, remaining) in &mut self.game_messages {
             *remaining = (*remaining - elapsed).max(0.0);
         }
@@ -674,17 +670,6 @@ impl Session {
     }
 }
 
-/// The red flash for the player's damage count, which takes precedence over
-/// the pickup flash: classic Doom's red palette for an eighth of the count,
-/// rounded up.
-fn pain_flash(damage_count: u8) -> Option<ScreenFlash> {
-    let palette = damage_count.div_ceil(8).min(RED_PALETTES);
-    (palette > 0).then(|| ScreenFlash {
-        color: [1.0, 0.0, 0.0],
-        strength: f32::from(palette) * PAIN_FLASH_STEP,
-    })
-}
-
 fn push_game_message(
     messages: &mut VecDeque<(GameMessage, f32)>,
     message: GameMessage,
@@ -696,6 +681,3 @@ fn push_game_message(
         messages.push_back((message, GAME_MESSAGE_DURATION_SECONDS));
     }
 }
-
-#[cfg(test)]
-mod tests;

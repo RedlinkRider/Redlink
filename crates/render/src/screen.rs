@@ -295,6 +295,18 @@ impl ScreenRenderer {
         Ok(())
     }
 
+    /// Rewrites the plain palette and its lit rows with another PLAYPAL
+    /// palette's.
+    pub(super) fn set_palette(
+        &self,
+        queue: &wgpu::Queue,
+        palette: &[u8],
+    ) -> Result<(), RenderError> {
+        self.atlas.as_ref().map_or(Ok(()), |atlas| {
+            crate::image::rewrite_palette_rows(queue, &atlas.palette, palette)
+        })
+    }
+
     pub(super) fn set_border_fill(
         &mut self,
         image: Option<u32>,

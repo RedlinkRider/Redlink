@@ -95,7 +95,7 @@ pub enum RenderError {
         "map view centre, scale, line width and grid must be finite, with a positive grid spacing"
     )]
     InvalidMapView,
-    #[error("screen palette must have 256 RGBA8 colours")]
+    #[error("palette must have whole rows of 256 RGBA8 colours")]
     InvalidScreenPalette,
     /// A screen flash has an out-of-range or non-finite colour component.
     #[error("screen flash colour and strength must be finite values in 0..=1")]

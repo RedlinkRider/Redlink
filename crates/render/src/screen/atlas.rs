@@ -8,7 +8,7 @@ const ATLAS_WIDTH: u32 = 1024;
 
 pub(super) struct Atlas {
     _texture: wgpu::Texture,
-    _palette: wgpu::Texture,
+    pub(super) palette: wgpu::Texture,
     pub(super) bind_group: wgpu::BindGroup,
     pub(super) rects: Vec<[u32; 4]>,
     pub(super) palette_rows: u32,
@@ -104,7 +104,7 @@ impl ScreenRenderer {
         });
         self.atlas = Some(Atlas {
             _texture: texture,
-            _palette: palette_texture,
+            palette: palette_texture,
             bind_group,
             rects,
             palette_rows,
@@ -192,7 +192,8 @@ fn upload(
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         },
         wgpu::util::TextureDataOrder::LayerMajor,

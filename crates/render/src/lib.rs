@@ -686,6 +686,25 @@ impl<'window> Renderer<'window> {
         self.screen.set_flash(&self.queue, flash)
     }
 
+    /// Switches the view to another PLAYPAL palette, as for the red pain
+    /// and gold pickup flashes, without re-uploading images. `plain` is the
+    /// palette's 256 RGBA8 colours and `lit` its colours under every
+    /// colormap row, sized as uploaded with the scene and screen images.
+    pub fn set_palette(
+        &mut self,
+        plain: &[u8],
+        lit: &[u8],
+    ) -> Result<(), RenderError> {
+        if let Some(scene) = &self.scene {
+            scene.set_palette(&self.queue, lit)?;
+        }
+        self.world_sprites.set_palette(&self.queue, lit)?;
+        let mut screen = Vec::with_capacity(plain.len() + lit.len());
+        screen.extend_from_slice(plain);
+        screen.extend_from_slice(lit);
+        self.screen.set_palette(&self.queue, &screen)
+    }
+
     /// Replaces the palette-indexed world sprites and their lit palette.
     pub fn set_world_sprite_images(
         &mut self,

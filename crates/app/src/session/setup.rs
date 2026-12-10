@@ -211,6 +211,7 @@ impl SessionSetup {
             edition,
             map_naming_scheme,
             ui,
+            assets,
             ..
         } = self;
         let SessionUiSetup {
@@ -257,9 +258,11 @@ impl SessionSetup {
             scene,
             runtime,
             world_things,
-            pickup_flash_remaining: 0.0,
+            view_palettes: assets
+                .map(|assets| assets.view_palettes)
+                .unwrap_or_default(),
+            applied_palette: 0,
             view_forward: None,
-            observed_pickup_revision: 0,
             automap,
         }
     }

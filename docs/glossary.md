@@ -41,8 +41,6 @@ differ, both are listed.
 * **State.** One step of an actor's animation: sprite, frame, duration in tics
   (`-1` lasts forever), full brightness, an optional action function and the
   next state. Source: `state_t`; DECORATE: state.
-* **Extra light.** Light steps a weapon flash adds to every sector while it
-  shows. Source: `extralight`.
 * **Full bright.** A state or frame drawn at full light whatever its
   sector's light, such as torches, lamps and power-ups. Source:
   `FF_FULLBRIGHT`.
@@ -78,8 +76,8 @@ differ, both are listed.
   `pendingweapon`, `P_CheckAmmo`.
 * **Refire.** Shots fired in a row by holding attack; only the first pistol
   shot is accurate. Source: `refire`.
-* **Extra light.** Light the muzzle flash adds to the view. Source:
-  `extralight`.
+* **Extra light.** Light steps the muzzle flash adds to every sector while
+  it shows. Source: `extralight`.
 * **Autoaim.** The vertical aim of the player's attacks at the first
   shootable actor straight ahead or slightly to either side, since classic
   Doom has no vertical aiming. Source: `P_BulletSlope`, `P_AimLineAttack`;
@@ -139,6 +137,9 @@ differ, both are listed.
 * **Inflictor.** What deals damage directly: the attacker itself, or the
   missile it fired. Thrust pushes away from it. Source: `inflictor` in
   `P_DamageMobj`.
+* **View palette.** The PLAYPAL palette the whole screen is drawn with:
+  0 normally, red for damage, gold for pickups, green for the radiation
+  suit. Source: `ST_doPaletteStuff`.
 * **Bonus count.** The player's recent pickups, 6 per item, fading by one
   per tic; it tints the view gold. Source: `bonuscount`.
 * **Damage count.** The player's recent damage, at most 100, fading by one
