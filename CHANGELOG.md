@@ -196,6 +196,8 @@
 ### Fixed bugs
 
 - The weapon is no longer drawn over the automap.
+- `=` and `-` zoom the open automap again instead of changing the screen
+  size.
 
 ## v0.6.0
 

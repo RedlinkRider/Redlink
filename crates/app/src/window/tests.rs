@@ -32,7 +32,31 @@ fn keyboard_context(
     double_escape_quits: bool,
     mouse_captured: bool,
 ) -> KeyboardContext {
-    KeyboardContext { has_scene, menu, double_escape_quits, mouse_captured }
+    KeyboardContext {
+        has_scene,
+        menu,
+        double_escape_quits,
+        mouse_captured,
+        automap_open: false,
+    }
+}
+
+#[test]
+fn the_open_automap_takes_the_screen_size_keys_to_zoom() {
+    let mut context = keyboard_context(true, None, false, true);
+    let event = keyboard_event(Some(KeyCode::Equal), true);
+    assert_eq!(
+        classify_keyboard_route(event, context),
+        KeyboardRoute::ChangeHudSize(1)
+    );
+    context.automap_open = true;
+    assert_eq!(
+        classify_keyboard_route(event, context),
+        KeyboardRoute::ForwardGameplayKey {
+            code: KeyCode::Equal,
+            pressed: true
+        }
+    );
 }
 
 #[test]

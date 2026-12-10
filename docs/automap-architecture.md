@@ -94,7 +94,8 @@ the behavior documented by that source.
 
 After the window's keyboard classifier selects the gameplay-key route, the app
 offers physical keys to the automap before forwarding unhandled presses and
-all releases to the gameplay bindings. Menu and global shortcuts are handled
+all releases to the gameplay bindings. While the map is open, the screen-size keys
+`=` and `-` reach it as zoom keys, as `M_Responder` leaves them to the map. Menu and global shortcuts are handled
 before this route, and an active menu consumes gameplay keys and releases. The
 automap controller owns its key mapping and maps styles to the classic
 `PLAYPAL` indices.

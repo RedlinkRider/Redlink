@@ -41,6 +41,8 @@ pub(super) struct KeyboardContext {
     pub(super) menu: Option<MenuKind>,
     pub(super) double_escape_quits: bool,
     pub(super) mouse_captured: bool,
+    /// Whether the automap is open; it takes the screen-size keys to zoom.
+    pub(super) automap_open: bool,
 }
 
 /// Classifies a physical key event without changing window, menu, or map state.
@@ -87,7 +89,7 @@ pub(super) fn classify_keyboard_route(
             .map_or(KeyboardRoute::Ignore, KeyboardRoute::MenuKey);
     }
 
-    if context.has_scene {
+    if context.has_scene && !context.automap_open {
         match event.code {
             Some(KeyCode::Equal | KeyCode::NumpadAdd) => {
                 return KeyboardRoute::ChangeHudSize(1);
@@ -95,6 +97,12 @@ pub(super) fn classify_keyboard_route(
             Some(KeyCode::Minus | KeyCode::NumpadSubtract) => {
                 return KeyboardRoute::ChangeHudSize(-1);
             }
+            _ => {}
+        }
+    }
+
+    if context.has_scene {
+        match event.code {
             Some(KeyCode::F11) => return KeyboardRoute::CycleGamma,
             Some(KeyCode::F8) => return KeyboardRoute::ToggleMessages,
             _ => {}

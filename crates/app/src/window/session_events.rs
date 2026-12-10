@@ -63,6 +63,13 @@ impl WindowSession {
                         menu: self.session.menu_kind(),
                         double_escape_quits: self.double_escape_quits,
                         mouse_captured: self.input.mouse_captured,
+                        automap_open: self
+                            .session
+                            .automap
+                            .as_ref()
+                            .is_some_and(
+                                crate::automap::AutomapController::is_open,
+                            ),
                     },
                 );
                 match route {
