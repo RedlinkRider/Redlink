@@ -42,6 +42,9 @@ pub(super) struct KeyboardEvent {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct KeyboardContext {
     pub(super) has_scene: bool,
+    /// Whether the intermission or finale is showing; the menu and the
+    /// function keys work there too.
+    pub(super) intermission: bool,
     pub(super) menu: Option<MenuKind>,
     pub(super) double_escape_quits: bool,
     pub(super) mouse_captured: bool,
@@ -66,7 +69,8 @@ pub(super) fn classify_keyboard_route(
         };
     }
 
-    if context.has_scene {
+    let in_game = context.has_scene || context.intermission;
+    if in_game {
         match event.code {
             Some(KeyCode::Escape) => match context.menu {
                 Some(MenuKind::Doom) if context.double_escape_quits => {
@@ -78,7 +82,7 @@ pub(super) fn classify_keyboard_route(
                 Some(MenuKind::Debug) => return KeyboardRoute::CloseMenu,
                 None => return KeyboardRoute::OpenMenu(MenuKind::Doom),
             },
-            Some(KeyCode::F12) => match context.menu {
+            Some(KeyCode::F12) if context.has_scene => match context.menu {
                 Some(MenuKind::Debug) => return KeyboardRoute::CloseMenu,
                 None => return KeyboardRoute::OpenMenu(MenuKind::Debug),
                 Some(MenuKind::Doom) => return KeyboardRoute::Ignore,
@@ -93,7 +97,7 @@ pub(super) fn classify_keyboard_route(
             .map_or(KeyboardRoute::Ignore, KeyboardRoute::MenuKey);
     }
 
-    if context.has_scene && !context.automap_open {
+    if in_game && !context.automap_open {
         match event.code {
             Some(KeyCode::Equal | KeyCode::NumpadAdd) => {
                 return KeyboardRoute::ChangeHudSize(1);
@@ -105,7 +109,7 @@ pub(super) fn classify_keyboard_route(
         }
     }
 
-    if context.has_scene {
+    if in_game {
         match event.code {
             Some(KeyCode::F11) => return KeyboardRoute::CycleGamma,
             Some(KeyCode::F8) => return KeyboardRoute::ToggleMessages,

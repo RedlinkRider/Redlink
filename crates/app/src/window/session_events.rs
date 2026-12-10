@@ -60,6 +60,7 @@ impl WindowSession {
                     },
                     KeyboardContext {
                         has_scene: self.session.has_scene(),
+                        intermission: self.session.intermission_active(),
                         menu: self.session.menu_kind(),
                         double_escape_quits: self.double_escape_quits,
                         mouse_captured: self.input.mouse_captured,
@@ -343,7 +344,7 @@ impl WindowSession {
 
     pub(super) fn close_menu_and_resume(&mut self) {
         self.session.close_menu();
-        if self.focused && self.session.has_scene() {
+        if self.focused && self.session.in_game() {
             set_mouse_capture(&self.window, &mut self.input, true);
         }
     }

@@ -134,6 +134,11 @@ impl Session {
         matches!(&self.state, SessionState::Intermission(_))
     }
 
+    /// Whether a level, intermission or finale is showing.
+    pub(super) fn in_game(&self) -> bool {
+        self.has_scene() || self.intermission_active()
+    }
+
     pub(super) fn take_campaign_transition(
         &mut self,
     ) -> Option<CampaignTransition> {
@@ -473,7 +478,6 @@ impl Session {
         self.screen_text = None;
         self.game_message_text.clear();
         self.game_messages.clear();
-        self.menu = None;
         self.hud_art = None;
         self.status_face = StatusFace::default();
         // The original returns to the plain palette on leaving the level.
@@ -618,7 +622,12 @@ impl Session {
     ) -> Option<Camera> {
         if self.intermission_active() {
             let button = input.take_use_request() | input.take_attack_request();
-            self.advance_intermission(button, elapsed);
+            // The menu holds the intermission and finale where they are.
+            if self.menu_open() {
+                self.advance_intermission(false, 0.0);
+            } else {
+                self.advance_intermission(button, elapsed);
+            }
             input.take_camera_input();
             return None;
         }
@@ -813,23 +822,24 @@ impl Session {
         }
         self.game_messages.retain(|(_, remaining)| *remaining > 0.0);
 
+        let covers =
+            self.menu.as_ref().is_some_and(MenuController::covers_screen);
+        if covers {
+            self.screen_sprites.next().clear();
+        } else if let SessionState::Intermission(intermission) = &mut self.state
+        {
+            intermission.ui.set_scale(self.intermission_scale);
+            intermission.ui.append_sprites(self.screen_sprites.next());
+        }
         if let Some(menu) = &mut self.menu {
             let viewport_width =
                 screen_space_size(window_size.0, window_size.1)[0];
             menu.set_viewport_width(viewport_width);
-            let covers = menu.covers_screen();
-            if covers {
-                self.screen_sprites.next().clear();
-            }
             menu.advance(elapsed, self.screen_sprites.next());
             if covers != self.screen_covered {
                 self.screen_covered = covers;
                 self.cover_screen(covers, renderer)?;
             }
-        }
-        if let SessionState::Intermission(intermission) = &mut self.state {
-            intermission.ui.set_scale(self.intermission_scale);
-            intermission.ui.append_sprites(self.screen_sprites.next());
         }
 
         if let Some(sprites) = self.screen_sprites.changed() {

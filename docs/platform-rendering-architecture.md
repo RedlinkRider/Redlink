@@ -178,12 +178,12 @@ or free of collisions.
   sizes 3 to 11, and sensitivity 0 to 9 scales mouse motion by
   `(sensitivity + 5) / 10`, so the default of 5 leaves it unchanged. Both last
   for the session. End Game waits for the title loop and Sound Volume for
-  sound. In the game, the function keys work as in `M_Responder`: F1 opens
+  sound. The menu also opens over the intermission and finale, which wait while
+  it is open. In the game, the function keys work as in `M_Responder`: F1 opens
   Read This, F5 toggles the detail level, F8 messages, F11 gamma, and F10
   asks to quit, where N returns straight to the game. F7 (End Game) waits for
   the title loop, and F2, F3, F4, F6 and F9 for saving and sound. F12 opens a
-  separate
-  Redlink developer menu. `--dev-double-escape-quits` restores quitting on a
+  separate Redlink developer menu during a level. `--dev-double-escape-quits` restores quitting on a
   second Escape press while the classic menu is open. Doom menu artwork remains
   centered as the viewport expands; developer labels and mouse hit testing use
   the full viewport transform, including widescreen area beyond the classic

@@ -34,6 +34,7 @@ fn keyboard_context(
 ) -> KeyboardContext {
     KeyboardContext {
         has_scene,
+        intermission: false,
         menu,
         double_escape_quits,
         mouse_captured,
@@ -217,4 +218,20 @@ fn function_keys_open_help_quit_and_toggle_detail_in_game_only() {
     );
     let menu = keyboard_context(true, Some(MenuKind::Doom), false, false);
     assert_eq!(route(KeyCode::F10, menu), KeyboardRoute::MenuKey(KeyCode::F10));
+}
+
+#[test]
+fn the_intermission_and_finale_keep_the_menu_and_function_keys() {
+    let mut context = keyboard_context(false, None, false, false);
+    context.intermission = true;
+    let route = |code| {
+        classify_keyboard_route(keyboard_event(Some(code), true), context)
+    };
+    assert_eq!(route(KeyCode::Escape), KeyboardRoute::OpenMenu(MenuKind::Doom));
+    assert_eq!(
+        route(KeyCode::F10),
+        KeyboardRoute::MenuShortcut(MenuShortcut::Quit)
+    );
+    assert_eq!(route(KeyCode::F11), KeyboardRoute::CycleGamma);
+    assert_ne!(route(KeyCode::F12), KeyboardRoute::OpenMenu(MenuKind::Debug));
 }

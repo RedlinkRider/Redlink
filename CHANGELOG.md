@@ -202,6 +202,8 @@
   size.
 - The intermission and finale no longer keep the pickup or pain tint that
   was on screen when the level ended.
+- Escape, the menu and the function keys work on the intermission and finale
+  screens. Before, Escape there could close the window.
 
 ## v0.6.0
 
