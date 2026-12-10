@@ -632,6 +632,7 @@ impl WindowSession {
         )?;
         self.session.set_ghost_monsters(self.ghost_monsters);
         self.apply_settings();
+        self.renderer.set_screen_flash(ScreenFlash::default())?;
         self.loading = None;
         self.loading_for_new_game = false;
         self.loading_started_at = None;
@@ -675,6 +676,11 @@ impl WindowSession {
 
     fn cancel_new_game_loading(&mut self) {
         self.renderer.set_wipe(None);
+        if let Err(error) =
+            self.renderer.set_screen_flash(ScreenFlash::default())
+        {
+            warn!(%error, "could not uncover the screen after loading");
+        }
         self.loading = None;
         self.loading_for_new_game = false;
         self.loading_started_at = None;

@@ -281,7 +281,8 @@ impl SessionSetup {
             view_palettes: assets
                 .map(|assets| assets.view_palettes)
                 .unwrap_or_default(),
-            applied_palette: Some(0),
+            // A previous session may leave a tinted palette behind.
+            applied_palette: None,
             view_forward: None,
             automap,
         }
