@@ -110,6 +110,24 @@ resource set without `COLORMAP` cannot start a map.
     reference software-renderer image, and light effects in `--noclip`
     mode, which runs no simulation.
 
+## Screen wipe
+
+The original melts the old screen away when the game changes screens
+(`wipe_doMelt`): the screen is cut into columns two classic pixels wide,
+each sliding down by its own distance until the new screen shows
+everywhere.
+
+### Decision: capture by drawing once more
+
+The renderer keeps no copy of presented frames. Before a change of screen
+alters what it draws, `Renderer::capture_wipe_start` draws its current
+state once more into an offscreen texture, so frames without a wipe cost
+nothing. Each frame of the melt then draws that texture over the new frame
+in one fullscreen pass, every column shifted down by the distance in
+classic rows that `Renderer::set_wipe` gives, read from a one-row texture
+so that WebGL 2 needs no storage buffer. The columns span the surface's
+width at their classic width, so wide screens melt in more columns.
+
 ## Sky
 
 ### Decision: sky surfaces with depth, sampled by view direction

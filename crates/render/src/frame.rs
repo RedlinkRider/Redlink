@@ -4,6 +4,7 @@ use crate::fuzz::SceneCopy;
 use crate::map::clear_color;
 use crate::timing::{FramePasses, GpuTimer, TimedPass};
 use crate::visibility::NO_SURFACE;
+use crate::wipe::Wipe;
 use crate::{FrameStatus, RenderError, Renderer, SurfaceSize};
 
 impl Renderer<'_> {
@@ -20,8 +21,100 @@ impl Renderer<'_> {
             ControlFlow::Continue(frame) => frame,
             ControlFlow::Break(status) => return Ok(status),
         };
+        let mut encoder = self.device.create_command_encoder(
+            &wgpu::CommandEncoderDescriptor {
+                label: Some("Redlink frame encoder"),
+            },
+        );
+        if let Some(timer) = &mut self.timer {
+            timer.collect(&self.device);
+            timer.begin_frame();
+        }
         let view =
             frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let wrote_ids =
+            self.record_frame(&mut encoder, &frame.texture, &view, true);
+        self.wipe.record(&mut encoder, &view);
+        let timer = self.timer.as_ref();
+        let passes = FramePasses {
+            wrote_ids,
+            visibility: self
+                .visibility
+                .record(&mut encoder, timer.and_then(GpuTimer::compute_writes)),
+            screen: self.screen.has_draw_work(),
+        };
+        if let Some(timer) = &mut self.timer {
+            timer.resolve(&mut encoder, passes);
+        }
+        self.queue.submit([encoder.finish()]);
+        self.visibility.end_frame();
+        if let Some(scene) = &mut self.scene {
+            scene.end_occlusion_probe();
+        }
+        if let Some(timer) = &mut self.timer {
+            timer.end_frame();
+        }
+        before_present();
+        self.queue.present(frame);
+        if reconfigure_after_present {
+            self.surface.configure(&self.device, &self.configuration);
+            Ok(FrameStatus::Reconfigured)
+        } else {
+            Ok(FrameStatus::Presented)
+        }
+    }
+
+    /// Draws the current screen into the start screen of the next wipe.
+    pub fn capture_wipe_start(&mut self) {
+        if !self.configured {
+            return;
+        }
+        let texture = Wipe::start_target(
+            &self.device,
+            self.configuration.format,
+            (self.configuration.width, self.configuration.height),
+        );
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = self.device.create_command_encoder(
+            &wgpu::CommandEncoderDescriptor {
+                label: Some("Redlink wipe capture encoder"),
+            },
+        );
+        self.record_frame(&mut encoder, &texture, &view, false);
+        self.queue.submit([encoder.finish()]);
+        self.wipe.set_start(texture);
+    }
+
+    /// Melts the captured start screen with each column `distances` classic
+    /// rows down, or drops it when `None`.
+    pub fn set_wipe(&mut self, distances: Option<&[f32]>) {
+        match distances {
+            Some(distances) => self.wipe.set_columns(
+                &self.device,
+                &self.queue,
+                distances,
+                (self.configuration.width, self.configuration.height),
+            ),
+            None => self.wipe.end(),
+        }
+    }
+
+    /// Whether a start screen waits to melt.
+    #[must_use]
+    pub const fn has_wipe_start(&self) -> bool {
+        self.wipe.has_start()
+    }
+
+    /// Records the scene or map and the screen into `texture`, timing and
+    /// sampling visibility only when `measured`. Returns whether it wrote
+    /// surface IDs.
+    fn record_frame(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        texture: &wgpu::Texture,
+        view: &wgpu::TextureView,
+        measured: bool,
+    ) -> bool {
         let format = self.configuration.format;
         let background = match &self.map_view {
             Some(map_view) => {
@@ -38,15 +131,6 @@ impl Renderer<'_> {
         };
         let scene_viewport = self.scene_viewport();
         let mut scene = self.scene.as_mut().filter(|_| self.map_view.is_none());
-        let mut encoder = self.device.create_command_encoder(
-            &wgpu::CommandEncoderDescriptor {
-                label: Some("Redlink frame encoder"),
-            },
-        );
-        if let Some(timer) = &mut self.timer {
-            timer.collect(&self.device);
-            timer.begin_frame();
-        }
         let (viewport_x, viewport_y, viewport_width, viewport_height) =
             scene_viewport;
         if let (Some(scene), Some(pipeline)) =
@@ -54,7 +138,7 @@ impl Renderer<'_> {
         {
             scene.record_gpu_culling(
                 &self.device,
-                &mut encoder,
+                encoder,
                 &self.queue,
                 pipeline,
                 self.hierarchical_depth.as_ref().map(|hierarchy| {
@@ -73,10 +157,10 @@ impl Renderer<'_> {
         }
         let two_phases =
             scene.as_ref().is_some_and(|scene| scene.culls_in_two_phases());
-        let timer = self.timer.as_ref();
+        let timer = self.timer.as_ref().filter(|_| measured);
         let surface_ids = match &scene {
-            Some(_) => self.visibility.begin_frame(),
-            None => None,
+            Some(_) if measured => self.visibility.begin_frame(),
+            _ => None,
         };
         let wrote_ids = surface_ids.is_some();
         // With occlusion, the scene is drawn in two passes, between which
@@ -97,8 +181,8 @@ impl Renderer<'_> {
                     self.hierarchical_depth_pipeline.as_ref(),
                     self.gpu_culling.as_ref(),
                 ) {
-                    hierarchy.record(&mut encoder, reduce);
-                    scene.record_second_culling(&mut encoder, cull);
+                    hierarchy.record(encoder, reduce);
+                    scene.record_second_culling(encoder, cull);
                 }
             }
             let load = |clear| {
@@ -109,7 +193,7 @@ impl Renderer<'_> {
                 }
             };
             let color = Some(wgpu::RenderPassColorAttachment {
-                view: &view,
+                view,
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
@@ -209,28 +293,24 @@ impl Renderer<'_> {
         if (world_fuzz || self.screen.has_fuzz())
             && let Some(copy) = &mut self.scene_copy
         {
-            copy.capture(
-                &self.device,
-                &self.queue,
-                &mut encoder,
-                &frame.texture,
-            );
+            copy.capture(&self.device, &self.queue, encoder, texture);
         }
         let copy = self.scene_copy.as_ref().and_then(SceneCopy::bind_group);
         if world_fuzz && let Some(copy) = copy {
             self.world_sprites.draw_fuzz(
-                &mut encoder,
-                (&view, &self.depth_target.view),
+                encoder,
+                (view, &self.depth_target.view),
                 scene_viewport,
                 copy,
             );
         }
-        if self.map_view.is_none()
+        if measured
+            && self.map_view.is_none()
             && let (Some(scene), Some(pipeline)) =
                 (self.scene.as_mut(), self.scene_pipeline.depth_test.as_ref())
         {
             scene.record_occlusion_probe(
-                &mut encoder,
+                encoder,
                 &self.depth_target.view,
                 scene_viewport,
                 pipeline,
@@ -246,38 +326,13 @@ impl Renderer<'_> {
             .then_some(scene_viewport);
         self.screen.record_pass(
             &self.queue,
-            &mut encoder,
-            &view,
+            encoder,
+            view,
             (self.configuration.width, self.configuration.height),
             (screen_border, copy),
             timer.and_then(|timer| timer.render_writes(TimedPass::Screen)),
         );
-        let passes = FramePasses {
-            wrote_ids,
-            visibility: self
-                .visibility
-                .record(&mut encoder, timer.and_then(GpuTimer::compute_writes)),
-            screen: self.screen.has_draw_work(),
-        };
-        if let Some(timer) = &mut self.timer {
-            timer.resolve(&mut encoder, passes);
-        }
-        self.queue.submit([encoder.finish()]);
-        self.visibility.end_frame();
-        if let Some(scene) = &mut self.scene {
-            scene.end_occlusion_probe();
-        }
-        if let Some(timer) = &mut self.timer {
-            timer.end_frame();
-        }
-        before_present();
-        self.queue.present(frame);
-        if reconfigure_after_present {
-            self.surface.configure(&self.device, &self.configuration);
-            Ok(FrameStatus::Reconfigured)
-        } else {
-            Ok(FrameStatus::Presented)
-        }
+        wrote_ids
     }
 
     /// Acquires the surface texture to draw into, with whether the surface

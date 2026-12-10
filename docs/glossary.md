@@ -137,6 +137,9 @@ differ, both are listed.
 * **Inflictor.** What deals damage directly: the attacker itself, or the
   missile it fired. Thrust pushes away from it. Source: `inflictor` in
   `P_DamageMobj`.
+* **Wipe.** The transition between game screens; Doom's only wipe is the
+  melt, in which the old screen's columns slide down to reveal the new one.
+  Source: `wipe_StartScreen`, `wipe_doMelt`; community: screen melt.
 * **Fuzz.** How shadow actors such as the spectre, and an invisible
   player's weapon, are drawn: the scene behind them, shifted a pixel up or
   down and darkened. Source: `R_DrawFuzzColumn`; community: fuzz effect.

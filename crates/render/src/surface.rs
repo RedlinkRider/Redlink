@@ -159,6 +159,7 @@ impl<'window> Renderer<'window> {
         let scene_copy = copyable.then(|| {
             crate::fuzz::SceneCopy::new(&device, configuration.format)
         });
+        let wipe = crate::wipe::Wipe::new(&device, configuration.format);
         let copy_layout = scene_copy.as_ref().map(|copy| &copy.layout);
         world_sprites.set_fuzz(&device, configuration.format, copy_layout);
         screen.set_fuzz(&device, configuration.format, copy_layout);
@@ -216,6 +217,7 @@ impl<'window> Renderer<'window> {
             light: crate::ViewLight::default(),
             scene_copy,
             gamma: 0,
+            wipe,
             field_of_view_degrees: crate::DEFAULT_FIELD_OF_VIEW_DEGREES,
         })
     }
@@ -300,6 +302,7 @@ impl<'window> Renderer<'window> {
                 configuration.format,
                 self.backend.supports_visibility(),
             );
+            self.wipe.set_format(&self.device, configuration.format);
         }
         match (&mut self.scene_copy, copyable) {
             (Some(copy), true) => copy.set_format(configuration.format),

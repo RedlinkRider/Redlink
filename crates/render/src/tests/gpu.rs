@@ -347,3 +347,76 @@ fn a_fuzz_weapon_draws_over_the_scene_copy_on_an_available_adapter() {
     queue.submit([encoder.finish()]);
     device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
 }
+
+#[test]
+fn a_wipe_shows_the_new_screen_above_each_melted_column() {
+    let Some((device, queue, _)) = device_and_queue() else {
+        eprintln!("SKIPPED: no GPU adapter or device is available");
+        return;
+    };
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let (width, height) = (64, 48);
+    let mut wipe = crate::wipe::Wipe::new(&device, format);
+    let start =
+        crate::wipe::Wipe::start_target(&device, format, (width, height));
+    let target =
+        crate::wipe::Wipe::start_target(&device, format, (width, height));
+    let mut encoder =
+        device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("Wipe test encoder"),
+        });
+    for (texture, color) in
+        [(&start, wgpu::Color::RED), (&target, wgpu::Color::BLUE)]
+    {
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Wipe test clear"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(color),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+    }
+    wipe.set_start(start);
+    // The right column has melted 100 of 200 rows: half the height.
+    wipe.set_columns(&device, &queue, &[0.0, 100.0], (width, height));
+    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+    wipe.record(&mut encoder, &view);
+    let row_bytes = 256;
+    let readback = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("Wipe test readback"),
+        size: u64::from(row_bytes * height),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    encoder.copy_texture_to_buffer(
+        target.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &readback,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(row_bytes),
+                rows_per_image: None,
+            },
+        },
+        target.size(),
+    );
+    queue.submit([encoder.finish()]);
+    readback.map_async(wgpu::MapMode::Read, .., |result| result.unwrap());
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+    let texels = readback.get_mapped_range(..).unwrap().to_vec();
+    let red_at =
+        |x: u32, y: u32| texels.get((y * row_bytes + x * 4) as usize).copied();
+    assert_eq!(red_at(10, 2), Some(255), "the left column has not moved");
+    assert_eq!(red_at(50, 20), Some(0), "the new screen shows above");
+    assert_eq!(red_at(50, 30), Some(255), "the old screen slid below");
+}

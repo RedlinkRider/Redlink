@@ -94,6 +94,7 @@ mod surface;
 mod timing;
 mod upload;
 mod visibility;
+mod wipe;
 mod world;
 
 pub use crate::error::RenderError;
@@ -315,6 +316,7 @@ pub struct Renderer<'window> {
     scene_copy: Option<fuzz::SceneCopy>,
     /// Gamma correction level, below [`GAMMA_LEVELS`].
     gamma: u8,
+    wipe: wipe::Wipe,
 }
 
 /// Light the whole view is drawn in besides each sector's light.

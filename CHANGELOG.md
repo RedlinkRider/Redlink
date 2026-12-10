@@ -4,6 +4,8 @@
 
 ### Features
 
+- Capture the old screen and draw it melting away column by column, ready
+  for the original's screen wipe.
 - Shrink the weapon with the view and keep it inside a reduced view.
 - Step through five gamma correction levels with F11, with the original's
   messages. The level lasts for the run.
