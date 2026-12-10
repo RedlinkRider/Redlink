@@ -22,6 +22,7 @@ glam = { version = "0.34.3", default-features = false, features = ["std"] }
 pollster = { version = "1.0.1", default-features = false }
 png = { version = "0.18.1", default-features = false }
 raw-window-handle = { version = "0.6.2", default-features = false }
+stats_alloc = { version = "0.1.10", default-features = false }
 thiserror = { version = "2.0.21", default-features = false }
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3.22", default-features = false, features = ["fmt", "std"] }

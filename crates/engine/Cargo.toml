@@ -15,3 +15,6 @@ fastrand.workspace = true
 redlink-definitions = { path = "../definitions" }
 redlink-resources = { path = "../resources" }
 thiserror.workspace = true
+
+[dev-dependencies]
+stats_alloc.workspace = true

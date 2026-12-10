@@ -212,7 +212,9 @@ of the engine's purpose rather than a late polish step.
   it MUST NOT stall the frame waiting for results.
 * CPU-side hot paths SHOULD avoid per-frame allocation, redundant uploads and
   work proportional to the whole map when only a changed or visible part
-  matters.
+  matters. `crates/engine/tests/allocations.rs` caps the allocations of a
+  warmed-up world tic; a change that removes some lowers its ceiling, and
+  none may raise it.
 * Designs SHOULD scale to maps much larger than the classic IWADs; classic
   limits are not performance targets.
 * Optimizations follow the testing rules above: measure before and after, and

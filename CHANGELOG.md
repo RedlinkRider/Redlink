@@ -37,6 +37,8 @@
 
 - Check that the world tic is deterministic: a test runs the same world twice
   and names the first field that differs.
+- Cap the allocations of a warmed-up world tic at today's worst, 29, with a
+  counting allocator in its own test binary, to lower toward zero.
 
 ### Breaking changes
 
