@@ -4,6 +4,8 @@
 
 ### Features
 
+- Add `IDCHOPPERS` and `IDMYPOS`, and refuse cheats on Nightmare as the
+  released executables do, behind the `nightmare_refuses_cheats` flag.
 - Walk through walls and things with `IDCLIP` or `IDSPISPOPD`, as the
   original's no-clipping cheat does.
 - Reveal the whole map and then every thing with `IDDT` on the automap,

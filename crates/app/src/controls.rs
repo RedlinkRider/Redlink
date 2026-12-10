@@ -168,6 +168,10 @@ impl RuntimeController {
         self.player.body.toggle_god_mode()
     }
 
+    pub(super) fn give_choppers(&mut self) {
+        self.player.body.give_choppers();
+    }
+
     pub(super) fn toggle_no_clipping(&mut self) -> bool {
         self.player.body.toggle_no_clipping()
     }

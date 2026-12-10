@@ -102,6 +102,9 @@ pub struct CompatibilityFlags {
     /// The sky keeps its colours under invulnerability's inverse colormap,
     /// as the original draws it. Off, the sky turns grey with the rest.
     pub sky_unaffected_by_invulnerability: bool,
+    /// Every cheat but the level warp and the map cheat does nothing on
+    /// Nightmare, as the released executables behave.
+    pub nightmare_refuses_cheats: bool,
 }
 
 impl CompatibilityFlags {
@@ -111,6 +114,7 @@ impl CompatibilityFlags {
         infinitely_tall_things: true,
         classic_wall_sliding: true,
         sky_unaffected_by_invulnerability: true,
+        nightmare_refuses_cheats: true,
     };
 }
 

@@ -143,6 +143,16 @@ impl Session {
         let Some(action) = self.cheat_input.push(character) else {
             return;
         };
+        let player = self.runtime.as_ref().and_then(RuntimeController::player);
+        if action.refused_on_nightmare()
+            && player.is_some_and(|(level, _)| {
+                level.skill() == SkillLevel::Nightmare
+                    && level.profile().flags.nightmare_refuses_cheats
+            })
+        {
+            return;
+        }
+        let position = player.map(|(_, body)| position_message(body));
         let message = match action {
             CheatAction::GodMode => self.runtime.as_mut().map(|runtime| {
                 if runtime.toggle_god_mode() {
@@ -169,6 +179,11 @@ impl Session {
                     GameMessage::NoClippingOff
                 }
             }),
+            CheatAction::Choppers => self.runtime.as_mut().map(|runtime| {
+                runtime.give_choppers();
+                GameMessage::Choppers
+            }),
+            CheatAction::Position => position,
             CheatAction::AutomapReveal => {
                 if let Some(automap) = &mut self.automap {
                     automap.cycle_cheat();
@@ -729,6 +744,21 @@ impl Session {
             renderer.set_screen_sprites(sprites)?;
         }
         Ok(())
+    }
+}
+
+/// The `IDMYPOS` message: the player's angle as a binary angle and its
+/// position in fixed point. Source: `cheat_mypos`.
+fn position_message(body: &redlink_engine::PlayerBody) -> GameMessage {
+    const TURN: f64 = 4_294_967_296.0;
+    const FRACTION: f64 = 65_536.0;
+    let turns = body.yaw_radians().rem_euclid(std::f64::consts::TAU)
+        / std::f64::consts::TAU;
+    let position = body.position();
+    GameMessage::Position {
+        angle: (turns * TURN) as u64 as u32,
+        x: (position.x * FRACTION) as i64 as i32,
+        y: (position.y * FRACTION) as i64 as i32,
     }
 }
 

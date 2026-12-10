@@ -14,6 +14,7 @@ the commit that adds it.
 | `classic_wall_sliding` | on | yes |
 | ghost monsters | on | yes, outside the profile |
 | `sky_unaffected_by_invulnerability` | on | yes |
+| `nightmare_refuses_cheats` | on | yes |
 | lost soul limit | off | no, documented only |
 
 ## `hitscan_thing_diagonal`
@@ -70,6 +71,18 @@ the commit that adds it.
 - **Off:** the sky takes the fixed colormap with everything else.
 - **Default:** on, as in the original.
 - **Boom:** `comp_skymap`.
+
+## `nightmare_refuses_cheats`
+
+- **Vanilla:** the released executables ignore every cheat but `IDCLEV`
+  and the automap's `IDDT` on Nightmare. The linuxdoom-1.10 source has the
+  check commented out ("enabled for more debug fun"), so ports built from
+  it differ (`ST_Responder`).
+- **Modern ports:** Chocolate Doom refuses them as the executables do;
+  many others allow them.
+- **Off:** every cheat works on Nightmare.
+- **Default:** on, as the executables behave.
+- **Boom:** no `comp_*` equivalent.
 
 ## Lost soul limit
 

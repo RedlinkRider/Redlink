@@ -1548,3 +1548,12 @@ fn no_clipping_passes_walls_and_touches_nothing() {
     assert!(!map.thing_collected(stimpack));
     assert!(!body.toggle_no_clipping());
 }
+
+#[test]
+fn choppers_give_the_chainsaw_and_a_single_tic_of_invulnerability() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.give_choppers();
+    assert!(body.inventory().owns_weapon(WeaponType::Chainsaw));
+    assert_eq!(body.inventory().powers().invulnerability_tics(), 1);
+}

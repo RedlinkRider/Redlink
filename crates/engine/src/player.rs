@@ -899,6 +899,11 @@ impl PlayerBody {
         }
     }
 
+    /// The `IDCHOPPERS` cheat: the chainsaw and a tic of invulnerability.
+    pub fn give_choppers(&mut self) {
+        self.inventory.give_choppers();
+    }
+
     /// Where the monster that last hurt the player stood; `None` after
     /// damage from no monster.
     #[must_use]

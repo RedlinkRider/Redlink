@@ -14,6 +14,10 @@ pub enum CheatAction {
     /// Toggle passing through walls and things with `IDCLIP` or
     /// `IDSPISPOPD`.
     NoClipping,
+    /// The chainsaw and a moment of invulnerability with `IDCHOPPERS`.
+    Choppers,
+    /// The player's angle and position with `IDMYPOS`.
+    Position,
     /// The next automap stage with `IDDT`: every line, then things too.
     AutomapReveal,
 }
@@ -23,6 +27,16 @@ pub enum CheatAction {
 pub struct CheatInput {
     recent: [u8; 10],
     len: usize,
+}
+
+impl CheatAction {
+    /// Whether the original's executables refuse it on Nightmare, as the
+    /// `nightmare_refuses_cheats` flag follows. Only the level warp and the
+    /// map cheat are always allowed.
+    #[must_use]
+    pub const fn refused_on_nightmare(self) -> bool {
+        !matches!(self, Self::LevelWarp { .. } | Self::AutomapReveal)
+    }
 }
 
 impl CheatInput {
@@ -47,6 +61,8 @@ impl CheatInput {
             (b"iddt", CheatAction::AutomapReveal),
             (b"idclip", CheatAction::NoClipping),
             (b"idspispopd", CheatAction::NoClipping),
+            (b"idchoppers", CheatAction::Choppers),
+            (b"idmypos", CheatAction::Position),
         ];
         if let Some(&(_, action)) =
             codes.iter().find(|(code, _)| input.ends_with(code))
@@ -110,6 +126,14 @@ mod tests {
         let actions: Vec<_> =
             "idclipidspispopd".chars().filter_map(|c| input.push(c)).collect();
         assert_eq!(actions, [CheatAction::NoClipping, CheatAction::NoClipping]);
+    }
+
+    #[test]
+    fn recognizes_idchoppers_and_idmypos() {
+        let mut input = CheatInput::default();
+        let actions: Vec<_> =
+            "idchoppersidmypos".chars().filter_map(|c| input.push(c)).collect();
+        assert_eq!(actions, [CheatAction::Choppers, CheatAction::Position]);
     }
 
     #[test]

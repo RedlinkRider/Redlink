@@ -74,6 +74,13 @@ pub enum GameMessage {
     /// The automap mark slot just placed.
     MarkedSpot(u8),
     MarksCleared,
+    /// The player's angle and position, as the original's binary angle
+    /// and fixed-point coordinates.
+    Position {
+        angle: u32,
+        x: i32,
+        y: i32,
+    },
 }
 
 impl GameMessage {
@@ -153,6 +160,7 @@ impl GameMessage {
         Self::GridOff,
         Self::MarkedSpot(0),
         Self::MarksCleared,
+        Self::Position { angle: 0, x: 0, y: 0 },
     ];
 
     /// The message as shown; a marked spot adds its slot number. Source:
@@ -162,6 +170,9 @@ impl GameMessage {
         match self {
             Self::MarkedSpot(slot) => {
                 format!("{} {slot}", self.fixed_text()).into()
+            }
+            Self::Position { angle, x, y } => {
+                format!("ang=0x{angle:x};x,y=(0x{x:x},0x{y:x})").into()
             }
             other => other.fixed_text().into(),
         }
@@ -254,6 +265,7 @@ impl GameMessage {
             Self::GridOff => "Grid OFF",
             Self::MarkedSpot(_) => "Marked Spot",
             Self::MarksCleared => "All Marks Cleared",
+            Self::Position { .. } => "",
         }
     }
 }
@@ -266,5 +278,11 @@ mod tests {
     fn a_marked_spot_names_its_slot() {
         assert_eq!(GameMessage::MarkedSpot(3).text(), "Marked Spot 3");
         assert_eq!(GameMessage::GridOn.text(), "Grid ON");
+        let position = GameMessage::Position {
+            angle: 0x4000_0000,
+            x: -0x10000,
+            y: 0x20_0000,
+        };
+        assert_eq!(position.text(), "ang=0x40000000;x,y=(0xffff0000,0x200000)");
     }
 }

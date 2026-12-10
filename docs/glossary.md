@@ -166,6 +166,11 @@ differ, both are listed.
   the player walks through walls and things. Source: `CF_NOCLIP`;
   community: noclip. Redlink's `--noclip` free-flying camera is a separate
   developer mode.
+* **Choppers cheat.** `IDCHOPPERS` gives the chainsaw and sets
+  invulnerability to true, which lasts a single tic. Source:
+  `cheat_choppers`.
+* **Position cheat.** `IDMYPOS` shows the player's binary angle and
+  fixed-point position in hex. Source: `cheat_mypos`.
 * **Map cheat.** `IDDT`, typed on the automap, shows every line and then
   every thing as a triangle. Source: `cheat_amap`, `cheating`; community:
   IDDT.

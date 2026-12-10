@@ -259,6 +259,13 @@ impl PlayerInventory {
         self.armor_class = 2;
     }
 
+    /// The `IDCHOPPERS` cheat: the chainsaw, and invulnerability set to
+    /// true, which as a tic count lasts one tic. Source: `cheat_choppers`.
+    pub(super) fn give_choppers(&mut self) {
+        self.weapons |= weapon_bit(WeaponType::Chainsaw);
+        self.powers.invulnerability_tics = 1;
+    }
+
     /// Classic weapon change from the number keys in `P_PlayerThink`: slot
     /// 1 picks the chainsaw over the fist unless it is in hand with
     /// berserk, and slot 3 the super shotgun over the shotgun unless it is
