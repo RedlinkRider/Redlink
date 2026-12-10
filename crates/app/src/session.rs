@@ -476,7 +476,8 @@ impl Session {
         self.menu = None;
         self.hud_art = None;
         self.status_face = StatusFace::default();
-        self.applied_palette = Some(0);
+        // The original returns to the plain palette on leaving the level.
+        self.applied_palette = None;
         renderer.clear_scene();
         renderer.set_surface_visibility(false);
         renderer.set_screen_border_fill(None)?;

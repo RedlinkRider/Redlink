@@ -200,6 +200,8 @@
 - The weapon is no longer drawn over the automap.
 - `=` and `-` zoom the open automap again instead of changing the screen
   size.
+- The intermission and finale no longer keep the pickup or pain tint that
+  was on screen when the level ended.
 
 ## v0.6.0
 
