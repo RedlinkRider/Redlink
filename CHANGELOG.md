@@ -4,6 +4,9 @@
 
 ### Features
 
+- Game strings come from a language data file holding the original texts
+  under their source names; the Nightmare and shareware prompts now read as
+  the original's.
 - Timed door sectors work: type 10 closes after 30 seconds and type 14
   opens after five minutes.
 - Secret sectors count when the player stands in them, and the intermission

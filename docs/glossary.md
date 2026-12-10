@@ -360,3 +360,9 @@ differ, both are listed.
 * **Mover.** A thinker that moves a sector's floor or ceiling: a door,
   lift (platform), moving floor, moving ceiling or crusher. Source:
   `vldoor_t`, `plat_t`, `floormove_t`, `ceiling_t`; ZDoom: `DMover`.
+
+## Text
+
+* **Source name.** The original's identifier for a game string, such as
+  `GOTARMOR` or `NIGHTMARE`, under which Redlink's language data holds it
+  and a `LANGUAGE` lump overrides it. Source: `d_englsh.h`.

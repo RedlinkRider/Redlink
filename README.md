@@ -90,7 +90,7 @@ corrections, & classic and Boom rendering-compatibility contributions.
 
 **Daniel Olano / [NeuroDoom](https://codeberg.org/olanod/NeuroDoom)**, **Luke Jones / [room4doom](https://gitlab.com/flukejones/room4doom)** and **the [Helion](https://github.com/Helion-Engine/Helion) team** — useful references for (among others) player-movement design, mouse handling and edge cases. This project contains no code copied from these projects.
 
-**[id Software's Classic Doom source](https://github.com/id-Software/DOOM) / [DoomGeneric](https://github.com/ozkl/doomgeneric)** — cross-referenced for classic gameplay, movement, and menu behavior; Redlink does not incorporate Doom engine implementation code. **[PrBoom+](https://github.com/coelckers/prboom-plus)** — reference for Boom generalized special definitions.
+**[id Software's Classic Doom source](https://github.com/id-Software/DOOM) / [DoomGeneric](https://github.com/ozkl/doomgeneric)** — cross-referenced for classic gameplay, movement, and menu behavior; Redlink includes its text strings (see `docs/licensing/original-strings.md`) but no Doom engine implementation code. **[PrBoom+](https://github.com/coelckers/prboom-plus)** — reference for Boom generalized special definitions.
 
 Redlink is an independent project and is not affiliated with or endorsed by id Software.
 

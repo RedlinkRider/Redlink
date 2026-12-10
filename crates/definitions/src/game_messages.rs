@@ -1,3 +1,5 @@
+use crate::language::original_string;
+
 /// Doom gameplay feedback shown to the player.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GameMessage {
@@ -182,48 +184,18 @@ impl GameMessage {
         }
     }
 
-    const fn fixed_text(self) -> &'static str {
-        match self {
-            Self::GreenArmor => "Picked up the armor.",
-            Self::BlueArmor => "Picked up the MegaArmor!",
-            Self::HealthBonus => "Picked up a health bonus.",
-            Self::ArmorBonus => "Picked up an armor bonus.",
-            Self::Stimpack => "Picked up a stimpack.",
-            Self::Medikit => "Picked up a medikit.",
-            Self::NeededMedikit => "Picked up a medikit that you REALLY need!",
-            Self::SoulSphere => "Supercharge!",
-            Self::BlueCard => "Picked up a blue keycard.",
-            Self::YellowCard => "Picked up a yellow keycard.",
-            Self::RedCard => "Picked up a red keycard.",
-            Self::BlueSkull => "Picked up a blue skull key.",
-            Self::YellowSkull => "Picked up a yellow skull key.",
-            Self::RedSkull => "Picked up a red skull key.",
-            Self::Invulnerability => "Invulnerability!",
-            Self::Berserk => "Berserk!",
-            Self::Invisibility => "Partial Invisibility",
-            Self::RadiationSuit => "Radiation Shielding Suit",
-            Self::ComputerMap => "Computer Area Map",
-            Self::LightAmplification => "Light Amplification Visor",
-            Self::MegaSphere => "MegaSphere!",
-            Self::Clip => "Picked up a clip.",
-            Self::BulletBox => "Picked up a box of bullets.",
-            Self::Rocket => "Picked up a rocket.",
-            Self::RocketBox => "Picked up a box of rockets.",
-            Self::EnergyCell => "Picked up an energy cell.",
-            Self::EnergyCellPack => "Picked up an energy cell pack.",
-            Self::Shells => "Picked up 4 shotgun shells.",
-            Self::ShellBox => "Picked up a box of shotgun shells.",
-            Self::Backpack => "Picked up a backpack full of ammo!",
-            Self::Bfg9000 => "You got the BFG9000!  Oh, yes.",
-            Self::Chaingun => "You got the chaingun!",
-            Self::Chainsaw => "A chainsaw!  Find some meat!",
-            Self::RocketLauncher => "You got the rocket launcher!",
-            Self::PlasmaGun => "You got the plasma gun!",
-            Self::Shotgun => "You got the shotgun!",
-            Self::SuperShotgun => "You got the super shotgun!",
-            Self::NeedBlueKey => "You need a blue key to open this door",
-            Self::NeedRedKey => "You need a red key to open this door",
-            Self::NeedYellowKey => "You need a yellow key to open this door",
+    fn fixed_text(self) -> &'static str {
+        let name = match self.redlink_text() {
+            Ok(text) => return text,
+            Err(name) => name,
+        };
+        original_string(name).unwrap_or(name)
+    }
+
+    /// Redlink's own text for the Boom key locks, or else the source name
+    /// of the original string.
+    const fn redlink_text(self) -> Result<&'static str, &'static str> {
+        Ok(match self {
             Self::NeedBlueCard => "You need a blue card to open this door",
             Self::NeedRedCard => "You need a red card to open this door",
             Self::NeedYellowCard => "You need a yellow card to open this door",
@@ -235,43 +207,82 @@ impl GameMessage {
             Self::NeedAnyKey => "You need a key to open this door",
             Self::NeedThreeKeys => "You need all three keys to open this door",
             Self::NeedSixKeys => "You need all six keys to open this door",
-            Self::NeedBlueKeyForObject => {
-                "You need a blue key to activate this object"
-            }
-            Self::NeedRedKeyForObject => {
-                "You need a red key to activate this object"
-            }
-            Self::NeedYellowKeyForObject => {
-                "You need a yellow key to activate this object"
-            }
-            Self::MusicChanged => "Music Change",
-            Self::MusicSelectionImpossible => "IMPOSSIBLE SELECTION",
-            Self::DegreelessnessOn => "Degreelessness Mode On",
-            Self::DegreelessnessOff => "Degreelessness Mode Off",
-            Self::AllWeaponsAndKeys => "Very Happy Ammo Added",
-            Self::AllWeapons => "Ammo (no keys) Added",
-            Self::NoClippingOn => "No Clipping Mode ON",
-            Self::NoClippingOff => "No Clipping Mode OFF",
-            Self::BeholdPowers => {
-                "inVuln, Str, Inviso, Rad, Allmap, or Lite-amp"
-            }
-            Self::PowerToggled => "Power-up Toggled",
-            Self::Choppers => "... doesn't suck - GM",
-            Self::ChangingLevel => "Changing Level...",
-            Self::Gamma(0) => "Gamma correction OFF",
-            Self::Gamma(1) => "Gamma correction level 1",
-            Self::Gamma(2) => "Gamma correction level 2",
-            Self::Gamma(3) => "Gamma correction level 3",
-            Self::Gamma(_) => "Gamma correction level 4",
-            Self::FollowOn => "Follow Mode ON",
-            Self::FollowOff => "Follow Mode OFF",
-            Self::GridOn => "Grid ON",
-            Self::GridOff => "Grid OFF",
-            Self::MarkedSpot(_) => "Marked Spot",
-            Self::MarksCleared => "All Marks Cleared",
             Self::Position { .. } => "",
-            Self::MessagesOn => "Messages ON",
-            Self::MessagesOff => "Messages OFF",
+            other => return Err(other.source_name()),
+        })
+    }
+
+    const fn source_name(self) -> &'static str {
+        match self {
+            Self::GreenArmor => "GOTARMOR",
+            Self::BlueArmor => "GOTMEGA",
+            Self::HealthBonus => "GOTHTHBONUS",
+            Self::ArmorBonus => "GOTARMBONUS",
+            Self::Stimpack => "GOTSTIM",
+            Self::Medikit => "GOTMEDIKIT",
+            Self::NeededMedikit => "GOTMEDINEED",
+            Self::SoulSphere => "GOTSUPER",
+            Self::BlueCard => "GOTBLUECARD",
+            Self::YellowCard => "GOTYELWCARD",
+            Self::RedCard => "GOTREDCARD",
+            Self::BlueSkull => "GOTBLUESKUL",
+            Self::YellowSkull => "GOTYELWSKUL",
+            Self::RedSkull => "GOTREDSKULL",
+            Self::Invulnerability => "GOTINVUL",
+            Self::Berserk => "GOTBERSERK",
+            Self::Invisibility => "GOTINVIS",
+            Self::RadiationSuit => "GOTSUIT",
+            Self::ComputerMap => "GOTMAP",
+            Self::LightAmplification => "GOTVISOR",
+            Self::MegaSphere => "GOTMSPHERE",
+            Self::Clip => "GOTCLIP",
+            Self::BulletBox => "GOTCLIPBOX",
+            Self::Rocket => "GOTROCKET",
+            Self::RocketBox => "GOTROCKBOX",
+            Self::EnergyCell => "GOTCELL",
+            Self::EnergyCellPack => "GOTCELLBOX",
+            Self::Shells => "GOTSHELLS",
+            Self::ShellBox => "GOTSHELLBOX",
+            Self::Backpack => "GOTBACKPACK",
+            Self::Bfg9000 => "GOTBFG9000",
+            Self::Chaingun => "GOTCHAINGUN",
+            Self::Chainsaw => "GOTCHAINSAW",
+            Self::RocketLauncher => "GOTLAUNCHER",
+            Self::PlasmaGun => "GOTPLASMA",
+            Self::Shotgun => "GOTSHOTGUN",
+            Self::SuperShotgun => "GOTSHOTGUN2",
+            Self::NeedBlueKey => "PD_BLUEK",
+            Self::NeedRedKey => "PD_REDK",
+            Self::NeedYellowKey => "PD_YELLOWK",
+            Self::NeedBlueKeyForObject => "PD_BLUEO",
+            Self::NeedRedKeyForObject => "PD_REDO",
+            Self::NeedYellowKeyForObject => "PD_YELLOWO",
+            Self::MusicChanged => "STSTR_MUS",
+            Self::MusicSelectionImpossible => "STSTR_NOMUS",
+            Self::DegreelessnessOn => "STSTR_DQDON",
+            Self::DegreelessnessOff => "STSTR_DQDOFF",
+            Self::AllWeaponsAndKeys => "STSTR_KFAADDED",
+            Self::AllWeapons => "STSTR_FAADDED",
+            Self::NoClippingOn => "STSTR_NCON",
+            Self::NoClippingOff => "STSTR_NCOFF",
+            Self::BeholdPowers => "STSTR_BEHOLD",
+            Self::PowerToggled => "STSTR_BEHOLDX",
+            Self::Choppers => "STSTR_CHOPPERS",
+            Self::ChangingLevel => "STSTR_CLEV",
+            Self::FollowOn => "AMSTR_FOLLOWON",
+            Self::FollowOff => "AMSTR_FOLLOWOFF",
+            Self::GridOn => "AMSTR_GRIDON",
+            Self::GridOff => "AMSTR_GRIDOFF",
+            Self::MarksCleared => "AMSTR_MARKSCLEARED",
+            Self::MessagesOn => "MSGON",
+            Self::MessagesOff => "MSGOFF",
+            Self::Gamma(0) => "GAMMALVL0",
+            Self::Gamma(1) => "GAMMALVL1",
+            Self::Gamma(2) => "GAMMALVL2",
+            Self::Gamma(3) => "GAMMALVL3",
+            Self::Gamma(_) => "GAMMALVL4",
+            Self::MarkedSpot(_) => "AMSTR_MARKEDSPOT",
+            _ => "",
         }
     }
 }
@@ -290,5 +301,17 @@ mod tests {
             y: 0x20_0000,
         };
         assert_eq!(position.text(), "ang=0x40000000;x,y=(0xffff0000,0x200000)");
+    }
+
+    #[test]
+    fn every_original_message_has_its_string() {
+        for message in GameMessage::ALL {
+            if let Err(name) = message.redlink_text() {
+                assert!(
+                    super::original_string(name).is_some(),
+                    "{message:?} names {name:?}"
+                );
+            }
+        }
     }
 }

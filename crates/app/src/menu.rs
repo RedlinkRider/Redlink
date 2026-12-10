@@ -10,7 +10,7 @@ use layout::item_y;
 use debug::DebugMenu;
 use redlink_definitions::IwadProfile;
 use redlink_definitions::menu_text::{
-    MAIN_ITEM_LABELS, NIGHTMARE_MESSAGE, UNAVAILABLE_EPISODE_MESSAGE,
+    MAIN_ITEM_LABELS, nightmare_message, unavailable_episode_message,
 };
 use redlink_engine::SkillLevel;
 use redlink_render::ScreenSprite;
@@ -277,11 +277,11 @@ impl DoomMenu {
             episode_labels.each_ref().map(|label| font.measure_width(label));
         let episode_cursor_id = fallback.add(">", [SKULL_X, MAIN_ITEM_Y]);
         let confirm_label_ids =
-            add_centered_message(&mut fallback, &font, NIGHTMARE_MESSAGE);
+            add_centered_message(&mut fallback, &font, nightmare_message());
         let unavailable_label_ids = add_centered_message(
             &mut fallback,
             &font,
-            UNAVAILABLE_EPISODE_MESSAGE,
+            unavailable_episode_message(),
         );
         let _ = fallback.set_visible(title_id, false);
         for id in label_ids {

@@ -1,0 +1,66 @@
+//! The original game strings, looked up by their source names.
+
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+const COMMON: &str = include_str!("../language/common.txt");
+
+static STRINGS: LazyLock<HashMap<&'static str, String>> =
+    LazyLock::new(|| entries(COMMON).collect());
+
+/// The original string with this source name, such as `GOTARMOR`.
+#[must_use]
+pub fn original_string(name: &str) -> Option<&'static str> {
+    STRINGS.get(name).map(String::as_str)
+}
+
+fn entries(source: &str) -> impl Iterator<Item = (&str, String)> {
+    source.lines().filter_map(|line| {
+        let (name, value) = line.split_once(" = ")?;
+        let value = value.strip_suffix(';')?;
+        let value = value.strip_prefix('"')?.strip_suffix('"')?;
+        Some((name, unescape(value)))
+    })
+}
+
+fn unescape(value: &str) -> String {
+    let mut text = String::with_capacity(value.len());
+    let mut characters = value.chars();
+    while let Some(character) = characters.next() {
+        if character != '\\' {
+            text.push(character);
+            continue;
+        }
+        match characters.next() {
+            Some('n') => text.push('\n'),
+            Some(other) => text.push(other),
+            None => {}
+        }
+    }
+    text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{COMMON, entries, original_string};
+
+    #[test]
+    fn every_entry_reads_and_escapes_resolve() {
+        let lines = COMMON
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with("//"))
+            .count();
+        assert_eq!(entries(COMMON).count(), lines);
+        assert_eq!(
+            original_string("NIGHTMARE"),
+            Some(
+                "are you sure? this skill level\nisn't even remotely \
+                 fair.\n\npress y or n."
+            )
+        );
+        assert_eq!(
+            original_string("D_CDROM"),
+            Some("CD-ROM Version: default.cfg from c:\\doomdata\n")
+        );
+    }
+}
