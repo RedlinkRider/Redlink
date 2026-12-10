@@ -233,7 +233,8 @@ impl PlayerBody {
     }
 
     /// One tic of player movement: turn, thrust on the ground, settle the view
-    /// height, move by the momentum, apply friction, then fall or land.
+    /// height, move by the momentum, apply friction, then fall or land. The
+    /// pause after a teleport skips only the turn and thrust.
     /// Source: `P_PlayerThink`, `P_MovePlayer`, `P_CalcHeight`,
     /// `P_XYMovement` and `P_ZMovement`.
     pub(crate) fn tic_move<L: Borrow<RuntimeLevel>>(
@@ -247,15 +248,17 @@ impl PlayerBody {
         self.tic_turn_radians = 0.0;
         let tic = if self.is_alive() {
             self.inventory.powers.advance(1);
+            let tic = self.tic_command(command);
             if self.teleport_hold_tics > 0 {
                 self.teleport_hold_tics -= 1;
-                return ControlFlow::Continue(());
+            } else {
+                self.tic_turn_radians = f64::from(tic.turn) / TURN_UNITS * TAU;
+                self.yaw_radians += self.tic_turn_radians;
+                if self.grounded {
+                    self.thrust_by_command(tic);
+                }
             }
-            let tic = self.tic_command(command);
-            self.tic_turn_radians = f64::from(tic.turn) / TURN_UNITS * TAU;
-            self.yaw_radians += self.tic_turn_radians;
             if self.grounded {
-                self.thrust_by_command(tic);
                 self.settle_view_height();
             }
             tic
@@ -282,13 +285,14 @@ impl PlayerBody {
         );
         if self.grounded {
             let idle = tic.forward_move == 0 && tic.side_move == 0;
-            self.velocity = self.velocity.scale(FRICTION);
             let stop = STOP_SPEED * TIC_RATE;
             if idle
                 && self.velocity.x.abs() < stop
                 && self.velocity.y.abs() < stop
             {
                 self.velocity = PlayerVector::ZERO;
+            } else {
+                self.velocity = self.velocity.scale(FRICTION);
             }
         }
         self.move_vertically((*level).borrow());

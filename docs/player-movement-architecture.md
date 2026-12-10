@@ -256,9 +256,12 @@ effective floor is the highest opening bottom and the effective ceiling is the
 lowest opening top. This handles bodies spanning several sectors without
 making the renderer responsible for collision.
 
-Horizontal movement applies damped grounded thrust and release friction, then
-tries bounded displacement substeps. Airborne commands preserve horizontal
-momentum. Successful movement may step onto a floor at most 24 units above the feet
+Horizontal movement applies grounded thrust, then tries bounded displacement
+substeps, then friction. As in `P_XYMovement`, a grounded body with no move
+in its command stops when its momentum before friction is below the stop
+speed on both axes. Airborne commands preserve horizontal momentum. For 18
+tics after a teleport the command neither turns nor thrusts the body, but
+momentum, friction, the view height and bob still run. Successful movement may step onto a floor at most 24 units above the feet
 when the body still fits. The feet stay where they are until the tic's
 vertical move, as in `P_ZMovement`: it raises feet below the floor to it and
 lowers the view height by the same amount, so the eye does not jump, then

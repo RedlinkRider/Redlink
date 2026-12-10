@@ -4,6 +4,8 @@
 
 ### Features
 
+- The player stops a tic later, as in the original, and a push still moves
+  them during the pause after a teleport.
 - Damaging floors hit on every 32nd tic of level time, and no damage can
   kill the player in an exit sector, as on E1M8 in the original.
 - A dead player's view sinks to the floor and turns toward the killer, and

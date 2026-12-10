@@ -479,6 +479,37 @@ fn a_released_player_stops_once_momentum_falls_below_the_stop_speed() {
 }
 
 #[test]
+fn the_stop_test_sees_the_momentum_before_friction() {
+    let map = level(&[]);
+    let mut b = PlayerBody::spawn(&map).unwrap();
+    let speed = STOP_SPEED * 1.05;
+    b.velocity = PlayerVector { x: speed * 35.0, y: 0.0 };
+    b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    assert!((b.velocity.x - speed * FRICTION * 35.0).abs() < 1e-9);
+    b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    assert_eq!(b.velocity, PlayerVector::ZERO);
+}
+
+#[test]
+fn the_teleport_pause_holds_the_command_but_not_a_push() {
+    let map = level(&[]);
+    let mut b = PlayerBody::spawn(&map).unwrap();
+    assert!(b.teleport_to(&map, p(50., 0.), 0));
+    let held = PlayerCommand {
+        input: TicInput {
+            forward: true,
+            turn_left: true,
+            ..TicInput::default()
+        },
+        ..Default::default()
+    };
+    b.thrust([4.0, 0.0]);
+    b.update(&map, held, 1.0 / 35.0);
+    assert!((b.position.x - 54.0).abs() < 1e-9, "{}", b.position.x);
+    assert_eq!(b.yaw_radians, 0.0);
+}
+
+#[test]
 fn an_elapsed_time_is_clamped_and_split_into_whole_tics() {
     let map = level(&[]);
     let full = PlayerCommand { forward: 1., ..Default::default() };

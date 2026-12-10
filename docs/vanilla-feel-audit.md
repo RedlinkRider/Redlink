@@ -26,7 +26,7 @@ differ).
 |---|---|---|
 | Turn by the command, then thrust along the new angle | `tic_move` | match |
 | Thrust only on the ground, `move * 2048` per tic | `thrust_by_command` | match |
-| During the teleport pause, only the command is skipped; momentum, height and bob still run | the whole tic is skipped | deviation, to fix |
+| During the teleport pause, only the command is skipped; momentum, height and bob still run | `tic_move` | match |
 | A chainsaw hit makes the next command a straight lunge of forward move 100 (`MF_JUSTATTACKED`); room4doom has it | missing | deviation, to fix |
 | Use acts on the press, not while held | the app sends one use per press | match |
 | Number keys toggle fist and chainsaw, shotgun and super shotgun | `select_slot` | match |
@@ -59,7 +59,7 @@ differ).
 | Momentum capped at 30 per axis | `tic_move` | match |
 | Moves split into steps that cannot skip a line | 0.5-unit substeps | match in effect |
 | No friction in the air | `grounded` after the horizontal move | match |
-| The stop test runs on the momentum before friction; otherwise friction applies | friction first, then the stop test, so the player stops a tic early | deviation, to fix |
+| The stop test runs on the momentum before friction; otherwise friction applies | `tic_move` | match |
 | A blocked player slides by `P_SlideMove` | Redlink's own slide along each constraint (see below) | deviation, owner decision |
 | A corpse over a ledge keeps its momentum | friction applies | deviation, minor, parked |
 
