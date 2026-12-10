@@ -624,6 +624,10 @@ impl WindowSession {
         flags: LaunchFlags,
         phases: &mut StartupPhases,
     ) -> Result<(), AppError> {
+        // Melt from the screen shown while loading, not the one before it.
+        if self.renderer.has_wipe_start() {
+            self.renderer.capture_wipe_start();
+        }
         self.session = Session::new(
             startup,
             flags.noclip,

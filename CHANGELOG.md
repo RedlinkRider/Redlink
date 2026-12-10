@@ -32,6 +32,8 @@
 - Split fast missiles' moves as the original does, so fireballs no longer
   skip thin walls when flying east or north; flying west or south they
   still may, as in the original, unless `positive_moves_split_only` is off.
+- Melt from the loading screen into the new game instead of briefly showing
+  the menu or title screen again first.
 
 ### Architecture
 
