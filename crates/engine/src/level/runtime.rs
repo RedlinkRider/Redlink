@@ -14,6 +14,7 @@ use std::sync::Arc;
 use thiserror::Error;
 
 mod actors;
+mod blockmap;
 mod decoded;
 mod sight;
 mod spatial;
@@ -329,6 +330,8 @@ pub struct RuntimeLevel {
     monster_shot_lines: Vec<usize>,
     /// Counted monsters killed this level. Source: `killcount`.
     kills: u32,
+    /// The original blockmap grid's corner. Source: `bmaporgx`, `bmaporgy`.
+    blockmap_origin: MapPoint,
     /// Secret sectors the player has stood in. Source: `secretcount`.
     found_secrets: u32,
     /// Tics since the level started. Source: `leveltime`.

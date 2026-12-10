@@ -48,6 +48,7 @@ impl RuntimeLevel {
             });
         }
         let vertices: Vec<_> = map.vertices().collect();
+        let blockmap_origin = super::blockmap::blockmap_origin(map);
         let sidedefs: Vec<_> = map.sidedefs().collect();
         let map_lines: Vec<_> = map.linedefs().collect();
         let mut sectors: Vec<_> = map
@@ -291,6 +292,7 @@ impl RuntimeLevel {
             shot_lines: Vec::new(),
             monster_shot_lines: Vec::new(),
             kills: 0,
+            blockmap_origin,
             found_secrets: 0,
             level_tics: 0,
             player_angle_degrees: 0.0,

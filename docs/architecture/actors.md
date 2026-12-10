@@ -202,7 +202,9 @@ switching, the fist and weapon bob are not implemented yet.
 the crossed lines' openings leave visible; the slope to the middle of its visible part becomes the shot's slope, or
 level when none is found. The bullet (`P_GunShot`) draws 5, 10 or 15 damage and, unless accurate, a spread of up to
 about 5.6 degrees, then travels 2048 units from 8 units above the player's middle. It damages the first shootable actor
-before a wall. Every special line it reaches is queued, and `SectorMovers` runs their gun activation.
+before a wall. Every special line it reaches is queued, and `SectorMovers` runs their gun activation. Shots and autoaim
+miss a thing whose centre lies in a blockmap block they never cross, as the original's `P_PathTraverse` does, behind the
+`blockmap_hitscan_miss` compatibility flag.
 
 A bullet that stops at a wall leaves a bullet puff 4 units before it, as classic `P_SpawnPuff` does, unless it flies
 above a sky ceiling or hits a wall between two sky ceilings. One that hits an actor leaves blood 10 units before it

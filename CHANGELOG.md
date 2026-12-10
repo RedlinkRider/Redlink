@@ -26,6 +26,9 @@
   their lumps store as mirrors of other frames.
 - Count kills of monsters spawned in play, such as the boss cube's, so the
   kill percentage can pass 100% as in the original.
+- Let shots and autoaim miss a monster whose centre lies in a blockmap block
+  the shot never crosses, as the original does; the `blockmap_hitscan_miss`
+  compatibility flag turns it off.
 
 ### Breaking changes
 

@@ -15,8 +15,10 @@ pub struct ActorTraceHit {
     pub fraction: f64,
 }
 
-/// Returns dynamic actor boxes intersected by a 3D segment, nearest first.
-/// This query only reports candidates; weapon rules and damage stay with combat.
+/// Returns dynamic actor boxes intersected by a 3D segment, nearest first,
+/// skipping those the original's blockmap misses when the level's profile
+/// says so. This query only reports candidates; weapon rules and damage
+/// stay with combat.
 #[must_use]
 pub fn trace_actors(
     level: &RuntimeLevel,
@@ -33,9 +35,11 @@ pub fn trace_actors(
     {
         return Vec::new();
     }
+    let blocks = level.shot_blocks(start.position, end.position);
     let mut hits: Vec<_> = level
         .actors()
         .filter(|actor| Some(actor.id()) != ignore_actor)
+        .filter(|actor| blocks.reaches(actor.position()))
         .filter_map(|actor| {
             segment_cylinder_fraction(
                 start,

@@ -382,7 +382,9 @@ impl RuntimeLevel {
         let wall = self.bullet_wall_hit(start, end);
         let reach = wall.map_or(1.0, |wall| wall.fraction);
         let player_body = player;
+        let blocks = self.shot_blocks(start.position, end.position);
         let player = player
+            .filter(|player| blocks.reaches(player.position))
             .and_then(|player| {
                 segment_cylinder_fraction(
                     start,

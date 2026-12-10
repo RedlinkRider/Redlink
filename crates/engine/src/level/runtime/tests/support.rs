@@ -40,6 +40,9 @@ impl RuntimeLevel {
             })
             .collect();
         let (line_grid, overflow_lines) = build_line_grid(&lines);
+        let blockmap_origin = super::super::blockmap::lowest_corner(
+            lines.iter().flat_map(|line| [line.start, line.end]),
+        );
         Self {
             initial_lines: lines.clone(),
             lines,
@@ -84,6 +87,7 @@ impl RuntimeLevel {
             shot_lines: Vec::new(),
             monster_shot_lines: Vec::new(),
             kills: 0,
+            blockmap_origin,
             found_secrets: 0,
             level_tics: 0,
             player_angle_degrees: 0.0,

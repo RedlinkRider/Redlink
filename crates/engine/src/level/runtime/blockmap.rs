@@ -1,0 +1,179 @@
+//! The original blockmap's grid, which decides which things a hitscan can
+//! hit. Source: `P_PathTraverse`.
+
+use redlink_resources::DecodedMap;
+
+use super::{MapPoint, RuntimeLevel};
+
+const BLOCK_SIZE: f64 = 128.0;
+/// Node builders place the grid this far below and left of the lowest
+/// vertex, the origin used when a map has no usable `BLOCKMAP`.
+const BUILDER_MARGIN: f64 = 8.0;
+/// Blocks the original walks along a trace before giving up.
+const MAX_BLOCK_STEPS: usize = 64;
+
+/// The grid origin from `BLOCKMAP`'s header, or the node builders' usual
+/// one below and left of its vertices.
+pub(super) fn blockmap_origin(map: &DecodedMap) -> MapPoint {
+    let header = map
+        .source_lumps()
+        .find(|lump| lump.name() == "BLOCKMAP")
+        .and_then(|lump| lump.bytes().first_chunk::<4>())
+        .map(|&[x_low, x_high, y_low, y_high]| MapPoint {
+            x: f64::from(i16::from_le_bytes([x_low, x_high])),
+            y: f64::from(i16::from_le_bytes([y_low, y_high])),
+        });
+    header.unwrap_or_else(|| {
+        lowest_corner(map.vertices().map(|v| MapPoint { x: v.x, y: v.y }))
+    })
+}
+
+/// The point below and left of every point in `points` by the builders'
+/// margin.
+pub(super) fn lowest_corner(
+    points: impl Iterator<Item = MapPoint>,
+) -> MapPoint {
+    let (x, y) = points.fold((f64::INFINITY, f64::INFINITY), |(x, y), p| {
+        (x.min(p.x), y.min(p.y))
+    });
+    if x.is_finite() && y.is_finite() {
+        MapPoint { x: x - BUILDER_MARGIN, y: y - BUILDER_MARGIN }
+    } else {
+        MapPoint { x: 0.0, y: 0.0 }
+    }
+}
+
+/// The blocks a shot passes through, when the level reproduces the
+/// original's blockmap misses.
+pub(crate) struct ShotBlocks {
+    origin: MapPoint,
+    blocks: Option<Vec<(i64, i64)>>,
+}
+
+impl ShotBlocks {
+    /// Whether a thing centred at `center` is found by the shot: it is
+    /// unless its centre's block is one the shot never crosses.
+    pub(crate) fn reaches(&self, center: MapPoint) -> bool {
+        self.blocks.as_ref().is_none_or(|blocks| {
+            blocks.contains(&block_of(self.origin, center))
+        })
+    }
+}
+
+impl RuntimeLevel {
+    pub(crate) fn shot_blocks(
+        &self,
+        start: MapPoint,
+        end: MapPoint,
+    ) -> ShotBlocks {
+        let origin = self.blockmap_origin;
+        let blocks = self
+            .profile
+            .flags
+            .blockmap_hitscan_miss
+            .then(|| crossed_blocks(origin, start, end));
+        ShotBlocks { origin, blocks }
+    }
+}
+
+fn block_of(origin: MapPoint, point: MapPoint) -> (i64, i64) {
+    let cell = |value: f64, origin: f64| {
+        ((value - origin) / BLOCK_SIZE).floor() as i64
+    };
+    (cell(point.x, origin.x), cell(point.y, origin.y))
+}
+
+/// The blocks from `start` to `end` in order, stepping across one block
+/// edge at a time. A start exactly on a block edge moves one unit off it,
+/// as the original does.
+fn crossed_blocks(
+    origin: MapPoint,
+    start: MapPoint,
+    end: MapPoint,
+) -> Vec<(i64, i64)> {
+    let nudge = |value: f64, origin: f64| {
+        if (value - origin).rem_euclid(BLOCK_SIZE) == 0.0 {
+            value + 1.0
+        } else {
+            value
+        }
+    };
+    let start =
+        MapPoint { x: nudge(start.x, origin.x), y: nudge(start.y, origin.y) };
+    let mut block = block_of(origin, start);
+    let last = block_of(origin, end);
+    let delta = MapPoint { x: end.x - start.x, y: end.y - start.y };
+    // Per axis: the block step, the trace fraction at the next edge and
+    // the fraction between edges.
+    let axis = |from: f64, delta: f64, origin: f64, block: i64| {
+        if delta == 0.0 {
+            return (0, f64::INFINITY, f64::INFINITY);
+        }
+        let step = if delta > 0.0 { 1 } else { -1 };
+        let edge =
+            origin + BLOCK_SIZE * (block + i64::from(delta > 0.0)) as f64;
+        (step, (edge - from) / delta, BLOCK_SIZE / delta.abs())
+    };
+    let (step_x, mut next_x, across_x) =
+        axis(start.x, delta.x, origin.x, block.0);
+    let (step_y, mut next_y, across_y) =
+        axis(start.y, delta.y, origin.y, block.1);
+    let mut blocks = vec![block];
+    while block != last && blocks.len() < MAX_BLOCK_STEPS {
+        if next_x < next_y {
+            block.0 += step_x;
+            next_x += across_x;
+        } else {
+            block.1 += step_y;
+            next_y += across_y;
+        }
+        blocks.push(block);
+    }
+    blocks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MapPoint, RuntimeLevel, crossed_blocks};
+    use crate::player::{ActorTracePoint, trace_actors};
+
+    fn point(x: f64, y: f64) -> MapPoint {
+        MapPoint { x, y }
+    }
+
+    #[test]
+    fn a_diagonal_shot_crosses_one_edge_at_a_time() {
+        let blocks =
+            crossed_blocks(point(0., 0.), point(10., 20.), point(300., 200.));
+        assert_eq!(blocks, [(0, 0), (1, 0), (1, 1), (2, 1)]);
+    }
+
+    #[test]
+    fn a_shot_backwards_from_a_block_edge_starts_one_unit_off_it() {
+        let blocks =
+            crossed_blocks(point(0., 0.), point(128., 10.), point(0., 10.));
+        assert_eq!(blocks, [(1, 0), (0, 0)]);
+    }
+
+    #[test]
+    fn a_shot_misses_a_thing_centred_in_a_block_it_never_crosses() {
+        let lines = [
+            (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+            (point(512., -512.), point(512., 512.), Some(0), None, 0),
+            (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+            (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+        ];
+        let mut level =
+            RuntimeLevel::test_level(&[(0., 128.)], &lines, point(-300., 0.));
+        // Blocks start at y = -520 + 128 * 5 = 120; the zombieman's box
+        // reaches down to 110, over a shot along y = 115.
+        level.add_test_monster(point(0., 130.), 3004);
+        let shot = |x| ActorTracePoint { position: point(x, 115.), z: 32. };
+        assert!(trace_actors(&level, shot(-300.), shot(300.), None).is_empty());
+        level.profile.flags.blockmap_hitscan_miss = false;
+        assert_eq!(
+            trace_actors(&level, shot(-300.), shot(300.), None).len(),
+            1
+        );
+    }
+}

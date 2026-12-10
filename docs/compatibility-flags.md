@@ -11,7 +11,7 @@ the commit that adds it.
 | Flag | Default | Implemented |
 | --- | --- | --- |
 | `hitscan_thing_diagonal` | off | the whole-box default only |
-| `blockmap_hitscan_miss` | on | no |
+| `blockmap_hitscan_miss` | on | yes |
 | `infinitely_tall_things` | on | yes |
 | `classic_wall_sliding` | on | yes |
 | ghost monsters | on | yes, outside the profile |
@@ -32,6 +32,9 @@ the commit that adds it.
 - **Vanilla:** a thing counts for a shot only through the blockmap blocks the
   shot crosses and the thing's centre lies in (`P_PathTraverse`).
 - **Modern ports:** most keep it, as a side effect of the blockmap.
+- **Redlink:** player shots, autoaim and monster bullets walk the blocks
+  from the `BLOCKMAP` header's origin, or from 8 units below and left of the
+  lowest vertex when the lump is missing, up to the original's 64 blocks.
 - **Default:** on, as the owner chose to reproduce it.
 - **Boom:** no `comp_*` equivalent.
 
