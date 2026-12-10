@@ -1,5 +1,5 @@
 use super::*;
-use crate::image::{Viewport, aspect_fit_viewport};
+use crate::image::{Viewport, aspect_fit_viewport, gamma_corrected};
 use crate::surface::presents_unpaced;
 
 #[test]
@@ -81,6 +81,17 @@ fn image_validation_rejects_empty_or_truncated_images() {
         validate_image_data(2, 3, 23),
         Err(RenderError::InvalidImageData { expected: 24, actual: 23, .. })
     ));
+}
+
+#[test]
+fn gamma_brightens_colours_but_not_alpha_and_off_changes_nothing() {
+    let colours = [0, 128, 255, 128];
+    assert_eq!(gamma_corrected(&colours, 0).as_ref(), &colours);
+    assert_eq!(gamma_corrected(&colours, 4).as_ref(), &[0, 181, 255, 128]);
+    let levels: Vec<u8> = (0..GAMMA_LEVELS)
+        .map(|level| gamma_corrected(&colours, level)[1])
+        .collect();
+    assert!(levels.windows(2).all(|pair| pair[0] < pair[1]), "{levels:?}");
 }
 
 mod gpu;

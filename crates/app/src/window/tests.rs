@@ -145,6 +145,13 @@ fn app_shortcuts_precede_gameplay_and_unhandled_releases_are_forwarded() {
     );
     assert_eq!(
         classify_keyboard_route(
+            keyboard_event(Some(KeyCode::F11), true),
+            keyboard_context(true, None, false, false),
+        ),
+        KeyboardRoute::CycleGamma,
+    );
+    assert_eq!(
+        classify_keyboard_route(
             keyboard_event(Some(KeyCode::Minus), true),
             keyboard_context(true, Some(MenuKind::Doom), false, false),
         ),

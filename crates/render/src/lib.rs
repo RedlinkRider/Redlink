@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub use crate::adapter::{AdapterProbe, AdapterReport, probe_adapters};
+pub use crate::image::GAMMA_LEVELS;
 use crate::image::{
     UploadedImage, create_bind_group_layout, create_pipeline,
     validate_image_data,
@@ -312,6 +313,8 @@ pub struct Renderer<'window> {
     light: ViewLight,
     /// The copy of the scene fuzz samples, when the surface can be copied.
     scene_copy: Option<fuzz::SceneCopy>,
+    /// Gamma correction level, below [`GAMMA_LEVELS`].
+    gamma: u8,
 }
 
 /// Light the whole view is drawn in besides each sector's light.
@@ -450,6 +453,12 @@ impl<'window> Renderer<'window> {
         &mut self,
         scene: SceneUpload<'_>,
     ) -> Result<(), RenderError> {
+        let colormap =
+            image::gamma_corrected(scene.colormap.pixels, self.gamma);
+        let scene = SceneUpload {
+            colormap: SceneColormap { pixels: &colormap, ..scene.colormap },
+            ..scene
+        };
         let scene = UploadedScene::new(
             &self.device,
             &self.queue,
@@ -678,7 +687,8 @@ impl<'window> Renderer<'window> {
         images: &[ScreenImage<'_>],
         palette: &[u8],
     ) -> Result<(), RenderError> {
-        self.screen.set_images(&self.device, &self.queue, images, palette)
+        let palette = image::gamma_corrected(palette, self.gamma);
+        self.screen.set_images(&self.device, &self.queue, images, &palette)
     }
 
     /// Replaces the images placed in viewport logical space, drawn over the
@@ -715,12 +725,15 @@ impl<'window> Renderer<'window> {
         plain: &[u8],
         lit: &[u8],
     ) -> Result<(), RenderError> {
+        let plain = image::gamma_corrected(plain, self.gamma);
+        let lit = image::gamma_corrected(lit, self.gamma);
+        let lit = lit.as_ref();
         if let Some(scene) = &self.scene {
             scene.set_palette(&self.queue, lit)?;
         }
         self.world_sprites.set_palette(&self.queue, lit)?;
         let mut screen = Vec::with_capacity(plain.len() + lit.len());
-        screen.extend_from_slice(plain);
+        screen.extend_from_slice(&plain);
         screen.extend_from_slice(lit);
         self.screen.set_palette(&self.queue, &screen)
     }
@@ -732,13 +745,27 @@ impl<'window> Renderer<'window> {
         colormap: &[u8],
         colormap_rows: u32,
     ) -> Result<(), RenderError> {
+        let colormap = image::gamma_corrected(colormap, self.gamma);
         self.world_sprites.set_images(
             &self.device,
             &self.queue,
             images,
-            colormap,
+            &colormap,
             colormap_rows,
         )
+    }
+
+    /// Sets the gamma correction level, below [`GAMMA_LEVELS`], for the
+    /// palettes uploaded from now on; send the view palette again with
+    /// [`Self::set_palette`] to brighten what is drawn already.
+    pub fn set_gamma(&mut self, level: u8) {
+        self.gamma = level.min(GAMMA_LEVELS - 1);
+    }
+
+    /// The gamma correction level.
+    #[must_use]
+    pub const fn gamma(&self) -> u8 {
+        self.gamma
     }
 
     /// Replaces the static map-thing placements rendered as world sprites.

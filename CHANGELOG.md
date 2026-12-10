@@ -4,6 +4,8 @@
 
 ### Features
 
+- Step through five gamma correction levels with F11, with the original's
+  messages. The level lasts for the run.
 - Draw spectres and an invisible player's weapon with the original's fuzz:
   a darkened, shimmering copy of what is behind them.
 - Turn the view grey under invulnerability and bright under light

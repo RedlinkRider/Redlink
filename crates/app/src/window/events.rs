@@ -17,7 +17,12 @@ pub(super) enum KeyboardRoute {
     ReleaseMouse,
     MenuKey(KeyCode),
     ChangeHudSize(i16),
-    ForwardGameplayKey { code: KeyCode, pressed: bool },
+    /// Steps to the next gamma correction level (F11).
+    CycleGamma,
+    ForwardGameplayKey {
+        code: KeyCode,
+        pressed: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,6 +93,7 @@ pub(super) fn classify_keyboard_route(
             Some(KeyCode::Minus | KeyCode::NumpadSubtract) => {
                 return KeyboardRoute::ChangeHudSize(-1);
             }
+            Some(KeyCode::F11) => return KeyboardRoute::CycleGamma,
             _ => {}
         }
     }

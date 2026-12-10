@@ -215,6 +215,7 @@ impl<'window> Renderer<'window> {
             screen_blocks: 10,
             light: crate::ViewLight::default(),
             scene_copy,
+            gamma: 0,
             field_of_view_degrees: crate::DEFAULT_FIELD_OF_VIEW_DEGREES,
         })
     }

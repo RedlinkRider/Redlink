@@ -166,6 +166,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Implement secret sectors and the timed sector doors (types 10 and 14).
 - [ ] More meaningful and live loading of maps.
 - [ ] More comment in codes.
+- [ ] Architectural thinking about potential cross-polinating of components.
+  - [ ] E.g. can Redlink add fuzz effect on any monster? Or any **thing**?
 
 ## Next: movement and visual polish
 

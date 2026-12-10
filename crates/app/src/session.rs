@@ -17,7 +17,8 @@ use redlink_engine::{
 use redlink_input::InputState;
 use redlink_render::mesh::MapScene;
 use redlink_render::{
-    Renderer, ScreenSprite, ViewLight, screen_position, screen_space_size,
+    GAMMA_LEVELS, Renderer, ScreenSprite, ViewLight, screen_position,
+    screen_space_size,
 };
 use redlink_resources::{LumpName, ResourceStore};
 
@@ -47,8 +48,8 @@ pub(super) struct Session {
     world_things: Option<WorldThingSprites>,
     /// Every PLAYPAL palette, plain and lit.
     view_palettes: Vec<ViewPalette>,
-    /// The PLAYPAL palette the renderer draws with.
-    applied_palette: u8,
+    /// The PLAYPAL palette the renderer draws with; `None` sends it again.
+    applied_palette: Option<u8>,
     /// Direction the world was last drawn facing, for `--frame-stats`.
     view_forward: Option<Vec3>,
     pub(super) automap: Option<AutomapController>,
@@ -296,6 +297,15 @@ impl Session {
         }
     }
 
+    /// Steps to the next gamma correction level, wrapping to off, and says
+    /// which, as F11 does. The level lasts for this run only.
+    pub(super) fn cycle_gamma(&mut self, renderer: &mut Renderer<'_>) {
+        let level = (renderer.gamma() + 1) % GAMMA_LEVELS;
+        renderer.set_gamma(level);
+        self.applied_palette = None;
+        push_game_message(&mut self.game_messages, GameMessage::Gamma(level));
+    }
+
     /// Steps the view size up, wrapping from the largest to the smallest.
     pub(super) fn cycle_view_size(&mut self, renderer: &mut Renderer<'_>) {
         let direction = if renderer.screen_blocks() >= 12 { -10 } else { 1 };
@@ -371,7 +381,7 @@ impl Session {
         self.menu = None;
         self.hud_art = None;
         self.status_face = StatusFace::default();
-        self.applied_palette = 0;
+        self.applied_palette = Some(0);
         renderer.clear_scene();
         renderer.set_surface_visibility(false);
         renderer.set_screen_border_fill(None)?;
@@ -638,7 +648,7 @@ impl Session {
                 .and_then(|runtime| runtime.player())
                 .map_or(0, |(_, body)| body.view_palette())
         };
-        if palette == self.applied_palette {
+        if self.applied_palette == Some(palette) {
             return Ok(());
         }
         let Some(colours) = self
@@ -649,7 +659,7 @@ impl Session {
             return Ok(());
         };
         renderer.set_palette(&colours.plain, &colours.lit)?;
-        self.applied_palette = palette;
+        self.applied_palette = Some(palette);
         Ok(())
     }
 

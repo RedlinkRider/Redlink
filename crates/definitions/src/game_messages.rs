@@ -65,6 +65,8 @@ pub enum GameMessage {
     PowerToggled,
     Choppers,
     ChangingLevel,
+    /// The gamma correction level just chosen, 0 for off.
+    Gamma(u8),
 }
 
 impl GameMessage {
@@ -133,6 +135,11 @@ impl GameMessage {
         Self::PowerToggled,
         Self::Choppers,
         Self::ChangingLevel,
+        Self::Gamma(0),
+        Self::Gamma(1),
+        Self::Gamma(2),
+        Self::Gamma(3),
+        Self::Gamma(4),
     ];
 
     #[must_use]
@@ -212,6 +219,11 @@ impl GameMessage {
             Self::PowerToggled => "Power-up Toggled",
             Self::Choppers => "... doesn't suck - GM",
             Self::ChangingLevel => "Changing Level...",
+            Self::Gamma(0) => "Gamma correction OFF",
+            Self::Gamma(1) => "Gamma correction level 1",
+            Self::Gamma(2) => "Gamma correction level 2",
+            Self::Gamma(3) => "Gamma correction level 3",
+            Self::Gamma(_) => "Gamma correction level 4",
         }
     }
 }

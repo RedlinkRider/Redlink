@@ -63,6 +63,15 @@ in place from colours prepared for all 14 palettes at load, so the pain,
 pickup and radiation suit tints are PLAYPAL's own colours, not overlays.
 The automap's line colours are not yet tinted.
 
+F11 steps through five gamma correction levels, from off, and says which in
+the original's words (`GAMMALVL0` to `GAMMALVL4`). The renderer brightens
+every palette it receives, so the scene, sprites, weapon, status bar and
+menus brighten together; changing the level sends the view palette again.
+Each level raises colours to the power `1 / (1 + level / 4)`, Redlink's own
+curves rising like the original's `gammatable`, which is not copied. The
+level lasts for the run only, and the title pictures and automap lines are
+not yet corrected.
+
 Shadow actors, such as the spectre, and an invisible player's weapon are
 drawn as fuzz (`R_DrawFuzzColumn`):
 where the sprite covers, the scene behind it shows one classic pixel up or

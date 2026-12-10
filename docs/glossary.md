@@ -143,6 +143,8 @@ differ, both are listed.
 * **Fixed colormap.** One COLORMAP row the whole view takes whatever its
   light: the inverse greys of invulnerability, or the near full brightness
   of light amplification. Source: `fixedcolormap`.
+* **Gamma correction.** One of five brightening levels for the palette,
+  stepped with F11. Source: `usegamma`.
 * **View palette.** The PLAYPAL palette the whole screen is drawn with:
   0 normally, red for damage, gold for pickups, green for the radiation
   suit. Source: `ST_doPaletteStuff`.

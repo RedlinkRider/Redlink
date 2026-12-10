@@ -77,6 +77,10 @@ impl WindowSession {
                         let action = self.session.menu_key(code);
                         return self.apply_menu_action(action);
                     }
+                    KeyboardRoute::CycleGamma => {
+                        self.session.cycle_gamma(&mut self.renderer);
+                        self.window.request_redraw();
+                    }
                     KeyboardRoute::ChangeHudSize(direction) => {
                         self.session
                             .change_view_size(&mut self.renderer, direction);
