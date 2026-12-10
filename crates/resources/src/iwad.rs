@@ -13,27 +13,40 @@ mod ultimate_doom;
 
 struct Adapter {
     profile: IwadProfile,
+    /// The file name the original executable looks for, matched first and
+    /// case-insensitively. Source: `D_IdentifyVersion`.
+    file_name: Option<&'static str>,
     required_maps: &'static [&'static str],
     excluded_maps: &'static [&'static str],
     required_lumps: &'static [&'static str],
     excluded_lumps: &'static [&'static str],
 }
 
+const ADAPTERS: [Adapter; 7] = [
+    doom_shareware::ADAPTER,
+    doom_ii::ADAPTER,
+    ultimate_doom::ADAPTER,
+    freedoom_1::ADAPTER,
+    freedoom_2::ADAPTER,
+    tnt::ADAPTER,
+    plutonia::ADAPTER,
+];
+
+/// Identifies an IWAD by its file name as the original does, and failing
+/// that by the maps and lumps it contains.
 pub(crate) fn identify(
+    file_name: &str,
     wad: &Wad,
     maps: &[MapGroup],
 ) -> Result<Option<IwadProfile>, ()> {
-    let mut matches = [
-        doom_shareware::ADAPTER,
-        doom_ii::ADAPTER,
-        ultimate_doom::ADAPTER,
-        freedoom_1::ADAPTER,
-        freedoom_2::ADAPTER,
-        tnt::ADAPTER,
-        plutonia::ADAPTER,
-    ]
-    .into_iter()
-    .filter_map(|adapter| {
+    if let Some(adapter) = ADAPTERS.iter().find(|adapter| {
+        adapter
+            .file_name
+            .is_some_and(|name| name.eq_ignore_ascii_case(file_name))
+    }) {
+        return Ok(Some(adapter.profile));
+    }
+    let mut matches = ADAPTERS.iter().filter_map(|adapter| {
         let has_map = |name: &str| {
             maps.iter()
                 .filter_map(|map| wad.lump(map.marker_index))

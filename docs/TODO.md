@@ -232,17 +232,47 @@ parity plan unless a step is needed sooner.
 - [ ] Rename and split the `level` module, which holds about half of the crate:
   separate the level data from the actors, their AI and missiles, and the
   player's attacks (for example `level`, `actors`, `combat`).
+  - [ ] Settle simulation ownership and narrow the engine API first. Actor
+    actions and missile movement share the actor arena and runtime collision
+    queries. Keep related behavior in the same crate while moving modules to
+    reflect the resulting owners.
 - [ ] Remove the engine's dependency on `redlink-resources`: build the level
   from a plain map description defined in the engine or `redlink-definitions`,
   and keep the `DecodedMap` conversion in an adapter (app or resources).
+  - [ ] Inventory the reads from `RuntimeLevel::source_map` and the retained
+    `DecodedMap` before defining the input. Preserve the format checks for
+    spawn and reset, the sky-ceiling information for missiles, and the shared
+    map indices used by the app and renderer. Keep parsing and original lump
+    bytes in resources.
 - [ ] Move game rules that live in the app into the engine: the pickup bonus
   count (C3), the intermission and finale flow, and the level restart.
 - [ ] Count the test lines separately in `cargo xtask stats` so the crate
   sizes show production code only.
 - [ ] Reassess splitting `redlink-engine` into smaller crates (for example
   world data, simulation and automap) once the `World` type and the narrower
-  API have settled.
+  API have settled. Check which consumers need independent builds and which
+  interfaces can stay small. In particular, automap line classification
+  reads live sector heights and line specials.
 - [ ] More logging, if Rust makes it possible.
+
+## Later: app modules and crate boundaries
+
+- [ ] Group the four native inspection commands (`--inspect-iwad`,
+  `--inspect-gpu`, `--inspect-map-geometry`, and `--inspect-actor-sim`) under
+  `crates/app/src/inspect/`. Move dispatch and report code out of `main.rs`,
+  `startup.rs`, and `actor_sim.rs`. Keep map and CPU scene preparation shared
+  with normal startup. Preserve native gating, command precedence, and report
+  output.
+- [ ] Move startup sprite decoding into `crates/app/src/things/decode.rs`.
+  Group sprite lump lookup, frames, rotations, mirroring, and image caching
+  there. Keep the `WorldThingSprites` API and its upload and per-frame work
+  together, including interpolation, lighting, and visibility checks.
+- [ ] Reassess extracting CPU scene construction from `redlink-render` if a
+  standalone geometry tool or CI job needs to compile without `wgpu`.
+  `build_map_scene` already accepts decoded map and texture data and returns a
+  CPU scene. The native geometry inspection command exercises the same builder
+  as normal startup without initializing a GPU. If extracted, preserve the
+  shared scene-building path and the scene-to-upload index conventions.
 
 ## Dev features
 

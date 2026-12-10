@@ -235,7 +235,11 @@ impl ResourceStore {
         let map_groups = wad.map_groups();
         let kind = WadKind::from(wad.kind());
         let profile = if kind == WadKind::Iwad {
-            let detected = iwad::identify(&wad, &map_groups);
+            let file_name = std::path::Path::new(&source_label)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default();
+            let detected = iwad::identify(file_name, &wad, &map_groups);
             let outcome = match detected {
                 Ok(Some(profile)) => profile.id,
                 Ok(None) => "unknown",

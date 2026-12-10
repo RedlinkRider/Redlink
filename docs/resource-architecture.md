@@ -145,10 +145,15 @@ enabled or integrated those features yet.
 [IWAD adapters](../crates/resources/src/iwad/) keep each edition's identity
 metadata and matching rules in a dedicated Rust module. They return the
 shared [`IwadProfile`](../crates/definitions/src/lib.rs) type from
-`redlink-definitions`. The resource detector uses
-discovered map groups and lump names from the base IWAD before add-ons are
-mounted. Both path and memory loads use the same detection logic. Renaming
-a file does not affect its match.
+`redlink-definitions`. The detector first matches the file name the
+original executable looks for (`D_IdentifyVersion`), case-insensitively:
+`doom1.wad`, `doom2.wad`, `tnt.wad`, `plutonia.wad`, `freedoom1.wad` or
+`freedoom2.wad`; Helion also matches file names after its checksum lookup.
+`doom.wad` names both registered and Ultimate Doom, so it is left to the
+content rules. Failing a name match, the detector uses discovered map
+groups and lump names from the base IWAD before add-ons are mounted, so a
+renamed file is still recognized by its contents. A file named as another
+edition is taken as that edition, as in the original.
 
 Doom shareware and Freedoom Phase 2 are the owner's reference IWADs.
 Ultimate Doom, Freedoom Phase 1, TNT and Plutonia also have adapters. TNT

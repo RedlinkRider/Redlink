@@ -1290,10 +1290,12 @@ fn thin_bsp_strip_stops_at_its_authored_end_walls() {
 #[test]
 fn final_doom_iwads_name_their_maps_with_their_own_titles() {
     let map = ["THINGS", "LINEDEFS", "SIDEDEFS", "VERTEXES", "SECTORS"];
-    for (lump, title) in [
-        ("REDTNT2", "level 1: system control"),
-        ("CAMO1", "level 1: congo"),
-        ("PLAYPAL", "level 1: entryway"),
+    for (file_name, lump, title) in [
+        ("base.wad", "REDTNT2", "level 1: system control"),
+        ("base.wad", "CAMO1", "level 1: congo"),
+        ("base.wad", "PLAYPAL", "level 1: entryway"),
+        ("TNT.WAD", "PLAYPAL", "level 1: system control"),
+        ("plutonia.wad", "PLAYPAL", "level 1: congo"),
     ] {
         let mut lumps: Vec<(&str, &[u8])> = Vec::new();
         for marker in ["MAP01", "MAP15", "MAP30"] {
@@ -1304,8 +1306,8 @@ fn final_doom_iwads_name_their_maps_with_their_own_titles() {
         let mut bytes = wad(&lumps);
         bytes[..4].copy_from_slice(b"IWAD");
         let mut store = ResourceStore::new();
-        store.mount_wad_bytes("base.wad", bytes).unwrap();
-        assert!(store.base_iwad_profile().is_some(), "{lump}");
+        store.mount_wad_bytes(file_name, bytes).unwrap();
+        assert!(store.base_iwad_profile().is_some(), "{file_name} {lump}");
         assert_eq!(store.map_title("MAP01").as_deref(), Some(title));
     }
 }
