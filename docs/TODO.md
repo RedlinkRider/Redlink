@@ -258,7 +258,6 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Sound propagation, positional audio, music and volume controls,
   including the Options menu's Sound Volume page and F4, which stay inert
   until then.
-- [ ] Show the ready weapon's ammo in the status bar's large counter.
 - [ ] Automap: cheat things display, mark messages, and a comparison of GPU
   line mapping with classic marking, per
   [Automap architecture](automap-architecture.md).

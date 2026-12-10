@@ -106,8 +106,9 @@ the HUD when the viewport is reduced or wider than the 320-unit status bar.
 The renderer prefers `GRNROCK` for a base IWAD with commercial `MAP##` maps or
 `FLOOR7_2` for episodic maps, falling back to the other flat if needed and
 available. The status bar uses the mounted IWAD's `STBAR`, number, key, face,
-and weapon-panel patches. It shows health and armor percentages, the
-starting-weapon panel, keycards/skulls, all four carried ammo counts, and all
+and weapon-panel patches. It shows the ready weapon's ammunition in the
+large counter, blank for the fist and chainsaw, health and armor
+percentages, the starting-weapon panel, keycards/skulls, all four carried ammo counts, and all
 four ammo capacities.
 The complete 320-unit bar scales uniformly to fit narrower logical screens.
 Weapon ownership and face expressions remain provisional until those

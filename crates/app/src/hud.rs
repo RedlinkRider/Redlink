@@ -129,6 +129,17 @@ impl HudArt {
             scale,
         );
 
+        if let Some(ammo) = ready_ammo(inventory) {
+            append_number(
+                output,
+                &self.tall_digits,
+                ammo,
+                left + 44.0 * scale,
+                STATUS_BAR_TOP + (171.0 - STATUS_BAR_TOP) * scale,
+                3,
+                scale,
+            );
+        }
         append_number(
             output,
             &self.tall_digits,
@@ -490,6 +501,13 @@ impl HudArt {
             });
         }
     }
+}
+
+/// The ammunition the ready weapon uses, for the large counter; none for
+/// melee weapons. Source: `w_ready` in `ST_createWidgets`.
+fn ready_ammo(inventory: PlayerInventory) -> Option<u16> {
+    let kind = inventory.ready_weapon().ammo_type()?;
+    Some(inventory.ammo(kind))
 }
 
 fn append_number(
