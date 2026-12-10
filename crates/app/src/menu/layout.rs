@@ -34,6 +34,10 @@ impl DoomMenu {
                 self.append_help_page(output);
                 return;
             }
+            DoomMenuPage::Options => {
+                self.append_options_sprites(output);
+                return;
+            }
             DoomMenuPage::Main => {}
         }
         let logo_drawn = append_picture(self.logo, [94.0, 2.0], output);
@@ -174,7 +178,7 @@ impl DoomMenu {
         let _ = self.fallback.set_visible(self.cursor_id, false);
     }
 
-    fn hide_main_fallback(&mut self) {
+    pub(super) fn hide_main_fallback(&mut self) {
         let _ = self.fallback.set_visible(self.title_id, false);
         let _ = self.fallback.set_visible(self.new_game_title_id, false);
         let _ = self.fallback.set_visible(self.cursor_id, false);
@@ -216,7 +220,7 @@ impl DoomMenu {
         }
     }
 
-    fn append_selection_cursor(
+    pub(super) fn append_selection_cursor(
         &mut self,
         menu_x: f32,
         menu_y: f32,
@@ -307,7 +311,7 @@ impl DoomMenu {
     }
 }
 
-fn append_picture(
+pub(super) fn append_picture(
     picture: Option<ScreenPicture>,
     origin: [f32; 2],
     output: &mut Vec<ScreenSprite>,

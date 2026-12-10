@@ -1,0 +1,301 @@
+//! The classic Options page. Source: `OptionsDef`, `M_DrawOptions`.
+
+use redlink_definitions::menu_text::OPTION_ITEM_LABELS;
+use redlink_render::ScreenSprite;
+use redlink_resources::LumpName;
+use winit::keyboard::KeyCode;
+
+use super::layout::append_picture;
+use super::{DoomMenu, DoomMenuPage, ITEM_STEP, MenuAction};
+use crate::screen::{ScreenPicture, ScreenPictures};
+use crate::ui::{ScreenUi, ScreenUiId};
+
+/// Each row's picture and hotkey; the empty rows hold the sliders below
+/// their names.
+const ROWS: [Option<(&str, KeyCode)>; 8] = [
+    Some(("M_ENDGAM", KeyCode::KeyE)),
+    Some(("M_MESSG", KeyCode::KeyM)),
+    Some(("M_DETAIL", KeyCode::KeyG)),
+    Some(("M_SCRNSZ", KeyCode::KeyS)),
+    None,
+    Some(("M_MSENS", KeyCode::KeyM)),
+    None,
+    Some(("M_SVOL", KeyCode::KeyS)),
+];
+const MESSAGES: usize = 1;
+const DETAIL: usize = 2;
+const LEFT: f32 = 60.0;
+const TOP: f32 = 37.0;
+const TITLE: [f32; 2] = [108.0, 15.0];
+const MESSAGES_VALUE_X: f32 = LEFT + 120.0;
+const DETAIL_VALUE_X: f32 = LEFT + 175.0;
+
+pub(super) const PICTURE_NAMES: [&str; 11] = [
+    "M_OPTTTL", "M_ENDGAM", "M_MESSG", "M_DETAIL", "M_SCRNSZ", "M_MSENS",
+    "M_SVOL", "M_MSGON", "M_MSGOFF", "M_GDHIGH", "M_GDLOW",
+];
+
+/// One selectable row, with its picture or fallback label.
+struct OptionRow {
+    hotkey: KeyCode,
+    picture: Option<ScreenPicture>,
+    label: &'static str,
+    label_id: ScreenUiId,
+    label_width: f32,
+}
+
+pub(super) struct OptionsMenu {
+    title: Option<ScreenPicture>,
+    rows: [Option<OptionRow>; 8],
+    messages_values: [Option<ScreenPicture>; 2],
+    detail_values: [Option<ScreenPicture>; 2],
+    selected: usize,
+    pub(super) messages_on: bool,
+    high_detail: bool,
+}
+
+impl OptionsMenu {
+    pub(super) fn new(
+        pictures: &ScreenPictures,
+        fallback: &mut ScreenUi,
+    ) -> Self {
+        let picture = |name: &str| {
+            LumpName::parse(name).ok().and_then(|name| pictures.get(name))
+        };
+        let font = pictures.font();
+        let mut labels = OPTION_ITEM_LABELS.into_iter();
+        let rows = ROWS.map(|row| {
+            let label = labels.next().unwrap_or_default();
+            let (name, hotkey) = row?;
+            let label_id = fallback.add(label, [LEFT, TOP]);
+            let _ = fallback.set_visible(label_id, false);
+            Some(OptionRow {
+                hotkey,
+                picture: picture(name),
+                label,
+                label_id,
+                label_width: font.measure_width(label),
+            })
+        });
+        Self {
+            title: picture("M_OPTTTL"),
+            rows,
+            messages_values: [picture("M_MSGOFF"), picture("M_MSGON")],
+            detail_values: [picture("M_GDLOW"), picture("M_GDHIGH")],
+            selected: 0,
+            messages_on: true,
+            high_detail: true,
+        }
+    }
+
+    fn rows(&self) -> impl Iterator<Item = (usize, &OptionRow)> {
+        self.rows
+            .iter()
+            .enumerate()
+            .filter_map(|(index, row)| Some((index, row.as_ref()?)))
+    }
+
+    /// The next selectable row after the selection, wrapping, that passes
+    /// `accept`.
+    fn next_row(
+        &self,
+        forward: bool,
+        accept: impl Fn(&OptionRow) -> bool,
+    ) -> Option<usize> {
+        let count = self.rows.len();
+        (1..=count)
+            .map(|step| {
+                if forward {
+                    (self.selected + step) % count
+                } else {
+                    (self.selected + count * 2 - step) % count
+                }
+            })
+            .find(|&index| {
+                self.rows
+                    .get(index)
+                    .and_then(Option::as_ref)
+                    .is_some_and(&accept)
+            })
+    }
+}
+
+impl DoomMenu {
+    pub(super) fn open_options(&mut self) {
+        self.options.selected = 0;
+        self.page = DoomMenuPage::Options;
+    }
+
+    pub(super) fn options_key(&mut self, key: KeyCode) -> Option<MenuAction> {
+        let options = &mut self.options;
+        let target = match key {
+            KeyCode::Escape | KeyCode::Backspace => {
+                self.page = DoomMenuPage::Main;
+                return None;
+            }
+            KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
+                return self.choose_option();
+            }
+            KeyCode::ArrowUp => options.next_row(false, |_| true),
+            KeyCode::ArrowDown => options.next_row(true, |_| true),
+            // A letter moves to the next row it names without activating
+            // it, as the original's hotkeys do. Source: `M_Responder`.
+            other => options.next_row(true, |row| row.hotkey == other),
+        };
+        if let Some(row) = target {
+            options.selected = row;
+        }
+        None
+    }
+
+    pub(super) fn option_at(&self, point: [f32; 2]) -> Option<usize> {
+        self.options.rows().find_map(|(index, row)| {
+            let width = row
+                .picture
+                .map_or(row.label_width, |picture| f32::from(picture.width));
+            let height =
+                row.picture.map_or(8.0, |picture| f32::from(picture.height));
+            let top = option_y(index);
+            (point[0] >= LEFT
+                && point[0] < LEFT + width
+                && point[1] >= top
+                && point[1] < top + height)
+                .then_some(index)
+        })
+    }
+
+    pub(super) fn select_option(&mut self, row: usize) {
+        self.options.selected = row;
+    }
+
+    /// Activates the selected row. End Game waits for the title loop and
+    /// Sound Volume for sound; both stay inert.
+    pub(super) fn choose_option(&mut self) -> Option<MenuAction> {
+        match self.options.selected {
+            MESSAGES => Some(MenuAction::ToggleMessages),
+            DETAIL => {
+                self.options.high_detail = !self.options.high_detail;
+                Some(MenuAction::ChangeDetail {
+                    high: self.options.high_detail,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    pub(super) fn append_options_sprites(
+        &mut self,
+        output: &mut Vec<ScreenSprite>,
+    ) {
+        self.hide_main_fallback();
+        let options = &self.options;
+        append_picture(options.title, TITLE, output);
+        for (index, row) in options.rows() {
+            let origin = [LEFT, option_y(index)];
+            let drawn = append_picture(row.picture, origin, output);
+            let label = match index {
+                MESSAGES => {
+                    fallback_value(row.label, options.messages_on, "ON", "OFF")
+                }
+                DETAIL => fallback_value(
+                    row.label,
+                    options.high_detail,
+                    "HIGH",
+                    "LOW",
+                ),
+                _ => row.label.to_owned(),
+            };
+            let _ = self.fallback.set_text(row.label_id, &label);
+            let _ = self.fallback.set_position(row.label_id, origin);
+            let _ = self.fallback.set_visible(row.label_id, !drawn);
+        }
+        let messages = options
+            .messages_values
+            .get(usize::from(options.messages_on))
+            .copied()
+            .flatten();
+        append_picture(
+            messages,
+            [MESSAGES_VALUE_X, option_y(MESSAGES)],
+            output,
+        );
+        let detail = options
+            .detail_values
+            .get(usize::from(options.high_detail))
+            .copied()
+            .flatten();
+        append_picture(detail, [DETAIL_VALUE_X, option_y(DETAIL)], output);
+        let selected = options.selected;
+        self.append_selection_cursor(
+            LEFT,
+            TOP,
+            selected,
+            self.cursor_id,
+            output,
+        );
+        self.fallback.append_sprites(output);
+        let _ = self.fallback.set_visible(self.cursor_id, false);
+        let ids: Vec<_> =
+            self.options.rows().map(|(_, row)| row.label_id).collect();
+        for id in ids {
+            let _ = self.fallback.set_visible(id, false);
+        }
+    }
+}
+
+fn option_y(row: usize) -> f32 {
+    TOP + row as f32 * ITEM_STEP
+}
+
+fn fallback_value(label: &str, on: bool, yes: &str, no: &str) -> String {
+    format!("{label}: {}", if on { yes } else { no })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::*;
+    use super::{DETAIL, MESSAGES};
+
+    fn menu() -> DoomMenu {
+        let pictures = ScreenPictures::default();
+        DoomMenu::new(
+            &pictures,
+            pictures.font(),
+            vec![1],
+            MapNamingScheme::Episodes,
+        )
+    }
+
+    #[test]
+    fn the_cursor_skips_the_slider_rows_and_hotkeys_only_move_it() {
+        let mut menu = menu();
+        menu.key(KeyCode::KeyO);
+        assert_eq!(menu.page, DoomMenuPage::Options);
+        for _ in 0..4 {
+            menu.key(KeyCode::ArrowDown);
+        }
+        assert_eq!(menu.options.selected, 5);
+        menu.key(KeyCode::ArrowUp);
+        menu.key(KeyCode::ArrowUp);
+        assert_eq!(menu.options.selected, 2);
+        assert_eq!(menu.key(KeyCode::KeyM), None);
+        assert_eq!(menu.options.selected, 5);
+        menu.key(KeyCode::KeyM);
+        assert_eq!(menu.options.selected, MESSAGES);
+        assert_eq!(menu.key(KeyCode::Enter), Some(MenuAction::ToggleMessages));
+    }
+
+    #[test]
+    fn detail_toggles_and_escape_returns_to_the_main_menu() {
+        let mut menu = menu();
+        menu.key(KeyCode::KeyO);
+        menu.key(KeyCode::KeyG);
+        assert_eq!(menu.options.selected, DETAIL);
+        assert_eq!(
+            menu.key(KeyCode::Enter),
+            Some(MenuAction::ChangeDetail { high: false })
+        );
+        menu.key(KeyCode::Escape);
+        assert_eq!(menu.page, DoomMenuPage::Main);
+    }
+}

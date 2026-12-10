@@ -330,10 +330,19 @@ impl Session {
             runtime.set_always_run(settings.always_run);
         }
         if let Some(menu) = &mut self.menu {
+            menu.show_messages(settings.show_messages);
             menu.show_always_run(settings.always_run);
             menu.show_screen_melt(settings.screen_melt);
             menu.show_field_of_view(settings.field_of_view_degrees);
         }
+    }
+
+    /// Reports the detail level just chosen, which changes nothing else.
+    /// Source: `M_ChangeDetail`.
+    pub(super) fn announce_detail(&mut self, high: bool) {
+        let message =
+            if high { GameMessage::DetailHigh } else { GameMessage::DetailLow };
+        push_game_message(&mut self.game_messages, message, self.show_messages);
     }
 
     pub(super) fn toggle_fps(&mut self) {

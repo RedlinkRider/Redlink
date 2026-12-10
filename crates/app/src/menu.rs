@@ -2,10 +2,12 @@
 
 mod debug;
 mod layout;
+mod options;
 
 use layout::confirm_hit;
 
 use debug::DebugMenu;
+use options::OptionsMenu;
 use redlink_definitions::menu_text::{
     MAIN_ITEM_LABELS, nightmare_message, quit_messages,
     unavailable_episode_message,
@@ -27,6 +29,7 @@ const MAIN_ITEM_X: f32 = 97.0;
 const SKULL_X: f32 = 65.0;
 const SKULL_Y_OFFSET: f32 = -5.0;
 const SKULL_FRAME_SECONDS: f32 = 8.0 / 35.0;
+const OPTIONS_ITEM: usize = 1;
 const READ_THIS_ITEM: usize = 4;
 const QUIT_ITEM: usize = 5;
 /// Doom II drops Read This and lowers the rest by half an item. Source:
@@ -51,6 +54,7 @@ pub(super) fn picture_names(profile: IwadProfile) -> Vec<LumpName> {
         "M_LSCNTR", "M_LSRGHT", "HELP", "HELP1", "HELP2",
     ]
     .into_iter()
+    .chain(options::PICTURE_NAMES)
     .chain(profile.episode_title_pictures.iter().copied());
     names.filter_map(|name| LumpName::parse(name).ok()).collect()
 }
@@ -64,7 +68,10 @@ pub(super) enum MenuKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum MenuAction {
     Resume,
-    NewGame { episode: Option<u8>, skill: SkillLevel },
+    NewGame {
+        episode: Option<u8>,
+        skill: SkillLevel,
+    },
     ToggleNoclip,
     ToggleFps,
     ToggleGhostMonsters,
@@ -72,6 +79,11 @@ pub(super) enum MenuAction {
     ToggleScreenMelt,
     ToggleFieldOfView,
     ChangeHudSize,
+    ToggleMessages,
+    /// Detail was switched; it changes nothing but its message.
+    ChangeDetail {
+        high: bool,
+    },
     Quit,
 }
 
@@ -133,6 +145,10 @@ impl MenuController {
 
     pub(super) fn show_field_of_view(&mut self, degrees: f32) {
         self.debug.show_field_of_view(degrees);
+    }
+
+    pub(super) fn show_messages(&mut self, shown: bool) {
+        self.doom.options.messages_on = shown;
     }
 
     pub(super) fn show_hud_size(&mut self, blocks: u8) {
@@ -223,6 +239,7 @@ struct DoomMenu {
     main_top: f32,
     help_pages: Vec<HelpPage>,
     help_page: usize,
+    options: OptionsMenu,
     skill_pictures: [Option<ScreenPicture>; SKILL_PICTURES.len()],
     episode_pictures: [Option<ScreenPicture>; 4],
     episode_label_widths: [f32; 4],
@@ -249,6 +266,7 @@ enum DoomMenuPage {
     EpisodeUnavailable,
     QuitConfirm,
     ReadThis,
+    Options,
 }
 
 /// A Read This page and where its menu puts the skull cursor.
@@ -361,6 +379,7 @@ impl DoomMenu {
                 item != READ_THIS_ITEM || scheme == MapNamingScheme::Episodes
             })
             .collect();
+        let options = OptionsMenu::new(pictures, &mut fallback);
         let available_episodes = episodes;
         let episodes = if available_episodes.is_empty() {
             Vec::new()
@@ -393,6 +412,7 @@ impl DoomMenu {
             main_top,
             help_pages,
             help_page: 0,
+            options,
             skill_pictures,
             episode_pictures,
             episode_label_widths,
@@ -424,6 +444,7 @@ impl DoomMenu {
             }
             DoomMenuPage::QuitConfirm => return self.quit_key(key),
             DoomMenuPage::ReadThis => return self.read_this_key(key),
+            DoomMenuPage::Options => return self.options_key(key),
             DoomMenuPage::Main => {}
         }
         match key {
@@ -440,6 +461,7 @@ impl DoomMenu {
                 self.main_action()
             }
             KeyCode::KeyN => self.choose_item(0),
+            KeyCode::KeyO => self.choose_item(OPTIONS_ITEM),
             KeyCode::KeyR => self.choose_item(READ_THIS_ITEM),
             KeyCode::KeyQ => self.choose_item(QUIT_ITEM),
             _ => None,
@@ -474,7 +496,8 @@ impl DoomMenu {
             }
             DoomMenuPage::Main
             | DoomMenuPage::Episode
-            | DoomMenuPage::Skill => {
+            | DoomMenuPage::Skill
+            | DoomMenuPage::Options => {
                 let index = self.selection_at(point)?;
                 self.set_page_selection(index);
                 self.activate_selection()
@@ -487,6 +510,7 @@ impl DoomMenu {
             DoomMenuPage::Main => self.hit_item(point),
             DoomMenuPage::Episode => self.hit_episode(point),
             DoomMenuPage::Skill => self.hit_skill(point),
+            DoomMenuPage::Options => self.option_at(point),
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
@@ -499,6 +523,7 @@ impl DoomMenu {
             DoomMenuPage::Main => self.select(index),
             DoomMenuPage::Episode => self.episode_selected = index,
             DoomMenuPage::Skill => self.skill_selected = index,
+            DoomMenuPage::Options => self.select_option(index),
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
@@ -514,7 +539,8 @@ impl DoomMenu {
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
-            | DoomMenuPage::ReadThis => return,
+            | DoomMenuPage::ReadThis
+            | DoomMenuPage::Options => return,
         };
         let count = match self.page {
             DoomMenuPage::Main => self.main_items.len(),
@@ -523,7 +549,8 @@ impl DoomMenu {
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
-            | DoomMenuPage::ReadThis => return,
+            | DoomMenuPage::ReadThis
+            | DoomMenuPage::Options => return,
         };
         if count == 0 {
             return;
@@ -541,6 +568,7 @@ impl DoomMenu {
             DoomMenuPage::Main => self.main_action(),
             DoomMenuPage::Episode => self.choose_episode(),
             DoomMenuPage::Skill => self.choose_skill(),
+            DoomMenuPage::Options => self.choose_option(),
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
@@ -588,6 +616,10 @@ impl DoomMenu {
         let item = self.main_items.get(self.selected).copied()?;
         if item == QUIT_ITEM {
             self.open_quit_confirm();
+            return None;
+        }
+        if item == OPTIONS_ITEM {
+            self.open_options();
             return None;
         }
         if item == READ_THIS_ITEM && !self.help_pages.is_empty() {

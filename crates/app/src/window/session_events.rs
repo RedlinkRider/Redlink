@@ -77,13 +77,7 @@ impl WindowSession {
                         let action = self.session.menu_key(code);
                         return self.apply_menu_action(action);
                     }
-                    KeyboardRoute::ToggleMessages => {
-                        self.settings.show_messages =
-                            !self.settings.show_messages;
-                        self.apply_settings();
-                        self.session
-                            .announce_messages(self.settings.show_messages);
-                    }
+                    KeyboardRoute::ToggleMessages => self.toggle_messages(),
                     KeyboardRoute::CycleGamma => {
                         self.session.cycle_gamma(&mut self.renderer);
                         self.window.request_redraw();
@@ -289,9 +283,25 @@ impl WindowSession {
                 self.session.cycle_view_size(&mut self.renderer);
                 Ok(false)
             }
+            Some(MenuAction::ToggleMessages) => {
+                self.toggle_messages();
+                Ok(false)
+            }
+            Some(MenuAction::ChangeDetail { high }) => {
+                self.session.announce_detail(high);
+                Ok(false)
+            }
             Some(MenuAction::Quit) => Ok(true),
             None => Ok(false),
         }
+    }
+
+    /// Shows or hides game messages and says which. Source:
+    /// `M_ChangeMessages`.
+    fn toggle_messages(&mut self) {
+        self.settings.show_messages = !self.settings.show_messages;
+        self.apply_settings();
+        self.session.announce_messages(self.settings.show_messages);
     }
 
     fn open_menu(&mut self, kind: MenuKind) {

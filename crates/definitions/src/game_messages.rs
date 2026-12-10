@@ -85,6 +85,8 @@ pub enum GameMessage {
     },
     MessagesOn,
     MessagesOff,
+    DetailHigh,
+    DetailLow,
 }
 
 impl GameMessage {
@@ -167,6 +169,8 @@ impl GameMessage {
         Self::Position { angle: 0, x: 0, y: 0 },
         Self::MessagesOn,
         Self::MessagesOff,
+        Self::DetailHigh,
+        Self::DetailLow,
     ];
 
     /// The message as shown; a marked spot adds its slot number. Source:
@@ -276,6 +280,8 @@ impl GameMessage {
             Self::MarksCleared => "AMSTR_MARKSCLEARED",
             Self::MessagesOn => "MSGON",
             Self::MessagesOff => "MSGOFF",
+            Self::DetailHigh => "DETAILHI",
+            Self::DetailLow => "DETAILLO",
             Self::Gamma(0) => "GAMMALVL0",
             Self::Gamma(1) => "GAMMALVL1",
             Self::Gamma(2) => "GAMMALVL2",

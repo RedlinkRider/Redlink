@@ -7,6 +7,18 @@ use crate::language::original_string;
 pub const MAIN_ITEM_LABELS: [&str; 6] =
     ["Start Game", "Settings", "Load Game", "Save Game", "Help", "Exit"];
 
+/// The Options rows; the empty rows hold the sliders.
+pub const OPTION_ITEM_LABELS: [&str; 8] = [
+    "End Game",
+    "Messages",
+    "Detail",
+    "Screen Size",
+    "",
+    "Mouse Speed",
+    "",
+    "Sound",
+];
+
 /// The Nightmare confirmation. Source: `NIGHTMARE`.
 #[must_use]
 pub fn nightmare_message() -> &'static str {
