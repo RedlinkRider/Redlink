@@ -84,6 +84,7 @@ mod backend {
 }
 mod error;
 mod frame;
+mod fuzz;
 mod image;
 mod map;
 mod scene;
@@ -127,8 +128,8 @@ impl RendererSelection {
 pub use crate::upload::{
     HeightLimit, LIGHT_ROWS, MapGrid, MapLine, MapLineSet, MapView, MaskedEdge,
     PALETTE_SIZE, SceneBatch, SceneCluster, SceneColormap, SceneMaterial,
-    SceneUpload, SceneVertex, ScreenFlash, ScreenImage, ScreenSprite,
-    SurfaceKind, TextureAnchor, WorldSprite, WorldSpriteImage,
+    SceneUpload, SceneVertex, ScreenFlash, ScreenImage, ScreenShade,
+    ScreenSprite, SurfaceKind, TextureAnchor, WorldSprite, WorldSpriteImage,
 };
 
 /// Physical dimensions of a presentation surface in pixels.
@@ -309,6 +310,8 @@ pub struct Renderer<'window> {
     screen_blocks: u8,
     field_of_view_degrees: f32,
     light: ViewLight,
+    /// The copy of the scene fuzz samples, when the surface can be copied.
+    scene_copy: Option<fuzz::SceneCopy>,
 }
 
 /// Light the whole view is drawn in besides each sector's light.
@@ -564,7 +567,9 @@ impl<'window> Renderer<'window> {
                 tangents,
             )?;
         }
-        self.world_sprites.set_level_tics(level_tics);
+        if let Some(copy) = &mut self.scene_copy {
+            copy.set_level_tics(level_tics);
+        }
         self.world_sprites.update_camera(
             &self.queue,
             position,

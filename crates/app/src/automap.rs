@@ -8,8 +8,8 @@ use redlink_engine::{
 };
 use redlink_render::mesh::SurfaceOwner;
 use redlink_render::{
-    MapGrid, MapLine, MapLineSet, MapView, RenderError, Renderer, ScreenSprite,
-    screen_ndc_position,
+    MapGrid, MapLine, MapLineSet, MapView, RenderError, Renderer, ScreenShade,
+    ScreenSprite, screen_ndc_position,
 };
 
 use crate::screen::ScreenPicture;
@@ -300,7 +300,7 @@ impl AutomapController {
                     y - f32::from(digit.offset[1]),
                 ],
                 scale: [1.0, 1.0],
-                colormap: None,
+                shade: ScreenShade::Plain,
             });
         }
     }

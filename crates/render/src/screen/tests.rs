@@ -13,7 +13,7 @@ fn gpu_sprite_layout_matches_pipeline_attributes() {
 #[test]
 fn screen_shader_is_valid_wgsl() {
     use wgpu::naga::{front::wgsl, valid};
-    let module = wgsl::parse_str(include_str!("../screen.wgsl")).unwrap();
+    let module = wgsl::parse_str(SCREEN_SHADER).unwrap();
     valid::Validator::new(
         valid::ValidationFlags::all(),
         valid::Capabilities::empty(),

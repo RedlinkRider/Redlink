@@ -8,15 +8,23 @@
 
 use bytemuck::{Pod, Zeroable};
 
-use crate::{RenderError, ScreenFlash, ScreenSprite};
+use crate::{RenderError, ScreenFlash, ScreenShade, ScreenSprite};
 
 mod atlas;
 mod pipelines;
 
 use atlas::Atlas;
 use pipelines::{
-    create_border_pipeline, create_flash_pipeline, create_pipeline,
+    create_border_pipeline, create_flash_pipeline, create_fuzz_pipeline,
+    create_pipeline,
 };
+
+/// A device-pixel rectangle: x, y, width and height.
+type PixelRect = (u32, u32, u32, u32);
+
+/// The screen shader with the shared fuzz functions.
+pub(super) const SCREEN_SHADER: &str =
+    concat!(include_str!("screen.wgsl"), include_str!("fuzz.wgsl"));
 
 /// Logical height used by screen layouts, independent of surface resolution.
 const SCREEN_HEIGHT: f32 = 200.0;
@@ -69,6 +77,10 @@ pub(super) struct ScreenRenderer {
     sprites: Option<wgpu::Buffer>,
     sprite_capacity: usize,
     sprite_count: u32,
+    /// Runs of sprites in draw order and whether each is fuzz.
+    runs: Vec<(std::ops::Range<u32>, bool)>,
+    /// The fuzz pipeline, when the surface can be copied.
+    fuzz: Option<wgpu::RenderPipeline>,
 }
 
 impl ScreenRenderer {
@@ -184,7 +196,27 @@ impl ScreenRenderer {
             sprites: None,
             sprite_capacity: 0,
             sprite_count: 0,
+            runs: Vec::new(),
+            fuzz: None,
         }
+    }
+
+    /// Draws fuzz sprites over the scene copy bound with `copy_layout`;
+    /// without one they are drawn plain.
+    pub(super) fn set_fuzz(
+        &mut self,
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        copy_layout: Option<&wgpu::BindGroupLayout>,
+    ) {
+        self.fuzz = copy_layout.map(|copy_layout| {
+            create_fuzz_pipeline(device, &self.layout, copy_layout, format)
+        });
+    }
+
+    /// Whether any sprite is drawn as fuzz.
+    pub(super) fn has_fuzz(&self) -> bool {
+        self.fuzz.is_some() && self.runs.iter().any(|(_, fuzz)| *fuzz)
     }
 
     pub(super) fn set_surface_format(
@@ -259,11 +291,12 @@ impl ScreenRenderer {
                 {
                     return Err(RenderError::InvalidScreenSprite);
                 }
-                let palette_row = sprite
-                    .colormap
-                    .map_or(Some(0), |row| row.checked_add(1))
-                    .filter(|row| *row < palette_rows)
-                    .ok_or(RenderError::InvalidScreenSprite)?;
+                let palette_row = match sprite.shade {
+                    ScreenShade::Colormap(row) => row.checked_add(1),
+                    ScreenShade::Plain | ScreenShade::Fuzz => Some(0),
+                }
+                .filter(|row| *row < palette_rows)
+                .ok_or(RenderError::InvalidScreenSprite)?;
                 Ok(GpuSprite {
                     position: sprite.position,
                     scale: sprite.scale,
@@ -292,6 +325,16 @@ impl ScreenRenderer {
             queue.write_buffer(buffer, 0, bytemuck::cast_slice(&instances));
         }
         self.sprite_count = count;
+        self.runs.clear();
+        for (index, sprite) in (0..count).zip(sprites) {
+            let fuzz = sprite.shade == ScreenShade::Fuzz;
+            match self.runs.last_mut() {
+                Some((range, run_fuzz)) if *run_fuzz == fuzz => {
+                    range.end = index + 1;
+                }
+                _ => self.runs.push((index..index + 1, fuzz)),
+            }
+        }
         Ok(())
     }
 
@@ -324,14 +367,15 @@ impl ScreenRenderer {
         Ok(())
     }
 
-    /// Records screen overlays and the optional border fill over `view`.
+    /// Records screen overlays and the optional border fill over `view`,
+    /// with fuzz sprites over the scene copy bound by `copy`.
     pub(super) fn record_pass(
         &self,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         (width, height): (u32, u32),
-        border_viewport: Option<(u32, u32, u32, u32)>,
+        (border_viewport, copy): (Option<PixelRect>, Option<&wgpu::BindGroup>),
         timestamp_writes: Option<wgpu::RenderPassTimestampWrites<'_>>,
     ) {
         if !self.has_draw_work() {
@@ -353,7 +397,7 @@ impl ScreenRenderer {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        self.draw(queue, &mut pass, width, height, border_viewport);
+        self.draw(queue, &mut pass, (width, height), border_viewport, copy);
     }
 
     pub(super) fn has_sprites(&self) -> bool {
@@ -368,9 +412,9 @@ impl ScreenRenderer {
         &self,
         queue: &wgpu::Queue,
         pass: &mut wgpu::RenderPass<'_>,
-        width: u32,
-        height: u32,
+        (width, height): (u32, u32),
         border_viewport: Option<(u32, u32, u32, u32)>,
+        copy: Option<&wgpu::BindGroup>,
     ) {
         if self.flash_active {
             pass.set_pipeline(&self.flash_pipeline);
@@ -409,10 +453,18 @@ impl ScreenRenderer {
             0,
             bytemuck::bytes_of(&transform(width, height)),
         );
-        pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &atlas.bind_group, &[]);
         pass.set_vertex_buffer(0, sprites.slice(..));
-        pass.draw(0..6, 0..self.sprite_count);
+        for (range, fuzz) in &self.runs {
+            match (fuzz, &self.fuzz, copy) {
+                (true, Some(pipeline), Some(copy)) => {
+                    pass.set_pipeline(pipeline);
+                    pass.set_bind_group(1, copy, &[]);
+                }
+                _ => pass.set_pipeline(&self.pipeline),
+            }
+            pass.draw(0..6, range.clone());
+        }
     }
 }
 

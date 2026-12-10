@@ -63,15 +63,19 @@ in place from colours prepared for all 14 palettes at load, so the pain,
 pickup and radiation suit tints are PLAYPAL's own colours, not overlays.
 The automap's line colours are not yet tinted.
 
-Shadow actors, such as the spectre, are drawn as fuzz (`R_DrawFuzzColumn`):
+Shadow actors, such as the spectre, and an invisible player's weapon are
+drawn as fuzz (`R_DrawFuzzColumn`):
 where the sprite covers, the scene behind it shows one classic pixel up or
 down, darkened by the factor of colormap 6. The original reads the frame
 buffer it is drawing; Redlink copies the frame after the scene and the lit
 sprites, then draws the fuzz sprites in their own pass, tested against the
-scene's depth without writing it, sampling the copy. The shift follows a
+scene's depth without writing it, sampling the copy. The weapon samples the
+same copy in the screen pass, in its place among the screen sprites, and
+blinks back in invisibility's last 128 tics (`R_DrawPSprite`). The shift follows a
 hashed pattern of classic pixels that changes every tic, Redlink's own in
-place of the original's offset table. The surface must allow copies; where
-it does not, shadow actors are drawn lit.
+place of the original's offset table; `fuzz.wgsl` holds it for both
+shaders. The surface must allow copies; where it does not, shadow actors and
+the weapon are drawn as usual.
 
 Invulnerability and light amplification give the view a fixed colormap
 (`fixedcolormap`): the inverse greys of COLORMAP row 32, or row 1, which

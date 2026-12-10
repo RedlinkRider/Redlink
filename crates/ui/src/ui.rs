@@ -2,7 +2,7 @@
 
 use web_time::Instant;
 
-use redlink_render::ScreenSprite;
+use redlink_render::{ScreenShade, ScreenSprite};
 
 use crate::screen::{ScreenFont, ScreenPicture};
 
@@ -271,7 +271,7 @@ impl ScreenUi {
                                 position[1] * self.scale[1],
                             ],
                             scale: self.scale,
-                            colormap: None,
+                            shade: ScreenShade::Plain,
                         });
                     }
                 }
@@ -322,7 +322,7 @@ fn append_animation(
                     * scale[1],
             ],
             scale,
-            colormap: None,
+            shade: ScreenShade::Plain,
         });
         return;
     }

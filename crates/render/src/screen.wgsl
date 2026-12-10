@@ -20,6 +20,13 @@ var atlas: texture_2d<f32>;
 @group(0) @binding(2)
 var palette: texture_2d<f32>;
 
+// The copy of the scene fuzz samples, and its parameters.
+@group(1) @binding(0)
+var scene_copy: texture_2d<f32>;
+
+@group(1) @binding(1)
+var<uniform> fuzz: vec4<f32>;
+
 struct SpriteInput {
     // Top-left corner in viewport logical coordinates.
     @location(0) position: vec2<f32>,
@@ -75,4 +82,16 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     }
     let index = u32(sample.r * 255.0 + 0.5);
     return vec4(textureLoad(palette, vec2(index, input.palette_row), 0).rgb, 1.0);
+}
+
+// An invisible player's weapon shows the scene behind it, shifted and
+// darkened.
+@fragment
+fn fragment_fuzz(input: VertexOutput) -> @location(0) vec4<f32> {
+    let texel = input.rect.xy
+        + min(vec2<u32>(max(input.local, vec2(0.0))), input.rect.zw - 1u);
+    if textureLoad(atlas, texel, 0).g < 0.5 {
+        discard;
+    }
+    return fuzz_color(scene_copy, input.position.xy, fuzz);
 }

@@ -9,8 +9,8 @@
 use crate::backend::{RendererBackend, webgl2};
 use crate::{DEFAULT_FIELD_OF_VIEW_DEGREES, SurfaceSize, scene_view_tangents};
 use crate::{
-    DevicePipelines, ScreenFlash, ScreenImage, ScreenSprite, WorldSprite,
-    WorldSpriteImage,
+    DevicePipelines, ScreenFlash, ScreenImage, ScreenShade, ScreenSprite,
+    WorldSprite, WorldSpriteImage,
 };
 
 fn device_and_queue() -> Option<(wgpu::Device, wgpu::Queue, wgpu::Backend)> {
@@ -81,11 +81,12 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
         image: 0,
         position: [10.0, 20.0],
         scale: [1.0, 1.0],
-        colormap: None,
+        shade: ScreenShade::Plain,
     };
     screen.set_sprites(&device, &queue, &[sprite]).unwrap();
     assert!(screen.has_sprites());
-    let unlit_palette = ScreenSprite { colormap: Some(0), ..sprite };
+    let unlit_palette =
+        ScreenSprite { shade: ScreenShade::Colormap(0), ..sprite };
     assert!(screen.set_sprites(&device, &queue, &[unlit_palette]).is_err());
     assert!(screen.set_palette(&queue, &[255; 1024]).is_ok());
     assert!(screen.set_palette(&queue, &[255; 2048]).is_err());
@@ -141,7 +142,9 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
         RendererBackend::from_wgpu(backend),
     )
     .world_sprites;
-    sprites.enable_fuzz(&device, wgpu::TextureFormat::Bgra8UnormSrgb);
+    let format = wgpu::TextureFormat::Bgra8UnormSrgb;
+    let mut copy = crate::fuzz::SceneCopy::new(&device, format);
+    sprites.set_fuzz(&device, format, Some(&copy.layout));
     let texels = [17, 255];
     let image = WorldSpriteImage {
         width: 1,
@@ -238,13 +241,12 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
         });
         sprites.draw(&mut pass, false);
     }
+    copy.capture(&device, &queue, &mut encoder, &target);
     sprites.draw_fuzz(
-        &device,
-        &queue,
         &mut encoder,
-        &target,
         (&target_view, &depth.view),
         (0, 0, 64, 48),
+        copy.bind_group().unwrap(),
     );
     queue.submit([encoder.finish()]);
     device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
@@ -284,4 +286,64 @@ fn webgl2_table_updates_clear_old_values() {
     webgl2::update_f32(&mut packed, &[9.0]);
     assert_eq!(packed.first(), Some(&[9.0, 0.0, 0.0, 0.0]));
     assert_eq!(packed.get(1), Some(&[0.0, 0.0, 0.0, 0.0]));
+}
+
+#[test]
+fn a_fuzz_weapon_draws_over_the_scene_copy_on_an_available_adapter() {
+    let Some((device, queue, backend)) = device_and_queue() else {
+        eprintln!("SKIPPED: no GPU adapter or device is available");
+        return;
+    };
+    let format = wgpu::TextureFormat::Bgra8UnormSrgb;
+    let mut screen = DevicePipelines::new_for_backend(
+        &device,
+        format,
+        RendererBackend::from_wgpu(backend),
+    )
+    .screen;
+    let mut copy = crate::fuzz::SceneCopy::new(&device, format);
+    screen.set_fuzz(&device, format, Some(&copy.layout));
+    let texels = [7, 255, 9, 0];
+    let image = ScreenImage { width: 2, height: 1, texels: &texels };
+    screen.set_images(&device, &queue, &[image], &[0; 1024]).unwrap();
+    let sprite = ScreenSprite {
+        image: 0,
+        position: [10.0, 20.0],
+        scale: [1.0, 1.0],
+        shade: ScreenShade::Plain,
+    };
+    let fuzz = ScreenSprite { shade: ScreenShade::Fuzz, ..sprite };
+    screen.set_sprites(&device, &queue, &[sprite, fuzz, sprite]).unwrap();
+    assert!(screen.has_fuzz());
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Screen fuzz smoke-test target"),
+        size: wgpu::Extent3d {
+            width: 64,
+            height: 48,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+    let mut encoder =
+        device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("Screen fuzz smoke-test encoder"),
+        });
+    copy.capture(&device, &queue, &mut encoder, &target);
+    screen.record_pass(
+        &queue,
+        &mut encoder,
+        &view,
+        (64, 48),
+        (None, copy.bind_group()),
+        None,
+    );
+    queue.submit([encoder.finish()]);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
 }

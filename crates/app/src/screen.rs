@@ -170,7 +170,7 @@ pub(crate) fn font_glyph_names(resources: &ResourceStore) -> Vec<LumpName> {
 mod tests {
     use super::{ScreenFont, ScreenPicture, ScreenPictures};
     use crate::ui::ScreenUi;
-    use redlink_render::ScreenSprite;
+    use redlink_render::{ScreenShade, ScreenSprite};
     use redlink_resources::LumpName;
 
     #[test]
@@ -184,19 +184,19 @@ mod tests {
                     image: 3,
                     position: [9.0, 18.0],
                     scale: [1.0, 1.0],
-                    colormap: None,
+                    shade: ScreenShade::Plain,
                 },
                 ScreenSprite {
                     image: 7,
                     position: [15.0, 20.0],
                     scale: [1.0, 1.0],
-                    colormap: None,
+                    shade: ScreenShade::Plain,
                 },
                 ScreenSprite {
                     image: 3,
                     position: [9.0, 26.0],
                     scale: [1.0, 1.0],
-                    colormap: None,
+                    shade: ScreenShade::Plain,
                 },
             ]
         );
@@ -225,7 +225,7 @@ mod tests {
                 image: 7,
                 position: [3.0, 5.0],
                 scale: [1.0, 1.0],
-                colormap: None,
+                shade: ScreenShade::Plain,
             }]
         );
 
@@ -250,13 +250,13 @@ mod tests {
                     image: 3,
                     position: [19.0, 8.0],
                     scale: [1.0, 1.0],
-                    colormap: None,
+                    shade: ScreenShade::Plain,
                 },
                 ScreenSprite {
                     image: 7,
                     position: [25.0, 10.0],
                     scale: [1.0, 1.0],
-                    colormap: None,
+                    shade: ScreenShade::Plain,
                 },
             ]
         );
@@ -270,7 +270,7 @@ mod tests {
                 image: 3,
                 position: [23.0, 8.0],
                 scale: [1.0, 1.0],
-                colormap: None,
+                shade: ScreenShade::Plain,
             }]
         );
     }

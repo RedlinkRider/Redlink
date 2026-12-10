@@ -4,8 +4,8 @@
 
 ### Features
 
-- Draw spectres with the original's fuzz: a darkened, shimmering copy of
-  what is behind them.
+- Draw spectres and an invisible player's weapon with the original's fuzz:
+  a darkened, shimmering copy of what is behind them.
 - Turn the view grey under invulnerability and bright under light
   amplification, blinking as either runs out. The sky keeps its colours as
   in the original, behind the `sky_unaffected_by_invulnerability` flag.

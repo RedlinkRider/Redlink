@@ -2,7 +2,9 @@
 
 use redlink_definitions::actors::ActorClass;
 use redlink_engine::{ActorState, PlayerWeapon};
-use redlink_render::{ScreenSprite, SurfaceKind, classic_colormap_row};
+use redlink_render::{
+    ScreenShade, ScreenSprite, SurfaceKind, classic_colormap_row,
+};
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
 use crate::screen::ScreenPictures;
@@ -60,6 +62,8 @@ pub(crate) struct WeaponLight {
     pub(crate) light_level: i32,
     /// The view's fixed colormap row, which replaces any other.
     pub(crate) fixed_colormap: Option<u8>,
+    /// Whether the player is invisible, which draws the weapon as fuzz.
+    pub(crate) fuzz: bool,
 }
 
 /// Appends the weapon and its flash, centered in a view of `screen_width`.
@@ -90,16 +94,20 @@ pub(crate) fn append(
                 draw_at[1] - f32::from(picture.offset[1]),
             ],
             scale: [1.0, 1.0],
-            colormap: Some(light.fixed_colormap.map_or_else(
-                || {
-                    weapon_colormap_row(
-                        state.is_bright(),
-                        light.light_level,
-                        weapon.extra_light(),
-                    )
-                },
-                u32::from,
-            )),
+            shade: if light.fuzz {
+                ScreenShade::Fuzz
+            } else {
+                ScreenShade::Colormap(light.fixed_colormap.map_or_else(
+                    || {
+                        weapon_colormap_row(
+                            state.is_bright(),
+                            light.light_level,
+                            weapon.extra_light(),
+                        )
+                    },
+                    u32::from,
+                ))
+            },
         });
     }
 }

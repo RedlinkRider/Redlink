@@ -1,5 +1,6 @@
-//! Fuzz: shadow sprites, such as the spectre's, drawn as a darkened and
-//! shifted copy of the scene behind them. Source: `R_DrawFuzzColumn`.
+//! The copy of the scene that fuzz samples: shadow sprites, such as the
+//! spectre and an invisible player's weapon, drawn as a darkened and
+//! shifted copy of what is behind them. Source: `R_DrawFuzzColumn`.
 
 use bytemuck::{Pod, Zeroable};
 
@@ -17,20 +18,18 @@ struct FuzzUniform {
     parameters: [f32; 4],
 }
 
-/// The pipeline and the copy of the scene fuzz samples.
-pub(super) struct Fuzz {
-    layout: wgpu::BindGroupLayout,
-    pub(super) pipeline: wgpu::RenderPipeline,
+/// The copy of the scene and the parameters fuzz pipelines bind.
+pub(super) struct SceneCopy {
+    pub(super) layout: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
     copy: Option<(wgpu::Texture, wgpu::BindGroup)>,
     shade: f32,
+    level_tics: u32,
 }
 
-impl Fuzz {
+impl SceneCopy {
     pub(super) fn new(
         device: &wgpu::Device,
-        camera_layout: &wgpu::BindGroupLayout,
-        material_layout: &wgpu::BindGroupLayout,
         format: wgpu::TextureFormat,
     ) -> Self {
         let layout =
@@ -61,45 +60,38 @@ impl Fuzz {
                     },
                 ],
             });
-        let pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Redlink fuzz pipeline layout"),
-                bind_group_layouts: &[
-                    Some(camera_layout),
-                    Some(material_layout),
-                    Some(&layout),
-                ],
-                immediate_size: 0,
-            });
-        let shader =
-            device.create_shader_module(wgpu::include_wgsl!("../world.wgsl"));
-        let pipeline = super::create_fuzz_pipeline(
-            device,
-            &shader,
-            &pipeline_layout,
-            format,
-        );
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Redlink fuzz parameters"),
             size: std::mem::size_of::<FuzzUniform>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        // An sRGB target stores colours decoded, so the encoded factor is
-        // applied through the transfer curve.
-        let shade =
-            if format.is_srgb() { FUZZ_SHADE.powf(2.2) } else { FUZZ_SHADE };
-        Self { layout, pipeline, uniform, copy: None, shade }
+        Self {
+            layout,
+            uniform,
+            copy: None,
+            shade: shade(format),
+            level_tics: 0,
+        }
+    }
+
+    /// Follows a new surface format, whose copies differ.
+    pub(super) fn set_format(&mut self, format: wgpu::TextureFormat) {
+        self.shade = shade(format);
+        self.copy = None;
+    }
+
+    pub(super) const fn set_level_tics(&mut self, level_tics: u32) {
+        self.level_tics = level_tics;
     }
 
     /// Copies the frame drawn so far and binds the copy for fuzz to sample.
-    pub(super) fn copy_frame(
+    pub(super) fn capture(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         frame: &wgpu::Texture,
-        level_tics: u32,
     ) {
         let size = frame.size();
         queue.write_buffer(
@@ -109,7 +101,7 @@ impl Fuzz {
                 parameters: [
                     (size.height as f32 / CLASSIC_ROWS).max(1.0),
                     self.shade,
-                    level_tics as f32,
+                    self.level_tics as f32,
                     0.0,
                 ],
             }),
@@ -159,4 +151,10 @@ impl Fuzz {
     pub(super) fn bind_group(&self) -> Option<&wgpu::BindGroup> {
         self.copy.as_ref().map(|(_, bind_group)| bind_group)
     }
+}
+
+/// The darkening as a factor of stored colour: an sRGB target stores colours
+/// decoded, so the encoded factor goes through the transfer curve.
+fn shade(format: wgpu::TextureFormat) -> f32 {
+    if format.is_srgb() { FUZZ_SHADE.powf(2.2) } else { FUZZ_SHADE }
 }

@@ -1512,3 +1512,20 @@ fn invulnerability_and_light_amplification_fix_the_colormap_and_blink_out() {
         assert_eq!(body.fixed_colormap(), colormap, "{tics} tics left");
     }
 }
+
+#[test]
+fn an_invisible_player_draws_the_weapon_as_fuzz_until_it_blinks_out() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    assert!(!body.weapon_fuzz());
+    assert!(body.inventory.apply_pickup(
+        DoomPickupKind::Invisibility,
+        SkillLevel::default(),
+        false
+    ));
+    assert!(body.weapon_fuzz());
+    body.inventory.powers.advance(60 * 35 - 120);
+    assert!(body.weapon_fuzz(), "120 tics left blink on");
+    body.inventory.powers.advance(8);
+    assert!(!body.weapon_fuzz(), "112 tics left blink off");
+}

@@ -197,9 +197,22 @@ pub struct ScreenSprite {
     pub position: [f32; 2],
     /// Per-axis scale applied to the image's native texel dimensions.
     pub scale: [f32; 2],
-    /// Colormap row of the lit palette rows uploaded after the plain
-    /// palette; `None` draws with the plain palette.
-    pub colormap: Option<u32>,
+    /// How the image is coloured.
+    pub shade: ScreenShade,
+}
+
+/// How a screen image is coloured.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ScreenShade {
+    /// The plain palette, as for the status bar and menus.
+    #[default]
+    Plain,
+    /// A colormap row of the lit palette rows uploaded after the plain
+    /// palette, as for the weapon.
+    Colormap(u32),
+    /// Fuzz over the scene, as for an invisible player's weapon; plain
+    /// where the surface cannot be copied.
+    Fuzz,
 }
 
 /// A blended colour wash drawn over the rendered frame before screen sprites.

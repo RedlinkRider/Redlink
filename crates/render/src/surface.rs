@@ -149,16 +149,19 @@ impl<'window> Renderer<'window> {
             hierarchical_depth,
             visibility,
             map,
-            screen,
+            mut screen,
             mut world_sprites,
         } = DevicePipelines::new_for_backend(
             &device,
             configuration.format,
             backend,
         );
-        if copyable {
-            world_sprites.enable_fuzz(&device, configuration.format);
-        }
+        let scene_copy = copyable.then(|| {
+            crate::fuzz::SceneCopy::new(&device, configuration.format)
+        });
+        let copy_layout = scene_copy.as_ref().map(|copy| &copy.layout);
+        world_sprites.set_fuzz(&device, configuration.format, copy_layout);
+        screen.set_fuzz(&device, configuration.format, copy_layout);
         let depth_target = create_depth_target(
             &device,
             configuration.width,
@@ -211,6 +214,7 @@ impl<'window> Renderer<'window> {
             configured,
             screen_blocks: 10,
             light: crate::ViewLight::default(),
+            scene_copy,
             field_of_view_degrees: crate::DEFAULT_FIELD_OF_VIEW_DEGREES,
         })
     }
@@ -296,11 +300,23 @@ impl<'window> Renderer<'window> {
                 self.backend.supports_visibility(),
             );
         }
+        match (&mut self.scene_copy, copyable) {
+            (Some(copy), true) => copy.set_format(configuration.format),
+            (_, false) => self.scene_copy = None,
+            (None, true) => {
+                self.scene_copy = Some(crate::fuzz::SceneCopy::new(
+                    &self.device,
+                    configuration.format,
+                ));
+            }
+        }
+        let copy_layout = self.scene_copy.as_ref().map(|copy| &copy.layout);
         self.world_sprites.set_fuzz(
             &self.device,
             configuration.format,
-            copyable,
+            copy_layout,
         );
+        self.screen.set_fuzz(&self.device, configuration.format, copy_layout);
         self.surface = surface;
         self.configuration = configuration;
         self.configure_depth();

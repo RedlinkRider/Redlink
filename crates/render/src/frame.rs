@@ -1,5 +1,6 @@
 use std::ops::ControlFlow;
 
+use crate::fuzz::SceneCopy;
 use crate::map::clear_color;
 use crate::timing::{FramePasses, GpuTimer, TimedPass};
 use crate::visibility::NO_SURFACE;
@@ -202,17 +203,26 @@ impl Renderer<'_> {
                 );
             }
         }
-        if self.map_view.is_none()
+        let world_fuzz = self.map_view.is_none()
             && self.scene.is_some()
-            && self.world_sprites.has_fuzz()
+            && self.world_sprites.has_fuzz();
+        if (world_fuzz || self.screen.has_fuzz())
+            && let Some(copy) = &mut self.scene_copy
         {
-            self.world_sprites.draw_fuzz(
+            copy.capture(
                 &self.device,
                 &self.queue,
                 &mut encoder,
                 &frame.texture,
+            );
+        }
+        let copy = self.scene_copy.as_ref().and_then(SceneCopy::bind_group);
+        if world_fuzz && let Some(copy) = copy {
+            self.world_sprites.draw_fuzz(
+                &mut encoder,
                 (&view, &self.depth_target.view),
                 scene_viewport,
+                copy,
             );
         }
         if self.map_view.is_none()
@@ -239,7 +249,7 @@ impl Renderer<'_> {
             &mut encoder,
             &view,
             (self.configuration.width, self.configuration.height),
-            screen_border,
+            (screen_border, copy),
             timer.and_then(|timer| timer.render_writes(TimedPass::Screen)),
         );
         let passes = FramePasses {

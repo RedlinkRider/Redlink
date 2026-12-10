@@ -99,16 +99,7 @@ fn fragment_with_surface(input: VertexOutput) -> SurfaceOutput {
     return output;
 }
 
-// A cheap integer hash for the fuzz pattern.
-fn fuzz_hash(value: u32) -> u32 {
-    var hash = value * 747796405u + 2891336453u;
-    hash = ((hash >> ((hash >> 28u) + 4u)) ^ hash) * 277803737u;
-    return (hash >> 22u) ^ hash;
-}
-
-// Shadow sprites show the scene behind them one classic pixel up or down,
-// darkened. The shift follows a pattern of classic pixels that moves every
-// tic, as the original's fuzz offsets cycle while drawn.
+// Shadow sprites show the scene behind them, shifted and darkened.
 @fragment
 fn fragment_fuzz(input: VertexOutput) -> @location(0) vec4<f32> {
     let texel = input.rect.xy
@@ -116,15 +107,5 @@ fn fragment_fuzz(input: VertexOutput) -> @location(0) vec4<f32> {
     if textureLoad(atlas, vec2<i32>(texel), 0).g < 0.5 {
         discard;
     }
-    let pixel = max(fuzz.x, 1.0);
-    let cell = vec2<u32>(input.clip_position.xy / pixel);
-    let hash = fuzz_hash(cell.x ^ fuzz_hash(cell.y ^ fuzz_hash(u32(fuzz.z))));
-    let shift = select(-pixel, pixel, (hash & 1u) == 1u);
-    let size = vec2<i32>(textureDimensions(scene_copy));
-    let at = clamp(
-        vec2<i32>(input.clip_position.xy + vec2(0.0, shift)),
-        vec2(0),
-        size - 1,
-    );
-    return vec4(textureLoad(scene_copy, at, 0).rgb * fuzz.y, 1.0);
+    return fuzz_color(scene_copy, input.clip_position.xy, fuzz);
 }

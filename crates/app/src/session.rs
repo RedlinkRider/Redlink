@@ -402,6 +402,7 @@ impl Session {
                 let light = WeaponLight {
                     light_level: level.sector(sector)?.light_level,
                     fixed_colormap: player.fixed_colormap(),
+                    fuzz: player.weapon_fuzz(),
                 };
                 Some((weapon, light, runtime.interpolation_alpha()))
             });

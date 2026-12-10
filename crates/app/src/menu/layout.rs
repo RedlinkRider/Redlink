@@ -1,4 +1,4 @@
-use redlink_render::ScreenSprite;
+use redlink_render::{ScreenShade, ScreenSprite};
 
 use crate::screen::ScreenPicture;
 use crate::ui::{ScreenUi, ScreenUiId};
@@ -302,7 +302,7 @@ fn append_picture(
             origin[1] - f32::from(picture.offset[1]),
         ],
         scale: [1.0, 1.0],
-        colormap: None,
+        shade: ScreenShade::Plain,
     });
     true
 }

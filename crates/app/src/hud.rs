@@ -4,7 +4,7 @@ use redlink_engine::{
     AmmoType, KeyColor, KeyItem, KeyLock, PlayerBody, PlayerInventory,
     WeaponType,
 };
-use redlink_render::ScreenSprite;
+use redlink_render::{ScreenShade, ScreenSprite};
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
@@ -486,7 +486,7 @@ impl HudArt {
                     draw_at[1] - f32::from(picture.offset[1]) * scale,
                 ],
                 scale: [scale, scale],
-                colormap: None,
+                shade: ScreenShade::Plain,
             });
         }
     }
@@ -521,7 +521,7 @@ fn append_number(
                         y - f32::from(picture.offset[1]) * scale,
                     ],
                     scale: [scale, scale],
-                    colormap: None,
+                    shade: ScreenShade::Plain,
                 });
             }
             leading = false;

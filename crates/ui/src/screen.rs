@@ -1,4 +1,4 @@
-use redlink_render::ScreenSprite;
+use redlink_render::{ScreenShade, ScreenSprite};
 use redlink_resources::LumpName;
 
 /// An uploaded picture and its classic draw offsets.
@@ -163,7 +163,7 @@ impl ScreenFont {
                     y - f32::from(glyph.offset[1]),
                 ],
                 scale: [1.0, 1.0],
-                colormap: None,
+                shade: ScreenShade::Plain,
             });
             x += self.advance(character);
         }

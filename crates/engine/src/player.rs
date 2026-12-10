@@ -902,6 +902,13 @@ impl PlayerBody {
         power_showing(tics).then_some(row)
     }
 
+    /// Whether the weapon is drawn as fuzz: while the player is invisible,
+    /// blinking back as invisibility runs out. Source: `R_DrawPSprite`.
+    #[must_use]
+    pub fn weapon_fuzz(&self) -> bool {
+        power_showing(self.inventory.powers().invisibility_tics())
+    }
+
     /// The PLAYPAL palette the view is drawn with: red for recent damage or
     /// a fresh berserk, gold for recent pickups, green while a radiation
     /// suit lasts and is not about to run out. Source: `ST_doPaletteStuff`.

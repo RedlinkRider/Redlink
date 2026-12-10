@@ -1,16 +1,43 @@
-use super::GpuSprite;
+use super::{GpuSprite, SCREEN_SHADER};
 
 pub(super) fn create_pipeline(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
-    let shader =
-        device.create_shader_module(wgpu::include_wgsl!("../screen.wgsl"));
+    sprite_pipeline(device, &[Some(layout)], format, "fragment_main")
+}
+
+/// Screen sprites drawn as fuzz over the scene copy bound with
+/// `copy_layout`.
+pub(super) fn create_fuzz_pipeline(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    copy_layout: &wgpu::BindGroupLayout,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    sprite_pipeline(
+        device,
+        &[Some(layout), Some(copy_layout)],
+        format,
+        "fragment_fuzz",
+    )
+}
+
+fn sprite_pipeline(
+    device: &wgpu::Device,
+    layouts: &[Option<&wgpu::BindGroupLayout>],
+    format: wgpu::TextureFormat,
+    fragment: &str,
+) -> wgpu::RenderPipeline {
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("Redlink screen shader"),
+        source: wgpu::ShaderSource::Wgsl(SCREEN_SHADER.into()),
+    });
     let pipeline_layout =
         device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Redlink screen pipeline layout"),
-            bind_group_layouts: &[Some(layout)],
+            bind_group_layouts: layouts,
             immediate_size: 0,
         });
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -31,7 +58,7 @@ pub(super) fn create_pipeline(
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: &shader,
-            entry_point: Some("fragment_main"),
+            entry_point: Some(fragment),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             targets: &[Some(wgpu::ColorTargetState {
                 format,

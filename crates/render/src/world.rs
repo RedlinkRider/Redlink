@@ -5,7 +5,16 @@ use glam::{Vec3, camera::rh};
 
 use crate::{RenderError, WorldSprite, WorldSpriteImage};
 
-mod fuzz;
+/// The world-sprite shader with the shared fuzz functions.
+fn world_shader(device: &wgpu::Device) -> wgpu::ShaderModule {
+    device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("Redlink world-sprite shader"),
+        source: wgpu::ShaderSource::Wgsl(
+            concat!(include_str!("world.wgsl"), include_str!("fuzz.wgsl"))
+                .into(),
+        ),
+    })
+}
 
 const ATLAS_WIDTH: u32 = 1024;
 
@@ -42,9 +51,8 @@ pub(super) struct WorldSprites {
     opaque_count: u32,
     sprite_capacity: usize,
     gpu_sprites: Vec<GpuSprite>,
-    /// Fuzz drawing, when the surface can be copied.
-    fuzz: Option<fuzz::Fuzz>,
-    level_tics: u32,
+    /// The fuzz pipeline, when the surface can be copied.
+    fuzz: Option<wgpu::RenderPipeline>,
 }
 
 struct WorldMaterial {
@@ -66,60 +74,48 @@ impl WorldSprites {
         self.gpu_sprites.clear();
     }
 
-    /// Draws shadow sprites as fuzz; without it they are drawn lit.
-    pub(super) fn enable_fuzz(
-        &mut self,
-        device: &wgpu::Device,
-        format: wgpu::TextureFormat,
-    ) {
-        self.fuzz = Some(fuzz::Fuzz::new(
-            device,
-            &self.camera_layout,
-            &self.material_layout,
-            format,
-        ));
-    }
-
-    /// Draws fuzz only on a surface that can be copied.
+    /// Draws shadow sprites as fuzz over the scene copy bound with
+    /// `copy_layout`; without one they are drawn lit.
     pub(super) fn set_fuzz(
         &mut self,
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
-        enabled: bool,
+        copy_layout: Option<&wgpu::BindGroupLayout>,
     ) {
-        if !enabled {
-            self.fuzz = None;
-        } else if self.fuzz.is_none() {
-            self.enable_fuzz(device, format);
-        }
-    }
-
-    pub(super) const fn set_level_tics(&mut self, level_tics: u32) {
-        self.level_tics = level_tics;
+        self.fuzz = copy_layout.map(|copy_layout| {
+            let layout = device.create_pipeline_layout(
+                &wgpu::PipelineLayoutDescriptor {
+                    label: Some("Redlink world fuzz pipeline layout"),
+                    bind_group_layouts: &[
+                        Some(&self.camera_layout),
+                        Some(&self.material_layout),
+                        Some(copy_layout),
+                    ],
+                    immediate_size: 0,
+                },
+            );
+            create_fuzz_pipeline(device, &world_shader(device), &layout, format)
+        });
     }
 
     pub(super) const fn has_fuzz(&self) -> bool {
         self.fuzz.is_some() && self.opaque_count < self.sprite_count
     }
 
-    /// Copies the frame drawn so far, then draws the fuzz sprites over it,
-    /// tested against the scene's depth without writing it.
+    /// Draws the fuzz sprites over the scene copy bound by `copy`, tested
+    /// against the scene's depth without writing it.
     pub(super) fn draw_fuzz(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        &self,
         encoder: &mut wgpu::CommandEncoder,
-        frame: &wgpu::Texture,
         targets: (&wgpu::TextureView, &wgpu::TextureView),
         viewport: (u32, u32, u32, u32),
+        copy: &wgpu::BindGroup,
     ) {
-        let (Some(material), Some(buffer), Some(fuzz)) =
-            (&self.material, &self.sprite_buffer, &mut self.fuzz)
+        let (Some(material), Some(buffer), Some(pipeline)) =
+            (&self.material, &self.sprite_buffer, &self.fuzz)
         else {
             return;
         };
-        fuzz.copy_frame(device, queue, encoder, frame, self.level_tics);
-        let Some(bind_group) = fuzz.bind_group() else { return };
         let (view, depth) = targets;
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Redlink fuzz pass"),
@@ -155,10 +151,10 @@ impl WorldSprites {
             0.0,
             1.0,
         );
-        pass.set_pipeline(&fuzz.pipeline);
+        pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &self.camera_bind_group, &[]);
         pass.set_bind_group(1, &material.bind_group, &[]);
-        pass.set_bind_group(2, bind_group, &[]);
+        pass.set_bind_group(2, copy, &[]);
         pass.set_vertex_buffer(0, buffer.slice(..));
         pass.draw(0..6, self.opaque_count..self.sprite_count);
     }
@@ -216,8 +212,7 @@ impl WorldSprites {
                 label: Some("Redlink world-sprite material layout"),
                 entries: &material_entries,
             });
-        let shader =
-            device.create_shader_module(wgpu::include_wgsl!("world.wgsl"));
+        let shader = world_shader(device);
         let layout =
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("Redlink world-sprite pipeline layout"),
@@ -246,7 +241,6 @@ impl WorldSprites {
             sprite_capacity: 0,
             gpu_sprites: Vec::new(),
             fuzz: None,
-            level_tics: 0,
         }
     }
 
@@ -256,8 +250,7 @@ impl WorldSprites {
         surface_format: wgpu::TextureFormat,
         supports_surface_ids: bool,
     ) {
-        let shader =
-            device.create_shader_module(wgpu::include_wgsl!("world.wgsl"));
+        let shader = world_shader(device);
         let layout =
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("Redlink world-sprite pipeline layout"),
@@ -272,9 +265,6 @@ impl WorldSprites {
         self.pipeline_with_ids = supports_surface_ids.then(|| {
             create_pipeline(device, &shader, &layout, surface_format, true)
         });
-        if self.fuzz.is_some() {
-            self.enable_fuzz(device, surface_format);
-        }
     }
 
     /// Rewrites the lit palette with another PLAYPAL palette's rows.
