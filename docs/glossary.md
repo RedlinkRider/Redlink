@@ -171,6 +171,12 @@ differ, both are listed.
   `cheat_choppers`.
 * **Position cheat.** `IDMYPOS` shows the player's binary angle and
   fixed-point position in hex. Source: `cheat_mypos`.
+* **Power-up cheat.** `IDBEHOLD` prompts for a letter; `V`, `S`, `I`, `R`,
+  `A` or `L` then gives that power, or leaves a held one a tic to run out.
+  Berserk is taken away at once and the computer map stays. Source:
+  `cheat_powerup`; community: IDBEHOLD.
+* **Music cheat.** `IDMUS` and two digits change the music, or report an
+  impossible selection. Source: `cheat_mus`; community: IDMUS.
 * **Map cheat.** `IDDT`, typed on the automap, shows every line and then
   every thing as a triangle. Source: `cheat_amap`, `cheating`; community:
   IDDT.

@@ -257,10 +257,9 @@ Expand these into smaller tasks only as their prerequisites become active.
 
 - [ ] Sound propagation, positional audio, music and volume controls,
   including the Options menu's Sound Volume page and F4, which stay inert
-  until then.
+  until then, and the music change `IDMUS` only reports today.
 - [ ] Automap: a comparison of GPU line mapping with classic marking, per
   [Automap architecture](automap-architecture.md).
-- [ ] The remaining classic cheat codes: `IDBEHOLD` and `IDMUS`.
 - [ ] Make moving upwards on steps more natural.
 - [ ] Complete authentic finale presentation, including episode story pages
   and Doom II's cast sequence; current finales use compact placeholder text.

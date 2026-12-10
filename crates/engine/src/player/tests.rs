@@ -1,8 +1,8 @@
 use super::position::{BLOCKING_LINE, CONTACT_TOLERANCE};
 use super::*;
-use crate::LineCrossing;
 use crate::level::SkillLevel;
 use crate::things::DoomPickupKind;
+use crate::{BeholdPower, LineCrossing};
 use redlink_definitions::actors::StateLabel;
 
 type Line = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
@@ -1556,4 +1556,24 @@ fn choppers_give_the_chainsaw_and_a_single_tic_of_invulnerability() {
     body.give_choppers();
     assert!(body.inventory().owns_weapon(WeaponType::Chainsaw));
     assert_eq!(body.inventory().powers().invulnerability_tics(), 1);
+}
+
+#[test]
+fn idbehold_gives_a_power_then_leaves_it_a_tic() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.toggle_power(BeholdPower::LightAmplification);
+    assert_eq!(body.inventory().powers().light_amplification_tics(), 120 * 35);
+    body.toggle_power(BeholdPower::LightAmplification);
+    assert_eq!(body.inventory().powers().light_amplification_tics(), 1);
+    body.inventory.health = 40;
+    body.toggle_power(BeholdPower::Strength);
+    assert!(body.inventory().powers().berserk());
+    assert_eq!(body.inventory().health(), 100);
+    assert_eq!(body.inventory().ready_weapon(), WeaponType::Pistol);
+    body.toggle_power(BeholdPower::Strength);
+    assert!(!body.inventory().powers().berserk());
+    body.toggle_power(BeholdPower::ComputerMap);
+    body.toggle_power(BeholdPower::ComputerMap);
+    assert!(body.inventory().powers().computer_map());
 }

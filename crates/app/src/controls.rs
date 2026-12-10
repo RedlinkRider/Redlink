@@ -168,6 +168,10 @@ impl RuntimeController {
         self.player.body.toggle_god_mode()
     }
 
+    pub(super) fn toggle_power(&mut self, power: redlink_engine::BeholdPower) {
+        self.player.body.toggle_power(power);
+    }
+
     pub(super) fn give_choppers(&mut self) {
         self.player.body.give_choppers();
     }

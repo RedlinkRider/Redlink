@@ -18,6 +18,12 @@ pub enum CheatAction {
     Choppers,
     /// The player's angle and position with `IDMYPOS`.
     Position,
+    /// `IDBEHOLD` alone prompts for a power; followed by its letter, it
+    /// toggles that power.
+    Behold(Option<BeholdPower>),
+    /// A music change with `IDMUS` and two digits; only its message exists
+    /// until music does.
+    Music { first: u8, second: u8 },
     /// The next automap stage with `IDDT`: every line, then things too.
     AutomapReveal,
 }
@@ -27,6 +33,32 @@ pub enum CheatAction {
 pub struct CheatInput {
     recent: [u8; 10],
     len: usize,
+}
+
+/// A power `IDBEHOLD` toggles, by the letter typed after it. Source:
+/// `cheat_powerup`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BeholdPower {
+    Invulnerability,
+    Strength,
+    Invisibility,
+    RadiationSuit,
+    ComputerMap,
+    LightAmplification,
+}
+
+impl BeholdPower {
+    const fn from_letter(letter: u8) -> Option<Self> {
+        Some(match letter {
+            b'v' => Self::Invulnerability,
+            b's' => Self::Strength,
+            b'i' => Self::Invisibility,
+            b'r' => Self::RadiationSuit,
+            b'a' => Self::ComputerMap,
+            b'l' => Self::LightAmplification,
+            _ => return None,
+        })
+    }
 }
 
 impl CheatAction {
@@ -70,23 +102,43 @@ impl CheatInput {
             self.len = 0;
             return Some(action);
         }
-        let prefix = b"idclev";
-        let prefix_start = input.len().checked_sub(8)?;
-        let prefix_end = input.len().checked_sub(2)?;
-        if input.get(prefix_start..prefix_end) != Some(prefix) {
-            return None;
+        if let Some((&letter, rest)) = input.split_last()
+            && rest.ends_with(BEHOLD)
+            && let Some(power) = BeholdPower::from_letter(letter)
+        {
+            self.len = 0;
+            return Some(CheatAction::Behold(Some(power)));
         }
-        let first =
-            input.get(input.len().checked_sub(2)?)?.checked_sub(b'0')?;
-        let second = input.last()?.checked_sub(b'0')?;
-        (first <= 9 && second <= 9)
-            .then_some(CheatAction::LevelWarp { first, second })
+        // The bare code only prompts, so a following letter still counts.
+        if input.ends_with(BEHOLD) {
+            return Some(CheatAction::Behold(None));
+        }
+        if let Some((first, second)) = two_digits_after(input, b"idmus") {
+            self.len = 0;
+            return Some(CheatAction::Music { first, second });
+        }
+        let (first, second) = two_digits_after(input, b"idclev")?;
+        Some(CheatAction::LevelWarp { first, second })
     }
+}
+
+const BEHOLD: &[u8] = b"idbehold";
+
+/// The two digits that end `input` right after `prefix`.
+fn two_digits_after(input: &[u8], prefix: &[u8]) -> Option<(u8, u8)> {
+    let digits = input.len().checked_sub(2)?;
+    let start = digits.checked_sub(prefix.len())?;
+    if input.get(start..digits)? != prefix {
+        return None;
+    }
+    let first = input.get(digits)?.checked_sub(b'0')?;
+    let second = input.last()?.checked_sub(b'0')?;
+    (first <= 9 && second <= 9).then_some((first, second))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{CheatAction, CheatInput};
+    use super::{BeholdPower, CheatAction, CheatInput};
 
     #[test]
     fn recognizes_idclev_digits_case_insensitively() {
@@ -134,6 +186,31 @@ mod tests {
         let actions: Vec<_> =
             "idchoppersidmypos".chars().filter_map(|c| input.push(c)).collect();
         assert_eq!(actions, [CheatAction::Choppers, CheatAction::Position]);
+    }
+
+    #[test]
+    fn idbehold_prompts_then_takes_a_power_letter() {
+        let mut input = CheatInput::default();
+        let actions: Vec<_> = "idbeholdsidbeholdx"
+            .chars()
+            .filter_map(|c| input.push(c))
+            .collect();
+        assert_eq!(
+            actions,
+            [
+                CheatAction::Behold(None),
+                CheatAction::Behold(Some(BeholdPower::Strength)),
+                CheatAction::Behold(None),
+            ]
+        );
+    }
+
+    #[test]
+    fn idmus_takes_two_digits() {
+        let mut input = CheatInput::default();
+        let actions: Vec<_> =
+            "idmus2xidmus35".chars().filter_map(|c| input.push(c)).collect();
+        assert_eq!(actions, [CheatAction::Music { first: 3, second: 5 }]);
     }
 
     #[test]

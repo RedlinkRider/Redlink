@@ -4,6 +4,8 @@
 
 ### Features
 
+- Toggle power-ups with `IDBEHOLD`, and answer `IDMUS` with the original's
+  messages; the music itself waits for sound.
 - Add `IDCHOPPERS` and `IDMYPOS`, and refuse cheats on Nightmare as the
   released executables do, behind the `nightmare_refuses_cheats` flag.
 - Walk through walls and things with `IDCLIP` or `IDSPISPOPD`, as the

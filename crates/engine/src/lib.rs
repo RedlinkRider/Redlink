@@ -18,7 +18,7 @@ pub use automap::{
     AutomapMarks, AutomapState, AutomapView, AutomapViewInput, player_arrow,
     thing_triangles,
 };
-pub use cheats::{CheatAction, CheatInput};
+pub use cheats::{BeholdPower, CheatAction, CheatInput};
 pub use compat::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
     compatibility_for_map,

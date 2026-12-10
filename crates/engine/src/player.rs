@@ -899,6 +899,11 @@ impl PlayerBody {
         }
     }
 
+    /// The `IDBEHOLD` cheat for `power`.
+    pub fn toggle_power(&mut self, power: crate::BeholdPower) {
+        self.inventory.toggle_power(power);
+    }
+
     /// The `IDCHOPPERS` cheat: the chainsaw and a tic of invulnerability.
     pub fn give_choppers(&mut self) {
         self.inventory.give_choppers();

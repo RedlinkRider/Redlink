@@ -184,6 +184,16 @@ impl Session {
                 GameMessage::Choppers
             }),
             CheatAction::Position => position,
+            CheatAction::Behold(None) => Some(GameMessage::BeholdPowers),
+            CheatAction::Behold(Some(power)) => {
+                self.runtime.as_mut().map(|runtime| {
+                    runtime.toggle_power(power);
+                    GameMessage::PowerToggled
+                })
+            }
+            CheatAction::Music { first, second } => self
+                .map_naming_scheme
+                .map(|scheme| music_message(scheme, first, second)),
             CheatAction::AutomapReveal => {
                 if let Some(automap) = &mut self.automap {
                     automap.cycle_cheat();
@@ -744,6 +754,25 @@ impl Session {
             renderer.set_screen_sprites(sprites)?;
         }
         Ok(())
+    }
+}
+
+/// The `IDMUS` message for the two digits typed: impossible past the last
+/// track of the game's music list. Source: `cheat_mus`.
+fn music_message(
+    scheme: MapNamingScheme,
+    first: u8,
+    second: u8,
+) -> GameMessage {
+    let (first, second) = (i32::from(first), i32::from(second));
+    let impossible = match scheme {
+        MapNamingScheme::Numbered => first * 10 + second > 35,
+        MapNamingScheme::Episodes => (first - 1) * 9 + second - 1 > 31,
+    };
+    if impossible {
+        GameMessage::MusicSelectionImpossible
+    } else {
+        GameMessage::MusicChanged
     }
 }
 

@@ -1,3 +1,4 @@
+use crate::cheats::BeholdPower;
 use crate::level::SkillLevel;
 use crate::things::DoomPickupKind;
 
@@ -52,9 +53,6 @@ const fn clip_ammo(kind: AmmoType) -> u16 {
 }
 
 /// Active Doom power-up state, with timed effects measured in classic tics.
-///
-/// TODO: Connect invisibility and light amplification to renderer consumers,
-/// and connect computer-map state to automap behavior.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct PlayerPowers {
     pub(super) invulnerability_tics: u16,
@@ -257,6 +255,42 @@ impl PlayerInventory {
         }
         self.armor = 200;
         self.armor_class = 2;
+    }
+
+    /// The `IDBEHOLD` cheat for `power`: given as its pickup gives it,
+    /// without the berserk's change to the fist, or when held, left a tic
+    /// to run out. Berserk is taken away at once and the computer map stays.
+    /// Source: `cheat_powerup`, `P_GivePower`.
+    pub(super) fn toggle_power(&mut self, power: BeholdPower) {
+        let powers = &mut self.powers;
+        let timed = match power {
+            BeholdPower::Invulnerability => {
+                Some((&mut powers.invulnerability_tics, INVULNERABILITY_TICS))
+            }
+            BeholdPower::Invisibility => {
+                Some((&mut powers.invisibility_tics, INVISIBILITY_TICS))
+            }
+            BeholdPower::RadiationSuit => {
+                Some((&mut powers.radiation_suit_tics, RADIATION_SUIT_TICS))
+            }
+            BeholdPower::LightAmplification => Some((
+                &mut powers.light_amplification_tics,
+                LIGHT_AMPLIFICATION_TICS,
+            )),
+            BeholdPower::Strength | BeholdPower::ComputerMap => None,
+        };
+        if let Some((tics, full)) = timed {
+            *tics = if *tics == 0 { full } else { 1 };
+            return;
+        }
+        if power == BeholdPower::ComputerMap {
+            powers.computer_map = true;
+        } else if powers.berserk_tics == 0 {
+            powers.berserk_tics = 1;
+            self.heal(100, 100);
+        } else {
+            powers.berserk_tics = 0;
+        }
     }
 
     /// The `IDCHOPPERS` cheat: the chainsaw, and invulnerability set to
