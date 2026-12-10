@@ -301,6 +301,9 @@ differ, both are listed.
   Source: `special`; Doom Wiki: linedef type.
 * **Sector special (sector type).** A sector's damage, light or secret
   effect. Source: `special` in `sector_t`; Doom Wiki: sector type.
+* **Secret sector.** A sector of type 9; standing on its floor counts it
+  once toward the intermission's secret tally. Source: `secretcount`,
+  `totalsecret`.
 * **Tag.** The number linking a line special to the sectors it affects.
   Source: `tag`.
 * **Seg.** A part of a linedef on one side, made by the node builder. Source:

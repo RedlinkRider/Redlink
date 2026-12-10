@@ -329,6 +329,8 @@ pub struct RuntimeLevel {
     monster_shot_lines: Vec<usize>,
     /// Counted monsters killed this level. Source: `killcount`.
     kills: u32,
+    /// Secret sectors the player has stood in. Source: `secretcount`.
+    found_secrets: u32,
     /// Tics since the level started. Source: `leveltime`.
     level_tics: u32,
     /// Where the player faces, in degrees, for the arch-vile's fire.
@@ -484,6 +486,29 @@ impl RuntimeLevel {
         self.monsters_enabled = enabled;
     }
 
+    /// Secret sectors found and secret sectors in the level, as classic
+    /// `secretcount` and `totalsecret`.
+    #[must_use]
+    pub fn secret_totals(&self) -> (u32, u32) {
+        let total = self
+            .initial_sectors
+            .iter()
+            .filter(|sector| sector.special.secret)
+            .count();
+        (self.found_secrets, u32::try_from(total).unwrap_or(u32::MAX))
+    }
+
+    /// Counts the secret of `sector` as found and clears it, so it counts
+    /// once. Source: case 9 of `P_PlayerInSpecialSector`.
+    pub(crate) fn find_secret(&mut self, sector: RuntimeSectorId) {
+        if let Some(sector) = self.sector_mut(sector)
+            && sector.special.secret
+        {
+            sector.special.secret = false;
+            self.found_secrets += 1;
+        }
+    }
+
     /// Starts a fresh level attempt at `skill`, restoring every map thing.
     pub fn start_new_game(&mut self, skill: SkillLevel) {
         self.skill = skill;
@@ -498,6 +523,7 @@ impl RuntimeLevel {
         self.monster_shot_lines.clear();
         self.boss_death_effects.clear();
         self.kills = 0;
+        self.found_secrets = 0;
         self.level_tics = 0;
         let actors: Vec<_> =
             self.actors.iter().map(|actor| actor.id()).collect();

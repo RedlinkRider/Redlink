@@ -97,6 +97,8 @@ impl Session {
             runtime.player().map(|(level, _)| item_completion_percent(level));
         let kills_percent =
             runtime.player().map(|(level, _)| kill_percent(level));
+        let secrets_percent =
+            runtime.player().map(|(level, _)| secret_percent(level));
         let backdrop_name = map_progression::intermission_background(
             map_naming_scheme,
             map_name,
@@ -130,7 +132,7 @@ impl Session {
             self.build_stats_ui(
                 map_name,
                 tics,
-                [kills_percent, items_percent],
+                [kills_percent, items_percent, secrets_percent],
                 backdrop,
             )
         };
@@ -275,6 +277,12 @@ fn item_completion_percent(level: &RuntimeLevel) -> u32 {
             (total + 1, collected + u32::from(level.thing_collected(thing.id)))
         });
     collected.saturating_mul(100).checked_div(total).unwrap_or_default()
+}
+
+/// Classic intermission secret percentage; zero when the map has none.
+fn secret_percent(level: &RuntimeLevel) -> u32 {
+    let (found, total) = level.secret_totals();
+    found.saturating_mul(100).checked_div(total).unwrap_or_default()
 }
 
 /// Classic intermission kill percentage; zero when nothing counts.

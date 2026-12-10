@@ -1577,3 +1577,13 @@ fn idbehold_gives_a_power_then_leaves_it_a_tic() {
     body.toggle_power(BeholdPower::ComputerMap);
     assert!(body.inventory().powers().computer_map());
 }
+
+#[test]
+fn a_secret_sector_counts_once_when_stood_in() {
+    let mut map = level(&[]);
+    map.set_test_sector_light(0, 255, 9);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    sector_tics(&mut body, &mut map, 1, 40);
+    assert_eq!(map.secret_totals().0, 1);
+    assert_eq!(body.inventory().health(), 100);
+}

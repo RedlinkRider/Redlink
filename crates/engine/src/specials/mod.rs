@@ -90,7 +90,7 @@ trait MoverOccupant {
 
     /// Applies the special of the sector stood on for one world tic. Returns
     /// whether to exit the level.
-    fn sector_tic(&mut self, level: &RuntimeLevel) -> bool;
+    fn sector_tic(&mut self, level: &mut RuntimeLevel) -> bool;
 
     fn angle_degrees(&self) -> f64;
 
@@ -158,7 +158,7 @@ impl MoverOccupant for PlayerBody {
         PlayerBody::step_weapon(self, level_tics, random)
     }
 
-    fn sector_tic(&mut self, level: &RuntimeLevel) -> bool {
+    fn sector_tic(&mut self, level: &mut RuntimeLevel) -> bool {
         PlayerBody::sector_tic(self, level)
     }
 

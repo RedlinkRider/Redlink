@@ -165,7 +165,7 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Verify door motion and pegging visually against a rendered oracle.
 - [ ] Show the shared 35 Hz world tic count in a debug display near the
   "Redlink" label; keep render-frame counts separate.
-- [ ] Implement secret sectors and the timed sector doors (types 10 and 14).
+- [ ] Implement the timed sector doors (types 10 and 14).
 - [ ] More meaningful and live loading of maps.
 - [ ] More comment in codes.
 - [ ] Architectural thinking about potential cross-polinating of components.
@@ -263,8 +263,6 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Make moving upwards on steps more natural.
 - [ ] Complete authentic finale presentation, including episode story pages
   and Doom II's cast sequence; current finales use compact placeholder text.
-- [ ] Track secret discovery for classic intermission totals; kills and
-  items are now reported.
 - [ ] Configuration persistence and control rebinding: save every setting
   (mouse sensitivity, always-run, the screen melt, the free-look toggle,
   gamma, messages, screen size and compatibility flags) and let controls be

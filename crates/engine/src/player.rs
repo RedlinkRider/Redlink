@@ -971,17 +971,22 @@ impl PlayerBody {
     }
 
     /// Applies the special of the sector a live player stands on for one
-    /// world tic: damage every 32 tics of level time, and on an exit sector
-    /// god mode off and an exit once health is 10 or less. Returns whether
-    /// to exit. Source: `P_PlayerInSpecialSector`.
-    pub(crate) fn sector_tic(&mut self, level: &RuntimeLevel) -> bool {
+    /// world tic: a secret found, damage every 32 tics of level time, and on
+    /// an exit sector god mode off and an exit once health is 10 or less.
+    /// Returns whether to exit. Source: `P_PlayerInSpecialSector`.
+    pub(crate) fn sector_tic(&mut self, level: &mut RuntimeLevel) -> bool {
         if !self.is_alive() {
             return false;
         }
-        let sector = level
-            .point_sector(self.position)
-            .ok()
-            .and_then(|id| level.sector(id));
+        let sector_id = level.point_sector(self.position).ok();
+        if let Some(id) = sector_id
+            && level.sector(id).is_some_and(|sector| {
+                self.grounded && self.feet_z <= sector.floor_height
+            })
+        {
+            level.find_secret(id);
+        }
+        let sector = sector_id.and_then(|id| level.sector(id));
         self.in_exit_sector = sector
             .and_then(|sector| sector.special.damage)
             .is_some_and(|damage| damage.ends_level);

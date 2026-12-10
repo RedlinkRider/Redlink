@@ -11,7 +11,7 @@ impl Session {
         &self,
         map: LumpName,
         tics: u32,
-        [kills_percent, items_percent]: [Option<u32>; 2],
+        [kills_percent, items_percent, secrets_percent]: [Option<u32>; 3],
         backdrop: Option<ScreenPicture>,
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
@@ -43,7 +43,7 @@ impl Session {
         for (name, label, y, percent) in [
             ("WIOSTK", "KILLS", 50.0, kills_percent),
             ("WIOSTI", "ITEMS", 75.0, items_percent),
-            ("WISCRT2", "SECRETS", 100.0, None),
+            ("WISCRT2", "SECRETS", 100.0, secrets_percent),
         ] {
             let label_picture = self.picture(name);
             if let Some(picture) = label_picture {
