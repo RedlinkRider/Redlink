@@ -1,5 +1,6 @@
 use super::{Adapter, IwadProfile, MapNamingScheme};
 use redlink_definitions::COMMERCIAL_TITLE_PAGES;
+use redlink_definitions::Language;
 
 pub(super) const ADAPTER: Adapter = Adapter {
     profile: IwadProfile {
@@ -10,6 +11,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         episode_title_pictures: &[],
         missing_weapons: &[],
         title_pages: COMMERCIAL_TITLE_PAGES,
+        language: Language::Plutonia,
     },
     file_name: Some("plutonia.wad"),
     checksums: &[

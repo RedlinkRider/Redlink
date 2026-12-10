@@ -1,4 +1,4 @@
-use redlink_definitions::MapNamingScheme;
+use redlink_definitions::{Language, MapNamingScheme};
 use redlink_engine::{CheatAction, ExitKind};
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
@@ -32,12 +32,10 @@ pub(super) fn picture_names(
         }
     }
     names.push(finale_picture(edition, naming_scheme, current));
-    let title_prefix = resources
-        .base_iwad_profile()
-        .map_or("HUSTR_", |profile| profile.map_title_prefix);
-    if let Some(finale) =
-        redlink_definitions::finale_text(current.as_str(), title_prefix)
-    {
+    if let Some(finale) = redlink_definitions::finale_text(
+        current.as_str(),
+        game_language(resources, naming_scheme),
+    ) {
         names.push(LumpName::parse(finale.flat).ok());
     }
     if current.as_str() == BUNNY_MAP {
@@ -287,6 +285,17 @@ fn cast_picture_names(
                 })
             })
     })
+}
+
+/// The game whose original strings the mounted IWAD uses.
+pub(crate) fn game_language(
+    resources: &ResourceStore,
+    naming_scheme: MapNamingScheme,
+) -> Language {
+    resources.base_iwad_profile().map_or_else(
+        || Language::for_scheme(naming_scheme),
+        |profile| profile.language,
+    )
 }
 
 #[cfg(test)]

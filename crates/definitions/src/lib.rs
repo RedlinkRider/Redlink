@@ -23,7 +23,7 @@ pub use game_messages::GameMessage;
 pub use intermission_maps::{
     EpisodeMap, IntermissionAnimation, IntermissionAnimationKind, episode_map,
 };
-pub use language::original_string;
+pub use language::{Language, common_string};
 
 pub use map_titles::classic_map_title;
 pub use par_times::par_seconds;
@@ -61,4 +61,6 @@ pub struct IwadProfile {
     pub missing_weapons: &'static [actors::WeaponType],
     /// The pages the title screen cycles through.
     pub title_pages: &'static [TitlePage],
+    /// The game whose original strings this edition uses.
+    pub language: Language,
 }

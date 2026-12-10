@@ -34,6 +34,8 @@
   still may, as in the original, unless `positive_moves_split_only` is off.
 - Melt from the loading screen into the new game instead of briefly showing
   the menu or title screen again first.
+- Look up each game's own strings only, so Doom no longer finds Doom II's
+  finale texts, quit messages or cast names, nor TNT Plutonia's.
 
 ### Architecture
 

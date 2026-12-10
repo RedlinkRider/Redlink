@@ -1,6 +1,6 @@
 //! Resolution of text titles for mounted maps.
 
-use redlink_definitions::classic_map_title;
+use redlink_definitions::{Language, classic_map_title};
 
 use crate::{LumpName, Namespace, ResourceStore};
 
@@ -15,9 +15,19 @@ impl ResourceStore {
         if let Some(title) = direct_title {
             return Some(title);
         }
-        let prefix = self
-            .base_iwad_profile()
-            .map_or("HUSTR_", |profile| profile.map_title_prefix);
+        let profile = self.base_iwad_profile();
+        let prefix =
+            profile.map_or("HUSTR_", |profile| profile.map_title_prefix);
+        let game = profile.map_or_else(
+            || {
+                if marker.to_ascii_uppercase().starts_with("MAP") {
+                    Language::DoomII
+                } else {
+                    Language::Doom
+                }
+            },
+            |profile| profile.language,
+        );
         let default_key = default_map_title_key(marker, prefix);
         let key = lookup_key.as_deref().or(default_key.as_deref())?;
         let language = lump_text(self, "LANGUAGE");
@@ -27,7 +37,7 @@ impl ResourceStore {
             .or_else(|| {
                 default_key
                     .as_deref()
-                    .and_then(classic_map_title)
+                    .and_then(|key| classic_map_title(game, key))
                     .map(str::to_owned)
             })
     }

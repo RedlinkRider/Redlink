@@ -1,4 +1,4 @@
-use crate::language::original_string;
+use crate::language::common_string;
 
 /// Doom gameplay feedback shown to the player.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -193,7 +193,7 @@ impl GameMessage {
             Ok(text) => return text,
             Err(name) => name,
         };
-        original_string(name).unwrap_or(name)
+        common_string(name).unwrap_or(name)
     }
 
     /// The Boom key-lock text, from room4doom (see
@@ -314,7 +314,7 @@ mod tests {
         for message in GameMessage::ALL {
             if let Err(name) = message.redlink_text() {
                 assert!(
-                    super::original_string(name).is_some(),
+                    super::common_string(name).is_some(),
                     "{message:?} names {name:?}"
                 );
             }
