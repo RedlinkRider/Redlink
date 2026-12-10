@@ -27,6 +27,8 @@ struct SpriteRun {
     fuzz: bool,
     /// Part of the view, as the weapon is, so clipped to a reduced view.
     in_view: bool,
+    /// Clipped to the centred page frame.
+    framed: bool,
 }
 
 /// A device-pixel rectangle: x, y, width and height.
@@ -339,14 +341,20 @@ impl ScreenRenderer {
         for (index, sprite) in (0..count).zip(sprites) {
             let fuzz = sprite.shade == ScreenShade::Fuzz;
             let in_view = sprite.shade != ScreenShade::Plain;
+            let framed = sprite.framed;
             match self.runs.last_mut() {
-                Some(run) if run.fuzz == fuzz && run.in_view == in_view => {
+                Some(run)
+                    if run.fuzz == fuzz
+                        && run.in_view == in_view
+                        && run.framed == framed =>
+                {
                     run.range.end = index + 1;
                 }
                 _ => self.runs.push(SpriteRun {
                     range: index..index + 1,
                     fuzz,
                     in_view,
+                    framed,
                 }),
             }
         }
@@ -480,6 +488,7 @@ impl ScreenRenderer {
             }
             let (x, y, clip_width, clip_height) = border_viewport
                 .filter(|_| run.in_view)
+                .or_else(|| run.framed.then(|| page_frame(width, height)))
                 .unwrap_or((0, 0, width, height));
             pass.set_scissor_rect(x, y, clip_width, clip_height);
             pass.draw(0..6, run.range.clone());
@@ -497,6 +506,23 @@ fn transform(width: u32, height: u32) -> ScreenUniform {
             -2.0 / SCREEN_HEIGHT,
         ],
     }
+}
+
+/// The device pixels of the centred 320 by 200 page, shrunk whole when
+/// the viewport is narrower than 4:3.
+fn page_frame(width: u32, height: u32) -> PixelRect {
+    let [screen_width, _] = screen_space_size(width, height);
+    let fit = (screen_width / 320.0).min(1.0);
+    let frame_width = (320.0 * fit / screen_width * width as f32).round();
+    let frame_height = (fit * height as f32).round();
+    let frame_width = (frame_width as u32).clamp(1, width.max(1));
+    let frame_height = (frame_height as u32).clamp(1, height.max(1));
+    (
+        (width - frame_width) / 2,
+        (height - frame_height) / 2,
+        frame_width,
+        frame_height,
+    )
 }
 
 /// Logical width and height that fill the complete surface while retaining

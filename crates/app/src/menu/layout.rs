@@ -331,6 +331,7 @@ pub(crate) fn append_full_screen_picture(
         ],
         scale: [fit, fit],
         shade: ScreenShade::Plain,
+        framed: false,
     });
 }
 
@@ -350,6 +351,7 @@ pub(super) fn append_picture(
         ],
         scale: [1.0, 1.0],
         shade: ScreenShade::Plain,
+        framed: false,
     });
     true
 }

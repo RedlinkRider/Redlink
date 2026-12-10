@@ -498,6 +498,7 @@ impl HudArt {
                 ],
                 scale: [scale, scale],
                 shade: ScreenShade::Plain,
+                framed: false,
             });
         }
     }
@@ -540,6 +541,7 @@ fn append_number(
                     ],
                     scale: [scale, scale],
                     shade: ScreenShade::Plain,
+                    framed: false,
                 });
             }
             leading = false;

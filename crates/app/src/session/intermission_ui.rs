@@ -15,6 +15,12 @@ const STATS_TOP: f32 = 50.0;
 const TIME_LEFT: f32 = 16.0;
 const TIME_TOP: f32 = 168.0;
 
+/// Centres a backdrop in the 320-wide frame; wider art overhangs both
+/// sides to fill a wide screen.
+fn backdrop_origin(backdrop: ScreenPicture) -> [f32; 2] {
+    [(320.0 - f32::from(backdrop.width)) * 0.5, 0.0]
+}
+
 impl Session {
     pub(super) fn build_stats_ui(
         &self,
@@ -26,7 +32,7 @@ impl Session {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font.clone());
         if let Some(backdrop) = backdrop {
-            builder.picture(backdrop, [0.0, 0.0]);
+            builder.picture(backdrop, backdrop_origin(backdrop));
         }
         if let Some(map) = episode_map {
             map.append_animations(&|name| self.picture(name), &mut builder);
@@ -155,7 +161,7 @@ impl Session {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font);
         if let Some(backdrop) = backdrop {
-            builder.picture(backdrop, [0.0, 0.0]);
+            builder.picture(backdrop, backdrop_origin(backdrop));
         }
         if let Some(map) = episode_map {
             let picture = |name: &str| self.picture(name);
@@ -198,7 +204,7 @@ impl Session {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font);
         if let Some(backdrop) = backdrop {
-            builder.picture(backdrop, [0.0, 0.0]);
+            builder.picture(backdrop, backdrop_origin(backdrop));
         }
         if endgame {
             builder.centered_text("THE END", [160.0, 12.0]);
@@ -215,6 +221,7 @@ impl Session {
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font);
+        builder.framed();
         if let Some(flat) = finale.flat {
             let [width, height] = [flat.width, flat.height].map(f32::from);
             for row in 0..(200.0 / height).ceil() as u16 {
@@ -238,6 +245,7 @@ impl Session {
     pub(super) fn build_bunny_ui(&self, tics: u32) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font);
+        builder.framed();
         let tics = i32::try_from(tics).unwrap_or(i32::MAX);
         let scrolled = (320 - (tics - 230) / 2).clamp(0, 320) as f32;
         for (name, left) in [("PFUB2", -scrolled), ("PFUB1", 320.0 - scrolled)]

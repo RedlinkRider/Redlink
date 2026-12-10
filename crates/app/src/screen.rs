@@ -197,18 +197,21 @@ mod tests {
                     position: [9.0, 18.0],
                     scale: [1.0, 1.0],
                     shade: ScreenShade::Plain,
+                    framed: false,
                 },
                 ScreenSprite {
                     image: 7,
                     position: [15.0, 20.0],
                     scale: [1.0, 1.0],
                     shade: ScreenShade::Plain,
+                    framed: false,
                 },
                 ScreenSprite {
                     image: 3,
                     position: [9.0, 26.0],
                     scale: [1.0, 1.0],
                     shade: ScreenShade::Plain,
+                    framed: false,
                 },
             ]
         );
@@ -238,6 +241,7 @@ mod tests {
                 position: [3.0, 5.0],
                 scale: [1.0, 1.0],
                 shade: ScreenShade::Plain,
+                framed: false,
             }]
         );
 
@@ -263,12 +267,14 @@ mod tests {
                     position: [19.0, 8.0],
                     scale: [1.0, 1.0],
                     shade: ScreenShade::Plain,
+                    framed: false,
                 },
                 ScreenSprite {
                     image: 7,
                     position: [25.0, 10.0],
                     scale: [1.0, 1.0],
                     shade: ScreenShade::Plain,
+                    framed: false,
                 },
             ]
         );
@@ -283,6 +289,7 @@ mod tests {
                 position: [23.0, 8.0],
                 scale: [1.0, 1.0],
                 shade: ScreenShade::Plain,
+                framed: false,
             }]
         );
     }

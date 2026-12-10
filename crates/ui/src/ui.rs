@@ -13,6 +13,7 @@ pub struct ScreenUi {
     elements: Vec<Option<UiElement>>,
     started: Instant,
     scale: [f32; 2],
+    framed: bool,
 }
 
 /// Stable handle for one UI element until it is removed.
@@ -72,6 +73,7 @@ impl ScreenUiBuilder {
                 elements: Vec::new(),
                 started: Instant::now(),
                 scale: [1.0, 1.0],
+                framed: false,
             },
         }
     }
@@ -124,6 +126,12 @@ impl ScreenUiBuilder {
             phases,
             visible: true,
         }))
+    }
+
+    /// Clips everything to the centred page frame; see
+    /// [`ScreenSprite::framed`].
+    pub fn framed(&mut self) {
+        self.ui.framed = true;
     }
 
     pub fn build(self) -> ScreenUi {
@@ -229,6 +237,16 @@ impl ScreenUi {
     }
 
     pub fn append_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
+        let first = output.len();
+        self.append_elements(output);
+        if self.framed {
+            for sprite in output.get_mut(first..).into_iter().flatten() {
+                sprite.framed = true;
+            }
+        }
+    }
+
+    fn append_elements(&mut self, output: &mut Vec<ScreenSprite>) {
         let elapsed = self.started.elapsed().as_secs_f32();
         for element in self.elements.iter_mut().flatten() {
             match element {
@@ -272,6 +290,7 @@ impl ScreenUi {
                             ],
                             scale: self.scale,
                             shade: ScreenShade::Plain,
+                            framed: false,
                         });
                     }
                 }
@@ -323,6 +342,7 @@ fn append_animation(
             ],
             scale,
             shade: ScreenShade::Plain,
+            framed: false,
         });
         return;
     }

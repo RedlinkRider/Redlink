@@ -199,6 +199,9 @@ pub struct ScreenSprite {
     pub scale: [f32; 2],
     /// How the image is coloured.
     pub shade: ScreenShade,
+    /// Clipped to the centred 320 by 200 page frame, as a page that
+    /// scrolls or tiles past its edges is.
+    pub framed: bool,
 }
 
 /// How a screen image is coloured.

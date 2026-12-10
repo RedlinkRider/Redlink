@@ -91,7 +91,6 @@ pub(super) struct Session {
     level_restarted: bool,
     cheat_input: CheatInput,
     screen_pictures: Option<ScreenPictures>,
-    intermission_scale: [f32; 2],
     /// Whether the player took a secret exit since starting the game or
     /// last dying; the episode map splats the secret level then. Source:
     /// `didsecret`.
@@ -465,9 +464,6 @@ impl Session {
         window_size: (u32, u32),
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
-        let [screen_width, screen_height] =
-            screen_space_size(window_size.0, window_size.1);
-        self.intermission_scale = [screen_width / 320.0, screen_height / 200.0];
         if self.showing_page() {
             // Page art owns the whole screen; the gameplay view-size border
             // flat must not tile around the reduced 3D viewport.
@@ -873,25 +869,29 @@ impl Session {
 
         let covers =
             self.menu.as_ref().is_some_and(MenuController::covers_screen);
+        let viewport_width = screen_space_size(window_size.0, window_size.1)[0];
+        let output = self.screen_sprites.next();
+        let first = output.len();
         if covers {
-            self.screen_sprites.next().clear();
+            output.clear();
         } else if let SessionState::Intermission(intermission) = &mut self.state
         {
-            intermission.ui.set_scale(self.intermission_scale);
-            intermission.ui.append_sprites(self.screen_sprites.next());
+            let fit = (viewport_width / 320.0).min(1.0);
+            intermission.ui.set_scale([fit, fit]);
+            intermission.ui.append_sprites(output);
+            centre_page(output.get_mut(first..), viewport_width, fit);
         } else if let SessionState::Title(title) = &self.state {
-            title.append(
-                screen_space_size(window_size.0, window_size.1)[0],
-                self.screen_sprites.next(),
-            );
+            title.append(viewport_width, output);
+            centre_page(output.get_mut(first..), viewport_width, 1.0);
         }
         if let Some(menu) = &mut self.menu {
             let viewport_width =
                 screen_space_size(window_size.0, window_size.1)[0];
             menu.set_viewport_width(viewport_width);
             menu.advance(elapsed, self.screen_sprites.next());
-            // The title page is pillarboxed in black too.
-            let blackout = covers || self.title_active();
+            // Title, intermission and finale pages are pillarboxed in black
+            // too.
+            let blackout = covers || self.showing_page();
             if blackout != self.screen_covered {
                 self.screen_covered = blackout;
                 self.cover_screen(blackout, renderer)?;
@@ -950,5 +950,46 @@ fn push_game_message(
             messages.pop_front();
         }
         messages.push_back((message, GAME_MESSAGE_DURATION_SECONDS));
+    }
+}
+
+/// Moves a page laid out in the 320 by 200 frame, shrunk by `fit`, to the
+/// middle of the viewport.
+fn centre_page(
+    sprites: Option<&mut [ScreenSprite]>,
+    viewport_width: f32,
+    fit: f32,
+) {
+    let offset =
+        [(viewport_width - 320.0 * fit) * 0.5, (200.0 - 200.0 * fit) * 0.5];
+    for sprite in sprites.into_iter().flatten() {
+        sprite.position[0] += offset[0];
+        sprite.position[1] += offset[1];
+    }
+}
+
+#[cfg(test)]
+mod page_tests {
+    use redlink_render::{ScreenShade, ScreenSprite};
+
+    use super::centre_page;
+
+    fn placed(viewport_width: f32, fit: f32) -> [f32; 2] {
+        let mut sprites = [ScreenSprite {
+            image: 0,
+            position: [0.0, 0.0],
+            scale: [fit, fit],
+            shade: ScreenShade::Plain,
+            framed: false,
+        }];
+        centre_page(Some(&mut sprites), viewport_width, fit);
+        sprites[0].position
+    }
+
+    #[test]
+    fn pages_sit_in_the_middle_of_wide_and_narrow_screens() {
+        assert_eq!(placed(320.0, 1.0), [0.0, 0.0]);
+        assert_eq!(placed(420.0, 1.0), [50.0, 0.0]);
+        assert_eq!(placed(160.0, 0.5), [0.0, 50.0]);
     }
 }

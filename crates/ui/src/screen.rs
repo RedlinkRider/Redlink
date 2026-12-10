@@ -164,6 +164,7 @@ impl ScreenFont {
                 ],
                 scale: [1.0, 1.0],
                 shade: ScreenShade::Plain,
+                framed: false,
             });
             x += self.advance(character);
         }

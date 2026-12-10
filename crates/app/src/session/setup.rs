@@ -315,7 +315,6 @@ impl SessionSetup {
             level_restarted: false,
             cheat_input: Default::default(),
             screen_pictures,
-            intermission_scale: [1.0, 1.0],
             did_secret: false,
             scene,
             runtime,

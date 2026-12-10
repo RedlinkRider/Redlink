@@ -133,3 +133,10 @@ fn screen_ndc_positions_invert_sprite_placement_across_the_full_surface() {
         );
     }
 }
+
+#[test]
+fn page_frame_is_the_centred_4_by_3_area_and_shrinks_on_narrow_screens() {
+    assert_eq!(page_frame(640, 480), (0, 0, 640, 480));
+    assert_eq!(page_frame(1920, 1080), (240, 0, 1440, 1080));
+    assert_eq!(page_frame(480, 640), (0, 140, 480, 360));
+}

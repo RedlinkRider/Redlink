@@ -16,6 +16,11 @@
 - Type out the finale's story text over its flat, then show Doom's end
   picture or the bunny scroll.
 
+### Fixed bugs
+
+- Centre the title, intermission and finale screens in black bars on wide
+  screens instead of stretching them or leaving them at the left edge.
+
 ### Breaking changes
 
 - Launching without `--warp` or `--skill` shows the title screen instead of

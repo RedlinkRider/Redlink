@@ -104,3 +104,21 @@ fn resizing_relays_the_columns_and_keeps_the_selection() {
         Some(DebugMenuAction::ToggleNoclip)
     );
 }
+
+#[test]
+fn a_framed_ui_marks_its_pictures_and_text_framed() {
+    let picture =
+        ScreenPicture { image: 1, width: 320, height: 200, offset: [0, 0] };
+    for framed in [false, true] {
+        let mut builder = crate::ScreenUiBuilder::new(font());
+        if framed {
+            builder.framed();
+        }
+        builder.picture(picture, [-160.0, 0.0]);
+        builder.text("A", [10.0, 10.0]);
+        let mut sprites = Vec::new();
+        builder.build().append_sprites(&mut sprites);
+        assert_eq!(sprites.len(), 2);
+        assert!(sprites.iter().all(|sprite| sprite.framed == framed));
+    }
+}
