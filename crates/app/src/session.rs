@@ -438,7 +438,7 @@ impl Session {
                 light,
                 alpha,
                 top_right[0],
-                screen_blocks >= 11,
+                screen_blocks,
             );
         }
         if !intermission

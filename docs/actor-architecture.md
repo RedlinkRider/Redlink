@@ -289,8 +289,9 @@ The app draws the weapon and its flash over the scene where classic
 `R_DrawPSprite` does on a 320 by 200 view: the picture origin sits 1 unit
 right of the view's left edge and at the weapon's height relative to the
 view's middle, so it is 16 units higher above the status bar than in full
-screen. Wide screens center it. The status bar is drawn over it. The weapon
-is not yet shaded by sector light or clipped to reduced views.
+screen. Wide screens center it. The status bar is drawn over it. A reduced
+view scales the weapon by its size about the view's middle and clips it to
+the view, as the original's smaller views do.
 
 ## Line of sight
 

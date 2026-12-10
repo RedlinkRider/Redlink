@@ -19,6 +19,16 @@ use pipelines::{
     create_pipeline,
 };
 
+/// Consecutive sprites drawn alike.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SpriteRun {
+    range: std::ops::Range<u32>,
+    /// Drawn as fuzz over the scene copy.
+    fuzz: bool,
+    /// Part of the view, as the weapon is, so clipped to a reduced view.
+    in_view: bool,
+}
+
 /// A device-pixel rectangle: x, y, width and height.
 type PixelRect = (u32, u32, u32, u32);
 
@@ -77,8 +87,8 @@ pub(super) struct ScreenRenderer {
     sprites: Option<wgpu::Buffer>,
     sprite_capacity: usize,
     sprite_count: u32,
-    /// Runs of sprites in draw order and whether each is fuzz.
-    runs: Vec<(std::ops::Range<u32>, bool)>,
+    /// Runs of sprites in draw order.
+    runs: Vec<SpriteRun>,
     /// The fuzz pipeline, when the surface can be copied.
     fuzz: Option<wgpu::RenderPipeline>,
 }
@@ -216,7 +226,7 @@ impl ScreenRenderer {
 
     /// Whether any sprite is drawn as fuzz.
     pub(super) fn has_fuzz(&self) -> bool {
-        self.fuzz.is_some() && self.runs.iter().any(|(_, fuzz)| *fuzz)
+        self.fuzz.is_some() && self.runs.iter().any(|run| run.fuzz)
     }
 
     pub(super) fn set_surface_format(
@@ -328,11 +338,16 @@ impl ScreenRenderer {
         self.runs.clear();
         for (index, sprite) in (0..count).zip(sprites) {
             let fuzz = sprite.shade == ScreenShade::Fuzz;
+            let in_view = sprite.shade != ScreenShade::Plain;
             match self.runs.last_mut() {
-                Some((range, run_fuzz)) if *run_fuzz == fuzz => {
-                    range.end = index + 1;
+                Some(run) if run.fuzz == fuzz && run.in_view == in_view => {
+                    run.range.end = index + 1;
                 }
-                _ => self.runs.push((index..index + 1, fuzz)),
+                _ => self.runs.push(SpriteRun {
+                    range: index..index + 1,
+                    fuzz,
+                    in_view,
+                }),
             }
         }
         Ok(())
@@ -455,15 +470,19 @@ impl ScreenRenderer {
         );
         pass.set_bind_group(0, &atlas.bind_group, &[]);
         pass.set_vertex_buffer(0, sprites.slice(..));
-        for (range, fuzz) in &self.runs {
-            match (fuzz, &self.fuzz, copy) {
+        for run in &self.runs {
+            match (run.fuzz, &self.fuzz, copy) {
                 (true, Some(pipeline), Some(copy)) => {
                     pass.set_pipeline(pipeline);
                     pass.set_bind_group(1, copy, &[]);
                 }
                 _ => pass.set_pipeline(&self.pipeline),
             }
-            pass.draw(0..6, range.clone());
+            let (x, y, clip_width, clip_height) = border_viewport
+                .filter(|_| run.in_view)
+                .unwrap_or((0, 0, width, height));
+            pass.set_scissor_rect(x, y, clip_width, clip_height);
+            pass.draw(0..6, run.range.clone());
         }
     }
 }

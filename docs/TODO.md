@@ -141,7 +141,7 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   flash are drawn; remaining:
   - [x] shade the weapon by the player's sector light and extra light, with
     bright states unshaded;
-  - [ ] clip the weapon to reduced views (HUD sizes below 10); and
+  - [x] clip the weapon to reduced views (HUD sizes below 10); and
   - [ ] bob the weapon while the player moves.
 - [ ] Add sounds once an audio system exists:
   - [ ] positional sound effects for weapons, pickups, doors and lifts;
