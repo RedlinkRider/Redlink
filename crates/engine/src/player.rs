@@ -63,6 +63,8 @@ const VIEW_CEILING_GAP: f64 = 4.0;
 const DEAD_VIEW_HEIGHT: f64 = 6.0;
 /// Turn per tic of a dead player toward the killer. Source: `ANG5`.
 const DEATH_TURN_RADIANS: f64 = 5.0 * std::f64::consts::PI / 180.0;
+/// Level tics between hits from a damaging floor. Source: `leveltime & 0x1f`.
+const SECTOR_DAMAGE_TICS: u32 = 32;
 /// The smallest nonzero fixed-point view height change.
 const FRACTION_UNIT: f64 = 1.0 / 65536.0;
 const MAX_SUBSTEP_DISTANCE: f64 = 0.5;
@@ -164,8 +166,10 @@ pub struct PlayerBody {
     tic_builder: TicCommandBuilder,
     keys: [[bool; 2]; 3],
     inventory: PlayerInventory,
-    sector_damage_tic_remainder: f64,
     partial_suit_damage_count: u8,
+    /// Whether the player's centre is in an exit sector, where no damage
+    /// takes the last point of health. Source: `P_DamageMobj`.
+    in_exit_sector: bool,
     /// Recent damage, at most [`MAX_DAMAGE_COUNT`], fading by one per tic;
     /// it reddens the view. Source: `damagecount`.
     pub(crate) damage_count: u8,
@@ -510,8 +514,8 @@ impl PlayerBody {
             tic_builder: TicCommandBuilder::default(),
             keys,
             inventory,
-            sector_damage_tic_remainder: 0.0,
             partial_suit_damage_count: 0,
+            in_exit_sector: false,
             damage_count: 0,
             attacker: None,
             weapon,
@@ -592,8 +596,8 @@ impl PlayerBody {
             tic_builder: self.tic_builder,
             keys: self.keys,
             inventory: self.inventory,
-            sector_damage_tic_remainder: self.sector_damage_tic_remainder,
             partial_suit_damage_count: self.partial_suit_damage_count,
+            in_exit_sector: false,
             damage_count: self.damage_count,
             attacker: self.attacker,
             weapon: self.weapon,
@@ -769,6 +773,11 @@ impl PlayerBody {
         amount: u16,
         attacker: Option<MapPoint>,
     ) -> u16 {
+        let amount = if self.in_exit_sector {
+            amount.min(self.inventory.health.saturating_sub(1))
+        } else {
+            amount
+        };
         if amount < UNBLOCKABLE_DAMAGE
             && (self.inventory.god_mode
                 || self.inventory.powers.invulnerability_tics > 0)
@@ -816,53 +825,35 @@ impl PlayerBody {
         self.damage_count
     }
 
-    /// Applies Doom sector damage while standing on a damaging floor.
-    pub(crate) fn advance_sector_damage(
-        &mut self,
-        level: &RuntimeLevel,
-        elapsed_seconds: f64,
-    ) -> bool {
-        if !self.is_alive()
-            || !elapsed_seconds.is_finite()
-            || elapsed_seconds <= 0.0
-        {
-            self.sector_damage_tic_remainder = 0.0;
+    /// Applies the special of the sector a live player stands on for one
+    /// world tic: damage every 32 tics of level time, and on an exit sector
+    /// god mode off and an exit once health is 10 or less. Returns whether
+    /// to exit. Source: `P_PlayerInSpecialSector`.
+    pub(crate) fn sector_tic(&mut self, level: &RuntimeLevel) -> bool {
+        if !self.is_alive() {
             return false;
         }
-        let damage = level
+        let sector = level
             .point_sector(self.position)
             .ok()
-            .and_then(|id| level.sector(id))
-            .and_then(|sector| {
-                (self.grounded && self.feet_z <= sector.floor_height)
-                    .then_some(sector.special.damage)
-                    .flatten()
-            });
-        let Some(damage) = damage else {
-            self.sector_damage_tic_remainder = 0.0;
-            return false;
-        };
+            .and_then(|id| level.sector(id));
+        self.in_exit_sector = sector
+            .and_then(|sector| sector.special.damage)
+            .is_some_and(|damage| damage.ends_level);
+        let damage = sector.and_then(|sector| {
+            (self.grounded && self.feet_z <= sector.floor_height)
+                .then_some(sector.special.damage)
+                .flatten()
+        });
+        let Some(damage) = damage else { return false };
         if damage.ends_level {
             self.inventory.god_mode = false;
-            if self.inventory.health <= 10 {
-                return true;
-            }
         }
-        let accrued =
-            self.sector_damage_tic_remainder + elapsed_seconds * TIC_RATE;
-        let damage_tics = (accrued / 32.0).floor() as u16;
-        self.sector_damage_tic_remainder = accrued % 32.0;
-        if damage_tics == 0 {
-            return false;
-        }
-        for _ in 0..damage_tics {
+        if level.level_tics().is_multiple_of(SECTOR_DAMAGE_TICS) {
             self.apply_sector_damage(SectorDamage {
                 amount: level.player_damage(damage.amount),
                 ..damage
             });
-            if !self.is_alive() {
-                break;
-            }
         }
         damage.ends_level && self.is_alive() && self.inventory.health <= 10
     }

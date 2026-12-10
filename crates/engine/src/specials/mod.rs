@@ -88,6 +88,10 @@ trait MoverOccupant {
     /// Fades the pain flash by one tic.
     fn fade_damage_count(&mut self);
 
+    /// Applies the special of the sector stood on for one world tic. Returns
+    /// whether to exit the level.
+    fn sector_tic(&mut self, level: &RuntimeLevel) -> bool;
+
     fn angle_degrees(&self) -> f64;
 
     /// Turns to face `angle_degrees`, as the chainsaw pulls the player.
@@ -149,6 +153,10 @@ impl MoverOccupant for PlayerBody {
         random: &mut crate::random::GameplayRandom,
     ) -> Option<crate::player::WeaponAttack> {
         PlayerBody::step_weapon(self, level_tics, random)
+    }
+
+    fn sector_tic(&mut self, level: &RuntimeLevel) -> bool {
+        PlayerBody::sector_tic(self, level)
     }
 
     fn fade_damage_count(&mut self) {
@@ -824,6 +832,9 @@ impl SectorMovers {
             );
             if let Some(occupant) = occupant.as_deref_mut() {
                 occupant.fade_damage_count();
+                if occupant.sector_tic(level) {
+                    self.exit.get_or_insert(ExitKind::Normal);
+                }
                 self.fire_weapon(level, occupant);
             }
             let player = occupant

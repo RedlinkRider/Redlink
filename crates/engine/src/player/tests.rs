@@ -808,18 +808,33 @@ fn god_mode_restores_health_ignores_damage_and_lasts_to_the_next_level() {
     assert_eq!(body.apply_damage(50), 50);
 }
 
+/// Runs the sector special for world tics `from..to` of level time.
+fn sector_tics(
+    body: &mut PlayerBody,
+    map: &mut RuntimeLevel,
+    from: u32,
+    to: u32,
+) {
+    for tic in from..to {
+        map.set_level_tics(tic);
+        body.sector_tic(map);
+    }
+}
+
 #[test]
-fn sector_hazards_damage_every_32_classic_tics_and_respect_suit_protection() {
+fn sector_hazards_damage_every_32_tics_of_level_time_and_respect_suits() {
     let mut map = level(&[]);
     map.set_test_sector_light(0, 255, 5);
     let mut body = PlayerBody::spawn(&map).unwrap();
-    body.advance_sector_damage(&map, 31.0 / TIC_RATE);
+    sector_tics(&mut body, &mut map, 1, 32);
     assert_eq!(body.inventory().health(), 100);
-    body.advance_sector_damage(&map, 1.0 / TIC_RATE);
+    sector_tics(&mut body, &mut map, 32, 33);
+    assert_eq!(body.inventory().health(), 90);
+    sector_tics(&mut body, &mut map, 33, 64);
     assert_eq!(body.inventory().health(), 90);
 
     body.inventory.powers.radiation_suit_tics = 100;
-    body.advance_sector_damage(&map, 32.0 / TIC_RATE);
+    sector_tics(&mut body, &mut map, 64, 96);
     assert_eq!(body.inventory().health(), 90);
 }
 
@@ -828,12 +843,12 @@ fn partial_suit_protection_leaks_at_a_repeatable_one_in_fifty_one_rate() {
     let mut map = level(&[]);
     map.set_test_sector_light(0, 255, 4);
     let mut body = PlayerBody::spawn(&map).unwrap();
-    body.inventory.powers.radiation_suit_tics = 1000;
-    for _ in 0..50 {
-        body.advance_sector_damage(&map, 32.0 / TIC_RATE);
+    body.inventory.powers.radiation_suit_tics = 10_000;
+    for hit in 0..50 {
+        sector_tics(&mut body, &mut map, hit * 32, hit * 32 + 1);
         assert_eq!(body.inventory().health(), 100);
     }
-    body.advance_sector_damage(&map, 32.0 / TIC_RATE);
+    sector_tics(&mut body, &mut map, 50 * 32, 50 * 32 + 1);
     assert_eq!(body.inventory().health(), 80);
 }
 
@@ -856,7 +871,9 @@ fn exit_sector_requests_an_exit_when_health_reaches_ten() {
     );
 
     assert_eq!(outcome.exit_request, Some(crate::ExitKind::Normal));
-    assert_eq!(body.inventory().health(), 10);
+    assert_eq!(body.inventory().health(), 1);
+    assert_eq!(body.apply_damage(50), 0);
+    assert!(body.is_alive());
 }
 
 #[test]

@@ -191,12 +191,14 @@ definition exists.
 
 The player begins with 100 health. Damage applies green or blue armor
 absorption, then invulnerability, and cannot reduce health below zero. A dead
-player no longer moves or takes damage. Radiation suits fully protect against
+player takes no damage. Radiation suits fully protect against
 fully-protected sector types, ignore suit protection for type 11, and use a
 repeatable one-in-51 leak for partial-protection types while a shared gameplay
-random stream is not available. Classic floor hazards deal damage every 32
-player tics while the player stands on the floor; type 11 requests the normal
-level exit at 10 health or less. Crushers deal 10 damage every four classic
+random stream is not available. Classic floor hazards deal damage on every 32nd
+tic of level time while the player stands on the floor, so the phase follows
+the level clock as in `P_PlayerInSpecialSector`. Type 11 turns god mode off,
+requests the normal level exit at 10 health or less, and while the player's
+centre is in it no damage takes the last point of health (`P_DamageMobj`). Crushers deal 10 damage every four classic
 player tics while an occupant is squeezed.
 
 `RuntimeLevel` also retains a shared `DecodedMap` snapshot for the full level

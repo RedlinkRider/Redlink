@@ -31,16 +31,12 @@ pub fn step_player(
         elapsed_seconds,
         |level, body, crossing| movers.cross_player_line(level, body, crossing),
     );
-    let sector_exit =
-        body.advance_sector_damage(level, elapsed_seconds.min(0.25));
     let use_outcome = use_requested.then(|| movers.use_line(level, body));
     if let Some(UseOutcome::Locked { lock, .. }) = use_outcome {
         messages.push(locked_door_message(lock));
     }
-    let exit_request = movers
-        .take_exit_request()
-        .or_else(|| sector_exit.then_some(ExitKind::Normal));
     movers.advance(level, Some(body), elapsed_seconds);
+    let exit_request = movers.take_exit_request();
     PlayerStepOutcome { use_outcome, exit_request, messages }
 }
 
