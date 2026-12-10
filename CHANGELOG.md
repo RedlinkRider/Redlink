@@ -4,6 +4,8 @@
 
 ### Features
 
+- F1 opens the help screens, F5 toggles the detail level and F10 asks to
+  quit, returning to the game on no, as in the original.
 - The Options page opens from the main menu, with working Messages and
   Detail entries and Screen Size and Mouse Sensitivity sliders; Detail
   reports its level but changes nothing.

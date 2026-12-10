@@ -194,12 +194,9 @@ impl DoomMenu {
     pub(super) fn choose_option(&mut self) -> Option<MenuAction> {
         match self.options.selected {
             MESSAGES => Some(MenuAction::ToggleMessages),
-            DETAIL => {
-                self.options.high_detail = !self.options.high_detail;
-                Some(MenuAction::ChangeDetail {
-                    high: self.options.high_detail,
-                })
-            }
+            DETAIL => Some(MenuAction::ChangeDetail {
+                high: self.options.toggle_detail(),
+            }),
             SCREEN_SIZE | MOUSE_SENSITIVITY => self.slide_option(true),
             _ => None,
         }
@@ -296,6 +293,13 @@ impl DoomMenu {
 }
 
 impl OptionsMenu {
+    /// Switches between high and low detail and returns whether it is now
+    /// high. Source: `M_ChangeDetail`.
+    pub(super) const fn toggle_detail(&mut self) -> bool {
+        self.high_detail = !self.high_detail;
+        self.high_detail
+    }
+
     /// The slider's dot position and its number of steps.
     fn slider(&self, row: usize) -> (u8, u8) {
         if row == SCREEN_SIZE {

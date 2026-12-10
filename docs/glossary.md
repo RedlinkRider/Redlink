@@ -388,5 +388,8 @@ differ, both are listed.
   player. Source: `endmsg` in `dstrings.c`; named `QUITMSG1` to `QUITMSG14`
   in the community `LANGUAGE` convention.
 * **Help screen.** A full-screen picture shown by the main menu's Read This
-  item, and later by F1. Source: lumps `HELP`, `HELP1`, `HELP2`;
+  item and by F1. Source: lumps `HELP`, `HELP1`, `HELP2`;
   `M_DrawReadThis1`.
+* **Detail level.** High or low detail, toggled by the Options page and F5.
+  Redlink reports the level but always draws at full detail. Source:
+  `detailLevel`, `M_ChangeDetail`.

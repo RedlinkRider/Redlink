@@ -67,6 +67,16 @@ pub(super) enum MenuKind {
     Debug,
 }
 
+/// A function key that opens a classic menu page from the game. Source:
+/// `M_Responder`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum MenuShortcut {
+    /// F1 shows the help screens.
+    Help,
+    /// F10 asks to quit; answering no returns to the game.
+    Quit,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum MenuAction {
     Resume,
@@ -192,6 +202,24 @@ impl MenuController {
         self.active = None;
     }
 
+    /// Opens the classic menu at the page a function key shows.
+    pub(super) fn open_shortcut(&mut self, shortcut: MenuShortcut) {
+        self.open(MenuKind::Doom);
+        match shortcut {
+            MenuShortcut::Help => self.doom.open_help(),
+            MenuShortcut::Quit => {
+                self.doom.open_quit_confirm();
+                self.doom.from_game = true;
+            }
+        }
+    }
+
+    /// Toggles the detail level as F5 does and returns whether it is now
+    /// high.
+    pub(super) fn toggle_detail(&mut self) -> bool {
+        self.doom.options.toggle_detail()
+    }
+
     pub(super) fn key(&mut self, key: KeyCode) -> Option<MenuAction> {
         match self.active? {
             MenuKind::Doom => self.doom.key(key),
@@ -275,6 +303,9 @@ struct DoomMenu {
     selected: usize,
     skill_selected: usize,
     page: DoomMenuPage,
+    /// Whether a function key opened the quit message from the game, so
+    /// answering no returns there.
+    from_game: bool,
     skull_frame: usize,
     skull_elapsed: f32,
 }
@@ -449,6 +480,7 @@ impl DoomMenu {
             selected: 0,
             skill_selected: 2,
             page: DoomMenuPage::Main,
+            from_game: false,
             skull_frame: 0,
             skull_elapsed: 0.0,
         }
@@ -506,8 +538,7 @@ impl DoomMenu {
             }
             DoomMenuPage::QuitConfirm => {
                 confirm_hit(point)?;
-                self.page = DoomMenuPage::Main;
-                None
+                self.leave_quit_confirm()
             }
             DoomMenuPage::ReadThis => {
                 self.turn_help_page();
@@ -645,9 +676,8 @@ impl DoomMenu {
             self.open_options();
             return None;
         }
-        if item == READ_THIS_ITEM && !self.help_pages.is_empty() {
-            self.help_page = 0;
-            self.page = DoomMenuPage::ReadThis;
+        if item == READ_THIS_ITEM {
+            self.open_help();
             return None;
         }
         if item == 0 {
@@ -669,6 +699,22 @@ impl DoomMenu {
         let count = self.quit_label_ids.len().max(1);
         self.quit_message = (self.quit_clock * 35.0) as usize % count;
         self.page = DoomMenuPage::QuitConfirm;
+    }
+
+    fn open_help(&mut self) {
+        if !self.help_pages.is_empty() {
+            self.help_page = 0;
+            self.page = DoomMenuPage::ReadThis;
+        }
+    }
+
+    /// Answering no returns to the game when a function key asked.
+    fn leave_quit_confirm(&mut self) -> Option<MenuAction> {
+        if self.from_game {
+            return Some(MenuAction::Resume);
+        }
+        self.page = DoomMenuPage::Main;
+        None
     }
 
     /// Enter or a click turns the page; the last page returns to the main
@@ -696,10 +742,7 @@ impl DoomMenu {
     fn quit_key(&mut self, key: KeyCode) -> Option<MenuAction> {
         match message_answer(key)? {
             true => Some(MenuAction::Quit),
-            false => {
-                self.page = DoomMenuPage::Main;
-                None
-            }
+            false => self.leave_quit_confirm(),
         }
     }
 
@@ -788,6 +831,7 @@ impl DoomMenu {
 
     fn reset_page(&mut self) {
         self.page = DoomMenuPage::Main;
+        self.from_game = false;
         self.selected = 0;
         self.episode_selected = 0;
         self.skill_selected = 2;

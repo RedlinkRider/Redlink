@@ -30,7 +30,7 @@ use crate::controls::{Camera, RuntimeController};
 use crate::frame_value::FrameValue;
 use crate::hud::HudArt;
 use crate::hud::face::{FaceInput, StatusFace};
-use crate::menu::{MenuAction, MenuController, MenuKind};
+use crate::menu::{MenuAction, MenuController, MenuKind, MenuShortcut};
 use crate::screen::ScreenPictures;
 use crate::settings::Settings;
 use crate::startup::ViewPalette;
@@ -267,6 +267,20 @@ impl Session {
     pub(super) fn open_menu(&mut self, kind: MenuKind) {
         if let Some(menu) = &mut self.menu {
             menu.open(kind);
+        }
+    }
+
+    pub(super) fn open_menu_shortcut(&mut self, shortcut: MenuShortcut) {
+        if let Some(menu) = &mut self.menu {
+            menu.open_shortcut(shortcut);
+        }
+    }
+
+    /// Toggles the detail level and says which, as F5 does.
+    pub(super) fn toggle_detail(&mut self) {
+        if let Some(menu) = &mut self.menu {
+            let high = menu.toggle_detail();
+            self.announce_detail(high);
         }
     }
 

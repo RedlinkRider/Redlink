@@ -6,7 +6,7 @@ use winit::window::{CursorGrabMode, Window};
 
 use super::input::WindowInput;
 use crate::automap::AutomapController;
-use crate::menu::MenuKind;
+use crate::menu::{MenuKind, MenuShortcut};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum KeyboardRoute {
@@ -21,6 +21,10 @@ pub(super) enum KeyboardRoute {
     CycleGamma,
     /// Turns game messages on or off (F8).
     ToggleMessages,
+    /// Opens the classic menu at a function key's page (F1, F10).
+    MenuShortcut(MenuShortcut),
+    /// Toggles the detail level (F5).
+    ToggleDetail,
     ForwardGameplayKey {
         code: KeyCode,
         pressed: bool,
@@ -105,6 +109,13 @@ pub(super) fn classify_keyboard_route(
         match event.code {
             Some(KeyCode::F11) => return KeyboardRoute::CycleGamma,
             Some(KeyCode::F8) => return KeyboardRoute::ToggleMessages,
+            Some(KeyCode::F1) => {
+                return KeyboardRoute::MenuShortcut(MenuShortcut::Help);
+            }
+            Some(KeyCode::F5) => return KeyboardRoute::ToggleDetail,
+            Some(KeyCode::F10) => {
+                return KeyboardRoute::MenuShortcut(MenuShortcut::Quit);
+            }
             _ => {}
         }
     }

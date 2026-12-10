@@ -6,7 +6,7 @@ use super::controls::{
 };
 use super::startup::select_map_name;
 use super::*;
-use crate::menu::{MenuAction, MenuController, MenuKind};
+use crate::menu::{MenuAction, MenuController, MenuKind, MenuShortcut};
 use crate::screen::ScreenPictures;
 use crate::window::input::WindowInput;
 use glam::Vec3;
@@ -196,6 +196,38 @@ fn quit_asks_first_and_ignores_keys_that_do_not_answer() {
     assert_eq!(menu.key(KeyCode::KeyN), None);
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.key(KeyCode::KeyY), Some(MenuAction::Quit));
+}
+
+#[test]
+fn f10_asks_to_quit_and_no_returns_to_the_game() {
+    let mut menu = MenuController::new(
+        &ScreenPictures::default(),
+        vec![1],
+        MapNamingScheme::Numbered,
+        320.0,
+    );
+    menu.open_shortcut(MenuShortcut::Quit);
+    assert_eq!(menu.active(), Some(MenuKind::Doom));
+    assert_eq!(menu.key(KeyCode::KeyN), Some(MenuAction::Resume));
+    menu.close();
+    menu.open_shortcut(MenuShortcut::Quit);
+    assert_eq!(menu.key(KeyCode::KeyY), Some(MenuAction::Quit));
+    menu.open(MenuKind::Doom);
+    assert_eq!(menu.key(KeyCode::KeyQ), None);
+    assert_eq!(menu.key(KeyCode::KeyN), None);
+    assert_eq!(menu.active(), Some(MenuKind::Doom));
+}
+
+#[test]
+fn f5_toggles_the_detail_level() {
+    let mut menu = MenuController::new(
+        &ScreenPictures::default(),
+        vec![1],
+        MapNamingScheme::Numbered,
+        320.0,
+    );
+    assert!(!menu.toggle_detail());
+    assert!(menu.toggle_detail());
 }
 
 #[test]

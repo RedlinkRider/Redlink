@@ -14,7 +14,7 @@ use super::input::cheat_character;
 use super::{WindowSession, idle_frame_delay};
 use crate::AppError;
 use crate::frame_stats::{self, FrameStats};
-use crate::menu::{MenuAction, MenuKind, next_screen_blocks};
+use crate::menu::{MenuAction, MenuKind, MenuShortcut, next_screen_blocks};
 
 impl WindowSession {
     /// Returns true if the window should close.
@@ -85,6 +85,10 @@ impl WindowSession {
                         return self.apply_menu_action(action);
                     }
                     KeyboardRoute::ToggleMessages => self.toggle_messages(),
+                    KeyboardRoute::MenuShortcut(shortcut) => {
+                        self.open_menu_shortcut(shortcut);
+                    }
+                    KeyboardRoute::ToggleDetail => self.session.toggle_detail(),
                     KeyboardRoute::CycleGamma => {
                         self.session.cycle_gamma(&mut self.renderer);
                         self.window.request_redraw();
@@ -321,6 +325,11 @@ impl WindowSession {
         self.settings.show_messages = !self.settings.show_messages;
         self.apply_settings();
         self.session.announce_messages(self.settings.show_messages);
+    }
+
+    fn open_menu_shortcut(&mut self, shortcut: MenuShortcut) {
+        self.open_menu(MenuKind::Doom);
+        self.session.open_menu_shortcut(shortcut);
     }
 
     fn open_menu(&mut self, kind: MenuKind) {

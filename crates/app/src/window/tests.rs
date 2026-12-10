@@ -8,7 +8,7 @@ use super::{
     },
     idle_frame_delay,
 };
-use crate::menu::MenuKind;
+use crate::menu::{MenuKind, MenuShortcut};
 
 #[test]
 fn only_frames_that_did_not_present_wait_before_the_next_one() {
@@ -198,4 +198,23 @@ fn app_shortcuts_precede_gameplay_and_unhandled_releases_are_forwarded() {
             pressed: false,
         },
     );
+}
+
+#[test]
+fn function_keys_open_help_quit_and_toggle_detail_in_game_only() {
+    let game = keyboard_context(true, None, false, true);
+    let route = |code, context| {
+        classify_keyboard_route(keyboard_event(Some(code), true), context)
+    };
+    assert_eq!(
+        route(KeyCode::F1, game),
+        KeyboardRoute::MenuShortcut(MenuShortcut::Help)
+    );
+    assert_eq!(route(KeyCode::F5, game), KeyboardRoute::ToggleDetail);
+    assert_eq!(
+        route(KeyCode::F10, game),
+        KeyboardRoute::MenuShortcut(MenuShortcut::Quit)
+    );
+    let menu = keyboard_context(true, Some(MenuKind::Doom), false, false);
+    assert_eq!(route(KeyCode::F10, menu), KeyboardRoute::MenuKey(KeyCode::F10));
 }
