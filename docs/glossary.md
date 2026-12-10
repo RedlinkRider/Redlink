@@ -38,6 +38,10 @@ differ, both are listed.
 * **Frame.** One letter of a sprite (`POSSA`), optionally with rotations
   (`POSSA1`). DEHACKED also calls states "frames"; Redlink reserves frame for
   the sprite frame.
+* **Rotation.** The angle a frame is seen from, 1 for the front to 8, or 0
+  for every angle. A lump name may hold a second frame and rotation drawn
+  mirrored, as `SKELA2D8` shows frame D from rotation 8. Source:
+  `R_InitSpriteDefs`.
 * **State.** One step of an actor's animation: sprite, frame, duration in tics
   (`-1` lasts forever), full brightness, an optional action function and the
   next state. Source: `state_t`; DECORATE: state.

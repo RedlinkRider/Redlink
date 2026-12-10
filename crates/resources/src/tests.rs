@@ -1311,3 +1311,32 @@ fn final_doom_iwads_name_their_maps_with_their_own_titles() {
         assert_eq!(store.map_title("MAP01").as_deref(), Some(title));
     }
 }
+
+#[test]
+fn sprite_rotations_follow_lump_names_and_mirror_second_halves() {
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "test",
+            wad(&[
+                ("S_START", b""),
+                ("SKELA1D1", b"a"),
+                ("SKELA2D8", b"b"),
+                ("SKELD2", b"c"),
+                ("TROOA0", b"d"),
+                ("S_END", b""),
+            ]),
+        )
+        .unwrap();
+    let rotation = |sprite, frame, rotation| {
+        store
+            .sprite_rotation(sprite, frame, rotation)
+            .map(|found| (found.lump.as_str().to_owned(), found.flipped))
+    };
+    assert_eq!(rotation("SKEL", 'A', 1), Some(("SKELA1D1".into(), false)));
+    assert_eq!(rotation("SKEL", 'D', 1), Some(("SKELA1D1".into(), true)));
+    assert_eq!(rotation("SKEL", 'D', 8), Some(("SKELA2D8".into(), true)));
+    assert_eq!(rotation("SKEL", 'D', 2), Some(("SKELD2".into(), false)));
+    assert_eq!(rotation("SKEL", 'A', 3), None);
+    assert_eq!(rotation("TROO", 'A', 5), Some(("TROOA0".into(), false)));
+}

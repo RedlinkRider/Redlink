@@ -3,10 +3,13 @@ use crate::LumpName;
 mod flats;
 mod palette;
 mod picture;
+mod sprites;
 mod walls;
 
 pub use flats::FlatCatalog;
 pub use palette::{ColormapSet, Palette, PaletteSet};
+pub use sprites::SpriteRotation;
+pub(crate) use sprites::SpriteRotations;
 pub use walls::WallTextureCatalog;
 
 /// Renderer-neutral, row-major indexed pixels and their coverage.

@@ -17,7 +17,7 @@ mod store;
 pub use definitions::{AnimatedDefinition, SwitchDefinition};
 pub use graphics::{
     ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet, RgbaImage,
-    WallTextureCatalog,
+    SpriteRotation, WallTextureCatalog,
 };
 pub use iwad::IwadProfile;
 pub use lump_name::{LumpName, LumpNameError};

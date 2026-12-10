@@ -1,11 +1,13 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::OnceLock;
 
 use crustywad::map::{Map, MapAssembleError, MapWarning};
 use crustywad::{ParseError, ParseOptions, Wad};
 use thiserror::Error;
 use tracing::{debug, warn};
 
+use crate::graphics::{SpriteRotation, SpriteRotations};
 use crate::iwad::{self, IwadProfile};
 use crate::{LumpName, LumpNameError};
 
@@ -181,6 +183,8 @@ pub struct ResourceStore {
     mounts: Vec<Mount>,
     resolved: HashMap<(Namespace, LumpName), ResourceId>,
     maps: HashMap<LumpName, ResourceId>,
+    /// Built on first use after the last mount.
+    sprite_rotations: OnceLock<SpriteRotations>,
 }
 
 impl ResourceStore {
@@ -269,6 +273,7 @@ impl ResourceStore {
             None
         };
 
+        self.sprite_rotations = OnceLock::new();
         for (entry, item) in entries.iter().enumerate() {
             if !item.is_marker {
                 self.resolved.insert(
@@ -318,6 +323,20 @@ impl ResourceStore {
         name: LumpName,
     ) -> Option<ResourceId> {
         self.resolved.get(&(namespace, name)).copied()
+    }
+
+    /// The sprite lump showing `frame` of `sprite` from `rotation`, 1 for
+    /// the front to 8, matched by lump name as the original does.
+    #[must_use]
+    pub fn sprite_rotation(
+        &self,
+        sprite: &str,
+        frame: char,
+        rotation: u8,
+    ) -> Option<SpriteRotation> {
+        self.sprite_rotations
+            .get_or_init(|| SpriteRotations::new(self))
+            .get(sprite, frame, rotation)
     }
 
     pub(crate) fn find_latest_patch(

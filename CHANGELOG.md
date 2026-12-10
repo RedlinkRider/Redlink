@@ -20,6 +20,8 @@
 
 - Centre the title, intermission and finale screens in black bars on wide
   screens instead of stretching them or leaving them at the left edge.
+- Show the revenant's, arch-vile's and arachnotron's walking frames, which
+  their lumps store as mirrors of other frames.
 
 ### Breaking changes
 

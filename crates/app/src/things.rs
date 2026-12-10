@@ -624,52 +624,16 @@ fn resolve_monster_images(
     missing_images: &mut HashSet<LumpName>,
     images: &mut Vec<SpriteImage>,
 ) -> Option<[u32; 8]> {
-    if let Some(name) = LumpName::parse(&format!("{sprite}{frame}0"))
-        .ok()
-        .filter(|name| resources.find(Namespace::Sprites, *name).is_some())
-    {
-        let image = resolve_sprite_image(
-            resources,
-            palette,
-            name,
-            thing_type,
-            image_indices,
-            missing_images,
-            images,
-        )?;
-        return Some([image; 8]);
-    }
     let mut directions = Vec::with_capacity(8);
     for direction in 1_u8..=8 {
-        let direct = format!("{}{frame}{direction}", sprite);
-        let direct = LumpName::parse(&direct)
-            .ok()
-            .filter(|name| resources.find(Namespace::Sprites, *name).is_some());
-        let alias = match direction {
-            2 => Some((format!("{}{frame}2{frame}8", sprite), false)),
-            8 => Some((format!("{}{frame}2{frame}8", sprite), true)),
-            3 => Some((format!("{}{frame}3{frame}7", sprite), false)),
-            7 => Some((format!("{}{frame}3{frame}7", sprite), true)),
-            4 => Some((format!("{}{frame}4{frame}6", sprite), false)),
-            6 => Some((format!("{}{frame}4{frame}6", sprite), true)),
-            _ => None,
-        }
-        .and_then(|(name, flipped)| {
-            LumpName::parse(&name)
-                .ok()
-                .filter(|name| {
-                    resources.find(Namespace::Sprites, *name).is_some()
-                })
-                .map(|name| (name, flipped))
-        });
-        let (name, flipped) = if let Some(name) = direct {
-            (name, false)
-        } else if let Some(alias) = alias {
-            alias
-        } else {
-            let fallback = format!("{}{frame}1", sprite);
-            (LumpName::parse(&fallback).ok()?, false)
-        };
+        let (name, flipped) =
+            match resources.sprite_rotation(sprite, frame, direction) {
+                Some(found) => (found.lump, found.flipped),
+                // Reported missing by name below.
+                None => {
+                    (LumpName::parse(&format!("{sprite}{frame}1")).ok()?, false)
+                }
+            };
         let image = resolve_sprite_image(
             resources,
             palette,
