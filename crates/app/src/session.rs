@@ -78,6 +78,8 @@ pub(super) struct Session {
     no_monsters: bool,
     state: SessionState,
     pending_campaign: Option<CampaignTransition>,
+    /// The level restarted for a dead player this frame.
+    level_restarted: bool,
     cheat_input: CheatInput,
     screen_pictures: Option<ScreenPictures>,
     intermission_scale: [f32; 2],
@@ -353,7 +355,13 @@ impl Session {
         // use the state produced by this update.
         self.prepare_screen_overlays(window_size, renderer.screen_blocks());
         let was_intermission = self.intermission_active();
+        let screen = self.game_screen();
         let camera = self.advance_runtime(input, elapsed, simulate_gameplay);
+        if self.game_screen() != screen
+            || std::mem::take(&mut self.level_restarted)
+        {
+            renderer.capture_wipe_start();
+        }
         if !was_intermission && self.intermission_active() {
             self.release_current_map(renderer)?;
         }
@@ -529,6 +537,7 @@ impl Session {
         for message in message {
             push_game_message(&mut self.game_messages, message);
         }
+        self.level_restarted |= restarted;
         if restarted && let Some((level, body)) = runtime.player() {
             *input = InputState::default();
             if let Some(automap) = &mut self.automap {

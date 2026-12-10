@@ -21,6 +21,15 @@ pub(super) enum SessionState {
     Intermission(Box<IntermissionState>),
 }
 
+/// The screens whose changes the original wipes between. Source:
+/// `gamestate`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum GameScreen {
+    Level,
+    Intermission,
+    Finale,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum IntermissionStage {
     Stats,
@@ -45,6 +54,18 @@ pub(super) struct IntermissionState {
 }
 
 impl Session {
+    pub(super) fn game_screen(&self) -> GameScreen {
+        match &self.state {
+            SessionState::Playing => GameScreen::Level,
+            SessionState::Intermission(state) => match state.stage {
+                IntermissionStage::Finale | IntermissionStage::Endgame => {
+                    GameScreen::Finale
+                }
+                _ => GameScreen::Intermission,
+            },
+        }
+    }
+
     pub(super) fn start_campaign(&mut self, exit: ExitKind) {
         let (
             Some(resources),

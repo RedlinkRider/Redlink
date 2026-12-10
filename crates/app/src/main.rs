@@ -24,6 +24,7 @@ mod weapon_sprite;
 // Experimental and runtime-untested; WebAssembly is not a v1.0.0 target.
 mod web;
 mod window;
+mod wipe;
 
 use std::io;
 #[cfg(not(target_arch = "wasm32"))]

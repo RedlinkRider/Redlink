@@ -474,6 +474,9 @@ struct WindowSession {
     loading_started_at: Option<Instant>,
     ghost_monsters: bool,
     settings: Settings,
+    melt: Option<crate::wipe::Melt>,
+    /// Draws the melt's column starts, as the original's menu random does.
+    random: fastrand::Rng,
 }
 
 impl WindowSession {
@@ -595,6 +598,8 @@ impl WindowSession {
             loading_started_at: None,
             ghost_monsters: true,
             settings: Settings::default(),
+            melt: None,
+            random: fastrand::Rng::with_seed(0),
         })
     }
 
@@ -637,6 +642,7 @@ impl WindowSession {
     }
 
     fn begin_loading(&mut self) -> Result<(), AppError> {
+        self.renderer.capture_wipe_start();
         // Cover the last gameplay frame immediately. The loading renderer may
         // not have its artwork composed yet, so the first loading frame must
         // still be a clean surface instead of the previous map.
@@ -654,6 +660,7 @@ impl WindowSession {
     }
 
     fn begin_campaign_loading(&mut self) {
+        self.renderer.capture_wipe_start();
         // Keep the intermission page visible while the next map is prepared.
         // The old runtime and renderer scene have already been released.
         self.loading_for_new_game = true;
@@ -663,6 +670,7 @@ impl WindowSession {
     }
 
     fn cancel_new_game_loading(&mut self) {
+        self.renderer.set_wipe(None);
         self.loading = None;
         self.loading_for_new_game = false;
         self.loading_started_at = None;

@@ -35,6 +35,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Rockets are not spawned at where the user is looking (vertically)
 - [ ] Shooting a lower texture (I presume upper to) autopushes particle effects to the edge
 - [ ] FPS counter acting weird
+- [ ] Running feels way too fast + I'm not sure about what default FOV should be
+- [ ] Starting new game broke
 
 ## Now: dependable map rendering
 
@@ -238,6 +240,7 @@ parity plan unless a step is needed sooner.
 - [ ] Reassess splitting `redlink-engine` into smaller crates (for example
   world data, simulation and automap) once the `World` type and the narrower
   API have settled.
+- [ ] More logging, if Rust makes it possible.
 
 ## Dev features
 
@@ -261,7 +264,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   [Automap architecture](automap-architecture.md).
 - [ ] The remaining classic cheat codes: `IDCLIP`/`IDSPISPOPD`, `IDBEHOLD`,
   `IDCHOPPERS`, `IDMYPOS` and `IDMUS`.
-- [ ] Screen melt effect. (toogleable)
+- [ ] Screen melt effect. (toogleable) The melt is done; the toggle remains.
 - [ ] Make moving upwards on steps more natural.
 - [ ] Complete authentic finale presentation, including episode story pages
   and Doom II's cast sequence; current finales use compact placeholder text.

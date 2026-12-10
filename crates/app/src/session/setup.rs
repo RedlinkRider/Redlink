@@ -252,6 +252,7 @@ impl SessionSetup {
             no_monsters,
             state: SessionState::Playing,
             pending_campaign: None,
+            level_restarted: false,
             cheat_input: Default::default(),
             screen_pictures,
             intermission_scale: [1.0, 1.0],

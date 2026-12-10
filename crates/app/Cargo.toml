@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 redlink-definitions = { path = "../definitions" }
+fastrand.workspace = true
 glam.workspace = true
 redlink-engine = { path = "../engine" }
 redlink-input = { path = "../input" }

@@ -128,6 +128,15 @@ classic rows that `Renderer::set_wipe` gives, read from a one-row texture
 so that WebGL 2 needs no storage buffer. The columns span the surface's
 width at their classic width, so wide screens melt in more columns.
 
+The app captures the screen when the original's game state changes: from
+a level to the intermission, from the intermission to the finale, before
+a new game or the next map loads, and when a dead player restarts the
+level (`G_DoReborn`). The melt starts once the new screen is drawn, after
+any loading. Each column starts up to 15 tics late, every neighbour within
+a tic of the last; a started column falls one row more each tic until it
+falls 8 rows a tic, so the melt takes under a second and a half. As in the
+original, no game tics run while the screen melts.
+
 ## Sky
 
 ### Decision: sky surfaces with depth, sampled by view direction

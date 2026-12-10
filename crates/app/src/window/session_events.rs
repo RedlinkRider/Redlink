@@ -162,19 +162,24 @@ impl WindowSession {
             self.renderer.request_occlusion_sample();
         }
         let size = self.renderer.surface_size();
+        // The original runs no game tics while the screen melts.
+        let melting = self.melt.is_some();
         let simulate_gameplay =
-            self.simulate_gameplay && !self.session.menu_open();
+            self.simulate_gameplay && !self.session.menu_open() && !melting;
+        let elapsed =
+            if melting { 0.0 } else { frame_time.as_secs_f32().min(0.1) };
         if let Some(loading) = &mut self.loading {
             loading.draw(&mut self.renderer)?;
         } else {
             self.session.update(
                 &mut self.input.gameplay,
-                frame_time.as_secs_f32().min(0.1),
+                elapsed,
                 simulate_gameplay,
                 (size.width, size.height),
                 &mut self.renderer,
             )?;
         }
+        self.advance_wipe(frame_time.as_secs_f32().min(0.1));
         let status = self.renderer.draw(|| {
             // Wayland aligns future redraw requests with compositor frame callbacks.
             if self.frame_stats.is_none() {
@@ -187,6 +192,30 @@ impl WindowSession {
         self.retry_at =
             idle_frame_delay(status).map(|delay| Instant::now() + delay);
         Ok(())
+    }
+
+    /// Starts the melt once a captured screen's replacement is drawn, and
+    /// steps it.
+    fn advance_wipe(&mut self, elapsed: f32) {
+        if let Some(melt) = &mut self.melt {
+            if melt.advance(elapsed) {
+                self.melt = None;
+                self.renderer.set_wipe(None);
+            } else {
+                self.renderer.set_wipe(Some(melt.distances()));
+            }
+        } else if self.renderer.has_wipe_start()
+            && self.loading.is_none()
+            && !self.loading_for_new_game
+        {
+            let size = self.renderer.surface_size();
+            let melt = crate::wipe::Melt::new(
+                (size.width, size.height),
+                &mut self.random,
+            );
+            self.renderer.set_wipe(Some(melt.distances()));
+            self.melt = Some(melt);
+        }
     }
 
     fn menu_cursor_position(&self) -> [f32; 2] {
