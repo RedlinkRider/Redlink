@@ -92,6 +92,7 @@ impl RuntimeLevel {
                 radius: actor.radius,
                 height: actor.height,
                 ignore_actor: Some(id),
+                missile: false,
             },
         )
         .and_then(|query| query.blocking_actor);
@@ -158,6 +159,7 @@ impl RuntimeLevel {
                 radius: actor.radius,
                 height: actor.height,
                 ignore_actor: Some(id),
+                missile: false,
             },
         ) else {
             return;

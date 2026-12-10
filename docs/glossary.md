@@ -218,6 +218,10 @@ differ, both are listed.
   restores only the height the death quartered, so it rises with no radius
   or height: hitscans pass through it, while projectiles and splash still
   hurt it. Community: ghost monster; Boom: `comp_vile`.
+* **Infinitely tall things.** The original's rule that solid things block
+  walking and flying bodies whatever their heights; only missiles pass over
+  or under them. Source: `PIT_CheckThing`; community: infinitely tall
+  actors.
 * **Drop item.** The pickup a monster leaves when killed. DECORATE: `DropItem`.
   The item is marked dropped; a dropped clip holds half the ammo. Source:
   `MF_DROPPED`; DECORATE: `DROPPED`.

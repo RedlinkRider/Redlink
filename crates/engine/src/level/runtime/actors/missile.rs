@@ -244,6 +244,7 @@ impl RuntimeLevel {
             feet_z,
             missile.radius,
             missile.height,
+            true,
         )
         .is_some();
         if blocked_by_body {
@@ -362,6 +363,7 @@ impl RuntimeLevel {
                 radius: missile.radius,
                 height: missile.height,
                 ignore_actor: Some(missile.id),
+                missile: true,
             },
         )?;
         let base = self.sector(query.geometry.sector)?;

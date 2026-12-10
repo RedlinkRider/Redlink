@@ -333,7 +333,7 @@ portals will require a richer floor/ceiling query; they must not make
 
 Headless tests currently cover BSP point lookup orientation and validation,
 mutable sector state, line and thing collision-grid queries and overflow
-fallback, blocking and nonblocking Thing movement, vertical overlap,
+fallback, blocking and nonblocking Thing movement, infinitely tall things,
 large-coordinate precision, spawn clearance, flush contact, nearest-blocker
 reporting, blocking reasons, portal bounds, raised-floor headroom interaction,
 wall sliding, sliding around a segment end, exact-width doorways, step and

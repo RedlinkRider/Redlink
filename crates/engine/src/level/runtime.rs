@@ -412,6 +412,11 @@ impl RuntimeLevel {
         self.profile
     }
 
+    #[cfg(test)]
+    pub(crate) const fn set_infinitely_tall_things(&mut self, enabled: bool) {
+        self.profile.flags.infinitely_tall_things = enabled;
+    }
+
     pub fn lines(&self) -> impl ExactSizeIterator<Item = &RuntimeLine> {
         self.lines.iter()
     }

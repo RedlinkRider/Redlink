@@ -275,6 +275,7 @@ fn actors_fit_sector(level: &RuntimeLevel, sector: RuntimeSectorId) -> bool {
                 radius: actor.radius(),
                 height: actor.height(),
                 ignore_actor: Some(actor.id()),
+                missile: false,
             },
         )
         .is_some_and(|query| {

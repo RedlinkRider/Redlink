@@ -92,11 +92,17 @@ pub struct CompatibilityFlags {
     /// Hitscans miss a thing whose centre is outside the blockmap blocks
     /// the shot crosses.
     pub blockmap_hitscan_miss: bool,
+    /// Solid things block walking bodies whatever their heights, as the
+    /// original does; only missiles pass over and under them.
+    pub infinitely_tall_things: bool,
 }
 
 impl CompatibilityFlags {
-    pub const DEFAULT: Self =
-        Self { hitscan_thing_diagonal: false, blockmap_hitscan_miss: true };
+    pub const DEFAULT: Self = Self {
+        hitscan_thing_diagonal: false,
+        blockmap_hitscan_miss: true,
+        infinitely_tall_things: true,
+    };
 }
 
 impl Default for CompatibilityFlags {

@@ -56,6 +56,9 @@ pub struct PositionQueryInput {
     pub height: f64,
     /// Actor whose own collision body should be ignored, usually the mover.
     pub ignore_actor: Option<ActorId>,
+    /// Whether the body is a missile, which passes over and under other
+    /// bodies even when the level's things are infinitely tall.
+    pub missile: bool,
 }
 
 /// Geometry, actor overlap, drop-off and linedef contact at a body position.
@@ -164,14 +167,16 @@ pub fn query_position(
         }
     }
     let vertical_top = input.feet_z + input.height;
+    let any_height = infinitely_tall(level, input.missile);
     let blocking_actor = level
         .actors()
         .filter(|actor| {
             actor.is_solid() && Some(actor.id()) != input.ignore_actor
         })
         .filter(|actor| {
-            input.feet_z < actor.feet_z() + actor.height()
-                && actor.feet_z() < vertical_top
+            any_height
+                || (input.feet_z < actor.feet_z() + actor.height()
+                    && actor.feet_z() < vertical_top)
         })
         .filter_map(|actor| {
             let dx = input.position.x - actor.position().x;
@@ -298,6 +303,7 @@ pub(super) fn blocking_thing_normal(
         feet_z,
         PLAYER_RADIUS,
         PLAYER_HEIGHT,
+        false,
     )?;
     let offset = offset_between(thing, position);
     if offset.length() > 0.0 {
@@ -311,15 +317,18 @@ pub(super) fn blocking_thing_normal(
     })
 }
 
-/// Position of the first solid map Thing overlapping a body's cylinder. Its
-/// circle bounds come from the Doom object definition.
+/// Position of the first solid map Thing overlapping a body's box. Its
+/// square bounds come from the Doom object definition; its height counts
+/// only for a missile or when things are not infinitely tall.
 pub(crate) fn overlapping_solid_thing(
     level: &RuntimeLevel,
     position: MapPoint,
     feet_z: f64,
     radius: f64,
     height: f64,
+    missile: bool,
 ) -> Option<MapPoint> {
+    let any_height = infinitely_tall(level, missile);
     let candidates = level.thing_candidates(
         MapPoint { x: position.x - radius, y: position.y - radius },
         MapPoint { x: position.x + radius, y: position.y + radius },
@@ -343,7 +352,7 @@ pub(crate) fn overlapping_solid_thing(
             }
         };
         let object_top = object_bottom + f64::from(appearance.blocking_height);
-        if object_bottom > top || object_top < feet_z {
+        if !any_height && (object_bottom > top || object_top < feet_z) {
             continue;
         }
         let combined_radius = radius + f64::from(appearance.blocking_radius);
@@ -354,6 +363,12 @@ pub(crate) fn overlapping_solid_thing(
         }
     }
     None
+}
+
+/// Whether bodies block one another whatever their heights. Source:
+/// `PIT_CheckThing`, which compares heights only for missiles.
+fn infinitely_tall(level: &RuntimeLevel, missile: bool) -> bool {
+    !missile && level.profile().flags.infinitely_tall_things
 }
 
 /// Unit direction away from an overlapping solid dynamic actor.
@@ -372,6 +387,7 @@ pub(super) fn blocking_actor_normal(
             radius: PLAYER_RADIUS,
             height: PLAYER_HEIGHT,
             ignore_actor: ignore,
+            missile: false,
         },
     )?;
     let id = query.blocking_actor?;

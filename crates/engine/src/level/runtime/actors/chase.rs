@@ -345,6 +345,7 @@ impl RuntimeLevel {
                 radius: actor.radius,
                 height: actor.height,
                 ignore_actor: Some(actor.id),
+                missile: false,
             },
         ) else {
             return Err(MoveBlocked { lines: Vec::new(), float_floor: None });
@@ -362,6 +363,7 @@ impl RuntimeLevel {
                 actor.feet_z,
                 actor.radius,
                 actor.height,
+                false,
             )
             .is_some()
             || player.is_some_and(|player| {

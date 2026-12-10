@@ -4,6 +4,9 @@
 
 ### Features
 
+- Solid things and monsters block the player and monsters whatever their
+  heights, as in the original; the `infinitely_tall_things` compatibility
+  flag turns this off.
 - A chainsaw hit pulls the player forward, and the rocket launcher and BFG
   fire from ready only on a new press, as in the original.
 - The player stops a tic later, as in the original, and a push still moves

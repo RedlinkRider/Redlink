@@ -62,6 +62,7 @@ impl RuntimeLevel {
                 radius: body.radius,
                 height: body.height,
                 ignore_actor: Some(body.id),
+                missile: false,
             },
         ) else {
             return false;

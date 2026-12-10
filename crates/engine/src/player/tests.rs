@@ -209,20 +209,36 @@ fn solid_decorations_block_and_slide_while_nonblocking_things_do_not() {
 }
 
 #[test]
-fn solid_thing_collision_respects_vertical_spawn_height() {
-    let mut low_ceiling = levels(&[(0.0, 128.0)], &[]);
-    low_ceiling.add_test_thing(p(48.0, 0.0), 0.0, 73, 0);
-    let mut blocked = PlayerBody::spawn(&low_ceiling).unwrap();
-    blocked.velocity = PlayerVector { x: 400.0, y: 0.0 };
-    blocked.advance(&low_ceiling, 0.1);
-    assert!(blocked.position.x <= 16.0);
+fn solid_things_are_infinitely_tall_unless_the_flag_is_off() {
+    let walk = |ceiling: f64, infinitely_tall: bool| {
+        let mut map = levels(&[(0.0, ceiling)], &[]);
+        map.set_infinitely_tall_things(infinitely_tall);
+        map.add_test_thing(p(48.0, 0.0), 0.0, 73, 0);
+        let mut body = PlayerBody::spawn(&map).unwrap();
+        body.velocity = PlayerVector { x: 400.0, y: 0.0 };
+        body.advance(&map, 0.1);
+        body.position.x
+    };
+    assert!(walk(128.0, false) <= 16.0);
+    assert!(walk(256.0, true) <= 16.0);
+    assert_eq!(walk(256.0, false), 40.0);
+}
 
-    let mut high_ceiling = levels(&[(0.0, 256.0)], &[]);
-    high_ceiling.add_test_thing(p(48.0, 0.0), 0.0, 73, 0);
-    let mut passing = PlayerBody::spawn(&high_ceiling).unwrap();
-    passing.velocity = PlayerVector { x: 400.0, y: 0.0 };
-    passing.advance(&high_ceiling, 0.1);
-    assert_eq!(passing.position.x, 40.0);
+#[test]
+fn a_monster_below_blocks_a_body_passing_over_it_by_default() {
+    let pass_over = |infinitely_tall: bool| {
+        let mut map = levels(&[(0.0, 256.0)], &[]);
+        map.set_infinitely_tall_things(infinitely_tall);
+        map.add_test_monster(p(48.0, 0.0), 3004);
+        let mut body = PlayerBody::spawn(&map).unwrap();
+        body.feet_z = 100.0;
+        body.grounded = false;
+        body.velocity = PlayerVector { x: 400.0, y: 0.0 };
+        body.advance(&map, 0.1);
+        body.position.x
+    };
+    assert!(pass_over(true) <= 16.0);
+    assert_eq!(pass_over(false), 40.0);
 }
 
 #[test]
@@ -1162,8 +1178,15 @@ fn bodies_collide_as_squares_so_corners_touch_where_circles_would_not() {
     let mut map = level(&[]);
     map.add_test_thing(p(0.0, 0.0), 0.0, 2028, 0);
     let touching = |at: MapPoint| {
-        super::overlapping_solid_thing(&map, at, 0.0, PLAYER_RADIUS, 56.0)
-            .is_some()
+        super::overlapping_solid_thing(
+            &map,
+            at,
+            0.0,
+            PLAYER_RADIUS,
+            56.0,
+            false,
+        )
+        .is_some()
     };
     assert!(touching(p(30.0, 30.0)));
     assert!(!touching(p(33.0, 0.0)));

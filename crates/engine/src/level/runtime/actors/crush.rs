@@ -58,6 +58,7 @@ impl RuntimeLevel {
                 radius: actor.radius,
                 height: actor.height,
                 ignore_actor: Some(actor.id),
+                missile: false,
             },
         )
         .is_none_or(|query| {

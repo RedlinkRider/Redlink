@@ -10,6 +10,7 @@ the commit that adds it.
 | --- | --- | --- |
 | `hitscan_thing_diagonal` | off | the whole-box default only |
 | `blockmap_hitscan_miss` | on | no |
+| `infinitely_tall_things` | on | yes |
 | ghost monsters | on | yes, outside the profile |
 | invulnerability colormap bug | off | no, documented only |
 | lost soul limit | off | no, documented only |
@@ -29,6 +30,16 @@ the commit that adds it.
 - **Modern ports:** most keep it, as a side effect of the blockmap.
 - **Default:** on, as the owner chose to reproduce it.
 - **Boom:** no `comp_*` equivalent.
+
+## `infinitely_tall_things`
+
+- **Vanilla:** a solid thing blocks the player and monsters whatever the
+  heights, so nothing walks over a monster on a lower floor or under a
+  hanging body; only missiles compare heights (`PIT_CheckThing`).
+- **Modern ports:** many let bodies pass over and under one another.
+- **Default:** on, as in the original.
+- **Boom:** no `comp_*` equivalent; ZDoom-family ports call it infinitely
+  tall actors.
 
 ## Ghost monsters
 
