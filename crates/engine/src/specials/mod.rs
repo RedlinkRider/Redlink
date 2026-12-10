@@ -152,7 +152,9 @@ impl MoverOccupant for PlayerBody {
     }
 
     fn fade_damage_count(&mut self) {
-        self.damage_count = self.damage_count.saturating_sub(1);
+        if self.is_alive() {
+            self.damage_count = self.damage_count.saturating_sub(1);
+        }
     }
 
     fn angle_degrees(&self) -> f64 {

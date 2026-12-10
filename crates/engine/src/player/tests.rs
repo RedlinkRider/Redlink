@@ -1267,3 +1267,44 @@ fn running_bobs_the_view_by_up_to_eight_units_each_way() {
         view_z_range(&mut map, PlayerCommand::default());
     assert_eq!((still_low, still_high), (PLAYER_EYE_HEIGHT, PLAYER_EYE_HEIGHT));
 }
+
+#[test]
+fn a_dead_player_sinks_and_turns_to_face_the_killer() {
+    let map = level(&[]);
+    let mut b = PlayerBody::spawn(&map).unwrap();
+    b.yaw_radians = 0.0;
+    b.apply_damage_from(200, Some(p(0., 100.)));
+    assert!(!b.is_alive());
+    let flash = b.damage_count();
+    b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    assert_eq!(b.view_height, PLAYER_EYE_HEIGHT - 1.0);
+    assert!((b.yaw_radians - 5f64.to_radians()).abs() < 1e-9);
+    assert_eq!(b.damage_count(), flash);
+    for _ in 0..17 {
+        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    }
+    assert!((b.yaw_radians - 90f64.to_radians()).abs() < 1e-9);
+    assert_eq!(b.damage_count(), flash);
+    b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    assert_eq!(b.damage_count(), flash - 1);
+    for _ in 0..40 {
+        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    }
+    assert_eq!(b.view_height, 6.0);
+    assert!((b.view_pose().1 - (b.feet_z + 6.0)).abs() < 1e-9);
+}
+
+#[test]
+fn a_dead_body_slides_to_a_stop_with_its_momentum() {
+    let map = level(&[]);
+    let mut b = PlayerBody::spawn(&map).unwrap();
+    b.apply_damage(200);
+    b.thrust([10.0, 0.0]);
+    b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    assert!((b.position.x - 10.0).abs() < 1e-9);
+    for _ in 0..200 {
+        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    }
+    assert_eq!(b.velocity, PlayerVector::ZERO);
+    assert!(b.position.x > 50.0);
+}

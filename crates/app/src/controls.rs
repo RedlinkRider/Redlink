@@ -3,8 +3,8 @@
 use glam::Vec3;
 use redlink_definitions::GameMessage;
 use redlink_engine::{
-    PLAYER_EYE_HEIGHT, PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers,
-    SimulationRate, TicInput, UseOutcome, step_player,
+    PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers, SimulationRate,
+    TicInput, UseOutcome, step_player,
 };
 use redlink_input::{CameraInput, HeldMovement};
 use redlink_render::RenderError;
@@ -69,7 +69,6 @@ impl NoclipController {
 pub(super) struct RuntimeController {
     player: PlayerController,
     views: CameraViews,
-    death_eye_height: Option<f64>,
     always_run: bool,
 }
 
@@ -153,7 +152,6 @@ impl RuntimeController {
         Ok(Self {
             player,
             views: CameraViews::new(initial_view, noclip),
-            death_eye_height: None,
             always_run: false,
         })
     }
@@ -221,7 +219,6 @@ impl RuntimeController {
                     Ok(spawned) => {
                         *body = spawned;
                         *pitch = 0.0;
-                        self.death_eye_height = None;
                         self.views.active = ActiveView::Player;
                         if let Some(camera) = camera_from_player(*body, 0.0) {
                             *view = camera;
@@ -268,34 +265,12 @@ impl RuntimeController {
             if !body.is_alive() {
                 if alive_before_step {
                     self.views.active = ActiveView::Player;
-                    self.death_eye_height =
-                        Some(body.feet_z() + PLAYER_EYE_HEIGHT);
                 }
                 *pitch = 0.0;
-                let eye_height = self
-                    .death_eye_height
-                    .get_or_insert_with(|| body.feet_z() + PLAYER_EYE_HEIGHT);
-                let point = body.position();
-                let floor_height = level
-                    .point_sector(point)
-                    .ok()
-                    .and_then(|sector| level.sector(sector))
-                    .map_or(body.feet_z(), |sector| sector.floor_height);
-                let target = floor_height + 6.0;
-                let lowering =
-                    35.0 * f64::from(elapsed_seconds.clamp(0.0, 0.25));
-                *eye_height = move_towards(*eye_height, target, lowering);
-                if let Some(camera) =
-                    camera_from_player_at_height(*body, 0.0, *eye_height)
-                {
-                    *view = camera;
-                }
                 view_input = CameraInput::default();
-            } else {
-                self.death_eye_height = None;
-                if let Some(camera) = camera_from_player(*body, *pitch) {
-                    *view = camera;
-                }
+            }
+            if let Some(camera) = camera_from_player(*body, *pitch) {
+                *view = camera;
             }
         } else if !body.is_alive() {
             view_input = CameraInput::default();
@@ -398,16 +373,7 @@ fn report_use(outcome: UseOutcome) {
 }
 
 fn camera_from_player(body: PlayerBody, pitch: f32) -> Option<Camera> {
-    let (_, eye_height, _) = body.view_pose();
-    camera_from_player_at_height(body, pitch, eye_height)
-}
-
-fn camera_from_player_at_height(
-    body: PlayerBody,
-    pitch: f32,
-    eye_height: f64,
-) -> Option<Camera> {
-    let (position, _, yaw_radians) = body.view_pose();
+    let (position, eye_height, yaw_radians) = body.view_pose();
     let (position, forward) = player_view_pose(
         position.x,
         position.y,
@@ -416,14 +382,6 @@ fn camera_from_player_at_height(
         pitch,
     )?;
     Some(Camera { position: position.into(), forward: forward.into() })
-}
-
-fn move_towards(value: f64, target: f64, distance: f64) -> f64 {
-    if value < target {
-        (value + distance).min(target)
-    } else {
-        (value - distance).max(target)
-    }
 }
 
 pub(super) fn player_view_pose(

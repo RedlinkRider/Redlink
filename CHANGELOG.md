@@ -4,6 +4,8 @@
 
 ### Features
 
+- A dead player's view sinks to the floor and turns toward the killer, and
+  the body slides with the hit's momentum, as in the original.
 - A ready weapon sways as the player moves and is drawn smoothly between
   tics.
 - The view bobs as the player moves, as in the original, and stays clear of

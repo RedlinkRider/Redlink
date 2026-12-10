@@ -275,6 +275,11 @@ weapon sways by the full bob on a 64-tic cycle, sideways on a cosine and down
 on the sine's magnitude, as `A_WeaponReady` does; it keeps its offset while it
 fires. The app draws the weapon between world tics.
 
+A dead player still moves by its momentum, slows by friction and falls, as
+the original's map object does. Each tic its view height sinks by 1 unit to
+6 and it turns 5 degrees toward where its killer stood; the pain flash fades
+only once it faces the killer, or when there is none (`P_DeathThink`).
+
 A rejected displacement slides. The constraint is the blocking line, or
 otherwise the line that raised the floor beyond a step, or the line that
 lowered the ceiling below body height; an unreachable floor is considered

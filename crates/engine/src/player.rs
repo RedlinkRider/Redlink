@@ -59,6 +59,10 @@ const MAX_BOB: f64 = 16.0;
 const VIEW_BOB_PERIOD_TICS: f64 = 20.0;
 /// Closest the eye may come to the ceiling. Source: `P_CalcHeight`.
 const VIEW_CEILING_GAP: f64 = 4.0;
+/// View height a dead player's view sinks to. Source: `P_DeathThink`.
+const DEAD_VIEW_HEIGHT: f64 = 6.0;
+/// Turn per tic of a dead player toward the killer. Source: `ANG5`.
+const DEATH_TURN_RADIANS: f64 = 5.0 * std::f64::consts::PI / 180.0;
 /// The smallest nonzero fixed-point view height change.
 const FRACTION_UNIT: f64 = 1.0 / 65536.0;
 const MAX_SUBSTEP_DISTANCE: f64 = 0.5;
@@ -207,10 +211,11 @@ impl PlayerBody {
             || !command.strafe.is_finite()
             || !command.yaw_delta_radians.is_finite()
             || !self.is_finite()
-            || !self.is_alive()
         {
             return;
         }
+        let command =
+            if self.is_alive() { command } else { PlayerCommand::default() };
         self.yaw_radians += command.yaw_delta_radians;
         let elapsed = elapsed_seconds.clamp(0.0, MAX_ELAPSED_SECONDS);
         let accrued = self.tic_remainder + elapsed * TIC_RATE;
@@ -233,21 +238,27 @@ impl PlayerBody {
         command: PlayerCommand,
         after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
-        self.inventory.powers.advance(1);
         self.tic_start_position = self.position;
         self.tic_start_view_z = self.view_z;
         self.tic_turn_radians = 0.0;
-        if self.teleport_hold_tics > 0 {
-            self.teleport_hold_tics -= 1;
-            return ControlFlow::Continue(());
-        }
-        let tic = self.tic_command(command);
-        self.tic_turn_radians = f64::from(tic.turn) / TURN_UNITS * TAU;
-        self.yaw_radians += self.tic_turn_radians;
-        if self.grounded {
-            self.thrust_by_command(tic);
-            self.settle_view_height();
-        }
+        let tic = if self.is_alive() {
+            self.inventory.powers.advance(1);
+            if self.teleport_hold_tics > 0 {
+                self.teleport_hold_tics -= 1;
+                return ControlFlow::Continue(());
+            }
+            let tic = self.tic_command(command);
+            self.tic_turn_radians = f64::from(tic.turn) / TURN_UNITS * TAU;
+            self.yaw_radians += self.tic_turn_radians;
+            if self.grounded {
+                self.thrust_by_command(tic);
+                self.settle_view_height();
+            }
+            tic
+        } else {
+            self.death_think();
+            TicCommand::default()
+        };
         let momentum = self.velocity.scale(1.0 / TIC_RATE);
         self.bob = (momentum.dot(momentum) / 4.0).min(MAX_BOB);
         self.velocity = PlayerVector {
@@ -278,6 +289,31 @@ impl PlayerBody {
         }
         self.move_vertically((*level).borrow());
         flow
+    }
+
+    /// A dead player's view sinks toward the floor and turns toward the
+    /// killer; the pain flash fades only once the view faces it. Source:
+    /// `P_DeathThink`.
+    fn death_think(&mut self) {
+        self.view_height = (self.view_height - 1.0).max(DEAD_VIEW_HEIGHT);
+        self.view_height_change = 0.0;
+        let Some(killer) = self.attacker else {
+            self.damage_count = self.damage_count.saturating_sub(1);
+            return;
+        };
+        let toward =
+            (killer.y - self.position.y).atan2(killer.x - self.position.x);
+        let delta = (toward - self.yaw_radians).rem_euclid(TAU);
+        self.tic_turn_radians =
+            if delta < DEATH_TURN_RADIANS || delta > TAU - DEATH_TURN_RADIANS {
+                self.damage_count = self.damage_count.saturating_sub(1);
+                if delta > std::f64::consts::PI { delta - TAU } else { delta }
+            } else if delta < std::f64::consts::PI {
+                DEATH_TURN_RADIANS
+            } else {
+                -DEATH_TURN_RADIANS
+            };
+        self.yaw_radians += self.tic_turn_radians;
     }
 
     /// Moves the view height by its change and speeds the change up, so a
@@ -604,9 +640,6 @@ impl PlayerBody {
     #[must_use]
     pub fn view_pose(self) -> (MapPoint, f64, f64) {
         let position = self.position;
-        if !self.is_alive() {
-            return (position, self.eye_position().1, self.yaw_radians);
-        }
         let eye_z = self.view_z;
         let alpha = self.tic_remainder.clamp(0.0, 1.0);
         let start = self.tic_start_position;
