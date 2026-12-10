@@ -206,6 +206,15 @@ requests the normal level exit at 10 health or less, and while the player's
 centre is in it no damage takes the last point of health (`P_DamageMobj`). Crushers deal 10 damage every four classic
 player tics while an occupant is squeezed.
 
+The player chooses the PLAYPAL palette the view is drawn with
+(`view_palette`, from `ST_doPaletteStuff`). The damage count, or a fresh
+berserk's red, which fades from 12 by one every 64 tics, picks a red
+palette: one per eight counts rounded up, so the first red palette is never
+shown, as in the original. Otherwise the bonus count, 6 per pickup and
+fading by one per tic, picks a gold palette, and a radiation suit with more
+than 128 tics left, or blinking in its last 128, picks the green one. Both
+counts fade only while the player lives.
+
 `RuntimeLevel` also retains a shared `DecodedMap` snapshot for the full level
 lifetime. Runtime geometry and actors are derived views; normalized parser
 arenas and the original map marker/data-lump bytes remain available through

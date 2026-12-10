@@ -58,7 +58,9 @@ pub struct PlayerPowers {
     invisibility_tics: u16,
     pub(super) radiation_suit_tics: u16,
     light_amplification_tics: u16,
-    berserk: bool,
+    /// Tics since berserk was taken, counting up; 0 without it. Source:
+    /// `powers[pw_strength]`.
+    berserk_tics: u16,
     computer_map: bool,
 }
 
@@ -69,7 +71,7 @@ impl PlayerPowers {
             invisibility_tics: 0,
             radiation_suit_tics: 0,
             light_amplification_tics: 0,
-            berserk: false,
+            berserk_tics: 0,
             computer_map: false,
         }
     }
@@ -96,7 +98,13 @@ impl PlayerPowers {
 
     #[must_use]
     pub const fn berserk(self) -> bool {
-        self.berserk
+        self.berserk_tics > 0
+    }
+
+    /// Tics since berserk was taken; 0 without it.
+    #[must_use]
+    pub const fn berserk_tics(self) -> u16 {
+        self.berserk_tics
     }
 
     #[must_use]
@@ -113,6 +121,9 @@ impl PlayerPowers {
             self.radiation_suit_tics.saturating_sub(elapsed_tics);
         self.light_amplification_tics =
             self.light_amplification_tics.saturating_sub(elapsed_tics);
+        if self.berserk_tics > 0 {
+            self.berserk_tics = self.berserk_tics.saturating_add(elapsed_tics);
+        }
     }
 }
 
@@ -258,7 +269,7 @@ impl PlayerInventory {
             WeaponType::Fist
                 if self.can_select(WeaponType::Chainsaw)
                     && !(self.ready_weapon == WeaponType::Chainsaw
-                        && self.powers.berserk) =>
+                        && self.powers.berserk()) =>
             {
                 WeaponType::Chainsaw
             }
@@ -457,7 +468,7 @@ impl PlayerInventory {
                 true
             }
             DoomPickupKind::Berserk => {
-                self.powers.berserk = true;
+                self.powers.berserk_tics = 1;
                 self.heal(100, 100);
                 if self.ready_weapon != WeaponType::Fist {
                     self.change_weapon(WeaponType::Fist);

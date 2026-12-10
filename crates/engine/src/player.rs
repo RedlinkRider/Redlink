@@ -69,6 +69,24 @@ const DEAD_VIEW_HEIGHT: f64 = 6.0;
 const DEATH_TURN_RADIANS: f64 = 5.0 * std::f64::consts::PI / 180.0;
 /// Level tics between hits from a damaging floor. Source: `leveltime & 0x1f`.
 const SECTOR_DAMAGE_TICS: u32 = 32;
+/// Pickup flash added per item. Source: `BONUSADD`.
+const BONUS_ADD: u8 = 6;
+/// The red palettes, from PLAYPAL 1. Source: `STARTREDPALS`, `NUMREDPALS`.
+const FIRST_RED_PALETTE: u8 = 1;
+const RED_PALETTES: u8 = 8;
+/// The gold palettes, from PLAYPAL 9. Source: `STARTBONUSPALS`.
+const FIRST_BONUS_PALETTE: u8 = 9;
+const BONUS_PALETTES: u8 = 4;
+/// The radiation suit's green palette. Source: `RADIATIONPAL`.
+const RADIATION_PALETTE: u8 = 13;
+/// Red count a fresh berserk shows, fading by one every 64 tics.
+const BERSERK_FADE_START: u16 = 12;
+const BERSERK_FADE_SHIFT: u32 = 6;
+/// Suit tics left below which its palette blinks. Source: `4*32`.
+const SUIT_WARNING_TICS: u16 = 4 * 32;
+/// The blink of a running-out suit: on for 8 tics in 16.
+const SUIT_BLINK_TICS: u16 = 8;
+
 /// The smallest nonzero fixed-point view height change.
 const FRACTION_UNIT: f64 = 1.0 / 65536.0;
 const MAX_SUBSTEP_DISTANCE: f64 = 0.5;
@@ -180,6 +198,9 @@ pub struct PlayerBody {
     /// Recent damage, at most [`MAX_DAMAGE_COUNT`], fading by one per tic;
     /// it reddens the view. Source: `damagecount`.
     pub(crate) damage_count: u8,
+    /// Recent pickups, fading by one per tic; it tints the view gold.
+    /// Source: `bonuscount`.
+    pub(crate) bonus_count: u8,
     /// Where the monster that last hurt the player stood. Source:
     /// `attacker`.
     attacker: Option<MapPoint>,
@@ -543,6 +564,7 @@ impl PlayerBody {
             partial_suit_damage_count: 0,
             in_exit_sector: false,
             damage_count: 0,
+            bonus_count: 0,
             attacker: None,
             weapon,
             attack_held: false,
@@ -626,6 +648,7 @@ impl PlayerBody {
             partial_suit_damage_count: self.partial_suit_damage_count,
             in_exit_sector: false,
             damage_count: self.damage_count,
+            bonus_count: self.bonus_count,
             attacker: self.attacker,
             weapon: self.weapon,
             attack_held: self.attack_held,
@@ -857,6 +880,32 @@ impl PlayerBody {
     #[must_use]
     pub const fn damage_count(&self) -> u8 {
         self.damage_count
+    }
+
+    /// The PLAYPAL palette the view is drawn with: red for recent damage or
+    /// a fresh berserk, gold for recent pickups, green while a radiation
+    /// suit lasts and is not about to run out. Source: `ST_doPaletteStuff`.
+    #[must_use]
+    pub fn view_palette(&self) -> u8 {
+        let powers = self.inventory.powers();
+        let berserk_fade = if powers.berserk() {
+            BERSERK_FADE_START
+                .saturating_sub(powers.berserk_tics() >> BERSERK_FADE_SHIFT)
+        } else {
+            0
+        };
+        let red = u16::from(self.damage_count).max(berserk_fade);
+        let suit = powers.radiation_suit_tics();
+        if red > 0 {
+            FIRST_RED_PALETTE + palette_step(red, RED_PALETTES)
+        } else if self.bonus_count > 0 {
+            FIRST_BONUS_PALETTE
+                + palette_step(u16::from(self.bonus_count), BONUS_PALETTES)
+        } else if suit > SUIT_WARNING_TICS || suit & SUIT_BLINK_TICS != 0 {
+            RADIATION_PALETTE
+        } else {
+            0
+        }
     }
 
     /// Applies the special of the sector a live player stands on for one
@@ -1135,6 +1184,11 @@ impl PlayerBody {
             && self.vertical_momentum.is_finite()
             && self.yaw_radians.is_finite()
     }
+}
+
+/// One palette per eight counts, rounded up, below `palettes`.
+fn palette_step(count: u16, palettes: u8) -> u8 {
+    u8::try_from(count.div_ceil(8)).unwrap_or(u8::MAX).min(palettes - 1)
 }
 
 fn add_point(point: MapPoint, vector: PlayerVector) -> MapPoint {

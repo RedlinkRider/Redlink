@@ -85,8 +85,8 @@ trait MoverOccupant {
         random: &mut crate::random::GameplayRandom,
     ) -> Option<crate::player::WeaponAttack>;
 
-    /// Fades the pain flash by one tic.
-    fn fade_damage_count(&mut self);
+    /// Fades the pain and pickup flashes by one tic.
+    fn fade_flashes(&mut self);
 
     /// Applies the special of the sector stood on for one world tic. Returns
     /// whether to exit the level.
@@ -162,9 +162,10 @@ impl MoverOccupant for PlayerBody {
         PlayerBody::sector_tic(self, level)
     }
 
-    fn fade_damage_count(&mut self) {
+    fn fade_flashes(&mut self) {
         if self.is_alive() {
             self.damage_count = self.damage_count.saturating_sub(1);
+            self.bonus_count = self.bonus_count.saturating_sub(1);
         }
     }
 
@@ -839,7 +840,7 @@ impl SectorMovers {
                     .map(|sector| [sector.floor_height, sector.ceiling_height]),
             );
             if let Some(occupant) = occupant.as_deref_mut() {
-                occupant.fade_damage_count();
+                occupant.fade_flashes();
                 if occupant.sector_tic(level) {
                     self.exit.get_or_insert(ExitKind::Normal);
                 }

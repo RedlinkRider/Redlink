@@ -318,6 +318,7 @@ fn health_armor_and_ammo_pickups_update_inventory_and_collect_once() {
     assert!(map.thing_collected(bullet_box));
     assert!(!map.thing_collected(unsupported_thing));
     assert_eq!(map.thing_pickup_revision(), 3);
+    assert_eq!(body.bonus_count, 18, "each pickup adds to the gold flash");
 
     body.update_with_crossings(
         &mut map,
@@ -1460,4 +1461,35 @@ fn classic_sliding_turns_the_rest_along_a_diagonal_wall_by_cheap_length() {
     let momentum = body.velocity.scale(1.0 / (TIC_RATE * FRICTION));
     assert!((momentum.x + along).abs() < 1e-9, "{momentum:?}");
     assert!((momentum.y - along).abs() < 1e-9, "{momentum:?}");
+}
+
+#[test]
+fn the_view_palette_follows_damage_berserk_pickups_and_the_suit() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    assert_eq!(body.view_palette(), 0);
+    body.bonus_count = 6;
+    assert_eq!(body.view_palette(), 10);
+    body.bonus_count = 30;
+    assert_eq!(body.view_palette(), 12);
+    body.damage_count = 1;
+    assert_eq!(body.view_palette(), 2, "the first red palette is skipped");
+    body.damage_count = 100;
+    assert_eq!(body.view_palette(), 8);
+    body.damage_count = 0;
+    body.bonus_count = 0;
+    assert!(body.inventory.apply_pickup(
+        DoomPickupKind::Berserk,
+        SkillLevel::default(),
+        false
+    ));
+    assert_eq!(body.view_palette(), 3);
+    body.inventory.powers.advance(700);
+    assert_eq!(body.view_palette(), 2);
+    body.inventory.powers.advance(68);
+    assert_eq!(body.view_palette(), 0);
+    for (suit_tics, palette) in [(200, 13), (100, 0), (104, 13)] {
+        body.inventory.powers.radiation_suit_tics = suit_tics;
+        assert_eq!(body.view_palette(), palette, "{suit_tics} suit tics");
+    }
 }

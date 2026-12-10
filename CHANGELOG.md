@@ -4,6 +4,8 @@
 
 ### Features
 
+- Choose the view palette as the original does: red for damage and a
+  fresh berserk, gold for each pickup, green for the radiation suit.
 - Light the weapon by the player's sector, and brighten the world and the
   weapon with the extra light of a weapon flash.
 - Draw lamps, torches, power-ups and the blinking key and armour frames

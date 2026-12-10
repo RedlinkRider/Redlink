@@ -5,7 +5,8 @@ use std::ops::ControlFlow;
 use redlink_definitions::GameMessage;
 
 use super::{
-    PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerCommand, offset_between,
+    BONUS_ADD, PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerCommand,
+    offset_between,
 };
 use crate::level::line_trace::crossings;
 use crate::level::{
@@ -122,6 +123,7 @@ impl PlayerBody {
         let mut messages = Vec::new();
         for (id, key_message) in collected {
             level.mark_thing_collected(id);
+            self.bonus_count = self.bonus_count.saturating_add(BONUS_ADD);
             if let Some(message) = key_message {
                 messages.push(message);
             }
@@ -205,6 +207,7 @@ impl PlayerBody {
                 PickupSource::Thing(id) => _ = level.mark_thing_collected(id),
                 PickupSource::Dropped(id) => level.collect_dropped_item(id),
             }
+            self.bonus_count = self.bonus_count.saturating_add(BONUS_ADD);
             messages.extend(pickup_message(pickup, badly_injured));
         }
         messages

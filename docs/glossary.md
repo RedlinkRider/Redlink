@@ -139,6 +139,8 @@ differ, both are listed.
 * **Inflictor.** What deals damage directly: the attacker itself, or the
   missile it fired. Thrust pushes away from it. Source: `inflictor` in
   `P_DamageMobj`.
+* **Bonus count.** The player's recent pickups, 6 per item, fading by one
+  per tic; it tints the view gold. Source: `bonuscount`.
 * **Damage count.** The player's recent damage, at most 100, fading by one
   per tic; it reddens the view. Source: `damagecount`.
 * **Attacker.** The monster that last hurt the player, which the status
