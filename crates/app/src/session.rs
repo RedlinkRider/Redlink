@@ -11,7 +11,9 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use redlink_definitions::{GameMessage, MapNamingScheme};
-use redlink_engine::{CheatAction, CheatInput, PlayerInventory, SkillLevel};
+use redlink_engine::{
+    CheatAction, CheatInput, PlayerInventory, PlayerWeapon, SkillLevel,
+};
 use redlink_input::InputState;
 use redlink_render::mesh::MapScene;
 use redlink_render::{
@@ -396,8 +398,11 @@ impl Session {
             .as_ref()
             .filter(|runtime| !runtime.noclip_active())
             .and_then(|runtime| {
-                let weapon = runtime.player()?.1.weapon().copied()?;
-                Some((weapon, runtime.interpolation_alpha()))
+                let (level, player) = runtime.player()?;
+                let weapon = player.weapon().copied()?;
+                let sector = level.point_sector(player.position()).ok()?;
+                let light_level = level.sector(sector)?.light_level;
+                Some((weapon, light_level, runtime.interpolation_alpha()))
             });
         if let Some(runtime) = &self.runtime
             && let Some((_, player)) = &player_hud
@@ -411,13 +416,14 @@ impl Session {
         let intermission = self.intermission_active();
         let screen_sprites = self.screen_sprites.next();
         if !intermission
-            && let (Some(pictures), Some((weapon, alpha))) =
+            && let (Some(pictures), Some((weapon, light_level, alpha))) =
                 (&self.screen_pictures, weapon)
         {
             crate::weapon_sprite::append(
                 screen_sprites,
                 pictures,
                 &weapon,
+                light_level,
                 alpha,
                 top_right[0],
                 screen_blocks >= 11,
@@ -542,6 +548,9 @@ impl Session {
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
         let Some(runtime) = self.runtime.as_ref() else { return Ok(()) };
+        renderer.set_extra_light(runtime.player().map_or(0, |(_, player)| {
+            player.weapon().map_or(0, PlayerWeapon::extra_light)
+        }));
         renderer.set_camera(
             camera.position.to_array(),
             camera.forward.to_array(),

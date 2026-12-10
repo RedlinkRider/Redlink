@@ -486,6 +486,7 @@ impl HudArt {
                     draw_at[1] - f32::from(picture.offset[1]) * scale,
                 ],
                 scale: [scale, scale],
+                colormap: None,
             });
         }
     }
@@ -520,6 +521,7 @@ fn append_number(
                         y - f32::from(picture.offset[1]) * scale,
                     ],
                     scale: [scale, scale],
+                    colormap: None,
                 });
             }
             leading = false;

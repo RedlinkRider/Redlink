@@ -41,6 +41,8 @@ differ, both are listed.
 * **State.** One step of an actor's animation: sprite, frame, duration in tics
   (`-1` lasts forever), full brightness, an optional action function and the
   next state. Source: `state_t`; DECORATE: state.
+* **Extra light.** Light steps a weapon flash adds to every sector while it
+  shows. Source: `extralight`.
 * **Full bright.** A state or frame drawn at full light whatever its
   sector's light, such as torches, lamps and power-ups. Source:
   `FF_FULLBRIGHT`.

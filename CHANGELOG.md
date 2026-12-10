@@ -4,6 +4,8 @@
 
 ### Features
 
+- Light the weapon by the player's sector, and brighten the world and the
+  weapon with the extra light of a weapon flash.
 - Draw lamps, torches, power-ups and the blinking key and armour frames
   at full brightness, as the original's bright spawn states are.
 - Slide along walls as the original does: corners catch the body, walls

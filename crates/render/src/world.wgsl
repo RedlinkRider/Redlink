@@ -66,7 +66,7 @@ fn shade(input: VertexOutput) -> vec4<f32> {
     if sample.g < 0.5 {
         discard;
     }
-    let light = clamp(input.light_level >> 4, 0, 15);
+    let light = clamp((input.light_level >> 4) + i32(camera.position.w), 0, 15);
     let base = (15 - light) * 4;
     let fade = min(i32(2560.0 / max(input.depth, 1.0)), 47) / 2;
     let row = u32(clamp(base - fade, 0, 31));

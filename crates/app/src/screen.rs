@@ -75,11 +75,13 @@ impl DecodedPictures {
         Self { entries, border_flat }
     }
 
-    /// Uploads the pictures and their palette to the renderer.
+    /// Uploads the pictures, their palette and the lit palette rows that
+    /// light the weapon.
     pub(crate) fn upload(
         &self,
         renderer: &mut Renderer<'_>,
         palette: &Palette,
+        lit_palette: &[u8],
     ) -> Result<ScreenPictures, RenderError> {
         let maximum = renderer.max_texture_dimension_2d();
         let pixel_budget = u64::from(maximum) * u64::from(maximum);
@@ -118,6 +120,7 @@ impl DecodedPictures {
                 let [red, green, blue] = palette.color(index);
                 [red, green, blue, 255]
             })
+            .chain(lit_palette.iter().copied())
             .collect();
         if let Err(error) = renderer.set_screen_images(&images, &colours) {
             if matches!(error, RenderError::ScreenAtlasTooLarge) {
@@ -180,17 +183,20 @@ mod tests {
                 ScreenSprite {
                     image: 3,
                     position: [9.0, 18.0],
-                    scale: [1.0, 1.0]
+                    scale: [1.0, 1.0],
+                    colormap: None,
                 },
                 ScreenSprite {
                     image: 7,
                     position: [15.0, 20.0],
-                    scale: [1.0, 1.0]
+                    scale: [1.0, 1.0],
+                    colormap: None,
                 },
                 ScreenSprite {
                     image: 3,
                     position: [9.0, 26.0],
-                    scale: [1.0, 1.0]
+                    scale: [1.0, 1.0],
+                    colormap: None,
                 },
             ]
         );
@@ -218,7 +224,8 @@ mod tests {
             [ScreenSprite {
                 image: 7,
                 position: [3.0, 5.0],
-                scale: [1.0, 1.0]
+                scale: [1.0, 1.0],
+                colormap: None,
             }]
         );
 
@@ -242,12 +249,14 @@ mod tests {
                 ScreenSprite {
                     image: 3,
                     position: [19.0, 8.0],
-                    scale: [1.0, 1.0]
+                    scale: [1.0, 1.0],
+                    colormap: None,
                 },
                 ScreenSprite {
                     image: 7,
                     position: [25.0, 10.0],
-                    scale: [1.0, 1.0]
+                    scale: [1.0, 1.0],
+                    colormap: None,
                 },
             ]
         );
@@ -260,7 +269,8 @@ mod tests {
             [ScreenSprite {
                 image: 3,
                 position: [23.0, 8.0],
-                scale: [1.0, 1.0]
+                scale: [1.0, 1.0],
+                colormap: None,
             }]
         );
     }

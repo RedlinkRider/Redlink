@@ -342,6 +342,7 @@ impl WorldSprites {
         queue: &wgpu::Queue,
         position: [f32; 3],
         forward: [f32; 3],
+        extra_light: i32,
         tangents: [f32; 2],
     ) -> Result<(), RenderError> {
         let position = Vec3::from_array(position);
@@ -360,7 +361,7 @@ impl WorldSprites {
             .unwrap_or(Vec3::Z);
         let camera = Camera {
             view_projection: (projection * view).to_cols_array_2d(),
-            position: position.extend(0.0).to_array(),
+            position: position.extend(extra_light as f32).to_array(),
             right: right.extend(0.0).to_array(),
             forward: forward.extend(0.0).to_array(),
         };

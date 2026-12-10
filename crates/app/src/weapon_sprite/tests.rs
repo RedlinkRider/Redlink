@@ -1,4 +1,4 @@
-use super::weapon_position;
+use super::{weapon_colormap_row, weapon_position};
 
 #[test]
 fn a_raised_weapon_sits_where_classic_doom_draws_it_above_the_status_bar() {
@@ -13,4 +13,14 @@ fn a_full_screen_view_draws_the_weapon_lower_by_its_larger_middle() {
 #[test]
 fn wide_screens_center_the_weapon() {
     assert_eq!(weapon_position(426.0, 168.0, [0.0, 128.0]), [54.0, 112.0]);
+}
+
+#[test]
+fn the_weapon_takes_the_brightest_row_of_its_light_and_the_flash() {
+    assert_eq!(weapon_colormap_row(false, 255, 0), 0);
+    assert_eq!(weapon_colormap_row(false, 160, 0), 0);
+    assert_eq!(weapon_colormap_row(false, 128, 0), 5);
+    assert_eq!(weapon_colormap_row(false, 128, 1), 1);
+    assert_eq!(weapon_colormap_row(false, 0, 0), 31);
+    assert_eq!(weapon_colormap_row(true, 0, 0), 0);
 }

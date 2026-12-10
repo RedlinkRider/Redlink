@@ -77,10 +77,16 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
     let image = ScreenImage { width: 2, height: 1, texels: &texels };
     let palette = [0; 1024];
     screen.set_images(&device, &queue, &[image], &palette).unwrap();
-    let sprite =
-        ScreenSprite { image: 0, position: [10.0, 20.0], scale: [1.0, 1.0] };
+    let sprite = ScreenSprite {
+        image: 0,
+        position: [10.0, 20.0],
+        scale: [1.0, 1.0],
+        colormap: None,
+    };
     screen.set_sprites(&device, &queue, &[sprite]).unwrap();
     assert!(screen.has_sprites());
+    let unlit_palette = ScreenSprite { colormap: Some(0), ..sprite };
+    assert!(screen.set_sprites(&device, &queue, &[unlit_palette]).is_err());
     let unknown = ScreenSprite { image: 1, ..sprite };
     assert!(screen.set_sprites(&device, &queue, &[unknown]).is_err());
     let short = ScreenImage { texels: &texels[..3], ..image };
@@ -158,6 +164,7 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
             &queue,
             [0.0, 1.0, 0.0],
             [1.0, 0.0, 0.0],
+            0,
             scene_view_tangents(
                 SurfaceSize::new(64, 48),
                 11,

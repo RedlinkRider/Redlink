@@ -110,6 +110,7 @@ impl SessionSetup {
         let ui = SessionUiSetup::new(
             &startup.pictures,
             &startup.palette,
+            &startup.assets.colormap,
             episodes,
             aspect,
             runtime.noclip_active(),
@@ -281,12 +282,13 @@ impl SessionUiSetup {
     fn new(
         decoded: &crate::screen::DecodedPictures,
         palette: &redlink_resources::Palette,
+        lit_palette: &[u8],
         episodes: Vec<u8>,
         aspect: f64,
         noclip_active: bool,
         renderer: &mut Renderer<'_>,
     ) -> Result<Self, AppError> {
-        let pictures = decoded.upload(renderer, palette)?;
+        let pictures = decoded.upload(renderer, palette, lit_palette)?;
         renderer.set_screen_border_fill(pictures.border_fill())?;
         let hud_art = Some(HudArt::new(&pictures));
         let screen_width = (aspect * 240.0) as f32;

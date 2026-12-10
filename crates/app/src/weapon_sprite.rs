@@ -2,7 +2,7 @@
 
 use redlink_definitions::actors::ActorClass;
 use redlink_engine::{ActorState, PlayerWeapon};
-use redlink_render::ScreenSprite;
+use redlink_render::{ScreenSprite, SurfaceKind, classic_colormap_row};
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
 use crate::screen::ScreenPictures;
@@ -53,12 +53,14 @@ pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
     names
 }
 
-/// Appends the weapon and its flash, centered in a view of `screen_width`.
-/// The view's middle is above the status bar unless `full_screen`.
+/// Appends the weapon and its flash, centered in a view of `screen_width`
+/// and lit by the player's sector `light_level`. The view's middle is above
+/// the status bar unless `full_screen`.
 pub(crate) fn append(
     output: &mut Vec<ScreenSprite>,
     pictures: &ScreenPictures,
     weapon: &PlayerWeapon,
+    light_level: i32,
     alpha: f64,
     screen_width: f32,
     full_screen: bool,
@@ -80,6 +82,11 @@ pub(crate) fn append(
                 draw_at[1] - f32::from(picture.offset[1]),
             ],
             scale: [1.0, 1.0],
+            colormap: Some(weapon_colormap_row(
+                state.is_bright(),
+                light_level,
+                weapon.extra_light(),
+            )),
         });
     }
 }
@@ -95,6 +102,21 @@ fn weapon_position(
         (screen_width - VIEW_WIDTH) / 2.0 + WEAPON_X + offset_x,
         (view_height - VIEW_HEIGHT) / 2.0 + offset_y,
     ]
+}
+
+/// The weapon's colormap row: the brightest of its light level, as for a
+/// wall right in front of the view, or the full-bright row for a bright
+/// state. Source: `R_DrawPlayerSprites`, `R_DrawPSprite`.
+fn weapon_colormap_row(bright: bool, light_level: i32, extra_light: u8) -> u32 {
+    if bright {
+        return 0;
+    }
+    classic_colormap_row(
+        light_level,
+        i32::from(extra_light),
+        SurfaceKind::Wall,
+        0.0,
+    )
 }
 
 fn frame_picture(

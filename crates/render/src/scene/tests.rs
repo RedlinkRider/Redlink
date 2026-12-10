@@ -16,7 +16,7 @@ fn gpu_vertex_layout_matches_pipeline_attributes() {
     assert_eq!(std::mem::offset_of!(GpuVertex, planes), 20);
     assert_eq!(std::mem::offset_of!(GpuVertex, anchor), 36);
     assert_eq!(std::mem::offset_of!(GpuVertex, shade), 44);
-    assert_eq!(std::mem::size_of::<CameraUniform>(), 96);
+    assert_eq!(std::mem::size_of::<CameraUniform>(), 112);
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn wall_scroll_reaches_opaque_and_masked_vertices() {
     for wall in walls {
         assert_eq!(gpu_vertex(&wall, 4, 2).unwrap().scroll, [2, 64]);
     }
-    assert_eq!(std::mem::size_of::<CameraUniform>(), 96);
+    assert_eq!(std::mem::size_of::<CameraUniform>(), 112);
 }
 
 #[test]
@@ -215,6 +215,7 @@ fn colormap_rows_reproduce_the_classic_light_tables() {
                 assert_eq!(
                     i64::from(classic_colormap_row(
                         light_level,
+                        0,
                         surface,
                         depth
                     )),
@@ -225,6 +226,7 @@ fn colormap_rows_reproduce_the_classic_light_tables() {
             assert_eq!(
                 i64::from(classic_colormap_row(
                     light_level,
+                    0,
                     SurfaceKind::Plane,
                     depth
                 )),
@@ -235,8 +237,12 @@ fn colormap_rows_reproduce_the_classic_light_tables() {
     }
     // Full light is the brightest row everywhere; darkness never reaches
     // past the last light row.
-    assert_eq!(classic_colormap_row(255, SurfaceKind::Wall, 4000.0), 0);
-    assert_eq!(classic_colormap_row(0, SurfaceKind::Plane, 4000.0), 31);
+    assert_eq!(classic_colormap_row(255, 0, SurfaceKind::Wall, 4000.0), 0);
+    assert_eq!(
+        classic_colormap_row(128, 1, SurfaceKind::Plane, 300.0),
+        classic_colormap_row(144, 0, SurfaceKind::Plane, 300.0)
+    );
+    assert_eq!(classic_colormap_row(0, 0, SurfaceKind::Plane, 4000.0), 31);
 }
 
 #[test]
@@ -268,7 +274,7 @@ fn sky_texels_follow_view_angle_and_slope() {
     // shown there is mirrored back in (see `sky_texture_row`).
     close(classic_sky_texel([1.0, 1.5 * edge, 0.0], east), [0.0, -50.0]);
     close(classic_sky_texel([1.0, -edge, 0.0], east), [0.0, 200.0]);
-    assert_eq!(classic_colormap_row(0, SurfaceKind::Sky, 500.0), 0);
+    assert_eq!(classic_colormap_row(0, 0, SurfaceKind::Sky, 500.0), 0);
 }
 
 #[test]

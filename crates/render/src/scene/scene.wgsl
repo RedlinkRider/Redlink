@@ -5,6 +5,8 @@ struct Camera {
     // Unit view direction projected on the ground in x and z.
     forward: vec3<f32>,
     level_tics: u32,
+    // x: light steps added to every sector light (`extralight`).
+    lighting: vec4<i32>,
 };
 
 @group(0) @binding(0)
@@ -152,7 +154,7 @@ fn vertex_main(
 // Classic colormap row for a sector light level at a view depth. Mirrors
 // `classic_colormap_row` in mod.rs, which documents the derivation.
 fn colormap_row(light_level: i32, surface: i32, depth: f32) -> i32 {
-    var step = light_level >> 4u;
+    var step = (light_level >> 4u) + camera.lighting.x;
     if surface == SURFACE_DARK_WALL {
         step -= 1;
     } else if surface == SURFACE_BRIGHT_WALL {

@@ -138,8 +138,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   new-game, options, load, save and help actions are not implemented.
 - [ ] Render the player's weapon and its weapon states. Every weapon and its
   flash are drawn; remaining:
-  - [ ] shade the weapon by the player's sector light and extra light, with
-    bright states unshaded; screen sprites have no colormap yet;
+  - [x] shade the weapon by the player's sector light and extra light, with
+    bright states unshaded;
   - [ ] clip the weapon to reduced views (HUD sizes below 10); and
   - [ ] bob the weapon while the player moves.
 - [ ] Add sounds once an audio system exists:

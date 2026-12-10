@@ -197,6 +197,9 @@ pub struct ScreenSprite {
     pub position: [f32; 2],
     /// Per-axis scale applied to the image's native texel dimensions.
     pub scale: [f32; 2],
+    /// Colormap row of the lit palette rows uploaded after the plain
+    /// palette; `None` draws with the plain palette.
+    pub colormap: Option<u32>,
 }
 
 /// A blended colour wash drawn over the rendered frame before screen sprites.

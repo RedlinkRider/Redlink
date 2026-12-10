@@ -52,6 +52,7 @@ use vertex::{
 #[must_use]
 pub fn classic_colormap_row(
     light_level: i32,
+    extra_light: i32,
     surface: SurfaceKind,
     depth: f32,
 ) -> u32 {
@@ -61,7 +62,10 @@ pub fn classic_colormap_row(
         SurfaceKind::BrightWall => 1,
         SurfaceKind::Wall | SurfaceKind::Plane => 0,
     };
-    let step = ((light_level >> 4).saturating_add(contrast)).clamp(0, 15);
+    let step = (light_level >> 4)
+        .saturating_add(extra_light)
+        .saturating_add(contrast)
+        .clamp(0, 15);
     let start = (15 - step) * 4;
     let fade = if surface == SurfaceKind::Plane {
         let band = ((depth.max(0.0) / 16.0) as i32).min(127);
@@ -82,6 +86,8 @@ struct CameraUniform {
     forward: [f32; 3],
     /// In the final word of the existing 16-byte aligned camera slot.
     level_tics: u32,
+    /// Light steps added to every sector light, then padding.
+    lighting: [i32; 4],
 }
 
 /// Sky texel `[column, row]` classic Doom shows along a world-space
@@ -545,6 +551,7 @@ impl UploadedScene {
                     position: [0.0; 4],
                     forward: [1.0, 0.0, 0.0],
                     level_tics: 0,
+                    lighting: [0; 4],
                 }),
                 usage: wgpu::BufferUsages::UNIFORM
                     | wgpu::BufferUsages::COPY_DST,
@@ -702,6 +709,7 @@ impl UploadedScene {
         position: [f32; 3],
         forward: [f32; 3],
         level_tics: u32,
+        extra_light: i32,
         tangents: [f32; 2],
     ) -> Result<(), RenderError> {
         let position = Vec3::from_array(position);
@@ -724,6 +732,7 @@ impl UploadedScene {
                 .unwrap_or(Vec3::X)
                 .to_array(),
             level_tics,
+            lighting: [extra_light, 0, 0, 0],
         };
         queue.write_buffer(
             &self.camera_buffer,

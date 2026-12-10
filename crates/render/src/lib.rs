@@ -308,6 +308,8 @@ pub struct Renderer<'window> {
     /// HUD over a full view, and 12 hides the HUD.
     screen_blocks: u8,
     field_of_view_degrees: f32,
+    /// Light steps added to every sector light. Source: `extralight`.
+    extra_light: i32,
 }
 
 /// Horizontal field of view of a full-surface 4:3 view. Wider surfaces show
@@ -545,6 +547,7 @@ impl<'window> Renderer<'window> {
                 position,
                 forward,
                 level_tics,
+                self.extra_light,
                 tangents,
             )?;
         }
@@ -552,9 +555,16 @@ impl<'window> Renderer<'window> {
             &self.queue,
             position,
             forward,
+            self.extra_light,
             tangents,
         )?;
         Ok(())
+    }
+
+    /// Sets the light steps added to every sector light from the next
+    /// [`Self::set_camera`], as a weapon flash does. Source: `extralight`.
+    pub const fn set_extra_light(&mut self, steps: u8) {
+        self.extra_light = steps as i32;
     }
 
     /// Sets Redlink's view-size step, clamped to 2..=12. Steps 11 and 12 fill

@@ -11,10 +11,12 @@ pub(super) struct Atlas {
     _palette: wgpu::Texture,
     pub(super) bind_group: wgpu::BindGroup,
     pub(super) rects: Vec<[u32; 4]>,
+    pub(super) palette_rows: u32,
 }
 
 impl ScreenRenderer {
-    /// Replaces every image and the palette. Placed sprites are cleared.
+    /// Replaces every image and the palette: the plain palette, then any
+    /// lit palette rows. Placed sprites are cleared.
     pub(crate) fn set_images(
         &mut self,
         device: &wgpu::Device,
@@ -22,7 +24,10 @@ impl ScreenRenderer {
         images: &[ScreenImage<'_>],
         palette: &[u8],
     ) -> Result<(), RenderError> {
-        if palette.len() != PALETTE_SIZE as usize * 4 {
+        let row_bytes = PALETTE_SIZE as usize * 4;
+        let palette_rows = u32::try_from(palette.len() / row_bytes)
+            .map_err(|_| RenderError::InvalidScreenPalette)?;
+        if palette.is_empty() || !palette.len().is_multiple_of(row_bytes) {
             return Err(RenderError::InvalidScreenPalette);
         }
         for image in images {
@@ -68,7 +73,7 @@ impl ScreenRenderer {
             device,
             queue,
             "Redlink screen palette",
-            [PALETTE_SIZE, 1],
+            [PALETTE_SIZE, palette_rows],
             wgpu::TextureFormat::Rgba8UnormSrgb,
             palette,
         );
@@ -102,6 +107,7 @@ impl ScreenRenderer {
             _palette: palette_texture,
             bind_group,
             rects,
+            palette_rows,
         });
         self.border_rect = None;
         self.border_bind_group =

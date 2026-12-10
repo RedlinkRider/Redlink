@@ -29,6 +29,14 @@ The row follows the classic tables:
   (`scalelight` and `zlight`) for an unscaled 320-pixel-wide view, expressed as
   functions of the distance along the view direction, so shading does not
   change with window size or field of view.
+* A weapon flash adds extra light, one or two light steps, to every sector
+  for as long as it shows (`extralight`). The renderer takes it with the
+  camera, so walls, planes and world sprites brighten together.
+* The weapon is lit by the player's sector and the extra light at the
+  brightest row of that step, as a wall right in front of the view
+  (`R_DrawPlayerSprites`); a bright state takes row 0. Screen sprites carry
+  an optional colormap row, and the screen palette holds the plain palette
+  followed by the lit rows, so the status bar and menus stay unlit.
 
 `redlink_render::classic_colormap_row` is the CPU reference for the shader. Its
 unit test rebuilds both original tables with their fixed-point steps and
@@ -48,8 +56,8 @@ Alternatives considered:
 * **Bake the row or light level into vertices.** This avoids the table but
   requires a vertex re-upload for every flickering or glowing sector.
 
-Limitations: the weapon-flash light bonus and the invulnerability and
-radiation-suit palettes are not applied. Light is constant across a surface in
+Limitations: the invulnerability and radiation-suit palettes are not
+applied. Light is constant across a surface in
 depth bands exactly as in the original, so there is no smooth falloff. A
 resource set without `COLORMAP` cannot start a map.
 

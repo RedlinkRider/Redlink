@@ -28,6 +28,7 @@ struct GpuSprite {
     position: [f32; 2],
     scale: [f32; 2],
     rect: [u32; 4],
+    palette_row: u32,
 }
 
 #[repr(C)]
@@ -241,6 +242,8 @@ impl ScreenRenderer {
     ) -> Result<(), RenderError> {
         let rects =
             self.atlas.as_ref().map_or(&[][..], |atlas| atlas.rects.as_slice());
+        let palette_rows =
+            self.atlas.as_ref().map_or(0, |atlas| atlas.palette_rows);
         let instances = sprites
             .iter()
             .map(|sprite| {
@@ -256,10 +259,16 @@ impl ScreenRenderer {
                 {
                     return Err(RenderError::InvalidScreenSprite);
                 }
+                let palette_row = sprite
+                    .colormap
+                    .map_or(Some(0), |row| row.checked_add(1))
+                    .filter(|row| *row < palette_rows)
+                    .ok_or(RenderError::InvalidScreenSprite)?;
                 Ok(GpuSprite {
                     position: sprite.position,
                     scale: sprite.scale,
                     rect: *rect,
+                    palette_row,
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;

@@ -163,6 +163,7 @@ impl ScreenFont {
                     y - f32::from(glyph.offset[1]),
                 ],
                 scale: [1.0, 1.0],
+                colormap: None,
             });
             x += self.advance(character);
         }

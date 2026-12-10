@@ -271,6 +271,7 @@ impl ScreenUi {
                                 position[1] * self.scale[1],
                             ],
                             scale: self.scale,
+                            colormap: None,
                         });
                     }
                 }
@@ -321,6 +322,7 @@ fn append_animation(
                     * scale[1],
             ],
             scale,
+            colormap: None,
         });
         return;
     }

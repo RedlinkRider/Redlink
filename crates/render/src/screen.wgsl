@@ -26,6 +26,8 @@ struct SpriteInput {
     // Atlas rectangle: x, y, width, height in texels.
     @location(1) scale: vec2<f32>,
     @location(2) rect: vec4<u32>,
+    // Palette row: 0 is the plain palette, then the lit rows.
+    @location(3) palette_row: u32,
 };
 
 struct VertexOutput {
@@ -33,6 +35,7 @@ struct VertexOutput {
     // Position inside the image, in texels.
     @location(0) local: vec2<f32>,
     @location(1) @interpolate(flat) rect: vec4<u32>,
+    @location(2) @interpolate(flat) palette_row: u32,
 };
 
 @vertex
@@ -58,6 +61,7 @@ fn vertex_main(
     );
     output.local = local;
     output.rect = sprite.rect;
+    output.palette_row = sprite.palette_row;
     return output;
 }
 
@@ -70,5 +74,5 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
     let index = u32(sample.r * 255.0 + 0.5);
-    return vec4(textureLoad(palette, vec2(index, 0u), 0).rgb, 1.0);
+    return vec4(textureLoad(palette, vec2(index, input.palette_row), 0).rgb, 1.0);
 }
