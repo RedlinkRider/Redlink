@@ -167,7 +167,9 @@ or free of collisions.
   Escape return to the menu, as in `M_QuitDOOM` and `M_Responder`.
   Read This (or R) shows the help screens as the 1.9 executables do: `HELP2`
   then `HELP1` in Doom, and `HELP` alone in Doom II, whose main menu drops the
-  item and sits 8 pixels lower. Enter, Space or a click turns the page.
+  item and sits 8 pixels lower. Enter, Space or a click turns the page. The
+  page blacks out the frame, border included, and is centred; wider art keeps
+  its width (see [Screen aspect](engineering-standards.md#screen-aspect)).
   Options (or O) lays out `OptionsDef`'s rows: Messages toggles as F8 does,
   Detail switches and reports `DETAILHI` or `DETAILLO` without changing the
   view, and the cursor skips the slider rows. Letter hotkeys there only move

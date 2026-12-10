@@ -44,6 +44,9 @@ layout is only the baseline. For each screen, menu, HUD element, full-screen pic
   to chance.
 * Test or check it at 16:9 as well as 4:3 before calling it done.
 
+Full-screen pictures (help, title and finale pages) are pillarboxed with black, as Helion draws them. Art wider than
+320 keeps its width so it fills a wide screen, and shrinks whole when the viewport is narrower.
+
 ### Renderer backend support
 
 Treat every graphics backend as its own capability set, even when wgpu exposes
@@ -445,7 +448,8 @@ Redlink is (and is strictly expected to be) an independently architected Rust im
 * NeuroDoom (GPL-2.0-only, incompatible with GPL-3.0-only): ideas only; never
   its code, tables, comments or text.
 * Helion (GPL-3.0): a study reference for modern-port behavior, such as the
-  mouse model.
+  mouse model. Where modern ports differ, follow Helion by default; vanilla
+  1.9 still decides classic behavior.
 
 ### Reproducing original behavior
 

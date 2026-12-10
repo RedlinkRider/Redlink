@@ -127,6 +127,7 @@ impl MenuController {
 
     pub(super) fn set_viewport_width(&mut self, width: f32) {
         self.horizontal_offset = (width - 320.0) * 0.5;
+        self.doom.viewport_width = width;
         self.debug.set_viewport_width(width);
     }
 
@@ -166,6 +167,13 @@ impl MenuController {
     pub(super) fn show_hud_size(&mut self, blocks: u8) {
         self.doom.options.screen_blocks = blocks;
         self.debug.show_hud_size(blocks);
+    }
+
+    /// Whether the menu shows a full-screen page, which hides everything
+    /// behind it.
+    pub(super) fn covers_screen(&self) -> bool {
+        self.active == Some(MenuKind::Doom)
+            && self.doom.page == DoomMenuPage::ReadThis
     }
 
     pub(super) fn active(&self) -> Option<MenuKind> {
@@ -252,6 +260,7 @@ struct DoomMenu {
     main_top: f32,
     help_pages: Vec<HelpPage>,
     help_page: usize,
+    viewport_width: f32,
     options: OptionsMenu,
     skill_pictures: [Option<ScreenPicture>; SKILL_PICTURES.len()],
     episode_pictures: [Option<ScreenPicture>; 4],
@@ -425,6 +434,7 @@ impl DoomMenu {
             main_top,
             help_pages,
             help_page: 0,
+            viewport_width: 320.0,
             options,
             skill_pictures,
             episode_pictures,

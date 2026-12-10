@@ -259,6 +259,7 @@ impl SessionSetup {
             game_messages: VecDeque::new(),
             fps_visible: true,
             show_messages: true,
+            screen_covered: false,
             noclip_text,
             map_title_text,
             hud_art,

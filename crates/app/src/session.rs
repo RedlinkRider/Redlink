@@ -17,8 +17,8 @@ use redlink_engine::{
 use redlink_input::InputState;
 use redlink_render::mesh::MapScene;
 use redlink_render::{
-    GAMMA_LEVELS, Renderer, ScreenSprite, ViewLight, screen_position,
-    screen_space_size,
+    GAMMA_LEVELS, Renderer, ScreenFlash, ScreenSprite, ViewLight,
+    screen_position, screen_space_size,
 };
 use redlink_resources::{LumpName, ResourceStore};
 
@@ -70,6 +70,8 @@ pub(super) struct Session {
     fps_visible: bool,
     /// Whether game messages are shown. Source: `showMessages`.
     show_messages: bool,
+    /// Whether a full-screen menu page hides the frame.
+    screen_covered: bool,
     noclip_text: Option<ScreenUiId>,
     /// The map's title, shown on the automap.
     map_title_text: Option<ScreenUiId>,
@@ -764,6 +766,26 @@ impl Session {
         Ok(())
     }
 
+    /// Blacks out the frame behind a full-screen page, border included, and
+    /// restores the border afterwards.
+    fn cover_screen(
+        &self,
+        covers: bool,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), AppError> {
+        renderer.set_screen_flash(ScreenFlash {
+            color: [0.0; 3],
+            strength: if covers { 1.0 } else { 0.0 },
+        })?;
+        let border = self
+            .screen_pictures
+            .as_ref()
+            .filter(|_| !covers && !self.intermission_active())
+            .and_then(ScreenPictures::border_fill);
+        renderer.set_screen_border_fill(border)?;
+        Ok(())
+    }
+
     fn finish_screen_frame(
         &mut self,
         elapsed: f32,
@@ -781,7 +803,15 @@ impl Session {
             let viewport_width =
                 screen_space_size(window_size.0, window_size.1)[0];
             menu.set_viewport_width(viewport_width);
+            let covers = menu.covers_screen();
+            if covers {
+                self.screen_sprites.next().clear();
+            }
             menu.advance(elapsed, self.screen_sprites.next());
+            if covers != self.screen_covered {
+                self.screen_covered = covers;
+                self.cover_screen(covers, renderer)?;
+            }
         }
         if let SessionState::Intermission(intermission) = &mut self.state {
             intermission.ui.set_scale(self.intermission_scale);
