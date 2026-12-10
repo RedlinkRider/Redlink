@@ -39,6 +39,11 @@ pub(super) fn load_startup_scene(
     on_status("Mounting resources");
     let (resources, iwad_profile) = mount_request_resources(request)?;
     if request.starts_at_title() {
+        if let Some(artwork) =
+            doom::load(&resources, iwad_profile.mission, None)
+        {
+            on_composition(artwork);
+        }
         on_status("Preparing the title screen");
         let title = load_title(Arc::new(resources), iwad_profile)?;
         phases.mark("assets", Instant::now());
@@ -47,7 +52,8 @@ pub(super) fn load_startup_scene(
     on_status("Selecting map");
     let map_name = select_map_name(&resources, &request.warp)?;
     if resources.find_map(map_name).is_some()
-        && let Some(artwork) = doom::load(&resources, map_name)
+        && let Some(artwork) =
+            doom::load(&resources, iwad_profile.mission, Some(map_name))
     {
         on_composition(artwork);
     }

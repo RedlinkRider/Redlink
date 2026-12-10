@@ -145,7 +145,11 @@ impl Session {
         let warp = crate::startup::new_game_warp(episode);
         let map = crate::startup::select_map_name(resources, &warp).ok()?;
         resources.find_map(map)?;
-        crate::loading::doom::load(resources, map)
+        let mission = crate::map_progression::game_mission(
+            resources,
+            self.map_naming_scheme?,
+        );
+        crate::loading::doom::load(resources, mission, Some(map))
     }
 
     pub(super) fn menu_open(&self) -> bool {

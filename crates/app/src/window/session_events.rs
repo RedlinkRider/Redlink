@@ -188,6 +188,10 @@ impl WindowSession {
         let elapsed =
             if melting { 0.0 } else { frame_time.as_secs_f32().min(0.1) };
         if let Some(loading) = &mut self.loading {
+            // Present nothing rather than an empty frame before the artwork.
+            if !loading.composed() {
+                return Ok(());
+            }
             loading.draw(&mut self.renderer)?;
         } else {
             self.session.update(

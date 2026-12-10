@@ -36,6 +36,11 @@
   the menu or title screen again first.
 - Show the loading screen of a new game at once, instead of a black screen
   while the WADs are mounted again.
+- Show the loading screen while the engine starts up to the title screen
+  too, without a map name, instead of an empty window.
+- Draw only the running game's own art on the loading screen: Doom no longer
+  shows Doom II's spawn cube, and flies an imp fireball over its border flat
+  instead. A status bar face now glances around between the skulls.
 - Look up each game's own strings only, so Doom no longer finds Doom II's
   finale texts, quit messages or cast names, nor TNT Plutonia's.
 - Explode rockets, plasma and fireballs fired point-blank into a wall half a

@@ -25,11 +25,15 @@ emits renderer-neutral sprite batches. The render crate owns CPU scene construct
 implementation. Neither presentation layer owns gameplay policy.
 
 On native desktop startup, the application creates the window and renderer before loading the selected WADs and map on a
-worker thread. While that worker builds the startup scene, the event loop presents a simple animated loading screen. The
-completed scene returns through a winit user event and is uploaded on the event-loop thread, which retains ownership of
-the window and renderer. After WAD mounts, a Doom resource adapter resolves available logo and skull pictures, a tiled
-flat, spawn-cube and spawn-fire frames, and font glyphs. It turns those assets and resource-backed map metadata into
-renderer-neutral background, picture, text and animation elements. The shared `ScreenUi` owns placement and animation of
+worker thread. While that worker builds the startup scene, the event loop presents a simple animated loading screen,
+also when starting at the title screen, without a map name there. Nothing is presented before the loading screen's
+artwork is composed, so the window never shows an empty frame. The completed scene returns through a winit user event
+and is uploaded on the event-loop thread, which retains ownership of the window and renderer. A new game composes its
+loading screen from the resources already mounted before the first loading frame. After WAD mounts, a Doom resource
+adapter resolves the logo, skull and status bar face pictures, font glyphs and the art of the IWAD's game mission only:
+Doom tiles `FLOOR7_2` under a flying imp fireball, and Doom II, TNT and Plutonia tile `GRNROCK` under a flying spawn cube
+and its spawn fire. It turns those assets and resource-backed map metadata into renderer-neutral background, picture,
+text and animation elements. The shared `ScreenUi` owns placement and animation of
 pictures and text for loading screens, menus, and overlays; the renderer consumes only sprite batches. UI code MUST NOT
 contain tables of game-specific map or episode titles. The loading screen asks `ResourceStore::map_title` for the text
 and displays the map marker alone when no title resolves.

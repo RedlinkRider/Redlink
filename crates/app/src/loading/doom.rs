@@ -1,5 +1,7 @@
 //! Doom and Doom II lump adapter plus the classic loading-screen layout.
+//! Each game mission draws only lumps its own game uses.
 
+use redlink_definitions::GameMission;
 use redlink_resources::{
     IndexedImage, LumpName, Namespace, Palette, ResourceStore,
 };
@@ -12,26 +14,76 @@ use super::{
 
 const MAP_FONT_BASELINE: f32 = 99.0;
 const LOGO_Y: f32 = 20.0;
+const FACE_Y: f32 = 104.0;
 const LEFT_SKULL: LoadingPosition = LoadingPosition::left(4.0, 88.0);
 const RIGHT_SKULL: LoadingPosition = LoadingPosition::right(4.0, 88.0);
-const SPAWNER_START: LoadingPosition = LoadingPosition::left(32.0, 132.0);
-const SPAWNER_FLIGHT_SECONDS: f32 = 2.5;
-const SPAWNER_FRAME_SECONDS: f32 = 3.0 / 35.0;
-const SPAWN_FIRE_FRAME_SECONDS: f32 = 4.0 / 35.0;
+const FLYER_INSET: f32 = 32.0;
+const FLYER_BOTTOM: f32 = 192.0;
+const FLYER_FLIGHT_SECONDS: f32 = 2.5;
 const SKULL_FRAME_SECONDS: f32 = 8.0 / 35.0;
-
-const SPAWNER_LUMPS: [&str; 4] = ["BOSFA0", "BOSFB0", "BOSFC0", "BOSFD0"];
-const SPAWN_FIRE_LUMPS: [&str; 8] = [
-    "FIREA0", "FIREB0", "FIREC0", "FIRED0", "FIREE0", "FIREF0", "FIREG0",
-    "FIREH0",
+/// Half a second, as the status bar face holds a glance.
+/// Source: `ST_STRAIGHTFACECOUNT`.
+const FACE_FRAME_SECONDS: f32 = 17.0 / 35.0;
+/// The face glancing around, then grinning.
+const FACE_LUMPS: [&str; 10] = [
+    "STFST01", "STFST00", "STFST01", "STFST02", "STFST01", "STFTL00",
+    "STFST01", "STFTR00", "STFST01", "STFEVL0",
 ];
 
+/// The loading art a game draws, from its own lumps only.
+struct MissionArt {
+    /// The view border flat. Source: `R_FillBackScreen`.
+    flat: &'static str,
+    /// What flies across the bottom, at its state's tics per frame.
+    flyer: &'static [&'static str],
+    flyer_tics: u8,
+    /// What it turns into at the end of its flight.
+    burst: &'static [&'static str],
+    burst_tics: u8,
+}
+
+/// An imp fireball flying across and bursting.
+const DOOM_ART: MissionArt = MissionArt {
+    flat: "FLOOR7_2",
+    flyer: &["BAL1A0", "BAL1B0"],
+    flyer_tics: 4,
+    burst: &["BAL1C0", "BAL1D0", "BAL1E0"],
+    burst_tics: 6,
+};
+
+/// A boss spawn cube flying across and landing in its spawn fire.
+const COMMERCIAL_ART: MissionArt = MissionArt {
+    flat: "GRNROCK",
+    flyer: &["BOSFA0", "BOSFB0", "BOSFC0", "BOSFD0"],
+    flyer_tics: 3,
+    burst: &[
+        "FIREA0", "FIREB0", "FIREC0", "FIRED0", "FIREE0", "FIREF0", "FIREG0",
+        "FIREH0",
+    ],
+    burst_tics: 4,
+};
+
+const fn mission_art(mission: GameMission) -> &'static MissionArt {
+    match mission {
+        GameMission::Doom => &DOOM_ART,
+        GameMission::DoomII | GameMission::Tnt | GameMission::Plutonia => {
+            &COMMERCIAL_ART
+        }
+    }
+}
+
+/// The loading screen of `mission`, naming `map` when one is loading.
 pub(crate) fn load(
     resources: &ResourceStore,
-    map_name: LumpName,
+    mission: GameMission,
+    map: Option<LumpName>,
 ) -> Option<LoadingComposition> {
-    let map_label = map_label(resources, map_name.as_str());
-    let assets = DoomAssets::load(resources, &map_label)?;
+    let map_label = map.map(|map| map_label(resources, map.as_str()));
+    let assets = DoomAssets::load(
+        resources,
+        mission_art(mission),
+        map_label.as_deref(),
+    )?;
     Some(DoomLayout::compose(assets, map_label))
 }
 
@@ -40,13 +92,19 @@ struct DoomAssets {
     background: LoadingBackground,
     logo: Option<LoadingImage>,
     skulls: [Option<LoadingImage>; 2],
-    spawner_frames: Vec<LoadingImage>,
-    spawn_fire_frames: Vec<LoadingImage>,
+    face_frames: Vec<LoadingImage>,
+    flyer_frames: Vec<LoadingImage>,
+    burst_frames: Vec<LoadingImage>,
+    art: &'static MissionArt,
     map_font: Vec<LoadingGlyph>,
 }
 
 impl DoomAssets {
-    fn load(resources: &ResourceStore, map_label: &str) -> Option<Self> {
+    fn load(
+        resources: &ResourceStore,
+        art: &'static MissionArt,
+        map_label: Option<&str>,
+    ) -> Option<Self> {
         let palette_name = LumpName::parse("PLAYPAL").ok()?;
         let palette_id = resources.find(Namespace::Global, palette_name)?;
         let palette_set = match resources.decode_palette_set(palette_id) {
@@ -60,9 +118,13 @@ impl DoomAssets {
             warn!("PLAYPAL contains no palettes for loading art");
             return None;
         };
-        let background = find_flat(resources)
+        let background = find_flat(resources, art.flat)
             .map(|flat| LoadingBackground::Tiled(loading_image(&flat)))
             .unwrap_or(LoadingBackground::Solid(0));
+        let face_frames = FACE_LUMPS
+            .iter()
+            .filter_map(|name| find_picture(resources, name, palette))
+            .collect();
         Some(Self {
             palette: rgba_palette(palette),
             background,
@@ -71,13 +133,13 @@ impl DoomAssets {
                 find_picture(resources, "M_SKULL1", palette),
                 find_picture(resources, "M_SKULL2", palette),
             ],
-            spawner_frames: find_sprites(resources, &SPAWNER_LUMPS, palette),
-            spawn_fire_frames: find_sprites(
-                resources,
-                &SPAWN_FIRE_LUMPS,
-                palette,
-            ),
-            map_font: find_map_glyphs(resources, palette, map_label),
+            face_frames,
+            flyer_frames: find_sprites(resources, art.flyer, palette),
+            burst_frames: find_sprites(resources, art.burst, palette),
+            art,
+            map_font: map_label.map_or_else(Vec::new, |label| {
+                find_map_glyphs(resources, palette, label)
+            }),
         })
     }
 }
@@ -85,21 +147,35 @@ impl DoomAssets {
 struct DoomLayout;
 
 impl DoomLayout {
-    fn compose(assets: DoomAssets, map_label: String) -> LoadingComposition {
+    fn compose(
+        assets: DoomAssets,
+        map_label: Option<String>,
+    ) -> LoadingComposition {
         let mut elements = Vec::new();
-        if let Some(animation) =
-            spawner_animation(assets.spawner_frames, assets.spawn_fire_frames)
-        {
+        if let Some(animation) = flyer_animation(
+            assets.art,
+            assets.flyer_frames,
+            assets.burst_frames,
+        ) {
             elements.push(LoadingElement::Animation(animation));
         }
         if let Some(image) = assets.logo {
             let position = LoadingPosition::center(LOGO_Y);
             elements.push(LoadingElement::Picture { image, position });
         }
-        elements.push(LoadingElement::Text(LoadingText {
-            value: map_label,
-            center: LoadingPosition::center(MAP_FONT_BASELINE),
-        }));
+        if let Some(value) = map_label {
+            elements.push(LoadingElement::Text(LoadingText {
+                value,
+                center: LoadingPosition::center(MAP_FONT_BASELINE),
+            }));
+        }
+        if !assets.face_frames.is_empty() {
+            elements.push(looping_animation(
+                assets.face_frames,
+                FACE_FRAME_SECONDS,
+                LoadingPosition::center(FACE_Y),
+            ));
+        }
         add_skull_animations(&mut elements, assets.skulls);
         LoadingComposition {
             palette: assets.palette,
@@ -110,32 +186,45 @@ impl DoomLayout {
     }
 }
 
-fn spawner_animation(
-    spawner_frames: Vec<LoadingImage>,
-    spawn_fire_frames: Vec<LoadingImage>,
+/// The flyer crossing the bottom left to right, standing on its line, then
+/// its burst at the right end.
+fn flyer_animation(
+    art: &MissionArt,
+    flyer_frames: Vec<LoadingImage>,
+    burst_frames: Vec<LoadingImage>,
 ) -> Option<LoadingAnimation> {
-    if spawner_frames.is_empty() {
+    if flyer_frames.is_empty() {
         return None;
     }
+    let y = FLYER_BOTTOM - tallest(&flyer_frames);
     let mut phases = vec![AnimationPhase {
-        frames: spawner_frames,
-        frame_seconds: SPAWNER_FRAME_SECONDS,
-        duration: SPAWNER_FLIGHT_SECONDS,
-        from: SPAWNER_START,
-        to: LoadingPosition::right(32.0, 132.0),
+        frames: flyer_frames,
+        frame_seconds: tics_seconds(art.flyer_tics),
+        duration: FLYER_FLIGHT_SECONDS,
+        from: LoadingPosition::left(FLYER_INSET, y),
+        to: LoadingPosition::right(FLYER_INSET, y),
     }];
-    if !spawn_fire_frames.is_empty() {
-        let duration =
-            SPAWN_FIRE_FRAME_SECONDS * spawn_fire_frames.len() as f32;
+    if !burst_frames.is_empty() {
+        let y = FLYER_BOTTOM - tallest(&burst_frames);
+        let frame_seconds = tics_seconds(art.burst_tics);
+        let end = LoadingPosition::right(FLYER_INSET, y);
         phases.push(AnimationPhase {
-            frames: spawn_fire_frames,
-            frame_seconds: SPAWN_FIRE_FRAME_SECONDS,
-            duration,
-            from: LoadingPosition::right(32.0, 132.0),
-            to: LoadingPosition::right(32.0, 132.0),
+            duration: frame_seconds * burst_frames.len() as f32,
+            frames: burst_frames,
+            frame_seconds,
+            from: end,
+            to: end,
         });
     }
     Some(LoadingAnimation { phases })
+}
+
+fn tallest(frames: &[LoadingImage]) -> f32 {
+    frames.iter().map(|image| image.height as f32).fold(0.0, f32::max)
+}
+
+fn tics_seconds(tics: u8) -> f32 {
+    f32::from(tics) / 35.0
 }
 
 fn add_skull_animations(
@@ -149,26 +238,35 @@ fn add_skull_animations(
             || vec![frame.clone()],
             |other| vec![frame.clone(), other],
         );
-        elements.push(skull_animation(frames, LEFT_SKULL));
+        elements.push(looping_animation(
+            frames,
+            SKULL_FRAME_SECONDS,
+            LEFT_SKULL,
+        ));
     }
     if let Some(frame) = second.clone() {
         let frames = first.map_or_else(
             || vec![frame.clone()],
             |other| vec![frame.clone(), other],
         );
-        elements.push(skull_animation(frames, RIGHT_SKULL));
+        elements.push(looping_animation(
+            frames,
+            SKULL_FRAME_SECONDS,
+            RIGHT_SKULL,
+        ));
     }
 }
 
-fn skull_animation(
+fn looping_animation(
     frames: Vec<LoadingImage>,
+    frame_seconds: f32,
     position: LoadingPosition,
 ) -> LoadingElement {
-    let duration = SKULL_FRAME_SECONDS * frames.len().max(1) as f32;
+    let duration = frame_seconds * frames.len().max(1) as f32;
     LoadingElement::Animation(LoadingAnimation {
         phases: vec![AnimationPhase {
             frames,
-            frame_seconds: SKULL_FRAME_SECONDS,
+            frame_seconds,
             duration,
             from: position,
             to: position,
@@ -176,20 +274,16 @@ fn skull_animation(
     })
 }
 
-fn find_flat(resources: &ResourceStore) -> Option<IndexedImage> {
-    for candidate in ["FLOOR0_1", "FLOOR4_8", "FLOOR1_1", "FLAT1"] {
-        let name = LumpName::parse(candidate).ok()?;
-        let Some(id) = resources.find(Namespace::Flats, name) else {
-            continue;
-        };
-        match resources.decode_flat(id) {
-            Ok(flat) => return Some(flat),
-            Err(error) => {
-                warn!(%error, flat = candidate, "loading flat could not be decoded");
-            }
+fn find_flat(resources: &ResourceStore, name: &str) -> Option<IndexedImage> {
+    let lump = LumpName::parse(name).ok()?;
+    let id = resources.find(Namespace::Flats, lump)?;
+    match resources.decode_flat(id) {
+        Ok(flat) => Some(flat),
+        Err(error) => {
+            warn!(%error, flat = name, "loading flat could not be decoded");
+            None
         }
     }
-    None
 }
 
 fn find_sprites(
@@ -299,4 +393,25 @@ fn rgba_palette(palette: &Palette) -> Vec<u8> {
             [red, green, blue, 255]
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use redlink_definitions::GameMission;
+
+    use super::mission_art;
+
+    #[test]
+    fn doom_draws_none_of_doom_iis_loading_art() {
+        let doom = mission_art(GameMission::Doom);
+        let doom_ii = mission_art(GameMission::DoomII);
+        for lump in doom.flyer.iter().chain(doom.burst) {
+            assert!(!doom_ii.flyer.contains(lump), "{lump}");
+            assert!(!doom_ii.burst.contains(lump), "{lump}");
+        }
+        assert_ne!(doom.flat, doom_ii.flat);
+        for mission in [GameMission::Tnt, GameMission::Plutonia] {
+            assert!(std::ptr::eq(mission_art(mission), doom_ii));
+        }
+    }
 }

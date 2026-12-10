@@ -99,13 +99,17 @@ struct LoadingText {
 
 pub(crate) struct LoadingScreen {
     ui: ScreenUi,
+    composed: bool,
 }
 
 impl LoadingScreen {
     pub(crate) fn new() -> Self {
-        // The window can show its clear colour before optional WAD artwork is
-        // available or its atlas has been built.
-        Self { ui: ScreenUi::new(ScreenFont::from_glyphs([])) }
+        Self { ui: ScreenUi::new(ScreenFont::from_glyphs([])), composed: false }
+    }
+
+    /// Whether its artwork is shown; until then there is nothing to present.
+    pub(crate) const fn composed(&self) -> bool {
+        self.composed
     }
 
     /// Shows `composition`, and returns whether the GPU could hold it.
@@ -210,6 +214,7 @@ impl LoadingScreen {
             return Err(error.into());
         }
         self.ui = ui;
+        self.composed = true;
         Ok(true)
     }
 
