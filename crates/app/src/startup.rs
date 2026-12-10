@@ -32,12 +32,18 @@ pub(super) fn load_startup_scene(
     phases: &mut StartupPhases,
     mut on_composition: impl FnMut(LoadingComposition),
     on_status: &mut dyn FnMut(&'static str),
-) -> Result<Option<StartupScene>, AppError> {
+) -> Result<Option<Startup>, AppError> {
     if request.iwad.is_none() {
         return Ok(None);
     }
     on_status("Mounting resources");
     let (resources, iwad_profile) = mount_request_resources(request)?;
+    if request.starts_at_title() {
+        on_status("Preparing the title screen");
+        let title = load_title(Arc::new(resources), iwad_profile)?;
+        phases.mark("assets", Instant::now());
+        return Ok(Some(Startup::Title(Box::new(title))));
+    }
     on_status("Selecting map");
     let map_name = select_map_name(&resources, &request.warp)?;
     if resources.find_map(map_name).is_some()
@@ -58,7 +64,35 @@ pub(super) fn load_startup_scene(
         phases,
         on_status,
     )
-    .map(|startup| startup.map(|scene| scene.with_resources(resources)))
+    .map(|startup| {
+        startup.map(|scene| {
+            Startup::Level(Box::new(scene.with_resources(resources)))
+        })
+    })
+}
+
+/// Decodes what the title screen and menus show, without a map.
+#[cfg(not(target_arch = "wasm32"))]
+fn load_title(
+    resources: Arc<ResourceStore>,
+    iwad_profile: IwadProfile,
+) -> Result<TitleStartup, AppError> {
+    let (palettes, palette) = decode_palettes(&resources)?;
+    let colormaps = decode_colormaps(&resources)?;
+    let pictures = screen::DecodedPictures::load(
+        &resources,
+        &screen_picture_names(&resources, iwad_profile)?,
+        &palette,
+    );
+    Ok(TitleStartup {
+        episodes: available_episodes(&resources),
+        colormap: lit_palette(&palette, &colormaps),
+        view_palettes: view_palettes(&palettes, &colormaps),
+        palette,
+        pictures,
+        resources,
+        iwad_profile,
+    })
 }
 
 /// Builds the shared CPU scene and prints its geometry-integrity report
@@ -240,10 +274,7 @@ fn load_mounted_startup_scene(
     on_status("Preparing game assets");
     let episodes = available_episodes(resources);
     let SceneInputs { palette, palettes, textures, flats, level, .. } = inputs;
-    let colormap_id = resources
-        .find(Namespace::Global, LumpName::parse("COLORMAP")?)
-        .ok_or(AppError::MissingStartupResource("COLORMAP"))?;
-    let colormaps = resources.decode_colormaps(colormap_id)?;
+    let colormaps = decode_colormaps(resources)?;
     let materials = scene
         .materials
         .iter()
@@ -264,23 +295,9 @@ fn load_mounted_startup_scene(
         colormap_rows: u32::try_from(colormaps.maps().len())
             .map_err(|_| AppError::TooManyColormaps)?,
         colormap: lit_palette(&palette, &colormaps),
-        view_palettes: palettes
-            .palettes()
-            .iter()
-            .map(|palette| ViewPalette {
-                plain: plain_palette(palette),
-                lit: lit_palette(palette, &colormaps),
-            })
-            .collect(),
+        view_palettes: view_palettes(&palettes, &colormaps),
     };
-    let mut picture_names = MARK_DIGITS
-        .iter()
-        .map(|name| LumpName::parse(name))
-        .collect::<Result<Vec<_>, _>>()?;
-    picture_names.extend(screen::font_glyph_names(resources));
-    picture_names.extend(crate::hud::picture_names(resources));
-    picture_names.extend(crate::weapon_sprite::picture_names(resources));
-    picture_names.extend(crate::menu::picture_names(iwad_profile));
+    let mut picture_names = screen_picture_names(resources, iwad_profile)?;
     picture_names.extend(crate::map_progression::picture_names(
         resources,
         iwad_profile.id,
@@ -305,6 +322,59 @@ fn load_mounted_startup_scene(
         map_name,
         iwad_profile,
     }))
+}
+
+/// Pictures every screen may show: the font, the status bar, the weapon,
+/// the automap marks, the menus and the title pages.
+fn screen_picture_names(
+    resources: &ResourceStore,
+    iwad_profile: IwadProfile,
+) -> Result<Vec<LumpName>, AppError> {
+    let mut names = MARK_DIGITS
+        .iter()
+        .chain(iwad_profile.title_pages.iter().map(|page| &page.picture))
+        .map(|name| LumpName::parse(name))
+        .collect::<Result<Vec<_>, _>>()?;
+    names.extend(screen::font_glyph_names(resources));
+    names.extend(crate::hud::picture_names(resources));
+    names.extend(crate::weapon_sprite::picture_names(resources));
+    names.extend(crate::menu::picture_names(iwad_profile));
+    Ok(names)
+}
+
+fn decode_palettes(
+    resources: &ResourceStore,
+) -> Result<(PaletteSet, Palette), AppError> {
+    let palette_id = resources
+        .find(Namespace::Global, LumpName::parse("PLAYPAL")?)
+        .ok_or(AppError::MissingStartupResource("PLAYPAL"))?;
+    let palettes = resources.decode_palette_set(palette_id)?;
+    let palette =
+        palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?.clone();
+    Ok((palettes, palette))
+}
+
+fn decode_colormaps(
+    resources: &ResourceStore,
+) -> Result<ColormapSet, AppError> {
+    let colormap_id = resources
+        .find(Namespace::Global, LumpName::parse("COLORMAP")?)
+        .ok_or(AppError::MissingStartupResource("COLORMAP"))?;
+    Ok(resources.decode_colormaps(colormap_id)?)
+}
+
+fn view_palettes(
+    palettes: &PaletteSet,
+    colormaps: &ColormapSet,
+) -> Vec<ViewPalette> {
+    palettes
+        .palettes()
+        .iter()
+        .map(|palette| ViewPalette {
+            plain: plain_palette(palette),
+            lit: lit_palette(palette, colormaps),
+        })
+        .collect()
 }
 
 pub(super) fn load_campaign_scene(
@@ -364,14 +434,9 @@ fn prepare_scene_inputs(
     // work. Until then, use vanilla Doom 1.9 action rules for classic maps.
     // Map-size limits are not part of this compatibility profile.
     let profile = compatibility_for_map(CompatibilityProfile::DEFAULT, &map);
-    let palette_id = resources
-        .find(Namespace::Global, LumpName::parse("PLAYPAL")?)
-        .ok_or(AppError::MissingStartupResource("PLAYPAL"))?;
-    let palettes = resources.decode_palette_set(palette_id)?;
-    let palette =
-        palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?;
+    let (palettes, palette) = decode_palettes(resources)?;
     on_status("Decoding map textures");
-    let textures = resources.decode_wall_textures_for_map(&map, palette)?;
+    let textures = resources.decode_wall_textures_for_map(&map, &palette)?;
     let flats = resources.decode_flats()?;
     phases.mark("textures", Instant::now());
     on_status("Building runtime level");
@@ -382,15 +447,7 @@ fn prepare_scene_inputs(
         level.set_missing_weapons(iwad.missing_weapons);
     }
     level.start_new_game(SkillLevel::from_number(skill.unwrap_or(3)));
-    Ok(SceneInputs {
-        map,
-        profile,
-        palette: palette.clone(),
-        palettes: palettes.clone(),
-        textures,
-        flats,
-        level,
-    })
+    Ok(SceneInputs { map, profile, palette, palettes, textures, flats, level })
 }
 
 fn build_cpu_scene(
@@ -543,6 +600,25 @@ pub(super) struct StartupScene {
     pub(super) resources: Option<Arc<ResourceStore>>,
     pub(super) map_name: LumpName,
     pub(super) iwad_profile: IwadProfile,
+}
+
+/// What startup prepares: a map to play, or the title screen.
+pub(super) enum Startup {
+    Level(Box<StartupScene>),
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    Title(Box<TitleStartup>),
+}
+
+/// The resources and pictures the title screen and menus need.
+pub(super) struct TitleStartup {
+    pub(super) resources: Arc<ResourceStore>,
+    pub(super) iwad_profile: IwadProfile,
+    pub(super) episodes: Vec<u8>,
+    pub(super) palette: Palette,
+    /// Row-major RGBA8 lit palette, as in [`SceneAssets::colormap`].
+    pub(super) colormap: Vec<u8>,
+    pub(super) view_palettes: Vec<ViewPalette>,
+    pub(super) pictures: screen::DecodedPictures,
 }
 
 impl StartupScene {

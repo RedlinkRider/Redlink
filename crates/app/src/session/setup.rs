@@ -22,7 +22,9 @@ use crate::hud::HudArt;
 use crate::menu::{MenuController, MenuGame};
 use crate::scene_upload::upload_scene;
 use crate::screen::ScreenPictures;
-use crate::startup::{SceneAssets, StartupScene};
+use crate::startup::{
+    SceneAssets, Startup, StartupScene, TitleStartup, ViewPalette,
+};
 use crate::things::WorldThingSprites;
 use crate::ui::{ScreenUi, ScreenUiId};
 
@@ -32,7 +34,7 @@ const MAP_TITLE_LEFT: f32 = 0.0;
 const MAP_TITLE_BOTTOM: f32 = 167.0;
 
 pub(super) fn new(
-    startup: Option<StartupScene>,
+    startup: Option<Startup>,
     noclip: bool,
     measure_frames: bool,
     aspect: f64,
@@ -57,20 +59,53 @@ struct SessionSetup {
     map_name: Option<LumpName>,
     edition: Option<&'static str>,
     map_naming_scheme: Option<MapNamingScheme>,
+    view_palettes: Vec<ViewPalette>,
+    title: bool,
     ui: SessionUiSetup,
 }
 
 impl SessionSetup {
     fn new(
-        startup: Option<StartupScene>,
+        startup: Option<Startup>,
         noclip: bool,
         aspect: f64,
         renderer: &mut Renderer<'_>,
     ) -> Result<Self, AppError> {
-        let Some(startup) = startup else {
-            return Ok(Self::empty());
-        };
-        Self::from_startup(startup, noclip, aspect, renderer)
+        match startup {
+            None => Ok(Self::empty()),
+            Some(Startup::Level(startup)) => {
+                Self::from_startup(*startup, noclip, aspect, renderer)
+            }
+            Some(Startup::Title(title)) => {
+                Self::from_title(*title, aspect, renderer)
+            }
+        }
+    }
+
+    fn from_title(
+        title: TitleStartup,
+        aspect: f64,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<Self, AppError> {
+        let scheme = title.iwad_profile.map_naming_scheme;
+        let ui = SessionUiSetup::new(
+            &title.pictures,
+            &title.palette,
+            &title.colormap,
+            MenuGame { episodes: title.episodes, scheme },
+            aspect,
+            false,
+            renderer,
+        )?;
+        Ok(Self {
+            resources: Some(title.resources),
+            edition: Some(title.iwad_profile.id),
+            map_naming_scheme: Some(scheme),
+            view_palettes: title.view_palettes,
+            title: true,
+            ui,
+            ..Self::empty()
+        })
     }
 
     fn empty() -> Self {
@@ -87,12 +122,14 @@ impl SessionSetup {
             map_name: None,
             edition: None,
             map_naming_scheme: None,
+            view_palettes: Vec::new(),
+            title: false,
             ui: SessionUiSetup::default(),
         }
     }
 
     fn from_startup(
-        startup: StartupScene,
+        mut startup: StartupScene,
         noclip: bool,
         aspect: f64,
         renderer: &mut Renderer<'_>,
@@ -130,6 +167,7 @@ impl SessionSetup {
             AutomapController::new(level, body, aspect, startup.palette, digits)
         });
 
+        let view_palettes = std::mem::take(&mut startup.assets.view_palettes);
         Ok(Self {
             scene: Some(startup.scene),
             assets: Some(startup.assets),
@@ -143,6 +181,8 @@ impl SessionSetup {
             map_name: Some(map_name),
             edition: Some(edition),
             map_naming_scheme: Some(map_naming_scheme),
+            view_palettes,
+            title: false,
             ui,
         })
     }
@@ -216,7 +256,8 @@ impl SessionSetup {
             edition,
             map_naming_scheme,
             ui,
-            assets,
+            view_palettes,
+            title,
             ..
         } = self;
         let SessionUiSetup {
@@ -245,7 +286,7 @@ impl SessionSetup {
             .iter()
             .flat_map(|scene| scene.batches.iter().map(|batch| batch.material))
             .collect();
-        Session {
+        let mut session = Session {
             plane_heights: FrameValue::new(plane_heights),
             sector_lights: FrameValue::new(sector_lights),
             batch_materials: FrameValue::new(batch_materials),
@@ -278,14 +319,16 @@ impl SessionSetup {
             scene,
             runtime,
             world_things,
-            view_palettes: assets
-                .map(|assets| assets.view_palettes)
-                .unwrap_or_default(),
+            view_palettes,
             // A previous session may leave a tinted palette behind.
             applied_palette: None,
             view_forward: None,
             automap,
+        };
+        if title {
+            session.start_title();
         }
+        session
     }
 }
 

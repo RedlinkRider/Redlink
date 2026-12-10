@@ -5,6 +5,7 @@
 mod intermission;
 mod intermission_ui;
 mod setup;
+mod title;
 
 use glam::Vec3;
 use std::collections::VecDeque;
@@ -70,7 +71,7 @@ pub(super) struct Session {
     fps_visible: bool,
     /// Whether game messages are shown. Source: `showMessages`.
     show_messages: bool,
-    /// Whether a full-screen menu page hides the frame.
+    /// Whether a full-screen page blacks out the frame.
     screen_covered: bool,
     noclip_text: Option<ScreenUiId>,
     /// The map's title, shown on the automap.
@@ -103,7 +104,7 @@ pub(super) struct CampaignTransition {
 impl Session {
     /// Builds the initial session state and uploads its renderer data.
     pub(super) fn new(
-        startup: Option<crate::startup::StartupScene>,
+        startup: Option<crate::startup::Startup>,
         noclip: bool,
         measure_frames: bool,
         aspect: f64,
@@ -132,6 +133,12 @@ impl Session {
 
     pub(super) fn intermission_active(&self) -> bool {
         matches!(&self.state, SessionState::Intermission(_))
+    }
+
+    /// Whether a full-screen page shows instead of the level: the
+    /// intermission, the finale or the title screen.
+    fn showing_page(&self) -> bool {
+        self.intermission_active() || self.title_active()
     }
 
     /// Whether a level, intermission or finale is showing.
@@ -428,9 +435,9 @@ impl Session {
         let [screen_width, screen_height] =
             screen_space_size(window_size.0, window_size.1);
         self.intermission_scale = [screen_width / 320.0, screen_height / 200.0];
-        if self.intermission_active() {
-            // Intermission art owns the whole screen; the gameplay view-size
-            // border flat must not tile around the reduced 3D viewport.
+        if self.showing_page() {
+            // Page art owns the whole screen; the gameplay view-size border
+            // flat must not tile around the reduced 3D viewport.
             renderer.set_screen_border_fill(None)?;
         }
         if input.take_noclip_toggle()
@@ -541,7 +548,7 @@ impl Session {
             );
         }
         let face = self.status_face.face();
-        let intermission = self.intermission_active();
+        let intermission = self.showing_page();
         let screen_sprites = self.screen_sprites.next();
         if !intermission
             && let (Some(pictures), Some((weapon, light, alpha))) =
@@ -620,6 +627,13 @@ impl Session {
         elapsed: f32,
         simulate_gameplay: bool,
     ) -> Option<Camera> {
+        if self.title_active() {
+            self.advance_title(elapsed);
+            input.take_use_request();
+            input.take_attack_request();
+            input.take_camera_input();
+            return None;
+        }
         if self.intermission_active() {
             let button = input.take_use_request() | input.take_attack_request();
             // The menu holds the intermission and finale where they are.
@@ -803,7 +817,7 @@ impl Session {
         let border = self
             .screen_pictures
             .as_ref()
-            .filter(|_| !covers && !self.intermission_active())
+            .filter(|_| !covers && !self.showing_page())
             .and_then(ScreenPictures::border_fill);
         renderer.set_screen_border_fill(border)?;
         Ok(())
@@ -830,15 +844,22 @@ impl Session {
         {
             intermission.ui.set_scale(self.intermission_scale);
             intermission.ui.append_sprites(self.screen_sprites.next());
+        } else if let SessionState::Title(title) = &self.state {
+            title.append(
+                screen_space_size(window_size.0, window_size.1)[0],
+                self.screen_sprites.next(),
+            );
         }
         if let Some(menu) = &mut self.menu {
             let viewport_width =
                 screen_space_size(window_size.0, window_size.1)[0];
             menu.set_viewport_width(viewport_width);
             menu.advance(elapsed, self.screen_sprites.next());
-            if covers != self.screen_covered {
-                self.screen_covered = covers;
-                self.cover_screen(covers, renderer)?;
+            // The title page is pillarboxed in black too.
+            let blackout = covers || self.title_active();
+            if blackout != self.screen_covered {
+                self.screen_covered = blackout;
+                self.cover_screen(blackout, renderer)?;
             }
         }
 

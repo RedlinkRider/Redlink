@@ -41,6 +41,14 @@ tables of game-specific map or episode titles. The loading screen asks
 `ResourceStore::map_title` for the text and displays the map marker alone
 when no title resolves.
 
+Unless the command line names a map or skill, startup loads no map: the worker
+decodes only the palettes and screen pictures, and the session opens at the
+title screen. It cycles the IWAD profile's title pages for their tics, as
+`D_DoAdvanceDemo` does without its demos, and keeps cycling while the menu is
+open. Each page is centred and pillarboxed in black, as the Read This pages
+are. Any key or mouse button opens the menu; Escape and the function keys work
+as in a game, and New Game loads the map as from a level.
+
 Winit owns native window integration and delivers input and window events to
 the application. Winit types stay at the application boundary. Keeping SDL3
 would have retained the system SDL library and the custom raw-handle bridge.

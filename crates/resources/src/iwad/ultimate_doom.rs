@@ -1,4 +1,5 @@
 use super::{Adapter, IwadProfile, MapNamingScheme};
+use redlink_definitions::RETAIL_TITLE_PAGES;
 use redlink_definitions::actors::WeaponType;
 
 pub(super) const ADAPTER: Adapter = Adapter {
@@ -9,6 +10,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         display_name: "The Ultimate Doom",
         episode_title_pictures: &["M_EPI1", "M_EPI2", "M_EPI3", "M_EPI4"],
         missing_weapons: &[WeaponType::SuperShotgun],
+        title_pages: RETAIL_TITLE_PAGES,
     },
     file_name: None,
     checksums: &[

@@ -390,6 +390,10 @@ differ, both are listed.
 * **Help screen.** A full-screen picture shown by the main menu's Read This
   item and by F1. Source: lumps `HELP`, `HELP1`, `HELP2`;
   `M_DrawReadThis1`.
+* **Title screen.** The pages the game cycles through before a game starts,
+  such as `TITLEPIC` and `CREDIT`; the original plays its demos between
+  them. Any key opens the menu. Source: `GS_DEMOSCREEN`, `D_PageTicker`,
+  `D_DoAdvanceDemo`.
 * **Detail level.** High or low detail, toggled by the Options page and F5.
   Redlink reports the level but always draws at full detail. Source:
   `detailLevel`, `M_ChangeDetail`.

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Features
+
+- Open at the title screen and cycle its pages as the original does, without
+  the demos; any key opens the menu, and `--warp` or `--skill` starts a game
+  at once.
+
+### Breaking changes
+
+- Launching without `--warp` or `--skill` shows the title screen instead of
+  starting in the first map.
+
 ## v0.7.0
 
 Released on 2026-12-10.

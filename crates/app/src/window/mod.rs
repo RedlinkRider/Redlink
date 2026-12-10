@@ -28,6 +28,8 @@ use crate::loading::LoadingComposition;
 use crate::loading::LoadingScreen;
 use crate::session::Session;
 use crate::settings::Settings;
+use crate::startup::Startup;
+#[cfg(target_arch = "wasm32")]
 use crate::startup::StartupScene;
 #[cfg(target_arch = "wasm32")]
 use redlink_resources::ResourceStore;
@@ -60,7 +62,7 @@ pub(super) struct WindowOptions {
 }
 
 pub(super) fn run_window(
-    startup: Option<StartupScene>,
+    startup: Option<Startup>,
     options: WindowOptions,
     phases: StartupPhases,
 ) -> Result<(), AppError> {
@@ -114,7 +116,7 @@ pub(super) fn run_window(
 }
 
 struct WindowLoop {
-    startup: Option<(Option<StartupScene>, StartupPhases)>,
+    startup: Option<(Option<Startup>, StartupPhases)>,
     #[cfg(not(target_arch = "wasm32"))]
     loader: Option<StartupLoader>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -146,13 +148,13 @@ pub(super) type StartupLoader = Box<
             &mut StartupPhases,
             &mut dyn FnMut(LoadingComposition),
             &mut dyn FnMut(&'static str),
-        ) -> Result<Option<StartupScene>, AppError>
+        ) -> Result<Option<Startup>, AppError>
         + Send,
 >;
 
 #[cfg(not(target_arch = "wasm32"))]
 type StartupResult =
-    Result<Box<(Option<StartupScene>, StartupPhases)>, Box<AppError>>;
+    Result<Box<(Option<Startup>, StartupPhases)>, Box<AppError>>;
 
 #[cfg(not(target_arch = "wasm32"))]
 enum StartupMessage {
@@ -314,7 +316,7 @@ impl ApplicationHandler for WindowLoop {
                 let (startup, mut phases) = *startup;
                 if let Some(session) = self.session.as_mut()
                     && let Err(error) = session.finish_loading(
-                        Some(startup),
+                        Some(Startup::Level(Box::new(startup))),
                         self.flags,
                         &mut phases,
                     )
@@ -487,7 +489,7 @@ impl WindowSession {
     #[cfg(not(target_arch = "wasm32"))]
     fn new(
         event_loop: &ActiveEventLoop,
-        startup: Option<StartupScene>,
+        startup: Option<Startup>,
         flags: LaunchFlags,
         phases: StartupPhases,
     ) -> Result<Self, AppError> {
@@ -530,7 +532,7 @@ impl WindowSession {
     fn with_renderer(
         window: Arc<Window>,
         mut renderer: Renderer<'static>,
-        startup: Option<StartupScene>,
+        startup: Option<Startup>,
         flags: LaunchFlags,
         mut phases: StartupPhases,
     ) -> Result<Self, AppError> {
@@ -615,7 +617,7 @@ impl WindowSession {
 
     fn finish_loading(
         &mut self,
-        startup: Option<StartupScene>,
+        startup: Option<Startup>,
         flags: LaunchFlags,
         phases: &mut StartupPhases,
     ) -> Result<(), AppError> {

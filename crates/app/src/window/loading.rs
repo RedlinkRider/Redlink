@@ -6,6 +6,7 @@ use winit::event_loop::ActiveEventLoop;
 use super::{WindowLoop, platform_error};
 use crate::AppError;
 use crate::frame_stats::StartupPhases;
+use crate::startup::Startup;
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::{StartupMessage, StartupResult};
@@ -38,7 +39,11 @@ impl WindowLoop {
             &mut phases,
             &mut |_| {},
         )?;
-        session.finish_loading(Some(startup), self.flags, &mut phases)?;
+        session.finish_loading(
+            Some(Startup::Level(Box::new(startup))),
+            self.flags,
+            &mut phases,
+        )?;
         session.window.set_title("Redlink");
         session.window.request_redraw();
         Ok(())
@@ -84,7 +89,9 @@ impl WindowLoop {
                     &mut phases,
                     &mut emit_status,
                 )
-                .map(|startup| Box::new((Some(startup), phases)))
+                .map(|startup| {
+                    Box::new((Some(Startup::Level(Box::new(startup))), phases))
+                })
                 .map_err(Box::new);
                 let _ = sender.send(StartupMessage::Finished(result));
                 let _ = proxy.send_event(());

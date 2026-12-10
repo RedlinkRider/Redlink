@@ -61,6 +61,7 @@ impl WindowSession {
                     KeyboardContext {
                         has_scene: self.session.has_scene(),
                         intermission: self.session.intermission_active(),
+                        title: self.session.title_active(),
                         menu: self.session.menu_kind(),
                         double_escape_quits: self.double_escape_quits,
                         mouse_captured: self.input.mouse_captured,
@@ -123,6 +124,11 @@ impl WindowSession {
                 let point = self.menu_cursor_position();
                 let action = self.session.menu_click(point);
                 return self.apply_menu_action(action);
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed, ..
+            } if self.session.title_active() => {
+                self.open_menu(MenuKind::Doom);
             }
             WindowEvent::MouseInput {
                 state,

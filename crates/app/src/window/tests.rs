@@ -35,6 +35,7 @@ fn keyboard_context(
     KeyboardContext {
         has_scene,
         intermission: false,
+        title: false,
         menu,
         double_escape_quits,
         mouse_captured,
@@ -234,4 +235,30 @@ fn the_intermission_and_finale_keep_the_menu_and_function_keys() {
     );
     assert_eq!(route(KeyCode::F11), KeyboardRoute::CycleGamma);
     assert_ne!(route(KeyCode::F12), KeyboardRoute::OpenMenu(MenuKind::Debug));
+}
+
+#[test]
+fn any_key_on_the_title_screen_opens_the_menu() {
+    let mut context = keyboard_context(false, None, false, false);
+    context.title = true;
+    let route = |code| {
+        classify_keyboard_route(keyboard_event(Some(code), true), context)
+    };
+    for code in [KeyCode::Escape, KeyCode::Space, KeyCode::KeyW, KeyCode::F12] {
+        assert_eq!(route(code), KeyboardRoute::OpenMenu(MenuKind::Doom));
+    }
+    assert_eq!(
+        route(KeyCode::F1),
+        KeyboardRoute::MenuShortcut(MenuShortcut::Help)
+    );
+    assert_eq!(route(KeyCode::F11), KeyboardRoute::CycleGamma);
+    assert_eq!(route(KeyCode::Equal), KeyboardRoute::OpenMenu(MenuKind::Doom));
+    context.menu = Some(MenuKind::Doom);
+    assert_eq!(
+        classify_keyboard_route(
+            keyboard_event(Some(KeyCode::Escape), true),
+            context
+        ),
+        KeyboardRoute::MenuKey(KeyCode::Escape)
+    );
 }

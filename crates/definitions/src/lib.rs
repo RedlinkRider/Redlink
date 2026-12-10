@@ -8,6 +8,7 @@ mod game_messages;
 mod language;
 mod map_titles;
 pub mod menu_text;
+mod title_pages;
 
 pub use compat::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
@@ -16,6 +17,10 @@ pub use game_messages::GameMessage;
 pub use language::original_string;
 
 pub use map_titles::classic_map_title;
+pub use title_pages::{
+    COMMERCIAL_TITLE_PAGES, REGISTERED_TITLE_PAGES, RETAIL_TITLE_PAGES,
+    TitlePage,
+};
 
 /// Map naming and exit progression scheme used by an IWAD.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -44,4 +49,6 @@ pub struct IwadProfile {
     /// Weapons this edition lacks, which the player never selects. Source:
     /// the `gamemode` checks in `P_PlayerThink` and `P_CheckAmmo`.
     pub missing_weapons: &'static [actors::WeaponType],
+    /// The pages the title screen cycles through.
+    pub title_pages: &'static [TitlePage],
 }

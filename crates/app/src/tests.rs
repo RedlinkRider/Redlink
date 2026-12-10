@@ -47,6 +47,16 @@ fn accepts_familiar_doom_spellings_and_preserves_file_order() {
 }
 
 #[test]
+fn only_a_launch_without_map_or_skill_opens_at_the_title_screen() {
+    let request =
+        |arguments: &[&str]| LaunchRequest::from(parse(arguments).unwrap());
+    assert!(request(&["redlink", "-iwad", "doom.wad"]).starts_at_title());
+    assert!(!request(&["redlink", "-warp", "1", "2"]).starts_at_title());
+    assert!(!request(&["redlink", "-skill", "4"]).starts_at_title());
+    assert!(!request(&["redlink", "--frame-stats"]).starts_at_title());
+}
+
+#[test]
 fn rejects_skill_outside_the_classic_range() {
     let error = parse(&["redlink", "--skill", "6"]).unwrap_err();
     assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation);

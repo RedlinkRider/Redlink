@@ -86,7 +86,7 @@ fn start_iwad(bytes: Vec<u8>) -> Result<(), String> {
         load_startup_scene_from_bytes(bytes, &mut phases)
             .map_err(|error| error.to_string())?;
     run_window(
-        Some(startup),
+        Some(crate::startup::Startup::Level(Box::new(startup))),
         window::WindowOptions {
             resources,
             flags: window::LaunchFlags::default(),

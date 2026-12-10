@@ -188,7 +188,7 @@ impl Session {
         }
     }
 
-    fn picture(&self, name: &str) -> Option<ScreenPicture> {
+    pub(super) fn picture(&self, name: &str) -> Option<ScreenPicture> {
         let name = LumpName::parse(name).ok()?;
         self.screen_pictures.as_ref()?.get(name)
     }

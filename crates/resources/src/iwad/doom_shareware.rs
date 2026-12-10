@@ -1,4 +1,5 @@
 use super::{Adapter, IwadProfile, MapNamingScheme};
+use redlink_definitions::REGISTERED_TITLE_PAGES;
 use redlink_definitions::actors::WeaponType;
 
 pub(super) const ADAPTER: Adapter = Adapter {
@@ -13,6 +14,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
             WeaponType::Bfg9000,
             WeaponType::SuperShotgun,
         ],
+        title_pages: REGISTERED_TITLE_PAGES,
     },
     file_name: Some("doom1.wad"),
     checksums: &[

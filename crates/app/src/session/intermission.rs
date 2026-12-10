@@ -19,12 +19,14 @@ const NUMBERED_FINALE_BUTTON_DELAY: f32 = 50.0 / 35.0;
 pub(super) enum SessionState {
     Playing,
     Intermission(Box<IntermissionState>),
+    Title(Box<super::title::TitleState>),
 }
 
 /// The screens whose changes the original wipes between. Source:
 /// `gamestate`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GameScreen {
+    Title,
     Level,
     Intermission,
     Finale,
@@ -57,6 +59,7 @@ impl Session {
     pub(super) fn game_screen(&self) -> GameScreen {
         match &self.state {
             SessionState::Playing => GameScreen::Level,
+            SessionState::Title(_) => GameScreen::Title,
             SessionState::Intermission(state) => match state.stage {
                 IntermissionStage::Finale | IntermissionStage::Endgame => {
                     GameScreen::Finale

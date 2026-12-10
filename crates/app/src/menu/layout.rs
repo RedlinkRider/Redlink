@@ -314,7 +314,7 @@ impl DoomMenu {
 /// A full-screen page, centred. Art wider than 320 keeps its width so it can
 /// fill a wide screen, shrunk whole when the viewport is narrower, as
 /// Helion draws it.
-fn append_full_screen_picture(
+pub(crate) fn append_full_screen_picture(
     picture: ScreenPicture,
     viewport_width: f32,
     output: &mut Vec<ScreenSprite>,

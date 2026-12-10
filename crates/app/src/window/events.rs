@@ -45,6 +45,8 @@ pub(super) struct KeyboardContext {
     /// Whether the intermission or finale is showing; the menu and the
     /// function keys work there too.
     pub(super) intermission: bool,
+    /// Whether the title screen is showing; any key opens the menu there.
+    pub(super) title: bool,
     pub(super) menu: Option<MenuKind>,
     pub(super) double_escape_quits: bool,
     pub(super) mouse_captured: bool,
@@ -70,7 +72,8 @@ pub(super) fn classify_keyboard_route(
     }
 
     let in_game = context.has_scene || context.intermission;
-    if in_game {
+    let menu_screen = in_game || context.title;
+    if menu_screen {
         match event.code {
             Some(KeyCode::Escape) => match context.menu {
                 Some(MenuKind::Doom) if context.double_escape_quits => {
@@ -109,7 +112,7 @@ pub(super) fn classify_keyboard_route(
         }
     }
 
-    if in_game {
+    if menu_screen {
         match event.code {
             Some(KeyCode::F11) => return KeyboardRoute::CycleGamma,
             Some(KeyCode::F8) => return KeyboardRoute::ToggleMessages,
@@ -122,6 +125,11 @@ pub(super) fn classify_keyboard_route(
             }
             _ => {}
         }
+    }
+
+    // Source: `G_Responder` on `GS_DEMOSCREEN`.
+    if context.title {
+        return KeyboardRoute::OpenMenu(MenuKind::Doom);
     }
 
     if event.code == Some(KeyCode::Escape) {

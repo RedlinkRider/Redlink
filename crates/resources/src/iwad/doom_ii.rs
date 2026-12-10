@@ -1,4 +1,5 @@
 use super::{Adapter, IwadProfile, MapNamingScheme};
+use redlink_definitions::COMMERCIAL_TITLE_PAGES;
 
 pub(super) const ADAPTER: Adapter = Adapter {
     profile: IwadProfile {
@@ -8,6 +9,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         display_name: "Doom II: Hell on Earth",
         episode_title_pictures: &[],
         missing_weapons: &[],
+        title_pages: COMMERCIAL_TITLE_PAGES,
     },
     file_name: Some("doom2.wad"),
     checksums: &[

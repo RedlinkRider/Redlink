@@ -4,6 +4,7 @@ mod debug;
 mod layout;
 mod options;
 
+pub(super) use layout::append_full_screen_picture;
 pub(super) use options::next_screen_blocks;
 
 use layout::confirm_hit;

@@ -254,6 +254,13 @@ impl From<Cli> for LaunchRequest {
 }
 
 impl LaunchRequest {
+    /// Whether the game opens at the title screen. As in the original, a
+    /// map or skill starts a game at once; so does measuring frames, which
+    /// needs a map.
+    pub(super) fn starts_at_title(&self) -> bool {
+        self.warp.is_empty() && self.skill.is_none() && !self.frame_stats
+    }
+
     pub(super) fn report_placeholders(&self) {
         report_option(self.config.is_some(), "--config");
         report_option(self.save_dir.is_some(), "--save-dir");

@@ -55,6 +55,10 @@ The initial parser reserves these launch concepts:
 * gameplay modifiers with `--no-monsters`, `--respawn` and `--fast`; and
 * renderer selection with `--renderer`.
 
+Without `--warp` or `--skill`, the game opens at the title screen, as the
+original does; either one starts a game at once. `--frame-stats` also starts
+a game, since it measures a map.
+
 `--skill` selects the classic Doom skill number when loading the initial map.
 The New Game menu offers the five classic labels and restarts the current map
 at the chosen skill. Current gameplay applies easy, medium, and hard map-thing
@@ -200,8 +204,8 @@ still be checked against rendered views or image-based regression fixtures.
 
 `--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, and
 `--renderer` are active. `--warp` accepts an `E#M#` or `MAP##` name, a
-commercial-style numeric map, or separate episode and map numbers. With no
-explicit selection, Redlink prefers `E1M1` when present and otherwise selects
+commercial-style numeric map, or separate episode and map numbers. With
+`--skill` alone, Redlink prefers `E1M1` when present and otherwise selects
 `MAP01`. Other reserved options are currently placeholders. Supplying one must
 produce an explicit diagnostic rather than silently pretending that its
 behavior exists. Each option should be activated only with the subsystem
