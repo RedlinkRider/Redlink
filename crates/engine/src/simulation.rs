@@ -74,3 +74,6 @@ fn locked_door_message(lock: KeyLock) -> GameMessage {
         KeyLock::All { by_color: false } => GameMessage::NeedSixKeys,
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,116 @@
+use super::step_player;
+use crate::{
+    MapPoint, PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers,
+    SimulationRate,
+};
+
+const IMP: u16 = 3001;
+const DEMON: u16 = 3002;
+const ZOMBIEMAN: u16 = 3004;
+const SHOTGUN_GUY: u16 = 9;
+const TICS: u32 = 700;
+/// Tics between comparisons, since formatting the whole state is slow.
+const COMPARE_TICS: u32 = 35;
+
+fn point(x: f64, y: f64) -> MapPoint {
+    MapPoint { x, y }
+}
+
+/// A room with monsters of several kinds around the player.
+fn world() -> (RuntimeLevel, SectorMovers, PlayerBody) {
+    let lines = [
+        (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+        (point(512., -512.), point(512., 512.), Some(0), None, 0),
+        (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+        (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+    ];
+    let mut level =
+        RuntimeLevel::test_level(&[(0., 128.)], &lines, point(-300., 0.));
+    for (position, type_id) in [
+        (point(200., 150.), IMP),
+        (point(200., -150.), IMP),
+        (point(300., 0.), ZOMBIEMAN),
+        (point(250., 100.), SHOTGUN_GUY),
+        (point(100., -200.), DEMON),
+    ] {
+        level.add_test_monster(position, type_id);
+    }
+    let movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let body = PlayerBody::spawn(&level).unwrap();
+    (level, movers, body)
+}
+
+/// The scripted player: firing throughout, walking half of each 4
+/// seconds and turning slowly.
+fn command(tic: u32) -> PlayerCommand {
+    PlayerCommand {
+        forward: if tic % 140 < 70 { 1.0 } else { 0.0 },
+        yaw_delta_radians: 0.01,
+        ..Default::default()
+    }
+}
+
+fn state(world: &(RuntimeLevel, SectorMovers, PlayerBody)) -> String {
+    format!("{world:#?}")
+}
+
+fn split_field(line: &str) -> (&str, &str) {
+    let line = line.trim().trim_end_matches(',');
+    line.split_once(": ").unwrap_or(("", line))
+}
+
+/// The field path and both values of the first line that differs between
+/// two pretty `Debug` outputs.
+fn first_difference(left: &str, right: &str) -> Option<String> {
+    let mut path: Vec<&str> = Vec::new();
+    for (left_line, right_line) in left.lines().zip(right.lines()) {
+        let depth = (left_line.len() - left_line.trim_start().len()) / 4;
+        path.truncate(depth);
+        let (name, left_value) = split_field(left_line);
+        if left_line != right_line {
+            path.push(name);
+            let path: Vec<_> =
+                path.into_iter().filter(|name| !name.is_empty()).collect();
+            let path = path.join(".");
+            let right_value = split_field(right_line).1;
+            return Some(format!("{path}: {left_value} != {right_value}"));
+        }
+        if left_value.ends_with(['{', '[', '(']) {
+            let opener = left_value.trim_end_matches(['{', '[', '(', ' ']);
+            path.push(if name.is_empty() { opener } else { name });
+        }
+    }
+    (left.lines().count() != right.lines().count())
+        .then(|| "the states differ in length".to_owned())
+}
+
+#[test]
+fn two_runs_of_the_same_world_stay_identical() {
+    let mut first = world();
+    let mut second = world();
+    let step = SimulationRate::DEFAULT.step_seconds();
+    for tic in 0..TICS {
+        for (level, movers, body) in [&mut first, &mut second] {
+            body.hold_attack(true);
+            step_player(level, movers, body, command(tic), false, step);
+        }
+        if (tic + 1) % COMPARE_TICS == 0
+            && let Some(difference) =
+                first_difference(&state(&first), &state(&second))
+        {
+            panic!("by tic {tic}: {difference}");
+        }
+    }
+    assert!(first.0.kill_totals().0 > 0, "the run should see some combat");
+}
+
+#[test]
+fn the_first_difference_names_its_field_path() {
+    let left = "Body {\n    position: Point {\n        x: 1.0,\n    },\n}";
+    let right = "Body {\n    position: Point {\n        x: 2.0,\n    },\n}";
+    assert_eq!(
+        first_difference(left, right).as_deref(),
+        Some("Body.position.x: 1.0 != 2.0")
+    );
+    assert_eq!(first_difference(left, left), None);
+}

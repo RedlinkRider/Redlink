@@ -33,6 +33,11 @@
   skip thin walls when flying east or north; flying west or south they
   still may, as in the original, unless `positive_moves_split_only` is off.
 
+### Architecture
+
+- Check that the world tic is deterministic: a test runs the same world twice
+  and names the first field that differs.
+
 ### Breaking changes
 
 - Launching without `--warp` or `--skill` shows the title screen instead of
