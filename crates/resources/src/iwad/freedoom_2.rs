@@ -1,6 +1,6 @@
 use super::{Adapter, IwadProfile, MapNamingScheme};
 use redlink_definitions::COMMERCIAL_TITLE_PAGES;
-use redlink_definitions::Language;
+use redlink_definitions::GameMission;
 
 pub(super) const ADAPTER: Adapter = Adapter {
     profile: IwadProfile {
@@ -11,7 +11,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         episode_title_pictures: &[],
         missing_weapons: &[],
         title_pages: COMMERCIAL_TITLE_PAGES,
-        language: Language::DoomII,
+        mission: GameMission::DoomII,
         shareware: false,
     },
     file_name: Some("freedoom2.wad"),

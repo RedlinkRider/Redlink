@@ -1,5 +1,5 @@
 use super::{Adapter, IwadProfile, MapNamingScheme};
-use redlink_definitions::Language;
+use redlink_definitions::GameMission;
 use redlink_definitions::REGISTERED_TITLE_PAGES;
 use redlink_definitions::actors::WeaponType;
 
@@ -16,7 +16,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
             WeaponType::SuperShotgun,
         ],
         title_pages: REGISTERED_TITLE_PAGES,
-        language: Language::Doom,
+        mission: GameMission::Doom,
         shareware: true,
     },
     file_name: Some("doom1.wad"),

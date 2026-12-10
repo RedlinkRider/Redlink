@@ -18,9 +18,10 @@ static DOOM_II: Strings = LazyLock::new(|| entries(FILES[2]).collect());
 static TNT: Strings = LazyLock::new(|| entries(FILES[3]).collect());
 static PLUTONIA: Strings = LazyLock::new(|| entries(FILES[4]).collect());
 
-/// The strings one game looks up: its own files, then the common one.
+/// Which game an IWAD holds, which picks its own strings before the common
+/// ones. Source: `gamemission`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Language {
+pub enum GameMission {
     /// Doom, The Ultimate Doom and Freedoom Phase 1.
     Doom,
     /// Doom II and Freedoom Phase 2.
@@ -31,7 +32,7 @@ pub enum Language {
     Plutonia,
 }
 
-impl Language {
+impl GameMission {
     /// Doom's or Doom II's strings, for a game known only by its map
     /// naming.
     #[must_use]
@@ -94,7 +95,7 @@ fn unescape(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{FILES, Language, common_string, entries};
+    use super::{FILES, GameMission, common_string, entries};
 
     #[test]
     fn every_entry_reads_and_escapes_resolve() {
@@ -106,7 +107,7 @@ mod tests {
             assert_eq!(entries(file).count(), lines);
         }
         assert_eq!(
-            Language::Tnt.string("THUSTR_1"),
+            GameMission::Tnt.string("THUSTR_1"),
             Some("level 1: system control")
         );
         assert_eq!(
@@ -125,38 +126,38 @@ mod tests {
     #[test]
     fn every_game_has_its_finale_texts_and_quit_messages() {
         let games = [
-            (Language::Doom, "E", 4, 1),
-            (Language::DoomII, "C", 6, 8),
-            (Language::Tnt, "T", 6, 8),
-            (Language::Plutonia, "P", 6, 8),
+            (GameMission::Doom, "E", 4, 1),
+            (GameMission::DoomII, "C", 6, 8),
+            (GameMission::Tnt, "T", 6, 8),
+            (GameMission::Plutonia, "P", 6, 8),
         ];
-        for (language, prefix, count, first_quit) in games {
+        for (mission, prefix, count, first_quit) in games {
             for number in 1..=count {
                 let name = format!("{prefix}{number}TEXT");
-                assert!(language.string(&name).is_some(), "{name}");
+                assert!(mission.string(&name).is_some(), "{name}");
             }
             for number in first_quit..first_quit + 7 {
                 let name = format!("QUITMSG{number}");
-                assert!(language.string(&name).is_some(), "{name}");
+                assert!(mission.string(&name).is_some(), "{name}");
             }
         }
-        assert_eq!(Language::Plutonia.string("CC_HERO"), Some("OUR HERO"));
+        assert_eq!(GameMission::Plutonia.string("CC_HERO"), Some("OUR HERO"));
         assert_eq!(
-            Language::DoomII.string("QUITMSG8"),
+            GameMission::DoomII.string("QUITMSG8"),
             Some("you want to quit?\nthen, thou hast lost an eighth!")
         );
     }
 
     #[test]
     fn a_game_finds_no_other_games_strings() {
-        assert_eq!(Language::Doom.string("C1TEXT"), None);
-        assert_eq!(Language::Doom.string("QUITMSG8"), None);
-        assert_eq!(Language::Doom.string("CC_HERO"), None);
-        assert_eq!(Language::DoomII.string("HUSTR_E1M1"), None);
-        assert_eq!(Language::DoomII.string("THUSTR_1"), None);
-        assert_eq!(Language::Tnt.string("P1TEXT"), None);
+        assert_eq!(GameMission::Doom.string("C1TEXT"), None);
+        assert_eq!(GameMission::Doom.string("QUITMSG8"), None);
+        assert_eq!(GameMission::Doom.string("CC_HERO"), None);
+        assert_eq!(GameMission::DoomII.string("HUSTR_E1M1"), None);
+        assert_eq!(GameMission::DoomII.string("THUSTR_1"), None);
+        assert_eq!(GameMission::Tnt.string("P1TEXT"), None);
         assert_eq!(
-            Language::Doom.string("GOTARMOR"),
+            GameMission::Doom.string("GOTARMOR"),
             common_string("GOTARMOR")
         );
     }

@@ -7,7 +7,7 @@ use crate::actors::ActorClass;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CastMember {
     pub class: ActorClass,
-    /// Language string of the name shown beneath it.
+    /// GameMission string of the name shown beneath it.
     pub name: &'static str,
 }
 
@@ -44,7 +44,7 @@ mod tests {
     fn every_member_is_named_and_can_walk_attack_and_die() {
         assert_eq!(CAST_CALL.len(), 17);
         for member in CAST_CALL {
-            assert!(crate::Language::DoomII.string(member.name).is_some());
+            assert!(crate::GameMission::DoomII.string(member.name).is_some());
             let states = member.class.definition().states;
             assert!(states.see.is_some() && states.death.is_some());
             assert!(states.melee.is_some() || states.missile.is_some());

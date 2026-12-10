@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use redlink_definitions::{Language, MapNamingScheme};
+use redlink_definitions::{GameMission, MapNamingScheme};
 use redlink_engine::{
     DoomThingKind, ExitKind, PlayerInventory, RuntimeLevel, SkillLevel,
     doom_thing_appearance,
@@ -62,7 +62,7 @@ pub(super) struct IntermissionState {
     route: MapExitRoute,
     map_naming_scheme: MapNamingScheme,
     /// The game whose strings the finale and cast call show.
-    language: Language,
+    mission: GameMission,
     skill: SkillLevel,
     inventory: PlayerInventory,
     keys: [[bool; 2]; 3],
@@ -188,14 +188,14 @@ impl Session {
         )
         .and_then(|name| self.screen_pictures.as_ref()?.get(name))
         .or(backdrop);
-        let language =
-            map_progression::game_language(resources, map_naming_scheme);
+        let mission =
+            map_progression::game_mission(resources, map_naming_scheme);
         let finale_text =
-            redlink_definitions::finale_text(map_name.as_str(), language);
+            redlink_definitions::finale_text(map_name.as_str(), mission);
         let finale = FinalePage {
             flat: finale_text.as_ref().and_then(|text| self.picture(text.flat)),
             text: finale_text
-                .and_then(|text| language.string(&text.text))
+                .and_then(|text| mission.string(&text.text))
                 .unwrap_or_default(),
         };
         let direct_finale = map_naming_scheme == MapNamingScheme::Episodes
@@ -219,7 +219,7 @@ impl Session {
         self.state = SessionState::Intermission(Box::new(IntermissionState {
             route,
             map_naming_scheme,
-            language,
+            mission,
             skill,
             inventory,
             keys,
@@ -325,7 +325,7 @@ impl Session {
                     && button =>
             {
                 if state.map.as_str() == map_progression::CAST_MAP {
-                    state.cast = CastCall::new(state.language);
+                    state.cast = CastCall::new(state.mission);
                     state.stage = IntermissionStage::Cast;
                     state.stage_elapsed = 0.0;
                 } else if let Some(destination) = state.route.destination {

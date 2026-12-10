@@ -1,7 +1,7 @@
 //! The story text after an episode, or between Doom II's map groups, and
 //! the flat it is typed over. Source: `F_StartFinale`.
 
-use crate::Language;
+use crate::GameMission;
 
 /// The flat behind a finale text and the text's source name.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -10,10 +10,10 @@ pub struct FinaleText {
     pub text: String,
 }
 
-/// The finale text shown on leaving `map` in `language`'s game. TNT and
+/// The finale text shown on leaving `map` in `mission`'s game. TNT and
 /// Plutonia have their own texts over Doom II's flats.
 #[must_use]
-pub fn finale_text(map: &str, language: Language) -> Option<FinaleText> {
+pub fn finale_text(map: &str, mission: GameMission) -> Option<FinaleText> {
     let map = map.to_ascii_uppercase();
     let (flat, text) = if let Some(number) = map.strip_prefix("MAP") {
         let (flat, part) = match number.parse::<u8>().ok()? {
@@ -25,10 +25,10 @@ pub fn finale_text(map: &str, language: Language) -> Option<FinaleText> {
             31 => ("RROCK19", 6),
             _ => return None,
         };
-        let game = match language {
-            Language::Tnt => 'T',
-            Language::Plutonia => 'P',
-            Language::Doom | Language::DoomII => 'C',
+        let game = match mission {
+            GameMission::Tnt => 'T',
+            GameMission::Plutonia => 'P',
+            GameMission::Doom | GameMission::DoomII => 'C',
         };
         (flat, format!("{game}{part}TEXT"))
     } else {
@@ -48,21 +48,21 @@ pub fn finale_text(map: &str, language: Language) -> Option<FinaleText> {
 #[cfg(test)]
 mod tests {
     use super::finale_text;
-    use crate::Language;
+    use crate::GameMission;
 
     #[test]
     fn each_finale_has_its_flat_and_an_original_text() {
-        for (map, language, flat, text) in [
-            ("E1M8", Language::Doom, "FLOOR4_8", "E1TEXT"),
-            ("E4M8", Language::Doom, "MFLR8_3", "E4TEXT"),
-            ("MAP06", Language::DoomII, "SLIME16", "C1TEXT"),
-            ("MAP15", Language::Tnt, "RROCK13", "T5TEXT"),
-            ("MAP31", Language::Plutonia, "RROCK19", "P6TEXT"),
+        for (map, mission, flat, text) in [
+            ("E1M8", GameMission::Doom, "FLOOR4_8", "E1TEXT"),
+            ("E4M8", GameMission::Doom, "MFLR8_3", "E4TEXT"),
+            ("MAP06", GameMission::DoomII, "SLIME16", "C1TEXT"),
+            ("MAP15", GameMission::Tnt, "RROCK13", "T5TEXT"),
+            ("MAP31", GameMission::Plutonia, "RROCK19", "P6TEXT"),
         ] {
-            let finale = finale_text(map, language).unwrap();
+            let finale = finale_text(map, mission).unwrap();
             assert_eq!((finale.flat, finale.text.as_str()), (flat, text));
-            assert!(language.string(text).is_some(), "{text}");
+            assert!(mission.string(text).is_some(), "{text}");
         }
-        assert_eq!(finale_text("MAP07", Language::DoomII), None);
+        assert_eq!(finale_text("MAP07", GameMission::DoomII), None);
     }
 }

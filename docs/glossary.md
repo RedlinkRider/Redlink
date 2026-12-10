@@ -388,8 +388,11 @@ differ, both are listed.
   `GOTARMOR` or `NIGHTMARE`, under which Redlink's language data holds it
   and a `LANGUAGE` lump overrides it. Source: `d_englsh.h`.
 * **Language data.** The original strings by source name: one common file
-  and one per game. A game, named by its IWAD profile's `Language`, finds
-  only its own strings and the common ones.
+  and one per game mission. A game finds only its mission's strings and the
+  common ones.
+* **Game mission.** Which game an IWAD holds, as its strings and finales
+  differ: Doom, Doom II, TNT or Plutonia. Source: `gamemission` (`doom`,
+  `doom2`, `pack_tnt`, `pack_plut`).
 * **Map title.** A map's name with its level prefix, as the automap shows
   it: `E1M1: Hangar`, or `level 1: entryway` in Doom II, TNT and Plutonia.
   Source: `HUSTR_*`, `THUSTR_*`, `PHUSTR_*` and `mapnames` in `hu_stuff.c`.

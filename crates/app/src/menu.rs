@@ -15,7 +15,7 @@ use redlink_definitions::menu_text::{
     MAIN_ITEM_LABELS, end_game_message, nightmare_message, quit_messages,
     unavailable_episode_message,
 };
-use redlink_definitions::{IwadProfile, Language, MapNamingScheme};
+use redlink_definitions::{GameMission, IwadProfile, MapNamingScheme};
 use redlink_engine::SkillLevel;
 use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
@@ -413,7 +413,7 @@ impl DoomMenu {
             &font,
             unavailable_episode_message(),
         );
-        let quit_label_ids = quit_messages(Language::for_scheme(scheme))
+        let quit_label_ids = quit_messages(GameMission::for_scheme(scheme))
             .iter()
             .map(|message| add_centered_message(&mut fallback, &font, message))
             .collect();

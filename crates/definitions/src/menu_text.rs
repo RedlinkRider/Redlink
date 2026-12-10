@@ -1,7 +1,7 @@
 //! Menu text: independently authored labels used when optional menu artwork
 //! is unavailable, and the original prompts.
 
-use crate::language::{Language, common_string};
+use crate::language::{GameMission, common_string};
 
 pub const MAIN_ITEM_LABELS: [&str; 6] =
     ["Start Game", "Settings", "Load Game", "Save Game", "Help", "Exit"];
@@ -40,11 +40,11 @@ pub fn unavailable_episode_message() -> &'static str {
 /// Doom II each pair the shared line with seven of their own. Source:
 /// `QUITMSG`, `endmsg`, `M_QuitDOOM`.
 #[must_use]
-pub fn quit_messages(language: Language) -> Vec<String> {
+pub fn quit_messages(mission: GameMission) -> Vec<String> {
     let prompt = common_string("DOSY").unwrap_or_default();
     std::iter::once("QUITMSG".to_owned())
         .chain((1..=14).map(|number| format!("QUITMSG{number}")))
-        .filter_map(|name| language.string(&name))
+        .filter_map(|name| mission.string(&name))
         .map(|message| format!("{message}\n\n{prompt}"))
         .collect()
 }
@@ -52,12 +52,12 @@ pub fn quit_messages(language: Language) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::quit_messages;
-    use crate::Language;
+    use crate::GameMission;
 
     #[test]
     fn each_game_picks_from_eight_quit_messages() {
-        let doom = quit_messages(Language::Doom);
-        let doom_ii = quit_messages(Language::DoomII);
+        let doom = quit_messages(GameMission::Doom);
+        let doom_ii = quit_messages(GameMission::DoomII);
         assert_eq!((doom.len(), doom_ii.len()), (8, 8));
         assert_eq!(doom[0], doom_ii[0]);
         assert!(doom[7].starts_with("go ahead and leave."));

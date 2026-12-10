@@ -1,4 +1,4 @@
-use redlink_definitions::{Language, MapNamingScheme};
+use redlink_definitions::{GameMission, MapNamingScheme};
 use redlink_engine::{CheatAction, ExitKind};
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
@@ -34,7 +34,7 @@ pub(super) fn picture_names(
     names.push(finale_picture(edition, naming_scheme, current));
     if let Some(finale) = redlink_definitions::finale_text(
         current.as_str(),
-        game_language(resources, naming_scheme),
+        game_mission(resources, naming_scheme),
     ) {
         names.push(LumpName::parse(finale.flat).ok());
     }
@@ -288,13 +288,13 @@ fn cast_picture_names(
 }
 
 /// The game whose original strings the mounted IWAD uses.
-pub(crate) fn game_language(
+pub(crate) fn game_mission(
     resources: &ResourceStore,
     naming_scheme: MapNamingScheme,
-) -> Language {
+) -> GameMission {
     resources.base_iwad_profile().map_or_else(
-        || Language::for_scheme(naming_scheme),
-        |profile| profile.language,
+        || GameMission::for_scheme(naming_scheme),
+        |profile| profile.mission,
     )
 }
 

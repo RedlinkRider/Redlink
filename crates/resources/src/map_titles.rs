@@ -1,6 +1,6 @@
 //! Resolution of text titles for mounted maps.
 
-use redlink_definitions::{Language, classic_map_title};
+use redlink_definitions::{GameMission, classic_map_title};
 
 use crate::{LumpName, Namespace, ResourceStore};
 
@@ -21,12 +21,12 @@ impl ResourceStore {
         let game = profile.map_or_else(
             || {
                 if marker.to_ascii_uppercase().starts_with("MAP") {
-                    Language::DoomII
+                    GameMission::DoomII
                 } else {
-                    Language::Doom
+                    GameMission::Doom
                 }
             },
-            |profile| profile.language,
+            |profile| profile.mission,
         );
         let default_key = default_map_title_key(marker, prefix);
         let key = lookup_key.as_deref().or(default_key.as_deref())?;

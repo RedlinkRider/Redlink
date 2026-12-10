@@ -2,7 +2,7 @@
 //! `F_CastTicker`, `F_CastResponder`.
 
 use redlink_definitions::actors::{ActorClass, ActorDefinition, StateLabel};
-use redlink_definitions::{CAST_CALL, Language};
+use redlink_definitions::{CAST_CALL, GameMission};
 use redlink_engine::ActorState;
 
 /// State changes a member walks before it attacks, and before it stops
@@ -26,11 +26,11 @@ pub(super) struct CastCall {
     /// Tics run since the cast started.
     elapsed_tics: u32,
     /// The game whose cast names are shown.
-    language: Language,
+    mission: GameMission,
 }
 
 impl CastCall {
-    pub(super) fn new(language: Language) -> Option<Self> {
+    pub(super) fn new(mission: GameMission) -> Option<Self> {
         let state = see_state(CAST_CALL.first()?.class.definition())?;
         Some(Self {
             member: 0,
@@ -41,7 +41,7 @@ impl CastCall {
             attacking: false,
             dying: false,
             elapsed_tics: 0,
-            language,
+            mission,
         })
     }
 
@@ -49,7 +49,7 @@ impl CastCall {
     pub(super) fn name(&self) -> &'static str {
         CAST_CALL
             .get(self.member)
-            .and_then(|member| self.language.string(member.name))
+            .and_then(|member| self.mission.string(member.name))
             .unwrap_or_default()
     }
 
@@ -157,7 +157,7 @@ fn see_state(definition: &'static ActorDefinition) -> Option<ActorState> {
 mod tests {
     use redlink_definitions::actors::StateLabel;
 
-    use redlink_definitions::Language;
+    use redlink_definitions::GameMission;
 
     use super::CastCall;
 
@@ -167,8 +167,8 @@ mod tests {
 
     #[test]
     fn a_member_walks_twelve_states_then_attacks_and_walks_again() {
-        let mut cast =
-            CastCall::new(Language::DoomII).unwrap_or_else(|| unreachable!());
+        let mut cast = CastCall::new(GameMission::DoomII)
+            .unwrap_or_else(|| unreachable!());
         assert_eq!(cast.name(), "ZOMBIEMAN");
         // The zombieman's walk states last 4 tics each.
         cast.advance_to(12 * 4 - 1);
@@ -183,8 +183,8 @@ mod tests {
 
     #[test]
     fn a_killed_member_dies_once_then_the_next_walks_on() {
-        let mut cast =
-            CastCall::new(Language::DoomII).unwrap_or_else(|| unreachable!());
+        let mut cast = CastCall::new(GameMission::DoomII)
+            .unwrap_or_else(|| unreachable!());
         assert!(cast.kill());
         assert!(!cast.kill());
         assert_eq!(label(&cast), StateLabel::Death);

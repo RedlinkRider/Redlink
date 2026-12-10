@@ -18,6 +18,6 @@ source names. Nothing else from the source is included: no engine code and no ta
 - **Open point:** the release states no explicit "or any later version" grant. Confirm that reading before a public
   release.
 - **Files:** `common.txt` holds what every game shares. `doom.txt`, `doom2.txt`, `tnt.txt` and `plutonia.txt` hold each
-  game's own strings. An IWAD profile names its game's `Language`, which looks up its own files, then the common one; TNT
+  game's own strings. An IWAD profile names its game mission, which looks up its own files, then the common one; TNT
   and Plutonia also read `doom2.txt` for the quit messages and cast names. No game finds another game's strings.
 - **Overrides:** a mounted `LANGUAGE` or DEHACKED lump will replace strings by name; IWAD text is never bundled.

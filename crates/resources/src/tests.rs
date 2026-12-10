@@ -250,13 +250,13 @@ fn map_titles_prefer_mounted_metadata() {
                     "MAPINFO",
                     b"map MAP01 lookup TITLE1 {} map MAP02 lookup TITLE2 {}",
                 ),
-                ("LANGUAGE", b"TITLE1 = \"Language title\""),
+                ("LANGUAGE", b"TITLE1 = \"GameMission title\""),
                 ("TITLE1", b"Hidden lump title"),
                 ("TITLE2", b"Lump title"),
             ]),
         )
         .unwrap();
-    assert_eq!(store.map_title("MAP01").as_deref(), Some("Language title"));
+    assert_eq!(store.map_title("MAP01").as_deref(), Some("GameMission title"));
     assert_eq!(store.map_title("MAP02").as_deref(), Some("Lump title"));
 
     store
