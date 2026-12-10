@@ -81,6 +81,8 @@ pub enum GameMessage {
         x: i32,
         y: i32,
     },
+    MessagesOn,
+    MessagesOff,
 }
 
 impl GameMessage {
@@ -161,6 +163,8 @@ impl GameMessage {
         Self::MarkedSpot(0),
         Self::MarksCleared,
         Self::Position { angle: 0, x: 0, y: 0 },
+        Self::MessagesOn,
+        Self::MessagesOff,
     ];
 
     /// The message as shown; a marked spot adds its slot number. Source:
@@ -266,6 +270,8 @@ impl GameMessage {
             Self::MarkedSpot(_) => "Marked Spot",
             Self::MarksCleared => "All Marks Cleared",
             Self::Position { .. } => "",
+            Self::MessagesOn => "Messages ON",
+            Self::MessagesOff => "Messages OFF",
         }
     }
 }

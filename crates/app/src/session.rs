@@ -68,6 +68,8 @@ pub(super) struct Session {
     game_message_text: Vec<ScreenUiId>,
     game_messages: VecDeque<(GameMessage, f32)>,
     fps_visible: bool,
+    /// Whether game messages are shown. Source: `showMessages`.
+    show_messages: bool,
     noclip_text: Option<ScreenUiId>,
     /// The map's title, shown on the automap.
     map_title_text: Option<ScreenUiId>,
@@ -203,7 +205,11 @@ impl Session {
             CheatAction::LevelWarp { .. } => None,
         };
         if let Some(message) = message {
-            push_game_message(&mut self.game_messages, message);
+            push_game_message(
+                &mut self.game_messages,
+                message,
+                self.show_messages,
+            );
         }
         if !matches!(action, CheatAction::LevelWarp { .. }) {
             return;
@@ -308,8 +314,20 @@ impl Session {
         }
     }
 
+    /// Reports messages turned on or off; the report shows either way.
+    /// Source: `M_ChangeMessages`.
+    pub(super) fn announce_messages(&mut self, shown: bool) {
+        let message = if shown {
+            GameMessage::MessagesOn
+        } else {
+            GameMessage::MessagesOff
+        };
+        push_game_message(&mut self.game_messages, message, true);
+    }
+
     /// Applies the player's preferences to the running session.
     pub(super) fn apply_settings(&mut self, settings: Settings) {
+        self.show_messages = settings.show_messages;
         if let Some(runtime) = &mut self.runtime {
             runtime.set_always_run(settings.always_run);
         }
@@ -346,7 +364,11 @@ impl Session {
         let level = (renderer.gamma() + 1) % GAMMA_LEVELS;
         renderer.set_gamma(level);
         self.applied_palette = None;
-        push_game_message(&mut self.game_messages, GameMessage::Gamma(level));
+        push_game_message(
+            &mut self.game_messages,
+            GameMessage::Gamma(level),
+            self.show_messages,
+        );
     }
 
     /// Steps the view size up, wrapping from the largest to the smallest.
@@ -450,7 +472,11 @@ impl Session {
         if let Some(message) =
             self.automap.as_mut().and_then(AutomapController::take_message)
         {
-            push_game_message(&mut self.game_messages, message);
+            push_game_message(
+                &mut self.game_messages,
+                message,
+                self.show_messages,
+            );
         }
         if let (Some(text), Some(id)) =
             (&mut self.screen_text, self.map_title_text)
@@ -589,7 +615,11 @@ impl Session {
             simulate_gameplay,
         );
         for message in message {
-            push_game_message(&mut self.game_messages, message);
+            push_game_message(
+                &mut self.game_messages,
+                message,
+                self.show_messages,
+            );
         }
         self.level_restarted |= restarted;
         if restarted && let Some((level, body)) = runtime.player() {
@@ -791,11 +821,13 @@ fn position_message(body: &redlink_engine::PlayerBody) -> GameMessage {
     }
 }
 
+/// Queues `message` when messages are `shown`.
 fn push_game_message(
     messages: &mut VecDeque<(GameMessage, f32)>,
     message: GameMessage,
+    shown: bool,
 ) {
-    if GAME_MESSAGE_CAPACITY > 0 {
+    if shown && GAME_MESSAGE_CAPACITY > 0 {
         if messages.len() == GAME_MESSAGE_CAPACITY {
             messages.pop_front();
         }

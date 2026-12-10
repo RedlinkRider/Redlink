@@ -8,6 +8,8 @@ pub(crate) struct Settings {
     pub always_run: bool,
     /// Whether changes of screen melt the old screen away.
     pub screen_melt: bool,
+    /// Whether game messages are shown. Source: `showMessages`.
+    pub show_messages: bool,
     /// Horizontal field of view of a 4:3 view, in degrees.
     pub field_of_view_degrees: f32,
 }
@@ -17,6 +19,7 @@ impl Default for Settings {
         Self {
             always_run: false,
             screen_melt: true,
+            show_messages: true,
             field_of_view_degrees: DEFAULT_FIELD_OF_VIEW_DEGREES,
         }
     }

@@ -146,6 +146,9 @@ differ, both are listed.
 * **Fixed colormap.** One COLORMAP row the whole view takes whatever its
   light: the inverse greys of invulnerability, or the near full brightness
   of light amplification. Source: `fixedcolormap`.
+* **Show messages.** Whether game messages appear, switched with F8; the
+  switch's own report shows either way. Source: `showMessages`,
+  `M_ChangeMessages`.
 * **Gamma correction.** One of five brightening levels for the palette,
   stepped with F11. Source: `usegamma`.
 * **View palette.** The PLAYPAL palette the whole screen is drawn with:

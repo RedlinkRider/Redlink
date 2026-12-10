@@ -77,6 +77,13 @@ impl WindowSession {
                         let action = self.session.menu_key(code);
                         return self.apply_menu_action(action);
                     }
+                    KeyboardRoute::ToggleMessages => {
+                        self.settings.show_messages =
+                            !self.settings.show_messages;
+                        self.apply_settings();
+                        self.session
+                            .announce_messages(self.settings.show_messages);
+                    }
                     KeyboardRoute::CycleGamma => {
                         self.session.cycle_gamma(&mut self.renderer);
                         self.window.request_redraw();

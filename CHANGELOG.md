@@ -4,6 +4,7 @@
 
 ### Features
 
+- Turn game messages off and on with F8, as the original does, for the run.
 - Toggle power-ups with `IDBEHOLD`, and answer `IDMUS` with the original's
   messages; the music itself waits for sound.
 - Add `IDCHOPPERS` and `IDMYPOS`, and refuse cheats on Nightmare as the

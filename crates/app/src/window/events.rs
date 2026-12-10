@@ -19,6 +19,8 @@ pub(super) enum KeyboardRoute {
     ChangeHudSize(i16),
     /// Steps to the next gamma correction level (F11).
     CycleGamma,
+    /// Turns game messages on or off (F8).
+    ToggleMessages,
     ForwardGameplayKey {
         code: KeyCode,
         pressed: bool,
@@ -94,6 +96,7 @@ pub(super) fn classify_keyboard_route(
                 return KeyboardRoute::ChangeHudSize(-1);
             }
             Some(KeyCode::F11) => return KeyboardRoute::CycleGamma,
+            Some(KeyCode::F8) => return KeyboardRoute::ToggleMessages,
             _ => {}
         }
     }
