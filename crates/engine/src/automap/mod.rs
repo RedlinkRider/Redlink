@@ -38,6 +38,8 @@ pub enum AutomapLineStyle {
     Unmapped,
     /// The player's arrow.
     Player,
+    /// A thing's triangle on the things display.
+    Thing,
 }
 
 /// One automap line in map coordinates.
@@ -221,6 +223,56 @@ pub fn player_arrow(position: MapPoint, yaw_radians: f64) -> [AutomapLine; 7] {
         start: place(start),
         end: place(end),
         style: AutomapLineStyle::Player,
+    })
+}
+
+/// How far a thing's triangle reaches ahead of it on the things display.
+/// The back corners sit half as far behind and 0.7 of it to each side.
+/// Source: `AM_drawThings`.
+const THING_TRIANGLE_LENGTH: f64 = 16.0;
+
+/// A triangle for every thing the things display draws: each live actor
+/// and each map thing still in the level, pointing along its angle.
+/// Source: `AM_drawThings`.
+pub fn thing_triangles(
+    level: &RuntimeLevel,
+) -> impl Iterator<Item = AutomapLine> + '_ {
+    let things = level
+        .things()
+        .filter(|thing| {
+            level.thing_spawned(thing.id)
+                && !level.thing_collected(thing.id)
+                && crate::doom_thing_appearance(thing.type_id).is_some()
+        })
+        .map(|thing| (thing.position, thing.angle_degrees));
+    let actors = level
+        .actors()
+        .filter(|actor| {
+            !actor
+                .state()
+                .is_some_and(|state| state.definition().flags.no_sector)
+        })
+        .map(|actor| (actor.position(), actor.angle_degrees()));
+    things.chain(actors).flat_map(|(position, angle)| {
+        thing_triangle(position, f64::from(angle).to_radians())
+    })
+}
+
+fn thing_triangle(position: MapPoint, angle_radians: f64) -> [AutomapLine; 3] {
+    let (sin, cos) = angle_radians.sin_cos();
+    let place = |along: f64, across: f64| MapPoint {
+        x: position.x + along * cos - across * sin,
+        y: position.y + along * sin + across * cos,
+    };
+    let tip = place(THING_TRIANGLE_LENGTH, 0.0);
+    let back = -0.5 * THING_TRIANGLE_LENGTH;
+    let side = 0.7 * THING_TRIANGLE_LENGTH;
+    let left = place(back, side);
+    let right = place(back, -side);
+    [(tip, left), (left, right), (right, tip)].map(|(start, end)| AutomapLine {
+        start,
+        end,
+        style: AutomapLineStyle::Thing,
     })
 }
 

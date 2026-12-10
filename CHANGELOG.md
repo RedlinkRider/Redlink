@@ -4,6 +4,8 @@
 
 ### Features
 
+- Reveal the whole map and then every thing with `IDDT` on the automap,
+  and show unseen lines in grey with the computer area map.
 - Show the map title on the automap, and the original's follow, grid and
   mark messages.
 - Show the ready weapon's ammunition in the status bar's large counter.

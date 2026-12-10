@@ -162,6 +162,11 @@ differ, both are listed.
 * **All weapons cheat.** `IDFA` gives every weapon, full ammunition and
   blue armor; `IDKFA` also gives every key. Source: `cheat_ammonokey`,
   `cheat_ammo`; community: IDFA, IDKFA.
+* **Map cheat.** `IDDT`, typed on the automap, shows every line and then
+  every thing as a triangle. Source: `cheat_amap`, `cheating`; community:
+  IDDT.
+* **Computer area map.** The power-up that shows the lines not yet seen in
+  grey. Source: `pw_allmap`.
 * **Status bar face.** The player's face in the status bar, bloodier as
   health drops, looking toward the attacker, grinning at a new weapon and
   raging while attack is held. Source: `ST_updateFaceWidget`; community:

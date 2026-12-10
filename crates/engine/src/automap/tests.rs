@@ -287,3 +287,15 @@ fn clearing_marks_restarts_at_the_first_slot() {
     assert_eq!(marks.add(p(5.0, 6.0)), 0);
     assert_eq!(marks.iter().collect::<Vec<_>>(), [(0, p(5.0, 6.0))]);
 }
+
+#[test]
+fn a_thing_triangle_points_along_its_angle() {
+    let lines = thing_triangle(p(100.0, 50.0), std::f64::consts::FRAC_PI_2);
+    let tip = lines[0].start;
+    assert!((tip.x - 100.0).abs() < 1e-9);
+    assert!((tip.y - 66.0).abs() < 1e-9);
+    let [left, right] = [lines[1].start, lines[1].end];
+    assert!((left.y - 42.0).abs() < 1e-9 && (right.y - 42.0).abs() < 1e-9);
+    assert!(((left.x - right.x).abs() - 22.4).abs() < 1e-9);
+    assert!(lines.iter().all(|line| line.style == AutomapLineStyle::Thing));
+}

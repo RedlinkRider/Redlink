@@ -162,6 +162,12 @@ impl Session {
                     }
                 })
             }
+            CheatAction::AutomapReveal => {
+                if let Some(automap) = &mut self.automap {
+                    automap.cycle_cheat();
+                }
+                None
+            }
             CheatAction::LevelWarp { .. } => None,
         };
         if let Some(message) = message {

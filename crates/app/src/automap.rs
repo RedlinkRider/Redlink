@@ -2,9 +2,9 @@
 //! colours and renderer uploads.
 
 use redlink_engine::{
-    AUTOMAP_MARK_SLOTS, AutomapLine, AutomapLineStyle, AutomapMarks,
-    AutomapState, AutomapView, AutomapViewInput, MapPoint, PlayerBody,
-    RuntimeLevel, player_arrow,
+    AUTOMAP_MARK_SLOTS, AutomapCheat, AutomapLine, AutomapLineStyle,
+    AutomapMarks, AutomapState, AutomapView, AutomapViewInput, MapPoint,
+    PlayerBody, RuntimeLevel, player_arrow, thing_triangles,
 };
 use redlink_render::mesh::SurfaceOwner;
 use redlink_render::{
@@ -30,6 +30,7 @@ const fn palette_index(style: AutomapLineStyle) -> u8 {
         AutomapLineStyle::Unchanged => 96,
         AutomapLineStyle::Unmapped => 99,
         AutomapLineStyle::Player => 209,
+        AutomapLineStyle::Thing => 112,
     }
 }
 
@@ -106,6 +107,8 @@ pub(crate) struct AutomapController {
     /// Whether level lines must be reclassified and uploaded.
     dirty: bool,
     level_lines: Vec<MapLine>,
+    /// The player arrow and, with the things display, every thing.
+    markers: Vec<MapLine>,
     /// Reused buffer for visible-surface bitsets from the renderer.
     visible_surfaces: Vec<u32>,
     sampling: SamplePacer,
@@ -136,6 +139,7 @@ impl AutomapController {
             shown: false,
             dirty: true,
             level_lines: Vec::new(),
+            markers: Vec::new(),
             visible_surfaces: Vec::new(),
             sampling: SamplePacer::new(),
             marks: AutomapMarks::default(),
@@ -236,6 +240,15 @@ impl AutomapController {
         self.open
     }
 
+    /// Steps the `IDDT` cheat, which works only while the map is open.
+    /// Source: `AM_Responder`.
+    pub(crate) fn cycle_cheat(&mut self) {
+        if self.open {
+            self.state.cheat = self.state.cheat.next();
+            self.dirty = true;
+        }
+    }
+
     /// Requests reclassification, for example after sector heights moved.
     pub(crate) fn mark_dirty(&mut self) {
         self.dirty = true;
@@ -266,6 +279,11 @@ impl AutomapController {
         if self.sampling.due(elapsed_seconds) {
             renderer.request_visible_surfaces();
         }
+        let computer_map = body.inventory().powers().computer_map();
+        if self.state.computer_map != computer_map {
+            self.state.computer_map = computer_map;
+            self.dirty = true;
+        }
         if !self.open {
             if self.shown {
                 renderer.set_map_view(None)?;
@@ -286,9 +304,18 @@ impl AutomapController {
             renderer.set_map_lines(MapLineSet::Level, &self.level_lines)?;
             self.dirty = false;
         }
-        let arrow = player_arrow(body.position(), body.yaw_radians())
-            .map(|line| map_line(line, &self.palette));
-        renderer.set_map_lines(MapLineSet::Markers, &arrow)?;
+        self.markers.clear();
+        self.markers.extend(
+            player_arrow(body.position(), body.yaw_radians())
+                .map(|line| map_line(line, &self.palette)),
+        );
+        if self.state.cheat == AutomapCheat::LinesAndThings {
+            self.markers.extend(
+                thing_triangles(level)
+                    .map(|line| map_line(line, &self.palette)),
+            );
+        }
+        renderer.set_map_lines(MapLineSet::Markers, &self.markers)?;
         let center = self.view.center();
         let [r, g, b] = self.palette.color(BACKGROUND_INDEX);
         renderer.set_map_view(Some(MapView {

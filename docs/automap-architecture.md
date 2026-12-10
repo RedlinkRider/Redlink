@@ -50,6 +50,7 @@ the behavior documented by that source.
 | No height change | `Unchanged`, cheat only | grey (96) |
 | Unmapped, computer map held | `Unmapped` | grey (99) |
 | Never-drawn flag (0x80) | hidden unless cheating | — |
+| Things, second cheat stage | `Thing` | green (112) |
 
 * Classification is evaluated against current sector heights, so a closed
   door reads as a ceiling step and changes as it moves.
@@ -63,6 +64,14 @@ the behavior documented by that source.
   the map bounds.
 * The player arrow is the classic seven-segment arrow scaled by
   `8 * player radius / 7`.
+* `IDDT`, typed while the map is open, steps the cheat: every line
+  classified, then things too, then off (`AM_Responder`). Each thing is a
+  triangle pointing along its angle, its tip 16 units ahead and its back
+  corners 8 behind and 11.2 to each side (`AM_drawThings`): every live
+  actor and every map thing still in the level. The original keeps the
+  cheat stage from level to level; Redlink starts each level with it off.
+* The computer area map shows the unmapped lines from the frame it is
+  picked up.
 * The grid has 128-unit blocks in palette colour 104. Classic Doom aligns it
   to the `BLOCKMAP` origin. Redlink discards that lump and aligns the grid to
   the map bounds less 8 units, where common node builders put the origin.
@@ -214,7 +223,8 @@ Known limitations:
 | Grid | implemented, not visually verified |
 | Marks | implemented, unit-tested; rendering checked once by screenshot (Freedoom 2 MAP01) |
 | Messages and map title | implemented, not visually verified |
-| Things display (cheat) | not implemented |
+| `IDDT` and the things display | implemented, unit-tested; not visually verified |
+| Computer area map | implemented, unit-tested; not visually verified |
 | GPU visible-surface sampling (renderer) | implemented, smoke-tested |
 | Line mapping from visible surfaces | implemented, unit-tested and probed; not compared with classic marking |
 | Rotate mode, overlay mode | not planned yet |

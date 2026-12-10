@@ -11,6 +11,8 @@ pub enum CheatAction {
     AllWeapons,
     /// The same and every key with `IDKFA`.
     AllWeaponsAndKeys,
+    /// The next automap stage with `IDDT`: every line, then things too.
+    AutomapReveal,
 }
 
 /// Recognizes cheat sequences from individual ASCII key presses.
@@ -39,6 +41,7 @@ impl CheatInput {
             (&b"iddqd"[..], CheatAction::GodMode),
             (b"idfa", CheatAction::AllWeapons),
             (b"idkfa", CheatAction::AllWeaponsAndKeys),
+            (b"iddt", CheatAction::AutomapReveal),
         ];
         if let Some(&(_, action)) =
             codes.iter().find(|(code, _)| input.ends_with(code))
@@ -94,6 +97,14 @@ mod tests {
             actions,
             [CheatAction::AllWeapons, CheatAction::AllWeaponsAndKeys]
         );
+    }
+
+    #[test]
+    fn recognizes_iddt_beside_iddqd() {
+        let mut input = CheatInput::default();
+        let actions: Vec<_> =
+            "iddtiddqd".chars().filter_map(|c| input.push(c)).collect();
+        assert_eq!(actions, [CheatAction::AutomapReveal, CheatAction::GodMode]);
     }
 
     #[test]

@@ -16,6 +16,7 @@ mod tic_command;
 pub use automap::{
     AUTOMAP_MARK_SLOTS, AutomapCheat, AutomapLine, AutomapLineStyle,
     AutomapMarks, AutomapState, AutomapView, AutomapViewInput, player_arrow,
+    thing_triangles,
 };
 pub use cheats::{CheatAction, CheatInput};
 pub use compat::{
