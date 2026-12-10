@@ -4,7 +4,7 @@ use crate::screen::ScreenPicture;
 use crate::ui::{ScreenUi, ScreenUiId};
 
 use super::{
-    DoomMenu, DoomMenuPage, ITEM_STEP, MAIN_ITEM_X, MAIN_ITEM_Y,
+    DoomMenu, DoomMenuPage, ITEM_STEP, MAIN_ITEM_X, MAIN_ITEM_Y, QUIT_CYCLE,
     SKULL_FRAME_SECONDS, SKULL_Y_OFFSET,
 };
 
@@ -24,12 +24,10 @@ impl DoomMenu {
                 self.append_skill_sprites(output);
                 return;
             }
-            DoomMenuPage::NightmareConfirm => {
-                self.append_confirm_sprites(output);
-                return;
-            }
-            DoomMenuPage::EpisodeUnavailable => {
-                self.append_unavailable_sprites(output);
+            DoomMenuPage::NightmareConfirm
+            | DoomMenuPage::EpisodeUnavailable
+            | DoomMenuPage::QuitConfirm => {
+                self.append_message(output);
                 return;
             }
             DoomMenuPage::Main => {}
@@ -138,24 +136,15 @@ impl DoomMenu {
         self.hide_episode_fallback();
     }
 
-    fn append_confirm_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
-        self.append_message(false, output);
-    }
-
-    fn append_unavailable_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
-        self.append_message(true, output);
-    }
-
-    fn append_message(
-        &mut self,
-        unavailable: bool,
-        output: &mut Vec<ScreenSprite>,
-    ) {
+    fn append_message(&mut self, output: &mut Vec<ScreenSprite>) {
         self.hide_main_fallback();
-        let label_ids = if unavailable {
-            &self.unavailable_label_ids
-        } else {
-            &self.confirm_label_ids
+        let label_ids = match self.page {
+            DoomMenuPage::EpisodeUnavailable => &self.unavailable_label_ids,
+            DoomMenuPage::QuitConfirm => self
+                .quit_label_ids
+                .get(self.quit_message)
+                .map_or(&[][..], Vec::as_slice),
+            _ => &self.confirm_label_ids,
         };
         append_visible_text(&mut self.fallback, label_ids, output);
     }
@@ -191,6 +180,7 @@ impl DoomMenu {
 
     fn advance_skull(&mut self, elapsed: f32) {
         self.skull_elapsed += elapsed.max(0.0);
+        self.quit_clock = (self.quit_clock + elapsed.max(0.0)) % QUIT_CYCLE;
         while self.skull_elapsed >= SKULL_FRAME_SECONDS {
             self.skull_elapsed -= SKULL_FRAME_SECONDS;
             self.skull_frame = (self.skull_frame + 1) % self.skulls.len();

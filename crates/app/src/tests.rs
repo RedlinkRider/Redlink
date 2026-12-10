@@ -10,6 +10,7 @@ use crate::menu::{MenuAction, MenuController, MenuKind};
 use crate::screen::ScreenPictures;
 use crate::window::input::WindowInput;
 use glam::Vec3;
+use redlink_definitions::MapNamingScheme;
 use redlink_input::{CameraInput, HeldMovement};
 use redlink_render::AdapterReport;
 use winit::keyboard::KeyCode;
@@ -67,8 +68,12 @@ fn renderer_option_selects_a_supported_native_backend() {
 
 #[test]
 fn new_game_menu_selects_a_skill_and_escape_returns_to_main_menu() {
-    let mut menu =
-        MenuController::new(&ScreenPictures::default(), vec![1, 2, 3], 320.0);
+    let mut menu = MenuController::new(
+        &ScreenPictures::default(),
+        vec![1, 2, 3],
+        MapNamingScheme::Episodes,
+        320.0,
+    );
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.key(KeyCode::ArrowDown), None);
@@ -89,8 +94,12 @@ fn new_game_menu_selects_a_skill_and_escape_returns_to_main_menu() {
 
 #[test]
 fn nightmare_requires_confirmation_and_can_be_cancelled() {
-    let mut menu =
-        MenuController::new(&ScreenPictures::default(), vec![1], 320.0);
+    let mut menu = MenuController::new(
+        &ScreenPictures::default(),
+        vec![1],
+        MapNamingScheme::Episodes,
+        320.0,
+    );
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.key(KeyCode::Enter), None);
@@ -110,8 +119,12 @@ fn nightmare_requires_confirmation_and_can_be_cancelled() {
 
 #[test]
 fn episode_hotkeys_match_doom_and_unavailable_shareware_episodes_are_blocked() {
-    let mut menu =
-        MenuController::new(&ScreenPictures::default(), vec![1], 320.0);
+    let mut menu = MenuController::new(
+        &ScreenPictures::default(),
+        vec![1],
+        MapNamingScheme::Episodes,
+        320.0,
+    );
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.key(KeyCode::KeyT), None);
@@ -128,8 +141,12 @@ fn episode_hotkeys_match_doom_and_unavailable_shareware_episodes_are_blocked() {
 
 #[test]
 fn new_game_and_skill_hotkeys_match_the_original_menu() {
-    let mut menu =
-        MenuController::new(&ScreenPictures::default(), vec![1], 320.0);
+    let mut menu = MenuController::new(
+        &ScreenPictures::default(),
+        vec![1],
+        MapNamingScheme::Episodes,
+        320.0,
+    );
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::KeyN), None);
     assert_eq!(menu.key(KeyCode::KeyK), None);
@@ -144,8 +161,12 @@ fn new_game_and_skill_hotkeys_match_the_original_menu() {
 
 #[test]
 fn registered_episode_four_uses_episode_one_like_doom_110() {
-    let mut menu =
-        MenuController::new(&ScreenPictures::default(), vec![1, 2, 3], 320.0);
+    let mut menu = MenuController::new(
+        &ScreenPictures::default(),
+        vec![1, 2, 3],
+        MapNamingScheme::Episodes,
+        320.0,
+    );
     menu.open(MenuKind::Doom);
     assert_eq!(menu.key(KeyCode::Enter), None);
     for _ in 0..3 {
@@ -159,6 +180,22 @@ fn registered_episode_four_uses_episode_one_like_doom_110() {
             skill: redlink_engine::SkillLevel::Medium,
         }),
     );
+}
+
+#[test]
+fn quit_asks_first_and_ignores_keys_that_do_not_answer() {
+    let mut menu = MenuController::new(
+        &ScreenPictures::default(),
+        vec![1],
+        MapNamingScheme::Numbered,
+        320.0,
+    );
+    menu.open(MenuKind::Doom);
+    assert_eq!(menu.key(KeyCode::KeyQ), None);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.key(KeyCode::KeyN), None);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.key(KeyCode::KeyY), Some(MenuAction::Quit));
 }
 
 #[test]

@@ -162,7 +162,9 @@ or free of collisions.
   `M_SKULL` cursor frames). The Doom-font fallback covers missing patches. It
   pauses the running map and releases mouse capture; arrow keys, pointer hover
   and left-click select entries. Resume closes it and recaptures the pointer;
-  unsupported game actions remain visible but inactive. F12 opens a separate
+  unsupported game actions remain visible but inactive. Quit Game (or Q) asks
+  first with one of the game's eight quit messages; Y quits, and N, Space or
+  Escape return to the menu, as in `M_QuitDOOM` and `M_Responder`. F12 opens a separate
   Redlink developer menu. `--dev-double-escape-quits` restores quitting on a
   second Escape press while the classic menu is open. Doom menu artwork remains
   centered as the viewport expands; developer labels and mouse hit testing use

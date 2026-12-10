@@ -4,6 +4,8 @@
 
 ### Features
 
+- Quit Game asks for confirmation with one of the game's original quit
+  messages, as Doom and Doom II each do.
 - Map titles read as the original's, with their level prefix, and TNT and
   Plutonia are recognized and show their own map names.
 - IWADs are recognized by the checksum of a known release, then by their

@@ -8,10 +8,11 @@ use layout::confirm_hit;
 use layout::item_y;
 
 use debug::DebugMenu;
-use redlink_definitions::IwadProfile;
 use redlink_definitions::menu_text::{
-    MAIN_ITEM_LABELS, nightmare_message, unavailable_episode_message,
+    MAIN_ITEM_LABELS, nightmare_message, quit_messages,
+    unavailable_episode_message,
 };
+use redlink_definitions::{IwadProfile, MapNamingScheme};
 use redlink_engine::SkillLevel;
 use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
@@ -28,6 +29,9 @@ const MAIN_ITEM_X: f32 = 97.0;
 const SKULL_X: f32 = 65.0;
 const SKULL_Y_OFFSET: f32 = -5.0;
 const SKULL_FRAME_SECONDS: f32 = 8.0 / 35.0;
+const QUIT_ITEM: usize = 5;
+/// One turn through the eight quit messages, one per tic.
+const QUIT_CYCLE: f32 = 8.0 / 35.0;
 const SKILL_PICTURES: [&str; 5] =
     ["M_JKILL", "M_ROUGH", "M_HURT", "M_ULTRA", "M_NMARE"];
 
@@ -64,6 +68,12 @@ pub(super) enum MenuAction {
     Quit,
 }
 
+/// What the classic menu needs to know about the game.
+pub(super) struct MenuGame {
+    pub(super) episodes: Vec<u8>,
+    pub(super) scheme: MapNamingScheme,
+}
+
 /// Owns the classic menu and the separately keyed developer menu.
 pub(super) struct MenuController {
     active: Option<MenuKind>,
@@ -76,12 +86,13 @@ impl MenuController {
     pub(super) fn new(
         pictures: &ScreenPictures,
         episodes: Vec<u8>,
+        scheme: MapNamingScheme,
         screen_width: f32,
     ) -> Self {
         let font = pictures.font();
         Self {
             active: None,
-            doom: DoomMenu::new(pictures, font.clone(), episodes),
+            doom: DoomMenu::new(pictures, font.clone(), episodes, scheme),
             debug: DebugMenu::new(font, pictures, screen_width),
             horizontal_offset: 0.0,
         }
@@ -198,6 +209,9 @@ struct DoomMenu {
     episode_cursor_id: ScreenUiId,
     confirm_label_ids: Vec<ScreenUiId>,
     unavailable_label_ids: Vec<ScreenUiId>,
+    quit_label_ids: Vec<Vec<ScreenUiId>>,
+    quit_message: usize,
+    quit_clock: f32,
     skill_pictures: [Option<ScreenPicture>; SKILL_PICTURES.len()],
     episode_pictures: [Option<ScreenPicture>; 4],
     episode_label_widths: [f32; 4],
@@ -222,6 +236,7 @@ enum DoomMenuPage {
     Skill,
     NightmareConfirm,
     EpisodeUnavailable,
+    QuitConfirm,
 }
 
 impl DoomMenu {
@@ -229,6 +244,7 @@ impl DoomMenu {
         pictures: &ScreenPictures,
         font: ScreenFont,
         episodes: Vec<u8>,
+        scheme: MapNamingScheme,
     ) -> Self {
         let picture = |name: &str| {
             LumpName::parse(name).ok().and_then(|name| pictures.get(name))
@@ -283,6 +299,10 @@ impl DoomMenu {
             &font,
             unavailable_episode_message(),
         );
+        let quit_label_ids = quit_messages(scheme)
+            .iter()
+            .map(|message| add_centered_message(&mut fallback, &font, message))
+            .collect();
         let _ = fallback.set_visible(title_id, false);
         for id in label_ids {
             let _ = fallback.set_visible(id, false);
@@ -330,6 +350,9 @@ impl DoomMenu {
             episode_cursor_id,
             confirm_label_ids,
             unavailable_label_ids,
+            quit_label_ids,
+            quit_message: 0,
+            quit_clock: 0.0,
             skill_pictures,
             episode_pictures,
             episode_label_widths,
@@ -359,6 +382,7 @@ impl DoomMenu {
                 self.page = DoomMenuPage::Episode;
                 return None;
             }
+            DoomMenuPage::QuitConfirm => return self.quit_key(key),
             DoomMenuPage::Main => {}
         }
         match key {
@@ -378,6 +402,10 @@ impl DoomMenu {
                 self.select(0);
                 self.main_action()
             }
+            KeyCode::KeyQ => {
+                self.select(QUIT_ITEM);
+                self.main_action()
+            }
             _ => None,
         }
     }
@@ -393,6 +421,11 @@ impl DoomMenu {
             DoomMenuPage::NightmareConfirm => {
                 confirm_hit(point)?;
                 self.page = DoomMenuPage::Skill;
+                None
+            }
+            DoomMenuPage::QuitConfirm => {
+                confirm_hit(point)?;
+                self.page = DoomMenuPage::Main;
                 None
             }
             DoomMenuPage::EpisodeUnavailable => {
@@ -415,7 +448,8 @@ impl DoomMenu {
             DoomMenuPage::Episode => self.hit_episode(point),
             DoomMenuPage::Skill => self.hit_skill(point),
             DoomMenuPage::NightmareConfirm
-            | DoomMenuPage::EpisodeUnavailable => None,
+            | DoomMenuPage::EpisodeUnavailable
+            | DoomMenuPage::QuitConfirm => None,
         }
     }
 
@@ -425,7 +459,8 @@ impl DoomMenu {
             DoomMenuPage::Episode => self.episode_selected = index,
             DoomMenuPage::Skill => self.skill_selected = index,
             DoomMenuPage::NightmareConfirm
-            | DoomMenuPage::EpisodeUnavailable => {}
+            | DoomMenuPage::EpisodeUnavailable
+            | DoomMenuPage::QuitConfirm => {}
         }
     }
 
@@ -435,14 +470,16 @@ impl DoomMenu {
             DoomMenuPage::Episode => self.episode_selected,
             DoomMenuPage::Skill => self.skill_selected,
             DoomMenuPage::NightmareConfirm
-            | DoomMenuPage::EpisodeUnavailable => return,
+            | DoomMenuPage::EpisodeUnavailable
+            | DoomMenuPage::QuitConfirm => return,
         };
         let count = match self.page {
             DoomMenuPage::Main => MAIN_ITEM_NAMES.len(),
             DoomMenuPage::Episode => self.episodes.len(),
             DoomMenuPage::Skill => 5,
             DoomMenuPage::NightmareConfirm
-            | DoomMenuPage::EpisodeUnavailable => return,
+            | DoomMenuPage::EpisodeUnavailable
+            | DoomMenuPage::QuitConfirm => return,
         };
         if count == 0 {
             return;
@@ -461,7 +498,8 @@ impl DoomMenu {
             DoomMenuPage::Episode => self.choose_episode(),
             DoomMenuPage::Skill => self.choose_skill(),
             DoomMenuPage::NightmareConfirm
-            | DoomMenuPage::EpisodeUnavailable => None,
+            | DoomMenuPage::EpisodeUnavailable
+            | DoomMenuPage::QuitConfirm => None,
         }
     }
 
@@ -496,6 +534,10 @@ impl DoomMenu {
     }
 
     fn main_action(&mut self) -> Option<MenuAction> {
+        if self.selected == QUIT_ITEM {
+            self.open_quit_confirm();
+            return None;
+        }
         if self.selected == 0 {
             if !self.episodes.is_empty() {
                 self.episode_selected = 0;
@@ -505,9 +547,25 @@ impl DoomMenu {
                 self.skill_selected = 2;
                 self.page = DoomMenuPage::Skill;
             }
-            None
-        } else {
-            main_action(self.selected)
+        }
+        None
+    }
+
+    /// Picks the message by the clock, as the original does by game tic.
+    /// Source: `M_QuitDOOM`.
+    fn open_quit_confirm(&mut self) {
+        let count = self.quit_label_ids.len().max(1);
+        self.quit_message = (self.quit_clock * 35.0) as usize % count;
+        self.page = DoomMenuPage::QuitConfirm;
+    }
+
+    fn quit_key(&mut self, key: KeyCode) -> Option<MenuAction> {
+        match message_answer(key)? {
+            true => Some(MenuAction::Quit),
+            false => {
+                self.page = DoomMenuPage::Main;
+                None
+            }
         }
     }
 
@@ -581,7 +639,7 @@ impl DoomMenu {
     }
 
     fn confirm_key(&mut self, key: KeyCode) -> Option<MenuAction> {
-        if key == KeyCode::KeyY {
+        if message_answer(key)? {
             self.begin_new_game(SkillLevel::Nightmare)
         } else {
             self.page = DoomMenuPage::Skill;
@@ -665,8 +723,14 @@ fn wrap_message(
     wrapped
 }
 
-fn main_action(index: usize) -> Option<MenuAction> {
-    (index == MAIN_ITEM_NAMES.len() - 1).then_some(MenuAction::Quit)
+/// A menu message is answered by Y, or dismissed by N, Space or Escape; other
+/// keys are ignored. Source: `M_Responder`.
+fn message_answer(key: KeyCode) -> Option<bool> {
+    match key {
+        KeyCode::KeyY => Some(true),
+        KeyCode::KeyN | KeyCode::Space | KeyCode::Escape => Some(false),
+        _ => None,
+    }
 }
 
 fn skill_at(index: usize) -> Option<SkillLevel> {
@@ -687,7 +751,12 @@ mod tests {
     #[test]
     fn main_menu_hover_selects_the_item_under_the_pointer() {
         let pictures = ScreenPictures::default();
-        let mut menu = DoomMenu::new(&pictures, pictures.font(), Vec::new());
+        let mut menu = DoomMenu::new(
+            &pictures,
+            pictures.font(),
+            Vec::new(),
+            MapNamingScheme::Episodes,
+        );
         menu.cursor_moved([MAIN_ITEM_X + 1.0, item_y(4) + 1.0]);
         assert_eq!(menu.selected, 4);
     }
@@ -695,7 +764,12 @@ mod tests {
     #[test]
     fn main_menu_click_uses_the_same_hit_test_as_hover() {
         let pictures = ScreenPictures::default();
-        let mut menu = DoomMenu::new(&pictures, pictures.font(), vec![1]);
+        let mut menu = DoomMenu::new(
+            &pictures,
+            pictures.font(),
+            vec![1],
+            MapNamingScheme::Episodes,
+        );
         let action = menu.click([MAIN_ITEM_X + 1.0, item_y(0) + 1.0]);
         assert_eq!(action, None);
         assert_eq!(menu.page, DoomMenuPage::Episode);

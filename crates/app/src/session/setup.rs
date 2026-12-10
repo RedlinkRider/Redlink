@@ -19,7 +19,7 @@ use crate::controls::RuntimeController;
 use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
 use crate::hud::HudArt;
-use crate::menu::MenuController;
+use crate::menu::{MenuController, MenuGame};
 use crate::scene_upload::upload_scene;
 use crate::screen::ScreenPictures;
 use crate::startup::{SceneAssets, StartupScene};
@@ -116,7 +116,7 @@ impl SessionSetup {
             &startup.pictures,
             &startup.palette,
             &startup.assets.colormap,
-            episodes,
+            MenuGame { episodes, scheme: map_naming_scheme },
             aspect,
             runtime.noclip_active(),
             renderer,
@@ -306,7 +306,7 @@ impl SessionUiSetup {
         decoded: &crate::screen::DecodedPictures,
         palette: &redlink_resources::Palette,
         lit_palette: &[u8],
-        episodes: Vec<u8>,
+        game: MenuGame,
         aspect: f64,
         noclip_active: bool,
         renderer: &mut Renderer<'_>,
@@ -315,7 +315,12 @@ impl SessionUiSetup {
         renderer.set_screen_border_fill(pictures.border_fill())?;
         let hud_art = Some(HudArt::new(&pictures));
         let screen_width = (aspect * 240.0) as f32;
-        let mut menu = MenuController::new(&pictures, episodes, screen_width);
+        let mut menu = MenuController::new(
+            &pictures,
+            game.episodes,
+            game.scheme,
+            screen_width,
+        );
         menu.show_hud_size(renderer.screen_blocks());
         menu.set_viewport_width((aspect * 240.0) as f32);
         let mut screen_text = ScreenUi::new(pictures.font());
