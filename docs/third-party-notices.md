@@ -2,10 +2,13 @@
 
 ## room4doom gameplay message text
 
-The Doom gameplay message strings in `crates/definitions/src/game_messages.rs`
-are reproduced from Luke Jones's `room4doom` reference implementation,
-`gameplay/src/lang/english.rs`:
-<https://gitlab.com/flukejones/room4doom/-/blob/master/gameplay/src/lang/english.rs>.
+The Boom key-lock messages in `crates/definitions/src/game_messages.rs`
+(`PD_BLUEC` and its colour and skull variants, `PD_ANY`, `PD_ALL3` and
+`PD_ALL6`) are reproduced from Luke Jones's `room4doom` reference
+implementation, `gameplay/src/lang/english.rs`
+(<https://gitlab.com/flukejones/room4doom/-/blob/master/gameplay/src/lang/english.rs>).
+The other messages come from the original strings; see
+`docs/licensing/original-strings.md`.
 The reference project is distributed under the MIT License.
 
 Copyright (c) 2020 Luke Jones

@@ -192,8 +192,8 @@ impl GameMessage {
         original_string(name).unwrap_or(name)
     }
 
-    /// Redlink's own text for the Boom key locks, or else the source name
-    /// of the original string.
+    /// The Boom key-lock text, from room4doom (see
+    /// `docs/third-party-notices.md`), or else the original's source name.
     const fn redlink_text(self) -> Result<&'static str, &'static str> {
         Ok(match self {
             Self::NeedBlueCard => "You need a blue card to open this door",
