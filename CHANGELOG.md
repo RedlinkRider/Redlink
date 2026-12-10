@@ -4,6 +4,8 @@
 
 ### Features
 
+- Walls meet the player and monsters as square boxes, as in the original:
+  bodies keep further from diagonal walls and catch on door jambs.
 - Solid things and monsters block the player and monsters whatever their
   heights, as in the original; the `infinitely_tall_things` compatibility
   flag turns this off.

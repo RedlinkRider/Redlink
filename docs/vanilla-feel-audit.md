@@ -77,7 +77,7 @@ differ).
 
 | Behaviour | Redlink | Status |
 |---|---|---|
-| Lines touch the body's square box (`P_BoxOnLineSide`); room4doom does the same | a circle of radius 16 | deviation, to fix |
+| Lines touch the body's square box (`P_BoxOnLineSide`); room4doom does the same | `box_segment_contact` | match |
 | Things touch when both axis distances are below the summed radii | `overlapping_solid_thing`, `query_position` | match |
 | Things are infinitely tall for anything but missiles | `infinitely_tall_things`, on by default | match |
 | One-sided lines, the blocking flag and closed openings block | `line_opening` | match |

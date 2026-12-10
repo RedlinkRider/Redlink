@@ -1,7 +1,4 @@
-use super::{
-    PLAYER_HEIGHT, PLAYER_RADIUS, PlayerVector, add_point, offset_between,
-    segment_amount,
-};
+use super::{PLAYER_HEIGHT, PLAYER_RADIUS, PlayerVector, offset_between};
 use crate::level::{
     ActorId, MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId,
 };
@@ -128,8 +125,8 @@ pub fn query_position(
     let mut contacted_lines = Vec::new();
     for index in candidates {
         let line = level.line(index)?;
-        let distance =
-            point_segment_distance(input.position, line.start, line.end);
+        let (distance, _) =
+            box_segment_contact(input.position, line.start, line.end);
         if distance >= input.radius - CONTACT_TOLERANCE {
             continue;
         }
@@ -238,7 +235,7 @@ fn check_position_with_lines(
     let mut nearest_blocking = f64::INFINITY;
     for index in lines {
         let line = level.line(index)?;
-        let distance = point_segment_distance(position, line.start, line.end);
+        let (distance, _) = box_segment_contact(position, line.start, line.end);
         if distance >= PLAYER_RADIUS - CONTACT_TOLERANCE {
             continue;
         }
@@ -407,7 +404,7 @@ pub(super) fn blocking_actor_normal(
 
 /// The axis-aligned unit direction of `offset`'s larger component: the side
 /// of a square body that was hit.
-fn square_normal(offset: PlayerVector) -> PlayerVector {
+pub(super) fn square_normal(offset: PlayerVector) -> PlayerVector {
     if offset.x.abs() >= offset.y.abs() {
         PlayerVector { x: offset.x.signum(), y: 0.0 }
     } else {
@@ -415,12 +412,40 @@ fn square_normal(offset: PlayerVector) -> PlayerVector {
     }
 }
 
-fn point_segment_distance(
+/// Half the side of the smallest square around `point` that touches the
+/// segment, and where along the segment it touches, as a `0..=1` fraction.
+/// A body's square box touches a line when this is below its radius, as
+/// `PIT_CheckLine` tests with `P_BoxOnLineSide`. A touch along a stretch
+/// parallel to a side of the box reports a point inside the segment.
+pub(super) fn box_segment_contact(
     point: MapPoint,
     start: MapPoint,
     end: MapPoint,
-) -> f64 {
-    let amount = segment_amount(point, start, end);
-    let nearest = add_point(start, offset_between(start, end).scale(amount));
-    offset_between(nearest, point).length()
+) -> (f64, f64) {
+    let a = offset_between(point, start);
+    let d = offset_between(start, end);
+    let reach = |t: f64| (a.x + t * d.x).abs().max((a.y + t * d.y).abs());
+    let solve = |numerator: f64, denominator: f64| {
+        (denominator != 0.0).then(|| numerator / denominator)
+    };
+    [
+        solve(-a.x, d.x),
+        solve(-a.y, d.y),
+        solve(a.y - a.x, d.x - d.y),
+        solve(-(a.x + a.y), d.x + d.y),
+        Some(0.0),
+        Some(1.0),
+    ]
+    .into_iter()
+    .flatten()
+    .map(|t| t.clamp(0.0, 1.0))
+    .map(|t| (reach(t), t))
+    .fold((f64::INFINITY, 0.0), |best, (distance, t)| {
+        let inside = t > 0.0 && t < 1.0;
+        if distance < best.0 || (distance == best.0 && inside) {
+            (distance, t)
+        } else {
+            best
+        }
+    })
 }

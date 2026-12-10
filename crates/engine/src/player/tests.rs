@@ -662,11 +662,11 @@ fn body_slides_around_a_wall_end_instead_of_along_the_wall() {
     assert!(body.position.x < 20., "ended at {:?}", body.position);
 }
 #[test]
-fn doorway_exactly_as_wide_as_the_body_is_passable_off_center() {
+fn doorway_exactly_as_wide_as_the_body_admits_only_a_centred_box() {
     let left_jamb = (p(-100., 0.), p(-16., 0.), Some(0), None, 0);
     let right_jamb = (p(16., 0.), p(100., 0.), Some(0), None, 0);
     let map = level(&[left_jamb, right_jamb]);
-    for start_x in [-9.0, -0.5, 0.0, 3.0, 12.0] {
+    for (start_x, passes) in [(-9.0, false), (0.0, true), (3.0, false)] {
         let mut body = PlayerBody::spawn(&map).unwrap();
         body.position = p(start_x, -40.);
         body.yaw_radians = std::f64::consts::FRAC_PI_2;
@@ -674,12 +674,25 @@ fn doorway_exactly_as_wide_as_the_body_is_passable_off_center() {
         for _ in 0..600 {
             body.update(&map, command, 1.0 / 60.0);
         }
-        assert!(
+        assert_eq!(
             body.position.y > 40.,
+            passes,
             "start x {start_x} stopped at {:?}",
             body.position
         );
     }
+}
+
+#[test]
+fn a_box_keeps_further_from_a_diagonal_wall_than_its_radius() {
+    let wall = (p(-100., 200.), p(200., -100.), Some(0), None, 0);
+    let map = level(&[wall]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.velocity = PlayerVector { x: 400.0, y: 400.0 };
+    body.advance(&map, 0.1);
+    let gap = (100.0 - body.position.x - body.position.y) / 2.0_f64.sqrt();
+    let corner_reach = PLAYER_RADIUS * 2.0_f64.sqrt();
+    assert!((gap - corner_reach).abs() < 1.0, "{gap}");
 }
 #[test]
 fn unreachable_step_is_the_constraint_even_under_a_passable_low_ceiling() {

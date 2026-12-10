@@ -44,16 +44,21 @@ state, not renderer mesh construction or window event handling.
   an excessive number of grid cells use a safe full-line fallback. Tests
   compare indexed results with an all-linedef oracle.
 * Blocking Doom map decorations use a second 128-unit spatial index. Their
-  source collision radius, height, and floor-or-ceiling origin determine
-  overlap with the player's vertical cylinder; movement slides around their
-  horizontal collision circles. Nonblocking decorations and pickups do not
+  source collision radius gives them a square box, and movement slides
+  along its sides. They are infinitely tall for every body but missiles
+  (see [compatibility flags](compatibility-flags.md)); their height and
+  floor-or-ceiling origin matter only when that flag is off or for
+  missiles. Nonblocking decorations and pickups do not
   obstruct movement. Other map formats do not inherit Doom collision rules.
-* The implemented player cylinder has radius 16, height 56 and maximum step 24
+* The implemented player body is a square box of radius (half side) 16,
+  height 56 and maximum step 24
   map units, with the eye 41 units above the feet. The camera derives its map
   position and yaw from the body while pitch remains presentation-only. These
   choices do not promise historical fixed-point arithmetic or demo playback.
-* A line touches the body only when it is nearer than the radius less a
-  1/64-unit contact margin. Classic Doom lets a body rest exactly flush
+* A line touches the body when it crosses the body's square box, as
+  `PIT_CheckLine` tests with `P_BoxOnLineSide`: when the smallest square
+  around the centre that touches the segment is smaller than the radius less
+  a 1/64-unit contact margin. Classic Doom lets a body rest exactly flush
   against a line, which keeps passages exactly as wide as the body usable;
   floating-point positions are never exactly flush, so that guarantee needs an
   explicit margin.
@@ -292,10 +297,10 @@ otherwise the line that raised the floor beyond a step, or the line that
 lowered the ceiling below body height; an unreachable floor is considered
 before a low ceiling because the ceiling test assumes the body stands on the
 destination floor. The slide removes the displacement and velocity components
-that point from the body toward the nearest point of that line's segment.
-Contact with a segment end therefore slides around the corner rather than
-along the segment, and because a segment is convex the slide never moves the
-body closer to the same line. One substep may slide along up to four
+that point into the line. Contact inside the segment uses the line's
+perpendicular, so the body slides along the line. A segment end touches a
+side of the box, so it pushes along that side's axis: the box catches on a
+door jamb as the original's does, rather than gliding around it. One substep may slide along up to four
 constraints. It stops, and the body loses its horizontal velocity, when no
 responsible line opposes the displacement or when sliding along one
 constraint would re-enter an earlier one, which is a concave corner.

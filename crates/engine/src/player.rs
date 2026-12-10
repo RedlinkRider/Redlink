@@ -24,7 +24,10 @@ pub use position::{
     PositionBlockReason, PositionCheck, PositionQueryInput,
     PositionQueryResult, check_position, query_position,
 };
-use position::{blocking_actor_normal, blocking_thing_normal};
+use position::{
+    blocking_actor_normal, blocking_thing_normal, box_segment_contact,
+    square_normal,
+};
 pub use trace::{ActorTraceHit, ActorTracePoint, trace_actors};
 pub(crate) use trace::{segment_box_fractions, segment_cylinder_fraction};
 use weapon::WeaponInput;
@@ -1088,11 +1091,10 @@ impl PlayerBody {
     /// Unit direction from a constraining line toward the body's current
     /// position.
     ///
-    /// The direction comes from the nearest point of the segment, so contact
-    /// with a segment end slides around that corner instead of along the
-    /// segment's own direction. Because a segment is convex, displacement
-    /// perpendicular to this direction never brings the body closer to the
-    /// same line.
+    /// Contact inside the segment pushes away along its perpendicular, so
+    /// the body slides along the line. A segment end touches a side of the
+    /// body's square box, so it pushes away along that side's axis and the
+    /// body slides past the end as a box does.
     fn constraint_normal(
         self,
         level: &RuntimeLevel,
@@ -1101,12 +1103,12 @@ impl PlayerBody {
         let line = level.line(line_index)?;
         let along = offset_between(line.start, line.end);
         let length = along.length();
-        let amount = segment_amount(self.position, line.start, line.end);
+        let (_, amount) =
+            box_segment_contact(self.position, line.start, line.end);
         let nearest = add_point(line.start, along.scale(amount));
         let offset = offset_between(nearest, self.position);
         if length == 0.0 || amount <= 0.0 || amount >= 1.0 {
-            let distance = offset.length();
-            return (distance > 0.0).then(|| offset.scale(1.0 / distance));
+            return (offset.length() > 0.0).then(|| square_normal(offset));
         }
         // Contact inside the segment uses its exact perpendicular, so
         // sliding along an axis-aligned wall leaves the distance to that
@@ -1135,15 +1137,6 @@ fn add_point(point: MapPoint, vector: PlayerVector) -> MapPoint {
 }
 fn offset_between(from: MapPoint, to: MapPoint) -> PlayerVector {
     PlayerVector { x: to.x - from.x, y: to.y - from.y }
-}
-/// Position of the segment point nearest to `point`, as a `0..=1` fraction.
-fn segment_amount(point: MapPoint, start: MapPoint, end: MapPoint) -> f64 {
-    let segment = offset_between(start, end);
-    let length_squared = segment.dot(segment);
-    if length_squared == 0.0 {
-        return 0.0;
-    }
-    (offset_between(start, point).dot(segment) / length_squared).clamp(0.0, 1.0)
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PlayerSpawnError {
