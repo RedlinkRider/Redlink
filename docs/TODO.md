@@ -404,6 +404,12 @@ concrete need and its prerequisites justify design work.
 - [ ] Which freely licensed maps should form the first committed visual and
   gameplay corpus?
 - [ ] Is this project supposed to be a workspace or a package?
+- [ ] How should Redlink treat games that share a base: Doom and Freedoom
+  Phase 1, and Doom II, Freedoom Phase 2, TNT and Plutonia? Today each
+  IWAD has its own profile, while gameplay, map progression and most text
+  come from the shared base, and only map titles differ. Which parts belong
+  to the base game, which to the edition, and what should a file named as
+  one edition but holding another become?
 
 ## Checklist for each active item
 
