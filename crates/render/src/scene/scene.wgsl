@@ -46,9 +46,8 @@ struct SkyCaps {
 @group(1) @binding(2)
 var<uniform> sky_caps: SkyCaps;
 
-// Must match `SKY_CAP_FADE_START` and `SKY_CAP_FADE_ROWS` in mod.rs.
-const SKY_CAP_FADE_START: f32 = 32.0;
-const SKY_CAP_FADE_ROWS: f32 = 64.0;
+// Must match `SKY_CAP_FADE_ROWS` in mod.rs.
+const SKY_CAP_FADE_ROWS: f32 = 28.0;
 
 struct VertexOutput {
     // Invariant, so the occlusion probe reproduces the stored depth.
@@ -172,8 +171,8 @@ fn colormap_row(light_level: i32, surface: i32, depth: f32) -> i32 {
     return clamp(start - fade, 0, 31);
 }
 
-// Sky row along a world-space direction before mirroring: negative above
-// row 0. Mirrors `sky_row` in mod.rs.
+// Sky row along a world-space direction: negative above row 0. Mirrors
+// `sky_row` in mod.rs.
 fn sky_row(direction: vec3<f32>) -> f32 {
     // Depth along the level view direction, so a row is a screen row of
     // a level view; kept positive for views pitched far up or down.
@@ -190,23 +189,17 @@ fn sky_column(direction: vec3<f32>) -> f32 {
     return atan2(-direction.z, direction.x) * (1024.0 / 6.2831853);
 }
 
-// Texture row shown at a sky row: mirrored back in beyond either edge.
+// Texture row shown at a sky row: the edge row beyond either edge.
 // Mirrors `sky_texture_row` in mod.rs.
 fn sky_texture_row(row: f32, edges: vec2<f32>) -> f32 {
-    var mirrored = row;
-    if row < edges.x {
-        mirrored = 2.0 * edges.x - row;
-    } else if row >= edges.y {
-        mirrored = 2.0 * edges.y - row;
-    }
-    return clamp(mirrored, edges.x, max(edges.y - 0.5, edges.x));
+    return clamp(row, edges.x, max(edges.y - 0.5, edges.x));
 }
 
 // Weight of the nearer edge's cap colour; mirrors `sky_cap_weight` in
 // mod.rs.
 fn sky_cap_weight(row: f32, edges: vec2<f32>) -> f32 {
-    let past = max(edges.x - row, row - edges.y);
-    return smoothstep(0.0, SKY_CAP_FADE_ROWS, past + SKY_CAP_FADE_START);
+    let inside = min(row - edges.x, edges.y - row);
+    return 1.0 - clamp(inside / SKY_CAP_FADE_ROWS, 0.0, 1.0);
 }
 
 // A shaded texel and whether the texture covers it.

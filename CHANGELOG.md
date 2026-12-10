@@ -197,6 +197,8 @@
 
 ### Fixed bugs
 
+- Looking far up or down no longer shows the sky repeated mirrored beyond
+  its edges: as in Helion, its top and bottom colours fill the view there.
 - The weapon is no longer drawn over the automap.
 - `=` and `-` zoom the open automap again instead of changing the screen
   size.

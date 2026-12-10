@@ -92,7 +92,7 @@ struct CameraUniform {
 }
 
 /// Sky texel `[column, row]` classic Doom shows along a world-space
-/// direction (map X, height, negative map Y), before mirroring at the
+/// direction (map X, height, negative map Y), before holding at the
 /// sky's edges (see [`sky_texture_row`]). This is the reference for
 /// `sky_column` and `sky_row` in the shader.
 ///
@@ -120,50 +120,34 @@ pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
 /// `edges[0]` to just before `edges[1]` (see [`material::sky_edges`]). This is the
 /// reference for `sky_texture_row` in the shader.
 ///
-/// The original could not look past the sky's edges. Beyond them the
-/// texture continues mirrored, and fades into the edge's cap colour (see
-/// [`sky_cap_weight`]) before the mirrored copy reaches the far edge.
+/// The original could not look past the sky's edges. Beyond them the edge
+/// row is held, under that edge's cap colour (see [`sky_cap_weight`]).
 #[must_use]
 pub fn sky_texture_row(row: f32, edges: [f32; 2]) -> f32 {
     let [top, bottom] = edges;
-    let mirrored = if row < top {
-        2.0 * top - row
-    } else if row >= bottom {
-        2.0 * bottom - row
-    } else {
-        row
-    };
-    mirrored.clamp(top, (bottom - 0.5).max(top))
+    row.clamp(top, (bottom - 0.5).max(top))
 }
 
-/// Texture rows inside each edge of the sky at which it starts fading into
-/// that edge's cap colour; must match `SKY_CAP_FADE_START` in
-/// `scene.wgsl`.
-pub const SKY_CAP_FADE_START: f32 = 32.0;
-/// Rows over which the sky fades into a cap colour, from
-/// [`SKY_CAP_FADE_START`] inside an edge out past it; must match
-/// `SKY_CAP_FADE_ROWS` in `scene.wgsl`.
-pub const SKY_CAP_FADE_ROWS: f32 = 64.0;
+/// Texture rows inside each edge of the sky over which it fades into that
+/// edge's cap colour; must match `SKY_CAP_FADE_ROWS` in `scene.wgsl`. Helion
+/// blends over the same share of a classic 128-row sky.
+pub const SKY_CAP_FADE_ROWS: f32 = 28.0;
 
 /// Weight of an edge's cap colour at sky `row`, for a sky spanning texture
 /// rows `edges[0]` to just before `edges[1]`. This is the reference for
 /// `sky_cap_weight` in the shader.
 ///
-/// The weight is 0 farther than [`SKY_CAP_FADE_START`] rows inside both
-/// edges and rises smoothly to 1 over [`SKY_CAP_FADE_ROWS`] rows toward
-/// and past the nearer edge. The fade is centred on the edge so that the
-/// mirrored rows beyond it are already half cap and do not show as a
-/// reflection of the texture. Rows advance without bound toward the zenith
-/// and the nadir, so without the caps a view pitched far up or down would
-/// show the texture repeated in ever thinner bands.
+/// The weight is 0 farther than [`SKY_CAP_FADE_ROWS`] rows inside both
+/// edges, rises linearly to 1 at the nearer edge and stays 1 beyond it, as
+/// in Helion. Rows advance without bound toward the zenith and the nadir,
+/// so the caps fill a view pitched far up or down.
 #[must_use]
 pub fn sky_cap_weight(row: f32, edges: [f32; 2]) -> f32 {
-    let past = (edges[0] - row).max(row - edges[1]);
-    let t = ((past + SKY_CAP_FADE_START) / SKY_CAP_FADE_ROWS).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
+    let inside = (row - edges[0]).min(edges[1] - row);
+    1.0 - (inside / SKY_CAP_FADE_ROWS).clamp(0.0, 1.0)
 }
 
-/// Sky row along a direction before mirroring: negative above row 0.
+/// Sky row along a direction: negative above row 0.
 fn sky_row(direction: [f32; 3], forward: [f32; 2]) -> f32 {
     let [x, y, z] = direction;
     let length = (x * x + y * y + z * z).sqrt();

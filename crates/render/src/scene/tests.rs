@@ -271,56 +271,48 @@ fn sky_texels_follow_view_angle_and_slope() {
     close(classic_sky_texel([1.0, edge, 1.0], east), [-128.0, 0.0]);
     close(classic_sky_texel([2.0, edge, -2.0], east), [128.0, 50.0]);
     // Rows run on past row 0 above and below the horizon; the texture row
-    // shown there is mirrored back in (see `sky_texture_row`).
+    // shown there is held at the edge (see `sky_texture_row`).
     close(classic_sky_texel([1.0, 1.5 * edge, 0.0], east), [0.0, -50.0]);
     close(classic_sky_texel([1.0, -edge, 0.0], east), [0.0, 200.0]);
     assert_eq!(classic_colormap_row(0, 0, SurfaceKind::Sky, 500.0), 0);
 }
 
 #[test]
-fn the_sky_mirrors_back_in_beyond_both_edges() {
+fn the_sky_holds_its_edge_rows_beyond_both_edges() {
     // A sky covering texture rows 8 to 119, as a short patch leaves it.
     let edges = [8.0, 120.0];
     for row in [8.0, 64.0, 119.5] {
         assert_eq!(sky_texture_row(row, edges), row);
     }
-    assert_eq!(sky_texture_row(7.5, edges), 8.5);
-    assert_eq!(sky_texture_row(-12.0, edges), 28.0);
-    assert_eq!(sky_texture_row(120.5, edges), 119.5);
-    assert_eq!(sky_texture_row(150.0, edges), 90.0);
-    // Far beyond, where the caps cover it, the row stays on the sky.
-    for row in [-1e6, 1e6] {
-        let shown = sky_texture_row(row, edges);
-        assert!((8.0..120.0).contains(&shown), "{shown}");
+    // Nothing repeats or mirrors beyond the edges.
+    for row in [7.5, -12.0, -1e6] {
+        assert_eq!(sky_texture_row(row, edges), 8.0);
+    }
+    for row in [120.5, 150.0, 1e6] {
+        assert_eq!(sky_texture_row(row, edges), 119.5);
     }
 }
 
 #[test]
-fn the_sky_fades_into_its_caps_across_both_edges() {
+fn the_sky_fades_into_its_caps_inside_both_edges() {
     let edges = [8.0, 120.0];
     // Away from both edges, the horizon included, the texture shows.
-    for row in [8.0 + SKY_CAP_FADE_START, 64.0, 120.0 - SKY_CAP_FADE_START] {
+    for row in [8.0 + SKY_CAP_FADE_ROWS, 64.0, 120.0 - SKY_CAP_FADE_ROWS] {
         assert_eq!(sky_cap_weight(row, edges), 0.0);
     }
-    // Each fade is smooth and centred on its edge, so the mirrored rows
-    // beyond it are at least half cap.
-    for edge in edges {
-        let half = sky_cap_weight(edge, edges);
-        assert!((half - 0.5).abs() < 1e-3, "{half}");
+    // Each fade is linear and ends at its edge.
+    let half = SKY_CAP_FADE_ROWS / 2.0;
+    for row in [8.0 + half, 120.0 - half] {
+        let weight = sky_cap_weight(row, edges);
+        assert!((weight - 0.5).abs() < 1e-3, "{weight}");
     }
-    let past = SKY_CAP_FADE_ROWS - SKY_CAP_FADE_START;
-    for row in [8.0 - past, 120.0 + past, -1e6, 1e6] {
+    for row in [8.0, 120.0, -1e6, 1e6] {
         assert_eq!(sky_cap_weight(row, edges), 1.0);
     }
     // The shader fades over the same rows.
-    let shader = include_str!("scene.wgsl");
-    for (name, value) in [
-        ("SKY_CAP_FADE_START", SKY_CAP_FADE_START),
-        ("SKY_CAP_FADE_ROWS", SKY_CAP_FADE_ROWS),
-    ] {
-        let constant = format!("const {name}: f32 = {value:?};");
-        assert!(shader.contains(&constant), "{constant}");
-    }
+    let constant =
+        format!("const SKY_CAP_FADE_ROWS: f32 = {SKY_CAP_FADE_ROWS:?};");
+    assert!(include_str!("scene.wgsl").contains(&constant), "{constant}");
 }
 
 fn masked(edge: MaskedEdge) -> SceneVertex {

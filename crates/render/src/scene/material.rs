@@ -185,30 +185,36 @@ pub(super) fn sky_edges(material: &SceneMaterial<'_>) -> [u32; 2] {
     }
 }
 
+/// Texture rows at each edge of the sky that its cap colour averages, as
+/// Helion's sky does; never more than half the sky.
+const SKY_CAP_ROWS: u32 = 24;
+
 /// Cap colours of a sky drawn with `material`, top then bottom: the average
-/// linear colour of the covered texels in the rows at its edges (see
-/// [`sky_edges`]) at full brightness, black for a row with none. The fourth
-/// component is the edge itself: the top row, and one past the bottom row.
-/// `lit_row` is the brightest colormap row, RGBA8 sRGB.
+/// linear colour of the covered texels in the [`SKY_CAP_ROWS`] rows inside
+/// each of its edges (see [`sky_edges`]) at full brightness, black for rows
+/// with none. The fourth component is the edge itself: the top row, and one
+/// past the bottom row. `lit_row` is the brightest colormap row, RGBA8 sRGB.
 fn sky_cap_colors(
     material: &SceneMaterial<'_>,
     lit_row: &[u8],
 ) -> [[f32; 4]; 2] {
     let [top, bottom] = sky_edges(material);
+    let rows = ((bottom - top) / 2).clamp(1, SKY_CAP_ROWS);
     let width = material.width as usize * 2;
-    [(top, top), (bottom.saturating_sub(1), bottom)].map(|(row, edge)| {
-        let start = row as usize * width;
-        let row = material.texels.get(start..start + width).unwrap_or(&[]);
-        let [red, green, blue] = average_color(row, lit_row);
+    [(top, top), (bottom.saturating_sub(rows), bottom)].map(|(first, edge)| {
+        let start = first as usize * width;
+        let end = start + rows as usize * width;
+        let texels = material.texels.get(start..end).unwrap_or(&[]);
+        let [red, green, blue] = average_color(texels, lit_row);
         [red, green, blue, edge as f32]
     })
 }
 
-/// Average linear colour of the covered texels of one texture row.
-fn average_color(row: &[u8], lit_row: &[u8]) -> [f32; 3] {
+/// Average linear colour of the covered texels of some texture rows.
+fn average_color(texels: &[u8], lit_row: &[u8]) -> [f32; 3] {
     let mut sum = [0.0_f32; 3];
     let mut covered = 0_u32;
-    for [index, coverage] in row.as_chunks::<2>().0 {
+    for [index, coverage] in texels.as_chunks::<2>().0 {
         let Some([red, green, blue, _]) = lit_row
             .as_chunks::<4>()
             .0

@@ -163,18 +163,15 @@ reference):
   always drawn at full brightness.
 * The sky spans the texture rows with any covered texel; a patch shorter than
   its texture, as in Doom's `SKY1`, leaves transparent rows that are no part
-  of it. Beyond its top and bottom edges the texture continues mirrored
-  (`redlink_render::sky_texture_row` is the CPU reference). From 32 rows
-  inside each edge (`SKY_CAP_FADE_START`) the sky fades over 64 rows
-  (`SKY_CAP_FADE_ROWS`), centred on the edge, into that edge's cap colour:
-  the average linear colour of the edge row at full brightness
-  (`redlink_render::sky_cap_weight` is the CPU reference). Starting the fade
-  inside the edge keeps the mirrored rows at least half cap, so they do not
-  read as a reflection; the price is that the rows of a level view nearest
-  each edge are tinted toward its cap. Rows advance without bound toward the
-  zenith and nadir, so without the caps a view pitched far up or down shows
-  the texture repeated in ever thinner bands. Modern source ports cap the sky
-  for free look in the same way.
+  of it. Nothing repeats or mirrors beyond its top and bottom edges: there
+  each edge's cap colour fills the view (`redlink_render::sky_texture_row`
+  holds the edge row under it). The cap colour is the average linear colour,
+  at full brightness, of the 24 rows inside the edge, or of half the sky if
+  it is shorter. The sky fades linearly into each cap over the 28 rows inside
+  its edge (`SKY_CAP_FADE_ROWS`; `redlink_render::sky_cap_weight` is the CPU
+  reference), so the rows of a level view nearest each edge are tinted toward
+  its cap. Rows advance without bound toward the zenith and nadir, so a view
+  pitched far up or down shows only the cap.
 
 Sky surfaces write depth, so they hide what lies beyond them. The classic
 renderer hides geometry behind the sky in some places and not in others, and
@@ -210,10 +207,9 @@ Alternatives considered:
 * **A sky dome or box.** It gives a plausible sky for free look, but it shows
   perspective and parallax the original does not have.
 
-Limitations: the original cannot look up or down. The mirrored continuation
-and the caps beyond the sky's edges are a Redlink choice, not classic
-behavior; below its bottom edge the original repeats the texture from its
-top instead. Each cap is one flat colour, so a view straight up or down
+Limitations: the original cannot look up or down. The caps beyond the
+sky's edges are a modern-port choice, not classic behavior; below its bottom
+edge the original repeats the texture from its top instead. Each cap is one flat colour, so a view straight up or down
 shows no texture. Sky groups and the light and height comparisons across sky
 lines are fixed when the map loads; a sky ceiling that later rises above its group's
 highest ceiling is not regrouped, and a light effect that makes two sky
@@ -221,12 +217,20 @@ sectors' lights differ or agree does not change the clipping. Sky selection by `
 no-sky-change-within-an-episode quirks and sky floors seen from above have no
 dedicated handling beyond the rules stated here.
 
+### Decision: sky edges as in Helion
+
+The caps, their 24-row average and the fade inside the edges follow Helion's
+sky, whose blend covers the same share of a classic 128-row sky. An earlier
+version continued the texture mirrored beyond each edge and centred the fade
+on the edge; the mirrored rows read as a repetition of the sky and were
+removed.
+
 ### Compatibility status
 
 * **Partial**: classic sky ceilings and floors, and upper spans between sky
   ceilings.
   * Evidence: renderer tests for the texel mapping, the sky edges, the
-    mirroring and the cap fades; scene tests for sky
+    held edges and the cap fades; scene tests for sky
     texture selection, sky planes, the missing-texture fallback, sky groups
     and the sky surfaces above walls and neighbours. Freedoom 0.13 `freedoom2.wad` `MAP01` was
     rendered offscreen through the repository's shader on lavapipe (Vulkan)
