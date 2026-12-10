@@ -385,3 +385,6 @@ differ, both are listed.
 * **Quit message.** The line the quit confirmation picks to plead with the
   player. Source: `endmsg` in `dstrings.c`; named `QUITMSG1` to `QUITMSG14`
   in the community `LANGUAGE` convention.
+* **Help screen.** A full-screen picture shown by the main menu's Read This
+  item, and later by F1. Source: lumps `HELP`, `HELP1`, `HELP2`;
+  `M_DrawReadThis1`.

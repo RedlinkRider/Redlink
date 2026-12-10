@@ -164,7 +164,10 @@ or free of collisions.
   and left-click select entries. Resume closes it and recaptures the pointer;
   unsupported game actions remain visible but inactive. Quit Game (or Q) asks
   first with one of the game's eight quit messages; Y quits, and N, Space or
-  Escape return to the menu, as in `M_QuitDOOM` and `M_Responder`. F12 opens a separate
+  Escape return to the menu, as in `M_QuitDOOM` and `M_Responder`.
+  Read This (or R) shows the help screens as the 1.9 executables do: `HELP2`
+  then `HELP1` in Doom, and `HELP` alone in Doom II, whose main menu drops the
+  item and sits 8 pixels lower. Enter, Space or a click turns the page. F12 opens a separate
   Redlink developer menu. `--dev-double-escape-quits` restores quitting on a
   second Escape press while the classic menu is open. Doom menu artwork remains
   centered as the viewport expands; developer labels and mouse hit testing use

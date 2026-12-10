@@ -4,6 +4,8 @@
 
 ### Features
 
+- Read This shows the game's help screens, and Doom II's main menu drops the
+  item as the original does.
 - Quit Game asks for confirmation with one of the game's original quit
   messages, as Doom and Doom II each do.
 - Map titles read as the original's, with their level prefix, and TNT and

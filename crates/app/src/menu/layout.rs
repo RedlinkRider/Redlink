@@ -4,7 +4,7 @@ use crate::screen::ScreenPicture;
 use crate::ui::{ScreenUi, ScreenUiId};
 
 use super::{
-    DoomMenu, DoomMenuPage, ITEM_STEP, MAIN_ITEM_X, MAIN_ITEM_Y, QUIT_CYCLE,
+    DoomMenu, DoomMenuPage, ITEM_STEP, MAIN_ITEM_X, QUIT_CYCLE,
     SKULL_FRAME_SECONDS, SKULL_Y_OFFSET,
 };
 
@@ -30,6 +30,10 @@ impl DoomMenu {
                 self.append_message(output);
                 return;
             }
+            DoomMenuPage::ReadThis => {
+                self.append_help_page(output);
+                return;
+            }
             DoomMenuPage::Main => {}
         }
         let logo_drawn = append_picture(self.logo, [94.0, 2.0], output);
@@ -37,7 +41,7 @@ impl DoomMenu {
         self.append_item_pictures(output);
         self.append_selection_cursor(
             MAIN_ITEM_X,
-            MAIN_ITEM_Y,
+            self.main_top,
             self.selected,
             self.cursor_id,
             output,
@@ -149,6 +153,27 @@ impl DoomMenu {
         append_visible_text(&mut self.fallback, label_ids, output);
     }
 
+    pub(super) fn item_y(&self, row: usize) -> f32 {
+        self.main_top + row as f32 * ITEM_STEP
+    }
+
+    fn append_help_page(&mut self, output: &mut Vec<ScreenSprite>) {
+        self.hide_main_fallback();
+        let Some(page) = self.help_pages.get(self.help_page).copied() else {
+            return;
+        };
+        append_picture(Some(page.picture), [0.0, 0.0], output);
+        self.append_selection_cursor(
+            page.skull[0],
+            page.skull[1],
+            0,
+            self.cursor_id,
+            output,
+        );
+        self.fallback.append_sprites(output);
+        let _ = self.fallback.set_visible(self.cursor_id, false);
+    }
+
     fn hide_main_fallback(&mut self) {
         let _ = self.fallback.set_visible(self.title_id, false);
         let _ = self.fallback.set_visible(self.new_game_title_id, false);
@@ -167,13 +192,17 @@ impl DoomMenu {
     }
 
     fn append_item_pictures(&mut self, output: &mut Vec<ScreenSprite>) {
-        for (index, picture) in self.labels.iter().copied().enumerate() {
-            if !append_picture(picture, [MAIN_ITEM_X, item_y(index)], output) {
-                if let Some(id) = self.label_ids.get(index).copied() {
-                    let _ = self.fallback.set_visible(id, true);
-                }
-            } else if let Some(id) = self.label_ids.get(index).copied() {
-                let _ = self.fallback.set_visible(id, false);
+        for id in self.label_ids {
+            let _ = self.fallback.set_visible(id, false);
+        }
+        for (row, &item) in self.main_items.iter().enumerate() {
+            let origin = [MAIN_ITEM_X, self.item_y(row)];
+            let picture = self.labels.get(item).copied().flatten();
+            if !append_picture(picture, origin, output)
+                && let Some(id) = self.label_ids.get(item).copied()
+            {
+                let _ = self.fallback.set_position(id, origin);
+                let _ = self.fallback.set_visible(id, true);
             }
         }
     }
@@ -248,8 +277,9 @@ impl DoomMenu {
     }
 
     pub(super) fn hit_item(&self, point: [f32; 2]) -> Option<usize> {
-        self.labels.iter().enumerate().find_map(|(index, picture)| {
-            let y = item_y(index);
+        self.main_items.iter().enumerate().find_map(|(row, &index)| {
+            let picture = self.labels.get(index).copied().flatten();
+            let y = self.item_y(row);
             let (width, height, offset) = picture.map_or_else(
                 || {
                     (
@@ -272,7 +302,7 @@ impl DoomMenu {
                 && point[0] < left + width
                 && point[1] >= top
                 && point[1] < top + height)
-                .then_some(index)
+                .then_some(row)
         })
     }
 }
@@ -317,8 +347,4 @@ pub(super) fn confirm_hit(point: [f32; 2]) -> Option<bool> {
         && point[1] >= 108.0
         && point[1] < 126.0)
         .then_some(point[0] >= 160.0)
-}
-
-pub(super) fn item_y(index: usize) -> f32 {
-    MAIN_ITEM_Y + index as f32 * ITEM_STEP
 }

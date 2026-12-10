@@ -4,8 +4,6 @@ mod debug;
 mod layout;
 
 use layout::confirm_hit;
-#[cfg(test)]
-use layout::item_y;
 
 use debug::DebugMenu;
 use redlink_definitions::menu_text::{
@@ -29,7 +27,16 @@ const MAIN_ITEM_X: f32 = 97.0;
 const SKULL_X: f32 = 65.0;
 const SKULL_Y_OFFSET: f32 = -5.0;
 const SKULL_FRAME_SECONDS: f32 = 8.0 / 35.0;
+const READ_THIS_ITEM: usize = 4;
 const QUIT_ITEM: usize = 5;
+/// Doom II drops Read This and lowers the rest by half an item. Source:
+/// `M_Init`.
+const MAIN_ITEM_Y_WITHOUT_READ_THIS: f32 = MAIN_ITEM_Y + 8.0;
+/// Each help page and the origin its menu gives the skull cursor, as the 1.9
+/// executables draw them. Source: `M_DrawReadThis1`, `M_DrawReadThis2`.
+const DOOM_HELP_PAGES: [(&str, [f32; 2]); 2] =
+    [("HELP2", [280.0, 185.0]), ("HELP1", [330.0, 175.0])];
+const DOOM_II_HELP_PAGES: [(&str, [f32; 2]); 1] = [("HELP", [330.0, 165.0])];
 /// One turn through the eight quit messages, one per tic.
 const QUIT_CYCLE: f32 = 8.0 / 35.0;
 const SKILL_PICTURES: [&str; 5] =
@@ -41,7 +48,7 @@ pub(super) fn picture_names(profile: IwadProfile) -> Vec<LumpName> {
         "M_DOOM", "M_NGAME", "M_OPTION", "M_LOADG", "M_SAVEG", "M_RDTHIS",
         "M_QUITG", "M_SKULL1", "M_SKULL2", "M_NEWG", "M_SKILL", "M_EPISOD",
         "M_JKILL", "M_ROUGH", "M_HURT", "M_ULTRA", "M_NMARE", "M_LSLEFT",
-        "M_LSCNTR", "M_LSRGHT",
+        "M_LSCNTR", "M_LSRGHT", "HELP", "HELP1", "HELP2",
     ]
     .into_iter()
     .chain(profile.episode_title_pictures.iter().copied());
@@ -212,6 +219,10 @@ struct DoomMenu {
     quit_label_ids: Vec<Vec<ScreenUiId>>,
     quit_message: usize,
     quit_clock: f32,
+    main_items: Vec<usize>,
+    main_top: f32,
+    help_pages: Vec<HelpPage>,
+    help_page: usize,
     skill_pictures: [Option<ScreenPicture>; SKILL_PICTURES.len()],
     episode_pictures: [Option<ScreenPicture>; 4],
     episode_label_widths: [f32; 4],
@@ -237,6 +248,14 @@ enum DoomMenuPage {
     NightmareConfirm,
     EpisodeUnavailable,
     QuitConfirm,
+    ReadThis,
+}
+
+/// A Read This page and where its menu puts the skull cursor.
+#[derive(Clone, Copy)]
+struct HelpPage {
+    picture: ScreenPicture,
+    skull: [f32; 2],
 }
 
 impl DoomMenu {
@@ -325,6 +344,23 @@ impl DoomMenu {
         for id in unavailable_label_ids.iter().copied() {
             let _ = fallback.set_visible(id, false);
         }
+        let (help_names, main_top): (&[_], _) = match scheme {
+            MapNamingScheme::Episodes => (&DOOM_HELP_PAGES, MAIN_ITEM_Y),
+            MapNamingScheme::Numbered => {
+                (&DOOM_II_HELP_PAGES, MAIN_ITEM_Y_WITHOUT_READ_THIS)
+            }
+        };
+        let help_pages = help_names
+            .iter()
+            .filter_map(|&(name, skull)| {
+                Some(HelpPage { picture: picture(name)?, skull })
+            })
+            .collect();
+        let main_items = (0..MAIN_ITEM_NAMES.len())
+            .filter(|&item| {
+                item != READ_THIS_ITEM || scheme == MapNamingScheme::Episodes
+            })
+            .collect();
         let available_episodes = episodes;
         let episodes = if available_episodes.is_empty() {
             Vec::new()
@@ -353,6 +389,10 @@ impl DoomMenu {
             quit_label_ids,
             quit_message: 0,
             quit_clock: 0.0,
+            main_items,
+            main_top,
+            help_pages,
+            help_page: 0,
             skill_pictures,
             episode_pictures,
             episode_label_widths,
@@ -383,6 +423,7 @@ impl DoomMenu {
                 return None;
             }
             DoomMenuPage::QuitConfirm => return self.quit_key(key),
+            DoomMenuPage::ReadThis => return self.read_this_key(key),
             DoomMenuPage::Main => {}
         }
         match key {
@@ -398,14 +439,9 @@ impl DoomMenu {
             KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
                 self.main_action()
             }
-            KeyCode::KeyN => {
-                self.select(0);
-                self.main_action()
-            }
-            KeyCode::KeyQ => {
-                self.select(QUIT_ITEM);
-                self.main_action()
-            }
+            KeyCode::KeyN => self.choose_item(0),
+            KeyCode::KeyR => self.choose_item(READ_THIS_ITEM),
+            KeyCode::KeyQ => self.choose_item(QUIT_ITEM),
             _ => None,
         }
     }
@@ -426,6 +462,10 @@ impl DoomMenu {
             DoomMenuPage::QuitConfirm => {
                 confirm_hit(point)?;
                 self.page = DoomMenuPage::Main;
+                None
+            }
+            DoomMenuPage::ReadThis => {
+                self.turn_help_page();
                 None
             }
             DoomMenuPage::EpisodeUnavailable => {
@@ -449,7 +489,8 @@ impl DoomMenu {
             DoomMenuPage::Skill => self.hit_skill(point),
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
-            | DoomMenuPage::QuitConfirm => None,
+            | DoomMenuPage::QuitConfirm
+            | DoomMenuPage::ReadThis => None,
         }
     }
 
@@ -460,7 +501,8 @@ impl DoomMenu {
             DoomMenuPage::Skill => self.skill_selected = index,
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
-            | DoomMenuPage::QuitConfirm => {}
+            | DoomMenuPage::QuitConfirm
+            | DoomMenuPage::ReadThis => {}
         }
     }
 
@@ -471,15 +513,17 @@ impl DoomMenu {
             DoomMenuPage::Skill => self.skill_selected,
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
-            | DoomMenuPage::QuitConfirm => return,
+            | DoomMenuPage::QuitConfirm
+            | DoomMenuPage::ReadThis => return,
         };
         let count = match self.page {
-            DoomMenuPage::Main => MAIN_ITEM_NAMES.len(),
+            DoomMenuPage::Main => self.main_items.len(),
             DoomMenuPage::Episode => self.episodes.len(),
             DoomMenuPage::Skill => 5,
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
-            | DoomMenuPage::QuitConfirm => return,
+            | DoomMenuPage::QuitConfirm
+            | DoomMenuPage::ReadThis => return,
         };
         if count == 0 {
             return;
@@ -499,7 +543,8 @@ impl DoomMenu {
             DoomMenuPage::Skill => self.choose_skill(),
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
-            | DoomMenuPage::QuitConfirm => None,
+            | DoomMenuPage::QuitConfirm
+            | DoomMenuPage::ReadThis => None,
         }
     }
 
@@ -533,12 +578,24 @@ impl DoomMenu {
         }
     }
 
+    fn choose_item(&mut self, item: usize) -> Option<MenuAction> {
+        let row = self.main_items.iter().position(|&each| each == item)?;
+        self.select(row);
+        self.main_action()
+    }
+
     fn main_action(&mut self) -> Option<MenuAction> {
-        if self.selected == QUIT_ITEM {
+        let item = self.main_items.get(self.selected).copied()?;
+        if item == QUIT_ITEM {
             self.open_quit_confirm();
             return None;
         }
-        if self.selected == 0 {
+        if item == READ_THIS_ITEM && !self.help_pages.is_empty() {
+            self.help_page = 0;
+            self.page = DoomMenuPage::ReadThis;
+            return None;
+        }
+        if item == 0 {
             if !self.episodes.is_empty() {
                 self.episode_selected = 0;
                 self.page = DoomMenuPage::Episode;
@@ -557,6 +614,28 @@ impl DoomMenu {
         let count = self.quit_label_ids.len().max(1);
         self.quit_message = (self.quit_clock * 35.0) as usize % count;
         self.page = DoomMenuPage::QuitConfirm;
+    }
+
+    /// Enter or a click turns the page; the last page returns to the main
+    /// menu. Source: `M_ReadThis2`, `M_FinishReadThis`.
+    fn read_this_key(&mut self, key: KeyCode) -> Option<MenuAction> {
+        match key {
+            KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
+                self.turn_help_page();
+            }
+            KeyCode::Escape | KeyCode::Backspace => {
+                self.page = DoomMenuPage::Main;
+            }
+            _ => {}
+        }
+        None
+    }
+
+    fn turn_help_page(&mut self) {
+        self.help_page += 1;
+        if self.help_page >= self.help_pages.len() {
+            self.page = DoomMenuPage::Main;
+        }
     }
 
     fn quit_key(&mut self, key: KeyCode) -> Option<MenuAction> {
@@ -661,7 +740,7 @@ impl DoomMenu {
     }
 
     fn select(&mut self, index: usize) {
-        self.selected = index % MAIN_ITEM_NAMES.len();
+        self.selected = index % self.main_items.len().max(1);
     }
 }
 
@@ -757,7 +836,7 @@ mod tests {
             Vec::new(),
             MapNamingScheme::Episodes,
         );
-        menu.cursor_moved([MAIN_ITEM_X + 1.0, item_y(4) + 1.0]);
+        menu.cursor_moved([MAIN_ITEM_X + 1.0, menu.item_y(4) + 1.0]);
         assert_eq!(menu.selected, 4);
     }
 
@@ -770,9 +849,50 @@ mod tests {
             vec![1],
             MapNamingScheme::Episodes,
         );
-        let action = menu.click([MAIN_ITEM_X + 1.0, item_y(0) + 1.0]);
+        let action = menu.click([MAIN_ITEM_X + 1.0, menu.item_y(0) + 1.0]);
         assert_eq!(action, None);
         assert_eq!(menu.page, DoomMenuPage::Episode);
+    }
+
+    #[test]
+    fn doom_ii_drops_read_this_and_lowers_the_main_menu() {
+        let pictures = ScreenPictures::default();
+        let mut menu = DoomMenu::new(
+            &pictures,
+            pictures.font(),
+            vec![1],
+            MapNamingScheme::Numbered,
+        );
+        assert_eq!(menu.main_items, [0, 1, 2, 3, QUIT_ITEM]);
+        assert_eq!(menu.item_y(0), MAIN_ITEM_Y + 8.0);
+        assert_eq!(menu.key(KeyCode::KeyR), None);
+        assert_eq!(menu.page, DoomMenuPage::Main);
+        menu.key(KeyCode::KeyQ);
+        assert_eq!((menu.selected, menu.page), (4, DoomMenuPage::QuitConfirm));
+    }
+
+    #[test]
+    fn read_this_turns_its_pages_then_returns_to_the_main_menu() {
+        let pictures = ScreenPictures::default();
+        let mut menu = DoomMenu::new(
+            &pictures,
+            pictures.font(),
+            vec![1],
+            MapNamingScheme::Episodes,
+        );
+        let picture =
+            ScreenPicture { image: 0, width: 320, height: 200, offset: [0, 0] };
+        menu.help_pages = vec![
+            HelpPage { picture, skull: DOOM_HELP_PAGES[0].1 },
+            HelpPage { picture, skull: DOOM_HELP_PAGES[1].1 },
+        ];
+        menu.key(KeyCode::KeyR);
+        assert_eq!((menu.page, menu.help_page), (DoomMenuPage::ReadThis, 0));
+        menu.key(KeyCode::KeyA);
+        menu.key(KeyCode::Enter);
+        assert_eq!((menu.page, menu.help_page), (DoomMenuPage::ReadThis, 1));
+        menu.click([10.0, 10.0]);
+        assert_eq!(menu.page, DoomMenuPage::Main);
     }
 
     #[test]
