@@ -74,7 +74,7 @@ substantially changed, and token similarity can produce false positives for stan
 
 Redlink's [README](../../README.md#credits) names NeuroDoom as a movement-design reference and states that no code was
 copied from NeuroDoom or room4doom. The [player-movement
-architecture](../player-movement-architecture.md#references-and-provenance) also describes NeuroDoom's physics
+architecture](../architecture/player-movement.md#references-and-provenance) also describes NeuroDoom's physics
 decomposition as a structural reference.
 
 Redlink's [linedef-action reference](../linedef-action-reference.md#reference-sources-and-provenance) records a

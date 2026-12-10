@@ -26,7 +26,7 @@ These requirements apply to all Redlink-owned code.
 
 * Crate dependencies MUST follow a documented dependency direction. Automated checks SHOULD enforce it.
 * Runtime changes MUST preserve the trace from gameplay operations to rendered
-  frames. Follow the [runtime architecture guardrail](crate-architecture.md#runtime-architecture-guardrail).
+  frames. Follow the [runtime architecture guardrail](architecture/crates.md#runtime-architecture-guardrail).
 * Rendering, input, audio, and platform code MUST NOT own gameplay policy.
 * Game state SHOULD change through explicit engine operations rather than direct mutation from presentation or platform code.
 * Reusable parsers, codecs, and data models SHOULD remain separate from game-specific policy.
@@ -280,7 +280,7 @@ tags as development milestones, so “scope cutoff” is the term for this rule.
   size and shape follow [Commit size](#commit-size).
 * Consequential architectural decisions MUST document the alternatives considered, trade-offs, assumptions, and known limitations.
 * Documentation MUST be updated when a change alters architecture, compatibility guarantees, supported formats, or platform requirements.
-* The [Rust crate architecture guide](crate-architecture.md) MUST link to
+* The [Rust crate architecture guide](architecture/crates.md) MUST link to
   the relevant subsystem sections for details already covered there.
   Changes that move or rename a linked file or section, or change which
   section explains a topic, MUST update affected inbound links in the same

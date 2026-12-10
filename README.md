@@ -63,12 +63,12 @@ Builds have been tried on these Rust targets so far:
 
 </details>
 
-See [Graphics backend selection](docs/platform-rendering-architecture.md#graphics-backend-selection)
+See [Graphics backend selection](docs/architecture/platform-rendering.md#graphics-backend-selection)
 for the selectable backends and documented frame verification.
 
 ## Architecture
 
-See the [Rust crate architecture guide](docs/crate-architecture.md) for workspace dependencies, state ownership, and how startup and the frame loop cross crate boundaries.
+See the [Rust crate architecture guide](docs/architecture/crates.md) for workspace dependencies, state ownership, and how startup and the frame loop cross crate boundaries.
 
 ## Contributing
 

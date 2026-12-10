@@ -3,7 +3,7 @@
 Redlink decides which edition a base IWAD is before any add-on is mounted. The result is an `IwadProfile`
 (`crates/definitions/src/lib.rs`), which chooses the map naming scheme, the map titles, the episode menu pictures and
 the weapons the edition lacks. Each edition's rules live in its own adapter module in
-[`crates/resources/src/iwad/`](../crates/resources/src/iwad/).
+[`crates/resources/src/iwad/`](../../crates/resources/src/iwad/).
 
 ## Order of evidence
 

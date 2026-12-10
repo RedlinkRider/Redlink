@@ -71,7 +71,7 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   - [ ] Compatibility question: should a map count as compatible when these
     collapsed leaves are skipped, or must every leaf produce a nonzero plane?
 - [ ] Pursue occlusion culling as decided in
-  [Visibility and culling](visibility-architecture.md#decision), measuring
+  [Visibility and culling](architecture/visibility.md#decision), measuring
   each step before the next.
   - [ ] Add two-phase GPU hierarchical-depth occlusion with indirect draws
     on capability-verified backends. On hold: the draft behind
@@ -301,7 +301,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   including the Options menu's Sound Volume page and F4, which stay inert
   until then, and the music change `IDMUS` only reports today.
 - [ ] Automap: a comparison of GPU line mapping with classic marking, per
-  [Automap architecture](automap-architecture.md).
+  [Automap architecture](architecture/automap.md).
 - [ ] Make moving upwards on steps more natural.
 - [ ] Complete authentic finale presentation, including episode story pages
   and Doom II's cast sequence; current finales use compact placeholder text.

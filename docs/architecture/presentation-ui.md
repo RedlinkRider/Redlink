@@ -1,0 +1,49 @@
+# Presentation UI architecture
+
+This document defines the ownership boundary for Doom's screen UI and the staged extraction from `redlink` into
+`redlink-ui`.
+
+## Responsibilities
+
+`redlink-ui` owns reusable screen presentation: bitmap-font layout, positioned text and pictures, timed animations, HUD
+and menu composition, loading screens, intermissions, and transient messages. It consumes resolved WAD resources and
+presentation snapshots, then produces `ScreenSprite` batches for `redlink-render`.
+
+The app owns the window and event loop, converts platform input to UI actions, maps UI actions to session or engine
+operations, and adapts engine state into UI snapshots. UI code does not consume `winit` events or mutate gameplay state.
+
+The engine owns gameplay rules and semantic events. It may report that a key was collected or a door is locked, but it
+does not own screen coordinates, fonts, sprites, or menu behavior.
+
+`redlink-render` owns screen-image upload and GPU drawing. It receives sprite data and does not choose menu contents or
+HUD policy.
+
+`redlink-resources` owns WAD mounting, lookup precedence, and decoding. The UI crate may request and arrange resources,
+but it does not own mount or override policy. Doom pictures and glyphs should come from mounted WADs; the UI crate must
+not introduce bundled replacement artwork. Source-port labels and messages may remain text data rendered through the
+mounted IWAD font.
+
+## Dependency direction
+
+```text
+redlink application ───► redlink-ui ───► redlink-render ───► redlink-resources
+         │                   └────────────────────────────► redlink-resources
+         ├───────────────────────────────────────────────► redlink-engine
+         └───────────────────────────────────────────────► redlink-input
+```
+
+`redlink-ui` must not depend on `redlink-engine` or `redlink-input`. Define small presentation snapshots and UI action
+types at the UI boundary instead. The app translates between those values and the engine/input APIs. This keeps UI
+presentation reusable and allows both sides to be checked without a window.
+
+## Scope and migration
+
+The first extraction stages move `ScreenFont`, uploaded screen-picture handles, `ScreenUi`, and its builder into
+`redlink-ui`. The developer menu's presentation, keyboard-neutral selection, and hit testing also live there; the app
+translates platform keys and UI actions at the boundary. The app retains resource resolution and session glue behind
+thin adapters. The Doom main menu, HUD, loading screens, and intermission composition remain planned for focused
+follow-up changes. Window lifecycle and session transitions remain in the app.
+
+Keep the current IWAD-driven layout behavior during extraction: use actual picture dimensions and draw offsets, retain
+optional-asset fallbacks, and preserve the existing logical screen coordinates. A move must not silently replace missing
+WAD artwork with bundled artwork or change menu behavior.

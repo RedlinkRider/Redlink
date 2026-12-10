@@ -6,26 +6,26 @@ All implementation work must also follow the concrete coding, testing, verificat
 
 Name concepts with the original-source and community terms in the [Glossary](glossary.md); do not invent Redlink-specific terms for them.
 
-The [Rust crate architecture guide](crate-architecture.md) describes the workspace dependency graph and traces how the crates work together at runtime.
+The [Rust crate architecture guide](architecture/crates.md) describes the workspace dependency graph and traces how the crates work together at runtime.
 
 Subsystem work must also follow the relevant architecture documents:
 
-* [Command-line architecture](command-line-architecture.md) for launch options, legacy Doom argument compatibility and application boundaries.
-* [Platform and rendering architecture](platform-rendering-architecture.md) for windows, input, GPU access and presentation ownership.
-* [Presentation UI architecture](ui-architecture.md) for WAD-backed screen UI, presentation snapshots and UI action boundaries.
-* [Resource and WAD architecture](resource-architecture.md) for WAD/PK3 loading, lump lookup, content decoding and resource ownership.
-* [IWAD identification](iwad-identification.md) for how the base game edition is recognized.
+* [Command-line architecture](architecture/command-line.md) for launch options, legacy Doom argument compatibility and application boundaries.
+* [Platform and rendering architecture](architecture/platform-rendering.md) for windows, input, GPU access and presentation ownership.
+* [Presentation UI architecture](architecture/presentation-ui.md) for WAD-backed screen UI, presentation snapshots and UI action boundaries.
+* [Resource and WAD architecture](architecture/resources.md) for WAD/PK3 loading, lump lookup, content decoding and resource ownership.
+* [IWAD identification](architecture/iwad-identification.md) for how the base game edition is recognized.
   Follow [source and asset provenance](engineering-standards.md#source-and-asset-provenance): resolve IWAD content as data and do not embed it in Redlink.
-* [Game identity, map encoding, and action rules](game-content-model.md) for the separation between IWAD profiles, game editions, per-map encodings, action dialects and compatibility levels.
-  Use its [compatibility-note vocabulary](game-content-model.md#compatibility-note-vocabulary)
+* [Game identity, map encoding, and action rules](architecture/game-content.md) for the separation between IWAD profiles, game editions, per-map encodings, action dialects and compatibility levels.
+  Use its [compatibility-note vocabulary](architecture/game-content.md#compatibility-note-vocabulary)
   when describing vanilla, limit-removing, Boom, MBF, MBF21 or ID24 support.
-* [Player movement and runtime-level architecture](player-movement-architecture.md) for elapsed-time player simulation, collision and gameplay map ownership.
+* [Player movement and runtime-level architecture](architecture/player-movement.md) for elapsed-time player simulation, collision and gameplay map ownership.
 * [Player feel audit](vanilla-feel-audit.md) for how player movement, view and weapon behaviour compare with the original source.
-* [Classic scene rendering](classic-rendering-architecture.md) for sector lighting, the sky, masked middle textures, texture animation and switch textures: the classic software-renderer behaviors reproduced on the GPU.
-* [Line specials and sector movers](sector-movers-architecture.md) for special translation, compatibility profiles, the use action, doors, fixed-step mover scheduling and GPU plane heights.
-* [Visibility and culling](visibility-architecture.md) for which map geometry a frame submits: requirements, alternatives and the selected culling direction.
-* [Actor architecture](actor-architecture.md) for actor definitions, their states and action functions, and implemented actor behavior.
-* [Automap architecture](automap-architecture.md) for automap state, line classification, the map view and GPU-assisted line mapping.
+* [Classic scene rendering](architecture/classic-rendering.md) for sector lighting, the sky, masked middle textures, texture animation and switch textures: the classic software-renderer behaviors reproduced on the GPU.
+* [Line specials and sector movers](architecture/sector-movers.md) for special translation, compatibility profiles, the use action, doors, fixed-step mover scheduling and GPU plane heights.
+* [Visibility and culling](architecture/visibility.md) for which map geometry a frame submits: requirements, alternatives and the selected culling direction.
+* [Actor architecture](architecture/actors.md) for actor definitions, their states and action functions, and implemented actor behavior.
+* [Automap architecture](architecture/automap.md) for automap state, line classification, the map view and GPU-assisted line mapping.
 * [Resource throttling](resource-throttling.md) for the local Linux launch helper and its CPU and memory limits.
 * [Compatibility status](compatibility-status.md) for the evidence required to describe
   IWAD, map, gameplay, renderer, and mod-support behavior accurately.
