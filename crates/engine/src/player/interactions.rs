@@ -61,6 +61,9 @@ impl PlayerBody {
         &mut self,
         level: &mut RuntimeLevel,
     ) -> Vec<GameMessage> {
+        if self.inventory.no_clipping {
+            return Vec::new();
+        }
         let mut messages = self.collect_keys(level);
         messages.extend(self.collect_pickups(level));
         messages

@@ -168,6 +168,10 @@ impl RuntimeController {
         self.player.body.toggle_god_mode()
     }
 
+    pub(super) fn toggle_no_clipping(&mut self) -> bool {
+        self.player.body.toggle_no_clipping()
+    }
+
     /// Gives every weapon, full ammunition, blue armor and, with `keys`,
     /// every key.
     pub(super) fn give_all_weapons(&mut self, keys: bool) {

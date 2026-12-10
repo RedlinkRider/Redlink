@@ -1529,3 +1529,22 @@ fn an_invisible_player_draws_the_weapon_as_fuzz_until_it_blinks_out() {
     body.inventory.powers.advance(8);
     assert!(!body.weapon_fuzz(), "112 tics left blink off");
 }
+
+#[test]
+fn no_clipping_passes_walls_and_touches_nothing() {
+    let mut map = level(&[wall(20.)]);
+    let stimpack = map.add_test_thing(p(40.0, 0.0), 0.0, 2011, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    assert!(body.toggle_no_clipping());
+    body.inventory.health = 50;
+    body.velocity = PlayerVector { x: 10.0 * TIC_RATE, y: 0.0 };
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        4.0 / TIC_RATE,
+        |_, _, _| ControlFlow::Continue(()),
+    );
+    assert!(body.position.x > 30.0, "{:?}", body.position);
+    assert!(!map.thing_collected(stimpack));
+    assert!(!body.toggle_no_clipping());
+}

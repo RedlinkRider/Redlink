@@ -345,6 +345,12 @@ landing, wall response, renderer-derived camera placement and explicit
 turning it off resumes the physical player at the saved position. The ordinary
 launch path uses the physical player.
 
+The `IDCLIP` and `IDSPISPOPD` cheats are separate from free flight: the
+physical player keeps walking, falling and taking damage, but its moves skip
+every wall and thing test, cross no special lines and pick nothing up,
+taking the floor and ceiling of the sector under its centre (`CF_NOCLIP`,
+`MF_NOCLIP` in `P_CheckPosition` and `P_TryMove`).
+
 It excludes jumping, crouching, slopes, 3D floors, portals, polyobjects,
 actor-to-actor collision, monster AI, weapon behavior, and historical demo
 synchronization. The engine implements selected doors, floor movers, platforms,

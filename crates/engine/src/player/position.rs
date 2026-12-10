@@ -216,6 +216,19 @@ pub fn check_position(
     check_position_with_lines(level, position, candidates.into_iter())
 }
 
+/// The floor and ceiling of the sector at `position` alone, as a body
+/// that passes through walls takes them. Source: `MF_NOCLIP` in
+/// `P_CheckPosition`.
+pub(super) fn sector_position(
+    level: &RuntimeLevel,
+    position: MapPoint,
+) -> Option<PositionCheck> {
+    if !position.x.is_finite() || !position.y.is_finite() {
+        return None;
+    }
+    check_position_with_lines(level, position, std::iter::empty())
+}
+
 fn check_position_with_lines(
     level: &RuntimeLevel,
     position: MapPoint,

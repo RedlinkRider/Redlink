@@ -11,6 +11,9 @@ pub enum CheatAction {
     AllWeapons,
     /// The same and every key with `IDKFA`.
     AllWeaponsAndKeys,
+    /// Toggle passing through walls and things with `IDCLIP` or
+    /// `IDSPISPOPD`.
+    NoClipping,
     /// The next automap stage with `IDDT`: every line, then things too.
     AutomapReveal,
 }
@@ -18,7 +21,7 @@ pub enum CheatAction {
 /// Recognizes cheat sequences from individual ASCII key presses.
 #[derive(Clone, Debug, Default)]
 pub struct CheatInput {
-    recent: [u8; 8],
+    recent: [u8; 10],
     len: usize,
 }
 
@@ -42,6 +45,8 @@ impl CheatInput {
             (b"idfa", CheatAction::AllWeapons),
             (b"idkfa", CheatAction::AllWeaponsAndKeys),
             (b"iddt", CheatAction::AutomapReveal),
+            (b"idclip", CheatAction::NoClipping),
+            (b"idspispopd", CheatAction::NoClipping),
         ];
         if let Some(&(_, action)) =
             codes.iter().find(|(code, _)| input.ends_with(code))
@@ -97,6 +102,14 @@ mod tests {
             actions,
             [CheatAction::AllWeapons, CheatAction::AllWeaponsAndKeys]
         );
+    }
+
+    #[test]
+    fn recognizes_both_no_clipping_codes() {
+        let mut input = CheatInput::default();
+        let actions: Vec<_> =
+            "idclipidspispopd".chars().filter_map(|c| input.push(c)).collect();
+        assert_eq!(actions, [CheatAction::NoClipping, CheatAction::NoClipping]);
     }
 
     #[test]

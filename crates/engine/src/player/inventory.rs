@@ -28,6 +28,9 @@ pub struct PlayerInventory {
     pub(super) powers: PlayerPowers,
     /// Whether damage is ignored. Source: `CF_GODMODE`.
     pub(super) god_mode: bool,
+    /// Whether the player passes through walls and things. Source:
+    /// `CF_NOCLIP`.
+    pub(super) no_clipping: bool,
 }
 
 const fn weapon_bit(weapon: WeaponType) -> u16 {
@@ -174,6 +177,7 @@ impl PlayerInventory {
             missing_weapons: 0,
             powers: PlayerPowers::new(),
             god_mode: false,
+            no_clipping: false,
         }
     }
 

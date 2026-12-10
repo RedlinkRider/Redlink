@@ -4,6 +4,8 @@
 
 ### Features
 
+- Walk through walls and things with `IDCLIP` or `IDSPISPOPD`, as the
+  original's no-clipping cheat does.
 - Reveal the whole map and then every thing with `IDDT` on the automap,
   and show unseen lines in grey with the computer area map.
 - Show the map title on the automap, and the original's follow, grid and

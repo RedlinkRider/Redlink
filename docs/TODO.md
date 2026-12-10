@@ -260,8 +260,8 @@ Expand these into smaller tasks only as their prerequisites become active.
   until then.
 - [ ] Automap: a comparison of GPU line mapping with classic marking, per
   [Automap architecture](automap-architecture.md).
-- [ ] The remaining classic cheat codes: `IDCLIP`/`IDSPISPOPD`, `IDBEHOLD`,
-  `IDCHOPPERS`, `IDMYPOS` and `IDMUS`.
+- [ ] The remaining classic cheat codes: `IDBEHOLD`, `IDCHOPPERS`,
+  `IDMYPOS` and `IDMUS`.
 - [ ] Make moving upwards on steps more natural.
 - [ ] Complete authentic finale presentation, including episode story pages
   and Doom II's cast sequence; current finales use compact placeholder text.

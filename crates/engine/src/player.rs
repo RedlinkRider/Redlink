@@ -27,7 +27,7 @@ pub use position::{
 };
 use position::{
     blocking_actor_normal, blocking_thing_normal, box_segment_contact,
-    square_normal,
+    sector_position, square_normal,
 };
 pub use trace::{ActorTraceHit, ActorTracePoint, trace_actors};
 pub(crate) use trace::{segment_box_fractions, segment_cylinder_fraction};
@@ -322,7 +322,10 @@ impl PlayerBody {
                 .y
                 .clamp(-MAX_MOMENTUM * TIC_RATE, MAX_MOMENTUM * TIC_RATE),
         };
-        let flow = if (*level).borrow().profile().flags.classic_wall_sliding {
+        let flow = if self.inventory.no_clipping {
+            self.move_without_clipping((*level).borrow());
+            ControlFlow::Continue(())
+        } else if (*level).borrow().profile().flags.classic_wall_sliding {
             self.classic_xy_move(level, after_step)
         } else {
             self.advance_displacement(
@@ -345,6 +348,16 @@ impl PlayerBody {
         }
         self.move_vertically((*level).borrow());
         flow
+    }
+
+    /// Moves by the tic's momentum through walls and things, crossing no
+    /// lines and touching nothing. Source: `MF_NOCLIP` in `P_TryMove`.
+    fn move_without_clipping(&mut self, level: &RuntimeLevel) {
+        let to = add_point(self.position, self.velocity.scale(1.0 / TIC_RATE));
+        if let Some(check) = sector_position(level, to) {
+            self.position = to;
+            self.grounded = self.feet_z <= check.floor_z;
+        }
     }
 
     /// A dead player's view sinks toward the floor and turns toward the
@@ -399,7 +412,12 @@ impl PlayerBody {
     /// raised to it, lowering the view by the same amount; a hard landing
     /// squats the view. Source: `P_ZMovement`.
     fn move_vertically(&mut self, level: &RuntimeLevel) {
-        let Some(bounds) = check_position(level, self.position) else { return };
+        let bounds = if self.inventory.no_clipping {
+            sector_position(level, self.position)
+        } else {
+            check_position(level, self.position)
+        };
+        let Some(bounds) = bounds else { return };
         if self.feet_z < bounds.floor_z {
             self.view_height -= bounds.floor_z - self.feet_z;
             self.view_height_change =
@@ -863,6 +881,13 @@ impl PlayerBody {
             inventory.health = 100;
         }
         inventory.god_mode
+    }
+
+    /// Toggles the `IDCLIP` cheat, under which the player passes through
+    /// walls and things, and returns whether it is now on.
+    pub fn toggle_no_clipping(&mut self) -> bool {
+        self.inventory.no_clipping = !self.inventory.no_clipping;
+        self.inventory.no_clipping
     }
 
     /// The `IDFA` cheat, and with `keys` the `IDKFA` cheat: every weapon,

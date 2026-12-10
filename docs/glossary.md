@@ -162,6 +162,10 @@ differ, both are listed.
 * **All weapons cheat.** `IDFA` gives every weapon, full ammunition and
   blue armor; `IDKFA` also gives every key. Source: `cheat_ammonokey`,
   `cheat_ammo`; community: IDFA, IDKFA.
+* **No clipping.** A cheat, typed as `IDCLIP` or `IDSPISPOPD`, under which
+  the player walks through walls and things. Source: `CF_NOCLIP`;
+  community: noclip. Redlink's `--noclip` free-flying camera is a separate
+  developer mode.
 * **Map cheat.** `IDDT`, typed on the automap, shows every line and then
   every thing as a triangle. Source: `cheat_amap`, `cheating`; community:
   IDDT.

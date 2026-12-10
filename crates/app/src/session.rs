@@ -162,6 +162,13 @@ impl Session {
                     }
                 })
             }
+            CheatAction::NoClipping => self.runtime.as_mut().map(|runtime| {
+                if runtime.toggle_no_clipping() {
+                    GameMessage::NoClippingOn
+                } else {
+                    GameMessage::NoClippingOff
+                }
+            }),
             CheatAction::AutomapReveal => {
                 if let Some(automap) = &mut self.automap {
                     automap.cycle_cheat();
