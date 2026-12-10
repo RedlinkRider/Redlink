@@ -321,6 +321,13 @@ impl WindowSession {
                 self.apply_settings();
                 Ok(false)
             }
+            Some(MenuAction::EndGame) => {
+                self.session.close_menu();
+                self.input.clear_gameplay();
+                set_mouse_capture(&self.window, &mut self.input, false);
+                self.session.end_game(&mut self.renderer)?;
+                Ok(false)
+            }
             Some(MenuAction::Quit) => Ok(true),
             None => Ok(false),
         }

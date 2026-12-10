@@ -22,6 +22,7 @@ const ROWS: [Option<(&str, KeyCode)>; 8] = [
     None,
     Some(("M_SVOL", KeyCode::KeyS)),
 ];
+const END_GAME: usize = 0;
 const MESSAGES: usize = 1;
 const DETAIL: usize = 2;
 const SCREEN_SIZE: usize = 3;
@@ -189,10 +190,14 @@ impl DoomMenu {
         self.options.selected = row;
     }
 
-    /// Activates the selected row. End Game waits for the title loop and
-    /// Sound Volume for sound; both stay inert.
+    /// Activates the selected row. Sound Volume waits for sound and stays
+    /// inert.
     pub(super) fn choose_option(&mut self) -> Option<MenuAction> {
         match self.options.selected {
+            END_GAME => {
+                self.open_end_game();
+                None
+            }
             MESSAGES => Some(MenuAction::ToggleMessages),
             DETAIL => Some(MenuAction::ChangeDetail {
                 high: self.options.toggle_detail(),

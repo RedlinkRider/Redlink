@@ -25,6 +25,12 @@ pub fn nightmare_message() -> &'static str {
     original_string("NIGHTMARE").unwrap_or_default()
 }
 
+/// The End Game confirmation. Source: `ENDGAME`.
+#[must_use]
+pub fn end_game_message() -> &'static str {
+    original_string("ENDGAME").unwrap_or_default()
+}
+
 /// The shareware refusal of a later episode. Source: `SWSTRING`.
 #[must_use]
 pub fn unavailable_episode_message() -> &'static str {

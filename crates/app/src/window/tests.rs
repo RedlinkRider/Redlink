@@ -235,6 +235,10 @@ fn the_intermission_and_finale_keep_the_menu_and_function_keys() {
     );
     assert_eq!(route(KeyCode::F11), KeyboardRoute::CycleGamma);
     assert_ne!(route(KeyCode::F12), KeyboardRoute::OpenMenu(MenuKind::Debug));
+    assert_eq!(
+        route(KeyCode::F7),
+        KeyboardRoute::MenuShortcut(MenuShortcut::EndGame)
+    );
 }
 
 #[test]
@@ -252,6 +256,7 @@ fn any_key_on_the_title_screen_opens_the_menu() {
         KeyboardRoute::MenuShortcut(MenuShortcut::Help)
     );
     assert_eq!(route(KeyCode::F11), KeyboardRoute::CycleGamma);
+    assert_eq!(route(KeyCode::F7), KeyboardRoute::Ignore);
     assert_eq!(route(KeyCode::Equal), KeyboardRoute::OpenMenu(MenuKind::Doom));
     context.menu = Some(MenuKind::Doom);
     assert_eq!(

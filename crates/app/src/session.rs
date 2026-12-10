@@ -277,15 +277,34 @@ impl Session {
     }
 
     pub(super) fn open_menu(&mut self, kind: MenuKind) {
+        let in_game = self.in_game();
         if let Some(menu) = &mut self.menu {
+            menu.set_in_game(in_game);
             menu.open(kind);
         }
     }
 
     pub(super) fn open_menu_shortcut(&mut self, shortcut: MenuShortcut) {
+        let in_game = self.in_game();
         if let Some(menu) = &mut self.menu {
+            menu.set_in_game(in_game);
             menu.open_shortcut(shortcut);
         }
+    }
+
+    /// Leaves the level, intermission or finale for the title screen, with
+    /// a wipe. Source: `M_EndGameResponse`, `D_StartTitle`.
+    pub(super) fn end_game(
+        &mut self,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), AppError> {
+        renderer.capture_wipe_start();
+        if self.has_scene() {
+            self.release_current_map(renderer)?;
+        }
+        self.pending_campaign = None;
+        self.start_title();
+        Ok(())
     }
 
     /// Toggles the detail level and says which, as F5 does.

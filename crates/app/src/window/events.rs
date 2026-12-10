@@ -123,6 +123,11 @@ pub(super) fn classify_keyboard_route(
             Some(KeyCode::F10) => {
                 return KeyboardRoute::MenuShortcut(MenuShortcut::Quit);
             }
+            // Outside a game, End Game does nothing.
+            Some(KeyCode::F7) if in_game => {
+                return KeyboardRoute::MenuShortcut(MenuShortcut::EndGame);
+            }
+            Some(KeyCode::F7) => return KeyboardRoute::Ignore,
             _ => {}
         }
     }

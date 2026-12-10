@@ -12,7 +12,7 @@ use layout::confirm_hit;
 use debug::DebugMenu;
 use options::OptionsMenu;
 use redlink_definitions::menu_text::{
-    MAIN_ITEM_LABELS, nightmare_message, quit_messages,
+    MAIN_ITEM_LABELS, end_game_message, nightmare_message, quit_messages,
     unavailable_episode_message,
 };
 use redlink_definitions::{IwadProfile, MapNamingScheme};
@@ -76,6 +76,8 @@ pub(super) enum MenuShortcut {
     Help,
     /// F10 asks to quit; answering no returns to the game.
     Quit,
+    /// F7 asks to end the game; answering no returns to it.
+    EndGame,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,6 +105,8 @@ pub(super) enum MenuAction {
     ChangeMouseSensitivity {
         faster: bool,
     },
+    /// Leaves the game for the title screen.
+    EndGame,
     Quit,
 }
 
@@ -212,7 +216,19 @@ impl MenuController {
                 self.doom.open_quit_confirm();
                 self.doom.from_game = true;
             }
+            MenuShortcut::EndGame => {
+                if self.doom.open_end_game() {
+                    self.doom.from_game = true;
+                } else {
+                    self.close();
+                }
+            }
         }
+    }
+
+    /// Tells the menu whether a game is being played.
+    pub(super) fn set_in_game(&mut self, in_game: bool) {
+        self.doom.in_game = in_game;
     }
 
     /// Toggles the detail level as F5 does and returns whether it is now
@@ -281,6 +297,7 @@ struct DoomMenu {
     episode_label_ids: [ScreenUiId; 4],
     episode_cursor_id: ScreenUiId,
     confirm_label_ids: Vec<ScreenUiId>,
+    end_game_label_ids: Vec<ScreenUiId>,
     unavailable_label_ids: Vec<ScreenUiId>,
     quit_label_ids: Vec<Vec<ScreenUiId>>,
     quit_message: usize,
@@ -307,6 +324,9 @@ struct DoomMenu {
     /// Whether a function key opened the quit message from the game, so
     /// answering no returns there.
     from_game: bool,
+    /// Whether a game is being played, which End Game needs. Source:
+    /// `usergame`.
+    in_game: bool,
     skull_frame: usize,
     skull_elapsed: f32,
 }
@@ -319,6 +339,7 @@ enum DoomMenuPage {
     NightmareConfirm,
     EpisodeUnavailable,
     QuitConfirm,
+    EndGameConfirm,
     ReadThis,
     Options,
 }
@@ -385,6 +406,8 @@ impl DoomMenu {
         let episode_cursor_id = fallback.add(">", [SKULL_X, MAIN_ITEM_Y]);
         let confirm_label_ids =
             add_centered_message(&mut fallback, &font, nightmare_message());
+        let end_game_label_ids =
+            add_centered_message(&mut fallback, &font, end_game_message());
         let unavailable_label_ids = add_centered_message(
             &mut fallback,
             &font,
@@ -458,6 +481,7 @@ impl DoomMenu {
             episode_label_ids,
             episode_cursor_id,
             confirm_label_ids,
+            end_game_label_ids,
             unavailable_label_ids,
             quit_label_ids,
             quit_message: 0,
@@ -482,6 +506,7 @@ impl DoomMenu {
             skill_selected: 2,
             page: DoomMenuPage::Main,
             from_game: false,
+            in_game: false,
             skull_frame: 0,
             skull_elapsed: 0.0,
         }
@@ -499,6 +524,7 @@ impl DoomMenu {
                 return None;
             }
             DoomMenuPage::QuitConfirm => return self.quit_key(key),
+            DoomMenuPage::EndGameConfirm => return self.end_game_key(key),
             DoomMenuPage::ReadThis => return self.read_this_key(key),
             DoomMenuPage::Options => return self.options_key(key),
             DoomMenuPage::Main => {}
@@ -541,6 +567,10 @@ impl DoomMenu {
                 confirm_hit(point)?;
                 self.leave_quit_confirm()
             }
+            DoomMenuPage::EndGameConfirm => {
+                confirm_hit(point)?;
+                self.leave_end_game_confirm()
+            }
             DoomMenuPage::ReadThis => {
                 self.turn_help_page();
                 None
@@ -569,6 +599,7 @@ impl DoomMenu {
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
+            | DoomMenuPage::EndGameConfirm
             | DoomMenuPage::ReadThis => None,
         }
     }
@@ -582,6 +613,7 @@ impl DoomMenu {
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
+            | DoomMenuPage::EndGameConfirm
             | DoomMenuPage::ReadThis => {}
         }
     }
@@ -594,6 +626,7 @@ impl DoomMenu {
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
+            | DoomMenuPage::EndGameConfirm
             | DoomMenuPage::ReadThis
             | DoomMenuPage::Options => return,
         };
@@ -604,6 +637,7 @@ impl DoomMenu {
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
+            | DoomMenuPage::EndGameConfirm
             | DoomMenuPage::ReadThis
             | DoomMenuPage::Options => return,
         };
@@ -627,6 +661,7 @@ impl DoomMenu {
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
+            | DoomMenuPage::EndGameConfirm
             | DoomMenuPage::ReadThis => None,
         }
     }
@@ -737,6 +772,31 @@ impl DoomMenu {
         self.help_page += 1;
         if self.help_page >= self.help_pages.len() {
             self.page = DoomMenuPage::Main;
+        }
+    }
+
+    /// Asks to end the game, and returns whether it asked: outside a game
+    /// End Game does nothing. Source: `M_EndGame`.
+    fn open_end_game(&mut self) -> bool {
+        if self.in_game {
+            self.page = DoomMenuPage::EndGameConfirm;
+        }
+        self.in_game
+    }
+
+    /// Answering no returns to the game when F7 asked, else to Options.
+    fn leave_end_game_confirm(&mut self) -> Option<MenuAction> {
+        if self.from_game {
+            return Some(MenuAction::Resume);
+        }
+        self.page = DoomMenuPage::Options;
+        None
+    }
+
+    fn end_game_key(&mut self, key: KeyCode) -> Option<MenuAction> {
+        match message_answer(key)? {
+            true => Some(MenuAction::EndGame),
+            false => self.leave_end_game_confirm(),
         }
     }
 

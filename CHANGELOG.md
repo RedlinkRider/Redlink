@@ -7,6 +7,8 @@
 - Open at the title screen and cycle its pages as the original does, without
   the demos; any key opens the menu, and `--warp` or `--skill` starts a game
   at once.
+- End the game from Options or with F7, after the original's confirmation,
+  and return to the title screen.
 
 ### Breaking changes
 

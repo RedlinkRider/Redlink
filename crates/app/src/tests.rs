@@ -229,6 +229,43 @@ fn f10_asks_to_quit_and_no_returns_to_the_game() {
 }
 
 #[test]
+fn end_game_asks_first_and_only_during_a_game() {
+    let mut menu = MenuController::new(
+        &ScreenPictures::default(),
+        vec![1],
+        MapNamingScheme::Episodes,
+        320.0,
+    );
+    menu.open(MenuKind::Doom);
+    menu.key(KeyCode::KeyO);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.key(KeyCode::KeyY), None);
+    menu.set_in_game(true);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.key(KeyCode::KeyN), None);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.key(KeyCode::KeyY), Some(MenuAction::EndGame));
+}
+
+#[test]
+fn f7_asks_to_end_the_game_and_no_returns_to_it() {
+    let mut menu = MenuController::new(
+        &ScreenPictures::default(),
+        vec![1],
+        MapNamingScheme::Episodes,
+        320.0,
+    );
+    menu.open_shortcut(MenuShortcut::EndGame);
+    assert_eq!(menu.active(), None);
+    menu.set_in_game(true);
+    menu.open_shortcut(MenuShortcut::EndGame);
+    assert_eq!(menu.key(KeyCode::KeyN), Some(MenuAction::Resume));
+    menu.close();
+    menu.open_shortcut(MenuShortcut::EndGame);
+    assert_eq!(menu.key(KeyCode::KeyY), Some(MenuAction::EndGame));
+}
+
+#[test]
 fn f5_toggles_the_detail_level() {
     let mut menu = MenuController::new(
         &ScreenPictures::default(),

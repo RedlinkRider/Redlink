@@ -26,7 +26,8 @@ impl DoomMenu {
             }
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
-            | DoomMenuPage::QuitConfirm => {
+            | DoomMenuPage::QuitConfirm
+            | DoomMenuPage::EndGameConfirm => {
                 self.append_message(output);
                 return;
             }
@@ -148,6 +149,7 @@ impl DoomMenu {
         self.hide_main_fallback();
         let label_ids = match self.page {
             DoomMenuPage::EpisodeUnavailable => &self.unavailable_label_ids,
+            DoomMenuPage::EndGameConfirm => &self.end_game_label_ids,
             DoomMenuPage::QuitConfirm => self
                 .quit_label_ids
                 .get(self.quit_message)
