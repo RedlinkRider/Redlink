@@ -5,7 +5,9 @@ use tracing::warn;
 
 use crate::AppError;
 use crate::screen::{ScreenFont, ScreenPicture};
-use crate::ui::{ScreenAnimationPhase, ScreenUi, ScreenUiBuilder};
+use crate::ui::{
+    ScreenAnchor, ScreenAnimationPhase, ScreenUi, ScreenUiBuilder,
+};
 
 pub(crate) mod doom;
 
@@ -56,47 +58,30 @@ struct AnimationPhase {
 
 #[derive(Clone, Copy)]
 pub(crate) struct LoadingPosition {
-    horizontal: HorizontalAnchor,
+    horizontal: ScreenAnchor,
     y: f32,
-}
-
-#[derive(Clone, Copy)]
-enum HorizontalAnchor {
-    Left(f32),
-    /// The content's centre, this far right of the viewport's.
-    Center(f32),
-    Right(f32),
 }
 
 impl LoadingPosition {
     pub(crate) const fn left(inset: f32, y: f32) -> Self {
-        Self { horizontal: HorizontalAnchor::Left(inset), y }
+        Self { horizontal: ScreenAnchor::Left(inset), y }
     }
 
     pub(crate) const fn center(y: f32) -> Self {
-        Self { horizontal: HorizontalAnchor::Center(0.0), y }
+        Self { horizontal: ScreenAnchor::Center(0.0), y }
     }
 
     /// Centred `offset` right of the viewport's centre.
     pub(crate) const fn beside_center(offset: f32, y: f32) -> Self {
-        Self { horizontal: HorizontalAnchor::Center(offset), y }
+        Self { horizontal: ScreenAnchor::Center(offset), y }
     }
 
     pub(crate) const fn right(inset: f32, y: f32) -> Self {
-        Self { horizontal: HorizontalAnchor::Right(inset), y }
+        Self { horizontal: ScreenAnchor::Right(inset), y }
     }
 
     fn resolve(self, viewport_width: f32, content_width: f32) -> [f32; 2] {
-        let x = match self.horizontal {
-            HorizontalAnchor::Left(inset) => inset,
-            HorizontalAnchor::Center(offset) => {
-                (viewport_width - content_width) * 0.5 + offset
-            }
-            HorizontalAnchor::Right(inset) => {
-                viewport_width - inset - content_width
-            }
-        };
-        [x, self.y]
+        [self.horizontal.x(viewport_width, content_width), self.y]
     }
 }
 

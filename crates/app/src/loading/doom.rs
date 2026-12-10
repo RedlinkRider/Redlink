@@ -11,15 +11,15 @@ use super::{
     AnimationPhase, LoadingAnimation, LoadingBackground, LoadingComposition,
     LoadingElement, LoadingGlyph, LoadingImage, LoadingPosition, LoadingText,
 };
+use crate::ui::ScreenColumn;
 
 /// The items stack down from here, each a gap apart, and never overlap.
 const TOP: f32 = 12.0;
 const GAP: f32 = 6.0;
 /// Each skull's gap from the face beside it.
 const SKULL_GAP: f32 = 8.0;
-const SCREEN_HEIGHT: f32 = 200.0;
 const FLYER_INSET: f32 = 32.0;
-/// Where the flyer stands, unless the items above reach lower.
+/// Where the flyer stands, at the bottom of the stack.
 const FLYER_BOTTOM: f32 = 192.0;
 const FLYER_FLIGHT_SECONDS: f32 = 2.5;
 const SKULL_FRAME_SECONDS: f32 = 8.0 / 35.0;
@@ -150,34 +150,61 @@ struct DoomLayout;
 
 impl DoomLayout {
     /// Stacks the logo, the map name, and the face between the skulls from
-    /// the top, and the flyer's lane below them, drawn in that order.
+    /// the top, above the flyer's lane at the bottom. The logo gets only the
+    /// room the others leave and is left out when taller, as some games'
+    /// M_DOOM holds a whole menu panel.
     fn compose(
         assets: DoomAssets,
         map_label: Option<String>,
     ) -> LoadingComposition {
+        let mut column = ScreenColumn::new(TOP, FLYER_BOTTOM, GAP);
+        let lane = (!assets.flyer_frames.is_empty()).then(|| {
+            tallest(&assets.flyer_frames).max(tallest(&assets.burst_frames))
+        });
+        let lane_top = lane.and_then(|lane| column.hold_bottom(lane));
+        let text_height =
+            map_label.as_ref().map(|_| line_height(&assets.map_font));
+        let row_height = row_height(&assets.face_frames, &assets.skulls);
+        let below: Vec<f32> =
+            text_height.into_iter().chain(row_height).collect();
+        let logo = assets.logo.filter(|logo| {
+            let mut rows = vec![logo.height as f32];
+            rows.extend(&below);
+            column.fits(&rows)
+        });
         let mut elements = Vec::new();
-        let mut y = TOP;
-        if let Some(image) = assets.logo {
-            let height = image.height as f32;
+        if let Some(image) = logo
+            && let Some(y) = column.place(image.height as f32)
+        {
             let position = LoadingPosition::center(y);
             elements.push(LoadingElement::Picture { image, position });
-            y += height + GAP;
         }
-        if let Some(value) = map_label {
+        if let (Some(value), Some(height)) = (map_label, text_height)
+            && let Some(y) = column.place(height)
+        {
             elements.push(LoadingElement::Text(LoadingText {
                 value,
                 center: LoadingPosition::center(y),
             }));
-            y += line_height(&assets.map_font) + GAP;
         }
-        y = face_row(&mut elements, assets.face_frames, assets.skulls, y);
-        if let Some(animation) = flyer_animation(
-            assets.art,
-            assets.flyer_frames,
-            assets.burst_frames,
-            y,
-        ) {
-            elements.push(LoadingElement::Animation(animation));
+        if let Some(height) = row_height
+            && let Some(y) = column.place(height)
+        {
+            face_row(
+                &mut elements,
+                assets.face_frames,
+                assets.skulls,
+                y,
+                height,
+            );
+        }
+        if let (Some(lane), Some(top)) = (lane, lane_top) {
+            elements.push(LoadingElement::Animation(flyer_animation(
+                assets.art,
+                assets.flyer_frames,
+                assets.burst_frames,
+                top + lane,
+            )));
         }
         LoadingComposition {
             palette: assets.palette,
@@ -193,25 +220,35 @@ fn line_height(font: &[LoadingGlyph]) -> f32 {
     font.iter().map(|glyph| glyph.image.height as f32).fold(8.0, f32::max)
 }
 
-/// Places the face with a skull on each side, centred on a row at `top`,
-/// and returns where the next item may start.
+fn skull_frames(skulls: [Option<LoadingImage>; 2]) -> Vec<LoadingImage> {
+    let first = skulls[0].clone().or_else(|| skulls[1].clone());
+    let second = skulls[1].clone().or_else(|| skulls[0].clone());
+    first.into_iter().chain(second).collect()
+}
+
+/// The height of the face and skulls' row, if it has anything.
+fn row_height(
+    face_frames: &[LoadingImage],
+    skulls: &[Option<LoadingImage>; 2],
+) -> Option<f32> {
+    let skull_height = tallest(&skull_frames(skulls.clone()));
+    let height = tallest(face_frames).max(skull_height);
+    (height > 0.0).then_some(height)
+}
+
+/// Places the face with a skull on each side, centred on a row at `top`.
 fn face_row(
     elements: &mut Vec<LoadingElement>,
     face_frames: Vec<LoadingImage>,
     skulls: [Option<LoadingImage>; 2],
     top: f32,
-) -> f32 {
+    row_height: f32,
+) {
     let face_width = widest(&face_frames);
     let face_height = tallest(&face_frames);
-    let first = skulls[0].clone().or_else(|| skulls[1].clone());
-    let second = skulls[1].clone().or_else(|| skulls[0].clone());
-    let skull_frames: Vec<_> = first.into_iter().chain(second).collect();
+    let skull_frames = skull_frames(skulls);
     let skull_width = widest(&skull_frames);
     let skull_height = tallest(&skull_frames);
-    let row_height = face_height.max(skull_height);
-    if row_height == 0.0 {
-        return top;
-    }
     if !face_frames.is_empty() {
         let y = top + (row_height - face_height) * 0.5;
         elements.push(looping_animation(
@@ -236,25 +273,16 @@ fn face_row(
             LoadingPosition::beside_center(offset, y),
         ));
     }
-    top + row_height + GAP
 }
 
-/// The flyer crossing below `top` left to right, standing on its line,
-/// then its burst at the right end.
+/// The flyer crossing left to right, standing on `bottom`, then its burst
+/// at the right end.
 fn flyer_animation(
     art: &MissionArt,
     flyer_frames: Vec<LoadingImage>,
     burst_frames: Vec<LoadingImage>,
-    top: f32,
-) -> Option<LoadingAnimation> {
-    if flyer_frames.is_empty() {
-        return None;
-    }
-    let lane = tallest(&flyer_frames).max(tallest(&burst_frames));
-    let bottom = FLYER_BOTTOM.max(top + lane);
-    if bottom > SCREEN_HEIGHT {
-        return None;
-    }
+    bottom: f32,
+) -> LoadingAnimation {
     let y = bottom - tallest(&flyer_frames);
     let mut phases = vec![AnimationPhase {
         frames: flyer_frames,
@@ -275,7 +303,7 @@ fn flyer_animation(
             to: end,
         });
     }
-    Some(LoadingAnimation { phases })
+    LoadingAnimation { phases }
 }
 
 fn widest(frames: &[LoadingImage]) -> f32 {
@@ -507,16 +535,17 @@ mod tests {
             (GameMission::Doom, [123, 60], [16, 16]),
             (GameMission::DoomII, [123, 60], [33, 33]),
             (GameMission::DoomII, [159, 37], [49, 58]),
+            (GameMission::Doom, [163, 168], [17, 17]),
         ] {
             for label in [None, Some("E1M1: Hangar".to_owned())] {
+                // The face, both skulls and the flyer always show; a logo
+                // holding a whole menu panel gives way to them.
+                let expected = 4
+                    + usize::from(label.is_some())
+                    + usize::from(logo[1] < 100);
                 let composition =
                     DoomLayout::compose(assets(mission, logo, flyer), label);
-                assert_eq!(
-                    composition.elements.len(),
-                    5 + usize::from(composition.elements.iter().any(
-                        |element| matches!(element, LoadingElement::Text(_))
-                    ))
-                );
+                assert_eq!(composition.elements.len(), expected);
                 let items: Vec<_> =
                     composition.elements.iter().map(rectangles).collect();
                 for (index, first) in items.iter().enumerate() {

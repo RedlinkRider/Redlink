@@ -41,7 +41,8 @@
 - Draw only the running game's own art on the loading screen: Doom no longer
   shows Doom II's spawn cube, and flies an imp fireball over its border flat
   instead. A status bar face now glances around between the skulls, and the
-  items stack by their sizes so none covers another.
+  items stack by their sizes so none covers another. A logo holding a whole
+  menu panel, as REKKR's does, is left out instead of pushing the face away.
 - Look up each game's own strings only, so Doom no longer finds Doom II's
   finale texts, quit messages or cast names, nor TNT Plutonia's.
 - Explode rockets, plasma and fireballs fired point-blank into a wall half a
