@@ -32,11 +32,36 @@ pub(super) fn picture_names(
         }
     }
     names.push(finale_picture(edition, naming_scheme, current));
+    names.extend(
+        episode_map_picture_names(current)
+            .map(|name| LumpName::parse(&name).ok()),
+    );
     names
         .into_iter()
         .flatten()
         .filter(|&name| resources.find(Namespace::Global, name).is_some())
         .collect()
+}
+
+/// The episode map's animation frames, splat and pointers. Source:
+/// `WI_loadData`.
+fn episode_map_picture_names(map: LumpName) -> impl Iterator<Item = String> {
+    let episode = parse_episode_map(map.as_str()).map(|(episode, _)| episode);
+    let animations = episode
+        .and_then(redlink_definitions::episode_map)
+        .map_or(&[][..], |map| map.animations);
+    let frames =
+        animations.iter().enumerate().flat_map(move |(index, animation)| {
+            (0..animation.frames).map(move |frame| {
+                format!("WIA{}{index:02}{frame:02}", episode.unwrap_or(1) - 1)
+            })
+        });
+    let markers = (!animations.is_empty())
+        .then_some(["WISPLAT", "WIURH0", "WIURH1"])
+        .into_iter()
+        .flatten()
+        .map(str::to_owned);
+    frames.chain(markers)
 }
 
 pub(super) fn finale_picture(

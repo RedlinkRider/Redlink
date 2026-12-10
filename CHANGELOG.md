@@ -11,6 +11,8 @@
   and return to the title screen.
 - Count up the intermission's kills, items, secrets and time as the
   original does, with Doom's and Doom II's par times.
+- Animate Doom's episode maps at the intermission, splat the finished
+  levels and point at the next one.
 
 ### Breaking changes
 

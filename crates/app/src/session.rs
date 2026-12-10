@@ -3,6 +3,7 @@
 //! change from frame to frame.
 
 mod intermission;
+mod intermission_map;
 mod intermission_stats;
 mod intermission_ui;
 mod setup;
@@ -91,6 +92,10 @@ pub(super) struct Session {
     cheat_input: CheatInput,
     screen_pictures: Option<ScreenPictures>,
     intermission_scale: [f32; 2],
+    /// Whether the player took a secret exit since starting the game or
+    /// last dying; the episode map splats the secret level then. Source:
+    /// `didsecret`.
+    did_secret: bool,
 }
 
 pub(super) struct CampaignTransition {
@@ -100,6 +105,8 @@ pub(super) struct CampaignTransition {
     pub(super) player_state: Option<(PlayerInventory, [[bool; 2]; 3])>,
     pub(super) no_monsters: bool,
     pub(super) show_loading_message: bool,
+    /// Whether the player took a secret exit this episode.
+    pub(super) did_secret: bool,
 }
 
 impl Session {
@@ -145,6 +152,11 @@ impl Session {
     /// Whether a level, intermission or finale is showing.
     pub(super) fn in_game(&self) -> bool {
         self.has_scene() || self.intermission_active()
+    }
+
+    /// Keeps the secret exit taken on the previous map of the campaign.
+    pub(super) fn set_did_secret(&mut self, did_secret: bool) {
+        self.did_secret = did_secret;
     }
 
     pub(super) fn take_campaign_transition(
@@ -250,6 +262,7 @@ impl Session {
             player_state: None,
             no_monsters: self.no_monsters,
             show_loading_message: true,
+            did_secret: false,
         });
     }
 
@@ -689,6 +702,8 @@ impl Session {
             );
         }
         self.level_restarted |= restarted;
+        // Rebirth clears the player, the secret exit with it.
+        self.did_secret &= !restarted;
         if restarted && let Some((level, body)) = runtime.player() {
             *input = InputState::default();
             if let Some(automap) = &mut self.automap {

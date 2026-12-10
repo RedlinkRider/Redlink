@@ -306,6 +306,10 @@ differ, both are listed.
 * **Secret sector.** A sector of type 9; standing on its floor counts it
   once toward the intermission's secret tally. Source: `secretcount`,
   `totalsecret`.
+* **Episode map.** The map of a Doom episode behind the intermission, with
+  its animations, a splat on each finished level and the "you are here"
+  pointer at the next. Source: `WIMAP0` to `WIMAP2`, `lnodes`,
+  `WI_drawShowNextLoc`.
 * **Par time.** The target time the intermission shows beside the level
   time; Doom's fourth episode has none. Source: `pars`, `cpars`,
   `wminfo.partime`.

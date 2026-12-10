@@ -7,6 +7,7 @@ use redlink_engine::{
 };
 use redlink_resources::LumpName;
 
+use super::intermission_map::IntermissionMap;
 use super::intermission_stats::StatsCount;
 use super::{CampaignTransition, Session};
 use crate::map_progression::{self, MapExitRoute};
@@ -55,8 +56,25 @@ pub(super) struct IntermissionState {
     /// The map just finished.
     map: LumpName,
     stats: StatsCount,
+    /// Doom's episode map, animated behind the stats and the next level.
+    episode_map: Option<IntermissionMap>,
     backdrop: Option<ScreenPicture>,
     finale_backdrop: Option<ScreenPicture>,
+}
+
+impl IntermissionState {
+    /// Whether the "you are here" pointer shows: it blinks on the next
+    /// location page. Source: `snl_pointeron`, `WI_updateShowNextLoc`.
+    fn pointer_on(&self) -> bool {
+        match self.stage {
+            IntermissionStage::ShowNextLocation => {
+                let tics = (self.stage_elapsed * 35.0) as u32;
+                let count = (SHOW_NEXT_LOCATION_SECONDS * 35.0) as u32;
+                tics > 0 && count.saturating_sub(tics) & 31 < 20
+            }
+            _ => true,
+        }
+    }
 }
 
 impl Session {
@@ -100,6 +118,13 @@ impl Session {
             return;
         };
         let (skill, inventory, keys, tics) = runtime.campaign_state();
+        self.did_secret |= route.secret_exit;
+        let episode_map = IntermissionMap::new(
+            map_name.as_str(),
+            route.destination.as_ref().map(LumpName::as_str),
+            self.did_secret,
+            u64::from(tics),
+        );
         let percents = runtime.player().map_or([0; 3], |(level, _)| {
             [
                 kill_percent(level),
@@ -142,7 +167,12 @@ impl Session {
         let ui = if direct_finale {
             self.build_finale_ui(finale_backdrop, false)
         } else {
-            self.build_stats_ui(map_name, &stats, backdrop)
+            self.build_stats_ui(
+                map_name,
+                &stats,
+                backdrop,
+                episode_map.as_ref(),
+            )
         };
         let Some(ui) = ui else { return };
         self.state = SessionState::Intermission(Box::new(IntermissionState {
@@ -156,6 +186,7 @@ impl Session {
             ui,
             map: map_name,
             stats,
+            episode_map,
             backdrop,
             finale_backdrop,
         }));
@@ -174,31 +205,30 @@ impl Session {
             return;
         };
         let elapsed = if elapsed.is_finite() { elapsed.max(0.0) } else { 0.0 };
+        let stage = state.stage;
+        let pointer_on = state.pointer_on();
         state.stage_elapsed += elapsed;
+        let mut redraw = state.episode_map.as_mut().is_some_and(|map| {
+            matches!(
+                stage,
+                IntermissionStage::Stats
+                    | IntermissionStage::ShowNextLocation
+                    | IntermissionStage::NoState
+            ) && map.advance(elapsed)
+        });
         match state.stage {
             IntermissionStage::Stats if !state.stats.done() => {
                 if button {
                     state.stats.finish();
                 }
-                if (button | state.stats.advance(elapsed))
-                    && let Some(ui) = self.build_stats_ui(
-                        state.map,
-                        &state.stats,
-                        state.backdrop,
-                    )
-                {
-                    state.ui = ui;
-                }
+                redraw |= button | state.stats.advance(elapsed);
             }
             IntermissionStage::Stats if button => {
                 tracing::info!("intermission stats advanced by Attack/Use");
                 state.stage = IntermissionStage::ShowNextLocation;
                 state.stage_elapsed = 0.0;
-                if let Some(ui) = self.build_next_location_ui(
-                    state.route.destination,
-                    state.backdrop,
-                ) {
-                    state.ui = ui;
+                if let Some(map) = &mut state.episode_map {
+                    map.restart(false);
                 }
             }
             IntermissionStage::ShowNextLocation
@@ -264,7 +294,36 @@ impl Session {
             }
             _ => {}
         }
+        if (redraw || state.stage != stage || state.pointer_on() != pointer_on)
+            && let Some(ui) = self.intermission_page_ui(&state)
+        {
+            state.ui = ui;
+        }
         self.state = SessionState::Intermission(state);
+    }
+
+    /// The stats or next-location page as it stands; the finale pages are
+    /// built when they start.
+    fn intermission_page_ui(
+        &self,
+        state: &IntermissionState,
+    ) -> Option<ScreenUi> {
+        match state.stage {
+            IntermissionStage::Stats => self.build_stats_ui(
+                state.map,
+                &state.stats,
+                state.backdrop,
+                state.episode_map.as_ref(),
+            ),
+            IntermissionStage::ShowNextLocation
+            | IntermissionStage::NoState => self.build_next_location_ui(
+                state.route.destination,
+                state.backdrop,
+                state.episode_map.as_ref(),
+                state.pointer_on(),
+            ),
+            _ => None,
+        }
     }
 
     fn queue_campaign_transition(
@@ -283,6 +342,7 @@ impl Session {
                 player_state: Some((inventory, keys)),
                 no_monsters: self.no_monsters,
                 show_loading_message: false,
+                did_secret: self.did_secret,
             });
         }
     }

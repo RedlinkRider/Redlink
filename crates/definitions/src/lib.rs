@@ -5,6 +5,7 @@
 pub mod actors;
 mod compat;
 mod game_messages;
+mod intermission_maps;
 mod language;
 mod map_titles;
 pub mod menu_text;
@@ -15,6 +16,9 @@ pub use compat::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
 };
 pub use game_messages::GameMessage;
+pub use intermission_maps::{
+    EpisodeMap, IntermissionAnimation, IntermissionAnimationKind, episode_map,
+};
 pub use language::original_string;
 
 pub use map_titles::classic_map_title;

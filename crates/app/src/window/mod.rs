@@ -481,6 +481,8 @@ struct WindowSession {
     ghost_monsters: bool,
     settings: Settings,
     melt: Option<crate::wipe::Melt>,
+    /// The secret exit a loading campaign map keeps; new games clear it.
+    carried_did_secret: bool,
     /// Draws the melt's column starts, as the original's menu random does.
     random: fastrand::Rng,
 }
@@ -605,6 +607,7 @@ impl WindowSession {
             ghost_monsters: true,
             settings: Settings::default(),
             melt: None,
+            carried_did_secret: false,
             random: fastrand::Rng::with_seed(0),
         })
     }
@@ -633,6 +636,8 @@ impl WindowSession {
             &mut self.renderer,
         )?;
         self.session.set_ghost_monsters(self.ghost_monsters);
+        self.session
+            .set_did_secret(std::mem::take(&mut self.carried_did_secret));
         self.apply_settings();
         self.renderer.set_screen_flash(ScreenFlash::default())?;
         self.loading = None;
@@ -649,6 +654,7 @@ impl WindowSession {
     }
 
     fn begin_loading(&mut self) -> Result<(), AppError> {
+        self.carried_did_secret = false;
         self.renderer.capture_wipe_start();
         // Cover the last gameplay frame immediately. The loading renderer may
         // not have its artwork composed yet, so the first loading frame must

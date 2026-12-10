@@ -498,7 +498,12 @@ and number patches. The stats page counts kills, items and secrets up by 2%
 a tic and the time and par time by three seconds a tic, pausing a second
 before each, as `WI_updateStats` does; Attack or Use shows them in full, and
 a second press advances. Par times come from the definitions crate's
-`par_seconds`. The next-location page also advances after four seconds.
+`par_seconds`. The next-location page also advances after four seconds. In
+Doom's first three episodes, the episode map animates behind both pages from
+the definitions crate's `episode_map` data, and the next-location page splats
+the finished levels, the secret level once a secret exit was taken, and blinks
+the "you are here" pointer at the level entered. Dying clears the secret exit,
+as the original's player rebirth does.
 Finale story pages and Doom II's cast sequence remain pending. Boom and MBF
 numbered additions, generalized mover families, and sound effects remain
 outside the classic slice.

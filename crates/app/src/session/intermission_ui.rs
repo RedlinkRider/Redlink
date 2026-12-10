@@ -2,6 +2,7 @@ use redlink_definitions::MapNamingScheme;
 use redlink_resources::LumpName;
 
 use super::Session;
+use super::intermission_map::IntermissionMap;
 use super::intermission_stats::StatsCount;
 use crate::map_progression;
 use crate::screen::ScreenPicture;
@@ -20,11 +21,15 @@ impl Session {
         map: LumpName,
         stats: &StatsCount,
         backdrop: Option<ScreenPicture>,
+        episode_map: Option<&IntermissionMap>,
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font.clone());
         if let Some(backdrop) = backdrop {
             builder.picture(backdrop, [0.0, 0.0]);
+        }
+        if let Some(map) = episode_map {
+            map.append_animations(&|name| self.picture(name), &mut builder);
         }
         let title = map_progression::map_title_picture(map)
             .and_then(|name| self.screen_pictures.as_ref()?.get(name));
@@ -144,11 +149,18 @@ impl Session {
         &self,
         destination: Option<LumpName>,
         backdrop: Option<ScreenPicture>,
+        episode_map: Option<&IntermissionMap>,
+        pointer_on: bool,
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font);
         if let Some(backdrop) = backdrop {
             builder.picture(backdrop, [0.0, 0.0]);
+        }
+        if let Some(map) = episode_map {
+            let picture = |name: &str| self.picture(name);
+            map.append_animations(&picture, &mut builder);
+            map.append_locations(&picture, pointer_on, &mut builder);
         }
         if let Some(entering) = self.picture("WIENTER") {
             builder.picture(

@@ -1,0 +1,132 @@
+//! The episode maps behind Doom's intermission: where each level sits and
+//! the animations drawn over the map. Source: `lnodes`, `epsd0animinfo`,
+//! `epsd1animinfo`, `epsd2animinfo` and `WI_updateAnimatedBack`.
+
+/// When an animation runs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum IntermissionAnimationKind {
+    /// Cycles its frames all the time.
+    Always,
+    /// Shows only while entering this level, numbered from 0, and stops on
+    /// its last frame.
+    Entering(u8),
+}
+
+/// One animation: its frames are the lumps `WIAexxff`, for the episode `e`
+/// counted from 0, the animation's place `xx` in its list and frame `ff`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct IntermissionAnimation {
+    pub kind: IntermissionAnimationKind,
+    pub period_tics: u8,
+    pub frames: u8,
+    pub position: [i16; 2],
+}
+
+/// An episode's map: the spot of each of its nine levels, and its
+/// animations.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EpisodeMap {
+    pub level_spots: [[i16; 2]; 9],
+    pub animations: &'static [IntermissionAnimation],
+}
+
+const fn always(period_tics: u8, position: [i16; 2]) -> IntermissionAnimation {
+    IntermissionAnimation {
+        kind: IntermissionAnimationKind::Always,
+        period_tics,
+        frames: 3,
+        position,
+    }
+}
+
+const fn entering(
+    level: u8,
+    frames: u8,
+    position: [i16; 2],
+) -> IntermissionAnimation {
+    IntermissionAnimation {
+        kind: IntermissionAnimationKind::Entering(level),
+        period_tics: 11,
+        frames,
+        position,
+    }
+}
+
+const EPISODE_MAPS: [EpisodeMap; 3] = [
+    EpisodeMap {
+        level_spots: [
+            [185, 164],
+            [148, 143],
+            [69, 122],
+            [209, 102],
+            [116, 89],
+            [166, 55],
+            [71, 56],
+            [135, 29],
+            [71, 24],
+        ],
+        animations: &[
+            always(11, [224, 104]),
+            always(11, [184, 160]),
+            always(11, [112, 136]),
+            always(11, [72, 112]),
+            always(11, [88, 96]),
+            always(11, [64, 48]),
+            always(11, [192, 40]),
+            always(11, [136, 16]),
+            always(11, [80, 16]),
+            always(11, [64, 24]),
+        ],
+    },
+    EpisodeMap {
+        level_spots: [
+            [254, 25],
+            [97, 50],
+            [188, 64],
+            [128, 78],
+            [214, 92],
+            [133, 130],
+            [208, 136],
+            [148, 140],
+            [235, 158],
+        ],
+        animations: &[
+            entering(1, 1, [128, 136]),
+            entering(2, 1, [128, 136]),
+            entering(3, 1, [128, 136]),
+            entering(4, 1, [128, 136]),
+            entering(5, 1, [128, 136]),
+            entering(6, 1, [128, 136]),
+            entering(7, 1, [128, 136]),
+            entering(8, 3, [192, 144]),
+            entering(8, 1, [128, 136]),
+        ],
+    },
+    EpisodeMap {
+        level_spots: [
+            [156, 168],
+            [48, 154],
+            [174, 95],
+            [265, 75],
+            [130, 48],
+            [279, 23],
+            [198, 48],
+            [140, 25],
+            [281, 136],
+        ],
+        animations: &[
+            always(11, [104, 168]),
+            always(11, [40, 136]),
+            always(11, [160, 96]),
+            always(11, [104, 80]),
+            always(11, [120, 32]),
+            always(8, [40, 0]),
+        ],
+    },
+];
+
+/// The map of an episode counted from 1; the fourth episode has none.
+#[must_use]
+pub fn episode_map(episode: u8) -> Option<&'static EpisodeMap> {
+    EPISODE_MAPS.get(usize::from(episode.checked_sub(1)?))
+}
