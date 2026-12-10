@@ -16,11 +16,13 @@ use crate::ui::ScreenColumn;
 /// The items stack down from here, each a gap apart, and never overlap.
 const TOP: f32 = 12.0;
 const GAP: f32 = 6.0;
-/// Each skull's gap from the face beside it.
-const SKULL_GAP: f32 = 8.0;
+/// The skulls' distance from the screen's sides.
+const SKULL_INSET: f32 = 4.0;
+/// The narrowest viewport the loading screen lays out for.
+const SCREEN_WIDTH: f32 = 320.0;
 const FLYER_INSET: f32 = 32.0;
-/// Where the flyer stands, at the bottom of the stack.
-const FLYER_BOTTOM: f32 = 192.0;
+/// Where the stack ends, and the flyer stands.
+const BOTTOM: f32 = 196.0;
 const FLYER_FLIGHT_SECONDS: f32 = 2.5;
 const SKULL_FRAME_SECONDS: f32 = 8.0 / 35.0;
 /// Half a second, as the status bar face holds a glance.
@@ -150,61 +152,82 @@ struct DoomLayout;
 
 impl DoomLayout {
     /// Stacks the logo, the map name, and the face between the skulls from
-    /// the top, above the flyer's lane at the bottom. The logo gets only the
-    /// room the others leave and is left out when taller, as some games'
-    /// M_DOOM holds a whole menu panel.
+    /// the top, then the flyer's lane at the bottom if room is left. When the
+    /// face's row does not fit below, the face moves beside the logo.
     fn compose(
         assets: DoomAssets,
         map_label: Option<String>,
     ) -> LoadingComposition {
-        let mut column = ScreenColumn::new(TOP, FLYER_BOTTOM, GAP);
-        let lane = (!assets.flyer_frames.is_empty()).then(|| {
-            tallest(&assets.flyer_frames).max(tallest(&assets.burst_frames))
-        });
-        let lane_top = lane.and_then(|lane| column.hold_bottom(lane));
-        let text_height =
-            map_label.as_ref().map(|_| line_height(&assets.map_font));
-        let row_height = row_height(&assets.face_frames, &assets.skulls);
-        let below: Vec<f32> =
-            text_height.into_iter().chain(row_height).collect();
-        let logo = assets.logo.filter(|logo| {
-            let mut rows = vec![logo.height as f32];
-            rows.extend(&below);
-            column.fits(&rows)
-        });
+        let mut column = ScreenColumn::new(TOP, BOTTOM, GAP);
         let mut elements = Vec::new();
-        if let Some(image) = logo
-            && let Some(y) = column.place(image.height as f32)
-        {
-            let position = LoadingPosition::center(y);
-            elements.push(LoadingElement::Picture { image, position });
+        let logo = assets.logo.and_then(|image| {
+            let width = image.width as f32;
+            let height = image.height as f32;
+            column.place(height).map(|y| (image, [width, height], y))
+        });
+        let mut logo_element = None;
+        let mut face_beside_logo = None;
+        let face_width = widest(&assets.face_frames);
+        let row = row_height(&assets.face_frames, &assets.skulls);
+        if let Some((image, [width, height], y)) = logo {
+            let below: Vec<f32> = map_label
+                .as_ref()
+                .map(|_| line_height(&assets.map_font))
+                .into_iter()
+                .chain(row)
+                .collect();
+            let skull_room = 2.0
+                * (SKULL_INSET
+                    + widest(&skull_frames(assets.skulls.clone()))
+                    + GAP);
+            let beside = row.is_some()
+                && !column.fits(&below)
+                && width + GAP + face_width + skull_room <= SCREEN_WIDTH;
+            let offset = if beside { -(face_width + GAP) * 0.5 } else { 0.0 };
+            if beside {
+                face_beside_logo = Some((y, height, (width + GAP) * 0.5));
+            }
+            logo_element = Some(LoadingElement::Picture {
+                image,
+                position: LoadingPosition::beside_center(offset, y),
+            });
         }
-        if let (Some(value), Some(height)) = (map_label, text_height)
-            && let Some(y) = column.place(height)
+        elements.extend(logo_element);
+        if let Some(value) = map_label
+            && let Some(y) = column.place(line_height(&assets.map_font))
         {
             elements.push(LoadingElement::Text(LoadingText {
                 value,
                 center: LoadingPosition::center(y),
             }));
         }
-        if let Some(height) = row_height
-            && let Some(y) = column.place(height)
-        {
+        let row_top = match (face_beside_logo, row) {
+            (Some((y, height, offset)), Some(row)) => {
+                Some((y + (height - row) * 0.5, row, offset))
+            }
+            (None, Some(row)) => column.place(row).map(|y| (y, row, 0.0)),
+            _ => None,
+        };
+        if let Some((top, height, face_offset)) = row_top {
             face_row(
                 &mut elements,
                 assets.face_frames,
                 assets.skulls,
-                y,
-                height,
+                [top, height],
+                face_offset,
             );
         }
-        if let (Some(lane), Some(top)) = (lane, lane_top) {
-            elements.push(LoadingElement::Animation(flyer_animation(
-                assets.art,
-                assets.flyer_frames,
-                assets.burst_frames,
-                top + lane,
-            )));
+        if !assets.flyer_frames.is_empty() {
+            let lane = tallest(&assets.flyer_frames)
+                .max(tallest(&assets.burst_frames));
+            if let Some(top) = column.hold_bottom(lane) {
+                elements.push(LoadingElement::Animation(flyer_animation(
+                    assets.art,
+                    assets.flyer_frames,
+                    assets.burst_frames,
+                    top + lane,
+                )));
+            }
         }
         LoadingComposition {
             palette: assets.palette,
@@ -236,41 +259,39 @@ fn row_height(
     (height > 0.0).then_some(height)
 }
 
-/// Places the face with a skull on each side, centred on a row at `top`.
+/// Places the face `face_offset` right of the centre and a skull at each
+/// side of the screen, centred on a row at `top` and `height` tall.
 fn face_row(
     elements: &mut Vec<LoadingElement>,
     face_frames: Vec<LoadingImage>,
     skulls: [Option<LoadingImage>; 2],
-    top: f32,
-    row_height: f32,
+    [top, height]: [f32; 2],
+    face_offset: f32,
 ) {
-    let face_width = widest(&face_frames);
     let face_height = tallest(&face_frames);
     let skull_frames = skull_frames(skulls);
-    let skull_width = widest(&skull_frames);
     let skull_height = tallest(&skull_frames);
     if !face_frames.is_empty() {
-        let y = top + (row_height - face_height) * 0.5;
+        let y = top + (height - face_height) * 0.5;
         elements.push(looping_animation(
             face_frames,
             FACE_FRAME_SECONDS,
-            LoadingPosition::center(y),
+            LoadingPosition::beside_center(face_offset, y),
         ));
     }
     if !skull_frames.is_empty() {
-        let y = top + (row_height - skull_height) * 0.5;
-        let offset = (face_width + skull_width) * 0.5 + SKULL_GAP;
+        let y = top + (height - skull_height) * 0.5;
         let mut reversed = skull_frames.clone();
         reversed.reverse();
         elements.push(looping_animation(
             skull_frames,
             SKULL_FRAME_SECONDS,
-            LoadingPosition::beside_center(-offset, y),
+            LoadingPosition::left(SKULL_INSET, y),
         ));
         elements.push(looping_animation(
             reversed,
             SKULL_FRAME_SECONDS,
-            LoadingPosition::beside_center(offset, y),
+            LoadingPosition::right(SKULL_INSET, y),
         ));
     }
 }
@@ -538,8 +559,8 @@ mod tests {
             (GameMission::Doom, [163, 168], [17, 17]),
         ] {
             for label in [None, Some("E1M1: Hangar".to_owned())] {
-                // The face, both skulls and the flyer always show; a logo
-                // holding a whole menu panel gives way to them.
+                // The logo, the face and both skulls always show; the
+                // flyer only when a tall logo leaves it room.
                 let expected = 4
                     + usize::from(label.is_some())
                     + usize::from(logo[1] < 100);
