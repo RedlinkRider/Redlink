@@ -184,7 +184,17 @@ summarized in the [changelog](../CHANGELOG.md) according to its
     running about 583. The remaining difference is the lack of camera
     interpolation (B5) and view bob (B4).
 - [ ] Stop moving platforms from vibrating while in motion.
-- [ ] Prevent the sky from duplicating or mirroring at the screen edges.
+- [x] Prevent the sky from duplicating or mirroring at the screen edges.
+- [ ] Look the sky's cap colours up through the current palette, as Helion
+  does with a palette index, so the pain, bonus and suit palettes, gamma and
+  the invulnerability colormap reach the caps and their fade as they reach
+  the sky.
+- [ ] Optionally fit skies taller than 128 rows vertically, as Helion's
+  default "Dynamic" sky mode does. Its "Vanilla" mode places them as the
+  original does, which Redlink does now.
+- [ ] With Boom and MBF support: scrolling and animated sky textures, the
+  fire sky and MBF's sky-transfer lines (271 and 272), as Helion supports
+  them.
 - [ ] Add a vertical-center-look option that disables vertical mouse movement
   when enabled.
 - [ ] Strafe with the mouse while the strafe key is held, as
