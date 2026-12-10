@@ -134,9 +134,10 @@ impl<'window> Renderer<'window> {
 
         let initial = SurfaceSize::new(size.width.max(1), size.height.max(1))
             .fit_device(device.limits().max_texture_dimension_2d);
-        let configuration = surface
+        let mut configuration = surface
             .get_default_config(&adapter, initial.width, initial.height)
             .ok_or(RenderError::UnsupportedSurface)?;
+        let copyable = allow_copies(&surface, &adapter, &mut configuration);
         let DevicePipelines {
             image_bind_group_layout,
             image_pipeline,
@@ -149,12 +150,15 @@ impl<'window> Renderer<'window> {
             visibility,
             map,
             screen,
-            world_sprites,
+            mut world_sprites,
         } = DevicePipelines::new_for_backend(
             &device,
             configuration.format,
             backend,
         );
+        if copyable {
+            world_sprites.enable_fuzz(&device, configuration.format);
+        }
         let depth_target = create_depth_target(
             &device,
             configuration.width,
@@ -254,6 +258,8 @@ impl<'window> Renderer<'window> {
             )
             .ok_or(RenderError::UnsupportedSurface)?;
         configuration.present_mode = self.configuration.present_mode;
+        let copyable =
+            allow_copies(&surface, &self.adapter, &mut configuration);
         if self.configured {
             surface.configure(&self.device, &configuration);
         }
@@ -290,6 +296,11 @@ impl<'window> Renderer<'window> {
                 self.backend.supports_visibility(),
             );
         }
+        self.world_sprites.set_fuzz(
+            &self.device,
+            configuration.format,
+            copyable,
+        );
         self.surface = surface;
         self.configuration = configuration;
         self.configure_depth();
@@ -335,4 +346,21 @@ pub(super) fn presents_unpaced(modes: &[wgpu::PresentMode]) -> bool {
             wgpu::PresentMode::Immediate | wgpu::PresentMode::Mailbox
         )
     })
+}
+
+/// Lets the surface be copied when it can, so fuzz can sample the scene.
+/// Returns whether it can.
+fn allow_copies(
+    surface: &wgpu::Surface<'_>,
+    adapter: &wgpu::Adapter,
+    configuration: &mut wgpu::SurfaceConfiguration,
+) -> bool {
+    let copyable = surface
+        .get_capabilities(adapter)
+        .usages
+        .contains(wgpu::TextureUsages::COPY_SRC);
+    if copyable {
+        configuration.usage |= wgpu::TextureUsages::COPY_SRC;
+    }
+    copyable
 }

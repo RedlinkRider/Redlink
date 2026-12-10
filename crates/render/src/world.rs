@@ -5,6 +5,8 @@ use glam::{Vec3, camera::rh};
 
 use crate::{RenderError, WorldSprite, WorldSpriteImage};
 
+mod fuzz;
+
 const ATLAS_WIDTH: u32 = 1024;
 
 #[repr(C)]
@@ -36,8 +38,13 @@ pub(super) struct WorldSprites {
     material: Option<WorldMaterial>,
     sprite_buffer: Option<wgpu::Buffer>,
     sprite_count: u32,
+    /// Sprites drawn lit, before the fuzz sprites in the instance buffer.
+    opaque_count: u32,
     sprite_capacity: usize,
     gpu_sprites: Vec<GpuSprite>,
+    /// Fuzz drawing, when the surface can be copied.
+    fuzz: Option<fuzz::Fuzz>,
+    level_tics: u32,
 }
 
 struct WorldMaterial {
@@ -54,8 +61,106 @@ impl WorldSprites {
         self.material = None;
         self.sprite_buffer = None;
         self.sprite_count = 0;
+        self.opaque_count = 0;
         self.sprite_capacity = 0;
         self.gpu_sprites.clear();
+    }
+
+    /// Draws shadow sprites as fuzz; without it they are drawn lit.
+    pub(super) fn enable_fuzz(
+        &mut self,
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+    ) {
+        self.fuzz = Some(fuzz::Fuzz::new(
+            device,
+            &self.camera_layout,
+            &self.material_layout,
+            format,
+        ));
+    }
+
+    /// Draws fuzz only on a surface that can be copied.
+    pub(super) fn set_fuzz(
+        &mut self,
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        enabled: bool,
+    ) {
+        if !enabled {
+            self.fuzz = None;
+        } else if self.fuzz.is_none() {
+            self.enable_fuzz(device, format);
+        }
+    }
+
+    pub(super) const fn set_level_tics(&mut self, level_tics: u32) {
+        self.level_tics = level_tics;
+    }
+
+    pub(super) const fn has_fuzz(&self) -> bool {
+        self.fuzz.is_some() && self.opaque_count < self.sprite_count
+    }
+
+    /// Copies the frame drawn so far, then draws the fuzz sprites over it,
+    /// tested against the scene's depth without writing it.
+    pub(super) fn draw_fuzz(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &wgpu::Texture,
+        targets: (&wgpu::TextureView, &wgpu::TextureView),
+        viewport: (u32, u32, u32, u32),
+    ) {
+        let (Some(material), Some(buffer), Some(fuzz)) =
+            (&self.material, &self.sprite_buffer, &mut self.fuzz)
+        else {
+            return;
+        };
+        fuzz.copy_frame(device, queue, encoder, frame, self.level_tics);
+        let Some(bind_group) = fuzz.bind_group() else { return };
+        let (view, depth) = targets;
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Redlink fuzz pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(
+                wgpu::RenderPassDepthStencilAttachment {
+                    view: depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                },
+            ),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        let (x, y, width, height) = viewport;
+        pass.set_viewport(
+            x as f32,
+            y as f32,
+            width as f32,
+            height as f32,
+            0.0,
+            1.0,
+        );
+        pass.set_pipeline(&fuzz.pipeline);
+        pass.set_bind_group(0, &self.camera_bind_group, &[]);
+        pass.set_bind_group(1, &material.bind_group, &[]);
+        pass.set_bind_group(2, bind_group, &[]);
+        pass.set_vertex_buffer(0, buffer.slice(..));
+        pass.draw(0..6, self.opaque_count..self.sprite_count);
     }
 
     pub(super) fn new(
@@ -137,8 +242,11 @@ impl WorldSprites {
             material: None,
             sprite_buffer: None,
             sprite_count: 0,
+            opaque_count: 0,
             sprite_capacity: 0,
             gpu_sprites: Vec::new(),
+            fuzz: None,
+            level_tics: 0,
         }
     }
 
@@ -164,6 +272,9 @@ impl WorldSprites {
         self.pipeline_with_ids = supports_surface_ids.then(|| {
             create_pipeline(device, &shader, &layout, surface_format, true)
         });
+        if self.fuzz.is_some() {
+            self.enable_fuzz(device, surface_format);
+        }
     }
 
     /// Rewrites the lit palette with another PLAYPAL palette's rows.
@@ -295,7 +406,11 @@ impl WorldSprites {
         };
         self.gpu_sprites.clear();
         self.gpu_sprites.reserve(sprites.len());
-        for sprite in sprites {
+        let fuzz = self.fuzz.is_some();
+        let lit = sprites.iter().filter(|sprite| !(fuzz && sprite.fuzz));
+        let fuzzy = sprites.iter().filter(|sprite| fuzz && sprite.fuzz);
+        let opaque_count = sprites.len() - fuzzy.clone().count();
+        for sprite in lit.chain(fuzzy) {
             let image = usize::try_from(sprite.image)
                 .ok()
                 .filter(|image| *image < material.rects.len())
@@ -349,6 +464,8 @@ impl WorldSprites {
         }
         self.sprite_count = u32::try_from(self.gpu_sprites.len())
             .map_err(|_| RenderError::InvalidWorldSprite)?;
+        self.opaque_count = u32::try_from(opaque_count)
+            .map_err(|_| RenderError::InvalidWorldSprite)?;
         Ok(())
     }
 
@@ -397,7 +514,7 @@ impl WorldSprites {
         else {
             return;
         };
-        if self.sprite_count == 0 {
+        if self.opaque_count == 0 {
             return;
         }
         pass.set_pipeline(
@@ -409,8 +526,30 @@ impl WorldSprites {
         pass.set_bind_group(0, &self.camera_bind_group, &[]);
         pass.set_bind_group(1, &material.bind_group, &[]);
         pass.set_vertex_buffer(0, buffer.slice(..));
-        pass.draw(0..6, 0..self.sprite_count);
+        pass.draw(0..6, 0..self.opaque_count);
     }
+}
+
+/// The fuzz pipeline: tested against the scene's depth without writing it,
+/// replacing the colour with the shifted, darkened copy.
+fn create_fuzz_pipeline(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    let target = Some(wgpu::ColorTargetState {
+        format,
+        blend: None,
+        write_mask: wgpu::ColorWrites::ALL,
+    });
+    sprite_pipeline(
+        device,
+        shader,
+        layout,
+        std::slice::from_ref(&target),
+        ("fragment_fuzz", false),
+    )
 }
 
 fn create_pipeline(
@@ -435,6 +574,20 @@ fn create_pipeline(
     ];
     let targets: &[Option<wgpu::ColorTargetState>] =
         if surface_ids { &with_ids } else { std::slice::from_ref(&color) };
+    let fragment =
+        if surface_ids { "fragment_with_surface" } else { "fragment_main" };
+    sprite_pipeline(device, shader, layout, targets, (fragment, true))
+}
+
+/// A world-sprite pipeline with the given fragment entry point and whether
+/// it writes depth.
+fn sprite_pipeline(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+    targets: &[Option<wgpu::ColorTargetState>],
+    (fragment, depth_write): (&str, bool),
+) -> wgpu::RenderPipeline {
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Redlink world-sprite pipeline"),
         layout: Some(layout),
@@ -481,7 +634,7 @@ fn create_pipeline(
         },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: wgpu::TextureFormat::Depth24Plus,
-            depth_write_enabled: Some(true),
+            depth_write_enabled: Some(depth_write),
             depth_compare: Some(wgpu::CompareFunction::LessEqual),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
@@ -489,11 +642,7 @@ fn create_pipeline(
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: shader,
-            entry_point: Some(if surface_ids {
-                "fragment_with_surface"
-            } else {
-                "fragment_main"
-            }),
+            entry_point: Some(fragment),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             targets,
         }),

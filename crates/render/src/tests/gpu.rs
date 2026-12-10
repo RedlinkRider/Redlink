@@ -141,6 +141,7 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
         RendererBackend::from_wgpu(backend),
     )
     .world_sprites;
+    sprites.enable_fuzz(&device, wgpu::TextureFormat::Bgra8UnormSrgb);
     let texels = [17, 255];
     let image = WorldSpriteImage {
         width: 1,
@@ -154,13 +155,23 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
         .set_sprites(
             &device,
             &queue,
-            &[WorldSprite {
-                image: 0,
-                position: [1.0, 2.0, 3.0],
-                light_level: 160,
-            }],
+            &[
+                WorldSprite {
+                    image: 0,
+                    position: [1.0, 2.0, 3.0],
+                    light_level: 160,
+                    fuzz: true,
+                },
+                WorldSprite {
+                    image: 0,
+                    position: [1.0, 2.0, 3.0],
+                    light_level: 160,
+                    fuzz: false,
+                },
+            ],
         )
         .unwrap();
+    assert!(sprites.has_fuzz());
     sprites
         .update_camera(
             &queue,
@@ -188,7 +199,8 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: wgpu::TextureFormat::Bgra8UnormSrgb,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
     });
     let target_view =
@@ -226,7 +238,16 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
         });
         sprites.draw(&mut pass, false);
     }
+    sprites.draw_fuzz(
+        &device,
+        &queue,
+        &mut encoder,
+        &target,
+        (&target_view, &depth.view),
+        (0, 0, 64, 48),
+    );
     queue.submit([encoder.finish()]);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
 }
 
 #[test]

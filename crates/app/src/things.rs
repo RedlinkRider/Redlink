@@ -253,6 +253,7 @@ impl WorldThingSprites {
                     image,
                     position,
                     light_level: sector.light_level,
+                    fuzz: false,
                 },
                 bright: appearance.bright,
                 frames,
@@ -424,6 +425,7 @@ impl WorldThingSprites {
             image: *images.images.get(direction)?,
             position: world_position(position.x, position.y, feet_z)?,
             light_level,
+            fuzz: state.is_some_and(|state| state.definition().flags.shadow),
         })
     }
 

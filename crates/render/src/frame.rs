@@ -203,6 +203,19 @@ impl Renderer<'_> {
             }
         }
         if self.map_view.is_none()
+            && self.scene.is_some()
+            && self.world_sprites.has_fuzz()
+        {
+            self.world_sprites.draw_fuzz(
+                &self.device,
+                &self.queue,
+                &mut encoder,
+                &frame.texture,
+                (&view, &self.depth_target.view),
+                scene_viewport,
+            );
+        }
+        if self.map_view.is_none()
             && let (Some(scene), Some(pipeline)) =
                 (self.scene.as_mut(), self.scene_pipeline.depth_test.as_ref())
         {

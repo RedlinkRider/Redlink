@@ -564,6 +564,7 @@ impl<'window> Renderer<'window> {
                 tangents,
             )?;
         }
+        self.world_sprites.set_level_tics(level_tics);
         self.world_sprites.update_camera(
             &self.queue,
             position,

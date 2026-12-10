@@ -231,6 +231,9 @@ pub struct WorldSprite {
     pub position: [f32; 3],
     /// Sector light level applied to the sprite.
     pub light_level: i32,
+    /// Drawn as fuzz, a darkened, shifted copy of what is behind it, as the
+    /// spectre is. Source: `MF_SHADOW`.
+    pub fuzz: bool,
 }
 
 /// How the map is viewed. Lengths are in frame heights, so the view does not

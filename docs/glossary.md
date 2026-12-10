@@ -137,6 +137,9 @@ differ, both are listed.
 * **Inflictor.** What deals damage directly: the attacker itself, or the
   missile it fired. Thrust pushes away from it. Source: `inflictor` in
   `P_DamageMobj`.
+* **Fuzz.** How shadow actors such as the spectre are drawn: the scene
+  behind them, shifted a pixel up or down and darkened. Source:
+  `R_DrawFuzzColumn`; community: fuzz effect.
 * **Fixed colormap.** One COLORMAP row the whole view takes whatever its
   light: the inverse greys of invulnerability, or the near full brightness
   of light amplification. Source: `fixedcolormap`.
