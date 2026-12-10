@@ -71,11 +71,6 @@ impl LoadingPosition {
         Self { horizontal: ScreenAnchor::Center(0.0), y }
     }
 
-    /// Centred `offset` right of the viewport's centre.
-    pub(crate) const fn beside_center(offset: f32, y: f32) -> Self {
-        Self { horizontal: ScreenAnchor::Center(offset), y }
-    }
-
     pub(crate) const fn right(inset: f32, y: f32) -> Self {
         Self { horizontal: ScreenAnchor::Right(inset), y }
     }

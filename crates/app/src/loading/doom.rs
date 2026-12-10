@@ -18,8 +18,6 @@ const TOP: f32 = 12.0;
 const GAP: f32 = 6.0;
 /// The skulls' distance from the screen's sides.
 const SKULL_INSET: f32 = 4.0;
-/// The narrowest viewport the loading screen lays out for.
-const SCREEN_WIDTH: f32 = 320.0;
 const FLYER_INSET: f32 = 32.0;
 /// Where the stack ends, and the flyer stands.
 const BOTTOM: f32 = 196.0;
@@ -165,34 +163,23 @@ impl DoomLayout {
             let height = image.height as f32;
             column.place(height).map(|y| (image, [width, height], y))
         });
-        let mut logo_element = None;
-        let mut face_beside_logo = None;
-        let face_width = widest(&assets.face_frames);
         let row = row_height(&assets.face_frames, &assets.skulls);
-        if let Some((image, [width, height], y)) = logo {
+        let mut row_on_logo = None;
+        if let Some((image, [_, height], y)) = logo {
             let below: Vec<f32> = map_label
                 .as_ref()
                 .map(|_| line_height(&assets.map_font))
                 .into_iter()
                 .chain(row)
                 .collect();
-            let skull_room = 2.0
-                * (SKULL_INSET
-                    + widest(&skull_frames(assets.skulls.clone()))
-                    + GAP);
-            let beside = row.is_some()
-                && !column.fits(&below)
-                && width + GAP + face_width + skull_room <= SCREEN_WIDTH;
-            let offset = if beside { -(face_width + GAP) * 0.5 } else { 0.0 };
-            if beside {
-                face_beside_logo = Some((y, height, (width + GAP) * 0.5));
+            if row.is_some() && !column.fits(&below) {
+                row_on_logo = Some((y, height));
             }
-            logo_element = Some(LoadingElement::Picture {
+            elements.push(LoadingElement::Picture {
                 image,
-                position: LoadingPosition::beside_center(offset, y),
+                position: LoadingPosition::center(y),
             });
         }
-        elements.extend(logo_element);
         if let Some(value) = map_label
             && let Some(y) = column.place(line_height(&assets.map_font))
         {
@@ -201,20 +188,19 @@ impl DoomLayout {
                 center: LoadingPosition::center(y),
             }));
         }
-        let row_top = match (face_beside_logo, row) {
-            (Some((y, height, offset)), Some(row)) => {
-                Some((y + (height - row) * 0.5, row, offset))
+        let row_top = match (row_on_logo, row) {
+            (Some((y, height)), Some(row)) => {
+                Some((y + (height - row) * 0.5, row))
             }
-            (None, Some(row)) => column.place(row).map(|y| (y, row, 0.0)),
+            (None, Some(row)) => column.place(row).map(|y| (y, row)),
             _ => None,
         };
-        if let Some((top, height, face_offset)) = row_top {
+        if let Some((top, height)) = row_top {
             face_row(
                 &mut elements,
                 assets.face_frames,
                 assets.skulls,
                 [top, height],
-                face_offset,
             );
         }
         if !assets.flyer_frames.is_empty() {
@@ -266,7 +252,6 @@ fn face_row(
     face_frames: Vec<LoadingImage>,
     skulls: [Option<LoadingImage>; 2],
     [top, height]: [f32; 2],
-    face_offset: f32,
 ) {
     let face_height = tallest(&face_frames);
     let skull_frames = skull_frames(skulls);
@@ -276,7 +261,7 @@ fn face_row(
         elements.push(looping_animation(
             face_frames,
             FACE_FRAME_SECONDS,
-            LoadingPosition::beside_center(face_offset, y),
+            LoadingPosition::center(y),
         ));
     }
     if !skull_frames.is_empty() {
@@ -325,10 +310,6 @@ fn flyer_animation(
         });
     }
     LoadingAnimation { phases }
-}
-
-fn widest(frames: &[LoadingImage]) -> f32 {
-    frames.iter().map(|image| image.width as f32).fold(0.0, f32::max)
 }
 
 fn tallest(frames: &[LoadingImage]) -> f32 {
@@ -517,6 +498,10 @@ mod tests {
         }
     }
 
+    fn widest(frames: &[LoadingImage]) -> f32 {
+        frames.iter().map(|image| image.width as f32).fold(0.0, f32::max)
+    }
+
     /// Every rectangle an element covers at any time, as
     /// `[left, top, right, bottom]`, with text as wide as the viewport.
     fn rectangles(element: &LoadingElement) -> Vec<[f32; 4]> {
@@ -534,7 +519,7 @@ mod tests {
                 .phases
                 .iter()
                 .map(|phase| {
-                    let width = super::widest(&phase.frames);
+                    let width = widest(&phase.frames);
                     let height = super::tallest(&phase.frames);
                     let [from_x, from_y] =
                         phase.from.resolve(VIEWPORT_WIDTH, width);
@@ -560,7 +545,9 @@ mod tests {
         ] {
             for label in [None, Some("E1M1: Hangar".to_owned())] {
                 // The logo, the face and both skulls always show; the
-                // flyer only when a tall logo leaves it room.
+                // flyer only when a tall logo leaves it room. A face with
+                // no room below the logo is drawn over it.
+                let face = 1 + usize::from(label.is_some());
                 let expected = 4
                     + usize::from(label.is_some())
                     + usize::from(logo[1] < 100);
@@ -569,8 +556,14 @@ mod tests {
                 assert_eq!(composition.elements.len(), expected);
                 let items: Vec<_> =
                     composition.elements.iter().map(rectangles).collect();
+                let face_on_logo = logo[1] >= 100;
                 for (index, first) in items.iter().enumerate() {
-                    for second in &items[index + 1..] {
+                    for (other, second) in
+                        items.iter().enumerate().skip(index + 1)
+                    {
+                        if face_on_logo && (index, other) == (0, face) {
+                            continue;
+                        }
                         for a in first {
                             for b in second {
                                 let apart = a[2] <= b[0]

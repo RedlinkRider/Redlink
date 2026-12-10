@@ -33,7 +33,7 @@ loading screen from the resources already mounted before the first loading frame
 adapter resolves the logo, skull and status bar face pictures, font glyphs and the art of the IWAD's game mission only:
 Doom tiles `FLOOR7_2` under a flying imp fireball, and Doom II, TNT and Plutonia tile `GRNROCK` under a flying spawn cube
 and its spawn fire. Its items stack down from the top a gap apart, measured from the lumps, so none covers another. When the face's
-row does not fit below a tall logo, the face moves beside the logo; the flyer is left out when no room is left. It turns those assets and resource-backed map metadata into renderer-neutral background, picture,
+row does not fit below a tall logo, the row is drawn over the centred logo, after it; the flyer is left out when no room is left. It turns those assets and resource-backed map metadata into renderer-neutral background, picture,
 text and animation elements. The shared `ScreenUi` owns placement and animation of
 pictures and text for loading screens, menus, and overlays; the renderer consumes only sprite batches. UI code MUST NOT
 contain tables of game-specific map or episode titles. The loading screen asks `ResourceStore::map_title` for the text
