@@ -533,6 +533,23 @@ pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
     sectors
 }
 
+/// The doors timed-door sector specials schedule at level start.
+fn timed_doors(
+    level: &RuntimeLevel,
+    rate: SimulationRate,
+) -> BTreeMap<RuntimeSectorId, Door> {
+    level
+        .sectors()
+        .enumerate()
+        .filter_map(|(index, sector)| {
+            let timed = sector.special.timed_door?;
+            let id = level.sector_id(index)?;
+            let action = doom::timed_door();
+            Some((id, Door::timed(level, id, timed, action, rate)?))
+        })
+        .collect()
+}
+
 /// Active sector movers for one level.
 #[derive(Clone, Debug)]
 pub struct SectorMovers {
@@ -556,7 +573,7 @@ impl SectorMovers {
     pub fn new(level: &RuntimeLevel, rate: SimulationRate) -> Self {
         Self {
             clock: FixedStepClock::new(rate),
-            doors: BTreeMap::new(),
+            doors: timed_doors(level, rate),
             ceilings: BTreeMap::new(),
             floors: BTreeMap::new(),
             platforms: BTreeMap::new(),

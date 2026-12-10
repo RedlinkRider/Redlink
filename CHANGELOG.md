@@ -4,6 +4,8 @@
 
 ### Features
 
+- Timed door sectors work: type 10 closes after 30 seconds and type 14
+  opens after five minutes.
 - Secret sectors count when the player stands in them, and the intermission
   shows the secret percentage.
 - Turn game messages off and on with F8, as the original does, for the run.

@@ -129,6 +129,17 @@ pub(super) fn boss_death_door() -> DoorAction {
     }
 }
 
+/// The door a timed-door sector special runs: normal speed, waiting
+/// before it closes again.
+pub(super) fn timed_door() -> DoorAction {
+    DoorAction {
+        kind: DoorKind::OpenWaitClose,
+        speed: DOOR_SPEED,
+        reuse: ActiveDoorUse::Reverse,
+        ..boss_death_door()
+    }
+}
+
 /// The door the last Commander Keen's death opens: tagged, at normal speed
 /// and staying open.
 pub(super) fn keen_death_door() -> DoorAction {

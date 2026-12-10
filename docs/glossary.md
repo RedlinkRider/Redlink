@@ -304,6 +304,9 @@ differ, both are listed.
 * **Secret sector.** A sector of type 9; standing on its floor counts it
   once toward the intermission's secret tally. Source: `secretcount`,
   `totalsecret`.
+* **Timed door.** A door sector that runs itself: type 10 closes 30
+  seconds into the level, type 14 opens after five minutes. Source:
+  `P_SpawnDoorCloseIn30`, `P_SpawnDoorRaiseIn5Mins`.
 * **Tag.** The number linking a line special to the sectors it affects.
   Source: `tag`.
 * **Seg.** A part of a linedef on one side, made by the node builder. Source:

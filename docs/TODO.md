@@ -37,6 +37,9 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] FPS counter acting weird
 - [ ] Running feels way too fast + I'm not sure about what default FOV should be
 - [ ] Starting new game broke
+- [ ] Screen palette effects light in monsters and maybe even things too
+  - [ ] Also weird gamma correction effect on monsters at times
+  - [ ] Maybe gun lighting effect impacts things weird ways? (gamma lvl 1)
 
 ## Now: dependable map rendering
 
@@ -165,7 +168,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Verify door motion and pegging visually against a rendered oracle.
 - [ ] Show the shared 35 Hz world tic count in a debug display near the
   "Redlink" label; keep render-frame counts separate.
-- [ ] Implement the timed sector doors (types 10 and 14).
 - [ ] More meaningful and live loading of maps.
 - [ ] More comment in codes.
 - [ ] Architectural thinking about potential cross-polinating of components.

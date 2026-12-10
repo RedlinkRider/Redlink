@@ -1819,3 +1819,27 @@ fn crushing_floors_damage_squeezed_actors_and_skip_corpses() {
 }
 
 mod monsters;
+
+#[test]
+fn timed_door_sectors_close_after_30_seconds_and_open_after_5_minutes() {
+    let mut level = corridor(DOOR_OPEN_HEIGHT, p(-40., 0.), &[]);
+    level.set_test_sector_light(DOOR, 160, 10);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    run_seconds(&mut movers, &mut level, None, 29.9);
+    assert_eq!(door_ceiling(&level), DOOR_OPEN_HEIGHT);
+    run_seconds(&mut movers, &mut level, None, 2.0);
+    assert_eq!(door_ceiling(&level), 0.0);
+    assert_eq!(movers.door_phase(door_sector(&level)), None);
+
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_sector_light(DOOR, 160, 14);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    run_seconds(&mut movers, &mut level, None, 299.9);
+    assert_eq!(door_ceiling(&level), 0.0);
+    run_seconds(&mut movers, &mut level, None, 2.0);
+    assert_eq!(door_ceiling(&level), DOOR_OPEN_HEIGHT);
+    assert!(matches!(
+        movers.door_phase(door_sector(&level)),
+        Some(DoorPhase::Waiting { .. })
+    ));
+}

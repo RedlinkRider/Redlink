@@ -1,7 +1,9 @@
 //! Vertical door movers acting on a sector ceiling.
 
 use super::clock::SimulationRate;
-use super::{DoorAction, DoorKind, MoverOccupant, actors_fit_sector};
+use super::{
+    DoorAction, DoorKind, MoverOccupant, TimedDoor, actors_fit_sector,
+};
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 
 /// Opened doors stop this far below the lowest neighbouring ceiling.
@@ -16,6 +18,12 @@ pub enum DoorPhase {
         remaining_steps: u32,
     },
     Closing,
+    /// A sector's own door before its timer runs out, then opening or
+    /// closing.
+    Delayed {
+        remaining_steps: u32,
+        opens: bool,
+    },
 }
 
 /// One active door. The sector ceiling is the only state it moves.
@@ -56,6 +64,32 @@ impl Door {
                 DoorPhase::Closing,
             ),
         };
+        Some(Self { action, open_height, phase })
+    }
+
+    /// Schedules the door a sector special starts at level start, an
+    /// open-wait-close door that first waits. Source:
+    /// `P_SpawnDoorCloseIn30`, `P_SpawnDoorRaiseIn5Mins`.
+    pub(crate) fn timed(
+        level: &RuntimeLevel,
+        sector: RuntimeSectorId,
+        timed: TimedDoor,
+        action: DoorAction,
+        rate: SimulationRate,
+    ) -> Option<Self> {
+        let (open_height, seconds, opens) = match timed {
+            // Blocked while closing, it reopens to where it started.
+            TimedDoor::CloseAfter30Seconds => {
+                (level.sector(sector)?.ceiling_height, 30.0, false)
+            }
+            TimedDoor::RaiseAfter5Minutes => (
+                lowest_surrounding_ceiling(level, sector)? - DOOR_LIP,
+                300.0,
+                true,
+            ),
+        };
+        let remaining_steps = rate.steps_for(seconds).max(1);
+        let phase = DoorPhase::Delayed { remaining_steps, opens };
         Some(Self { action, open_height, phase })
     }
 
@@ -105,6 +139,15 @@ impl Door {
                 };
                 DoorStatus::Active
             }
+            DoorPhase::Delayed { remaining_steps, opens } => {
+                let remaining_steps = remaining_steps.saturating_sub(1);
+                self.phase = match (remaining_steps, opens) {
+                    (0, true) => DoorPhase::Opening,
+                    (0, false) => DoorPhase::Closing,
+                    _ => DoorPhase::Delayed { remaining_steps, opens },
+                };
+                DoorStatus::Active
+            }
             DoorPhase::Closing => {
                 let reached = ceiling - travel <= floor;
                 let next = if reached { floor } else { ceiling - travel };
@@ -141,9 +184,9 @@ impl Door {
     pub(crate) fn reverse(&mut self) {
         self.phase = match self.phase {
             DoorPhase::Closing => DoorPhase::Opening,
-            DoorPhase::Opening | DoorPhase::Waiting { .. } => {
-                DoorPhase::Closing
-            }
+            DoorPhase::Opening
+            | DoorPhase::Waiting { .. }
+            | DoorPhase::Delayed { .. } => DoorPhase::Closing,
         };
     }
 }
