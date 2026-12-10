@@ -181,12 +181,12 @@ counted map monsters, which can pass 100%. Item drops are not implemented yet.
 
 A missile spawns 32 units above its shooter's feet, flying at its speed toward the target with the vertical momentum
 that reaches the target's feet in the whole tics the flight takes. It starts half a move ahead with its first state
-shortened by up to 3 tics. Each world tic a missile moves horizontally, then vertically, before its state counts down.
-It passes its shooter and lines flagged as blocking, and stops at one-sided lines, openings it does not fit, steps of
-more than 24 units, solid bodies, the floor and the ceiling. Hitting the player or another monster deals 1 to 8 times
-the missile's damage, from its shooter; a monster of the shooter's own kind takes none, as in classic `PIT_CheckThing`.
-A stopped missile enters its `Death` state, shortened by up to 3 tics, and is removed when the sequence ends; one
-blocked under a sky ceiling vanishes instead.
+shortened by up to 3 tics. Each world tic a missile moves horizontally, split as other actors' moves are, then
+vertically, before its state counts down. It passes its shooter and lines flagged as blocking, and stops at one-sided
+lines, openings it does not fit, steps of more than 24 units, solid bodies, the floor and the ceiling. Hitting the
+player or another monster deals 1 to 8 times the missile's damage, from its shooter; a monster of the shooter's own kind
+takes none, as in classic `PIT_CheckThing`. A stopped missile enters its `Death` state, shortened by up to 3 tics, and
+is removed when the sequence ends; one blocked under a sky ceiling vanishes instead.
 
 ## Player weapon
 

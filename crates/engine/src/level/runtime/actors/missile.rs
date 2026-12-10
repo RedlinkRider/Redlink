@@ -6,6 +6,7 @@ use super::super::{
 use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::damage::DamageSource;
+use super::momentum::next_move_step;
 use super::player_attack::player_shot_start;
 use super::{
     ActorId, ActorState, ActorTarget, PlayerHit, RuntimeActor,
@@ -155,8 +156,9 @@ impl RuntimeLevel {
         Some(id)
     }
 
-    /// Classic missile flight for one tic: a horizontal move, then a
-    /// vertical one. Returns whether the missile still exists.
+    /// Classic missile flight for one tic: a horizontal move, split as
+    /// the original splits fast moves, then a vertical one. Returns
+    /// whether the missile still exists.
     pub(super) fn fly_missile(
         &mut self,
         id: ActorId,
@@ -166,11 +168,16 @@ impl RuntimeLevel {
         else {
             return false;
         };
-        let [dx, dy, dz] = momentum;
-        let impact = match self.missile_move(id, [dx, dy], player) {
-            Impact::Nothing => self.missile_fall(id, dz),
-            impact => impact,
-        };
+        let [mut dx, mut dy, dz] = momentum;
+        let positive_only = self.profile.flags.positive_moves_split_only;
+        let mut impact = Impact::Nothing;
+        while matches!(impact, Impact::Nothing) && (dx != 0.0 || dy != 0.0) {
+            let step = next_move_step(&mut dx, &mut dy, positive_only);
+            impact = self.missile_move(id, step.into(), player);
+        }
+        if matches!(impact, Impact::Nothing) {
+            impact = self.missile_fall(id, dz);
+        }
         match impact {
             Impact::Nothing => {}
             Impact::Explode => self.explode_missile(id, player),

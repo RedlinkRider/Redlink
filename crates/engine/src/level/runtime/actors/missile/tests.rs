@@ -128,3 +128,30 @@ fn fireballs_fly_at_their_fast_speed_on_nightmare() {
         assert_eq!(momentum[0], speed);
     }
 }
+
+/// Whether a fireball at `x` flying at `speed` along x crosses the wall at
+/// `x = 128` within three tics.
+fn crosses_wall(x: f64, speed: f64, positive_only: bool) -> bool {
+    let (mut level, imp) = room(true);
+    level.profile.flags.positive_moves_split_only = positive_only;
+    level.spawn_missile(imp, ActorClass::DoomImpBall, player_at(300.));
+    let fireball = missiles(&level)[0];
+    let feet_z = level.actor(fireball).unwrap().feet_z;
+    assert!(level.set_actor_pose(fireball, point(x, 0.), feet_z));
+    level.actors.get_mut(fireball).unwrap().momentum = [speed, 0., 0.];
+    for _ in 0..3 {
+        level.step_actors(None);
+    }
+    let actor = level.actor(fireball).unwrap();
+    actor.state().unwrap().label() != StateLabel::Death
+        && (actor.position().x - 128.).signum() != (x - 128.).signum()
+}
+
+#[test]
+fn fast_fireballs_skip_thin_walls_only_flying_west_or_south() {
+    // A fireball 12 units wide moving 20 a tic leaves gaps its box never
+    // covers unless the move is halved.
+    assert!(!crosses_wall(101., 20., true));
+    assert!(crosses_wall(155., -20., true));
+    assert!(!crosses_wall(155., -20., false));
+}

@@ -90,7 +90,7 @@ impl RuntimeLevel {
     /// Classic `P_XYMovement` for an actor that is not a missile: it moves
     /// by its horizontal momentum, at most 30 units per tic, in steps of at
     /// most 15 units in the positive directions, as the original splits
-    /// them. A blocked step stops it. On the floor, friction slows it,
+    /// them (see [`next_move_step`]). A blocked step stops it. On the floor, friction slows it,
     /// except a corpse still sliding off a step.
     pub(super) fn move_horizontally(
         &mut self,
@@ -107,8 +107,10 @@ impl RuntimeLevel {
         let mut flags = state.definition().flags;
         flags.dropoff |= corpse;
         let mut floor = None;
+        let positive_only = self.profile.flags.positive_moves_split_only;
         while dx != 0.0 || dy != 0.0 {
-            let (step_x, step_y) = next_move_step(&mut dx, &mut dy);
+            let (step_x, step_y) =
+                next_move_step(&mut dx, &mut dy, positive_only);
             let Some(actor) = self.actors.get(id) else { return };
             let destination = super::super::MapPoint {
                 x: actor.position.x + step_x,
@@ -236,10 +238,18 @@ impl RuntimeLevel {
 }
 
 /// Takes the next step of a horizontal move with `dx`, `dy` left: half of
-/// it while either exceeds 15 units in the positive direction, as the
-/// original splits moves, otherwise all of it.
-pub(super) fn next_move_step(dx: &mut f64, dy: &mut f64) -> (f64, f64) {
-    if *dx > MAX_MOVE / 2.0 || *dy > MAX_MOVE / 2.0 {
+/// it while either exceeds 15 units, otherwise all of it. With
+/// `positive_only`, as in the original, only positive moves are split.
+pub(super) fn next_move_step(
+    dx: &mut f64,
+    dy: &mut f64,
+    positive_only: bool,
+) -> (f64, f64) {
+    let split = |delta: f64| {
+        let delta = if positive_only { delta } else { delta.abs() };
+        delta > MAX_MOVE / 2.0
+    };
+    if split(*dx) || split(*dy) {
         *dx /= 2.0;
         *dy /= 2.0;
         (*dx, *dy)

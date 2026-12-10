@@ -17,6 +17,7 @@ the commit that adds it.
 | ghost monsters | on | yes, outside the profile |
 | `sky_unaffected_by_invulnerability` | on | yes |
 | `nightmare_refuses_cheats` | on | yes |
+| `positive_moves_split_only` | on | yes |
 | lost soul limit | off | no, documented only |
 
 ## `hitscan_thing_diagonal`
@@ -87,6 +88,17 @@ the commit that adds it.
   many others allow them.
 - **Off:** every cheat works on Nightmare.
 - **Default:** on, as the executables behave.
+- **Boom:** no `comp_*` equivalent.
+
+## `positive_moves_split_only`
+
+- **Vanilla:** a move of over 15 units on an axis is tried in halves only
+  when it goes toward positive x or y (`P_XYMovement`). Fast bodies moving
+  west or south test only where they land, so a fireball whose box is
+  narrower than its move, such as the mancubus's, can skip a thin wall.
+- **MBF:** splits moves in every direction.
+- **Off:** every fast move is split, for the player, monsters and missiles.
+- **Default:** on, as in the original.
 - **Boom:** no `comp_*` equivalent.
 
 ## Lost soul limit

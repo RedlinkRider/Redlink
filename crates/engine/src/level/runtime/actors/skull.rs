@@ -51,8 +51,10 @@ impl RuntimeLevel {
             self.end_charge(id, player);
             return;
         }
+        let positive_only = self.profile.flags.positive_moves_split_only;
         while dx != 0.0 || dy != 0.0 {
-            let (step_x, step_y) = next_move_step(&mut dx, &mut dy);
+            let (step_x, step_y) =
+                next_move_step(&mut dx, &mut dy, positive_only);
             match self.skull_step(id, [step_x, step_y], player) {
                 Contact::Nothing => {}
                 Contact::Wall => {

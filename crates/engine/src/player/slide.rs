@@ -14,8 +14,9 @@ use super::{
 use crate::level::line_trace::point_on_front_side;
 use crate::level::{MapPoint, RuntimeLevel, RuntimeLine};
 
-/// A move longer than this along either axis is tried in halves. Source:
-/// `MAXMOVE/2` in `P_XYMovement`.
+/// A move longer than this along either axis is tried in halves; in the
+/// original only toward positive x or y. Source: `MAXMOVE/2` in
+/// `P_XYMovement`.
 const HALF_MOVE: f64 = MAX_MOMENTUM / 2.0;
 /// How far short of the wall the body stops, as a fraction of its move.
 /// Source: `0x800` in `P_SlideMove`.
@@ -32,10 +33,15 @@ impl PlayerBody {
         after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
         let mut remaining = self.velocity.scale(1.0 / TIC_RATE);
+        let positive_only = Borrow::<RuntimeLevel>::borrow(level)
+            .profile()
+            .flags
+            .positive_moves_split_only;
+        let split = |delta: f64| {
+            (if positive_only { delta } else { delta.abs() }) > HALF_MOVE
+        };
         loop {
-            let step = if remaining.x.abs() > HALF_MOVE
-                || remaining.y.abs() > HALF_MOVE
-            {
+            let step = if split(remaining.x) || split(remaining.y) {
                 remaining.scale(0.5)
             } else {
                 remaining

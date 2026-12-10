@@ -57,7 +57,7 @@ owner decision to differ).
 | Momentum capped at 30 per axis | `tic_move` | match |
 | No friction in the air | `grounded` after the horizontal move | match |
 | The stop test runs on the momentum before friction; otherwise friction applies | `tic_move` | match |
-| Moves above 15 on an axis are tried in halves | `classic_xy_move`, both signs tested | deviation, kept: the original tests only positive momentum, which lets fast bodies pass through walls |
+| Moves above 15 toward positive x or y are tried in halves | `classic_xy_move`, `positive_moves_split_only` | match |
 | A blocked player slides by `P_SlideMove` | `slide_move` (see below) | match |
 | A corpse over a ledge keeps its momentum | friction applies | deviation, minor, parked |
 

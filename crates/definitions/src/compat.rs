@@ -105,6 +105,10 @@ pub struct CompatibilityFlags {
     /// Every cheat but the level warp and the map cheat does nothing on
     /// Nightmare, as the released executables behave.
     pub nightmare_refuses_cheats: bool,
+    /// A move of over 15 units is tried in halves only toward positive x
+    /// or y, as the original does, so fast bodies moving the other ways
+    /// can skip thin walls. Off, every fast move is split.
+    pub positive_moves_split_only: bool,
 }
 
 impl CompatibilityFlags {
@@ -115,6 +119,7 @@ impl CompatibilityFlags {
         classic_wall_sliding: true,
         sky_unaffected_by_invulnerability: true,
         nightmare_refuses_cheats: true,
+        positive_moves_split_only: true,
     };
 }
 

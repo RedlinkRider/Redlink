@@ -29,6 +29,9 @@
 - Let shots and autoaim miss a monster whose centre lies in a blockmap block
   the shot never crosses, as the original does; the `blockmap_hitscan_miss`
   compatibility flag turns it off.
+- Split fast missiles' moves as the original does, so fireballs no longer
+  skip thin walls when flying east or north; flying west or south they
+  still may, as in the original, unless `positive_moves_split_only` is off.
 
 ### Breaking changes
 
