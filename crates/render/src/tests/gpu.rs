@@ -167,6 +167,7 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
             [0.0, 1.0, 0.0],
             [1.0, 0.0, 0.0],
             0,
+            None,
             scene_view_tangents(
                 SurfaceSize::new(64, 48),
                 11,

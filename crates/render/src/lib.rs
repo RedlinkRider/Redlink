@@ -308,8 +308,21 @@ pub struct Renderer<'window> {
     /// HUD over a full view, and 12 hides the HUD.
     screen_blocks: u8,
     field_of_view_degrees: f32,
+    light: ViewLight,
+}
+
+/// Light the whole view is drawn in besides each sector's light.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ViewLight {
     /// Light steps added to every sector light. Source: `extralight`.
-    extra_light: i32,
+    pub extra_light: i32,
+    /// A colormap row every surface and world sprite takes whatever its
+    /// light, as invulnerability and light amplification give. Source:
+    /// `fixedcolormap`.
+    pub fixed_colormap: Option<u32>,
+    /// Whether the sky takes the fixed colormap too; the original draws it
+    /// unchanged.
+    pub fixed_sky: bool,
 }
 
 /// Horizontal field of view of a full-surface 4:3 view. Wider surfaces show
@@ -547,7 +560,7 @@ impl<'window> Renderer<'window> {
                 position,
                 forward,
                 level_tics,
-                self.extra_light,
+                self.light,
                 tangents,
             )?;
         }
@@ -555,16 +568,17 @@ impl<'window> Renderer<'window> {
             &self.queue,
             position,
             forward,
-            self.extra_light,
+            self.light.extra_light,
+            self.light.fixed_colormap,
             tangents,
         )?;
         Ok(())
     }
 
-    /// Sets the light steps added to every sector light from the next
-    /// [`Self::set_camera`], as a weapon flash does. Source: `extralight`.
-    pub const fn set_extra_light(&mut self, steps: u8) {
-        self.extra_light = steps as i32;
+    /// Sets the view's extra light and fixed colormap from the next
+    /// [`Self::set_camera`].
+    pub const fn set_view_light(&mut self, light: ViewLight) {
+        self.light = light;
     }
 
     /// Sets Redlink's view-size step, clamped to 2..=12. Steps 11 and 12 fill

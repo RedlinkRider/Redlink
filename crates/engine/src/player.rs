@@ -82,10 +82,15 @@ const RADIATION_PALETTE: u8 = 13;
 /// Red count a fresh berserk shows, fading by one every 64 tics.
 const BERSERK_FADE_START: u16 = 12;
 const BERSERK_FADE_SHIFT: u32 = 6;
-/// Suit tics left below which its palette blinks. Source: `4*32`.
-const SUIT_WARNING_TICS: u16 = 4 * 32;
-/// The blink of a running-out suit: on for 8 tics in 16.
-const SUIT_BLINK_TICS: u16 = 8;
+/// Power tics left below which its palette or colormap blinks. Source:
+/// `4*32`.
+const POWER_WARNING_TICS: u16 = 4 * 32;
+/// The blink of a running-out power: on for 8 tics in 16.
+const POWER_BLINK_TICS: u16 = 8;
+/// The COLORMAP rows of invulnerability, the inverse greys, and of light
+/// amplification, the brightest but one. Source: `INVERSECOLORMAP`.
+const INVERSE_COLORMAP: u8 = 32;
+const LIGHT_AMPLIFICATION_COLORMAP: u8 = 1;
 
 /// The smallest nonzero fixed-point view height change.
 const FRACTION_UNIT: f64 = 1.0 / 65536.0;
@@ -882,6 +887,21 @@ impl PlayerBody {
         self.damage_count
     }
 
+    /// The COLORMAP row the whole view is drawn with whatever its light:
+    /// the inverse greys under invulnerability, otherwise near full
+    /// brightness under light amplification, blinking off as either runs
+    /// out. Source: `fixedcolormap` in `P_PlayerThink`.
+    #[must_use]
+    pub fn fixed_colormap(&self) -> Option<u8> {
+        let powers = self.inventory.powers();
+        let (tics, row) = if powers.invulnerability_tics() > 0 {
+            (powers.invulnerability_tics(), INVERSE_COLORMAP)
+        } else {
+            (powers.light_amplification_tics(), LIGHT_AMPLIFICATION_COLORMAP)
+        };
+        power_showing(tics).then_some(row)
+    }
+
     /// The PLAYPAL palette the view is drawn with: red for recent damage or
     /// a fresh berserk, gold for recent pickups, green while a radiation
     /// suit lasts and is not about to run out. Source: `ST_doPaletteStuff`.
@@ -901,7 +921,7 @@ impl PlayerBody {
         } else if self.bonus_count > 0 {
             FIRST_BONUS_PALETTE
                 + palette_step(u16::from(self.bonus_count), BONUS_PALETTES)
-        } else if suit > SUIT_WARNING_TICS || suit & SUIT_BLINK_TICS != 0 {
+        } else if power_showing(suit) {
             RADIATION_PALETTE
         } else {
             0
@@ -1184,6 +1204,12 @@ impl PlayerBody {
             && self.vertical_momentum.is_finite()
             && self.yaw_radians.is_finite()
     }
+}
+
+/// Whether a power's palette or colormap shows: always until its last 128
+/// tics, then for 8 tics in 16.
+const fn power_showing(tics: u16) -> bool {
+    tics > POWER_WARNING_TICS || tics & POWER_BLINK_TICS != 0
 }
 
 /// One palette per eight counts, rounded up, below `palettes`.

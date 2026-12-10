@@ -63,8 +63,13 @@ in place from colours prepared for all 14 palettes at load, so the pain,
 pickup and radiation suit tints are PLAYPAL's own colours, not overlays.
 The automap's line colours are not yet tinted.
 
-Limitations: the invulnerability and light amplification colormaps are not
-applied. Light is constant across a surface in
+Invulnerability and light amplification give the view a fixed colormap
+(`fixedcolormap`): the inverse greys of COLORMAP row 32, or row 1, which
+every wall, plane, world sprite and the weapon take whatever their light or
+brightness, blinking off in the power's last 128 tics. The sky keeps its
+colours, as in the original, unless the compatibility flag
+`sky_unaffected_by_invulnerability` is off; the sky's edge caps keep theirs
+either way. Light is constant across a surface in
 depth bands exactly as in the original, so there is no smooth falloff. A
 resource set without `COLORMAP` cannot start a map.
 

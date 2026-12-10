@@ -358,6 +358,7 @@ impl WorldSprites {
         position: [f32; 3],
         forward: [f32; 3],
         extra_light: i32,
+        fixed_colormap: Option<u32>,
         tangents: [f32; 2],
     ) -> Result<(), RenderError> {
         let position = Vec3::from_array(position);
@@ -377,7 +378,9 @@ impl WorldSprites {
         let camera = Camera {
             view_projection: (projection * view).to_cols_array_2d(),
             position: position.extend(extra_light as f32).to_array(),
-            right: right.extend(0.0).to_array(),
+            right: right
+                .extend(fixed_colormap.map_or(-1.0, |row| row as f32))
+                .to_array(),
             forward: forward.extend(0.0).to_array(),
         };
         queue.write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&camera));

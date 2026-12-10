@@ -99,6 +99,9 @@ pub struct CompatibilityFlags {
     /// traces find the wall, and the body keeps only the rest of its move
     /// along it. Off, the move is projected along each wall at full speed.
     pub classic_wall_sliding: bool,
+    /// The sky keeps its colours under invulnerability's inverse colormap,
+    /// as the original draws it. Off, the sky turns grey with the rest.
+    pub sky_unaffected_by_invulnerability: bool,
 }
 
 impl CompatibilityFlags {
@@ -107,6 +110,7 @@ impl CompatibilityFlags {
         blockmap_hitscan_miss: true,
         infinitely_tall_things: true,
         classic_wall_sliding: true,
+        sky_unaffected_by_invulnerability: true,
     };
 }
 

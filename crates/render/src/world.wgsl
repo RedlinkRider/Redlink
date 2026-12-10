@@ -69,7 +69,11 @@ fn shade(input: VertexOutput) -> vec4<f32> {
     let light = clamp((input.light_level >> 4) + i32(camera.position.w), 0, 15);
     let base = (15 - light) * 4;
     let fade = min(i32(2560.0 / max(input.depth, 1.0)), 47) / 2;
-    let row = u32(clamp(base - fade, 0, 31));
+    var row = u32(clamp(base - fade, 0, 31));
+    // A fixed colormap row, as for invulnerability, lights every sprite.
+    if camera.right.w >= 0.0 {
+        row = u32(camera.right.w);
+    }
     let index = u32(sample.r * 255.0 + 0.5);
     return vec4(textureLoad(palette, vec2<i32>(i32(index), i32(row)), 0).rgb, 1.0);
 }

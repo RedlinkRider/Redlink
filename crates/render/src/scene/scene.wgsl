@@ -5,7 +5,8 @@ struct Camera {
     // Unit view direction projected on the ground in x and z.
     forward: vec3<f32>,
     level_tics: u32,
-    // x: light steps added to every sector light (`extralight`).
+    // x: light steps added to every sector light (`extralight`); y: the
+    // fixed colormap row, or -1; z: whether the sky takes it too.
     lighting: vec4<i32>,
 };
 
@@ -251,6 +252,9 @@ fn shade(input: VertexOutput) -> Shaded {
     var row = 0;
     if !sky {
         row = colormap_row(input.light.x, input.light.y, depth);
+    }
+    if camera.lighting.y >= 0 && (!sky || camera.lighting.z != 0) {
+        row = camera.lighting.y;
     }
     let color = textureLoad(colormap, vec2(index, row), 0).rgb;
     return Shaded(vec4(mix(color, cap, cap_weight), 1.0), covered);

@@ -31,7 +31,7 @@ use web_time::Instant;
 use crate::visibility::{NO_SURFACE, surface_words};
 use crate::{
     HeightLimit, MaskedEdge, PALETTE_SIZE, RenderError, SceneBatch,
-    SceneCluster, SceneUpload, SceneVertex, SurfaceKind,
+    SceneCluster, SceneUpload, SceneVertex, SurfaceKind, ViewLight,
 };
 use vertex::{
     GpuVertex, cluster_height_planes, gpu_vertex, validate_batch_materials,
@@ -86,7 +86,8 @@ struct CameraUniform {
     forward: [f32; 3],
     /// In the final word of the existing 16-byte aligned camera slot.
     level_tics: u32,
-    /// Light steps added to every sector light, then padding.
+    /// Light steps added to every sector light, the fixed colormap row or
+    /// -1, whether the sky takes it too, then padding.
     lighting: [i32; 4],
 }
 
@@ -718,7 +719,7 @@ impl UploadedScene {
         position: [f32; 3],
         forward: [f32; 3],
         level_tics: u32,
-        extra_light: i32,
+        light: ViewLight,
         tangents: [f32; 2],
     ) -> Result<(), RenderError> {
         let position = Vec3::from_array(position);
@@ -741,7 +742,15 @@ impl UploadedScene {
                 .unwrap_or(Vec3::X)
                 .to_array(),
             level_tics,
-            lighting: [extra_light, 0, 0, 0],
+            lighting: [
+                light.extra_light,
+                light
+                    .fixed_colormap
+                    .and_then(|row| i32::try_from(row).ok())
+                    .unwrap_or(-1),
+                i32::from(light.fixed_sky),
+                0,
+            ],
         };
         queue.write_buffer(
             &self.camera_buffer,

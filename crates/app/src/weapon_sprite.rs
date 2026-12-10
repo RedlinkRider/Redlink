@@ -53,14 +53,22 @@ pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
     names
 }
 
-/// Appends the weapon and its flash, centered in a view of `screen_width`
-/// and lit by the player's sector `light_level`. The view's middle is above
-/// the status bar unless `full_screen`.
+/// The light the weapon is drawn in.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct WeaponLight {
+    /// The player's sector light level.
+    pub(crate) light_level: i32,
+    /// The view's fixed colormap row, which replaces any other.
+    pub(crate) fixed_colormap: Option<u8>,
+}
+
+/// Appends the weapon and its flash, centered in a view of `screen_width`.
+/// The view's middle is above the status bar unless `full_screen`.
 pub(crate) fn append(
     output: &mut Vec<ScreenSprite>,
     pictures: &ScreenPictures,
     weapon: &PlayerWeapon,
-    light_level: i32,
+    light: WeaponLight,
     alpha: f64,
     screen_width: f32,
     full_screen: bool,
@@ -82,10 +90,15 @@ pub(crate) fn append(
                 draw_at[1] - f32::from(picture.offset[1]),
             ],
             scale: [1.0, 1.0],
-            colormap: Some(weapon_colormap_row(
-                state.is_bright(),
-                light_level,
-                weapon.extra_light(),
+            colormap: Some(light.fixed_colormap.map_or_else(
+                || {
+                    weapon_colormap_row(
+                        state.is_bright(),
+                        light.light_level,
+                        weapon.extra_light(),
+                    )
+                },
+                u32::from,
             )),
         });
     }

@@ -13,7 +13,7 @@ the commit that adds it.
 | `infinitely_tall_things` | on | yes |
 | `classic_wall_sliding` | on | yes |
 | ghost monsters | on | yes, outside the profile |
-| invulnerability colormap bug | off | no, documented only |
+| `sky_unaffected_by_invulnerability` | on | yes |
 | lost soul limit | off | no, documented only |
 
 ## `hitscan_thing_diagonal`
@@ -61,12 +61,15 @@ the commit that adds it.
 - **Default:** on. It lives in the runtime level's `set_ghost_monsters`, not
   in the profile, and has a debug menu entry.
 
-## Invulnerability colormap bug
+## `sky_unaffected_by_invulnerability`
 
-- **Vanilla:** the invulnerability colormap shows wrongly in some cases, a
-  known quirk of the original's colormap handling.
-- **Default:** off. Not implemented; the rendering phase decides and fills
-  in the source function.
+- **Vanilla:** the sky is always drawn with the brightest colormap, so it
+  keeps its colours while invulnerability turns the rest of the view grey
+  (`R_DrawPlanes`).
+- **Modern ports:** many turn the sky grey too.
+- **Off:** the sky takes the fixed colormap with everything else.
+- **Default:** on, as in the original.
+- **Boom:** `comp_skymap`.
 
 ## Lost soul limit
 

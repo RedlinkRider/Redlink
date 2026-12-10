@@ -1493,3 +1493,22 @@ fn the_view_palette_follows_damage_berserk_pickups_and_the_suit() {
         assert_eq!(body.view_palette(), palette, "{suit_tics} suit tics");
     }
 }
+
+#[test]
+fn invulnerability_and_light_amplification_fix_the_colormap_and_blink_out() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    assert_eq!(body.fixed_colormap(), None);
+    assert!(body.inventory.apply_pickup(
+        DoomPickupKind::LightAmplification,
+        SkillLevel::default(),
+        false
+    ));
+    assert_eq!(body.fixed_colormap(), Some(1));
+    body.inventory.powers.invulnerability_tics = 200;
+    assert_eq!(body.fixed_colormap(), Some(32));
+    for (tics, colormap) in [(128, None), (120, Some(32)), (112, None)] {
+        body.inventory.powers.invulnerability_tics = tics;
+        assert_eq!(body.fixed_colormap(), colormap, "{tics} tics left");
+    }
+}

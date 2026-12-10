@@ -137,6 +137,9 @@ differ, both are listed.
 * **Inflictor.** What deals damage directly: the attacker itself, or the
   missile it fired. Thrust pushes away from it. Source: `inflictor` in
   `P_DamageMobj`.
+* **Fixed colormap.** One COLORMAP row the whole view takes whatever its
+  light: the inverse greys of invulnerability, or the near full brightness
+  of light amplification. Source: `fixedcolormap`.
 * **View palette.** The PLAYPAL palette the whole screen is drawn with:
   0 normally, red for damage, gold for pickups, green for the radiation
   suit. Source: `ST_doPaletteStuff`.

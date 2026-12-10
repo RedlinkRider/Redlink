@@ -4,6 +4,9 @@
 
 ### Features
 
+- Turn the view grey under invulnerability and bright under light
+  amplification, blinking as either runs out. The sky keeps its colours as
+  in the original, behind the `sky_unaffected_by_invulnerability` flag.
 - Tint the view with PLAYPAL's own palettes instead of overlays, chosen as
   the original does: red for damage and a fresh berserk, gold for each
   pickup, green for the radiation suit.

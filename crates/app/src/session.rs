@@ -17,7 +17,7 @@ use redlink_engine::{
 use redlink_input::InputState;
 use redlink_render::mesh::MapScene;
 use redlink_render::{
-    Renderer, ScreenSprite, screen_position, screen_space_size,
+    Renderer, ScreenSprite, ViewLight, screen_position, screen_space_size,
 };
 use redlink_resources::{LumpName, ResourceStore};
 
@@ -35,6 +35,7 @@ use crate::settings::Settings;
 use crate::startup::ViewPalette;
 use crate::things::{ThingFrame, WorldThingSprites};
 use crate::ui::{ScreenUi, ScreenUiId};
+use crate::weapon_sprite::WeaponLight;
 
 const GAME_MESSAGE_CAPACITY: usize = 4;
 const GAME_MESSAGE_DURATION_SECONDS: f32 = 4.0;
@@ -398,8 +399,11 @@ impl Session {
                 let (level, player) = runtime.player()?;
                 let weapon = player.weapon().copied()?;
                 let sector = level.point_sector(player.position()).ok()?;
-                let light_level = level.sector(sector)?.light_level;
-                Some((weapon, light_level, runtime.interpolation_alpha()))
+                let light = WeaponLight {
+                    light_level: level.sector(sector)?.light_level,
+                    fixed_colormap: player.fixed_colormap(),
+                };
+                Some((weapon, light, runtime.interpolation_alpha()))
             });
         if let Some(runtime) = &self.runtime
             && let Some((_, player)) = &player_hud
@@ -413,14 +417,14 @@ impl Session {
         let intermission = self.intermission_active();
         let screen_sprites = self.screen_sprites.next();
         if !intermission
-            && let (Some(pictures), Some((weapon, light_level, alpha))) =
+            && let (Some(pictures), Some((weapon, light, alpha))) =
                 (&self.screen_pictures, weapon)
         {
             crate::weapon_sprite::append(
                 screen_sprites,
                 pictures,
                 &weapon,
-                light_level,
+                light,
                 alpha,
                 top_right[0],
                 screen_blocks >= 11,
@@ -543,9 +547,18 @@ impl Session {
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
         let Some(runtime) = self.runtime.as_ref() else { return Ok(()) };
-        renderer.set_extra_light(runtime.player().map_or(0, |(_, player)| {
-            player.weapon().map_or(0, PlayerWeapon::extra_light)
-        }));
+        if let Some((level, player)) = runtime.player() {
+            renderer.set_view_light(ViewLight {
+                extra_light: i32::from(
+                    player.weapon().map_or(0, PlayerWeapon::extra_light),
+                ),
+                fixed_colormap: player.fixed_colormap().map(u32::from),
+                fixed_sky: !level
+                    .profile()
+                    .flags
+                    .sky_unaffected_by_invulnerability,
+            });
+        }
         renderer.set_camera(
             camera.position.to_array(),
             camera.forward.to_array(),
