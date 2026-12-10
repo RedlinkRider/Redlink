@@ -9,7 +9,8 @@
 - IWADs are recognized by the checksum of a known release, then by their
   classic file name, as the original does, then by their contents.
 - Game strings come from a language data file holding the original texts
-  under their source names; the Nightmare and shareware prompts now read as
+  under their source names, including the finale texts, cast names and quit
+  messages; the Nightmare and shareware prompts now read as
   the original's.
 - Timed door sectors work: type 10 closes after 30 seconds and type 14
   opens after five minutes.

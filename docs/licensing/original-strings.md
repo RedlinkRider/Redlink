@@ -7,6 +7,10 @@ source names. Nothing else from the source is included: no engine code and no ta
   (https://github.com/id-Software/DOOM).
 - **Extraction:** each `#define` with a string value, its macro concatenations resolved, such as `PRESSYN` inside
   `NIGHTMARE`. The text is otherwise unchanged.
+- **Quit messages:** the Doom and Doom II lines of `endmsg` in `dstrings.c`, which have no source names, are named
+  `QUITMSG1` to `QUITMSG7` and `QUITMSG8` to `QUITMSG14` as in the community `LANGUAGE` convention. The release's list
+  lacks the comma between the last Doom line and the first Doom II line, which joins them; they are kept apart as the
+  executables show them. The unused Final Doom and debug lines are not included.
 - **Licence as found:** the release's README says "Licensed under the GNU General Public License 2.0" and ships the GPL
   v2 text. The file headers still carry the older DOOM Source Code License notice.
 - **Owner decision (2026-12-09):** the strings are taken as GPL-2.0-or-later, which Redlink's GPL-3.0-only may include,

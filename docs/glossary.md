@@ -377,3 +377,11 @@ differ, both are listed.
 * **Map title.** A map's name with its level prefix, as the automap shows
   it: `E1M1: Hangar`, or `level 1: entryway` in Doom II, TNT and Plutonia.
   Source: `HUSTR_*`, `THUSTR_*`, `PHUSTR_*` and `mapnames` in `hu_stuff.c`.
+* **Finale text.** The story text typed out over a flat after an episode, or
+  between Doom II's map groups. Source: `E1TEXT` to `E4TEXT`, `C1TEXT` to
+  `C6TEXT`, `T1TEXT` to `T6TEXT`, `P1TEXT` to `P6TEXT`; `f_finale.c`.
+* **Cast call.** Doom II's closing roll of monsters, each named under its
+  picture. Source: `CC_*`, `F_StartCast`.
+* **Quit message.** The line the quit confirmation picks to plead with the
+  player. Source: `endmsg` in `dstrings.c`; named `QUITMSG1` to `QUITMSG14`
+  in the community `LANGUAGE` convention.

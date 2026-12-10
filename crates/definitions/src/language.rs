@@ -76,4 +76,24 @@ mod tests {
             Some("CD-ROM Version: default.cfg from c:\\doomdata\n")
         );
     }
+
+    #[test]
+    fn every_game_has_its_finale_texts_and_quit_messages() {
+        for prefix in ["E", "C", "T", "P"] {
+            let count = if prefix == "E" { 4 } else { 6 };
+            for number in 1..=count {
+                let name = format!("{prefix}{number}TEXT");
+                assert!(original_string(&name).is_some(), "{name}");
+            }
+        }
+        for number in 1..=14 {
+            let name = format!("QUITMSG{number}");
+            assert!(original_string(&name).is_some(), "{name}");
+        }
+        assert_eq!(original_string("CC_HERO"), Some("OUR HERO"));
+        assert_eq!(
+            original_string("QUITMSG8"),
+            Some("you want to quit?\nthen, thou hast lost an eighth!")
+        );
+    }
 }
