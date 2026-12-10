@@ -7,6 +7,8 @@ mod doom_ii;
 mod doom_shareware;
 mod freedoom_1;
 mod freedoom_2;
+mod plutonia;
+mod tnt;
 mod ultimate_doom;
 
 struct Adapter {
@@ -27,6 +29,8 @@ pub(crate) fn identify(
         ultimate_doom::ADAPTER,
         freedoom_1::ADAPTER,
         freedoom_2::ADAPTER,
+        tnt::ADAPTER,
+        plutonia::ADAPTER,
     ]
     .into_iter()
     .filter_map(|adapter| {

@@ -151,7 +151,9 @@ mounted. Both path and memory loads use the same detection logic. Renaming
 a file does not affect its match.
 
 Doom shareware and Freedoom Phase 2 are the owner's reference IWADs.
-Ultimate Doom and Freedoom Phase 1 also have adapters. An adapter allows
+Ultimate Doom, Freedoom Phase 1, TNT and Plutonia also have adapters. TNT
+and Plutonia match Doom II's rules plus their own `REDTNT2` or `CAMO1`
+lump, which Doom II's adapter excludes. An adapter allows
 startup to select the edition without implying verification of every map.
 Game startup requires a single matching adapter. Inspection can report an
 unknown profile, and DEBUG logging distinguishes absent and ambiguous
@@ -162,10 +164,13 @@ Gameplay compatibility remains a separate decision.
 ### Map display titles
 
 `ResourceStore::map_title` checks the resolved `MAPINFO` lump for a direct
-title or lookup key. It uses that key or the classic `HUSTR_*` key to check
-`LANGUAGE` and then a matching text lump in the global namespace. The
-[classic fallback table](../crates/definitions/src/map_titles.rs) supplies
-titles when mounted text is absent. Classic title graphics such as `WILV00`
+title or lookup key. It uses that key or the edition's classic key
+(`HUSTR_*`, TNT's `THUSTR_*` or Plutonia's `PHUSTR_*`, from the profile's
+`map_title_prefix`) to check `LANGUAGE` and then a matching text lump in the
+global namespace. The [language data](../crates/definitions/language/)
+supplies the original titles when mounted text is absent, verbatim with
+their level prefix, such as `E1M1: Hangar` and `level 1: entryway`, as the
+automap shows them. Classic title graphics such as `WILV00`
 are pictures. Title lookup reads text and leaves picture rendering to its
 consumers.
 

@@ -5,6 +5,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
     profile: IwadProfile {
         id: "freedoom-phase-1",
         map_naming_scheme: MapNamingScheme::Episodes,
+        map_title_prefix: "HUSTR_",
         display_name: "Freedoom: Phase 1",
         episode_title_pictures: &["M_EPI1", "M_EPI2", "M_EPI3", "M_EPI4"],
         missing_weapons: &[WeaponType::SuperShotgun],

@@ -4,9 +4,16 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 const COMMON: &str = include_str!("../language/common.txt");
+const FILES: [&str; 5] = [
+    COMMON,
+    include_str!("../language/doom.txt"),
+    include_str!("../language/doom2.txt"),
+    include_str!("../language/tnt.txt"),
+    include_str!("../language/plutonia.txt"),
+];
 
 static STRINGS: LazyLock<HashMap<&'static str, String>> =
-    LazyLock::new(|| entries(COMMON).collect());
+    LazyLock::new(|| FILES.into_iter().flat_map(entries).collect());
 
 /// The original string with this source name, such as `GOTARMOR`.
 #[must_use]
@@ -42,15 +49,21 @@ fn unescape(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{COMMON, entries, original_string};
+    use super::{FILES, entries, original_string};
 
     #[test]
     fn every_entry_reads_and_escapes_resolve() {
-        let lines = COMMON
-            .lines()
-            .filter(|line| !line.is_empty() && !line.starts_with("//"))
-            .count();
-        assert_eq!(entries(COMMON).count(), lines);
+        for file in FILES {
+            let lines = file
+                .lines()
+                .filter(|line| !line.is_empty() && !line.starts_with("//"))
+                .count();
+            assert_eq!(entries(file).count(), lines);
+        }
+        assert_eq!(
+            original_string("THUSTR_1"),
+            Some("level 1: system control")
+        );
         assert_eq!(
             original_string("NIGHTMARE"),
             Some(

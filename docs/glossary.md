@@ -366,3 +366,6 @@ differ, both are listed.
 * **Source name.** The original's identifier for a game string, such as
   `GOTARMOR` or `NIGHTMARE`, under which Redlink's language data holds it
   and a `LANGUAGE` lump overrides it. Source: `d_englsh.h`.
+* **Map title.** A map's name with its level prefix, as the automap shows
+  it: `E1M1: Hangar`, or `level 1: entryway` in Doom II, TNT and Plutonia.
+  Source: `HUSTR_*`, `THUSTR_*`, `PHUSTR_*` and `mapnames` in `hu_stuff.c`.

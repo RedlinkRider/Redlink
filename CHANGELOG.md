@@ -4,6 +4,8 @@
 
 ### Features
 
+- Map titles read as the original's, with their level prefix, and TNT and
+  Plutonia are recognized and show their own map names.
 - Game strings come from a language data file holding the original texts
   under their source names; the Nightmare and shareware prompts now read as
   the original's.

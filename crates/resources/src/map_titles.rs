@@ -15,7 +15,10 @@ impl ResourceStore {
         if let Some(title) = direct_title {
             return Some(title);
         }
-        let default_key = default_map_title_key(marker);
+        let prefix = self
+            .base_iwad_profile()
+            .map_or("HUSTR_", |profile| profile.map_title_prefix);
+        let default_key = default_map_title_key(marker, prefix);
         let key = lookup_key.as_deref().or(default_key.as_deref())?;
         let language = lump_text(self, "LANGUAGE");
         language
@@ -37,7 +40,7 @@ fn lump_text<'a>(resources: &'a ResourceStore, name: &str) -> Option<&'a str> {
     std::str::from_utf8(bytes).ok()
 }
 
-fn default_map_title_key(marker: &str) -> Option<String> {
+fn default_map_title_key(marker: &str, prefix: &str) -> Option<String> {
     let marker = marker.to_ascii_uppercase();
     let bytes = marker.as_bytes();
     if bytes.len() == 4
@@ -47,7 +50,7 @@ fn default_map_title_key(marker: &str) -> Option<String> {
         Some(format!("HUSTR_{marker}"))
     } else if let Some(number) = marker.strip_prefix("MAP") {
         let number = number.parse::<u32>().ok()?;
-        Some(format!("HUSTR_{number}"))
+        Some(format!("{prefix}{number}"))
     } else {
         None
     }

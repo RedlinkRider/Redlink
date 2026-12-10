@@ -289,9 +289,7 @@ fn loading_image(image: &IndexedImage) -> LoadingImage {
 }
 
 fn map_label(resources: &ResourceStore, marker: &str) -> String {
-    resources
-        .map_title(marker)
-        .map_or_else(|| marker.to_owned(), |title| format!("{marker}: {title}"))
+    resources.map_title(marker).unwrap_or_else(|| marker.to_owned())
 }
 
 fn rgba_palette(palette: &Palette) -> Vec<u8> {

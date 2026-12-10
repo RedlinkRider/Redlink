@@ -248,10 +248,8 @@ impl Session {
             .resources
             .as_ref()
             .and_then(|resources| resources.map_title(map.as_str()));
-        let message = title.map_or_else(
-            || format!("Loading {}...", map.as_str()),
-            |title| format!("Loading {}: {title}...", map.as_str()),
-        );
+        let message =
+            format!("Loading {}...", title.as_deref().unwrap_or(map.as_str()));
         text.set_text(id, &message);
         text.set_visible(id, true);
     }

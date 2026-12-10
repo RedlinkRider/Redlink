@@ -234,8 +234,8 @@ fn later_mount_overrides_earlier_mount() {
 #[test]
 fn map_titles_fall_back_to_classic_defaults() {
     let store = ResourceStore::new();
-    assert_eq!(store.map_title("e1m1").as_deref(), Some("Hangar"));
-    assert_eq!(store.map_title("map01").as_deref(), Some("Entryway"));
+    assert_eq!(store.map_title("e1m1").as_deref(), Some("E1M1: Hangar"));
+    assert_eq!(store.map_title("map01").as_deref(), Some("level 1: entryway"));
     assert_eq!(store.map_title("MAP99"), None);
 }
 
@@ -266,7 +266,10 @@ fn map_titles_prefer_mounted_metadata() {
         )
         .unwrap();
     assert_eq!(store.map_title("MAP01").as_deref(), Some("Patch title"));
-    assert_eq!(store.map_title("MAP02").as_deref(), Some("Underhalls"));
+    assert_eq!(
+        store.map_title("MAP02").as_deref(),
+        Some("level 2: underhalls")
+    );
 }
 
 #[test]
@@ -1281,5 +1284,28 @@ fn thin_bsp_strip_stops_at_its_authored_end_walls() {
             assert_eq!(leaf_at(13.0), MapNodeChild::Subsector(0));
             assert_eq!(map.subsectors().len(), 3);
         }
+    }
+}
+
+#[test]
+fn final_doom_iwads_name_their_maps_with_their_own_titles() {
+    let map = ["THINGS", "LINEDEFS", "SIDEDEFS", "VERTEXES", "SECTORS"];
+    for (lump, title) in [
+        ("REDTNT2", "level 1: system control"),
+        ("CAMO1", "level 1: congo"),
+        ("PLAYPAL", "level 1: entryway"),
+    ] {
+        let mut lumps: Vec<(&str, &[u8])> = Vec::new();
+        for marker in ["MAP01", "MAP15", "MAP30"] {
+            lumps.push((marker, b""));
+            lumps.extend(map.map(|name| (name, &b""[..])));
+        }
+        lumps.extend([("PLAYPAL", &b""[..]), ("COLORMAP", b""), (lump, b"")]);
+        let mut bytes = wad(&lumps);
+        bytes[..4].copy_from_slice(b"IWAD");
+        let mut store = ResourceStore::new();
+        store.mount_wad_bytes("base.wad", bytes).unwrap();
+        assert!(store.base_iwad_profile().is_some(), "{lump}");
+        assert_eq!(store.map_title("MAP01").as_deref(), Some(title));
     }
 }

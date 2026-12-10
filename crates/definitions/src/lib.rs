@@ -33,6 +33,9 @@ pub struct IwadProfile {
     pub id: &'static str,
     /// Map naming scheme used by this IWAD's maps and exits.
     pub map_naming_scheme: MapNamingScheme,
+    /// The source-name prefix of this edition's map titles: `HUSTR_` for
+    /// Doom and Doom II, `THUSTR_` for TNT, `PHUSTR_` for Plutonia.
+    pub map_title_prefix: &'static str,
     /// Human-readable name for this edition.
     pub display_name: &'static str,
     /// Episode title pictures this edition's menu is expected to provide.

@@ -1,0 +1,36 @@
+// The map names of TNT: Evilution, verbatim under their source names.
+// Source: id Software, linuxdoom-1.10/d_englsh.h, released under
+// GPL-2.0-or-later; see docs/licensing/original-strings.md.
+
+THUSTR_1 = "level 1: system control";
+THUSTR_2 = "level 2: human bbq";
+THUSTR_3 = "level 3: power control";
+THUSTR_4 = "level 4: wormhole";
+THUSTR_5 = "level 5: hanger";
+THUSTR_6 = "level 6: open season";
+THUSTR_7 = "level 7: prison";
+THUSTR_8 = "level 8: metal";
+THUSTR_9 = "level 9: stronghold";
+THUSTR_10 = "level 10: redemption";
+THUSTR_11 = "level 11: storage facility";
+THUSTR_12 = "level 12: crater";
+THUSTR_13 = "level 13: nukage processing";
+THUSTR_14 = "level 14: steel works";
+THUSTR_15 = "level 15: dead zone";
+THUSTR_16 = "level 16: deepest reaches";
+THUSTR_17 = "level 17: processing area";
+THUSTR_18 = "level 18: mill";
+THUSTR_19 = "level 19: shipping/respawning";
+THUSTR_20 = "level 20: central processing";
+THUSTR_21 = "level 21: administration center";
+THUSTR_22 = "level 22: habitat";
+THUSTR_23 = "level 23: lunar mining project";
+THUSTR_24 = "level 24: quarry";
+THUSTR_25 = "level 25: baron's den";
+THUSTR_26 = "level 26: ballistyx";
+THUSTR_27 = "level 27: mount pain";
+THUSTR_28 = "level 28: heck";
+THUSTR_29 = "level 29: river styx";
+THUSTR_30 = "level 30: last call";
+THUSTR_31 = "level 31: pharaoh";
+THUSTR_32 = "level 32: caribbean";

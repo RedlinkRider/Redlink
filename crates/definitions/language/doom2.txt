@@ -1,0 +1,36 @@
+// The map names of Doom II, verbatim under their source names.
+// Source: id Software, linuxdoom-1.10/d_englsh.h, released under
+// GPL-2.0-or-later; see docs/licensing/original-strings.md.
+
+HUSTR_1 = "level 1: entryway";
+HUSTR_2 = "level 2: underhalls";
+HUSTR_3 = "level 3: the gantlet";
+HUSTR_4 = "level 4: the focus";
+HUSTR_5 = "level 5: the waste tunnels";
+HUSTR_6 = "level 6: the crusher";
+HUSTR_7 = "level 7: dead simple";
+HUSTR_8 = "level 8: tricks and traps";
+HUSTR_9 = "level 9: the pit";
+HUSTR_10 = "level 10: refueling base";
+HUSTR_11 = "level 11: 'o' of destruction!";
+HUSTR_12 = "level 12: the factory";
+HUSTR_13 = "level 13: downtown";
+HUSTR_14 = "level 14: the inmost dens";
+HUSTR_15 = "level 15: industrial zone";
+HUSTR_16 = "level 16: suburbs";
+HUSTR_17 = "level 17: tenements";
+HUSTR_18 = "level 18: the courtyard";
+HUSTR_19 = "level 19: the citadel";
+HUSTR_20 = "level 20: gotcha!";
+HUSTR_21 = "level 21: nirvana";
+HUSTR_22 = "level 22: the catacombs";
+HUSTR_23 = "level 23: barrels o' fun";
+HUSTR_24 = "level 24: the chasm";
+HUSTR_25 = "level 25: bloodfalls";
+HUSTR_26 = "level 26: the abandoned mines";
+HUSTR_27 = "level 27: monster condo";
+HUSTR_28 = "level 28: the spirit world";
+HUSTR_29 = "level 29: the living end";
+HUSTR_30 = "level 30: icon of sin";
+HUSTR_31 = "level 31: wolfenstein";
+HUSTR_32 = "level 32: grosse";

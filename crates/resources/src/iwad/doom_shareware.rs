@@ -5,6 +5,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
     profile: IwadProfile {
         id: "doom-shareware",
         map_naming_scheme: MapNamingScheme::Episodes,
+        map_title_prefix: "HUSTR_",
         display_name: "Doom (shareware)",
         episode_title_pictures: &["M_EPI1", "M_EPI2", "M_EPI3"],
         missing_weapons: &[
