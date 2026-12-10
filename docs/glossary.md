@@ -41,6 +41,9 @@ differ, both are listed.
 * **State.** One step of an actor's animation: sprite, frame, duration in tics
   (`-1` lasts forever), full brightness, an optional action function and the
   next state. Source: `state_t`; DECORATE: state.
+* **Full bright.** A state or frame drawn at full light whatever its
+  sector's light, such as torches, lamps and power-ups. Source:
+  `FF_FULLBRIGHT`.
 * **State label.** The entry point of one state sequence: `Spawn`, `See`,
   `Melee`, `Missile`, `Pain`, `Death`, `XDeath` (and `Raise` in Doom II).
   Weapons add `Select`, `Deselect`, `Ready`, `Fire` and `Flash`. Source:

@@ -45,6 +45,8 @@ pub struct DoomThingFrame {
     pub sprite_lump: &'static str,
     /// Number of level tics to show this frame.
     pub duration_tics: u8,
+    /// Whether the frame is drawn at full brightness. Source: `FF_FULLBRIGHT`.
+    pub bright: bool,
 }
 
 /// Classic Doom spawn appearance and spatial blocking classification.
@@ -54,6 +56,8 @@ pub struct DoomThingAppearance {
     pub sprite_lump: &'static str,
     /// Repeating spawn-state pictures; empty means the sprite is static.
     pub sprite_frames: &'static [DoomThingFrame],
+    /// Whether a static sprite is drawn at full brightness.
+    pub bright: bool,
     pub kind: DoomThingKind,
     /// Whether Doom's map-object definition has `MF_SOLID`.
     pub blocking: bool,
@@ -107,6 +111,7 @@ const fn decoration_with_size(
     DoomThingAppearance {
         sprite_lump,
         sprite_frames: &[],
+        bright: false,
         kind: DoomThingKind::Decoration,
         blocking,
         blocking_radius: if blocking { blocking_radius } else { 0 },
@@ -123,6 +128,7 @@ const fn ceiling_decoration(
     DoomThingAppearance {
         sprite_lump,
         sprite_frames: &[],
+        bright: false,
         kind: DoomThingKind::Decoration,
         blocking,
         blocking_radius: if blocking { 16 } else { 0 },
@@ -135,6 +141,7 @@ const fn pickup(sprite_lump: &'static str) -> DoomThingAppearance {
     DoomThingAppearance {
         sprite_lump,
         sprite_frames: &[],
+        bright: false,
         kind: DoomThingKind::Pickup,
         blocking: false,
         blocking_radius: 0,
@@ -152,21 +159,33 @@ const fn with_frames(
 }
 
 const fn frame(sprite_lump: &'static str, duration_tics: u8) -> DoomThingFrame {
-    DoomThingFrame { sprite_lump, duration_tics }
+    DoomThingFrame { sprite_lump, duration_tics, bright: false }
+}
+
+const fn bright_frame(
+    sprite_lump: &'static str,
+    duration_tics: u8,
+) -> DoomThingFrame {
+    DoomThingFrame { sprite_lump, duration_tics, bright: true }
+}
+
+const fn bright(mut appearance: DoomThingAppearance) -> DoomThingAppearance {
+    appearance.bright = true;
+    appearance
 }
 
 const BLUE_CARD_FRAMES: &[DoomThingFrame] =
-    &[frame("BKEYA0", 10), frame("BKEYB0", 10)];
+    &[frame("BKEYA0", 10), bright_frame("BKEYB0", 10)];
 const YELLOW_CARD_FRAMES: &[DoomThingFrame] =
-    &[frame("YKEYA0", 10), frame("YKEYB0", 10)];
+    &[frame("YKEYA0", 10), bright_frame("YKEYB0", 10)];
 const RED_CARD_FRAMES: &[DoomThingFrame] =
-    &[frame("RKEYA0", 10), frame("RKEYB0", 10)];
+    &[frame("RKEYA0", 10), bright_frame("RKEYB0", 10)];
 const RED_SKULL_FRAMES: &[DoomThingFrame] =
-    &[frame("RSKUA0", 10), frame("RSKUB0", 10)];
+    &[frame("RSKUA0", 10), bright_frame("RSKUB0", 10)];
 const YELLOW_SKULL_FRAMES: &[DoomThingFrame] =
-    &[frame("YSKUA0", 10), frame("YSKUB0", 10)];
+    &[frame("YSKUA0", 10), bright_frame("YSKUB0", 10)];
 const BLUE_SKULL_FRAMES: &[DoomThingFrame] =
-    &[frame("BSKUA0", 10), frame("BSKUB0", 10)];
+    &[frame("BSKUA0", 10), bright_frame("BSKUB0", 10)];
 const HEALTH_BONUS_FRAMES: &[DoomThingFrame] = &[
     frame("BON1A0", 6),
     frame("BON1B0", 6),
@@ -184,92 +203,98 @@ const ARMOR_BONUS_FRAMES: &[DoomThingFrame] = &[
     frame("BON2B0", 6),
 ];
 const SOUL_SPHERE_FRAMES: &[DoomThingFrame] = &[
-    frame("SOULA0", 6),
-    frame("SOULB0", 6),
-    frame("SOULC0", 6),
-    frame("SOULD0", 6),
-    frame("SOULC0", 6),
-    frame("SOULB0", 6),
+    bright_frame("SOULA0", 6),
+    bright_frame("SOULB0", 6),
+    bright_frame("SOULC0", 6),
+    bright_frame("SOULD0", 6),
+    bright_frame("SOULC0", 6),
+    bright_frame("SOULB0", 6),
 ];
 const GREEN_ARMOR_FRAMES: &[DoomThingFrame] =
-    &[frame("ARM1A0", 6), frame("ARM1B0", 7)];
+    &[frame("ARM1A0", 6), bright_frame("ARM1B0", 7)];
 const BLUE_ARMOR_FRAMES: &[DoomThingFrame] =
-    &[frame("ARM2A0", 6), frame("ARM2B0", 6)];
-const BURNING_BARREL_FRAMES: &[DoomThingFrame] =
-    &[frame("FCANA0", 4), frame("FCANB0", 4), frame("FCANC0", 4)];
+    &[frame("ARM2A0", 6), bright_frame("ARM2B0", 6)];
+const BURNING_BARREL_FRAMES: &[DoomThingFrame] = &[
+    bright_frame("FCANA0", 4),
+    bright_frame("FCANB0", 4),
+    bright_frame("FCANC0", 4),
+];
 const COMPUTER_MAP_FRAMES: &[DoomThingFrame] = &[
-    frame("PMAPA0", 6),
-    frame("PMAPB0", 6),
-    frame("PMAPC0", 6),
-    frame("PMAPD0", 6),
-    frame("PMAPC0", 6),
-    frame("PMAPB0", 6),
+    bright_frame("PMAPA0", 6),
+    bright_frame("PMAPB0", 6),
+    bright_frame("PMAPC0", 6),
+    bright_frame("PMAPD0", 6),
+    bright_frame("PMAPC0", 6),
+    bright_frame("PMAPB0", 6),
 ];
 const INVISIBILITY_SPHERE_FRAMES: &[DoomThingFrame] =
-    &[frame("PVISA0", 6), frame("PVISB0", 6)];
+    &[bright_frame("PVISA0", 6), frame("PVISB0", 6)];
 const INVULNERABILITY_FRAMES: &[DoomThingFrame] = &[
-    frame("PINVA0", 6),
-    frame("PINVB0", 6),
-    frame("PINVC0", 6),
-    frame("PINVD0", 6),
+    bright_frame("PINVA0", 6),
+    bright_frame("PINVB0", 6),
+    bright_frame("PINVC0", 6),
+    bright_frame("PINVD0", 6),
 ];
 const PARTIAL_INVISIBILITY_FRAMES: &[DoomThingFrame] = &[
-    frame("PINSA0", 6),
-    frame("PINSB0", 6),
-    frame("PINSC0", 6),
-    frame("PINSD0", 6),
+    bright_frame("PINSA0", 6),
+    bright_frame("PINSB0", 6),
+    bright_frame("PINSC0", 6),
+    bright_frame("PINSD0", 6),
 ];
 const MEGA_SPHERE_FRAMES: &[DoomThingFrame] = &[
-    frame("MEGAA0", 6),
-    frame("MEGAB0", 6),
-    frame("MEGAC0", 6),
-    frame("MEGAD0", 6),
+    bright_frame("MEGAA0", 6),
+    bright_frame("MEGAB0", 6),
+    bright_frame("MEGAC0", 6),
+    bright_frame("MEGAD0", 6),
 ];
 const COLUMN_5_FRAMES: &[DoomThingFrame] =
     &[frame("COL5A0", 14), frame("COL5B0", 14)];
 const EYE_COLUMN_FRAMES: &[DoomThingFrame] = &[
-    frame("CEYEA0", 6),
-    frame("CEYEB0", 6),
-    frame("CEYEC0", 6),
-    frame("CEYEB0", 6),
+    bright_frame("CEYEA0", 6),
+    bright_frame("CEYEB0", 6),
+    bright_frame("CEYEC0", 6),
+    bright_frame("CEYEB0", 6),
 ];
-const FLOOR_SKULL_FRAMES: &[DoomThingFrame] =
-    &[frame("FSKUA0", 6), frame("FSKUB0", 6), frame("FSKUC0", 6)];
+const FLOOR_SKULL_FRAMES: &[DoomThingFrame] = &[
+    bright_frame("FSKUA0", 6),
+    bright_frame("FSKUB0", 6),
+    bright_frame("FSKUC0", 6),
+];
 const BLUE_TORCH_FRAMES: &[DoomThingFrame] = &[
-    frame("TBLUA0", 4),
-    frame("TBLUB0", 4),
-    frame("TBLUC0", 4),
-    frame("TBLUD0", 4),
+    bright_frame("TBLUA0", 4),
+    bright_frame("TBLUB0", 4),
+    bright_frame("TBLUC0", 4),
+    bright_frame("TBLUD0", 4),
 ];
 const GREEN_TORCH_FRAMES: &[DoomThingFrame] = &[
-    frame("TGRNA0", 4),
-    frame("TGRNB0", 4),
-    frame("TGRNC0", 4),
-    frame("TGRND0", 4),
+    bright_frame("TGRNA0", 4),
+    bright_frame("TGRNB0", 4),
+    bright_frame("TGRNC0", 4),
+    bright_frame("TGRND0", 4),
 ];
 const RED_TORCH_FRAMES: &[DoomThingFrame] = &[
-    frame("TREDA0", 4),
-    frame("TREDB0", 4),
-    frame("TREDC0", 4),
-    frame("TREDD0", 4),
+    bright_frame("TREDA0", 4),
+    bright_frame("TREDB0", 4),
+    bright_frame("TREDC0", 4),
+    bright_frame("TREDD0", 4),
 ];
 const BROWN_TORCH_FRAMES: &[DoomThingFrame] = &[
-    frame("SMBTA0", 4),
-    frame("SMBTB0", 4),
-    frame("SMBTC0", 4),
-    frame("SMBTD0", 4),
+    bright_frame("SMBTA0", 4),
+    bright_frame("SMBTB0", 4),
+    bright_frame("SMBTC0", 4),
+    bright_frame("SMBTD0", 4),
 ];
 const GREEN_TORCH_SMALL_FRAMES: &[DoomThingFrame] = &[
-    frame("SMGTA0", 4),
-    frame("SMGTB0", 4),
-    frame("SMGTC0", 4),
-    frame("SMGTD0", 4),
+    bright_frame("SMGTA0", 4),
+    bright_frame("SMGTB0", 4),
+    bright_frame("SMGTC0", 4),
+    bright_frame("SMGTD0", 4),
 ];
 const RED_TORCH_SMALL_FRAMES: &[DoomThingFrame] = &[
-    frame("SMRTA0", 4),
-    frame("SMRTB0", 4),
-    frame("SMRTC0", 4),
-    frame("SMRTD0", 4),
+    bright_frame("SMRTA0", 4),
+    bright_frame("SMRTB0", 4),
+    bright_frame("SMRTC0", 4),
+    bright_frame("SMRTD0", 4),
 ];
 const HANGING_GORE_FRAMES: &[DoomThingFrame] = &[
     frame("GOR1A0", 10),
@@ -282,13 +307,16 @@ const POLY_OBJECT_3_FRAMES: &[DoomThingFrame] =
 const POLY_OBJECT_6_FRAMES: &[DoomThingFrame] =
     &[frame("POL6A0", 6), frame("POL6B0", 8)];
 const TALL_TORCH_FRAMES: &[DoomThingFrame] = &[
-    frame("TLMPA0", 4),
-    frame("TLMPB0", 4),
-    frame("TLMPC0", 4),
-    frame("TLMPD0", 4),
+    bright_frame("TLMPA0", 4),
+    bright_frame("TLMPB0", 4),
+    bright_frame("TLMPC0", 4),
+    bright_frame("TLMPD0", 4),
 ];
-const SHORT_TORCH_FRAMES: &[DoomThingFrame] =
-    &[frame("TLP2A0", 4), frame("TLP2B0", 4), frame("TLP2C0", 4)];
+const SHORT_TORCH_FRAMES: &[DoomThingFrame] = &[
+    bright_frame("TLP2A0", 4),
+    bright_frame("TLP2B0", 4),
+    bright_frame("TLP2C0", 4),
+];
 const BARREL_FRAMES: &[DoomThingFrame] =
     &[frame("BAR1A0", 6), frame("BAR1B0", 6)];
 
@@ -320,8 +348,8 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (31, decoration("COL2A0", true)),
     (32, decoration("COL3A0", true)),
     (33, decoration("COL4A0", true)),
-    (34, decoration("CANDA0", false)),
-    (35, decoration("CBRAA0", true)),
+    (34, bright(decoration("CANDA0", false))),
+    (35, bright(decoration("CBRAA0", true))),
     (36, with_frames(decoration("COL5A0", true), COLUMN_5_FRAMES)),
     (37, decoration("COL6A0", true)),
     (38, with_frames(pickup("RSKUA0"), RED_SKULL_FRAMES)),
@@ -391,11 +419,11 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (2018, with_frames(pickup("ARM1A0"), GREEN_ARMOR_FRAMES)),
     (2019, with_frames(pickup("ARM2A0"), BLUE_ARMOR_FRAMES)),
     (2022, with_frames(pickup("PINVA0"), INVULNERABILITY_FRAMES)),
-    (2023, pickup("PSTRA0")),
+    (2023, bright(pickup("PSTRA0"))),
     (2024, with_frames(pickup("PINSA0"), PARTIAL_INVISIBILITY_FRAMES)),
-    (2025, pickup("SUITA0")),
+    (2025, bright(pickup("SUITA0"))),
     (2026, with_frames(pickup("PMAPA0"), COMPUTER_MAP_FRAMES)),
-    (2028, decoration("COLUA0", true)),
+    (2028, bright(decoration("COLUA0", true))),
     (
         2035,
         with_frames(

@@ -86,7 +86,10 @@ current angle and position and lights it by its current sector, or at full
 brightness when the state is bright. Positions are interpolated between the
 previous world tic and the current one, as sector planes are, so actors move
 smoothly at any frame rate. Doom II monsters without definitions keep their
-first spawn frame.
+first spawn frame. Map pickups and decorations without actor states cycle the
+spawn pictures of the engine's thing appearance table, each picture marked
+bright as its spawn state is in the original (`FF_FULLBRIGHT`), so lamps,
+torches, power-ups and the blinking key frames glow in dark rooms.
 
 On entering a state, the actor runs the state's action function; one that
 changes state runs the new state's action function at once. `Look`,

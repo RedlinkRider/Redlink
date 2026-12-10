@@ -196,3 +196,27 @@ fn weapon_pickups_show_their_sprite_and_give_their_weapon() {
         );
     }
 }
+
+#[test]
+fn bright_spawn_pictures_keep_their_full_brightness() {
+    let bright_frames = |editor_number| {
+        doom_thing_appearance(editor_number)
+            .unwrap()
+            .sprite_frames
+            .iter()
+            .map(|frame| frame.bright)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(bright_frames(5), [false, true]);
+    assert_eq!(bright_frames(2018), [false, true]);
+    assert_eq!(bright_frames(2045), [true, false]);
+    assert!(bright_frames(2013).iter().all(|bright| *bright));
+    assert!(bright_frames(2014).iter().all(|bright| !bright));
+    for (editor_number, bright) in [(34, true), (2028, true), (2025, true)] {
+        assert_eq!(
+            doom_thing_appearance(editor_number).unwrap().bright,
+            bright
+        );
+    }
+    assert!(!doom_thing_appearance(2011).unwrap().bright);
+}

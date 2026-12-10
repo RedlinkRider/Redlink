@@ -1,6 +1,6 @@
 use super::{
     SpriteFrame, SpriteImage, actor_sprite_frames, collect_light_levels,
-    direction_index, image_for_tick, mirror_sprite_image, object_base_height,
+    direction_index, frame_for_tick, mirror_sprite_image, object_base_height,
     sprite_in_view, thing_sprite_frame, world_position,
 };
 use crate::startup::MaterialTexels;
@@ -81,15 +81,19 @@ fn ceiling_spawned_objects_follow_interpolated_ceiling_heights() {
 
 #[test]
 fn spawn_animation_uses_level_tics_and_loops_after_its_frame_durations() {
-    let frames = [
-        SpriteFrame { image: 3, duration_tics: 6 },
-        SpriteFrame { image: 8, duration_tics: 4 },
-    ];
-    assert_eq!(image_for_tick(&frames, 1, 0), 3);
-    assert_eq!(image_for_tick(&frames, 1, 5), 3);
-    assert_eq!(image_for_tick(&frames, 1, 6), 8);
-    assert_eq!(image_for_tick(&frames, 1, 10), 3);
-    assert_eq!(image_for_tick(&[], 1, 10), 1);
+    let frame = |image, duration_tics, bright| SpriteFrame {
+        image,
+        duration_tics,
+        bright,
+    };
+    let frames = [frame(3, 6, false), frame(8, 4, true)];
+    let fallback = frame(1, 0, false);
+    let at = |tics| frame_for_tick(&frames, fallback, tics);
+    assert_eq!(at(0), frames[0]);
+    assert_eq!(at(5), frames[0]);
+    assert_eq!(at(6), frames[1]);
+    assert_eq!(at(10), frames[0]);
+    assert_eq!(frame_for_tick(&[], fallback, 10), fallback);
 }
 
 #[test]

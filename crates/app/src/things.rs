@@ -26,6 +26,7 @@ struct SpriteImage {
 struct SpriteFrame {
     image: u32,
     duration_tics: u8,
+    bright: bool,
 }
 
 /// Light level that draws a sprite at full brightness.
@@ -37,6 +38,7 @@ struct ThingPlacement {
     spawn_height: DoomThingSpawnHeight,
     thing_height: f64,
     sprite: WorldSprite,
+    bright: bool,
     frames: Vec<SpriteFrame>,
 }
 
@@ -66,6 +68,22 @@ pub(crate) struct ThingFrame<'a> {
 }
 
 impl ThingPlacement {
+    /// The spawn-cycle picture at `level_tics`, in `light_level` unless the
+    /// picture is bright.
+    fn sprite_at(&self, level_tics: u32, light_level: i32) -> WorldSprite {
+        let fallback = SpriteFrame {
+            image: self.sprite.image,
+            duration_tics: 0,
+            bright: self.bright,
+        };
+        let frame = frame_for_tick(&self.frames, fallback, level_tics);
+        WorldSprite {
+            image: frame.image,
+            light_level: if frame.bright { FULL_BRIGHT } else { light_level },
+            ..self.sprite
+        }
+    }
+
     fn position_at(
         &self,
         level: &RuntimeLevel,
@@ -200,6 +218,7 @@ impl WorldThingSprites {
                     SpriteFrame {
                         image: frame_image,
                         duration_tics: frame.duration_tics,
+                        bright: frame.bright,
                     }
                 })
                 .collect();
@@ -235,6 +254,7 @@ impl WorldThingSprites {
                     position,
                     light_level: sector.light_level,
                 },
+                bright: appearance.bright,
                 frames,
             });
         }
@@ -305,13 +325,8 @@ impl WorldThingSprites {
         self.uploaded = self
             .placements
             .iter()
-            .map(|placement| WorldSprite {
-                image: image_for_tick(
-                    &placement.frames,
-                    placement.sprite.image,
-                    0,
-                ),
-                ..placement.sprite
+            .map(|placement| {
+                placement.sprite_at(0, placement.sprite.light_level)
             })
             .collect();
         renderer.set_world_sprites(&self.uploaded)
@@ -344,13 +359,8 @@ impl WorldThingSprites {
                 continue;
             }
             let sprite = WorldSprite {
-                image: image_for_tick(
-                    &placement.frames,
-                    placement.sprite.image,
-                    level_tics,
-                ),
                 position: placement.position_at(level, frame.plane_heights),
-                light_level: *light_level,
+                ..placement.sprite_at(level_tics, *light_level)
             };
             if self.in_view(&sprite, &frame) {
                 next.push(sprite);
@@ -721,11 +731,11 @@ fn mirror_sprite_image(image: &SpriteImage) -> Option<SpriteImage> {
     })
 }
 
-fn image_for_tick(
+fn frame_for_tick(
     frames: &[SpriteFrame],
-    fallback: u32,
+    fallback: SpriteFrame,
     level_tics: u32,
-) -> u32 {
+) -> SpriteFrame {
     let cycle_tics =
         frames.iter().map(|frame| u32::from(frame.duration_tics)).sum::<u32>();
     if cycle_tics == 0 {
@@ -735,7 +745,7 @@ fn image_for_tick(
     for frame in frames {
         let duration = u32::from(frame.duration_tics);
         if tick < duration {
-            return frame.image;
+            return *frame;
         }
         tick -= duration;
     }
