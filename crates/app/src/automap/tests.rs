@@ -11,6 +11,8 @@ fn styles_use_the_classic_palette_indices() {
         (AutomapLineStyle::Unchanged, 96),
         (AutomapLineStyle::Unmapped, 99),
         (AutomapLineStyle::Player, 209),
+        (AutomapLineStyle::Thing, 112),
+        (AutomapLineStyle::Crosshair, 96),
     ];
     for (style, index) in expected {
         assert_eq!(palette_index(style), index, "{style:?}");

@@ -123,6 +123,13 @@ impl AutomapView {
         self.grid.then_some((origin, GRID_SPACING))
     }
 
+    /// Opens the map again centred on `focus`, keeping the scale and
+    /// forgetting the whole-map toggle, as `AM_initVariables` does.
+    pub fn reopen(&mut self, focus: MapPoint) {
+        self.saved = None;
+        self.center = self.clamp_center(focus);
+    }
+
     pub fn toggle_follow(&mut self) {
         self.follow = !self.follow;
     }
@@ -157,7 +164,6 @@ impl AutomapView {
         let tics = elapsed_seconds * CLASSIC_TICS_PER_SECOND;
         let zoom = input.zoom.clamp(-1.0, 1.0);
         if zoom != 0.0 {
-            self.saved = None;
             self.scale =
                 self.clamp_scale(self.scale * ZOOM_PER_TIC.powf(zoom * tics));
         }

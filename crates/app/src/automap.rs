@@ -4,7 +4,7 @@
 use redlink_engine::{
     AUTOMAP_MARK_SLOTS, AutomapCheat, AutomapLine, AutomapLineStyle,
     AutomapMarks, AutomapState, AutomapView, AutomapViewInput, MapPoint,
-    PlayerBody, RuntimeLevel, player_arrow, thing_triangles,
+    PlayerBody, RuntimeLevel, crosshair, player_arrow, thing_triangles,
 };
 use redlink_render::mesh::SurfaceOwner;
 use redlink_render::{
@@ -31,6 +31,7 @@ const fn palette_index(style: AutomapLineStyle) -> u8 {
         AutomapLineStyle::Unmapped => 99,
         AutomapLineStyle::Player => 209,
         AutomapLineStyle::Thing => 112,
+        AutomapLineStyle::Crosshair => 96,
     }
 }
 
@@ -117,6 +118,8 @@ pub(crate) struct AutomapController {
     digits: [Option<ScreenPicture>; AUTOMAP_MARK_SLOTS],
     /// The message the last automap key gave.
     message: Option<GameMessage>,
+    /// Whether the map was just opened and must centre on the player.
+    recenter: bool,
 }
 
 impl AutomapController {
@@ -145,6 +148,7 @@ impl AutomapController {
             marks: AutomapMarks::default(),
             digits,
             message: None,
+            recenter: false,
         })
     }
 
@@ -177,6 +181,7 @@ impl AutomapController {
             if pressed {
                 self.open = !self.open;
                 self.keys = PanKeys::default();
+                self.recenter = self.open;
             }
             return true;
         }
@@ -293,6 +298,9 @@ impl AutomapController {
         }
         self.aspect = f64::from(frame.0.max(1)) / f64::from(frame.1.max(1));
         self.view.set_aspect(self.aspect);
+        if std::mem::take(&mut self.recenter) {
+            self.view.reopen(body.position());
+        }
         self.view.update(self.keys.input(), body.position(), elapsed_seconds);
         if self.dirty || !self.shown {
             self.level_lines.clear();
@@ -311,12 +319,13 @@ impl AutomapController {
         );
         if self.state.cheat == AutomapCheat::LinesAndThings {
             self.markers.extend(
-                thing_triangles(level)
+                thing_triangles(level, body.position(), body.yaw_radians())
                     .map(|line| map_line(line, &self.palette)),
             );
         }
-        renderer.set_map_lines(MapLineSet::Markers, &self.markers)?;
         let center = self.view.center();
+        self.markers.push(map_line(crosshair(center), &self.palette));
+        renderer.set_map_lines(MapLineSet::Markers, &self.markers)?;
         let [r, g, b] = self.palette.color(BACKGROUND_INDEX);
         renderer.set_map_view(Some(MapView {
             center: [center.x as f32, center.y as f32],

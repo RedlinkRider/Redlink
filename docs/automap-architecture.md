@@ -51,6 +51,7 @@ the behavior documented by that source.
 | Unmapped, computer map held | `Unmapped` | grey (99) |
 | Never-drawn flag (0x80) | hidden unless cheating | — |
 | Things, second cheat stage | `Thing` | green (112) |
+| View centre point | `Crosshair` | grey (96) |
 
 * Classification is evaluated against current sector heights, so a closed
   door reads as a ceiling step and changes as it moves.
@@ -67,9 +68,22 @@ the behavior documented by that source.
 * `IDDT`, typed while the map is open, steps the cheat: every line
   classified, then things too, then off (`AM_Responder`). Each thing is a
   triangle pointing along its angle, its tip 16 units ahead and its back
-  corners 8 behind and 11.2 to each side (`AM_drawThings`): every live
-  actor and every map thing still in the level. The original keeps the
-  cheat stage from level to level; Redlink starts each level with it off.
+  corners 8 behind and 11.2 to each side (`AM_drawThings`): the player,
+  every live actor and every map thing still in the level. The original
+  keeps the cheat stage from level to level; Redlink starts each level with
+  it off.
+  While cheating, the original also swaps the player arrow for one that
+  spells "ddt"; Redlink keeps the plain arrow, since that shape is a source
+  table.
+* A grey point marks the centre of the view (`AM_drawCrosshair`).
+* Opening the map centres it on the player again, keeping the scale, and
+  forgets the whole-map toggle (`AM_initVariables`, `AM_ENDKEY`). Zooming
+  does not cancel the toggle, so `0` still restores the earlier view.
+* The weapon is not drawn while the map is open.
+* Classic Doom draws the map in a 320 by 168 frame and always shows the
+  status bar over the rest, whatever the screen size. Following Helion,
+  Redlink fills the window with the map and keeps the HUD of the current
+  screen size over it, so the map centre is the window centre.
 * The computer area map shows the unmapped lines from the frame it is
   picked up.
 * The grid has 128-unit blocks in palette colour 104. Classic Doom aligns it

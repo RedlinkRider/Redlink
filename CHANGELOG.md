@@ -31,7 +31,10 @@
 - Walk through walls and things with `IDCLIP` or `IDSPISPOPD`, as the
   original's no-clipping cheat does.
 - Reveal the whole map and then every thing with `IDDT` on the automap,
-  and show unseen lines in grey with the computer area map.
+  the player included, and show unseen lines in grey with the computer area
+  map.
+- The automap marks its centre with a grey point and opens centred on the
+  player again, and zooming no longer cancels the whole-map toggle.
 - Show the map title on the automap, and the original's follow, grid and
   mark messages.
 - Show the ready weapon's ammunition in the status bar's large counter.
@@ -189,6 +192,10 @@
 - Add Doom II's boss brain, which flinches when hurt. Its eyes spit cubes at
   its targets, and each cube brings a random monster out. When the brain
   dies, its room fills with falling explosions and the level ends.
+
+### Fixed bugs
+
+- The weapon is no longer drawn over the automap.
 
 ## v0.6.0
 

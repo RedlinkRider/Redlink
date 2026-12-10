@@ -299,3 +299,39 @@ fn a_thing_triangle_points_along_its_angle() {
     assert!(((left.x - right.x).abs() - 22.4).abs() < 1e-9);
     assert!(lines.iter().all(|line| line.style == AutomapLineStyle::Thing));
 }
+
+#[test]
+fn zooming_keeps_the_whole_map_toggle_to_restore() {
+    let mut view = view();
+    view.toggle_follow();
+    let before = view;
+    view.toggle_whole_map();
+    view.update(input(0.0, 0.0, 1.0), p(0.0, 0.0), 0.1);
+    view.toggle_whole_map();
+    assert_eq!(view, before);
+}
+
+#[test]
+fn reopening_centres_on_the_player_and_forgets_the_whole_map() {
+    let mut view = view();
+    view.toggle_follow();
+    view.toggle_whole_map();
+    let scale = view.scale();
+    view.reopen(p(100.0, 50.0));
+    assert_eq!(view.center(), p(100.0, 50.0));
+    assert!((view.scale() - scale).abs() < 1e-12);
+    view.toggle_whole_map();
+    assert!((view.scale() - scale).abs() < 1e-12);
+    assert_eq!(view.center(), p(500.0, 250.0));
+}
+
+#[test]
+fn the_things_display_includes_the_player_and_the_crosshair_is_a_point() {
+    let level = level();
+    let lines: Vec<_> = thing_triangles(&level, p(10.0, 20.0), 0.0).collect();
+    assert_eq!(lines.len(), 3);
+    assert_eq!(lines[0].start, p(26.0, 20.0));
+    let point = crosshair(p(3.0, 4.0));
+    assert_eq!((point.start, point.end), (p(3.0, 4.0), p(3.0, 4.0)));
+    assert_eq!(point.style, AutomapLineStyle::Crosshair);
+}

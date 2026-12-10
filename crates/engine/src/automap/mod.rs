@@ -40,6 +40,8 @@ pub enum AutomapLineStyle {
     Player,
     /// A thing's triangle on the things display.
     Thing,
+    /// The single point at the centre of the map view.
+    Crosshair,
 }
 
 /// One automap line in map coordinates.
@@ -226,16 +228,29 @@ pub fn player_arrow(position: MapPoint, yaw_radians: f64) -> [AutomapLine; 7] {
     })
 }
 
+/// The point marking the centre of the map view. Source:
+/// `AM_drawCrosshair`.
+#[must_use]
+pub const fn crosshair(center: MapPoint) -> AutomapLine {
+    AutomapLine {
+        start: center,
+        end: center,
+        style: AutomapLineStyle::Crosshair,
+    }
+}
+
 /// How far a thing's triangle reaches ahead of it on the things display.
 /// The back corners sit half as far behind and 0.7 of it to each side.
 /// Source: `AM_drawThings`.
 const THING_TRIANGLE_LENGTH: f64 = 16.0;
 
-/// A triangle for every thing the things display draws: each live actor
-/// and each map thing still in the level, pointing along its angle.
-/// Source: `AM_drawThings`.
+/// A triangle for every thing the things display draws: the player at
+/// `player` facing `player_yaw_radians`, each live actor and each map thing
+/// still in the level, pointing along its angle. Source: `AM_drawThings`.
 pub fn thing_triangles(
     level: &RuntimeLevel,
+    player: MapPoint,
+    player_yaw_radians: f64,
 ) -> impl Iterator<Item = AutomapLine> + '_ {
     let things = level
         .things()
@@ -253,9 +268,11 @@ pub fn thing_triangles(
                 .is_some_and(|state| state.definition().flags.no_sector)
         })
         .map(|actor| (actor.position(), actor.angle_degrees()));
-    things.chain(actors).flat_map(|(position, angle)| {
-        thing_triangle(position, f64::from(angle).to_radians())
-    })
+    things
+        .chain(actors)
+        .map(|(position, angle)| (position, f64::from(angle).to_radians()))
+        .chain(std::iter::once((player, player_yaw_radians)))
+        .flat_map(|(position, angle)| thing_triangle(position, angle))
 }
 
 fn thing_triangle(position: MapPoint, angle_radians: f64) -> [AutomapLine; 3] {

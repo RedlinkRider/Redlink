@@ -185,6 +185,8 @@ differ, both are listed.
   IDDT.
 * **Computer area map.** The power-up that shows the lines not yet seen in
   grey. Source: `pw_allmap`.
+* **Automap crosshair.** The grey point at the centre of the automap view.
+  Source: `AM_drawCrosshair`.
 * **Status bar face.** The player's face in the status bar, bloodier as
   health drops, looking toward the attacker, grinning at a new weapon and
   raging while attack is held. Source: `ST_updateFaceWidget`; community:

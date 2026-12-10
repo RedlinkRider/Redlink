@@ -479,6 +479,8 @@ impl Session {
             window_size.0,
             window_size.1,
         );
+        let map_open =
+            self.automap.as_ref().is_some_and(AutomapController::is_open);
         if let Some(message) =
             self.automap.as_mut().and_then(AutomapController::take_message)
         {
@@ -491,10 +493,7 @@ impl Session {
         if let (Some(text), Some(id)) =
             (&mut self.screen_text, self.map_title_text)
         {
-            text.set_visible(
-                id,
-                self.automap.as_ref().is_some_and(AutomapController::is_open),
-            );
+            text.set_visible(id, map_open);
         }
         let player_hud = self.runtime.as_ref().and_then(|runtime| {
             runtime.player().map(|(_, player)| (player.inventory(), *player))
@@ -502,7 +501,7 @@ impl Session {
         let weapon = self
             .runtime
             .as_ref()
-            .filter(|runtime| !runtime.noclip_active())
+            .filter(|runtime| !runtime.noclip_active() && !map_open)
             .and_then(|runtime| {
                 let (level, player) = runtime.player()?;
                 let weapon = player.weapon().copied()?;

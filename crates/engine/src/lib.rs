@@ -15,8 +15,8 @@ mod tic_command;
 
 pub use automap::{
     AUTOMAP_MARK_SLOTS, AutomapCheat, AutomapLine, AutomapLineStyle,
-    AutomapMarks, AutomapState, AutomapView, AutomapViewInput, player_arrow,
-    thing_triangles,
+    AutomapMarks, AutomapState, AutomapView, AutomapViewInput, crosshair,
+    player_arrow, thing_triangles,
 };
 pub use cheats::{BeholdPower, CheatAction, CheatInput};
 pub use compat::{
