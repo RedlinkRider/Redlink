@@ -4,6 +4,8 @@ mod debug;
 mod layout;
 mod options;
 
+pub(super) use options::next_screen_blocks;
+
 use layout::confirm_hit;
 
 use debug::DebugMenu;
@@ -84,6 +86,12 @@ pub(super) enum MenuAction {
     ChangeDetail {
         high: bool,
     },
+    ChangeScreenSize {
+        larger: bool,
+    },
+    ChangeMouseSensitivity {
+        faster: bool,
+    },
     Quit,
 }
 
@@ -151,7 +159,12 @@ impl MenuController {
         self.doom.options.messages_on = shown;
     }
 
+    pub(super) fn show_mouse_sensitivity(&mut self, sensitivity: u8) {
+        self.doom.options.mouse_sensitivity = sensitivity;
+    }
+
     pub(super) fn show_hud_size(&mut self, blocks: u8) {
+        self.doom.options.screen_blocks = blocks;
         self.debug.show_hud_size(blocks);
     }
 

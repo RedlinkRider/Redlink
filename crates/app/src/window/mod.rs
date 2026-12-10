@@ -418,7 +418,11 @@ impl ApplicationHandler for WindowLoop {
             && session.focused
             && session.input.mouse_captured
         {
-            session.input.gameplay.add_look_delta(x as f32, y as f32);
+            let scale = session.settings.mouse_scale();
+            session
+                .input
+                .gameplay
+                .add_look_delta(x as f32 * scale, y as f32 * scale);
         }
     }
 

@@ -14,7 +14,7 @@ use super::input::cheat_character;
 use super::{WindowSession, idle_frame_delay};
 use crate::AppError;
 use crate::frame_stats::{self, FrameStats};
-use crate::menu::{MenuAction, MenuKind};
+use crate::menu::{MenuAction, MenuKind, next_screen_blocks};
 
 impl WindowSession {
     /// Returns true if the window should close.
@@ -289,6 +289,18 @@ impl WindowSession {
             }
             Some(MenuAction::ChangeDetail { high }) => {
                 self.session.announce_detail(high);
+                Ok(false)
+            }
+            Some(MenuAction::ChangeScreenSize { larger }) => {
+                let blocks = self.renderer.screen_blocks();
+                let direction = i16::from(next_screen_blocks(blocks, larger))
+                    - i16::from(blocks);
+                self.session.change_view_size(&mut self.renderer, direction);
+                Ok(false)
+            }
+            Some(MenuAction::ChangeMouseSensitivity { faster }) => {
+                self.settings.change_mouse_sensitivity(faster);
+                self.apply_settings();
                 Ok(false)
             }
             Some(MenuAction::Quit) => Ok(true),

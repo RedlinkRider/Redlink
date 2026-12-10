@@ -5,7 +5,8 @@
 ### Features
 
 - The Options page opens from the main menu, with working Messages and
-  Detail entries; Detail reports its level but changes nothing.
+  Detail entries and Screen Size and Mouse Sensitivity sliders; Detail
+  reports its level but changes nothing.
 - Read This shows the game's help screens, and Doom II's main menu drops the
   item as the original does.
 - Quit Game asks for confirmation with one of the game's original quit

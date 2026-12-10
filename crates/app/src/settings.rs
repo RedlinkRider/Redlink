@@ -12,6 +12,8 @@ pub(crate) struct Settings {
     pub show_messages: bool,
     /// Horizontal field of view of a 4:3 view, in degrees.
     pub field_of_view_degrees: f32,
+    /// Mouse speed from 0 to 9. Source: `mouseSensitivity`.
+    pub mouse_sensitivity: u8,
 }
 
 impl Default for Settings {
@@ -21,11 +23,27 @@ impl Default for Settings {
             screen_melt: true,
             show_messages: true,
             field_of_view_degrees: DEFAULT_FIELD_OF_VIEW_DEGREES,
+            mouse_sensitivity: 5,
         }
     }
 }
 
 impl Settings {
+    /// How much the mouse sensitivity scales mouse motion: 1 at the default
+    /// of 5, as the original's `(sensitivity + 5) / 10`. Source:
+    /// `G_Responder`.
+    pub(crate) fn mouse_scale(&self) -> f32 {
+        (f32::from(self.mouse_sensitivity) + 5.0) / 10.0
+    }
+
+    pub(crate) fn change_mouse_sensitivity(&mut self, faster: bool) {
+        self.mouse_sensitivity = if faster {
+            (self.mouse_sensitivity + 1).min(9)
+        } else {
+            self.mouse_sensitivity.saturating_sub(1)
+        };
+    }
+
     /// Selects the next wider field of view, wrapping to the narrowest.
     pub(crate) fn cycle_field_of_view(&mut self) {
         self.field_of_view_degrees = FIELD_OF_VIEW_STEPS

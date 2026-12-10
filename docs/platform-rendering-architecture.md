@@ -171,8 +171,12 @@ or free of collisions.
   Options (or O) lays out `OptionsDef`'s rows: Messages toggles as F8 does,
   Detail switches and reports `DETAILHI` or `DETAILLO` without changing the
   view, and the cursor skips the slider rows. Letter hotkeys there only move
-  the cursor, as in `M_Responder`. End Game waits for the title loop and
-  Sound Volume for sound. F12 opens a separate
+  the cursor, as in `M_Responder`. The Screen Size and Mouse Sensitivity
+  sliders step with Left and Right, or right with Enter: screen size spans view
+  sizes 3 to 11, and sensitivity 0 to 9 scales mouse motion by
+  `(sensitivity + 5) / 10`, so the default of 5 leaves it unchanged. Both last
+  for the session. End Game waits for the title loop and Sound Volume for
+  sound. F12 opens a separate
   Redlink developer menu. `--dev-double-escape-quits` restores quitting on a
   second Escape press while the classic menu is open. Doom menu artwork remains
   centered as the viewport expands; developer labels and mouse hit testing use

@@ -24,15 +24,23 @@ const ROWS: [Option<(&str, KeyCode)>; 8] = [
 ];
 const MESSAGES: usize = 1;
 const DETAIL: usize = 2;
+const SCREEN_SIZE: usize = 3;
+const MOUSE_SENSITIVITY: usize = 5;
+/// The screen sizes the slider spans, as view blocks.
+const SCREEN_BLOCKS: std::ops::RangeInclusive<u8> = 3..=11;
+const MOUSE_STEPS: u8 = 10;
+const THERMOMETER_NAMES: [&str; 4] =
+    ["M_THERML", "M_THERMM", "M_THERMR", "M_THERMO"];
 const LEFT: f32 = 60.0;
 const TOP: f32 = 37.0;
 const TITLE: [f32; 2] = [108.0, 15.0];
 const MESSAGES_VALUE_X: f32 = LEFT + 120.0;
 const DETAIL_VALUE_X: f32 = LEFT + 175.0;
 
-pub(super) const PICTURE_NAMES: [&str; 11] = [
+pub(super) const PICTURE_NAMES: [&str; 15] = [
     "M_OPTTTL", "M_ENDGAM", "M_MESSG", "M_DETAIL", "M_SCRNSZ", "M_MSENS",
-    "M_SVOL", "M_MSGON", "M_MSGOFF", "M_GDHIGH", "M_GDLOW",
+    "M_SVOL", "M_MSGON", "M_MSGOFF", "M_GDHIGH", "M_GDLOW", "M_THERML",
+    "M_THERMM", "M_THERMR", "M_THERMO",
 ];
 
 /// One selectable row, with its picture or fallback label.
@@ -49,9 +57,13 @@ pub(super) struct OptionsMenu {
     rows: [Option<OptionRow>; 8],
     messages_values: [Option<ScreenPicture>; 2],
     detail_values: [Option<ScreenPicture>; 2],
+    /// The left end, middle, right end and dot.
+    thermometer: Option<[ScreenPicture; 4]>,
     selected: usize,
     pub(super) messages_on: bool,
     high_detail: bool,
+    pub(super) screen_blocks: u8,
+    pub(super) mouse_sensitivity: u8,
 }
 
 impl OptionsMenu {
@@ -82,9 +94,16 @@ impl OptionsMenu {
             rows,
             messages_values: [picture("M_MSGOFF"), picture("M_MSGON")],
             detail_values: [picture("M_GDLOW"), picture("M_GDHIGH")],
+            thermometer: THERMOMETER_NAMES
+                .map(picture)
+                .into_iter()
+                .collect::<Option<Vec<_>>>()
+                .and_then(|pictures| pictures.try_into().ok()),
             selected: 0,
             messages_on: true,
             high_detail: true,
+            screen_blocks: 10,
+            mouse_sensitivity: 5,
         }
     }
 
@@ -136,6 +155,8 @@ impl DoomMenu {
             KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
                 return self.choose_option();
             }
+            KeyCode::ArrowLeft => return self.slide_option(false),
+            KeyCode::ArrowRight => return self.slide_option(true),
             KeyCode::ArrowUp => options.next_row(false, |_| true),
             KeyCode::ArrowDown => options.next_row(true, |_| true),
             // A letter moves to the next row it names without activating
@@ -179,6 +200,19 @@ impl DoomMenu {
                     high: self.options.high_detail,
                 })
             }
+            SCREEN_SIZE | MOUSE_SENSITIVITY => self.slide_option(true),
+            _ => None,
+        }
+    }
+
+    /// Moves the selected slider one step; Enter steps right. Source:
+    /// `M_SizeDisplay`, `M_ChangeSensitivity`.
+    fn slide_option(&mut self, right: bool) -> Option<MenuAction> {
+        match self.options.selected {
+            SCREEN_SIZE => Some(MenuAction::ChangeScreenSize { larger: right }),
+            MOUSE_SENSITIVITY => {
+                Some(MenuAction::ChangeMouseSensitivity { faster: right })
+            }
             _ => None,
         }
     }
@@ -203,6 +237,12 @@ impl DoomMenu {
                     "HIGH",
                     "LOW",
                 ),
+                SCREEN_SIZE | MOUSE_SENSITIVITY
+                    if options.thermometer.is_none() =>
+                {
+                    let (value, _) = options.slider(index);
+                    format!("{}: {value}", row.label)
+                }
                 _ => row.label.to_owned(),
             };
             let _ = self.fallback.set_text(row.label_id, &label);
@@ -225,6 +265,18 @@ impl DoomMenu {
             .copied()
             .flatten();
         append_picture(detail, [DETAIL_VALUE_X, option_y(DETAIL)], output);
+        if let Some(pictures) = options.thermometer {
+            for row in [SCREEN_SIZE, MOUSE_SENSITIVITY] {
+                let (dot, steps) = options.slider(row);
+                append_thermometer(
+                    pictures,
+                    option_y(row + 1),
+                    dot,
+                    steps,
+                    output,
+                );
+            }
+        }
         let selected = options.selected;
         self.append_selection_cursor(
             LEFT,
@@ -241,6 +293,51 @@ impl DoomMenu {
             let _ = self.fallback.set_visible(id, false);
         }
     }
+}
+
+impl OptionsMenu {
+    /// The slider's dot position and its number of steps.
+    fn slider(&self, row: usize) -> (u8, u8) {
+        if row == SCREEN_SIZE {
+            let blocks = self
+                .screen_blocks
+                .clamp(*SCREEN_BLOCKS.start(), *SCREEN_BLOCKS.end());
+            (
+                blocks - SCREEN_BLOCKS.start(),
+                SCREEN_BLOCKS.end() - SCREEN_BLOCKS.start() + 1,
+            )
+        } else {
+            (self.mouse_sensitivity.min(MOUSE_STEPS - 1), MOUSE_STEPS)
+        }
+    }
+}
+
+/// The view size one slider step from `blocks`, kept within the slider.
+pub(crate) fn next_screen_blocks(blocks: u8, larger: bool) -> u8 {
+    let step = if larger {
+        blocks.saturating_add(1)
+    } else {
+        blocks.saturating_sub(1)
+    };
+    step.clamp(*SCREEN_BLOCKS.start(), *SCREEN_BLOCKS.end())
+}
+
+/// A slider: its ends, a middle piece per step, and the dot over the step.
+/// Source: `M_DrawThermo`.
+fn append_thermometer(
+    [left, middle, right, dot]: [ScreenPicture; 4],
+    y: f32,
+    position: u8,
+    steps: u8,
+    output: &mut Vec<ScreenSprite>,
+) {
+    let step_x = |step: u8| LEFT + 8.0 + f32::from(step) * 8.0;
+    append_picture(Some(left), [LEFT, y], output);
+    for step in 0..steps {
+        append_picture(Some(middle), [step_x(step), y], output);
+    }
+    append_picture(Some(right), [step_x(steps), y], output);
+    append_picture(Some(dot), [step_x(position), y], output);
 }
 
 fn option_y(row: usize) -> f32 {
@@ -283,6 +380,29 @@ mod tests {
         menu.key(KeyCode::KeyM);
         assert_eq!(menu.options.selected, MESSAGES);
         assert_eq!(menu.key(KeyCode::Enter), Some(MenuAction::ToggleMessages));
+    }
+
+    #[test]
+    fn sliders_step_with_the_arrows_and_enter_steps_right() {
+        let mut menu = menu();
+        menu.key(KeyCode::KeyO);
+        menu.key(KeyCode::KeyS);
+        assert_eq!(
+            menu.key(KeyCode::ArrowLeft),
+            Some(MenuAction::ChangeScreenSize { larger: false })
+        );
+        menu.key(KeyCode::ArrowDown);
+        assert_eq!(
+            menu.key(KeyCode::Enter),
+            Some(MenuAction::ChangeMouseSensitivity { faster: true })
+        );
+        assert_eq!(super::next_screen_blocks(12, false), 11);
+        assert_eq!(super::next_screen_blocks(11, true), 11);
+        assert_eq!(super::next_screen_blocks(2, true), 3);
+        menu.options.screen_blocks = 12;
+        menu.options.mouse_sensitivity = 9;
+        assert_eq!(menu.options.slider(super::SCREEN_SIZE), (8, 9));
+        assert_eq!(menu.options.slider(super::MOUSE_SENSITIVITY), (9, 10));
     }
 
     #[test]
