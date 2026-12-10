@@ -398,7 +398,7 @@ fn report_use(outcome: UseOutcome) {
 }
 
 fn camera_from_player(body: PlayerBody, pitch: f32) -> Option<Camera> {
-    let (_, eye_height) = body.eye_position();
+    let (_, eye_height, _) = body.view_pose();
     camera_from_player_at_height(body, pitch, eye_height)
 }
 
@@ -407,7 +407,7 @@ fn camera_from_player_at_height(
     pitch: f32,
     eye_height: f64,
 ) -> Option<Camera> {
-    let (position, yaw_radians) = body.view_pose();
+    let (position, _, yaw_radians) = body.view_pose();
     let (position, forward) = player_view_pose(
         position.x,
         position.y,

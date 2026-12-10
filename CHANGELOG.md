@@ -4,6 +4,9 @@
 
 ### Features
 
+- The player falls with classic per-tic gravity, the view squats on hard
+  landings and eases up after stepping onto a ledge, and the eye height is
+  drawn between tics.
 - Add always-run and field-of-view settings and a HUD size item to the
   debug menu (F12), laid out in three equal columns that widen on wider
   screens and stay on screen on 4:3.

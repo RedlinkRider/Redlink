@@ -289,6 +289,10 @@ differ, both are listed.
 * **Tic command.** The player's intent for one tic: forward move, side
   move, turn and buttons, built from the held keys. Source: `ticcmd_t`,
   `G_BuildTiccmd`.
+* **View height.** The eye's height above the feet, 41 units standing. A
+  landing squat or a step up lowers it, and its change speeds up each tic
+  until it is back at 41. Source: `viewheight`, `deltaviewheight`,
+  `P_CalcHeight`.
 * **Slow turn.** The reduced turn speed for the first tics a turn key is
   held, so a tap turns a small angle. Source: `SLOWTURNTICS`.
 * **Always run.** A preference that inverts the run key, so the player runs

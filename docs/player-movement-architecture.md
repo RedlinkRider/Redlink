@@ -12,9 +12,9 @@ state, not renderer mesh construction or window event handling.
   tic commands with classic forward, side and turn amounts, run and strafe;
   thrust only on the ground; classic friction, stop speed and gravity; view
   height with landing squat, step-up smoothing and bob; and weapon bob. It
-  still makes no demo-compatibility claim. Thrust, the momentum cap, friction
-  and the stop speed already run once per tic; gravity, view height and bob
-  are still to land. Collision displacement is split into bounded map-space
+  still makes no demo-compatibility claim. Thrust, the momentum cap, friction,
+  the stop speed, gravity and the view height already run once per tic; view
+  bob and weapon bob are still to land. Collision displacement is split into bounded map-space
   substeps of half a unit.
 * Mouse turning follows Helion's model. Mouse yaw and pitch gathered since
   the last tic are added to the rendered view every frame, without lag or
@@ -256,11 +256,17 @@ making the renderer responsible for collision.
 
 Horizontal movement applies damped grounded thrust and release friction, then
 tries bounded displacement substeps. Airborne commands preserve horizontal
-momentum. Successful movement may step the feet upward only when the rise is at
-most 24 units and the body still fits. Walking off a ledge is valid: gravity
-moves the body until it lands. Vertical movement clamps at floors and ceilings,
-and the grounded state is derived from the resolved position after every
-substep.
+momentum. Successful movement may step onto a floor at most 24 units above the feet
+when the body still fits. The feet stay where they are until the tic's
+vertical move, as in `P_ZMovement`: it raises feet below the floor to it and
+lowers the view height by the same amount, so the eye does not jump, then
+falls by the momentum. A body starting to fall drops 2 units in its first tic
+and gains 1 per tic after. Landing faster than 8 units per tic squats the
+view by an eighth of the landing speed. While grounded, the view height moves
+by its change each tic and the change grows by a quarter unit, so the view
+rises back to 41 units, never below half of that (`P_CalcHeight`). The
+grounded state is derived from the resolved position after every substep and
+after the vertical move.
 
 A rejected displacement slides. The constraint is the blocking line, or
 otherwise the line that raised the floor beyond a step, or the line that

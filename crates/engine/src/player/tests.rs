@@ -1133,14 +1133,14 @@ fn the_view_pose_lies_between_the_last_two_tics_and_leaves_the_mouse_alone() {
     b.tic_remainder = 0.0;
     assert_eq!(b.view_pose().0, b.tic_start_position);
     b.update(&map, forward, 0.5 / 35.0);
-    let (half, _) = b.view_pose();
+    let (half, _, _) = b.view_pose();
     let start = b.tic_start_position;
     assert!((half.x - (start.x + end.x) * 0.5).abs() < 1e-9);
     assert_eq!(b.position, end);
     let mouse = PlayerCommand { yaw_delta_radians: 0.25, ..Default::default() };
-    let yaw = b.view_pose().1;
+    let yaw = b.view_pose().2;
     b.update(&map, mouse, 0.0);
-    assert!((b.view_pose().1 - yaw - 0.25).abs() < 1e-9);
+    assert!((b.view_pose().2 - yaw - 0.25).abs() < 1e-9);
 }
 
 #[test]
@@ -1161,7 +1161,83 @@ fn a_teleport_is_not_interpolated_and_a_keyboard_turn_is() {
     };
     b.update(&map, turning, 1.0 / 35.0);
     b.tic_remainder = 0.5;
-    let (_, yaw) = b.view_pose();
+    let (_, _, yaw) = b.view_pose();
     assert!((b.yaw_radians - yaw - b.tic_turn_radians * 0.5).abs() < 1e-9);
     assert!(b.tic_turn_radians > 0.0);
+}
+
+#[test]
+fn a_fall_starts_at_two_units_and_gains_one_per_tic() {
+    let map = level(&[]);
+    let mut b = PlayerBody::spawn(&map).unwrap();
+    b.feet_z = 60.0;
+    b.grounded = false;
+    let mut heights = Vec::new();
+    for _ in 0..4 {
+        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        heights.push(b.feet_z);
+    }
+    assert_eq!(heights, [60.0, 58.0, 55.0, 51.0]);
+}
+
+#[test]
+fn a_hard_landing_squats_the_view_and_it_recovers_to_standing_height() {
+    let map = level(&[]);
+    let mut b = PlayerBody::spawn(&map).unwrap();
+    b.feet_z = 100.0;
+    b.grounded = false;
+    let mut lowest = f64::MAX;
+    for _ in 0..80 {
+        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        lowest = lowest.min(b.view_height);
+    }
+    assert!(lowest < PLAYER_EYE_HEIGHT - 4.0, "{lowest}");
+    assert!(lowest >= PLAYER_EYE_HEIGHT / 2.0);
+    assert_eq!(b.view_height, PLAYER_EYE_HEIGHT);
+    assert_eq!(b.feet_z, 0.0);
+
+    let mut soft = PlayerBody::spawn(&map).unwrap();
+    soft.feet_z = 10.0;
+    soft.grounded = false;
+    for _ in 0..10 {
+        soft.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        assert_eq!(soft.view_height, PLAYER_EYE_HEIGHT);
+    }
+}
+
+#[test]
+fn stepping_up_keeps_the_eye_steady_and_lets_it_rise_back() {
+    let step = (p(20., -100.), p(20., 100.), Some(0), Some(1), 0);
+    let back_wall = (p(40., -100.), p(40., 100.), Some(1), None, 0);
+    let map = levels(&[(0., 128.), (16., 128.)], &[step, back_wall]);
+    let mut b = PlayerBody::spawn(&map).unwrap();
+    let forward = PlayerCommand { forward: 1., ..Default::default() };
+    let mut eye = b.eye_position().1;
+    let mut stepped = false;
+    for _ in 0..60 {
+        b.update(&map, forward, 1.0 / 35.0);
+        let next = b.eye_position().1;
+        assert!((next - eye).abs() < 4.0, "eye jumped from {eye} to {next}");
+        stepped |= b.view_height < PLAYER_EYE_HEIGHT;
+        eye = next;
+    }
+    assert!(stepped);
+    assert_eq!(b.feet_z, 16.0);
+    assert_eq!(eye, 16.0 + PLAYER_EYE_HEIGHT);
+}
+
+#[test]
+fn the_view_height_is_drawn_between_tics() {
+    let map = level(&[]);
+    let mut b = PlayerBody::spawn(&map).unwrap();
+    b.feet_z = 100.0;
+    b.grounded = false;
+    for _ in 0..3 {
+        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    }
+    b.tic_remainder = 0.5;
+    let (_, z, _) = b.view_pose();
+    let expected = (b.tic_start_view_z + b.feet_z + b.view_height) / 2.0;
+    assert!((z - expected).abs() < 1e-9);
+    assert!(b.tic_start_view_z > b.feet_z + b.view_height);
 }

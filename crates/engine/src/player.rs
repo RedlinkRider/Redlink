@@ -43,7 +43,17 @@ pub const MAX_STEP_HEIGHT: f64 = 24.0;
 /// Most damage the pain flash remembers. Source: `100` in `P_DamageMobj`.
 const MAX_DAMAGE_COUNT: u8 = 100;
 
-const GRAVITY: f64 = 800.0;
+/// Downward acceleration in map units per tic squared; a body that starts
+/// to fall drops twice this in its first tic. Source: `GRAVITY`.
+const GRAVITY: f64 = 1.0;
+/// Landing faster than this squats the view. Source: `P_ZMovement`.
+const SQUAT_SPEED: f64 = 8.0 * GRAVITY;
+/// Lowest the view height recovers from, half the standing height.
+const MIN_VIEW_HEIGHT: f64 = PLAYER_EYE_HEIGHT / 2.0;
+/// Speed-up per tic of the view height's recovery. Source: `P_CalcHeight`.
+const VIEW_HEIGHT_RECOVERY: f64 = 0.25;
+/// The smallest nonzero fixed-point view height change.
+const FRACTION_UNIT: f64 = 1.0 / 65536.0;
 const MAX_SUBSTEP_DISTANCE: f64 = 0.5;
 const MAX_SUBSTEPS: u32 = 128;
 /// Constraints one displacement substep may slide along before stopping.
@@ -120,7 +130,12 @@ pub struct PlayerBody {
     position: MapPoint,
     feet_z: f64,
     velocity: PlayerVector,
-    vertical_velocity: f64,
+    /// Upward momentum in map units per tic.
+    vertical_momentum: f64,
+    /// Eye height above the feet, lowered by landing and stepping up.
+    /// Source: `viewheight`, `deltaviewheight`.
+    view_height: f64,
+    view_height_change: f64,
     yaw_radians: f64,
     grounded: bool,
     teleport_hold_tics: u8,
@@ -128,6 +143,7 @@ pub struct PlayerBody {
     /// Where the last tic began and how far it turned the player, so a view
     /// between tics can be drawn.
     tic_start_position: MapPoint,
+    tic_start_view_z: f64,
     tic_turn_radians: f64,
     tic_builder: TicCommandBuilder,
     keys: [[bool; 2]; 3],
@@ -195,9 +211,10 @@ impl PlayerBody {
         }
     }
 
-    /// One tic of player movement: turn, thrust on the ground, move by the
-    /// momentum and apply friction. Source: `P_PlayerThink`, `P_MovePlayer`
-    /// and `P_XYMovement`.
+    /// One tic of player movement: turn, thrust on the ground, settle the view
+    /// height, move by the momentum, apply friction, then fall or land.
+    /// Source: `P_PlayerThink`, `P_MovePlayer`, `P_CalcHeight`,
+    /// `P_XYMovement` and `P_ZMovement`.
     pub(crate) fn tic_move<L: Borrow<RuntimeLevel>>(
         &mut self,
         level: &mut L,
@@ -206,6 +223,7 @@ impl PlayerBody {
     ) -> ControlFlow<()> {
         self.inventory.powers.advance(1);
         self.tic_start_position = self.position;
+        self.tic_start_view_z = self.feet_z + self.view_height;
         self.tic_turn_radians = 0.0;
         if self.teleport_hold_tics > 0 {
             self.teleport_hold_tics -= 1;
@@ -216,6 +234,7 @@ impl PlayerBody {
         self.yaw_radians += self.tic_turn_radians;
         if self.grounded {
             self.thrust_by_command(tic);
+            self.settle_view_height();
         }
         self.velocity = PlayerVector {
             x: self
@@ -229,7 +248,6 @@ impl PlayerBody {
         };
         let flow = self.advance_displacement(
             level,
-            1.0 / TIC_RATE,
             self.velocity.scale(1.0 / TIC_RATE),
             after_step,
         );
@@ -244,7 +262,62 @@ impl PlayerBody {
                 self.velocity = PlayerVector::ZERO;
             }
         }
+        self.move_vertically((*level).borrow());
         flow
+    }
+
+    /// Moves the view height by its change and speeds the change up, so a
+    /// squatted or stepped-up view rises back to standing height. Source:
+    /// `P_CalcHeight`.
+    fn settle_view_height(&mut self) {
+        self.view_height += self.view_height_change;
+        if self.view_height > PLAYER_EYE_HEIGHT {
+            self.view_height = PLAYER_EYE_HEIGHT;
+            self.view_height_change = 0.0;
+        }
+        if self.view_height < MIN_VIEW_HEIGHT {
+            self.view_height = MIN_VIEW_HEIGHT;
+            if self.view_height_change <= 0.0 {
+                self.view_height_change = FRACTION_UNIT;
+            }
+        }
+        if self.view_height_change != 0.0 {
+            self.view_height_change += VIEW_HEIGHT_RECOVERY;
+            if self.view_height_change == 0.0 {
+                self.view_height_change = FRACTION_UNIT;
+            }
+        }
+    }
+
+    /// One tic of vertical movement. Feet below the floor after a step up are
+    /// raised to it, lowering the view by the same amount; a hard landing
+    /// squats the view. Source: `P_ZMovement`.
+    fn move_vertically(&mut self, level: &RuntimeLevel) {
+        let Some(bounds) = check_position(level, self.position) else { return };
+        if self.feet_z < bounds.floor_z {
+            self.view_height -= bounds.floor_z - self.feet_z;
+            self.view_height_change =
+                (PLAYER_EYE_HEIGHT - self.view_height) / 8.0;
+        }
+        self.feet_z += self.vertical_momentum;
+        if self.feet_z <= bounds.floor_z {
+            if self.vertical_momentum < 0.0 {
+                if self.vertical_momentum < -SQUAT_SPEED {
+                    self.view_height_change = self.vertical_momentum / 8.0;
+                }
+                self.vertical_momentum = 0.0;
+            }
+            self.feet_z = bounds.floor_z;
+        } else if self.vertical_momentum == 0.0 {
+            self.vertical_momentum = -2.0 * GRAVITY;
+        } else {
+            self.vertical_momentum -= GRAVITY;
+        }
+        if self.feet_z + PLAYER_HEIGHT > bounds.ceiling_z {
+            self.vertical_momentum = self.vertical_momentum.min(0.0);
+            self.feet_z = bounds.ceiling_z - PLAYER_HEIGHT;
+        }
+        self.grounded = self.feet_z <= bounds.floor_z;
     }
 
     /// The tic command for `command`: its held keys built the classic way,
@@ -364,12 +437,15 @@ impl PlayerBody {
             position: start.position,
             feet_z,
             velocity: PlayerVector::ZERO,
-            vertical_velocity: 0.0,
+            vertical_momentum: 0.0,
+            view_height: PLAYER_EYE_HEIGHT,
+            view_height_change: 0.0,
             yaw_radians: f64::from(start.angle_degrees).to_radians(),
             grounded: true,
             teleport_hold_tics: 0,
             tic_remainder: 0.0,
             tic_start_position: start.position,
+            tic_start_view_z: feet_z + PLAYER_EYE_HEIGHT,
             tic_turn_radians: 0.0,
             tic_builder: TicCommandBuilder::default(),
             keys,
@@ -441,12 +517,15 @@ impl PlayerBody {
             position,
             feet_z: bounds.floor_z,
             velocity: PlayerVector::ZERO,
-            vertical_velocity: 0.0,
+            vertical_momentum: 0.0,
+            view_height: self.view_height,
+            view_height_change: self.view_height_change,
             yaw_radians,
             grounded: true,
             teleport_hold_tics: TELEPORT_HOLD_TICS,
             tic_remainder: self.tic_remainder,
             tic_start_position: position,
+            tic_start_view_z: bounds.floor_z + self.view_height,
             tic_turn_radians: 0.0,
             tic_builder: self.tic_builder,
             keys: self.keys,
@@ -491,23 +570,25 @@ impl PlayerBody {
 
     #[must_use]
     pub fn eye_position(self) -> (MapPoint, f64) {
-        (self.position, self.feet_z + PLAYER_EYE_HEIGHT)
+        (self.position, self.feet_z + self.view_height)
     }
-    /// Position and yaw to draw between tics: the last tic's movement and
-    /// keyboard turn, shown in part as far as the next tic has elapsed. Mouse
-    /// turning is already in the yaw, so it is never delayed.
+    /// Position, eye height and yaw to draw between tics: the last tic's
+    /// movement and keyboard turn, shown in part as far as the next tic has
+    /// elapsed. Mouse turning is already in the yaw, so it is never delayed.
     #[must_use]
-    pub fn view_pose(self) -> (MapPoint, f64) {
+    pub fn view_pose(self) -> (MapPoint, f64, f64) {
+        let (position, eye_z) = self.eye_position();
         if !self.is_alive() {
-            return (self.position, self.yaw_radians);
+            return (position, eye_z, self.yaw_radians);
         }
         let alpha = self.tic_remainder.clamp(0.0, 1.0);
         let start = self.tic_start_position;
         (
             MapPoint {
-                x: start.x + (self.position.x - start.x) * alpha,
-                y: start.y + (self.position.y - start.y) * alpha,
+                x: start.x + (position.x - start.x) * alpha,
+                y: start.y + (position.y - start.y) * alpha,
             },
+            self.tic_start_view_z + (eye_z - self.tic_start_view_z) * alpha,
             self.yaw_radians - self.tic_turn_radians * (1.0 - alpha),
         )
     }
@@ -610,7 +691,7 @@ impl PlayerBody {
 
     /// Sets the body's upward momentum to `rise` map units per tic.
     pub(crate) fn launch(&mut self, rise: f64) {
-        self.vertical_velocity = rise * TIC_RATE;
+        self.vertical_momentum = rise;
         self.grounded = false;
     }
 
@@ -753,15 +834,17 @@ impl PlayerBody {
             || self.feet_z <= opening.floor_z
         {
             self.feet_z = opening.floor_z;
-            self.vertical_velocity = 0.0;
+            self.vertical_momentum = 0.0;
             self.grounded = true;
         } else if self.feet_z + PLAYER_HEIGHT > opening.ceiling_z {
             self.feet_z = opening.ceiling_z - PLAYER_HEIGHT;
-            self.vertical_velocity = self.vertical_velocity.min(0.0);
+            self.vertical_momentum = self.vertical_momentum.min(0.0);
         }
     }
 
-    /// Advances the body by elapsed seconds. Long frames use bounded collision substeps.
+    /// Advances the body by elapsed seconds of its velocity, with no thrust or
+    /// friction, and falls for each tic begun. Long frames use bounded
+    /// collision substeps.
     pub fn advance(&mut self, mut level: &RuntimeLevel, elapsed_seconds: f64) {
         if !elapsed_seconds.is_finite()
             || elapsed_seconds <= 0.0
@@ -772,16 +855,17 @@ impl PlayerBody {
         let elapsed = elapsed_seconds.min(MAX_ELAPSED_SECONDS);
         let _ = self.advance_displacement(
             &mut level,
-            elapsed,
             self.velocity.scale(elapsed),
             &mut |_, _, _| ControlFlow::Continue(()),
         );
+        for _ in 0..(elapsed * TIC_RATE).ceil() as u32 {
+            self.move_vertically(level);
+        }
     }
 
     fn advance_displacement<L: Borrow<RuntimeLevel>>(
         &mut self,
         level: &mut L,
-        elapsed: f64,
         horizontal_displacement: PlayerVector,
         after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
@@ -794,7 +878,6 @@ impl PlayerBody {
             let from = self.position;
             self.advance_step(
                 (*level).borrow(),
-                elapsed / f64::from(steps),
                 horizontal_displacement.scale(1.0 / f64::from(steps)),
             );
             after_step(level, self, from)?;
@@ -805,24 +888,15 @@ impl PlayerBody {
     fn advance_step(
         &mut self,
         level: &RuntimeLevel,
-        elapsed: f64,
         horizontal_delta: PlayerVector,
     ) {
         self.move_horizontally(level, horizontal_delta);
-        self.vertical_velocity -= GRAVITY * elapsed;
-        let Some(bounds) = check_position(level, self.position) else { return };
-        self.feet_z += self.vertical_velocity * elapsed;
-        if self.feet_z <= bounds.floor_z {
-            self.feet_z = bounds.floor_z;
-            self.vertical_velocity = 0.0;
-        }
-        if self.feet_z + PLAYER_HEIGHT > bounds.ceiling_z {
-            self.feet_z = bounds.ceiling_z - PLAYER_HEIGHT;
-            self.vertical_velocity = self.vertical_velocity.min(0.0);
-        }
         // Derived from the resolved position so every horizontal path,
-        // including a slide off a ledge, agrees on support.
-        self.grounded = self.feet_z <= bounds.floor_z;
+        // including a slide off a ledge, agrees on support. Feet below a
+        // floor just stepped onto stay there until the tic's vertical move.
+        if let Some(bounds) = check_position(level, self.position) {
+            self.grounded = self.feet_z <= bounds.floor_z;
+        }
     }
 
     /// Moves by `delta`, sliding along each constraint that rejects the
@@ -844,13 +918,11 @@ impl PlayerBody {
                 remaining,
                 None,
             );
-            if let Some(check) = check.filter(|check| self.can_enter(*check))
+            if check.is_some_and(|check| self.can_enter(check))
                 && thing_normal.is_none()
                 && actor_normal.is_none()
             {
                 self.position = attempted;
-                // Entering was limited to MAX_STEP_HEIGHT by `can_enter`.
-                self.feet_z = self.feet_z.max(check.floor_z);
                 return;
             }
             // Slide along the first responsible line the displacement
@@ -973,7 +1045,7 @@ impl PlayerBody {
             && self.position.y.is_finite()
             && self.feet_z.is_finite()
             && self.velocity.finite()
-            && self.vertical_velocity.is_finite()
+            && self.vertical_momentum.is_finite()
             && self.yaw_radians.is_finite()
     }
 }
