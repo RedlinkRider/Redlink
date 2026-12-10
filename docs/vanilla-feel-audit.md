@@ -57,10 +57,10 @@ differ).
 | Behaviour | Redlink | Status |
 |---|---|---|
 | Momentum capped at 30 per axis | `tic_move` | match |
-| Moves split into steps that cannot skip a line | 0.5-unit substeps | match in effect |
 | No friction in the air | `grounded` after the horizontal move | match |
 | The stop test runs on the momentum before friction; otherwise friction applies | `tic_move` | match |
-| A blocked player slides by `P_SlideMove` | Redlink's own slide along each constraint (see below) | deviation, owner decision |
+| Moves above 15 on an axis are tried in halves | `classic_xy_move`, both signs tested | deviation, kept: the original tests only positive momentum, which lets fast bodies pass through walls |
+| A blocked player slides by `P_SlideMove` | `slide_move` (see below) | match |
 | A corpse over a ledge keeps its momentum | friction applies | deviation, minor, parked |
 
 ## `P_ZMovement`
@@ -99,10 +99,11 @@ nearest line, moves up to it and keeps 31/32 of the rest along it. When
 nothing can be found it tries moving along one axis, then the other
 ("stairstep"). Corners therefore catch the box and slow it along walls.
 
-Redlink projects the move and the momentum onto each constraint in turn.
-That is smoother around corners and keeps the full speed along a wall.
-room4doom has a faithful port. Reproducing it needs corner traces through
-the blockmap; whether to do it is the owner's decision after the feel test.
+Redlink does the same by default, behind the compatibility flag
+`classic_wall_sliding`; with it off, the move is projected along each wall
+at full speed. One deviation is kept: a short corner trace in the original
+tests a line's whole extent rather than its segment, and Redlink tests the
+segment.
 
 ## `P_UseLines`
 

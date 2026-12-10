@@ -222,6 +222,9 @@ differ, both are listed.
   walking and flying bodies whatever their heights; only missiles pass over
   or under them. Source: `PIT_CheckThing`; community: infinitely tall
   actors.
+* **Wall sliding.** How a blocked body keeps moving along a wall: the
+  original traces from the leading corners of its box and keeps the rest
+  of the move along the nearest wall. Source: `P_SlideMove`.
 * **Drop item.** The pickup a monster leaves when killed. DECORATE: `DropItem`.
   The item is marked dropped; a dropped clip holds half the ammo. Source:
   `MF_DROPPED`; DECORATE: `DROPPED`.

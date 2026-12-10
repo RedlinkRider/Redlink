@@ -4,6 +4,9 @@
 
 ### Features
 
+- Slide along walls as the original does: corners catch the body, walls
+  slow it, and it steps along one axis past things. The smooth slide stays
+  behind the `classic_wall_sliding` compatibility flag.
 - Walls meet the player and monsters as square boxes, as in the original:
   bodies keep further from diagonal walls and catch on door jambs.
 - Solid things and monsters block the player and monsters whatever their

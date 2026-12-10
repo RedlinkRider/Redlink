@@ -11,6 +11,7 @@ the commit that adds it.
 | `hitscan_thing_diagonal` | off | the whole-box default only |
 | `blockmap_hitscan_miss` | on | no |
 | `infinitely_tall_things` | on | yes |
+| `classic_wall_sliding` | on | yes |
 | ghost monsters | on | yes, outside the profile |
 | invulnerability colormap bug | off | no, documented only |
 | lost soul limit | off | no, documented only |
@@ -40,6 +41,17 @@ the commit that adds it.
 - **Default:** on, as in the original.
 - **Boom:** no `comp_*` equivalent; ZDoom-family ports call it infinitely
   tall actors.
+
+## `classic_wall_sliding`
+
+- **Vanilla:** a blocked player traces from the leading corners of its box,
+  stops 1/32 short of the nearest blocking line and keeps the rest of its
+  momentum along it; failing that it moves along one axis
+  (`P_SlideMove`). Corners catch the box and walls slow it.
+- **Modern ports:** many keep it; some smooth it.
+- **Off:** the move is projected along each wall at full speed.
+- **Default:** on, as in the original.
+- **Boom:** no `comp_*` equivalent.
 
 ## Ghost monsters
 

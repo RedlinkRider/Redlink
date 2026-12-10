@@ -417,6 +417,11 @@ impl RuntimeLevel {
         self.profile.flags.infinitely_tall_things = enabled;
     }
 
+    #[cfg(test)]
+    pub(crate) const fn set_classic_wall_sliding(&mut self, enabled: bool) {
+        self.profile.flags.classic_wall_sliding = enabled;
+    }
+
     pub fn lines(&self) -> impl ExactSizeIterator<Item = &RuntimeLine> {
         self.lines.iter()
     }

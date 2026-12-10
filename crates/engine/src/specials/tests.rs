@@ -1230,7 +1230,7 @@ fn player_teleport_uses_the_accepted_crossing_and_cancels_remaining_motion() {
         .map(|fog| fog.position())
         .collect();
     let [behind, ahead] = fogs[..] else { panic!("{fogs:?}") };
-    assert!(behind.x > 0. && behind.x < 1. && behind.y == 0.);
+    assert!(behind.x > 0. && behind.x < 16. && behind.y == 0.);
     assert!((ahead.x - destination.x).abs() < 1e-9);
     assert!((ahead.y - (destination.y + 20.)).abs() < 1e-9);
     for _ in 0..5 {

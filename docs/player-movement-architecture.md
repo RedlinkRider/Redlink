@@ -292,7 +292,25 @@ the original's map object does. Each tic its view height sinks by 1 unit to
 6 and it turns 5 degrees toward where its killer stood; the pain flash fades
 only once it faces the killer, or when there is none (`P_DeathThink`).
 
-A rejected displacement slides. The constraint is the blocking line, or
+By default the player moves and slides as the original does
+(`classic_wall_sliding`, see [compatibility flags](compatibility-flags.md)).
+Each tic's momentum is tried in one move, or in two halves when it exceeds
+15 on either axis (`P_XYMovement`). A rejected move traces from the three
+leading corners of the box along the momentum and takes the nearest line
+that blocks the slide: a one-sided line seen from its front, or a two-sided
+line whose opening is too low, too short or too high a step; the blocking
+flag is not tested (`PTR_SlideTraverse`). The body moves 1/32 short of that
+line, and the rest of the momentum turns along it, with the original's
+approximate length on lines that are not axis-aligned (`P_HitSlideLine`).
+That becomes the new momentum. After two such tries, or when no line is
+found, as against a thing, the body tries the whole momentum along y and
+then along x, keeping its momentum (`P_SlideMove`). Corners therefore catch
+the box and walls slow it. Unlike the original, both halving directions are
+tested, so a fast body cannot pass through a wall going west or south, and
+the corner traces test the line segments rather than their whole lines.
+
+With the flag off, a rejected displacement slides at full speed. The
+constraint is the blocking line, or
 otherwise the line that raised the floor beyond a step, or the line that
 lowered the ceiling below body height; an unreachable floor is considered
 before a low ceiling because the ceiling test assumes the body stands on the

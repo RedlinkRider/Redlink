@@ -95,6 +95,10 @@ pub struct CompatibilityFlags {
     /// Solid things block walking bodies whatever their heights, as the
     /// original does; only missiles pass over and under them.
     pub infinitely_tall_things: bool,
+    /// A blocked player slides along walls as the original does: corner
+    /// traces find the wall, and the body keeps only the rest of its move
+    /// along it. Off, the move is projected along each wall at full speed.
+    pub classic_wall_sliding: bool,
 }
 
 impl CompatibilityFlags {
@@ -102,6 +106,7 @@ impl CompatibilityFlags {
         hitscan_thing_diagonal: false,
         blockmap_hitscan_miss: true,
         infinitely_tall_things: true,
+        classic_wall_sliding: true,
     };
 }
 

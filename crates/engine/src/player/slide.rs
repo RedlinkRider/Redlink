@@ -1,0 +1,253 @@
+//! Wall sliding as the original does it: corner traces find the wall, the
+//! body moves up to it and keeps the rest of its move along it. Source:
+//! `P_XYMovement`, `P_SlideMove`, `PTR_SlideTraverse` and `P_HitSlideLine`.
+
+use std::borrow::Borrow;
+use std::f64::consts::{PI, TAU};
+use std::ops::ControlFlow;
+
+use super::position::{blocking_actor_normal, blocking_thing_normal};
+use super::{
+    MAX_MOMENTUM, MAX_STEP_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody,
+    PlayerVector, TIC_RATE, add_point, check_position, offset_between,
+};
+use crate::level::line_trace::point_on_front_side;
+use crate::level::{MapPoint, RuntimeLevel, RuntimeLine};
+
+/// A move longer than this along either axis is tried in halves. Source:
+/// `MAXMOVE/2` in `P_XYMovement`.
+const HALF_MOVE: f64 = MAX_MOMENTUM / 2.0;
+/// How far short of the wall the body stops, as a fraction of its move.
+/// Source: `0x800` in `P_SlideMove`.
+const SLIDE_FUDGE: f64 = 0x800 as f64 / 65536.0;
+/// Wall traces before the body falls back to moving along one axis.
+const SLIDE_ATTEMPTS: usize = 2;
+
+impl PlayerBody {
+    /// Moves by the tic's momentum in at most two halves, sliding along
+    /// whatever blocks each. Source: `P_XYMovement`.
+    pub(super) fn classic_xy_move<L: Borrow<RuntimeLevel>>(
+        &mut self,
+        level: &mut L,
+        after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
+        let mut remaining = self.velocity.scale(1.0 / TIC_RATE);
+        loop {
+            let step = if remaining.x.abs() > HALF_MOVE
+                || remaining.y.abs() > HALF_MOVE
+            {
+                remaining.scale(0.5)
+            } else {
+                remaining
+            };
+            remaining = remaining.add(step.scale(-1.0));
+            let target = add_point(self.position, step);
+            if !self.try_move(level, target, after_step)? {
+                self.slide_move(level, after_step)?;
+            }
+            if remaining == PlayerVector::ZERO {
+                return ControlFlow::Continue(());
+            }
+        }
+    }
+
+    /// Moves to `to` if the body fits there. Source: `P_TryMove`.
+    fn try_move<L: Borrow<RuntimeLevel>>(
+        &mut self,
+        level: &mut L,
+        to: MapPoint,
+        after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
+    ) -> ControlFlow<(), bool> {
+        let map = (*level).borrow();
+        let Some(check) = check_position(map, to) else {
+            return ControlFlow::Continue(false);
+        };
+        let offset = offset_between(self.position, to);
+        if !self.can_enter(check)
+            || blocking_thing_normal(map, to, self.feet_z, offset).is_some()
+            || blocking_actor_normal(map, to, self.feet_z, offset, None)
+                .is_some()
+        {
+            return ControlFlow::Continue(false);
+        }
+        let from = self.position;
+        self.position = to;
+        self.grounded = self.feet_z <= check.floor_z;
+        after_step(level, self, from)?;
+        ControlFlow::Continue(true)
+    }
+
+    /// Moves up to the nearest wall the box's leading corners run into and
+    /// keeps the rest of the momentum along it. When no wall is found, as
+    /// against a thing, the body tries each axis alone. Source:
+    /// `P_SlideMove`.
+    fn slide_move<L: Borrow<RuntimeLevel>>(
+        &mut self,
+        level: &mut L,
+        after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
+        for _ in 0..SLIDE_ATTEMPTS {
+            let momentum = self.velocity.scale(1.0 / TIC_RATE);
+            let Some((fraction, line)) =
+                self.nearest_slide_line((*level).borrow(), momentum)
+            else {
+                break;
+            };
+            let before = fraction - SLIDE_FUDGE;
+            if before > 0.0 {
+                let target = add_point(self.position, momentum.scale(before));
+                if !self.try_move(level, target, after_step)? {
+                    break;
+                }
+            }
+            let rest = 1.0 - fraction;
+            if rest <= 0.0 {
+                return ControlFlow::Continue(());
+            }
+            let Some(line) = (*level).borrow().line(line) else { break };
+            let slide =
+                hit_slide_line(line, self.position, momentum.scale(rest));
+            self.velocity = slide.scale(TIC_RATE);
+            let target = add_point(self.position, slide);
+            if self.try_move(level, target, after_step)? {
+                return ControlFlow::Continue(());
+            }
+        }
+        let momentum = self.velocity.scale(1.0 / TIC_RATE);
+        let MapPoint { x, y } = self.position;
+        let along_y = MapPoint { x, y: y + momentum.y };
+        if !self.try_move(level, along_y, after_step)? {
+            let along_x = MapPoint { x: x + momentum.x, y };
+            self.try_move(level, along_x, after_step)?;
+        }
+        ControlFlow::Continue(())
+    }
+
+    /// The nearest blocking line crossed by a trace from one of the three
+    /// leading corners of the box, as a fraction of `momentum`.
+    fn nearest_slide_line(
+        &self,
+        level: &RuntimeLevel,
+        momentum: PlayerVector,
+    ) -> Option<(f64, usize)> {
+        let lead = |position: f64, speed: f64| {
+            if speed > 0.0 {
+                (position + PLAYER_RADIUS, position - PLAYER_RADIUS)
+            } else {
+                (position - PLAYER_RADIUS, position + PLAYER_RADIUS)
+            }
+        };
+        let (lead_x, trail_x) = lead(self.position.x, momentum.x);
+        let (lead_y, trail_y) = lead(self.position.y, momentum.y);
+        let mut nearest: Option<(f64, usize)> = None;
+        for (x, y) in [(lead_x, lead_y), (trail_x, lead_y), (lead_x, trail_y)] {
+            let corner = MapPoint { x, y };
+            let end = add_point(corner, momentum);
+            let hit = level
+                .line_candidates(
+                    MapPoint { x: x.min(end.x), y: y.min(end.y) },
+                    MapPoint { x: x.max(end.x), y: y.max(end.y) },
+                )
+                .into_iter()
+                .filter_map(|index| {
+                    let line = level.line(index)?;
+                    if !self.blocks_slide(level, line) {
+                        return None;
+                    }
+                    corner_crossing(self.position, corner, end, line)
+                        .map(|fraction| (fraction, index))
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some(hit) = hit
+                && nearest.is_none_or(|(best, _)| hit.0 < best)
+            {
+                nearest = Some(hit);
+            }
+        }
+        nearest
+    }
+
+    /// Whether a line stops the body's slide. A one-sided line blocks only
+    /// from its front; the blocking flag is not tested. Source:
+    /// `PTR_SlideTraverse`.
+    fn blocks_slide(&self, level: &RuntimeLevel, line: &RuntimeLine) -> bool {
+        let sectors = line.front.zip(line.back).and_then(|(front, back)| {
+            level.sector(front).zip(level.sector(back))
+        });
+        let Some((front, back)) = sectors else {
+            return line.back.is_some()
+                || point_on_front_side(self.position, line.start, line.end);
+        };
+        let floor = front.floor_height.max(back.floor_height);
+        let ceiling = front.ceiling_height.min(back.ceiling_height);
+        ceiling - floor < PLAYER_HEIGHT
+            || ceiling - self.feet_z < PLAYER_HEIGHT
+            || floor - self.feet_z > MAX_STEP_HEIGHT
+    }
+}
+
+/// Where along `corner -> end` the corner reaches the line from the body's
+/// side, `0` if it is already past it within the contact tolerance.
+fn corner_crossing(
+    center: MapPoint,
+    corner: MapPoint,
+    end: MapPoint,
+    line: &RuntimeLine,
+) -> Option<f64> {
+    let along = offset_between(line.start, line.end);
+    let side = |point: MapPoint| {
+        let offset = offset_between(line.start, point);
+        offset.x * along.y - offset.y * along.x
+    };
+    let (body_side, start_side, end_side) =
+        (side(center), side(corner), side(end));
+    if body_side == 0.0
+        || end_side.signum() == body_side.signum()
+        || end_side == 0.0
+    {
+        return None;
+    }
+    let fraction = if start_side.signum() == body_side.signum() {
+        start_side / (start_side - end_side)
+    } else {
+        0.0
+    };
+    let travel = offset_between(corner, end);
+    let point = add_point(corner, travel.scale(fraction));
+    let length = along.dot(along);
+    let on_line = offset_between(line.start, point).dot(along) / length;
+    (length > 0.0 && (0.0..=1.0).contains(&on_line)).then_some(fraction)
+}
+
+/// The rest of a move turned along the wall it hit, with the original's
+/// approximate length. Source: `P_HitSlideLine`.
+fn hit_slide_line(
+    line: &RuntimeLine,
+    center: MapPoint,
+    momentum: PlayerVector,
+) -> PlayerVector {
+    let along = offset_between(line.start, line.end);
+    if along.y == 0.0 {
+        return PlayerVector { x: momentum.x, y: 0.0 };
+    }
+    if along.x == 0.0 {
+        return PlayerVector { x: 0.0, y: momentum.y };
+    }
+    let mut line_angle = along.y.atan2(along.x);
+    if !point_on_front_side(center, line.start, line.end) {
+        line_angle += PI;
+    }
+    let mut delta = (momentum.y.atan2(momentum.x) - line_angle).rem_euclid(TAU);
+    if delta > PI {
+        delta += PI;
+    }
+    let length = approximate_distance(momentum) * delta.cos();
+    PlayerVector { x: length * line_angle.cos(), y: length * line_angle.sin() }
+}
+
+/// The original's cheap distance: the sum of the axes less half the
+/// smaller. Source: `P_AproxDistance`.
+fn approximate_distance(vector: PlayerVector) -> f64 {
+    let (x, y) = (vector.x.abs(), vector.y.abs());
+    x + y - x.min(y) / 2.0
+}

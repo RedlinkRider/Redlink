@@ -15,6 +15,7 @@ use crate::specials::{
 mod interactions;
 mod inventory;
 mod position;
+mod slide;
 mod trace;
 mod weapon;
 
@@ -295,11 +296,15 @@ impl PlayerBody {
                 .y
                 .clamp(-MAX_MOMENTUM * TIC_RATE, MAX_MOMENTUM * TIC_RATE),
         };
-        let flow = self.advance_displacement(
-            level,
-            self.velocity.scale(1.0 / TIC_RATE),
-            after_step,
-        );
+        let flow = if (*level).borrow().profile().flags.classic_wall_sliding {
+            self.classic_xy_move(level, after_step)
+        } else {
+            self.advance_displacement(
+                level,
+                self.velocity.scale(1.0 / TIC_RATE),
+                after_step,
+            )
+        };
         if self.grounded {
             let idle = tic.forward_move == 0 && tic.side_move == 0;
             let stop = STOP_SPEED * TIC_RATE;
