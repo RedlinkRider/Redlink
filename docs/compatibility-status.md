@@ -22,6 +22,15 @@ be committed or redistributed; identify a contributor-supplied input only as
 far as provenance and licensing permit. Prefer generated or freely licensed
 fixtures for automated regression coverage.
 
+## Vanilla target
+
+Until further notice, "vanilla" means the Doom and Doom II **1.9**
+executables. Quirks, defaults and compatibility flags follow 1.9; the
+release-specific differences of earlier versions (1.2, 1.666) and of the
+later Ultimate Doom and Final Doom executables are not targeted. The default
+profile's `CompatLevel::Doom19` records this in code. The owner's reference
+shareware IWAD is the 1.9 release.
+
 ## Status vocabulary
 
 Use one of these statuses in compatibility-facing documents and change

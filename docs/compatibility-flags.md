@@ -1,6 +1,8 @@
 # Compatibility flags
 
-Single engine quirks that a profile can switch. They live in
+Single engine quirks that a profile can switch. "Vanilla" below means the
+Doom 1.9 executables; see the
+[vanilla target](compatibility-status.md#vanilla-target). They live in
 `CompatibilityFlags`, part of `CompatibilityProfile`
 (`crates/definitions/src/compat.rs`). There is no menu yet; flags change in
 code or in the debug menu where wired. Each later quirk adds its entry in
