@@ -435,3 +435,19 @@ Redlink is (and is strictly expected to be) an independently architected Rust im
   its code, tables, comments or text.
 * Helion (GPL-3.0): a study reference for modern-port behavior, such as the
   mouse model.
+
+### Reproducing original behavior
+
+1. Name the original routine each planned commit matches, such as
+   `EV_DoDoor` or `P_SlideMove`.
+2. Read that routine before writing code, then re-derive its behavior in
+   Redlink's own structures; never translate it line by line.
+3. Cross-check with room4doom where the original is unclear.
+4. Take test values from the original, such as tic counts, speeds and
+   timers, not from Redlink's current output.
+5. Record every deviation: a quirk gets a compatibility flag with vanilla as
+   the default; anything not reproduced is noted in the relevant
+   architecture document.
+6. Turn vague goals, such as "feels wrong", "looks off" or "behaves
+   oddly", into a comparison against named routines before planning, as
+   `docs/vanilla-feel-audit.md` does.
