@@ -1,6 +1,7 @@
 use redlink_resources::LumpName;
 
 use super::Session;
+use super::cast::CastCall;
 use super::intermission::{FINALE_TEXT_TICS, FinalePage};
 use super::intermission_map::IntermissionMap;
 use super::intermission_stats::StatsCount;
@@ -268,6 +269,32 @@ impl Session {
                 );
             }
         }
+        Some(builder.build())
+    }
+
+    /// The cast member over its backdrop, front on, its name beneath.
+    /// Source: `F_CastDrawer`.
+    pub(super) fn build_cast_ui(&self, cast: &CastCall) -> Option<ScreenUi> {
+        let font = self.screen_pictures.as_ref()?.font();
+        let mut builder = ScreenUiBuilder::new(font);
+        if let Some(backdrop) = self.picture(map_progression::CAST_BACKDROP) {
+            builder.picture(backdrop, backdrop_origin(backdrop));
+        }
+        let rotation = cast.sprite_frame().and_then(|(sprite, frame)| {
+            self.resources.as_ref()?.sprite_rotation(sprite, frame, 1)
+        });
+        if let Some(rotation) = rotation
+            && let Some(picture) = self.picture(rotation.lump.as_str())
+        {
+            let [x, y] = picture.offset.map(f32::from);
+            let origin = [160.0 - x, 170.0 - y];
+            if rotation.flipped {
+                builder.mirrored_picture(picture, origin);
+            } else {
+                builder.picture(picture, origin);
+            }
+        }
+        builder.centered_text(cast.name(), [160.0, 180.0]);
         Some(builder.build())
     }
 

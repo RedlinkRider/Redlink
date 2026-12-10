@@ -15,6 +15,8 @@
   levels and point at the next one.
 - Type out the finale's story text over its flat, then show Doom's end
   picture or the bunny scroll.
+- Roll Doom II's cast call after MAP30, each monster and the player
+  walking, attacking and dying on Attack or Use.
 
 ### Fixed bugs
 

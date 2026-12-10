@@ -93,6 +93,12 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
     assert!(screen.set_palette(&queue, &[255; 2048]).is_err());
     let unknown = ScreenSprite { image: 1, ..sprite };
     assert!(screen.set_sprites(&device, &queue, &[unknown]).is_err());
+    let mirrored = ScreenSprite { scale: [-1.0, 1.0], ..sprite };
+    assert!(screen.set_sprites(&device, &queue, &[mirrored]).is_ok());
+    let flat = ScreenSprite { scale: [0.0, 1.0], ..sprite };
+    assert!(screen.set_sprites(&device, &queue, &[flat]).is_err());
+    let upside_down = ScreenSprite { scale: [1.0, -1.0], ..sprite };
+    assert!(screen.set_sprites(&device, &queue, &[upside_down]).is_err());
     let short = ScreenImage { texels: &texels[..3], ..image };
     assert!(screen.set_images(&device, &queue, &[short], &palette).is_err());
     assert!(

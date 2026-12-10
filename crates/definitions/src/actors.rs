@@ -62,6 +62,9 @@ pub enum ActorClass {
     Bfg9000,
     Chainsaw,
     SuperShotgun,
+    /// The player's body. Redlink moves the player itself; the class gives
+    /// its sprite states to the cast call.
+    DoomPlayer,
 }
 
 impl ActorClass {
@@ -406,6 +409,7 @@ pub enum ActionFunction {
     Pain,
     Scream,
     XScream,
+    PlayerScream,
     Fall,
     BossDeath,
     Explode,

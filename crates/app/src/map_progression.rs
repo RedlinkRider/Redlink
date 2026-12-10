@@ -51,14 +51,24 @@ pub(super) fn picture_names(
         episode_map_picture_names(current)
             .map(|name| LumpName::parse(&name).ok()),
     );
-    names
+    if naming_scheme == MapNamingScheme::Numbered
+        && current.as_str() == CAST_MAP
+    {
+        names.push(LumpName::parse(CAST_BACKDROP).ok());
+        names.extend(cast_picture_names(resources).map(Some));
+    }
+    let mut names: Vec<_> = names
         .into_iter()
         .flatten()
         .filter(|&name| {
-            resources.find(Namespace::Global, name).is_some()
-                || resources.find(Namespace::Flats, name).is_some()
+            [Namespace::Global, Namespace::Flats, Namespace::Sprites]
+                .into_iter()
+                .any(|namespace| resources.find(namespace, name).is_some())
         })
-        .collect()
+        .collect();
+    let mut seen = std::collections::HashSet::new();
+    names.retain(|name| seen.insert(*name));
+    names
 }
 
 /// The episode map's animation frames, splat and pointers. Source:
@@ -81,6 +91,9 @@ fn episode_map_picture_names(map: LumpName) -> impl Iterator<Item = String> {
         .map(str::to_owned);
     frames.chain(markers)
 }
+
+/// The map whose finale goes on to the cast call. Source: `F_Ticker`.
+pub(super) const CAST_MAP: &str = "MAP30";
 
 /// The map whose finale scrolls to the bunny. Source: `F_BunnyScroll`.
 pub(super) const BUNNY_MAP: &str = "E3M8";
@@ -251,6 +264,29 @@ fn parse_episode_map(map: &str) -> Option<(u8, u8)> {
 fn parse_commercial_map(map: &str) -> Option<u8> {
     let mission = map.strip_prefix("MAP")?.parse().ok()?;
     (1..=99).contains(&mission).then_some(mission)
+}
+
+/// The picture behind the cast call. Source: `F_CastDrawer`.
+pub(super) const CAST_BACKDROP: &str = "BOSSBACK";
+
+/// The front view of every frame the cast walks, attacks and dies in.
+fn cast_picture_names(
+    resources: &ResourceStore,
+) -> impl Iterator<Item = LumpName> + '_ {
+    redlink_definitions::CAST_CALL.iter().flat_map(move |member| {
+        let states = member.class.definition().states;
+        [states.see, states.melee, states.missile, states.death]
+            .into_iter()
+            .flatten()
+            .flat_map(|sequence| sequence.states)
+            .flat_map(move |states| {
+                states.frames.chars().filter_map(move |frame| {
+                    resources
+                        .sprite_rotation(states.sprite, frame, 1)
+                        .map(|rotation| rotation.lump)
+                })
+            })
+    })
 }
 
 #[cfg(test)]

@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod actors;
+mod cast_call;
 mod compat;
 mod finales;
 mod game_messages;
@@ -13,6 +14,7 @@ pub mod menu_text;
 mod par_times;
 mod title_pages;
 
+pub use cast_call::{CAST_CALL, CastMember};
 pub use compat::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
 };

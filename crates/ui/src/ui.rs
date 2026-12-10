@@ -23,7 +23,12 @@ pub struct ScreenUiId(usize);
 #[derive(Clone, Debug)]
 enum UiElement {
     Text(TextElement),
-    Picture { picture: ScreenPicture, position: [f32; 2], visible: bool },
+    Picture {
+        picture: ScreenPicture,
+        position: [f32; 2],
+        visible: bool,
+        mirrored: bool,
+    },
     Animation(ScreenAnimation),
 }
 
@@ -115,6 +120,21 @@ impl ScreenUiBuilder {
             picture,
             position,
             visible: true,
+            mirrored: false,
+        })
+    }
+
+    /// Places a picture drawn mirrored within the same box.
+    pub fn mirrored_picture(
+        &mut self,
+        picture: ScreenPicture,
+        position: [f32; 2],
+    ) -> ScreenUiId {
+        self.ui.push_element(UiElement::Picture {
+            picture,
+            position,
+            visible: true,
+            mirrored: true,
         })
     }
 
@@ -280,15 +300,21 @@ impl ScreenUi {
                         },
                     ));
                 }
-                UiElement::Picture { picture, position, visible } => {
+                UiElement::Picture { picture, position, visible, mirrored } => {
                     if *visible {
+                        let width = if *mirrored {
+                            f32::from(picture.width)
+                        } else {
+                            0.0
+                        };
+                        let direction = if *mirrored { -1.0 } else { 1.0 };
                         output.push(ScreenSprite {
                             image: picture.image,
                             position: [
-                                position[0] * self.scale[0],
+                                (position[0] + width) * self.scale[0],
                                 position[1] * self.scale[1],
                             ],
-                            scale: self.scale,
+                            scale: [direction * self.scale[0], self.scale[1]],
                             shade: ScreenShade::Plain,
                             framed: false,
                         });

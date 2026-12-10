@@ -50,6 +50,7 @@ and asset provenance](../engineering-standards.md#source-and-asset-provenance).
 | `DoomImpBall`, `CacodemonBall`, `BaronBall`, `Rocket` | — | Yes |
 | `BulletPuff`, `Blood` | — | Yes |
 | `Pistol` | — | Yes |
+| `DoomPlayer` (states for the cast call only) | — | Yes |
 
 Hitscan action functions name `BulletPuff` and `Blood` among the classes they spawn, so their pictures load with the
 attacker or weapon. The engine spawns Doom monsters from these definitions. Doom II monsters keep only their spawn data
@@ -65,7 +66,8 @@ the actor.
 
 When the level loads, the app resolves the rotations of every sprite frame shown by the states of each class present and
 of the classes their action functions or the player's weapons spawn, such as missiles, bullet puffs and blood. It uses
-the single rotation-0 picture where a frame has one. Each frame it draws every live actor, including those spawned
+the single rotation-0 picture where a frame has one, and matches lumps by name as `R_InitSpriteDefs` does, so the
+second half of a name such as `SKELA2D8` gives frame D's rotation 8, mirrored. Each frame it draws every live actor, including those spawned
 during play, with the frame of its current state. It picks the rotation from the actor's current angle and position and
 lights it by its current sector, or at full brightness when the state is bright. Positions are interpolated between the
 previous world tic and the current one, as sector planes are, so actors move smoothly at any frame rate. Doom II

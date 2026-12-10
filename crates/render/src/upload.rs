@@ -195,7 +195,8 @@ pub struct ScreenSprite {
     pub image: u32,
     /// Top-left corner in viewport logical units; may lie off screen.
     pub position: [f32; 2],
-    /// Per-axis scale applied to the image's native texel dimensions.
+    /// Per-axis scale applied to the image's native texel dimensions. A
+    /// negative horizontal scale mirrors the image leftward from `position`.
     pub scale: [f32; 2],
     /// How the image is coloured.
     pub shade: ScreenShade,

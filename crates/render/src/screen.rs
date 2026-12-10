@@ -295,11 +295,10 @@ impl ScreenRenderer {
                     .ok()
                     .and_then(|image| rects.get(image))
                     .ok_or(RenderError::InvalidScreenSprite)?;
+                let [scale_x, scale_y] = sprite.scale;
                 if !sprite.position.iter().all(|value| value.is_finite())
-                    || !sprite
-                        .scale
-                        .iter()
-                        .all(|value| value.is_finite() && *value > 0.0)
+                    || !(scale_x.is_finite() && scale_x != 0.0)
+                    || !(scale_y.is_finite() && scale_y > 0.0)
                 {
                     return Err(RenderError::InvalidScreenSprite);
                 }

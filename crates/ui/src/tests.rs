@@ -122,3 +122,18 @@ fn a_framed_ui_marks_its_pictures_and_text_framed() {
         assert!(sprites.iter().all(|sprite| sprite.framed == framed));
     }
 }
+
+#[test]
+fn a_mirrored_picture_fills_the_same_box_drawn_leftward() {
+    let picture =
+        ScreenPicture { image: 1, width: 30, height: 20, offset: [0, 0] };
+    let mut builder = crate::ScreenUiBuilder::new(font());
+    builder.mirrored_picture(picture, [100.0, 50.0]);
+    let mut ui = builder.build();
+    ui.set_scale([2.0, 2.0]);
+    let mut sprites = Vec::new();
+    ui.append_sprites(&mut sprites);
+    let sprite = sprites.first().copied().unwrap_or_else(|| unreachable!());
+    assert_eq!(sprite.position, [260.0, 100.0]);
+    assert_eq!(sprite.scale, [-2.0, 2.0]);
+}

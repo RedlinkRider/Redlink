@@ -395,7 +395,11 @@ taken, and blinks the "you are here" pointer at the level entered. Dying clears 
 player rebirth does. The finale types its story text over a tiled flat at three tics a character, from the definitions
 crate's `finale_text` data and the original strings. In Doom the text stands 250 tics once typed, then wipes to the end
 picture, or after episode 3 to the bunny scroll and its spelled-out end, as `F_Ticker` and `F_BunnyScroll` do. In Doom
-II, Attack or Use after 50 tics moves on. Doom II's cast sequence remains pending. Boom and MBF numbered additions,
+II, Attack or Use after 50 tics moves on; after MAP30 it wipes to the cast call. The definitions crate's `CAST_CALL`
+data names each actor class in `castorder`'s order; each walks its `See` states, attacks after twelve state changes,
+alternating melee and missile, and dies on Attack or Use, as `F_CastTicker` and `F_CastResponder` do. The original
+restarts the cast when Attack or Use is pressed and kills on other keys; Redlink kills on Attack or Use. Each frame is
+drawn front on over `BOSSBACK`, mirrored when its lump stores it as another frame's mirror, with the name beneath. Boom and MBF numbered additions,
 generalized mover families, and sound effects remain outside the classic slice.
 
 ## References and provenance

@@ -76,6 +76,7 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::Bfg9000 => &weapons::BFG9000,
         ActorClass::Chainsaw => &weapons::CHAINSAW,
         ActorClass::SuperShotgun => &weapons::SUPER_SHOTGUN,
+        ActorClass::DoomPlayer => &DOOM_PLAYER,
     }
 }
 
@@ -743,6 +744,55 @@ const TELEPORT_FOG: ActorDefinition = ActorDefinition {
         ..BULLET_PUFF.states
     },
     ..BULLET_PUFF
+};
+
+const DOOM_PLAYER: ActorDefinition = ActorDefinition {
+    class: ActorClass::DoomPlayer,
+    editor_number: None,
+    health: 100,
+    radius: 16,
+    height: 56,
+    speed: 0,
+    pain_chance: 255,
+    reaction_time: 0,
+    flags: ActorFlags { count_kill: false, dropoff: true, ..MONSTER },
+    drop_item: None,
+    states: ActorStates {
+        spawn: seq(&[s("PLAY", "A", -1, None)], STOP),
+        see: Some(seq(&[s("PLAY", "ABCD", 4, None)], LOOP)),
+        melee: None,
+        missile: Some(seq(
+            &[s("PLAY", "E", 12, None), lit("PLAY", "F", 6, None)],
+            goto(StateLabel::Spawn, 0),
+        )),
+        pain: Some(seq(
+            &[s("PLAY", "G", 4, None), s("PLAY", "G", 4, a(Pain))],
+            goto(StateLabel::Spawn, 0),
+        )),
+        death: Some(seq(
+            &[
+                s("PLAY", "H", 10, None),
+                s("PLAY", "I", 10, a(ActionFunction::PlayerScream)),
+                s("PLAY", "J", 10, a(Fall)),
+                s("PLAY", "KLM", 10, None),
+                s("PLAY", "N", -1, None),
+            ],
+            STOP,
+        )),
+        xdeath: Some(seq(
+            &[
+                s("PLAY", "O", 5, None),
+                s("PLAY", "P", 5, a(XScream)),
+                s("PLAY", "Q", 5, a(Fall)),
+                s("PLAY", "RSTUV", 5, None),
+                s("PLAY", "W", -1, None),
+            ],
+            STOP,
+        )),
+        raise: None,
+        heal: None,
+    },
+    ..ZOMBIEMAN
 };
 
 /// Where a hitscan hits a wall or a bloodless actor. Melee attacks start at

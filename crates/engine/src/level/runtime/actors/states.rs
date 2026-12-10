@@ -28,7 +28,9 @@ pub(crate) enum StateTic {
 }
 
 impl ActorState {
-    pub(crate) fn enter(
+    /// The state `index` states into `label`'s sequence, freshly entered.
+    #[must_use]
+    pub fn enter(
         definition: &'static ActorDefinition,
         label: StateLabel,
         index: u8,
@@ -57,7 +59,8 @@ impl ActorState {
     }
 
     /// Whether this is the first state under `label`.
-    pub(crate) fn is_entry(&self, label: StateLabel) -> bool {
+    #[must_use]
+    pub fn is_entry(&self, label: StateLabel) -> bool {
         self.label == label && self.index == 0
     }
 
@@ -141,7 +144,8 @@ impl ActorState {
     }
 
     /// The state after this one; `None` when the sequence stops.
-    pub(crate) fn following(&self) -> Option<Self> {
+    #[must_use]
+    pub fn following(&self) -> Option<Self> {
         self.next().and_then(|(label, index)| {
             Self::enter(self.definition, label, index)
                 .map(|next| next.with_fast_monsters(self.fast))

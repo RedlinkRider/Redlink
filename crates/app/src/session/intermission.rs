@@ -7,6 +7,7 @@ use redlink_engine::{
 };
 use redlink_resources::LumpName;
 
+use super::cast::CastCall;
 use super::intermission_map::IntermissionMap;
 use super::intermission_stats::StatsCount;
 use super::{CampaignTransition, Session};
@@ -39,6 +40,8 @@ pub(super) enum GameScreen {
     /// Doom's end art, which the original wipes to from the text by
     /// forcing `wipegamestate`.
     FinaleArt,
+    /// Doom II's cast call, wiped to likewise.
+    Cast,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +53,7 @@ enum IntermissionStage {
     Finale,
     /// Doom's end picture or bunny scroll after the text.
     FinaleArt,
+    Cast,
     Endgame,
     Loading,
 }
@@ -71,6 +75,7 @@ pub(super) struct IntermissionState {
     backdrop: Option<ScreenPicture>,
     finale_backdrop: Option<ScreenPicture>,
     finale: FinalePage,
+    cast: Option<CastCall>,
 }
 
 /// A finale's story text and the flat it is typed over.
@@ -109,6 +114,7 @@ impl Session {
                     GameScreen::Finale
                 }
                 IntermissionStage::FinaleArt => GameScreen::FinaleArt,
+                IntermissionStage::Cast => GameScreen::Cast,
                 _ => GameScreen::Intermission,
             },
         }
@@ -226,6 +232,7 @@ impl Session {
             backdrop,
             finale_backdrop,
             finale,
+            cast: None,
         }));
         tracing::info!(
             ?map_name,
@@ -317,7 +324,11 @@ impl Session {
                     && state.stage_elapsed >= NUMBERED_FINALE_BUTTON_DELAY
                     && button =>
             {
-                if let Some(destination) = state.route.destination {
+                if state.map.as_str() == map_progression::CAST_MAP {
+                    state.cast = CastCall::new();
+                    state.stage = IntermissionStage::Cast;
+                    state.stage_elapsed = 0.0;
+                } else if let Some(destination) = state.route.destination {
                     self.queue_campaign_transition(
                         destination,
                         state.skill,
@@ -334,6 +345,13 @@ impl Session {
                     {
                         state.ui = ui;
                     }
+                }
+            }
+            IntermissionStage::Cast => {
+                if let Some(cast) = &mut state.cast {
+                    redraw |= button && cast.kill();
+                    let tics = (state.stage_elapsed * 35.0) as u32;
+                    redraw |= cast.advance_to(tics);
                 }
             }
             _ => {}
@@ -385,6 +403,7 @@ impl Session {
             IntermissionStage::FinaleArt => {
                 self.build_finale_ui(state.finale_backdrop, false)
             }
+            IntermissionStage::Cast => self.build_cast_ui(state.cast.as_ref()?),
             _ => None,
         }
     }
