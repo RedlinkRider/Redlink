@@ -123,8 +123,14 @@ impl RuntimeLevel {
         let definition = class.definition();
         let mut state = ActorState::enter(definition, StateLabel::Spawn, 0)?;
         let momentum = launch.momentum;
+        // The half move is taken whether or not it fits, so a missile
+        // blocked at once explodes ahead of its shooter, not inside it.
+        let position = MapPoint {
+            x: launch.position.x + momentum[0] / 2.0,
+            y: launch.position.y + momentum[1] / 2.0,
+        };
         let spawn = RuntimeActorSpawn {
-            position: launch.position,
+            position,
             feet_z: launch.feet_z + SPAWN_HEIGHT + momentum[2] / 2.0,
             radius: f64::from(definition.radius),
             height: f64::from(definition.height),
@@ -140,8 +146,7 @@ impl RuntimeLevel {
             missile.momentum = momentum;
             missile.shooter = Some(launch.shooter);
         }
-        let half = [momentum[0] / 2.0, momentum[1] / 2.0];
-        match self.missile_move(id, half, Some(body)) {
+        match self.missile_move(id, [0.0; 2], Some(body)) {
             Impact::Nothing => {}
             Impact::Explode => {
                 let player =

@@ -36,6 +36,9 @@
   the menu or title screen again first.
 - Look up each game's own strings only, so Doom no longer finds Doom II's
   finale texts, quit messages or cast names, nor TNT Plutonia's.
+- Explode rockets, plasma and fireballs fired point-blank into a wall half a
+  move ahead, as the original does, instead of inside the shooter, where the
+  player could not see the explosion.
 
 ### Architecture
 

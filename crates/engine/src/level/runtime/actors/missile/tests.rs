@@ -155,3 +155,15 @@ fn fast_fireballs_skip_thin_walls_only_flying_west_or_south() {
     assert!(crosses_wall(155., -20., true));
     assert!(!crosses_wall(155., -20., false));
 }
+
+#[test]
+fn a_rocket_fired_into_a_wall_explodes_half_a_move_ahead() {
+    let (mut level, _) = room(true);
+    let player = SightBody { position: point(117., 0.), ..player_at(0.) };
+    let rocket =
+        level.fire_player_missile(player, 0., ActorClass::Rocket).unwrap();
+    let actor = level.actor(rocket).unwrap();
+    assert_eq!(actor.state().unwrap().label(), StateLabel::Death);
+    // Rockets fly 20 a tic.
+    assert_eq!(actor.position(), point(127., 0.));
+}
