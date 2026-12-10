@@ -63,7 +63,8 @@ pub(crate) struct LoadingPosition {
 #[derive(Clone, Copy)]
 enum HorizontalAnchor {
     Left(f32),
-    Center,
+    /// The content's centre, this far right of the viewport's.
+    Center(f32),
     Right(f32),
 }
 
@@ -73,7 +74,12 @@ impl LoadingPosition {
     }
 
     pub(crate) const fn center(y: f32) -> Self {
-        Self { horizontal: HorizontalAnchor::Center, y }
+        Self { horizontal: HorizontalAnchor::Center(0.0), y }
+    }
+
+    /// Centred `offset` right of the viewport's centre.
+    pub(crate) const fn beside_center(offset: f32, y: f32) -> Self {
+        Self { horizontal: HorizontalAnchor::Center(offset), y }
     }
 
     pub(crate) const fn right(inset: f32, y: f32) -> Self {
@@ -83,7 +89,9 @@ impl LoadingPosition {
     fn resolve(self, viewport_width: f32, content_width: f32) -> [f32; 2] {
         let x = match self.horizontal {
             HorizontalAnchor::Left(inset) => inset,
-            HorizontalAnchor::Center => (viewport_width - content_width) * 0.5,
+            HorizontalAnchor::Center(offset) => {
+                (viewport_width - content_width) * 0.5 + offset
+            }
             HorizontalAnchor::Right(inset) => {
                 viewport_width - inset - content_width
             }
