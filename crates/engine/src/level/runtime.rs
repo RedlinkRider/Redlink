@@ -460,6 +460,16 @@ impl RuntimeLevel {
     }
 
     /// Selects whether classic Doom monsters are spawned on new attempts.
+    /// World tics since the level began. Source: `leveltime`.
+    pub(crate) const fn level_tics(&self) -> u32 {
+        self.level_tics
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn set_level_tics(&mut self, tics: u32) {
+        self.level_tics = tics;
+    }
+
     pub fn set_monsters_enabled(&mut self, enabled: bool) {
         self.monsters_enabled = enabled;
     }

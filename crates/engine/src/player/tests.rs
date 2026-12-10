@@ -1241,3 +1241,29 @@ fn the_view_height_is_drawn_between_tics() {
     assert!((z - expected).abs() < 1e-9);
     assert!(b.tic_start_view_z > b.feet_z + b.view_height);
 }
+
+fn view_z_range(map: &mut RuntimeLevel, command: PlayerCommand) -> (f64, f64) {
+    let mut b = PlayerBody::spawn(map).unwrap();
+    let (mut low, mut high) = (f64::MAX, f64::MIN);
+    for tic in 0..60 {
+        map.set_level_tics(tic);
+        b.update(map, command, 1.0 / 35.0);
+        if tic >= 20 {
+            low = low.min(b.view_z - b.feet_z);
+            high = high.max(b.view_z - b.feet_z);
+        }
+    }
+    (low, high)
+}
+
+#[test]
+fn running_bobs_the_view_by_up_to_eight_units_each_way() {
+    let mut map = level(&[]);
+    let run = PlayerCommand { forward: 1., ..Default::default() };
+    let (low, high) = view_z_range(&mut map, run);
+    assert!((high - (PLAYER_EYE_HEIGHT + 8.0)).abs() < 0.05, "{high}");
+    assert!((low - (PLAYER_EYE_HEIGHT - 8.0)).abs() < 0.05, "{low}");
+    let (still_low, still_high) =
+        view_z_range(&mut map, PlayerCommand::default());
+    assert_eq!((still_low, still_high), (PLAYER_EYE_HEIGHT, PLAYER_EYE_HEIGHT));
+}

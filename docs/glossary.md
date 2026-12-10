@@ -289,6 +289,9 @@ differ, both are listed.
 * **Tic command.** The player's intent for one tic: forward move, side
   move, turn and buttons, built from the held keys. Source: `ticcmd_t`,
   `G_BuildTiccmd`.
+* **View bob.** The rise and fall of a grounded player's view while moving,
+  by up to 8 units on a 20-tic cycle. Source: `bob`, `MAXBOB`,
+  `P_CalcHeight`.
 * **View height.** The eye's height above the feet, 41 units standing. A
   landing squat or a step up lowers it, and its change speeds up each tic
   until it is back at 41. Source: `viewheight`, `deltaviewheight`,

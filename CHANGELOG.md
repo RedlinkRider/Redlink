@@ -4,6 +4,8 @@
 
 ### Features
 
+- The view bobs as the player moves, as in the original, and stays clear of
+  the ceiling.
 - The player falls with classic per-tic gravity, the view squats on hard
   landings and eases up after stepping onto a ledge, and the eye height is
   drawn between tics.

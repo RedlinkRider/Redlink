@@ -52,6 +52,13 @@ const SQUAT_SPEED: f64 = 8.0 * GRAVITY;
 const MIN_VIEW_HEIGHT: f64 = PLAYER_EYE_HEIGHT / 2.0;
 /// Speed-up per tic of the view height's recovery. Source: `P_CalcHeight`.
 const VIEW_HEIGHT_RECOVERY: f64 = 0.25;
+/// Most bob, in squared map units per tic, so the view rises and falls by at
+/// most half of it. Source: `MAXBOB`.
+const MAX_BOB: f64 = 16.0;
+/// Level tics per view bob cycle. Source: `FINEANGLES / 20` per tic.
+const VIEW_BOB_PERIOD_TICS: f64 = 20.0;
+/// Closest the eye may come to the ceiling. Source: `P_CalcHeight`.
+const VIEW_CEILING_GAP: f64 = 4.0;
 /// The smallest nonzero fixed-point view height change.
 const FRACTION_UNIT: f64 = 1.0 / 65536.0;
 const MAX_SUBSTEP_DISTANCE: f64 = 0.5;
@@ -136,6 +143,11 @@ pub struct PlayerBody {
     /// Source: `viewheight`, `deltaviewheight`.
     view_height: f64,
     view_height_change: f64,
+    /// Bob from the momentum, in squared map units per tic. Source: `bob`.
+    bob: f64,
+    /// Height of the drawn eye: feet, view height and bob, below the
+    /// ceiling. Source: `viewz`.
+    view_z: f64,
     yaw_radians: f64,
     grounded: bool,
     teleport_hold_tics: u8,
@@ -223,7 +235,7 @@ impl PlayerBody {
     ) -> ControlFlow<()> {
         self.inventory.powers.advance(1);
         self.tic_start_position = self.position;
-        self.tic_start_view_z = self.feet_z + self.view_height;
+        self.tic_start_view_z = self.view_z;
         self.tic_turn_radians = 0.0;
         if self.teleport_hold_tics > 0 {
             self.teleport_hold_tics -= 1;
@@ -236,6 +248,8 @@ impl PlayerBody {
             self.thrust_by_command(tic);
             self.settle_view_height();
         }
+        let momentum = self.velocity.scale(1.0 / TIC_RATE);
+        self.bob = (momentum.dot(momentum) / 4.0).min(MAX_BOB);
         self.velocity = PlayerVector {
             x: self
                 .velocity
@@ -318,6 +332,14 @@ impl PlayerBody {
             self.feet_z = bounds.ceiling_z - PLAYER_HEIGHT;
         }
         self.grounded = self.feet_z <= bounds.floor_z;
+        let bob = if self.grounded {
+            let turns = f64::from(level.level_tics()) / VIEW_BOB_PERIOD_TICS;
+            self.bob / 2.0 * (turns * TAU).sin()
+        } else {
+            0.0
+        };
+        self.view_z = (self.feet_z + self.view_height + bob)
+            .min(bounds.ceiling_z - VIEW_CEILING_GAP);
     }
 
     /// The tic command for `command`: its held keys built the classic way,
@@ -440,6 +462,8 @@ impl PlayerBody {
             vertical_momentum: 0.0,
             view_height: PLAYER_EYE_HEIGHT,
             view_height_change: 0.0,
+            bob: 0.0,
+            view_z: feet_z + PLAYER_EYE_HEIGHT,
             yaw_radians: f64::from(start.angle_degrees).to_radians(),
             grounded: true,
             teleport_hold_tics: 0,
@@ -520,6 +544,8 @@ impl PlayerBody {
             vertical_momentum: 0.0,
             view_height: self.view_height,
             view_height_change: self.view_height_change,
+            bob: self.bob,
+            view_z: bounds.floor_z + self.view_height,
             yaw_radians,
             grounded: true,
             teleport_hold_tics: TELEPORT_HOLD_TICS,
@@ -577,10 +603,11 @@ impl PlayerBody {
     /// elapsed. Mouse turning is already in the yaw, so it is never delayed.
     #[must_use]
     pub fn view_pose(self) -> (MapPoint, f64, f64) {
-        let (position, eye_z) = self.eye_position();
+        let position = self.position;
         if !self.is_alive() {
-            return (position, eye_z, self.yaw_radians);
+            return (position, self.eye_position().1, self.yaw_radians);
         }
+        let eye_z = self.view_z;
         let alpha = self.tic_remainder.clamp(0.0, 1.0);
         let start = self.tic_start_position;
         (
