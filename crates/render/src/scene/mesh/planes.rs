@@ -46,7 +46,8 @@ pub(super) fn append_planes(
         ..SceneDiagnostics::default()
     };
     for (subsector_index, subsector) in map.subsectors().enumerate() {
-        let pieces = bsp_polygons.next().unwrap_or_default();
+        let leaf = bsp_polygons.next().unwrap_or_default();
+        let pieces = leaf.own;
         let Some(end) = subsector.first_seg.checked_add(subsector.seg_count)
         else {
             return Err(SceneError::InvalidSubsector(subsector_index));
@@ -82,67 +83,78 @@ pub(super) fn append_planes(
         let plane_sector = boundaries
             .for_self_referencing_leaf(run, polygon)
             .unwrap_or(sector_index);
-        let rendered = sectors
-            .get(plane_sector)
-            .ok_or(SceneError::InvalidSubsector(subsector_index))?;
-        for (plane, height, flat) in [
-            (
-                ScenePlane::floor(plane_sector),
-                rendered.floor_height,
-                rendered.floor_flat,
-            ),
-            (
-                ScenePlane::ceiling(plane_sector),
-                rendered.ceiling_height,
-                rendered.ceiling_flat,
-            ),
-        ] {
-            let Some(flat) = flat else { continue };
-            let mutable_floor = plane.kind == PlaneKind::Floor
-                && changing_floors.contains(&plane.sector);
-            let resolved = if mutable_floor {
-                floor_material(flat, sky, flats)
-                    .map(|material| (material, SurfaceKind::Plane))
-            } else {
-                plane_surface(flat, plane.kind, sky, flats)?
-            };
-            let Some((material, surface)) = resolved else {
-                if mutable_floor {
-                    return Err(SceneError::MissingFlat(flat));
-                }
-                continue;
-            };
-            // A sky ceiling is drawn at its group's highest ceiling.
-            let group_top = sky
-                .filter(|_| {
-                    surface == SurfaceKind::Sky
-                        && plane.kind == PlaneKind::Ceiling
-                })
-                .and_then(|sky| sky.top(plane.sector))
-                .and_then(|top| Some((top, sectors.get(top)?.ceiling_height)));
-            let (plane, height) = match group_top {
-                Some((top, height)) => (ScenePlane::ceiling(top), height),
-                None => (plane, height),
-            };
-            if mutable_floor {
-                floor_batches.push(SceneFloorBatch {
-                    sector: plane.sector,
-                    batch: batches.len(),
-                });
+        let mut parts = vec![(plane_sector, pieces.iter().collect::<Vec<_>>())];
+        for (sector, piece) in &leaf.handed {
+            match parts.iter_mut().find(|(other, _)| other == sector) {
+                Some((_, pieces)) => pieces.push(piece),
+                None => parts.push((*sector, vec![piece])),
             }
-            for piece in &pieces {
-                append_plane(
-                    piece,
-                    subsector_index,
-                    height,
-                    plane,
-                    material,
-                    surface,
-                    scene_vertices,
-                    indices,
-                    materials,
-                    batches,
-                )?;
+        }
+        for (plane_sector, pieces) in parts {
+            let rendered = sectors
+                .get(plane_sector)
+                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
+            for (plane, height, flat) in [
+                (
+                    ScenePlane::floor(plane_sector),
+                    rendered.floor_height,
+                    rendered.floor_flat,
+                ),
+                (
+                    ScenePlane::ceiling(plane_sector),
+                    rendered.ceiling_height,
+                    rendered.ceiling_flat,
+                ),
+            ] {
+                let Some(flat) = flat else { continue };
+                let mutable_floor = plane.kind == PlaneKind::Floor
+                    && changing_floors.contains(&plane.sector);
+                let resolved = if mutable_floor {
+                    floor_material(flat, sky, flats)
+                        .map(|material| (material, SurfaceKind::Plane))
+                } else {
+                    plane_surface(flat, plane.kind, sky, flats)?
+                };
+                let Some((material, surface)) = resolved else {
+                    if mutable_floor {
+                        return Err(SceneError::MissingFlat(flat));
+                    }
+                    continue;
+                };
+                // A sky ceiling is drawn at its group's highest ceiling.
+                let group_top = sky
+                    .filter(|_| {
+                        surface == SurfaceKind::Sky
+                            && plane.kind == PlaneKind::Ceiling
+                    })
+                    .and_then(|sky| sky.top(plane.sector))
+                    .and_then(|top| {
+                        Some((top, sectors.get(top)?.ceiling_height))
+                    });
+                let (plane, height) = match group_top {
+                    Some((top, height)) => (ScenePlane::ceiling(top), height),
+                    None => (plane, height),
+                };
+                if mutable_floor {
+                    floor_batches.push(SceneFloorBatch {
+                        sector: plane.sector,
+                        batch: batches.len(),
+                    });
+                }
+                for piece in &pieces {
+                    append_plane(
+                        piece,
+                        subsector_index,
+                        height,
+                        plane,
+                        material,
+                        surface,
+                        scene_vertices,
+                        indices,
+                        materials,
+                        batches,
+                    )?;
+                }
             }
         }
     }

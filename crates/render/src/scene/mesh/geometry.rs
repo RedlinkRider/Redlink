@@ -1,5 +1,6 @@
 use redlink_resources::{
     DecodedMap, MapLinedef, MapNode, MapNodeChild, MapSeg, MapVertex,
+    resolve_base_subsector_sector,
 };
 use std::collections::HashMap;
 
@@ -30,15 +31,27 @@ pub(crate) fn subsector_polygon(
         .then_some(polygon)
 }
 
+/// A leaf's plane as convex pieces: its own, and those its SEGs don't face,
+/// drawn with the sector of the nearest SEG that does.
+///
+/// The original marks a leaf's planes only in the columns of its own walls;
+/// elsewhere the plane of the wall behind shows, as where a node builder
+/// leaves a sliver of one sector across another's floor.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct LeafPlanes {
+    pub(crate) own: Vec<Vec<MapVertex>>,
+    pub(crate) handed: Vec<(usize, Vec<MapVertex>)>,
+}
+
 /// Reconstructs bounded leaves from BSP partitions and explicit seg boundaries,
 /// as convex pieces; a rejected leaf has none.
 pub(crate) fn bsp_cell_polygons(
     map: &DecodedMap,
     vertices: &[MapVertex],
-) -> Vec<Vec<Vec<MapVertex>>> {
+) -> Vec<LeafPlanes> {
     let segs: Vec<_> = map.segs().collect();
     let subsectors: Vec<_> = map.subsectors().collect();
-    let mut polygons = vec![Vec::new(); subsectors.len()];
+    let mut polygons = vec![LeafPlanes::default(); subsectors.len()];
     let mut cells = vec![None; subsectors.len()];
     let (map_min_x, map_max_x, map_min_y, map_max_y) = vertices.iter().fold(
         (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY),
@@ -75,15 +88,45 @@ pub(crate) fn bsp_cell_polygons(
         .map_or(MapNodeChild::Subsector(0), MapNodeChild::Node);
     split_bsp_cells(&nodes, root, seed, &mut cells);
     let walls = one_sided_walls(&lines, vertices);
+    let sidedefs: Vec<_> = map.sidedefs().collect();
+    let leaf_segs = |subsector: &redlink_resources::MapSubsector| {
+        segs.get(
+            subsector.first_seg
+                ..subsector.first_seg.checked_add(subsector.seg_count)?,
+        )
+    };
+    let sectors: Vec<_> = subsectors
+        .iter()
+        .map(|subsector| {
+            let (sector, _) = resolve_base_subsector_sector(
+                leaf_segs(subsector)?,
+                &lines,
+                &sidedefs,
+            )?;
+            Some(sector)
+        })
+        .collect();
 
-    for ((subsector, polygon), cell) in
-        subsectors.iter().zip(&mut polygons).zip(cells)
+    let facing: Vec<Facing> = segs
+        .iter()
+        .filter_map(|seg| {
+            let line = lines.get(seg.linedef?)?;
+            let (side, start, end) = match seg.direction {
+                0 => (line.front?, line.start, line.end),
+                1 => (line.back?, line.end, line.start),
+                _ => return None,
+            };
+            Some((
+                sidedefs.get(side)?.sector,
+                (*vertices.get(start)?, *vertices.get(end)?),
+                (*vertices.get(seg.start)?, *vertices.get(seg.end)?),
+            ))
+        })
+        .collect();
+    for (leaf, ((subsector, polygon), cell)) in
+        subsectors.iter().zip(&mut polygons).zip(cells).enumerate()
     {
-        let Some(end) = subsector.first_seg.checked_add(subsector.seg_count)
-        else {
-            continue;
-        };
-        let Some(leaf_segs) = segs.get(subsector.first_seg..end) else {
+        let Some(leaf_segs) = leaf_segs(subsector) else {
             continue;
         };
         let Some(cell) = cell else {
@@ -134,15 +177,104 @@ pub(crate) fn bsp_cell_polygons(
                 && polygon_area(piece) > 0.01
                 && !touches_seed(piece)
         });
-        for piece in &mut pieces {
-            reach_seg_ends(piece, &ends);
+        let strips: Vec<_> =
+            boundaries.iter().zip(&ends).filter_map(facing_strip).collect();
+        let across = |part: &[MapVertex]| {
+            let other = nearest_facing_sector(centroid(part), &facing)?;
+            (sectors.get(leaf).copied().flatten() != Some(other))
+                .then_some(other)
+        };
+        for piece in pieces {
+            let (mut own, unfaced) = split_by_strips(&piece, &strips);
+            let mut handed = Vec::new();
+            for part in unfaced {
+                match across(&part) {
+                    Some(sector) => handed.push((sector, part)),
+                    None => own.push(part),
+                }
+            }
+            if handed.is_empty() {
+                own = vec![piece];
+            }
+            for piece in &mut own {
+                reach_seg_ends(piece, &ends);
+            }
+            polygon.own.extend(own);
+            polygon.handed.extend(handed);
         }
-        *polygon = pieces;
     }
     polygons
 }
 
 type Boundary = (MapVertex, MapVertex);
+
+/// Lines around the part of a plane in front of a SEG, each facing out.
+fn facing_strip(
+    (line, (start, end)): (&Boundary, &Boundary),
+) -> Option<[Boundary; 3]> {
+    let (dx, dy) = (line.1.x - line.0.x, line.1.y - line.0.y);
+    (dx != 0.0 || dy != 0.0).then_some([
+        (line.1, line.0),
+        (*start, MapVertex { x: start.x + dy, y: start.y - dx }),
+        (*end, MapVertex { x: end.x - dy, y: end.y + dx }),
+    ])
+}
+
+/// Splits a convex piece into the convex parts in front of some SEG and those
+/// in front of none.
+fn split_by_strips(
+    piece: &[MapVertex],
+    strips: &[[Boundary; 3]],
+) -> (Vec<Vec<MapVertex>>, Vec<Vec<MapVertex>>) {
+    let mut faced = Vec::new();
+    let mut unfaced = vec![piece.to_vec()];
+    for strip in strips {
+        let mut rest = Vec::new();
+        for part in unfaced {
+            let mut inside = strip.iter().fold(part.clone(), |part, (a, b)| {
+                clip_polygon_to_line(&part, *a, b.x - a.x, b.y - a.y, false)
+            });
+            remove_coincident_vertices(&mut inside);
+            faced.push(inside);
+            rest.extend(front_of_any(&part, strip));
+        }
+        rest.retain(|part| polygon_is_strictly_convex(part));
+        unfaced = rest;
+    }
+    faced.retain(|part| polygon_is_strictly_convex(part));
+    (faced, unfaced)
+}
+
+/// A SEG as the sector it faces, its line and its ends.
+type Facing = (usize, Boundary, Boundary);
+
+/// Sector of the nearest SEG with `point` in front of its span.
+fn nearest_facing_sector(point: MapVertex, segs: &[Facing]) -> Option<usize> {
+    segs.iter()
+        .filter_map(|(sector, line, (start, end))| {
+            let (dx, dy) = (line.1.x - line.0.x, line.1.y - line.0.y);
+            let length = dx.hypot(dy);
+            let along =
+                |at: &MapVertex| (point.x - at.x) * dx + (point.y - at.y) * dy;
+            let distance = side(point, line.0, dx, dy) / length;
+            (length > 0.0
+                && distance >= 0.0
+                && along(start) >= 0.0
+                && along(end) <= 0.0)
+                .then_some((distance, *sector))
+        })
+        .min_by(|first, second| first.0.total_cmp(&second.0))
+        .map(|(_, sector)| sector)
+}
+
+/// A convex polygon's centroid.
+fn centroid(polygon: &[MapVertex]) -> MapVertex {
+    let count = polygon.len().max(1) as f64;
+    let (x, y) = polygon
+        .iter()
+        .fold((0.0, 0.0), |(x, y), point| (x + point.x, y + point.y));
+    MapVertex { x: x / count, y: y / count }
+}
 
 /// Groups a leaf's SEG lines so that the plane is the intersection over
 /// groups of what lies in front of any line of a group.
@@ -1009,6 +1141,39 @@ mod tests {
         assert_eq!(polygon_area(&piece) / 2.0, 4096.0 + 32.0);
         assert!(polygon_is_strictly_convex(&piece));
         assert!(signed_area(&piece) < 0.0, "keeps the piece's winding");
+    }
+
+    #[test]
+    fn a_plane_splits_where_its_segs_stop_facing_it() {
+        let point = |x, y| MapVertex { x, y };
+        let cell = [
+            point(0.0, 0.0),
+            point(0.0, 64.0),
+            point(64.0, 64.0),
+            point(64.0, 0.0),
+        ];
+        // A wall along the cell's south edge, facing north, for x 0 to 16.
+        let wall = (point(16.0, 0.0), point(0.0, 0.0));
+        let strip = facing_strip((&wall, &wall)).unwrap();
+        let (faced, unfaced) = split_by_strips(&cell, &[strip]);
+        let area = |parts: &[Vec<MapVertex>]| {
+            parts.iter().map(|part| polygon_area(part)).sum::<f64>() / 2.0
+        };
+        assert_eq!(area(&faced), 16.0 * 64.0);
+        assert_eq!(area(&unfaced), 48.0 * 64.0);
+    }
+
+    #[test]
+    fn the_nearest_seg_facing_a_point_gives_its_sector() {
+        let point = |x, y| MapVertex { x, y };
+        let line = |a, b| (a, b);
+        let near = line(point(64.0, 0.0), point(0.0, 0.0));
+        let far = line(point(64.0, -8.0), point(0.0, -8.0));
+        let short = line(point(8.0, 2.0), point(0.0, 2.0));
+        let segs = [(1, far, far), (2, near, near), (3, short, short)];
+        assert_eq!(nearest_facing_sector(point(32.0, 4.0), &segs), Some(2));
+        assert_eq!(nearest_facing_sector(point(4.0, 4.0), &segs), Some(3));
+        assert_eq!(nearest_facing_sector(point(32.0, -16.0), &segs), None);
     }
 }
 

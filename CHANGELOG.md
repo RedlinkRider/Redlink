@@ -41,6 +41,9 @@
   leaf. Holes beside pillars in Eternal Doom MAP31 are gone.
 - Draw floors and ceilings out to their walls. Thin gaps and missing wedges
   along walls, as in Eternal Doom MAP28, are gone.
+- Draw the part of a BSP leaf that none of its walls faces with the sector of
+  the nearest wall facing it, as the original shows it. A stray strip of
+  another sector's floor beside an Eternal Doom MAP28 pillar is gone.
 - Apply damage, pickup and radiation suit palette changes to the whole automap.
 - Keep fake force fields and other masked middle textures hung past their
   sector's planes from vanishing as the player approaches: view culling now

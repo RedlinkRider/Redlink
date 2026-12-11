@@ -255,6 +255,10 @@ the original, drawing planes outward from its SEGs, never shows:
   wedge off the floor: in Eternal Doom MAP28, a 16-unit wall stub tilted 3.5 degrees off its cell's edge cut floor 190
   units away.
 - A plane is stretched to the SEG ends lying up to 2 units outside it, where the partition runs in front of the wall.
+- The part of a leaf that none of its SEGs faces takes the sector of the nearest SEG anywhere that faces it, when that
+  sector differs. The original marks a leaf's planes only in the screen columns of its own walls, so the plane of the
+  wall behind shows there. In Eternal Doom MAP28, a 1-unit wedge of a pillar's sector runs 110 units past the end of its
+  wall across another sector's floor.
 
 Sampling points just in front of every SEG and testing them against all planes finds about 20,500 uncovered points over
 Freedoom 2 and Eternal Doom MAP01 to MAP32 before these rules, and under 300 after them.
