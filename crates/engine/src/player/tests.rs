@@ -1627,6 +1627,24 @@ fn a_short_slide_trace_meets_a_wall_beyond_its_end_only_with_the_vanilla_flag()
 }
 
 #[test]
+fn a_wall_whose_line_runs_through_the_body_does_not_stop_a_short_slide() {
+    // The wall's line, y = 8, passes between the body's centre and its
+    // upper corners, which never cross it.
+    let map = RuntimeLevel::test_level(
+        &[(0., 128.)],
+        &[
+            (p(-200., -200.), p(-200., 200.), Some(0), None, 0),
+            (p(40., 8.), p(100., 8.), Some(0), None, 0),
+        ],
+        p(0., 0.),
+    );
+    let body = PlayerBody::spawn(&map).unwrap();
+    assert!(map.profile().flags.slide_traces_whole_lines);
+    let hit = body.nearest_slide_line(&map, PlayerVector { x: 10., y: 0. });
+    assert_eq!(hit, None);
+}
+
+#[test]
 fn a_dead_player_half_off_a_step_slides_on_only_with_the_vanilla_flag() {
     let slide = |vanilla: bool| {
         let line = (p(20., -100.), p(20., 100.), Some(0), Some(1), 0);

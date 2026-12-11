@@ -233,17 +233,17 @@ fn corner_crossing(
     {
         return None;
     }
-    let fraction = if start_side.signum() == body_side.signum() {
-        start_side / (start_side - end_side)
-    } else {
-        0.0
-    };
+    let crosses = start_side.signum() == body_side.signum();
+    let fraction =
+        if crosses { start_side / (start_side - end_side) } else { 0.0 };
     let travel = offset_between(corner, end);
     let point = add_point(corner, travel.scale(fraction));
     let length = along.dot(along);
     let on_line = offset_between(line.start, point).dot(along) / length;
-    (length > 0.0 && (whole_line || (0.0..=1.0).contains(&on_line)))
-        .then_some(fraction)
+    // Beyond the wall's ends, the original's whole-line test counts only a
+    // trace that crosses the line, not a corner already past it.
+    let counts = (0.0..=1.0).contains(&on_line) || whole_line && crosses;
+    (length > 0.0 && counts).then_some(fraction)
 }
 
 /// The rest of a move turned along the wall it hit, with the original's
