@@ -36,10 +36,7 @@ fn trace_crossings(
 ) -> impl Iterator<Item = LineCrossing> + use<> {
     let mut hits = Vec::new();
     if from != to {
-        for index in level.line_candidates(
-            MapPoint { x: from.x.min(to.x), y: from.y.min(to.y) },
-            MapPoint { x: from.x.max(to.x), y: from.y.max(to.y) },
-        ) {
+        for index in level.trace_line_candidates(from, to) {
             let Some(line) = level
                 .line(index)
                 .filter(|line| !special_only || line.special.is_special())

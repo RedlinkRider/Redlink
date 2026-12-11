@@ -179,6 +179,52 @@ impl RuntimeLevel {
         found
     }
 
+    /// Returns indices of linedef candidates in the grid cells the segment
+    /// from `from` to `to` touches, as [`Self::line_candidates`] orders them.
+    pub(crate) fn trace_line_candidates(
+        &self,
+        from: MapPoint,
+        to: MapPoint,
+    ) -> LineCandidates {
+        let Some((min_x, max_x, _, _)) = grid_bounds(from, to) else {
+            return (0..self.lines.len()).collect();
+        };
+        let (left, right) =
+            if from.x <= to.x { (from, to) } else { (to, from) };
+        let mut found: LineCandidates =
+            self.overflow_lines.iter().copied().collect();
+        for x in min_x..=max_x {
+            let column_left = (f64::from(x) * GRID_CELL_SIZE).max(left.x);
+            let column_right = (f64::from(x + 1) * GRID_CELL_SIZE).min(right.x);
+            let y_at = |at: f64| {
+                if right.x == left.x {
+                    return None;
+                }
+                Some(
+                    left.y
+                        + (right.y - left.y) * (at - left.x)
+                            / (right.x - left.x),
+                )
+            };
+            let (y0, y1) = match (y_at(column_left), y_at(column_right)) {
+                (Some(a), Some(b)) => (a, b),
+                _ => (left.y, right.y),
+            };
+            let (Some(min_y), Some(max_y)) =
+                (cell(y0.min(y1)), cell(y0.max(y1)))
+            else {
+                return (0..self.lines.len()).collect();
+            };
+            for y in min_y..=max_y {
+                if let Some(indices) = self.line_grid.get(&(x, y)) {
+                    found.extend(indices.iter().copied());
+                }
+            }
+        }
+        found.sort_and_dedup();
+        found
+    }
+
     /// Returns nearby blocking map Things in stable map order.
     pub(crate) fn thing_candidates(
         &self,

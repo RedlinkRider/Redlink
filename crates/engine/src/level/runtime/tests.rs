@@ -806,3 +806,48 @@ fn a_scrolling_wall_reports_its_front_side_and_rate() {
     level.set_test_line_special(0, 48);
     assert_eq!(crate::scrolling_sides(&level), [(0, 1)].into());
 }
+
+#[test]
+fn trace_candidates_hold_every_crossed_line_and_skip_distant_cells() {
+    use crate::level::line_trace::{point_on_front_side, trace_fraction};
+    let mut lines = Vec::new();
+    for x in -8..8 {
+        for y in -8..8 {
+            let start =
+                MapPoint { x: f64::from(x) * 100.0, y: f64::from(y) * 100.0 };
+            let end = MapPoint { x: start.x + 70.0, y: start.y + 40.0 };
+            lines.push((start, end, Some(0), None, 0));
+        }
+    }
+    let level = RuntimeLevel::test_level(
+        &[(0.0, 128.0)],
+        &lines,
+        MapPoint { x: 0.0, y: 0.0 },
+    );
+    let segments = [
+        ((-790.0, -790.0), (780.0, 760.0)),
+        ((780.0, 760.0), (-790.0, -790.0)),
+        ((-512.0, -512.0), (512.0, 512.0)),
+        ((300.0, -800.0), (300.0, 800.0)),
+        ((-800.0, 128.0), (800.0, 128.0)),
+        ((-700.0, 650.0), (690.0, -610.0)),
+        ((10.0, 10.0), (12.0, 11.0)),
+    ];
+    for ((fx, fy), (tx, ty)) in segments {
+        let (from, to) = (MapPoint { x: fx, y: fy }, MapPoint { x: tx, y: ty });
+        let candidates = level.trace_line_candidates(from, to);
+        for (index, line) in level.lines().enumerate() {
+            let crosses = point_on_front_side(from, line.start, line.end)
+                != point_on_front_side(to, line.start, line.end)
+                && trace_fraction(from, to, line.start, line.end).is_some();
+            assert!(
+                !crosses || candidates.contains(&index),
+                "{from:?} -> {to:?} misses line {index}"
+            );
+        }
+        assert!(
+            candidates.len() < level.lines().len() / 2,
+            "{from:?} -> {to:?}"
+        );
+    }
+}
