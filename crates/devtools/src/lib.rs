@@ -8,10 +8,14 @@ mod command;
 pub mod frame_stats;
 mod level;
 mod reports;
+#[cfg(not(target_arch = "wasm32"))]
+mod snapshot;
+mod viewpoint;
 
 use std::io;
 
 use redlink_engine::{LevelLoadError, PlayerSpawnError};
+use redlink_render::RenderError;
 use redlink_render::mesh::SceneError;
 use redlink_resources::ResourceError;
 use thiserror::Error;
@@ -19,6 +23,9 @@ use thiserror::Error;
 pub use crate::command::DevCommand;
 pub use crate::level::{write_actor_sim_report, write_map_geometry_report};
 pub use crate::reports::{write_gpu_report, write_resource_report};
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::snapshot::{SnapshotView, render_snapshot, write_png};
+pub use crate::viewpoint::{SnapshotSize, ViewPoint, ViewPointError};
 
 #[derive(Debug, Error)]
 pub enum DevToolError {
@@ -30,6 +37,12 @@ pub enum DevToolError {
     LevelLoad(#[from] LevelLoadError),
     #[error(transparent)]
     Scene(#[from] SceneError),
+    #[error(transparent)]
+    Render(#[from] RenderError),
+    #[error(transparent)]
+    Png(#[from] png::EncodingError),
+    #[error("the view point is outside every sector; give its height as X,Y,Z")]
+    OutsideMap,
     #[error("player-one start is not usable: {0:?}")]
     PlayerSpawn(PlayerSpawnError),
     #[error("the mounted IWAD is unavailable in the resource store")]

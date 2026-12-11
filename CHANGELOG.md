@@ -4,6 +4,9 @@
 
 ### Features
 
+- `redlink dev snapshot OUT.png --at X,Y` draws one view of a map to a PNG
+  without a window, falling back to a software adapter. `--at` also takes
+  the `IDMYPOS` message as pasted.
 - Open at the title screen and cycle its pages as the original does, without
   the demos; any key opens the menu, and `--warp` or `--skill` starts a game
   at once.

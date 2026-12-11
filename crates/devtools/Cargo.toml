@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 clap.workspace = true
 glam.workspace = true
+png.workspace = true
 redlink-definitions = { path = "../definitions" }
 redlink-engine = { path = "../engine" }
 redlink-render = { path = "../render" }

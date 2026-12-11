@@ -71,6 +71,26 @@ fn developer_tools_run_only_under_dev() {
     assert!(parse(&["redlink", "actor-sim", "35"]).is_err());
     assert!(parse(&["redlink", "--inspect-gpu"]).is_err());
     assert!(parse(&["redlink", "dev"]).is_err());
+    let snapshot = request(&[
+        "redlink",
+        "dev",
+        "snapshot",
+        "out.png",
+        "--at",
+        "1056,-3616",
+        "--pitch",
+        "-10",
+    ]);
+    let Some(DevCommand::Snapshot { output, pitch, size, fov, .. }) =
+        snapshot.dev_command
+    else {
+        panic!("expected a snapshot");
+    };
+    assert_eq!(output, PathBuf::from("out.png"));
+    assert_eq!(
+        (pitch, size.to_string(), fov),
+        (-10.0, "1280x720".into(), 90.0)
+    );
 }
 
 #[cfg(feature = "devtools")]

@@ -63,3 +63,31 @@ fn gpu_report_states_when_nothing_is_usable() {
     assert!(report.contains("  none found\n"));
     assert!(report.contains("Automatic selection: no usable adapter\n"));
 }
+
+#[test]
+fn a_view_point_is_typed_or_pasted_from_idmypos() {
+    let typed: ViewPoint = "1056,-3616".parse().unwrap();
+    assert_eq!(
+        (typed.x, typed.y, typed.z, typed.angle_degrees),
+        (1056.0, -3616.0, None, None)
+    );
+    let raised: ViewPoint = "-32, 635, 120.5".parse().unwrap();
+    assert_eq!(raised.z, Some(120.5));
+
+    let pasted: ViewPoint =
+        "ang=0x40000000;x,y=(0x4200000,0xf1e00000)".parse().unwrap();
+    assert_eq!((pasted.x, pasted.y), (1056.0, -3616.0));
+    assert_eq!(pasted.angle_degrees, Some(90.0));
+
+    for wrong in ["1056", "1,2,3,4", "a,b", "ang=0x1;x,y=(0x2)"] {
+        assert!(wrong.parse::<ViewPoint>().is_err(), "{wrong}");
+    }
+}
+
+#[test]
+fn a_snapshot_size_is_width_by_height() {
+    assert_eq!("640x480".parse(), Ok(SnapshotSize { width: 640, height: 480 }));
+    assert_eq!(SnapshotSize::default().to_string(), "1280x720");
+    assert!("0x480".parse::<SnapshotSize>().is_err());
+    assert!("640".parse::<SnapshotSize>().is_err());
+}

@@ -187,6 +187,20 @@ fn run_dev_command(
         }
         DevCommand::MapGeometry => inspect_map_geometry(request)?,
         DevCommand::ActorSim { tics } => inspect_actor_sim(request, tics)?,
+        DevCommand::Snapshot { output, at, angle, pitch, size, fov } => {
+            let view = redlink_devtools::SnapshotView {
+                at,
+                angle_degrees: angle.or(at.angle_degrees).unwrap_or(0.0),
+                pitch_degrees: pitch,
+                size,
+                field_of_view_degrees: fov,
+                renderer: request
+                    .renderer
+                    .map(cli::RendererChoice::selection)
+                    .unwrap_or_default(),
+            };
+            startup::write_snapshot(request, &view, &output)?;
+        }
         DevCommand::FrameStats { .. } => return Ok(false),
     }
     Ok(true)

@@ -23,7 +23,7 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
 | [`redlink-engine`](../../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, Doom thing appearance/blocking definitions, specials, and automap. |
 | [`redlink-render`](../../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
 | [`redlink-ui`](../../crates/ui/src/lib.rs) | Owns reusable WAD-backed screen presentation, including bitmap-font layout and screen composition. It emits renderer sprite batches and UI actions, not gameplay mutations. |
-| [`redlink-devtools`](../../crates/devtools/src/lib.rs) | Owns the developer tools: the IWAD, GPU, map geometry and actor simulation reports, and the frame statistics. Uses the libraries' public APIs only. |
+| [`redlink-devtools`](../../crates/devtools/src/lib.rs) | Owns the developer tools: the IWAD, GPU, map geometry and actor simulation reports, the frame statistics, and the view snapshot. Uses the libraries' public APIs only. |
 | [`xtask`](../../xtask/src/main.rs) | Runs workspace checks, including the devtools dependency check, and counts Rust source lines. |
 
 ## Runtime architecture guardrail
@@ -41,7 +41,7 @@ The library crates must be usable without the app. Two crates prove it; `redlink
 [TODO](../TODO.md)):
 
 * `redlink-devtools` gathers every developer tool: the IWAD, GPU, map geometry and actor simulation reports, the frame
-  statistics, and later the view snapshot. The app will reach it only through its optional `devtools` feature.
+  statistics and the view snapshot. The app reaches it only through its optional `devtools` feature.
 * `redlink-samples` holds very small snippets that demo advanced features, such as rendering one view of a map
   offscreen.
 

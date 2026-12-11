@@ -1583,6 +1583,7 @@ version = "0.7.0"
 dependencies = [
  "clap",
  "glam",
+ "png",
  "redlink-definitions",
  "redlink-engine",
  "redlink-render",

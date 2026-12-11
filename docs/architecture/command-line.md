@@ -128,6 +128,19 @@ WGPU_BACKEND=gl cargo run -p redlink -- dev gpu
 
 A window surface can narrow the choice, so the running game also logs the adapter it selected at info level.
 
+`redlink dev snapshot OUT.png --at X,Y[,Z]` draws one view of the selected map to a PNG file without opening a window
+and exits. It draws the world only, with no HUD, weapon or things. Without Z the eye stands 41 units above the floor
+under the point. `--at` also accepts the `IDMYPOS` message pasted whole, which gives the angle too. `--angle` faces
+counterclockwise from east in degrees, `--pitch` looks up (negative looks down), `--size` defaults to `1280x720` and
+`--fov` sets the field of view of a 4:3 view, as the options menu does. Without a hardware adapter, it draws with a
+software one:
+
+```sh
+cargo run -p redlink -- dev snapshot e1m1.png -iwad DOOM1.WAD -warp 1 1 --at 1056,-3616 --angle 90
+cargo run -p redlink -- dev snapshot same.png -iwad DOOM1.WAD -warp 1 1 \
+    --at 'ang=0x40000000;x,y=(0x4200000,0xf1e00000)'
+```
+
 `redlink dev frame-stats` runs the game normally with vsync off. Once the scene is uploaded it prints
 the CPU time of each startup phase (mounting WADs, decoding the map, building the level, decoding textures and flats,
 building the scene, preparing assets, creating the window and renderer, and uploading the scene, which excludes the GPU
@@ -165,7 +178,8 @@ cargo run --release -p redlink -- dev frame-stats -iwad DOOM1.WAD
 The `dev map-geometry` report is an integrity report, not a visual-correctness score. It records closed seg chains,
 bounded and rejected BSP cells, and convex polygons accepted for fan triangulation. It deliberately does not report a
 “rendered subsector” total: emitting triangles does not establish correct sector coverage, absence of void slabs, or
-correct appearance from a player view. Geometry changes must still be checked against rendered views or image-based regression fixtures.
+correct appearance from a player view. Geometry changes must still be checked against rendered views, such as
+`dev snapshot`, or image-based regression fixtures.
 
 `--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, and `--renderer` are active. `--warp` accepts
 an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode and map numbers. With `--skill` alone,

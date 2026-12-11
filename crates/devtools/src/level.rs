@@ -7,7 +7,9 @@ use redlink_engine::{
     movable_sectors, scrolling_sides,
 };
 use redlink_render::mesh::{MapScene, TextureRules, build_map_scene};
-use redlink_resources::{LumpName, ResourceStore};
+use redlink_resources::{
+    FlatCatalog, LumpName, Palette, PaletteSet, ResourceStore,
+};
 
 use crate::DevToolError;
 
@@ -20,16 +22,30 @@ fn load_level(
     Ok(RuntimeLevel::load(resources, map, &palette, options, &mut |_| {})?)
 }
 
-fn build_scene(
+/// A loaded level, its CPU scene and the resources the scene draws with.
+pub(crate) struct LevelScene {
+    pub(crate) loaded: LoadedLevel,
+    pub(crate) scene: MapScene,
+    pub(crate) flats: FlatCatalog,
+    pub(crate) palette: Palette,
+    pub(crate) palettes: PaletteSet,
+}
+
+pub(crate) fn load_level_scene(
     resources: &ResourceStore,
-    loaded: &LoadedLevel,
-) -> Result<MapScene, DevToolError> {
+    map: LumpName,
+    options: LevelOptions,
+) -> Result<LevelScene, DevToolError> {
+    let (palettes, palette) = resources.decode_game_palettes()?;
+    let loaded =
+        RuntimeLevel::load(resources, map, &palette, options, &mut |_| {})?;
+    let flats = resources.decode_flats()?;
     let (animated, switches) =
         resources.decode_texture_definitions(loaded.profile)?;
-    Ok(build_map_scene(
+    let scene = build_map_scene(
         &loaded.map,
         &loaded.textures,
-        &resources.decode_flats()?,
+        &flats,
         &movable_sectors(&loaded.level),
         &TextureRules::with_definitions(
             animated.as_deref(),
@@ -37,7 +53,8 @@ fn build_scene(
         ),
         &scrolling_sides(&loaded.level),
         &changing_floor_surfaces(&loaded.level),
-    )?)
+    )?;
+    Ok(LevelScene { loaded, scene, flats, palette, palettes })
 }
 
 /// Builds the CPU scene of `map` and writes its plane geometry integrity.
@@ -48,9 +65,8 @@ pub fn write_map_geometry_report(
     options: LevelOptions,
     mut output: impl Write,
 ) -> Result<(), DevToolError> {
-    let loaded = load_level(resources, map, options)?;
-    let scene = build_scene(resources, &loaded)?;
-    let report = &scene.diagnostics;
+    let level = load_level_scene(resources, map, options)?;
+    let report = &level.scene.diagnostics;
     writeln!(output, "Redlink map geometry report")?;
     writeln!(output, "map\t{}", map.as_str())?;
     writeln!(output, "subsectors\t{}", report.subsectors_total)?;

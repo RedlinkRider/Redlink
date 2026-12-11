@@ -134,6 +134,30 @@ pub(super) fn inspect_actor_sim(
     Ok(())
 }
 
+/// Draws one view of the selected map to the PNG file `output`.
+#[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
+pub(super) fn write_snapshot(
+    request: &LaunchRequest,
+    view: &redlink_devtools::SnapshotView,
+    output: &std::path::Path,
+) -> Result<(), AppError> {
+    let (resources, _) = mount_request_resources(request)?;
+    let map_name = select_map_name(&resources, &request.warp)?;
+    let screenshot = redlink_devtools::render_snapshot(
+        &resources,
+        map_name,
+        level_options(request.skill, request.no_monsters),
+        view,
+    )?;
+    let file =
+        std::fs::File::create(output).map_err(|error| AppError::Platform {
+            operation: "create the snapshot file",
+            message: error.to_string(),
+        })?;
+    redlink_devtools::write_png(&screenshot, std::io::BufWriter::new(file))?;
+    Ok(())
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn mount_request_resources(
     request: &LaunchRequest,

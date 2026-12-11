@@ -1,0 +1,111 @@
+//! One view of a map drawn without a window.
+
+use std::io::Write;
+
+use redlink_engine::{
+    LevelOptions, MapPoint, PLAYER_EYE_HEIGHT, SectorMovers, SimulationRate,
+};
+use redlink_render::{
+    Renderer, RendererSelection, SceneAssets, SceneSources, Screenshot,
+    SurfaceSize,
+};
+use redlink_resources::{LumpName, ResourceStore};
+
+use crate::DevToolError;
+use crate::level::load_level_scene;
+use crate::viewpoint::{SnapshotSize, ViewPoint};
+
+/// The view a snapshot draws.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SnapshotView {
+    pub at: ViewPoint,
+    /// Facing in degrees, counterclockwise from east.
+    pub angle_degrees: f64,
+    /// Degrees above the horizon.
+    pub pitch_degrees: f64,
+    pub size: SnapshotSize,
+    /// Horizontal field of view of a 4:3 view, in degrees.
+    pub field_of_view_degrees: f32,
+    pub renderer: RendererSelection,
+}
+
+/// Draws the world of `map` as seen from `view`, with no HUD and no things.
+pub fn render_snapshot(
+    resources: &ResourceStore,
+    map: LumpName,
+    options: LevelOptions,
+    view: &SnapshotView,
+) -> Result<Screenshot, DevToolError> {
+    let level = load_level_scene(resources, map, options)?;
+    let runtime = &level.loaded.level;
+    let colormaps = resources.decode_game_colormaps()?;
+    let assets = SceneAssets::decode(
+        &level.scene,
+        SceneSources {
+            textures: &level.loaded.textures,
+            flats: &level.flats,
+            palette: &level.palette,
+            palettes: &level.palettes,
+            colormaps: &colormaps,
+        },
+    )?;
+    let mut plane_heights = Vec::new();
+    SectorMovers::new(runtime, SimulationRate::DEFAULT)
+        .interpolated_plane_heights(runtime, &mut plane_heights);
+    let sector_lights: Vec<_> =
+        runtime.sectors().map(|sector| sector.light_level).collect();
+
+    let eye = match view.at.z {
+        Some(z) => z,
+        None => {
+            let point = MapPoint { x: view.at.x, y: view.at.y };
+            let sector = runtime
+                .point_sector(point)
+                .ok()
+                .and_then(|id| runtime.sector(id))
+                .ok_or(DevToolError::OutsideMap)?;
+            sector.floor_height + PLAYER_EYE_HEIGHT
+        }
+    };
+    let yaw = view.angle_degrees.to_radians();
+    let pitch = view.pitch_degrees.to_radians();
+    let position = [view.at.x as f32, eye as f32, -view.at.y as f32];
+    let forward = [
+        (yaw.cos() * pitch.cos()) as f32,
+        pitch.sin() as f32,
+        (-yaw.sin() * pitch.cos()) as f32,
+    ];
+
+    let mut renderer = Renderer::new_headless(
+        SurfaceSize::new(view.size.width, view.size.height),
+        view.renderer,
+    )?;
+    renderer.set_screen_blocks(12);
+    renderer.set_field_of_view_degrees(view.field_of_view_degrees);
+    renderer.upload_map_scene(
+        &level.scene,
+        &assets,
+        &plane_heights,
+        &sector_lights,
+    )?;
+    if let Some(palette) = assets.view_palettes.first() {
+        renderer.set_palette(&palette.plain, &palette.lit)?;
+    }
+    renderer.set_camera(position, forward, 0)?;
+    Ok(renderer.screenshot()?)
+}
+
+/// Writes `screenshot` as an RGBA PNG.
+pub fn write_png(
+    screenshot: &Screenshot,
+    output: impl Write,
+) -> Result<(), DevToolError> {
+    let mut encoder =
+        png::Encoder::new(output, screenshot.width, screenshot.height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header()?;
+    writer.write_image_data(&screenshot.rgba)?;
+    writer.finish()?;
+    Ok(())
+}
