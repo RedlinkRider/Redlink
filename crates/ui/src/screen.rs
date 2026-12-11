@@ -94,6 +94,14 @@ impl ScreenFont {
         self.line_height
     }
 
+    /// The height of a capital letter, which the menus' labels are set in.
+    #[must_use]
+    pub fn cap_height(&self) -> f32 {
+        self.glyph('A').map_or(f32::from(self.line_height), |glyph| {
+            f32::from(glyph.height)
+        })
+    }
+
     #[must_use]
     pub fn measure_width(&self, text: &str) -> f32 {
         let mut x = 0.0_f32;

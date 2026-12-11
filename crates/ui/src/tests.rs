@@ -91,6 +91,45 @@ fn columns_are_equal_and_fit_a_four_by_three_screen() {
 }
 
 #[test]
+fn columns_sit_as_far_from_both_sides_with_labels_in_the_stripes_middle() {
+    let stripe =
+        ScreenPicture { image: 9, width: 8, height: 14, offset: [0, 0] };
+    let pictures = ScreenPictures::new(
+        ["M_LSLEFT", "M_LSCNTR", "M_LSRGHT"]
+            .into_iter()
+            .map(|name| {
+                (redlink_resources::LumpName::parse(name).unwrap(), stripe)
+            })
+            .collect(),
+        None,
+    );
+    for width in [320.0, 427.0, 569.0] {
+        let menu = DebugMenu::new(font(), &pictures, width);
+        let bars = menu.bars();
+        let left = bars.iter().map(|bar| bar.0).fold(f32::MAX, f32::min);
+        let right = bars.iter().map(|bar| bar.0 + bar.1).fold(0.0, f32::max);
+        assert_eq!(left, width - right, "{width}");
+        assert!(left >= 8.0, "{width}: no room for the cursor");
+        let mut sprites = Vec::new();
+        let mut menu = menu;
+        menu.append_sprites(&mut sprites);
+        let tops: Vec<f32> = sprites
+            .iter()
+            .filter(|sprite| sprite.image == 9)
+            .map(|sprite| sprite.position[1])
+            .collect();
+        let stripe_top = tops.iter().copied().fold(f32::MAX, f32::min);
+        let label_top = sprites
+            .iter()
+            .filter(|sprite| sprite.image == 0)
+            .map(|sprite| sprite.position[1])
+            .filter(|&y| y >= stripe_top)
+            .fold(f32::MAX, f32::min);
+        assert_eq!(label_top - stripe_top, (14.0 - 8.0) * 0.5);
+    }
+}
+
+#[test]
 fn resizing_relays_the_columns_and_keeps_the_selection() {
     let mut menu = DebugMenu::new(font(), &ScreenPictures::default(), 427.0);
     menu.show_field_of_view(100.0);

@@ -13,7 +13,6 @@ const TITLE_Y: f32 = 64.0;
 const TEXT_INSET: f32 = 4.0;
 const SCREEN_MARGIN: f32 = 4.0;
 const STRIPE_TOP_OFFSET: f32 = 3.0;
-const TEXT_DROP: f32 = 1.0;
 const CURSOR_GAP: f32 = 8.0;
 const STRIPE_TILE_WIDTH: f32 = 8.0;
 const TITLE: &str = concat!("REDLINK V", env!("CARGO_PKG_VERSION"));
@@ -103,6 +102,7 @@ pub struct DebugMenu {
     title_id: ScreenUiId,
     items: Vec<Item>,
     cursor_id: ScreenUiId,
+    text_drop: f32,
     column: usize,
     row: usize,
     width: f32,
@@ -128,6 +128,7 @@ impl DebugMenu {
         let (ui, title_id, items, cursor_id) =
             build(&font, stripe, width, labels);
         Self {
+            text_drop: text_drop(&font, stripe),
             font,
             stripe,
             labels: ui,
@@ -193,10 +194,9 @@ impl DebugMenu {
         for item in &self.items {
             let _ = self.labels.set_visible(item.label_id, true);
         }
-        if let Some(position) = self
-            .selected()
-            .map(|item| [item.left - CURSOR_GAP, item_y(item.row) + TEXT_DROP])
-        {
+        if let Some(position) = self.selected().map(|item| {
+            [item.left - CURSOR_GAP, item_y(item.row) + self.text_drop]
+        }) {
             let _ = self.labels.set_position(self.cursor_id, position);
         }
         self.labels.append_sprites(output);
@@ -274,7 +274,8 @@ impl DebugMenu {
 
 /// Lays the title, stripes, labels and cursor out for `width`. Equal columns
 /// are as wide as their widest label needs, and wider when the viewport has
-/// room.
+/// room. The columns centre in the viewport, with the cursor's room on both
+/// sides.
 fn build(
     font: &ScreenFont,
     stripe: [Option<ScreenPicture>; 3],
@@ -287,14 +288,16 @@ fn build(
         .map(|action| font.measure_width(action.widest_label()))
         .fold(0.0_f32, f32::max);
     let fit_width = tile_ceil(widest + TEXT_INSET * 2.0);
-    let room = (width - 2.0 * SCREEN_MARGIN - 2.0 * CURSOR_GAP) / 3.0;
+    let side = SCREEN_MARGIN + CURSOR_GAP;
+    let room = (width - 2.0 * side - 2.0 * CURSOR_GAP) / 3.0;
     let column_width = fit_width.max(tile_floor(room));
     let total = 3.0 * column_width + 2.0 * CURSOR_GAP;
     let mut builder = ScreenUiBuilder::new(font.clone());
     let title_x = (width - font.measure_width(TITLE)) * 0.5;
     let title_id = builder.text(TITLE, [title_x, TITLE_Y]);
     let mut items = Vec::new();
-    let mut left = ((width - total) * 0.5).floor() + CURSOR_GAP;
+    let mut left = (width - total) * 0.5;
+    let text_drop = text_drop(font, stripe);
     for (column, actions) in COLUMNS.iter().enumerate() {
         for (row, &action) in actions.iter().enumerate() {
             add_stripe(&mut builder, stripe, left, column_width, item_y(row));
@@ -306,7 +309,7 @@ fn build(
                     |(_, text)| text.clone(),
                 );
             let label_id = builder
-                .text(&label, [left + TEXT_INSET, item_y(row) + TEXT_DROP]);
+                .text(&label, [left + TEXT_INSET, item_y(row) + text_drop]);
             items.push(Item {
                 action,
                 label,
@@ -321,6 +324,18 @@ fn build(
     }
     let cursor_id = builder.text(">", [0.0, 0.0]);
     (builder.build(), title_id, items, cursor_id)
+}
+
+/// How far below an item's line its label starts, so that capitals sit in
+/// the stripe's vertical middle.
+fn text_drop(font: &ScreenFont, stripe: [Option<ScreenPicture>; 3]) -> f32 {
+    let height = stripe
+        .iter()
+        .flatten()
+        .map(|picture| f32::from(picture.height))
+        .fold(0.0, f32::max);
+    let height = if height > 0.0 { height } else { ITEM_STEP };
+    (height - font.cap_height()) * 0.5 - STRIPE_TOP_OFFSET
 }
 
 fn column_len(column: usize) -> usize {
