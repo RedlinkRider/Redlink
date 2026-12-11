@@ -178,10 +178,10 @@ pub struct VertexLight {
 /// clamped into the opening, so a closed opening collapses the texture.
 /// A floor or ceiling that looks the same on both sides at the same height
 /// does not clip, as the original marks no plane there: a self-referencing
-/// sector's texture hangs its full height. A side without a lower texture
-/// draws no lower wall, so the texture is clipped by its own floor rather
-/// than the higher one; likewise a side without an upper texture and its
-/// own ceiling. Source: `R_RenderSegLoop`.
+/// sector's texture hangs its full height. A side that draws no lower wall
+/// clips the texture by its own floor, and only while the eye is above
+/// that floor; likewise a side without an upper wall, its own ceiling and
+/// an eye below it or a sky ceiling. Source: `R_StoreWallRange`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MaskedEdge {
     /// Sector indices of the line's two sides, in decoded map order.
@@ -202,22 +202,29 @@ pub struct MaskedEdge {
     pub lower_texture: bool,
     /// Whether the first sector's side has an upper texture.
     pub upper_texture: bool,
+    /// Whether the first sector's ceiling is sky.
+    pub sky_ceiling: bool,
 }
 
 impl MaskedEdge {
     /// Live height of the edge and of the texture's unclamped top, from a
-    /// plane-height table.
-    fn resolve(&self, heights: &[f32]) -> Option<(f32, f32)> {
-        self.resolve_with(|sector, kind| {
-            heights.get(ScenePlane { sector, kind }.height_index()).copied()
-        })
+    /// plane-height table, seen from an eye at height `eye`.
+    fn resolve(&self, heights: &[f32], eye: f32) -> Option<(f32, f32)> {
+        self.resolve_with(
+            |sector, kind| {
+                heights.get(ScenePlane { sector, kind }.height_index()).copied()
+            },
+            Some(eye),
+        )
     }
 
     /// Height of the edge and of the texture's unclamped top, from a
-    /// lookup of plane heights.
+    /// lookup of plane heights. Without an eye height, a side's own planes
+    /// never clip.
     fn resolve_with(
         &self,
         plane: impl Fn(usize, PlaneKind) -> Option<f32>,
+        eye: Option<f32>,
     ) -> Option<(f32, f32)> {
         let [first, second] = self.sectors;
         let floors =
@@ -234,16 +241,25 @@ impl MaskedEdge {
         let open = lowest_ceiling > low;
         let floor_clip = if open && self.same_floor && floors[0] == floors[1] {
             f32::NEG_INFINITY
-        } else if open && !self.lower_texture {
-            floors[0]
+        } else if open && !(self.lower_texture && floors[1] > floors[0]) {
+            match eye {
+                Some(eye) if eye > floors[0] => floors[0],
+                _ => f32::NEG_INFINITY,
+            }
         } else {
             low
         };
         let ceiling_clip =
             if open && self.same_ceiling && ceilings[0] == ceilings[1] {
                 f32::INFINITY
-            } else if open && !self.upper_texture {
-                ceilings[0].max(floor_clip)
+            } else if open && !(self.upper_texture && ceilings[1] < ceilings[0])
+            {
+                match eye {
+                    Some(eye) if eye < ceilings[0] || self.sky_ceiling => {
+                        ceilings[0].max(floor_clip)
+                    }
+                    _ => f32::INFINITY,
+                }
             } else {
                 high
             };
@@ -284,11 +300,12 @@ pub struct SceneVertex {
 
 impl SceneVertex {
     /// Resolves the live height and vertical texture coordinate from a
-    /// plane-height table. This is the reference for the renderer's shader.
+    /// plane-height table and the eye height. This is the reference for the
+    /// renderer's shader.
     #[must_use]
-    pub fn resolve(&self, heights: &[f32]) -> Option<(f32, f32)> {
+    pub fn resolve(&self, heights: &[f32], eye: f32) -> Option<(f32, f32)> {
         if let Some(edge) = self.masked {
-            let (y, top) = edge.resolve(heights)?;
+            let (y, top) = edge.resolve(heights, eye)?;
             return Some((y, (top - y) / edge.texture_height));
         }
         let height = |plane: ScenePlane| heights.get(plane.height_index());

@@ -481,7 +481,8 @@ fn spans_beside_moving_sectors_exist_while_empty_and_follow_live_planes() {
 
     // Live table: room floor, room ceiling, door floor, door ceiling.
     let opened = [0.0, 128.0, 0.0, 72.0];
-    let resolved = |vertex: &SceneVertex| vertex.resolve(&opened).unwrap();
+    let resolved =
+        |vertex: &SceneVertex| vertex.resolve(&opened, 41.0).unwrap();
     // The upper wall's bottom edge rides on the door ceiling, and its
     // pegged texture moves with it rather than sliding over the wall.
     assert_eq!(resolved(&upper[0]), (72.0, 1.0));
@@ -496,7 +497,7 @@ fn spans_beside_moving_sectors_exist_while_empty_and_follow_live_planes() {
     // A door ceiling above the room ceiling collapses the upper wall
     // instead of inverting it.
     let overshoot = [0.0, 128.0, 0.0, 200.0];
-    assert_eq!(upper[0].resolve(&overshoot).unwrap().0, 128.0);
+    assert_eq!(upper[0].resolve(&overshoot, 41.0).unwrap().0, 128.0);
 }
 
 #[test]
@@ -524,11 +525,11 @@ fn resolving_initial_heights_reproduces_initial_vertices() {
         .collect();
     for vertex in &scene.vertices {
         assert_eq!(
-            vertex.resolve(&heights),
+            vertex.resolve(&heights, 41.0),
             Some((vertex.position.y, vertex.uv[1]))
         );
     }
-    assert_eq!(scene.vertices[0].resolve(&[]), None);
+    assert_eq!(scene.vertices[0].resolve(&[], 41.0), None);
 }
 
 /// Vertices of a two-sided line between sector 0 and sector 1 whose front
@@ -602,6 +603,23 @@ fn masked_extent(vertices: &[SceneVertex]) -> [(f32, f32); 2] {
     [0, 2].map(|corner| (masked[corner].position.y, masked[corner].uv[1]))
 }
 
+/// As [`masked_extent`], resolved at `sectors`' heights for an eye at
+/// height `eye`.
+fn masked_extent_seen_from(
+    sectors: &[MapSector; 2],
+    vertices: &[SceneVertex],
+    eye: f32,
+) -> [(f32, f32); 2] {
+    let heights = sectors.map(|sector| {
+        [sector.floor_height as f32, sector.ceiling_height as f32]
+    });
+    let masked: Vec<_> =
+        vertices.iter().filter(|vertex| vertex.masked.is_some()).collect();
+    [0, 2]
+        .map(|corner| masked[corner].resolve(heights.as_flattened(), eye))
+        .map(Option::unwrap)
+}
+
 /// Whether `vertices` hold a masked quad.
 fn has_masked(vertices: &[SceneVertex]) -> bool {
     vertices.iter().any(|vertex| vertex.masked.is_some())
@@ -623,10 +641,16 @@ fn masked_middle_texture_is_drawn_once_inside_the_opening() {
         masked_extent(&masked_line(&tall, 0x10, 0, &still)),
         [(0.0, 1.0), (64.0, 0.0)]
     );
-    // A positive offset pushes the top into the ceiling, which clips it.
+    // A positive offset pushes the top into the ceiling, which clips it
+    // while the eye is below that ceiling.
+    let pushed = masked_line(&tall, 0, 16, &still);
     assert_eq!(
-        masked_extent(&masked_line(&tall, 0, 16, &still)),
+        masked_extent_seen_from(&tall, &pushed, 41.0),
         [(152.0, 1.0), (200.0, 0.25)]
+    );
+    assert_eq!(
+        masked_extent_seen_from(&tall, &pushed, 241.0),
+        [(152.0, 1.0), (216.0, 0.0)]
     );
     // The opening is between the higher floor and the lower ceiling.
     let stepped = [bounds(0, 128), bounds(48, 96)];
@@ -658,14 +682,14 @@ fn masked_middle_texture_follows_live_planes_and_collapses_when_closed() {
         .collect();
     assert_eq!(masked_extent(&vertices), [(0.0, 0.0), (0.0, 0.0)]);
     let resolve = |heights: &[f32; 4]| {
-        [0, 2].map(|corner| vertices[corner].resolve(heights).unwrap())
+        [0, 2].map(|corner| vertices[corner].resolve(heights, 41.0).unwrap())
     };
     // [floor, ceiling] of both sectors: the door sector opens to 100.
     assert_eq!(resolve(&[0.0, 128.0, 0.0, 100.0]), [(36.0, 1.0), (100.0, 0.0)]);
     assert_eq!(resolve(&[0.0, 128.0, 0.0, 40.0]), [(0.0, 0.625), (40.0, 0.0)]);
     // Planes that passed each other collapse the texture.
     assert_eq!(resolve(&[0.0, 128.0, 0.0, -8.0]), [(0.0, 0.0), (0.0, 0.0)]);
-    assert!(vertices[0].resolve(&[0.0, 128.0]).is_none());
+    assert!(vertices[0].resolve(&[0.0, 128.0], 41.0).is_none());
 }
 
 #[test]
@@ -687,6 +711,23 @@ fn a_side_without_lower_or_upper_texture_clips_by_its_own_planes() {
         masked_extent(&masked_line_with(&low_ceiling, 0, 16, &still, false)),
         [(16.0, 1.0), (80.0, 0.0)]
     );
+    // A sector one unit tall beside a taller one, as in Eternal Doom MAP28:
+    // its own ceiling clips only an eye below it, or as sky.
+    let field = [bounds(-24, -23), bounds(-24, 96)];
+    let mut vertices = masked_line_with(&field, 0, 64, &still, false);
+    assert_eq!(
+        masked_extent_seen_from(&field, &vertices, 17.0),
+        [(-23.0, 1.0), (41.0, 0.0)]
+    );
+    for vertex in &mut vertices {
+        if let Some(edge) = &mut vertex.masked {
+            edge.sky_ceiling = true;
+        }
+    }
+    assert_eq!(
+        masked_extent_seen_from(&field, &vertices, 17.0),
+        [(-23.0, 1.0), (-23.0, 1.0)]
+    );
     // Closed by the other side's planes, the texture still collapses.
     let shut = [bounds(8, 104), bounds(104, 104)];
     assert!(!has_masked(&masked_line_with(&shut, 0x10, -95, &still, false)));
@@ -702,10 +743,19 @@ fn a_masked_texture_between_identical_planes_hangs_its_full_height() {
         masked_extent(&masked_line(&thin, 0x10, -64, &still)),
         [(143.0, 1.0), (207.0, 0.0)]
     );
-    // Equal floors still clip once the light differs on one side.
+    // Equal floors still clip once the light differs on one side, while the
+    // eye is above them.
     let lit =
         [bounds(207, 208), MapSector { light_level: 160, ..bounds(207, 208) }];
-    assert!(!has_masked(&masked_line(&lit, 0x10, -64, &still)));
+    let marked = masked_line(&lit, 0x10, -64, &still);
+    assert_eq!(
+        masked_extent_seen_from(&lit, &marked, 248.0),
+        [(207.0, 0.0), (207.0, 0.0)]
+    );
+    assert_eq!(
+        masked_extent_seen_from(&lit, &marked, 100.0),
+        [(143.0, 1.0), (207.0, 0.0)]
+    );
     // A closed opening clips even identical planes.
     let shut = [bounds(208, 208), bounds(208, 208)];
     assert!(!has_masked(&masked_line(&shut, 0x10, -64, &still)));

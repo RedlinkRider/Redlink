@@ -542,6 +542,9 @@ impl WallBuilder<'_> {
             same_ceiling,
             lower_texture: side.lower.is_some(),
             upper_texture: side.upper.is_some(),
+            sky_ceiling: self
+                .sky
+                .is_some_and(|sky| sky.top(side.sector).is_some()),
             sectors: [side.sector, opposite],
             on_floor,
             top_offset: side.y_offset as f32
@@ -557,8 +560,8 @@ impl WallBuilder<'_> {
             } as f32)
         };
         let (Some((bottom, top_of_texture)), Some((top, _))) = (
-            edge(true).resolve_with(initial),
-            edge(false).resolve_with(initial),
+            edge(true).resolve_with(initial, None),
+            edge(false).resolve_with(initial, None),
         ) else {
             return Ok(());
         };

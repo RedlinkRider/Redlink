@@ -81,12 +81,15 @@ pub struct MaskedEdge {
     /// Whether both sides show the same ceiling flat and light, so equal
     /// ceiling heights leave the texture unclipped above.
     pub same_ceiling: bool,
-    /// Whether the first floor's side has a lower texture; without one the
-    /// texture is clipped by that side's own floor.
+    /// Whether the first floor's side has a lower texture; where it draws
+    /// no lower wall, its own floor clips while the eye is above it.
     pub lower_texture: bool,
-    /// Whether the first floor's side has an upper texture; without one the
-    /// texture is clipped by that side's own ceiling.
+    /// Whether the first floor's side has an upper texture; where it draws
+    /// no upper wall, its own ceiling clips while the eye is below it.
     pub upper_texture: bool,
+    /// Whether the first floor's side has a sky ceiling, which clips
+    /// wherever the eye is.
+    pub sky_ceiling: bool,
 }
 
 /// Vertical texture coordinate `(height[plane] + offset - y) / texture_height`.

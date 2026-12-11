@@ -260,10 +260,15 @@ moving the floor away. Beside a real floor or ceiling, the part beyond it stays 
 buffer, where the original would draw it over the plane.
 
 The higher floor clips only where the side facing the viewer draws a lower wall, and the lower ceiling only where it
-draws an upper wall (`R_RenderSegLoop`). A side without a lower texture is clipped by its own sector's floor instead,
-and a side without an upper texture by its own ceiling, unless the opening is closed. Eternal Doom MAP28 builds a force
+draws an upper wall (`R_RenderSegLoop`). A side without a lower wall is clipped by its own sector's floor instead,
+and a side without an upper wall by its own ceiling, unless the opening is closed. Eternal Doom MAP28 builds a force
 field this way: line 5587 joins a sector spanning 8 to 104 with one whose floor is at 103, and its lower-unpegged
 texture, offset 95 units down, stands on the lower floor. Raising both floors closes the opening and removes the field.
+
+The own planes clip only where the original marks them (`R_StoreWallRange`): the floor while the eye is above it, and
+the ceiling while the eye is below it or when it is sky. The shader decides this per frame from the eye height, so a
+built quad spans the texture's widest extent. MAP28 also hangs fields from sectors one unit tall: line 1426's side
+faces a sector spanning -24 to -23, so from the room above that ceiling the field stands its full height.
 
 ### Decision: an opening-relative vertex form
 

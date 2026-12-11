@@ -34,8 +34,9 @@
 ### Fixed bugs
 
 - Draw a masked middle texture down to its side's own floor, and up to its
-  own ceiling, when that side has no lower or upper texture, as the original
-  does. Force fields such as Eternal Doom MAP28's no longer vanish.
+  own ceiling, when that side draws no lower or upper wall, and past them
+  where the eye is beyond them, as the original does. Force fields such as
+  Eternal Doom MAP28's no longer vanish.
 - Keep the floor and sky on both sides of a pillar corner standing in a BSP
   leaf. Holes beside pillars in Eternal Doom MAP31 are gone.
 - Apply damage, pickup and radiation suit palette changes to the whole automap.

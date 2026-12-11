@@ -263,6 +263,7 @@ fn render_vertex(
                     same_ceiling: edge.same_ceiling,
                     lower_texture: edge.lower_texture,
                     upper_texture: edge.upper_texture,
+                    sky_ceiling: edge.sky_ceiling,
                 })
             })
             .transpose()?,

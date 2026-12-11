@@ -26,7 +26,8 @@ const NO_PLANE: u32 = 0xffffffffu;
 const LIMIT_AT_MOST: u32 = 1u;
 const LIMIT_AT_LEAST: u32 = 2u;
 // Masked-edge modes start here: +1 placed from the floor, +2 bottom edge,
-// +4 and +8 same floor and ceiling, +16 and +32 no lower and upper texture.
+// +4 and +8 same floor and ceiling, +16 and +32 no lower and upper texture,
+// +64 sky ceiling.
 const MODE_MASKED: u32 = 4u;
 
 @group(1) @binding(0)
@@ -101,14 +102,18 @@ fn vertex_main(
         var floor_clip = low;
         if open && (code & 4u) != 0u && y == floor_b {
             floor_clip = -3.0e38;
-        } else if open && (code & 16u) != 0u {
-            floor_clip = y;
+        } else if open && ((code & 16u) != 0u || floor_b <= y) {
+            // No lower wall: the own floor clips only below the eye.
+            floor_clip = select(-3.0e38, y, camera.position.y > y);
         }
         var ceiling_clip = high;
         if open && (code & 8u) != 0u && ceiling_a == ceiling_b {
             ceiling_clip = 3.0e38;
-        } else if open && (code & 32u) != 0u {
-            ceiling_clip = max(ceiling_a, floor_clip);
+        } else if open && ((code & 32u) != 0u || ceiling_b >= ceiling_a) {
+            // No upper wall: the own ceiling clips only above the eye.
+            let marked =
+                camera.position.y < ceiling_a || (code & 64u) != 0u;
+            ceiling_clip = select(3.0e38, max(ceiling_a, floor_clip), marked);
         }
         var top = high + anchor.x;
         if (code & 1u) != 0u {

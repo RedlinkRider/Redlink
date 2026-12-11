@@ -220,7 +220,8 @@ fn masked_vertex(
         + 4 * u32::from(edge.same_floor)
         + 8 * u32::from(edge.same_ceiling)
         + 16 * u32::from(!edge.lower_texture)
-        + 32 * u32::from(!edge.upper_texture);
+        + 32 * u32::from(!edge.upper_texture)
+        + 64 * u32::from(edge.sky_ceiling);
     Ok(GpuVertex {
         position: vertex.position,
         uv: vertex.uv,
