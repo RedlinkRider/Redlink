@@ -51,7 +51,7 @@ The initial parser reserves these launch concepts:
 * renderer selection with `--renderer`.
 
 Without `--warp` or `--skill`, the game opens at the title screen, as the original does; either one starts a game at
-once. `--frame-stats` also starts a game, since it measures a map.
+once. `redlink dev frame-stats` also starts a game, since it measures a map.
 
 `--skill` selects the classic Doom skill number when loading the initial map. The New Game menu offers the five classic
 labels and restarts the current map at the chosen skill. Current gameplay applies easy, medium, and hard map-thing spawn
@@ -62,64 +62,73 @@ active across new-game restarts and campaign map transitions.
 `gl`, `dx12` or `metal`. Explicit selection restricts adapter discovery to that backend; the chosen window surface must
 still support it.
 
-The developer-only `--dev-double-escape-quits` option makes a second Escape press while the Doom menu is open close the
+### Developer switches and tools
+
+Builds with the default `devtools` feature add developer switches, named `--dev-*`, and the developer tools of
+`redlink-devtools` under one `dev` subcommand. A build with `--no-default-features` has neither. The game options and
+the `--dev-*` switches work both before and after `dev`, as in `redlink -iwad DOOM2.WAD dev map-geometry` and
+`redlink dev map-geometry -iwad DOOM2.WAD`; the tools exist only after `dev`.
+
+The `--dev-free-flight` switch starts with the free-flight camera instead of player collision.
+
+The `--dev-double-escape-quits` switch makes a second Escape press while the Doom menu is open close the
 game. By default, Escape closes the menu and resumes play.
 
-The developer-only `--dev-loading-screen-min-seconds` option sets a minimum display time for successful native loads.
+The `--dev-loading-screen-min-seconds` switch sets a minimum display time for successful native loads.
 The WAD loader still runs while the screen is visible; if loading finishes sooner, Redlink keeps rendering the loading
 screen until the requested time elapses. Its default is `0`, which adds no delay. For example, use
 `--dev-loading-screen-min-seconds 2` to keep each short load visible for at least two seconds.
 
-The developer-only `--dev-gpu-culling` option culls scene clusters in a compute pass and draws them indirectly instead
+The `--dev-gpu-culling` switch culls scene clusters in a compute pass and draws them indirectly instead
 of culling them on the CPU. Where the device lacks compute shaders or indirect execution, Redlink warns and culls on the
-CPU. With `--frame-stats`, the culling line then reports `GPU in N of M frames`, the clusters tested and the draws
+CPU. With `dev frame-stats`, the culling line then reports `GPU in N of M frames`, the clusters tested and the draws
 recorded; which clusters were drawn is known only to the GPU. See [Visibility and
 culling](visibility.md#measured-occlusion) for its measured cost.
 
-The developer-only `--dev-gpu-occlusion` option also culls scene clusters hidden behind depth already drawn. The scene
+The `--dev-gpu-occlusion` switch also culls scene clusters hidden behind depth already drawn. The scene
 is drawn in two passes: the first draws the clusters visible last frame, its depth is reduced to hierarchical depth (mip
 levels holding the farthest depth of the area each texel covers), and the second draws the clusters in view that this
 depth does not hide and the first pass did not draw. It needs indirect draw counts and otherwise falls back like
 `--dev-gpu-culling`. It is slower than CPU culling so far; see the TODO.
 
-The developer-only `--inspect-map-geometry` mode is also active. It requires `--iwad`, builds the selected map scene,
-prints subsector and plane-generation diagnostics, and exits before player-body spawning, loading-screen artwork,
-colormap/material upload preparation, UI asset loading, or initializing winit and a wgpu surface. It uses the same
-decoded map, texture and flat catalogs, runtime level, scene-builder options, and report as normal startup. Runtime
-level construction still requires a player-one start record in the map, even though inspection does not spawn the player
-body. Use this mode to iterate on map planes headlessly:
+`redlink dev map-geometry` requires `--iwad`. It builds the selected map scene, prints subsector and plane-generation
+diagnostics on standard output, and exits before player-body spawning, loading-screen artwork, colormap/material upload
+preparation, UI asset loading, or initializing winit and a wgpu surface. It uses the same decoded map, texture and flat
+catalogs, runtime level and scene-builder options as normal startup. Runtime level construction still requires a
+player-one start record in the map, even though the tool does not spawn the player body. Use it to iterate on map planes
+headlessly:
 
 ```sh
-cargo run -p redlink -- --iwad DOOM1.WAD --inspect-map-geometry
+cargo run -p redlink -- dev map-geometry -iwad DOOM1.WAD
 ```
 
 Diagnostics go to standard error. The default level is WARN. Use `--verbose` for INFO, twice for DEBUG, or three times
 for TRACE. DEBUG includes the base IWAD identification result, including unknown and ambiguous matches. Normal startup
-requires a base IWAD recognized by a supported adapter. `--inspect-iwad` can inspect a readable WAD even when startup
+requires a base IWAD recognized by a supported adapter. `redlink dev iwad` can inspect a readable WAD even when startup
 would reject it. It reports the detected profile on standard output and can be combined with verbosity flags.
 
-The developer-only `--inspect-actor-sim TICS` mode requires `--iwad`. It builds the selected map's runtime level at the
+`redlink dev actor-sim TICS` requires `--iwad`. It builds the selected map's runtime level at the
 selected skill, runs that many world tics with player one standing still at its start, and prints one tab-separated row
 per actor: class, spawn position, first and last state, state changes, distance moved, final distance to the player, and
 the tics it woke and was removed, if any. Compare its output before and after a change to monster behavior; columns are
 added as behaviors are implemented:
 
 ```sh
-cargo run -p redlink -- --iwad DOOM1.WAD --skill 4 --inspect-actor-sim 1050
+cargo run -p redlink -- dev actor-sim 1050 -iwad DOOM1.WAD -skill 4
 ```
 
-The developer-only `--inspect-gpu` mode needs no IWAD. It lists the graphics adapters wgpu finds for the compiled
+`redlink dev gpu` needs no IWAD. It lists the graphics adapters wgpu finds for the compiled
 backends (honoring `WGPU_BACKEND`) with their backend, device type, driver and PCI identifiers, names the adapter
 automatic selection picks, and exits without opening a window:
 
 ```sh
-cargo run -p redlink -- --inspect-gpu
-WGPU_BACKEND=gl cargo run -p redlink -- --inspect-gpu
+cargo run -p redlink -- dev gpu
+WGPU_BACKEND=gl cargo run -p redlink -- dev gpu
 ```
 
 A window surface can narrow the choice, so the running game also logs the adapter it selected at info level.
 
-The developer-only `--frame-stats` option runs the game normally with vsync off. Once the scene is uploaded it prints
+`redlink dev frame-stats` runs the game normally with vsync off. Once the scene is uploaded it prints
 the CPU time of each startup phase (mounting WADs, decoding the map, building the level, decoding textures and flats,
 building the scene, preparing assets, creating the window and renderer, and uploading the scene, which excludes the GPU
 finishing the copy) and the scene's vertex, triangle, batch and material counts. It then prints, every five seconds, the
@@ -127,7 +136,7 @@ frame count and rate, mean, p50, p95, p99 and maximum frame times, the surface s
 end of the interval (a map angle in degrees), and how many frames sampled visible surfaces. The startup line names the
 graphics adapter.
 
-With `--frame-stats-turn` the view also turns 45 degrees after each summary, so eight intervals after the first face
+With `--turn` the view also turns 45 degrees after each summary, so eight intervals after the first face
 every direction once from the same position. Interval *n* then covers the view turned *n* − 1 times. The turn is
 gameplay look input, which is dropped while a menu is open or when mouse capture changes; check that the headings
 advance by 45 degrees.
@@ -150,13 +159,13 @@ Windows; the option then warns that frame times may be capped at the refresh rat
 the cap. Results are measurements of one system and scene, not benchmarks:
 
 ```sh
-cargo run --release -p redlink -- --iwad DOOM1.WAD --frame-stats
+cargo run --release -p redlink -- dev frame-stats -iwad DOOM1.WAD
 ```
 
-The report is an integrity report, not a visual-correctness score. It records closed seg chains, bounded and rejected
-BSP cells, and convex polygons accepted for fan triangulation. It deliberately does not report a “rendered subsector”
-total: emitting triangles does not establish correct sector coverage, absence of void slabs, or correct appearance from
-a player view. Geometry changes must still be checked against rendered views or image-based regression fixtures.
+The `dev map-geometry` report is an integrity report, not a visual-correctness score. It records closed seg chains,
+bounded and rejected BSP cells, and convex polygons accepted for fan triangulation. It deliberately does not report a
+“rendered subsector” total: emitting triangles does not establish correct sector coverage, absence of void slabs, or
+correct appearance from a player view. Geometry changes must still be checked against rendered views or image-based regression fixtures.
 
 `--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, and `--renderer` are active. `--warp` accepts
 an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode and map numbers. With `--skill` alone,
@@ -187,5 +196,6 @@ Exposing only historical single-dash options would preserve familiar spelling at
 behavior. Redlink instead documents double-dash options and accepts a finite set of legacy aliases.
 
 Adding a `run` subcommand would organize future tooling, but it diverges from the direct launch shape expected of Doom
-source ports. The game executable therefore has no required subcommand. Separate developer tools may use their own
-subcommands.
+source ports. The game executable therefore has no required subcommand. Developer tools share one `dev` subcommand,
+which sits right after `redlink` as `commit` does in `git commit`, so a tool's name never hides at the end of a long
+launch line.

@@ -145,6 +145,15 @@
 
 - Launching without `--warp` or `--skill` shows the title screen instead of
   starting in the first map.
+- Developer tools run under a `dev` subcommand: `redlink dev iwad`,
+  `dev gpu`, `dev map-geometry`, `dev actor-sim TICS` and
+  `dev frame-stats [--turn]` replace `--inspect-iwad`, `--inspect-gpu`,
+  `--inspect-map-geometry`, `--inspect-actor-sim`, `--frame-stats` and
+  `--frame-stats-turn`. Game options work before or after `dev`.
+- `--noclip` is now `--dev-free-flight`, since noclip names the `IDCLIP`
+  cheat.
+- The developer tools and `--dev-*` switches sit behind the default
+  `devtools` feature; `--no-default-features` builds the game without them.
 
 ## v0.7.0
 

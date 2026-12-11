@@ -247,8 +247,8 @@ focused tests. Changing them is gameplay behavior, not a rendering adjustment.
 
 The implemented traversal slice includes validated player-one spawn, walking, strafe, yaw, grounded damping,
 floor/ceiling clearance, 24-unit steps, falling, landing, wall response, renderer-derived camera placement and explicit
-`--noclip` free flight. The `N` debug key toggles free flight during a session; turning it off resumes the physical
-player at the saved position. The ordinary launch path uses the physical player.
+`--dev-free-flight` free flight. The `N` debug key toggles free flight during a session; turning it off resumes the
+physical player at the saved position. The ordinary launch path uses the physical player.
 
 The `IDCLIP` and `IDSPISPOPD` cheats are separate from free flight: the physical player keeps walking, falling and
 taking damage, but its moves skip every wall and thing test, cross no special lines and pick nothing up, taking the
@@ -274,8 +274,8 @@ large-coordinate precision, spawn clearance, flush contact, nearest-blocker repo
 raised-floor headroom interaction, wall sliding, sliding around a segment end, exact-width doorways, step and ceiling
 constraint selection, concave corners, ledge departure, gravity and landing, long-frame anti-tunnelling, grounded
 acceleration and release friction, strafe direction, eye height, elapsed-time clamping, non-finite inputs, speed limits,
-and equivalent command streams at 30, 60, 144 Hz and irregular frame partitions. Application tests cover `--noclip` and
-checked player-camera conversion.
+and equivalent command streams at 30, 60, 144 Hz and irregular frame partitions. Application tests cover
+`--dev-free-flight` and checked player-camera conversion.
 
 The collision response was additionally measured, not committed as a test, with a headless random walk over all 68 maps
 of Freedoom 0.13: held forward input with a random heading each second, eight 30-second episodes per map. It recorded no

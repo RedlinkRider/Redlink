@@ -10,11 +10,15 @@ readme.workspace = true
 [lints]
 workspace = true
 
+[features]
+default = ["devtools"]
+devtools = ["dep:redlink-devtools"]
+
 [dependencies]
 redlink-definitions = { path = "../definitions" }
 fastrand.workspace = true
 glam.workspace = true
-redlink-devtools = { path = "../devtools" }
+redlink-devtools = { path = "../devtools", optional = true }
 redlink-engine = { path = "../engine" }
 redlink-input = { path = "../input" }
 redlink-render = { path = "../render" }

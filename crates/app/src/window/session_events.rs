@@ -1,4 +1,3 @@
-use std::io::{self, Write};
 use std::sync::Arc;
 
 use redlink_render::{FrameStatus, SurfaceSize, screen_position};
@@ -14,7 +13,6 @@ use super::input::cheat_character;
 use super::{WindowSession, idle_frame_delay};
 use crate::AppError;
 use crate::menu::{MenuAction, MenuKind, MenuShortcut, next_screen_blocks};
-use redlink_devtools::frame_stats::{self, FrameStats};
 
 impl WindowSession {
     /// Returns true if the window should close.
@@ -157,28 +155,16 @@ impl WindowSession {
         if let Some(fps) = self.fps_counter.record(frame_time) {
             self.session.set_fps(fps);
         }
-        let surface = self.renderer.surface_size();
-        if let Some(summary) = self.frame_stats.as_mut().and_then(|stats| {
-            stats.record(now, frame_time, [surface.width, surface.height])
-        }) {
-            let samples = self.renderer.visibility_samples();
-            writeln!(
-                io::stdout().lock(),
-                "frame stats: {summary}; {}; visibility samples: {}\n  {}\n  \
-                 {}\n  {}",
-                frame_stats::heading_report(self.session.view_forward()),
-                samples - self.visibility_samples,
-                frame_stats::gpu_report(self.renderer.take_gpu_timings()),
-                frame_stats::culling_report(self.renderer.take_culling_stats()),
-                frame_stats::occlusion_report(
-                    self.renderer.take_occlusion_sample()
-                ),
-            )?;
-            self.visibility_samples = samples;
-            if self.frame_stats.as_ref().is_some_and(FrameStats::turns_view) {
-                self.input.gameplay.add_yaw(frame_stats::VIEW_TURN_RADIANS);
-            }
-            self.renderer.request_occlusion_sample();
+        #[cfg(feature = "devtools")]
+        if let Some(report) = &mut self.frame_report
+            && let Some(turn) = report.record(
+                now,
+                frame_time,
+                &mut self.renderer,
+                self.session.view_forward(),
+            )?
+        {
+            self.input.gameplay.add_yaw(turn);
         }
         let size = self.renderer.surface_size();
         // The original runs no game tics while the screen melts.
@@ -205,7 +191,7 @@ impl WindowSession {
         self.advance_wipe(frame_time.as_secs_f32().min(0.1));
         let status = self.renderer.draw(|| {
             // Wayland aligns future redraw requests with compositor frame callbacks.
-            if self.frame_stats.is_none() {
+            if !self.measures_frames {
                 self.window.pre_present_notify();
             }
         })?;

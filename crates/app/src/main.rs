@@ -33,19 +33,21 @@ use web_time::Instant;
 use clap::Parser;
 #[cfg(not(target_arch = "wasm32"))]
 use cli::{Cli, LaunchRequest, normalize_legacy_args};
-#[cfg(not(target_arch = "wasm32"))]
-use redlink_devtools::frame_stats::FrameMeasurement;
 use redlink_engine::{LevelLoadError, PlayerSpawnError, RuntimeMapError};
+#[cfg(not(target_arch = "wasm32"))]
+use redlink_render::GpuCullingMode;
 use redlink_render::RenderError;
 use redlink_render::mesh::SceneError;
-#[cfg(not(target_arch = "wasm32"))]
-use redlink_render::{GpuCullingMode, probe_adapters};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
 use redlink_resources::ResourceStore;
 use redlink_resources::{LumpNameError, ResourceError};
 #[cfg(not(target_arch = "wasm32"))]
-use startup::{inspect_actor_sim, inspect_map_geometry, load_startup_scene};
+use startup::load_startup_scene;
+#[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
+use startup::{inspect_actor_sim, inspect_map_geometry};
 use thiserror::Error;
+#[cfg(not(target_arch = "wasm32"))]
+use timing::FrameMeasurement;
 #[cfg(not(target_arch = "wasm32"))]
 use timing::StartupPhases;
 #[cfg(not(target_arch = "wasm32"))]
@@ -85,29 +87,18 @@ enum AppError {
     LevelLoad(#[from] LevelLoadError),
     #[error("player-one start is not usable: {0:?}")]
     PlayerSpawn(PlayerSpawnError),
+    #[cfg(feature = "devtools")]
     #[error(transparent)]
     DevTool(#[from] redlink_devtools::DevToolError),
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn run(request: LaunchRequest) -> Result<(), AppError> {
-    if request.inspect_gpu {
-        let backends = std::env::var("WGPU_BACKEND").ok();
-        redlink_devtools::write_gpu_report(
-            &probe_adapters(),
-            backends.as_deref(),
-            io::stdout().lock(),
-        )?;
+    #[cfg(feature = "devtools")]
+    if let Some(command) = request.dev_command.clone()
+        && run_dev_command(&request, command)?
+    {
         return Ok(());
-    }
-    if request.inspect_iwad {
-        return inspect_iwad(&request);
-    }
-    if request.inspect_map_geometry {
-        return inspect_map_geometry(&request);
-    }
-    if let Some(tics) = request.inspect_actor_sim {
-        return inspect_actor_sim(&request, tics);
     }
     let phases = StartupPhases::new(Instant::now());
 
@@ -115,24 +106,20 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
         return Err(AppError::MissingIwad);
     }
     request.report_placeholders();
-    let noclip = request.noclip;
+    let dev = request.dev_switches;
+    let noclip = dev.dev_free_flight;
     let renderer = request
         .renderer
         .map(cli::RendererChoice::selection)
         .unwrap_or_default();
-    let measure_frames = match (request.frame_stats, request.frame_stats_turn) {
-        (false, _) => FrameMeasurement::Off,
-        (true, false) => FrameMeasurement::Still,
-        (true, true) => FrameMeasurement::Turning,
-    };
-    let double_escape_quits = request.dev_double_escape_quits;
-    let gpu_culling = match (request.dev_gpu_culling, request.dev_gpu_occlusion)
-    {
+    let measure_frames = frame_measurement(&request);
+    let double_escape_quits = dev.dev_double_escape_quits;
+    let gpu_culling = match (dev.dev_gpu_culling, dev.dev_gpu_occlusion) {
         (_, true) => GpuCullingMode::Occlusion,
         (true, false) => GpuCullingMode::Frustum,
         (false, false) => GpuCullingMode::Off,
     };
-    let loading_screen_min_seconds = request.dev_loading_screen_min_seconds;
+    let loading_screen_min_seconds = dev.dev_loading_screen_min_seconds;
     let has_iwad = request.iwad.is_some();
     let new_game_request = has_iwad.then(|| request.clone());
     let startup_loader: Option<window::StartupLoader> = has_iwad.then(|| {
@@ -171,17 +158,54 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     )
 }
 
+/// Runs a developer tool that works without a window. Returns false for
+/// one that plays the game.
+#[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
+fn run_dev_command(
+    request: &LaunchRequest,
+    command: redlink_devtools::DevCommand,
+) -> Result<bool, AppError> {
+    use redlink_devtools::DevCommand;
+    match command {
+        DevCommand::Gpu => {
+            let backends = std::env::var("WGPU_BACKEND").ok();
+            redlink_devtools::write_gpu_report(
+                &redlink_render::probe_adapters(),
+                backends.as_deref(),
+                io::stdout().lock(),
+            )?;
+        }
+        DevCommand::Iwad => {
+            let path = request.iwad.as_deref().ok_or(AppError::MissingIwad)?;
+            let mut resources = ResourceStore::new();
+            let mount = resources.mount_wad_path(path)?;
+            redlink_devtools::write_resource_report(
+                &resources,
+                mount,
+                io::stdout().lock(),
+            )?;
+        }
+        DevCommand::MapGeometry => inspect_map_geometry(request)?,
+        DevCommand::ActorSim { tics } => inspect_actor_sim(request, tics)?,
+        DevCommand::FrameStats { .. } => return Ok(false),
+    }
+    Ok(true)
+}
+
 #[cfg(not(target_arch = "wasm32"))]
-fn inspect_iwad(request: &LaunchRequest) -> Result<(), AppError> {
-    let path = request.iwad.as_deref().ok_or(AppError::MissingIwad)?;
-    let mut resources = ResourceStore::new();
-    let mount = resources.mount_wad_path(path)?;
-    redlink_devtools::write_resource_report(
-        &resources,
-        mount,
-        io::stdout().lock(),
-    )?;
-    Ok(())
+fn frame_measurement(request: &LaunchRequest) -> FrameMeasurement {
+    #[cfg(feature = "devtools")]
+    if let Some(redlink_devtools::DevCommand::FrameStats { turn }) =
+        request.dev_command
+    {
+        return if turn {
+            FrameMeasurement::Turning
+        } else {
+            FrameMeasurement::Still
+        };
+    }
+    let _ = request;
+    FrameMeasurement::Off
 }
 
 #[cfg(not(target_arch = "wasm32"))]

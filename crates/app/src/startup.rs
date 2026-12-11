@@ -101,7 +101,7 @@ fn load_title(
 }
 
 /// Writes the selected map's geometry-integrity report.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
 pub(super) fn inspect_map_geometry(
     request: &LaunchRequest,
 ) -> Result<(), AppError> {
@@ -117,7 +117,7 @@ pub(super) fn inspect_map_geometry(
 }
 
 /// Runs the selected map's actors headlessly and prints their report.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
 pub(super) fn inspect_actor_sim(
     request: &LaunchRequest,
     tics: u32,

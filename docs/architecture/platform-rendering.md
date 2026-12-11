@@ -203,11 +203,11 @@ later camera views.
 `crates/render/src/timing.rs` times passes with timestamp queries when the adapter offers `TIMESTAMP_QUERY`, which the
 renderer then requests. A timed frame writes timestamps at the beginning and end of each pass through the pass
 descriptors (core WebGPU, no in-pass queries), resolves them, and reads them back asynchronously with one readback in
-flight; frames in between are not timed. Results are accumulated per pass and taken by `--frame-stats`. On the GL
+flight; frames in between are not timed. Results are accumulated per pass and taken by `dev frame-stats`. On the GL
 backend timing is disabled: Mesa GL timestamps were observed running backwards between passes. Measurements apply to the
 system and scene measured and are not benchmarks.
 
-Baseline before changing batching or uploads (`--frame-stats`, release build, Vulkan, Intel UHD Tiger Lake GT1, start
+Baseline before changing batching or uploads (`dev frame-stats`, release build, Vulkan, Intel UHD Tiger Lake GT1, start
 view, two runs each):
 
 | Map | Lines | Triangles | Batches | Materials | Textures ms | Scene ms | Upload ms | Main pass ms |
@@ -311,7 +311,7 @@ The default, `auto`, honors wgpu's `WGPU_BACKEND` setting. An explicit choice ov
 adapter discovery to that backend.
 
 The Linux Vulkan and GL runs above are evidence for those tested configurations, not a general support claim. Direct3D
-12 and Metal frame presentation remain unverified. `--inspect-gpu` reports available adapters, their backend, device
+12 and Metal frame presentation remain unverified. `redlink dev gpu` reports available adapters, their backend, device
 type and driver, and the automatic choice; it does not verify that a backend can present a frame.
 
 The surface follows the platform-provided pixel dimensions up to the device's texture limit. Above that limit, the
@@ -390,9 +390,9 @@ redraw requests, window exit, and automap state.
 
 Gameplay simulation has a separate boolean control. When enabled, the engine advances the player and world; with the
 developer camera active, player movement and use input are neutral while world time continues. When disabled, player and
-world state stop advancing while the selected camera can still be controlled. `--noclip` starts with the developer
-camera selected and gameplay simulation disabled, preserving its launch behavior. `N` changes the view only and does not
-change the simulation flag. Escape opens the Doom menu and releases the mouse; closing the menu resumes play and
+world state stop advancing while the selected camera can still be controlled. `--dev-free-flight` starts with the
+developer camera selected and gameplay simulation disabled, preserving its launch behavior. `N` changes the view only and
+does not change the simulation flag. Escape opens the Doom menu and releases the mouse; closing the menu resumes play and
 recaptures it. `--dev-double-escape-quits` changes the second Escape to quit, and F12 toggles the developer menu. A
 click outside a menu captures an uncaptured mouse. Focus loss clears held input and releases the mouse; a capture
 dropped that way resumes when focus returns, while a mouse released by opening a menu stays released. Capture tries a

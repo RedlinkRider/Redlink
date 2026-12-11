@@ -125,8 +125,8 @@ ID represents.
 ## Headless entry points
 
 The resources and engine tests exercise decoding and simulation without a window. Run `cargo test -p redlink-render
-scene::mesh` for CPU scene tests. The app's `--inspect-iwad`, `--inspect-map-geometry`, `--inspect-actor-sim`, and
-`--inspect-gpu` flags inspect resources, CPU scene geometry, actor simulation, and adapters respectively. Renderer tests
+scene::mesh` for CPU scene tests. The `redlink dev iwad`, `dev map-geometry`, `dev actor-sim`, and `dev gpu`
+tools inspect resources, CPU scene geometry, actor simulation, and adapters respectively. Renderer tests
 can also exercise pipelines when a GPU adapter is available. [GPU
 validation](platform-rendering.md#gpu-validation-in-tests) · [Compatibility evidence
 standard](../compatibility-status.md#evidence-standard)

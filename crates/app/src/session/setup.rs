@@ -320,6 +320,7 @@ impl SessionSetup {
             view_palettes,
             // A previous session may leave a tinted palette behind.
             applied_palette: None,
+            #[cfg(feature = "devtools")]
             view_forward: None,
             automap,
         };

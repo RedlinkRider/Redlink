@@ -4,6 +4,25 @@ use std::fmt;
 use std::time::Duration;
 use web_time::Instant;
 
+/// Whether and how `redlink dev frame-stats` measures frames.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum FrameMeasurement {
+    #[default]
+    Off,
+    /// The view stays where the game leaves it.
+    #[cfg(feature = "devtools")]
+    Still,
+    /// The view turns after each summary.
+    #[cfg(feature = "devtools")]
+    Turning,
+}
+
+impl FrameMeasurement {
+    pub(crate) const fn enabled(self) -> bool {
+        !matches!(self, Self::Off)
+    }
+}
+
 /// A short interval frame-rate estimate for the on-screen counter.
 #[derive(Debug)]
 pub(crate) struct FpsCounter {
@@ -34,7 +53,7 @@ impl FpsCounter {
     }
 }
 
-/// Durations of consecutive startup phases, for `--frame-stats`.
+/// Durations of consecutive startup phases, for frame statistics.
 #[derive(Clone, Debug)]
 pub(crate) struct StartupPhases {
     last: Instant,

@@ -18,6 +18,23 @@ const REQUIRED_CHECKS: &[(&str, &[&str])] = &[
         &["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"],
     ),
     ("build", &["build", "--workspace"]),
+    (
+        "Clippy without developer tools",
+        &[
+            "clippy",
+            "--package",
+            "redlink",
+            "--all-targets",
+            "--no-default-features",
+            "--",
+            "-D",
+            "warnings",
+        ],
+    ),
+    (
+        "tests without developer tools",
+        &["test", "--package", "redlink", "--no-default-features"],
+    ),
 ];
 
 /// Crates that use the libraries only, and what they must never depend on.

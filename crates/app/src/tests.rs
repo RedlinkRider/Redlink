@@ -12,6 +12,7 @@ use crate::window::input::WindowInput;
 use glam::Vec3;
 use redlink_definitions::MapNamingScheme;
 use redlink_input::{CameraInput, HeldMovement};
+use redlink_resources::ResourceStore;
 use winit::keyboard::KeyCode;
 
 fn parse(arguments: &[&str]) -> Result<Cli, clap::Error> {
@@ -52,7 +53,71 @@ fn only_a_launch_without_map_or_skill_opens_at_the_title_screen() {
     assert!(request(&["redlink", "-iwad", "doom.wad"]).starts_at_title());
     assert!(!request(&["redlink", "-warp", "1", "2"]).starts_at_title());
     assert!(!request(&["redlink", "-skill", "4"]).starts_at_title());
-    assert!(!request(&["redlink", "--frame-stats"]).starts_at_title());
+    #[cfg(feature = "devtools")]
+    assert!(!request(&["redlink", "dev", "frame-stats"]).starts_at_title());
+}
+
+#[cfg(feature = "devtools")]
+#[test]
+fn developer_tools_run_only_under_dev() {
+    use redlink_devtools::DevCommand;
+    let request =
+        |arguments: &[&str]| LaunchRequest::from(parse(arguments).unwrap());
+    assert_eq!(
+        request(&["redlink", "dev", "actor-sim", "35"]).dev_command,
+        Some(DevCommand::ActorSim { tics: 35 })
+    );
+    assert_eq!(request(&["redlink", "-iwad", "x.wad"]).dev_command, None);
+    assert!(parse(&["redlink", "actor-sim", "35"]).is_err());
+    assert!(parse(&["redlink", "--inspect-gpu"]).is_err());
+    assert!(parse(&["redlink", "dev"]).is_err());
+}
+
+#[cfg(feature = "devtools")]
+#[test]
+fn game_options_and_dev_switches_work_before_and_after_dev() {
+    let before = LaunchRequest::from(
+        parse(&[
+            "redlink",
+            "-iwad",
+            "doom2.wad",
+            "-warp",
+            "28",
+            "--dev-free-flight",
+            "dev",
+            "map-geometry",
+        ])
+        .unwrap(),
+    );
+    let after = LaunchRequest::from(
+        parse(&[
+            "redlink",
+            "dev",
+            "map-geometry",
+            "-iwad",
+            "doom2.wad",
+            "-warp",
+            "28",
+            "--dev-free-flight",
+        ])
+        .unwrap(),
+    );
+    for request in [before, after] {
+        assert_eq!(request.iwad, Some(PathBuf::from("doom2.wad")));
+        assert_eq!(request.warp, ["28"]);
+        assert!(request.dev_switches.dev_free_flight);
+        assert!(request.dev_command.is_some());
+    }
+    assert!(parse(&["redlink", "--noclip"]).is_err());
+}
+
+#[cfg(not(feature = "devtools"))]
+#[test]
+fn a_build_without_developer_tools_has_no_dev_command_or_switches() {
+    assert!(parse(&["redlink", "dev", "gpu"]).is_err());
+    assert!(parse(&["redlink", "--dev-free-flight"]).is_err());
+    let request = LaunchRequest::from(parse(&["redlink"]).unwrap());
+    assert!(!request.dev_switches.dev_free_flight);
 }
 
 #[test]
@@ -283,36 +348,6 @@ fn rejects_unknown_legacy_options() {
 }
 
 #[test]
-fn inspection_requires_an_iwad() {
-    let error = parse(&["redlink", "--inspect-iwad"]).unwrap_err();
-    assert_eq!(error.kind(), clap::error::ErrorKind::MissingRequiredArgument);
-}
-
-#[test]
-fn actor_simulation_takes_a_tic_count_and_requires_an_iwad() {
-    let request =
-        parse(&["redlink", "--iwad", "doom.wad", "--inspect-actor-sim", "35"])
-            .unwrap();
-    assert_eq!(request.inspect_actor_sim, Some(35));
-    let error = parse(&["redlink", "--inspect-actor-sim", "35"]).unwrap_err();
-    assert_eq!(error.kind(), clap::error::ErrorKind::MissingRequiredArgument);
-}
-
-#[test]
-fn inspection_rejects_unrelated_launch_options() {
-    let error = parse(&[
-        "redlink",
-        "--iwad",
-        "doom2.wad",
-        "--inspect-iwad",
-        "--file",
-        "mod.wad",
-    ])
-    .unwrap_err();
-    assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict);
-}
-
-#[test]
 fn warp_names_support_classic_and_commercial_spellings() {
     let resources = ResourceStore::new();
     assert_eq!(
@@ -405,12 +440,6 @@ fn focus_loss_drops_held_input_and_resumes_only_a_dropped_capture() {
 }
 
 #[test]
-fn noclip_is_an_explicit_developer_option() {
-    let cli = parse(&["redlink", "--noclip"]).unwrap();
-    assert!(cli.noclip);
-}
-
-#[test]
 fn player_view_pose_uses_the_body_eye_height_for_raised_floors() {
     let (position, forward) =
         player_view_pose(12.0, -34.0, 65.0, 0.0, 0.0).expect("renderable pose");
@@ -424,15 +453,6 @@ fn player_view_pose_rejects_non_renderable_f64_coordinates() {
     assert!(
         player_view_pose(f64::from(f32::MAX) * 2.0, 0.0, 41.0, 0.0, 0.0)
             .is_none()
-    );
-}
-
-#[test]
-fn gpu_inspection_needs_no_iwad_and_excludes_other_inspections() {
-    assert!(parse(&["redlink", "--inspect-gpu"]).unwrap().inspect_gpu);
-    assert!(
-        parse(&["redlink", "--inspect-gpu", "--inspect-iwad", "--iwad", "x"])
-            .is_err()
     );
 }
 

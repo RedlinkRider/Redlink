@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 mod actor_sim;
+mod command;
 pub mod frame_stats;
 mod level;
 mod reports;
@@ -15,6 +16,7 @@ use redlink_render::mesh::SceneError;
 use redlink_resources::ResourceError;
 use thiserror::Error;
 
+pub use crate::command::DevCommand;
 pub use crate::level::{write_actor_sim_report, write_map_geometry_report};
 pub use crate::reports::{write_gpu_report, write_resource_report};
 

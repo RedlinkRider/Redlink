@@ -10,6 +10,7 @@ mod intermission_ui;
 mod setup;
 mod title;
 
+#[cfg(feature = "devtools")]
 use glam::Vec3;
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -54,7 +55,8 @@ pub(super) struct Session {
     view_palettes: Vec<ViewPalette>,
     /// The PLAYPAL palette the renderer draws with; `None` sends it again.
     applied_palette: Option<u8>,
-    /// Direction the world was last drawn facing, for `--frame-stats`.
+    /// Direction the world was last drawn facing, for frame statistics.
+    #[cfg(feature = "devtools")]
     view_forward: Option<Vec3>,
     pub(super) automap: Option<AutomapController>,
     plane_heights: FrameValue<f32>,
@@ -135,6 +137,7 @@ impl Session {
     }
 
     /// Direction the world was last drawn facing.
+    #[cfg(feature = "devtools")]
     pub(super) const fn view_forward(&self) -> Option<Vec3> {
         self.view_forward
     }
@@ -784,7 +787,10 @@ impl Session {
             camera.forward.to_array(),
             runtime.level_tics(),
         )?;
-        self.view_forward = Some(camera.forward);
+        #[cfg(feature = "devtools")]
+        {
+            self.view_forward = Some(camera.forward);
+        }
         let view_tangents = renderer.scene_view_tangents();
         runtime.plane_heights(self.plane_heights.next());
         let plane_heights = self.plane_heights.next().as_slice();

@@ -77,7 +77,7 @@ cannot start a map.
     through the repository's shader on lavapipe (Vulkan) and inspected by eye
     for banding, wall contrast and darker sectors; no image is committed.
   * Exclusions: the limitations listed above, comparison against a
-    reference software-renderer image, and light effects in `--noclip`
+    reference software-renderer image, and light effects in `--dev-free-flight`
     mode, which runs no simulation.
 
 ## Screen wipe
@@ -315,7 +315,7 @@ layers or atlas packing, which classic textures do not offer, and it is unnecess
     Every Freedoom 0.13 map was built headlessly: 67 of 68 maps use at least
     one range, and advancing one frame changes the material of thousands of
     batches without an out-of-range material.
-  * Exclusions: scrolling walls (line special 48), animation in `--noclip`
+  * Exclusions: scrolling walls (line special 48), animation in `--dev-free-flight`
     mode, and visual comparison of an animating view; only still frames were
     inspected.
 * **Partial**: Boom's `ANIMATED` lump.

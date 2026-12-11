@@ -1,0 +1,57 @@
+//! The `redlink dev frame-stats` hook: frame summaries printed while playing.
+
+use std::io::{self, Write};
+use std::time::Duration;
+
+use glam::Vec3;
+use redlink_devtools::frame_stats::{self, FrameStats};
+use redlink_render::Renderer;
+use web_time::Instant;
+
+/// How often a summary is printed.
+const INTERVAL: Duration = Duration::from_secs(5);
+
+pub(super) struct FrameReport {
+    stats: FrameStats,
+    visibility_samples: u64,
+}
+
+impl FrameReport {
+    pub(super) fn new(turns_view: bool) -> Self {
+        Self {
+            stats: FrameStats::new(Instant::now(), INTERVAL, turns_view),
+            visibility_samples: 0,
+        }
+    }
+
+    /// Records one frame and prints a summary once per interval. Returns
+    /// the turn to add to the view after a summary.
+    pub(super) fn record(
+        &mut self,
+        now: Instant,
+        frame_time: Duration,
+        renderer: &mut Renderer<'_>,
+        view_forward: Option<Vec3>,
+    ) -> io::Result<Option<f32>> {
+        let surface = renderer.surface_size();
+        let Some(summary) =
+            self.stats.record(now, frame_time, [surface.width, surface.height])
+        else {
+            return Ok(None);
+        };
+        let samples = renderer.visibility_samples();
+        writeln!(
+            io::stdout().lock(),
+            "frame stats: {summary}; {}; visibility samples: {}\n  {}\n  \
+             {}\n  {}",
+            frame_stats::heading_report(view_forward),
+            samples - self.visibility_samples,
+            frame_stats::gpu_report(renderer.take_gpu_timings()),
+            frame_stats::culling_report(renderer.take_culling_stats()),
+            frame_stats::occlusion_report(renderer.take_occlusion_sample()),
+        )?;
+        self.visibility_samples = samples;
+        renderer.request_occlusion_sample();
+        Ok(self.stats.turns_view().then_some(frame_stats::VIEW_TURN_RADIANS))
+    }
+}

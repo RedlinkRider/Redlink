@@ -28,8 +28,7 @@ use crate::settings::Settings;
 use crate::startup::Startup;
 #[cfg(target_arch = "wasm32")]
 use crate::startup::StartupScene;
-use crate::timing::{FpsCounter, StartupPhases};
-use redlink_devtools::frame_stats::{FrameMeasurement, FrameStats};
+use crate::timing::{FpsCounter, FrameMeasurement, StartupPhases};
 #[cfg(target_arch = "wasm32")]
 use redlink_resources::ResourceStore;
 
@@ -44,6 +43,8 @@ use std::{cell::RefCell, rc::Rc};
 use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys};
 
 mod events;
+#[cfg(feature = "devtools")]
+mod frame_report;
 pub(super) mod input;
 mod loading;
 mod session_events;
@@ -471,9 +472,10 @@ struct WindowSession {
     focused: bool,
     last_frame: Instant,
     retry_at: Option<Instant>,
-    frame_stats: Option<FrameStats>,
+    measures_frames: bool,
+    #[cfg(feature = "devtools")]
+    frame_report: Option<frame_report::FrameReport>,
     fps_counter: FpsCounter,
-    visibility_samples: u64,
     pending_new_game: Option<(Option<u8>, SkillLevel)>,
     loading_for_new_game: bool,
     loading_started_at: Option<Instant>,
@@ -557,10 +559,9 @@ impl WindowSession {
             );
         }
         phases.mark("window", Instant::now());
-        let frame_stats = flags.measure_frames.enabled().then(|| {
-            FrameStats::new(
-                Instant::now(),
-                FRAME_STATS_INTERVAL,
+        #[cfg(feature = "devtools")]
+        let frame_report = flags.measure_frames.enabled().then(|| {
+            frame_report::FrameReport::new(
                 flags.measure_frames == FrameMeasurement::Turning,
             )
         });
@@ -597,11 +598,12 @@ impl WindowSession {
             input,
             cursor_position: [0.0; 2],
             focused,
-            frame_stats,
+            measures_frames: flags.measure_frames.enabled(),
+            #[cfg(feature = "devtools")]
+            frame_report,
             fps_counter: FpsCounter::default(),
             last_frame: Instant::now(),
             retry_at: None,
-            visibility_samples: 0,
             pending_new_game: None,
             loading_for_new_game: false,
             loading_started_at: None,
@@ -726,9 +728,6 @@ pub(super) struct LaunchFlags {
     pub(super) double_escape_quits: bool,
     pub(super) gpu_culling: GpuCullingMode,
 }
-
-/// How often `--frame-stats` prints a summary.
-const FRAME_STATS_INTERVAL: Duration = Duration::from_secs(5);
 
 /// Frame width divided by height, or 1 for an empty window.
 fn window_aspect(width: u32, height: u32) -> f64 {

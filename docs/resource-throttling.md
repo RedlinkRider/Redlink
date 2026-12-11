@@ -57,5 +57,5 @@ value. `turbostat` field availability depends on the processor and kernel.
 An informal run was reported at `CPUQuota=10%`, `AllowedCPUs=0,1`, and a 1 GiB
 memory cap: after a long load, a large map appeared to stay smoothly above 60
 FPS. This is a subjective observation without captured clock, frame-time, or
-throttling data, so it is not a performance result. Use Redlink's `--frame-stats`
+throttling data, so it is not a performance result. Use Redlink's `dev frame-stats`
 and record the system and scope settings for a repeatable comparison.

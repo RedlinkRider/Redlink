@@ -91,7 +91,7 @@ What the measurements imply:
 
 ### Measured occlusion
 
-Measured with `--frame-stats --frame-stats-turn` and its occlusion probe (see [Command-line
+Measured with `redlink dev frame-stats --turn` and its occlusion probe (see [Command-line
 architecture](command-line.md)): eight views 45 degrees apart from each map's start, release build, Vulkan, Intel UHD
 Tiger Lake GT1, fixed 1600x900 surface, one run per map. "Hidden" is the share of frustum-visible indices in clusters
 with no visible sample; "needed" is the share of the map's indices still drawn if those clusters were rejected.

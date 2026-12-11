@@ -1,4 +1,4 @@
-//! Frame-time statistics for `--frame-stats` measurement runs.
+//! Frame-time statistics for `redlink dev frame-stats` runs.
 
 use std::fmt;
 use std::fmt::Write as _;
@@ -7,23 +7,6 @@ use std::time::Duration;
 use glam::Vec3;
 use redlink_render::{CullingStats, GpuTimings, OcclusionSample, PassTime};
 use web_time::Instant;
-
-/// Whether and how `--frame-stats` measures frames.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum FrameMeasurement {
-    #[default]
-    Off,
-    /// The view stays where the game leaves it.
-    Still,
-    /// The view turns after each summary.
-    Turning,
-}
-
-impl FrameMeasurement {
-    pub const fn enabled(self) -> bool {
-        !matches!(self, Self::Off)
-    }
-}
 
 /// Collects frame times and summarizes them once per interval.
 #[derive(Debug)]

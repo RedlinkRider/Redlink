@@ -1581,6 +1581,7 @@ version = "0.7.0"
 name = "redlink-devtools"
 version = "0.7.0"
 dependencies = [
+ "clap",
  "glam",
  "redlink-definitions",
  "redlink-engine",
