@@ -34,6 +34,7 @@ list. As the work grows, agents may combine, rewrite or remove earlier entries
 when a broader feature or fix makes the smaller description redundant or less
 useful. Keep the final wording factual and representative of the whole change.
 Do not rewrite committed version entries except to correct a factual error.
+Removing an entry is allowed only when another entry already covers that fix.
 
 ## Version entry format
 
@@ -80,3 +81,7 @@ At a version step, move the `Unreleased` draft into the dated version entry and
 create a fresh `Unreleased` heading at the top for subsequent work. The owner
 still chooses version numbers, milestone dates and publication status; agents
 maintain changelog content between those decisions.
+
+A version step never drops a factual bug fix. Every `Fixed bugs` entry in the `Unreleased` draft moves into the dated
+version entry. Entries may be merged or reworded, but each fix must stay recognisable. The diff-scope summaries above
+shorten features and architecture work, not fixed bugs.
