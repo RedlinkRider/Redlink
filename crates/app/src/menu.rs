@@ -10,6 +10,7 @@ pub(super) use options::next_screen_blocks;
 use layout::confirm_hit;
 
 use debug::DebugMenu;
+pub(super) use options::CompatibilityOption;
 use options::OptionsMenu;
 use redlink_definitions::menu_text::{
     MAIN_ITEM_LABELS, end_game_message, nightmare_message, quit_messages,
@@ -90,12 +91,7 @@ pub(super) enum MenuAction {
     ToggleNoclip,
     ToggleFps,
     ToggleGhostMonsters,
-    /// The `slide_traces_whole_lines` compatibility flag.
-    ToggleWholeLineSlides,
-    /// The `corpses_slide_off_steps` compatibility flag.
-    ToggleCorpseSlides,
-    /// The `shots_pass_through_planes` compatibility flag.
-    TogglePlanePassing,
+    ToggleCompatibility(CompatibilityOption),
     ToggleAlwaysRun,
     ToggleScreenMelt,
     ToggleFieldOfView,
@@ -162,6 +158,7 @@ impl MenuController {
 
     pub(super) fn show_ghost_monsters(&mut self, enabled: bool) {
         self.debug.show_ghost_monsters(enabled);
+        self.doom.options.ghost_monsters = enabled;
     }
 
     pub(super) fn show_compatibility(
@@ -169,6 +166,7 @@ impl MenuController {
         flags: redlink_definitions::CompatibilityFlags,
     ) {
         self.debug.show_compatibility(flags);
+        self.doom.options.compatibility = flags;
     }
 
     pub(super) fn show_screen_melt(&mut self, enabled: bool) {

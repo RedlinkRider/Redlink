@@ -4,7 +4,7 @@ use winit::keyboard::KeyCode;
 
 use crate::screen::{ScreenFont, ScreenPictures};
 
-use super::MenuAction;
+use super::{CompatibilityOption, MenuAction};
 
 pub(super) struct DebugMenu(Presentation);
 
@@ -97,13 +97,19 @@ impl From<redlink_ui::DebugMenuAction> for MenuAction {
                 Self::ToggleScreenMelt
             }
             redlink_ui::DebugMenuAction::ToggleWholeLineSlides => {
-                Self::ToggleWholeLineSlides
+                Self::ToggleCompatibility(
+                    CompatibilityOption::SlideAgainstExtendedLines,
+                )
             }
             redlink_ui::DebugMenuAction::ToggleCorpseSlides => {
-                Self::ToggleCorpseSlides
+                Self::ToggleCompatibility(
+                    CompatibilityOption::CorpsesSlideOffSteps,
+                )
             }
             redlink_ui::DebugMenuAction::TogglePlanePassing => {
-                Self::TogglePlanePassing
+                Self::ToggleCompatibility(
+                    CompatibilityOption::ShotsThroughPlanes,
+                )
             }
             redlink_ui::DebugMenuAction::Quit => Self::Quit,
         }

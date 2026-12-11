@@ -4,12 +4,11 @@ Single engine quirks that a profile can switch. "Vanilla" below means the
 Doom 1.9 executables; see the
 [vanilla target](compatibility-status.md#vanilla-target). They live in
 `CompatibilityFlags`, part of `CompatibilityProfile`
-(`crates/definitions/src/compat.rs`). There is no options menu yet; flags
-change in code, or in the debug menu's compatibility column (F12) where
-wired: ghost monsters (VILE GHOSTS), `slide_traces_whole_lines` (SLIDE
-SNAGS), `corpses_slide_off_steps` (CORPSE SLIDE) and
-`shots_pass_through_planes` (PIERCE FLATS). A change there lasts for the session, from level
-to level. Each later quirk adds its entry in the commit that adds it.
+(`crates/definitions/src/compat.rs`). The implemented switches appear under
+**Options > Compatibility**. Changes apply to the running game and carry
+across levels for the session. The F12 debug menu also exposes ghost
+monsters, extended slide lines, corpse sliding, and shots through floors and
+ceilings. Those controls share the same state as Options.
 
 | Flag | Default | Implemented |
 | --- | --- | --- |
@@ -72,8 +71,8 @@ to level. Each later quirk adds its entry in the commit that adds it.
 - **Vanilla:** an arch-vile raises a crushed corpse that has no height as a
   ghost monster (`A_VileChase`).
 - **Boom:** `comp_vile` restores the class's size.
-- **Default:** on. It lives in the runtime level's `set_ghost_monsters`, not
-  in the profile, and has an entry in the debug menu's compatibility column.
+- **Default:** on. It lives in the runtime level's `set_ghost_monsters` and
+  has entries in Options and the F12 debug menu.
 
 ## `sky_unaffected_by_invulnerability`
 

@@ -10,6 +10,8 @@
 
 ### Features
 
+- Change the implemented compatibility flags under Options > Compatibility.
+  The switches apply for the session and share their values with F12.
 - Enable fast monsters with `--fast` and monster respawning with `--respawn` at any skill.
 
 - `redlink dev snapshot OUT.png --at X,Y` draws one view of a map to a PNG

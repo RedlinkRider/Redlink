@@ -283,19 +283,24 @@ impl WindowSession {
                 self.session.set_ghost_monsters(self.ghost_monsters);
                 Ok(false)
             }
-            Some(MenuAction::ToggleWholeLineSlides) => {
-                self.compatibility.slide_traces_whole_lines ^= true;
-                self.session.set_compatibility_flags(self.compatibility);
-                Ok(false)
-            }
-            Some(MenuAction::ToggleCorpseSlides) => {
-                self.compatibility.corpses_slide_off_steps ^= true;
-                self.session.set_compatibility_flags(self.compatibility);
-                Ok(false)
-            }
-            Some(MenuAction::TogglePlanePassing) => {
-                self.compatibility.shots_pass_through_planes ^= true;
-                self.session.set_compatibility_flags(self.compatibility);
+            Some(MenuAction::ToggleCompatibility(option)) => {
+                use crate::menu::CompatibilityOption;
+                match option {
+                    CompatibilityOption::GhostMonsters => {
+                        self.ghost_monsters = !self.ghost_monsters;
+                        self.session.set_ghost_monsters(self.ghost_monsters);
+                    }
+                    option => {
+                        let Some(flag) =
+                            option.flag_mut(&mut self.compatibility)
+                        else {
+                            return Ok(false);
+                        };
+                        *flag = !*flag;
+                        self.session
+                            .set_compatibility_flags(self.compatibility);
+                    }
+                }
                 Ok(false)
             }
             Some(MenuAction::ToggleAlwaysRun) => {

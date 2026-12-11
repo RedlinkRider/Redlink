@@ -27,6 +27,8 @@ const SCREEN_SIZE: usize = 3;
 const MOUSE_SENSITIVITY: usize = 5;
 const LIST_LEFT: f32 = 68.0;
 const VALUE_RIGHT: f32 = 249.0;
+const COMPAT_LABEL_LEFT: f32 = 32.0;
+const COMPAT_VALUE_RIGHT: f32 = 280.0;
 const LIST_TOP: f32 = 25.0;
 const ROW_STEP: f32 = 7.0;
 const VISIBLE_ROWS: usize = 25;
@@ -41,6 +43,7 @@ const TITLE_CENTER: [f32; 2] = [160.0, 5.0];
 enum Entry {
     Category(&'static str, &'static [Self]),
     Setting(&'static str, Setting),
+    #[cfg(test)]
     Placeholder,
 }
 
@@ -48,6 +51,7 @@ impl Entry {
     const fn label(self) -> &'static str {
         match self {
             Self::Category(label, _) | Self::Setting(label, _) => label,
+            #[cfg(test)]
             Self::Placeholder => "TODO",
         }
     }
@@ -61,7 +65,102 @@ enum Setting {
     ScreenMelt,
     HudSize,
     MouseSensitivity,
+    Compatibility(CompatibilityOption),
 }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum CompatibilityOption {
+    GhostMonsters,
+    SlideAgainstExtendedLines,
+    CorpsesSlideOffSteps,
+    ShotsThroughPlanes,
+    BlockmapHitscanMisses,
+    InfinitelyTallThings,
+    ClassicWallSliding,
+    SkyDuringInvulnerability,
+    RestrictNightmareCheats,
+    PositiveMovesSplitOnly,
+    MonsterTelefragsMap30,
+}
+
+impl CompatibilityOption {
+    pub(crate) fn flag_mut(
+        self,
+        flags: &mut redlink_definitions::CompatibilityFlags,
+    ) -> Option<&mut bool> {
+        use CompatibilityOption as Option;
+        Some(match self {
+            Option::SlideAgainstExtendedLines => {
+                &mut flags.slide_traces_whole_lines
+            }
+            Option::CorpsesSlideOffSteps => &mut flags.corpses_slide_off_steps,
+            Option::ShotsThroughPlanes => &mut flags.shots_pass_through_planes,
+            Option::BlockmapHitscanMisses => &mut flags.blockmap_hitscan_miss,
+            Option::InfinitelyTallThings => &mut flags.infinitely_tall_things,
+            Option::ClassicWallSliding => &mut flags.classic_wall_sliding,
+            Option::SkyDuringInvulnerability => {
+                &mut flags.sky_unaffected_by_invulnerability
+            }
+            Option::RestrictNightmareCheats => {
+                &mut flags.nightmare_refuses_cheats
+            }
+            Option::PositiveMovesSplitOnly => {
+                &mut flags.positive_moves_split_only
+            }
+            Option::MonsterTelefragsMap30 => {
+                &mut flags.monsters_telefrag_on_map30
+            }
+            Option::GhostMonsters => return None,
+        })
+    }
+}
+
+const COMPATIBILITY: &[Entry] = &[
+    Entry::Setting(
+        "Arch-vile Ghost Monsters",
+        Setting::Compatibility(CompatibilityOption::GhostMonsters),
+    ),
+    Entry::Setting(
+        "Slide Against Extended Lines",
+        Setting::Compatibility(CompatibilityOption::SlideAgainstExtendedLines),
+    ),
+    Entry::Setting(
+        "Corpses Slide Off Steps",
+        Setting::Compatibility(CompatibilityOption::CorpsesSlideOffSteps),
+    ),
+    Entry::Setting(
+        "Shots Through Floors and Ceilings",
+        Setting::Compatibility(CompatibilityOption::ShotsThroughPlanes),
+    ),
+    Entry::Setting(
+        "Blockmap Hitscan Misses",
+        Setting::Compatibility(CompatibilityOption::BlockmapHitscanMisses),
+    ),
+    Entry::Setting(
+        "Infinitely Tall Things",
+        Setting::Compatibility(CompatibilityOption::InfinitelyTallThings),
+    ),
+    Entry::Setting(
+        "Classic Wall Sliding",
+        Setting::Compatibility(CompatibilityOption::ClassicWallSliding),
+    ),
+    Entry::Setting(
+        "Sky Color During Invulnerability",
+        Setting::Compatibility(CompatibilityOption::SkyDuringInvulnerability),
+    ),
+    Entry::Setting(
+        "Restrict Cheats on Nightmare",
+        Setting::Compatibility(CompatibilityOption::RestrictNightmareCheats),
+    ),
+    Entry::Setting(
+        "Only Split Positive Movement",
+        Setting::Compatibility(CompatibilityOption::PositiveMovesSplitOnly),
+    ),
+    Entry::Setting(
+        "Monster Telefrags on MAP30",
+        Setting::Compatibility(CompatibilityOption::MonsterTelefragsMap30),
+    ),
+];
 
 const FIELD_OF_VIEW: Entry =
     Entry::Setting("Field of View", Setting::FieldOfView);
@@ -77,7 +176,7 @@ const CATEGORIES: &[Entry] = &[
     Entry::Category("Mouse", &[MOUSE_SPEED]),
     Entry::Category("Controller", &[]),
     Entry::Category("Gameplay", &[ALWAYS_RUN]),
-    Entry::Category("Compatibility", &[Entry::Placeholder; 50]),
+    Entry::Category("Compatibility", COMPATIBILITY),
     Entry::Category("Video", &[FIELD_OF_VIEW, SCREEN_MELT]),
     Entry::Category("Audio", &[]),
     Entry::Category("Map", &[]),
@@ -144,6 +243,8 @@ pub(super) struct OptionsMenu {
     pub(super) field_of_view_degrees: f32,
     pub(super) always_run: bool,
     pub(super) screen_melt: bool,
+    pub(super) compatibility: redlink_definitions::CompatibilityFlags,
+    pub(super) ghost_monsters: bool,
     category: Entry,
     parent_selection: Option<(usize, usize)>,
     selection: usize,
@@ -208,6 +309,8 @@ impl OptionsMenu {
                 redlink_render::DEFAULT_FIELD_OF_VIEW_DEGREES,
             always_run: false,
             screen_melt: true,
+            compatibility: redlink_definitions::CompatibilityFlags::DEFAULT,
+            ghost_monsters: true,
             category: OPTIONS,
             parent_selection: None,
             selection: 0,
@@ -257,7 +360,9 @@ impl OptionsMenu {
     const fn entries(&self) -> &'static [Entry] {
         match self.category {
             Entry::Category(_, entries) => entries,
-            Entry::Setting(..) | Entry::Placeholder => &[],
+            Entry::Setting(..) => &[],
+            #[cfg(test)]
+            Entry::Placeholder => &[],
         }
     }
 
@@ -298,7 +403,15 @@ impl OptionsMenu {
             Setting::ScreenMelt => on_off(self.screen_melt),
             Setting::HudSize => self.screen_blocks.to_string(),
             Setting::MouseSensitivity => self.mouse_sensitivity.to_string(),
+            Setting::Compatibility(option) => {
+                on_off(self.compatibility_value(option))
+            }
         }
+    }
+
+    fn compatibility_value(&self, option: CompatibilityOption) -> bool {
+        let mut flags = self.compatibility;
+        option.flag_mut(&mut flags).map_or(self.ghost_monsters, |flag| *flag)
     }
 
     fn adjust(
@@ -325,6 +438,11 @@ impl OptionsMenu {
             }
             Setting::MouseSensitivity => {
                 Some(MenuAction::ChangeMouseSensitivity { faster: increase })
+            }
+            Setting::Compatibility(option)
+                if activate || self.compatibility_value(option) != increase =>
+            {
+                Some(MenuAction::ToggleCompatibility(option))
             }
             _ => None,
         }
@@ -417,7 +535,15 @@ impl DoomMenu {
     }
 
     pub(super) fn option_at(&self, point: [f32; 2]) -> Option<usize> {
-        if !(LIST_LEFT - 12.0..LIST_RIGHT).contains(&point[0]) {
+        let compatibility = self.options.category.label() == "Compatibility";
+        let left = if compatibility {
+            COMPAT_LABEL_LEFT - 12.0
+        } else {
+            LIST_LEFT - 12.0
+        };
+        let right =
+            if compatibility { COMPAT_VALUE_RIGHT + 12.0 } else { LIST_RIGHT };
+        if !(left..right).contains(&point[0]) {
             return None;
         }
         (0..VISIBLE_ROWS).find_map(|row| {
@@ -477,6 +603,7 @@ impl DoomMenu {
                 None
             }
             Entry::Setting(_, setting) => options.adjust(setting, true, true),
+            #[cfg(test)]
             Entry::Placeholder => None,
         }
     }
@@ -502,12 +629,23 @@ impl DoomMenu {
         let _ = options.ui.set_text(options.title_id, options.category.label());
         let _ = options.ui.set_visible(options.title_id, !title_picture);
         let entries = options.entries();
+        let compatibility = options.category.label() == "Compatibility";
+        let label_x = if compatibility { COMPAT_LABEL_LEFT } else { LIST_LEFT };
+        let value_x =
+            if compatibility { COMPAT_VALUE_RIGHT } else { VALUE_RIGHT };
         for (row, (label, value)) in options.row_ids.into_iter().enumerate() {
             let entry = entries.get(options.first_visible + row).copied();
             let text = match entry {
                 Some(Entry::Setting(_, setting)) => options.value(setting),
                 _ => String::new(),
             };
+            let position = |x: f32, y: f32| {
+                [x / options.text_scale, y / options.text_scale]
+            };
+            let _ =
+                options.ui.set_position(label, position(label_x, row_y(row)));
+            let _ =
+                options.ui.set_position(value, position(value_x, row_y(row)));
             let shade = if options.first_visible + row == options.selection {
                 SELECTED_SHADE
             } else {
@@ -524,7 +662,7 @@ impl DoomMenu {
         let _ = options.ui.set_position(
             options.pointer_id,
             [
-                (LIST_LEFT - 12.0) / options.text_scale,
+                (label_x - 12.0) / options.text_scale,
                 row_y(options.selection - options.first_visible)
                     / options.text_scale,
             ],

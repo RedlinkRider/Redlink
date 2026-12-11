@@ -63,7 +63,10 @@ fn open_category(menu: &mut DoomMenu, name: &str) {
 #[test]
 fn scrolling_keeps_the_pointer_and_hit_test_on_the_same_row() {
     let mut menu = menu();
-    open_compatibility(&mut menu);
+    menu.open_options();
+    menu.options.category =
+        Entry::Category("Long fixture", &[Entry::Placeholder; 50]);
+    menu.options.parent_selection = Some((0, 0));
     assert_eq!(
         menu.option_at([LIST_LEFT, row_y(LAST_VISIBLE_ROW)]),
         Some(LAST_VISIBLE_ROW)
@@ -82,12 +85,12 @@ fn scrolling_keeps_the_pointer_and_hit_test_on_the_same_row() {
         Some(last_row)
     );
     assert_eq!(menu.key(KeyCode::Enter), None);
-    assert_eq!(menu.options.category.label(), "Compatibility");
+    assert_eq!(menu.options.category.label(), "Long fixture");
     menu.key(KeyCode::Escape);
     assert_eq!(menu.options.category.label(), "Options");
     assert_eq!(menu.options.first_visible, 0);
     menu.key(KeyCode::Enter);
-    assert_eq!(menu.options.category.label(), "Compatibility");
+    assert_eq!(menu.options.category.label(), "General Settings");
     assert_eq!(menu.options.first_visible, 0);
 }
 
@@ -142,7 +145,66 @@ fn settings_appear_once_in_their_requested_categories() {
             _ => 0,
         })
         .sum::<usize>();
-    assert_eq!(total, expected.len());
+    assert_eq!(total, expected.len() + COMPATIBILITY.len());
+}
+
+#[test]
+fn compatibility_options_return_typed_toggle_actions() {
+    let mut menu = menu();
+    open_compatibility(&mut menu);
+    for (row, entry) in COMPATIBILITY.iter().enumerate() {
+        let Entry::Setting(_, Setting::Compatibility(option)) = entry else {
+            panic!("compatibility rows must be switches");
+        };
+        menu.select_option(row);
+        assert_eq!(
+            menu.key(KeyCode::Enter),
+            Some(MenuAction::ToggleCompatibility(*option))
+        );
+    }
+    assert_eq!(COMPATIBILITY.len(), 11);
+}
+
+#[test]
+fn menu_state_updates_compatibility_and_ghost_switch_actions() {
+    let pictures = ScreenPictures::default();
+    let mut menu = super::super::MenuController::new(
+        &pictures,
+        Vec::new(),
+        MapNamingScheme::Episodes,
+        320.0,
+    );
+    let mut flags = redlink_definitions::CompatibilityFlags::DEFAULT;
+    flags.classic_wall_sliding = false;
+    menu.show_compatibility(flags);
+    menu.show_ghost_monsters(false);
+
+    for option in [
+        CompatibilityOption::ClassicWallSliding,
+        CompatibilityOption::GhostMonsters,
+    ] {
+        let setting = Setting::Compatibility(option);
+        assert_eq!(menu.doom.options.adjust(setting, false, false), None);
+        assert_eq!(
+            menu.doom.options.adjust(setting, true, false),
+            Some(MenuAction::ToggleCompatibility(option))
+        );
+    }
+
+    flags.classic_wall_sliding = true;
+    menu.show_compatibility(flags);
+    menu.show_ghost_monsters(true);
+    for option in [
+        CompatibilityOption::ClassicWallSliding,
+        CompatibilityOption::GhostMonsters,
+    ] {
+        let setting = Setting::Compatibility(option);
+        assert_eq!(
+            menu.doom.options.adjust(setting, false, false),
+            Some(MenuAction::ToggleCompatibility(option))
+        );
+        assert_eq!(menu.doom.options.adjust(setting, true, false), None);
+    }
 }
 
 #[test]
@@ -175,7 +237,9 @@ fn native_scrollbar_stays_inside_the_window_at_every_scroll_offset() {
     let mut menu = menu();
     menu.options.scrollbar_track = Some(rail);
     menu.options.scrollbar_thumb = Some(knob);
-    open_compatibility(&mut menu);
+    menu.open_options();
+    menu.options.category =
+        Entry::Category("Long fixture", &[Entry::Placeholder; 50]);
     let last = menu.options.max_scroll();
 
     for viewport_width in [320.0, 426.0, 220.0] {
