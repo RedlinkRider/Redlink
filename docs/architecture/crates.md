@@ -38,7 +38,7 @@ owner. Keep its update order visible and make it possible to exercise headlessly
 each stage reads, where the app turns it into renderer data, and where renderer feedback returns as an explicit input.
 Document shared indices, units, and timing wherever they cross a crate boundary.
 
-## Crates as a litmus test
+## Crate modularity
 
 The library crates must be usable without the app. Two crates prove it:
 

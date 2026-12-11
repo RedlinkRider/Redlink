@@ -39,7 +39,7 @@ These requirements apply to all Redlink-owned code.
   them only through its optional, default-on `devtools` feature, so a build without it holds no developer tool.
 * `redlink-devtools` and `redlink-samples` MUST NOT depend on the `redlink` app, winit, `redlink-input` or
   `redlink-ui`. They use the libraries' public APIs only; an API too awkward for them is a defect to fix in the
-  library, not to work around. See [Crates as a litmus test](architecture/crates.md#crates-as-a-litmus-test).
+  library, not to work around. See [Crate modularity](architecture/crates.md#crate-modularity).
 * The classic player options MUST live in the `redlink` app: `-iwad`, `-file`, `-warp`, `-skill`, `-nomonsters`,
   `-respawn`, `-fast`, `-deh`, `-playdemo`, `-record`, `-loadgame`, `-config`, `-savedir`, `-nosound`, `-nomusic` and
   response files. Moving, renaming or gating one needs a very serious justification and the owner's approval first.
@@ -111,6 +111,13 @@ migrating a dependency update.
 * A dependency that prevents a supported target from compiling MUST NOT be introduced without an explicit decision to narrow platform support.
 
 ## Lints and code quality
+
+* Keep related steps in execution order when that makes the data flow easier to follow.
+  Extract a helper when naming the operation makes the caller easier to understand.
+* Name values whose meaning is unclear at the call site, including ignored results or callback
+  arguments when their role matters. Prefer named fields when positional arguments are easy to mix up.
+* Error messages should identify the operation that failed and preserve the underlying cause.
+  Prefer its `Display` message when reporting it to a user.
 
 The workspace SHOULD enforce at least:
 
