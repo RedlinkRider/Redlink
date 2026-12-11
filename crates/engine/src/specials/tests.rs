@@ -1863,3 +1863,23 @@ fn timed_door_sectors_close_after_30_seconds_and_open_after_5_minutes() {
         Some(DoorPhase::Waiting { .. })
     ));
 }
+
+#[test]
+fn a_key_on_a_low_ledge_is_picked_up_from_beside_it() {
+    for (ledge, picked) in [(16., true), (60., false)] {
+        let mut level = corridor(128., p(-20., 0.), &[]);
+        let door = door_sector(&level);
+        level.sector_mut(door).unwrap().floor_height = ledge;
+        level.set_test_key(p(8., 0.), 5);
+        let mut body = PlayerBody::spawn(&level).unwrap();
+        body.update_with_crossings(
+            &mut level,
+            PlayerCommand::default(),
+            0.0,
+            |_, _, _| std::ops::ControlFlow::Continue(()),
+        );
+        let blue =
+            KeyLock::Color { color: KeyColor::Blue, item: KeyItem::Card };
+        assert_eq!(body.has_keys_for(blue), picked, "{ledge}");
+    }
+}

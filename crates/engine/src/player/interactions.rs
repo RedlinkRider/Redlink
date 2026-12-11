@@ -82,15 +82,19 @@ impl PlayerBody {
         {
             return Vec::new();
         }
-        let Ok(current) = level.point_sector(self.position) else {
-            return Vec::new();
-        };
-        let Some(sector) = level.sector(current) else { return Vec::new() };
-        if !(-8.0..=PLAYER_HEIGHT)
-            .contains(&(sector.floor_height - self.feet_z))
-        {
-            return Vec::new();
-        }
+        // A key touches the player within reach of its feet and body, from
+        // any sector. Source: `P_TouchSpecialThing`.
+        let reachable: std::collections::BTreeSet<_> = level
+            .keys
+            .iter()
+            .filter(|key| {
+                level.sector(key.sector).is_some_and(|sector| {
+                    (-8.0..=PLAYER_HEIGHT)
+                        .contains(&(sector.floor_height - self.feet_z))
+                })
+            })
+            .map(|key| key.id)
+            .collect();
         let mut collected = Vec::new();
         let spawned_keys: std::collections::BTreeSet<_> = level
             .keys
@@ -103,7 +107,7 @@ impl PlayerBody {
                 return true;
             }
             let offset = offset_between(self.position, key.position);
-            if key.sector != current
+            if !reachable.contains(&key.id)
                 || offset.x.abs() >= REACH
                 || offset.y.abs() >= REACH
             {

@@ -23,6 +23,8 @@
 
 ### Fixed bugs
 
+- Pick up a key from beside its ledge, as any item within reach of the
+  player's feet and body; keys were taken only from their own sector.
 - Tile the finale text's flat across the whole of a wide screen instead of a
   pillarboxed 4:3 page.
 - Tint the sky's edge caps with the pain, pickup and suit palettes, gamma and
