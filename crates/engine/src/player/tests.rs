@@ -1587,3 +1587,17 @@ fn a_secret_sector_counts_once_when_stood_in() {
     assert_eq!(map.secret_totals().0, 1);
     assert_eq!(body.inventory().health(), 100);
 }
+
+#[test]
+fn an_airborne_eye_stays_below_a_ceiling_that_squeezes_the_body() {
+    let map = levels(&[(0.0, 128.0)], &[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    // The ceiling pushes the body down to fit, so the eye, at most 41 above
+    // the feet, cannot reach 4 below it even where the original would not
+    // clamp it.
+    body.feet_z = 88.0;
+    body.grounded = false;
+    body.advance(&map, 1.0 / 35.0);
+    assert_eq!(body.feet_z, 128.0 - 56.0);
+    assert!(body.view_z <= 124.0 - 11.0, "{}", body.view_z);
+}

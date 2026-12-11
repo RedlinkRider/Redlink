@@ -37,7 +37,7 @@ owner decision to differ).
 | View bob on a 20-tic cycle of level time, only on the ground | `move_vertically` | match |
 | View height recovery toward 41, at least 20.5 | `settle_view_height` | match |
 | The eye stays 4 below the ceiling on the ground | `move_vertically` | match |
-| In the air the ceiling clamp is overwritten, so the eye can pass it | always clamped | deviation, kept: an original bug not worth the clipping |
+| In the air the ceiling clamp is overwritten | always clamped | match: the body stays 56 below the ceiling and the eye at most 41 above the feet, so the clamp never acts either way |
 | The view height is drawn from the height before the tic's vertical move | after the move, and drawn between tics | deviation, kept: interpolation hides it |
 
 ## `P_DeathThink`
