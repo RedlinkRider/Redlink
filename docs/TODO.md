@@ -12,21 +12,15 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 ## Bugs
 
-- [ ] Holes on Vanilla maps. (e.g. Eternal Doom MAP31)
-- [ ] Examine weird gun puff drifting bug.
-  - [ ] The Spider Mastermind is buggy too.
-- [ ] Still finding invisible walls here and there...
+- [ ] Still finding invisible walls here and there, eliminate edge cases
 - [ ] Verify animations; I suspect frames being cut down here and there.
-- [ ] Mini HUD requires fine-tuning.
-- [ ] Running feels way too fast + I'm not sure about what default FOV should be
 - [ ] Screen palette effects light in monsters and maybe even things too
   - [ ] Also weird gamma correction effect on monsters at times
   - [ ] Maybe gun lighting effect impacts things weird ways? (gamma lvl 1)
-- [ ] linedefs and sector that shouldnt block me still can
-- [ ] For invisible monster fuzz, the algorithm should use the original solution primarily. Keep the current one, presumably from Helion, as an adjustable option for fuzz rendering with a config/setting param.
+  - [ ] The culprit: items apply filters either multiple times or with time delay.
+- [ ] linedefs and sector that shouldnt block me still can (Utakata had such one)
 - [ ] A lot of stuff can potentially stop animation. Invulnerability, among others. Check out other things that can do it and eliminate all. Except noclip mode, and other developer tools, nothing should impact animation, and even then it should be a flag. Note down instructions revolving these matters, and extend it to any simulation not only animations.
-- [ ] Self-referencing sectors still render wrongly (Eternal Doom MAP28). Reproduce with the view snapshot tool below.
-- [ ] Force fields (supposedly self-referencing sectors?) swallow up puffs, generting no effect.
+- [ ] Puff effect still snaps upwards to edge of raised sectors on lower walls easily.
 
 ## Now: dependable map rendering
 
@@ -90,7 +84,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   (Freedoom 2 MAP01, Intel UHD Tiger Lake GT1, vsync forced off with
   `vblank_mode=0`), with a GPU profiler since GL has no pass timings. The
   earlier 2.7 times was GL waiting for the display refresh.
-- [ ] Tint the automap's line colours with the view palette.
 - [ ] Build a repeatable renderer performance suite around a balanced set of
   ordinary IWAD scenes and generated stress scenes. Replay fixed camera paths
   with input disabled; cover sparse and dense geometry, masked materials,
@@ -243,6 +236,18 @@ parity plan unless a step is needed sooner.
 
 ## Later: app modules and crate boundaries
 
+- [ ] Review the responsibility of each non-test Rust module. Start with the
+  longest files: `crates/engine/src/player.rs`, `crates/app/src/menu.rs`,
+  `crates/engine/src/specials/mod.rs`, and `crates/app/src/session.rs`. Describe
+  each module's job in one sentence and use responsibilities that change
+  independently as candidates for splits. Add short `//!` docs where the
+  module's purpose, ownership, or caller obligations are unclear from the code.
+  Record boundaries that span crates or subsystems in the architecture docs.
+- [ ] Make `PlayerSpawnError` usable with `?` in ordinary Rust clients. Give each variant a
+  readable message, implement `std::error::Error`, and remove debug-string conversion from
+  the offscreen example. Review other public spawn errors for the same issue.
+- [ ] Let callers pass a `CameraPose` and level time together to the renderer. Exercise both
+  a player camera and a pitched snapshot; preserve callers that already supply renderer vectors.
 - [ ] Share loaded-map scene preparation between app startup and developer tools. Follow the
   [proposed ownership](architecture/crates.md#shared-scene-preparation-proposal).
   Expose CPU mesh construction separately from decoding the artwork required for upload.
@@ -298,12 +303,12 @@ Expand these into smaller tasks only as their prerequisites become active.
   gamma, messages, screen size and compatibility flags) and let controls be
   rebound. The session-only settings and one default binding table come
   first.
+- [ ] Read per-map pixel stretch from MAPINFO's `pixelstretch`.
 - [ ] Implement compatibility with notable engine bugs (on/off):
   - [ ] invulnerability colormap bug;
   - [ ] lost soul limit;
   - [ ] any other later proven to be matter of interest.
   - [ ] Also do a more thorough research for neede compatibility options.
-- [ ] Read per-map pixel stretch from MAPINFO's `pixelstretch`.
 - [ ] Versioned, validated save and load support, with the Load and Save
   menus and the quicksave and quickload keys (F2, F3, F6, F9).
 - [ ] Screenshots: Print Screen saves the finished frame as a numbered PNG,
@@ -316,15 +321,23 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Serious efforts at optimization, in the future, are going to be necessary.
 - [ ] Prepare early on into the architecture/basics phase for exposing engine
   features for a potential future ZScript implementation.
-  - [ ] Same for DECORATE, DeHackEd and UMAPINFO.
+  - [ ] Test actor lookup after removal and slot reuse, including removal during an action.
+  - [ ] Exercise DECORATE inheritance, property overrides and state-label resolution with one
+    small actor definition. See [actor architecture](architecture/actors.md#preparing-for-mod-defined-behavior).
+  - [ ] Prepare map metadata handling for UMAPINFO.
 - [ ] Editable seed.
-- [ ] May worth trying to support this: <https://github.com/lizzieshinkicker/Cacoco>
+- [ ] Turn off automap on dying.
 
 ## Later: settings
 
 - [ ] Clear screen buffer before drawing for HoM effect. (Helion)
 - [ ] Lock simulation and user input of opened map when another would be opened.
   - [ ] maybe not a setting and enforce loading screen on IDCLEV too?
+- [ ] Mini HUD requires fine-tuning.
+- [ ] For invisible monster fuzz, the algorithm should use the original solution primarily. Keep the current one, presumably from Helion, as an adjustable option for fuzz rendering with a config/setting param.
+- [ ] May worth trying to support this: <https://github.com/lizzieshinkicker/Cacoco>
+- [ ] Adjustable background flat for settings.
+- [ ] Gameplay settings: pistol start, fall damage
 
 ## Later: distribution
 
@@ -369,6 +382,8 @@ concrete need and its prerequisites justify design work.
     music changes.
 - [ ] DeHackEd support, including Freedoom's own strings from its IWAD's
   embedded DEHACKED lump.
+  - [ ] Use a small classic patch to verify that two actors referencing the same numbered frame
+    both observe an edit to it; record the expected state sequence before choosing storage.
   - [ ] Cover BEX and MBF code pointers, MBF21 parameterized actions,
     DEHEXTRA's additional slots and DSDHacked's extensible tables. Use
     *Eviternity II* as an MBF21 compatibility target and DECOHack-generated

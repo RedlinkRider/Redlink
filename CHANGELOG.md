@@ -43,8 +43,7 @@
 
 - Check sight, shots and line crossings only against lines in the blockmap
   blocks the trace passes through, instead of every
-  line in its bounding box. Deus Vult II MAP23's 1,839 sleeping monsters now
-  cost about 2 ms per tic instead of 8.5 ms.
+  line in its bounding box.
 - Centre a status bar wider than 320 columns, such as a widescreen STBAR,
   so its fields line up with the numbers, arms and face drawn over it.
 - Tile the border flat beside the status bar and around a reduced view at
@@ -60,9 +59,7 @@
   along walls, as in Eternal Doom MAP28, are gone.
 - Draw the part of a BSP leaf that none of its walls faces with the sector of
   the nearest wall facing it, as the original shows it, without looking
-  through the walls between. A stray strip of another sector's floor beside
-  an Eternal Doom MAP28 pillar and a slice of ceiling dropped to a
-  neighbour's height in In Absentia MAP02 are gone.
+  through the walls between.
 - Draw masked middle textures that overlap in one plane in the original's
   order instead of letting them flicker through each other. A switch in
   Eternal Doom MAP28 no longer vanishes into the wall texture behind it.

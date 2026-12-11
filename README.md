@@ -23,6 +23,10 @@ TODO :')
 
 Redlink implements a partial slice of Doom gameplay. Map-rendering coverage, actor and weapon behavior, and full campaign play remain incomplete.
 
+### Used crates
+
+TODO. Not sure if needed, but may be nice for an intruction.
+
 ## Get started
 
 Prerequisite: Rust 1.100+
