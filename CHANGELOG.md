@@ -14,6 +14,8 @@
   without a window, falling back to a software adapter. `--at` also takes
   the `IDMYPOS` message as pasted. `--tics`, `--cross` and `--use` first
   run tics and trigger lines, in order, before the view is drawn.
+- Show the free-flight camera's position on screen as the `IDMYPOS` message
+  while it flies, ready to paste into `redlink dev snapshot --at`.
 - Open at the title screen and cycle its pages as the original does, without
   the demos; any key opens the menu, and `--warp` or `--skill` starts a game
   at once.

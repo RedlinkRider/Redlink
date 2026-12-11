@@ -265,6 +265,7 @@ impl SessionSetup {
             loading_message_text,
             game_message_text,
             noclip_text,
+            position_text,
             map_title_text,
             hud_art,
             screen_pictures,
@@ -299,6 +300,7 @@ impl SessionSetup {
             show_messages: true,
             screen_covered: false,
             noclip_text,
+            position_text,
             map_title_text,
             hud_art,
             status_face: Default::default(),
@@ -340,6 +342,7 @@ struct SessionUiSetup {
     loading_message_text: Option<ScreenUiId>,
     game_message_text: Vec<ScreenUiId>,
     noclip_text: Option<ScreenUiId>,
+    position_text: Option<ScreenUiId>,
     map_title_text: Option<ScreenUiId>,
     hud_art: Option<HudArt>,
     screen_pictures: Option<ScreenPictures>,
@@ -387,6 +390,8 @@ impl SessionUiSetup {
                 id
             })
             .collect();
+        let position_id = screen_text.add("", GAME_MESSAGE_POSITION);
+        screen_text.set_visible(position_id, false);
         Ok(Self {
             screen_text: Some(screen_text),
             menu: Some(menu),
@@ -395,6 +400,7 @@ impl SessionUiSetup {
             loading_message_text: Some(loading_id),
             game_message_text,
             noclip_text: Some(noclip_id),
+            position_text: Some(position_id),
             map_title_text: Some(map_title_id),
             hud_art,
             screen_pictures: Some(pictures),

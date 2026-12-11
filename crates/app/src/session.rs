@@ -80,6 +80,8 @@ pub(super) struct Session {
     /// Whether a full-screen page blacks out the frame.
     screen_covered: bool,
     noclip_text: Option<ScreenUiId>,
+    /// The free-flight camera's `IDMYPOS` message, shown while it flies.
+    position_text: Option<ScreenUiId>,
     /// The map's title, shown on the automap.
     map_title_text: Option<ScreenUiId>,
     hud_art: Option<HudArt>,
@@ -687,6 +689,17 @@ impl Session {
                     text.set_visible(*id, false);
                 }
             }
+            if let Some(id) = self.position_text {
+                let line = self.game_messages.len() as f32;
+                text.set_position(
+                    id,
+                    [
+                        GAME_MESSAGE_POSITION[0],
+                        GAME_MESSAGE_POSITION[1]
+                            + line * GAME_MESSAGE_LINE_SPACING,
+                    ],
+                );
+            }
             text.append_sprites(screen_sprites);
         }
     }
@@ -761,6 +774,14 @@ impl Session {
         if let (Some(text), Some(id)) =
             (&mut self.screen_text, self.noclip_text)
         {
+            text.set_visible(id, noclip_active);
+        }
+        if let (Some(text), Some(id)) =
+            (&mut self.screen_text, self.position_text)
+        {
+            if noclip_active {
+                text.set_text(id, &camera_position_message(camera).text());
+            }
             text.set_visible(id, noclip_active);
         }
         Some(camera)
@@ -992,15 +1013,29 @@ fn music_message(
 /// The `IDMYPOS` message: the player's angle as a binary angle and its
 /// position in fixed point. Source: `cheat_mypos`.
 fn position_message(body: &redlink_engine::PlayerBody) -> GameMessage {
+    let position = body.position();
+    map_position_message(body.yaw_radians(), position.x, position.y)
+}
+
+/// The `IDMYPOS` message for the free-flight camera.
+fn camera_position_message(camera: Camera) -> GameMessage {
+    let yaw = (-camera.forward.z).atan2(camera.forward.x);
+    map_position_message(
+        f64::from(yaw),
+        f64::from(camera.position.x),
+        f64::from(-camera.position.z),
+    )
+}
+
+fn map_position_message(yaw_radians: f64, x: f64, y: f64) -> GameMessage {
     const TURN: f64 = 4_294_967_296.0;
     const FRACTION: f64 = 65_536.0;
-    let turns = body.yaw_radians().rem_euclid(std::f64::consts::TAU)
-        / std::f64::consts::TAU;
-    let position = body.position();
+    let turns =
+        yaw_radians.rem_euclid(std::f64::consts::TAU) / std::f64::consts::TAU;
     GameMessage::Position {
         angle: (turns * TURN) as u64 as u32,
-        x: (position.x * FRACTION) as i64 as i32,
-        y: (position.y * FRACTION) as i64 as i32,
+        x: (x * FRACTION) as i64 as i32,
+        y: (y * FRACTION) as i64 as i32,
     }
 }
 
@@ -1056,5 +1091,30 @@ mod page_tests {
         assert_eq!(placed(320.0, 1.0), [0.0, 0.0]);
         assert_eq!(placed(420.0, 1.0), [50.0, 0.0]);
         assert_eq!(placed(160.0, 0.5), [0.0, 50.0]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_free_flight_position_reads_back_the_map_position() {
+        let pose = redlink_render::CameraPose::from_map(
+            856.5, -325.25, 80.0, 3.8, 0.4,
+        )
+        .unwrap();
+        let camera = Camera {
+            position: pose.position.into(),
+            forward: pose.forward.into(),
+        };
+        let GameMessage::Position { angle, x, y } =
+            camera_position_message(camera)
+        else {
+            panic!("not a position message");
+        };
+        assert_eq!((x, y), (856 * 65536 + 32768, -325 * 65536 - 16384));
+        let expected = 3.8 / std::f64::consts::TAU * 4_294_967_296.0;
+        assert!((f64::from(angle) - expected).abs() < 2048.0);
     }
 }
