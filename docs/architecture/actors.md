@@ -200,8 +200,9 @@ switching, the fist and weapon bob are not implemented yet.
 
 `SectorMovers` resolves each reported shot with `RuntimeLevel::fire_player_bullet`. Autoaim (`P_BulletSlope`) traces
 1024 units straight ahead, then 5.625 degrees to the left and to the right, for the first shootable actor whose height
-the crossed lines' openings leave visible; the slope to the middle of its visible part becomes the shot's slope, or
-level when none is found. The bullet (`P_GunShot`) draws 5, 10 or 15 damage and, unless accurate, a spread of up to
+the crossed lines' openings leave visible; the slope to the middle of its visible part becomes the shot's slope. When
+none is found the shot follows the view's pitch, as Helion does with free look; the original fires level. Missiles
+(`P_SpawnPlayerMissile`) aim the same way. The bullet (`P_GunShot`) draws 5, 10 or 15 damage and, unless accurate, a spread of up to
 about 5.6 degrees, then travels 2048 units from 8 units above the player's middle. It damages the first shootable actor
 before a wall. Every special line it reaches is queued, and `SectorMovers` runs their gun activation. Shots and autoaim
 miss a thing whose centre lies in a blockmap block they never cross, as the original's `P_PathTraverse` does, behind the

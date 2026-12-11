@@ -38,14 +38,14 @@ fn health_lost(level: &RuntimeLevel, id: ActorId) -> u16 {
 #[test]
 fn a_pistol_bullet_deals_5_10_or_15_damage() {
     let (mut level, id) = room(point(300., 0.), false);
-    level.fire_player_bullets(player(), 0., 1, true);
+    level.fire_player_bullets(player(), (0., 0.0), 1, true);
     assert!([5, 10, 15].contains(&health_lost(&level, id)));
 }
 
 #[test]
 fn walls_stop_the_players_bullets() {
     let (mut level, id) = room(point(300., 0.), true);
-    level.fire_player_bullets(player(), 0., 1, true);
+    level.fire_player_bullets(player(), (0., 0.0), 1, true);
     assert_eq!(health_lost(&level, id), 0);
 }
 
@@ -53,7 +53,7 @@ fn walls_stop_the_players_bullets() {
 fn autoaim_raises_the_shot_to_a_monster_above_the_player() {
     let (mut level, id) = room(point(300., 0.), false);
     assert!(level.set_actor_pose(id, point(300., 0.), 100.));
-    level.fire_player_bullets(player(), 0., 1, true);
+    level.fire_player_bullets(player(), (0., 0.0), 1, true);
     assert!(health_lost(&level, id) > 0);
 }
 
@@ -66,25 +66,27 @@ fn autoaim_tries_slightly_to_either_side() {
         assert!(level.set_actor_pose(id, point(300., y), 100.));
         let start =
             crate::player::ActorTracePoint { position: point(0., 0.), z: 36. };
-        assert!(level.bullet_slope(start, 0.) > 0.0);
+        // Autoaim wins over a view looking down.
+        assert!(level.bullet_slope(start, 0., -0.5) > 0.0);
     }
 }
 
 #[test]
-fn autoaim_is_level_without_a_monster_in_reach() {
+fn shots_follow_the_view_without_a_monster_in_reach() {
     let (level, _) = room(point(-300., 0.), false);
     let start =
         crate::player::ActorTracePoint { position: point(0., 0.), z: 36. };
-    assert_eq!(level.bullet_slope(start, 0.), 0.0);
+    assert_eq!(level.bullet_slope(start, 0., 0.0), 0.0);
+    assert_eq!(level.bullet_slope(start, 0., 0.25), 0.25);
 }
 
 #[test]
 fn bullets_queue_the_special_lines_they_reach_for_gun_activation() {
     let (mut level, _) = room(point(300., 0.), true);
     level.set_test_line_special(WALL, SHOOT_OPEN_DOOR);
-    level.fire_player_bullets(player(), 0., 1, true);
+    level.fire_player_bullets(player(), (0., 0.0), 1, true);
     assert_eq!(level.take_shot_lines(), [WALL]);
-    level.fire_player_bullets(player(), 180., 1, true);
+    level.fire_player_bullets(player(), (180., 0.0), 1, true);
     assert!(level.take_shot_lines().is_empty());
 }
 
@@ -92,7 +94,7 @@ fn bullets_queue_the_special_lines_they_reach_for_gun_activation() {
 fn a_close_shotgun_blast_lands_all_seven_pellets() {
     let (mut level, id) = room(point(40., 0.), false);
     level.actors.get_mut(id).unwrap().health = 1000;
-    level.fire_player_bullets(player(), 0., 7, false);
+    level.fire_player_bullets(player(), (0., 0.0), 7, false);
     let lost = 1000 - level.actor(id).unwrap().health();
     assert!((35..=105).contains(&lost) && lost % 5 == 0, "{lost}");
 }
@@ -116,7 +118,9 @@ fn run(level: &mut RuntimeLevel, player: SightBody, tics: u32) {
 fn a_player_rocket_passes_its_shooter_and_kills_a_zombieman() {
     let (mut level, id) = room(point(300., 0.), false);
     assert!(
-        level.fire_player_missile(player(), 0., ActorClass::Rocket).is_some()
+        level
+            .fire_player_missile(player(), (0., 0.0), ActorClass::Rocket)
+            .is_some()
     );
     run(&mut level, player(), 20);
     assert!(!level.actor(id).unwrap().is_alive());
@@ -127,7 +131,7 @@ fn a_player_rocket_passes_its_shooter_and_kills_a_zombieman() {
 fn a_rocket_fired_into_a_near_wall_hurts_the_player() {
     let (mut level, _) = room(point(-300., 0.), true);
     let player = SightBody { position: point(100., 0.), ..player() };
-    level.fire_player_missile(player, 0., ActorClass::Rocket);
+    level.fire_player_missile(player, (0., 0.0), ActorClass::Rocket);
     run(&mut level, player, 3);
     assert!(!level.take_player_damage().is_empty());
 }
@@ -137,7 +141,7 @@ fn player_missiles_autoaim_up_at_a_monster() {
     let (mut level, id) = room(point(300., 0.), false);
     assert!(level.set_actor_pose(id, point(300., 0.), 100.));
     let ball = level
-        .fire_player_missile(player(), 0., ActorClass::PlasmaBall)
+        .fire_player_missile(player(), (0., 0.0), ActorClass::PlasmaBall)
         .unwrap();
     assert!(level.actors.get(ball).unwrap().momentum[2] > 0.0);
 }
@@ -146,7 +150,7 @@ fn player_missiles_autoaim_up_at_a_monster() {
 fn the_bfg_spray_hurts_monsters_ahead_of_the_player_with_bursts() {
     let (mut level, id) = room(point(300., 150.), false);
     level.actors.get_mut(id).unwrap().health = 1000;
-    level.fire_player_missile(player(), 0., ActorClass::BfgBall);
+    level.fire_player_missile(player(), (0., 0.0), ActorClass::BfgBall);
     run(&mut level, player(), 50);
     let lost = 1000 - level.actor(id).unwrap().health();
     assert!(lost >= 15, "{lost}");
@@ -156,7 +160,7 @@ fn the_bfg_spray_hurts_monsters_ahead_of_the_player_with_bursts() {
 #[test]
 fn the_bfg_spray_misses_monsters_behind_the_ball() {
     let (mut level, id) = room(point(300., 150.), false);
-    level.fire_player_missile(player(), 180., ActorClass::BfgBall);
+    level.fire_player_missile(player(), (180., 0.0), ActorClass::BfgBall);
     run(&mut level, player(), 50);
     assert_eq!(health_lost(&level, id), 0);
 }
@@ -165,7 +169,7 @@ fn the_bfg_spray_misses_monsters_behind_the_ball() {
 fn a_close_super_shotgun_blast_lands_all_twenty_pellets() {
     let (mut level, id) = room(point(40., 0.), false);
     level.actors.get_mut(id).unwrap().health = 1000;
-    level.fire_super_shotgun(player(), 0.);
+    level.fire_super_shotgun(player(), (0., 0.0));
     let lost = 1000 - level.actor(id).unwrap().health();
     assert!((100..=300).contains(&lost) && lost % 5 == 0, "{lost}");
 }

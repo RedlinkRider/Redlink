@@ -45,7 +45,7 @@ const SHOT_Z: f64 = 36.0;
 #[test]
 fn player_bullets_leave_a_puff_4_units_before_the_wall() {
     let (mut level, _) = room(point(-300., 0.), true);
-    level.fire_player_bullets(player(), 0., 1, true);
+    level.fire_player_bullets(player(), (0., 0.0), 1, true);
     let puffs = effects(&level, ActorClass::BulletPuff);
     let [puff] = puffs.as_slice() else { panic!("one puff: {puffs:?}") };
     assert!((puff.position().x - 124.).abs() < 1e-9);
@@ -60,7 +60,7 @@ fn player_bullets_leave_a_puff_4_units_before_the_wall() {
 fn player_bullets_bleed_the_monster_they_hit_by_damage() {
     for _ in 0..8 {
         let (mut level, id) = room(point(300., 0.), false);
-        level.fire_player_bullets(player(), 0., 1, true);
+        level.fire_player_bullets(player(), (0., 0.0), 1, true);
         let damage = 20 - level.actor(id).unwrap().health();
         let blood = effects(&level, ActorClass::Blood);
         let [blood] = blood.as_slice() else { panic!("one blood: {blood:?}") };

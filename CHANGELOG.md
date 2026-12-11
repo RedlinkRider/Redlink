@@ -46,6 +46,8 @@
   off the screen.
 - Draw the level once more after its exit is taken, so the exit switch shows
   flipped and the intermission melts in from it, as in the original.
+- Fire shots and missiles where the player looks when autoaim finds no
+  target, as Helion does with free look, instead of always level.
 - Let monsters telefrag on MAP30, as the original does: a boss cube's monster
   or a teleporting monster kills whatever stands where it lands, the player
   too. The `monsters_telefrag_on_map30` flag turns it off.

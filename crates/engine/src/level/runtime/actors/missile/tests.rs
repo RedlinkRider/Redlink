@@ -160,10 +160,25 @@ fn fast_fireballs_skip_thin_walls_only_flying_west_or_south() {
 fn a_rocket_fired_into_a_wall_explodes_half_a_move_ahead() {
     let (mut level, _) = room(true);
     let player = SightBody { position: point(117., 0.), ..player_at(0.) };
-    let rocket =
-        level.fire_player_missile(player, 0., ActorClass::Rocket).unwrap();
+    let rocket = level
+        .fire_player_missile(player, (0., 0.0), ActorClass::Rocket)
+        .unwrap();
     let actor = level.actor(rocket).unwrap();
     assert_eq!(actor.state().unwrap().label(), StateLabel::Death);
     // Rockets fly 20 a tic.
     assert_eq!(actor.position(), point(127., 0.));
+}
+
+#[test]
+fn a_rocket_with_no_target_flies_where_the_player_looks() {
+    let (mut level, _) = room(true);
+    let player = SightBody { position: point(-100., 0.), ..player_at(0.) };
+    for slope in [0.0, 0.5, -0.25] {
+        let rocket = level
+            .fire_player_missile(player, (180., slope), ActorClass::Rocket)
+            .unwrap();
+        // Rockets fly 20 a tic.
+        let rise = level.actors.get(rocket).unwrap().momentum[2];
+        assert!((rise - 20.0 * slope).abs() < 1e-9, "{slope}: {rise}");
+    }
 }

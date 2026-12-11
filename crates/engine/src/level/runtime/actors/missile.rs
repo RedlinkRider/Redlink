@@ -79,17 +79,18 @@ impl RuntimeLevel {
     }
 
     /// Classic `P_SpawnPlayerMissile`: fires a missile of `class` from 32
-    /// units above the player's feet along the autoaimed line, or level
-    /// along `angle_degrees` when autoaim finds no target.
+    /// units above the player's feet along the autoaimed line, or where the
+    /// player looks, `(angle_degrees, view_slope)`, when autoaim finds no
+    /// target. The original fires level then.
     pub(crate) fn fire_player_missile(
         &mut self,
         player: SightBody,
-        angle_degrees: f64,
+        (angle_degrees, view_slope): (f64, f64),
         class: ActorClass,
     ) -> Option<ActorId> {
         let (angle, slope) = self
             .autoaim(player_shot_start(player), angle_degrees)
-            .map_or((angle_degrees, 0.0), |aim| (aim.angle, aim.slope));
+            .map_or((angle_degrees, view_slope), |aim| (aim.angle, aim.slope));
         let speed = self.missile_speed(class);
         let (sin, cos) = angle.to_radians().sin_cos();
         let launch = MissileLaunch {

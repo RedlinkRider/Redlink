@@ -247,6 +247,7 @@ impl RuntimeController {
             let command = if player_active && alive_before_step {
                 PlayerCommand {
                     yaw_delta_radians: f64::from(input.yaw),
+                    pitch_radians: f64::from(*pitch),
                     input: tic_input(held, self.always_run),
                     ..PlayerCommand::default()
                 }

@@ -94,6 +94,9 @@ trait MoverOccupant {
 
     fn angle_degrees(&self) -> f64;
 
+    /// Slope of the view for shots autoaim finds no target for.
+    fn aim_slope(&self) -> f64;
+
     /// Turns to face `angle_degrees`, as the chainsaw pulls the player.
     fn set_angle_degrees(&mut self, angle_degrees: f64);
 
@@ -106,6 +109,10 @@ trait MoverOccupant {
 }
 
 impl MoverOccupant for PlayerBody {
+    fn aim_slope(&self) -> f64 {
+        PlayerBody::aim_slope(self)
+    }
+
     fn position(&self) -> crate::level::MapPoint {
         PlayerBody::position(*self)
     }
@@ -954,12 +961,13 @@ impl SectorMovers {
             height: occupant.standing_height(),
         };
         let angle = occupant.angle_degrees();
+        let aim = (angle, occupant.aim_slope());
         match attack {
             Some(WeaponAttack::GunShots { count, accurate }) => {
-                level.fire_player_bullets(shooter, angle, count, accurate);
+                level.fire_player_bullets(shooter, aim, count, accurate);
             }
             Some(WeaponAttack::SuperShotgunBlast) => {
-                level.fire_super_shotgun(shooter, angle);
+                level.fire_super_shotgun(shooter, aim);
             }
             Some(WeaponAttack::Punch { berserk }) => {
                 if let Some(facing) =
@@ -975,7 +983,7 @@ impl SectorMovers {
                 }
             }
             Some(WeaponAttack::Missile { class }) => {
-                level.fire_player_missile(shooter, angle, class);
+                level.fire_player_missile(shooter, aim, class);
             }
             None => {}
         }

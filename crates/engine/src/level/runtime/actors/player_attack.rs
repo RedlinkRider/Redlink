@@ -50,16 +50,16 @@ pub(super) struct Aim {
 impl RuntimeLevel {
     /// `count` bullets as classic `P_BulletSlope` and `P_GunShot` fire
     /// them: autoaimed once, 5 to 15 damage each, and spread unless
-    /// `accurate`.
+    /// `accurate`. `(angle_degrees, view_slope)` is where the player looks.
     pub(crate) fn fire_player_bullets(
         &mut self,
         player: SightBody,
-        angle_degrees: f64,
+        (angle_degrees, view_slope): (f64, f64),
         count: u8,
         accurate: bool,
     ) {
         let start = player_shot_start(player);
-        let slope = self.bullet_slope(start, angle_degrees);
+        let slope = self.bullet_slope(start, angle_degrees, view_slope);
         for _ in 0..count {
             let damage = 5 * (u16::from(self.random.byte() % 3) + 1);
             let mut angle = angle_degrees;
@@ -76,10 +76,10 @@ impl RuntimeLevel {
     pub(crate) fn fire_super_shotgun(
         &mut self,
         player: SightBody,
-        angle_degrees: f64,
+        (angle_degrees, view_slope): (f64, f64),
     ) {
         let start = player_shot_start(player);
-        let slope = self.bullet_slope(start, angle_degrees);
+        let slope = self.bullet_slope(start, angle_degrees, view_slope);
         for _ in 0..SUPER_SHOTGUN_PELLETS {
             let damage = 5 * (u16::from(self.random.byte() % 3) + 1);
             let turn = self.random_difference() * 2.0 * SPREAD_STEP_DEGREES;
@@ -195,9 +195,15 @@ impl RuntimeLevel {
             .collect()
     }
 
-    /// Classic `P_BulletSlope`: the [`Self::autoaim`] slope, or level.
-    fn bullet_slope(&self, start: ActorTracePoint, angle_degrees: f64) -> f64 {
-        self.autoaim(start, angle_degrees).map_or(0.0, |aim| aim.slope)
+    /// Classic `P_BulletSlope`: the [`Self::autoaim`] slope, or the
+    /// view's, which is level in the original.
+    fn bullet_slope(
+        &self,
+        start: ActorTracePoint,
+        angle_degrees: f64,
+        view_slope: f64,
+    ) -> f64 {
+        self.autoaim(start, angle_degrees).map_or(view_slope, |aim| aim.slope)
     }
 
     /// Autoaims straight ahead, then to the left, then to the right.

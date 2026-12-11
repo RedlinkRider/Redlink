@@ -162,6 +162,9 @@ pub struct PlayerCommand {
     /// Analog side move in `-1..=1`, positive to the right.
     pub strafe: f64,
     pub yaw_delta_radians: f64,
+    /// The view's pitch, up positive, which shots follow when autoaim
+    /// finds nothing, as Helion aims with free look.
+    pub pitch_radians: f64,
     /// The movement keys held, built into classic tic commands.
     pub input: TicInput,
 }
@@ -185,6 +188,9 @@ pub struct PlayerBody {
     /// ceiling. Source: `viewz`.
     view_z: f64,
     yaw_radians: f64,
+    /// Slope of the view, up positive, for shots autoaim finds no target
+    /// for.
+    aim_slope: f64,
     grounded: bool,
     teleport_hold_tics: u8,
     tic_remainder: f64,
@@ -222,6 +228,8 @@ pub struct PlayerBody {
 /// Damage that god mode and invulnerability cannot stop. Source:
 /// `P_DamageMobj`.
 const UNBLOCKABLE_DAMAGE: u16 = 1000;
+/// The steepest view pitch shots follow, short of straight up or down.
+const MAX_AIM_PITCH: f64 = 89.0 * std::f64::consts::PI / 180.0;
 
 impl PlayerBody {
     /// Applies player intent and advances collision simulation by elapsed seconds.
@@ -257,6 +265,7 @@ impl PlayerBody {
         let command =
             if self.is_alive() { command } else { PlayerCommand::default() };
         self.yaw_radians += command.yaw_delta_radians;
+        self.aim_slope = aim_slope(command.pitch_radians);
         let elapsed = elapsed_seconds.clamp(0.0, MAX_ELAPSED_SECONDS);
         let accrued = self.tic_remainder + elapsed * TIC_RATE;
         let tics = (accrued + TIC_EPSILON).floor();
@@ -575,6 +584,7 @@ impl PlayerBody {
             bob: 0.0,
             view_z: feet_z + PLAYER_EYE_HEIGHT,
             yaw_radians: f64::from(start.angle_degrees).to_radians(),
+            aim_slope: 0.0,
             grounded: true,
             teleport_hold_tics: 0,
             tic_remainder: 0.0,
@@ -659,6 +669,7 @@ impl PlayerBody {
             bob: self.bob,
             view_z: bounds.floor_z + self.view_height,
             yaw_radians,
+            aim_slope: self.aim_slope,
             grounded: true,
             teleport_hold_tics: TELEPORT_HOLD_TICS,
             tic_remainder: self.tic_remainder,
@@ -748,6 +759,12 @@ impl PlayerBody {
     #[must_use]
     pub const fn yaw_radians(self) -> f64 {
         self.yaw_radians
+    }
+
+    /// Slope of the view for shots autoaim finds no target for.
+    #[must_use]
+    pub const fn aim_slope(&self) -> f64 {
+        self.aim_slope
     }
 
     pub(crate) const fn set_yaw_radians(&mut self, yaw_radians: f64) {
@@ -1279,3 +1296,13 @@ pub enum PlayerSpawnError {
 
 #[cfg(test)]
 mod tests;
+
+/// The slope along a view pitched `pitch_radians`, level when the pitch is
+/// not a finite angle short of straight up or down.
+fn aim_slope(pitch_radians: f64) -> f64 {
+    if pitch_radians.is_finite() && pitch_radians.abs() < MAX_AIM_PITCH {
+        pitch_radians.tan()
+    } else {
+        0.0
+    }
+}
