@@ -105,6 +105,8 @@ fn wall_scroll_reaches_opaque_and_masked_vertices() {
                 top_offset: 0.0,
                 texture_height: 64.0,
                 bottom: false,
+                same_floor: false,
+                same_ceiling: false,
             })
         },
     ];
@@ -327,6 +329,8 @@ fn masked_edges_pack_floor_indices_mode_and_texture_placement() {
         top_offset: -8.0,
         texture_height: 128.0,
         bottom: false,
+        same_floor: false,
+        same_ceiling: false,
     };
     let packed = gpu_vertex(&masked(edge), 4, 2).unwrap();
     assert_eq!(packed.planes, [0, 2, MODE_MASKED, NO_PLANE]);
@@ -339,6 +343,11 @@ fn masked_edges_pack_floor_indices_mode_and_texture_placement() {
     assert_eq!(mode(true, false), MODE_MASKED + 1);
     assert_eq!(mode(false, true), MODE_MASKED + 2);
     assert_eq!(mode(true, true), MODE_MASKED + 3);
+    let same = MaskedEdge { same_floor: true, same_ceiling: true, ..edge };
+    assert_eq!(
+        gpu_vertex(&masked(same), 4, 2).unwrap().planes[2],
+        MODE_MASKED + 12
+    );
 }
 
 #[test]
@@ -349,6 +358,8 @@ fn masked_edges_need_both_sectors_planes_and_a_positive_height() {
         top_offset: 0.0,
         texture_height: 64.0,
         bottom: true,
+        same_floor: false,
+        same_ceiling: false,
     };
     // The second sector's ceiling would be entry 3 of a 3-entry table.
     assert!(matches!(

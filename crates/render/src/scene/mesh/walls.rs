@@ -525,7 +525,20 @@ impl WallBuilder<'_> {
         let texture_width = f32::from(texture.width);
         let texture_height = f32::from(texture.height);
         let on_floor = flags & 0x10 != 0;
+        let (same_floor, same_ceiling) =
+            match (self.sectors.get(side.sector), self.sectors.get(opposite)) {
+                (Some(a), Some(b)) => {
+                    let light = a.light_level == b.light_level;
+                    (
+                        light && a.floor_flat == b.floor_flat,
+                        light && a.ceiling_flat == b.ceiling_flat,
+                    )
+                }
+                _ => (false, false),
+            };
         let edge = |bottom| MaskedEdge {
+            same_floor,
+            same_ceiling,
             sectors: [side.sector, opposite],
             on_floor,
             top_offset: side.y_offset as f32

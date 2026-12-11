@@ -240,6 +240,13 @@ from the lower ceiling, or stands on the higher floor when the line is lower-unp
 it and the opening clips it. It tiles horizontally like any wall and is lit like a wall by the sector its side faces.
 Each side draws its own texture, visible from that side.
 
+The opening clips only where the original marks a plane (`markfloor`, `markceiling` in `R_StoreWallRange`): a floor or
+ceiling with the same height, flat and light on both sides does not clip, unless the opening is closed. A
+self-referencing sector's texture therefore hangs its full height outside the sector, which maps use for fake force
+fields: a sector 1 unit tall whose lines carry a lower-unpegged texture offset down below its floor, switched off by
+moving the floor away. Beside a real floor or ceiling, the part beyond it stays hidden behind that plane in the depth
+buffer, where the original would draw it over the plane.
+
 ### Decision: an opening-relative vertex form
 
 The texture's edges depend on four planes of two sectors, so they cannot follow one plane with one limit like other wall

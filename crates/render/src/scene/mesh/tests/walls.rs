@@ -591,7 +591,9 @@ fn masked_extent(vertices: &[SceneVertex]) -> [(f32, f32); 2] {
 #[test]
 fn masked_middle_texture_is_drawn_once_inside_the_opening() {
     let still = BTreeSet::new();
-    let tall = [bounds(0, 200), bounds(0, 200)];
+    // A different light marks both planes, so they clip the texture.
+    let tall =
+        [bounds(0, 200), MapSector { light_level: 160, ..bounds(0, 200) }];
     // Hung from the lower ceiling: one 64-unit copy, not tiled downwards.
     assert_eq!(
         masked_extent(&masked_line(&tall, 0, 0, &still)),
@@ -626,7 +628,8 @@ fn masked_middle_texture_is_drawn_once_inside_the_opening() {
 
 #[test]
 fn masked_middle_texture_follows_live_planes_and_collapses_when_closed() {
-    let closed = [bounds(0, 128), bounds(0, 0)];
+    let closed =
+        [bounds(0, 128), MapSector { light_level: 160, ..bounds(0, 0) }];
     assert!(masked_line(&closed, 0, 0, &BTreeSet::new()).is_empty());
 
     // Beside a sector that can move, the closed opening keeps its quad.
@@ -641,4 +644,23 @@ fn masked_middle_texture_follows_live_planes_and_collapses_when_closed() {
     // Planes that passed each other collapse the texture.
     assert_eq!(resolve(&[0.0, 128.0, 0.0, -8.0]), [(0.0, 0.0), (0.0, 0.0)]);
     assert!(vertices[0].resolve(&[0.0, 128.0]).is_none());
+}
+
+#[test]
+fn a_masked_texture_between_identical_planes_hangs_its_full_height() {
+    let still = BTreeSet::new();
+    // A self-referencing sector one unit tall, as in fake force fields:
+    // nothing is marked, so the lower-unpegged texture hangs below the floor.
+    let thin = [bounds(207, 208), bounds(207, 208)];
+    assert_eq!(
+        masked_extent(&masked_line(&thin, 0x10, -64, &still)),
+        [(143.0, 1.0), (207.0, 0.0)]
+    );
+    // Equal floors still clip once the light differs on one side.
+    let lit =
+        [bounds(207, 208), MapSector { light_level: 160, ..bounds(207, 208) }];
+    assert!(masked_line(&lit, 0x10, -64, &still).is_empty());
+    // A closed opening clips even identical planes.
+    let shut = [bounds(208, 208), bounds(208, 208)];
+    assert!(masked_line(&shut, 0x10, -64, &still).is_empty());
 }

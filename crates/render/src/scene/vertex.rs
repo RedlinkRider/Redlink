@@ -186,8 +186,11 @@ fn masked_vertex(
     {
         return Err(RenderError::InvalidPlaneHeight);
     }
-    let mode =
-        MODE_MASKED + u32::from(edge.on_floor) + 2 * u32::from(edge.bottom);
+    let mode = MODE_MASKED
+        + u32::from(edge.on_floor)
+        + 2 * u32::from(edge.bottom)
+        + 4 * u32::from(edge.same_floor)
+        + 8 * u32::from(edge.same_ceiling);
     Ok(GpuVertex {
         position: vertex.position,
         uv: vertex.uv,

@@ -176,6 +176,9 @@ pub struct VertexLight {
 /// higher floor when `on_floor` is set (classic lower-unpegged lines). The
 /// edge is the texture's top, or its bottom one texture height below,
 /// clamped into the opening, so a closed opening collapses the texture.
+/// A floor or ceiling that looks the same on both sides at the same height
+/// does not clip, as the original marks no plane there: a self-referencing
+/// sector's texture hangs its full height.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MaskedEdge {
     /// Sector indices of the line's two sides, in decoded map order.
@@ -188,6 +191,10 @@ pub struct MaskedEdge {
     pub texture_height: f32,
     /// Whether this is the texture's bottom edge.
     pub bottom: bool,
+    /// Whether both sides show the same floor flat and light.
+    pub same_floor: bool,
+    /// Whether both sides show the same ceiling flat and light.
+    pub same_ceiling: bool,
 }
 
 impl MaskedEdge {
@@ -206,14 +213,30 @@ impl MaskedEdge {
         plane: impl Fn(usize, PlaneKind) -> Option<f32>,
     ) -> Option<(f32, f32)> {
         let [first, second] = self.sectors;
-        let low = plane(first, PlaneKind::Floor)?
-            .max(plane(second, PlaneKind::Floor)?);
-        let high = plane(first, PlaneKind::Ceiling)?
-            .min(plane(second, PlaneKind::Ceiling)?)
-            .max(low);
+        let floors =
+            [plane(first, PlaneKind::Floor)?, plane(second, PlaneKind::Floor)?];
+        let ceilings = [
+            plane(first, PlaneKind::Ceiling)?,
+            plane(second, PlaneKind::Ceiling)?,
+        ];
+        let low = floors[0].max(floors[1]);
+        let lowest_ceiling = ceilings[0].min(ceilings[1]);
+        let high = lowest_ceiling.max(low);
         let top = if self.on_floor { low } else { high } + self.top_offset;
         let edge = if self.bottom { top - self.texture_height } else { top };
-        Some((edge.clamp(low, high), top))
+        let open = lowest_ceiling > low;
+        let floor_clip = if open && self.same_floor && floors[0] == floors[1] {
+            f32::NEG_INFINITY
+        } else {
+            low
+        };
+        let ceiling_clip =
+            if open && self.same_ceiling && ceilings[0] == ceilings[1] {
+                f32::INFINITY
+            } else {
+                high
+            };
+        Some((edge.clamp(floor_clip, ceiling_clip), top))
     }
 }
 

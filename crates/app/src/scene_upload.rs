@@ -118,6 +118,8 @@ fn render_vertex(vertex: &SceneVertex) -> Result<RenderSceneVertex, AppError> {
                     top_offset: edge.top_offset,
                     texture_height: edge.texture_height,
                     bottom: edge.bottom,
+                    same_floor: edge.same_floor,
+                    same_ceiling: edge.same_ceiling,
                 })
             })
             .transpose()?,

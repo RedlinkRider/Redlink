@@ -23,6 +23,10 @@
 
 ### Fixed bugs
 
+- Draw fake force fields: a masked middle texture is no longer clipped at a
+  floor or ceiling that looks the same on both sides of its line, so a
+  self-referencing sector's texture hangs its full height as in the
+  original.
 - Pick up items by walking into them where the body cannot go, as at a key
   in a niche behind a high step: the original touches items at the
   position a move tries before it tests the walls.

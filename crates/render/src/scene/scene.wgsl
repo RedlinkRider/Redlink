@@ -88,12 +88,23 @@ fn vertex_main(
     if planes.z >= MODE_MASKED {
         // An edge of a texture hung once in the opening between two
         // sectors; planes.xy are their floors, each ceiling one entry on.
-        let low = max(y, plane_height(planes.y));
-        let high = max(
-            low,
-            min(plane_height(planes.x + 1u), plane_height(planes.y + 1u)),
-        );
+        // Mirrors `MaskedEdge::resolve_with` in mesh/mod.rs.
+        let floor_b = plane_height(planes.y);
+        let ceiling_a = plane_height(planes.x + 1u);
+        let ceiling_b = plane_height(planes.y + 1u);
+        let low = max(y, floor_b);
+        let lowest_ceiling = min(ceiling_a, ceiling_b);
+        let high = max(low, lowest_ceiling);
         let code = planes.z - MODE_MASKED;
+        let open = lowest_ceiling > low;
+        var floor_clip = low;
+        if open && (code & 4u) != 0u && y == floor_b {
+            floor_clip = -3.0e38;
+        }
+        var ceiling_clip = high;
+        if open && (code & 8u) != 0u && ceiling_a == ceiling_b {
+            ceiling_clip = 3.0e38;
+        }
         var top = high + anchor.x;
         if (code & 1u) != 0u {
             top = low + anchor.x;
@@ -102,7 +113,7 @@ fn vertex_main(
         if (code & 2u) != 0u {
             y = top - 1.0 / anchor.y;
         }
-        y = clamp(y, low, high);
+        y = clamp(y, floor_clip, ceiling_clip);
         v = (top - y) * anchor.y;
     } else {
         if planes.z == LIMIT_AT_MOST {
