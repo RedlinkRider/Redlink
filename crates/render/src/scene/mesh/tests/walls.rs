@@ -63,6 +63,7 @@ fn two_sided_line_emits_only_height_differences() {
     append_line_walls(
         (0, line),
         [0, 0],
+        [0, 0],
         start,
         end,
         &sides,
@@ -155,6 +156,7 @@ fn missing_step_textures_project_adjacent_planes_and_keep_transfer_owner() {
     append_line_walls(
         (0, line),
         [0, 0],
+        [0, 0],
         redlink_resources::MapVertex { x: 0.0, y: 0.0 },
         redlink_resources::MapVertex { x: 64.0, y: 0.0 },
         &sides,
@@ -237,6 +239,7 @@ fn back_side_texture_offset_starts_at_the_line_end_vertex() {
         append_line_walls(
             (0, line),
             [0, 0],
+            [0, 0],
             start,
             end,
             &[side(0, 16), side(1, 16)],
@@ -310,6 +313,7 @@ fn degenerate_spans_do_not_create_triangles() {
         switch_part: None,
         pending_switch: None,
         scroll_rate: 0,
+        masked_steps: 0,
     };
     let span = WallSpan {
         bottom: unlimited(ScenePlane::floor(0)),
@@ -361,6 +365,7 @@ fn walls_are_lit_by_their_own_sector_with_classic_axis_contrast() {
         let mut vertices = Vec::new();
         append_line_walls(
             (0, line),
+            [0, 0],
             [0, 0],
             redlink_resources::MapVertex { x: 0.0, y: 0.0 },
             redlink_resources::MapVertex { x: end.0, y: end.1 },
@@ -442,6 +447,7 @@ fn closed_door_walls(moving: &BTreeSet<usize>) -> Vec<SceneVertex> {
     for (index, line) in [door_line, track].into_iter().enumerate() {
         append_line_walls(
             (index, line),
+            [0, 0],
             [0, 0],
             start,
             end,
@@ -574,6 +580,7 @@ fn masked_line_with(
     let mut vertices = Vec::new();
     append_line_walls(
         (0, line),
+        [0, 0],
         [0, 0],
         redlink_resources::MapVertex { x: 0.0, y: 0.0 },
         redlink_resources::MapVertex { x: 128.0, y: 64.0 },
@@ -784,6 +791,7 @@ fn only_a_two_sided_middle_texture_cuts_out_transparent_texels() {
     let mut materials = Vec::new();
     append_line_walls(
         (0, line),
+        [0, 0],
         [0, 0],
         redlink_resources::MapVertex { x: 0.0, y: 0.0 },
         redlink_resources::MapVertex { x: 128.0, y: 0.0 },

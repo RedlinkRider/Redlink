@@ -3,6 +3,7 @@
 mod animation;
 mod geometry;
 mod grouping;
+mod masked_order;
 mod owner;
 mod planes;
 mod sky;
@@ -538,6 +539,7 @@ pub fn build_map_scene(
 
     let mut floor_batches = Vec::new();
     let mut pending_switches = Vec::new();
+    let masked_steps = masked_order::masked_steps(map, &vertices);
     for (line_index, line) in map.linedefs().enumerate() {
         let Some(start) = vertices.get(line.start).copied() else {
             continue;
@@ -552,6 +554,9 @@ pub fn build_map_scene(
         let switch = append_line_walls(
             (line_index, line),
             [scroll_rate(line.front), scroll_rate(line.back)],
+            [0, 1].map(|side| {
+                masked_steps.get(&(line_index, side)).copied().unwrap_or(0)
+            }),
             start,
             end,
             &sidedefs,

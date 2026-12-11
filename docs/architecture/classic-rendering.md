@@ -307,6 +307,13 @@ shading them.
 
 Alternative considered: resolving the edges once at load time. That is simpler but wrong as soon as either sector moves.
 
+Masked middles that overlap in one plane would fight in the depth buffer. The original draws masked middles far to near
+in BSP order, so the one whose leaf it visits first from in front of them ends up on top. Redlink ranks each overlapping
+pair at load time by the original's visiting order from a point 16 units in front of the overlap, and moves each middle
+1/16 unit toward its front for every middle it beats. The partition separating two such leaves lies along their plane,
+since one crossing it would split their spans apart, so the order is the same from wherever both can be seen. In
+Eternal Doom MAP28, a switch on a self-referencing line drawn over a wall's middle texture shows whole.
+
 Limitations: classic textures built from several overlapping patches cannot be used as masked middle textures in the
 original (they draw garbage); Redlink draws the composed texture. Translucent middle textures of later ports do not
 exist.

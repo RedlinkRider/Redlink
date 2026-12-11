@@ -46,6 +46,9 @@
 - Draw the part of a BSP leaf that none of its walls faces with the sector of
   the nearest wall facing it, as the original shows it. A stray strip of
   another sector's floor beside an Eternal Doom MAP28 pillar is gone.
+- Draw masked middle textures that overlap in one plane in the original's
+  order instead of letting them flicker through each other. A switch in
+  Eternal Doom MAP28 no longer vanishes into the wall texture behind it.
 - Apply damage, pickup and radiation suit palette changes to the whole automap.
 - Keep fake force fields and other masked middle textures hung past their
   sector's planes from vanishing as the player approaches: view culling now

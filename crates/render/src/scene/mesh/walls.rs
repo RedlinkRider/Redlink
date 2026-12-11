@@ -8,6 +8,7 @@ use redlink_resources::{
     WallTextureCatalog,
 };
 
+use super::masked_order::MASKED_NUDGE;
 use super::switches::{WallPart, switch_part};
 use super::{
     HeightLimit, MaskedEdge, PlaneKind, SceneBatch, SceneError,
@@ -23,6 +24,7 @@ use super::{
 pub(super) fn append_line_walls(
     (line_index, line): (usize, MapLinedef),
     [front_rate, back_rate]: [u32; 2],
+    [front_steps, back_steps]: [u32; 2],
     start: redlink_resources::MapVertex,
     end: redlink_resources::MapVertex,
     sidedefs: &[MapSidedef],
@@ -55,6 +57,7 @@ pub(super) fn append_line_walls(
         switch_part: None,
         pending_switch: None,
         scroll_rate: front_rate,
+        masked_steps: front_steps,
     };
     let front = line
         .front
@@ -75,6 +78,7 @@ pub(super) fn append_line_walls(
             builder.append_side(start, end, front, back.sector, line.flags)?;
             builder.switch_part = None;
             builder.scroll_rate = back_rate;
+            builder.masked_steps = back_steps;
             builder.append_side(end, start, back, front.sector, line.flags)?;
         }
         (Some(side), None) => {
@@ -136,6 +140,9 @@ pub(super) struct WallBuilder<'a> {
     pub(super) switch_part: Option<(WallPart, LumpName)>,
     pub(super) pending_switch: Option<PendingSwitch>,
     pub(super) scroll_rate: u32,
+    /// Overlapping middles in the plane of this side's masked middle that
+    /// the original draws before it.
+    pub(super) masked_steps: u32,
 }
 
 impl WallBuilder<'_> {
@@ -576,6 +583,10 @@ impl WallBuilder<'_> {
         let x2 = finite_f32("vertex X", end.x)?;
         let z2 = -finite_f32("vertex Y", end.y)?;
         let length = ((x2 - x1).powi(2) + (z2 - z1).powi(2)).sqrt();
+        // Toward the viewer, so the middle the original draws last wins.
+        let nudge = self.masked_steps as f32 * MASKED_NUDGE / length;
+        let (nx, nz) = ((z1 - z2) * nudge, (x2 - x1) * nudge);
+        let (x1, z1, x2, z2) = (x1 + nx, z1 + nz, x2 + nx, z2 + nz);
         let u0 = side.x_offset as f32 / texture_width;
         let u1 = (side.x_offset as f32 + length) / texture_width;
         let light = VertexLight {
