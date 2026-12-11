@@ -103,7 +103,8 @@ not as the UI boundary.
 
 The scene camera uses the same pixel aspect: world heights are drawn 1.2× taller than widths. A full-surface 4:3 view
 spans 90° horizontally, the original's camera; wider surfaces keep its vertical view and show more to the sides, and
-narrower ones keep 90° horizontally.
+narrower ones keep 90° horizontally. The Options menu exposes horizontal field of view at 4:3 in five steps from 75° to
+120°, with 90° as the default. Hor+ on wide displays follows the renderer's existing view policy.
 
 The Doom view-size control uses `=`/numpad `+` and `-`/numpad `-` to select steps 2 through 12. Step 2 is Redlink's
 smaller extension; the historical range begins at step 3. Steps 2–10 scale both viewport dimensions and keep the

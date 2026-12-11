@@ -44,12 +44,20 @@ impl Settings {
         };
     }
 
-    /// Selects the next wider field of view, wrapping to the narrowest.
-    pub(crate) fn cycle_field_of_view(&mut self) {
-        self.field_of_view_degrees = FIELD_OF_VIEW_STEPS
-            .into_iter()
-            .find(|&step| step > self.field_of_view_degrees)
-            .unwrap_or(FIELD_OF_VIEW_STEPS[0]);
+    pub(crate) fn change_field_of_view(&mut self, wider: bool) {
+        let current = FIELD_OF_VIEW_STEPS
+            .iter()
+            .position(|&step| step == self.field_of_view_degrees)
+            .unwrap_or(1);
+        let next = if wider {
+            (current + 1) % FIELD_OF_VIEW_STEPS.len()
+        } else {
+            (current + FIELD_OF_VIEW_STEPS.len() - 1)
+                % FIELD_OF_VIEW_STEPS.len()
+        };
+        if let Some(step) = FIELD_OF_VIEW_STEPS.get(next) {
+            self.field_of_view_degrees = *step;
+        }
     }
 }
 
@@ -61,12 +69,14 @@ mod tests {
     fn the_field_of_view_cycles_through_its_steps_and_wraps() {
         let mut settings = Settings::default();
         assert_eq!(settings.field_of_view_degrees, 90.0);
-        settings.cycle_field_of_view();
+        settings.change_field_of_view(true);
         assert_eq!(settings.field_of_view_degrees, 100.0);
-        settings.cycle_field_of_view();
-        settings.cycle_field_of_view();
+        settings.change_field_of_view(true);
+        settings.change_field_of_view(true);
         assert_eq!(settings.field_of_view_degrees, 120.0);
-        settings.cycle_field_of_view();
+        settings.change_field_of_view(true);
         assert_eq!(settings.field_of_view_degrees, 75.0);
+        settings.change_field_of_view(false);
+        assert_eq!(settings.field_of_view_degrees, 120.0);
     }
 }

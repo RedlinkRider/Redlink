@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a field-of-view control to the Options menu. It sets the horizontal view at 4:3 and keeps Hor+ on wide displays.
+
 ### Features
 
 - Enable fast monsters with `--fast` and monster respawning with `--respawn` at any skill.

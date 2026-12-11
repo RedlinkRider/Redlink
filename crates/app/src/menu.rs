@@ -99,6 +99,9 @@ pub(super) enum MenuAction {
     ToggleAlwaysRun,
     ToggleScreenMelt,
     ToggleFieldOfView,
+    ChangeFieldOfView {
+        wider: bool,
+    },
     ChangeHudSize,
     ToggleMessages,
     /// Detail was switched; it changes nothing but its message.
@@ -190,6 +193,10 @@ impl MenuController {
 
     pub(super) fn show_mouse_sensitivity(&mut self, sensitivity: u8) {
         self.doom.options.mouse_sensitivity = sensitivity;
+    }
+
+    pub(super) fn show_options_field_of_view(&mut self, degrees: f32) {
+        self.doom.options.field_of_view_degrees = degrees;
     }
 
     pub(super) fn show_hud_size(&mut self, blocks: u8) {

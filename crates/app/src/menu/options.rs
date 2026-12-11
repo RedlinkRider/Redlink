@@ -10,14 +10,14 @@ use super::{DoomMenu, DoomMenuPage, ITEM_STEP, MenuAction};
 use crate::screen::{ScreenPicture, ScreenPictures};
 use crate::ui::{ScreenUi, ScreenUiId};
 
-/// Each row's picture and hotkey; the empty rows hold the sliders below
-/// their names.
+/// Each row's picture and hotkey. Redlink's field-of-view control uses a
+/// text fallback because the classic Options page has no matching patch.
 const ROWS: [Option<(&str, KeyCode)>; 8] = [
     Some(("M_ENDGAM", KeyCode::KeyE)),
     Some(("M_MESSG", KeyCode::KeyM)),
     Some(("M_DETAIL", KeyCode::KeyG)),
     Some(("M_SCRNSZ", KeyCode::KeyS)),
-    None,
+    Some(("", KeyCode::KeyF)),
     Some(("M_MSENS", KeyCode::KeyM)),
     None,
     Some(("M_SVOL", KeyCode::KeyS)),
@@ -26,6 +26,7 @@ const END_GAME: usize = 0;
 const MESSAGES: usize = 1;
 const DETAIL: usize = 2;
 const SCREEN_SIZE: usize = 3;
+const FIELD_OF_VIEW: usize = 4;
 const MOUSE_SENSITIVITY: usize = 5;
 /// The screen sizes the slider spans, as view blocks.
 const SCREEN_BLOCKS: std::ops::RangeInclusive<u8> = 3..=11;
@@ -64,6 +65,7 @@ pub(super) struct OptionsMenu {
     high_detail: bool,
     pub(super) screen_blocks: u8,
     pub(super) mouse_sensitivity: u8,
+    pub(super) field_of_view_degrees: f32,
 }
 
 impl OptionsMenu {
@@ -97,6 +99,8 @@ impl OptionsMenu {
             high_detail: true,
             screen_blocks: 10,
             mouse_sensitivity: 5,
+            field_of_view_degrees:
+                redlink_render::DEFAULT_FIELD_OF_VIEW_DEGREES,
         }
     }
 
@@ -187,7 +191,9 @@ impl DoomMenu {
             DETAIL => Some(MenuAction::ChangeDetail {
                 high: self.options.toggle_detail(),
             }),
-            SCREEN_SIZE | MOUSE_SENSITIVITY => self.slide_option(true),
+            SCREEN_SIZE | FIELD_OF_VIEW | MOUSE_SENSITIVITY => {
+                self.slide_option(true)
+            }
             _ => None,
         }
     }
@@ -199,6 +205,9 @@ impl DoomMenu {
             SCREEN_SIZE => Some(MenuAction::ChangeScreenSize { larger: right }),
             MOUSE_SENSITIVITY => {
                 Some(MenuAction::ChangeMouseSensitivity { faster: right })
+            }
+            FIELD_OF_VIEW => {
+                Some(MenuAction::ChangeFieldOfView { wider: right })
             }
             _ => None,
         }
@@ -223,6 +232,10 @@ impl DoomMenu {
                     options.high_detail,
                     "HIGH",
                     "LOW",
+                ),
+                FIELD_OF_VIEW => format!(
+                    "{}: {:.0}",
+                    row.label, options.field_of_view_degrees
                 ),
                 SCREEN_SIZE | MOUSE_SENSITIVITY
                     if options.thermometer.is_none() =>
@@ -345,7 +358,7 @@ fn fallback_value(label: &str, on: bool, yes: &str, no: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::super::*;
-    use super::{DETAIL, MESSAGES};
+    use super::{DETAIL, FIELD_OF_VIEW, MESSAGES};
 
     fn menu() -> DoomMenu {
         let pictures = ScreenPictures::default();
@@ -365,7 +378,7 @@ mod tests {
         for _ in 0..4 {
             menu.key(KeyCode::ArrowDown);
         }
-        assert_eq!(menu.options.selected, 5);
+        assert_eq!(menu.options.selected, FIELD_OF_VIEW);
         menu.key(KeyCode::ArrowUp);
         menu.key(KeyCode::ArrowUp);
         assert_eq!(menu.options.selected, 2);
@@ -386,6 +399,7 @@ mod tests {
             Some(MenuAction::ChangeScreenSize { larger: false })
         );
         menu.key(KeyCode::ArrowDown);
+        menu.key(KeyCode::ArrowDown);
         assert_eq!(
             menu.key(KeyCode::Enter),
             Some(MenuAction::ChangeMouseSensitivity { faster: true })
@@ -397,6 +411,23 @@ mod tests {
         menu.options.mouse_sensitivity = 9;
         assert_eq!(menu.options.slider(super::SCREEN_SIZE), (8, 9));
         assert_eq!(menu.options.slider(super::MOUSE_SENSITIVITY), (9, 10));
+    }
+
+    #[test]
+    fn field_of_view_steps_in_both_directions() {
+        let mut menu = menu();
+        menu.key(KeyCode::KeyO);
+        for _ in 0..4 {
+            menu.key(KeyCode::ArrowDown);
+        }
+        assert_eq!(
+            menu.key(KeyCode::ArrowRight),
+            Some(MenuAction::ChangeFieldOfView { wider: true })
+        );
+        assert_eq!(
+            menu.key(KeyCode::ArrowLeft),
+            Some(MenuAction::ChangeFieldOfView { wider: false })
+        );
     }
 
     #[test]

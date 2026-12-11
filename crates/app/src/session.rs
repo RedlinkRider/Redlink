@@ -429,6 +429,7 @@ impl Session {
         if let Some(menu) = &mut self.menu {
             menu.show_messages(settings.show_messages);
             menu.show_mouse_sensitivity(settings.mouse_sensitivity);
+            menu.show_options_field_of_view(settings.field_of_view_degrees);
             menu.show_always_run(settings.always_run);
             menu.show_screen_melt(settings.screen_melt);
             menu.show_field_of_view(settings.field_of_view_degrees);

@@ -298,7 +298,12 @@ impl WindowSession {
                 Ok(false)
             }
             Some(MenuAction::ToggleFieldOfView) => {
-                self.settings.cycle_field_of_view();
+                self.settings.change_field_of_view(true);
+                self.apply_settings();
+                Ok(false)
+            }
+            Some(MenuAction::ChangeFieldOfView { wider }) => {
+                self.settings.change_field_of_view(wider);
                 self.apply_settings();
                 Ok(false)
             }

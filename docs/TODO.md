@@ -301,10 +301,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   - [ ] lost soul limit;
   - [ ] any other later proven to be matter of interest.
   - [ ] Also do a more thorough research for neede compatibility options.
-- [ ] Make the field of view configurable: degrees horizontal at 4:3
-  (default 90) and a widescreen mode, either Hor+ (today's), a fixed
-  horizontal view as in the original, or a 4:3 pillarbox. Take the 1.2× pixel
-  stretch per map from MAPINFO's `pixelstretch` once MAPINFO is read.
+- [ ] Read per-map pixel stretch from MAPINFO's `pixelstretch`.
 - [ ] Versioned, validated save and load support, with the Load and Save
   menus and the quicksave and quickload keys (F2, F3, F6, F9).
 - [ ] Screenshots: Print Screen saves the finished frame as a numbered PNG,
