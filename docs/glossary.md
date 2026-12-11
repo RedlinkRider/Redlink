@@ -7,6 +7,13 @@ Redlink-specific terms for concepts that already have a name. Each entry
 gives the source identifier or community usage it follows; where the two
 differ, both are listed.
 
+The glossary has two parts that never mix. Every section before
+[Redlink terms](#redlink-terms) holds classic Doom terms and consensus
+source-port and compatibility terms (Boom, MBF, ZDoom). Redlink terms names
+Redlink's own concepts, which have no classic or community name. Never give a
+Redlink concept a classic or community term, and never reuse a Redlink term
+for a classic or community concept.
+
 ## Things and actors
 
 * **Thing.** Any object in the game world that is not level geometry:
@@ -171,8 +178,7 @@ differ, both are listed.
   `cheat_ammo`; community: IDFA, IDKFA.
 * **No clipping.** A cheat, typed as `IDCLIP` or `IDSPISPOPD`, under which
   the player walks through walls and things. Source: `CF_NOCLIP`;
-  community: noclip. Redlink's `--noclip` free-flying camera is a separate
-  developer mode.
+  community: noclip. Not the [free-flight camera](#redlink-terms).
 * **Choppers cheat.** `IDCHOPPERS` gives the chainsaw and sets
   invulnerability to true, which lasts a single tic. Source:
   `cheat_choppers`.
@@ -276,8 +282,6 @@ differ, both are listed.
 * **Drop item.** The pickup a monster leaves when killed. DECORATE: `DropItem`.
   The item is marked dropped; a dropped clip holds half the ammo. Source:
   `MF_DROPPED`; DECORATE: `DROPPED`.
-* **Boss death.** The level special triggered when every boss of a kind is
-  dead, such as the E1M8 barons lowering a floor. Source: `A_BossDeath`.
 
 ## Maps
 
@@ -383,16 +387,12 @@ differ, both are listed.
   archive (PWAD) adds to or overrides. Source: `D_IdentifyVersion`.
 * **IWAD identification.** Recognizing which edition an IWAD is: by the
   checksum of a known release, then its file name, then its contents.
-  Redlink's per-edition record is the IWAD profile.
 
 ## Text
 
 * **Source name.** The original's identifier for a game string, such as
-  `GOTARMOR` or `NIGHTMARE`, under which Redlink's language data holds it
-  and a `LANGUAGE` lump overrides it. Source: `d_englsh.h`.
-* **Language data.** The original strings by source name: one common file
-  and one per game mission. A game finds only its mission's strings and the
-  common ones.
+  `GOTARMOR` or `NIGHTMARE`, under which a `LANGUAGE` lump overrides it.
+  Source: `d_englsh.h`.
 * **Game mission.** Which game an IWAD holds, as its strings and finales
   differ: Doom, Doom II, TNT or Plutonia. Source: `gamemission` (`doom`,
   `doom2`, `pack_tnt`, `pack_plut`).
@@ -422,3 +422,31 @@ differ, both are listed.
 * **Detail level.** High or low detail, toggled by the Options page and F5.
   Redlink reports the level but always draws at full detail. Source:
   `detailLevel`, `M_ChangeDetail`.
+
+## Redlink terms
+
+Redlink's own concepts, with no classic or community name. Each entry names
+where it lives.
+
+* **Compatibility profile.** The rules a map runs under: its game family,
+  compatibility level and compatibility flags. Code: `CompatibilityProfile`.
+* **Compatibility flag.** One switchable classic quirk, named for the quirk
+  and documented in [Compatibility flags](compatibility-flags.md). Where Boom
+  has a `comp_*` option for it, the entry names it.
+* **Debug menu.** The in-game F12 menu of developer switches and
+  compatibility flags. Code: `crates/ui/src/debug_menu.rs`.
+* **Developer tools.** Tools for developing Redlink rather than for playing:
+  reports, measurements and the view snapshot. They live only in
+  `redlink-devtools`, behind the app's optional `devtools` feature.
+* **Free-flight camera.** A developer camera that flies through walls with
+  no player body. Not the classic no clipping cheat.
+* **IWAD profile.** Redlink's per-edition record of an identified IWAD: its
+  game mission, map naming, title pages and missing weapons. Code:
+  `IwadProfile`.
+* **Language data.** The original strings by source name: one common file
+  and one per game mission. A game finds only its mission's strings and the
+  common ones.
+* **Scene cluster.** A run of one material's scene triangles within one map
+  cell, culled as a whole. Code: `SceneCluster`.
+* **View snapshot.** One view of a map rendered without a window and written
+  to a PNG, a developer tool.

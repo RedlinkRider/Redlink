@@ -32,6 +32,20 @@ owner. Keep its update order visible and make it possible to exercise headlessly
 each stage reads, where the app turns it into renderer data, and where renderer feedback returns as an explicit input.
 Document shared indices, units, and timing wherever they cross a crate boundary.
 
+## Crates as a litmus test
+
+The library crates must be usable without the app. Two crates prove it, and both are planned (see the
+[TODO](../TODO.md)):
+
+* `redlink-devtools` gathers every developer tool: the IWAD, GPU, map geometry and actor simulation reports, the frame
+  statistics and the view snapshot. The app reaches it only through its optional `devtools` feature.
+* `redlink-samples` holds very small snippets that demo advanced features, such as rendering one view of a map
+  offscreen.
+
+Neither may depend on the `redlink` app, winit, `redlink-input` or `redlink-ui`, and a check will enforce it. The test
+is not the dependency graph alone: both use the libraries' public APIs only, so those APIs must be good enough for a
+short, readable snippet. An API that forces a workaround is a defect in the library.
+
 ## Startup and frame flow
 
 1. The application turns arguments into a launch request. The startup loader asks `redlink-resources` to mount the WADs,

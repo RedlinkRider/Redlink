@@ -47,6 +47,21 @@ a concept is missing from the glossary, add its source or community term
 before using it. When existing code uses a non-glossary name, rename it in a
 dedicated mechanical commit or park the rename in `docs/TODO.md`.
 
+Keep Redlink's own terms apart from classic Doom terms and consensus
+source-port and compatibility terms: the glossary keeps them in separate parts.
+Never name a Redlink concept with a classic or community term, nor the
+reverse.
+
+## Developer tools and player options
+
+Developer tools live only in `redlink-devtools`, behind the app's optional
+`devtools` feature. The classic player options (`-iwad`, `-file`, `-warp` and
+the others listed in [Developer tools and the
+app](docs/engineering-standards.md#developer-tools-and-the-app)) live in the
+`redlink` app. Moving, renaming or gating one needs a very serious
+justification and the owner's approval first: ask, and never route around this
+rule.
+
 ## Commits
 
 Agents MUST follow the commit-size rules in

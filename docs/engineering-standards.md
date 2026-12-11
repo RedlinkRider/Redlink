@@ -33,6 +33,18 @@ These requirements apply to all Redlink-owned code.
 * Unsupported, partial, placeholder, and experimental behavior MUST be identified as such. It MUST NOT be presented as complete compatibility.
 * Significant gameplay behavior SHOULD be testable without an interactive window or renderer.
 
+### Developer tools and the app
+
+* Developer tools (reports, measurements, the view snapshot) MUST live in `redlink-devtools`. The `redlink` app reaches
+  them only through its optional, default-on `devtools` feature, so a build without it holds no developer tool.
+* `redlink-devtools` and `redlink-samples` MUST NOT depend on the `redlink` app, winit, `redlink-input` or
+  `redlink-ui`. They use the libraries' public APIs only; an API too awkward for them is a defect to fix in the
+  library, not to work around. See [Crates as a litmus test](architecture/crates.md#crates-as-a-litmus-test).
+* The classic player options MUST live in the `redlink` app: `-iwad`, `-file`, `-warp`, `-skill`, `-nomonsters`,
+  `-respawn`, `-fast`, `-deh`, `-playdemo`, `-record`, `-loadgame`, `-config`, `-savedir`, `-nosound`, `-nomusic` and
+  response files. Moving, renaming or gating one needs a very serious justification and the owner's approval first.
+  Agents MUST ask and MUST NOT route around this rule, even when a change seems to need it.
+
 ### Screen aspect
 
 Every graphical feature MUST be accommodated for 16:9 and other wide aspect ratios; the original's 4:3, 320 by 200
