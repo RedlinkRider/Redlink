@@ -244,6 +244,21 @@ leaf 690 now keeps the floor and sky on both sides of a pillar corner at `(-461,
 filed on the far side of a nearly collinear partition, facing out of its cell, and had shrunk to a sliver; its pillar
 corner now restores it. Freedoom 2's plane counts are unchanged.
 
+## Planes out to their walls
+
+The BSP cell and a leaf's walls rarely meet exactly: node builders round split vertices, and a partition may follow a
+neighbouring line that bends slightly at a shared vertex. Two rules keep the cell's polygon from leaving thin gaps that
+the original, drawing planes outward from its SEGs, never shows:
+
+- A SEG cuts away only what lies behind it. Where neither another SEG of the leaf nor a wall going straight on continues
+  from one of its ends, the cut stops at the perpendicular through that end. Its whole line would otherwise shave a
+  wedge off the floor: in Eternal Doom MAP28, a 16-unit wall stub tilted 3.5 degrees off its cell's edge cut floor 190
+  units away.
+- A plane is stretched to the SEG ends lying up to 2 units outside it, where the partition runs in front of the wall.
+
+Sampling points just in front of every SEG and testing them against all planes finds about 20,500 uncovered points over
+Freedoom 2 and Eternal Doom MAP01 to MAP32 before these rules, and under 300 after them.
+
 ## Masked middle textures
 
 A middle texture on a two-sided line (grates, railings, fences, windows) is drawn by the classic renderer once, without

@@ -39,6 +39,8 @@
   Eternal Doom MAP28's no longer vanish.
 - Keep the floor and sky on both sides of a pillar corner standing in a BSP
   leaf. Holes beside pillars in Eternal Doom MAP31 are gone.
+- Draw floors and ceilings out to their walls. Thin gaps and missing wedges
+  along walls, as in Eternal Doom MAP28, are gone.
 - Apply damage, pickup and radiation suit palette changes to the whole automap.
 - Keep fake force fields and other masked middle textures hung past their
   sector's planes from vanishing as the player approaches: view culling now

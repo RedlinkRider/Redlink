@@ -74,6 +74,7 @@ pub(crate) fn bsp_cell_polygons(
         .checked_sub(1)
         .map_or(MapNodeChild::Subsector(0), MapNodeChild::Node);
     split_bsp_cells(&nodes, root, seed, &mut cells);
+    let walls = one_sided_walls(&lines, vertices);
 
     for ((subsector, polygon), cell) in
         subsectors.iter().zip(&mut polygons).zip(cells)
@@ -104,11 +105,20 @@ pub(crate) fn bsp_cell_polygons(
             })
             .collect();
         let Some(boundaries) = boundaries else { continue };
+        let ends: Option<Vec<_>> = leaf_segs
+            .iter()
+            .map(|seg| {
+                Some((*vertices.get(seg.start)?, *vertices.get(seg.end)?))
+            })
+            .collect();
+        let Some(ends) = ends else { continue };
         let mut pieces = vec![cell];
         for group in reflex_groups(leaf_segs, &boundaries) {
+            let lines =
+                cut_lines(&group, leaf_segs, &boundaries, &ends, &walls);
             pieces = pieces
                 .iter()
-                .flat_map(|piece| front_of_any(piece, &group))
+                .flat_map(|piece| front_of_any(piece, &lines))
                 .collect();
         }
         let touches_seed = |piece: &Vec<MapVertex>| {
@@ -124,6 +134,9 @@ pub(crate) fn bsp_cell_polygons(
                 && polygon_area(piece) > 0.01
                 && !touches_seed(piece)
         });
+        for piece in &mut pieces {
+            reach_seg_ends(piece, &ends);
+        }
         *polygon = pieces;
     }
     polygons
@@ -138,10 +151,7 @@ type Boundary = (MapVertex, MapVertex);
 /// ends at the next one's start and turns left or back, as around the corner
 /// of a pillar standing in the leaf, the leaf is not convex there: the plane
 /// lies in front of either SEG. Every other SEG bounds the leaf on its own.
-fn reflex_groups(
-    segs: &[MapSeg],
-    boundaries: &[Boundary],
-) -> Vec<Vec<Boundary>> {
+fn reflex_groups(segs: &[MapSeg], boundaries: &[Boundary]) -> Vec<Vec<usize>> {
     let mut group: Vec<usize> = (0..segs.len()).collect();
     let root = |group: &[usize], mut index: usize| {
         while group.get(index).is_some_and(|parent| *parent != index) {
@@ -169,15 +179,161 @@ fn reflex_groups(
             }
         }
     }
-    let mut groups: Vec<(usize, Vec<Boundary>)> = Vec::new();
-    for (index, boundary) in boundaries.iter().enumerate() {
+    let mut groups: Vec<(usize, Vec<usize>)> = Vec::new();
+    for index in 0..boundaries.len() {
         let key = root(&group, index);
         match groups.iter_mut().find(|(root, _)| *root == key) {
-            Some((_, members)) => members.push(*boundary),
-            None => groups.push((key, vec![*boundary])),
+            Some((_, members)) => members.push(index),
+            None => groups.push((key, vec![index])),
         }
     }
     groups.into_iter().map(|(_, members)| members).collect()
+}
+
+/// Farthest a SEG end may lie outside its leaf's plane for the plane to be
+/// stretched to it.
+const MAX_SEG_END_GAP: f64 = 2.0;
+
+/// Stretches a convex piece to the SEG ends just outside it.
+///
+/// A partition may run up to a unit or so in front of a SEG: a node builder
+/// splits along a neighbouring line that bends slightly at a shared vertex,
+/// or rounds a split vertex. The original draws the plane out to its walls,
+/// so the strip between them shows no gap there.
+fn reach_seg_ends(piece: &mut Vec<MapVertex>, ends: &[Boundary]) {
+    let winding = signed_area(piece).signum();
+    // Distance outside the piece, as the largest outward edge distance.
+    let gap = |point: MapVertex| {
+        piece
+            .iter()
+            .zip(piece.iter().cycle().skip(1))
+            .filter_map(|(a, b)| {
+                let length = (b.x - a.x).hypot(b.y - a.y);
+                (length > 0.0).then(|| {
+                    side(point, *a, b.x - a.x, b.y - a.y) / length * winding
+                })
+            })
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    let extra: Vec<_> = ends
+        .iter()
+        .flat_map(|(start, end)| [*start, *end])
+        .filter(|point| (1.0e-6..=MAX_SEG_END_GAP).contains(&gap(*point)))
+        .collect();
+    if extra.is_empty() {
+        return;
+    }
+    let mut hull = convex_hull(piece.iter().copied().chain(extra).collect());
+    if signed_area(&hull).signum() != winding {
+        hull.reverse();
+    }
+    *piece = hull;
+}
+
+/// Twice the signed area: positive counterclockwise.
+fn signed_area(polygon: &[MapVertex]) -> f64 {
+    polygon
+        .iter()
+        .zip(polygon.iter().cycle().skip(1))
+        .map(|(a, b)| a.x * b.y - b.x * a.y)
+        .sum()
+}
+
+/// Counterclockwise convex hull, without collinear points.
+fn convex_hull(mut points: Vec<MapVertex>) -> Vec<MapVertex> {
+    points.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+    points.dedup_by(|a, b| a.x == b.x && a.y == b.y);
+    let turns_left = |chain: &[MapVertex], point: MapVertex| match chain {
+        [.., o, a] => {
+            (a.x - o.x) * (point.y - o.y) - (a.y - o.y) * (point.x - o.x) > 0.0
+        }
+        _ => true,
+    };
+    let half = |ordered: &mut dyn Iterator<Item = MapVertex>| {
+        let mut chain: Vec<MapVertex> = Vec::new();
+        for point in ordered {
+            while !turns_left(&chain, point) {
+                chain.pop();
+            }
+            chain.push(point);
+        }
+        chain.pop();
+        chain
+    };
+    let mut hull = half(&mut points.iter().copied());
+    hull.extend(half(&mut points.iter().rev().copied()));
+    hull
+}
+
+/// One-sided linedefs at each vertex: line index and direction.
+type Walls = HashMap<usize, Vec<(usize, f64, f64)>>;
+
+/// Cosine of the largest bend at which a wall still goes straight on.
+const STRAIGHT_ON: f64 = 0.985;
+
+fn one_sided_walls(lines: &[MapLinedef], vertices: &[MapVertex]) -> Walls {
+    let mut walls = Walls::new();
+    for (index, line) in lines.iter().enumerate() {
+        let (Some(start), Some(end), None) =
+            (vertices.get(line.start), vertices.get(line.end), line.back)
+        else {
+            continue;
+        };
+        let direction = (index, end.x - start.x, end.y - start.y);
+        for vertex in [line.start, line.end] {
+            walls.entry(vertex).or_default().push(direction);
+        }
+    }
+    walls
+}
+
+/// Lines whose fronts together keep a group's part of the leaf.
+///
+/// A SEG cuts away only what lies behind it. Where neither another SEG of
+/// the leaf nor a straight continuation of its wall goes on from one of its
+/// ends, the cut stops at the perpendicular through that end: rounded
+/// vertices can tilt a short SEG off its cell's edge, and its whole line
+/// would shave a sliver off the floor far away.
+fn cut_lines(
+    group: &[usize],
+    segs: &[MapSeg],
+    boundaries: &[Boundary],
+    ends: &[Boundary],
+    walls: &Walls,
+) -> Vec<Boundary> {
+    let mut lines = Vec::new();
+    for &index in group {
+        let (Some(seg), Some(line), Some((start, end))) =
+            (segs.get(index), boundaries.get(index), ends.get(index))
+        else {
+            continue;
+        };
+        lines.push(*line);
+        let (dx, dy) = (line.1.x - line.0.x, line.1.y - line.0.y);
+        let wall_goes_on = |vertex: usize| {
+            walls.get(&vertex).is_some_and(|others| {
+                others.iter().any(|&(other, other_dx, other_dy)| {
+                    let dot = dx * other_dx + dy * other_dy;
+                    let lengths = dx.hypot(dy) * other_dx.hypot(other_dy);
+                    Some(other) != seg.linedef
+                        && dot.abs() >= STRAIGHT_ON * lengths
+                })
+            })
+        };
+        if !segs.iter().any(|other| other.end == seg.start)
+            && !wall_goes_on(seg.start)
+        {
+            let ahead = MapVertex { x: start.x + dy, y: start.y - dx };
+            lines.push((*start, ahead));
+        }
+        if !segs.iter().any(|other| other.start == seg.end)
+            && !wall_goes_on(seg.end)
+        {
+            let beyond = MapVertex { x: end.x - dy, y: end.y + dx };
+            lines.push((*end, beyond));
+        }
+    }
+    lines
 }
 
 /// Splits the part of a convex polygon in front of any of `lines` into
@@ -777,7 +933,17 @@ mod tests {
         assert_eq!(groups.len(), 1);
         let pieces: Vec<_> = groups
             .iter()
-            .flat_map(|group| front_of_any(&cell, group))
+            .flat_map(|group| {
+                let lines = cut_lines(
+                    group,
+                    &segs,
+                    &boundaries,
+                    &boundaries,
+                    &Walls::new(),
+                );
+                front_of_any(&cell, &lines)
+            })
+            .filter(|piece| polygon_area(piece) > 0.0)
             .collect();
 
         // Everything but the pillar's quarter, without overlap.
@@ -799,6 +965,50 @@ mod tests {
         ];
 
         assert_eq!(reflex_groups(&segs, &boundaries).len(), 2);
+    }
+
+    /// Area kept of a 64-unit cell by a SEG from (64, 0) to (48, 1), a stub
+    /// tilted off the cell's bottom edge, and a line 7 meeting `walls`.
+    fn kept_beside_a_tilted_stub(walls: &Walls) -> f64 {
+        let point = |x, y| MapVertex { x, y };
+        let cell = [
+            point(0.0, 0.0),
+            point(0.0, 64.0),
+            point(64.0, 64.0),
+            point(64.0, 0.0),
+        ];
+        let stub = (point(64.0, 0.0), point(48.0, 1.0));
+        let segs = [MapSeg { start: 0, end: 1, linedef: None, direction: 0 }];
+        let lines = cut_lines(&[0], &segs, &[stub], &[stub], walls);
+        let pieces = front_of_any(&cell, &lines);
+        pieces.iter().map(|piece| polygon_area(piece)).sum::<f64>() / 2.0
+    }
+
+    #[test]
+    fn a_seg_cuts_only_behind_itself_where_its_wall_ends() {
+        // Only the triangle behind the stub goes, not the wedge its line
+        // would cut along the whole cell.
+        assert_eq!(kept_beside_a_tilted_stub(&Walls::new()), 4096.0 - 8.03125);
+        // A wall going straight on from the stub's end bounds the rest.
+        let walls = Walls::from([(1, vec![(7, -48.0, 3.0)])]);
+        assert_eq!(kept_beside_a_tilted_stub(&walls), 4096.0 - 128.0);
+    }
+
+    #[test]
+    fn a_plane_reaches_seg_ends_just_outside_its_cell() {
+        let point = |x, y| MapVertex { x, y };
+        let mut piece = vec![
+            point(0.0, 0.0),
+            point(0.0, 64.0),
+            point(64.0, 64.0),
+            point(64.0, 0.0),
+        ];
+        let ends = [(point(32.0, -1.0), point(32.0, -5.0))];
+        reach_seg_ends(&mut piece, &ends);
+        // The end 1 unit out is reached; the one 5 units out is not.
+        assert_eq!(polygon_area(&piece) / 2.0, 4096.0 + 32.0);
+        assert!(polygon_is_strictly_convex(&piece));
+        assert!(signed_area(&piece) < 0.0, "keeps the piece's winding");
     }
 }
 
