@@ -109,6 +109,7 @@ pub fn write_actor_sim_report(
     map: LumpName,
     options: LevelOptions,
     tics: u32,
+    fire: bool,
     output: impl Write,
 ) -> Result<(), DevToolError> {
     let mut loaded = load_level(resources, map, options)?;
@@ -116,6 +117,7 @@ pub fn write_actor_sim_report(
         &mut loaded.level,
         map.as_str(),
         tics,
+        fire,
         output,
     )
 }

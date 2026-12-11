@@ -29,6 +29,9 @@ implemented:
 cargo run -p redlink -- dev actor-sim 1050 -iwad DOOM1.WAD -skill 4
 ```
 
+With `--fire` player one holds fire throughout, as the game's step does, so its shots alert monsters
+that can hear them. Time a run with a monster-heavy map to measure the simulation's cost.
+
 `redlink dev gpu` needs no IWAD. It lists the graphics adapters wgpu finds for the compiled backends
 (honoring `WGPU_BACKEND`) with their backend, device type, driver and PCI identifiers, names the
 adapter automatic selection picks, and exits without opening a window:

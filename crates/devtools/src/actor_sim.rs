@@ -3,8 +3,8 @@
 use crate::DevToolError;
 use redlink_definitions::actors::StateLabel;
 use redlink_engine::{
-    ActorId, MapPoint, PlayerBody, RuntimeActor, RuntimeLevel, SectorMovers,
-    SimulationRate,
+    ActorId, MapPoint, PlayerBody, PlayerCommand, RuntimeActor, RuntimeLevel,
+    SectorMovers, SimulationRate, step_player,
 };
 use std::io::Write;
 
@@ -86,6 +86,7 @@ pub(crate) fn write_report(
     level: &mut RuntimeLevel,
     map: &str,
     tics: u32,
+    fire: bool,
     mut output: impl Write,
 ) -> Result<(), DevToolError> {
     let rate = SimulationRate::DEFAULT;
@@ -95,7 +96,14 @@ pub(crate) fn write_report(
     let mut records: Vec<_> = level.actors().map(ActorRecord::new).collect();
     let mut player_death_tic = None;
     for tic in 1..=tics {
-        movers.advance(level, Some(&mut player), rate.step_seconds());
+        if fire {
+            player.hold_attack(true);
+            let command = PlayerCommand::default();
+            let step = rate.step_seconds();
+            step_player(level, &mut movers, &mut player, command, false, step);
+        } else {
+            movers.advance(level, Some(&mut player), rate.step_seconds());
+        }
         if !player.is_alive() {
             player_death_tic.get_or_insert(tic);
         }

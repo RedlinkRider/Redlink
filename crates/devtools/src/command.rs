@@ -22,6 +22,9 @@ pub enum DevCommand {
     ActorSim {
         #[arg(value_name = "TICS")]
         tics: u32,
+        /// Player one holds fire throughout, so its shots wake monsters.
+        #[arg(long)]
+        fire: bool,
     },
     /// Draw one view of the selected map, without HUD or things, to a PNG
     /// file without opening a window, then exit.
