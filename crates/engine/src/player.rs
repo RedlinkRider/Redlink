@@ -110,6 +110,9 @@ const THRUST_PER_MOVE: f64 = 2048.0 / 65536.0;
 const MAX_MOMENTUM: f64 = 30.0;
 /// What ground friction leaves of the momentum each tic. Source: `FRICTION`.
 const FRICTION: f64 = 0xE800 as f64 / 65536.0;
+/// Momentum per tic above which a corpse half off a step keeps sliding.
+/// Source: `FRACUNIT/4` in `P_XYMovement`.
+pub(crate) const CORPSE_SLIDE_SPEED: f64 = 0.25;
 /// Momentum below this on both axes, with no move held, stops the player.
 /// Source: `STOPSPEED`.
 const STOP_SPEED: f64 = 0x1000 as f64 / 65536.0;
@@ -343,7 +346,7 @@ impl PlayerBody {
                 after_step,
             )
         };
-        if self.grounded {
+        if self.grounded && !self.corpse_sliding_off_step((*level).borrow()) {
             let idle = tic.forward_move == 0 && tic.side_move == 0;
             let stop = STOP_SPEED * TIC_RATE;
             if idle
@@ -357,6 +360,27 @@ impl PlayerBody {
         }
         self.move_vertically((*level).borrow());
         flow
+    }
+
+    /// Whether the dead body moves fast enough, half off a step, to slide
+    /// on with no friction. Source: `MF_CORPSE` in `P_XYMovement`.
+    fn corpse_sliding_off_step(&self, level: &RuntimeLevel) -> bool {
+        let speed = CORPSE_SLIDE_SPEED * TIC_RATE;
+        if self.is_alive()
+            || !level.profile().flags.corpses_slide_off_steps
+            || (self.velocity.x.abs() <= speed
+                && self.velocity.y.abs() <= speed)
+        {
+            return false;
+        }
+        let sector_floor = level
+            .point_sector(self.position)
+            .ok()
+            .and_then(|sector| level.sector(sector))
+            .map(|sector| sector.floor_height);
+        check_position(level, self.position).is_some_and(|check| {
+            sector_floor.is_some_and(|floor| floor != check.floor_z)
+        })
     }
 
     /// Moves by the tic's momentum through walls and things, crossing no

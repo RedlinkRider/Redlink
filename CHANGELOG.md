@@ -46,6 +46,8 @@
   off the screen.
 - Draw the level once more after its exit is taken, so the exit switch shows
   flipped and the intermission melts in from it, as in the original.
+- Let the dead player's body slide on off a step as monster corpses do, as in
+  the original, behind the `corpses_slide_off_steps` compatibility flag.
 - Let short wall-slide traces meet walls beyond their ends, as the original
   does, behind the `slide_traces_whole_lines` compatibility flag.
 - Align the automap grid to the map's `BLOCKMAP` origin, as the original does,

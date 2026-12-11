@@ -1625,3 +1625,24 @@ fn a_short_slide_trace_meets_a_wall_beyond_its_end_only_with_the_vanilla_flag()
     assert_eq!(hit(true), Some((0.4, 1)));
     assert_eq!(hit(false), None);
 }
+
+#[test]
+fn a_dead_player_half_off_a_step_slides_on_only_with_the_vanilla_flag() {
+    let slide = |vanilla: bool| {
+        let line = (p(20., -100.), p(20., 100.), Some(0), Some(1), 0);
+        let mut map = levels(&[(0., 128.), (24., 128.)], &[line]);
+        let mut flags = map.profile().flags;
+        flags.corpses_slide_off_steps = vanilla;
+        map.set_compatibility_flags(flags);
+        let mut body = PlayerBody::spawn(&map).unwrap();
+        body.apply_damage(1000);
+        // The box still overlaps the step while the centre is off it.
+        body.position = p(10., 0.);
+        body.feet_z = 24.;
+        body.velocity = PlayerVector { x: -2. * TIC_RATE, y: 0. };
+        body.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        body.velocity.x
+    };
+    assert_eq!(slide(true), -2. * TIC_RATE);
+    assert!(slide(false) > -2. * TIC_RATE);
+}

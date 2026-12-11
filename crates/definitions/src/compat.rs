@@ -117,6 +117,10 @@ pub struct CompatibilityFlags {
     /// the blockmap blocks it crosses whose line, extended without end,
     /// it crosses, as the original does. Off, only walls it reaches.
     pub slide_traces_whole_lines: bool,
+    /// A corpse, the dead player's too, half off a step keeps sliding with
+    /// no friction while it moves over 1/4 unit a tic, as the original does.
+    /// Off, friction slows every body on the floor.
+    pub corpses_slide_off_steps: bool,
 }
 
 impl CompatibilityFlags {
@@ -130,6 +134,7 @@ impl CompatibilityFlags {
         positive_moves_split_only: true,
         monsters_telefrag_on_map30: true,
         slide_traces_whole_lines: true,
+        corpses_slide_off_steps: true,
     };
 }
 

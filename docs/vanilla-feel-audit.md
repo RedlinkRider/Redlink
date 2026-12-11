@@ -59,7 +59,7 @@ owner decision to differ).
 | The stop test runs on the momentum before friction; otherwise friction applies | `tic_move` | match |
 | Moves above 15 toward positive x or y are tried in halves | `classic_xy_move`, `positive_moves_split_only` | match |
 | A blocked player slides by `P_SlideMove` | `slide_move` (see below) | match |
-| A corpse over a ledge keeps its momentum | friction applies | deviation, minor, parked |
+| A corpse over a ledge keeps its momentum | `corpse_sliding_off_step` | match, behind `corpses_slide_off_steps` |
 
 ## `P_ZMovement`
 

@@ -20,6 +20,7 @@ the commit that adds it.
 | `positive_moves_split_only` | on | yes |
 | `monsters_telefrag_on_map30` | on | yes |
 | `slide_traces_whole_lines` | on | yes |
+| `corpses_slide_off_steps` | on | yes |
 | lost soul limit | off | no, documented only |
 
 ## `hitscan_thing_diagonal`
@@ -123,6 +124,16 @@ the commit that adds it.
   short of the trace can still stop the slide where its line would cross.
 - **Modern ports:** Helion tests the wall's segment.
 - **Off:** only walls the trace reaches between their ends.
+- **Default:** on, as in the original.
+- **Boom:** no `comp_*` equivalent.
+
+## `corpses_slide_off_steps`
+
+- **Vanilla:** a corpse, monster or player, that moves over 1/4 unit a tic
+  while its floor is not its sector's floor, half off a step, gets no
+  friction and keeps sliding (`MF_CORPSE` in `P_XYMovement`).
+- **Modern ports:** Helion applies friction to every body on the ground.
+- **Off:** friction slows corpses as it does living bodies.
 - **Default:** on, as in the original.
 - **Boom:** no `comp_*` equivalent.
 

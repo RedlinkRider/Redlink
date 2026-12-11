@@ -137,7 +137,9 @@ impl RuntimeLevel {
         };
         let [x, y, _] = actor.momentum;
         let sliding_off_step = corpse
-            && (x.abs() > 0.25 || y.abs() > 0.25)
+            && self.profile.flags.corpses_slide_off_steps
+            && (x.abs() > crate::player::CORPSE_SLIDE_SPEED
+                || y.abs() > crate::player::CORPSE_SLIDE_SPEED)
             && self
                 .point_sector(actor.position)
                 .ok()
