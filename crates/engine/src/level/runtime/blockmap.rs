@@ -61,6 +61,13 @@ impl ShotBlocks {
 }
 
 impl RuntimeLevel {
+    /// The blockmap grid's corner, from `BLOCKMAP`'s header. Source:
+    /// `bmaporgx`, `bmaporgy`.
+    #[must_use]
+    pub const fn blockmap_origin(&self) -> MapPoint {
+        self.blockmap_origin
+    }
+
     pub(crate) fn shot_blocks(
         &self,
         start: MapPoint,

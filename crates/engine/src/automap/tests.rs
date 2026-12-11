@@ -226,6 +226,12 @@ fn the_grid_toggles_and_aligns_to_the_classic_blockmap_origin() {
     assert_eq!(view.grid(), Some((p(-8.0, -8.0), 128.0)));
     view.toggle_grid();
     assert_eq!(view.grid(), None);
+    // A map's own BLOCKMAP header moves the grid with it.
+    let mut level = level();
+    level.set_test_blockmap_origin(p(-40.0, 16.0));
+    let mut view = AutomapView::new(&level, p(500.0, 250.0), 1.0).unwrap();
+    view.toggle_grid();
+    assert_eq!(view.grid(), Some((p(-40.0, 16.0), 128.0)));
 }
 
 #[test]

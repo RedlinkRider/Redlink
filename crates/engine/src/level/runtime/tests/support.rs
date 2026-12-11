@@ -196,6 +196,10 @@ impl RuntimeLevel {
 
     /// Replaces the profile and retranslates every line special.
     #[cfg(test)]
+    pub(crate) fn set_test_blockmap_origin(&mut self, origin: MapPoint) {
+        self.blockmap_origin = origin;
+    }
+
     pub(crate) fn set_test_map30(&mut self) {
         self.map30 = true;
     }

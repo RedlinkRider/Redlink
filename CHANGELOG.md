@@ -46,6 +46,8 @@
   off the screen.
 - Draw the level once more after its exit is taken, so the exit switch shows
   flipped and the intermission melts in from it, as in the original.
+- Align the automap grid to the map's `BLOCKMAP` origin, as the original does,
+  instead of guessing it from the map's bounds.
 - Fire shots and missiles where the player looks when autoaim finds no
   target, as Helion does with free look, instead of always level.
 - Let monsters telefrag on MAP30, as the original does: a boss cube's monster

@@ -68,8 +68,8 @@ Source: id Software's linuxdoom-1.10 `am_map.c` (GPL-2.0). The classifier uses t
   size. Following Helion, Redlink fills the window with the map and keeps the HUD of the current screen size over it, so
   the map centre is the window centre.
 * The computer area map shows the unmapped lines from the frame it is picked up.
-* The grid has 128-unit blocks in palette colour 104. Classic Doom aligns it to the `BLOCKMAP` origin. Redlink discards
-  that lump and aligns the grid to the map bounds less 8 units, where common node builders put the origin.
+* The grid has 128-unit blocks in palette colour 104, aligned to the origin in the `BLOCKMAP` header as `AM_drawGrid`
+  does, or to the lowest vertex less 8 units, where node builders put it, when a map has no `BLOCKMAP`.
 
 ## Application controls
 
