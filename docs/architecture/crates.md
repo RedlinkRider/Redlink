@@ -70,6 +70,32 @@ the current movers and lighting, camera selection, GPU upload timing and image o
 can advance movers before drawing, while the app reuses frame buffers and changes palettes during
 play. The renderer owns the conversion from map coordinates and viewing angles to a render camera.
 
+### Reviewing the public library APIs
+
+Use a complete caller task to judge an API. Reading a map, rendering a view, advancing a player
+and activating a line exercise different parts of Redlink. For each, look for facts the caller
+has to reconstruct, ordering mistakes the types permit, and errors the caller cannot report.
+Import count alone says little about these costs. The following are candidates for improvement:
+
+* **Resources and level loading.** Keep mounting, map lookup and decoding independently useful.
+  Check how a caller mounts a single IWAD without specifying the type of an empty add-on list,
+  and loads a level without providing a dummy progress callback. Preserve ordered overrides,
+  optional map lookup and progress reporting when improving these common calls.
+* **Scene and camera.** Use the two preparation stages above for repeated geometry and artwork
+  assembly. Keep current heights, light levels and simulation time explicit. Consider accepting
+  a `CameraPose` directly when setting the camera: its position and direction currently have the
+  same array type and can be swapped when passed separately. Document angles and coordinate space
+  at conversions. Keep headless target selection and screenshot readback available independently
+  of an encoder so clients can choose the image format.
+* **Errors.** Public fallible operations should preserve typed causes through Rust's
+  `std::error::Error` and provide useful `Display` messages. Start with `PlayerBody::spawn`,
+  whose example currently converts a debug-formatted error into a string.
+* **Simulation.** Use `step_player` as a reference when reviewing new public operations: one call
+  preserves the ordering of movement, line activation and sector movers, and its result exposes
+  messages and exit requests to the caller. Document time units, which world owns an actor ID,
+  and what lookup returns after removal wherever clients can retain an ID. Keep reusable buffers
+  on paths that run every frame.
+
 ## Startup and frame flow
 
 1. The application turns arguments into a launch request. The startup loader asks `redlink-resources` to mount the WADs,

@@ -27,6 +27,23 @@ and behavior stay exact. Parameterized MBF21 action functions can later be added
 
 States belong to the actor class that plays them; there is no global numbered state table.
 
+## Preparing for mod-defined behavior
+
+These are design questions for future compatibility work. Definitions describe properties, states
+and transitions. The engine executes actions and owns the lifetime of runtime actors.
+
+* **DeHackEd:** classic patches address frames by number. Establish how a numbered frame maps to
+  the current class-owned states. A patch that redirects two actors to one frame and changes its
+  duration should affect both. Use that case to decide whether translation at load time suffices.
+* **DECORATE:** resolve class names, inheritance, state labels and action names as definitions load.
+  Exercise inheritance with a derived actor that overrides a property and redirects a state.
+  Report an unresolved label with its source location. Execute resolved actions through the same
+  engine routines as built-in actors.
+* **Future ZScript:** first specify the engine behavior a binding could expose. For example, if
+  one action removes its target, define what a later action in that tic observes when it looks up
+  the target ID. Cover removal and slot reuse before exposing persistent actor references.
+  This work can proceed when gameplay needs it, independently of a scripting runtime.
+
 ## Provenance
 
 The values are compatibility facts about classic Doom, written in Redlink's own definitions and cross-checked against id
