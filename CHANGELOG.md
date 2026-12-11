@@ -23,6 +23,8 @@
 
 ### Fixed bugs
 
+- Move the mini HUD (screen size 11) to the bottom-left corner, where game
+  messages no longer cover it.
 - Pick up a key from beside its ledge, as any item within reach of the
   player's feet and body; keys were taken only from their own sector.
 - Tile the finale text's flat across the whole of a wide screen instead of a

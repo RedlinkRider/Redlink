@@ -645,8 +645,7 @@ impl Session {
                 11 => hud.append_mini(
                     screen_sprites,
                     top_right[0],
-                    inventory,
-                    &player,
+                    &crate::hud::MiniHudValues::new(inventory, &player),
                 ),
                 _ => {}
             }

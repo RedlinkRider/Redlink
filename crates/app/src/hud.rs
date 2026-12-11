@@ -15,6 +15,9 @@ use face::{DEAD_PICTURE, Face, GOD_PICTURE, expression_picture_names};
 
 const STATUS_BAR_TOP: f32 = 168.0;
 const STATUS_BAR_WIDTH: f32 = 320.0;
+const SCREEN_HEIGHT: f32 = 200.0;
+/// Gap between the mini HUD and the bottom edge; twice this to the left.
+const MINI_HUD_MARGIN: f32 = 4.0;
 /// The weapons the arms panel's numbers 2 to 7 light up for. Classic Doom
 /// lights 3 for the shotgun only, not the super shotgun.
 const ARMS: [WeaponType; 6] = [
@@ -53,6 +56,40 @@ pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
 }
 
 /// IWAD artwork used by the status-bar composition.
+/// The key colours of the mini HUD, left to right.
+const MINI_KEY_COLORS: [KeyColor; 3] =
+    [KeyColor::Blue, KeyColor::Yellow, KeyColor::Red];
+
+/// What the mini HUD shows: the numbers and the key held of each colour.
+pub(crate) struct MiniHudValues {
+    health: u16,
+    armor: u16,
+    /// Bullets, shells, cells and rockets.
+    ammo: [u16; 4],
+    keys: [Option<KeyItem>; 3],
+}
+
+impl MiniHudValues {
+    pub(crate) fn new(inventory: PlayerInventory, player: &PlayerBody) -> Self {
+        let held =
+            |color, item| player.has_keys_for(KeyLock::Color { color, item });
+        Self {
+            health: inventory.health(),
+            armor: inventory.armor(),
+            ammo: MINI_AMMO.map(|kind| inventory.ammo(kind)),
+            keys: MINI_KEY_COLORS.map(|color| {
+                [KeyItem::Skull, KeyItem::Card]
+                    .into_iter()
+                    .find(|&item| held(color, item))
+            }),
+        }
+    }
+}
+
+/// The ammo types of the mini HUD, left to right.
+const MINI_AMMO: [AmmoType; 4] =
+    [AmmoType::Bullets, AmmoType::Shells, AmmoType::Cells, AmmoType::Rockets];
+
 #[derive(Clone, Debug)]
 pub(crate) struct HudArt {
     status_bar: Option<ScreenPicture>,
@@ -232,27 +269,23 @@ impl HudArt {
         }
     }
 
-    /// Appends a compact, icon-labeled strip used by view-size step 11.
+    /// Appends a compact, icon-labeled block in the bottom-left corner,
+    /// used by view-size step 11.
     pub(crate) fn append_mini(
         &self,
         output: &mut Vec<ScreenSprite>,
         screen_width: f32,
-        inventory: PlayerInventory,
-        player: &PlayerBody,
+        values: &MiniHudValues,
     ) {
-        let ammo = [
-            (AmmoType::Bullets, "B"),
-            (AmmoType::Shells, "S"),
-            (AmmoType::Cells, "C"),
-            (AmmoType::Rockets, "R"),
-        ];
+        // Labels for ammo without an icon, in `MINI_AMMO` order.
+        let ammo = ["B", "S", "C", "R"];
         let short_digit_width = digit_width(&self.short_digits);
         let ammo_widths: [f32; 4] = std::array::from_fn(|index| {
             let icon_width =
                 self.ammo_icons.get(index).copied().flatten().map_or_else(
                     || {
                         self.mini_font.measure_width(
-                            ammo.get(index).map_or("?", |(_, label)| *label),
+                            ammo.get(index).copied().unwrap_or("?"),
                         )
                     },
                     |icon| f32::from(icon.width),
@@ -288,8 +321,6 @@ impl HudArt {
         if scale <= 0.0 {
             return;
         }
-        let x = |value: f32| 8.0 + value * scale;
-        let y = |value: f32| value * scale;
 
         let red_digit_height = digit_height(&self.tall_digits) * red_scale;
         let health_mark_height = self.health_icon.map_or_else(
@@ -302,7 +333,25 @@ impl HudArt {
         );
         let status_height =
             health_mark_height.max(armor_mark_height).max(red_digit_height);
-        let status_top = 4.0;
+        let ammo_digit_height = digit_height(&self.short_digits);
+        let ammo_row_height = ammo
+            .iter()
+            .enumerate()
+            .map(|(index, _)| {
+                self.ammo_icons.get(index).copied().flatten().map_or_else(
+                    || f32::from(self.mini_font.line_height()),
+                    |icon| f32::from(icon.height),
+                )
+            })
+            .fold(ammo_digit_height, f32::max);
+        // Ammo above the status row, the whole block on the bottom edge, so
+        // messages keep the top.
+        let ammo_top = 0.0;
+        let status_top = ammo_row_height + 8.0;
+        let bottom = status_top + status_height;
+        let origin = SCREEN_HEIGHT - MINI_HUD_MARGIN - bottom * scale;
+        let x = |value: f32| MINI_HUD_MARGIN * 2.0 + value * scale;
+        let y = |value: f32| origin + value * scale;
 
         if let Some(icon) = self.health_icon {
             self.push_icon(output, Some(icon), [x(0.0), y(status_top)], scale);
@@ -312,7 +361,7 @@ impl HudArt {
         append_number(
             output,
             &self.tall_digits,
-            inventory.health(),
+            values.health,
             x(health_mark_width + 5.0 + 3.0 * red_digit_width),
             y(status_top + (status_height - red_digit_height) * 0.5),
             3,
@@ -338,7 +387,7 @@ impl HudArt {
         append_number(
             output,
             &self.tall_digits,
-            inventory.armor(),
+            values.armor,
             x(armor_left + armor_mark_width + 5.0 + 3.0 * red_digit_width),
             y(status_top + (status_height - red_digit_height) * 0.5),
             3,
@@ -346,18 +395,7 @@ impl HudArt {
         );
 
         let mut key_x = armor_left + armor_width + 14.0;
-        for color in [KeyColor::Blue, KeyColor::Yellow, KeyColor::Red] {
-            let skull = player
-                .has_keys_for(KeyLock::Color { color, item: KeyItem::Skull });
-            let card = player
-                .has_keys_for(KeyLock::Color { color, item: KeyItem::Card });
-            let item = if skull {
-                Some(KeyItem::Skull)
-            } else if card {
-                Some(KeyItem::Card)
-            } else {
-                None
-            };
+        for (color, item) in MINI_KEY_COLORS.into_iter().zip(values.keys) {
             let Some(item) = item else { continue };
             let picture =
                 self.keys.get(key_patch_index(color, item)).copied().flatten();
@@ -374,20 +412,8 @@ impl HudArt {
             }
         }
 
-        let ammo_digit_height = digit_height(&self.short_digits);
-        let ammo_row_height = ammo
-            .iter()
-            .enumerate()
-            .map(|(index, _)| {
-                self.ammo_icons.get(index).copied().flatten().map_or_else(
-                    || f32::from(self.mini_font.line_height()),
-                    |icon| f32::from(icon.height),
-                )
-            })
-            .fold(ammo_digit_height, f32::max);
         let mut ammo_x = 0.0;
-        let ammo_top = status_top + status_height + 8.0;
-        for (index, (kind, label)) in ammo.into_iter().enumerate() {
+        for (index, label) in ammo.into_iter().enumerate() {
             let icon = self.ammo_icons.get(index).copied().flatten();
             let marker_width = icon.map_or_else(
                 || self.mini_font.measure_width(label),
@@ -423,7 +449,7 @@ impl HudArt {
             append_number(
                 output,
                 &self.short_digits,
-                inventory.ammo(kind),
+                values.ammo.get(index).copied().unwrap_or(0),
                 x(number_right),
                 y(ammo_top + (ammo_row_height - ammo_digit_height) * 0.5),
                 3,
@@ -583,4 +609,63 @@ fn key_patch_index(color: KeyColor, item: KeyItem) -> usize {
         KeyColor::Red => 2,
     };
     color_index + if item == KeyItem::Skull { 3 } else { 0 }
+}
+
+#[cfg(test)]
+mod tests {
+    use redlink_engine::KeyItem;
+    use redlink_resources::LumpName;
+
+    use super::{HudArt, MiniHudValues};
+    use crate::screen::{ScreenPicture, ScreenPictures};
+
+    #[test]
+    fn the_mini_hud_sits_in_the_bottom_left_corner_clear_of_messages() {
+        let picture = |image, width, height| ScreenPicture {
+            image,
+            width,
+            height,
+            offset: [0, 0],
+        };
+        let mut named = Vec::new();
+        for digit in 0..10 {
+            named.push((format!("STTNUM{digit}"), picture(1, 14, 16)));
+            named.push((format!("STYSNUM{digit}"), picture(2, 4, 6)));
+        }
+        for name in ["STIMA0", "ARM1A0", "CLIPA0", "SHELA0", "CELLA0"] {
+            named.push((name.to_owned(), picture(3, 12, 14)));
+        }
+        named.push(("STKEYS0".to_owned(), picture(3, 12, 14)));
+        let heights = [0.0, 16.0, 6.0, 14.0];
+        let pictures = ScreenPictures::new(
+            named
+                .into_iter()
+                .map(|(name, picture)| {
+                    (LumpName::parse(&name).unwrap(), picture)
+                })
+                .collect(),
+            None,
+        );
+        let values = MiniHudValues {
+            health: 100,
+            armor: 0,
+            ammo: [50, 0, 0, 0],
+            keys: [Some(KeyItem::Card), None, None],
+        };
+        for width in [320.0, 427.0] {
+            let mut sprites = Vec::new();
+            HudArt::new(&pictures).append_mini(&mut sprites, width, &values);
+            assert!(!sprites.is_empty());
+            let tops = sprites.iter().map(|sprite| sprite.position[1]);
+            let bottoms = sprites.iter().map(|sprite| {
+                let height = heights[sprite.image as usize];
+                sprite.position[1] + height * sprite.scale[1]
+            });
+            let top = tops.fold(f32::MAX, f32::min);
+            let bottom = bottoms.fold(0.0, f32::max);
+            assert!((bottom - 196.0).abs() < 0.01, "{width}: {bottom}");
+            assert!(top > 150.0, "{width}: {top}");
+            assert!(sprites.iter().all(|sprite| sprite.position[0] >= 8.0));
+        }
+    }
 }
