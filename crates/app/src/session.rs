@@ -17,7 +17,8 @@ use std::sync::Arc;
 
 use redlink_definitions::{GameMessage, MapNamingScheme};
 use redlink_engine::{
-    CheatAction, CheatInput, PlayerInventory, PlayerWeapon, SkillLevel,
+    CheatAction, CheatInput, LevelOptions, PlayerInventory, PlayerWeapon,
+    SkillLevel,
 };
 use redlink_input::InputState;
 use redlink_render::mesh::MapScene;
@@ -87,7 +88,7 @@ pub(super) struct Session {
     map_name: Option<LumpName>,
     edition: Option<&'static str>,
     map_naming_scheme: Option<MapNamingScheme>,
-    no_monsters: bool,
+    level_options: LevelOptions,
     state: SessionState,
     pending_campaign: Option<CampaignTransition>,
     /// The level restarted for a dead player this frame.
@@ -107,9 +108,8 @@ pub(super) struct Session {
 pub(super) struct CampaignTransition {
     pub(super) resources: Arc<ResourceStore>,
     pub(super) map: LumpName,
-    pub(super) skill: SkillLevel,
+    pub(super) options: LevelOptions,
     pub(super) player_state: Option<(PlayerInventory, [[bool; 2]; 3])>,
-    pub(super) no_monsters: bool,
     pub(super) show_loading_message: bool,
     /// Whether the player took a secret exit this episode.
     pub(super) did_secret: bool,
@@ -282,9 +282,8 @@ impl Session {
         self.pending_campaign = Some(CampaignTransition {
             resources: Arc::clone(resources),
             map,
-            skill,
+            options: LevelOptions { skill, ..self.level_options },
             player_state: None,
-            no_monsters: self.no_monsters,
             show_loading_message: true,
             did_secret: false,
         });

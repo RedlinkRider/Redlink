@@ -34,9 +34,8 @@ impl WindowLoop {
         let startup = crate::startup::load_campaign_scene(
             transition.resources,
             transition.map,
-            transition.skill,
+            transition.options,
             transition.player_state,
-            transition.no_monsters,
             &mut phases,
             &mut |_| {},
         )?;
@@ -85,9 +84,8 @@ impl WindowLoop {
                 let result = crate::startup::load_campaign_scene(
                     transition.resources,
                     transition.map,
-                    transition.skill,
+                    transition.options,
                     transition.player_state,
-                    transition.no_monsters,
                     &mut phases,
                     &mut emit_status,
                 )

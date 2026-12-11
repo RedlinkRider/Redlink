@@ -257,11 +257,11 @@ for a classic or community concept.
   Doom Wiki usage.
 * **Reaction time.** Tics a woken monster waits before it may attack. Source:
   `reactiontime`; DECORATE: `ReactionTime`.
-* **Fast monsters.** Nightmare's faster monsters: states marked fast last
-  half as long and missiles fly at their fast speed. Source: `fastparm`;
+* **Fast monsters.** On Nightmare or with `--fast`, states marked fast last
+  half as long, some missiles fly faster, and monsters can fire more often. Source: `fastparm`;
   DECORATE: `Fast` state flag, `FastSpeed`.
-* **Nightmare respawn.** A Nightmare monster corpse rising again at its map
-  spot. Source: `respawnmonsters`, `P_NightmareRespawn`.
+* **Nightmare respawn.** A monster corpse rising again at its map spot on
+  Nightmare or with `--respawn`. Source: `respawnmonsters`, `P_NightmareRespawn`.
 * **Level time.** Tics since the level started. Source: `leveltime`.
 * **XDeath (gib).** The death used when damage takes health far below zero.
   Source: `xdeathstate`; DECORATE: `XDeath`; community: gibbing.

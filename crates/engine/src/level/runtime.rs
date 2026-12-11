@@ -1,6 +1,7 @@
 //! Engine-owned gameplay topology converted from a decoded map.
 
 use super::line_trace::LineCrossing;
+use super::load::LevelOptions;
 use crate::compat::CompatibilityProfile;
 use crate::random::GameplayRandom;
 use crate::specials::{KeyColor, KeyItem, LineSpecial, SectorSpecial};
@@ -306,6 +307,8 @@ pub struct RuntimeLevel {
     actors: ActorArena,
     skill: SkillLevel,
     monsters_enabled: bool,
+    pub(super) fast: bool,
+    pub(super) respawn: bool,
     thing_collision_enabled: bool,
     collected_things: BTreeSet<RuntimeThingId>,
     thing_pickup_revision: u64,
@@ -461,6 +464,20 @@ impl RuntimeLevel {
     #[must_use]
     pub const fn monsters_enabled(&self) -> bool {
         self.monsters_enabled
+    }
+
+    #[must_use]
+    pub const fn options(&self) -> LevelOptions {
+        LevelOptions {
+            skill: self.skill,
+            no_monsters: !self.monsters_enabled,
+            fast: self.fast,
+            respawn: self.respawn,
+        }
+    }
+
+    fn fast_monsters(&self) -> bool {
+        self.fast || self.skill == SkillLevel::Nightmare
     }
 
     /// Whether arch-viles raise crushed corpses as ghost monsters.

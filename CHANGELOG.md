@@ -4,6 +4,8 @@
 
 ### Features
 
+- Enable fast monsters with `--fast` and monster respawning with `--respawn` at any skill.
+
 - `redlink dev snapshot OUT.png --at X,Y` draws one view of a map to a PNG
   without a window, falling back to a software adapter. `--at` also takes
   the `IDMYPOS` message as pasted. `--tics`, `--cross` and `--use` first

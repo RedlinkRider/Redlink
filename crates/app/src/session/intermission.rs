@@ -420,9 +420,11 @@ impl Session {
             self.pending_campaign = Some(CampaignTransition {
                 resources: Arc::clone(resources),
                 map: destination,
-                skill,
+                options: redlink_engine::LevelOptions {
+                    skill,
+                    ..self.level_options
+                },
                 player_state: Some((inventory, keys)),
-                no_monsters: self.no_monsters,
                 show_loading_message: false,
                 did_secret: self.did_secret,
             });

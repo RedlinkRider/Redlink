@@ -1,4 +1,4 @@
-//! Monster corpses rising again on Nightmare.
+//! Nightmare respawn for monster corpses.
 
 use super::super::MapPoint;
 use super::super::{RuntimeLevel, SightBody, SkillLevel};
@@ -25,7 +25,7 @@ impl RuntimeLevel {
         id: ActorId,
         player: Option<SightBody>,
     ) {
-        if self.skill != SkillLevel::Nightmare {
+        if !self.respawn && self.skill != SkillLevel::Nightmare {
             return;
         }
         let Some(corpse) = self.actors.get_mut(id) else { return };

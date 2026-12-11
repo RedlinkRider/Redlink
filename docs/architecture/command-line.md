@@ -56,7 +56,8 @@ once. `redlink dev frame-stats` also starts a game, since it measures a map.
 `--skill` selects the classic Doom skill number when loading the initial map. The New Game menu offers the five classic
 labels and restarts the current map at the chosen skill. Current gameplay applies easy, medium, and hard map-thing spawn
 flags to supported static things, pickups, and monsters. `--no-monsters` suppresses classic monster actors and remains
-active across new-game restarts and campaign map transitions.
+active across new-game restarts and campaign map transitions. `--fast` enables fast monsters and `--respawn` enables
+Nightmare respawn independently of the chosen skill. Both remain active across new games and map transitions.
 
 `--renderer` selects the native wgpu backend. It accepts `auto` (the default, which honors `WGPU_BACKEND`), `vulkan`,
 `gl`, `dx12` or `metal`. Explicit selection restricts adapter discovery to that backend; the chosen window surface must
@@ -73,8 +74,9 @@ for TRACE. DEBUG includes the base IWAD identification result, including unknown
 requires a base IWAD recognized by a supported adapter. `redlink dev iwad` can inspect a readable WAD even when startup
 would reject it. It reports the detected profile on standard output and can be combined with verbosity flags.
 
-`--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, and `--renderer` are active. `--warp` accepts
-an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode and map numbers. With `--skill` alone,
+`--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, `--fast`, `--respawn`, and `--renderer` are
+active. `--warp` accepts an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode and map numbers.
+With `--skill` alone,
 Redlink prefers `E1M1` when present and otherwise selects `MAP01`. The shareware IWAD refuses `--file`, as the original
 does. Other reserved options are currently placeholders.
 Supplying one must produce an explicit diagnostic rather than silently pretending that its behavior exists. Each option

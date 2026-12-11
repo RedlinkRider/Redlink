@@ -1,9 +1,11 @@
 //! Loading the startup map: resources, scene, level and player.
 
 use redlink_definitions::{CompatibilityProfile, IwadProfile};
+#[cfg(target_arch = "wasm32")]
+use redlink_engine::SkillLevel;
 use redlink_engine::{
     DoomPlayerNumber, LevelOptions, LoadedLevel, PlayerBody, RuntimeLevel,
-    SkillLevel, changing_floor_surfaces, movable_sectors, scrolling_sides,
+    changing_floor_surfaces, movable_sectors, scrolling_sides,
 };
 use redlink_render::mesh::{MapScene, TextureRules, build_map_scene};
 use std::sync::Arc;
@@ -62,8 +64,7 @@ pub(super) fn load_startup_scene(
         iwad_profile,
         map_name,
         StartupGameOptions {
-            skill: request.skill,
-            no_monsters: request.no_monsters,
+            level: request.level_options(),
             campaign_state: None,
         },
         phases,
@@ -110,7 +111,7 @@ pub(super) fn inspect_map_geometry(
     redlink_devtools::write_map_geometry_report(
         &resources,
         map_name,
-        level_options(request.skill, false),
+        LevelOptions { no_monsters: false, ..request.level_options() },
         std::io::stdout().lock(),
     )?;
     Ok(())
@@ -127,7 +128,7 @@ pub(super) fn inspect_actor_sim(
     redlink_devtools::write_actor_sim_report(
         &resources,
         map_name,
-        level_options(request.skill, request.no_monsters),
+        request.level_options(),
         tics,
         std::io::stdout().lock(),
     )?;
@@ -146,7 +147,7 @@ pub(super) fn write_snapshot(
     let screenshot = redlink_devtools::render_snapshot(
         &resources,
         map_name,
-        level_options(request.skill, request.no_monsters),
+        request.level_options(),
         view,
     )?;
     let file =
@@ -180,8 +181,7 @@ pub(super) fn load_startup_scene_from_bytes(
         iwad_profile,
         map_name,
         StartupGameOptions {
-            skill: None,
-            no_monsters: false,
+            level: LevelOptions::default(),
             campaign_state: None,
         },
         phases,
@@ -209,8 +209,7 @@ pub(super) fn load_new_game_from_resources(
         profile,
         map_name,
         StartupGameOptions {
-            skill: Some(skill.number()),
-            no_monsters: false,
+            level: LevelOptions { skill, ..LevelOptions::default() },
             campaign_state: None,
         },
         phases,
@@ -221,8 +220,7 @@ pub(super) fn load_new_game_from_resources(
 }
 
 struct StartupGameOptions {
-    skill: Option<u8>,
-    no_monsters: bool,
+    level: LevelOptions,
     campaign_state: Option<(redlink_engine::PlayerInventory, [[bool; 2]; 3])>,
 }
 
@@ -238,8 +236,7 @@ fn load_mounted_startup_scene(
     let inputs = prepare_scene_inputs(
         resources,
         map_name,
-        options.skill,
-        options.no_monsters,
+        options.level,
         phases,
         on_status,
     )?;
@@ -323,9 +320,8 @@ fn screen_picture_names(
 pub(super) fn load_campaign_scene(
     resources: Arc<ResourceStore>,
     map_name: LumpName,
-    skill: redlink_engine::SkillLevel,
+    options: LevelOptions,
     player_state: Option<(redlink_engine::PlayerInventory, [[bool; 2]; 3])>,
-    no_monsters: bool,
     phases: &mut StartupPhases,
     on_status: &mut dyn FnMut(&'static str),
 ) -> Result<StartupScene, AppError> {
@@ -336,11 +332,7 @@ pub(super) fn load_campaign_scene(
         &resources,
         profile,
         map_name,
-        StartupGameOptions {
-            skill: Some(skill.number()),
-            no_monsters,
-            campaign_state: player_state,
-        },
+        StartupGameOptions { level: options, campaign_state: player_state },
         phases,
         on_status,
     )?
@@ -362,29 +354,16 @@ struct SceneInputs {
 fn prepare_scene_inputs(
     resources: &ResourceStore,
     map_name: LumpName,
-    skill: Option<u8>,
-    no_monsters: bool,
+    options: LevelOptions,
     phases: &mut StartupPhases,
     on_status: &mut dyn FnMut(&'static str),
 ) -> Result<SceneInputs, AppError> {
     let (palettes, palette) = resources.decode_game_palettes()?;
-    let LoadedLevel { map, profile, textures, level } = RuntimeLevel::load(
-        resources,
-        map_name,
-        &palette,
-        level_options(skill, no_monsters),
-        on_status,
-    )?;
+    let LoadedLevel { map, profile, textures, level } =
+        RuntimeLevel::load(resources, map_name, &palette, options, on_status)?;
     let flats = resources.decode_flats()?;
     phases.mark("level", Instant::now());
     Ok(SceneInputs { map, profile, palette, palettes, textures, flats, level })
-}
-
-fn level_options(skill: Option<u8>, no_monsters: bool) -> LevelOptions {
-    LevelOptions {
-        skill: SkillLevel::from_number(skill.unwrap_or(3)),
-        no_monsters,
-    }
 }
 
 fn build_cpu_scene(

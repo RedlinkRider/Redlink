@@ -115,13 +115,19 @@ fn fireballs_explode_on_walls_and_floors_and_then_vanish() {
 }
 
 #[test]
-fn fireballs_fly_at_their_fast_speed_on_nightmare() {
-    for (skill, speed) in [
-        (super::super::super::SkillLevel::Medium, 10.),
-        (super::super::super::SkillLevel::Nightmare, 20.),
+fn fireballs_use_fast_speed_on_nightmare_or_with_fast_monsters() {
+    use super::super::super::SkillLevel;
+
+    for (skill, fast, respawn, speed) in [
+        (SkillLevel::Medium, false, false, 10.),
+        (SkillLevel::Medium, false, true, 10.),
+        (SkillLevel::Medium, true, false, 20.),
+        (SkillLevel::Nightmare, false, false, 20.),
     ] {
         let (mut level, imp) = room(false);
         level.skill = skill;
+        level.fast = fast;
+        level.respawn = respawn;
         level.spawn_missile(imp, ActorClass::DoomImpBall, player_at(300.));
         let fireball = missiles(&level)[0];
         let momentum = level.actor(fireball).unwrap().momentum;

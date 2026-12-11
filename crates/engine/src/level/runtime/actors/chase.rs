@@ -1,6 +1,6 @@
 //! The classic `Chase` action function and monster walking.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
+use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::{ActorId, RuntimeActor};
 use crate::player::{
     MAX_STEP_HEIGHT, PLAYER_RADIUS, PositionQueryInput,
@@ -77,6 +77,7 @@ impl RuntimeLevel {
     /// target the actor looks all around, then returns to its `Spawn` state.
     /// After a missile attack it moves before it may attack again.
     pub(super) fn chase(&mut self, id: ActorId, player: Option<SightBody>) {
+        let fast = self.fast_monsters();
         let target = self.target_body(id, player);
         let Some(actor) = self.actors.get_mut(id) else { return };
         actor.reaction_time = actor.reaction_time.saturating_sub(1);
@@ -94,7 +95,7 @@ impl RuntimeLevel {
             return;
         };
         if std::mem::take(&mut actor.just_attacked) {
-            if self.skill != SkillLevel::Nightmare {
+            if !fast {
                 self.new_chase_direction(id, target.position, player);
             }
             return;
@@ -111,7 +112,7 @@ impl RuntimeLevel {
 
     /// The attack choice of classic `A_Chase`: a melee attack in melee
     /// range, otherwise a missile attack once the move count has run out
-    /// (on Nightmare at any time) and `P_CheckMissileRange` agrees.
+    /// (at any time with fast monsters) and `P_CheckMissileRange` agrees.
     fn chase_attack(
         &mut self,
         id: ActorId,
@@ -128,7 +129,7 @@ impl RuntimeLevel {
             return true;
         }
         let may_fire = states.missile.is_some()
-            && (self.skill == SkillLevel::Nightmare || actor.move_count == 0);
+            && (self.fast_monsters() || actor.move_count == 0);
         if !may_fire || !self.decides_missile_attack(id, target) {
             return false;
         }

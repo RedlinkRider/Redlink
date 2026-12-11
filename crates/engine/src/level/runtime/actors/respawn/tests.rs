@@ -79,10 +79,19 @@ fn a_rising_corpse_leaves_teleport_fog_where_it_lay_and_where_it_rises() {
 }
 
 #[test]
-fn corpses_stay_dead_below_nightmare() {
+fn fast_monsters_stay_dead_below_nightmare_without_respawn() {
     let (mut level, corpse) = corpse_room(SkillLevel::Hard);
+    level.fast = true;
     assert_eq!(wait_for_rise(&mut level, None), None);
     assert!(level.actor(corpse).is_some());
+}
+
+#[test]
+fn respawn_brings_corpses_back_below_nightmare() {
+    let (mut level, corpse) = corpse_room(SkillLevel::Easy);
+    level.respawn = true;
+    assert!(wait_for_rise(&mut level, None).unwrap() > 12 * 35);
+    assert!(level.actor(corpse).is_none());
 }
 
 #[test]

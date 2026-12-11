@@ -431,8 +431,7 @@ impl RuntimeLevel {
         let state = actor
             .and_then(|actor| ActorState::enter(actor, StateLabel::Spawn, 0))
             .map(|state| {
-                let mut state = state
-                    .with_fast_monsters(self.skill == SkillLevel::Nightmare);
+                let mut state = state.with_fast_monsters(self.fast_monsters());
                 state.randomize_tics(self.random.byte());
                 state
             });

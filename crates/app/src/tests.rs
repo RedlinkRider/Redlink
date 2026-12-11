@@ -145,6 +145,26 @@ fn a_build_without_developer_tools_has_no_dev_command_or_switches() {
 }
 
 #[test]
+fn warp_passes_each_monster_modifier_to_level_loading() {
+    for (flag, fast, respawn) in
+        [("--fast", true, false), ("-respawn", false, true)]
+    {
+        let cli = parse(&["redlink", "--warp", "E1M1", "--skill", "2", flag])
+            .unwrap();
+        let request = LaunchRequest::from(cli);
+        assert_eq!(
+            request.level_options(),
+            redlink_engine::LevelOptions {
+                skill: redlink_engine::SkillLevel::Easy,
+                no_monsters: false,
+                fast,
+                respawn,
+            }
+        );
+    }
+}
+
+#[test]
 fn rejects_skill_outside_the_classic_range() {
     let error = parse(&["redlink", "--skill", "6"]).unwrap_err();
     assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation);

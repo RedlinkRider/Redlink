@@ -219,6 +219,17 @@ impl LaunchRequest {
         false
     }
 
+    pub(super) fn level_options(&self) -> redlink_engine::LevelOptions {
+        redlink_engine::LevelOptions {
+            skill: redlink_engine::SkillLevel::from_number(
+                self.skill.unwrap_or(3),
+            ),
+            no_monsters: self.no_monsters,
+            fast: self.fast,
+            respawn: self.respawn,
+        }
+    }
+
     pub(super) fn report_placeholders(&self) {
         report_option(self.config.is_some(), "--config");
         report_option(self.save_dir.is_some(), "--save-dir");
@@ -229,8 +240,6 @@ impl LaunchRequest {
         report_option(self.record.is_some(), "--record");
         report_option(self.play_demo.is_some(), "--play-demo");
         report_option(self.load_game.is_some(), "--load-game");
-        report_option(self.respawn, "--respawn");
-        report_option(self.fast, "--fast");
     }
 }
 

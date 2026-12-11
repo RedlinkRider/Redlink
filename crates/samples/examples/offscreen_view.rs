@@ -40,8 +40,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let colormaps = resources.decode_game_colormaps()?;
     let flats = resources.decode_flats()?;
     // Load the named map at the default skill without monsters. The empty callback ignores loading messages.
-    let options =
-        LevelOptions { skill: SkillLevel::default(), no_monsters: true };
+    let options = LevelOptions {
+        skill: SkillLevel::default(),
+        no_monsters: true,
+        ..LevelOptions::default()
+    };
     let loaded = RuntimeLevel::load(
         &resources,
         LumpName::parse(&map_name)?,

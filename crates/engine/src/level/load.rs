@@ -12,11 +12,13 @@ use super::{RuntimeLevel, RuntimeMapError, SkillLevel};
 use crate::compat::{CompatibilityProfile, compatibility_for_map};
 
 /// How a level starts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LevelOptions {
     pub skill: SkillLevel,
     /// Leave the monsters out. Source: `-nomonsters`.
     pub no_monsters: bool,
+    pub fast: bool,
+    pub respawn: bool,
 }
 
 /// A level loaded from mounted resources and started as a new game.
@@ -67,6 +69,8 @@ impl RuntimeLevel {
         let mut level =
             Self::from_decoded(Arc::clone(&map), profile, &textures)?;
         level.set_monsters_enabled(!options.no_monsters);
+        level.fast = options.fast;
+        level.respawn = options.respawn;
         if let Some(iwad) = resources.base_iwad_profile() {
             level.set_missing_weapons(iwad.missing_weapons);
         }

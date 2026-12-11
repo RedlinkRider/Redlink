@@ -71,6 +71,8 @@ impl RuntimeLevel {
             actors: ActorArena::default(),
             skill: SkillLevel::default(),
             monsters_enabled: true,
+            fast: false,
+            respawn: false,
             thing_collision_enabled: true,
             collected_things: BTreeSet::new(),
             thing_pickup_revision: 0,

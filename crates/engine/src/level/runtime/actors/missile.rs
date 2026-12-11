@@ -1,8 +1,6 @@
 //! Missiles: spawning, flight and explosion.
 
-use super::super::{
-    MapPoint, RuntimeLevel, RuntimeSectorId, SightBody, SkillLevel,
-};
+use super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
 use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::damage::DamageSource;
@@ -103,11 +101,11 @@ impl RuntimeLevel {
         self.launch_missile(class, launch, player)
     }
 
-    /// Classic missile speed, faster for some on Nightmare.
+    /// Classic missile speed, faster for some with fast monsters.
     fn missile_speed(&self, class: ActorClass) -> f64 {
         let definition = class.definition();
         f64::from(match definition.fast_speed {
-            Some(fast) if self.skill == SkillLevel::Nightmare => fast,
+            Some(fast) if self.fast_monsters() => fast,
             _ => definition.speed,
         })
     }

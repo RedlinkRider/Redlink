@@ -52,7 +52,7 @@ struct SessionSetup {
     automap: Option<AutomapController>,
     plane_heights: Vec<f32>,
     sector_lights: Vec<i32>,
-    no_monsters: bool,
+    level_options: redlink_engine::LevelOptions,
     resources: Option<Arc<ResourceStore>>,
     map_name: Option<LumpName>,
     edition: Option<&'static str>,
@@ -115,7 +115,7 @@ impl SessionSetup {
             automap: None,
             plane_heights: Vec::new(),
             sector_lights: Vec::new(),
-            no_monsters: false,
+            level_options: redlink_engine::LevelOptions::default(),
             resources: None,
             map_name: None,
             edition: None,
@@ -132,7 +132,7 @@ impl SessionSetup {
         aspect: f64,
         renderer: &mut Renderer<'_>,
     ) -> Result<Self, AppError> {
-        let no_monsters = !startup.level.monsters_enabled();
+        let level_options = startup.level.options();
         let resources = startup.resources.clone();
         let map_name = startup.map_name;
         let edition = startup.iwad_profile.id;
@@ -174,7 +174,7 @@ impl SessionSetup {
             automap,
             plane_heights,
             sector_lights,
-            no_monsters,
+            level_options,
             resources,
             map_name: Some(map_name),
             edition: Some(edition),
@@ -247,7 +247,7 @@ impl SessionSetup {
             automap,
             plane_heights,
             sector_lights,
-            no_monsters,
+            level_options,
             resources,
             map_name,
             edition,
@@ -306,7 +306,7 @@ impl SessionSetup {
             map_name,
             edition,
             map_naming_scheme,
-            no_monsters,
+            level_options,
             state: SessionState::Playing,
             pending_campaign: None,
             level_restarted: false,

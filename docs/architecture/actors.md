@@ -146,11 +146,11 @@ step, in the same world tic, through the player's walk-over path.
 
 Before walking, `Chase` decides whether to attack, as classic `A_Chase` does. A monster with a melee attack uses it when
 the target is in sight and closer than melee range less 20 plus the target's radius. Otherwise a monster with a missile
-attack considers it when its move count has run out (on Nightmare, always), its reaction time is over and the target is
+attack considers it when its move count has run out (with fast monsters, always), its reaction time is over and the target is
 in sight. It then holds fire with a chance out of 256 equal to the approximate distance less 64, less 128 more without a
 melee attack, halved for `MISSILEMORE` classes (Spider Mastermind, Cyberdemon, Lost Soul) and capped at the class's
 `MinMissileChance` (200, the Cyberdemon 160). The `Chase` after a missile attack picks a new direction instead of
-attacking again, except on Nightmare. Reaction time starts at the class value (none on Nightmare).
+attacking again, except with fast monsters. Reaction time starts at the class value (none on Nightmare).
 
 `FaceTarget` turns the monster toward its target. `PosAttack` fires one bullet and `SPosAttack` three, each with its own
 spread of up to about 22 degrees and 3 to 15 damage. Bullets start 8 units above the shooter's middle and aim at the

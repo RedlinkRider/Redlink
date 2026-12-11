@@ -139,7 +139,8 @@ impl RuntimeLevel {
         };
         let Ok(id) = self.spawn_actor(spawn) else { return };
         self.monster_stomps(id, position, spawn.radius, player);
-        let state = ActorState::enter(definition, StateLabel::Spawn, 0);
+        let state = ActorState::enter(definition, StateLabel::Spawn, 0)
+            .map(|state| state.with_fast_monsters(self.fast_monsters()));
         if let Some(actor) = self.actors.get_mut(id) {
             actor.state = state;
             actor.reaction_time = definition.reaction_time;

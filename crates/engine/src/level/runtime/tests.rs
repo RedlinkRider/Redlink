@@ -106,6 +106,8 @@ fn level() -> RuntimeLevel {
         actors: super::ActorArena::default(),
         skill: SkillLevel::default(),
         monsters_enabled: true,
+        fast: false,
+        respawn: false,
         thing_collision_enabled: false,
         collected_things: BTreeSet::new(),
         thing_pickup_revision: 0,
@@ -744,8 +746,12 @@ fn a_level_loads_from_mounted_resources_and_reports_its_stages() {
     resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();
     resources.mount_wad_bytes("palette.wad", playpal_wad()).unwrap();
     let (_, palette) = resources.decode_game_palettes().unwrap();
-    let options =
-        LevelOptions { skill: SkillLevel::from_number(3), no_monsters: true };
+    let options = LevelOptions {
+        skill: SkillLevel::Hard,
+        no_monsters: true,
+        fast: true,
+        respawn: true,
+    };
     let mut stages = Vec::new();
 
     let loaded = RuntimeLevel::load(
@@ -762,10 +768,14 @@ fn a_level_loads_from_mounted_resources_and_reports_its_stages() {
         ["Parsing map", "Decoding map textures", "Building runtime level"]
     );
     assert_eq!(loaded.map.name(), "E1M1");
-    assert!(std::ptr::eq(
-        loaded.level.source_map().unwrap(),
-        loaded.map.as_ref()
-    ));
+    let mut level = loaded.level;
+    assert_eq!(level.options(), options);
+    level.start_new_game(SkillLevel::Easy);
+    assert_eq!(
+        level.options(),
+        LevelOptions { skill: SkillLevel::Easy, ..options }
+    );
+    assert!(std::ptr::eq(level.source_map().unwrap(), loaded.map.as_ref()));
     assert!(matches!(
         RuntimeLevel::load(
             &resources,
