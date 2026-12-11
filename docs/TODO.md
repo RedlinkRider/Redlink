@@ -13,22 +13,32 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 ## Bugs
 
 - [ ] Holes on Vanilla maps. (e.g. Eternal Doom MAP31)
-- [ ] Fake force fields not rendered properly.
-- [ ] Compatibility: 32px-wide places, the player can go through them
 - [ ] Examine weird gun puff drifting bug.
   - [ ] The Spider Mastermind is buggy too.
 - [ ] Still finding invisible walls here and there...
 - [ ] Verify animations; I suspect frames being cut down here and there.
-- [ ] Mini HUD requires fine-tuning. It's also obscured by messages.
-- [ ] Many texts are still not read from IWADS...or is that deh?
-- [ ] missing lower peg textures here and there (e.g. E1M8)
+- [ ] Mini HUD requires fine-tuning.
 - [ ] Running feels way too fast + I'm not sure about what default FOV should be
 - [ ] Screen palette effects light in monsters and maybe even things too
   - [ ] Also weird gamma correction effect on monsters at times
   - [ ] Maybe gun lighting effect impacts things weird ways? (gamma lvl 1)
+- [ ] linedefs and sector that shouldnt block me still can
+- [ ] For invisible monster fuzz, the algorithm should use the original solution primarily. Keep the current one, presumably from Helion, as an adjustable option for fuzz rendering with a config/setting param.
+- [ ] A lot of stuff can potentially stop animation. Invulnerability, among others. Check out other things that can do it and eliminate all. Except noclip mode, and other developer tools, nothing should impact animation, and even then it should be a flag. Note down instructions revolving these matters, and extend it to any simulation not only animations.
+- [ ] Self-referencing sectors still render wrongly (Eternal Doom MAP28). Reproduce with the view snapshot tool below.
+- [ ] Force fields (supposedly self-referencing sectors?) swallow up puffs, generting no effect.
 
 ## Now: dependable map rendering
 
+- [ ] **Developer tools crate and view snapshot** (owner-approved plan): `redlink dev snapshot OUT.png` renders one
+  view of a map to a PNG without a window, offscreen (a software adapter is allowed), so rendering bugs can be
+  reproduced and compared headlessly. Done: the view from a point, with tics and lines to cross or use first. Left: map
+  things and sprites in the view.
+  - It joins the other developer tools in `redlink-devtools` (`redlink dev iwad`, `gpu`, `map-geometry`, `actor-sim`,
+    `frame-stats`).
+  - Options: map, position and angle (or the IDMYPOS message pasted), pitch, size, field of view, tics to run first,
+    lines to cross or use first.
+  - Use it for MAP28 and MAP31, and as the basis for per-view render regression images.
 - [ ] **Blocker before advanced features:** render original 1993–1997 Doom
   levels without wall or plane holes. Prioritize a broad variety of vanilla
   maps within Doom's seg limits. Find and fix the systemic causes in level
@@ -104,7 +114,7 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 ## Next: playable vertical slice
 
-- [ ] Extend headless running beyond `--inspect-actor-sim`: run the whole
+- [ ] Extend headless running beyond `redlink dev actor-sim`: run the whole
   engine (player, sector movers and actors) without a rendering window.
 - [ ] Add a generated or freely licensed end-to-end traversal map covering
   equal-height portals, 24/25-unit steps, low openings, ledges, diagonal walls,
@@ -156,10 +166,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
     momentum cap; the walking top speed is about 292 units per second and
     running about 583.
 - [ ] Stop moving platforms from vibrating while in motion.
-- [ ] Look the sky's cap colours up through the current palette, as Helion
-  does with a palette index, so the pain, bonus and suit palettes, gamma and
-  the invulnerability colormap reach the caps and their fade as they reach
-  the sky.
 - [ ] Optionally fit skies taller than 128 rows vertically, as Helion's
   default "Dynamic" sky mode does. Its "Vanilla" mode places them as the
   original does, which Redlink does now.
@@ -235,12 +241,21 @@ parity plan unless a step is needed sooner.
 
 ## Later: app modules and crate boundaries
 
-- [ ] Group the four native inspection commands (`--inspect-iwad`,
-  `--inspect-gpu`, `--inspect-map-geometry`, and `--inspect-actor-sim`) under
-  `crates/app/src/inspect/`. Move dispatch and report code out of `main.rs`,
-  `startup.rs`, and `actor_sim.rs`. Keep map and CPU scene preparation shared
-  with normal startup. Preserve native gating, command precedence, and report
-  output.
+- [ ] Share loaded-map scene preparation between app startup and developer tools. Follow the
+  [proposed ownership](architecture/crates.md#shared-scene-preparation-proposal).
+  Expose CPU mesh construction separately from decoding the artwork required for upload.
+  Migrate both callers, preserving startup progress and timing boundaries. Verify the geometry
+  report still runs without a graphics adapter and compare its output before and after.
+  Compare decoded snapshot pixels on the same backend for a pitched view and an advanced mover.
+- [ ] Once both production callers use those operations, update the offscreen example to teach
+  them. Walk through opening the IWAD, loading the level, preparing the scene and artwork,
+  positioning the camera at player one’s start, rendering, and writing the PPM. Explain each
+  import group and preserve the standalone read-map introduction. Compare the E1M1 player-start
+  image before and after on the same backend.
+
+- [ ] Rename the app's internal `noclip` names (`LaunchFlags::noclip`, `toggle_noclip`, `noclip_active`,
+  `noclip_text`) to free flight, in a mechanical commit. The launch switch is already `--dev-free-flight`. The
+  on-screen `NOCLIP` label is the owner's call.
 - [ ] Move startup sprite decoding into `crates/app/src/things/decode.rs`.
   Group sprite lump lookup, frames, rotations, mirroring, and image caching
   there. Keep the `WorldThingSprites` API and its upload and per-frame work
@@ -305,6 +320,12 @@ Expand these into smaller tasks only as their prerequisites become active.
   - [ ] Same for DECORATE, DeHackEd and UMAPINFO.
 - [ ] Editable seed.
 - [ ] May worth trying to support this: <https://github.com/lizzieshinkicker/Cacoco>
+
+## Later: settings
+
+- [ ] Clear screen buffer before drawing for HoM effect. (Helion)
+- [ ] Lock simulation and user input of opened map when another would be opened.
+  - [ ] maybe not a setting and enforce loading screen on IDCLEV too?
 
 ## Later: distribution
 
@@ -423,6 +444,7 @@ concrete need and its prerequisites justify design work.
   - [ ] Reading data of other games like Qud-in-Doom
   - [ ] Spotify?
 - [ ] Be the base for actual game development
+- [ ] If possible and makes any sense, have first-order support for Jimmy's Jukebox.
 
 ## Questions to resolve when relevant
 
@@ -437,6 +459,7 @@ concrete need and its prerequisites justify design work.
 - [ ] Which freely licensed maps should form the first committed visual and
   gameplay corpus?
 - [ ] Is this project supposed to be a workspace or a package?
+  - [ ] Workspace is only used because of xtask. Is it Rust best practice?
 - [ ] How should Redlink treat games that share a base: Doom and Freedoom
   Phase 1, and Doom II, Freedoom Phase 2, TNT and Plutonia? Today each
   IWAD has its own profile, while gameplay, map progression and most text

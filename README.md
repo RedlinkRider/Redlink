@@ -7,6 +7,12 @@
 
 Redlink is an independent, modern Doom engine written in Rust, built from first principles with an emphasis on correctness, performance, maintainability, and developer experience. It aims to be faithful to Doom’s gameplay and content without inheriting the limitations of its original implementation, with room for future support for modern mapping and modding features.
 
+## Features 
+
+TODO :')
+
+- [Developer tools](docs/developer-tools/README.md): with `redlink dev`, you can have IWAD, GPU, map geometry and actor simulation reports, frame statistics, and a PNG of any view rendered without a window, after running tics and trigger lines.
+
 ## What works today
 
 - Load Doom IWAD maps and explore them with Doom-style movement and a GPU-rendered world.
@@ -14,9 +20,6 @@ Redlink is an independent, modern Doom engine written in Rust, built from first 
 - Start at the title screen and use Doom's menus, including Options and the end-game confirmation.
 - Use the automap, the count-up intermission with par times, and the finale with its story text, bunny scroll and
   Doom II cast call.
-- Use the developer tools under `redlink dev`: IWAD, GPU, map geometry and actor simulation reports, frame
-  statistics, and a PNG of any view rendered without a window, after running tics and trigger lines. They build
-  by default; see [developer tools](docs/developer-tools/README.md).
 
 Redlink implements a partial slice of Doom gameplay. Map-rendering coverage, actor and weapon behavior, and full campaign play remain incomplete.
 
@@ -31,6 +34,13 @@ cargo test --workspace
 cargo build --workspace
 ```
 
+To build only the redlink app without developer tools:
+
+```
+cargo build -p redlink --no-default-features
+```
+
+
 Run the executable’s help:
 
 ```
@@ -41,7 +51,18 @@ Run the game with an IWAD:
 
 ```
 cargo run -p redlink -- --iwad /path/to/doom2.wad
+# or the build result directly:
+./target/debug/redlink --iwad /path/to/doom2.wad
 ```
+
+Run developer tools:
+```
+cargo run -p redlink -- dev gpu
+# or the build result directly:
+./target/debug/redlink dev gpu
+```
+
+You can explore samples of developer tool examples in crate `samples`.
 
 For the full set of supported flags, see Help. (TODO: work in progress)
 

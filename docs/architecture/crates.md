@@ -56,6 +56,20 @@ app, winit, `redlink-input` or `redlink-ui`; `cargo xtask check` enforces it. Th
 test is not the dependency graph alone: both use the libraries' public APIs only, so those APIs must be good enough for
 a short, readable snippet. An API that forces a workaround is a defect in the library.
 
+### Shared scene preparation proposal
+
+App startup and the developer snapshot both derive mesh inputs from the loaded level and assemble
+the same textures, flats, palettes and colormaps for drawing. A small library depending on the
+engine, resources and renderer is the preferred home for those operations. This would preserve
+the renderer’s independence from gameplay and make the operations available to standalone clients.
+The proposed library is outside the current dependency graph.
+
+Keep CPU mesh construction and artwork decoding callable separately. The geometry report needs
+only the mesh, and app startup measures the stages separately. Callers own simulation time,
+the current movers and lighting, camera selection, GPU upload timing and image output. A snapshot
+can advance movers before drawing, while the app reuses frame buffers and changes palettes during
+play. The renderer owns the conversion from map coordinates and viewing angles to a render camera.
+
 ## Startup and frame flow
 
 1. The application turns arguments into a launch request. The startup loader asks `redlink-resources` to mount the WADs,
