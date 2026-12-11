@@ -47,7 +47,30 @@ pub(super) fn lowest_corner(
 /// original's blockmap misses.
 pub(crate) struct ShotBlocks {
     origin: MapPoint,
-    blocks: Option<Vec<(i64, i64)>>,
+    blocks: Option<CrossedBlocks>,
+}
+
+/// The blocks a trace crosses, in order, at most [`MAX_BLOCK_STEPS`].
+pub(crate) struct CrossedBlocks {
+    blocks: [(i64, i64); MAX_BLOCK_STEPS],
+    len: usize,
+}
+
+impl CrossedBlocks {
+    fn push(&mut self, block: (i64, i64)) {
+        if let Some(slot) = self.blocks.get_mut(self.len) {
+            *slot = block;
+            self.len += 1;
+        }
+    }
+}
+
+impl std::ops::Deref for CrossedBlocks {
+    type Target = [(i64, i64)];
+
+    fn deref(&self) -> &[(i64, i64)] {
+        self.blocks.get(..self.len).unwrap_or_default()
+    }
 }
 
 impl ShotBlocks {
@@ -159,7 +182,7 @@ fn crossed_blocks(
     origin: MapPoint,
     start: MapPoint,
     end: MapPoint,
-) -> Vec<(i64, i64)> {
+) -> CrossedBlocks {
     let nudge = |value: f64, origin: f64| {
         if (value - origin).rem_euclid(BLOCK_SIZE) == 0.0 {
             value + 1.0
@@ -187,7 +210,9 @@ fn crossed_blocks(
         axis(start.x, delta.x, origin.x, block.0);
     let (step_y, mut next_y, across_y) =
         axis(start.y, delta.y, origin.y, block.1);
-    let mut blocks = vec![block];
+    let mut blocks =
+        CrossedBlocks { blocks: [(0, 0); MAX_BLOCK_STEPS], len: 0 };
+    blocks.push(block);
     while block != last && blocks.len() < MAX_BLOCK_STEPS {
         if next_x < next_y {
             block.0 += step_x;
@@ -214,14 +239,14 @@ mod tests {
     fn a_diagonal_shot_crosses_one_edge_at_a_time() {
         let blocks =
             crossed_blocks(point(0., 0.), point(10., 20.), point(300., 200.));
-        assert_eq!(blocks, [(0, 0), (1, 0), (1, 1), (2, 1)]);
+        assert_eq!(*blocks, [(0, 0), (1, 0), (1, 1), (2, 1)]);
     }
 
     #[test]
     fn a_shot_backwards_from_a_block_edge_starts_one_unit_off_it() {
         let blocks =
             crossed_blocks(point(0., 0.), point(128., 10.), point(0., 10.));
-        assert_eq!(blocks, [(1, 0), (0, 0)]);
+        assert_eq!(*blocks, [(1, 0), (0, 0)]);
     }
 
     #[test]

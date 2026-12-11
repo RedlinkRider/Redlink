@@ -103,8 +103,9 @@
 
 ### Architecture
 
-- Find nearby lines and step actors without allocating: a world tic without
-  shots makes no heap allocation, and one with shots at most 21, down from 29.
+- Find nearby lines, step actors and walk a shot's blockmap blocks without
+  allocating: a world tic without shots makes no heap allocation, and one
+  with shots at most 4, down from 29.
 - Check that the world tic is deterministic: a test runs the same world twice
   and names the first field that differs.
 - Cap the allocations of a warmed-up world tic at today's worst, 29, with a
