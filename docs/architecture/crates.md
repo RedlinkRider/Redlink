@@ -45,7 +45,8 @@ The library crates must be usable without the app. Two crates prove it; `redlink
 * `redlink-samples` holds very small snippets that demo advanced features, such as rendering one view of a map
   offscreen.
 
-Neither may depend on the `redlink` app, winit, `redlink-input` or `redlink-ui`; `cargo xtask check` enforces it. The
+Their documents live in [docs/developer-tools](../developer-tools/README.md). Neither may depend on the `redlink`
+app, winit, `redlink-input` or `redlink-ui`; `cargo xtask check` enforces it. The
 test is not the dependency graph alone: both use the libraries' public APIs only, so those APIs must be good enough for
 a short, readable snippet. An API that forces a workaround is a defect in the library.
 
@@ -125,8 +126,9 @@ ID represents.
 ## Headless entry points
 
 The resources and engine tests exercise decoding and simulation without a window. Run `cargo test -p redlink-render
-scene::mesh` for CPU scene tests. The `redlink dev iwad`, `dev map-geometry`, `dev actor-sim`, and `dev gpu`
-tools inspect resources, CPU scene geometry, actor simulation, and adapters respectively. Renderer tests
+scene::mesh` for CPU scene tests. The `redlink dev iwad`, `dev map-geometry`, `dev actor-sim`, `dev gpu` and
+`dev snapshot` tools inspect resources, CPU scene geometry, actor simulation, adapters and one rendered view
+([reference](../developer-tools/tools.md)). Renderer tests
 can also exercise pipelines when a GPU adapter is available. [GPU
 validation](platform-rendering.md#gpu-validation-in-tests) · [Compatibility evidence
 standard](../compatibility-status.md#evidence-standard)
