@@ -461,6 +461,9 @@ pub enum SceneError {
     /// No seg of a BSP leaf resolves to a sector.
     #[error("subsector {0} does not reference a usable sector")]
     InvalidSubsector(usize),
+    /// COLORMAP has more rows than the renderer can index.
+    #[error("COLORMAP has too many tables for the renderer")]
+    TooManyColormaps,
 }
 
 /// Builds textured vertical wall spans and a provisional starting camera.

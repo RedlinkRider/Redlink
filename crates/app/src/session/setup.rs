@@ -1,3 +1,4 @@
+use redlink_render::{SceneAssets, ViewPalette};
 use std::collections::VecDeque;
 use std::io::{self, Write};
 use std::sync::Arc;
@@ -20,11 +21,8 @@ use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
 use crate::hud::HudArt;
 use crate::menu::{MenuController, MenuGame};
-use crate::scene_upload::upload_scene;
 use crate::screen::ScreenPictures;
-use crate::startup::{
-    SceneAssets, Startup, StartupScene, TitleStartup, ViewPalette,
-};
+use crate::startup::{Startup, StartupScene, TitleStartup};
 use crate::things::WorldThingSprites;
 use crate::ui::{ScreenUi, ScreenUiId};
 
@@ -199,8 +197,7 @@ impl SessionSetup {
         else {
             return Ok(());
         };
-        upload_scene(
-            renderer,
+        renderer.upload_map_scene(
             scene,
             assets,
             &self.plane_heights,

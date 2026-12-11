@@ -5,15 +5,15 @@ use redlink_engine::{
     DoomPlayerNumber, LevelOptions, LoadedLevel, PlayerBody, RuntimeLevel,
     SkillLevel, changing_floor_surfaces, movable_sectors, scrolling_sides,
 };
-use redlink_render::mesh::{
-    MapScene, SceneError, SceneMaterialKind, TextureRules, build_map_scene,
-};
+use redlink_render::mesh::{MapScene, TextureRules, build_map_scene};
 use std::sync::Arc;
+
+use redlink_render::{SceneAssets, SceneSources, ViewPalette, lit_palette};
 use web_time::Instant;
 
 use redlink_resources::{
-    ColormapSet, DecodedMap, FlatCatalog, IndexedImage, LumpName, Palette,
-    PaletteSet, ResourceStore, WallTextureCatalog,
+    DecodedMap, FlatCatalog, LumpName, Palette, PaletteSet, ResourceStore,
+    WallTextureCatalog,
 };
 use tracing::warn;
 
@@ -92,7 +92,7 @@ fn load_title(
     Ok(TitleStartup {
         episodes: available_episodes(&resources),
         colormap: lit_palette(&palette, &colormaps),
-        view_palettes: view_palettes(&palettes, &colormaps),
+        view_palettes: ViewPalette::all(&palettes, &colormaps),
         palette,
         pictures,
         resources,
@@ -255,30 +255,16 @@ fn load_mounted_startup_scene(
     let episodes = available_episodes(resources);
     let SceneInputs { palette, palettes, textures, flats, level, .. } = inputs;
     let colormaps = resources.decode_game_colormaps()?;
-    let materials = scene
-        .materials
-        .iter()
-        .map(|material| {
-            match material.kind {
-                SceneMaterialKind::Wall
-                | SceneMaterialKind::MaskedWall
-                | SceneMaterialKind::Sky => textures
-                    .get(material.name)
-                    .ok_or(SceneError::MissingWallTexture(material.name)),
-                SceneMaterialKind::Flat => flats
-                    .get(material.name)
-                    .ok_or(SceneError::MissingFlat(material.name)),
-            }
-            .map(MaterialTexels::from_image)
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let assets = SceneAssets {
-        materials,
-        colormap_rows: u32::try_from(colormaps.maps().len())
-            .map_err(|_| AppError::TooManyColormaps)?,
-        colormap: lit_palette(&palette, &colormaps),
-        view_palettes: view_palettes(&palettes, &colormaps),
-    };
+    let assets = SceneAssets::decode(
+        &scene,
+        SceneSources {
+            textures: &textures,
+            flats: &flats,
+            palette: &palette,
+            palettes: &palettes,
+            colormaps: &colormaps,
+        },
+    )?;
     let mut picture_names = screen_picture_names(resources, iwad_profile)?;
     picture_names.extend(crate::map_progression::picture_names(
         resources,
@@ -322,20 +308,6 @@ fn screen_picture_names(
     names.extend(crate::weapon_sprite::picture_names(resources));
     names.extend(crate::menu::picture_names(iwad_profile));
     Ok(names)
-}
-
-fn view_palettes(
-    palettes: &PaletteSet,
-    colormaps: &ColormapSet,
-) -> Vec<ViewPalette> {
-    palettes
-        .palettes()
-        .iter()
-        .map(|palette| ViewPalette {
-            plain: plain_palette(palette),
-            lit: lit_palette(palette, colormaps),
-        })
-        .collect()
 }
 
 pub(super) fn load_campaign_scene(
@@ -447,68 +419,6 @@ fn texture_rules(
     }
     let (animated, switches) = resources.decode_texture_definitions()?;
     Ok(TextureRules::with_definitions(animated.as_deref(), switches.as_deref()))
-}
-
-/// A material as the renderer takes it: a palette index and a coverage
-/// byte per texel.
-pub(super) struct MaterialTexels {
-    pub(super) width: u16,
-    pub(super) height: u16,
-    pub(super) texels: Vec<u8>,
-}
-
-impl MaterialTexels {
-    pub(super) fn from_image(image: &IndexedImage) -> Self {
-        Self {
-            width: image.width,
-            height: image.height,
-            texels: image
-                .pixels
-                .iter()
-                .zip(&image.coverage)
-                .flat_map(|(index, coverage)| [*index, *coverage])
-                .collect(),
-        }
-    }
-}
-
-/// Renderer inputs decoded from resources for one scene.
-pub(super) struct SceneAssets {
-    pub(super) materials: Vec<MaterialTexels>,
-    /// Row-major RGBA8 lit palette, 256 texels per colormap row.
-    pub(super) colormap: Vec<u8>,
-    pub(super) colormap_rows: u32,
-    /// Every PLAYPAL palette, for the red, gold and green view palettes.
-    pub(super) view_palettes: Vec<ViewPalette>,
-}
-
-/// One PLAYPAL palette's colours, plain and under every colormap row.
-pub(super) struct ViewPalette {
-    pub(super) plain: Vec<u8>,
-    pub(super) lit: Vec<u8>,
-}
-
-/// A palette's 256 colours as RGBA8.
-pub(super) fn plain_palette(palette: &Palette) -> Vec<u8> {
-    (0..=u8::MAX)
-        .flat_map(|index| {
-            let [red, green, blue] = palette.color(index);
-            [red, green, blue, 255]
-        })
-        .collect()
-}
-
-/// Colours every palette index takes under every colormap, as RGBA8 rows.
-fn lit_palette(palette: &Palette, colormaps: &ColormapSet) -> Vec<u8> {
-    colormaps
-        .maps()
-        .iter()
-        .flatten()
-        .flat_map(|index| {
-            let [red, green, blue] = palette.color(*index);
-            [red, green, blue, 255]
-        })
-        .collect()
 }
 
 pub(super) struct StartupScene {

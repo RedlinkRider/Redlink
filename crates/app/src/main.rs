@@ -12,7 +12,6 @@ mod hud;
 mod loading;
 mod map_progression;
 mod menu;
-mod scene_upload;
 mod screen;
 mod session;
 mod settings;
@@ -93,10 +92,6 @@ enum AppError {
     LevelLoad(#[from] LevelLoadError),
     #[error("player-one start is not usable: {0:?}")]
     PlayerSpawn(PlayerSpawnError),
-    #[error("map has too many sectors for the renderer's plane-height table")]
-    TooManyRenderPlanes,
-    #[error("COLORMAP has too many tables for the renderer")]
-    TooManyColormaps,
 }
 
 #[cfg(not(target_arch = "wasm32"))]

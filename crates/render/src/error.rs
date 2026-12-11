@@ -112,6 +112,9 @@ pub enum RenderError {
     WorldSpriteAtlasTooLarge,
     #[error("world sprite references an unknown image or is not finite")]
     InvalidWorldSprite,
+    /// A scene names more planes or sectors than the renderer can index.
+    #[error("map has too many sectors for the renderer's plane-height table")]
+    TooManyScenePlanes,
     #[error("plane-height table has {actual} entries; {expected} required")]
     PlaneHeightCount { expected: usize, actual: usize },
     /// A plane height or texture anchor is not a finite usable value.

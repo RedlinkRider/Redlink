@@ -37,10 +37,10 @@ use crate::hud::face::{FaceInput, StatusFace};
 use crate::menu::{MenuAction, MenuController, MenuKind, MenuShortcut};
 use crate::screen::ScreenPictures;
 use crate::settings::Settings;
-use crate::startup::ViewPalette;
 use crate::things::{ThingFrame, WorldThingSprites};
 use crate::ui::{ScreenUi, ScreenUiId};
 use crate::weapon_sprite::WeaponLight;
+use redlink_render::ViewPalette;
 
 const GAME_MESSAGE_CAPACITY: usize = 4;
 const GAME_MESSAGE_DURATION_SECONDS: f32 = 4.0;

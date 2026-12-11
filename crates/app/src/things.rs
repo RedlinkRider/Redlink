@@ -14,8 +14,8 @@ use redlink_resources::{
 };
 use tracing::warn;
 
-use crate::startup::{MaterialTexels, SceneAssets};
 use crate::weapon_sprite::WEAPONS;
+use redlink_render::{MaterialTexels, SceneAssets};
 
 struct SpriteImage {
     texels: MaterialTexels,

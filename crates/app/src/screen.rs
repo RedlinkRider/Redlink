@@ -5,7 +5,7 @@ use redlink_resources::{LumpName, Namespace, Palette, ResourceStore};
 pub(crate) use redlink_ui::{ScreenFont, ScreenPicture, ScreenPictures};
 use tracing::warn;
 
-use crate::startup::MaterialTexels;
+use redlink_render::MaterialTexels;
 
 /// Pictures decoded at load time, awaiting upload.
 pub(crate) struct DecodedPictures {

@@ -88,6 +88,7 @@ mod fuzz;
 mod image;
 mod map;
 mod scene;
+mod scene_assets;
 mod screen;
 mod surface;
 mod timing;
@@ -97,6 +98,10 @@ mod wipe;
 mod world;
 
 pub use crate::error::RenderError;
+pub use crate::scene_assets::{
+    MaterialTexels, SceneAssets, SceneSources, ViewPalette, lit_palette,
+    plain_palette,
+};
 
 /// Native graphics backend selection for a new renderer.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

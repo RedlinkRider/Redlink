@@ -3,8 +3,8 @@ use super::{
     direction_index, frame_for_tick, mirror_sprite_image, object_base_height,
     sprite_in_view, thing_sprite_frame, world_position,
 };
-use crate::startup::MaterialTexels;
 use redlink_engine::{DoomThingSpawnHeight, doom_thing_appearance};
+use redlink_render::MaterialTexels;
 
 /// Full-surface 320x200 view.
 const VIEW_TANGENTS_320_200: [f32; 2] = [1.2, 0.625];

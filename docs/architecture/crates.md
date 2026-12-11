@@ -51,11 +51,12 @@ short, readable snippet. An API that forces a workaround is a defect in the libr
 1. The application turns arguments into a launch request. The startup loader asks `redlink-resources` to mount the WADs,
    resolve the selected map, and decode the content. [Launch request](command-line.md#decision) · [Resource loading
    sequence](resources.md#loading-sequence) · [Startup loader](../../crates/app/src/startup.rs)
-2. The decoded map feeds the engine and renderer. The app asks the engine to resolve the compatibility profile using
-   decoded map evidence. The engine builds `RuntimeLevel` for gameplay, and the renderer builds `MapScene` for drawing.
-   The app combines the scene and decoded assets into the renderer's upload types when it opens a session. [Runtime
+2. The decoded map feeds the engine and renderer. `RuntimeLevel::load` resolves the compatibility profile from decoded
+   map evidence and builds `RuntimeLevel` for gameplay; the renderer builds `MapScene` for drawing. The renderer turns
+   the scene and decoded resources into its upload format (`SceneAssets::decode`), and the app uploads them with
+   `Renderer::upload_map_scene` when it opens a session. [Runtime
    ownership](player-movement.md#runtime-ownership-and-data-flow) · [CPU scene
-   builder](../../crates/render/src/scene/mesh/mod.rs) · [Scene upload adapter](../../crates/app/src/scene_upload.rs)
+   builder](../../crates/render/src/scene/mesh/mod.rs) · [Scene assets and upload](../../crates/render/src/scene_assets.rs)
 3. The app's event loop maps winit events through its binding and routing adapter into `redlink-input` semantic actions
    and state. During an update, the app translates those values into engine `PlayerCommand`s and camera/session
    operations. On redraw, the session samples the HUD before advancing the runtime, then synchronizes the camera and

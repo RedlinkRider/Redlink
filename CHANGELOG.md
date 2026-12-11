@@ -123,6 +123,9 @@
   definitions in `redlink-resources` rather than the app, so tools outside the
   app load a game the same way. The engine loads a level from them
   (`RuntimeLevel::load`) and reports which walls scroll.
+- Turn decoded resources and the CPU scene into the renderer's upload format
+  in `redlink-render` (`SceneAssets`, `Renderer::upload_map_scene`), not the
+  app.
 - Find nearby lines, step actors and walk a shot's blockmap blocks without
   allocating: a world tic without shots makes no heap allocation, and one
   with shots at most 4, down from 29.
