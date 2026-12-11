@@ -12,7 +12,9 @@ snapshot. They live in the [`redlink-devtools`](../../crates/devtools/src/lib.rs
 ## Rules
 
 * This folder holds every specification and document about the developer tools, and the planned
-  `redlink-samples` crate. Put new ones here, not in `architecture/`.
+  `redlink-samples` crate
+  ([offscreen view](../../crates/samples/examples/offscreen_view.rs)). Put new ones here, not in
+  `architecture/`.
 * Lines in this folder wrap at 100 columns.
 * Game options (`-iwad`, `-file`, `-warp` and the other classic player options) live in the
   `redlink` app, not here; see [Command-line architecture](../architecture/command-line.md).

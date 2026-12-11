@@ -1635,6 +1635,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "redlink-samples"
+version = "0.7.0"
+dependencies = [
+ "redlink-engine",
+ "redlink-render",
+ "redlink-resources",
+]
+
+[[package]]
 name = "redlink-ui"
 version = "0.7.0"
 dependencies = [

@@ -1,12 +1,14 @@
 # Rust crate architecture
 
 The [workspace](../../Cargo.toml) contains the `redlink` application, six runtime libraries, the `redlink-devtools`
-developer tools, and the `xtask` workspace tool. Arrows point from each crate to its direct workspace dependencies.
+developer tools, the `redlink-samples` snippets, and the `xtask` workspace tool. Arrows point from each crate to its
+direct workspace dependencies.
 
 ```text
 redlink           ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions, redlink-input, redlink-ui,
                        redlink-devtools
 redlink-devtools  ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions
+redlink-samples   ───► redlink-engine, redlink-render, redlink-resources (examples only)
 redlink-engine    ───► redlink-resources, redlink-definitions
 redlink-render    ───► redlink-resources
 redlink-ui        ───► redlink-render, redlink-resources
@@ -24,6 +26,7 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
 | [`redlink-render`](../../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
 | [`redlink-ui`](../../crates/ui/src/lib.rs) | Owns reusable WAD-backed screen presentation, including bitmap-font layout and screen composition. It emits renderer sprite batches and UI actions, not gameplay mutations. |
 | [`redlink-devtools`](../../crates/devtools/src/lib.rs) | Owns the developer tools: the IWAD, GPU, map geometry and actor simulation reports, the frame statistics, and the view snapshot. Uses the libraries' public APIs only. |
+| [`redlink-samples`](../../crates/samples/src/lib.rs) | Holds the demo snippets as examples. Uses the libraries' public APIs only. |
 | [`xtask`](../../xtask/src/main.rs) | Runs workspace checks, including the devtools dependency check, and counts Rust source lines. |
 
 ## Runtime architecture guardrail
@@ -37,13 +40,13 @@ Document shared indices, units, and timing wherever they cross a crate boundary.
 
 ## Crates as a litmus test
 
-The library crates must be usable without the app. Two crates prove it; `redlink-samples` is still planned (see the
-[TODO](../TODO.md)):
+The library crates must be usable without the app. Two crates prove it:
 
 * `redlink-devtools` gathers every developer tool: the IWAD, GPU, map geometry and actor simulation reports, the frame
   statistics and the view snapshot. The app reaches it only through its optional `devtools` feature.
-* `redlink-samples` holds very small snippets that demo advanced features, such as rendering one view of a map
-  offscreen.
+* `redlink-samples` holds very small snippets that demo advanced features, such as the
+  [offscreen view](../../crates/samples/examples/offscreen_view.rs). `cargo xtask check` builds them, and runs them
+  when `REDLINK_SAMPLE_IWAD` names an IWAD.
 
 Their documents live in [docs/developer-tools](../developer-tools/README.md). Neither may depend on the `redlink`
 app, winit, `redlink-input` or `redlink-ui`; `cargo xtask check` enforces it. The
