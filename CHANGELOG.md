@@ -133,7 +133,8 @@
 - Draw without a window: a headless renderer, falling back to a software
   adapter, and screenshots read back from any renderer.
 - Add `redlink-samples` with a short example that loads a map through the
-  public resource API. Workspace checks compile the example without running it.
+  public resource API and an example that renders a player start view to a PPM.
+  Workspace checks compile the examples without running them.
 - Gather the developer tools in a new `redlink-devtools` crate: the IWAD, GPU,
   map geometry and actor simulation reports and the frame statistics. It uses
   only the libraries, and `cargo xtask check` fails if it depends on the app,
