@@ -336,6 +336,9 @@ differ, both are listed.
 * **Teleport destination.** The thing (editor number 14) a teleporter line
   sends actors to, found in a sector carrying the line's tag. Source:
   `MT_TELEPORTMAN`; DECORATE: `TeleportDest`.
+* **Telefrag.** The kill of whatever stands where a body teleports: the
+  player always telefrags, monsters only on MAP30. Source: `PIT_StompThing`;
+  community: telefrag.
 * **REJECT.** A sector-to-sector table that marks pairs that can never see
   each other, used to skip sight checks. Source: `REJECT`.
 

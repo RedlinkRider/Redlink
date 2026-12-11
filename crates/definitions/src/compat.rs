@@ -109,6 +109,10 @@ pub struct CompatibilityFlags {
     /// or y, as the original does, so fast bodies moving the other ways
     /// can skip thin walls. Off, every fast move is split.
     pub positive_moves_split_only: bool,
+    /// On MAP30 alone, a monster that teleports or a boss cube brings kills
+    /// whatever stands where it lands, the player too, as the original
+    /// does. Off, monsters never telefrag.
+    pub monsters_telefrag_on_map30: bool,
 }
 
 impl CompatibilityFlags {
@@ -120,6 +124,7 @@ impl CompatibilityFlags {
         sky_unaffected_by_invulnerability: true,
         nightmare_refuses_cheats: true,
         positive_moves_split_only: true,
+        monsters_telefrag_on_map30: true,
     };
 }
 

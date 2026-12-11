@@ -138,6 +138,7 @@ impl RuntimeLevel {
             solid: true,
         };
         let Ok(id) = self.spawn_actor(spawn) else { return };
+        self.monster_stomps(id, position, spawn.radius, player);
         let state = ActorState::enter(definition, StateLabel::Spawn, 0);
         if let Some(actor) = self.actors.get_mut(id) {
             actor.state = state;

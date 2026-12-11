@@ -46,6 +46,9 @@
   off the screen.
 - Draw the level once more after its exit is taken, so the exit switch shows
   flipped and the intermission melts in from it, as in the original.
+- Let monsters telefrag on MAP30, as the original does: a boss cube's monster
+  or a teleporting monster kills whatever stands where it lands, the player
+  too. The `monsters_telefrag_on_map30` flag turns it off.
 - Select and click menu rows wherever the mouse is across the screen, not only
   over their labels.
 - Centre the debug menu's columns with as much room on the left as on the right,

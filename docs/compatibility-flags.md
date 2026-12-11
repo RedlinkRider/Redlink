@@ -18,6 +18,7 @@ the commit that adds it.
 | `sky_unaffected_by_invulnerability` | on | yes |
 | `nightmare_refuses_cheats` | on | yes |
 | `positive_moves_split_only` | on | yes |
+| `monsters_telefrag_on_map30` | on | yes |
 | lost soul limit | off | no, documented only |
 
 ## `hitscan_thing_diagonal`
@@ -101,6 +102,17 @@ the commit that adds it.
 - **Default:** on, as in the original.
 - **Boom:** no `comp_*` equivalent.
 
+## `monsters_telefrag_on_map30`
+
+- **Vanilla:** a monster that teleports, or that a boss cube brings, kills
+  every shootable thing and the player where it lands, but only when the map
+  number is 30; elsewhere anything in the way stops a teleport, and a cube's
+  monster appears anyway (`PIT_StompThing`, `A_SpawnFly`).
+- **Redlink:** the map is MAP30 when its lump is named `MAP30`.
+- **Off:** monsters never telefrag.
+- **Default:** on, as in the original.
+- **Boom:** `comp_telefrag`.
+
 ## Lost soul limit
 
 - **Vanilla:** a Pain Elemental's `A_PainShootSkull` spawns lost souls
@@ -108,3 +120,4 @@ the commit that adds it.
 - **Boom:** limits the count of lost souls to 20; its `comp_pain` flag
   restores the vanilla behaviour.
 - **Default:** off, the vanilla behaviour. Not implemented.
+

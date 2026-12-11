@@ -55,7 +55,7 @@ impl RuntimeLevel {
 
     /// Classic `EV_Teleport` for a monster: it lands on the floor at the
     /// teleport destination in a sector tagged `tag`, facing the
-    /// destination's angle and at rest. Unlike the player, a monster never
+    /// destination's angle and at rest. Off MAP30 a monster never
     /// telefrags: any shootable actor or the player in the way stops it.
     fn teleport_actor(
         &mut self,
@@ -73,13 +73,15 @@ impl RuntimeLevel {
             return false;
         };
         let position = destination.position;
-        let blocked = self.actors().any(|other| {
-            other.id != id
-                && other.is_shootable()
-                && overlaps(other.position, other.radius + radius, position)
-        }) || player.is_some_and(|player| {
-            overlaps(player.position, PLAYER_RADIUS + radius, position)
-        });
+        let blocked = !self.monster_stomps(id, position, radius, player)
+            && self.actors().any(|other| {
+                other.id != id
+                    && other.is_shootable()
+                    && overlaps(other.position, other.radius + radius, position)
+            })
+            || player.is_some_and(|player| {
+                overlaps(player.position, PLAYER_RADIUS + radius, position)
+            });
         let Some(floor) = self
             .point_sector(position)
             .ok()
@@ -102,6 +104,39 @@ impl RuntimeLevel {
             (position, floor),
             f64::from(angle_degrees),
         );
+        true
+    }
+
+    /// Classic `PIT_StompThing` for monster `id` landing at `position`:
+    /// only on MAP30 does it kill every shootable actor and the player
+    /// within reach. Returns whether it did.
+    pub(super) fn monster_stomps(
+        &mut self,
+        id: ActorId,
+        position: MapPoint,
+        radius: f64,
+        player: Option<SightBody>,
+    ) -> bool {
+        if !(self.map30 && self.profile.flags.monsters_telefrag_on_map30) {
+            return false;
+        }
+        let victims: Vec<_> = self
+            .actors()
+            .filter(|other| {
+                other.id != id
+                    && other.is_shootable()
+                    && overlaps(other.position, other.radius + radius, position)
+            })
+            .map(|other| other.id)
+            .collect();
+        for victim in victims {
+            self.damage_by_actor(victim, TELEFRAG_DAMAGE, id, player);
+        }
+        if player.is_some_and(|player| {
+            overlaps(player.position, PLAYER_RADIUS + radius, position)
+        }) {
+            self.hit_player(id, TELEFRAG_DAMAGE);
+        }
         true
     }
 

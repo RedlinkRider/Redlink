@@ -133,6 +133,7 @@ fn level() -> RuntimeLevel {
         monster_shot_lines: Vec::new(),
         kills: 0,
         blockmap_origin: MapPoint { x: 0.0, y: 0.0 },
+        map30: false,
         found_secrets: 0,
         level_tics: 0,
         player_angle_degrees: 0.0,

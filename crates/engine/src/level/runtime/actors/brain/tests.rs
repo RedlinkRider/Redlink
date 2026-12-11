@@ -199,3 +199,33 @@ fn a_spawned_monster_adds_a_kill_beyond_the_map_total() {
     level.damage_actor(imp, 60, player());
     assert_eq!(level.kill_totals(), (1, 0));
 }
+
+#[test]
+fn a_spawned_monster_telefrags_only_on_map30() {
+    const ZOMBIEMAN: u16 = 3004;
+    for map30 in [false, true] {
+        let (mut level, _) = room();
+        if map30 {
+            level.set_test_map30();
+        }
+        let standing = level.add_test_monster(point(200., 0.), ZOMBIEMAN);
+        let player = Some(SightBody {
+            position: point(210., 0.),
+            feet_z: 0.,
+            height: 56.,
+        });
+        level.spawn_monster_at(
+            ActorClass::DoomImp,
+            point(200., 0.),
+            0.,
+            player,
+        );
+        let survived =
+            level.actor(standing).is_some_and(|actor| actor.is_alive());
+        assert_eq!(survived, !map30);
+        assert_eq!(
+            level.take_player_damage(),
+            if map30 { vec![10_000] } else { vec![] }
+        );
+    }
+}

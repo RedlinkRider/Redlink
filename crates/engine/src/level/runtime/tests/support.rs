@@ -88,6 +88,7 @@ impl RuntimeLevel {
             monster_shot_lines: Vec::new(),
             kills: 0,
             blockmap_origin,
+            map30: false,
             found_secrets: 0,
             level_tics: 0,
             player_angle_degrees: 0.0,
@@ -195,6 +196,10 @@ impl RuntimeLevel {
 
     /// Replaces the profile and retranslates every line special.
     #[cfg(test)]
+    pub(crate) fn set_test_map30(&mut self) {
+        self.map30 = true;
+    }
+
     pub(crate) fn set_test_profile(&mut self, profile: CompatibilityProfile) {
         self.profile = profile;
         for line in &mut self.lines {

@@ -332,6 +332,9 @@ pub struct RuntimeLevel {
     kills: u32,
     /// The original blockmap grid's corner. Source: `bmaporgx`, `bmaporgy`.
     blockmap_origin: MapPoint,
+    /// Whether this is MAP30, where monsters telefrag. Source: `gamemap`
+    /// in `PIT_StompThing`.
+    map30: bool,
     /// Secret sectors the player has stood in. Source: `secretcount`.
     found_secrets: u32,
     /// Tics since the level started. Source: `leveltime`.
