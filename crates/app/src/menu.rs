@@ -90,6 +90,10 @@ pub(super) enum MenuAction {
     ToggleNoclip,
     ToggleFps,
     ToggleGhostMonsters,
+    /// The `slide_traces_whole_lines` compatibility flag.
+    ToggleWholeLineSlides,
+    /// The `corpses_slide_off_steps` compatibility flag.
+    ToggleCorpseSlides,
     ToggleAlwaysRun,
     ToggleScreenMelt,
     ToggleFieldOfView,
@@ -161,6 +165,13 @@ impl MenuController {
 
     pub(super) fn show_always_run(&mut self, enabled: bool) {
         self.debug.show_always_run(enabled);
+    }
+
+    pub(super) fn show_compatibility(
+        &mut self,
+        flags: redlink_definitions::CompatibilityFlags,
+    ) {
+        self.debug.show_compatibility(flags);
     }
 
     pub(super) fn show_screen_melt(&mut self, enabled: bool) {

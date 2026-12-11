@@ -394,6 +394,19 @@ impl Session {
         }
     }
 
+    /// Switches the running level's engine quirks.
+    pub(super) fn set_compatibility_flags(
+        &mut self,
+        flags: redlink_definitions::CompatibilityFlags,
+    ) {
+        if let Some(runtime) = &mut self.runtime {
+            runtime.set_compatibility_flags(flags);
+        }
+        if let Some(menu) = &mut self.menu {
+            menu.show_compatibility(flags);
+        }
+    }
+
     /// Reports messages turned on or off; the report shows either way.
     /// Source: `M_ChangeMessages`.
     pub(super) fn announce_messages(&mut self, shown: bool) {

@@ -194,6 +194,13 @@ impl RuntimeController {
         self.player.level.set_ghost_monsters(enabled);
     }
 
+    pub(super) fn set_compatibility_flags(
+        &mut self,
+        flags: redlink_definitions::CompatibilityFlags,
+    ) {
+        self.player.level.set_compatibility_flags(flags);
+    }
+
     pub(super) fn set_always_run(&mut self, enabled: bool) {
         self.always_run = enabled;
     }

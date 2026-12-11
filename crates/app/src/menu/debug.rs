@@ -51,6 +51,14 @@ impl DebugMenu {
         self.0.show_always_run(enabled);
     }
 
+    pub(super) fn show_compatibility(
+        &mut self,
+        flags: redlink_definitions::CompatibilityFlags,
+    ) {
+        self.0.show_whole_line_slides(flags.slide_traces_whole_lines);
+        self.0.show_corpse_slides(flags.corpses_slide_off_steps);
+    }
+
     pub(super) fn show_screen_melt(&mut self, enabled: bool) {
         self.0.show_screen_melt(enabled);
     }
@@ -86,6 +94,12 @@ impl From<redlink_ui::DebugMenuAction> for MenuAction {
             redlink_ui::DebugMenuAction::ChangeHudSize => Self::ChangeHudSize,
             redlink_ui::DebugMenuAction::ToggleScreenMelt => {
                 Self::ToggleScreenMelt
+            }
+            redlink_ui::DebugMenuAction::ToggleWholeLineSlides => {
+                Self::ToggleWholeLineSlides
+            }
+            redlink_ui::DebugMenuAction::ToggleCorpseSlides => {
+                Self::ToggleCorpseSlides
             }
             redlink_ui::DebugMenuAction::Quit => Self::Quit,
         }

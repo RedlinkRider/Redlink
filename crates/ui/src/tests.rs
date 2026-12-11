@@ -27,12 +27,13 @@ fn clicks_find_one_item_per_column_in_order() {
             DebugMenuAction::Resume,
             DebugMenuAction::ToggleNoclip,
             DebugMenuAction::ToggleAlwaysRun,
+            DebugMenuAction::ToggleGhostMonsters,
         ]
     );
     assert_eq!(menu.click([0.0, 90.0]), None);
     assert_eq!(
         menu.input(DebugMenuInput::Activate),
-        Some(DebugMenuAction::ToggleAlwaysRun)
+        Some(DebugMenuAction::ToggleGhostMonsters)
     );
 }
 
@@ -51,17 +52,37 @@ fn arrows_move_within_and_across_the_columns() {
     );
     assert_eq!(
         press(DebugMenuInput::Previous),
-        Some(DebugMenuAction::ToggleGhostMonsters)
+        Some(DebugMenuAction::ToggleFps)
     );
     assert_eq!(
         press(DebugMenuInput::Right),
-        Some(DebugMenuAction::ChangeHudSize)
+        Some(DebugMenuAction::ToggleFieldOfView)
+    );
+    assert_eq!(
+        press(DebugMenuInput::Right),
+        Some(DebugMenuAction::ToggleWholeLineSlides)
     );
     assert_eq!(press(DebugMenuInput::Right), Some(DebugMenuAction::Quit));
     assert_eq!(
         press(DebugMenuInput::Left),
-        Some(DebugMenuAction::ToggleFieldOfView)
+        Some(DebugMenuAction::ToggleWholeLineSlides)
     );
+}
+
+#[test]
+fn columns_that_do_not_fit_wrap_below_without_covering_each_other() {
+    let menu = DebugMenu::new(font(), &ScreenPictures::default(), 200.0);
+    let bars = menu.bar_rects();
+    let tops: Vec<f32> = bars.iter().map(|bar| bar[1]).collect();
+    assert!(tops.iter().any(|&top| top > tops[0] + 4.0 * 14.0));
+    for (index, a) in bars.iter().enumerate() {
+        assert!(a[0] >= 0.0 && a[2] <= 200.0 && a[3] <= 200.0, "{a:?}");
+        for b in &bars[index + 1..] {
+            let apart =
+                a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1];
+            assert!(apart, "{a:?} covers {b:?}");
+        }
+    }
 }
 
 #[test]
@@ -72,6 +93,8 @@ fn value_labels_update_without_moving_the_selection() {
     menu.show_screen_melt(false);
     menu.show_field_of_view(100.0);
     menu.show_hud_size(12);
+    menu.show_whole_line_slides(false);
+    menu.show_corpse_slides(false);
     assert_eq!(
         menu.input(DebugMenuInput::Activate),
         Some(DebugMenuAction::Resume)

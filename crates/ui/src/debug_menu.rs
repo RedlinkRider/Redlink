@@ -17,21 +17,25 @@ const CURSOR_GAP: f32 = 8.0;
 const STRIPE_TILE_WIDTH: f32 = 8.0;
 const TITLE: &str = concat!("REDLINK V", env!("CARGO_PKG_VERSION"));
 
-/// Items by column: session, developer switches, then settings.
-const COLUMNS: [&[DebugMenuAction]; 3] = [
+/// Items by column: session, developer switches, settings, then
+/// compatibility flags.
+const COLUMNS: [&[DebugMenuAction]; 4] = [
     &[DebugMenuAction::Resume, DebugMenuAction::Quit],
-    &[
-        DebugMenuAction::ToggleNoclip,
-        DebugMenuAction::ToggleFps,
-        DebugMenuAction::ToggleGhostMonsters,
-    ],
+    &[DebugMenuAction::ToggleNoclip, DebugMenuAction::ToggleFps],
     &[
         DebugMenuAction::ToggleAlwaysRun,
         DebugMenuAction::ToggleFieldOfView,
         DebugMenuAction::ChangeHudSize,
         DebugMenuAction::ToggleScreenMelt,
     ],
+    &[
+        DebugMenuAction::ToggleGhostMonsters,
+        DebugMenuAction::ToggleWholeLineSlides,
+        DebugMenuAction::ToggleCorpseSlides,
+    ],
 ];
+/// Space between a row of columns and the row wrapped below it.
+const BAND_GAP: f32 = 10.0;
 
 /// Input that moves or activates a debug-menu selection.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -54,6 +58,8 @@ pub enum DebugMenuAction {
     ToggleFieldOfView,
     ChangeHudSize,
     ToggleScreenMelt,
+    ToggleWholeLineSlides,
+    ToggleCorpseSlides,
     Quit,
 }
 
@@ -68,6 +74,8 @@ impl DebugMenuAction {
             Self::ToggleFieldOfView => "FOV: 90",
             Self::ChangeHudSize => "HUD SIZE: 10",
             Self::ToggleScreenMelt => "MELT: ON",
+            Self::ToggleWholeLineSlides => "SLIDES: ON",
+            Self::ToggleCorpseSlides => "CORPSES: ON",
             Self::Quit => "QUIT",
         }
     }
@@ -78,6 +86,8 @@ impl DebugMenuAction {
             Self::ToggleFieldOfView => "FOV: 120",
             Self::ChangeHudSize => "HUD SIZE: 12",
             Self::ToggleScreenMelt => "MELT: OFF",
+            Self::ToggleWholeLineSlides => "SLIDES: OFF",
+            Self::ToggleCorpseSlides => "CORPSES: OFF",
             other => other.label(),
         }
     }
@@ -90,6 +100,8 @@ struct Item {
     column: usize,
     row: usize,
     left: f32,
+    /// The label's line, from which its stripe and cursor are placed.
+    y: f32,
     width: f32,
 }
 
@@ -194,9 +206,10 @@ impl DebugMenu {
         for item in &self.items {
             let _ = self.labels.set_visible(item.label_id, true);
         }
-        if let Some(position) = self.selected().map(|item| {
-            [item.left - CURSOR_GAP, item_y(item.row) + self.text_drop]
-        }) {
+        if let Some(position) = self
+            .selected()
+            .map(|item| [item.left - CURSOR_GAP, item.y + self.text_drop])
+        {
             let _ = self.labels.set_position(self.cursor_id, position);
         }
         self.labels.append_sprites(output);
@@ -226,6 +239,18 @@ impl DebugMenu {
             DebugMenuAction::ToggleFieldOfView,
             &format!("FOV: {degrees:.0}"),
         );
+    }
+
+    /// Shows whether short slide traces meet whole lines.
+    pub fn show_whole_line_slides(&mut self, enabled: bool) {
+        let label = if enabled { "SLIDES: ON" } else { "SLIDES: OFF" };
+        self.set_label(DebugMenuAction::ToggleWholeLineSlides, label);
+    }
+
+    /// Shows whether corpses half off a step slide on.
+    pub fn show_corpse_slides(&mut self, enabled: bool) {
+        let label = if enabled { "CORPSES: ON" } else { "CORPSES: OFF" };
+        self.set_label(DebugMenuAction::ToggleCorpseSlides, label);
     }
 
     /// Shows the view-size step.
@@ -258,12 +283,24 @@ impl DebugMenu {
 
     fn hit_item(&self, [x, y]: [f32; 2]) -> Option<&Item> {
         self.items.iter().find(|item| {
-            let top = item_y(item.row) - STRIPE_TOP_OFFSET;
+            let top = item.y - STRIPE_TOP_OFFSET;
             x >= item.left
                 && x <= item.left + item.width
                 && y >= top
                 && y < top + ITEM_STEP
         })
+    }
+
+    /// Each item's stripe as `[left, top, right, bottom]`.
+    #[cfg(test)]
+    pub(crate) fn bar_rects(&self) -> Vec<[f32; 4]> {
+        self.items
+            .iter()
+            .map(|item| {
+                let top = item.y - STRIPE_TOP_OFFSET;
+                [item.left, top, item.left + item.width, top + ITEM_STEP]
+            })
+            .collect()
     }
 
     #[cfg(test)]
@@ -289,38 +326,55 @@ fn build(
         .fold(0.0_f32, f32::max);
     let fit_width = tile_ceil(widest + TEXT_INSET * 2.0);
     let side = SCREEN_MARGIN + CURSOR_GAP;
-    let room = (width - 2.0 * side - 2.0 * CURSOR_GAP) / 3.0;
+    // As many columns side by side as fit with the cursor's room at the
+    // sides; the rest wrap below.
+    let fitting = ((width - CURSOR_GAP) / (fit_width + CURSOR_GAP))
+        .floor()
+        .clamp(1.0, COLUMNS.len() as f32) as usize;
+    let per_band = fitting.max(COLUMNS.len().div_ceil(2));
+    let room = (width - 2.0 * side - (per_band - 1) as f32 * CURSOR_GAP)
+        / per_band as f32;
     let column_width = fit_width.max(tile_floor(room));
-    let total = 3.0 * column_width + 2.0 * CURSOR_GAP;
+    let total =
+        per_band as f32 * column_width + (per_band - 1) as f32 * CURSOR_GAP;
     let mut builder = ScreenUiBuilder::new(font.clone());
     let title_x = (width - font.measure_width(TITLE)) * 0.5;
     let title_id = builder.text(TITLE, [title_x, TITLE_Y]);
     let mut items = Vec::new();
-    let mut left = (width - total) * 0.5;
+    let first_left = (width - total) * 0.5;
     let text_drop = text_drop(font, stripe);
-    for (column, actions) in COLUMNS.iter().enumerate() {
-        for (row, &action) in actions.iter().enumerate() {
-            add_stripe(&mut builder, stripe, left, column_width, item_y(row));
-            let label = labels
-                .iter()
-                .find(|(candidate, _)| *candidate == action)
-                .map_or_else(
-                    || action.label().to_owned(),
-                    |(_, text)| text.clone(),
-                );
-            let label_id = builder
-                .text(&label, [left + TEXT_INSET, item_y(row) + text_drop]);
-            items.push(Item {
-                action,
-                label,
-                label_id,
-                column,
-                row,
-                left,
-                width: column_width,
-            });
+    let mut band_top = FIRST_ITEM_Y;
+    for (band, columns) in COLUMNS.chunks(per_band).enumerate() {
+        for (slot, actions) in columns.iter().enumerate() {
+            let column = band * per_band + slot;
+            let left = first_left + slot as f32 * (column_width + CURSOR_GAP);
+            for (row, &action) in actions.iter().enumerate() {
+                let y = band_top + row as f32 * ITEM_STEP;
+                add_stripe(&mut builder, stripe, left, column_width, y);
+                let label = labels
+                    .iter()
+                    .find(|(candidate, _)| *candidate == action)
+                    .map_or_else(
+                        || action.label().to_owned(),
+                        |(_, text)| text.clone(),
+                    );
+                let label_id =
+                    builder.text(&label, [left + TEXT_INSET, y + text_drop]);
+                items.push(Item {
+                    action,
+                    label,
+                    label_id,
+                    column,
+                    row,
+                    left,
+                    y,
+                    width: column_width,
+                });
+            }
         }
-        left += column_width + CURSOR_GAP;
+        let rows =
+            columns.iter().map(|actions| actions.len()).max().unwrap_or(0);
+        band_top += rows as f32 * ITEM_STEP + BAND_GAP;
     }
     let cursor_id = builder.text(">", [0.0, 0.0]);
     (builder.build(), title_id, items, cursor_id)
@@ -371,8 +425,4 @@ fn tile_ceil(width: f32) -> f32 {
 
 fn tile_floor(width: f32) -> f32 {
     (width / STRIPE_TILE_WIDTH).floor() * STRIPE_TILE_WIDTH
-}
-
-fn item_y(row: usize) -> f32 {
-    FIRST_ITEM_Y + row as f32 * ITEM_STEP
 }

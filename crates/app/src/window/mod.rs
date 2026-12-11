@@ -479,6 +479,8 @@ struct WindowSession {
     loading_for_new_game: bool,
     loading_started_at: Option<Instant>,
     ghost_monsters: bool,
+    /// Engine quirks chosen in the debug menu, kept from level to level.
+    compatibility: redlink_definitions::CompatibilityFlags,
     settings: Settings,
     melt: Option<crate::wipe::Melt>,
     /// The secret exit a loading campaign map keeps; new games clear it.
@@ -605,6 +607,7 @@ impl WindowSession {
             loading_for_new_game: false,
             loading_started_at: None,
             ghost_monsters: true,
+            compatibility: redlink_definitions::CompatibilityFlags::DEFAULT,
             settings: Settings::default(),
             melt: None,
             carried_did_secret: false,
@@ -640,6 +643,7 @@ impl WindowSession {
             &mut self.renderer,
         )?;
         self.session.set_ghost_monsters(self.ghost_monsters);
+        self.session.set_compatibility_flags(self.compatibility);
         self.session
             .set_did_secret(std::mem::take(&mut self.carried_did_secret));
         self.apply_settings();

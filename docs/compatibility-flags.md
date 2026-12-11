@@ -4,9 +4,11 @@ Single engine quirks that a profile can switch. "Vanilla" below means the
 Doom 1.9 executables; see the
 [vanilla target](compatibility-status.md#vanilla-target). They live in
 `CompatibilityFlags`, part of `CompatibilityProfile`
-(`crates/definitions/src/compat.rs`). There is no menu yet; flags change in
-code or in the debug menu where wired. Each later quirk adds its entry in
-the commit that adds it.
+(`crates/definitions/src/compat.rs`). There is no options menu yet; flags
+change in code, or in the debug menu's compatibility column (F12) where
+wired: ghost monsters, `slide_traces_whole_lines` and
+`corpses_slide_off_steps`. A change there lasts for the session, from level
+to level. Each later quirk adds its entry in the commit that adds it.
 
 | Flag | Default | Implemented |
 | --- | --- | --- |
@@ -69,7 +71,7 @@ the commit that adds it.
   ghost monster (`A_VileChase`).
 - **Boom:** `comp_vile` restores the class's size.
 - **Default:** on. It lives in the runtime level's `set_ghost_monsters`, not
-  in the profile, and has a debug menu entry.
+  in the profile, and has an entry in the debug menu's compatibility column.
 
 ## `sky_unaffected_by_invulnerability`
 

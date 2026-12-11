@@ -286,6 +286,16 @@ impl WindowSession {
                 self.session.set_ghost_monsters(self.ghost_monsters);
                 Ok(false)
             }
+            Some(MenuAction::ToggleWholeLineSlides) => {
+                self.compatibility.slide_traces_whole_lines ^= true;
+                self.session.set_compatibility_flags(self.compatibility);
+                Ok(false)
+            }
+            Some(MenuAction::ToggleCorpseSlides) => {
+                self.compatibility.corpses_slide_off_steps ^= true;
+                self.session.set_compatibility_flags(self.compatibility);
+                Ok(false)
+            }
             Some(MenuAction::ToggleAlwaysRun) => {
                 self.settings.always_run = !self.settings.always_run;
                 self.apply_settings();
