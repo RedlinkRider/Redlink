@@ -11,7 +11,12 @@ Redlink is an independent, modern Doom engine written in Rust, built from first 
 
 - Load Doom IWAD maps and explore them with Doom-style movement and a GPU-rendered world.
 - Interact with maps through pickups, doors, sector movers, and a developing set of combat and actor behaviors.
-- Use Doom's automap, intermission, and finale screens.
+- Start at the title screen and use Doom's menus, including Options and the end-game confirmation.
+- Use the automap, the count-up intermission with par times, and the finale with its story text, bunny scroll and
+  Doom II cast call.
+- Use the developer tools under `redlink dev`: IWAD, GPU, map geometry and actor simulation reports, frame
+  statistics, and a PNG of any view rendered without a window, after running tics and trigger lines. They build
+  by default; see [developer tools](docs/developer-tools/README.md).
 
 Redlink implements a partial slice of Doom gameplay. Map-rendering coverage, actor and weapon behavior, and full campaign play remain incomplete.
 
