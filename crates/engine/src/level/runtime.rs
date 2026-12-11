@@ -420,6 +420,14 @@ impl RuntimeLevel {
         self.profile
     }
 
+    /// Switches this level's engine quirks while it runs.
+    pub const fn set_compatibility_flags(
+        &mut self,
+        flags: crate::compat::CompatibilityFlags,
+    ) {
+        self.profile.flags = flags;
+    }
+
     #[cfg(test)]
     pub(crate) const fn set_infinitely_tall_things(&mut self, enabled: bool) {
         self.profile.flags.infinitely_tall_things = enabled;

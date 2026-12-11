@@ -113,6 +113,10 @@ pub struct CompatibilityFlags {
     /// whatever stands where it lands, the player too, as the original
     /// does. Off, monsters never telefrag.
     pub monsters_telefrag_on_map30: bool,
+    /// A slide trace of 16 units or less along each axis meets any wall in
+    /// the blockmap blocks it crosses whose line, extended without end,
+    /// it crosses, as the original does. Off, only walls it reaches.
+    pub slide_traces_whole_lines: bool,
 }
 
 impl CompatibilityFlags {
@@ -125,6 +129,7 @@ impl CompatibilityFlags {
         nightmare_refuses_cheats: true,
         positive_moves_split_only: true,
         monsters_telefrag_on_map30: true,
+        slide_traces_whole_lines: true,
     };
 }
 

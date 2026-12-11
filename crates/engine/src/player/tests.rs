@@ -1601,3 +1601,27 @@ fn an_airborne_eye_stays_below_a_ceiling_that_squeezes_the_body() {
     assert_eq!(body.feet_z, 128.0 - 56.0);
     assert!(body.view_z <= 124.0 - 11.0, "{}", body.view_z);
 }
+
+#[test]
+fn a_short_slide_trace_meets_a_wall_beyond_its_end_only_with_the_vanilla_flag()
+{
+    // The wall at x = 20 ends at y = 30, above the leading corners at
+    // y = 16, but the same blockmap block holds both.
+    let hit = |whole_lines: bool| {
+        let mut map = RuntimeLevel::test_level(
+            &[(0., 128.)],
+            &[
+                (p(-200., -200.), p(-200., 200.), Some(0), None, 0),
+                (p(20., 60.), p(20., 30.), Some(0), None, 0),
+            ],
+            p(0., 0.),
+        );
+        let mut flags = map.profile().flags;
+        flags.slide_traces_whole_lines = whole_lines;
+        map.set_compatibility_flags(flags);
+        let body = PlayerBody::spawn(&map).unwrap();
+        body.nearest_slide_line(&map, PlayerVector { x: 10., y: 0. })
+    };
+    assert_eq!(hit(true), Some((0.4, 1)));
+    assert_eq!(hit(false), None);
+}

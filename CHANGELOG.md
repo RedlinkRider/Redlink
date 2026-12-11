@@ -46,6 +46,8 @@
   off the screen.
 - Draw the level once more after its exit is taken, so the exit switch shows
   flipped and the intermission melts in from it, as in the original.
+- Let short wall-slide traces meet walls beyond their ends, as the original
+  does, behind the `slide_traces_whole_lines` compatibility flag.
 - Align the automap grid to the map's `BLOCKMAP` origin, as the original does,
   instead of guessing it from the map's bounds.
 - Fire shots and missiles where the player looks when autoaim finds no

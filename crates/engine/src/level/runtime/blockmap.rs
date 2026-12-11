@@ -68,6 +68,39 @@ impl RuntimeLevel {
         self.blockmap_origin
     }
 
+    /// The lines in the blockmap blocks a trace from `start` to `end`
+    /// crosses, as `P_PathTraverse` finds them.
+    pub(crate) fn lines_in_crossed_blocks(
+        &self,
+        start: MapPoint,
+        end: MapPoint,
+    ) -> Vec<usize> {
+        let origin = self.blockmap_origin;
+        let blocks = crossed_blocks(origin, start, end);
+        let corner = |(x, y): (i64, i64)| MapPoint {
+            x: origin.x + x as f64 * BLOCK_SIZE,
+            y: origin.y + y as f64 * BLOCK_SIZE,
+        };
+        let min_x = blocks.iter().map(|block| block.0).min().unwrap_or(0);
+        let min_y = blocks.iter().map(|block| block.1).min().unwrap_or(0);
+        let max_x = blocks.iter().map(|block| block.0).max().unwrap_or(0);
+        let max_y = blocks.iter().map(|block| block.1).max().unwrap_or(0);
+        let (low, high) =
+            (corner((min_x, min_y)), corner((max_x + 1, max_y + 1)));
+        self.line_candidates(low, high)
+            .into_iter()
+            .filter(|&index| {
+                self.line(index).is_some_and(|line| {
+                    blocks.iter().any(|&block| {
+                        let min = corner(block);
+                        let max = corner((block.0 + 1, block.1 + 1));
+                        segment_touches_box(line.start, line.end, min, max)
+                    })
+                })
+            })
+            .collect()
+    }
+
     pub(crate) fn shot_blocks(
         &self,
         start: MapPoint,
@@ -81,6 +114,35 @@ impl RuntimeLevel {
             .then(|| crossed_blocks(origin, start, end));
         ShotBlocks { origin, blocks }
     }
+}
+
+/// Whether the segment from `start` to `end` touches the box from `min` to
+/// `max`.
+fn segment_touches_box(
+    start: MapPoint,
+    end: MapPoint,
+    min: MapPoint,
+    max: MapPoint,
+) -> bool {
+    let (mut low, mut high) = (0.0_f64, 1.0_f64);
+    for (from, delta, lower, upper) in [
+        (start.x, end.x - start.x, min.x, max.x),
+        (start.y, end.y - start.y, min.y, max.y),
+    ] {
+        if delta == 0.0 {
+            if from < lower || from > upper {
+                return false;
+            }
+            continue;
+        }
+        let (a, b) = ((lower - from) / delta, (upper - from) / delta);
+        low = low.max(a.min(b));
+        high = high.min(a.max(b));
+        if low > high {
+            return false;
+        }
+    }
+    true
 }
 
 fn block_of(origin: MapPoint, point: MapPoint) -> (i64, i64) {

@@ -19,6 +19,7 @@ the commit that adds it.
 | `nightmare_refuses_cheats` | on | yes |
 | `positive_moves_split_only` | on | yes |
 | `monsters_telefrag_on_map30` | on | yes |
+| `slide_traces_whole_lines` | on | yes |
 | lost soul limit | off | no, documented only |
 
 ## `hitscan_thing_diagonal`
@@ -112,6 +113,18 @@ the commit that adds it.
 - **Off:** monsters never telefrag.
 - **Default:** on, as in the original.
 - **Boom:** `comp_telefrag`.
+
+## `slide_traces_whole_lines`
+
+- **Vanilla:** a slide trace from a leading corner of the player's box that
+  moves 16 units or less along each axis tests the walls in the blockmap
+  blocks it crosses only for which side of the wall's line, extended without
+  end, each of its ends lies on (`PIT_AddLineIntercepts`). A wall that ends
+  short of the trace can still stop the slide where its line would cross.
+- **Modern ports:** Helion tests the wall's segment.
+- **Off:** only walls the trace reaches between their ends.
+- **Default:** on, as in the original.
+- **Boom:** no `comp_*` equivalent.
 
 ## Lost soul limit
 

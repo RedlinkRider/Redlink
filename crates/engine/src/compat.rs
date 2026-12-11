@@ -3,7 +3,8 @@
 use redlink_resources::DecodedMap;
 
 pub use redlink_definitions::{
-    CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
+    CompatLevel, CompatibilityFlags, CompatibilityProfile,
+    CompatibilityStandard, GameFamily,
 };
 
 /// Adjusts the selected profile when the decoded map identifies Strife.

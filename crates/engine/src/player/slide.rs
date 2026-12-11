@@ -23,6 +23,9 @@ const HALF_MOVE: f64 = MAX_MOMENTUM / 2.0;
 const SLIDE_FUDGE: f64 = 0x800 as f64 / 65536.0;
 /// Wall traces before the body falls back to moving along one axis.
 const SLIDE_ATTEMPTS: usize = 2;
+/// The longest trace, along either axis, the original tests against whole
+/// lines. Source: `FRACUNIT*16` in `PIT_AddLineIntercepts`.
+const SHORT_TRACE: f64 = 16.0;
 
 impl PlayerBody {
     /// Moves by the tic's momentum in at most two halves, sliding along
@@ -131,7 +134,7 @@ impl PlayerBody {
 
     /// The nearest blocking line crossed by a trace from one of the three
     /// leading corners of the box, as a fraction of `momentum`.
-    fn nearest_slide_line(
+    pub(super) fn nearest_slide_line(
         &self,
         level: &RuntimeLevel,
         momentum: PlayerVector,
@@ -145,23 +148,38 @@ impl PlayerBody {
         };
         let (lead_x, trail_x) = lead(self.position.x, momentum.x);
         let (lead_y, trail_y) = lead(self.position.y, momentum.y);
+        // The original tests a short trace against whole lines. Source:
+        // `PIT_AddLineIntercepts`.
+        let whole_lines = level.profile().flags.slide_traces_whole_lines
+            && momentum.x.abs() <= SHORT_TRACE
+            && momentum.y.abs() <= SHORT_TRACE;
         let mut nearest: Option<(f64, usize)> = None;
         for (x, y) in [(lead_x, lead_y), (trail_x, lead_y), (lead_x, trail_y)] {
             let corner = MapPoint { x, y };
             let end = add_point(corner, momentum);
-            let hit = level
-                .line_candidates(
+            let candidates = if whole_lines {
+                level.lines_in_crossed_blocks(corner, end)
+            } else {
+                level.line_candidates(
                     MapPoint { x: x.min(end.x), y: y.min(end.y) },
                     MapPoint { x: x.max(end.x), y: y.max(end.y) },
                 )
+            };
+            let hit = candidates
                 .into_iter()
                 .filter_map(|index| {
                     let line = level.line(index)?;
                     if !self.blocks_slide(level, line) {
                         return None;
                     }
-                    corner_crossing(self.position, corner, end, line)
-                        .map(|fraction| (fraction, index))
+                    corner_crossing(
+                        self.position,
+                        corner,
+                        end,
+                        line,
+                        whole_lines,
+                    )
+                    .map(|fraction| (fraction, index))
                 })
                 .min_by(|a, b| a.0.total_cmp(&b.0));
             if let Some(hit) = hit
@@ -193,12 +211,14 @@ impl PlayerBody {
 }
 
 /// Where along `corner -> end` the corner reaches the line from the body's
-/// side, `0` if it is already past it within the contact tolerance.
+/// side, `0` if it is already past it within the contact tolerance. Unless
+/// `whole_line`, only between the line's ends.
 fn corner_crossing(
     center: MapPoint,
     corner: MapPoint,
     end: MapPoint,
     line: &RuntimeLine,
+    whole_line: bool,
 ) -> Option<f64> {
     let along = offset_between(line.start, line.end);
     let side = |point: MapPoint| {
@@ -222,7 +242,8 @@ fn corner_crossing(
     let point = add_point(corner, travel.scale(fraction));
     let length = along.dot(along);
     let on_line = offset_between(line.start, point).dot(along) / length;
-    (length > 0.0 && (0.0..=1.0).contains(&on_line)).then_some(fraction)
+    (length > 0.0 && (whole_line || (0.0..=1.0).contains(&on_line)))
+        .then_some(fraction)
 }
 
 /// The rest of a move turned along the wall it hit, with the original's

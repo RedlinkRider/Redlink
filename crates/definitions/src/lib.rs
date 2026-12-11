@@ -16,7 +16,8 @@ mod title_pages;
 
 pub use cast_call::{CAST_CALL, CastMember};
 pub use compat::{
-    CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
+    CompatLevel, CompatibilityFlags, CompatibilityProfile,
+    CompatibilityStandard, GameFamily,
 };
 pub use finales::{FinaleText, finale_text};
 pub use game_messages::GameMessage;

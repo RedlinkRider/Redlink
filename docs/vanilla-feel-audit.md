@@ -97,8 +97,8 @@ the rest along it. When nothing can be found it tries moving along one axis, the
 therefore catch the box and slow it along walls.
 
 Redlink does the same by default, behind the compatibility flag `classic_wall_sliding`; with it off, the move is
-projected along each wall at full speed. One deviation is kept: a short corner trace in the original tests a line's
-whole extent rather than its segment, and Redlink tests the segment.
+projected along each wall at full speed. A short corner trace tests whole lines in the blocks it crosses, as the
+original does, behind `slide_traces_whole_lines`.
 
 ## `P_UseLines`
 
