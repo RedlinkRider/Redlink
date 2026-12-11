@@ -1,6 +1,7 @@
 struct Border {
     viewport: vec4<u32>,
     flat: vec4<u32>,
+    page: vec4<f32>,
 };
 
 @group(0) @binding(1)
@@ -37,8 +38,9 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
         && pixel.y < border.viewport.y + border.viewport.w {
         discard;
     }
-    let size = max(border.flat.zw, vec2<u32>(1u));
-    let local = pixel % size;
+    let size = vec2<i32>(max(border.flat.zw, vec2<u32>(1u)));
+    let texel = vec2<i32>(floor((input.position.xy - border.page.zw) / border.page.xy));
+    let local = vec2<u32>(((texel % size) + size) % size);
     let sample = textureLoad(atlas, border.flat.xy + local, 0);
     if sample.g < 0.5 {
         discard;

@@ -241,6 +241,7 @@ fn solid_background(width: u32, height: u32, color: u8) -> Vec<u8> {
     (0..width as usize * height as usize).flat_map(|_| [color, 255]).collect()
 }
 
+/// Tiles `flat` in page units from the corner of the centred 320-wide page.
 fn tile_background(flat: &LoadingImage, width: u32, height: u32) -> Vec<u8> {
     let width = width as usize;
     let height = height as usize;
@@ -259,11 +260,14 @@ fn tile_background(flat: &LoadingImage, width: u32, height: u32) -> Vec<u8> {
         return solid_background(width as u32, height as u32, 0);
     }
 
+    let page_left = (width as isize - 320) / 2;
     let mut image = vec![0; width * height * 2];
     for y in 0..height {
         for x in 0..width {
-            let source =
-                ((y % source_height) * source_width + x % source_width) * 2;
+            let column = (x as isize - page_left)
+                .rem_euclid(source_width as isize)
+                as usize;
+            let source = ((y % source_height) * source_width + column) * 2;
             let target = (y * width + x) * 2;
             if let (Some(source), Some(target)) = (
                 flat.texels.get(source..source + 2),
@@ -274,4 +278,24 @@ fn tile_background(flat: &LoadingImage, width: u32, height: u32) -> Vec<u8> {
         }
     }
     image
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LoadingImage, tile_background};
+
+    #[test]
+    fn a_tiled_background_starts_its_tiles_at_the_page_corner() {
+        let flat = LoadingImage {
+            width: 4,
+            height: 1,
+            texels: vec![10, 255, 11, 255, 12, 255, 13, 255],
+            offset: [0, 0],
+        };
+        let image = tile_background(&flat, 330, 1);
+        let column = |x: usize| image.get(x * 2).copied();
+        assert_eq!(column(5), Some(10));
+        assert_eq!(column(6), Some(11));
+        assert_eq!(column(4), Some(13));
+    }
 }

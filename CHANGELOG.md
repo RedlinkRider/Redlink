@@ -37,6 +37,9 @@
 
 - Centre a status bar wider than 320 columns, such as a widescreen STBAR,
   so its fields line up with the numbers, arms and face drawn over it.
+- Tile the border flat beside the status bar and around a reduced view at
+  the page's scale, as every other tiled flat is, instead of one texel per
+  screen pixel. Its tiles, and the loading screen's, start at the page corner.
 - Draw a masked middle texture down to its side's own floor, and up to its
   own ceiling, when that side draws no lower or upper wall, and past them
   where the eye is beyond them, as the original does. Force fields such as

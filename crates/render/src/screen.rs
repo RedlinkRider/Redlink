@@ -63,6 +63,8 @@ struct ScreenUniform {
 struct BorderUniform {
     viewport: [u32; 4],
     flat: [u32; 4],
+    /// Device pixels per page unit, then the page's top-left corner.
+    page: [f32; 4],
 }
 
 #[repr(C)]
@@ -444,7 +446,7 @@ impl ScreenRenderer {
             pass.draw(0..3, 0..1);
         }
         if let (
-            Some((x, y, width, height)),
+            Some((x, y, view_width, view_height)),
             Some(rect),
             Some(atlas),
             Some(bindings),
@@ -458,8 +460,9 @@ impl ScreenRenderer {
                 &self.border_buffer,
                 0,
                 bytemuck::bytes_of(&BorderUniform {
-                    viewport: [x, y, width, height],
+                    viewport: [x, y, view_width, view_height],
                     flat: rect,
+                    page: page_texels(width, height),
                 }),
             );
             pass.set_pipeline(&self.border_pipeline);
@@ -505,6 +508,16 @@ fn transform(width: u32, height: u32) -> ScreenUniform {
             -2.0 / SCREEN_HEIGHT,
         ],
     }
+}
+
+/// Device pixels per page unit and the top-left corner of the centred
+/// 320-wide page, for flats tiled in page units from that corner.
+fn page_texels(width: u32, height: u32) -> [f32; 4] {
+    let [screen_width, screen_height] = screen_space_size(width, height);
+    let unit_width = width.max(1) as f32 / screen_width;
+    let unit_height = height.max(1) as f32 / screen_height;
+    let left = (screen_width - 320.0) * 0.5 * unit_width;
+    [unit_width, unit_height, left, 0.0]
 }
 
 /// The device pixels of the centred 320 by 200 page, shrunk whole when

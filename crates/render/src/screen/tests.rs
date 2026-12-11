@@ -22,6 +22,20 @@ fn screen_shader_is_valid_wgsl() {
     .unwrap();
 }
 
+#[test]
+fn border_shader_is_valid_wgsl() {
+    use wgpu::naga::{front::wgsl, valid};
+    let module =
+        wgsl::parse_str(include_str!("../screen_border.wgsl")).unwrap();
+    valid::Validator::new(
+        valid::ValidationFlags::all(),
+        valid::Capabilities::empty(),
+    )
+    .validate(&module)
+    .unwrap();
+    assert_eq!(std::mem::size_of::<BorderUniform>(), 48);
+}
+
 fn to_pixels(
     uniform: ScreenUniform,
     [x, y]: [f32; 2],
@@ -139,4 +153,14 @@ fn page_frame_is_the_centred_4_by_3_area_and_shrinks_on_narrow_screens() {
     assert_eq!(page_frame(640, 480), (0, 0, 640, 480));
     assert_eq!(page_frame(1920, 1080), (240, 0, 1440, 1080));
     assert_eq!(page_frame(480, 640), (0, 140, 480, 360));
+}
+
+#[test]
+fn border_flat_texels_are_page_units_from_the_page_corner() {
+    assert_eq!(page_texels(640, 480), [2.0, 2.4, 0.0, 0.0]);
+    let [unit_width, unit_height, left, top] = page_texels(1920, 1080);
+    assert!((unit_width - 4.5).abs() < 1e-4);
+    assert!((unit_height - 5.4).abs() < 1e-4);
+    assert!((left - 240.0).abs() < 1e-3);
+    assert_eq!(top, 0.0);
 }

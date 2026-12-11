@@ -59,6 +59,11 @@ layout is only the baseline. For each screen, menu, HUD element, full-screen pic
 Full-screen pictures (help, title and finale pages) are pillarboxed with black, as Helion draws them. Art wider than
 320 keeps its width so it fills a wide screen, and shrinks whole when the viewport is narrower.
 
+Flats tiled on the screen (the border flat, the loading screen and the finale text's background) are tiled in page
+units, one flat texel per 320 by 200 page pixel as the original's `R_FillBackScreen` and `F_TextWrite` do, and are
+aligned to the top-left corner of the centred page. They are never tiled in device pixels, at any resolution. A
+picture wider than 320 that sits on the page, such as a widescreen `STBAR`, is centred on it the same way.
+
 ### Screen transitions
 
 When the display switches to another screen (title, menu, loading screen, level, intermission, finale), the first frame
