@@ -1,0 +1,97 @@
+//! Mounting the WADs a game launches with, and the lumps every scene needs.
+
+use std::path::Path;
+
+use crate::{
+    AnimatedDefinition, ColormapSet, IwadProfile, LumpName, MountId, Namespace,
+    Palette, PaletteSet, ResourceError, ResourceStore, SwitchDefinition,
+};
+
+/// Boom's texture animation and switch definitions, each when present.
+pub type TextureDefinitions =
+    (Option<Vec<AnimatedDefinition>>, Option<Vec<SwitchDefinition>>);
+
+impl ResourceStore {
+    /// Mounts a base IWAD, then the add-on WADs in the order given.
+    ///
+    /// Fails when no IWAD adapter recognizes the base, and refuses add-ons
+    /// with a shareware IWAD as the original does. Source: `D_DoomMain`.
+    pub fn mount_game(
+        iwad: impl AsRef<Path>,
+        files: &[impl AsRef<Path>],
+    ) -> Result<(Self, IwadProfile), ResourceError> {
+        let mut resources = Self::new();
+        let base = resources.mount_wad_path(iwad)?;
+        let profile = resources.require_iwad_profile(base)?;
+        if profile.shareware && !files.is_empty() {
+            return Err(ResourceError::SharewareAddOns);
+        }
+        for file in files {
+            resources.mount_wad_path(file)?;
+        }
+        Ok((resources, profile))
+    }
+
+    /// The identity of a mounted base IWAD, or an error naming the WAD no
+    /// IWAD adapter recognizes.
+    pub fn require_iwad_profile(
+        &self,
+        base: MountId,
+    ) -> Result<IwadProfile, ResourceError> {
+        if let Some(profile) = self.iwad_profile(base) {
+            return Ok(profile);
+        }
+        let source =
+            self.mount_source(base).ok_or(ResourceError::UnknownMount)?;
+        Err(ResourceError::UnsupportedIwad(source.to_owned()))
+    }
+
+    /// Every `PLAYPAL` palette, and the first, which draws the game.
+    pub fn decode_game_palettes(
+        &self,
+    ) -> Result<(PaletteSet, Palette), ResourceError> {
+        let palettes = self.decode_palette_set(self.require("PLAYPAL")?)?;
+        let palette = palettes
+            .palettes()
+            .first()
+            .ok_or(ResourceError::EmptyPaletteSet)?
+            .clone();
+        Ok((palettes, palette))
+    }
+
+    /// The `COLORMAP` light tables.
+    pub fn decode_game_colormaps(&self) -> Result<ColormapSet, ResourceError> {
+        self.decode_colormaps(self.require("COLORMAP")?)
+    }
+
+    /// The `ANIMATED` and `SWITCHES` definitions, each when present.
+    pub fn decode_texture_definitions(
+        &self,
+    ) -> Result<TextureDefinitions, ResourceError> {
+        let animated = self
+            .find_global("ANIMATED")?
+            .map(|id| self.decode_animated(id))
+            .transpose()?;
+        let switches = self
+            .find_global("SWITCHES")?
+            .map(|id| self.decode_switches(id))
+            .transpose()?;
+        Ok((animated, switches))
+    }
+
+    fn find_global(
+        &self,
+        name: &'static str,
+    ) -> Result<Option<crate::ResourceId>, ResourceError> {
+        let name = LumpName::parse(name)
+            .map_err(|_| ResourceError::MissingRequiredLump(name))?;
+        Ok(self.find(Namespace::Global, name))
+    }
+
+    fn require(
+        &self,
+        name: &'static str,
+    ) -> Result<crate::ResourceId, ResourceError> {
+        self.find_global(name)?.ok_or(ResourceError::MissingRequiredLump(name))
+    }
+}

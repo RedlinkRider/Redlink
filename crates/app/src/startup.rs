@@ -13,8 +13,8 @@ use std::sync::Arc;
 use web_time::Instant;
 
 use redlink_resources::{
-    ColormapSet, DecodedMap, FlatCatalog, IndexedImage, LumpName, MountId,
-    Namespace, Palette, PaletteSet, ResourceStore, WallTextureCatalog,
+    ColormapSet, DecodedMap, FlatCatalog, IndexedImage, LumpName, Palette,
+    PaletteSet, ResourceStore, WallTextureCatalog,
 };
 use tracing::warn;
 
@@ -83,8 +83,8 @@ fn load_title(
     resources: Arc<ResourceStore>,
     iwad_profile: IwadProfile,
 ) -> Result<TitleStartup, AppError> {
-    let (palettes, palette) = decode_palettes(&resources)?;
-    let colormaps = decode_colormaps(&resources)?;
+    let (palettes, palette) = resources.decode_game_palettes()?;
+    let colormaps = resources.decode_game_colormaps()?;
     let pictures = screen::DecodedPictures::load(
         &resources,
         &screen_picture_names(&resources, iwad_profile)?,
@@ -154,18 +154,7 @@ fn mount_request_resources(
     request: &LaunchRequest,
 ) -> Result<(ResourceStore, IwadProfile), AppError> {
     let iwad = request.iwad.as_deref().ok_or(AppError::MissingIwad)?;
-    let mut resources = ResourceStore::new();
-    let base = resources.mount_wad_path(iwad)?;
-    require_iwad_adapter(&resources, base)?;
-    let iwad_profile =
-        resources.iwad_profile(base).ok_or(AppError::MountedIwadUnavailable)?;
-    if iwad_profile.shareware && !request.files.is_empty() {
-        return Err(AppError::SharewareFiles);
-    }
-    for file in &request.files {
-        resources.mount_wad_path(file)?;
-    }
-    Ok((resources, iwad_profile))
+    Ok(ResourceStore::mount_game(iwad, &request.files)?)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -175,9 +164,7 @@ pub(super) fn load_startup_scene_from_bytes(
 ) -> Result<(StartupScene, Arc<ResourceStore>), AppError> {
     let mut resources = ResourceStore::new();
     let base = resources.mount_wad_bytes("selected IWAD", bytes)?;
-    require_iwad_adapter(&resources, base)?;
-    let iwad_profile =
-        resources.iwad_profile(base).ok_or(AppError::MountedIwadUnavailable)?;
+    let iwad_profile = resources.require_iwad_profile(base)?;
     let map_name = select_map_name(&resources, &[])?;
     let startup = load_mounted_startup_scene(
         &resources,
@@ -224,18 +211,6 @@ pub(super) fn load_new_game_from_resources(
     .ok_or(AppError::MissingStartupScene)
 }
 
-fn require_iwad_adapter(
-    resources: &ResourceStore,
-    base: MountId,
-) -> Result<(), AppError> {
-    if resources.iwad_profile(base).is_some() {
-        return Ok(());
-    }
-    let source =
-        resources.mount_source(base).ok_or(AppError::MountedIwadUnavailable)?;
-    Err(AppError::UnsupportedIwad(source.to_owned()))
-}
-
 struct StartupGameOptions {
     skill: Option<u8>,
     no_monsters: bool,
@@ -280,7 +255,7 @@ fn load_mounted_startup_scene(
     on_status("Preparing game assets");
     let episodes = available_episodes(resources);
     let SceneInputs { palette, palettes, textures, flats, level, .. } = inputs;
-    let colormaps = decode_colormaps(resources)?;
+    let colormaps = resources.decode_game_colormaps()?;
     let materials = scene
         .materials
         .iter()
@@ -348,27 +323,6 @@ fn screen_picture_names(
     names.extend(crate::weapon_sprite::picture_names(resources));
     names.extend(crate::menu::picture_names(iwad_profile));
     Ok(names)
-}
-
-fn decode_palettes(
-    resources: &ResourceStore,
-) -> Result<(PaletteSet, Palette), AppError> {
-    let palette_id = resources
-        .find(Namespace::Global, LumpName::parse("PLAYPAL")?)
-        .ok_or(AppError::MissingStartupResource("PLAYPAL"))?;
-    let palettes = resources.decode_palette_set(palette_id)?;
-    let palette =
-        palettes.palettes().first().ok_or(AppError::EmptyPaletteSet)?.clone();
-    Ok((palettes, palette))
-}
-
-fn decode_colormaps(
-    resources: &ResourceStore,
-) -> Result<ColormapSet, AppError> {
-    let colormap_id = resources
-        .find(Namespace::Global, LumpName::parse("COLORMAP")?)
-        .ok_or(AppError::MissingStartupResource("COLORMAP"))?;
-    Ok(resources.decode_colormaps(colormap_id)?)
 }
 
 fn view_palettes(
@@ -442,7 +396,7 @@ fn prepare_scene_inputs(
     // work. Until then, use vanilla Doom 1.9 action rules for classic maps.
     // Map-size limits are not part of this compatibility profile.
     let profile = compatibility_for_map(CompatibilityProfile::DEFAULT, &map);
-    let (palettes, palette) = decode_palettes(resources)?;
+    let (palettes, palette) = resources.decode_game_palettes()?;
     on_status("Decoding map textures");
     let textures = resources.decode_wall_textures_for_map(&map, &palette)?;
     let flats = resources.decode_flats()?;
@@ -517,17 +471,7 @@ fn texture_rules(
     if !profile.has_texture_definition_lumps() {
         return Ok(TextureRules::classic());
     }
-    let find = |name| {
-        Ok::<_, AppError>(
-            resources.find(Namespace::Global, LumpName::parse(name)?),
-        )
-    };
-    let animated = find("ANIMATED")?
-        .map(|id| resources.decode_animated(id))
-        .transpose()?;
-    let switches = find("SWITCHES")?
-        .map(|id| resources.decode_switches(id))
-        .transpose()?;
+    let (animated, switches) = resources.decode_texture_definitions()?;
     Ok(TextureRules::with_definitions(animated.as_deref(), switches.as_deref()))
 }
 

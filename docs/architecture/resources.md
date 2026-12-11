@@ -167,6 +167,7 @@ playback or gameplay responsibilities.
 The Redlink resource crate owns:
 
 * Mounting an IWAD and ordered add-on resources.
+* The lumps every scene needs, found by name: `PLAYPAL`, `COLORMAP`, and Boom's `ANIMATED` and `SWITCHES`.
 * Precedence rules: later mounted resources override earlier resources.
 * Duplicate-name behavior while preserving original directory order.
 * Classic marker namespaces such as sprites, flats, patches and colormaps.
@@ -212,8 +213,8 @@ The implemented WAD loading flow is:
 
 1. The application turns CLI arguments into a launch request containing the selected IWAD, ordered add-on WADs,
    requested map and skill.
-2. `ResourceStore` mounts and validates the IWAD first, identifies its game profile, then mounts add-ons in request
-   order. Later sources override earlier resource lookups; mounted map groups are replaced as complete units.
+2. `ResourceStore::mount_game` mounts and validates the IWAD first, identifies its game profile, refuses add-ons with
+   a shareware IWAD, then mounts add-ons in request order. Later sources override earlier resource lookups; mounted map groups are replaced as complete units.
 3. Startup selects a map marker from the mounted sources. `decode_map` resolves the complete marker group from its
    owning WAD and assembles it with `crustywad`; it never combines map lumps across sources.
 4. `DecodedMap` owns the normalized parser graph, Redlink's shared classic BSP view, and copies of the original marker

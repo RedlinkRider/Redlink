@@ -65,17 +65,9 @@ enum AppError {
     #[error("specify a base IWAD with --iwad PATH")]
     #[cfg(not(target_arch = "wasm32"))]
     MissingIwad,
-    #[error(
-        "no supported IWAD adapter matched {0:?}; use --inspect-iwad to inspect its contents"
-    )]
-    UnsupportedIwad(String),
     #[error("IWAD did not produce a startup scene")]
     #[cfg(target_arch = "wasm32")]
     MissingStartupScene,
-    /// Source: `D_DoomMain`.
-    #[error("You cannot -file with the shareware version. Register!")]
-    #[cfg(not(target_arch = "wasm32"))]
-    SharewareFiles,
     #[error("the newly mounted IWAD is unavailable in the resource store")]
     MountedIwadUnavailable,
     #[error("resource metadata is unavailable for directory entry {0}")]
@@ -85,10 +77,6 @@ enum AppError {
     MissingMap(String),
     #[error("runtime map {map:?} has no line at decoded index {line}")]
     MissingRuntimeLine { map: String, line: usize },
-    #[error("required IWAD resource {0} is missing")]
-    MissingStartupResource(&'static str),
-    #[error("PLAYPAL contains no palettes")]
-    EmptyPaletteSet,
     #[error("--warp accepts one map value or an episode and map pair")]
     InvalidWarpArity,
     #[error("Redlink's built-in lump name is invalid: {0}")]

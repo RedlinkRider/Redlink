@@ -8,6 +8,7 @@
 mod definitions;
 mod graphics;
 mod iwad;
+mod launch;
 mod lump_name;
 mod map;
 mod map_titles;
@@ -20,6 +21,7 @@ pub use graphics::{
     SpriteRotation, WallTextureCatalog,
 };
 pub use iwad::IwadProfile;
+pub use launch::TextureDefinitions;
 pub use lump_name::{LumpName, LumpNameError};
 pub use map::{
     DecodedMap, MapFormat, MapLinedef, MapNode, MapNodeChild, MapSector,

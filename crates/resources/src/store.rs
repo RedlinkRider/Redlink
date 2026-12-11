@@ -153,6 +153,21 @@ pub enum ResourceError {
     /// More mounts were requested than the store can identify.
     #[error("too many mounted resource sources")]
     TooManyMounts,
+    /// A mount ID names no mounted WAD.
+    #[error("the mounted WAD is unavailable in the resource store")]
+    UnknownMount,
+    /// No IWAD adapter recognizes the base WAD.
+    #[error("no supported IWAD adapter matched {0:?}")]
+    UnsupportedIwad(String),
+    /// Add-on WADs were given with a shareware IWAD. Source: `D_DoomMain`.
+    #[error("You cannot -file with the shareware version. Register!")]
+    SharewareAddOns,
+    /// A lump every game needs is missing.
+    #[error("required IWAD resource {0} is missing")]
+    MissingRequiredLump(&'static str),
+    /// `PLAYPAL` holds no palette.
+    #[error("PLAYPAL contains no palettes")]
+    EmptyPaletteSet,
 }
 
 struct Mount {
