@@ -132,8 +132,8 @@
   app.
 - Draw without a window: a headless renderer, falling back to a software
   adapter, and screenshots read back from any renderer.
-- Add `redlink-samples`, whose first example draws a view offscreen through the public APIs only; `cargo xtask
-  check` builds it, runs it when `REDLINK_SAMPLE_IWAD` is set, and checks that it never depends on the app.
+- Add `redlink-samples` with a short example that loads a map through the
+  public resource API. Workspace checks compile the example without running it.
 - Gather the developer tools in a new `redlink-devtools` crate: the IWAD, GPU,
   map geometry and actor simulation reports and the frame statistics. It uses
   only the libraries, and `cargo xtask check` fails if it depends on the app,

@@ -8,7 +8,7 @@ direct workspace dependencies.
 redlink           ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions, redlink-input, redlink-ui,
                        redlink-devtools
 redlink-devtools  ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions
-redlink-samples   ───► redlink-engine, redlink-render, redlink-resources (examples only)
+redlink-samples   ───► redlink-resources (examples only)
 redlink-engine    ───► redlink-resources, redlink-definitions
 redlink-render    ───► redlink-resources
 redlink-ui        ───► redlink-render, redlink-resources
@@ -44,9 +44,9 @@ The library crates must be usable without the app. Two crates prove it:
 
 * `redlink-devtools` gathers every developer tool: the IWAD, GPU, map geometry and actor simulation reports, the frame
   statistics and the view snapshot. The app reaches it only through its optional `devtools` feature.
-* `redlink-samples` holds very small snippets that demo advanced features, such as the
-  [offscreen view](../../crates/samples/examples/offscreen_view.rs). `cargo xtask check` builds them, and runs them
-  when `REDLINK_SAMPLE_IWAD` names an IWAD.
+* `redlink-samples` holds short, standalone examples such as
+  [loading a map](../../crates/samples/examples/read_map.rs). Other crates and workflows must not
+  rely on samples. `cargo xtask check` compiles the examples.
 
 Their documents live in [docs/developer-tools](../developer-tools/README.md). Neither may depend on the `redlink`
 app, winit, `redlink-input` or `redlink-ui`; `cargo xtask check` enforces it. The

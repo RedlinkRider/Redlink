@@ -11,10 +11,14 @@ snapshot. They live in the [`redlink-devtools`](../../crates/devtools/src/lib.rs
 
 ## Rules
 
-* This folder holds every specification and document about the developer tools, and the planned
-  `redlink-samples` crate
-  ([offscreen view](../../crates/samples/examples/offscreen_view.rs)). Put new ones here, not in
-  `architecture/`.
+* This folder documents developer tools and the standalone library samples, such as
+  [loading a map](../../crates/samples/examples/read_map.rs).
+* Each sample teaches one task through public Redlink library APIs. Keep it short enough to read
+  from top to bottom and use names that make each step clear.
+* Samples MUST contain only demonstration code. Put real features and reusable code in the crate
+  that owns them. Samples may use Redlink library crates. No code, tests, tools, or workflows may
+  depend on the samples crate or use sample output. Workspace checks may compile the examples to
+  check that they still build.
 * Lines in this folder wrap at 100 columns.
 * Game options (`-iwad`, `-file`, `-warp` and the other classic player options) live in the
   `redlink` app, not here; see [Command-line architecture](../architecture/command-line.md).

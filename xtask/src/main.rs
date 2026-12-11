@@ -126,41 +126,8 @@ fn run_required_checks() -> ExitCode {
         }
     }
 
-    if let Err(message) = run_samples(&workspace_root) {
-        error!(%message, "sample run failed");
-        return ExitCode::FAILURE;
-    }
-
     info!("all required checks passed");
     ExitCode::SUCCESS
-}
-
-/// Runs each sample against the IWAD named by `REDLINK_SAMPLE_IWAD`, and says
-/// so when it is not set, because the IWADs are not part of the repository.
-fn run_samples(workspace_root: &Path) -> Result<(), String> {
-    let Some(iwad) = env::var_os("REDLINK_SAMPLE_IWAD") else {
-        info!(
-            "REDLINK_SAMPLE_IWAD is not set; the samples are built but not run"
-        );
-        return Ok(());
-    };
-    let output = env::temp_dir().join("redlink-sample-offscreen-view.ppm");
-    info!("running the offscreen_view sample");
-    let status = Command::new("cargo")
-        .args(["--locked", "run", "--quiet", "--package", "redlink-samples"])
-        .args(["--example", "offscreen_view", "--"])
-        .arg(iwad)
-        .arg("E1M1")
-        .arg(&output)
-        .current_dir(workspace_root)
-        .status()
-        .map_err(|error| format!("could not run the sample: {error}"))?;
-    let _ = fs::remove_file(&output);
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("the sample failed: {status}"))
-    }
 }
 
 fn check_independent_crate(
