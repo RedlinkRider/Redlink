@@ -121,6 +121,10 @@ pub struct CompatibilityFlags {
     /// no friction while it moves over 1/4 unit a tic, as the original does.
     /// Off, friction slows every body on the floor.
     pub corpses_slide_off_steps: bool,
+    /// A bullet flies on through the floor or ceiling it meets and stops
+    /// only at a wall, where its puff appears, as the original does. Off,
+    /// it stops at the floor or ceiling.
+    pub shots_pass_through_planes: bool,
 }
 
 impl CompatibilityFlags {
@@ -135,6 +139,7 @@ impl CompatibilityFlags {
         monsters_telefrag_on_map30: true,
         slide_traces_whole_lines: true,
         corpses_slide_off_steps: true,
+        shots_pass_through_planes: false,
     };
 }
 

@@ -208,15 +208,16 @@ before a wall. Every special line it reaches is queued, and `SectorMovers` runs 
 miss a thing whose centre lies in a blockmap block they never cross, as the original's `P_PathTraverse` does, behind the
 `blockmap_hitscan_miss` compatibility flag.
 
-A bullet that stops at a wall leaves a bullet puff 4 units before it, as classic `P_SpawnPuff` does, unless it flies
-above a sky ceiling or hits a wall between two sky ceilings. One that hits an actor leaves blood 10 units before it
-(`P_SpawnBlood`), spawned before the damage. Both appear up to 4 units above or below the bullet's height with their
-first state shortened by up to 3 tics. Blood starts at its second state for 9 to 12 damage and at its third below 9.
-Puffs rise 1 unit per tic; blood starts rising 2 units per tic and falls back to the floor under classic gravity
-(`P_ZMovement`), which also moves every other actor that is not a missile while it has vertical momentum or stands above
-the floor. An actor stops on the highest floor and below the lowest ceiling its radius reaches. Puffs, blood and other
-effects outside the blockmap never move sideways, so they keep the floor and ceiling of the sector under their centre,
-as `P_SpawnMobj` sets them: a puff on a step's lower texture stays where it hit.
+A bullet stops at a wall, or at the floor or ceiling it crosses first unless the `shots_pass_through_planes`
+compatibility flag is on. It leaves a bullet puff 4 units before it, as classic `P_SpawnPuff` does, unless it flies
+above a sky ceiling, meets a sky ceiling or hits a wall between two sky ceilings. One that hits an actor leaves blood 10
+units before it (`P_SpawnBlood`), spawned before the damage. Both appear up to 4 units above or below the bullet's
+height with their first state shortened by up to 3 tics. Blood starts at its second state for 9 to 12 damage and at its
+third below 9. Puffs rise 1 unit per tic; blood starts rising 2 units per tic and falls back to the floor under classic
+gravity (`P_ZMovement`), which also moves every other actor that is not a missile while it has vertical momentum or
+stands above the floor. An actor stops on the highest floor and below the lowest ceiling its radius reaches. Puffs,
+blood and other effects outside the blockmap never move sideways, so they keep the floor and ceiling of the sector under
+their centre, as `P_SpawnMobj` sets them: a puff on a step's lower texture stays where it hit.
 
 The app draws the weapon and its flash over the scene where classic `R_DrawPSprite` does on a 320 by 200 view: the
 picture origin sits 1 unit right of the view's left edge and at the weapon's height relative to the view's middle, so it

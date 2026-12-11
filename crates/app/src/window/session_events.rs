@@ -296,6 +296,11 @@ impl WindowSession {
                 self.session.set_compatibility_flags(self.compatibility);
                 Ok(false)
             }
+            Some(MenuAction::TogglePlanePassing) => {
+                self.compatibility.shots_pass_through_planes ^= true;
+                self.session.set_compatibility_flags(self.compatibility);
+                Ok(false)
+            }
             Some(MenuAction::ToggleAlwaysRun) => {
                 self.settings.always_run = !self.settings.always_run;
                 self.apply_settings();

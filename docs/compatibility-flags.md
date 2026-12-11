@@ -6,8 +6,8 @@ Doom 1.9 executables; see the
 `CompatibilityFlags`, part of `CompatibilityProfile`
 (`crates/definitions/src/compat.rs`). There is no options menu yet; flags
 change in code, or in the debug menu's compatibility column (F12) where
-wired: ghost monsters, `slide_traces_whole_lines` and
-`corpses_slide_off_steps`. A change there lasts for the session, from level
+wired: ghost monsters, `slide_traces_whole_lines`,
+`corpses_slide_off_steps` and `shots_pass_through_planes`. A change there lasts for the session, from level
 to level. Each later quirk adds its entry in the commit that adds it.
 
 | Flag | Default | Implemented |
@@ -23,6 +23,7 @@ to level. Each later quirk adds its entry in the commit that adds it.
 | `monsters_telefrag_on_map30` | on | yes |
 | `slide_traces_whole_lines` | on | yes |
 | `corpses_slide_off_steps` | on | yes |
+| `shots_pass_through_planes` | off | yes |
 | lost soul limit | off | no, documented only |
 
 ## `hitscan_thing_diagonal`
@@ -137,6 +138,19 @@ to level. Each later quirk adds its entry in the commit that adds it.
 - **Modern ports:** Helion applies friction to every body on the ground.
 - **Off:** friction slows corpses as it does living bodies.
 - **Default:** on, as in the original.
+- **Boom:** no `comp_*` equivalent.
+
+## `shots_pass_through_planes`
+
+- **Vanilla:** a hitscan tests only lines (`PTR_ShootTraverse`). A shot
+  aimed into a floor or ceiling flies on through it until it meets a wall,
+  and its puff appears there, then rises or falls to that sector's floor
+  or ceiling. Autoaim rarely aims that way; free look does all the time.
+- **Modern ports:** Helion stops the shot where it meets the floor or
+  ceiling and puffs there, or leaves no puff on a sky ceiling.
+- **Off:** shots stop at the floor or ceiling, which also stops them from
+  hitting things or activating lines beyond.
+- **Default:** off, as in Helion, because shots follow the view's pitch.
 - **Boom:** no `comp_*` equivalent.
 
 ## Lost soul limit

@@ -57,6 +57,7 @@ impl DebugMenu {
     ) {
         self.0.show_whole_line_slides(flags.slide_traces_whole_lines);
         self.0.show_corpse_slides(flags.corpses_slide_off_steps);
+        self.0.show_plane_passing(flags.shots_pass_through_planes);
     }
 
     pub(super) fn show_screen_melt(&mut self, enabled: bool) {
@@ -100,6 +101,9 @@ impl From<redlink_ui::DebugMenuAction> for MenuAction {
             }
             redlink_ui::DebugMenuAction::ToggleCorpseSlides => {
                 Self::ToggleCorpseSlides
+            }
+            redlink_ui::DebugMenuAction::TogglePlanePassing => {
+                Self::TogglePlanePassing
             }
             redlink_ui::DebugMenuAction::Quit => Self::Quit,
         }

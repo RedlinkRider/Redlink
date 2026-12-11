@@ -1,7 +1,7 @@
 //! Bullet puffs and blood.
 
 use super::super::{MapPoint, RuntimeLevel};
-use super::attack::WallHit;
+use super::attack::{ShotStop, WallHit};
 use super::{ActorState, RuntimeActorSpawn};
 use crate::player::ActorTracePoint;
 use redlink_definitions::actors::{ActorClass, StateLabel};
@@ -20,9 +20,9 @@ const BLOOD_RISE: f64 = 2.0;
 const SMOKE_RISE: f64 = 1.0;
 
 impl RuntimeLevel {
-    /// Classic `P_SpawnPuff` where a bullet from `start` toward `end` hits
-    /// `wall`, starting at state `index`. A bullet that flies into the sky,
-    /// or hits a wall between two sky ceilings, leaves none.
+    /// Classic `P_SpawnPuff` where a bullet from `start` toward `end` stops
+    /// at `wall`, starting at state `index`. A bullet that flies into the
+    /// sky, or hits a wall between two sky ceilings, leaves none.
     pub(super) fn spawn_wall_puff(
         &mut self,
         start: ActorTracePoint,
@@ -35,17 +35,25 @@ impl RuntimeLevel {
             end,
             wall.fraction - PUFF_BEFORE_WALL / trace_length(start, end),
         );
-        let Some(line) = self.line(wall.line) else { return };
-        let (front, back) = (line.front, line.back);
-        if let Some(front) = front.filter(|&front| self.has_sky_ceiling(front))
-        {
-            let above_sky = self
-                .sector(front)
-                .is_some_and(|sector| z > sector.ceiling_height);
-            if above_sky || back.is_some_and(|back| self.has_sky_ceiling(back))
-            {
-                return;
+        match wall.stop {
+            ShotStop::Ceiling { sky: true } => return,
+            ShotStop::Wall(line) => {
+                let Some(line) = self.line(line) else { return };
+                let (front, back) = (line.front, line.back);
+                if let Some(front) =
+                    front.filter(|&front| self.has_sky_ceiling(front))
+                {
+                    let above_sky = self
+                        .sector(front)
+                        .is_some_and(|sector| z > sector.ceiling_height);
+                    if above_sky
+                        || back.is_some_and(|back| self.has_sky_ceiling(back))
+                    {
+                        return;
+                    }
+                }
             }
+            ShotStop::Floor | ShotStop::Ceiling { sky: false } => {}
         }
         let puff = ActorClass::BulletPuff;
         self.spawn_effect(puff, position, z, index, PUFF_RISE);

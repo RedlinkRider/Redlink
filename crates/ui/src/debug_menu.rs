@@ -32,10 +32,13 @@ const COLUMNS: [&[DebugMenuAction]; 4] = [
         DebugMenuAction::ToggleGhostMonsters,
         DebugMenuAction::ToggleWholeLineSlides,
         DebugMenuAction::ToggleCorpseSlides,
+        DebugMenuAction::TogglePlanePassing,
     ],
 ];
 /// Space between a row of columns and the row wrapped below it.
 const BAND_GAP: f32 = 10.0;
+/// The height of the 320 by 200 screen the menu is laid out on.
+const SCREEN_HEIGHT: f32 = 200.0;
 
 /// Input that moves or activates a debug-menu selection.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -60,6 +63,7 @@ pub enum DebugMenuAction {
     ToggleScreenMelt,
     ToggleWholeLineSlides,
     ToggleCorpseSlides,
+    TogglePlanePassing,
     Quit,
 }
 
@@ -76,6 +80,7 @@ impl DebugMenuAction {
             Self::ToggleScreenMelt => "MELT: ON",
             Self::ToggleWholeLineSlides => "SLIDES: ON",
             Self::ToggleCorpseSlides => "CORPSES: ON",
+            Self::TogglePlanePassing => "PLANES: OFF",
             Self::Quit => "QUIT",
         }
     }
@@ -253,6 +258,12 @@ impl DebugMenu {
         self.set_label(DebugMenuAction::ToggleCorpseSlides, label);
     }
 
+    /// Shows whether shots pass through floors and ceilings.
+    pub fn show_plane_passing(&mut self, enabled: bool) {
+        let label = if enabled { "PLANES: ON" } else { "PLANES: OFF" };
+        self.set_label(DebugMenuAction::TogglePlanePassing, label);
+    }
+
     /// Shows the view-size step.
     pub fn show_hud_size(&mut self, blocks: u8) {
         self.set_label(
@@ -337,14 +348,26 @@ fn build(
     let column_width = fit_width.max(tile_floor(room));
     let total =
         per_band as f32 * column_width + (per_band - 1) as f32 * CURSOR_GAP;
+    let band_rows: Vec<usize> = COLUMNS
+        .chunks(per_band)
+        .map(|columns| columns.iter().map(|actions| actions.len()).max())
+        .map(Option::unwrap_or_default)
+        .collect();
+    let height = band_rows.iter().sum::<usize>() as f32 * ITEM_STEP
+        + (band_rows.len().saturating_sub(1)) as f32 * BAND_GAP;
+    // Raised as far as needed for the last band to stay on screen.
+    let rise =
+        (FIRST_ITEM_Y + height - (SCREEN_HEIGHT - SCREEN_MARGIN)).max(0.0);
     let mut builder = ScreenUiBuilder::new(font.clone());
     let title_x = (width - font.measure_width(TITLE)) * 0.5;
-    let title_id = builder.text(TITLE, [title_x, TITLE_Y]);
+    let title_id = builder.text(TITLE, [title_x, TITLE_Y - rise]);
     let mut items = Vec::new();
     let first_left = (width - total) * 0.5;
     let text_drop = text_drop(font, stripe);
-    let mut band_top = FIRST_ITEM_Y;
-    for (band, columns) in COLUMNS.chunks(per_band).enumerate() {
+    let mut band_top = FIRST_ITEM_Y - rise;
+    for ((band, columns), rows) in
+        COLUMNS.chunks(per_band).enumerate().zip(band_rows)
+    {
         for (slot, actions) in columns.iter().enumerate() {
             let column = band * per_band + slot;
             let left = first_left + slot as f32 * (column_width + CURSOR_GAP);
@@ -372,8 +395,6 @@ fn build(
                 });
             }
         }
-        let rows =
-            columns.iter().map(|actions| actions.len()).max().unwrap_or(0);
         band_top += rows as f32 * ITEM_STEP + BAND_GAP;
     }
     let cursor_id = builder.text(">", [0.0, 0.0]);

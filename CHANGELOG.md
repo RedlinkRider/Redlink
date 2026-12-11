@@ -23,6 +23,10 @@
 
 ### Fixed bugs
 
+- Stop shots at the floor or ceiling they are aimed into, with the puff
+  there, instead of at the foot of the next wall; the
+  `shots_pass_through_planes` compatibility flag, in the debug menu,
+  restores the original's behaviour.
 - Keep bullet puffs where they hit a step's lower or upper texture,
   instead of lifting them to the step's top or pushing them under the lower
   ceiling.

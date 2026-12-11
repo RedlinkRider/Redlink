@@ -144,3 +144,33 @@ fn a_puff_on_a_step_s_lower_texture_stays_where_it_hit() {
     let puffs = effects(&level, ActorClass::BulletPuff);
     assert_eq!(puffs.first().unwrap().feet_z(), 9.);
 }
+
+#[test]
+fn a_shot_into_the_floor_puffs_there_unless_shots_pass_through_planes() {
+    // From 36 units up, a slope of -1/2 meets the floor 72 units ahead,
+    // well before the wall at x = 128.
+    for (through, x) in [(false, 68.), (true, 124.)] {
+        let (mut level, _) = room(point(-300., 0.), true);
+        level.profile.flags.shots_pass_through_planes = through;
+        level.fire_player_bullets(player(), (0., -0.5), 1, true);
+        let puffs = effects(&level, ActorClass::BulletPuff);
+        let [puff] = puffs.as_slice() else { panic!("one puff: {puffs:?}") };
+        assert!((puff.position().x - x).abs() < 1e-9, "{through}");
+    }
+}
+
+#[test]
+fn a_shot_up_into_the_ceiling_stops_there() {
+    let (level, _) = room(point(-300., 0.), true);
+    let start =
+        crate::player::ActorTracePoint { position: point(0., 0.), z: 36. };
+    // The ceiling at 256 is 220 units up: 110 units ahead at slope 2.
+    let end =
+        crate::player::ActorTracePoint { position: point(1000., 0.), z: 2036. };
+    let hit = level.bullet_wall_hit(start, end).unwrap();
+    assert_eq!(
+        hit.stop,
+        super::super::attack::ShotStop::Ceiling { sky: false }
+    );
+    assert!((hit.fraction * 1000. - 110.).abs() < 1e-9);
+}

@@ -94,6 +94,8 @@ pub(super) enum MenuAction {
     ToggleWholeLineSlides,
     /// The `corpses_slide_off_steps` compatibility flag.
     ToggleCorpseSlides,
+    /// The `shots_pass_through_planes` compatibility flag.
+    TogglePlanePassing,
     ToggleAlwaysRun,
     ToggleScreenMelt,
     ToggleFieldOfView,

@@ -1,6 +1,6 @@
 //! Classic monster attack decisions and hitscan attacks.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
 use super::actions::{MELEE_RANGE, approx_distance};
 use super::damage::DamageSource;
 use super::{ActorId, ActorTarget, PlayerHit, RuntimeActor};
@@ -430,13 +430,17 @@ impl RuntimeLevel {
         }
     }
 
-    /// Where a bullet's path hits a wall: a one-sided line or an opening it
-    /// passes above or below.
+    /// Where a bullet's path stops: at a one-sided line, an opening it
+    /// passes above or below, or, unless `shots_pass_through_planes`, the
+    /// floor or ceiling it crosses first.
     pub(super) fn bullet_wall_hit(
         &self,
         start: ActorTracePoint,
         end: ActorTracePoint,
     ) -> Option<WallHit> {
+        let mut sector = (!self.profile.flags.shots_pass_through_planes)
+            .then(|| self.point_sector(start.position).ok())
+            .flatten();
         for crossing in
             line_trace::line_crossings(self, start.position, end.position)
         {
@@ -449,6 +453,13 @@ impl RuntimeLevel {
             ) else {
                 continue;
             };
+            if let Some(plane) =
+                sector.and_then(|id| self.plane_hit(start, end, id, fraction))
+            {
+                return Some(plane);
+            }
+            let wall =
+                WallHit { fraction, stop: ShotStop::Wall(crossing.line) };
             let sectors = line
                 .front
                 .and_then(|id| self.sector(id))
@@ -456,7 +467,7 @@ impl RuntimeLevel {
             let Some((front, back)) =
                 sectors.filter(|_| line.has_two_sided_flag())
             else {
-                return Some(WallHit { fraction, line: crossing.line });
+                return Some(wall);
             };
             let z = start.z + (end.z - start.z) * fraction;
             let below = front.floor_height != back.floor_height
@@ -464,11 +475,60 @@ impl RuntimeLevel {
             let above = front.ceiling_height != back.ceiling_height
                 && z > front.ceiling_height.min(back.ceiling_height);
             if below || above {
-                return Some(WallHit { fraction, line: crossing.line });
+                return Some(wall);
             }
+            sector = sector.and(if sector == line.front {
+                line.back
+            } else {
+                line.front
+            });
         }
-        None
+        sector.and_then(|id| self.plane_hit(start, end, id, 1.0))
     }
+
+    /// Where a bullet's path in `sector` meets its floor or ceiling before
+    /// `fraction`, the fraction where it leaves the sector.
+    fn plane_hit(
+        &self,
+        start: ActorTracePoint,
+        end: ActorTracePoint,
+        sector: RuntimeSectorId,
+        fraction: f64,
+    ) -> Option<WallHit> {
+        let heights = self.sector(sector)?;
+        let rise = end.z - start.z;
+        let z = start.z + rise * fraction;
+        let (height, stop) = if z < heights.floor_height && rise < 0.0 {
+            (heights.floor_height, ShotStop::Floor)
+        } else if z > heights.ceiling_height && rise > 0.0 {
+            let sky = self.has_sky_ceiling(sector);
+            (heights.ceiling_height, ShotStop::Ceiling { sky })
+        } else {
+            return None;
+        };
+        let fraction = ((height - start.z) / rise).clamp(0.0, fraction);
+        Some(WallHit { fraction, stop })
+    }
+}
+
+/// Where a bullet's path stops short of its full range.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct WallHit {
+    /// Fraction along the bullet's path.
+    pub(super) fraction: f64,
+    pub(super) stop: ShotStop,
+}
+
+/// What a bullet stops at.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum ShotStop {
+    /// A wall of this line.
+    Wall(usize),
+    Floor,
+    /// A ceiling, which leaves no puff when it is sky.
+    Ceiling {
+        sky: bool,
+    },
 }
 
 /// Melee damage: a random multiple of `multiplier`, from 1 to `sides` times.
@@ -476,14 +536,6 @@ impl RuntimeLevel {
 struct MeleeDamage {
     sides: u8,
     multiplier: u16,
-}
-
-/// A bullet's hit on a wall.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct WallHit {
-    /// Fraction along the bullet's path.
-    pub(super) fraction: f64,
-    pub(super) line: usize,
 }
 
 /// Chance out of 256 that a monster holds its missile attack at `distance`:

@@ -71,16 +71,21 @@ fn arrows_move_within_and_across_the_columns() {
 
 #[test]
 fn columns_that_do_not_fit_wrap_below_without_covering_each_other() {
-    let menu = DebugMenu::new(font(), &ScreenPictures::default(), 200.0);
-    let bars = menu.bar_rects();
-    let tops: Vec<f32> = bars.iter().map(|bar| bar[1]).collect();
-    assert!(tops.iter().any(|&top| top > tops[0] + 4.0 * 14.0));
-    for (index, a) in bars.iter().enumerate() {
-        assert!(a[0] >= 0.0 && a[2] <= 200.0 && a[3] <= 200.0, "{a:?}");
-        for b in &bars[index + 1..] {
-            let apart =
-                a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1];
-            assert!(apart, "{a:?} covers {b:?}");
+    for width in [200.0, 320.0] {
+        let menu = DebugMenu::new(font(), &ScreenPictures::default(), width);
+        let bars = menu.bar_rects();
+        let tops: Vec<f32> = bars.iter().map(|bar| bar[1]).collect();
+        let wrapped = tops.iter().any(|&top| top > tops[0] + 4.0 * 14.0);
+        assert!(wrapped || width >= 320.0);
+        for (index, a) in bars.iter().enumerate() {
+            assert!(a[0] >= 0.0 && a[2] <= width && a[3] <= 200.0, "{a:?}");
+            for b in &bars[index + 1..] {
+                let apart = a[2] <= b[0]
+                    || b[2] <= a[0]
+                    || a[3] <= b[1]
+                    || b[3] <= a[1];
+                assert!(apart, "{a:?} covers {b:?}");
+            }
         }
     }
 }
@@ -95,6 +100,7 @@ fn value_labels_update_without_moving_the_selection() {
     menu.show_hud_size(12);
     menu.show_whole_line_slides(false);
     menu.show_corpse_slides(false);
+    menu.show_plane_passing(true);
     assert_eq!(
         menu.input(DebugMenuInput::Activate),
         Some(DebugMenuAction::Resume)
