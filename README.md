@@ -9,11 +9,11 @@ Redlink is an independent, modern Doom engine written in Rust, built from first 
 
 ## What works today
 
-- Load a Doom IWAD, choose a map, and explore with Doom-style movement and collision.
-- Open supported doors, operate supported floor movers, and collect health, armor, ammo, and keys.
-- Use the classic automap to follow, pan, and zoom around the level.
+- Load Doom IWAD maps and explore them with Doom-style movement and a GPU-rendered world.
+- Interact with maps through pickups, doors, sector movers, and a developing set of combat and actor behaviors.
+- Use Doom's automap, intermission, and finale screens.
 
-Map rendering still has gaps across the original levels. Combat, monsters, weapons, and campaign progression are not implemented yet.
+Redlink implements a partial slice of Doom gameplay. Map-rendering coverage, actor and weapon behavior, and full campaign play remain incomplete.
 
 ## Get started
 
@@ -86,11 +86,17 @@ corrections, & classic and Boom rendering-compatibility contributions.
 
 **Amir Masri and the [crustywad](https://github.com/masriamir/crustywad) project** — safe, typed Doom WAD and map-format decoding used in the project.
 
-**Technical references:**
+### Technical references
 
-**Daniel Olano / [NeuroDoom](https://codeberg.org/olanod/NeuroDoom)**, **Luke Jones / [room4doom](https://gitlab.com/flukejones/room4doom)** and **the [Helion](https://github.com/Helion-Engine/Helion) team** — useful references for (among others) player-movement design, mouse handling and edge cases. This project contains no code copied from these projects.
+**Daniel Olano / [NeuroDoom](https://codeberg.org/olanod/NeuroDoom)** — for structural reference for player-physics organization.
 
-**[id Software's Classic Doom source](https://github.com/id-Software/DOOM) / [DoomGeneric](https://github.com/ozkl/doomgeneric)** — cross-referenced for classic gameplay, movement, and menu behavior; Redlink includes its text strings (see `docs/licensing/original-strings.md`) but no Doom engine implementation code. **[PrBoom+](https://github.com/coelckers/prboom-plus)** — reference for Boom generalized special definitions.
+**Luke Jones / [room4doom](https://gitlab.com/flukejones/room4doom)** — for behavior cross-check for player movement and classic linedef actions.
+
+**The [Helion](https://github.com/Helion-Engine/Helion) contributors, including [Nick St. Laurent](https://github.com/nstlaurent)** — references for modern Doom-port behavior and design.
+
+**[PrBoom+](https://github.com/coelckers/prboom-plus)** — for Boom generalized special definitions.
+
+**[id Software's Classic Doom source](https://github.com/id-Software/DOOM) / [DoomGeneric](https://github.com/ozkl/doomgeneric)** — cross-references for classic behavior; original-source strings are included as documented in `docs/licensing/original-strings.md`.
 
 Redlink is an independent project and is not affiliated with or endorsed by id Software.
 

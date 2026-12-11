@@ -14,29 +14,15 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 - [ ] Holes on Vanilla maps. (e.g. Eternal Doom MAP31)
 - [ ] Fake force fields not rendered properly.
-- [ ] I could import ETERNALL.WAD with DOOM1.WAD as IWAD.
-- [ ] Compatibility: 32px-wide places
+- [ ] Compatibility: 32px-wide places, the player can go through them
 - [ ] Examine weird gun puff drifting bug.
   - [ ] The Spider Mastermind is buggy too.
-- [ ] Automap is half-assed.
-- [ ] Non-IDCLEV cheats shouldn't work on Nightmare.
 - [ ] Still finding invisible walls here and there...
 - [ ] Verify animations; I suspect frames being cut down here and there.
 - [ ] Mini HUD requires fine-tuning. It's also obscured by messages.
-- [ ] how can the IoS spawner work on Doom1 loading screens?
 - [ ] Many texts are still not read from IWADS...or is that deh?
-- [ ] BOSSBRAIN doesn't spawn some monsters
-- [ ] Monsters telefrag only on MAP30, where the boss cube spawns can kill the player; the level has no map identity yet.
-- [ ] Monsters and all things in fact are very bright
-- [ ] Shooting plasma at walls make the particle spawn behind the camera
-- [ ] Related: shooting rockets at walls does the same and maybe even swallows them?
-- [ ] On dying, the weapon is removed from hand with massive delay
 - [ ] missing lower peg textures here and there (e.g. E1M8)
-- [ ] Rockets are not spawned at where the user is looking (vertically)
-- [ ] Shooting a lower texture (I presume upper to) autopushes particle effects to the edge
-- [ ] FPS counter acting weird
 - [ ] Running feels way too fast + I'm not sure about what default FOV should be
-- [ ] Starting new game broke
 - [ ] Screen palette effects light in monsters and maybe even things too
   - [ ] Also weird gamma correction effect on monsters at times
   - [ ] Maybe gun lighting effect impacts things weird ways? (gamma lvl 1)
@@ -92,9 +78,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   (Freedoom 2 MAP01, Intel UHD Tiger Lake GT1, vsync forced off with
   `vblank_mode=0`), with a GPU profiler since GL has no pass timings. The
   earlier 2.7 times was GL waiting for the display refresh.
-- [x] Apply the invulnerability and light amplification colormaps.
-- [x] Apply the radiation-suit palette, and replace the pickup and pain tint
-  approximations with Doom's bonus and red PLAYPAL palettes.
 - [ ] Tint the automap's line colours with the view palette.
 - [ ] Build a repeatable renderer performance suite around a balanced set of
   ordinary IWAD scenes and generated stress scenes. Replay fixed camera paths
@@ -123,14 +106,11 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 - [ ] Extend headless running beyond `--inspect-actor-sim`: run the whole
   engine (player, sector movers and actors) without a rendering window.
-- [ ] Decide whether player movement moves from elapsed time onto the
-  classic 35 Hz world tic for thrust, friction and bob.
 - [ ] Add a generated or freely licensed end-to-end traversal map covering
   equal-height portals, 24/25-unit steps, low openings, ledges, diagonal walls,
   corners and narrow corridors.
 - [ ] Validate traversal manually and with recorded diagnostics across a broader
   contributor-supplied Doom/Doom II and freely licensed map corpus.
-- [ ] Add camera interpolation and view bob without changing the collision body.
 - [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
   lump top offsets and floor clipping; fix the general placement or clipping
   path without per-item Z nudges or changing source sprite coordinates.
@@ -139,15 +119,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   and MegaSphere game-mode filtering.
 - [ ] Add a pickup notification system for item names and acquired amounts;
   the brief screen flash is only pickup feedback, not a notification.
-- [ ] Complete the classic main-menu entries and their submenus; the current
-  pause and developer menus provide navigation and basic actions, while
-  new-game, options, load, save and help actions are not implemented.
-- [ ] Render the player's weapon and its weapon states. Every weapon and its
-  flash are drawn; remaining:
-  - [x] shade the weapon by the player's sector light and extra light, with
-    bright states unshaded;
-  - [x] clip the weapon to reduced views (HUD sizes below 10); and
-  - [ ] bob the weapon while the player moves.
 - [ ] Add sounds once an audio system exists:
   - [ ] positional sound effects for weapons, pickups, doors and lifts;
   - [ ] monster sight, active, attack, pain and death sounds, which the
@@ -172,6 +143,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] More comment in codes.
 - [ ] Architectural thinking about potential cross-polinating of components.
   - [ ] E.g. can Redlink add fuzz effect on any monster? Or any **thing**?
+- [ ] Have a threshold in loading time under which loading screen isn't used.
+  - [ ] Is it even feasible?
 
 ## Next: movement and visual polish
 
@@ -181,10 +154,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   against reference implementations.
   - [ ] Compare against Helion on a real map: same thrust, friction and
     momentum cap; the walking top speed is about 292 units per second and
-    running about 583. The remaining difference is the lack of camera
-    interpolation (B5) and view bob (B4).
+    running about 583.
 - [ ] Stop moving platforms from vibrating while in motion.
-- [x] Prevent the sky from duplicating or mirroring at the screen edges.
 - [ ] Look the sky's cap colours up through the current palette, as Helion
   does with a palette index, so the pain, bonus and suit palettes, gamma and
   the invulnerability colormap reach the caps and their fade as they reach
@@ -201,8 +172,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   `G_BuildTiccmd` does (see `docs/vanilla-feel-audit.md`).
 - [ ] Use on a double click of the forward mouse button, as the original
   does, behind a setting.
-- [ ] Keep a corpse's momentum while it hangs over a ledge, as
-  `P_XYMovement` does.
 - [ ] Make the sky cheaper to shade: use a representative scene to isolate
   angle maths, texture reads and edge-fade costs, then evaluate drawing the
   sky last with fixed camera input and an otherwise idle machine.
@@ -215,7 +184,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Crush corpses in every sector their radius touches, not only the one
   under their centre, and check after each plane move rather than once per
   world tic, as classic `P_ChangeSector` does.
-- [ ] Carry corpses and dropped items on moving floors.
 - [ ] Default ghost monsters from the compatibility level (off from Boom on)
   and keep the debug menu's choice with configuration persistence.
 - [ ] Hit only the player, not a monster's target, with a monster missile
@@ -291,7 +259,13 @@ parity plan unless a step is needed sooner.
   - [ ] having the "crosshair" on a sector or linedef outlines it
   - [ ] selected sector/linedef has properties on screen
   - [ ] When cheat codes are about to enter, display the buffer somewhere
+- [ ] Headless frame checks for screen switches. The renderer needs a window surface and `Session` needs the renderer,
+  so neither an agent nor a test can see which frames a switch presents (level exit, loading, intermission, finale,
+  menus). Add whatever that needs: an offscreen renderer target, a session harness without a window, or a frame log of
+  what each presented frame held (screen, scene, wipe). First case: the exit switch must show flipped before the
+  intermission melts in.
 - [ ] Fine tune debug menu for multiple resolutions.
+- [ ] UI builder documentation for Redlink-specific menus.
 
 ## Later: classic Doom completeness
 
@@ -302,9 +276,6 @@ Expand these into smaller tasks only as their prerequisites become active.
   until then, and the music change `IDMUS` only reports today.
 - [ ] Automap: a comparison of GPU line mapping with classic marking, per
   [Automap architecture](architecture/automap.md).
-- [ ] Make moving upwards on steps more natural.
-- [ ] Complete authentic finale presentation, including episode story pages
-  and Doom II's cast sequence; current finales use compact placeholder text.
 - [ ] Configuration persistence and control rebinding: save every setting
   (mouse sensitivity, always-run, the screen melt, the free-look toggle,
   gamma, messages, screen size and compatibility flags) and let controls be
@@ -333,6 +304,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   features for a potential future ZScript implementation.
   - [ ] Same for DECORATE, DeHackEd and UMAPINFO.
 - [ ] Editable seed.
+- [ ] May worth trying to support this: <https://github.com/lizzieshinkicker/Cacoco>
 
 ## Later: distribution
 
@@ -348,6 +320,8 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Define platform paths for configuration, saves, logs and resources.
 - [ ] Audit distributed dependencies, assets, licenses and notices.
 - [ ] Test installation and startup failure behavior on clean systems.
+- [ ] Multi-language support.
+- [ ] Give proof that there are many commits but a vast majority of them are of manageable size.
 
 ## Later: platform support
 
@@ -369,16 +343,59 @@ concrete need and its prerequisites justify design work.
 - [ ] Detect loaded mod map formats and activate the appropriate compatibility
   path (vanilla, limit-removing, Boom, Hexen or UDMF). The scene builder
   rejects Hexen-format maps today (Sonic.wad MAP27).
+  - [ ] Verify Boom voodoo doll conveyors, walkover triggers and sector mover
+    timing against the original *Going Down* and *Ancient Aliens* releases.
+  - [ ] Evaluate `OPTIONS` alongside `COMPLVL`, and `MUSINFO` for in-map
+    music changes.
 - [ ] DeHackEd support, including Freedoom's own strings from its IWAD's
   embedded DEHACKED lump.
-- [ ] UDMF and extended map formats.
+  - [ ] Cover BEX and MBF code pointers, MBF21 parameterized actions,
+    DEHEXTRA's additional slots and DSDHacked's extensible tables. Use
+    *Eviternity II* as an MBF21 compatibility target and DECOHack-generated
+    patches as fixtures.
+  - [ ] Track the [MBF2y draft](https://github.com/doom-cross-port-collab/mbf2y)
+    and revisit it when mods require it.
+- [ ] Evaluate [ID24](https://github.com/doom-cross-port-collab/id24) against
+  *Legacy of Rust*. Track `ID24HACKED`, `GAMECONF`, mapping additions,
+  `SBARDEF`, `SKYDEFS`, and intermission and finale definitions.
+- [ ] UDMF and extended map formats. Verify Hexen binary maps and individual
+  UDMF namespaces, including their action semantics.
+- [ ] Evaluate ZDoom resource definitions alongside PK3 support. Cover
+  `SNDINFO` and `SNDSEQ` for sound, `TEXTURES` and `ANIMDEFS` for images,
+  `LANGUAGE` for strings, `GLDEFS` for lighting, and `SBARINFO` and `MENUDEF`
+  for HUDs and menus. Verify individual features before using *MyHouse.pk3*
+  as an end-to-end target.
 - [ ] Data-driven actors, weapons, states and game definitions.
 - [ ] Additional game families in release-order preference.
 - [ ] Slopes, 3D floors, portals and polyobjects.
 - [ ] Colored lights.
 - [ ] Dynamic lighting and expanded material/texture formats.
 - [ ] Scripting, console and configuration-variable systems.
+  - [ ] Revisit the mover interface when scripted actors need distinct
+    physical behavior. A shared interface could cover clearance, floor carry,
+    and crushing. Keep weapon and player feedback updates in the simulation's
+    tic sequence. Scripts that drive existing actors can use actor handles,
+    scoped queries, and commands at defined points in the tic.
+  - [ ] Revisit `ScreenUiBuilder` when authored or scripted HUD layouts need
+    a construction phase. A build step could resolve named assets, validate
+    element references, or prepare a layout that the live UI updates through
+    stable handles. Picture and animation insertion already have a
+    construction-only API.
+- [ ] Revisit startup phases when a launcher or headless host needs to prepare
+  a level independently of windowed presentation. Represent waiting for an
+  IWAD, preparing a level, and preparing presentation assets where those
+  phases are observable. A completed mounted scene can require its resource
+  store at construction.
+- [ ] Preserve the conversion from semantic scene geometry to checked GPU
+  table indices. Reassess how mesh and upload types are shared if an
+  independent scene crate or a backend with different input requirements
+  gives the representations separate contracts.
 - [ ] Modding and developer inspection tools.
+- [ ] Evaluate port-specific formats when targeting a mod that uses them.
+  - [ ] Eternity EDF, ExtraData and UDMF extensions for *Heartland*.
+  - [ ] EDGE-Classic DDF, RTS, Lua and legacy COAL. Use *Operation: Arctic
+    Wolf Revisited* as a reference.
+  - [ ] Doom Legacy FraggleScript for mods such as *Nimrod*.
 - [ ] Align contributor instructions on commit permissions: agents may commit
   only after explicit user approval; without it, they stage changes for the
   project owner to commit.
@@ -396,6 +413,8 @@ concrete need and its prerequisites justify design work.
   titles, labels and normal/secret route overrides; add intermission, finale,
   episode, sky/music and boss-action metadata as their owning systems become
   available. Pin the specification revision and retain parsed metadata.
+- [ ] Evaluate ZDoom `MAPINFO` and `ZMAPINFO` for campaign and engine settings
+  beyond UMAPINFO.
 - [ ] ZScript compatibility is extremely ambitious and far plan, out of question.
 
 ## Unhinged ideas for the very far future
@@ -403,6 +422,7 @@ concrete need and its prerequisites justify design work.
 - [ ] Integration of outer software via modding and engine APIs.
   - [ ] Reading data of other games like Qud-in-Doom
   - [ ] Spotify?
+- [ ] Be the base for actual game development
 
 ## Questions to resolve when relevant
 
