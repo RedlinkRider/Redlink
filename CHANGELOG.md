@@ -23,6 +23,8 @@
 
 ### Fixed bugs
 
+- Draw the walls of sectors that only a boss death moves, such as E1M8's
+  star once the barons die; they were left out because they start closed.
 - Lift corpses and items with a rising floor instead of letting it swallow
   them.
 - Stop shots at the floor or ceiling they are aimed into, with the puff

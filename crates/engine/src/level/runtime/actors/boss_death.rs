@@ -35,6 +35,22 @@ impl RuntimeLevel {
         }
     }
 
+    /// The sector tags a boss death on this map can act on: the map's own
+    /// specials, and Commander Keen's door when the map has a Keen.
+    pub(crate) fn boss_death_tags(&self) -> Vec<u16> {
+        let has_keen = self.actors.iter().any(|actor| {
+            actor.state().map(|state| state.definition().class)
+                == Some(ActorClass::CommanderKeen)
+        });
+        let keen = has_keen.then_some(KEEN_DEATH_EFFECT);
+        self.boss_deaths
+            .iter()
+            .map(|special| special.effect)
+            .chain(keen)
+            .filter_map(BossDeathEffect::tag)
+            .collect()
+    }
+
     /// The class of actor `id` when no other actor of its class lives.
     fn last_of_class(&self, id: ActorId) -> Option<ActorClass> {
         let class = |actor: &super::RuntimeActor| {

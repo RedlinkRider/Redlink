@@ -30,6 +30,20 @@ pub enum BossDeathEffect {
     ExitLevel,
 }
 
+impl BossDeathEffect {
+    /// The sector tag the effect acts on.
+    #[must_use]
+    pub const fn tag(self) -> Option<u16> {
+        match self {
+            Self::LowerFloorToLowest { tag }
+            | Self::RaiseFloorByLowerTexture { tag }
+            | Self::OpenDoor { tag }
+            | Self::BlazeOpenDoor { tag } => Some(tag),
+            Self::ExitLevel => None,
+        }
+    }
+}
+
 /// What the death of the last Commander Keen does on any map. Source:
 /// `A_KeenDie`.
 pub const KEEN_DEATH_EFFECT: BossDeathEffect =

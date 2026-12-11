@@ -431,6 +431,11 @@ pub enum UseOutcome {
 pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
     let mut moving = BTreeSet::new();
     let mut changing_surfaces = None;
+    for tag in level.boss_death_tags() {
+        moving.extend(
+            level.tagged_sectors(i32::from(tag)).map(RuntimeSectorId::index),
+        );
+    }
     for line in level.lines() {
         let Some(trigger) = line.special.trigger else { continue };
         if line.special.action == LineAction::Donut {
