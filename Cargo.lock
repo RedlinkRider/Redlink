@@ -1557,6 +1557,7 @@ dependencies = [
  "glam",
  "js-sys",
  "redlink-definitions",
+ "redlink-devtools",
  "redlink-engine",
  "redlink-input",
  "redlink-render",
@@ -1575,6 +1576,19 @@ dependencies = [
 [[package]]
 name = "redlink-definitions"
 version = "0.7.0"
+
+[[package]]
+name = "redlink-devtools"
+version = "0.7.0"
+dependencies = [
+ "glam",
+ "redlink-definitions",
+ "redlink-engine",
+ "redlink-render",
+ "redlink-resources",
+ "thiserror 2.0.21",
+ "web-time",
+]
 
 [[package]]
 name = "redlink-engine"

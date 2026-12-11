@@ -20,9 +20,6 @@ use winit::window::{Window, WindowId};
 
 use self::input::WindowInput;
 use crate::AppError;
-use crate::frame_stats::{
-    FpsCounter, FrameMeasurement, FrameStats, StartupPhases,
-};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::loading::LoadingComposition;
 use crate::loading::LoadingScreen;
@@ -31,6 +28,8 @@ use crate::settings::Settings;
 use crate::startup::Startup;
 #[cfg(target_arch = "wasm32")]
 use crate::startup::StartupScene;
+use crate::timing::{FpsCounter, StartupPhases};
+use redlink_devtools::frame_stats::{FrameMeasurement, FrameStats};
 #[cfg(target_arch = "wasm32")]
 use redlink_resources::ResourceStore;
 

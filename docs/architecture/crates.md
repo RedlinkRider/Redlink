@@ -1,10 +1,12 @@
 # Rust crate architecture
 
-The [workspace](../../Cargo.toml) contains the `redlink` application, six runtime libraries, and the `xtask` developer
-tool. Arrows point from each crate to its direct workspace dependencies.
+The [workspace](../../Cargo.toml) contains the `redlink` application, six runtime libraries, the `redlink-devtools`
+developer tools, and the `xtask` workspace tool. Arrows point from each crate to its direct workspace dependencies.
 
 ```text
-redlink           ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions, redlink-input, redlink-ui
+redlink           ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions, redlink-input, redlink-ui,
+                       redlink-devtools
+redlink-devtools  ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions
 redlink-engine    ───► redlink-resources, redlink-definitions
 redlink-render    ───► redlink-resources
 redlink-ui        ───► redlink-render, redlink-resources
@@ -21,7 +23,8 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
 | [`redlink-engine`](../../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, Doom thing appearance/blocking definitions, specials, and automap. |
 | [`redlink-render`](../../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
 | [`redlink-ui`](../../crates/ui/src/lib.rs) | Owns reusable WAD-backed screen presentation, including bitmap-font layout and screen composition. It emits renderer sprite batches and UI actions, not gameplay mutations. |
-| [`xtask`](../../xtask/src/main.rs) | Runs workspace checks and counts Rust source lines. |
+| [`redlink-devtools`](../../crates/devtools/src/lib.rs) | Owns the developer tools: the IWAD, GPU, map geometry and actor simulation reports, and the frame statistics. Uses the libraries' public APIs only. |
+| [`xtask`](../../xtask/src/main.rs) | Runs workspace checks, including the devtools dependency check, and counts Rust source lines. |
 
 ## Runtime architecture guardrail
 
@@ -34,17 +37,17 @@ Document shared indices, units, and timing wherever they cross a crate boundary.
 
 ## Crates as a litmus test
 
-The library crates must be usable without the app. Two crates prove it, and both are planned (see the
+The library crates must be usable without the app. Two crates prove it; `redlink-samples` is still planned (see the
 [TODO](../TODO.md)):
 
 * `redlink-devtools` gathers every developer tool: the IWAD, GPU, map geometry and actor simulation reports, the frame
-  statistics and the view snapshot. The app reaches it only through its optional `devtools` feature.
+  statistics, and later the view snapshot. The app will reach it only through its optional `devtools` feature.
 * `redlink-samples` holds very small snippets that demo advanced features, such as rendering one view of a map
   offscreen.
 
-Neither may depend on the `redlink` app, winit, `redlink-input` or `redlink-ui`, and a check will enforce it. The test
-is not the dependency graph alone: both use the libraries' public APIs only, so those APIs must be good enough for a
-short, readable snippet. An API that forces a workaround is a defect in the library.
+Neither may depend on the `redlink` app, winit, `redlink-input` or `redlink-ui`; `cargo xtask check` enforces it. The
+test is not the dependency graph alone: both use the libraries' public APIs only, so those APIs must be good enough for
+a short, readable snippet. An API that forces a workaround is a defect in the library.
 
 ## Startup and frame flow
 

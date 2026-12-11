@@ -6,8 +6,8 @@ use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{Element, Event, HtmlInputElement};
 
-use crate::frame_stats::StartupPhases;
 use crate::startup::load_startup_scene_from_bytes;
+use crate::timing::StartupPhases;
 use crate::window::run_window;
 use std::sync::Arc;
 use web_time::Instant;

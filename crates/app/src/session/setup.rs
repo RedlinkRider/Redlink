@@ -17,13 +17,13 @@ use super::{
 use crate::AppError;
 use crate::automap::{AutomapController, MARK_DIGITS};
 use crate::controls::RuntimeController;
-use crate::frame_stats::StartupPhases;
 use crate::frame_value::FrameValue;
 use crate::hud::HudArt;
 use crate::menu::{MenuController, MenuGame};
 use crate::screen::ScreenPictures;
 use crate::startup::{Startup, StartupScene, TitleStartup};
 use crate::things::WorldThingSprites;
+use crate::timing::StartupPhases;
 use crate::ui::{ScreenUi, ScreenUiId};
 
 /// Where the automap's map title sits, its bottom on the status bar's top.

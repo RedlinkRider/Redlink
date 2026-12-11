@@ -5,8 +5,8 @@ use winit::event_loop::ActiveEventLoop;
 
 use super::{WindowLoop, platform_error};
 use crate::AppError;
-use crate::frame_stats::StartupPhases;
 use crate::startup::Startup;
+use crate::timing::StartupPhases;
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::{StartupMessage, StartupResult};

@@ -128,6 +128,11 @@
   app.
 - Draw without a window: a headless renderer, falling back to a software
   adapter, and screenshots read back from any renderer.
+- Gather the developer tools in a new `redlink-devtools` crate: the IWAD, GPU,
+  map geometry and actor simulation reports and the frame statistics. It uses
+  only the libraries, and `cargo xtask check` fails if it depends on the app,
+  winit, `redlink-input` or `redlink-ui`. `--inspect-map-geometry` now prints
+  its report on standard output.
 - Find nearby lines, step actors and walk a shot's blockmap blocks without
   allocating: a world tic without shots makes no heap allocation, and one
   with shots at most 4, down from 29.

@@ -20,9 +20,9 @@ use tracing::warn;
 use crate::automap::MARK_DIGITS;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::cli::LaunchRequest;
-use crate::frame_stats::StartupPhases;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::loading::{LoadingComposition, doom};
+use crate::timing::StartupPhases;
 use crate::{AppError, screen};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -100,26 +100,19 @@ fn load_title(
     })
 }
 
-/// Builds the shared CPU scene and prints its geometry-integrity report
-/// without preparing player or presentation assets.
+/// Writes the selected map's geometry-integrity report.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn inspect_map_geometry(
     request: &LaunchRequest,
-    phases: &mut StartupPhases,
 ) -> Result<(), AppError> {
     let (resources, _) = mount_request_resources(request)?;
     let map_name = select_map_name(&resources, &request.warp)?;
-    let inputs = prepare_scene_inputs(
+    redlink_devtools::write_map_geometry_report(
         &resources,
         map_name,
-        request.skill,
-        false,
-        phases,
-        &mut |_| {},
+        level_options(request.skill, false),
+        std::io::stdout().lock(),
     )?;
-    phases.mark("level", Instant::now());
-    let scene = build_cpu_scene(&resources, &inputs, phases)?;
-    report_scene(&scene);
     Ok(())
 }
 
@@ -128,24 +121,17 @@ pub(super) fn inspect_map_geometry(
 pub(super) fn inspect_actor_sim(
     request: &LaunchRequest,
     tics: u32,
-    phases: &mut StartupPhases,
 ) -> Result<(), AppError> {
     let (resources, _) = mount_request_resources(request)?;
     let map_name = select_map_name(&resources, &request.warp)?;
-    let mut inputs = prepare_scene_inputs(
+    redlink_devtools::write_actor_sim_report(
         &resources,
         map_name,
-        request.skill,
-        request.no_monsters,
-        phases,
-        &mut |_| {},
-    )?;
-    super::actor_sim::write_actor_sim_report(
-        &mut inputs.level,
-        map_name.as_str(),
+        level_options(request.skill, request.no_monsters),
         tics,
         std::io::stdout().lock(),
-    )
+    )?;
+    Ok(())
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -362,15 +348,19 @@ fn prepare_scene_inputs(
         resources,
         map_name,
         &palette,
-        LevelOptions {
-            skill: SkillLevel::from_number(skill.unwrap_or(3)),
-            no_monsters,
-        },
+        level_options(skill, no_monsters),
         on_status,
     )?;
     let flats = resources.decode_flats()?;
     phases.mark("level", Instant::now());
     Ok(SceneInputs { map, profile, palette, palettes, textures, flats, level })
+}
+
+fn level_options(skill: Option<u8>, no_monsters: bool) -> LevelOptions {
+    LevelOptions {
+        skill: SkillLevel::from_number(skill.unwrap_or(3)),
+        no_monsters,
+    }
 }
 
 fn build_cpu_scene(
@@ -414,10 +404,7 @@ fn texture_rules(
     resources: &ResourceStore,
     profile: CompatibilityProfile,
 ) -> Result<TextureRules, AppError> {
-    if !profile.has_texture_definition_lumps() {
-        return Ok(TextureRules::classic());
-    }
-    let (animated, switches) = resources.decode_texture_definitions()?;
+    let (animated, switches) = resources.decode_texture_definitions(profile)?;
     Ok(TextureRules::with_definitions(animated.as_deref(), switches.as_deref()))
 }
 

@@ -1,12 +1,9 @@
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
-mod actor_sim;
 mod automap;
 #[cfg(not(target_arch = "wasm32"))]
 mod cli;
 mod controls;
-mod frame_stats;
 mod frame_value;
 mod hud;
 mod loading;
@@ -17,6 +14,7 @@ mod session;
 mod settings;
 mod startup;
 mod things;
+mod timing;
 mod ui;
 mod weapon_sprite;
 #[cfg(target_arch = "wasm32")]
@@ -27,8 +25,6 @@ mod wipe;
 
 use std::io;
 #[cfg(not(target_arch = "wasm32"))]
-use std::io::Write;
-#[cfg(not(target_arch = "wasm32"))]
 use std::process::ExitCode;
 #[cfg(not(target_arch = "wasm32"))]
 use web_time::Instant;
@@ -38,18 +34,20 @@ use clap::Parser;
 #[cfg(not(target_arch = "wasm32"))]
 use cli::{Cli, LaunchRequest, normalize_legacy_args};
 #[cfg(not(target_arch = "wasm32"))]
-use frame_stats::{FrameMeasurement, StartupPhases};
+use redlink_devtools::frame_stats::FrameMeasurement;
 use redlink_engine::{LevelLoadError, PlayerSpawnError, RuntimeMapError};
 use redlink_render::RenderError;
 use redlink_render::mesh::SceneError;
 #[cfg(not(target_arch = "wasm32"))]
-use redlink_render::{AdapterProbe, GpuCullingMode, probe_adapters};
-use redlink_resources::{LumpNameError, ResourceError};
+use redlink_render::{GpuCullingMode, probe_adapters};
 #[cfg(not(target_arch = "wasm32"))]
-use redlink_resources::{MountId, ResourceStore};
+use redlink_resources::ResourceStore;
+use redlink_resources::{LumpNameError, ResourceError};
 #[cfg(not(target_arch = "wasm32"))]
 use startup::{inspect_actor_sim, inspect_map_geometry, load_startup_scene};
 use thiserror::Error;
+#[cfg(not(target_arch = "wasm32"))]
+use timing::StartupPhases;
 #[cfg(not(target_arch = "wasm32"))]
 use tracing::error;
 #[cfg(not(target_arch = "wasm32"))]
@@ -67,11 +65,6 @@ enum AppError {
     #[error("IWAD did not produce a startup scene")]
     #[cfg(target_arch = "wasm32")]
     MissingStartupScene,
-    #[error("the newly mounted IWAD is unavailable in the resource store")]
-    MountedIwadUnavailable,
-    #[error("resource metadata is unavailable for directory entry {0}")]
-    #[cfg(not(target_arch = "wasm32"))]
-    ResourceMetadataUnavailable(usize),
     #[error("the selected map {0} is not present in the mounted WADs")]
     MissingMap(String),
     #[error("--warp accepts one map value or an episode and map pair")]
@@ -92,29 +85,31 @@ enum AppError {
     LevelLoad(#[from] LevelLoadError),
     #[error("player-one start is not usable: {0:?}")]
     PlayerSpawn(PlayerSpawnError),
+    #[error(transparent)]
+    DevTool(#[from] redlink_devtools::DevToolError),
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn run(request: LaunchRequest) -> Result<(), AppError> {
     if request.inspect_gpu {
         let backends = std::env::var("WGPU_BACKEND").ok();
-        return write_gpu_report(
+        redlink_devtools::write_gpu_report(
             &probe_adapters(),
             backends.as_deref(),
             io::stdout().lock(),
-        );
+        )?;
+        return Ok(());
     }
     if request.inspect_iwad {
         return inspect_iwad(&request);
     }
-    let mut phases = StartupPhases::new(Instant::now());
     if request.inspect_map_geometry {
-        inspect_map_geometry(&request, &mut phases)?;
-        return Ok(());
+        return inspect_map_geometry(&request);
     }
     if let Some(tics) = request.inspect_actor_sim {
-        return inspect_actor_sim(&request, tics, &mut phases);
+        return inspect_actor_sim(&request, tics);
     }
+    let phases = StartupPhases::new(Instant::now());
 
     if request.iwad.is_none() {
         return Err(AppError::MissingIwad);
@@ -181,85 +176,11 @@ fn inspect_iwad(request: &LaunchRequest) -> Result<(), AppError> {
     let path = request.iwad.as_deref().ok_or(AppError::MissingIwad)?;
     let mut resources = ResourceStore::new();
     let mount = resources.mount_wad_path(path)?;
-    let stdout = io::stdout();
-    let mut output = stdout.lock();
-    write_resource_report(&resources, mount, &mut output)
-}
-
-/// Writes the adapters a headless probe finds and the automatic choice.
-#[cfg(not(target_arch = "wasm32"))]
-fn write_gpu_report(
-    probe: &AdapterProbe,
-    backends: Option<&str>,
-    mut output: impl Write,
-) -> Result<(), AppError> {
-    writeln!(
-        output,
-        "Graphics adapters (WGPU_BACKEND={}):",
-        backends.unwrap_or("unset")
+    redlink_devtools::write_resource_report(
+        &resources,
+        mount,
+        io::stdout().lock(),
     )?;
-    if probe.adapters.is_empty() {
-        writeln!(output, "  none found")?;
-    }
-    for (index, adapter) in probe.adapters.iter().enumerate() {
-        writeln!(output, "  [{index}] {adapter}")?;
-    }
-    match probe.selected {
-        Some(index) => writeln!(output, "Automatic selection: [{index}]")?,
-        None => writeln!(output, "Automatic selection: no usable adapter")?,
-    }
-    writeln!(
-        output,
-        "A window surface can narrow the choice; the game logs its adapter."
-    )?;
-    Ok(())
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn write_resource_report(
-    resources: &ResourceStore,
-    mount: MountId,
-    mut output: impl Write,
-) -> Result<(), AppError> {
-    let source = resources
-        .mount_source(mount)
-        .ok_or(AppError::MountedIwadUnavailable)?;
-    let kind =
-        resources.mount_kind(mount).ok_or(AppError::MountedIwadUnavailable)?;
-    let entries = resources
-        .mount_entries(mount)
-        .ok_or(AppError::MountedIwadUnavailable)?;
-    let entry_count = entries.len();
-
-    writeln!(output, "Redlink IWAD resource report")?;
-    writeln!(output, "source\t{source:?}")?;
-    writeln!(output, "kind\t{kind:?}")?;
-    if let Some(profile) = resources.iwad_profile(mount) {
-        writeln!(output, "profile\t{}\t{}", profile.id, profile.display_name)?;
-    } else {
-        writeln!(output, "profile\tunknown")?;
-    }
-    writeln!(output, "entries\t{entry_count}")?;
-    writeln!(output, "index\tnamespace\tname\toriginal_name\tbytes")?;
-
-    for id in entries {
-        let entry = id.entry();
-        let info = resources
-            .info(id)
-            .ok_or(AppError::ResourceMetadataUnavailable(entry))?;
-        let original_name = resources
-            .original_name(id)
-            .ok_or(AppError::ResourceMetadataUnavailable(entry))?;
-        writeln!(
-            output,
-            "{}\t{:?}\t{:?}\t{:?}\t{}",
-            entry,
-            info.namespace,
-            info.name.as_str(),
-            original_name,
-            info.length
-        )?;
-    }
     Ok(())
 }
 

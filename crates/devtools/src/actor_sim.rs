@@ -1,6 +1,6 @@
 //! Headless actor simulation report for checking monster behavior.
 
-use super::AppError;
+use crate::DevToolError;
 use redlink_definitions::actors::StateLabel;
 use redlink_engine::{
     ActorId, MapPoint, PlayerBody, RuntimeActor, RuntimeLevel, SectorMovers,
@@ -82,16 +82,15 @@ fn state_text(actor: &RuntimeActor) -> String {
         .unwrap_or_else(|| "-".to_owned())
 }
 
-/// Runs `tics` world tics with player one standing still at its start and
-/// writes one row per actor.
-pub(super) fn write_actor_sim_report(
+pub(crate) fn write_report(
     level: &mut RuntimeLevel,
     map: &str,
     tics: u32,
     mut output: impl Write,
-) -> Result<(), AppError> {
+) -> Result<(), DevToolError> {
     let rate = SimulationRate::DEFAULT;
-    let mut player = PlayerBody::spawn(level).map_err(AppError::PlayerSpawn)?;
+    let mut player =
+        PlayerBody::spawn(level).map_err(DevToolError::PlayerSpawn)?;
     let mut movers = SectorMovers::new(level, rate);
     let mut records: Vec<_> = level.actors().map(ActorRecord::new).collect();
     let mut player_death_tic = None;

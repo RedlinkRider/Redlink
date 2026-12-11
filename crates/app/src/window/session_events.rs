@@ -13,8 +13,8 @@ use super::events::{
 use super::input::cheat_character;
 use super::{WindowSession, idle_frame_delay};
 use crate::AppError;
-use crate::frame_stats::{self, FrameStats};
 use crate::menu::{MenuAction, MenuKind, MenuShortcut, next_screen_blocks};
+use redlink_devtools::frame_stats::{self, FrameStats};
 
 impl WindowSession {
     /// Returns true if the window should close.

@@ -1,0 +1,20 @@
+[package]
+name = "redlink-devtools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+glam.workspace = true
+redlink-definitions = { path = "../definitions" }
+redlink-engine = { path = "../engine" }
+redlink-render = { path = "../render" }
+redlink-resources = { path = "../resources" }
+thiserror.workspace = true
+web-time.workspace = true

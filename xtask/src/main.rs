@@ -20,6 +20,11 @@ const REQUIRED_CHECKS: &[(&str, &[&str])] = &[
     ("build", &["build", "--workspace"]),
 ];
 
+/// Crates that use the libraries only, and what they must never depend on.
+const INDEPENDENT_CRATES: &[&str] = &["redlink-devtools"];
+const APP_ONLY_CRATES: &[&str] =
+    &["redlink", "winit", "redlink-input", "redlink-ui"];
+
 fn main() -> ExitCode {
     if Subscriber::builder()
         .with_max_level(tracing::Level::INFO)
@@ -95,8 +100,52 @@ fn run_required_checks() -> ExitCode {
         }
     }
 
+    for package in INDEPENDENT_CRATES {
+        info!(package, "checking that the crate does not depend on the app");
+        if let Err(message) = check_independent_crate(&workspace_root, package)
+        {
+            error!(package, %message, "crate independence check failed");
+            return ExitCode::FAILURE;
+        }
+    }
+
     info!("all required checks passed");
     ExitCode::SUCCESS
+}
+
+fn check_independent_crate(
+    workspace_root: &Path,
+    package: &str,
+) -> Result<(), String> {
+    let output = Command::new("cargo")
+        .args(["--locked", "tree", "--quiet", "--package", package])
+        .args(["--edges", "normal,build", "--prefix", "none"])
+        .args(["--format", "{p}"])
+        .current_dir(workspace_root)
+        .output()
+        .map_err(|error| format!("could not run cargo tree: {error}"))?;
+    if !output.status.success() {
+        return Err(format!("cargo tree failed: {}", output.status));
+    }
+    let tree = String::from_utf8_lossy(&output.stdout);
+    let found = app_only_dependencies(&tree);
+    if found.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("depends on {}", found.join(", ")))
+    }
+}
+
+/// The app-only crates named in `cargo tree` output, one package per line.
+fn app_only_dependencies(tree: &str) -> Vec<&str> {
+    let mut found: Vec<&str> = tree
+        .lines()
+        .filter_map(|line| line.split_whitespace().next())
+        .filter(|name| APP_ONLY_CRATES.contains(name))
+        .collect();
+    found.sort_unstable();
+    found.dedup();
+    found
 }
 
 fn run_stats() -> ExitCode {
@@ -250,7 +299,9 @@ fn print_stats(groups: &[StatsGroup]) {
 
 #[cfg(test)]
 mod tests {
-    use super::{XtaskCommand, count_lines, parse_command};
+    use super::{
+        XtaskCommand, app_only_dependencies, count_lines, parse_command,
+    };
     use std::ffi::OsString;
 
     #[test]
@@ -269,5 +320,14 @@ mod tests {
         let command = parse_command([OsString::from("stats")].into_iter());
 
         assert!(matches!(command, Ok(XtaskCommand::Stats)));
+    }
+
+    #[test]
+    fn the_tree_check_names_each_app_only_crate_once() {
+        let tree = "redlink-devtools v0.7.0 (/x)\nwinit v0.30.0\n\
+                    redlink-render v0.7.0 (/x)\nwinit v0.30.0 (*)\n\
+                    redlink-ui v0.7.0 (/x)\nredlink-uix v1.0.0\n";
+
+        assert_eq!(app_only_dependencies(tree), ["redlink-ui", "winit"]);
     }
 }

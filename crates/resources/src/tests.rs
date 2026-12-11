@@ -1343,6 +1343,8 @@ fn sprite_rotations_follow_lump_names_and_mirror_second_halves() {
 
 #[test]
 fn the_game_palettes_and_colormaps_are_found_by_name() {
+    use redlink_definitions::CompatibilityProfile;
+
     let mut store = ResourceStore::new();
     let base = store
         .mount_wad_bytes("base.wad", wad(&[("PLAYPAL", &[7; 768])]))
@@ -1353,7 +1355,15 @@ fn the_game_palettes_and_colormaps_are_found_by_name() {
 
     let error = store.decode_game_colormaps().unwrap_err();
     assert!(matches!(error, ResourceError::MissingRequiredLump("COLORMAP")));
-    assert_eq!(store.decode_texture_definitions().unwrap(), (None, None));
+    assert_eq!(
+        store
+            .decode_texture_definitions(CompatibilityProfile::new(
+                redlink_definitions::GameFamily::Doom,
+                redlink_definitions::CompatLevel::Boom,
+            ))
+            .unwrap(),
+        (None, None)
+    );
     assert!(matches!(
         store.require_iwad_profile(base),
         Err(ResourceError::UnsupportedIwad(source)) if source == "base.wad"

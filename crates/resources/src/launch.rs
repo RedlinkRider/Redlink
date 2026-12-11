@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+use redlink_definitions::CompatibilityProfile;
+
 use crate::{
     AnimatedDefinition, ColormapSet, IwadProfile, LumpName, MountId, Namespace,
     Palette, PaletteSet, ResourceError, ResourceStore, SwitchDefinition,
@@ -64,10 +66,15 @@ impl ResourceStore {
         self.decode_colormaps(self.require("COLORMAP")?)
     }
 
-    /// The `ANIMATED` and `SWITCHES` definitions, each when present.
+    /// The `ANIMATED` and `SWITCHES` definitions, each when present and
+    /// read by `profile`.
     pub fn decode_texture_definitions(
         &self,
+        profile: CompatibilityProfile,
     ) -> Result<TextureDefinitions, ResourceError> {
+        if !profile.has_texture_definition_lumps() {
+            return Ok((None, None));
+        }
         let animated = self
             .find_global("ANIMATED")?
             .map(|id| self.decode_animated(id))

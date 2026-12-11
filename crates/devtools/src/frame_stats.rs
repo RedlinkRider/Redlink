@@ -3,44 +3,14 @@
 use std::fmt;
 use std::fmt::Write as _;
 use std::time::Duration;
-use web_time::Instant;
 
 use glam::Vec3;
 use redlink_render::{CullingStats, GpuTimings, OcclusionSample, PassTime};
-
-/// A short interval frame-rate estimate for the on-screen counter.
-#[derive(Debug)]
-pub(crate) struct FpsCounter {
-    elapsed: Duration,
-    frames: u64,
-}
-
-impl Default for FpsCounter {
-    fn default() -> Self {
-        Self { elapsed: Duration::ZERO, frames: 0 }
-    }
-}
-
-impl FpsCounter {
-    /// Records a presented frame and returns a fresh estimate every 250 ms.
-    pub(crate) fn record(&mut self, frame: Duration) -> Option<u32> {
-        const UPDATE_INTERVAL: Duration = Duration::from_millis(250);
-
-        self.elapsed = self.elapsed.saturating_add(frame);
-        self.frames = self.frames.saturating_add(1);
-        if self.elapsed < UPDATE_INTERVAL {
-            return None;
-        }
-        let fps = (self.frames as f64 / self.elapsed.as_secs_f64()).round();
-        self.elapsed = Duration::ZERO;
-        self.frames = 0;
-        Some(fps as u32)
-    }
-}
+use web_time::Instant;
 
 /// Whether and how `--frame-stats` measures frames.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(crate) enum FrameMeasurement {
+pub enum FrameMeasurement {
     #[default]
     Off,
     /// The view stays where the game leaves it.
@@ -50,14 +20,14 @@ pub(crate) enum FrameMeasurement {
 }
 
 impl FrameMeasurement {
-    pub(crate) const fn enabled(self) -> bool {
+    pub const fn enabled(self) -> bool {
         !matches!(self, Self::Off)
     }
 }
 
 /// Collects frame times and summarizes them once per interval.
 #[derive(Debug)]
-pub(crate) struct FrameStats {
+pub struct FrameStats {
     interval: Duration,
     started: Instant,
     /// Frame times of the current interval, in milliseconds.
@@ -69,11 +39,7 @@ pub(crate) struct FrameStats {
 }
 
 impl FrameStats {
-    pub(crate) fn new(
-        now: Instant,
-        interval: Duration,
-        turns_view: bool,
-    ) -> Self {
+    pub fn new(now: Instant, interval: Duration, turns_view: bool) -> Self {
         Self {
             interval,
             started: now,
@@ -84,14 +50,14 @@ impl FrameStats {
     }
 
     /// Whether the view turns by [`VIEW_TURN_RADIANS`] after each summary.
-    pub(crate) const fn turns_view(&self) -> bool {
+    pub const fn turns_view(&self) -> bool {
         self.turns_view
     }
 
     /// Records one frame that took `frame` on a surface of `size`. Returns
     /// the interval's summary and starts the next interval once `interval`
     /// has passed.
-    pub(crate) fn record(
+    pub fn record(
         &mut self,
         now: Instant,
         frame: Duration,
@@ -119,20 +85,20 @@ impl FrameStats {
 }
 
 /// The turn after each summary; eight turns face every way once.
-pub(crate) const VIEW_TURN_RADIANS: f32 = std::f32::consts::FRAC_PI_4;
+pub const VIEW_TURN_RADIANS: f32 = std::f32::consts::FRAC_PI_4;
 
 /// Frame times over one interval, in milliseconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct FrameSummary {
-    pub(crate) frames: usize,
-    pub(crate) seconds: f64,
-    pub(crate) mean: f64,
-    pub(crate) p50: f64,
-    pub(crate) p95: f64,
-    pub(crate) p99: f64,
-    pub(crate) max: f64,
+pub struct FrameSummary {
+    pub frames: usize,
+    pub seconds: f64,
+    pub mean: f64,
+    pub p50: f64,
+    pub p95: f64,
+    pub p99: f64,
+    pub max: f64,
     /// Surface size at the interval's start, and whether it changed.
-    pub(crate) surface: ([u32; 2], bool),
+    pub surface: ([u32; 2], bool),
 }
 
 impl fmt::Display for FrameSummary {
@@ -156,37 +122,8 @@ impl fmt::Display for FrameSummary {
     }
 }
 
-/// Durations of consecutive startup phases, for `--frame-stats`.
-#[derive(Clone, Debug)]
-pub(crate) struct StartupPhases {
-    last: Instant,
-    phases: Vec<(&'static str, Duration)>,
-}
-
-impl StartupPhases {
-    pub(crate) const fn new(now: Instant) -> Self {
-        Self { last: now, phases: Vec::new() }
-    }
-
-    /// Ends the phase `name`, which ran since the previous mark.
-    pub(crate) fn mark(&mut self, name: &'static str, now: Instant) {
-        self.phases.push((name, now.saturating_duration_since(self.last)));
-        self.last = now;
-    }
-}
-
-impl fmt::Display for StartupPhases {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("startup ms:")?;
-        for (name, duration) in &self.phases {
-            write!(formatter, " {name} {:.1}", duration.as_secs_f64() * 1e3)?;
-        }
-        Ok(())
-    }
-}
-
 /// Describes mean GPU time per pass, or that the device cannot time.
-pub(crate) fn gpu_report(timings: Option<GpuTimings>) -> String {
+pub fn gpu_report(timings: Option<GpuTimings>) -> String {
     let Some(timings) = timings else {
         return "GPU timing unsupported by this device".to_owned();
     };
@@ -212,7 +149,7 @@ pub(crate) fn gpu_report(timings: Option<GpuTimings>) -> String {
 
 /// The map angle the view faces, in whole degrees counterclockwise from
 /// east, as classic Doom measures angles.
-pub(crate) fn heading_report(forward: Option<Vec3>) -> String {
+pub fn heading_report(forward: Option<Vec3>) -> String {
     forward.map_or_else(
         || "heading -".to_owned(),
         |forward| {
@@ -223,7 +160,7 @@ pub(crate) fn heading_report(forward: Option<Vec3>) -> String {
 }
 
 /// Describes the mean scene culling work per frame that drew the scene.
-pub(crate) fn culling_report(stats: CullingStats) -> String {
+pub fn culling_report(stats: CullingStats) -> String {
     if stats.frames == 0 {
         return "culling: no scene frames".to_owned();
     }
@@ -252,7 +189,7 @@ pub(crate) fn culling_report(stats: CullingStats) -> String {
 }
 
 /// Describes one occlusion probe of the interval's view.
-pub(crate) fn occlusion_report(sample: Option<OcclusionSample>) -> String {
+pub fn occlusion_report(sample: Option<OcclusionSample>) -> String {
     let Some(sample) = sample else {
         return "occlusion probe: no sample".to_owned();
     };

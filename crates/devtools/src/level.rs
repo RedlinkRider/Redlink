@@ -1,0 +1,105 @@
+//! Reports that load one map of the mounted WADs.
+
+use std::io::Write;
+
+use redlink_engine::{
+    LevelOptions, LoadedLevel, RuntimeLevel, changing_floor_surfaces,
+    movable_sectors, scrolling_sides,
+};
+use redlink_render::mesh::{MapScene, TextureRules, build_map_scene};
+use redlink_resources::{LumpName, ResourceStore};
+
+use crate::DevToolError;
+
+fn load_level(
+    resources: &ResourceStore,
+    map: LumpName,
+    options: LevelOptions,
+) -> Result<LoadedLevel, DevToolError> {
+    let (_, palette) = resources.decode_game_palettes()?;
+    Ok(RuntimeLevel::load(resources, map, &palette, options, &mut |_| {})?)
+}
+
+fn build_scene(
+    resources: &ResourceStore,
+    loaded: &LoadedLevel,
+) -> Result<MapScene, DevToolError> {
+    let (animated, switches) =
+        resources.decode_texture_definitions(loaded.profile)?;
+    Ok(build_map_scene(
+        &loaded.map,
+        &loaded.textures,
+        &resources.decode_flats()?,
+        &movable_sectors(&loaded.level),
+        &TextureRules::with_definitions(
+            animated.as_deref(),
+            switches.as_deref(),
+        ),
+        &scrolling_sides(&loaded.level),
+        &changing_floor_surfaces(&loaded.level),
+    )?)
+}
+
+/// Builds the CPU scene of `map` and writes its plane geometry integrity.
+/// The report does not establish visual correctness.
+pub fn write_map_geometry_report(
+    resources: &ResourceStore,
+    map: LumpName,
+    options: LevelOptions,
+    mut output: impl Write,
+) -> Result<(), DevToolError> {
+    let loaded = load_level(resources, map, options)?;
+    let scene = build_scene(resources, &loaded)?;
+    let report = &scene.diagnostics;
+    writeln!(output, "Redlink map geometry report")?;
+    writeln!(output, "map\t{}", map.as_str())?;
+    writeln!(output, "subsectors\t{}", report.subsectors_total)?;
+    writeln!(output, "closed_seg_chains\t{}", report.closed_seg_chains)?;
+    writeln!(output, "bounded_bsp_cells\t{}", report.bounded_bsp_cells)?;
+    writeln!(output, "rejected_bsp_cells\t{}", report.rejected_bsp_cells)?;
+    writeln!(output, "valid_plane_polygons\t{}", report.valid_plane_polygons)?;
+    writeln!(
+        output,
+        "invalid_plane_polygons\t{}",
+        report.invalid_plane_polygons
+    )?;
+    writeln!(
+        output,
+        "mixed_sector_subsectors\t{}",
+        report.mixed_sector_subsectors
+    )?;
+    writeln!(
+        output,
+        "rejected_bsp_cell_indices\t{:?}",
+        report.rejected_bsp_cell_indices
+    )?;
+    writeln!(
+        output,
+        "invalid_plane_polygon_indices\t{:?}",
+        report.invalid_plane_polygon_indices
+    )?;
+    writeln!(
+        output,
+        "mixed_sector_subsector_indices\t{:?}",
+        report.mixed_sector_subsector_indices
+    )?;
+    Ok(())
+}
+
+/// Runs `tics` world tics of `map` with player one standing still at its
+/// start and writes one row per actor.
+pub fn write_actor_sim_report(
+    resources: &ResourceStore,
+    map: LumpName,
+    options: LevelOptions,
+    tics: u32,
+    output: impl Write,
+) -> Result<(), DevToolError> {
+    let mut loaded = load_level(resources, map, options)?;
+    crate::actor_sim::write_report(
+        &mut loaded.level,
+        map.as_str(),
+        tics,
+        output,
+    )
+}

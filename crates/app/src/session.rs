@@ -120,7 +120,7 @@ impl Session {
         noclip: bool,
         measure_frames: bool,
         aspect: f64,
-        phases: &mut crate::frame_stats::StartupPhases,
+        phases: &mut crate::timing::StartupPhases,
         renderer: &mut Renderer<'_>,
     ) -> Result<Self, AppError> {
         setup::new(startup, noclip, measure_frames, aspect, phases, renderer)
