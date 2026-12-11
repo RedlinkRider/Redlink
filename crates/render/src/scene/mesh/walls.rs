@@ -540,6 +540,8 @@ impl WallBuilder<'_> {
         let edge = |bottom| MaskedEdge {
             same_floor,
             same_ceiling,
+            lower_texture: side.lower.is_some(),
+            upper_texture: side.upper.is_some(),
             sectors: [side.sector, opposite],
             on_floor,
             top_offset: side.y_offset as f32

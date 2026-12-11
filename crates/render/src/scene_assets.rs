@@ -261,6 +261,8 @@ fn render_vertex(
                     bottom: edge.bottom,
                     same_floor: edge.same_floor,
                     same_ceiling: edge.same_ceiling,
+                    lower_texture: edge.lower_texture,
+                    upper_texture: edge.upper_texture,
                 })
             })
             .transpose()?,

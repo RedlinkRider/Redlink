@@ -178,7 +178,10 @@ pub struct VertexLight {
 /// clamped into the opening, so a closed opening collapses the texture.
 /// A floor or ceiling that looks the same on both sides at the same height
 /// does not clip, as the original marks no plane there: a self-referencing
-/// sector's texture hangs its full height.
+/// sector's texture hangs its full height. A side without a lower texture
+/// draws no lower wall, so the texture is clipped by its own floor rather
+/// than the higher one; likewise a side without an upper texture and its
+/// own ceiling. Source: `R_RenderSegLoop`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MaskedEdge {
     /// Sector indices of the line's two sides, in decoded map order.
@@ -195,6 +198,10 @@ pub struct MaskedEdge {
     pub same_floor: bool,
     /// Whether both sides show the same ceiling flat and light.
     pub same_ceiling: bool,
+    /// Whether the first sector's side has a lower texture.
+    pub lower_texture: bool,
+    /// Whether the first sector's side has an upper texture.
+    pub upper_texture: bool,
 }
 
 impl MaskedEdge {
@@ -227,12 +234,16 @@ impl MaskedEdge {
         let open = lowest_ceiling > low;
         let floor_clip = if open && self.same_floor && floors[0] == floors[1] {
             f32::NEG_INFINITY
+        } else if open && !self.lower_texture {
+            floors[0]
         } else {
             low
         };
         let ceiling_clip =
             if open && self.same_ceiling && ceilings[0] == ceilings[1] {
                 f32::INFINITY
+            } else if open && !self.upper_texture {
+                ceilings[0].max(floor_clip)
             } else {
                 high
             };

@@ -33,6 +33,9 @@
 
 ### Fixed bugs
 
+- Draw a masked middle texture down to its side's own floor, and up to its
+  own ceiling, when that side has no lower or upper texture, as the original
+  does. Force fields such as Eternal Doom MAP28's no longer vanish.
 - Apply damage, pickup and radiation suit palette changes to the whole automap.
 - Keep fake force fields and other masked middle textures hung past their
   sector's planes from vanishing as the player approaches: view culling now

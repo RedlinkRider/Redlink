@@ -81,6 +81,12 @@ pub struct MaskedEdge {
     /// Whether both sides show the same ceiling flat and light, so equal
     /// ceiling heights leave the texture unclipped above.
     pub same_ceiling: bool,
+    /// Whether the first floor's side has a lower texture; without one the
+    /// texture is clipped by that side's own floor.
+    pub lower_texture: bool,
+    /// Whether the first floor's side has an upper texture; without one the
+    /// texture is clipped by that side's own ceiling.
+    pub upper_texture: bool,
 }
 
 /// Vertical texture coordinate `(height[plane] + offset - y) / texture_height`.

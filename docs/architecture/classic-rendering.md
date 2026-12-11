@@ -246,6 +246,12 @@ fields: a sector 1 unit tall whose lines carry a lower-unpegged texture offset d
 moving the floor away. Beside a real floor or ceiling, the part beyond it stays hidden behind that plane in the depth
 buffer, where the original would draw it over the plane.
 
+The higher floor clips only where the side facing the viewer draws a lower wall, and the lower ceiling only where it
+draws an upper wall (`R_RenderSegLoop`). A side without a lower texture is clipped by its own sector's floor instead,
+and a side without an upper texture by its own ceiling, unless the opening is closed. Eternal Doom MAP28 builds a force
+field this way: line 5587 joins a sector spanning 8 to 104 with one whose floor is at 103, and its lower-unpegged
+texture, offset 95 units down, stands on the lower floor. Raising both floors closes the opening and removes the field.
+
 ### Decision: an opening-relative vertex form
 
 The texture's edges depend on four planes of two sectors, so they cannot follow one plane with one limit like other wall

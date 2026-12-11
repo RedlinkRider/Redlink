@@ -532,20 +532,33 @@ fn resolving_initial_heights_reproduces_initial_vertices() {
 }
 
 /// Vertices of a two-sided line between sector 0 and sector 1 whose front
-/// side carries the fixture's 64-unit-high texture as a middle texture.
+/// side carries the fixture's 64-unit-high texture as its middle, upper and
+/// lower texture.
 fn masked_line(
     sectors: &[MapSector; 2],
     flags: u32,
     y_offset: i32,
     moving: &BTreeSet<usize>,
 ) -> Vec<SceneVertex> {
+    masked_line_with(sectors, flags, y_offset, moving, true)
+}
+
+/// As [`masked_line`]; without `walls` the front side has only the middle
+/// texture.
+fn masked_line_with(
+    sectors: &[MapSector; 2],
+    flags: u32,
+    y_offset: i32,
+    moving: &BTreeSet<usize>,
+    walls: bool,
+) -> Vec<SceneVertex> {
     let wall = LumpName::parse("WALLA").unwrap();
-    let side = |sector, middle| MapSidedef {
+    let side = |sector, middle: Option<LumpName>| MapSidedef {
         sector,
         x_offset: 0,
         y_offset,
-        upper: None,
-        lower: None,
+        upper: middle.filter(|_| walls),
+        lower: middle.filter(|_| walls),
         middle,
     };
     let line = MapLinedef {
@@ -583,9 +596,15 @@ fn masked_line(
 
 /// Bottom and top `(height, v)` of a masked quad at its initial heights.
 fn masked_extent(vertices: &[SceneVertex]) -> [(f32, f32); 2] {
-    assert_eq!(vertices.len(), 4, "one quad, on the side with the texture");
-    assert!(vertices.iter().all(|vertex| vertex.masked.is_some()));
-    [0, 2].map(|corner| (vertices[corner].position.y, vertices[corner].uv[1]))
+    let masked: Vec<_> =
+        vertices.iter().filter(|vertex| vertex.masked.is_some()).collect();
+    assert_eq!(masked.len(), 4, "one quad, on the side with the texture");
+    [0, 2].map(|corner| (masked[corner].position.y, masked[corner].uv[1]))
+}
+
+/// Whether `vertices` hold a masked quad.
+fn has_masked(vertices: &[SceneVertex]) -> bool {
+    vertices.iter().any(|vertex| vertex.masked.is_some())
 }
 
 #[test]
@@ -630,10 +649,13 @@ fn masked_middle_texture_is_drawn_once_inside_the_opening() {
 fn masked_middle_texture_follows_live_planes_and_collapses_when_closed() {
     let closed =
         [bounds(0, 128), MapSector { light_level: 160, ..bounds(0, 0) }];
-    assert!(masked_line(&closed, 0, 0, &BTreeSet::new()).is_empty());
+    assert!(!has_masked(&masked_line(&closed, 0, 0, &BTreeSet::new())));
 
     // Beside a sector that can move, the closed opening keeps its quad.
-    let vertices = masked_line(&closed, 0, 0, &BTreeSet::from([1]));
+    let vertices: Vec<_> = masked_line(&closed, 0, 0, &BTreeSet::from([1]))
+        .into_iter()
+        .filter(|vertex| vertex.masked.is_some())
+        .collect();
     assert_eq!(masked_extent(&vertices), [(0.0, 0.0), (0.0, 0.0)]);
     let resolve = |heights: &[f32; 4]| {
         [0, 2].map(|corner| vertices[corner].resolve(heights).unwrap())
@@ -644,6 +666,30 @@ fn masked_middle_texture_follows_live_planes_and_collapses_when_closed() {
     // Planes that passed each other collapse the texture.
     assert_eq!(resolve(&[0.0, 128.0, 0.0, -8.0]), [(0.0, 0.0), (0.0, 0.0)]);
     assert!(vertices[0].resolve(&[0.0, 128.0]).is_none());
+}
+
+#[test]
+fn a_side_without_lower_or_upper_texture_clips_by_its_own_planes() {
+    let still = BTreeSet::new();
+    // The side's sector spans 8 to 104; the other side's floor is at 103.
+    // As in a classic force field, the lower-unpegged texture is moved down
+    // to the side's own floor, and only a lower wall would clip it.
+    let field = [bounds(8, 104), bounds(103, 104)];
+    assert_eq!(
+        masked_extent(&masked_line_with(&field, 0x10, -95, &still, false)),
+        [(8.0, 1.0), (72.0, 0.0)]
+    );
+    // A lower wall clips it to the opening, where none of it is left.
+    assert!(!has_masked(&masked_line(&field, 0x10, -95, &still)));
+    // Likewise the side's own ceiling, without an upper texture.
+    let low_ceiling = [bounds(0, 128), bounds(0, 64)];
+    assert_eq!(
+        masked_extent(&masked_line_with(&low_ceiling, 0, 16, &still, false)),
+        [(16.0, 1.0), (80.0, 0.0)]
+    );
+    // Closed by the other side's planes, the texture still collapses.
+    let shut = [bounds(8, 104), bounds(104, 104)];
+    assert!(!has_masked(&masked_line_with(&shut, 0x10, -95, &still, false)));
 }
 
 #[test]
@@ -659,10 +705,10 @@ fn a_masked_texture_between_identical_planes_hangs_its_full_height() {
     // Equal floors still clip once the light differs on one side.
     let lit =
         [bounds(207, 208), MapSector { light_level: 160, ..bounds(207, 208) }];
-    assert!(masked_line(&lit, 0x10, -64, &still).is_empty());
+    assert!(!has_masked(&masked_line(&lit, 0x10, -64, &still)));
     // A closed opening clips even identical planes.
     let shut = [bounds(208, 208), bounds(208, 208)];
-    assert!(masked_line(&shut, 0x10, -64, &still).is_empty());
+    assert!(!has_masked(&masked_line(&shut, 0x10, -64, &still)));
 }
 
 #[test]
