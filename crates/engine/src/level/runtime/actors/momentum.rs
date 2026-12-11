@@ -182,12 +182,21 @@ impl RuntimeLevel {
         ) else {
             return;
         };
-        let (floor, ceiling) =
-            (query.geometry.floor_z, query.geometry.ceiling_z);
         let Some(flags) = actor.state.map(|state| state.definition().flags)
         else {
             return;
         };
+        // Effects never move sideways, so they keep the floor and ceiling
+        // of the sector they spawned in, as `P_SpawnMobj` sets them.
+        let own_sector = flags
+            .no_blockmap
+            .then(|| self.point_sector(actor.position).ok())
+            .flatten()
+            .and_then(|sector| self.sector(sector));
+        let (floor, ceiling) = own_sector.map_or(
+            (query.geometry.floor_z, query.geometry.ceiling_z),
+            |sector| (sector.floor_height, sector.ceiling_height),
+        );
         let mut rise = actor.momentum[2];
         let mut feet_z = actor.feet_z + rise;
         if flags.float && !actor.skull_fly && !actor.in_float {

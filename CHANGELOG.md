@@ -23,6 +23,9 @@
 
 ### Fixed bugs
 
+- Keep bullet puffs where they hit a step's lower or upper texture,
+  instead of lifting them to the step's top or pushing them under the lower
+  ceiling.
 - Keep the border flat beside the status bar on wide screens while the
   automap is open.
 - Show the monsters the boss cube brings that the map never places, and

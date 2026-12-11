@@ -122,3 +122,25 @@ fn monster_bullets_bleed_the_player_or_puff_on_a_wall() {
     }));
     assert_eq!(effects(&level, ActorClass::BulletPuff).len(), 20 - hits);
 }
+
+#[test]
+fn a_puff_on_a_step_s_lower_texture_stays_where_it_hit() {
+    // The step's higher floor lies within the puff's radius, but not
+    // under its centre.
+    let lines = [
+        (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+        (point(512., -512.), point(512., 512.), Some(0), None, 0),
+        (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+        (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+        (point(10., -512.), point(10., 512.), Some(0), Some(1), 0),
+    ];
+    let mut level = RuntimeLevel::test_level(
+        &[(0., 256.), (24., 256.)],
+        &lines,
+        point(-300., 0.),
+    );
+    level.spawn_rising(ActorClass::BulletPuff, point(6., 0.), 8., 0, 1., 0);
+    level.step_actors(None);
+    let puffs = effects(&level, ActorClass::BulletPuff);
+    assert_eq!(puffs.first().unwrap().feet_z(), 9.);
+}
