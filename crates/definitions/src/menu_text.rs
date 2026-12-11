@@ -12,9 +12,9 @@ pub const OPTION_ITEM_LABELS: [&str; 8] = [
     "Messages",
     "Detail",
     "Screen Size",
-    "Field of View",
-    "Mouse Speed",
     "",
+    "Mouse Speed",
+    "General",
     "Sound",
 ];
 

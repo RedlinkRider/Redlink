@@ -120,6 +120,18 @@ fn columns_are_equal_and_fit_a_four_by_three_screen() {
 }
 
 #[test]
+fn screen_pictures_preserve_the_border_flat_picture_size() {
+    let flat =
+        ScreenPicture { image: 17, width: 64, height: 64, offset: [0, 0] };
+    let pictures = ScreenPictures::new(
+        vec![(redlink_resources::LumpName::parse("GRNROCK").unwrap(), flat)],
+        Some(flat.image),
+    );
+
+    assert_eq!(pictures.border_picture(), Some(flat));
+}
+
+#[test]
 fn columns_sit_as_far_from_both_sides_with_labels_in_the_stripes_middle() {
     let stripe =
         ScreenPicture { image: 9, width: 8, height: 14, offset: [0, 0] };

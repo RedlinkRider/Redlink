@@ -38,7 +38,7 @@ use crate::hud::HudArt;
 use crate::hud::face::{FaceInput, StatusFace};
 use crate::menu::{MenuAction, MenuController, MenuKind, MenuShortcut};
 use crate::screen::ScreenPictures;
-use crate::settings::Settings;
+use crate::settings::{RedlinkSettings, Settings};
 use crate::things::{ThingFrame, WorldThingSprites};
 use crate::ui::{ScreenUi, ScreenUiId};
 use crate::weapon_sprite::WeaponLight;
@@ -421,7 +421,11 @@ impl Session {
     }
 
     /// Applies the player's preferences to the running session.
-    pub(super) fn apply_settings(&mut self, settings: Settings) {
+    pub(super) fn apply_settings(
+        &mut self,
+        settings: Settings,
+        redlink: RedlinkSettings,
+    ) {
         self.show_messages = settings.show_messages;
         if let Some(runtime) = &mut self.runtime {
             runtime.set_always_run(settings.always_run);
@@ -429,10 +433,10 @@ impl Session {
         if let Some(menu) = &mut self.menu {
             menu.show_messages(settings.show_messages);
             menu.show_mouse_sensitivity(settings.mouse_sensitivity);
-            menu.show_options_field_of_view(settings.field_of_view_degrees);
+            menu.show_options_field_of_view(redlink.field_of_view_degrees);
             menu.show_always_run(settings.always_run);
             menu.show_screen_melt(settings.screen_melt);
-            menu.show_field_of_view(settings.field_of_view_degrees);
+            menu.show_field_of_view(redlink.field_of_view_degrees);
         }
     }
 

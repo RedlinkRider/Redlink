@@ -16,6 +16,7 @@ pub struct ScreenPicture {
 pub struct ScreenPictures {
     pictures: Vec<(LumpName, ScreenPicture)>,
     border_fill: Option<u32>,
+    border_picture: Option<ScreenPicture>,
 }
 
 impl ScreenPictures {
@@ -24,12 +25,23 @@ impl ScreenPictures {
         pictures: Vec<(LumpName, ScreenPicture)>,
         border_fill: Option<u32>,
     ) -> Self {
-        Self { pictures, border_fill }
+        let border_picture = border_fill.and_then(|image| {
+            pictures
+                .iter()
+                .find(|(_, picture)| picture.image == image)
+                .map(|(_, picture)| *picture)
+        });
+        Self { pictures, border_fill, border_picture }
     }
 
     #[must_use]
     pub const fn border_fill(&self) -> Option<u32> {
         self.border_fill
+    }
+
+    #[must_use]
+    pub const fn border_picture(&self) -> Option<ScreenPicture> {
+        self.border_picture
     }
 
     #[must_use]

@@ -337,7 +337,7 @@ fn f10_asks_to_quit_and_no_returns_to_the_game() {
 }
 
 #[test]
-fn end_game_asks_first_and_only_during_a_game() {
+fn options_can_be_exited_back_to_the_main_menu_and_game() {
     let mut menu = MenuController::new(
         &ScreenPictures::default(),
         vec![1],
@@ -347,12 +347,10 @@ fn end_game_asks_first_and_only_during_a_game() {
     menu.open(MenuKind::Doom);
     menu.key(KeyCode::KeyO);
     assert_eq!(menu.key(KeyCode::Enter), None);
-    assert_eq!(menu.key(KeyCode::KeyY), None);
+    assert_eq!(menu.key(KeyCode::Escape), None);
+    assert_eq!(menu.key(KeyCode::Escape), None);
     menu.set_in_game(true);
-    assert_eq!(menu.key(KeyCode::Enter), None);
-    assert_eq!(menu.key(KeyCode::KeyN), None);
-    assert_eq!(menu.key(KeyCode::Enter), None);
-    assert_eq!(menu.key(KeyCode::KeyY), Some(MenuAction::EndGame));
+    assert_eq!(menu.key(KeyCode::Escape), Some(MenuAction::Resume));
 }
 
 #[test]

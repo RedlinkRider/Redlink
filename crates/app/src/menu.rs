@@ -168,10 +168,6 @@ impl MenuController {
         self.debug.show_ghost_monsters(enabled);
     }
 
-    pub(super) fn show_always_run(&mut self, enabled: bool) {
-        self.debug.show_always_run(enabled);
-    }
-
     pub(super) fn show_compatibility(
         &mut self,
         flags: redlink_definitions::CompatibilityFlags,
@@ -181,6 +177,12 @@ impl MenuController {
 
     pub(super) fn show_screen_melt(&mut self, enabled: bool) {
         self.debug.show_screen_melt(enabled);
+        self.doom.options.screen_melt = enabled;
+    }
+
+    pub(super) fn show_always_run(&mut self, enabled: bool) {
+        self.debug.show_always_run(enabled);
+        self.doom.options.always_run = enabled;
     }
 
     pub(super) fn show_field_of_view(&mut self, degrees: f32) {
@@ -326,6 +328,7 @@ struct DoomMenu {
     help_page: usize,
     viewport_width: f32,
     options: OptionsMenu,
+    options_background: Option<ScreenPicture>,
     skill_pictures: [Option<ScreenPicture>; SKILL_PICTURES.len()],
     episode_pictures: [Option<ScreenPicture>; 4],
     new_game_picture: Option<ScreenPicture>,
@@ -359,6 +362,7 @@ enum DoomMenuPage {
     EndGameConfirm,
     ReadThis,
     Options,
+    General,
 }
 
 /// A Read This page and where its menu puts the skull cursor.
@@ -468,6 +472,7 @@ impl DoomMenu {
             })
             .collect();
         let options = OptionsMenu::new(pictures, &mut fallback);
+        let options_background = pictures.border_picture();
         let available_episodes = episodes;
         let episodes = if available_episodes.is_empty() {
             Vec::new()
@@ -501,6 +506,7 @@ impl DoomMenu {
             help_page: 0,
             viewport_width: 320.0,
             options,
+            options_background,
             skill_pictures,
             episode_pictures,
             new_game_picture,
@@ -535,6 +541,7 @@ impl DoomMenu {
             DoomMenuPage::EndGameConfirm => return self.end_game_key(key),
             DoomMenuPage::ReadThis => return self.read_this_key(key),
             DoomMenuPage::Options => return self.options_key(key),
+            DoomMenuPage::General => return self.options_key(key),
             DoomMenuPage::Main => {}
         }
         match key {
@@ -595,6 +602,11 @@ impl DoomMenu {
                 self.set_page_selection(index);
                 self.activate_selection()
             }
+            DoomMenuPage::General => {
+                let index = self.selection_at(point)?;
+                self.set_page_selection(index);
+                self.activate_selection()
+            }
         }
     }
 
@@ -604,6 +616,7 @@ impl DoomMenu {
             DoomMenuPage::Episode => self.hit_episode(point),
             DoomMenuPage::Skill => self.hit_skill(point),
             DoomMenuPage::Options => self.option_at(point),
+            DoomMenuPage::General => options::general_row_at(point),
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
@@ -618,6 +631,7 @@ impl DoomMenu {
             DoomMenuPage::Episode => self.episode_selected = index,
             DoomMenuPage::Skill => self.skill_selected = index,
             DoomMenuPage::Options => self.select_option(index),
+            DoomMenuPage::General => self.select_general_option(index),
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
@@ -637,6 +651,7 @@ impl DoomMenu {
             | DoomMenuPage::EndGameConfirm
             | DoomMenuPage::ReadThis
             | DoomMenuPage::Options => return,
+            DoomMenuPage::General => self.general_option_count(),
         };
         let count = match self.page {
             DoomMenuPage::Main => self.main_items.len(),
@@ -648,6 +663,7 @@ impl DoomMenu {
             | DoomMenuPage::EndGameConfirm
             | DoomMenuPage::ReadThis
             | DoomMenuPage::Options => return,
+            DoomMenuPage::General => self.general_option_count(),
         };
         if count == 0 {
             return;
@@ -666,6 +682,7 @@ impl DoomMenu {
             DoomMenuPage::Episode => self.choose_episode(),
             DoomMenuPage::Skill => self.choose_skill(),
             DoomMenuPage::Options => self.choose_option(),
+            DoomMenuPage::General => self.general_action(true, true),
             DoomMenuPage::NightmareConfirm
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm

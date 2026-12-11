@@ -24,7 +24,7 @@ use crate::AppError;
 use crate::loading::LoadingComposition;
 use crate::loading::LoadingScreen;
 use crate::session::Session;
-use crate::settings::Settings;
+use crate::settings::{RedlinkSettings, Settings};
 use crate::startup::Startup;
 #[cfg(target_arch = "wasm32")]
 use crate::startup::StartupScene;
@@ -483,6 +483,7 @@ struct WindowSession {
     /// Engine quirks chosen in the debug menu, kept from level to level.
     compatibility: redlink_definitions::CompatibilityFlags,
     settings: Settings,
+    redlink_settings: RedlinkSettings,
     melt: Option<crate::wipe::Melt>,
     /// The secret exit a loading campaign map keeps; new games clear it.
     carried_did_secret: bool,
@@ -610,6 +611,7 @@ impl WindowSession {
             ghost_monsters: true,
             compatibility: redlink_definitions::CompatibilityFlags::DEFAULT,
             settings: Settings::default(),
+            redlink_settings: RedlinkSettings::default(),
             melt: None,
             carried_did_secret: false,
             random: fastrand::Rng::with_seed(0),
@@ -617,9 +619,10 @@ impl WindowSession {
     }
 
     fn apply_settings(&mut self) {
-        self.session.apply_settings(self.settings);
-        self.renderer
-            .set_field_of_view_degrees(self.settings.field_of_view_degrees);
+        self.session.apply_settings(self.settings, self.redlink_settings);
+        self.renderer.set_field_of_view_degrees(
+            self.redlink_settings.field_of_view_degrees,
+        );
     }
 
     fn finish_loading(

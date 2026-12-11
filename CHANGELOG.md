@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Add a field-of-view control to the Options menu. It sets the horizontal view at 4:3 and keeps Hor+ on wide displays.
+- Add an Options > General menu with a field-of-view control and the HUD
+  border flat as its tiled background. The field of view sets the horizontal
+  view at 4:3 and keeps Hor+ on wide displays.
 
 ### Features
 
