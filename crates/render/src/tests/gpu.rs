@@ -428,3 +428,139 @@ fn a_wipe_shows_the_new_screen_above_each_melted_column() {
     assert_eq!(red_at(50, 20), Some(0), "the new screen shows above");
     assert_eq!(red_at(50, 30), Some(255), "the old screen slid below");
 }
+
+/// The colormap row the world sprite shader picks for a sprite in light
+/// `light_level` at `depth` units straight ahead, read back from a target
+/// whose colormap encodes each row in its red channel.
+fn world_sprite_row(light_level: i32, depth: f32) -> Option<u8> {
+    let (device, queue, backend) = device_and_queue()?;
+    let format = wgpu::TextureFormat::Bgra8Unorm;
+    let mut sprites = DevicePipelines::new_for_backend(
+        &device,
+        format,
+        RendererBackend::from_wgpu(backend),
+    )
+    .world_sprites;
+    // Large enough to cover the middle pixel at every tested depth.
+    let texels = [[1, 255]; 256 * 256].concat();
+    let image = WorldSpriteImage {
+        width: 256,
+        height: 256,
+        offset: [128, 256],
+        texels: &texels,
+    };
+    let colormap: Vec<u8> = (0..32_u8)
+        .flat_map(|row| (0..256).flat_map(move |_| [row * 8, 0, 0, 255]))
+        .collect();
+    sprites.set_images(&device, &queue, &[image], &colormap, 32).unwrap();
+    let sprite = WorldSprite {
+        image: 0,
+        position: [depth, -127.0, 0.0],
+        light_level,
+        fuzz: false,
+    };
+    sprites.set_sprites(&device, &queue, &[sprite]).unwrap();
+    let (width, height) = (64, 48);
+    sprites
+        .update_camera(
+            &queue,
+            [0.0, 1.0, 0.0],
+            [1.0, 0.0, 0.0],
+            0,
+            None,
+            scene_view_tangents(
+                SurfaceSize::new(width, height),
+                11,
+                DEFAULT_FIELD_OF_VIEW_DEGREES,
+                width,
+                height,
+            ),
+        )
+        .unwrap();
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Sprite light test target"),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+    let depth_target =
+        crate::scene::create_depth_target(&device, width, height, false);
+    let mut encoder =
+        device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("Sprite light test encoder"),
+        });
+    {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Sprite light test pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(
+                wgpu::RenderPassDepthStencilAttachment {
+                    view: &depth_target.view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                },
+            ),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        sprites.draw(&mut pass, false);
+    }
+    let row_bytes = 256;
+    let readback = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("Sprite light test readback"),
+        size: u64::from(row_bytes * height),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    encoder.copy_texture_to_buffer(
+        target.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &readback,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(row_bytes),
+                rows_per_image: None,
+            },
+        },
+        target.size(),
+    );
+    queue.submit([encoder.finish()]);
+    readback.map_async(wgpu::MapMode::Read, .., |result| result.unwrap());
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+    let texels = readback.get_mapped_range(..).ok()?.to_vec();
+    // Blue, green, red, alpha: the red byte of the middle pixel.
+    let red =
+        texels.get((height / 2 * row_bytes + width / 2 * 4 + 2) as usize)?;
+    Some(red / 8)
+}
+
+#[test]
+fn world_sprites_fade_with_distance_as_the_original_scale_light() {
+    if device_and_queue().is_none() {
+        eprintln!("SKIPPED: no GPU adapter or device is available");
+        return;
+    }
+    // Light 160 starts at row 20; the original subtracts half of
+    // min(2560 / depth, 47).
+    for (depth, row) in [(40.0, 0), (100.0, 8), (400.0, 17), (2000.0, 20)] {
+        assert_eq!(world_sprite_row(160, depth), Some(row), "depth {depth}");
+    }
+}
