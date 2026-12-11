@@ -107,8 +107,14 @@ pub(super) fn upload_material(
         _texture: texture,
         _sky_cap: sky_cap,
         bind_group,
-        masked: has_transparent_texels(material.texels),
+        masked: cuts_out(material),
     })
+}
+
+/// Whether drawing must discard some of the material's texels: those of a
+/// cut-out material that are transparent. Solid uses show palette index 0.
+fn cuts_out(material: &SceneMaterial<'_>) -> bool {
+    material.cut_out && has_transparent_texels(material.texels)
 }
 
 /// Uploads the lit palette the fragment shader resolves colours from.

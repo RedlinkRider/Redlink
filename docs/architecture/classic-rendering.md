@@ -257,7 +257,9 @@ texture. `SceneVertex::resolve` is the CPU reference. The GPU form reuses the ex
 vertex size is unchanged.
 
 Transparent texels are discarded in the fragment shader, which also keeps them out of the depth buffer; no sorting is
-needed because texels are either opaque or absent. Only materials with a transparent texel use the discarding pipeline,
+needed because texels are either opaque or absent. A texture used both as a middle texture and as a solid wall becomes
+two materials (`SceneMaterialKind::MaskedWall` and `Wall`); the solid one shows palette index 0 for transparent texels.
+Only cut-out materials with a transparent texel use the discarding pipeline,
 and they are drawn after the opaque ones: a shader that may discard stops the GPU from rejecting hidden fragments before
 shading them.
 

@@ -360,8 +360,9 @@ does not consume it. The renderer uploads that backend-neutral scene into vertex
 plane-height storage buffer that the vertex shader resolves heights and pegged texture coordinates from, uses a
 WebGPU-style perspective camera and depth buffer, and draws material batches with composed classic wall textures and
 flats. Materials are palette-index textures with nearest filtering and repeat addressing, shaded through the `COLORMAP`
-by sector light as described in [Classic scene rendering](classic-rendering.md); transparent composite holes are
-discarded.
+by sector light as described in [Classic scene rendering](classic-rendering.md). Only a two-sided line's middle texture
+discards its transparent texels; elsewhere they show palette index 0, so walls never open holes into the world
+([No holes in the world](../engineering-standards.md#no-holes-in-the-world)).
 
 The dependency-free `redlink-input` crate defines device-independent semantic `Action`s and held `InputState`, including
 one-shot requests, plus per-update `CameraInput` values containing movement axes and relative look. The app routes winit

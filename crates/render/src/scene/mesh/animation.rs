@@ -135,7 +135,9 @@ pub(super) fn add_animations(
             continue;
         }
         let sequence = match kind {
-            SceneMaterialKind::Wall => textures.sequence(first, last),
+            SceneMaterialKind::Wall | SceneMaterialKind::MaskedWall => {
+                textures.sequence(first, last)
+            }
             SceneMaterialKind::Flat => flats.sequence(first, last),
             SceneMaterialKind::Sky => None,
         };
@@ -145,30 +147,38 @@ pub(super) fn add_animations(
         else {
             continue;
         };
-        let used = names.iter().any(|name| {
-            materials.contains(&SceneMaterial { name: *name, kind })
-        });
-        if !used {
-            continue;
+        // A wall range animates both solid and cut-out uses.
+        let kinds: &[SceneMaterialKind] = if kind == SceneMaterialKind::Wall {
+            &[SceneMaterialKind::Wall, SceneMaterialKind::MaskedWall]
+        } else {
+            &[kind]
+        };
+        for &kind in kinds {
+            let used = names.iter().any(|name| {
+                materials.contains(&SceneMaterial { name: *name, kind })
+            });
+            if !used {
+                continue;
+            }
+            let frames = names
+                .iter()
+                .map(|name| {
+                    let key = SceneMaterial { name: *name, kind };
+                    materials
+                        .iter()
+                        .position(|material| *material == key)
+                        .unwrap_or_else(|| {
+                            materials.push(key);
+                            materials.len() - 1
+                        })
+                })
+                .collect();
+            animations.push(SceneAnimation {
+                frames,
+                first_position,
+                seconds_per_frame,
+            });
         }
-        let frames = names
-            .iter()
-            .map(|name| {
-                let key = SceneMaterial { name: *name, kind };
-                materials
-                    .iter()
-                    .position(|material| *material == key)
-                    .unwrap_or_else(|| {
-                        materials.push(key);
-                        materials.len() - 1
-                    })
-            })
-            .collect();
-        animations.push(SceneAnimation {
-            frames,
-            first_position,
-            seconds_per_frame,
-        });
     }
     animations
 }

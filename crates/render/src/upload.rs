@@ -106,6 +106,9 @@ pub struct SceneMaterial<'a> {
     pub texels: &'a [u8],
     /// Whether this material requests sky projection instead of plane UVs.
     pub sky_projection: bool,
+    /// Whether transparent texels are cut out; otherwise they show palette
+    /// index 0.
+    pub cut_out: bool,
 }
 
 /// Number of palette entries, and so the width of a [`SceneColormap`].

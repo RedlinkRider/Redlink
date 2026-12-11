@@ -23,6 +23,10 @@
 
 ### Fixed bugs
 
+- Draw transparent texels of a wall texture as palette index 0 on one-sided
+  lines and upper and lower spans, as the original's composed textures do,
+  instead of leaving holes into the void. Only two-sided middle textures cut
+  them out.
 - Draw fake force fields: a masked middle texture is no longer clipped at a
   floor or ceiling that looks the same on both sides of its line, so a
   self-referencing sector's texture hangs its full height as in the

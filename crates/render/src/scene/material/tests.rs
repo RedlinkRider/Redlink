@@ -1,4 +1,4 @@
-use super::{has_transparent_texels, sky_cap_colors, sky_edges};
+use super::{cuts_out, has_transparent_texels, sky_cap_colors, sky_edges};
 use crate::{PALETTE_SIZE, SceneMaterial};
 
 #[test]
@@ -21,6 +21,7 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
         height: 4,
         texels: &texels,
         sky_projection: false,
+        cut_out: true,
     };
     assert_eq!(sky_edges(&material), [0, 3]);
     // The fourth component is the edge: the top row, one past the bottom.
@@ -36,6 +37,7 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
         height: 1,
         texels: &texels,
         sky_projection: false,
+        cut_out: true,
     };
     let [[red, ..], _] = sky_cap_colors(&material, &lit_row);
     assert!((red - 0.5).abs() < 0.01, "{red}");
@@ -46,6 +48,7 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
         height: 1,
         texels: &texels,
         sky_projection: false,
+        cut_out: true,
     };
     assert_eq!(sky_edges(&material), [0, 1]);
     assert_eq!(
@@ -66,6 +69,7 @@ fn sky_caps_average_up_to_24_rows_but_never_past_half_the_sky() {
         height: 60,
         texels: &texels,
         sky_projection: false,
+        cut_out: true,
     };
     assert_eq!(
         sky_cap_colors(&material, &lit_row),
@@ -79,6 +83,20 @@ fn sky_caps_average_up_to_24_rows_but_never_past_half_the_sky() {
         sky_cap_colors(&material, &lit_row),
         [[1.0, 1.0, 1.0, 0.0], [0.25, 0.25, 0.25, 8.0]]
     );
+}
+
+#[test]
+fn only_cut_out_materials_with_transparent_texels_discard() {
+    let texels = [7, 255, 0, 0];
+    let material = |cut_out| SceneMaterial {
+        width: 2,
+        height: 1,
+        texels: &texels,
+        sky_projection: false,
+        cut_out,
+    };
+    assert!(cuts_out(&material(true)));
+    assert!(!cuts_out(&material(false)));
 }
 
 #[test]
@@ -103,6 +121,7 @@ fn sky_caps_take_the_palette_index_nearest_their_average() {
         height: 2,
         texels: &texels,
         sky_projection: false,
+        cut_out: true,
     };
     assert_eq!(
         super::sky_cap_indices(&material, &lit_row),

@@ -39,6 +39,7 @@ pub(super) fn upload_scene(
             height: u32::from(material.height),
             texels: &material.texels,
             sky_projection: descriptor.kind == SceneMaterialKind::Sky,
+            cut_out: descriptor.kind == SceneMaterialKind::MaskedWall,
         })
         .collect();
     let batches: Vec<_> = scene

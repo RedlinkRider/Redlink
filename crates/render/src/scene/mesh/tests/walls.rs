@@ -664,3 +664,53 @@ fn a_masked_texture_between_identical_planes_hangs_its_full_height() {
     let shut = [bounds(208, 208), bounds(208, 208)];
     assert!(masked_line(&shut, 0x10, -64, &still).is_empty());
 }
+
+#[test]
+fn only_a_two_sided_middle_texture_cuts_out_transparent_texels() {
+    let wall = LumpName::parse("WALLA").unwrap();
+    let side = |sector, lower, middle| MapSidedef {
+        sector,
+        x_offset: 0,
+        y_offset: 0,
+        upper: None,
+        lower,
+        middle,
+    };
+    let line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: Some(1),
+        flags: 0,
+        special: 0,
+        tag: 0,
+    };
+    let mut materials = Vec::new();
+    append_line_walls(
+        (0, line),
+        [0, 0],
+        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
+        redlink_resources::MapVertex { x: 128.0, y: 0.0 },
+        &[side(0, Some(wall), Some(wall)), side(1, None, None)],
+        &[bounds(0, 128), bounds(32, 128)],
+        &BTreeSet::new(),
+        &BTreeSet::new(),
+        None,
+        &TextureRules::classic().switches,
+        &FlatCatalog::default(),
+        &mut Vec::new(),
+        &mut Vec::new(),
+        &mut materials,
+        &mut Vec::new(),
+        &mut Vec::new(),
+        &texture_catalog(),
+    )
+    .unwrap();
+    assert_eq!(
+        materials,
+        [
+            SceneMaterial { name: wall, kind: SceneMaterialKind::Wall },
+            SceneMaterial { name: wall, kind: SceneMaterialKind::MaskedWall },
+        ]
+    );
+}

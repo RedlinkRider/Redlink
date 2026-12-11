@@ -309,7 +309,12 @@ pub struct SceneMaterial {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SceneMaterialKind {
+    /// A wall texture drawn solid: transparent texels show palette index 0,
+    /// as the original's composed textures do, so walls never leave holes.
     Wall,
+    /// A two-sided line's middle texture, whose transparent texels are cut
+    /// out.
+    MaskedWall,
     Flat,
     /// A wall texture rendered with sky projection on a mutable floor.
     Sky,

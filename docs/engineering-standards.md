@@ -61,6 +61,17 @@ cleared surface or the previous screen in between:
 * Draw the new screen with the default palette (PLAYPAL 0). Pain, pickup and suit tints belong to the level that set
   them and never carry over a switch.
 
+### No holes in the world
+
+The world view MUST never show a hole: a pixel where no wall, flat, sky or sprite of the map was drawn, so the clear
+colour or an earlier frame shows through. The original's hall-of-mirrors and tutti-frutti glitches are not reproduced.
+
+* A wall that is solid in the original stays solid: a texture's transparent texels show palette index 0 on one-sided
+  lines and on upper and lower spans. Only a two-sided line's middle texture is cut out.
+* Where the original draws nothing for a missing texture, fill the gap as the original's flood does, or with the
+  neighbouring plane, never with nothing.
+* Treat any hole found in a map as a bug to fix, not a map error to accept.
+
 ### Renderer backend support
 
 Treat every graphics backend as its own capability set, even when wgpu exposes

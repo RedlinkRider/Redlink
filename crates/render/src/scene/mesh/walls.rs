@@ -498,6 +498,7 @@ impl WallBuilder<'_> {
             material_name,
             // The sky replaces the upper texture, so no switch shows there.
             (!span.sky).then_some(span.part),
+            SceneMaterialKind::Wall,
         )
     }
 
@@ -599,17 +600,20 @@ impl WallBuilder<'_> {
             ],
             material_name,
             Some(WallPart::Middle),
+            SceneMaterialKind::MaskedWall,
         )
     }
 
     /// Appends a quad given as bottom-left, bottom-right, top-right and
     /// top-left corners. `part` is the side texture it shows, if any; the
     /// quad of the side's switch part becomes the line's switch surface.
+    /// `kind` says whether transparent texels are cut out.
     fn push_quad(
         &mut self,
         corners: [SceneVertex; 4],
         material_name: LumpName,
         part: Option<WallPart>,
+        kind: SceneMaterialKind,
     ) -> Result<(), SceneError> {
         let first_index = self.append_quad_vertices(corners)?;
         if let Some((switch_part, other)) = self.switch_part
@@ -617,16 +621,12 @@ impl WallBuilder<'_> {
         {
             self.pending_switch = Some(PendingSwitch {
                 first_index,
-                toggled_material: self.material_index(SceneMaterial {
-                    name: other,
-                    kind: SceneMaterialKind::Wall,
-                }),
+                toggled_material: self
+                    .material_index(SceneMaterial { name: other, kind }),
             });
         }
-        let material = self.material_index(SceneMaterial {
-            name: material_name,
-            kind: SceneMaterialKind::Wall,
-        });
+        let material =
+            self.material_index(SceneMaterial { name: material_name, kind });
         self.push_batch(material, QUAD_INDICES)
     }
 

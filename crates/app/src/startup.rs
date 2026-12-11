@@ -286,7 +286,9 @@ fn load_mounted_startup_scene(
         .iter()
         .map(|material| {
             match material.kind {
-                SceneMaterialKind::Wall | SceneMaterialKind::Sky => textures
+                SceneMaterialKind::Wall
+                | SceneMaterialKind::MaskedWall
+                | SceneMaterialKind::Sky => textures
                     .get(material.name)
                     .ok_or(SceneError::MissingWallTexture(material.name)),
                 SceneMaterialKind::Flat => flats
