@@ -112,6 +112,12 @@ pub enum RenderError {
     WorldSpriteAtlasTooLarge,
     #[error("world sprite references an unknown image or is not finite")]
     InvalidWorldSprite,
+    /// A screenshot was asked of a renderer with nothing to draw into.
+    #[error("there is no drawable frame to take a screenshot of")]
+    NothingToCapture,
+    /// The GPU did not hand a screenshot back.
+    #[error("could not read the screenshot back from the GPU")]
+    ScreenshotReadback,
     /// A scene names more planes or sectors than the renderer can index.
     #[error("map has too many sectors for the renderer's plane-height table")]
     TooManyScenePlanes,

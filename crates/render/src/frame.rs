@@ -56,12 +56,93 @@ impl Renderer<'_> {
         }
         before_present();
         self.queue.present(frame);
-        if reconfigure_after_present {
-            self.surface.configure(&self.device, &self.configuration);
+        if reconfigure_after_present && let Some(surface) = &self.surface {
+            surface.configure(&self.device, &self.configuration);
             Ok(FrameStatus::Reconfigured)
         } else {
             Ok(FrameStatus::Presented)
         }
+    }
+
+    /// Draws the current screen without presenting it and reads it back:
+    /// the scene or map and the screen images, as the next presented frame
+    /// would show them, without a wipe in progress. Waits for the GPU.
+    pub fn screenshot(&mut self) -> Result<Screenshot, RenderError> {
+        if !self.configured {
+            return Err(RenderError::NothingToCapture);
+        }
+        let (width, height) =
+            (self.configuration.width, self.configuration.height);
+        let format = self.configuration.format;
+        let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Redlink screenshot"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let bytes_per_row =
+            (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let staging = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Redlink screenshot readback"),
+            size: u64::from(bytes_per_row) * u64::from(height),
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut encoder = self.device.create_command_encoder(
+            &wgpu::CommandEncoderDescriptor {
+                label: Some("Redlink screenshot encoder"),
+            },
+        );
+        self.record_frame(&mut encoder, &texture, &view, false);
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &staging,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(bytes_per_row),
+                    rows_per_image: Some(height),
+                },
+            },
+            size,
+        );
+        self.queue.submit([encoder.finish()]);
+        let (sender, receiver) = std::sync::mpsc::channel();
+        staging.map_async(wgpu::MapMode::Read, .., move |result| {
+            let _ = sender.send(result);
+        });
+        self.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .map_err(|_| RenderError::ScreenshotReadback)?;
+        receiver
+            .recv()
+            .map_err(|_| RenderError::ScreenshotReadback)?
+            .map_err(|_| RenderError::ScreenshotReadback)?;
+        let swap_red_blue = matches!(
+            format,
+            wgpu::TextureFormat::Bgra8Unorm
+                | wgpu::TextureFormat::Bgra8UnormSrgb
+        );
+        let rgba = {
+            let mapped = staging
+                .get_mapped_range(..)
+                .map_err(|_| RenderError::ScreenshotReadback)?;
+            screenshot_rows(&mapped, width, bytes_per_row, swap_red_blue)
+        };
+        staging.unmap();
+        Ok(Screenshot { width, height, rgba })
     }
 
     /// Draws the current screen into the start screen of the next wipe.
@@ -350,7 +431,10 @@ impl Renderer<'_> {
         ControlFlow<FrameStatus, (wgpu::SurfaceTexture, bool)>,
         RenderError,
     > {
-        Ok(match self.surface.get_current_texture() {
+        let Some(surface) = &self.surface else {
+            return Ok(ControlFlow::Break(FrameStatus::Unavailable));
+        };
+        Ok(match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => {
                 ControlFlow::Continue((frame, false))
             }
@@ -358,7 +442,7 @@ impl Renderer<'_> {
                 ControlFlow::Continue((frame, true))
             }
             wgpu::CurrentSurfaceTexture::Outdated => {
-                self.surface.configure(&self.device, &self.configuration);
+                surface.configure(&self.device, &self.configuration);
                 ControlFlow::Break(FrameStatus::Reconfigured)
             }
             wgpu::CurrentSurfaceTexture::Lost => {
@@ -372,5 +456,56 @@ impl Renderer<'_> {
                 return Err(RenderError::SurfaceValidation);
             }
         })
+    }
+}
+
+/// A drawn frame read back from the GPU.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Screenshot {
+    pub width: u32,
+    pub height: u32,
+    /// Row-major RGBA8, as the screen shows it.
+    pub rgba: Vec<u8>,
+}
+
+/// Unpads the rows of a copied texture and orders each pixel's channels as
+/// RGBA.
+fn screenshot_rows(
+    copied: &[u8],
+    width: u32,
+    bytes_per_row: u32,
+    swap_red_blue: bool,
+) -> Vec<u8> {
+    let row_bytes = width as usize * 4;
+    let mut rgba = Vec::with_capacity(copied.len());
+    for row in copied.chunks_exact(bytes_per_row as usize) {
+        let (pixels, _) =
+            row.get(..row_bytes).unwrap_or_default().as_chunks::<4>();
+        for &[red, green, blue, alpha] in pixels {
+            if swap_red_blue {
+                rgba.extend_from_slice(&[blue, green, red, alpha]);
+            } else {
+                rgba.extend_from_slice(&[red, green, blue, alpha]);
+            }
+        }
+    }
+    rgba
+}
+
+#[cfg(test)]
+mod tests {
+    use super::screenshot_rows;
+
+    #[test]
+    fn screenshot_rows_drop_the_padding_and_order_bgra_as_rgba() {
+        let copied = [1, 2, 3, 4, 9, 9, 5, 6, 7, 8, 9, 9];
+        assert_eq!(
+            screenshot_rows(&copied, 1, 6, false),
+            [1, 2, 3, 4, 5, 6, 7, 8]
+        );
+        assert_eq!(
+            screenshot_rows(&copied, 1, 6, true),
+            [3, 2, 1, 4, 7, 6, 5, 8]
+        );
     }
 }

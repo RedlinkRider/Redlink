@@ -126,6 +126,8 @@
 - Turn decoded resources and the CPU scene into the renderer's upload format
   in `redlink-render` (`SceneAssets`, `Renderer::upload_map_scene`), not the
   app.
+- Draw without a window: a headless renderer, falling back to a software
+  adapter, and screenshots read back from any renderer.
 - Find nearby lines, step actors and walk a shot's blockmap blocks without
   allocating: a world tic without shots makes no heap allocation, and one
   with shots at most 4, down from 29.

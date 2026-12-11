@@ -73,8 +73,15 @@ The render crate owns:
 * wgpu instance, adapter, device, queue and surface state;
 * surface format, present mode and capability selection;
 * render pipelines, shaders, GPU buffers, textures and samplers;
-* frame acquisition, command encoding, submission and presentation; and
+* frame acquisition, command encoding, submission and presentation;
+* the conversion of decoded resources and the CPU scene into its upload format (`SceneAssets`,
+  `Renderer::upload_map_scene`);
+* screenshots: `Renderer::screenshot` draws the next frame into a texture of its own and reads it back as RGBA8; and
 * recovery from documented surface errors without changing gameplay state.
+
+A renderer made with `Renderer::new_headless` has no surface and no window. It draws only screenshots, into an sRGB
+colour texture of the given size, and falls back to a software adapter when no hardware adapter is available.
+Developer tools use it to render a view without opening a window.
 
 The engine owns simulation state and gameplay interpretation of input. Platform events do not directly mutate game
 state, and rendering consumes snapshots or explicit render data rather than owning simulation objects.

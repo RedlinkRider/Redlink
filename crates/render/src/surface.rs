@@ -45,6 +45,23 @@ impl<'window> Renderer<'window> {
         pollster::block_on(Self::new_async(window, descriptor, size))
     }
 
+    /// Initializes a renderer without a window, which draws only into
+    /// [`Renderer::screenshot`]. Without a hardware adapter it falls back to
+    /// a software one.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn new_headless(
+        size: SurfaceSize,
+        selection: RendererSelection,
+    ) -> Result<Self, RenderError> {
+        let mut descriptor =
+            wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+        if let Some(backends) = selection.backends() {
+            descriptor.backends = backends;
+        }
+        let instance = wgpu::Instance::new(descriptor);
+        pollster::block_on(Self::finish_initialization(instance, None, size))
+    }
+
     /// Initializes a renderer against a browser WebGPU or WebGL2 canvas.
     #[cfg(target_arch = "wasm32")]
     pub async fn new_web(
@@ -84,7 +101,7 @@ impl<'window> Renderer<'window> {
         size: SurfaceSize,
         canvas: web_sys::HtmlCanvasElement,
     ) -> Result<Self, RenderError> {
-        Self::finish_initialization(instance, surface, size, canvas).await
+        Self::finish_initialization(instance, Some(surface), size, canvas).await
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -93,23 +110,28 @@ impl<'window> Renderer<'window> {
         surface: wgpu::Surface<'window>,
         size: SurfaceSize,
     ) -> Result<Self, RenderError> {
-        Self::finish_initialization(instance, surface, size).await
+        Self::finish_initialization(instance, Some(surface), size).await
     }
 
     async fn finish_initialization(
         instance: wgpu::Instance,
-        surface: wgpu::Surface<'window>,
+        surface: Option<wgpu::Surface<'window>>,
         size: SurfaceSize,
         #[cfg(target_arch = "wasm32")] canvas: web_sys::HtmlCanvasElement,
     ) -> Result<Self, RenderError> {
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
+        let request = |force_fallback_adapter| {
+            instance.request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
-                force_fallback_adapter: false,
-                compatible_surface: Some(&surface),
+                force_fallback_adapter,
+                compatible_surface: surface.as_ref(),
                 ..Default::default()
             })
-            .await?;
+        };
+        let adapter = match request(false).await {
+            Ok(adapter) => adapter,
+            Err(_) if surface.is_none() => request(true).await?,
+            Err(error) => return Err(error.into()),
+        };
         let backend =
             backend::RendererBackend::from_wgpu(adapter.get_info().backend);
         let required_limits = backend.required_limits();
@@ -134,10 +156,17 @@ impl<'window> Renderer<'window> {
 
         let initial = SurfaceSize::new(size.width.max(1), size.height.max(1))
             .fit_device(device.limits().max_texture_dimension_2d);
-        let mut configuration = surface
-            .get_default_config(&adapter, initial.width, initial.height)
-            .ok_or(RenderError::UnsupportedSurface)?;
-        let copyable = allow_copies(&surface, &adapter, &mut configuration);
+        let (configuration, copyable) = match &surface {
+            Some(surface) => {
+                let mut configuration = surface
+                    .get_default_config(&adapter, initial.width, initial.height)
+                    .ok_or(RenderError::UnsupportedSurface)?;
+                let copyable =
+                    allow_copies(surface, &adapter, &mut configuration);
+                (configuration, copyable)
+            }
+            None => (headless_configuration(initial), true),
+        };
         let DevicePipelines {
             image_bind_group_layout,
             image_pipeline,
@@ -177,7 +206,7 @@ impl<'window> Renderer<'window> {
                 && adapter.get_info().backend != wgpu::Backend::Gl)
                 .then(|| GpuTimer::new(&device, &queue));
         let configured = size.is_renderable();
-        if configured {
+        if configured && let Some(surface) = &surface {
             surface.configure(&device, &configuration);
         }
 
@@ -233,12 +262,15 @@ impl<'window> Renderer<'window> {
         } else {
             wgpu::PresentMode::AutoNoVsync
         };
+        let Some(surface) = &self.surface else {
+            return enabled;
+        };
         if self.configured {
-            self.surface.configure(&self.device, &self.configuration);
+            surface.configure(&self.device, &self.configuration);
         }
         enabled
             || presents_unpaced(
-                &self.surface.get_capabilities(&self.adapter).present_modes,
+                &surface.get_capabilities(&self.adapter).present_modes,
             )
     }
 
@@ -321,7 +353,7 @@ impl<'window> Renderer<'window> {
             copy_layout,
         );
         self.screen.set_fuzz(&self.device, configuration.format, copy_layout);
-        self.surface = surface;
+        self.surface = Some(surface);
         self.configuration = configuration;
         self.configure_depth();
         self.configure_visibility();
@@ -339,7 +371,9 @@ impl<'window> Renderer<'window> {
             size.fit_device(self.device.limits().max_texture_dimension_2d);
         self.configuration.width = size.width;
         self.configuration.height = size.height;
-        self.surface.configure(&self.device, &self.configuration);
+        if let Some(surface) = &self.surface {
+            surface.configure(&self.device, &self.configuration);
+        }
         self.configure_depth();
         self.configure_visibility();
     }
@@ -366,6 +400,23 @@ pub(super) fn presents_unpaced(modes: &[wgpu::PresentMode]) -> bool {
             wgpu::PresentMode::Immediate | wgpu::PresentMode::Mailbox
         )
     })
+}
+
+/// The target a headless renderer draws into: an sRGB colour texture that
+/// screenshots copy from, as a window's surface would show it.
+fn headless_configuration(size: SurfaceSize) -> wgpu::SurfaceConfiguration {
+    wgpu::SurfaceConfiguration {
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::COPY_SRC,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        width: size.width,
+        height: size.height,
+        present_mode: wgpu::PresentMode::AutoVsync,
+        desired_maximum_frame_latency: 2,
+        alpha_mode: wgpu::CompositeAlphaMode::Auto,
+        view_formats: Vec::new(),
+        color_space: wgpu::SurfaceColorSpace::Srgb,
+    }
 }
 
 /// Lets the surface be copied when it can, so fuzz can sample the scene.

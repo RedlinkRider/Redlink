@@ -564,3 +564,29 @@ fn world_sprites_fade_with_distance_as_the_original_scale_light() {
         assert_eq!(world_sprite_row(160, depth), Some(row), "depth {depth}");
     }
 }
+
+#[test]
+fn a_headless_renderer_takes_a_screenshot_of_its_frame() {
+    let mut renderer = match crate::Renderer::new_headless(
+        SurfaceSize::new(8, 6),
+        crate::RendererSelection::Auto,
+    ) {
+        Ok(renderer) => renderer,
+        Err(error) => {
+            eprintln!("SKIPPED: no headless renderer: {error}");
+            return;
+        }
+    };
+
+    let shot = renderer.screenshot().unwrap();
+
+    assert_eq!((shot.width, shot.height), (8, 6));
+    assert_eq!(shot.rgba.len(), 8 * 6 * 4);
+    let (pixels, _) = shot.rgba.as_chunks::<4>();
+    assert!(pixels.iter().all(|pixel| *pixel == pixels[0]));
+    assert_eq!(pixels[0][3], 255);
+    assert!(matches!(
+        renderer.draw(|| {}),
+        Ok(crate::FrameStatus::Unavailable)
+    ));
+}

@@ -98,6 +98,7 @@ mod wipe;
 mod world;
 
 pub use crate::error::RenderError;
+pub use crate::frame::Screenshot;
 pub use crate::scene_assets::{
     MaterialTexels, SceneAssets, SceneSources, ViewPalette, lit_palette,
     plain_palette,
@@ -272,10 +273,12 @@ impl DevicePipelines {
     }
 }
 
-/// Owns GPU state for one native presentation surface.
+/// Owns GPU state for one native presentation surface, or for drawing
+/// without one.
 pub struct Renderer<'window> {
     instance: wgpu::Instance,
-    surface: wgpu::Surface<'window>,
+    /// `None` for a renderer that only takes screenshots.
+    surface: Option<wgpu::Surface<'window>>,
     #[cfg(target_arch = "wasm32")]
     canvas: web_sys::HtmlCanvasElement,
     adapter: wgpu::Adapter,
