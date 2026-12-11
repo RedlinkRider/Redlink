@@ -6,9 +6,11 @@
 )]
 mod bsp;
 pub(crate) mod line_trace;
+mod load;
 mod runtime;
 
 pub use line_trace::{LineCrossing, line_crossings};
+pub use load::{LevelLoadError, LevelOptions, LoadedLevel};
 pub(crate) use runtime::StateTic;
 pub use runtime::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,

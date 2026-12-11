@@ -40,7 +40,7 @@ use clap::Parser;
 use cli::{Cli, LaunchRequest, normalize_legacy_args};
 #[cfg(not(target_arch = "wasm32"))]
 use frame_stats::{FrameMeasurement, StartupPhases};
-use redlink_engine::{PlayerSpawnError, RuntimeMapError};
+use redlink_engine::{LevelLoadError, PlayerSpawnError, RuntimeMapError};
 use redlink_render::RenderError;
 use redlink_render::mesh::SceneError;
 #[cfg(not(target_arch = "wasm32"))]
@@ -75,8 +75,6 @@ enum AppError {
     ResourceMetadataUnavailable(usize),
     #[error("the selected map {0} is not present in the mounted WADs")]
     MissingMap(String),
-    #[error("runtime map {map:?} has no line at decoded index {line}")]
-    MissingRuntimeLine { map: String, line: usize },
     #[error("--warp accepts one map value or an episode and map pair")]
     InvalidWarpArity,
     #[error("Redlink's built-in lump name is invalid: {0}")]
@@ -91,6 +89,8 @@ enum AppError {
     Scene(#[from] SceneError),
     #[error(transparent)]
     RuntimeMap(#[from] RuntimeMapError),
+    #[error(transparent)]
+    LevelLoad(#[from] LevelLoadError),
     #[error("player-one start is not usable: {0:?}")]
     PlayerSpawn(PlayerSpawnError),
     #[error("map has too many sectors for the renderer's plane-height table")]

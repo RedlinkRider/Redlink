@@ -525,6 +525,23 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
     moving
 }
 
+/// Texels per tic each front sidedef scrolls, by decoded sidedef index, for
+/// the lines whose action scrolls their wall.
+#[must_use]
+pub fn scrolling_sides(level: &RuntimeLevel) -> BTreeMap<usize, u32> {
+    let mut sides = BTreeMap::<usize, u32>::new();
+    let Some(map) = level.source_map() else { return sides };
+    for (decoded, line) in map.linedefs().zip(level.lines()) {
+        if let (Some(side), LineAction::ScrollWall { texels_per_tic }) =
+            (decoded.front, line.special.action)
+        {
+            let rate = sides.entry(side).or_default();
+            *rate = rate.saturating_add(u32::from(texels_per_tic));
+        }
+    }
+    sides
+}
+
 /// Sectors whose rendered floor flats can change during play.
 #[must_use]
 pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {

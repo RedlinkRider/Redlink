@@ -121,7 +121,8 @@
 
 - Mount the launch WADs and find the palettes, colormaps and texture
   definitions in `redlink-resources` rather than the app, so tools outside the
-  app load a game the same way.
+  app load a game the same way. The engine loads a level from them
+  (`RuntimeLevel::load`) and reports which walls scroll.
 - Find nearby lines, step actors and walk a shot's blockmap blocks without
   allocating: a world tic without shots makes no heap allocation, and one
   with shots at most 4, down from 29.

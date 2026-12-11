@@ -1,6 +1,7 @@
 mod support;
 
 use super::*;
+use crate::{LevelLoadError, LevelOptions};
 use redlink_resources::{LumpName, ResourceStore};
 
 const PLAYER_RADIUS: f64 = 16.0;
@@ -723,4 +724,75 @@ fn line_candidates_sort_and_dedup_inline_and_past_the_inline_room() {
         assert_eq!(&candidates[..], &expected[..], "{count}");
         assert_eq!(candidates.into_iter().count(), count);
     }
+}
+
+fn playpal_wad() -> Vec<u8> {
+    let palette = [9_u8; 768];
+    let mut bytes = b"PWAD".to_vec();
+    bytes.extend_from_slice(&1_i32.to_le_bytes());
+    bytes.extend_from_slice(&(12 + 768_i32).to_le_bytes());
+    bytes.extend_from_slice(&palette);
+    bytes.extend_from_slice(&12_i32.to_le_bytes());
+    bytes.extend_from_slice(&768_i32.to_le_bytes());
+    bytes.extend_from_slice(b"PLAYPAL\0");
+    bytes
+}
+
+#[test]
+fn a_level_loads_from_mounted_resources_and_reports_its_stages() {
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();
+    resources.mount_wad_bytes("palette.wad", playpal_wad()).unwrap();
+    let (_, palette) = resources.decode_game_palettes().unwrap();
+    let options =
+        LevelOptions { skill: SkillLevel::from_number(3), no_monsters: true };
+    let mut stages = Vec::new();
+
+    let loaded = RuntimeLevel::load(
+        &resources,
+        LumpName::parse("E1M1").unwrap(),
+        &palette,
+        options,
+        &mut |stage| stages.push(stage),
+    )
+    .unwrap();
+
+    assert_eq!(
+        stages,
+        ["Parsing map", "Decoding map textures", "Building runtime level"]
+    );
+    assert_eq!(loaded.map.name(), "E1M1");
+    assert!(std::ptr::eq(
+        loaded.level.source_map().unwrap(),
+        loaded.map.as_ref()
+    ));
+    assert!(matches!(
+        RuntimeLevel::load(
+            &resources,
+            LumpName::parse("MAP01").unwrap(),
+            &palette,
+            options,
+            &mut |_| {},
+        ),
+        Err(LevelLoadError::MissingMap(_))
+    ));
+}
+
+#[test]
+fn a_scrolling_wall_reports_its_front_side_and_rate() {
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();
+    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let source_map = Arc::new(resources.decode_map(marker).unwrap());
+    let textures = resources.decode_wall_textures().unwrap();
+    let mut level = RuntimeLevel::from_decoded(
+        source_map,
+        CompatibilityProfile::DEFAULT,
+        &textures,
+    )
+    .unwrap();
+    assert!(crate::scrolling_sides(&level).is_empty());
+
+    level.set_test_line_special(0, 48);
+    assert_eq!(crate::scrolling_sides(&level), [(0, 1)].into());
 }

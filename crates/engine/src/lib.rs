@@ -25,10 +25,11 @@ pub use compat::{
 };
 pub use level::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
-    LineCandidates, LineCandidatesIter, LineCrossing, MapPoint, PlayerStart,
-    RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
-    RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
-    RuntimeThing, RuntimeThingId, SightBody, SkillLevel, line_crossings,
+    LevelLoadError, LevelOptions, LineCandidates, LineCandidatesIter,
+    LineCrossing, LoadedLevel, MapPoint, PlayerStart, RuntimeActor,
+    RuntimeActorSpawn, RuntimeLevel, RuntimeLine, RuntimeLookupError,
+    RuntimeMapError, RuntimeSector, RuntimeSectorId, RuntimeThing,
+    RuntimeThingId, SightBody, SkillLevel, line_crossings,
 };
 pub use player::{
     ActorTraceHit, ActorTracePoint, AmmoType, MAX_STEP_HEIGHT,
@@ -49,7 +50,7 @@ pub use specials::{
 };
 pub use specials::{
     DoorPhase, SectorMovers, SimulationRate, USE_RANGE, UseOutcome,
-    changing_floor_surfaces, movable_sectors,
+    changing_floor_surfaces, movable_sectors, scrolling_sides,
 };
 pub use things::{
     DoomMonsterDefinition, DoomPickupKind, DoomThingAppearance, DoomThingFrame,

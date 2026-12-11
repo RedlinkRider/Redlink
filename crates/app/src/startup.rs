@@ -2,13 +2,12 @@
 
 use redlink_definitions::{CompatibilityProfile, IwadProfile};
 use redlink_engine::{
-    DoomPlayerNumber, LineAction, PlayerBody, RuntimeLevel, SkillLevel,
-    changing_floor_surfaces, compatibility_for_map, movable_sectors,
+    DoomPlayerNumber, LevelOptions, LoadedLevel, PlayerBody, RuntimeLevel,
+    SkillLevel, changing_floor_surfaces, movable_sectors, scrolling_sides,
 };
 use redlink_render::mesh::{
     MapScene, SceneError, SceneMaterialKind, TextureRules, build_map_scene,
 };
-use std::collections::BTreeMap;
 use std::sync::Arc;
 use web_time::Instant;
 
@@ -386,29 +385,19 @@ fn prepare_scene_inputs(
     phases: &mut StartupPhases,
     on_status: &mut dyn FnMut(&'static str),
 ) -> Result<SceneInputs, AppError> {
-    let marker = resources
-        .find_map(map_name)
-        .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
-    on_status("Parsing map");
-    let map = Arc::new(resources.decode_map(marker)?);
-    phases.mark("map", Instant::now());
-    // Compatibility selection (complevel and per-map metadata) is future
-    // work. Until then, use vanilla Doom 1.9 action rules for classic maps.
-    // Map-size limits are not part of this compatibility profile.
-    let profile = compatibility_for_map(CompatibilityProfile::DEFAULT, &map);
     let (palettes, palette) = resources.decode_game_palettes()?;
-    on_status("Decoding map textures");
-    let textures = resources.decode_wall_textures_for_map(&map, &palette)?;
+    let LoadedLevel { map, profile, textures, level } = RuntimeLevel::load(
+        resources,
+        map_name,
+        &palette,
+        LevelOptions {
+            skill: SkillLevel::from_number(skill.unwrap_or(3)),
+            no_monsters,
+        },
+        on_status,
+    )?;
     let flats = resources.decode_flats()?;
-    phases.mark("textures", Instant::now());
-    on_status("Building runtime level");
-    let mut level =
-        RuntimeLevel::from_decoded(Arc::clone(&map), profile, &textures)?;
-    level.set_monsters_enabled(!no_monsters);
-    if let Some(iwad) = resources.base_iwad_profile() {
-        level.set_missing_weapons(iwad.missing_weapons);
-    }
-    level.start_new_game(SkillLevel::from_number(skill.unwrap_or(3)));
+    phases.mark("level", Instant::now());
     Ok(SceneInputs { map, profile, palette, palettes, textures, flats, level })
 }
 
@@ -417,28 +406,13 @@ fn build_cpu_scene(
     inputs: &SceneInputs,
     phases: &mut StartupPhases,
 ) -> Result<MapScene, AppError> {
-    let mut scrolling_sides = BTreeMap::<usize, u32>::new();
-    for (index, decoded) in inputs.map.linedefs().enumerate() {
-        let line = inputs.level.line(index).ok_or_else(|| {
-            AppError::MissingRuntimeLine {
-                map: inputs.map.name().to_owned(),
-                line: index,
-            }
-        })?;
-        if let (Some(side), LineAction::ScrollWall { texels_per_tic }) =
-            (decoded.front, line.special.action)
-        {
-            let rate = scrolling_sides.entry(side).or_default();
-            *rate = rate.saturating_add(u32::from(texels_per_tic));
-        }
-    }
     let scene = build_map_scene(
         &inputs.map,
         &inputs.textures,
         &inputs.flats,
         &movable_sectors(&inputs.level),
         &texture_rules(resources, inputs.profile)?,
-        &scrolling_sides,
+        &scrolling_sides(&inputs.level),
         &changing_floor_surfaces(&inputs.level),
     )?;
     phases.mark("scene", Instant::now());
