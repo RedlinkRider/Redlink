@@ -152,7 +152,12 @@ impl HudArt {
         let at = |x: f32, y: f32| {
             [left + x * scale, STATUS_BAR_TOP + (y - STATUS_BAR_TOP) * scale]
         };
-        self.push(output, self.status_bar, at(0.0, STATUS_BAR_TOP), scale);
+        self.push(
+            output,
+            self.status_bar,
+            at(self.status_bar.map_or(0.0, status_bar_left), STATUS_BAR_TOP),
+            scale,
+        );
         self.push(
             output,
             self.arms_background,
@@ -530,6 +535,11 @@ impl HudArt {
     }
 }
 
+/// A wider STBAR keeps the classic 320 columns in its middle.
+fn status_bar_left(status_bar: ScreenPicture) -> f32 {
+    (STATUS_BAR_WIDTH - f32::from(status_bar.width)) * 0.5
+}
+
 /// The ammunition the ready weapon uses, for the large counter; none for
 /// melee weapons. Source: `w_ready` in `ST_createWidgets`.
 fn ready_ammo(inventory: PlayerInventory) -> Option<u16> {
@@ -616,7 +626,7 @@ mod tests {
     use redlink_engine::KeyItem;
     use redlink_resources::LumpName;
 
-    use super::{HudArt, MiniHudValues};
+    use super::{HudArt, MiniHudValues, status_bar_left};
     use crate::screen::{ScreenPicture, ScreenPictures};
 
     #[test]
@@ -667,5 +677,17 @@ mod tests {
             assert!(top > 150.0, "{width}: {top}");
             assert!(sprites.iter().all(|sprite| sprite.position[0] >= 8.0));
         }
+    }
+
+    #[test]
+    fn a_wide_status_bar_is_centred_on_the_classic_columns() {
+        let status_bar = |width| ScreenPicture {
+            image: 0,
+            width,
+            height: 32,
+            offset: [0, 0],
+        };
+        assert_eq!(status_bar_left(status_bar(320)), 0.0);
+        assert_eq!(status_bar_left(status_bar(576)), -128.0);
     }
 }
