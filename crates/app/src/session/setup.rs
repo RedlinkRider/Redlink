@@ -313,6 +313,7 @@ impl SessionSetup {
             state: SessionState::Playing,
             pending_campaign: None,
             level_restarted: false,
+            pending_exit: None,
             cheat_input: Default::default(),
             screen_pictures,
             did_secret: false,

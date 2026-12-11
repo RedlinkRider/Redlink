@@ -44,6 +44,8 @@
   items stack by their sizes so none covers another. When a tall logo leaves no
   room below it, the face and skulls are drawn over the centred logo instead of
   off the screen.
+- Draw the level once more after its exit is taken, so the exit switch shows
+  flipped and the intermission melts in from it, as in the original.
 - Centre the debug menu's columns with as much room on the left as on the right,
   where they sat flush against the right edge, and set the labels in the
   middle of their stripes.

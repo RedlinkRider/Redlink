@@ -90,6 +90,10 @@ pub(super) struct Session {
     pending_campaign: Option<CampaignTransition>,
     /// The level restarted for a dead player this frame.
     level_restarted: bool,
+    /// An exit taken this frame. The level is drawn once more, with the exit
+    /// switch flipped, before the intermission starts. Source: `G_ExitLevel`
+    /// leaving `G_DoCompleted` to the next tic.
+    pending_exit: Option<redlink_engine::ExitKind>,
     cheat_input: CheatInput,
     screen_pictures: Option<ScreenPictures>,
     /// Whether the player took a secret exit since starting the game or
@@ -692,6 +696,15 @@ impl Session {
             input.take_camera_input();
             return None;
         }
+        if let Some(exit) = self.pending_exit.take() {
+            self.start_campaign(exit);
+            if self.intermission_active() {
+                input.take_use_request();
+                input.take_attack_request();
+                input.take_camera_input();
+                return None;
+            }
+        }
         let runtime = self.runtime.as_mut()?;
         if let Some(slot) = input.take_weapon_slot() {
             runtime.select_weapon_slot(slot);
@@ -725,12 +738,7 @@ impl Session {
             }
         }
         let noclip_active = runtime.noclip_active();
-        if let Some(exit) = exit_request {
-            self.start_campaign(exit);
-            if self.intermission_active() {
-                return None;
-            }
-        }
+        self.pending_exit = exit_request;
         if let (Some(text), Some(id)) =
             (&mut self.screen_text, self.noclip_text)
         {
