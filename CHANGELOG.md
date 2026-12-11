@@ -123,6 +123,9 @@
 
 ### Architecture
 
+- Expose the checked Doom-to-renderer camera conversion as `CameraPose::from_map`
+  for the app, developer snapshots, and library users.
+
 - Mount the launch WADs and find the palettes, colormaps and texture
   definitions in `redlink-resources` rather than the app, so tools outside the
   app load a game the same way. The engine loads a level from them

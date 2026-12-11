@@ -16,7 +16,8 @@ use redlink_engine::{
 use redlink_render::mesh::{TextureRules, build_map_scene};
 // SceneSources and SceneAssets prepare the artwork. The remaining types set up the renderer.
 use redlink_render::{
-    Renderer, RendererSelection, SceneAssets, SceneSources, SurfaceSize,
+    CameraPose, Renderer, RendererSelection, SceneAssets, SceneSources,
+    SurfaceSize,
 };
 // ResourceStore opens and indexes WADs. LumpName represents a name in a WAD directory.
 use redlink_resources::{LumpName, ResourceStore};
@@ -87,11 +88,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let player = PlayerBody::spawn(&loaded.level)
         .map_err(|error| format!("Could not spawn player one: {error:?}"))?;
     let (position, eye_height, yaw) = player.view_pose();
-    // The renderer maps Doom's horizontal Y axis to negative Z.
-    let camera_position =
-        [position.x as f32, eye_height as f32, -position.y as f32];
-    // Cosine and sine turn the facing angle into a horizontal direction; zero means no vertical tilt.
-    let camera_direction = [yaw.cos() as f32, 0.0, -yaw.sin() as f32];
+    // Convert the player's viewpoint to a renderer camera. Zero pitch looks straight ahead.
+    let camera =
+        CameraPose::from_map(position.x, position.y, eye_height, yaw, 0.0)?;
 
     // Use the first view palette for the normal game colors.
     let view_palette =
@@ -114,7 +113,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     renderer.set_palette(&view_palette.plain, &view_palette.lit)?;
     // Place the camera at the start of the level, before any game tics have elapsed.
     let level_tics = 0;
-    renderer.set_camera(camera_position, camera_direction, level_tics)?;
+    renderer.set_camera(camera.position, camera.forward, level_tics)?;
     // Draw the view and read its pixels back into memory.
     let screenshot = renderer.screenshot()?;
 

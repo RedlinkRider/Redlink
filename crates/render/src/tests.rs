@@ -3,6 +3,34 @@ use crate::image::{Viewport, aspect_fit_viewport, gamma_corrected};
 use crate::surface::presents_unpaced;
 
 #[test]
+fn camera_pose_preserves_eye_height_and_maps_north_to_negative_z() {
+    let pose = CameraPose::from_map(12.0, -34.0, 65.0, 0.0, 0.0)
+        .expect("renderable pose");
+    assert_eq!(pose.position, [12.0, 65.0, 34.0]);
+    assert_eq!(pose.forward, [1.0, 0.0, 0.0]);
+    let pose = CameraPose::from_map(
+        0.0,
+        0.0,
+        41.0,
+        90_f64.to_radians(),
+        30_f64.to_radians(),
+    )
+    .expect("pitched view");
+    assert!(pose.forward[0].abs() < f32::EPSILON);
+    assert!((pose.forward[1] - 0.5).abs() < f32::EPSILON);
+    assert!((pose.forward[2] + 30_f32.to_radians().cos()).abs() < f32::EPSILON);
+}
+
+#[test]
+fn camera_pose_rejects_unrepresentable_coordinates_and_angles() {
+    for x in [f64::INFINITY, f64::from(f32::MAX) * 2.0] {
+        assert!(CameraPose::from_map(x, 0.0, 41.0, 0.0, 0.0).is_err());
+    }
+    assert!(CameraPose::from_map(0.0, 0.0, 41.0, f64::NAN, 0.0).is_err());
+    assert!(CameraPose::from_map(0.0, 0.0, 41.0, 0.0, f64::INFINITY).is_err());
+}
+
+#[test]
 fn renderer_backend_preserves_wgpu_backend_identity() {
     for backend in wgpu::Backend::ALL {
         assert_eq!(

@@ -7,8 +7,8 @@ use redlink_engine::{
     RuntimeLevel, SectorMovers, SimulationRate,
 };
 use redlink_render::{
-    Renderer, RendererSelection, SceneAssets, SceneSources, Screenshot,
-    SurfaceSize,
+    CameraPose, Renderer, RendererSelection, SceneAssets, SceneSources,
+    Screenshot, SurfaceSize,
 };
 use redlink_resources::{LumpName, ResourceStore};
 
@@ -77,12 +77,7 @@ pub fn render_snapshot(
     };
     let yaw = view.angle_degrees.to_radians();
     let pitch = view.pitch_degrees.to_radians();
-    let position = [view.at.x as f32, eye as f32, -view.at.y as f32];
-    let forward = [
-        (yaw.cos() * pitch.cos()) as f32,
-        pitch.sin() as f32,
-        (-yaw.sin() * pitch.cos()) as f32,
-    ];
+    let camera = CameraPose::from_map(view.at.x, view.at.y, eye, yaw, pitch)?;
 
     let mut renderer = Renderer::new_headless(
         SurfaceSize::new(view.size.width, view.size.height),
@@ -99,7 +94,11 @@ pub fn render_snapshot(
     if let Some(palette) = assets.view_palettes.first() {
         renderer.set_palette(&palette.plain, &palette.lit)?;
     }
-    renderer.set_camera(position, forward, movers.level_tics())?;
+    renderer.set_camera(
+        camera.position,
+        camera.forward,
+        movers.level_tics(),
+    )?;
     Ok(renderer.screenshot()?)
 }
 

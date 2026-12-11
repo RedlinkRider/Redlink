@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub use crate::adapter::{AdapterProbe, AdapterReport, probe_adapters};
+pub use crate::camera::CameraPose;
 pub use crate::image::GAMMA_LEVELS;
 use crate::image::{
     UploadedImage, create_bind_group_layout, create_pipeline,
@@ -82,6 +83,7 @@ mod backend {
     #[path = "../backend/webgl2.rs"]
     pub(super) mod webgl2;
 }
+mod camera;
 mod error;
 mod frame;
 mod fuzz;

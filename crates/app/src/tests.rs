@@ -1,9 +1,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use super::controls::{
-    Camera, CameraViews, NoclipController, player_view_pose, tic_input,
-};
+use super::controls::{Camera, CameraViews, NoclipController, tic_input};
 use super::startup::select_map_name;
 use super::*;
 use crate::menu::{MenuAction, MenuController, MenuKind, MenuShortcut};
@@ -463,23 +461,6 @@ fn focus_loss_drops_held_input_and_resumes_only_a_dropped_capture() {
     let mut released = WindowInput::default();
     released.focus_lost();
     assert!(!released.focus_gained());
-}
-
-#[test]
-fn player_view_pose_uses_the_body_eye_height_for_raised_floors() {
-    let (position, forward) =
-        player_view_pose(12.0, -34.0, 65.0, 0.0, 0.0).expect("renderable pose");
-    assert_eq!(position, [12.0, 65.0, 34.0]);
-    assert_eq!(forward, [1.0, 0.0, 0.0]);
-}
-
-#[test]
-fn player_view_pose_rejects_non_renderable_f64_coordinates() {
-    assert!(player_view_pose(f64::INFINITY, 0.0, 41.0, 0.0, 0.0).is_none());
-    assert!(
-        player_view_pose(f64::from(f32::MAX) * 2.0, 0.0, 41.0, 0.0, 0.0)
-            .is_none()
-    );
 }
 
 #[test]

@@ -7,7 +7,7 @@ use redlink_engine::{
     TicInput, UseOutcome, step_player,
 };
 use redlink_input::{CameraInput, HeldMovement};
-use redlink_render::RenderError;
+use redlink_render::{CameraPose, RenderError};
 use tracing::warn;
 
 /// View pose sent to the renderer.
@@ -394,38 +394,16 @@ fn report_use(outcome: UseOutcome) {
 
 fn camera_from_player(body: PlayerBody, pitch: f32) -> Option<Camera> {
     let (position, eye_height, yaw_radians) = body.view_pose();
-    let (position, forward) = player_view_pose(
+    let pose = CameraPose::from_map(
         position.x,
         position.y,
         eye_height,
         yaw_radians,
-        pitch,
-    )?;
-    Some(Camera { position: position.into(), forward: forward.into() })
-}
-
-pub(super) fn player_view_pose(
-    map_x: f64,
-    map_y: f64,
-    eye_height: f64,
-    yaw_radians: f64,
-    pitch: f32,
-) -> Option<([f32; 3], [f32; 3])> {
-    let pitch = f64::from(pitch);
-    let horizontal = pitch.cos();
-    Some((
-        [render_f32(map_x)?, render_f32(eye_height)?, render_f32(-map_y)?],
-        [
-            render_f32(yaw_radians.cos() * horizontal)?,
-            render_f32(pitch.sin())?,
-            render_f32(-yaw_radians.sin() * horizontal)?,
-        ],
-    ))
-}
-
-fn render_f32(value: f64) -> Option<f32> {
-    (value.is_finite()
-        && value >= f64::from(f32::MIN)
-        && value <= f64::from(f32::MAX))
-    .then_some(value as f32)
+        f64::from(pitch),
+    )
+    .ok()?;
+    Some(Camera {
+        position: pose.position.into(),
+        forward: pose.forward.into(),
+    })
 }
