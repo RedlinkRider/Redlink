@@ -316,14 +316,20 @@ impl Renderer<'_> {
                 pipeline,
             );
         }
-        let screen_border = (self.map_view.is_none()
-            && self.scene.is_some()
-            && self.screen_blocks <= 10
-            && (self.screen_blocks < 10
-                || self.configuration.width as f32 * 240.0
-                    / self.configuration.height.max(1) as f32
-                    > 320.0))
-            .then_some(scene_viewport);
+        let wide = self.configuration.width as f32 * 240.0
+            / self.configuration.height.max(1) as f32
+            > 320.0;
+        // The map covers the whole width above the status bar, which the
+        // border flanks on wide screens.
+        let screen_border = if self.map_view.is_some() {
+            (self.scene.is_some() && self.screen_blocks <= 10 && wide)
+                .then(|| self.map_area())
+        } else {
+            (self.scene.is_some()
+                && self.screen_blocks <= 10
+                && (self.screen_blocks < 10 || wide))
+                .then_some(scene_viewport)
+        };
         self.screen.record_pass(
             &self.queue,
             encoder,

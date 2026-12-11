@@ -23,6 +23,8 @@
 
 ### Fixed bugs
 
+- Keep the border flat beside the status bar on wide screens while the
+  automap is open.
 - Show the monsters the boss cube brings that the map never places, and
   their missiles, which were invisible but still solid.
 - Centre the title, intermission and finale screens in black bars on wide

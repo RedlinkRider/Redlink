@@ -641,12 +641,18 @@ impl<'window> Renderer<'window> {
         let viewport_width =
             (self.configuration.width * u32::from(self.screen_blocks) / 10)
                 .max(1);
-        let scene_area_height = (self.configuration.height * 168 / 200).max(1);
+        let scene_area_height = self.map_area().3;
         let viewport_height =
             (scene_area_height * u32::from(self.screen_blocks) / 10).max(1);
         let viewport_x = (self.configuration.width - viewport_width) / 2;
         let viewport_y = (scene_area_height - viewport_height) / 2;
         (viewport_x, viewport_y, viewport_width, viewport_height)
+    }
+
+    /// The screen above the status bar, which the map fills.
+    fn map_area(&self) -> (u32, u32, u32, u32) {
+        let height = (self.configuration.height * 168 / 200).max(1);
+        (0, 0, self.configuration.width, height)
     }
 
     /// Replaces one set of map lines.
