@@ -34,8 +34,8 @@ var wall_texture: texture_2d<f32>;
 @group(1) @binding(1)
 var wall_sampler: sampler;
 
-// Linear colours a sky drawn with this material fades into at its top and
-// bottom edges. Alpha holds the edge's texture row: the sky's first row,
+// Palette indices, in red, of the colours a sky drawn with this material
+// fades into at its top and bottom edges. Alpha holds the edge's texture row: the sky's first row,
 // and one past its last; rows outside them are transparent.
 struct SkyCaps {
     top: vec4<f32>,
@@ -224,7 +224,7 @@ fn shade(input: VertexOutput) -> Shaded {
         depth = max(input.depth * t, 1.0);
     }
     var cap_weight = 0.0;
-    var cap = sky_caps.top.rgb;
+    var cap_index = i32(sky_caps.top.r);
     if sky {
         let edges = vec2(sky_caps.top.a, sky_caps.bottom.a);
         let row = sky_row(input.view_offset);
@@ -234,7 +234,7 @@ fn shade(input: VertexOutput) -> Shaded {
         ) / vec2<f32>(textureDimensions(wall_texture));
         cap_weight = sky_cap_weight(row, edges);
         if row > 0.5 * (edges.x + edges.y) {
-            cap = sky_caps.bottom.rgb;
+            cap_index = i32(sky_caps.bottom.r);
         }
     }
     // Red is the palette index and green the coverage of the texel.
@@ -250,6 +250,10 @@ fn shade(input: VertexOutput) -> Shaded {
         row = camera.lighting.y;
     }
     let color = textureLoad(colormap, vec2(index, row), 0).rgb;
+    if cap_weight <= 0.0 {
+        return Shaded(vec4(color, 1.0), covered);
+    }
+    let cap = textureLoad(colormap, vec2(cap_index, row), 0).rgb;
     return Shaded(vec4(mix(color, cap, cap_weight), 1.0), covered);
 }
 

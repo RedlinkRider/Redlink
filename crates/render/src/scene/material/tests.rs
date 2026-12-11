@@ -88,3 +88,24 @@ fn only_texels_the_shader_discards_make_a_material_masked() {
     assert!(has_transparent_texels(&[0, 0]));
     assert!(!has_transparent_texels(&[]));
 }
+
+#[test]
+fn sky_caps_take_the_palette_index_nearest_their_average() {
+    let mut lit_row = vec![0_u8; PALETTE_SIZE as usize * 4];
+    lit_row[4..8].copy_from_slice(&[255, 0, 0, 255]);
+    lit_row[8..12].copy_from_slice(&[0, 0, 255, 255]);
+    lit_row[12..16].copy_from_slice(&[200, 40, 40, 255]);
+    // The top row averages one bright red and two dark reds, nearest the
+    // dark red, index 3; the bottom row is pure blue, index 2.
+    let texels = [1, 255, 3, 255, 3, 255, 2, 255, 2, 255, 2, 255];
+    let material = SceneMaterial {
+        width: 3,
+        height: 2,
+        texels: &texels,
+        sky_projection: false,
+    };
+    assert_eq!(
+        super::sky_cap_indices(&material, &lit_row),
+        [[3.0, 0.0, 0.0, 0.0], [2.0, 0.0, 0.0, 2.0]]
+    );
+}

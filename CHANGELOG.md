@@ -23,6 +23,8 @@
 
 ### Fixed bugs
 
+- Tint the sky's edge caps with the pain, pickup and suit palettes, gamma and
+  the fixed colormaps, as the rest of the sky, so looking up keeps the tint.
 - Draw the walls of sectors that only a boss death moves, such as E1M8's
   star once the barons die; they were left out because they start closed.
 - Lift corpses and items with a rising floor instead of letting it swallow

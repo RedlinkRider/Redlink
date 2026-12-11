@@ -36,7 +36,7 @@ pub(super) fn upload_material(
         device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Redlink sky cap colours"),
             contents: bytemuck::bytes_of(&SkyUniform {
-                caps: sky_cap_colors(material, lit_row),
+                caps: sky_cap_indices(material, lit_row),
                 projection: [u32::from(material.sky_projection), 0, 0, 0],
             }),
             usage: wgpu::BufferUsages::UNIFORM,
@@ -208,6 +208,39 @@ fn sky_cap_colors(
         let [red, green, blue] = average_color(texels, lit_row);
         [red, green, blue, edge as f32]
     })
+}
+
+/// [`sky_cap_colors`] as the palette index nearest each colour, in the
+/// first component, so the shader looks the caps up through the current
+/// palette and colormap as it does the sky, as Helion does.
+fn sky_cap_indices(
+    material: &SceneMaterial<'_>,
+    lit_row: &[u8],
+) -> [[f32; 4]; 2] {
+    sky_cap_colors(material, lit_row).map(|[red, green, blue, edge]| {
+        [f32::from(nearest_index([red, green, blue], lit_row)), 0.0, 0.0, edge]
+    })
+}
+
+/// The palette index whose linear colour lies nearest `color`.
+fn nearest_index(color: [f32; 3], lit_row: &[u8]) -> u8 {
+    let distance = |entry: &[u8; 4]| {
+        color
+            .iter()
+            .zip(entry)
+            .map(|(wanted, channel)| {
+                (wanted - srgb_to_linear(*channel)).powi(2)
+            })
+            .sum::<f32>()
+    };
+    lit_row
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .enumerate()
+        .min_by(|(_, a), (_, b)| distance(a).total_cmp(&distance(b)))
+        .and_then(|(index, _)| u8::try_from(index).ok())
+        .unwrap_or(0)
 }
 
 /// Average linear colour of the covered texels of some texture rows.

@@ -64,7 +64,7 @@ does not, shadow actors and the weapon are drawn as usual.
 Invulnerability and light amplification give the view a fixed colormap (`fixedcolormap`): the inverse greys of COLORMAP
 row 32, or row 1, which every wall, plane, world sprite and the weapon take whatever their light or brightness, blinking
 off in the power's last 128 tics. The sky keeps its colours, as in the original, unless the compatibility flag
-`sky_unaffected_by_invulnerability` is off; the sky's edge caps keep theirs either way. Light is constant across a
+`sky_unaffected_by_invulnerability` is off; the sky's edge caps follow the sky. Light is constant across a
 surface in depth bands exactly as in the original, so there is no smooth falloff. A resource set without `COLORMAP`
 cannot start a map.
 
@@ -121,7 +121,8 @@ fragment (`redlink_render::classic_sky_texel` is the CPU reference):
 * The sky spans the texture rows with any covered texel; a patch shorter than its texture, as in Doom's `SKY1`, leaves
   transparent rows that are no part of it. Nothing repeats or mirrors beyond its top and bottom edges: there each edge's
   cap colour fills the view (`redlink_render::sky_texture_row` holds the edge row under it). The cap colour is the
-  average linear colour, at full brightness, of the 24 rows inside the edge, or of half the sky if it is shorter. The
+  palette entry nearest the average linear colour, at full brightness, of the 24 rows inside the edge, or of half the
+  sky if it is shorter, so the view palette and colormap reach the cap as they reach the sky. The
   sky fades linearly into each cap over the 28 rows inside its edge (`SKY_CAP_FADE_ROWS`;
   `redlink_render::sky_cap_weight` is the CPU reference), so the rows of a level view nearest each edge are tinted
   toward its cap. Rows advance without bound toward the zenith and nadir, so a view pitched far up or down shows only
@@ -163,9 +164,9 @@ the rules stated here.
 
 ### Decision: sky edges as in Helion
 
-The caps, their 24-row average and the fade inside the edges follow Helion's sky, whose blend covers the same share of a
-classic 128-row sky. An earlier version continued the texture mirrored beyond each edge and centred the fade on the
-edge; the mirrored rows read as a repetition of the sky and were removed.
+The caps, their 24-row average as a palette index and the fade inside the edges follow Helion's sky, whose blend covers
+the same share of a classic 128-row sky. An earlier version continued the texture mirrored beyond each edge and centred
+the fade on the edge; the mirrored rows read as a repetition of the sky and were removed.
 
 ### Compatibility status
 
