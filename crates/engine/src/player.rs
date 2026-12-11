@@ -200,6 +200,7 @@ pub struct PlayerBody {
     /// Where the last tic began and how far it turned the player, so a view
     /// between tics can be drawn.
     tic_start_position: MapPoint,
+    blocked_moves: slide::BlockedMoves,
     tic_start_view_z: f64,
     tic_turn_radians: f64,
     tic_builder: TicCommandBuilder,
@@ -248,6 +249,7 @@ impl PlayerBody {
             elapsed_seconds,
             &mut |_, _, _| ControlFlow::Continue(()),
         );
+        self.blocked_moves = slide::BlockedMoves::default();
     }
 
     fn update_observed<L: Borrow<RuntimeLevel>>(
@@ -613,6 +615,7 @@ impl PlayerBody {
             teleport_hold_tics: 0,
             tic_remainder: 0.0,
             tic_start_position: start.position,
+            blocked_moves: slide::BlockedMoves::default(),
             tic_start_view_z: feet_z + PLAYER_EYE_HEIGHT,
             tic_turn_radians: 0.0,
             tic_builder: TicCommandBuilder::default(),
@@ -698,6 +701,7 @@ impl PlayerBody {
             teleport_hold_tics: TELEPORT_HOLD_TICS,
             tic_remainder: self.tic_remainder,
             tic_start_position: position,
+            blocked_moves: slide::BlockedMoves::default(),
             tic_start_view_z: bounds.floor_z + self.view_height,
             tic_turn_radians: 0.0,
             tic_builder: self.tic_builder,

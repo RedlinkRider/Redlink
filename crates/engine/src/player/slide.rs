@@ -27,6 +27,39 @@ const SLIDE_ATTEMPTS: usize = 2;
 /// lines. Source: `FRACUNIT*16` in `PIT_AddLineIntercepts`.
 const SHORT_TRACE: f64 = 16.0;
 
+/// Positions a move was refused at since items were last collected, kept
+/// without allocating; moves past the room are not recorded.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct BlockedMoves {
+    positions: [MapPoint; BLOCKED_MOVE_ROOM],
+    len: usize,
+}
+
+/// More refused moves than a tic's halves and slide attempts make.
+const BLOCKED_MOVE_ROOM: usize = 16;
+
+impl Default for BlockedMoves {
+    fn default() -> Self {
+        Self {
+            positions: [MapPoint { x: 0.0, y: 0.0 }; BLOCKED_MOVE_ROOM],
+            len: 0,
+        }
+    }
+}
+
+impl BlockedMoves {
+    fn push(&mut self, position: MapPoint) {
+        if let Some(slot) = self.positions.get_mut(self.len) {
+            *slot = position;
+            self.len += 1;
+        }
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &MapPoint> {
+        self.positions.iter().take(self.len)
+    }
+}
+
 impl PlayerBody {
     /// Moves by the tic's momentum in at most two halves, sliding along
     /// whatever blocks each. Source: `P_XYMovement`.
@@ -68,17 +101,17 @@ impl PlayerBody {
         after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
     ) -> ControlFlow<(), bool> {
         let map = (*level).borrow();
-        let Some(check) = check_position(map, to) else {
+        let offset = offset_between(self.position, to);
+        let check = check_position(map, to).filter(|&check| {
+            self.can_enter(check)
+                && blocking_thing_normal(map, to, self.feet_z, offset).is_none()
+                && blocking_actor_normal(map, to, self.feet_z, offset, None)
+                    .is_none()
+        });
+        let Some(check) = check else {
+            self.blocked_moves.push(to);
             return ControlFlow::Continue(false);
         };
-        let offset = offset_between(self.position, to);
-        if !self.can_enter(check)
-            || blocking_thing_normal(map, to, self.feet_z, offset).is_some()
-            || blocking_actor_normal(map, to, self.feet_z, offset, None)
-                .is_some()
-        {
-            return ControlFlow::Continue(false);
-        }
         let from = self.position;
         self.position = to;
         self.grounded = self.feet_z <= check.floor_z;

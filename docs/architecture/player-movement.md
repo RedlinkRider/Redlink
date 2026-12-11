@@ -135,7 +135,9 @@ object height where needed, and whether the object blocks, using the original Do
 definitions](https://github.com/id-Software/DOOM/blob/master/linuxdoom-1.10/info.c) as reference data. Static scenery
 and nonweapon pickups are drawn as world sprites. Solid decorations now participate in player collision. Key, health,
 armor, and ammunition pickups update engine-owned player state and are removed from the world-sprite instances once
-collected. Supported static Doom spawn cycles advance from level tics. Monster idle sprites select among the eight Doom
+collected. As in `P_CheckPosition`, which touches things before it tests the walls, the body also picks up what it
+reaches at a position a move tried but was refused, such as an item in a niche behind a step too high to climb.
+Supported static Doom spawn cycles advance from level tics. Monster idle sprites select among the eight Doom
 rotations from the monster's map angle and camera direction. Remaining actor states and weapon pickup effects remain
 TODOs. Unknown type IDs stay in the retained map snapshot until a feature-specific definition exists.
 

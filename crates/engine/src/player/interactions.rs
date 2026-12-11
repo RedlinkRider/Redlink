@@ -41,6 +41,7 @@ impl PlayerBody {
             elapsed_seconds,
             &mut |level, body, from| {
                 messages.extend(body.collect_touching_items(level));
+                messages.extend(body.collect_at_blocked_moves(level));
                 for crossing in crossings(level, from, body.position) {
                     // Earlier callbacks can have consumed a line.
                     if level
@@ -53,6 +54,7 @@ impl PlayerBody {
                 ControlFlow::Continue(())
             },
         );
+        messages.extend(self.collect_at_blocked_moves(level));
         messages.extend(self.collect_touching_items(level));
         messages
     }
@@ -61,22 +63,46 @@ impl PlayerBody {
         &mut self,
         level: &mut RuntimeLevel,
     ) -> Vec<GameMessage> {
-        if self.inventory.no_clipping {
-            return Vec::new();
+        self.collect_items_at(level, self.position)
+    }
+
+    /// Collects what the body touched where a move was refused, as the
+    /// original touches things before it tests the walls. Source:
+    /// `PIT_CheckThing` in `P_CheckPosition`.
+    fn collect_at_blocked_moves(
+        &mut self,
+        level: &mut RuntimeLevel,
+    ) -> Vec<GameMessage> {
+        let blocked = std::mem::take(&mut self.blocked_moves);
+        let mut messages = Vec::new();
+        for &position in blocked.iter() {
+            messages.extend(self.collect_items_at(level, position));
         }
-        let mut messages = self.collect_keys(level);
-        messages.extend(self.collect_pickups(level));
         messages
     }
 
-    pub(crate) fn collect_keys(
+    fn collect_items_at(
         &mut self,
         level: &mut RuntimeLevel,
+        position: MapPoint,
+    ) -> Vec<GameMessage> {
+        if self.inventory.no_clipping {
+            return Vec::new();
+        }
+        let mut messages = self.collect_keys(level, position);
+        messages.extend(self.collect_pickups(level, position));
+        messages
+    }
+
+    fn collect_keys(
+        &mut self,
+        level: &mut RuntimeLevel,
+        position: MapPoint,
     ) -> Vec<GameMessage> {
         const REACH: f64 = PLAYER_RADIUS + 20.0;
         if level.keys.is_empty()
             || !level.keys.iter().any(|key| {
-                let offset = offset_between(self.position, key.position);
+                let offset = offset_between(position, key.position);
                 offset.x.abs() < REACH && offset.y.abs() < REACH
             })
         {
@@ -106,7 +132,7 @@ impl PlayerBody {
             if !spawned_keys.contains(&key.id) {
                 return true;
             }
-            let offset = offset_between(self.position, key.position);
+            let offset = offset_between(position, key.position);
             if !reachable.contains(&key.id)
                 || offset.x.abs() >= REACH
                 || offset.y.abs() >= REACH
@@ -141,16 +167,17 @@ impl PlayerBody {
     fn collect_pickups(
         &mut self,
         level: &mut RuntimeLevel,
+        position: MapPoint,
     ) -> Vec<GameMessage> {
         const REACH: f64 = PLAYER_RADIUS + 20.0;
         let candidates = level.thing_candidates(
             MapPoint {
-                x: self.position.x - PLAYER_RADIUS,
-                y: self.position.y - PLAYER_RADIUS,
+                x: position.x - PLAYER_RADIUS,
+                y: position.y - PLAYER_RADIUS,
             },
             MapPoint {
-                x: self.position.x + PLAYER_RADIUS,
-                y: self.position.y + PLAYER_RADIUS,
+                x: position.x + PLAYER_RADIUS,
+                y: position.y + PLAYER_RADIUS,
             },
         );
         let mut ready = Vec::new();
@@ -166,7 +193,7 @@ impl PlayerBody {
             let Some(pickup) = doom_pickup_kind(thing.type_id) else {
                 continue;
             };
-            let offset = offset_between(self.position, thing.position);
+            let offset = offset_between(position, thing.position);
             if offset.x.abs() >= REACH || offset.y.abs() >= REACH {
                 continue;
             }
@@ -194,7 +221,7 @@ impl PlayerBody {
             else {
                 continue;
             };
-            let offset = offset_between(self.position, actor.position());
+            let offset = offset_between(position, actor.position());
             let bottom_from_feet = actor.feet_z() - self.feet_z;
             if offset.x.abs() < REACH
                 && offset.y.abs() < REACH

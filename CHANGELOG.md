@@ -23,6 +23,9 @@
 
 ### Fixed bugs
 
+- Pick up items by walking into them where the body cannot go, as at a key
+  in a niche behind a high step: the original touches items at the
+  position a move tries before it tests the walls.
 - Draw the loading screen of a game started from a level with the plain
   palette, not the pain or pickup tint the level had.
 - Stop the player at passages exactly as wide as its body, as the original

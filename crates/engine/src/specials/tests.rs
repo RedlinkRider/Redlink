@@ -1865,6 +1865,31 @@ fn timed_door_sectors_close_after_30_seconds_and_open_after_5_minutes() {
 }
 
 #[test]
+fn a_key_beyond_a_step_too_high_is_picked_up_by_walking_into_it() {
+    let mut level = corridor(128., p(-60., 0.), &[]);
+    let door = door_sector(&level);
+    level.sector_mut(door).unwrap().floor_height = 40.;
+    let room_b = level.point_sector(p(80., 0.)).unwrap();
+    level.sector_mut(room_b).unwrap().floor_height = 40.;
+    // Out of reach of where the step stops the body, but not of the move
+    // the step refuses.
+    level.set_test_key(p(20., 0.), 5);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let forward = PlayerCommand { forward: 1.0, ..PlayerCommand::default() };
+    for _ in 0..35 {
+        body.update_with_crossings(
+            &mut level,
+            forward,
+            1.0 / 35.0,
+            |_, _, _| std::ops::ControlFlow::Continue(()),
+        );
+    }
+    assert!(body.position().x < -15.0, "the step should stop the body");
+    let blue = KeyLock::Color { color: KeyColor::Blue, item: KeyItem::Card };
+    assert!(body.has_keys_for(blue));
+}
+
+#[test]
 fn a_key_on_a_low_ledge_is_picked_up_from_beside_it() {
     for (ledge, picked) in [(16., true), (60., false)] {
         let mut level = corridor(128., p(-20., 0.), &[]);
