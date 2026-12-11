@@ -35,6 +35,7 @@ impl RuntimeLevel {
     /// toward `to`, by the opening of every line the trace crosses, as
     /// classic sight and aiming traces do. Slopes are height changes over
     /// the whole trace. `None` means a line blocks or the window closed.
+    /// Narrowing takes a maximum and a minimum, so crossing order is free.
     pub(crate) fn slope_window(
         &self,
         from: MapPoint,
@@ -42,8 +43,9 @@ impl RuntimeLevel {
         to: MapPoint,
         (mut bottom_slope, mut top_slope): (f64, f64),
     ) -> Option<(f64, f64)> {
-        for crossing in line_trace::line_crossings(self, from, to) {
-            let Some(line) = self.line(crossing.line) else { continue };
+        for (index, fraction) in line_trace::unordered_crossings(self, from, to)
+        {
+            let Some(line) = self.line(index) else { continue };
             let (Some(front), Some(back)) = (
                 line.front.and_then(|id| self.sector(id)),
                 line.back.and_then(|id| self.sector(id)),
@@ -63,12 +65,9 @@ impl RuntimeLevel {
             if open_bottom >= open_top {
                 return None;
             }
-            let Some(fraction) =
-                line_trace::trace_fraction(from, to, line.start, line.end)
-                    .filter(|fraction| *fraction > 0.0)
-            else {
+            if fraction <= 0.0 {
                 continue;
-            };
+            }
             if !same_floor {
                 bottom_slope = bottom_slope.max((open_bottom - z) / fraction);
             }

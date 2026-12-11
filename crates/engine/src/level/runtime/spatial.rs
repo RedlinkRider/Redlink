@@ -186,43 +186,54 @@ impl RuntimeLevel {
         from: MapPoint,
         to: MapPoint,
     ) -> LineCandidates {
-        let Some((min_x, max_x, _, _)) = grid_bounds(from, to) else {
-            return (0..self.lines.len()).collect();
+        let mut found: LineCandidates = self.trace_lines(from, to).collect();
+        found.sort_and_dedup();
+        found
+    }
+
+    /// The linedefs in the grid cells the segment from `from` to `to`
+    /// touches, in no fixed order and possibly repeated.
+    pub(crate) fn trace_lines(
+        &self,
+        from: MapPoint,
+        to: MapPoint,
+    ) -> impl Iterator<Item = usize> + '_ {
+        let columns =
+            grid_bounds(from, to).map(|(min_x, max_x, _, _)| min_x..=max_x);
+        let all = if columns.is_none() { 0..self.lines.len() } else { 0..0 };
+        let overflow = if columns.is_some() {
+            self.overflow_lines.as_slice()
+        } else {
+            &[]
         };
         let (left, right) =
             if from.x <= to.x { (from, to) } else { (to, from) };
-        let mut found: LineCandidates =
-            self.overflow_lines.iter().copied().collect();
-        for x in min_x..=max_x {
-            let column_left = (f64::from(x) * GRID_CELL_SIZE).max(left.x);
-            let column_right = (f64::from(x + 1) * GRID_CELL_SIZE).min(right.x);
-            let y_at = |at: f64| {
-                if right.x == left.x {
-                    return None;
-                }
-                Some(
-                    left.y
-                        + (right.y - left.y) * (at - left.x)
-                            / (right.x - left.x),
+        let y_at = move |at: f64| {
+            if right.x == left.x {
+                left.y
+            } else {
+                left.y + (right.y - left.y) * (at - left.x) / (right.x - left.x)
+            }
+        };
+        let cells = columns.into_iter().flatten().flat_map(move |x| {
+            let (y0, y1) = if right.x == left.x {
+                (left.y, right.y)
+            } else {
+                (
+                    y_at((f64::from(x) * GRID_CELL_SIZE).max(left.x)),
+                    y_at((f64::from(x + 1) * GRID_CELL_SIZE).min(right.x)),
                 )
             };
-            let (y0, y1) = match (y_at(column_left), y_at(column_right)) {
-                (Some(a), Some(b)) => (a, b),
-                _ => (left.y, right.y),
-            };
-            let (Some(min_y), Some(max_y)) =
-                (cell(y0.min(y1)), cell(y0.max(y1)))
-            else {
-                return (0..self.lines.len()).collect();
-            };
-            for y in min_y..=max_y {
-                if let Some(indices) = self.line_grid.get(&(x, y)) {
-                    found.extend(indices.iter().copied());
-                }
-            }
-        }
-        found.sort_and_dedup();
-        found
+            let rows = cell(y0.min(y1))
+                .zip(cell(y0.max(y1)))
+                .map(|(min_y, max_y)| min_y..=max_y);
+            rows.into_iter().flatten().map(move |y| (x, y))
+        });
+        all.chain(overflow.iter().copied()).chain(
+            cells
+                .filter_map(|key| self.line_grid.get(&key))
+                .flat_map(|indices| indices.iter().copied()),
+        )
     }
 
     /// Returns nearby blocking map Things in stable map order.

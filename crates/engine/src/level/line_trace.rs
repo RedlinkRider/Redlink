@@ -28,6 +28,27 @@ pub fn line_crossings(
     trace_crossings(level, from, to, false)
 }
 
+/// Lines the trace crosses with their trace fractions, in no fixed order
+/// and possibly repeated.
+pub(crate) fn unordered_crossings(
+    level: &RuntimeLevel,
+    from: MapPoint,
+    to: MapPoint,
+) -> impl Iterator<Item = (usize, f64)> + '_ {
+    level.trace_lines(from, to).filter(move |_| from != to).filter_map(
+        move |index| {
+            let line = level.line(index)?;
+            if point_on_front_side(from, line.start, line.end)
+                == point_on_front_side(to, line.start, line.end)
+            {
+                return None;
+            }
+            trace_fraction(from, to, line.start, line.end)
+                .map(|fraction| (index, fraction))
+        },
+    )
+}
+
 fn trace_crossings(
     level: &RuntimeLevel,
     from: MapPoint,
