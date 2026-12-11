@@ -229,3 +229,14 @@ fn a_spawned_monster_telefrags_only_on_map30() {
         );
     }
 }
+
+#[test]
+fn every_monster_a_spawn_shot_brings_is_listed_for_its_pictures() {
+    for roll in 0..=u8::MAX {
+        let class = super::spawned_monster(roll);
+        assert!(
+            redlink_definitions::actors::SPAWN_FLY_MONSTERS.contains(&class),
+            "{class:?}"
+        );
+    }
+}

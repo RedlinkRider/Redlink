@@ -437,6 +437,22 @@ pub enum ActionFunction {
     Light2,
 }
 
+/// The monsters `A_SpawnFly` can bring at a boss target. Source: the
+/// random roll in `A_SpawnFly`.
+pub const SPAWN_FLY_MONSTERS: [ActorClass; 11] = [
+    ActorClass::DoomImp,
+    ActorClass::Demon,
+    ActorClass::Spectre,
+    ActorClass::PainElemental,
+    ActorClass::Cacodemon,
+    ActorClass::Archvile,
+    ActorClass::Revenant,
+    ActorClass::Arachnotron,
+    ActorClass::Fatso,
+    ActorClass::HellKnight,
+    ActorClass::BaronOfHell,
+];
+
 impl ActionFunction {
     /// The missile class this action function fires, if any.
     #[must_use]
@@ -497,21 +513,35 @@ impl ActionFunction {
             Self::BfgSpray => Some(ActorClass::BfgExtra),
             _ => None,
         };
+        let brought: &[ActorClass] = match self {
+            Self::SpawnFly => &SPAWN_FLY_MONSTERS,
+            _ => &[],
+        };
         self.missile_class()
             .into_iter()
             .chain(monster)
             .chain(effects.iter().copied())
+            .chain(brought.iter().copied())
     }
 }
 
 impl ActorDefinition {
     /// Classes this actor's or weapon's action functions spawn, each
-    /// followed by the classes its own action functions spawn.
-    pub fn spawned_classes(&self) -> impl Iterator<Item = ActorClass> {
-        self.directly_spawned_classes().flat_map(|class| {
-            std::iter::once(class)
-                .chain(class.definition().directly_spawned_classes())
-        })
+    /// followed by every class it spawns in turn, without repeats.
+    #[must_use]
+    pub fn spawned_classes(&self) -> Vec<ActorClass> {
+        let mut found = Vec::new();
+        self.collect_spawned_classes(&mut found);
+        found
+    }
+
+    fn collect_spawned_classes(&self, found: &mut Vec<ActorClass>) {
+        for class in self.directly_spawned_classes() {
+            if !found.contains(&class) {
+                found.push(class);
+                class.definition().collect_spawned_classes(found);
+            }
+        }
     }
 
     fn directly_spawned_classes(&self) -> impl Iterator<Item = ActorClass> {

@@ -144,10 +144,19 @@ fn the_boss_brain_never_wakes_or_attacks() {
 
 #[test]
 fn boss_spit_spits_spawn_shots_that_bring_monsters() {
-    let spawned: Vec<_> =
-        ActorClass::BossSpit.definition().spawned_classes().collect();
+    let spawned = ActorClass::BossSpit.definition().spawned_classes();
     assert!(spawned.contains(&ActorClass::SpawnShot));
     assert!(spawned.contains(&ActorClass::SpawnFire));
+    // The brought monsters' own missiles and spawns are included too.
+    for class in [
+        ActorClass::Revenant,
+        ActorClass::RevenantTracerSmoke,
+        ActorClass::FatShot,
+        ActorClass::LostSoul,
+        ActorClass::ArchvileFire,
+    ] {
+        assert!(spawned.contains(&class), "{class:?}");
+    }
     let shot = ActorClass::SpawnShot.definition();
     assert!(shot.flags.missile && shot.flags.no_clip);
     assert!(ActorClass::BossTarget.definition().flags.no_sector);
@@ -166,12 +175,7 @@ fn bosses_call_boss_death_on_their_last_state() {
 
 #[test]
 fn spawned_classes_name_the_missiles_monsters_fire() {
-    let spawned = |class: ActorClass| {
-        let mut classes: Vec<_> =
-            class.definition().spawned_classes().collect();
-        classes.dedup();
-        classes
-    };
+    let spawned = |class: ActorClass| class.definition().spawned_classes();
     assert_eq!(spawned(ActorClass::DoomImp), [ActorClass::DoomImpBall]);
     assert_eq!(spawned(ActorClass::BaronOfHell), [ActorClass::BaronBall]);
     assert_eq!(spawned(ActorClass::HellKnight), [ActorClass::BaronBall]);
@@ -221,7 +225,7 @@ fn hitscan_attackers_and_weapons_spawn_bullet_puffs_and_blood() {
         ActorClass::Chainsaw,
         ActorClass::SuperShotgun,
     ] {
-        let spawned: Vec<_> = class.definition().spawned_classes().collect();
+        let spawned = class.definition().spawned_classes();
         assert!(effects.iter().all(|effect| spawned.contains(effect)));
     }
     for effect in effects {
