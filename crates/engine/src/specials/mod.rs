@@ -295,7 +295,9 @@ fn actors_fit_sector(level: &RuntimeLevel, sector: RuntimeSectorId) -> bool {
     })
 }
 
-/// Carries grounded actors standing on a floor that advanced successfully.
+/// Carries grounded actors standing on a floor that advanced successfully:
+/// corpses and items too, as `P_ThingHeightClip` moves every thing in the
+/// blockmap. Missiles and effects outside it stay.
 fn carry_actors_with_floor(
     level: &mut RuntimeLevel,
     sector: RuntimeSectorId,
@@ -310,7 +312,13 @@ fn carry_actors_with_floor(
     }
     let ids: Vec<_> = level
         .actors()
-        .filter(|actor| actor.is_solid() && actor.grounded())
+        .filter(|actor| {
+            actor.grounded()
+                && actor.state().is_none_or(|state| {
+                    let flags = state.definition().flags;
+                    !flags.missile && !flags.no_blockmap
+                })
+        })
         .filter(|actor| {
             level.point_sector(actor.position()).ok() == Some(sector)
         })

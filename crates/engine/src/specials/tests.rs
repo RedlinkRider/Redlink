@@ -871,6 +871,26 @@ fn classic_raise_floor_carries_grounded_body_at_each_rate() {
 }
 
 #[test]
+fn a_raising_floor_lifts_a_corpse_lying_on_it() {
+    let mut level = corridor(128., p(-40., 0.), &[]);
+    let sector = door_sector(&level);
+    level.sector_mut(sector).unwrap().floor_height = 8.;
+    let zombieman = level.add_test_monster(p(8., 0.), 3004);
+    assert!(level.set_actor_pose(zombieman, p(8., 0.), 8.));
+    level.damage_actor(zombieman, 30, None);
+    level.set_test_sector_tag(DOOR, 5);
+    let line = WEST_DOOR_LINE;
+    level.set_test_line_special(line, 58);
+    level.set_test_line_tag(line, 5);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    movers
+        .cross_line(&mut level, crate::LineCrossing { line, from_front: true });
+    run_steps(&mut movers, &mut level, None, 70);
+    assert_eq!(level.sector(sector).unwrap().floor_height, 32.);
+    assert_eq!(level.actor(zombieman).unwrap().feet_z(), 32.);
+}
+
+#[test]
 fn classic_upward_floor_retries_when_clearance_is_blocked() {
     let mut level = corridor(60., p(8., 0.), &[]);
     let sector = door_sector(&level);

@@ -23,6 +23,8 @@
 
 ### Fixed bugs
 
+- Lift corpses and items with a rising floor instead of letting it swallow
+  them.
 - Stop shots at the floor or ceiling they are aimed into, with the puff
   there, instead of at the foot of the next wall; the
   `shots_pass_through_planes` compatibility flag, in the debug menu,
