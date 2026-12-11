@@ -5,7 +5,7 @@ fn view(scale: f32, line_width: f32) -> MapView {
         center: [10.0, 20.0],
         scale,
         line_width,
-        background: [0, 0, 0, 255],
+        background_index: 0,
         grid: None,
     }
 }
@@ -14,12 +14,12 @@ fn view(scale: f32, line_width: f32) -> MapView {
 fn gpu_line_layout_matches_pipeline_attributes() {
     // start (8) + end (8) + colour (4)
     assert_eq!(std::mem::size_of::<GpuMapLine>(), 20);
-    assert_eq!(std::mem::offset_of!(GpuMapLine, color), 16);
+    assert_eq!(std::mem::offset_of!(GpuMapLine, palette_index), 16);
     // Offsets must match the WGSL uniform layout.
     assert_eq!(std::mem::offset_of!(MapUniform, frame_size), 32);
-    assert_eq!(std::mem::offset_of!(MapUniform, grid_color), 48);
-    assert_eq!(std::mem::offset_of!(MapUniform, grid_spacing), 64);
-    assert_eq!(std::mem::size_of::<MapUniform>(), 80);
+    assert_eq!(std::mem::offset_of!(MapUniform, grid_index), 48);
+    assert_eq!(std::mem::offset_of!(MapUniform, grid_spacing), 52);
+    assert_eq!(std::mem::size_of::<MapUniform>(), 64);
 }
 
 #[test]
@@ -37,7 +37,7 @@ fn map_shader_is_valid_wgsl() {
 #[test]
 fn non_finite_lines_are_rejected() {
     let line =
-        MapLine { start: [0.0, 0.0], end: [1.0, f32::NAN], color: [255; 4] };
+        MapLine { start: [0.0, 0.0], end: [1.0, f32::NAN], palette_index: 255 };
     assert!(matches!(gpu_lines(&[line]), Err(RenderError::InvalidMapLine)));
     let line = MapLine { end: [1.0, 1.0], ..line };
     assert_eq!(gpu_lines(&[line]).unwrap()[0].end, [1.0, 1.0]);
@@ -80,15 +80,66 @@ fn colours_are_linearized_only_for_srgb_targets() {
 }
 
 #[test]
-fn the_grid_is_passed_through_with_normalized_colour() {
-    let grid = MapGrid {
-        origin: [-8.0, -8.0],
-        spacing: 128.0,
-        color: [255, 0, 51, 255],
-    };
+fn the_grid_is_passed_through_with_its_palette_index() {
+    let grid =
+        MapGrid { origin: [-8.0, -8.0], spacing: 128.0, palette_index: 104 };
     let view = MapView { grid: Some(grid), ..view(0.01, 0.005) };
     let uniform = map_uniform(&view, wgpu::TextureFormat::Bgra8Unorm, 320, 200);
     assert_eq!(uniform.grid_origin, [-8.0, -8.0]);
     assert_eq!(uniform.grid_spacing, 128.0);
-    assert_eq!(uniform.grid_color, [1.0, 0.0, 0.2, 1.0]);
+    assert_eq!(uniform.grid_index, 104);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn palette_changes_recolour_the_existing_map_at_both_aspects() {
+    use crate::{Renderer, RendererSelection, SurfaceSize};
+
+    let mut renderer = match Renderer::new_headless(
+        SurfaceSize::new(120, 90),
+        RendererSelection::Auto,
+    ) {
+        Ok(renderer) => renderer,
+        Err(RenderError::RequestAdapter(_) | RenderError::RequestDevice(_)) => {
+            eprintln!("SKIPPED: no GPU adapter or device is available");
+            return;
+        }
+        Err(error) => panic!("{error}"),
+    };
+    for (set, y, palette_index) in
+        [(MapLineSet::Level, 20.0, 176), (MapLineSet::Markers, -20.0, 209)]
+    {
+        let line = MapLine { start: [-15.0, y], end: [15.0, y], palette_index };
+        renderer.set_map_lines(set, &[line]).unwrap();
+    }
+    renderer
+        .set_map_view(Some(MapView {
+            center: [0.0; 2],
+            grid: Some(MapGrid {
+                origin: [0.0; 2],
+                spacing: 128.0,
+                palette_index: 104,
+            }),
+            ..view(0.01, 0.04)
+        }))
+        .unwrap();
+
+    for width in [120, 160] {
+        renderer.resize(SurfaceSize::new(width, 90));
+        for red in [0, 255] {
+            let palette: [[u8; 4]; 256] =
+                std::array::from_fn(|i| [red, i as u8, 64, 255]);
+            renderer.set_palette(bytemuck::cast_slice(&palette), &[]).unwrap();
+            let shot = renderer.screenshot().unwrap();
+            for (x, y, index) in [
+                (width - 1, 0, 0),
+                (width / 2, 45, 104),
+                (width / 2 + 5, 27, 176),
+                (width / 2 + 5, 63, 209),
+            ] {
+                let offset = ((y * width + x) * 4) as usize;
+                assert_eq!(&shot.rgba[offset..offset + 4], &palette[index]);
+            }
+        }
+    }
 }

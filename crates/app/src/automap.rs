@@ -14,7 +14,6 @@ use redlink_render::{
 
 use crate::screen::ScreenPicture;
 use redlink_definitions::GameMessage;
-use redlink_resources::Palette;
 use winit::keyboard::KeyCode;
 
 /// One classic pixel of the 200-line screen, in frame heights.
@@ -100,7 +99,6 @@ pub(crate) struct AutomapController {
     state: AutomapState,
     view: AutomapView,
     aspect: f64,
-    palette: Palette,
     keys: PanKeys,
     open: bool,
     /// Whether the renderer currently shows the map.
@@ -127,7 +125,6 @@ impl AutomapController {
         level: &RuntimeLevel,
         body: &PlayerBody,
         aspect: f64,
-        palette: Palette,
         digits: [Option<ScreenPicture>; AUTOMAP_MARK_SLOTS],
     ) -> Option<Self> {
         let view = AutomapView::new(level, body.position(), aspect)?;
@@ -136,7 +133,6 @@ impl AutomapController {
             state,
             view,
             aspect,
-            palette,
             keys: PanKeys::default(),
             open: false,
             shown: false,
@@ -304,41 +300,32 @@ impl AutomapController {
         self.view.update(self.keys.input(), body.position(), elapsed_seconds);
         if self.dirty || !self.shown {
             self.level_lines.clear();
-            self.level_lines.extend(
-                self.state
-                    .lines(level)
-                    .map(|line| map_line(line, &self.palette)),
-            );
+            self.level_lines.extend(self.state.lines(level).map(map_line));
             renderer.set_map_lines(MapLineSet::Level, &self.level_lines)?;
             self.dirty = false;
         }
         self.markers.clear();
         self.markers.extend(
-            player_arrow(body.position(), body.yaw_radians())
-                .map(|line| map_line(line, &self.palette)),
+            player_arrow(body.position(), body.yaw_radians()).map(map_line),
         );
         if self.state.cheat == AutomapCheat::LinesAndThings {
             self.markers.extend(
                 thing_triangles(level, body.position(), body.yaw_radians())
-                    .map(|line| map_line(line, &self.palette)),
+                    .map(map_line),
             );
         }
         let center = self.view.center();
-        self.markers.push(map_line(crosshair(center), &self.palette));
+        self.markers.push(map_line(crosshair(center)));
         renderer.set_map_lines(MapLineSet::Markers, &self.markers)?;
-        let [r, g, b] = self.palette.color(BACKGROUND_INDEX);
         renderer.set_map_view(Some(MapView {
             center: [center.x as f32, center.y as f32],
             scale: self.view.scale() as f32,
             line_width: LINE_WIDTH,
-            background: [r, g, b, 255],
-            grid: self.view.grid().map(|(origin, spacing)| {
-                let [r, g, b] = self.palette.color(GRID_INDEX);
-                MapGrid {
-                    origin: [origin.x as f32, origin.y as f32],
-                    spacing: spacing as f32,
-                    color: [r, g, b, 255],
-                }
+            background_index: BACKGROUND_INDEX,
+            grid: self.view.grid().map(|(origin, spacing)| MapGrid {
+                origin: [origin.x as f32, origin.y as f32],
+                spacing: spacing as f32,
+                palette_index: GRID_INDEX,
             }),
         }))?;
         self.shown = true;
@@ -374,13 +361,12 @@ impl AutomapController {
     }
 }
 
-fn map_line(line: AutomapLine, palette: &Palette) -> MapLine {
-    let [r, g, b] = palette.color(palette_index(line.style));
+fn map_line(line: AutomapLine) -> MapLine {
     let point = |point: MapPoint| [point.x as f32, point.y as f32];
     MapLine {
         start: point(line.start),
         end: point(line.end),
-        color: [r, g, b, 255],
+        palette_index: palette_index(line.style),
     }
 }
 

@@ -16,7 +16,7 @@ classic behavior it follows and how GPU visibility feeds line mapping.
   map-space math so it can be tested headlessly. The view is expressed in frame heights per map unit and outputs
   normalized device coordinates, so it is independent of resolution.
 * Colours are presentation policy. The engine reports semantic `AutomapLineStyle`s; the application maps them to palette
-  colours.
+  indices.
 * The renderer draws lines it is given and knows nothing about the level.
 
 ## Rendering
@@ -25,7 +25,8 @@ classic behavior it follows and how GPU visibility feeds line mapping.
 in two independently uploaded sets: `Level`, re-uploaded only when classification changes, and `Markers` for small
 per-frame lines such as the player arrow. The view (centre, scale, line width) is a uniform, so panning and zooming
 upload nothing. Each line is one instance that the vertex shader expands into a square-capped quad of constant screen
-thickness, at least one pixel wide. Colours are sRGB and are linearized in the shader for sRGB targets. The grid is a
+thickness, at least one pixel wide. Lines, grid and background use the active view palette. Changing the palette
+updates a uniform while the line buffers retain their indices. The grid is a
 full-screen pass whose fragment shader tests each pixel's map position against the grid, so it costs no CPU work or
 uploads. Line width is given in frame heights; the application uses one classic pixel (1/200 of the frame height).
 

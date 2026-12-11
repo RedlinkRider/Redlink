@@ -27,6 +27,7 @@
 
 ### Fixed bugs
 
+- Apply damage, pickup and radiation suit palette changes to the whole automap.
 - Keep fake force fields and other masked middle textures hung past their
   sector's planes from vanishing as the player approaches: view culling now
   bounds them by where the texture hangs.

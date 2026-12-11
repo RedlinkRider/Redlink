@@ -13,10 +13,11 @@ struct MapView {
     // Frame size in pixels.
     frame_size: vec2<f32>,
     grid_origin: vec2<f32>,
-    // sRGB grid colour.
-    grid_color: vec4<f32>,
+    grid_index: u32,
     // Grid spacing in map units.
     grid_spacing: f32,
+    // Four packed RGBA8 palette entries per uniform vector.
+    palette: array<vec4<u32>, 64>,
 };
 
 @group(0) @binding(0)
@@ -25,7 +26,7 @@ var<uniform> view: MapView;
 struct LineInput {
     @location(0) start: vec2<f32>,
     @location(1) end: vec2<f32>,
-    @location(2) color: vec4<f32>,
+    @location(2) palette_index: u32,
 };
 
 struct VertexOutput {
@@ -66,11 +67,12 @@ fn vertex_main(
 
     var output: VertexOutput;
     output.position = vec4(point * view.half_width, 0.0, 1.0);
-    output.color = output_color(line.color);
+    output.color = output_color(line.palette_index);
     return output;
 }
 
-fn output_color(color: vec4<f32>) -> vec4<f32> {
+fn output_color(index: u32) -> vec4<f32> {
+    let color = unpack4x8unorm(view.palette[index / 4u][index % 4u]);
     if view.linear_output != 0u {
         return vec4(srgb_to_linear(color.rgb), color.a);
     }
@@ -98,7 +100,7 @@ fn grid_fragment(@builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> 
     if all(nearest * pixels_per_unit >= half_width) {
         discard;
     }
-    return output_color(view.grid_color);
+    return output_color(view.grid_index);
 }
 
 @fragment

@@ -1,7 +1,6 @@
 use std::ops::ControlFlow;
 
 use crate::fuzz::SceneCopy;
-use crate::map::clear_color;
 use crate::timing::{FramePasses, GpuTimer, TimedPass};
 use crate::visibility::NO_SURFACE;
 use crate::wipe::Wipe;
@@ -198,16 +197,13 @@ impl Renderer<'_> {
     ) -> bool {
         let format = self.configuration.format;
         let background = match &self.map_view {
-            Some(map_view) => {
-                self.map.set_view(
-                    &self.queue,
-                    map_view,
-                    format,
-                    self.configuration.width,
-                    self.configuration.height,
-                );
-                clear_color(map_view.background, format)
-            }
+            Some(map_view) => self.map.set_view(
+                &self.queue,
+                map_view,
+                format,
+                self.configuration.width,
+                self.configuration.height,
+            ),
             None => wgpu::Color { r: 0.025, g: 0.035, b: 0.055, a: 1.0 },
         };
         let scene_viewport = self.scene_viewport();

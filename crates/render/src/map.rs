@@ -15,7 +15,7 @@ use crate::{MapLine, MapLineSet, MapView, RenderError};
 struct GpuMapLine {
     start: [f32; 2],
     end: [f32; 2],
-    color: [u8; 4],
+    palette_index: u32,
 }
 
 #[repr(C)]
@@ -28,9 +28,9 @@ struct MapUniform {
     padding: u32,
     frame_size: [f32; 2],
     grid_origin: [f32; 2],
-    grid_color: [f32; 4],
+    grid_index: u32,
     grid_spacing: f32,
-    grid_padding: [f32; 3],
+    grid_padding: [u32; 2],
 }
 
 /// A growable instance buffer for one line set.
@@ -47,6 +47,7 @@ pub(super) struct MapRenderer {
     grid_pipeline: wgpu::RenderPipeline,
     grid_visible: bool,
     uniform_buffer: wgpu::Buffer,
+    palette: [[u8; 4]; 256],
     bind_group: wgpu::BindGroup,
     level: LineBuffer,
     markers: LineBuffer,
@@ -79,7 +80,7 @@ impl MapRenderer {
             });
         let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Redlink map view"),
-            size: std::mem::size_of::<MapUniform>() as u64,
+            size: (std::mem::size_of::<MapUniform>() + 256 * 4) as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -99,6 +100,7 @@ impl MapRenderer {
             grid_pipeline,
             grid_visible: false,
             uniform_buffer,
+            palette: [[0; 4]; 256],
             bind_group,
             level: LineBuffer::default(),
             markers: LineBuffer::default(),
@@ -150,6 +152,19 @@ impl MapRenderer {
         Ok(())
     }
 
+    pub(super) fn set_palette(
+        &mut self,
+        queue: &wgpu::Queue,
+        palette: &[[u8; 4]; 256],
+    ) {
+        self.palette = *palette;
+        queue.write_buffer(
+            &self.uniform_buffer,
+            std::mem::size_of::<MapUniform>() as u64,
+            bytemuck::cast_slice(palette),
+        );
+    }
+
     /// Uploads the view for a frame of `width` by `height` pixels.
     pub(super) fn set_view(
         &mut self,
@@ -158,13 +173,19 @@ impl MapRenderer {
         format: wgpu::TextureFormat,
         width: u32,
         height: u32,
-    ) {
+    ) -> wgpu::Color {
         self.grid_visible = view.grid.is_some();
         queue.write_buffer(
             &self.uniform_buffer,
             0,
             bytemuck::bytes_of(&map_uniform(view, format, width, height)),
         );
+        #[allow(
+            clippy::indexing_slicing,
+            reason = "every u8 value is a valid index into a 256-entry palette"
+        )]
+        let background = self.palette[usize::from(view.background_index)];
+        clear_color(background, format)
     }
 
     pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
@@ -194,7 +215,7 @@ fn gpu_lines(lines: &[MapLine]) -> Result<Vec<GpuMapLine>, RenderError> {
                 Ok(GpuMapLine {
                     start: line.start,
                     end: line.end,
-                    color: line.color,
+                    palette_index: u32::from(line.palette_index),
                 })
             } else {
                 Err(RenderError::InvalidMapLine)
@@ -223,19 +244,14 @@ fn map_uniform(
         padding: 0,
         frame_size: [width.max(1) as f32, height.max(1) as f32],
         grid_origin: view.grid.map_or([0.0; 2], |grid| grid.origin),
-        grid_color: view.grid.map_or([0.0; 4], |grid| {
-            grid.color.map(|value| f32::from(value) / 255.0)
-        }),
+        grid_index: view.grid.map_or(0, |grid| u32::from(grid.palette_index)),
         grid_spacing: view.grid.map_or(1.0, |grid| grid.spacing),
-        grid_padding: [0.0; 3],
+        grid_padding: [0; 2],
     }
 }
 
 /// Converts an sRGB-encoded clear colour for the target format.
-pub(super) fn clear_color(
-    color: [u8; 4],
-    format: wgpu::TextureFormat,
-) -> wgpu::Color {
+fn clear_color(color: [u8; 4], format: wgpu::TextureFormat) -> wgpu::Color {
     let channel = |value: u8| {
         let value = f64::from(value) / 255.0;
         if !format.is_srgb() {
@@ -287,7 +303,7 @@ fn create_pipelines(
                     attributes: &wgpu::vertex_attr_array![
                         0 => Float32x2,
                         1 => Float32x2,
-                        2 => Unorm8x4,
+                        2 => Uint32,
                     ],
                 })],
             },

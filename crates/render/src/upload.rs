@@ -169,13 +169,12 @@ pub struct SceneCluster {
     pub max: [f32; 2],
 }
 
-/// Failure while initializing or driving the GPU presentation surface.
-/// One automap line in map coordinates with an sRGB colour.
+/// One automap line in map coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MapLine {
     pub start: [f32; 2],
     pub end: [f32; 2],
-    pub color: [u8; 4],
+    pub palette_index: u8,
 }
 
 /// Independently uploaded groups of map lines.
@@ -272,8 +271,8 @@ pub struct MapView {
     pub scale: f32,
     /// Line thickness in frame heights; at least one pixel is drawn.
     pub line_width: f32,
-    /// sRGB background colour.
-    pub background: [u8; 4],
+    /// Background index in the view palette.
+    pub background_index: u8,
     /// A square grid drawn beneath the lines, when set.
     pub grid: Option<MapGrid>,
 }
@@ -285,6 +284,6 @@ pub struct MapGrid {
     pub origin: [f32; 2],
     /// Distance between grid lines in map units.
     pub spacing: f32,
-    /// sRGB colour.
-    pub color: [u8; 4],
+    /// Line index in the view palette.
+    pub palette_index: u8,
 }

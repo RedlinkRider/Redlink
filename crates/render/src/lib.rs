@@ -743,6 +743,8 @@ impl<'window> Renderer<'window> {
         lit: &[u8],
     ) -> Result<(), RenderError> {
         let plain = image::gamma_corrected(plain, self.gamma);
+        let map_palette = bytemuck::try_from_bytes::<[[u8; 4]; 256]>(&plain)
+            .map_err(|_| RenderError::InvalidScreenPalette)?;
         let lit = image::gamma_corrected(lit, self.gamma);
         let lit = lit.as_ref();
         if let Some(scene) = &self.scene {
@@ -752,7 +754,9 @@ impl<'window> Renderer<'window> {
         let mut screen = Vec::with_capacity(plain.len() + lit.len());
         screen.extend_from_slice(&plain);
         screen.extend_from_slice(lit);
-        self.screen.set_palette(&self.queue, &screen)
+        self.screen.set_palette(&self.queue, &screen)?;
+        self.map.set_palette(&self.queue, map_palette);
+        Ok(())
     }
 
     /// Replaces the palette-indexed world sprites and their lit palette.

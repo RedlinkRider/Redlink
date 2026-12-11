@@ -162,7 +162,7 @@ impl SessionSetup {
                 .and_then(|name| ui.screen_pictures.as_ref()?.get(name))
         });
         let automap = runtime.player().and_then(|(level, body)| {
-            AutomapController::new(level, body, aspect, startup.palette, digits)
+            AutomapController::new(level, body, aspect, digits)
         });
 
         let view_palettes = std::mem::take(&mut startup.assets.view_palettes);
