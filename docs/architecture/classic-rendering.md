@@ -99,7 +99,7 @@ intermission to the finale, before a new game or the next map loads, and when a 
 (`G_DoReborn`). The melt starts once the new screen is drawn, after any loading. Each column starts up to 15 tics late,
 every neighbour within a tic of the last; a started column falls one row more each tic until it falls 8 rows a tic, so
 the melt takes under a second and a half. As in the original, no game tics run while the screen melts. The debug menu's
-MELT entry turns the melt off for the session.
+SCREEN MELT entry turns the melt off for the session.
 
 ## Sky
 

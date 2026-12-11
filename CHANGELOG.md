@@ -17,9 +17,9 @@
   picture or the bunny scroll.
 - Roll Doom II's cast call after MAP30, each monster and the player
   walking, attacking and dying on Attack or Use.
-- Add a compatibility column to the debug menu with ghost monsters, whole-line
-  slide traces and corpse sliding; it wraps below the other columns when the
-  screen is too narrow for four.
+- Add a compatibility column to the debug menu (VILE GHOSTS, SLIDE SNAGS,
+  CORPSE SLIDE, PIERCE FLATS). The menu has three columns with descriptive
+  labels; the last wraps below the others on screens too narrow for three.
 
 ### Fixed bugs
 

@@ -17,11 +17,15 @@ const CURSOR_GAP: f32 = 8.0;
 const STRIPE_TILE_WIDTH: f32 = 8.0;
 const TITLE: &str = concat!("REDLINK V", env!("CARGO_PKG_VERSION"));
 
-/// Items by column: session, developer switches, settings, then
+/// Items by column: session and developer switches, settings, then
 /// compatibility flags.
-const COLUMNS: [&[DebugMenuAction]; 4] = [
-    &[DebugMenuAction::Resume, DebugMenuAction::Quit],
-    &[DebugMenuAction::ToggleNoclip, DebugMenuAction::ToggleFps],
+const COLUMNS: [&[DebugMenuAction]; 3] = [
+    &[
+        DebugMenuAction::Resume,
+        DebugMenuAction::ToggleNoclip,
+        DebugMenuAction::ToggleFps,
+        DebugMenuAction::Quit,
+    ],
     &[
         DebugMenuAction::ToggleAlwaysRun,
         DebugMenuAction::ToggleFieldOfView,
@@ -70,29 +74,30 @@ pub enum DebugMenuAction {
 impl DebugMenuAction {
     const fn label(self) -> &'static str {
         match self {
-            Self::Resume => "RESUME",
-            Self::ToggleNoclip => "NOCLIP",
-            Self::ToggleFps => "FPS",
-            Self::ToggleGhostMonsters => "GHOSTS: ON",
-            Self::ToggleAlwaysRun => "AUTORUN: OFF",
-            Self::ToggleFieldOfView => "FOV: 90",
-            Self::ChangeHudSize => "HUD SIZE: 10",
-            Self::ToggleScreenMelt => "MELT: ON",
-            Self::ToggleWholeLineSlides => "SLIDES: ON",
-            Self::ToggleCorpseSlides => "CORPSES: ON",
-            Self::TogglePlanePassing => "PLANES: OFF",
-            Self::Quit => "QUIT",
+            Self::Resume => "RESUME GAME",
+            Self::ToggleNoclip => "NOCLIP CHEAT",
+            Self::ToggleFps => "FPS COUNTER",
+            Self::ToggleGhostMonsters => "VILE GHOSTS: ON",
+            Self::ToggleAlwaysRun => "ALWAYS RUN: OFF",
+            Self::ToggleFieldOfView => "FIELD OF VIEW: 90",
+            Self::ChangeHudSize => "SCREEN SIZE: 10",
+            Self::ToggleScreenMelt => "SCREEN MELT: ON",
+            Self::ToggleWholeLineSlides => "SLIDE SNAGS: ON",
+            Self::ToggleCorpseSlides => "CORPSE SLIDE: ON",
+            Self::TogglePlanePassing => "PIERCE FLATS: OFF",
+            Self::Quit => "QUIT GAME",
         }
     }
 
     const fn widest_label(self) -> &'static str {
         match self {
-            Self::ToggleGhostMonsters => "GHOSTS: OFF",
-            Self::ToggleFieldOfView => "FOV: 120",
-            Self::ChangeHudSize => "HUD SIZE: 12",
-            Self::ToggleScreenMelt => "MELT: OFF",
-            Self::ToggleWholeLineSlides => "SLIDES: OFF",
-            Self::ToggleCorpseSlides => "CORPSES: OFF",
+            Self::ToggleGhostMonsters => "VILE GHOSTS: OFF",
+            Self::ToggleFieldOfView => "FIELD OF VIEW: 120",
+            Self::ChangeHudSize => "SCREEN SIZE: 12",
+            Self::ToggleScreenMelt => "SCREEN MELT: OFF",
+            Self::ToggleWholeLineSlides => "SLIDE SNAGS: OFF",
+            Self::ToggleCorpseSlides => "CORPSE SLIDE: OFF",
+            Self::TogglePlanePassing => "PIERCE FLATS: OFF",
             other => other.label(),
         }
     }
@@ -222,19 +227,21 @@ impl DebugMenu {
 
     /// Shows whether arch-viles raise crushed corpses as ghost monsters.
     pub fn show_ghost_monsters(&mut self, enabled: bool) {
-        let label = if enabled { "GHOSTS: ON" } else { "GHOSTS: OFF" };
+        let label =
+            if enabled { "VILE GHOSTS: ON" } else { "VILE GHOSTS: OFF" };
         self.set_label(DebugMenuAction::ToggleGhostMonsters, label);
     }
 
     /// Shows whether the run key is inverted so the player runs by default.
     pub fn show_always_run(&mut self, enabled: bool) {
-        let label = if enabled { "AUTORUN: ON" } else { "AUTORUN: OFF" };
+        let label = if enabled { "ALWAYS RUN: ON" } else { "ALWAYS RUN: OFF" };
         self.set_label(DebugMenuAction::ToggleAlwaysRun, label);
     }
 
     /// Shows whether changes of screen melt the old screen away.
     pub fn show_screen_melt(&mut self, enabled: bool) {
-        let label = if enabled { "MELT: ON" } else { "MELT: OFF" };
+        let label =
+            if enabled { "SCREEN MELT: ON" } else { "SCREEN MELT: OFF" };
         self.set_label(DebugMenuAction::ToggleScreenMelt, label);
     }
 
@@ -242,25 +249,28 @@ impl DebugMenu {
     pub fn show_field_of_view(&mut self, degrees: f32) {
         self.set_label(
             DebugMenuAction::ToggleFieldOfView,
-            &format!("FOV: {degrees:.0}"),
+            &format!("FIELD OF VIEW: {degrees:.0}"),
         );
     }
 
     /// Shows whether short slide traces meet whole lines.
     pub fn show_whole_line_slides(&mut self, enabled: bool) {
-        let label = if enabled { "SLIDES: ON" } else { "SLIDES: OFF" };
+        let label =
+            if enabled { "SLIDE SNAGS: ON" } else { "SLIDE SNAGS: OFF" };
         self.set_label(DebugMenuAction::ToggleWholeLineSlides, label);
     }
 
     /// Shows whether corpses half off a step slide on.
     pub fn show_corpse_slides(&mut self, enabled: bool) {
-        let label = if enabled { "CORPSES: ON" } else { "CORPSES: OFF" };
+        let label =
+            if enabled { "CORPSE SLIDE: ON" } else { "CORPSE SLIDE: OFF" };
         self.set_label(DebugMenuAction::ToggleCorpseSlides, label);
     }
 
     /// Shows whether shots pass through floors and ceilings.
     pub fn show_plane_passing(&mut self, enabled: bool) {
-        let label = if enabled { "PLANES: ON" } else { "PLANES: OFF" };
+        let label =
+            if enabled { "PIERCE FLATS: ON" } else { "PIERCE FLATS: OFF" };
         self.set_label(DebugMenuAction::TogglePlanePassing, label);
     }
 
@@ -268,7 +278,7 @@ impl DebugMenu {
     pub fn show_hud_size(&mut self, blocks: u8) {
         self.set_label(
             DebugMenuAction::ChangeHudSize,
-            &format!("HUD SIZE: {blocks}"),
+            &format!("SCREEN SIZE: {blocks}"),
         );
     }
 

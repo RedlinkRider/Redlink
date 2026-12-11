@@ -112,7 +112,7 @@ states exist. Step 11 fills the surface with a compact HUD using health, armor, 
 health and armor, while small yellow digits show carried ammo. The mini HUD omits ammo capacities and uses the IWAD font
 to label an ammo type when its pickup sprite is absent. Held key icons remain visible. It sits in the bottom-left
 corner, ammo above health, armor and keys, so game messages keep the top. Step 12 fills the surface with gameplay HUD
-elements hidden. The `HUD SIZE` value stays visible in the upper-right corner. Screen UI remains in full-surface logical
+elements hidden. The `SCREEN SIZE` value stays visible in the upper-right corner. Screen UI remains in full-surface logical
 space.
 
 ### Custom HUD and screen UI layout

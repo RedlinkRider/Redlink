@@ -12,9 +12,9 @@ fn font() -> ScreenFont {
 
 #[test]
 fn clicks_find_one_item_per_column_in_order() {
-    let mut menu = DebugMenu::new(font(), &ScreenPictures::default(), 320.0);
+    let mut menu = DebugMenu::new(font(), &ScreenPictures::default(), 427.0);
     let mut row_one = Vec::new();
-    for x in 0..320 {
+    for x in 0..427 {
         if let Some(action) = menu.click([x as f32, 90.0])
             && row_one.last() != Some(&action)
         {
@@ -25,7 +25,6 @@ fn clicks_find_one_item_per_column_in_order() {
         row_one,
         [
             DebugMenuAction::Resume,
-            DebugMenuAction::ToggleNoclip,
             DebugMenuAction::ToggleAlwaysRun,
             DebugMenuAction::ToggleGhostMonsters,
         ]
@@ -44,28 +43,29 @@ fn arrows_move_within_and_across_the_columns() {
         assert_eq!(menu.input(input), None);
         menu.input(DebugMenuInput::Activate)
     };
+    assert_eq!(
+        press(DebugMenuInput::Next),
+        Some(DebugMenuAction::ToggleNoclip)
+    );
+    assert_eq!(press(DebugMenuInput::Next), Some(DebugMenuAction::ToggleFps));
     assert_eq!(press(DebugMenuInput::Next), Some(DebugMenuAction::Quit));
     assert_eq!(press(DebugMenuInput::Next), Some(DebugMenuAction::Resume));
     assert_eq!(
         press(DebugMenuInput::Right),
-        Some(DebugMenuAction::ToggleNoclip)
+        Some(DebugMenuAction::ToggleAlwaysRun)
     );
     assert_eq!(
         press(DebugMenuInput::Previous),
-        Some(DebugMenuAction::ToggleFps)
+        Some(DebugMenuAction::ToggleScreenMelt)
     );
     assert_eq!(
         press(DebugMenuInput::Right),
-        Some(DebugMenuAction::ToggleFieldOfView)
-    );
-    assert_eq!(
-        press(DebugMenuInput::Right),
-        Some(DebugMenuAction::ToggleWholeLineSlides)
+        Some(DebugMenuAction::TogglePlanePassing)
     );
     assert_eq!(press(DebugMenuInput::Right), Some(DebugMenuAction::Quit));
     assert_eq!(
         press(DebugMenuInput::Left),
-        Some(DebugMenuAction::ToggleWholeLineSlides)
+        Some(DebugMenuAction::TogglePlanePassing)
     );
 }
 
@@ -169,7 +169,7 @@ fn resizing_relays_the_columns_and_keeps_the_selection() {
     assert!(right <= 320.0);
     assert_eq!(
         menu.input(DebugMenuInput::Activate),
-        Some(DebugMenuAction::ToggleNoclip)
+        Some(DebugMenuAction::ToggleAlwaysRun)
     );
 }
 

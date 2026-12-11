@@ -6,8 +6,9 @@ Doom 1.9 executables; see the
 `CompatibilityFlags`, part of `CompatibilityProfile`
 (`crates/definitions/src/compat.rs`). There is no options menu yet; flags
 change in code, or in the debug menu's compatibility column (F12) where
-wired: ghost monsters, `slide_traces_whole_lines`,
-`corpses_slide_off_steps` and `shots_pass_through_planes`. A change there lasts for the session, from level
+wired: ghost monsters (VILE GHOSTS), `slide_traces_whole_lines` (SLIDE
+SNAGS), `corpses_slide_off_steps` (CORPSE SLIDE) and
+`shots_pass_through_planes` (PIERCE FLATS). A change there lasts for the session, from level
 to level. Each later quirk adds its entry in the commit that adds it.
 
 | Flag | Default | Implemented |
