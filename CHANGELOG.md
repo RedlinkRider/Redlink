@@ -10,8 +10,9 @@
 
 ### Features
 
-- Change the implemented compatibility flags under Options > Compatibility.
-  The switches apply for the session and share their values with F12.
+- Change six compatibility switches under Options > Compatibility. A short
+  description explains the selected switch. Changes apply for the session,
+  and the ghost monster switch shares its value with F12.
 - Enable fast monsters with `--fast` and monster respawning with `--respawn` at any skill.
 
 - `redlink dev snapshot OUT.png --at X,Y` draws one view of a map to a PNG

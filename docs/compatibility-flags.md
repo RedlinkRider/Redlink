@@ -4,11 +4,27 @@ Single engine quirks that a profile can switch. "Vanilla" below means the
 Doom 1.9 executables; see the
 [vanilla target](compatibility-status.md#vanilla-target). They live in
 `CompatibilityFlags`, part of `CompatibilityProfile`
-(`crates/definitions/src/compat.rs`). The implemented switches appear under
-**Options > Compatibility**. Changes apply to the running game and carry
-across levels for the session. The F12 debug menu also exposes ghost
-monsters, extended slide lines, corpse sliding, and shots through floors and
-ceilings. Those controls share the same state as Options.
+(`crates/definitions/src/compat.rs`). **Options > Compatibility** exposes
+switches with named counterparts in other Doom source ports. Selecting a
+switch explains the behavior it controls. Changes apply to the running
+game and carry across levels for the session.
+
+| Options switch | Source-port counterpart |
+| --- | --- |
+| Arch-vile ghosts | MBF21 `comp_vile`, GZDoom `compat_vileghosts` |
+| Hitscan blockmap | Part of GZDoom `compat_hitscan`, which also changes the hit test |
+| Infinitely tall things | GZDoom `compat_nopassover` |
+| Sky color under invulnerability | MBF21 `comp_skymap` |
+| Positive movement splitting | DSDA-Doom `comp_moveblock` |
+| MAP30 monster telefrags | MBF21 `comp_telefrag` shares the enabled behavior. Redlink's off setting disables monster telefrags entirely. |
+
+The F12 debug menu exposes ghost monsters, extended slide lines, corpse
+sliding, and shots through floors and ceilings. Both menus share the ghost
+monster state.
+
+[MBF21 OPTIONS](https://github.com/doom-cross-port-collab/mbf21/blob/master/docs/options.md) ·
+[GZDoom compatibility flags](https://github.com/ZDoom/gzdoom/blob/master/src/d_main.cpp) ·
+[DSDA-Doom movement](https://github.com/kraflab/dsda-doom/blob/master/prboom2/src/p_mobj.c)
 
 | Flag | Default | Implemented |
 | --- | --- | --- |

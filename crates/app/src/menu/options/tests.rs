@@ -162,7 +162,18 @@ fn compatibility_options_return_typed_toggle_actions() {
             Some(MenuAction::ToggleCompatibility(*option))
         );
     }
-    assert_eq!(COMPATIBILITY.len(), 11);
+    assert_eq!(COMPATIBILITY.len(), 6);
+    assert_eq!(
+        COMPATIBILITY.iter().map(|entry| entry.label()).collect::<Vec<_>>(),
+        vec![
+            "Arch-vile Ghosts",
+            "Hitscan Blockmap Misses",
+            "Infinitely Tall Things",
+            "Sky Under Invulnerability",
+            "Positive Movement Splitting",
+            "Monster Telefrags on MAP30",
+        ]
+    );
 }
 
 #[test]
@@ -174,37 +185,49 @@ fn menu_state_updates_compatibility_and_ghost_switch_actions() {
         MapNamingScheme::Episodes,
         320.0,
     );
-    let mut flags = redlink_definitions::CompatibilityFlags::DEFAULT;
-    flags.classic_wall_sliding = false;
+    let flags = redlink_definitions::CompatibilityFlags::DEFAULT;
     menu.show_compatibility(flags);
     menu.show_ghost_monsters(false);
 
-    for option in [
-        CompatibilityOption::ClassicWallSliding,
-        CompatibilityOption::GhostMonsters,
-    ] {
-        let setting = Setting::Compatibility(option);
-        assert_eq!(menu.doom.options.adjust(setting, false, false), None);
-        assert_eq!(
-            menu.doom.options.adjust(setting, true, false),
-            Some(MenuAction::ToggleCompatibility(option))
-        );
-    }
-
-    flags.classic_wall_sliding = true;
-    menu.show_compatibility(flags);
+    let option = CompatibilityOption::GhostMonsters;
+    let setting = Setting::Compatibility(option);
+    assert_eq!(menu.doom.options.adjust(setting, false, false), None);
+    assert_eq!(
+        menu.doom.options.adjust(setting, true, false),
+        Some(MenuAction::ToggleCompatibility(option))
+    );
     menu.show_ghost_monsters(true);
-    for option in [
-        CompatibilityOption::ClassicWallSliding,
-        CompatibilityOption::GhostMonsters,
-    ] {
-        let setting = Setting::Compatibility(option);
-        assert_eq!(
-            menu.doom.options.adjust(setting, false, false),
-            Some(MenuAction::ToggleCompatibility(option))
-        );
-        assert_eq!(menu.doom.options.adjust(setting, true, false), None);
-    }
+    assert_eq!(
+        menu.doom.options.adjust(setting, false, false),
+        Some(MenuAction::ToggleCompatibility(option))
+    );
+    assert_eq!(menu.doom.options.adjust(setting, true, false), None);
+}
+
+#[test]
+fn compatibility_descriptions_are_neutral_and_follow_selection() {
+    let descriptions = COMPATIBILITY.iter().map(|entry| {
+        let Entry::Setting(_, Setting::Compatibility(option)) = entry else {
+            panic!("compatibility rows must be switches");
+        };
+        let description = compatibility_description(*option);
+        assert!(!description.starts_with("ON"));
+        assert!(!description.starts_with("OFF"));
+        assert!(!description.is_empty());
+        description
+    });
+    assert_eq!(descriptions.count(), 6);
+
+    let mut menu = menu();
+    open_compatibility(&mut menu);
+    menu.click([COMPAT_LABEL_LEFT, row_y(2)]);
+    assert_eq!(menu.options.selection, 2);
+    assert!(
+        menu.options
+            .compatibility_description_lines
+            .get(menu.options.selection)
+            .is_some_and(|lines| lines.join(" ").contains("any height"))
+    );
 }
 
 #[test]

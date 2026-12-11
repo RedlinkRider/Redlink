@@ -34,6 +34,9 @@ const ROW_STEP: f32 = 7.0;
 const VISIBLE_ROWS: usize = 25;
 const LIST_RIGHT: f32 = 263.0;
 const SCREEN_HEIGHT: u16 = 200;
+const COMPAT_DESCRIPTION_WIDTH: f32 = 272.0;
+const COMPAT_DESCRIPTION_BOTTOM: f32 = 184.0;
+const COMPAT_DESCRIPTION_LINE_STEP: f32 = 8.0;
 const SCROLLBAR_TRACK: &str = "DOORTRAK";
 const SCROLLBAR_THUMB: &str = "M_THERMO";
 const SELECTED_SHADE: ScreenShade = ScreenShade::GoldTranslation;
@@ -76,9 +79,7 @@ pub(crate) enum CompatibilityOption {
     ShotsThroughPlanes,
     BlockmapHitscanMisses,
     InfinitelyTallThings,
-    ClassicWallSliding,
     SkyDuringInvulnerability,
-    RestrictNightmareCheats,
     PositiveMovesSplitOnly,
     MonsterTelefragsMap30,
 }
@@ -97,12 +98,8 @@ impl CompatibilityOption {
             Option::ShotsThroughPlanes => &mut flags.shots_pass_through_planes,
             Option::BlockmapHitscanMisses => &mut flags.blockmap_hitscan_miss,
             Option::InfinitelyTallThings => &mut flags.infinitely_tall_things,
-            Option::ClassicWallSliding => &mut flags.classic_wall_sliding,
             Option::SkyDuringInvulnerability => {
                 &mut flags.sky_unaffected_by_invulnerability
-            }
-            Option::RestrictNightmareCheats => {
-                &mut flags.nightmare_refuses_cheats
             }
             Option::PositiveMovesSplitOnly => {
                 &mut flags.positive_moves_split_only
@@ -117,23 +114,11 @@ impl CompatibilityOption {
 
 const COMPATIBILITY: &[Entry] = &[
     Entry::Setting(
-        "Arch-vile Ghost Monsters",
+        "Arch-vile Ghosts",
         Setting::Compatibility(CompatibilityOption::GhostMonsters),
     ),
     Entry::Setting(
-        "Slide Against Extended Lines",
-        Setting::Compatibility(CompatibilityOption::SlideAgainstExtendedLines),
-    ),
-    Entry::Setting(
-        "Corpses Slide Off Steps",
-        Setting::Compatibility(CompatibilityOption::CorpsesSlideOffSteps),
-    ),
-    Entry::Setting(
-        "Shots Through Floors and Ceilings",
-        Setting::Compatibility(CompatibilityOption::ShotsThroughPlanes),
-    ),
-    Entry::Setting(
-        "Blockmap Hitscan Misses",
+        "Hitscan Blockmap Misses",
         Setting::Compatibility(CompatibilityOption::BlockmapHitscanMisses),
     ),
     Entry::Setting(
@@ -141,19 +126,11 @@ const COMPATIBILITY: &[Entry] = &[
         Setting::Compatibility(CompatibilityOption::InfinitelyTallThings),
     ),
     Entry::Setting(
-        "Classic Wall Sliding",
-        Setting::Compatibility(CompatibilityOption::ClassicWallSliding),
-    ),
-    Entry::Setting(
-        "Sky Color During Invulnerability",
+        "Sky Under Invulnerability",
         Setting::Compatibility(CompatibilityOption::SkyDuringInvulnerability),
     ),
     Entry::Setting(
-        "Restrict Cheats on Nightmare",
-        Setting::Compatibility(CompatibilityOption::RestrictNightmareCheats),
-    ),
-    Entry::Setting(
-        "Only Split Positive Movement",
+        "Positive Movement Splitting",
         Setting::Compatibility(CompatibilityOption::PositiveMovesSplitOnly),
     ),
     Entry::Setting(
@@ -254,6 +231,8 @@ pub(super) struct OptionsMenu {
     title_id: ScreenUiId,
     pointer_id: ScreenUiId,
     row_ids: [(ScreenUiId, ScreenUiId); VISIBLE_ROWS],
+    compatibility_description_lines: Vec<Vec<String>>,
+    compatibility_description_ids: Vec<ScreenUiId>,
 }
 
 impl OptionsMenu {
@@ -274,7 +253,7 @@ impl OptionsMenu {
             Some(OptionRow { hotkey, picture: picture(name), label, label_id })
         });
         let text_scale = ROW_STEP / (font.cap_height().max(1.0) + 1.0);
-        let mut ui = ScreenUi::new(font);
+        let mut ui = ScreenUi::new(font.clone());
         ui.set_scale([text_scale; 2]);
         let text_position = |[x, y]: [f32; 2]| [x / text_scale, y / text_scale];
         let title_id = ui.add_centered("", text_position(TITLE_CENTER));
@@ -288,6 +267,31 @@ impl OptionsMenu {
                 ui.add_right_aligned("", text_position([VALUE_RIGHT, y])),
             )
         });
+        let compatibility_description_lines = COMPATIBILITY
+            .iter()
+            .filter_map(|entry| match entry {
+                Entry::Setting(_, Setting::Compatibility(option)) => {
+                    Some(super::wrap_message(
+                        compatibility_description(*option),
+                        &font,
+                        COMPAT_DESCRIPTION_WIDTH,
+                    ))
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        let description_capacity = compatibility_description_lines
+            .iter()
+            .map(Vec::len)
+            .max()
+            .unwrap_or_default();
+        let compatibility_description_ids = (0..description_capacity)
+            .map(|_| {
+                let id = ui.add_centered("", text_position([160.0, 0.0]));
+                let _ = ui.set_visible(id, false);
+                id
+            })
+            .collect();
         Self {
             title: picture("M_OPTTTL"),
             rows,
@@ -320,6 +324,8 @@ impl OptionsMenu {
             title_id,
             pointer_id,
             row_ids,
+            compatibility_description_lines,
+            compatibility_description_ids,
         }
     }
 
@@ -658,6 +664,34 @@ impl DoomMenu {
             let _ = options.ui.set_visible(value, !text.is_empty());
             let _ = options.ui.set_text(value, &text);
         }
+        let lines = if compatibility {
+            let selected = options.selection;
+            options
+                .compatibility_description_lines
+                .get(selected)
+                .map_or(&[][..], Vec::as_slice)
+        } else {
+            &[][..]
+        };
+        let description_height =
+            lines.len() as f32 * COMPAT_DESCRIPTION_LINE_STEP;
+        let description_top = COMPAT_DESCRIPTION_BOTTOM - description_height;
+        for (line, id) in
+            options.compatibility_description_ids.iter().copied().enumerate()
+        {
+            let text = lines.get(line).map_or("", String::as_str);
+            let _ = options.ui.set_text(id, text);
+            let _ = options.ui.set_position(
+                id,
+                [
+                    160.0 / options.text_scale,
+                    (description_top
+                        + line as f32 * COMPAT_DESCRIPTION_LINE_STEP)
+                        / options.text_scale,
+                ],
+            );
+            let _ = options.ui.set_visible(id, !text.is_empty());
+        }
         let _ = options.ui.set_visible(options.pointer_id, !entries.is_empty());
         let _ = options.ui.set_position(
             options.pointer_id,
@@ -780,6 +814,33 @@ fn scrollbar_fits(picture: ScreenPicture, viewport_width: f32) -> bool {
 
 fn on_off(enabled: bool) -> String {
     if enabled { "ON" } else { "OFF" }.to_owned()
+}
+
+fn compatibility_description(option: CompatibilityOption) -> &'static str {
+    use CompatibilityOption as Option;
+    match option {
+        Option::GhostMonsters => {
+            "Arch-viles can raise crushed corpses as ghosts with zero size."
+        }
+        Option::BlockmapHitscanMisses => {
+            "Hitscans can miss actors centered outside blocks crossed by the shot."
+        }
+        Option::InfinitelyTallThings => {
+            "Actors block each other at any height, including across floors."
+        }
+        Option::SkyDuringInvulnerability => {
+            "The sky keeps its normal colors while invulnerability changes the rest of the view."
+        }
+        Option::PositiveMovesSplitOnly => {
+            "Only fast eastward and northward moves are split into steps."
+        }
+        Option::MonsterTelefragsMap30 => {
+            "On MAP30, teleporting monsters and monsters spawned by boss cubes can kill whoever occupies their destination."
+        }
+        Option::SlideAgainstExtendedLines
+        | Option::CorpsesSlideOffSteps
+        | Option::ShotsThroughPlanes => "",
+    }
 }
 
 impl OptionsMenu {
