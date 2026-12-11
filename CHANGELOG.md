@@ -46,6 +46,8 @@
   off the screen.
 - Draw the level once more after its exit is taken, so the exit switch shows
   flipped and the intermission melts in from it, as in the original.
+- Select and click menu rows wherever the mouse is across the screen, not only
+  over their labels.
 - Centre the debug menu's columns with as much room on the left as on the right,
   where they sat flush against the right edge, and set the labels in the
   middle of their stripes.

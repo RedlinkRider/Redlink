@@ -244,73 +244,51 @@ impl DoomMenu {
         }
     }
     pub(super) fn hit_skill(&self, point: [f32; 2]) -> Option<usize> {
-        self.skill_label_widths.iter().enumerate().find_map(|(index, width)| {
-            let picture = self.skill_pictures.get(index).copied().flatten();
-            let width =
-                picture.map_or(*width, |picture| f32::from(picture.width));
-            let height =
-                picture.map_or(8.0, |picture| f32::from(picture.height));
-            let y = 63.0 + index as f32 * ITEM_STEP;
-            (point[0] >= 48.0
-                && point[0] < 48.0 + width
-                && point[1] >= y
-                && point[1] < y + height)
-                .then_some(index)
+        (0..self.skill_label_ids.len()).find(|&index| {
+            let height = self
+                .skill_pictures
+                .get(index)
+                .copied()
+                .flatten()
+                .map_or(8.0, |picture| f32::from(picture.height));
+            row_hit(point, 63.0 + index as f32 * ITEM_STEP, height)
         })
     }
 
     pub(super) fn hit_episode(&self, point: [f32; 2]) -> Option<usize> {
         self.episodes.iter().enumerate().find_map(|(index, episode)| {
             let label_index = usize::from(*episode).checked_sub(1)?;
-            let y = 63.0 + label_index as f32 * ITEM_STEP;
-            let picture =
-                self.episode_pictures.get(label_index).copied().flatten();
-            let width = picture.map_or(
-                self.episode_label_widths
-                    .get(label_index)
-                    .copied()
-                    .unwrap_or(72.0),
-                |picture| f32::from(picture.width),
-            );
-            let height =
-                picture.map_or(8.0, |picture| f32::from(picture.height));
-            (point[0] >= 48.0
-                && point[0] < 48.0 + width
-                && point[1] >= y
-                && point[1] < y + height)
+            let height = self
+                .episode_pictures
+                .get(label_index)
+                .copied()
+                .flatten()
+                .map_or(8.0, |picture| f32::from(picture.height));
+            row_hit(point, 63.0 + label_index as f32 * ITEM_STEP, height)
                 .then_some(index)
         })
     }
 
     pub(super) fn hit_item(&self, point: [f32; 2]) -> Option<usize> {
         self.main_items.iter().enumerate().find_map(|(row, &index)| {
-            let picture = self.labels.get(index).copied().flatten();
-            let y = self.item_y(row);
-            let (width, height, offset) = picture.map_or_else(
-                || {
-                    (
-                        self.label_widths.get(index).copied().unwrap_or(72.0),
-                        8.0,
-                        [0, 0],
-                    )
-                },
-                |picture| {
-                    (
-                        f32::from(picture.width),
-                        f32::from(picture.height),
-                        picture.offset,
-                    )
-                },
-            );
-            let left = MAIN_ITEM_X - f32::from(offset[0]);
-            let top = y - f32::from(offset[1]);
-            (point[0] >= left
-                && point[0] < left + width
-                && point[1] >= top
-                && point[1] < top + height)
+            let (height, offset) = self
+                .labels
+                .get(index)
+                .copied()
+                .flatten()
+                .map_or((8.0, 0), |picture| {
+                    (f32::from(picture.height), picture.offset[1])
+                });
+            row_hit(point, self.item_y(row) - f32::from(offset), height)
                 .then_some(row)
         })
     }
+}
+
+/// Whether `point` is on the row from `top` down `height`, wherever it is
+/// across the screen.
+pub(super) fn row_hit(point: [f32; 2], top: f32, height: f32) -> bool {
+    point[1] >= top && point[1] < top + height
 }
 
 /// A full-screen page, centred. Art wider than 320 keeps its width so it can

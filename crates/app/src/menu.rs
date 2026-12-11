@@ -286,12 +286,10 @@ struct DoomMenu {
     fallback: ScreenUi,
     title_id: ScreenUiId,
     label_ids: [ScreenUiId; MAIN_ITEM_NAMES.len()],
-    label_widths: [f32; MAIN_ITEM_LABELS.len()],
     cursor_id: ScreenUiId,
     new_game_title_id: ScreenUiId,
     skill_title_id: ScreenUiId,
     skill_label_ids: [ScreenUiId; 5],
-    skill_label_widths: [f32; 5],
     skill_cursor_id: ScreenUiId,
     episode_title_id: ScreenUiId,
     episode_label_ids: [ScreenUiId; 4],
@@ -310,7 +308,6 @@ struct DoomMenu {
     options: OptionsMenu,
     skill_pictures: [Option<ScreenPicture>; SKILL_PICTURES.len()],
     episode_pictures: [Option<ScreenPicture>; 4],
-    episode_label_widths: [f32; 4],
     new_game_picture: Option<ScreenPicture>,
     skill_picture: Option<ScreenPicture>,
     episode_picture: Option<ScreenPicture>,
@@ -374,8 +371,6 @@ impl DoomMenu {
         let title_id = fallback.add("DOOM", [94.0, 2.0]);
         let label_ids = MAIN_ITEM_LABELS
             .map(|label| fallback.add(label, [MAIN_ITEM_X, MAIN_ITEM_Y]));
-        let label_widths =
-            MAIN_ITEM_LABELS.map(|label| font.measure_width(label));
         let cursor_id = fallback.add(">", [SKULL_X, MAIN_ITEM_Y]);
         let new_game_title_id = fallback.add("NEW GAME", [96.0, 14.0]);
         let skill_title = "CHOOSE SKILL LEVEL";
@@ -388,8 +383,6 @@ impl DoomMenu {
         let skill_label_ids = skill_labels
             .each_ref()
             .map(|label| fallback.add(label, [48.0, 63.0]));
-        let skill_label_widths =
-            skill_labels.each_ref().map(|label| font.measure_width(label));
         let skill_cursor_id = fallback.add(">", [SKULL_X, MAIN_ITEM_Y]);
         let episode_title = "CHOOSE EPISODE";
         let episode_title_id = fallback.add(
@@ -401,8 +394,6 @@ impl DoomMenu {
         let episode_label_ids = episode_labels
             .each_ref()
             .map(|label| fallback.add(label, [48.0, 63.0]));
-        let episode_label_widths =
-            episode_labels.each_ref().map(|label| font.measure_width(label));
         let episode_cursor_id = fallback.add(">", [SKULL_X, MAIN_ITEM_Y]);
         let confirm_label_ids =
             add_centered_message(&mut fallback, &font, nightmare_message());
@@ -470,12 +461,10 @@ impl DoomMenu {
             fallback,
             title_id,
             label_ids,
-            label_widths,
             cursor_id,
             new_game_title_id,
             skill_title_id,
             skill_label_ids,
-            skill_label_widths,
             skill_cursor_id,
             episode_title_id,
             episode_label_ids,
@@ -494,7 +483,6 @@ impl DoomMenu {
             options,
             skill_pictures,
             episode_pictures,
-            episode_label_widths,
             new_game_picture,
             skill_picture,
             episode_picture,
@@ -998,6 +986,28 @@ mod tests {
         );
         menu.cursor_moved([MAIN_ITEM_X + 1.0, menu.item_y(4) + 1.0]);
         assert_eq!(menu.selected, 4);
+    }
+
+    #[test]
+    fn menu_rows_select_wherever_the_pointer_is_across_the_screen() {
+        let pictures = ScreenPictures::default();
+        let mut menu = DoomMenu::new(
+            &pictures,
+            pictures.font(),
+            vec![1],
+            MapNamingScheme::Episodes,
+        );
+        for (x, row) in [(-60.0, 3), (380.0, 1), (0.0, 2)] {
+            menu.cursor_moved([x, menu.item_y(row) + 1.0]);
+            assert_eq!(menu.selected, row, "{x}");
+        }
+        menu.click([300.0, menu.item_y(0) + 1.0]);
+        assert_eq!(menu.page, DoomMenuPage::Episode);
+        menu.cursor_moved([-40.0, 63.0 + 1.0]);
+        assert_eq!(menu.click([-40.0, 63.0 + 1.0]), None);
+        assert_eq!(menu.page, DoomMenuPage::Skill);
+        menu.cursor_moved([400.0, 63.0 + 4.0 * ITEM_STEP + 1.0]);
+        assert_eq!(menu.skill_selected, 4);
     }
 
     #[test]

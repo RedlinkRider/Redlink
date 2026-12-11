@@ -50,7 +50,6 @@ struct OptionRow {
     picture: Option<ScreenPicture>,
     label: &'static str,
     label_id: ScreenUiId,
-    label_width: f32,
 }
 
 pub(super) struct OptionsMenu {
@@ -75,20 +74,13 @@ impl OptionsMenu {
         let picture = |name: &str| {
             LumpName::parse(name).ok().and_then(|name| pictures.get(name))
         };
-        let font = pictures.font();
         let mut labels = OPTION_ITEM_LABELS.into_iter();
         let rows = ROWS.map(|row| {
             let label = labels.next().unwrap_or_default();
             let (name, hotkey) = row?;
             let label_id = fallback.add(label, [LEFT, TOP]);
             let _ = fallback.set_visible(label_id, false);
-            Some(OptionRow {
-                hotkey,
-                picture: picture(name),
-                label,
-                label_id,
-                label_width: font.measure_width(label),
-            })
+            Some(OptionRow { hotkey, picture: picture(name), label, label_id })
         });
         Self {
             title: picture("M_OPTTTL"),
@@ -172,16 +164,9 @@ impl DoomMenu {
 
     pub(super) fn option_at(&self, point: [f32; 2]) -> Option<usize> {
         self.options.rows().find_map(|(index, row)| {
-            let width = row
-                .picture
-                .map_or(row.label_width, |picture| f32::from(picture.width));
             let height =
                 row.picture.map_or(8.0, |picture| f32::from(picture.height));
-            let top = option_y(index);
-            (point[0] >= LEFT
-                && point[0] < LEFT + width
-                && point[1] >= top
-                && point[1] < top + height)
+            super::layout::row_hit(point, option_y(index), height)
                 .then_some(index)
         })
     }
