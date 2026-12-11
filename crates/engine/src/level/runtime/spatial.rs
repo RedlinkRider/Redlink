@@ -17,7 +17,8 @@ const INLINE_LINE_CANDIDATES: usize = 64;
 
 /// Linedef indices found by a spatial query, kept inline up to
 /// [`INLINE_LINE_CANDIDATES`] so the common query allocates nothing.
-pub(crate) struct LineCandidates {
+#[derive(Clone)]
+pub struct LineCandidates {
     inline: [usize; INLINE_LINE_CANDIDATES],
     len: usize,
     /// Every index once the inline array overflows.
@@ -33,7 +34,7 @@ impl LineCandidates {
         }
     }
 
-    fn push(&mut self, index: usize) {
+    pub(crate) fn push(&mut self, index: usize) {
         if self.spilled.is_empty() {
             if let Some(slot) = self.inline.get_mut(self.len) {
                 *slot = index;
@@ -67,6 +68,12 @@ impl LineCandidates {
             kept += 1;
         }
         self.len = kept;
+    }
+}
+
+impl Default for LineCandidates {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -108,7 +115,7 @@ impl IntoIterator for LineCandidates {
 }
 
 /// The indices of [`LineCandidates`], in order.
-pub(crate) struct LineCandidatesIter {
+pub struct LineCandidatesIter {
     candidates: LineCandidates,
     next: usize,
 }
@@ -120,6 +127,12 @@ impl Iterator for LineCandidatesIter {
         let index = self.candidates.get(self.next).copied()?;
         self.next += 1;
         Some(index)
+    }
+}
+
+impl PartialEq for LineCandidates {
+    fn eq(&self, other: &Self) -> bool {
+        **self == **other
     }
 }
 

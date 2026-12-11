@@ -18,6 +18,7 @@ mod blockmap;
 mod decoded;
 mod sight;
 mod spatial;
+pub use spatial::{LineCandidates, LineCandidatesIter};
 
 #[cfg(test)]
 use spatial::validate_bsp;
@@ -353,6 +354,9 @@ pub struct RuntimeLevel {
     boss_deaths: &'static [BossDeathSpecial],
     /// Boss death effects due this world tic, for the sector movers.
     boss_death_effects: Vec<BossDeathEffect>,
+    /// The actors a tic steps, kept between tics so stepping allocates
+    /// nothing.
+    step_ids: Vec<ActorId>,
     /// The boss targets the boss brain's spit cycles through. Source:
     /// `braintargets`.
     brain_targets: Vec<ActorId>,

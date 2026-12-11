@@ -25,10 +25,10 @@ pub use compat::{
 };
 pub use level::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
-    LineCrossing, MapPoint, PlayerStart, RuntimeActor, RuntimeActorSpawn,
-    RuntimeLevel, RuntimeLine, RuntimeLookupError, RuntimeMapError,
-    RuntimeSector, RuntimeSectorId, RuntimeThing, RuntimeThingId, SightBody,
-    SkillLevel, line_crossings,
+    LineCandidates, LineCandidatesIter, LineCrossing, MapPoint, PlayerStart,
+    RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
+    RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
+    RuntimeThing, RuntimeThingId, SightBody, SkillLevel, line_crossings,
 };
 pub use player::{
     ActorTraceHit, ActorTracePoint, AmmoType, MAX_STEP_HEIGHT,

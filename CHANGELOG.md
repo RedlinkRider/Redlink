@@ -103,8 +103,8 @@
 
 ### Architecture
 
-- Find nearby lines without allocating for ordinary queries, which cuts the
-  heap allocations of a world tic from 29 to 23 at most.
+- Find nearby lines and step actors without allocating: a world tic without
+  shots makes no heap allocation, and one with shots at most 21, down from 29.
 - Check that the world tic is deterministic: a test runs the same world twice
   and names the first field that differs.
 - Cap the allocations of a warmed-up world tic at today's worst, 29, with a

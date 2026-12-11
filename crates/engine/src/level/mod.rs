@@ -12,7 +12,8 @@ pub use line_trace::{LineCrossing, line_crossings};
 pub(crate) use runtime::StateTic;
 pub use runtime::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
-    MapPoint, PlayerStart, RuntimeActor, RuntimeActorSpawn, RuntimeLevel,
-    RuntimeLine, RuntimeLookupError, RuntimeMapError, RuntimeSector,
-    RuntimeSectorId, RuntimeThing, RuntimeThingId, SightBody, SkillLevel,
+    LineCandidates, LineCandidatesIter, MapPoint, PlayerStart, RuntimeActor,
+    RuntimeActorSpawn, RuntimeLevel, RuntimeLine, RuntimeLookupError,
+    RuntimeMapError, RuntimeSector, RuntimeSectorId, RuntimeThing,
+    RuntimeThingId, SightBody, SkillLevel,
 };

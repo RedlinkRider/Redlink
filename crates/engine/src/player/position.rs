@@ -70,7 +70,7 @@ pub struct PositionQueryResult {
     /// Nearest overlapping solid dynamic actor, if any.
     pub blocking_actor: Option<ActorId>,
     /// Every linedef touched by the body's horizontal radius, in index order.
-    pub contacted_lines: Vec<usize>,
+    pub contacted_lines: crate::level::LineCandidates,
 }
 
 impl PositionQueryResult {
@@ -123,7 +123,7 @@ pub fn query_position(
     let mut nearest_blocking_line = f64::INFINITY;
     let mut dropoff_z = base.floor_height;
     let mut dropoff_line = None;
-    let mut contacted_lines = Vec::new();
+    let mut contacted_lines = crate::level::LineCandidates::default();
     for index in candidates {
         let line = level.line(index)?;
         let (distance, _) =

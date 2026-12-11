@@ -452,13 +452,16 @@ impl RuntimeLevel {
     /// states entered and removes actors whose sequence ends in `Stop`.
     /// `player` is the live player's body that monsters look for.
     pub(crate) fn step_actors(&mut self, player: Option<SightBody>) {
-        let ids: Vec<_> = self.actors.iter().map(|actor| actor.id).collect();
+        // Actors spawned during the tic first act on the next one.
+        let mut ids = std::mem::take(&mut self.step_ids);
+        ids.clear();
+        ids.extend(self.actors.iter().map(|actor| actor.id));
         for &id in &ids {
             if let Some(actor) = self.actors.get_mut(id) {
                 actor.previous_pose = (actor.position, actor.feet_z);
             }
         }
-        for id in ids {
+        for &id in &ids {
             let Some(actor) = self.actors.get(id) else { continue };
             let missile = actor
                 .state
@@ -505,6 +508,7 @@ impl RuntimeLevel {
                 }
             }
         }
+        self.step_ids = ids;
         self.level_tics = self.level_tics.wrapping_add(1);
     }
 

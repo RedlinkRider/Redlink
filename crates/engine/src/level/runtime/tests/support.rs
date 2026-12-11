@@ -97,6 +97,7 @@ impl RuntimeLevel {
             missing_weapons: &[],
             boss_deaths: &[],
             boss_death_effects: Vec::new(),
+            step_ids: Vec::new(),
             brain_targets: Vec::new(),
             brain_target_next: 0,
             brain_spit_toggle: false,
