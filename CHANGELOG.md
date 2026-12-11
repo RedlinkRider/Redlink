@@ -23,6 +23,8 @@
 
 ### Fixed bugs
 
+- Draw the loading screen of a game started from a level with the plain
+  palette, not the pain or pickup tint the level had.
 - Stop the player at passages exactly as wide as its body, as the original
   does in practice; hugging a wall let it squeeze in.
 - Move the mini HUD (screen size 11) to the bottom-left corner, where game

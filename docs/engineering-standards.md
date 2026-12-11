@@ -58,6 +58,8 @@ cleared surface or the previous screen in between:
 * Cover with black only what the new screen leaves undrawn, never in place of it.
 * Trace every path into the screen (start-up, new game, episode change, level restart, cancelled load) and check the
   frames at the switch, not only the settled screen.
+* Draw the new screen with the default palette (PLAYPAL 0). Pain, pickup and suit tints belong to the level that set
+  them and never carry over a switch.
 
 ### Renderer backend support
 

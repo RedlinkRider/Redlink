@@ -857,6 +857,23 @@ impl Session {
                 .and_then(|runtime| runtime.player())
                 .map_or(0, |(_, body)| body.view_palette())
         };
+        self.apply_palette(palette, renderer)
+    }
+
+    /// Shows the next screen with the plain palette, as every screen switch
+    /// does, until a level draws with its player's palette again.
+    pub(super) fn reset_view_palette(
+        &mut self,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), AppError> {
+        self.apply_palette(0, renderer)
+    }
+
+    fn apply_palette(
+        &mut self,
+        palette: u8,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), AppError> {
         if self.applied_palette == Some(palette) {
             return Ok(());
         }

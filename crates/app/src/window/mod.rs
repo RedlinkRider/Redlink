@@ -672,6 +672,7 @@ impl WindowSession {
             strength: 1.0,
         })?;
         self.renderer.set_screen_border_fill(None)?;
+        self.session.reset_view_palette(&mut self.renderer)?;
         let mut loading = LoadingScreen::new();
         // Compose from the mounted resources, so no blank frame shows while
         // the loader mounts them again.
