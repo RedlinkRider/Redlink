@@ -10,6 +10,7 @@ mod level;
 mod reports;
 #[cfg(not(target_arch = "wasm32"))]
 mod snapshot;
+mod steps;
 mod viewpoint;
 
 use std::io;
@@ -25,6 +26,7 @@ pub use crate::level::{write_actor_sim_report, write_map_geometry_report};
 pub use crate::reports::{write_gpu_report, write_resource_report};
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::snapshot::{SnapshotView, render_snapshot, write_png};
+pub use crate::steps::{SnapshotStep, SnapshotSteps};
 pub use crate::viewpoint::{SnapshotSize, ViewPoint, ViewPointError};
 
 #[derive(Debug, Error)]

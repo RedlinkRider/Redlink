@@ -133,12 +133,18 @@ and exits. It draws the world only, with no HUD, weapon or things. Without Z the
 under the point. `--at` also accepts the `IDMYPOS` message pasted whole, which gives the angle too. `--angle` faces
 counterclockwise from east in degrees, `--pitch` looks up (negative looks down), `--size` defaults to `1280x720` and
 `--fov` sets the field of view of a 4:3 view, as the options menu does. Without a hardware adapter, it draws with a
-software one:
+software one.
+
+`--tics N`, `--cross LINE` and `--use LINE` run first, in the order given, and may repeat. The player stands at the
+map's start. `--tics` advances the level clock by N tics, `--cross LINE` crosses the line from its front side, and
+`--use LINE` uses it from the front, both through the engine's own line activation. LINE is a linedef index. A value
+that starts with a minus needs the `--at=-32,635` form:
 
 ```sh
 cargo run -p redlink -- dev snapshot e1m1.png -iwad DOOM1.WAD -warp 1 1 --at 1056,-3616 --angle 90
 cargo run -p redlink -- dev snapshot same.png -iwad DOOM1.WAD -warp 1 1 \
     --at 'ang=0x40000000;x,y=(0x4200000,0xf1e00000)'
+cargo run -p redlink -- dev snapshot after.png -iwad DOOM1.WAD -warp 1 1 --at 1056,-3616 --use 12 --tics 70
 ```
 
 `redlink dev frame-stats` runs the game normally with vsync off. Once the scene is uploaded it prints

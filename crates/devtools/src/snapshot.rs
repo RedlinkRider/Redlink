@@ -3,7 +3,8 @@
 use std::io::Write;
 
 use redlink_engine::{
-    LevelOptions, MapPoint, PLAYER_EYE_HEIGHT, SectorMovers, SimulationRate,
+    LevelOptions, LineCrossing, MapPoint, PLAYER_EYE_HEIGHT, PlayerBody,
+    RuntimeLevel, SectorMovers, SimulationRate,
 };
 use redlink_render::{
     Renderer, RendererSelection, SceneAssets, SceneSources, Screenshot,
@@ -12,11 +13,12 @@ use redlink_render::{
 use redlink_resources::{LumpName, ResourceStore};
 
 use crate::DevToolError;
+use crate::SnapshotStep;
 use crate::level::load_level_scene;
 use crate::viewpoint::{SnapshotSize, ViewPoint};
 
 /// The view a snapshot draws.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SnapshotView {
     pub at: ViewPoint,
     /// Facing in degrees, counterclockwise from east.
@@ -27,6 +29,8 @@ pub struct SnapshotView {
     /// Horizontal field of view of a 4:3 view, in degrees.
     pub field_of_view_degrees: f32,
     pub renderer: RendererSelection,
+    /// Run in order before drawing.
+    pub steps: Vec<SnapshotStep>,
 }
 
 /// Draws the world of `map` as seen from `view`, with no HUD and no things.
@@ -36,7 +40,12 @@ pub fn render_snapshot(
     options: LevelOptions,
     view: &SnapshotView,
 ) -> Result<Screenshot, DevToolError> {
-    let level = load_level_scene(resources, map, options)?;
+    let mut level = load_level_scene(resources, map, options)?;
+    let rate = SimulationRate::DEFAULT;
+    let mut movers = SectorMovers::new(&level.loaded.level, rate);
+    if !view.steps.is_empty() {
+        run_steps(&mut level.loaded.level, &mut movers, &view.steps)?;
+    }
     let runtime = &level.loaded.level;
     let colormaps = resources.decode_game_colormaps()?;
     let assets = SceneAssets::decode(
@@ -50,8 +59,7 @@ pub fn render_snapshot(
         },
     )?;
     let mut plane_heights = Vec::new();
-    SectorMovers::new(runtime, SimulationRate::DEFAULT)
-        .interpolated_plane_heights(runtime, &mut plane_heights);
+    movers.interpolated_plane_heights(runtime, &mut plane_heights);
     let sector_lights: Vec<_> =
         runtime.sectors().map(|sector| sector.light_level).collect();
 
@@ -91,8 +99,37 @@ pub fn render_snapshot(
     if let Some(palette) = assets.view_palettes.first() {
         renderer.set_palette(&palette.plain, &palette.lit)?;
     }
-    renderer.set_camera(position, forward, 0)?;
+    renderer.set_camera(position, forward, movers.level_tics())?;
     Ok(renderer.screenshot()?)
+}
+
+/// Runs `steps` with player one standing at its start, as the game's own
+/// movers and line actions do.
+fn run_steps(
+    level: &mut RuntimeLevel,
+    movers: &mut SectorMovers,
+    steps: &[SnapshotStep],
+) -> Result<(), DevToolError> {
+    let mut player =
+        PlayerBody::spawn(level).map_err(DevToolError::PlayerSpawn)?;
+    let tic = SimulationRate::DEFAULT.step_seconds();
+    for &step in steps {
+        match step {
+            SnapshotStep::Tics(tics) => {
+                for _ in 0..tics {
+                    movers.advance(level, Some(&mut player), tic);
+                }
+            }
+            SnapshotStep::Cross(line) => {
+                movers
+                    .cross_line(level, LineCrossing { line, from_front: true });
+            }
+            SnapshotStep::Use(line) => {
+                movers.use_line_from_front(level, line, &player);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Writes `screenshot` as an RGBA PNG.

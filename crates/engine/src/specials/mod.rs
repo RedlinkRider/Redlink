@@ -728,6 +728,17 @@ impl SectorMovers {
         }
     }
 
+    /// Performs the player's use action on `line` from its front side,
+    /// wherever the player stands.
+    pub fn use_line_from_front(
+        &mut self,
+        level: &mut RuntimeLevel,
+        line: usize,
+        body: &PlayerBody,
+    ) -> UseOutcome {
+        self.activate_use(level, line, true, body)
+    }
+
     fn use_manual_door(
         &mut self,
         level: &RuntimeLevel,

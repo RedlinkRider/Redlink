@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use clap::Subcommand;
 
-use crate::{SnapshotSize, ViewPoint};
+use crate::{SnapshotSize, SnapshotSteps, ViewPoint};
 
 /// One developer tool and its own options. The game options select what it
 /// works on.
@@ -31,7 +31,7 @@ pub enum DevCommand {
         output: PathBuf,
         /// Where to stand: X,Y[,Z], or the IDMYPOS message pasted whole.
         /// Without Z, the eye is 41 units above the floor.
-        #[arg(long, value_name = "X,Y[,Z]")]
+        #[arg(long, value_name = "X,Y[,Z]", allow_hyphen_values = true)]
         at: ViewPoint,
         /// Facing in degrees, counterclockwise from east. Defaults to the
         /// IDMYPOS angle, else east.
@@ -51,6 +51,8 @@ pub enum DevCommand {
         /// Horizontal field of view of a 4:3 view, in degrees.
         #[arg(long, value_name = "DEGREES", default_value_t = 90.0)]
         fov: f32,
+        #[command(flatten)]
+        steps: SnapshotSteps,
     },
     /// Play with frame-time statistics every five seconds and vsync off.
     FrameStats {

@@ -60,7 +60,7 @@ fn only_a_launch_without_map_or_skill_opens_at_the_title_screen() {
 #[cfg(feature = "devtools")]
 #[test]
 fn developer_tools_run_only_under_dev() {
-    use redlink_devtools::DevCommand;
+    use redlink_devtools::{DevCommand, SnapshotStep};
     let request =
         |arguments: &[&str]| LaunchRequest::from(parse(arguments).unwrap());
     assert_eq!(
@@ -72,21 +72,27 @@ fn developer_tools_run_only_under_dev() {
     assert!(parse(&["redlink", "--inspect-gpu"]).is_err());
     assert!(parse(&["redlink", "dev"]).is_err());
     let snapshot = request(&[
-        "redlink",
-        "dev",
-        "snapshot",
-        "out.png",
-        "--at",
-        "1056,-3616",
-        "--pitch",
+        "redlink", "dev", "snapshot", "out.png", "--at", "-32,635", "--tics",
+        "35", "--cross", "6007", "--tics", "70", "--use", "12", "--pitch",
         "-10",
     ]);
-    let Some(DevCommand::Snapshot { output, pitch, size, fov, .. }) =
-        snapshot.dev_command
+    let Some(DevCommand::Snapshot {
+        output, at, pitch, size, fov, steps, ..
+    }) = snapshot.dev_command
     else {
         panic!("expected a snapshot");
     };
     assert_eq!(output, PathBuf::from("out.png"));
+    assert_eq!((at.x, at.y), (-32.0, 635.0));
+    assert_eq!(
+        steps.0,
+        [
+            SnapshotStep::Tics(35),
+            SnapshotStep::Cross(6007),
+            SnapshotStep::Tics(70),
+            SnapshotStep::Use(12),
+        ]
+    );
     assert_eq!(
         (pitch, size.to_string(), fov),
         (-10.0, "1280x720".into(), 90.0)
