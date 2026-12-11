@@ -231,6 +231,19 @@ source-linedef edge constraint, the unaligned cells cover 95 of 100 map-area uni
 cover all 100. Separate tests keep ambiguous carriers, minisegs and zero-length support from changing the partition, and
 verify that a reversed carrier does not reverse the node's child sides.
 
+## Leaves around a pillar corner
+
+A node builder may stop splitting where a leaf is not convex: a pillar's corner can stand in the leaf, the pillar's faces
+being two of its SEGs. The original never notices, because it draws a leaf's planes in front of its SEGs rather than as
+a polygon. Clipping the BSP cell by both faces' lines kept only what lies in front of both, so the plane lost the parts
+beside the corner and left holes in the floor and sky.
+
+Redlink groups SEGs where one ends at the next one's start and turns left or back. A group bounds the plane by what lies
+in front of any of its lines, built as disjoint convex pieces; other SEGs bound it on their own. In Eternal Doom MAP31,
+leaf 690 now keeps the floor and sky on both sides of a pillar corner at `(-461, -2348)`. Leaf 901 had a pillar face
+filed on the far side of a nearly collinear partition, facing out of its cell, and had shrunk to a sliver; its pillar
+corner now restores it. Freedoom 2's plane counts are unchanged.
+
 ## Masked middle textures
 
 A middle texture on a two-sided line (grates, railings, fences, windows) is drawn by the classic renderer once, without

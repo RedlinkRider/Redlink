@@ -30,14 +30,16 @@ pub(crate) fn subsector_polygon(
         .then_some(polygon)
 }
 
-/// Reconstructs bounded leaves from BSP partitions and explicit seg boundaries.
+/// Reconstructs bounded leaves from BSP partitions and explicit seg boundaries,
+/// as convex pieces; a rejected leaf has none.
 pub(crate) fn bsp_cell_polygons(
     map: &DecodedMap,
     vertices: &[MapVertex],
-) -> Vec<Option<Vec<MapVertex>>> {
+) -> Vec<Vec<Vec<MapVertex>>> {
     let segs: Vec<_> = map.segs().collect();
     let subsectors: Vec<_> = map.subsectors().collect();
-    let mut polygons = vec![None; subsectors.len()];
+    let mut polygons = vec![Vec::new(); subsectors.len()];
+    let mut cells = vec![None; subsectors.len()];
     let (map_min_x, map_max_x, map_min_y, map_max_y) = vertices.iter().fold(
         (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY),
         |(min_x, max_x, min_y, max_y), vertex| {
@@ -71,62 +73,130 @@ pub(crate) fn bsp_cell_polygons(
         .len()
         .checked_sub(1)
         .map_or(MapNodeChild::Subsector(0), MapNodeChild::Node);
-    split_bsp_cells(&nodes, root, seed, &mut polygons);
+    split_bsp_cells(&nodes, root, seed, &mut cells);
 
-    for (subsector, polygon) in subsectors.iter().zip(&mut polygons) {
+    for ((subsector, polygon), cell) in
+        subsectors.iter().zip(&mut polygons).zip(cells)
+    {
         let Some(end) = subsector.first_seg.checked_add(subsector.seg_count)
         else {
-            *polygon = None;
             continue;
         };
         let Some(leaf_segs) = segs.get(subsector.first_seg..end) else {
-            *polygon = None;
             continue;
         };
-        let Some(mut clipped) = polygon.take() else {
+        let Some(cell) = cell else {
             continue;
         };
-        let mut valid = true;
-        for seg in leaf_segs {
-            let (start_index, end_index) = seg
-                .linedef
-                .and_then(|line_index| lines.get(line_index))
-                .and_then(|line| match seg.direction {
-                    0 => Some((line.start, line.end)),
-                    1 => Some((line.end, line.start)),
-                    _ => None,
-                })
-                .unwrap_or((seg.start, seg.end));
-            let (Some(start), Some(end)) =
-                (vertices.get(start_index), vertices.get(end_index))
-            else {
-                valid = false;
-                break;
-            };
-            clipped = clip_polygon_to_line(
-                &clipped,
-                *start,
-                end.x - start.x,
-                end.y - start.y,
-                true,
-            );
+        let boundaries: Option<Vec<_>> = leaf_segs
+            .iter()
+            .map(|seg| {
+                let (start, end) = seg
+                    .linedef
+                    .and_then(|line_index| lines.get(line_index))
+                    .and_then(|line| match seg.direction {
+                        0 => Some((line.start, line.end)),
+                        1 => Some((line.end, line.start)),
+                        _ => None,
+                    })
+                    .unwrap_or((seg.start, seg.end));
+                Some((*vertices.get(start)?, *vertices.get(end)?))
+            })
+            .collect();
+        let Some(boundaries) = boundaries else { continue };
+        let mut pieces = vec![cell];
+        for group in reflex_groups(leaf_segs, &boundaries) {
+            pieces = pieces
+                .iter()
+                .flat_map(|piece| front_of_any(piece, &group))
+                .collect();
         }
-        remove_coincident_vertices(&mut clipped);
-        let touches_seed = clipped.iter().any(|point| {
-            point.x == seed_min_x
-                || point.x == seed_max_x
-                || point.y == seed_min_y
-                || point.y == seed_max_y
+        let touches_seed = |piece: &Vec<MapVertex>| {
+            piece.iter().any(|point| {
+                point.x == seed_min_x
+                    || point.x == seed_max_x
+                    || point.y == seed_min_y
+                    || point.y == seed_max_y
+            })
+        };
+        pieces.retain(|piece| {
+            piece.len() >= 3
+                && polygon_area(piece) > 0.01
+                && !touches_seed(piece)
         });
-        if valid
-            && clipped.len() >= 3
-            && polygon_area(&clipped) > 0.01
-            && !touches_seed
-        {
-            *polygon = Some(clipped);
-        }
+        *polygon = pieces;
     }
     polygons
+}
+
+type Boundary = (MapVertex, MapVertex);
+
+/// Groups a leaf's SEG lines so that the plane is the intersection over
+/// groups of what lies in front of any line of a group.
+///
+/// Classic Doom draws a leaf's planes in front of its SEGs. Where one SEG
+/// ends at the next one's start and turns left or back, as around the corner
+/// of a pillar standing in the leaf, the leaf is not convex there: the plane
+/// lies in front of either SEG. Every other SEG bounds the leaf on its own.
+fn reflex_groups(
+    segs: &[MapSeg],
+    boundaries: &[Boundary],
+) -> Vec<Vec<Boundary>> {
+    let mut group: Vec<usize> = (0..segs.len()).collect();
+    let root = |group: &[usize], mut index: usize| {
+        while group.get(index).is_some_and(|parent| *parent != index) {
+            index = group.get(index).copied().unwrap_or(index);
+        }
+        index
+    };
+    for (first, seg) in segs.iter().enumerate() {
+        for (second, next) in segs.iter().enumerate() {
+            let (Some(a), Some(b)) =
+                (boundaries.get(first), boundaries.get(second))
+            else {
+                continue;
+            };
+            let (a_dx, a_dy) = (a.1.x - a.0.x, a.1.y - a.0.y);
+            let (b_dx, b_dy) = (b.1.x - b.0.x, b.1.y - b.0.y);
+            let turn = a_dx * b_dy - a_dy * b_dx;
+            let back = turn == 0.0 && a_dx * b_dx + a_dy * b_dy < 0.0;
+            if first != second && seg.end == next.start && (turn > 0.0 || back)
+            {
+                let (a, b) = (root(&group, first), root(&group, second));
+                if let Some(parent) = group.get_mut(a) {
+                    *parent = b;
+                }
+            }
+        }
+    }
+    let mut groups: Vec<(usize, Vec<Boundary>)> = Vec::new();
+    for (index, boundary) in boundaries.iter().enumerate() {
+        let key = root(&group, index);
+        match groups.iter_mut().find(|(root, _)| *root == key) {
+            Some((_, members)) => members.push(*boundary),
+            None => groups.push((key, vec![*boundary])),
+        }
+    }
+    groups.into_iter().map(|(_, members)| members).collect()
+}
+
+/// Splits the part of a convex polygon in front of any of `lines` into
+/// disjoint convex pieces: in front of the first line, behind it and in
+/// front of the second, and so on.
+fn front_of_any(
+    polygon: &[MapVertex],
+    lines: &[Boundary],
+) -> Vec<Vec<MapVertex>> {
+    let mut pieces = Vec::new();
+    let mut rest = polygon.to_vec();
+    for (start, end) in lines {
+        let (dx, dy) = (end.x - start.x, end.y - start.y);
+        let mut piece = clip_polygon_to_line(&rest, *start, dx, dy, true);
+        remove_coincident_vertices(&mut piece);
+        pieces.push(piece);
+        rest = clip_polygon_to_line(&rest, *start, dx, dy, false);
+    }
+    pieces
 }
 
 /// Maximum offset allowed when a partition's rounded SEG endpoints identify
@@ -338,7 +408,7 @@ fn remove_coincident_vertices(polygon: &mut Vec<MapVertex>) {
     }
 }
 
-fn polygon_area(polygon: &[MapVertex]) -> f64 {
+pub(crate) fn polygon_area(polygon: &[MapVertex]) -> f64 {
     polygon
         .iter()
         .zip(polygon.iter().cycle().skip(1))
@@ -681,6 +751,54 @@ mod tests {
         assert!(right.iter().all(|point| point.x >= 0.0));
         assert!(left.iter().all(|point| point.x <= 0.0));
         assert_eq!(polygon_area(right) + polygon_area(left), 8.0);
+    }
+
+    #[test]
+    fn a_pillar_corner_in_a_leaf_keeps_the_plane_on_both_sides() {
+        let point = |x, y| MapVertex { x, y };
+        let cell = [
+            point(0.0, 0.0),
+            point(0.0, 64.0),
+            point(64.0, 64.0),
+            point(64.0, 0.0),
+        ];
+        // Two faces of a pillar filling the cell's north-west quarter: east
+        // along x = 32, then north along y = 32, so the corner turns left.
+        let boundaries = [
+            (point(32.0, 32.0), point(32.0, 64.0)),
+            (point(0.0, 32.0), point(32.0, 32.0)),
+        ];
+        let segs = [
+            MapSeg { start: 1, end: 2, linedef: None, direction: 0 },
+            MapSeg { start: 0, end: 1, linedef: None, direction: 0 },
+        ];
+
+        let groups = reflex_groups(&segs, &boundaries);
+        assert_eq!(groups.len(), 1);
+        let pieces: Vec<_> = groups
+            .iter()
+            .flat_map(|group| front_of_any(&cell, group))
+            .collect();
+
+        // Everything but the pillar's quarter, without overlap.
+        let area: f64 = pieces.iter().map(|piece| polygon_area(piece)).sum();
+        assert_eq!(area, polygon_area(&cell) * 0.75);
+        assert!(pieces.iter().all(|piece| polygon_is_strictly_convex(piece)));
+    }
+
+    #[test]
+    fn a_right_turn_keeps_each_seg_bounding_the_leaf() {
+        let point = |x, y| MapVertex { x, y };
+        let boundaries = [
+            (point(0.0, 32.0), point(32.0, 32.0)),
+            (point(32.0, 32.0), point(32.0, 0.0)),
+        ];
+        let segs = [
+            MapSeg { start: 0, end: 1, linedef: None, direction: 0 },
+            MapSeg { start: 1, end: 2, linedef: None, direction: 0 },
+        ];
+
+        assert_eq!(reflex_groups(&segs, &boundaries).len(), 2);
     }
 }
 

@@ -11,7 +11,8 @@ use redlink_resources::{
 mod render_sector;
 
 use super::geometry::{
-    bsp_cell_polygons, polygon_is_strictly_convex, subsector_polygon,
+    bsp_cell_polygons, polygon_area, polygon_is_strictly_convex,
+    subsector_polygon,
 };
 use super::{
     PlaneKind, SKY_FLAT, SceneBatch, SceneDiagnostics, SceneError,
@@ -45,7 +46,7 @@ pub(super) fn append_planes(
         ..SceneDiagnostics::default()
     };
     for (subsector_index, subsector) in map.subsectors().enumerate() {
-        let bsp_polygon = bsp_polygons.next().flatten();
+        let pieces = bsp_polygons.next().unwrap_or_default();
         let Some(end) = subsector.first_seg.checked_add(subsector.seg_count)
         else {
             return Err(SceneError::InvalidSubsector(subsector_index));
@@ -56,13 +57,16 @@ pub(super) fn append_planes(
         if subsector_polygon(run, vertices).is_some() {
             diagnostics.closed_seg_chains += 1;
         }
-        let Some(polygon) = bsp_polygon else {
+        // The largest piece stands for the leaf where one polygon is needed.
+        let Some(polygon) = pieces.iter().max_by(|first, second| {
+            polygon_area(first).total_cmp(&polygon_area(second))
+        }) else {
             diagnostics.rejected_bsp_cells += 1;
             diagnostics.rejected_bsp_cell_indices.push(subsector_index);
             continue;
         };
         diagnostics.bounded_bsp_cells += 1;
-        if !polygon_is_strictly_convex(&polygon) {
+        if !pieces.iter().all(|piece| polygon_is_strictly_convex(piece)) {
             diagnostics.invalid_plane_polygons += 1;
             diagnostics.invalid_plane_polygon_indices.push(subsector_index);
             continue;
@@ -76,7 +80,7 @@ pub(super) fn append_planes(
             diagnostics.mixed_sector_subsector_indices.push(subsector_index);
         }
         let plane_sector = boundaries
-            .for_self_referencing_leaf(run, &polygon)
+            .for_self_referencing_leaf(run, polygon)
             .unwrap_or(sector_index);
         let rendered = sectors
             .get(plane_sector)
@@ -126,18 +130,20 @@ pub(super) fn append_planes(
                     batch: batches.len(),
                 });
             }
-            append_plane(
-                &polygon,
-                subsector_index,
-                height,
-                plane,
-                material,
-                surface,
-                scene_vertices,
-                indices,
-                materials,
-                batches,
-            )?;
+            for piece in &pieces {
+                append_plane(
+                    piece,
+                    subsector_index,
+                    height,
+                    plane,
+                    material,
+                    surface,
+                    scene_vertices,
+                    indices,
+                    materials,
+                    batches,
+                )?;
+            }
         }
     }
     Ok(diagnostics)
