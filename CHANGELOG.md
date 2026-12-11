@@ -23,6 +23,8 @@
 
 ### Fixed bugs
 
+- Tile the finale text's flat across the whole of a wide screen instead of a
+  pillarboxed 4:3 page.
 - Tint the sky's edge caps with the pain, pickup and suit palettes, gamma and
   the fixed colormaps, as the rest of the sky, so looking up keeps the tint.
 - Draw the walls of sectors that only a boss death moves, such as E1M8's

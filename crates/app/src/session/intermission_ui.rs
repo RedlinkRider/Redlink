@@ -16,6 +16,26 @@ const STATS_TOP: f32 = 50.0;
 const TIME_LEFT: f32 = 16.0;
 const TIME_TOP: f32 = 168.0;
 
+/// The page area the finale text's flat covers, top-left then bottom-right:
+/// the 320 by 200 page and beyond it every side a wide or tall screen
+/// shows, as the original tiles the whole screen.
+const FINALE_FLAT_REACH: [[f32; 2]; 2] = [[-320.0, -200.0], [640.0, 400.0]];
+
+/// Top-left corners of the tiles of a `width` by `height` flat across
+/// [`FINALE_FLAT_REACH`], aligned to the page's corner.
+fn flat_tiles(width: u16, height: u16) -> impl Iterator<Item = [f32; 2]> {
+    let [width, height] = [width, height].map(|size| f32::from(size.max(1)));
+    let [[left, top], [right, bottom]] = FINALE_FLAT_REACH;
+    let span = |from: f32, to: f32, size: f32| {
+        (from / size).floor() as i16..(to / size).ceil() as i16
+    };
+    span(top, bottom, height).flat_map(move |row| {
+        span(left, right, width).map(move |column| {
+            [f32::from(column) * width, f32::from(row) * height]
+        })
+    })
+}
+
 /// Centres a backdrop in the 320-wide frame; wider art overhangs both
 /// sides to fill a wide screen.
 fn backdrop_origin(backdrop: ScreenPicture) -> [f32; 2] {
@@ -222,15 +242,9 @@ impl Session {
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font);
-        builder.framed();
         if let Some(flat) = finale.flat {
-            let [width, height] = [flat.width, flat.height].map(f32::from);
-            for row in 0..(200.0 / height).ceil() as u16 {
-                for column in 0..(320.0 / width).ceil() as u16 {
-                    let origin =
-                        [f32::from(column) * width, f32::from(row) * height];
-                    builder.picture(flat, origin);
-                }
+            for origin in flat_tiles(flat.width, flat.height) {
+                builder.picture(flat, origin);
             }
         }
         let typed = (tics.saturating_sub(10) / FINALE_TEXT_TICS) as usize;
@@ -336,5 +350,26 @@ impl Session {
     pub(super) fn picture(&self, name: &str) -> Option<ScreenPicture> {
         let name = LumpName::parse(name).ok()?;
         self.screen_pictures.as_ref()?.get(name)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::flat_tiles;
+
+    #[test]
+    fn the_finale_flat_fills_a_wide_screen_from_the_page_corner() {
+        let tiles: Vec<_> = flat_tiles(64, 64).collect();
+        assert!(tiles.contains(&[0.0, 0.0]));
+        // A 16:9 screen shows the page from x -53.5 to 373.5.
+        let covers = |x: f32, y: f32| {
+            tiles.iter().any(|&[left, top]| {
+                (left..left + 64.0).contains(&x)
+                    && (top..top + 64.0).contains(&y)
+            })
+        };
+        for (x, y) in [(-53.5, 0.0), (373.4, 199.9), (-200.0, -100.0)] {
+            assert!(covers(x, y), "{x}, {y}");
+        }
     }
 }

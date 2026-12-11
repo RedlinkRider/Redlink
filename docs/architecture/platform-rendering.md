@@ -46,9 +46,10 @@ in black, as the Read This pages are. Any key or mouse button opens the menu; Es
 game, and New Game loads the map as from a level.
 
 The intermission and finale screens are laid out in the same 320 by 200 frame, centred and pillarboxed in black, and
-shrunk whole on a viewport narrower than 4:3. A backdrop wider than 320 overhangs both sides of the frame. A screen
-sprite can be `framed`, clipped by a scissor to the centred frame; the finale's tiled flat and the bunny scroll use it so
-their overhanging columns stay out of the black bars.
+shrunk whole on a viewport narrower than 4:3. A backdrop wider than 320 overhangs both sides of the frame. The finale
+text's flat is no picture but a pattern, so it tiles the whole screen, as Helion's does; only the text keeps to the
+frame. A screen sprite can be `framed`, clipped by a scissor to the centred frame; the bunny scroll uses it so its
+overhanging columns stay out of the black bars.
 
 Winit owns native window integration and delivers input and window events to the application. Winit types stay at the
 application boundary. Keeping SDL3 would have retained the system SDL library and the custom raw-handle bridge. Winit
