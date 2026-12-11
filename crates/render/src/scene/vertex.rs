@@ -84,6 +84,34 @@ pub(super) fn cluster_height_planes(
         .collect()
 }
 
+/// How far each cluster's vertices may reach below its lowest and above its
+/// highest plane: a masked texture hangs from a plane by its offset and
+/// height, unclipped where the planes on both sides are alike.
+pub(super) fn cluster_height_reach(
+    clusters: &[SceneCluster],
+    indices: &[u32],
+    vertices: &[GpuVertex],
+) -> Vec<[f32; 2]> {
+    clusters
+        .iter()
+        .map(|cluster| {
+            let start = cluster.first_index as usize;
+            let end = start + cluster.index_count as usize;
+            indices
+                .get(start..end)
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|index| vertices.get(*index as usize))
+                .filter(|vertex| vertex.planes[2] >= MODE_MASKED)
+                .fold([0.0_f32, 0.0], |[below, above], vertex| {
+                    let [top, reciprocal_height] = vertex.anchor;
+                    let bottom = top - reciprocal_height.recip();
+                    [below.min(bottom), above.max(top)]
+                })
+        })
+        .collect()
+}
+
 /// Plane-table entries a packed vertex's height can take, as the shader
 /// computes it: its plane and limit plane, and for a masked edge also the
 /// ceilings that follow both floors.

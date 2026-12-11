@@ -426,3 +426,33 @@ fn clusters_list_the_planes_of_their_own_vertices() {
         [vec![0, 1], vec![2, 4, 5, 6, 7]]
     );
 }
+
+#[test]
+fn a_masked_edge_reaches_as_far_as_its_texture_hangs() {
+    let vertex = |mode, anchor| GpuVertex {
+        planes: [0, 0, mode, NO_PLANE],
+        anchor,
+        ..GpuVertex::zeroed()
+    };
+    let vertices = [
+        vertex(LIMIT_NONE, [500.0, 0.5]),
+        vertex(MODE_MASKED, [1.0, 1.0 / 128.0]),
+        vertex(MODE_MASKED + 3, [24.0, 1.0 / 16.0]),
+    ];
+    let cluster = |first_index| SceneCluster {
+        batch: 0,
+        first_index,
+        index_count: 3,
+        min: [0.0; 2],
+        max: [0.0; 2],
+    };
+
+    assert_eq!(
+        cluster_height_reach(
+            &[cluster(0), cluster(3)],
+            &[0, 0, 0, 1, 2, 2],
+            &vertices,
+        ),
+        [[0.0, 0.0], [-127.0, 24.0]]
+    );
+}

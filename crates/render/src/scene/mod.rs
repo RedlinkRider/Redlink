@@ -34,8 +34,8 @@ use crate::{
     SceneCluster, SceneUpload, SceneVertex, SurfaceKind, ViewLight,
 };
 use vertex::{
-    GpuVertex, cluster_height_planes, gpu_vertex, validate_batch_materials,
-    validate_batches, validate_plane_heights,
+    GpuVertex, cluster_height_planes, cluster_height_reach, gpu_vertex,
+    validate_batch_materials, validate_batches, validate_plane_heights,
 };
 
 /// Colormap row classic Doom draws a surface with: 0 is the brightest of
@@ -595,6 +595,7 @@ impl UploadedScene {
             clusters,
             plane_heights,
             &cluster_height_planes(clusters, indices, &vertices),
+            &cluster_height_reach(clusters, indices, &vertices),
         )?;
         Ok(Self {
             vertex_buffer,

@@ -252,7 +252,8 @@ Each frame the renderer then tests every cluster's bounds against the view frust
 (`crates/render/src/scene/culling.rs`) and draws the visible clusters of a batch, merging neighbours in index order into
 one draw. The vertical extent of every cluster was then the lowest to highest live plane height of the map, so moving
 sectors and pitched views stayed conservative; each cluster now spans the live heights of the planes its own vertices
-follow (see [Visibility and culling](visibility.md#current-state)). Use fixed camera paths and repeated measurements to
+follow, widened by how far a masked middle texture hangs past them (see
+[Visibility and culling](visibility.md#current-state)). Use fixed camera paths and repeated measurements to
 evaluate culling benefit and the remaining per-pixel cost of sky shading across the representative workload suite.
 Drawing the sky material after other opaque surfaces can allow early depth rejection of hidden sky pixels, but needs
 controlled measurements before adoption.

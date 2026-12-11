@@ -23,6 +23,9 @@
 
 ### Fixed bugs
 
+- Keep fake force fields and other masked middle textures hung past their
+  sector's planes from vanishing as the player approaches: view culling now
+  bounds them by where the texture hangs.
 - Draw transparent texels of a wall texture as palette index 0 on one-sided
   lines and upper and lower spans, as the original's composed textures do,
   instead of leaving holes into the void. Only two-sided middle textures cut

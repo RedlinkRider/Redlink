@@ -95,12 +95,14 @@ impl SceneCulling {
     /// Checks that `clusters` are grouped by batch in batch order and that
     /// the clusters of a batch follow each other in index order and cover
     /// it exactly. `cluster_planes` lists, per cluster, the plane-table
-    /// entries its vertex heights follow.
+    /// entries its vertex heights follow, and `cluster_reach` how far its
+    /// vertices may reach below and above those planes.
     pub(super) fn new(
         batches: &[SceneBatch],
         clusters: &[SceneCluster],
         plane_heights: &[f32],
         cluster_planes: &[Vec<u32>],
+        cluster_reach: &[[f32; 2]],
     ) -> Result<Self, RenderError> {
         let mut batch_clusters = vec![0..0; batches.len()];
         let mut previous: Option<&SceneCluster> = None;
@@ -149,7 +151,11 @@ impl SceneCulling {
         Ok(Self {
             clusters: clusters.to_vec(),
             batch_clusters,
-            heights: ClusterHeights::new(cluster_planes, plane_heights),
+            heights: ClusterHeights::new(
+                cluster_planes,
+                cluster_reach,
+                plane_heights,
+            ),
             frustum: None,
             bounds_revision: 0,
         })

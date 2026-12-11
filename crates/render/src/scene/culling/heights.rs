@@ -11,6 +11,8 @@
 pub(super) struct ClusterHeights {
     /// Plane-table entries each cluster follows.
     cluster_planes: Vec<Vec<u32>>,
+    /// How far each cluster reaches below and above its planes.
+    reach: Vec<[f32; 2]>,
     /// Clusters following each plane-table entry.
     plane_clusters: Vec<Vec<u32>>,
     /// Plane heights the bounds were computed from.
@@ -26,10 +28,12 @@ pub(super) struct ClusterHeights {
 
 impl ClusterHeights {
     /// Bounds clusters following `cluster_planes`, an entry per cluster
-    /// listing plane-table indices. Indices outside `plane_heights` are
-    /// ignored.
+    /// listing plane-table indices, extended by `reach` below and above;
+    /// a cluster without one reaches no further. Indices outside
+    /// `plane_heights` are ignored.
     pub(super) fn new(
         cluster_planes: &[Vec<u32>],
+        reach: &[[f32; 2]],
         plane_heights: &[f32],
     ) -> Self {
         let mut plane_clusters = vec![Vec::new(); plane_heights.len()];
@@ -54,6 +58,7 @@ impl ClusterHeights {
         let count = cluster_planes.len();
         let mut heights = Self {
             cluster_planes,
+            reach: reach.to_vec(),
             plane_clusters,
             heights: Vec::new(),
             bounds: vec![[0.0; 2]; count],
@@ -65,17 +70,20 @@ impl ClusterHeights {
         heights
     }
 
-    /// Lowest and highest live height of `cluster`; of every plane when
-    /// the cluster follows none.
+    /// Lowest and highest live height of `cluster`, with its reach; of
+    /// every plane when the cluster follows none.
     pub(super) fn bounds(&self, cluster: usize) -> [f32; 2] {
         let follows_planes = self
             .cluster_planes
             .get(cluster)
             .is_some_and(|planes| !planes.is_empty());
-        match self.bounds.get(cluster) {
+        let [low, high] = match self.bounds.get(cluster) {
             Some(bounds) if follows_planes => *bounds,
             _ => self.overall,
-        }
+        };
+        let [below, above] =
+            self.reach.get(cluster).copied().unwrap_or_default();
+        [low + below, high + above]
     }
 
     /// Bounds again every cluster following a plane whose height changed.
