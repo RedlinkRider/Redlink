@@ -78,8 +78,16 @@ fn a_view_point_is_typed_or_pasted_from_idmypos() {
         "ang=0x40000000;x,y=(0x4200000,0xf1e00000)".parse().unwrap();
     assert_eq!((pasted.x, pasted.y), (1056.0, -3616.0));
     assert_eq!(pasted.angle_degrees, Some(90.0));
+    let flying: ViewPoint =
+        "X,Y,Z=(26.3,-5302.4,-2300.0) ANG=356.4".parse().unwrap();
+    assert_eq!(
+        (flying.x, flying.y, flying.z, flying.angle_degrees),
+        (26.3, -5302.4, Some(-2300.0), Some(356.4))
+    );
 
-    for wrong in ["1056", "1,2,3,4", "a,b", "ang=0x1;x,y=(0x2)"] {
+    for wrong in
+        ["1056", "1,2,3,4", "a,b", "ang=0x1;x,y=(0x2)", "x,y,z=(1,2) ang=3"]
+    {
         assert!(wrong.parse::<ViewPoint>().is_err(), "{wrong}");
     }
 }

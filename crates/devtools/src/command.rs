@@ -29,12 +29,13 @@ pub enum DevCommand {
         /// The PNG file to write.
         #[arg(value_name = "OUT.png")]
         output: PathBuf,
-        /// Where to stand: X,Y[,Z], or the IDMYPOS message pasted whole.
+        /// Where to stand: X,Y[,Z], or the IDMYPOS message or the
+        /// free-flight camera's x,y,z line pasted whole.
         /// Without Z, the eye is 41 units above the floor.
         #[arg(long, value_name = "X,Y[,Z]", allow_hyphen_values = true)]
         at: ViewPoint,
         /// Facing in degrees, counterclockwise from east. Defaults to the
-        /// IDMYPOS angle, else east.
+        /// pasted angle, else east.
         #[arg(long, value_name = "DEGREES", allow_negative_numbers = true)]
         angle: Option<f64>,
         /// Degrees to look above the horizon; negative looks down.

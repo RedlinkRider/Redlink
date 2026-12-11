@@ -80,7 +80,7 @@ pub(super) struct Session {
     /// Whether a full-screen page blacks out the frame.
     screen_covered: bool,
     noclip_text: Option<ScreenUiId>,
-    /// The free-flight camera's `IDMYPOS` message, shown while it flies.
+    /// The free-flight camera's position line, shown while it flies.
     position_text: Option<ScreenUiId>,
     /// The map's title, shown on the automap.
     map_title_text: Option<ScreenUiId>,
@@ -780,7 +780,7 @@ impl Session {
             (&mut self.screen_text, self.position_text)
         {
             if noclip_active {
-                text.set_text(id, &camera_position_message(camera).text());
+                text.set_text(id, &camera_position_line(camera));
             }
             text.set_visible(id, noclip_active);
         }
@@ -1013,30 +1013,31 @@ fn music_message(
 /// The `IDMYPOS` message: the player's angle as a binary angle and its
 /// position in fixed point. Source: `cheat_mypos`.
 fn position_message(body: &redlink_engine::PlayerBody) -> GameMessage {
-    let position = body.position();
-    map_position_message(body.yaw_radians(), position.x, position.y)
-}
-
-/// The `IDMYPOS` message for the free-flight camera.
-fn camera_position_message(camera: Camera) -> GameMessage {
-    let yaw = (-camera.forward.z).atan2(camera.forward.x);
-    map_position_message(
-        f64::from(yaw),
-        f64::from(camera.position.x),
-        f64::from(-camera.position.z),
-    )
-}
-
-fn map_position_message(yaw_radians: f64, x: f64, y: f64) -> GameMessage {
     const TURN: f64 = 4_294_967_296.0;
     const FRACTION: f64 = 65_536.0;
-    let turns =
-        yaw_radians.rem_euclid(std::f64::consts::TAU) / std::f64::consts::TAU;
+    let turns = body.yaw_radians().rem_euclid(std::f64::consts::TAU)
+        / std::f64::consts::TAU;
+    let position = body.position();
     GameMessage::Position {
         angle: (turns * TURN) as u64 as u32,
-        x: (x * FRACTION) as i64 as i32,
-        y: (y * FRACTION) as i64 as i32,
+        x: (position.x * FRACTION) as i64 as i32,
+        y: (position.y * FRACTION) as i64 as i32,
     }
+}
+
+/// The free-flight camera's position and angle in decimal map units and
+/// degrees. Unlike `IDMYPOS`, the HUD font can't blur its digits (B and 8,
+/// D and 0), and it gives the height. `redlink dev snapshot --at` reads it.
+fn camera_position_line(camera: Camera) -> String {
+    let yaw = (-camera.forward.z).atan2(camera.forward.x).to_degrees();
+    let position = camera.position;
+    format!(
+        "x,y,z=({:.1},{:.1},{:.1}) ang={:.1}",
+        position.x,
+        -position.z,
+        position.y,
+        yaw.rem_euclid(360.0)
+    )
 }
 
 /// Queues `message` when messages are `shown`.
@@ -1099,22 +1100,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_free_flight_position_reads_back_the_map_position() {
-        let pose = redlink_render::CameraPose::from_map(
-            856.5, -325.25, 80.0, 3.8, 0.4,
-        )
-        .unwrap();
+    fn the_free_flight_position_line_reads_back_the_map_position() {
+        let pose =
+            redlink_render::CameraPose::from_map(856.5, -325.5, 80.0, 3.8, 0.4)
+                .unwrap();
         let camera = Camera {
             position: pose.position.into(),
             forward: pose.forward.into(),
         };
-        let GameMessage::Position { angle, x, y } =
-            camera_position_message(camera)
-        else {
-            panic!("not a position message");
-        };
-        assert_eq!((x, y), (856 * 65536 + 32768, -325 * 65536 - 16384));
-        let expected = 3.8 / std::f64::consts::TAU * 4_294_967_296.0;
-        assert!((f64::from(angle) - expected).abs() < 2048.0);
+        assert_eq!(
+            camera_position_line(camera),
+            "x,y,z=(856.5,-325.5,80.0) ang=217.7"
+        );
     }
 }

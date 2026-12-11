@@ -44,7 +44,8 @@ info level.
 `redlink dev snapshot OUT.png --at X,Y[,Z]` draws one view of the selected map to a PNG file without
 opening a window and exits. It draws the world only, with no HUD, weapon or things. Without Z the
 eye stands 41 units above the floor under the point. `--at` also accepts the `IDMYPOS` message
-pasted whole, which gives the angle too. `--angle` faces counterclockwise from east in degrees,
+or the free-flight camera's `x,y,z=(X,Y,Z) ang=DEGREES` line pasted whole, which give the angle
+too; the free-flight line also gives the height. `--angle` faces counterclockwise from east in degrees,
 `--pitch` looks up (negative looks down), `--size` defaults to `1280x720` and `--fov` sets the field
 of view of a 4:3 view, as the options menu does. Without a hardware adapter, it draws with a
 software one.
