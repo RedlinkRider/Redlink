@@ -37,6 +37,7 @@ struct TextElement {
     text: String,
     position: [f32; 2],
     alignment: TextAlignment,
+    shade: ScreenShade,
     visible: bool,
     dirty: bool,
     sprites: Vec<ScreenSprite>,
@@ -194,6 +195,7 @@ impl ScreenUi {
             text: text.to_owned(),
             position,
             alignment,
+            shade: ScreenShade::Plain,
             visible: true,
             dirty: true,
             sprites: Vec::new(),
@@ -230,6 +232,14 @@ impl ScreenUi {
             element.dirty = true;
         }
         true
+    }
+
+    pub fn set_text_shade(&mut self, id: ScreenUiId, shade: ScreenShade) {
+        if let Some(Some(UiElement::Text(element))) =
+            self.elements.get_mut(id.0)
+        {
+            element.shade = shade;
+        }
     }
 
     pub fn set_visible(&mut self, id: ScreenUiId, visible: bool) -> bool {
@@ -292,6 +302,7 @@ impl ScreenUi {
                     }
                     output.extend(text.sprites.iter().copied().map(
                         |mut sprite| {
+                            sprite.shade = text.shade;
                             sprite.position[0] *= self.scale[0];
                             sprite.position[1] *= self.scale[1];
                             sprite.scale[0] *= self.scale[0];

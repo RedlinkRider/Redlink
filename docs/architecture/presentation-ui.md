@@ -19,9 +19,11 @@ does not own screen coordinates, fonts, sprites, or menu behavior.
 HUD policy.
 
 `redlink-resources` owns WAD mounting, lookup precedence, and decoding. The UI crate may request and arrange resources,
-but it does not own mount or override policy. Doom pictures and glyphs should come from mounted WADs; the UI crate must
-not introduce bundled replacement artwork. Source-port labels and messages may remain text data rendered through the
-mounted IWAD font.
+but it does not own mount or override policy. Redlink aims to build its menus entirely from mounted Doom WAD lumps
+where feasible, including their pictures and glyphs. Independently authored Redlink assets may fill gaps where the
+available lumps cannot reasonably provide a menu element. Follow the [source and asset provenance
+rules](../engineering-standards.md#source-and-asset-provenance). Source-port labels and messages may remain text data
+rendered through the mounted IWAD font.
 
 ## Dependency direction
 

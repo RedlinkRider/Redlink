@@ -373,6 +373,12 @@ impl Session {
         }
     }
 
+    pub(super) fn menu_scroll(&mut self, forward: bool) {
+        if let Some(menu) = &mut self.menu {
+            menu.scroll(forward);
+        }
+    }
+
     pub(super) fn menu_click(&mut self, point: [f32; 2]) -> Option<MenuAction> {
         self.menu.as_mut().and_then(|menu| menu.click(point))
     }

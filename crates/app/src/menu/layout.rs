@@ -39,10 +39,6 @@ impl DoomMenu {
                 self.append_options_sprites(output);
                 return;
             }
-            DoomMenuPage::General => {
-                self.append_general_sprites(output);
-                return;
-            }
             DoomMenuPage::Main => {}
         }
         let logo_drawn = append_picture(self.logo, [94.0, 2.0], output);

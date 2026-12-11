@@ -165,6 +165,9 @@ for a classic or community concept.
 * **View palette.** The PLAYPAL palette the whole screen is drawn with:
   0 normally, red for damage, gold for pickups, green for the radiation
   suit. Source: `ST_doPaletteStuff`.
+* **Palette translation.** Maps source palette indices to other indices so
+  art can change colour while retaining its shading. Doom uses this for
+  player colours in `R_InitTranslationTables`.
 * **Bonus count.** The player's recent pickups, 6 per item, fading by one
   per tic; it tints the view gold. Source: `bonuscount`.
 * **Damage count.** The player's recent damage, at most 100, fading by one

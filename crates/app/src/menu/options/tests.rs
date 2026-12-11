@@ -1,0 +1,261 @@
+use super::super::MapNamingScheme;
+use super::*;
+
+const LAST_VISIBLE_ROW: usize = VISIBLE_ROWS - 1;
+fn menu() -> DoomMenu {
+    let pictures = ScreenPictures::default();
+    DoomMenu::new(
+        &pictures,
+        pictures.font(),
+        vec![1],
+        MapNamingScheme::Episodes,
+    )
+}
+
+#[test]
+fn options_opens_general_and_escape_returns_to_the_parent() {
+    let mut menu = menu();
+    menu.key(KeyCode::KeyO);
+    assert_eq!(menu.page, DoomMenuPage::Options);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.options.category.label(), "General Settings");
+    menu.key(KeyCode::Escape);
+    assert_eq!(menu.page, DoomMenuPage::Options);
+    menu.key(KeyCode::Escape);
+    assert_eq!(menu.page, DoomMenuPage::Main);
+}
+
+#[test]
+fn sliders_step_with_the_arrows_and_enter_steps_right() {
+    let mut menu = menu();
+    open_category(&mut menu, "HUD");
+    assert_eq!(
+        menu.key(KeyCode::ArrowLeft),
+        Some(MenuAction::ChangeScreenSize { larger: false })
+    );
+    menu.key(KeyCode::Backspace);
+    open_category(&mut menu, "Mouse");
+    assert_eq!(
+        menu.key(KeyCode::Enter),
+        Some(MenuAction::ChangeMouseSensitivity { faster: true })
+    );
+    assert_eq!(next_screen_blocks(12, false), 11);
+    assert_eq!(next_screen_blocks(11, true), 11);
+    assert_eq!(next_screen_blocks(2, true), 3);
+    menu.options.screen_blocks = 12;
+    menu.options.mouse_sensitivity = 9;
+    assert_eq!(menu.options.slider(SCREEN_SIZE), (8, 9));
+    assert_eq!(menu.options.slider(MOUSE_SENSITIVITY), (9, 10));
+}
+
+fn open_compatibility(menu: &mut DoomMenu) {
+    open_category(menu, "Compatibility");
+}
+
+fn open_category(menu: &mut DoomMenu, name: &str) {
+    menu.open_options();
+    let row =
+        CATEGORIES.iter().position(|entry| entry.label() == name).unwrap();
+    menu.click([LIST_LEFT, row_y(row)]);
+    assert_eq!(menu.options.category.label(), name);
+}
+
+#[test]
+fn scrolling_keeps_the_pointer_and_hit_test_on_the_same_row() {
+    let mut menu = menu();
+    open_compatibility(&mut menu);
+    assert_eq!(
+        menu.option_at([LIST_LEFT, row_y(LAST_VISIBLE_ROW)]),
+        Some(LAST_VISIBLE_ROW)
+    );
+    menu.scroll_options(true);
+    assert_eq!(menu.options.first_visible, 1);
+    assert_eq!(menu.option_at([LIST_LEFT, LIST_TOP]), Some(1));
+    menu.key(KeyCode::ArrowUp);
+    assert_eq!(menu.options.first_visible, 0);
+    menu.key(KeyCode::ArrowUp);
+    let last_scroll = menu.options.max_scroll();
+    let last_row = menu.options.entries().len() - 1;
+    assert_eq!(menu.options.first_visible, last_scroll);
+    assert_eq!(
+        menu.option_at([LIST_LEFT, row_y(LAST_VISIBLE_ROW)]),
+        Some(last_row)
+    );
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.options.category.label(), "Compatibility");
+    menu.key(KeyCode::Escape);
+    assert_eq!(menu.options.category.label(), "Options");
+    assert_eq!(menu.options.first_visible, 0);
+    menu.key(KeyCode::Enter);
+    assert_eq!(menu.options.category.label(), "Compatibility");
+    assert_eq!(menu.options.first_visible, 0);
+}
+
+#[test]
+fn scrollbar_is_hidden_when_all_visible_rows_fit() {
+    let mut menu = menu();
+    menu.options.category =
+        Entry::Category("Exactly visible", &[Entry::Placeholder; VISIBLE_ROWS]);
+    menu.options.scrollbar_track =
+        Some(ScreenPicture { image: 0, width: 8, height: 128, offset: [0; 2] });
+    menu.options.scrollbar_thumb =
+        Some(ScreenPicture { image: 1, width: 5, height: 11, offset: [0; 2] });
+    let mut sprites = Vec::new();
+    menu.options.append_scrollbar(320.0, &mut sprites);
+    assert!(sprites.is_empty());
+    assert!(!menu.click_scrollbar([319.0, 100.0]));
+}
+
+#[test]
+fn settings_appear_once_in_their_requested_categories() {
+    let expected = [
+        ("General Settings", Setting::Messages),
+        ("Mouse", Setting::MouseSensitivity),
+        ("Gameplay", Setting::AlwaysRun),
+        ("Video", Setting::FieldOfView),
+        ("Video", Setting::ScreenMelt),
+        ("HUD", Setting::HudSize),
+    ];
+
+    for (category_label, setting) in expected {
+        let matches = CATEGORIES.iter().filter_map(|entry| match entry {
+            Entry::Category(label, entries) if *label == category_label => {
+                Some(entries.iter().filter(|entry| {
+                    matches!(entry, Entry::Setting(_, actual) if *actual == setting)
+                }).count())
+            }
+            _ => None,
+        }).sum::<usize>();
+        assert_eq!(
+            matches, 1,
+            "{setting:?} should appear once in {category_label}"
+        );
+    }
+
+    let total = CATEGORIES
+        .iter()
+        .map(|entry| match entry {
+            Entry::Category(_, entries) => entries
+                .iter()
+                .filter(|entry| matches!(entry, Entry::Setting(..)))
+                .count(),
+            _ => 0,
+        })
+        .sum::<usize>();
+    assert_eq!(total, expected.len());
+}
+
+#[test]
+fn mouse_category_reuses_the_existing_sensitivity_action() {
+    let mut menu = menu();
+    menu.key(KeyCode::KeyO);
+    menu.click([LIST_LEFT, row_y(1)]);
+    assert_eq!(menu.options.category.label(), "Keybindings");
+    menu.key(KeyCode::Backspace);
+    menu.click([LIST_LEFT, row_y(3)]);
+    assert_eq!(menu.options.category.label(), "Controller");
+    menu.key(KeyCode::Backspace);
+    menu.click([LIST_LEFT, row_y(2)]);
+    assert_eq!(menu.options.category.label(), "Mouse");
+    assert_eq!(
+        menu.key(KeyCode::ArrowLeft),
+        Some(MenuAction::ChangeMouseSensitivity { faster: false })
+    );
+    menu.key(KeyCode::Backspace);
+    assert_eq!(menu.options.category.label(), "Options");
+    assert_eq!(menu.options.selection, 2);
+}
+
+#[test]
+fn native_scrollbar_stays_inside_the_window_at_every_scroll_offset() {
+    let rail =
+        ScreenPicture { image: 0, width: 8, height: 128, offset: [3, 123] };
+    let knob =
+        ScreenPicture { image: 1, width: 5, height: 11, offset: [-1, 2] };
+    let mut menu = menu();
+    menu.options.scrollbar_track = Some(rail);
+    menu.options.scrollbar_thumb = Some(knob);
+    open_compatibility(&mut menu);
+    let last = menu.options.max_scroll();
+
+    for viewport_width in [320.0, 426.0, 220.0] {
+        menu.viewport_width = viewport_width;
+        let right = scrollbar_right(viewport_width);
+        let x = right - 1.0;
+        let left = right - f32::from(knob.width);
+        assert!(!menu.click_scrollbar([right, 199.0]));
+        assert!(!menu.click_scrollbar([left - 1.0, 199.0]));
+        assert!(menu.click_scrollbar([x, 199.0]));
+        assert_eq!(menu.options.first_visible, last);
+        assert!(menu.click_scrollbar([x, 1.0]));
+        assert_eq!(menu.options.first_visible, 0);
+
+        let mut previous_y = 0.0;
+        for first in 0..=last {
+            let mut sprites = Vec::new();
+            menu.options.append_scrollbar(viewport_width, &mut sprites);
+            let (thumb, track) = sprites.split_last().unwrap();
+            assert_eq!(
+                track.len(),
+                usize::from(SCREEN_HEIGHT.div_ceil(rail.height))
+            );
+            for (tile, sprite) in track.iter().enumerate() {
+                assert_eq!(sprite.image, rail.image);
+                assert_eq!(
+                    sprite.position,
+                    [left, tile as f32 * f32::from(rail.height)]
+                );
+                assert_eq!(sprite.scale, [1.0, 1.0]);
+            }
+            assert_eq!(thumb.image, knob.image);
+            assert_eq!(thumb.scale, [1.0, 1.0]);
+            assert_eq!(thumb.position[0], left);
+            let y = thumb.position[1];
+            let bottom = f32::from(SCREEN_HEIGHT - knob.height);
+            assert!((previous_y..=bottom).contains(&y));
+            if first == 0 {
+                assert_eq!(y, 0.0);
+            }
+            if first == last {
+                assert_eq!(y, bottom);
+            }
+            previous_y = y;
+            menu.scroll_options(true);
+        }
+        assert_eq!(menu.options.first_visible, last);
+    }
+}
+
+#[test]
+fn selected_text_uses_gold_translation_and_rows_are_a_glyph_pixel_apart() {
+    let pictures = ScreenPictures::default();
+    let font = ScreenFont::from_glyphs((b'!'..=b'~').map(|code| {
+        (
+            char::from(code),
+            ScreenPicture {
+                image: u32::from(code),
+                width: 5,
+                height: 7,
+                offset: [0; 2],
+            },
+        )
+    }));
+    let mut menu =
+        DoomMenu::new(&pictures, font, vec![1], MapNamingScheme::Episodes);
+    menu.open_options();
+    menu.choose_option();
+    let mut sprites = Vec::new();
+    menu.append_options_sprites(&mut sprites);
+    let at = |row| {
+        sprites.iter().filter(move |sprite| {
+            (sprite.position[1] - row_y(row)).abs() < 0.001
+        })
+    };
+    assert!(at(0).any(|sprite| sprite.image == u32::from(b'>')));
+    assert!(at(0).any(|sprite| sprite.position[0] > VALUE_RIGHT - 20.0));
+    assert!(at(0).all(|sprite| sprite.shade == SELECTED_SHADE));
+    assert!(at(1).all(|sprite| sprite.shade == ScreenShade::Plain));
+    let glyph = at(0).next().unwrap();
+    let gap = ROW_STEP - 7.0 * glyph.scale[1];
+    assert!((gap - glyph.scale[1]).abs() < 0.001);
+}

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use redlink_render::{FrameStatus, SurfaceSize, screen_position};
 use web_time::Instant;
-use winit::event::{ElementState, MouseButton, WindowEvent};
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::keyboard::PhysicalKey;
 
 use super::events::{
@@ -112,6 +112,17 @@ impl WindowSession {
                             self.input.set_key(code, pressed);
                         }
                     }
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. }
+                if self.session.menu_open() =>
+            {
+                let vertical = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => y,
+                    MouseScrollDelta::PixelDelta(point) => point.y as f32,
+                };
+                if vertical != 0.0 {
+                    self.session.menu_scroll(vertical < 0.0);
                 }
             }
             WindowEvent::MouseInput {
@@ -313,10 +324,6 @@ impl WindowSession {
             }
             Some(MenuAction::ToggleMessages) => {
                 self.toggle_messages();
-                Ok(false)
-            }
-            Some(MenuAction::ChangeDetail { high }) => {
-                self.session.announce_detail(high);
                 Ok(false)
             }
             Some(MenuAction::ChangeScreenSize { larger }) => {

@@ -1,13 +1,13 @@
-//! The classic Options page. Source: `OptionsDef`, `M_DrawOptions`.
+//! Redlink’s Options menu and the retained classic Options layout.
 
 use redlink_definitions::menu_text::OPTION_ITEM_LABELS;
-use redlink_render::ScreenSprite;
+use redlink_render::{ScreenShade, ScreenSprite};
 use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
 
 use super::layout::append_picture;
 use super::{DoomMenu, DoomMenuPage, ITEM_STEP, MenuAction};
-use crate::screen::{ScreenPicture, ScreenPictures};
+use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
 use crate::ui::{ScreenUi, ScreenUiId};
 
 /// Each row's picture and hotkey; the empty rows hold the classic sliders.
@@ -18,43 +18,104 @@ const ROWS: [Option<(&str, KeyCode)>; 8] = [
     Some(("M_SCRNSZ", KeyCode::KeyS)),
     None,
     Some(("M_MSENS", KeyCode::KeyM)),
-    Some(("", KeyCode::KeyG)),
+    None,
     Some(("M_SVOL", KeyCode::KeyS)),
 ];
-const END_GAME: usize = 0;
 const MESSAGES: usize = 1;
 const DETAIL: usize = 2;
 const SCREEN_SIZE: usize = 3;
-const GENERAL: usize = 6;
 const MOUSE_SENSITIVITY: usize = 5;
-const GENERAL_ROWS: usize = 6;
-const GENERAL_LEFT: f32 = 70.0;
-const GENERAL_VALUE_LEFT: f32 = 220.0;
-const GENERAL_TOP: f32 = 44.0;
-const GENERAL_STEP: f32 = 18.0;
-const GENERAL_LABELS: [&str; GENERAL_ROWS] = [
-    "Field of View",
-    "Always Run",
-    "Messages",
-    "Screen Melt",
-    "HUD Size",
-    "Mouse Sensitivity",
+const LIST_LEFT: f32 = 68.0;
+const VALUE_RIGHT: f32 = 249.0;
+const LIST_TOP: f32 = 25.0;
+const ROW_STEP: f32 = 7.0;
+const VISIBLE_ROWS: usize = 25;
+const LIST_RIGHT: f32 = 263.0;
+const SCREEN_HEIGHT: u16 = 200;
+const SCROLLBAR_TRACK: &str = "DOORTRAK";
+const SCROLLBAR_THUMB: &str = "M_THERMO";
+const SELECTED_SHADE: ScreenShade = ScreenShade::GoldTranslation;
+const TITLE_CENTER: [f32; 2] = [160.0, 5.0];
+
+#[derive(Clone, Copy)]
+enum Entry {
+    Category(&'static str, &'static [Self]),
+    Setting(&'static str, Setting),
+    Placeholder,
+}
+
+impl Entry {
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Category(label, _) | Self::Setting(label, _) => label,
+            Self::Placeholder => "TODO",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Setting {
+    FieldOfView,
+    AlwaysRun,
+    Messages,
+    ScreenMelt,
+    HudSize,
+    MouseSensitivity,
+}
+
+const FIELD_OF_VIEW: Entry =
+    Entry::Setting("Field of View", Setting::FieldOfView);
+const ALWAYS_RUN: Entry = Entry::Setting("Always Run", Setting::AlwaysRun);
+const SHOW_MESSAGES: Entry = Entry::Setting("Messages", Setting::Messages);
+const SCREEN_MELT: Entry = Entry::Setting("Screen Melt", Setting::ScreenMelt);
+const HUD_SIZE: Entry = Entry::Setting("HUD Size", Setting::HudSize);
+const MOUSE_SPEED: Entry =
+    Entry::Setting("Mouse Sensitivity", Setting::MouseSensitivity);
+const CATEGORIES: &[Entry] = &[
+    Entry::Category("General Settings", &[SHOW_MESSAGES]),
+    Entry::Category("Keybindings", &[]),
+    Entry::Category("Mouse", &[MOUSE_SPEED]),
+    Entry::Category("Controller", &[]),
+    Entry::Category("Gameplay", &[ALWAYS_RUN]),
+    Entry::Category("Compatibility", &[Entry::Placeholder; 50]),
+    Entry::Category("Video", &[FIELD_OF_VIEW, SCREEN_MELT]),
+    Entry::Category("Audio", &[]),
+    Entry::Category("Map", &[]),
+    Entry::Category("HUD", &[HUD_SIZE]),
+    Entry::Category("Accessibility", &[]),
+    Entry::Category("Player Settings", &[]),
+    Entry::Category("Dev Settings", &[]),
 ];
+const OPTIONS: Entry = Entry::Category("Options", CATEGORIES);
+
 /// The screen sizes the slider spans, as view blocks.
 const SCREEN_BLOCKS: std::ops::RangeInclusive<u8> = 3..=11;
 const MOUSE_STEPS: u8 = 10;
 const THERMOMETER_NAMES: [&str; 4] =
-    ["M_THERML", "M_THERMM", "M_THERMR", "M_THERMO"];
+    ["M_THERML", "M_THERMM", "M_THERMR", SCROLLBAR_THUMB];
 const LEFT: f32 = 60.0;
 const TOP: f32 = 37.0;
 const TITLE: [f32; 2] = [108.0, 15.0];
 const MESSAGES_VALUE_X: f32 = LEFT + 120.0;
 const DETAIL_VALUE_X: f32 = LEFT + 175.0;
 
-pub(super) const PICTURE_NAMES: [&str; 15] = [
-    "M_OPTTTL", "M_ENDGAM", "M_MESSG", "M_DETAIL", "M_SCRNSZ", "M_MSENS",
-    "M_SVOL", "M_MSGON", "M_MSGOFF", "M_GDHIGH", "M_GDLOW", "M_THERML",
-    "M_THERMM", "M_THERMR", "M_THERMO",
+pub(super) const PICTURE_NAMES: [&str; 16] = [
+    "M_OPTTTL",
+    "M_ENDGAM",
+    "M_MESSG",
+    "M_DETAIL",
+    "M_SCRNSZ",
+    "M_MSENS",
+    "M_SVOL",
+    "M_MSGON",
+    "M_MSGOFF",
+    "M_GDHIGH",
+    "M_GDLOW",
+    "M_THERML",
+    "M_THERMM",
+    "M_THERMR",
+    SCROLLBAR_THUMB,
+    SCROLLBAR_TRACK,
 ];
 
 /// One selectable row, with its picture or fallback label.
@@ -73,6 +134,8 @@ pub(super) struct OptionsMenu {
     detail_values: [Option<ScreenPicture>; 2],
     /// The left end, middle, right end and dot.
     thermometer: Option<[ScreenPicture; 4]>,
+    scrollbar_track: Option<ScreenPicture>,
+    scrollbar_thumb: Option<ScreenPicture>,
     selected: usize,
     pub(super) messages_on: bool,
     high_detail: bool,
@@ -81,38 +144,49 @@ pub(super) struct OptionsMenu {
     pub(super) field_of_view_degrees: f32,
     pub(super) always_run: bool,
     pub(super) screen_melt: bool,
-    general_selected: usize,
-    general_title_id: ScreenUiId,
-    general_label_ids: [ScreenUiId; GENERAL_ROWS],
-    general_value_ids: [ScreenUiId; GENERAL_ROWS],
+    category: Entry,
+    parent_selection: Option<(usize, usize)>,
+    selection: usize,
+    first_visible: usize,
+    ui: ScreenUi,
+    text_scale: f32,
+    title_id: ScreenUiId,
+    pointer_id: ScreenUiId,
+    row_ids: [(ScreenUiId, ScreenUiId); VISIBLE_ROWS],
 }
 
 impl OptionsMenu {
     pub(super) fn new(
         pictures: &ScreenPictures,
         fallback: &mut ScreenUi,
+        font: ScreenFont,
     ) -> Self {
         let picture = |name: &str| {
             LumpName::parse(name).ok().and_then(|name| pictures.get(name))
         };
         let mut labels = OPTION_ITEM_LABELS.into_iter();
         let rows = ROWS.map(|row| {
-            let label = labels.next().unwrap_or_default();
             let (name, hotkey) = row?;
+            let label = labels.next().unwrap_or_default();
             let label_id = fallback.add(label, [LEFT, TOP]);
             let _ = fallback.set_visible(label_id, false);
             Some(OptionRow { hotkey, picture: picture(name), label, label_id })
         });
-        let general_title_id = fallback.add("GENERAL", TITLE);
-        let general_label_ids = GENERAL_LABELS
-            .map(|label| fallback.add(label, [GENERAL_LEFT, GENERAL_TOP]));
-        let general_value_ids = std::array::from_fn(|_| {
-            fallback.add("", [GENERAL_VALUE_LEFT, GENERAL_TOP])
+        let text_scale = ROW_STEP / (font.cap_height().max(1.0) + 1.0);
+        let mut ui = ScreenUi::new(font);
+        ui.set_scale([text_scale; 2]);
+        let text_position = |[x, y]: [f32; 2]| [x / text_scale, y / text_scale];
+        let title_id = ui.add_centered("", text_position(TITLE_CENTER));
+        let pointer_id =
+            ui.add(">", text_position([LIST_LEFT - 12.0, LIST_TOP]));
+        ui.set_text_shade(pointer_id, SELECTED_SHADE);
+        let row_ids = std::array::from_fn(|row| {
+            let y = row_y(row);
+            (
+                ui.add("", text_position([LIST_LEFT, y])),
+                ui.add_right_aligned("", text_position([VALUE_RIGHT, y])),
+            )
         });
-        let _ = fallback.set_visible(general_title_id, false);
-        for id in general_label_ids.into_iter().chain(general_value_ids) {
-            let _ = fallback.set_visible(id, false);
-        }
         Self {
             title: picture("M_OPTTTL"),
             rows,
@@ -123,6 +197,8 @@ impl OptionsMenu {
                 .into_iter()
                 .collect::<Option<Vec<_>>>()
                 .and_then(|pictures| pictures.try_into().ok()),
+            scrollbar_track: picture(SCROLLBAR_TRACK),
+            scrollbar_thumb: picture(SCROLLBAR_THUMB),
             selected: 0,
             messages_on: true,
             high_detail: true,
@@ -132,10 +208,15 @@ impl OptionsMenu {
                 redlink_render::DEFAULT_FIELD_OF_VIEW_DEGREES,
             always_run: false,
             screen_melt: true,
-            general_selected: 0,
-            general_title_id,
-            general_label_ids,
-            general_value_ids,
+            category: OPTIONS,
+            parent_selection: None,
+            selection: 0,
+            first_visible: 0,
+            ui,
+            text_scale,
+            title_id,
+            pointer_id,
+            row_ids,
         }
     }
 
@@ -172,175 +253,232 @@ impl OptionsMenu {
     }
 }
 
+impl OptionsMenu {
+    const fn entries(&self) -> &'static [Entry] {
+        match self.category {
+            Entry::Category(_, entries) => entries,
+            Entry::Setting(..) | Entry::Placeholder => &[],
+        }
+    }
+
+    fn select(&mut self, row: usize) {
+        self.selection = row;
+        self.first_visible =
+            self.first_visible.clamp(row.saturating_sub(VISIBLE_ROWS - 1), row);
+    }
+
+    pub(super) fn move_selection(&mut self, forward: bool) {
+        let count = self.entries().len();
+        if count != 0 {
+            self.select(if forward {
+                (self.selection + 1) % count
+            } else {
+                (self.selection + count - 1) % count
+            });
+        }
+    }
+
+    fn max_scroll(&self) -> usize {
+        self.entries().len().saturating_sub(VISIBLE_ROWS)
+    }
+
+    fn scroll_to(&mut self, first: usize) {
+        let first = first.min(self.max_scroll());
+        self.first_visible = first;
+        self.selection = self.selection.clamp(first, first + VISIBLE_ROWS - 1);
+    }
+
+    fn value(&self, setting: Setting) -> String {
+        match setting {
+            Setting::FieldOfView => {
+                format!("{:.0}", self.field_of_view_degrees)
+            }
+            Setting::AlwaysRun => on_off(self.always_run),
+            Setting::Messages => on_off(self.messages_on),
+            Setting::ScreenMelt => on_off(self.screen_melt),
+            Setting::HudSize => self.screen_blocks.to_string(),
+            Setting::MouseSensitivity => self.mouse_sensitivity.to_string(),
+        }
+    }
+
+    fn adjust(
+        &self,
+        setting: Setting,
+        increase: bool,
+        activate: bool,
+    ) -> Option<MenuAction> {
+        match setting {
+            Setting::FieldOfView => {
+                Some(MenuAction::ChangeFieldOfView { wider: increase })
+            }
+            Setting::AlwaysRun if activate || self.always_run != increase => {
+                Some(MenuAction::ToggleAlwaysRun)
+            }
+            Setting::Messages if activate || self.messages_on != increase => {
+                Some(MenuAction::ToggleMessages)
+            }
+            Setting::ScreenMelt if activate || self.screen_melt != increase => {
+                Some(MenuAction::ToggleScreenMelt)
+            }
+            Setting::HudSize => {
+                Some(MenuAction::ChangeScreenSize { larger: increase })
+            }
+            Setting::MouseSensitivity => {
+                Some(MenuAction::ChangeMouseSensitivity { faster: increase })
+            }
+            _ => None,
+        }
+    }
+
+    fn selected_entry(&self) -> Option<Entry> {
+        self.entries().get(self.selection).copied()
+    }
+
+    fn append_scrollbar(
+        &self,
+        viewport_width: f32,
+        output: &mut Vec<ScreenSprite>,
+    ) {
+        let last = self.max_scroll();
+        if last == 0 {
+            return;
+        }
+        let thumb = self
+            .scrollbar_thumb
+            .filter(|picture| scrollbar_fits(*picture, viewport_width));
+        let Some(thumb) = thumb else { return };
+        let right = scrollbar_right(viewport_width);
+        let left = right - f32::from(thumb.width);
+        if let Some(track) = self.scrollbar_track.filter(|picture| {
+            picture.width > 0 && (1..=SCREEN_HEIGHT).contains(&picture.height)
+        }) {
+            for y in (0..SCREEN_HEIGHT).step_by(usize::from(track.height)) {
+                output.push(ScreenSprite {
+                    image: track.image,
+                    position: [left, f32::from(y)],
+                    scale: [1.0, 1.0],
+                    shade: ScreenShade::Plain,
+                    framed: false,
+                });
+            }
+        }
+        let progress = self.first_visible.min(last) as f32 / last as f32;
+        let y = (f32::from(SCREEN_HEIGHT - thumb.height) * progress).round();
+        append_picture(
+            Some(thumb),
+            [left + f32::from(thumb.offset[0]), y + f32::from(thumb.offset[1])],
+            output,
+        );
+    }
+}
+
 impl DoomMenu {
     pub(super) fn open_options(&mut self) {
-        self.options.selected = 0;
+        self.options.category = OPTIONS;
+        self.options.parent_selection = None;
+        self.options.first_visible = 0;
+        self.options.select(0);
         self.page = DoomMenuPage::Options;
     }
 
     pub(super) fn options_key(&mut self, key: KeyCode) -> Option<MenuAction> {
-        if self.page == DoomMenuPage::General {
-            return self.general_key(key);
-        }
+        let options = &mut self.options;
         match key {
             KeyCode::Escape | KeyCode::Backspace => {
-                self.page = DoomMenuPage::Main;
-                None
+                if let Some((selection, first_visible)) =
+                    options.parent_selection.take()
+                {
+                    options.category = OPTIONS;
+                    options.selection = selection;
+                    options.first_visible = first_visible;
+                } else {
+                    self.page = DoomMenuPage::Main;
+                }
             }
-            KeyCode::ArrowUp | KeyCode::ArrowDown => None,
+            KeyCode::ArrowUp => options.move_selection(false),
+            KeyCode::ArrowDown => options.move_selection(true),
+            KeyCode::ArrowLeft | KeyCode::ArrowRight => {
+                if let Some(Entry::Setting(_, setting)) =
+                    options.selected_entry()
+                {
+                    return options.adjust(
+                        setting,
+                        key == KeyCode::ArrowRight,
+                        false,
+                    );
+                }
+            }
             KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
-                self.options.selected = GENERAL;
-                self.choose_option()
+                return self.choose_option();
             }
-            _ => None,
+            _ => {}
         }
+        None
     }
 
     pub(super) fn option_at(&self, point: [f32; 2]) -> Option<usize> {
-        super::layout::row_hit(point, option_y(0), 8.0).then_some(GENERAL)
+        if !(LIST_LEFT - 12.0..LIST_RIGHT).contains(&point[0]) {
+            return None;
+        }
+        (0..VISIBLE_ROWS).find_map(|row| {
+            let index = self.options.first_visible + row;
+            (index < self.options.entries().len()
+                && super::layout::row_hit(point, row_y(row), ROW_STEP))
+            .then_some(index)
+        })
+    }
+
+    pub(super) fn scroll_options(&mut self, forward: bool) {
+        let options = &mut self.options;
+        options.scroll_to(if forward {
+            options.first_visible + 1
+        } else {
+            options.first_visible.saturating_sub(1)
+        });
+    }
+
+    pub(super) fn click_scrollbar(&mut self, point: [f32; 2]) -> bool {
+        let options = &mut self.options;
+        let last = options.max_scroll();
+        if last == 0 {
+            return false;
+        }
+        let Some(thumb) = options
+            .scrollbar_thumb
+            .filter(|picture| scrollbar_fits(*picture, self.viewport_width))
+        else {
+            return false;
+        };
+        let right = scrollbar_right(self.viewport_width);
+        if !(right - f32::from(thumb.width)..right).contains(&point[0])
+            || !super::layout::row_hit(point, 0.0, f32::from(SCREEN_HEIGHT))
+        {
+            return false;
+        }
+        let travel = f32::from((SCREEN_HEIGHT - thumb.height).max(1));
+        let progress = ((point[1] - f32::from(thumb.height) * 0.5) / travel)
+            .clamp(0.0, 1.0);
+        options.scroll_to((progress * last as f32).round() as usize);
+        true
     }
 
     pub(super) fn select_option(&mut self, row: usize) {
-        self.options.selected = row;
+        self.options.select(row);
     }
 
-    pub(super) fn select_general_option(&mut self, row: usize) {
-        self.options.general_selected = row.min(GENERAL_ROWS - 1);
-    }
-
-    pub(super) const fn general_option_count(&self) -> usize {
-        GENERAL_ROWS
-    }
-
-    /// Activates the selected row. Sound Volume waits for sound and stays
-    /// inert.
     pub(super) fn choose_option(&mut self) -> Option<MenuAction> {
-        match self.options.selected {
-            GENERAL => {
-                self.page = DoomMenuPage::General;
+        let options = &mut self.options;
+        match options.selected_entry()? {
+            entry @ Entry::Category(..) => {
+                options.parent_selection =
+                    Some((options.selection, options.first_visible));
+                options.category = entry;
+                options.select(0);
                 None
             }
-            END_GAME => {
-                self.open_end_game();
-                None
-            }
-            MESSAGES => Some(MenuAction::ToggleMessages),
-            DETAIL => Some(MenuAction::ChangeDetail {
-                high: self.options.toggle_detail(),
-            }),
-            SCREEN_SIZE | MOUSE_SENSITIVITY => self.slide_option(true),
-            _ => None,
+            Entry::Setting(_, setting) => options.adjust(setting, true, true),
+            Entry::Placeholder => None,
         }
-    }
-
-    /// Moves the selected slider one step; Enter steps right. Source:
-    /// `M_SizeDisplay`, `M_ChangeSensitivity`.
-    fn slide_option(&mut self, right: bool) -> Option<MenuAction> {
-        match self.options.selected {
-            SCREEN_SIZE => Some(MenuAction::ChangeScreenSize { larger: right }),
-            MOUSE_SENSITIVITY => {
-                Some(MenuAction::ChangeMouseSensitivity { faster: right })
-            }
-            _ => None,
-        }
-    }
-
-    fn general_key(&mut self, key: KeyCode) -> Option<MenuAction> {
-        match key {
-            KeyCode::Escape | KeyCode::Backspace => {
-                self.page = DoomMenuPage::Options;
-                None
-            }
-            KeyCode::ArrowUp => {
-                self.options.general_selected =
-                    (self.options.general_selected + GENERAL_ROWS - 1)
-                        % GENERAL_ROWS;
-                None
-            }
-            KeyCode::ArrowDown => {
-                self.options.general_selected =
-                    (self.options.general_selected + 1) % GENERAL_ROWS;
-                None
-            }
-            KeyCode::ArrowLeft => self.general_action(false, false),
-            KeyCode::ArrowRight => self.general_action(true, false),
-            KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
-                self.general_action(true, true)
-            }
-            _ => None,
-        }
-    }
-
-    pub(super) fn general_action(
-        &self,
-        wider: bool,
-        activate: bool,
-    ) -> Option<MenuAction> {
-        let options = &self.options;
-        match options.general_selected {
-            0 => Some(MenuAction::ChangeFieldOfView { wider }),
-            1 if activate || options.always_run != wider => {
-                Some(MenuAction::ToggleAlwaysRun)
-            }
-            2 if activate || options.messages_on != wider => {
-                Some(MenuAction::ToggleMessages)
-            }
-            3 if activate || options.screen_melt != wider => {
-                Some(MenuAction::ToggleScreenMelt)
-            }
-            4 => Some(MenuAction::ChangeScreenSize { larger: wider }),
-            5 => Some(MenuAction::ChangeMouseSensitivity { faster: wider }),
-            _ => None,
-        }
-    }
-
-    pub(super) fn append_general_sprites(
-        &mut self,
-        output: &mut Vec<ScreenSprite>,
-    ) {
-        self.append_options_background(output);
-        let _ = self.fallback.set_visible(self.options.general_title_id, true);
-        let values = [
-            format!("{:.0}", self.options.field_of_view_degrees),
-            on_off(self.options.always_run),
-            on_off(self.options.messages_on),
-            on_off(self.options.screen_melt),
-            self.options.screen_blocks.to_string(),
-            self.options.mouse_sensitivity.to_string(),
-        ];
-        for (index, ((label, value), text)) in self
-            .options
-            .general_label_ids
-            .iter()
-            .zip(self.options.general_value_ids.iter())
-            .zip(values.iter())
-            .enumerate()
-        {
-            let y = GENERAL_TOP + index as f32 * GENERAL_STEP;
-            let _ = self.fallback.set_position(*label, [GENERAL_LEFT, y]);
-            let _ = self.fallback.set_position(*value, [GENERAL_VALUE_LEFT, y]);
-            let _ = self.fallback.set_text(*value, text);
-            let _ = self.fallback.set_visible(*label, true);
-            let _ = self.fallback.set_visible(*value, true);
-        }
-        self.append_selection_cursor(
-            GENERAL_LEFT,
-            GENERAL_TOP,
-            self.options.general_selected,
-            self.cursor_id,
-            output,
-        );
-        self.fallback.append_sprites(output);
-        let _ = self.fallback.set_visible(self.options.general_title_id, false);
-        for id in self
-            .options
-            .general_label_ids
-            .into_iter()
-            .chain(self.options.general_value_ids)
-        {
-            let _ = self.fallback.set_visible(id, false);
-        }
-        let _ = self.fallback.set_visible(self.cursor_id, false);
     }
 
     pub(super) fn append_options_sprites(
@@ -348,23 +486,51 @@ impl DoomMenu {
         output: &mut Vec<ScreenSprite>,
     ) {
         self.append_options_background(output);
-        append_picture(self.options.title, TITLE, output);
-        let _ = self.fallback.set_text(
-            self.options.rows[GENERAL]
-                .as_ref()
-                .map_or(self.cursor_id, |row| row.label_id),
-            "GENERAL",
+        let options = &mut self.options;
+        let title_picture = options.parent_selection.is_none()
+            && options.title.is_some_and(|picture| {
+                append_picture(
+                    Some(picture),
+                    [
+                        TITLE_CENTER[0] - f32::from(picture.width) * 0.5
+                            + f32::from(picture.offset[0]),
+                        TITLE_CENTER[1] + f32::from(picture.offset[1]),
+                    ],
+                    output,
+                )
+            });
+        let _ = options.ui.set_text(options.title_id, options.category.label());
+        let _ = options.ui.set_visible(options.title_id, !title_picture);
+        let entries = options.entries();
+        for (row, (label, value)) in options.row_ids.into_iter().enumerate() {
+            let entry = entries.get(options.first_visible + row).copied();
+            let text = match entry {
+                Some(Entry::Setting(_, setting)) => options.value(setting),
+                _ => String::new(),
+            };
+            let shade = if options.first_visible + row == options.selection {
+                SELECTED_SHADE
+            } else {
+                ScreenShade::Plain
+            };
+            options.ui.set_text_shade(label, shade);
+            options.ui.set_text_shade(value, shade);
+            let _ = options.ui.set_visible(label, entry.is_some());
+            let _ = options.ui.set_text(label, entry.map_or("", Entry::label));
+            let _ = options.ui.set_visible(value, !text.is_empty());
+            let _ = options.ui.set_text(value, &text);
+        }
+        let _ = options.ui.set_visible(options.pointer_id, !entries.is_empty());
+        let _ = options.ui.set_position(
+            options.pointer_id,
+            [
+                (LIST_LEFT - 12.0) / options.text_scale,
+                row_y(options.selection - options.first_visible)
+                    / options.text_scale,
+            ],
         );
-        if let Some(row) = self.options.rows[GENERAL].as_ref() {
-            let _ = self.fallback.set_position(row.label_id, [LEFT, TOP]);
-            let _ = self.fallback.set_visible(row.label_id, true);
-        }
-        self.append_selection_cursor(LEFT, TOP, 0, self.cursor_id, output);
-        self.fallback.append_sprites(output);
-        if let Some(row) = self.options.rows[GENERAL].as_ref() {
-            let _ = self.fallback.set_visible(row.label_id, false);
-        }
-        let _ = self.fallback.set_visible(self.cursor_id, false);
+        options.ui.append_sprites(output);
+        options.append_scrollbar(self.viewport_width, output);
     }
 
     #[allow(dead_code, reason = "retained original Doom Options page")]
@@ -464,6 +630,16 @@ impl DoomMenu {
     }
 }
 
+fn scrollbar_right(viewport_width: f32) -> f32 {
+    (viewport_width + 320.0) * 0.5
+}
+
+fn scrollbar_fits(picture: ScreenPicture, viewport_width: f32) -> bool {
+    picture.width > 0
+        && f32::from(picture.width) <= viewport_width
+        && (1..=SCREEN_HEIGHT).contains(&picture.height)
+}
+
 fn on_off(enabled: bool) -> String {
     if enabled { "ON" } else { "OFF" }.to_owned()
 }
@@ -524,14 +700,8 @@ fn option_y(row: usize) -> f32 {
     TOP + row as f32 * ITEM_STEP
 }
 
-pub(super) fn general_row_at(point: [f32; 2]) -> Option<usize> {
-    (0..GENERAL_ROWS).find(|&row| {
-        super::layout::row_hit(
-            point,
-            GENERAL_TOP + row as f32 * GENERAL_STEP,
-            8.0,
-        )
-    })
+fn row_y(row: usize) -> f32 {
+    LIST_TOP + row as f32 * ROW_STEP
 }
 
 fn fallback_value(label: &str, on: bool, yes: &str, no: &str) -> String {
@@ -539,60 +709,4 @@ fn fallback_value(label: &str, on: bool, yes: &str, no: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::*;
-    fn menu() -> DoomMenu {
-        let pictures = ScreenPictures::default();
-        DoomMenu::new(
-            &pictures,
-            pictures.font(),
-            vec![1],
-            MapNamingScheme::Episodes,
-        )
-    }
-
-    #[test]
-    fn options_opens_general_and_escape_returns_to_the_parent() {
-        let mut menu = menu();
-        menu.key(KeyCode::KeyO);
-        assert_eq!(menu.page, DoomMenuPage::Options);
-        menu.key(KeyCode::ArrowDown);
-        assert_eq!(menu.options.selected, 0);
-        assert_eq!(menu.key(KeyCode::Enter), None);
-        assert_eq!(menu.page, DoomMenuPage::General);
-        menu.key(KeyCode::Escape);
-        assert_eq!(menu.page, DoomMenuPage::Options);
-        menu.key(KeyCode::Escape);
-        assert_eq!(menu.page, DoomMenuPage::Main);
-    }
-
-    #[test]
-    fn sliders_step_with_the_arrows_and_enter_steps_right() {
-        let mut menu = menu();
-        menu.key(KeyCode::KeyO);
-        menu.key(KeyCode::KeyO);
-        for _ in 0..5 {
-            menu.key(KeyCode::ArrowDown);
-        }
-        menu.key(KeyCode::Enter);
-        for _ in 0..4 {
-            menu.key(KeyCode::ArrowDown);
-        }
-        assert_eq!(
-            menu.key(KeyCode::ArrowLeft),
-            Some(MenuAction::ChangeScreenSize { larger: false })
-        );
-        menu.key(KeyCode::ArrowDown);
-        assert_eq!(
-            menu.key(KeyCode::Enter),
-            Some(MenuAction::ChangeMouseSensitivity { faster: true })
-        );
-        assert_eq!(super::next_screen_blocks(12, false), 11);
-        assert_eq!(super::next_screen_blocks(11, true), 11);
-        assert_eq!(super::next_screen_blocks(2, true), 3);
-        menu.options.screen_blocks = 12;
-        menu.options.mouse_sensitivity = 9;
-        assert_eq!(menu.options.slider(super::SCREEN_SIZE), (8, 9));
-        assert_eq!(menu.options.slider(super::MOUSE_SENSITIVITY), (9, 10));
-    }
-}
+mod tests;

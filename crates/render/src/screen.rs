@@ -305,10 +305,12 @@ impl ScreenRenderer {
                     return Err(RenderError::InvalidScreenSprite);
                 }
                 let palette_row = match sprite.shade {
-                    ScreenShade::Colormap(row) => row.checked_add(1),
+                    ScreenShade::GoldTranslation => Some(0x10000),
+                    ScreenShade::Colormap(row) => {
+                        row.checked_add(1).filter(|row| *row < palette_rows)
+                    }
                     ScreenShade::Plain | ScreenShade::Fuzz => Some(0),
                 }
-                .filter(|row| *row < palette_rows)
                 .ok_or(RenderError::InvalidScreenSprite)?;
                 Ok(GpuSprite {
                     position: sprite.position,
@@ -341,7 +343,8 @@ impl ScreenRenderer {
         self.runs.clear();
         for (index, sprite) in (0..count).zip(sprites) {
             let fuzz = sprite.shade == ScreenShade::Fuzz;
-            let in_view = sprite.shade != ScreenShade::Plain;
+            let in_view =
+                fuzz || matches!(sprite.shade, ScreenShade::Colormap(_));
             let framed = sprite.framed;
             match self.runs.last_mut() {
                 Some(run)

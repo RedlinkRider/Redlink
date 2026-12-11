@@ -231,6 +231,8 @@ pub enum ScreenShade {
     /// A colormap row of the lit palette rows uploaded after the plain
     /// palette, as for the weapon.
     Colormap(u32),
+    /// Translate the Doom font red shades into the plain palette’s gold shades.
+    GoldTranslation,
     /// Fuzz over the scene, as for an invisible player's weapon; plain
     /// where the surface cannot be copied.
     Fuzz,

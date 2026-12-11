@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-- Add an Options > General menu with a field-of-view control and the HUD
-  border flat as its tiled background. The field of view sets the horizontal
-  view at 4:3 and keeps Hor+ on wide displays.
+- Browse compact Options categories with up to 25 visible rows, a gold
+  selection, and a full-height DOORTRAK scrollbar. Keybindings, Mouse, and
+  Controller have top-level pages, and each setting appears in one category.
+  Video includes field of view, which sets the horizontal view at 4:3 and
+  keeps Hor+ on wide displays.
 
 ### Features
 

@@ -33,7 +33,7 @@ struct SpriteInput {
     // Atlas rectangle: x, y, width, height in texels.
     @location(1) scale: vec2<f32>,
     @location(2) rect: vec4<u32>,
-    // Palette row: 0 is the plain palette, then the lit rows.
+    // Palette row, or a gold translation when bit 16 is set.
     @location(3) palette_row: u32,
 };
 
@@ -72,6 +72,19 @@ fn vertex_main(
     return output;
 }
 
+fn gold_translation(index: u32) -> u32 {
+    if index >= 176u && index <= 187u {
+        return 161u + (index - 176u) / 2u;
+    }
+    if index >= 188u && index <= 191u {
+        return 76u + index - 188u;
+    }
+    if index >= 45u && index <= 47u {
+        return 77u + index - 45u;
+    }
+    return index;
+}
+
 @fragment
 fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let texel = input.rect.xy
@@ -81,6 +94,9 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
     let index = u32(sample.r * 255.0 + 0.5);
+    if (input.palette_row & 0x10000u) != 0u {
+        return vec4(textureLoad(palette, vec2(gold_translation(index), 0u), 0).rgb, 1.0);
+    }
     return vec4(textureLoad(palette, vec2(index, input.palette_row), 0).rgb, 1.0);
 }
 

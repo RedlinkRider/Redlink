@@ -27,7 +27,8 @@ impl DecodedPictures {
             .filter_map(|&name| {
                 let id = resources
                     .find(Namespace::Global, name)
-                    .or_else(|| resources.find(Namespace::Sprites, name));
+                    .or_else(|| resources.find(Namespace::Sprites, name))
+                    .or_else(|| resources.find(Namespace::Patches, name));
                 let decoded = match id {
                     Some(id) => {
                         resources.decode_picture_with_palette(id, palette)
