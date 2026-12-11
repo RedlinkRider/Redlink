@@ -17,7 +17,7 @@ static ALLOCATOR: &StatsAlloc<System> = &INSTRUMENTED_SYSTEM;
 
 /// The most allocations one warmed-up tic made when this check was added.
 /// Lower it as the tic stops allocating, until it reaches zero.
-const MAX_TIC_ALLOCATIONS: usize = 29;
+const MAX_TIC_ALLOCATIONS: usize = 23;
 const WARM_UP_TICS: u32 = 350;
 const MEASURED_TICS: u32 = 70;
 

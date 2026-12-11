@@ -710,3 +710,16 @@ fn only_the_easiest_skill_halves_the_damage_the_player_takes() {
     level.start_new_game(SkillLevel::Baby);
     assert_eq!(level.player_damage(21), 10);
 }
+
+#[test]
+fn line_candidates_sort_and_dedup_inline_and_past_the_inline_room() {
+    use super::spatial::LineCandidates;
+    for count in [10_usize, 200] {
+        let mut candidates: LineCandidates =
+            (0..count).rev().chain(0..count).collect();
+        candidates.sort_and_dedup();
+        let expected: Vec<usize> = (0..count).collect();
+        assert_eq!(&candidates[..], &expected[..], "{count}");
+        assert_eq!(candidates.into_iter().count(), count);
+    }
+}

@@ -74,7 +74,7 @@ impl RuntimeLevel {
         &self,
         start: MapPoint,
         end: MapPoint,
-    ) -> Vec<usize> {
+    ) -> super::spatial::LineCandidates {
         let origin = self.blockmap_origin;
         let blocks = crossed_blocks(origin, start, end);
         let corner = |(x, y): (i64, i64)| MapPoint {
