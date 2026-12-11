@@ -1,0 +1,109 @@
+# Developer tools
+
+Builds with the default `devtools` feature add developer switches, named `--dev-*`, and the
+developer tools of `redlink-devtools` under one `dev` subcommand. A build with
+`--no-default-features` has neither. The game options and the `--dev-*` switches work both before
+and after `dev`, as in `redlink -iwad DOOM2.WAD dev map-geometry` and `redlink dev map-geometry
+-iwad DOOM2.WAD`; the tools exist only after `dev`.
+
+`redlink dev map-geometry` requires `--iwad`. It builds the selected map scene, prints subsector and
+plane-generation diagnostics on standard output, and exits before player-body spawning,
+loading-screen artwork, colormap/material upload preparation, UI asset loading, or initializing
+winit and a wgpu surface. It uses the same decoded map, texture and flat catalogs, runtime level and
+scene-builder options as normal startup. Runtime level construction still requires a player-one
+start record in the map, even though the tool does not spawn the player body. Use it to iterate on
+map planes headlessly:
+
+```sh
+cargo run -p redlink -- dev map-geometry -iwad DOOM1.WAD
+```
+
+`redlink dev actor-sim TICS` requires `--iwad`. It builds the selected map's runtime level at the
+selected skill, runs that many world tics with player one standing still at its start, and prints
+one tab-separated row per actor: class, spawn position, first and last state, state changes,
+distance moved, final distance to the player, and the tics it woke and was removed, if any. Compare
+its output before and after a change to monster behavior; columns are added as behaviors are
+implemented:
+
+```sh
+cargo run -p redlink -- dev actor-sim 1050 -iwad DOOM1.WAD -skill 4
+```
+
+`redlink dev gpu` needs no IWAD. It lists the graphics adapters wgpu finds for the compiled backends
+(honoring `WGPU_BACKEND`) with their backend, device type, driver and PCI identifiers, names the
+adapter automatic selection picks, and exits without opening a window:
+
+```sh
+cargo run -p redlink -- dev gpu
+WGPU_BACKEND=gl cargo run -p redlink -- dev gpu
+```
+
+A window surface can narrow the choice, so the running game also logs the adapter it selected at
+info level.
+
+`redlink dev snapshot OUT.png --at X,Y[,Z]` draws one view of the selected map to a PNG file without
+opening a window and exits. It draws the world only, with no HUD, weapon or things. Without Z the
+eye stands 41 units above the floor under the point. `--at` also accepts the `IDMYPOS` message
+pasted whole, which gives the angle too. `--angle` faces counterclockwise from east in degrees,
+`--pitch` looks up (negative looks down), `--size` defaults to `1280x720` and `--fov` sets the field
+of view of a 4:3 view, as the options menu does. Without a hardware adapter, it draws with a
+software one.
+
+`--tics N`, `--cross LINE` and `--use LINE` run first, in the order given, and may repeat. The
+player stands at the map's start. `--tics` advances the level clock by N tics, `--cross LINE`
+crosses the line from its front side, and `--use LINE` uses it from the front, both through the
+engine's own line activation. LINE is a linedef index. A value that starts with a minus needs the
+`--at=-32,635` form:
+
+```sh
+cargo run -p redlink -- dev snapshot e1m1.png -iwad DOOM1.WAD -warp 1 1 --at 1056,-3616 --angle 90
+cargo run -p redlink -- dev snapshot same.png -iwad DOOM1.WAD -warp 1 1 \
+    --at 'ang=0x40000000;x,y=(0x4200000,0xf1e00000)'
+cargo run -p redlink -- dev snapshot after.png -iwad DOOM1.WAD -warp 1 1 \
+    --at 1056,-3616 --use 12 --tics 70
+```
+
+`redlink dev frame-stats` runs the game normally with vsync off. Once the scene is uploaded it
+prints the CPU time of each startup phase (mounting WADs, decoding the map, building the level,
+decoding textures and flats, building the scene, preparing assets, creating the window and renderer,
+and uploading the scene, which excludes the GPU finishing the copy) and the scene's vertex,
+triangle, batch and material counts. It then prints, every five seconds, the frame count and rate,
+mean, p50, p95, p99 and maximum frame times, the surface size, the heading the view faced at the end
+of the interval (a map angle in degrees), and how many frames sampled visible surfaces. The startup
+line names the graphics adapter.
+
+With `--turn` the view also turns 45 degrees after each summary, so eight intervals after the first
+face every direction once from the same position. Interval *n* then covers the view turned *n* − 1
+times. The turn is gameplay look input, which is dropped while a menu is open or when mouse capture
+changes; check that the headings advance by 45 degrees.
+
+The window cannot be resized in this mode. A compositor may otherwise maximize it shortly after it
+opens, which silently mixed 1600x900 and 1920x1080 runs and changed every pixel-bound pass. A
+summary whose surface changed during its interval says so. Compare runs only at equal surface sizes
+and discard the first interval, which includes warm-up. GPU pass times are the steadiest figures.
+Frame time is measured between iterations of the main loop on the CPU and includes waiting for the
+GPU. Where the device supports timestamp queries, a second line gives the mean GPU time per pass
+over the frames it timed: the scene or automap pass (separately for frames that wrote surface IDs),
+the visibility reduction and the virtual-screen pass. The GL backend reports GPU timing as
+unsupported, because its timestamps were observed running backwards between passes. A third line
+gives the mean scene culling work per frame that drew the scene: clusters kept of those tested, draw
+calls, the share of scene indices drawn, and the CPU time spent culling and recording the scene's
+draws. A fourth line reports an occlusion probe of the interval's view: once per interval, the
+clusters that passed frustum culling are drawn again depth-only against the finished depth buffer,
+each in its own occlusion query, and the line gives how many had a visible sample and what share of
+their indices was hidden. It bounds what occlusion culling at cluster granularity could reject. The
+probing frame draws those clusters twice, which this frame's time includes. Some surfaces cannot
+present without waiting for the display refresh, among them wgpu's GL backend outside Windows; the
+option then warns that frame times may be capped at the refresh rate. With Mesa GL, `vblank_mode=0`
+lifts the cap. Results are measurements of one system and scene, not benchmarks:
+
+```sh
+cargo run --release -p redlink -- dev frame-stats -iwad DOOM1.WAD
+```
+
+The `dev map-geometry` report is an integrity report, not a visual-correctness score. It records
+closed seg chains, bounded and rejected BSP cells, and convex polygons accepted for fan
+triangulation. It deliberately does not report a “rendered subsector” total: emitting triangles does
+not establish correct sector coverage, absence of void slabs, or correct appearance from a player
+view. Geometry changes must still be checked against rendered views, such as `dev snapshot`, or
+image-based regression fixtures.

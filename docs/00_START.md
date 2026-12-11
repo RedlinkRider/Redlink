@@ -25,6 +25,8 @@ Subsystem work must also follow the relevant architecture documents:
 * [Line specials and sector movers](architecture/sector-movers.md) for special translation, compatibility profiles, the use action, doors, fixed-step mover scheduling and GPU plane heights.
 * [Visibility and culling](architecture/visibility.md) for which map geometry a frame submits: requirements, alternatives and the selected culling direction.
 * [Actor architecture](architecture/actors.md) for actor definitions, their states and action functions, and implemented actor behavior.
+* [Developer tools](developer-tools/README.md) for the `redlink dev` tools, the `--dev-*` switches and
+  their rules; its documents wrap at 100 columns.
 * [Automap architecture](architecture/automap.md) for automap state, line classification, the map view and GPU-assisted line mapping.
 * [Resource throttling](resource-throttling.md) for the local Linux launch helper and its CPU and memory limits.
 * [Compatibility status](compatibility-status.md) for the evidence required to describe
