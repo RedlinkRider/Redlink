@@ -10,7 +10,7 @@ use bytemuck::{Pod, Zeroable};
 
 use crate::{RenderError, ScreenFlash, ScreenShade, ScreenSprite};
 
-mod atlas;
+pub(crate) mod atlas;
 mod pipelines;
 
 use atlas::Atlas;

@@ -127,7 +127,7 @@ impl ScreenRenderer {
 /// Packs images into shelves, tallest first. Returns each image's atlas
 /// rectangle in input order and the atlas size, or `None` when the atlas
 /// would exceed `maximum` texels per side.
-pub(super) fn pack(
+pub(crate) fn pack(
     sizes: &[[u32; 2]],
     maximum: u32,
 ) -> Option<(Vec<[u32; 4]>, [u32; 2])> {

@@ -16,8 +16,6 @@ fn world_shader(device: &wgpu::Device) -> wgpu::ShaderModule {
     })
 }
 
-const ATLAS_WIDTH: u32 = 1024;
-
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Camera {
@@ -312,7 +310,11 @@ impl WorldSprites {
             }
         }
         let maximum = device.limits().max_texture_dimension_2d;
-        let Some((rects, atlas_size)) = pack(images, maximum) else {
+        let sizes: Vec<_> =
+            images.iter().map(|image| [image.width, image.height]).collect();
+        let Some((rects, atlas_size)) =
+            crate::screen::atlas::pack(&sizes, maximum)
+        else {
             return Err(RenderError::WorldSpriteAtlasTooLarge);
         };
         let mut texels =
@@ -685,32 +687,4 @@ fn upload_texture(
         },
     );
     texture
-}
-
-fn pack(
-    images: &[WorldSpriteImage<'_>],
-    maximum: u32,
-) -> Option<(Vec<[u32; 4]>, [u32; 2])> {
-    let width = ATLAS_WIDTH.min(maximum);
-    let mut x = 0_u32;
-    let mut y = 0_u32;
-    let mut row_height = 0_u32;
-    let mut rects = Vec::with_capacity(images.len());
-    for image in images {
-        if image.width > width || image.height > maximum {
-            return None;
-        }
-        if x + image.width > width {
-            x = 0;
-            y = y.checked_add(row_height)?;
-            row_height = 0;
-        }
-        if y + image.height > maximum {
-            return None;
-        }
-        rects.push([x, y, image.width, image.height]);
-        x += image.width;
-        row_height = row_height.max(image.height);
-    }
-    Some((rects, [width.max(1), (y + row_height).max(1)]))
 }
