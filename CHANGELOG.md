@@ -50,8 +50,10 @@
 - Draw floors and ceilings out to their walls. Thin gaps and missing wedges
   along walls, as in Eternal Doom MAP28, are gone.
 - Draw the part of a BSP leaf that none of its walls faces with the sector of
-  the nearest wall facing it, as the original shows it. A stray strip of
-  another sector's floor beside an Eternal Doom MAP28 pillar is gone.
+  the nearest wall facing it, as the original shows it, without looking
+  through the walls between. A stray strip of another sector's floor beside
+  an Eternal Doom MAP28 pillar and a slice of ceiling dropped to a
+  neighbour's height in In Absentia MAP02 are gone.
 - Draw masked middle textures that overlap in one plane in the original's
   order instead of letting them flicker through each other. A switch in
   Eternal Doom MAP28 no longer vanishes into the wall texture behind it.

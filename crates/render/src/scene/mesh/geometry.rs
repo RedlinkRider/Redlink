@@ -248,23 +248,50 @@ fn split_by_strips(
 /// A SEG as the sector it faces, its line and its ends.
 type Facing = (usize, Boundary, Boundary);
 
-/// Sector of the nearest SEG with `point` in front of its span.
+/// Sector of the nearest SEG with `point` in front of its span. A SEG that
+/// faces `point` on the way there is nearer, and gives its sector instead.
 fn nearest_facing_sector(point: MapVertex, segs: &[Facing]) -> Option<usize> {
-    segs.iter()
+    let (_, sector, foot) = segs
+        .iter()
         .filter_map(|(sector, line, (start, end))| {
             let (dx, dy) = (line.1.x - line.0.x, line.1.y - line.0.y);
             let length = dx.hypot(dy);
             let along =
                 |at: &MapVertex| (point.x - at.x) * dx + (point.y - at.y) * dy;
             let distance = side(point, line.0, dx, dy) / length;
+            let foot = MapVertex {
+                x: point.x - dy / length * distance,
+                y: point.y + dx / length * distance,
+            };
             (length > 0.0
                 && distance >= 0.0
                 && along(start) >= 0.0
                 && along(end) <= 0.0)
-                .then_some((distance, *sector))
+                .then_some((distance, *sector, foot))
         })
-        .min_by(|first, second| first.0.total_cmp(&second.0))
-        .map(|(_, sector)| sector)
+        .min_by(|first, second| first.0.total_cmp(&second.0))?;
+    let crossing = |(_, line, ends): &&Facing| {
+        let (dx, dy) = (line.1.x - line.0.x, line.1.y - line.0.y);
+        let near = side(point, line.0, dx, dy);
+        (near > 0.0 && segments_cross((point, foot), *ends))
+            .then(|| near / (near - side(foot, line.0, dx, dy)))
+    };
+    Some(
+        segs.iter()
+            .filter_map(|seg| Some((crossing(&seg)?, seg.0)))
+            .min_by(|first, second| first.0.total_cmp(&second.0))
+            .map_or(sector, |(_, crossed)| crossed),
+    )
+}
+
+/// Whether two segments cross at a point inside both.
+fn segments_cross(first: Boundary, second: Boundary) -> bool {
+    let turn = |(a, b): Boundary, point: MapVertex| {
+        side(point, a, b.x - a.x, b.y - a.y)
+    };
+    let opposite = |x: f64, y: f64| x * y < 0.0;
+    opposite(turn(first, second.0), turn(first, second.1))
+        && opposite(turn(second, first.0), turn(second, first.1))
 }
 
 /// A convex polygon's centroid.
@@ -1164,7 +1191,7 @@ mod tests {
     }
 
     #[test]
-    fn the_nearest_seg_facing_a_point_gives_its_sector() {
+    fn the_first_seg_facing_a_point_gives_its_sector() {
         let point = |x, y| MapVertex { x, y };
         let line = |a, b| (a, b);
         let near = line(point(64.0, 0.0), point(0.0, 0.0));
@@ -1174,6 +1201,12 @@ mod tests {
         assert_eq!(nearest_facing_sector(point(32.0, 4.0), &segs), Some(2));
         assert_eq!(nearest_facing_sector(point(4.0, 4.0), &segs), Some(3));
         assert_eq!(nearest_facing_sector(point(32.0, -16.0), &segs), None);
+        let wall = line(point(48.0, 3.0), point(16.0, 3.0));
+        let walled = [(2, near, near), (4, wall, wall)];
+        assert_eq!(nearest_facing_sector(point(32.0, 4.0), &walled), Some(4));
+        let away = line(point(16.0, 3.0), point(48.0, 3.0));
+        let behind = [(2, near, near), (4, away, away)];
+        assert_eq!(nearest_facing_sector(point(32.0, 4.0), &behind), Some(2));
     }
 }
 

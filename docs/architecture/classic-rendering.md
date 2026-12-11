@@ -258,7 +258,9 @@ the original, drawing planes outward from its SEGs, never shows:
 - The part of a leaf that none of its SEGs faces takes the sector of the nearest SEG anywhere that faces it, when that
   sector differs. The original marks a leaf's planes only in the screen columns of its own walls, so the plane of the
   wall behind shows there. In Eternal Doom MAP28, a 1-unit wedge of a pillar's sector runs 110 units past the end of its
-  wall across another sector's floor.
+  wall across another sector's floor. A SEG that faces the part on the way to that SEG is nearer and gives its sector
+  instead, so a wall between them is not looked through. In In Absentia MAP02, a slice of ceiling otherwise drops to
+  the height of the sector beyond a wall.
 
 Sampling points just in front of every SEG and testing them against all planes finds about 20,500 uncovered points over
 Freedoom 2 and Eternal Doom MAP01 to MAP32 before these rules, and under 300 after them.
