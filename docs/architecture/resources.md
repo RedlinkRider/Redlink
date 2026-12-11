@@ -311,3 +311,22 @@ inputs as required by [Engineering standards](../engineering-standards.md).
 
 Compatibility claims must distinguish container acceptance, correct resource resolution and correct decoded/runtime
 behavior. Passing one layer does not establish the others.
+
+### Generated-input coverage
+
+[`generated_input.rs`](../../crates/resources/tests/generated_input.rs) checks these guarantees with generated
+property-test input:
+
+| Input | Verified behavior |
+| --- | --- |
+| Arbitrary bytes, alone or behind a `PWAD`/`IWAD` header with any lump count and directory offset | Mounting succeeds or fails with an error naming the WAD, without panicking |
+| Arbitrary picture lumps, including dimensions up to 65,535 | Decoding fails with an error naming the WAD, or yields pixel and coverage buffers of exactly width × height |
+| Valid pictures up to 320 rows and 5 columns, posts up to 24 rows | Every post row is opaque with its palette index, every other row transparent, and offsets are kept; posts past row 254 use tall-patch relative tops |
+| Every truncation of those pictures | Decoding fails with an error naming the WAD |
+| Arbitrary flat lumps of 0 to 8,191 bytes, and exactly 4,096 | Same result shape as pictures |
+| A map whose eight record lumps hold arbitrary bytes, of whole records or not, plus arbitrary `REJECT` and `BLOCKMAP` | Decoding succeeds or fails with an error naming the WAD |
+
+When the tall-patch relative top rule was broken on purpose (relative tops read as absolute, or the boundary case
+`top_delta == previous` excluded), the valid-picture property failed. When a property fails, proptest saves the
+minimized case next to the test as a `.proptest-regressions` file; commit it, or turn it into a deterministic test
+beside the decoder.

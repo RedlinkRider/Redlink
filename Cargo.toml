@@ -21,6 +21,7 @@ js-sys = { version = "0.3.107", default-features = false }
 glam = { version = "0.34.3", default-features = false, features = ["std"] }
 pollster = { version = "1.0.1", default-features = false }
 png = { version = "0.18.1", default-features = false }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 raw-window-handle = { version = "0.6.2", default-features = false }
 stats_alloc = { version = "0.1.10", default-features = false }
 thiserror = { version = "2.0.21", default-features = false }

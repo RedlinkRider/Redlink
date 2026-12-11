@@ -52,6 +52,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   freely licensed inputs; promote minimized failures to deterministic
   regression tests. Assert bounded resource use and contextual errors as well
   as absence of panics, and add fuzz smoke runs to the regular check workflow.
+  Done: property tests for WAD mounting, pictures, flats and map lumps. Left:
+  fuzz targets and their seeds, resource-use bounds, and the smoke runs.
 - [ ] Investigate and fix remaining missing floor or ceiling triangles using
   the headless geometry diagnostic before changing the reconstruction again.
   In one large tested map, 43 of 44 rejected leaves already had cells under
