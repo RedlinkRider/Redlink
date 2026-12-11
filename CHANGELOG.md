@@ -23,6 +23,8 @@
 
 ### Fixed bugs
 
+- Stop the player at passages exactly as wide as its body, as the original
+  does in practice; hugging a wall let it squeeze in.
 - Move the mini HUD (screen size 11) to the bottom-left corner, where game
   messages no longer cover it.
 - Pick up a key from beside its ledge, as any item within reach of the

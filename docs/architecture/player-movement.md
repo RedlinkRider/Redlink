@@ -39,9 +39,10 @@ not renderer mesh construction or window event handling.
   the eye 41 units above the feet. The camera derives its map position and yaw from the body while pitch remains
   presentation-only. These choices do not promise historical fixed-point arithmetic or demo playback.
 * A line touches the body when it crosses the body's square box, as `PIT_CheckLine` tests with `P_BoxOnLineSide`: when
-  the smallest square around the centre that touches the segment is smaller than the radius less a 1/64-unit contact
-  margin. Classic Doom lets a body rest exactly flush against a line, which keeps passages exactly as wide as the body
-  usable; floating-point positions are never exactly flush, so that guarantee needs an explicit margin.
+  the smallest square around the centre that touches the segment is smaller than the radius less a 1/65536-unit
+  contact margin. Classic Doom lets a body rest exactly flush against a line, but its fixed-point positions almost
+  never are, so a passage exactly as wide as the body stops it in practice. The margin is the original's position step:
+  it absorbs floating-point rounding, yet a body hugging a wall stays too far from flush to enter such a passage.
 * Point lookup descends into a BSP node's right child for points strictly on the partition's right-hand side and into
   its left child otherwise, including points on the partition. Geometry reconstruction clips with the same orientation.
 * Player spawn selects the map start matching a `DoomPlayerNumber` from the current Doom map. Duplicate starts for a

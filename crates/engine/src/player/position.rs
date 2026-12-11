@@ -8,10 +8,11 @@ pub(super) const BLOCKING_LINE: u32 = 0x0001;
 /// Margin by which a line may overlap the nominal radius without touching.
 ///
 /// Classic Doom treats a body resting exactly flush against a line as not
-/// touching it, which keeps passages exactly as wide as the body usable.
-/// Floating-point positions are never exactly flush, so the same passages
-/// need a small explicit margin.
-pub(super) const CONTACT_TOLERANCE: f64 = 1.0 / 64.0;
+/// touching it. Its fixed-point positions are almost never exactly flush,
+/// so a passage exactly as wide as the body stops it in practice. The
+/// margin is the original's position step, enough to absorb floating-point
+/// rounding without letting a wall-hugging body into such a passage.
+pub(super) const CONTACT_TOLERANCE: f64 = 1.0 / 65536.0;
 
 /// Why a [`PositionCheck`] cannot admit the player cylinder.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

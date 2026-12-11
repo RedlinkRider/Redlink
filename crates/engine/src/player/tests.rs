@@ -706,7 +706,7 @@ fn unreachable_step_is_the_constraint_even_under_a_passable_low_ceiling() {
     let map = RuntimeLevel::test_level(
         &[(-128., 128.), (-128., 0.), (32., 128.)],
         &[low_ceiling, tall_step, step_below],
-        p(880.0155, 464.0154),
+        p(879.99, 464.0154),
     );
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.yaw_radians = 76.0_f64.to_radians();
@@ -1663,4 +1663,26 @@ fn a_dead_player_half_off_a_step_slides_on_only_with_the_vanilla_flag() {
     };
     assert_eq!(slide(true), -2. * TIC_RATE);
     assert!(slide(false) > -2. * TIC_RATE);
+}
+#[test]
+fn hugging_a_wall_does_not_squeeze_the_body_into_a_passage_as_wide_as_it() {
+    let one_sided = |from, to| (from, to, Some(0), None, 0);
+    let lines = [
+        one_sided(p(-16., -200.), p(-16., 200.)),
+        one_sided(p(16., 200.), p(16., 0.)),
+        one_sided(p(16., 0.), p(200., 0.)),
+        one_sided(p(200., 0.), p(200., -200.)),
+        one_sided(p(200., -200.), p(-16., -200.)),
+        one_sided(p(-16., 200.), p(16., 200.)),
+    ];
+    let map = RuntimeLevel::test_level(&[(0., 128.)], &lines, p(60., -100.));
+    for degrees in (91..=135).step_by(2) {
+        let mut body = PlayerBody::spawn(&map).unwrap();
+        body.yaw_radians = f64::from(degrees).to_radians();
+        let command = PlayerCommand { forward: 1.0, ..Default::default() };
+        for _ in 0..240 {
+            body.update(&map, command, 1.0 / 35.0);
+        }
+        assert!(body.position.y < 0., "{degrees}: in to {:?}", body.position);
+    }
 }
