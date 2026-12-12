@@ -177,6 +177,10 @@ impl WindowSession {
         {
             self.input.gameplay.add_yaw(turn);
         }
+        #[cfg(feature = "devtools")]
+        if self.frame_report.as_ref().is_some_and(|report| report.fires()) {
+            self.input.gameplay.set_action(redlink_input::Action::Attack, true);
+        }
         let size = self.renderer.surface_size();
         // The original runs no game tics while the screen melts.
         let melting = self.melt.is_some();

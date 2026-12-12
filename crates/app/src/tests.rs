@@ -78,6 +78,10 @@ fn developer_tools_run_only_under_dev() {
             at: Some("-64,32".parse().unwrap()),
         })
     );
+    assert_eq!(
+        request(&["redlink", "dev", "frame-stats", "--fire"]).dev_command,
+        Some(DevCommand::FrameStats { turn: false, fire: true })
+    );
     assert_eq!(request(&["redlink", "-iwad", "x.wad"]).dev_command, None);
     assert!(parse(&["redlink", "actor-sim", "35"]).is_err());
     assert!(parse(&["redlink", "--inspect-gpu"]).is_err());

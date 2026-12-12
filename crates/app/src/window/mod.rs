@@ -561,11 +561,12 @@ impl WindowSession {
         }
         phases.mark("window", Instant::now());
         #[cfg(feature = "devtools")]
-        let frame_report = flags.measure_frames.enabled().then(|| {
-            frame_report::FrameReport::new(
-                flags.measure_frames == FrameMeasurement::Turning,
-            )
-        });
+        let frame_report = match flags.measure_frames {
+            FrameMeasurement::On { turn, fire } => {
+                Some(frame_report::FrameReport::new(turn, fire))
+            }
+            FrameMeasurement::Off => None,
+        };
         let session = Session::new(
             startup,
             flags.noclip,

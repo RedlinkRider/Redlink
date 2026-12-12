@@ -212,14 +212,10 @@ fn run_dev_command(
 #[cfg(not(target_arch = "wasm32"))]
 fn frame_measurement(request: &LaunchRequest) -> FrameMeasurement {
     #[cfg(feature = "devtools")]
-    if let Some(redlink_devtools::DevCommand::FrameStats { turn }) =
+    if let Some(redlink_devtools::DevCommand::FrameStats { turn, fire }) =
         request.dev_command
     {
-        return if turn {
-            FrameMeasurement::Turning
-        } else {
-            FrameMeasurement::Still
-        };
+        return FrameMeasurement::On { turn, fire };
     }
     let _ = request;
     FrameMeasurement::Off

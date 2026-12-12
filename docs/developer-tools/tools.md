@@ -83,6 +83,9 @@ face every direction once from the same position. Interval *n* then covers the v
 times. The turn is gameplay look input, which is dropped while a menu is open or when mouse capture
 changes; check that the headings advance by 45 degrees.
 
+With `--fire` player one holds fire throughout, as `actor-sim --fire` does, so a fight starts where
+the map begins. Use a map with at least 200 monsters to measure fights.
+
 The window cannot be resized in this mode. A compositor may otherwise maximize it shortly after it
 opens, which silently mixed 1600x900 and 1920x1080 runs and changed every pixel-bound pass. A
 summary whose surface changed during its interval says so. Compare runs only at equal surface sizes

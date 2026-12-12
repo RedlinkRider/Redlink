@@ -9,12 +9,13 @@ use web_time::Instant;
 pub(crate) enum FrameMeasurement {
     #[default]
     Off,
-    /// The view stays where the game leaves it.
     #[cfg(feature = "devtools")]
-    Still,
-    /// The view turns after each summary.
-    #[cfg(feature = "devtools")]
-    Turning,
+    On {
+        /// The view turns after each summary.
+        turn: bool,
+        /// Player one holds fire.
+        fire: bool,
+    },
 }
 
 impl FrameMeasurement {

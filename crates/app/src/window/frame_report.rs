@@ -14,14 +14,21 @@ const INTERVAL: Duration = Duration::from_secs(5);
 pub(super) struct FrameReport {
     stats: FrameStats,
     visibility_samples: u64,
+    fires: bool,
 }
 
 impl FrameReport {
-    pub(super) fn new(turns_view: bool) -> Self {
+    pub(super) fn new(turns_view: bool, fires: bool) -> Self {
         Self {
             stats: FrameStats::new(Instant::now(), INTERVAL, turns_view),
             visibility_samples: 0,
+            fires,
         }
+    }
+
+    /// Whether player one holds fire throughout.
+    pub(super) const fn fires(&self) -> bool {
+        self.fires
     }
 
     /// Records one frame and prints a summary once per interval. Returns

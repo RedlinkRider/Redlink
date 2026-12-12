@@ -67,5 +67,8 @@ pub enum DevCommand {
         /// Turn the view 45 degrees after each summary.
         #[arg(long)]
         turn: bool,
+        /// Player one holds fire throughout, so its shots wake monsters.
+        #[arg(long)]
+        fire: bool,
     },
 }
