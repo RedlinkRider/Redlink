@@ -1,5 +1,6 @@
 use crate::level::{LineCrossing, MapPoint, RuntimeLevel};
-use crate::player::PlayerBody;
+use crate::player::{PlayerBody, PlayerCommand};
+use crate::simulation::step_player;
 use crate::specials::{SectorMovers, SimulationRate};
 
 fn point(x: f64, y: f64) -> MapPoint {
@@ -143,4 +144,35 @@ fn next_floor_platform_copies_the_front_flat_and_clears_the_special_at_start() {
     }
     assert_eq!(floor(&level), 128.);
     assert_eq!(movers.active_count(), 0);
+}
+
+#[test]
+fn a_rising_lift_carries_the_player_with_the_eye_above_its_floor() {
+    for (special, dead) in [(10, false), (10, true), (121, false), (121, true)]
+    {
+        let mut level = fixture();
+        level.set_test_line_special(0, special);
+        let mut player = PlayerBody::spawn(&level).unwrap();
+        if dead {
+            player.apply_damage(200);
+        }
+        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        cross(&mut movers, &mut level, 0);
+        let mut planes = Vec::new();
+        for frame in 0..600 {
+            step_player(
+                &mut level,
+                &mut movers,
+                &mut player,
+                PlayerCommand::default(),
+                false,
+                1. / 70.,
+            );
+            movers.interpolated_plane_heights(&level, &mut planes);
+            let eye = player.view_pose().1 - f64::from(planes[0]);
+            assert!(eye >= 1., "{special} {dead} {frame}: {eye}");
+        }
+        assert_eq!(floor(&level), 64.);
+        assert_eq!(player.feet_z(), 64.);
+    }
 }

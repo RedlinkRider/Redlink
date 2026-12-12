@@ -333,7 +333,7 @@ impl RuntimeLevel {
             };
         }
         if feet_z + height > ceiling {
-            self.set_actor_pose(id, position, ceiling - height);
+            self.set_actor_pose(id, position, (ceiling - height).max(floor));
             if no_clip {
                 self.stop_vertical(id, |dz| dz > 0.0);
                 return Impact::Nothing;

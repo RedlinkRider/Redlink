@@ -61,6 +61,10 @@
 - Keep a player caught under a crusher on the floor, with the view above it.
   The body was pushed through the floor, so a crushed player saw the map from
   below.
+- Carry a dead player up with a rising lift or floor. The view sank through
+  the floor until the lift stopped.
+- Keep flying monsters and exploding missiles above the floor when a ceiling
+  comes down on them.
 - Load maps with very many SEGs, in seconds instead of up to minutes, and
   maps with many pillars in one BSP leaf, which never finished loading.
 - Draw monsters, items and decorations with the palette's own colours, not

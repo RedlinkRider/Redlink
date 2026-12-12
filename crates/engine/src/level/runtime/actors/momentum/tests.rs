@@ -180,3 +180,18 @@ fn floating_monsters_rise_or_sink_toward_a_close_target() {
     // Farther than three times the height difference: no change.
     assert_eq!(feet_after(target(400., 200.)), 100.);
 }
+
+#[test]
+fn a_ceiling_never_pushes_a_floating_monster_through_the_floor() {
+    let (mut level, _) = room(point(-200., 0.), false);
+    let id = level.add_test_monster(point(0., 0.), CACODEMON);
+    level.set_actor_pose(id, point(0., 0.), 100.);
+    let sector = level.sector_id(0).unwrap();
+    for ceiling in (8..=200).rev() {
+        let ceiling = f64::from(ceiling) + 0.5;
+        level.sector_mut(sector).unwrap().ceiling_height = ceiling;
+        level.step_actors(None);
+        let feet_z = level.actor(id).unwrap().feet_z();
+        assert!(feet_z >= 0., "{ceiling}: {feet_z}");
+    }
+}

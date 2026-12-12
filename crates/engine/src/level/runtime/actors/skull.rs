@@ -175,7 +175,7 @@ impl RuntimeLevel {
             rise = (-rise).max(0.0);
         }
         if feet_z + actor.height > ceiling {
-            feet_z = ceiling - actor.height;
+            feet_z = (ceiling - actor.height).max(floor);
             rise = -rise.min(0.0);
         }
         let position = actor.position;

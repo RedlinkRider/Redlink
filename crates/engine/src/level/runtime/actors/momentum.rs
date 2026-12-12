@@ -210,7 +210,7 @@ impl RuntimeLevel {
         }
         if feet_z + actor.height > ceiling {
             rise = rise.min(0.0);
-            feet_z = ceiling - actor.height;
+            feet_z = (ceiling - actor.height).max(floor);
         }
         let position = actor.position;
         self.set_actor_pose(id, position, feet_z);

@@ -1078,12 +1078,14 @@ impl PlayerBody {
         self.apply_damage(damage.amount)
     }
 
-    /// Updates feet after an accepted change to the effective floor.
+    /// Updates feet, and the eye with them, after an accepted change to the
+    /// effective floor.
     pub(crate) fn follow_floor(
         &mut self,
         previous: f64,
         opening: PositionCheck,
     ) {
+        let feet_z = self.feet_z;
         if (self.grounded && self.feet_z <= previous)
             || self.feet_z <= opening.floor_z
         {
@@ -1095,6 +1097,7 @@ impl PlayerBody {
                 (opening.ceiling_z - PLAYER_HEIGHT).max(opening.floor_z);
             self.vertical_momentum = self.vertical_momentum.min(0.0);
         }
+        self.view_z += self.feet_z - feet_z;
     }
 
     /// Advances the body by elapsed seconds of its velocity, with no thrust or

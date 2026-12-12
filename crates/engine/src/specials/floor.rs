@@ -363,10 +363,8 @@ impl FloorMover {
             let proposed = previous - distance;
             (proposed.max(self.destination), proposed < self.destination)
         };
-        let before = occupant
-            .as_deref()
-            .filter(|occupant| occupant.is_alive())
-            .and_then(|occupant| occupant.opening(level));
+        let before =
+            occupant.as_deref().and_then(|occupant| occupant.opening(level));
         if let Some(sector) = level.sector_mut(id) {
             sector.floor_height = next;
         }
@@ -380,7 +378,8 @@ impl FloorMover {
             && let Some(after) = occupant.opening(level)
             && after.floor_z != before.floor_z
         {
-            if after.ceiling_z - after.floor_z < occupant.standing_height()
+            if occupant.is_alive()
+                && after.ceiling_z - after.floor_z < occupant.standing_height()
                 && !self.crushing
             {
                 blocked = true;
