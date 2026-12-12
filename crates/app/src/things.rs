@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 use glam::Vec3;
 use redlink_definitions::actors::{ActorClass, ActorDefinition};
 use redlink_engine::{
-    DoomThingSpawnHeight, RuntimeActor, RuntimeLevel, RuntimeSectorId,
-    RuntimeThingId,
+    DoomThingSpawnHeight, MapPoint, RuntimeActor, RuntimeLevel,
+    RuntimeSectorId, RuntimeThingId,
 };
 use redlink_render::{RenderError, Renderer, WorldSprite, WorldSpriteImage};
 use redlink_resources::{
@@ -40,6 +40,50 @@ struct ThingPlacement {
     sprite: WorldSprite,
     bright: bool,
     frames: Vec<SpriteFrame>,
+    /// Index into [`WorldThingSprites::cells`].
+    cell: usize,
+}
+
+/// Map units along a side of a [`ThingCell`].
+const THING_CELL_SIZE: f64 = 256.0;
+
+/// A square of the map whose placements enter and leave the view together.
+struct ThingCell {
+    center: MapPoint,
+    in_view: bool,
+}
+
+/// The view seen from above: the angle the screen's sides span on the map.
+struct OverheadView {
+    eye: MapPoint,
+    /// Unit view direction, as map X and Y.
+    forward: [f64; 2],
+    /// Tangent of half the angle; `None` when a steep view shows all around.
+    tangent: Option<f64>,
+}
+
+impl OverheadView {
+    fn new(frame: &ThingFrame<'_>) -> Self {
+        let [x, height, z] = frame.camera_forward.map(f64::from);
+        let [tangent_x, tangent_y] = frame.view_tangents.map(f64::from);
+        let level = x.hypot(z);
+        // A pitched view reaches farther round at its top or bottom edge.
+        let depth = level - tangent_y * height.abs();
+        Self {
+            eye: frame.eye(),
+            forward: [x / level, -z / level],
+            tangent: (depth > 0.0).then(|| tangent_x / depth),
+        }
+    }
+
+    /// Whether anything within `radius` of `point` may be in view.
+    fn may_see(&self, point: MapPoint, radius: f64) -> bool {
+        let Some(tangent) = self.tangent else { return true };
+        let (x, y) = (point.x - self.eye.x, point.y - self.eye.y);
+        let ahead = x * self.forward[0] + y * self.forward[1];
+        let aside = (x * self.forward[1] - y * self.forward[0]).abs();
+        aside <= ahead * tangent + radius * tangent.hypot(1.0)
+    }
 }
 
 /// What an actor's sprite images are resolved for: its class, or the editor
@@ -67,6 +111,15 @@ pub(crate) struct ThingFrame<'a> {
     pub(crate) interpolation_alpha: f64,
 }
 
+impl ThingFrame<'_> {
+    fn eye(&self) -> MapPoint {
+        MapPoint {
+            x: f64::from(self.camera_position[0]),
+            y: -f64::from(self.camera_position[2]),
+        }
+    }
+}
+
 impl ThingPlacement {
     /// The spawn-cycle picture at `level_tics`, in `light_level` unless the
     /// picture is bright.
@@ -81,6 +134,13 @@ impl ThingPlacement {
             image: frame.image,
             light_level: if frame.bright { FULL_BRIGHT } else { light_level },
             ..self.sprite
+        }
+    }
+
+    fn point(&self) -> MapPoint {
+        MapPoint {
+            x: f64::from(self.sprite.position[0]),
+            y: -f64::from(self.sprite.position[2]),
         }
     }
 
@@ -136,7 +196,9 @@ pub(crate) struct WorldThingSprites {
     actor_images: HashMap<ActorImagesKey, Vec<ActorFrameImages>>,
     uploaded: Vec<WorldSprite>,
     next: Vec<WorldSprite>,
-    light_levels: Vec<i32>,
+    cells: Vec<ThingCell>,
+    /// Farthest any image reaches sideways from where its thing stands.
+    reach: f64,
 }
 
 impl WorldThingSprites {
@@ -154,7 +216,8 @@ impl WorldThingSprites {
             actor_images: HashMap::new(),
             uploaded: Vec::new(),
             next: Vec::new(),
-            light_levels: Vec::new(),
+            cells: Vec::new(),
+            reach: 0.0,
         };
         if !level
             .source_map()
@@ -257,8 +320,10 @@ impl WorldThingSprites {
                 },
                 bright: appearance.bright,
                 frames,
+                cell: 0,
             });
         }
+        result.group_placements();
         let weapon_effects = WEAPONS
             .iter()
             .flat_map(|weapon| weapon.definition().spawned_classes())
@@ -302,12 +367,38 @@ impl WorldThingSprites {
         result
     }
 
+    /// Assigns every placement its cell.
+    fn group_placements(&mut self) {
+        let mut indices = HashMap::new();
+        for placement in &mut self.placements {
+            let point = placement.point();
+            let [x, y] = [point.x, point.y]
+                .map(|value| (value / THING_CELL_SIZE).floor());
+            placement.cell =
+                *indices.entry([x as i32, y as i32]).or_insert_with(|| {
+                    self.cells.push(ThingCell {
+                        center: MapPoint {
+                            x: (x + 0.5) * THING_CELL_SIZE,
+                            y: (y + 0.5) * THING_CELL_SIZE,
+                        },
+                        in_view: true,
+                    });
+                    self.cells.len() - 1
+                });
+        }
+    }
+
     /// Uploads the indexed sprite atlas, using the same lit palette as walls.
     pub(crate) fn upload(
         &mut self,
         renderer: &mut Renderer<'_>,
         assets: &SceneAssets,
     ) -> Result<(), RenderError> {
+        self.reach = self
+            .images
+            .iter()
+            .map(SpriteImage::reach)
+            .fold(0.0, |reach, image| reach.max(image));
         let images: Vec<_> = self
             .images
             .iter()
@@ -344,31 +435,34 @@ impl WorldThingSprites {
     ) -> Result<(), RenderError> {
         let mut next = std::mem::take(&mut self.next);
         next.clear();
-        collect_light_levels(
-            self.placements.iter().map(|placement| {
-                (placement.sector, placement.sprite.light_level)
-            }),
-            |sector| level.sector(sector).map(|sector| sector.light_level),
-            &mut self.light_levels,
-        );
-        for (placement, light_level) in
-            self.placements.iter().zip(&self.light_levels)
-        {
-            if !level.thing_spawned(placement.id)
+        let view = OverheadView::new(&frame);
+        let cell_radius =
+            THING_CELL_SIZE * std::f64::consts::FRAC_1_SQRT_2 + self.reach;
+        for cell in &mut self.cells {
+            cell.in_view = view.may_see(cell.center, cell_radius);
+        }
+        for placement in &self.placements {
+            if self.cells.get(placement.cell).is_some_and(|cell| !cell.in_view)
+                || !level.thing_spawned(placement.id)
                 || level.thing_collected(placement.id)
             {
                 continue;
             }
+            let light_level = level
+                .sector(placement.sector)
+                .map_or(placement.sprite.light_level, |sector| {
+                    sector.light_level
+                });
             let sprite = WorldSprite {
                 position: placement.position_at(level, frame.plane_heights),
-                ..placement.sprite_at(level_tics, *light_level)
+                ..placement.sprite_at(level_tics, light_level)
             };
             if self.in_view(&sprite, &frame) {
                 next.push(sprite);
             }
         }
         for actor in level.actors() {
-            if let Some(sprite) = self.actor_sprite(level, actor, &frame)
+            if let Some(sprite) = self.actor_sprite(level, actor, &frame, &view)
                 && self.in_view(&sprite, &frame)
             {
                 next.push(sprite);
@@ -391,9 +485,15 @@ impl WorldThingSprites {
         level: &RuntimeLevel,
         actor: &RuntimeActor,
         frame: &ThingFrame<'_>,
+        view: &OverheadView,
     ) -> Option<WorldSprite> {
         let state = actor.state();
         if state.is_some_and(|state| state.definition().flags.no_sector) {
+            return None;
+        }
+        let (position, feet_z) =
+            actor.interpolated_pose(frame.interpolation_alpha);
+        if !view.may_see(position, self.reach) {
             return None;
         }
         let key = match state {
@@ -409,10 +509,8 @@ impl WorldThingSprites {
                 })
             })
             .or_else(|| frames.first())?;
-        let (position, feet_z) =
-            actor.interpolated_pose(frame.interpolation_alpha);
-        let dx = f64::from(frame.camera_position[0]) - position.x;
-        let dy = -f64::from(frame.camera_position[2]) - position.y;
+        let dx = view.eye.x - position.x;
+        let dy = view.eye.y - position.y;
         let toward_camera = dy.atan2(dx).to_degrees();
         let direction = direction_index(actor.angle_degrees(), toward_camera);
         let light_level = if state.is_some_and(|state| state.is_bright()) {
@@ -446,19 +544,6 @@ impl WorldThingSprites {
             frame.view_tangents,
         )
     }
-}
-
-fn collect_light_levels<S: Copy>(
-    placements: impl IntoIterator<Item = (S, i32)>,
-    mut sector_light: impl FnMut(S) -> Option<i32>,
-    output: &mut Vec<i32>,
-) {
-    output.clear();
-    output.extend(
-        placements
-            .into_iter()
-            .map(|(sector, captured)| sector_light(sector).unwrap_or(captured)),
-    );
 }
 
 fn sprite_in_view(
@@ -719,6 +804,13 @@ fn frame_for_tick(
 }
 
 impl SpriteImage {
+    /// How far the image extends sideways from where its thing stands.
+    fn reach(&self) -> f64 {
+        let left = self.offset[0];
+        let right = i32::from(self.texels.width) - left;
+        f64::from(left.abs().max(right.abs()))
+    }
+
     fn from_image(image: &IndexedImage) -> Self {
         Self {
             texels: MaterialTexels::from_image(image),

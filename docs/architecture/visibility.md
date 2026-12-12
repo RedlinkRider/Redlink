@@ -7,10 +7,13 @@ drawn, is covered in [Line mapping](automap.md#line-mapping).
 
 * The scene builder (`crates/render/src/scene/mesh/grouping.rs`) splits each material batch into clusters by 1,024-unit
   map cell.
-* Each frame every cluster is tested (on the GPU when supported, otherwise on the CPU)'s bounds against the view frustum and merges visible neighbours into one draw
-  (`crates/render/src/scene/culling.rs`). A cluster's vertical bounds follow the live heights of the planes its vertices
-  use (`crates/render/src/scene/culling/heights.rs`).
-* World sprites are tested against the view frustum separately, also on the CPU.
+* Each frame every cluster's bounds are tested against the view frustum: on the GPU
+  (`crates/render/src/scene/gpu_culling.rs`) where the device supports indirect multi-draw counts, otherwise on the CPU
+  (`crates/render/src/scene/culling.rs`), which merges visible neighbours into one draw. A cluster's vertical bounds
+  follow the live heights of the planes its vertices use (`crates/render/src/scene/culling/heights.rs`).
+* World sprites are tested on the CPU (`crates/app/src/things.rs`). Things that never move are first tested by 256-unit
+  map cell and monsters by position, both against the view as seen from above. Only the rest get their picture, light
+  and an exact test.
 * Nothing yet skips geometry or sprites hidden behind walls.
 
 ## Requirements
@@ -38,6 +41,15 @@ frame-stats` whose view the mouse also moved:
 The occlusion probe found 57–97% of the indices in the frustum hidden behind walls. On Freedoom and Doom shareware maps
 it found 2–99.9%, but there the main pass varied by only about 0.15 ms between views (Intel UHD Tiger Lake GT1).
 
+Sprite preparation alone, at 200 random thing positions and headings per map, without a window, median ms:
+
+| Map | Every thing tested | BSP walk | View from above |
+|---|---|---|---|
+| Comatose.wad MAP01 | 0.96 | 0.75 | 0.33 |
+| nuts.wad MAP01 | 0.96 | 0.75 | 0.32 |
+| SOS_Boom.wad MAP32 | 0.30 | 0.31 | 0.09 |
+| FrozenT.wad MAP01 | 0.12 | 0.15 | 0.04 |
+
 ## Decision
 
 Clusters are culled against the view frustum, on the GPU where the device supports indirect multi-draw counts and on the
@@ -45,5 +57,6 @@ CPU otherwise. Occlusion culling was tried behind developer switches and removed
 the IWAD maps measured, and on Comatose MAP01 the main pass and culling leave less to save than sprite preparation costs.
 Neither was timed on maps that large.
 
-The next step is a front-to-back walk of the WAD's BSP on the CPU that tracks the view angles solid walls already cover,
-as the original does. Its first use is skipping hidden sprites. The steps are in the [TODO](../TODO.md).
+A front-to-back walk of the WAD's BSP that skips sprites behind solid walls, as the original does, was also tried and
+dropped. It drew the same picture once it accounted for steps without textures, which sight passes over and under, but
+finding the walls cost more than the sprites it saved. The view from above is simpler and faster.

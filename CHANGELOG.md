@@ -192,6 +192,8 @@
 
 ### Architecture
 
+- Skip things outside the view in groups, which prepares the sprites of maps
+  with thousands of things about three times as fast.
 - Expose the checked Doom-to-renderer camera conversion as `CameraPose::from_map`
   for the app, developer snapshots, and library users.
 

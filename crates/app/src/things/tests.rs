@@ -1,9 +1,9 @@
 use super::{
-    SpriteFrame, SpriteImage, actor_sprite_frames, collect_light_levels,
+    OverheadView, SpriteFrame, SpriteImage, ThingFrame, actor_sprite_frames,
     direction_index, frame_for_tick, mirror_sprite_image, object_base_height,
     sprite_in_view, thing_sprite_frame, world_position,
 };
-use redlink_engine::{DoomThingSpawnHeight, doom_thing_appearance};
+use redlink_engine::{DoomThingSpawnHeight, MapPoint, doom_thing_appearance};
 use redlink_render::MaterialTexels;
 
 /// Full-surface 320x200 view.
@@ -97,28 +97,6 @@ fn spawn_animation_uses_level_tics_and_loops_after_its_frame_durations() {
 }
 
 #[test]
-fn world_sprite_lighting_tracks_current_sector_values() {
-    let placements = [(0, 128), (1, 96), (8, 160)];
-    let mut sector_lights = [48, 224];
-    let mut light_levels = Vec::new();
-
-    collect_light_levels(
-        placements,
-        |sector| sector_lights.get(sector).copied(),
-        &mut light_levels,
-    );
-    assert_eq!(light_levels, [48, 224, 160]);
-
-    sector_lights = [192, 32];
-    collect_light_levels(
-        placements,
-        |sector| sector_lights.get(sector).copied(),
-        &mut light_levels,
-    );
-    assert_eq!(light_levels, [192, 32, 160]);
-}
-
-#[test]
 fn world_sprite_culling_keeps_front_and_rejects_behind_camera() {
     let visible = sprite_in_view(
         [100.0, 0.0, 0.0],
@@ -199,4 +177,38 @@ fn actor_sprite_frames_cover_every_state_once_in_state_order() {
 fn dropped_items_draw_their_map_thing_picture() {
     assert_eq!(thing_sprite_frame(2007), Some(("CLIP", 'A')));
     assert_eq!(thing_sprite_frame(2014), Some(("BON1", 'A')));
+}
+
+/// A 90 degree view from the map's origin, pitched up by `degrees`.
+fn overhead_view(degrees: f32) -> OverheadView {
+    let (height, north) = degrees.to_radians().sin_cos();
+    OverheadView::new(&ThingFrame {
+        camera_position: [0.0; 3],
+        camera_forward: [0.0, height, -north],
+        view_tangents: [1.0, 0.75],
+        plane_heights: &[],
+        interpolation_alpha: 1.0,
+    })
+}
+
+#[test]
+fn the_overhead_view_spans_the_screen_and_what_reaches_into_it() {
+    let view = overhead_view(0.0);
+    let at = |x, y| MapPoint { x, y };
+    assert!(view.may_see(at(0.0, 500.0), 0.0));
+    assert!(view.may_see(at(-490.0, 500.0), 0.0));
+    assert!(!view.may_see(at(-510.0, 500.0), 0.0));
+    assert!(view.may_see(at(-510.0, 500.0), 10.0));
+    assert!(!view.may_see(at(0.0, -100.0), 50.0));
+}
+
+#[test]
+fn a_pitched_view_spans_more_of_the_map() {
+    let beside = MapPoint { x: 700.0, y: 500.0 };
+    assert!(!overhead_view(0.0).may_see(beside, 0.0));
+    assert!(overhead_view(30.0).may_see(beside, 0.0));
+    assert!(overhead_view(-30.0).may_see(beside, 0.0));
+    let behind = MapPoint { x: 0.0, y: -500.0 };
+    assert!(!overhead_view(30.0).may_see(behind, 0.0));
+    assert!(overhead_view(80.0).may_see(behind, 0.0));
 }
