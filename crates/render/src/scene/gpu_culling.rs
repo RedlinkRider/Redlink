@@ -1,11 +1,12 @@
 //! View culling of scene clusters on the GPU: a compute pass tests every
-//! cluster against the view frustum and writes the draws of the visible
-//! ones, which each batch then draws with a single call.
+//! cluster against the view frustum and switches its draw on or off. Each
+//! batch then submits all its draws with a single call.
 
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec4;
+use wgpu::util::{BufferInitDescriptor, DeviceExt};
 
 use super::culling::SceneCulling;
 
@@ -19,12 +20,9 @@ const DRAW_BYTES: u64 = 20;
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 struct GpuCluster {
     min: [f32; 3],
-    first_index: u32,
+    _padding: u32,
     max: [f32; 3],
-    index_count: u32,
-    batch: u32,
-    batch_start: u32,
-    _padding: [u32; 2],
+    _padding_2: u32,
 }
 
 pub(crate) struct GpuCullingPipeline(wgpu::ComputePipeline);
@@ -61,8 +59,12 @@ impl GpuCullingPipeline {
 pub(super) struct GpuCulling {
     planes: wgpu::Buffer,
     clusters: wgpu::Buffer,
+    /// One draw per cluster, in cluster order. Packing the visible ones would
+    /// order them by the GPU's timing, and where surfaces meet the order
+    /// decides which one a pixel shows.
     draws: wgpu::Buffer,
-    /// Visible draws per batch.
+    /// Clusters per batch. They never change, but wgpu validates every draw
+    /// of an indirect call without a count buffer on the CPU.
     counts: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
     /// Whether `clusters` lacks the latest plane heights.
@@ -98,18 +100,26 @@ impl GpuCulling {
             clusters * std::mem::size_of::<GpuCluster>() as u64,
             wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
         );
-        let draws = buffer(
-            "Redlink GPU culling draws",
-            clusters * DRAW_BYTES,
-            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::INDIRECT,
-        );
-        let counts = buffer(
-            "Redlink GPU culling counts",
-            culling.batch_count() as u64 * 4,
-            wgpu::BufferUsages::STORAGE
-                | wgpu::BufferUsages::INDIRECT
-                | wgpu::BufferUsages::COPY_DST,
-        );
+        // `DrawIndexedIndirectArgs`, switched off until the first pass.
+        let draws: Vec<[u32; 5]> = culling
+            .cluster_boxes()
+            .map(|(cluster, _)| {
+                [cluster.index_count, 0, cluster.first_index, 0, 0]
+            })
+            .collect();
+        let counts: Vec<u32> = (0..culling.batch_count())
+            .map(|batch| culling.batch_cluster_range(batch).len() as u32)
+            .collect();
+        let draws = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("Redlink GPU culling draws"),
+            contents: bytemuck::cast_slice(&draws),
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::INDIRECT,
+        });
+        let counts = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("Redlink GPU culling counts"),
+            contents: bytemuck::cast_slice(&counts),
+            usage: wgpu::BufferUsages::INDIRECT,
+        });
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Redlink GPU culling bindings"),
             layout: &pipeline.0.get_bind_group_layout(0),
@@ -117,7 +127,6 @@ impl GpuCulling {
                 entry(0, &planes),
                 entry(1, &cluster_buffer),
                 entry(2, &draws),
-                entry(3, &counts),
             ],
         });
         Some(Self {
@@ -156,7 +165,6 @@ impl GpuCulling {
             .unwrap_or([Vec4::W; 5])
             .map(|plane| plane.to_array());
         queue.write_buffer(&self.planes, 0, bytemuck::cast_slice(&planes));
-        encoder.clear_buffer(&self.counts, 0, None);
         let mut pass =
             encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("Redlink GPU culling pass"),
@@ -190,13 +198,8 @@ fn gpu_clusters(culling: &SceneCulling) -> Vec<GpuCluster> {
         .cluster_boxes()
         .map(|(cluster, [low, high])| GpuCluster {
             min: [cluster.min[0], low, cluster.min[1]],
-            first_index: cluster.first_index,
             max: [cluster.max[0], high, cluster.max[1]],
-            index_count: cluster.index_count,
-            batch: cluster.batch as u32,
-            batch_start: culling.batch_cluster_range(cluster.batch).start
-                as u32,
-            _padding: [0; 2],
+            ..GpuCluster::zeroed()
         })
         .collect()
 }

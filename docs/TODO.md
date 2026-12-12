@@ -52,9 +52,9 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   cells or document genuinely degenerate ones.
   - [ ] Compatibility question: should a map count as compatible when these
     collapsed leaves are skipped, or must every leaf produce a nonzero plane?
-- [ ] Keep the draw order of GPU-culled clusters the same every frame. One
-  or two pixels where surfaces meet now flicker in a still view (SOS_Boom.wad
-  MAP32, FrozenT.wad MAP01); CPU culling does not.
+- [ ] Find why culling clusters on the GPU takes longer than on the CPU, most
+  clearly on the Intel GPU (see
+  [Measurements](architecture/visibility.md#measurements)), and close the gap.
 - [ ] Re-evaluate the depth pre-pass after culling reduces the geometry
   drawn, using the representative renderer workload suite.
 - [ ] Find where the GL backend's remaining 1.4–1.8 times longer frames go

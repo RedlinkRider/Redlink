@@ -50,6 +50,18 @@ Sprite preparation alone, at 200 random thing positions and headings per map, wi
 | SOS_Boom.wad MAP32 | 0.30 | 0.31 | 0.09 |
 | FrozenT.wad MAP01 | 0.12 | 0.15 | 0.04 |
 
+Culling on the GPU against culling on the CPU, whole frame without a window, things or HUD, at 1280x720, from random
+thing positions. Median ms, as the range over three runs (RTX 3050 Ti) or two (Intel UHD Tiger Lake GT1):
+
+| Map | RTX, GPU | RTX, CPU | Intel, GPU | Intel, CPU |
+|---|---|---|---|---|
+| Comatose.wad MAP01 | 1.69–1.87 | 1.57–1.72 | 12.3–12.6 | 9.3–10.3 |
+| nuts.wad MAP01 | 1.33–1.39 | 1.24–1.35 | not run | not run |
+| SOS_Boom.wad MAP32 | 1.89–1.93 | 1.66–1.82 | 8.4–12.9 | 6.1–9.5 |
+| FrozenT.wad MAP01 | 1.73–2.00 | 1.63–1.71 | 8.2–8.3 | 7.6 |
+
+Culling on the CPU was the faster of the two on every map, most clearly on the Intel GPU. The owner keeps both.
+
 ## Decision
 
 Clusters are culled against the view frustum, on the GPU where the device supports indirect multi-draw counts and on the

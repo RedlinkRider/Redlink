@@ -14,7 +14,7 @@ fn culling_shader_is_valid_wgsl() {
 
 #[test]
 fn shader_structs_match_their_rust_layouts() {
-    assert_eq!(std::mem::size_of::<GpuCluster>(), 48);
+    assert_eq!(std::mem::size_of::<GpuCluster>(), 32);
     assert_eq!(
         DRAW_BYTES,
         std::mem::size_of::<wgpu::util::DrawIndexedIndirectArgs>() as u64

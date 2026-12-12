@@ -267,6 +267,24 @@ evaluate culling benefit and the remaining per-pixel cost of sky shading across 
 Drawing the sky material after other opaque surfaces can allow early depth rejection of hidden sky pixels, but needs
 controlled measurements before adoption.
 
+### Draw order of clusters culled on the GPU
+
+Where two surfaces meet, both can cover the same pixel at the same depth, and the one drawn last shows. The draw order
+must therefore be the same every frame, or such pixels flicker in a still view.
+
+`crates/render/src/scene/gpu_culling.rs` keeps one indirect draw per cluster, in cluster order. The compute pass
+(`gpu_culling.wgsl`) writes only its instance count: 1 for a cluster that may be in view, 0 for any other. Each batch
+then submits all its draws with one `multi_draw_indexed_indirect_count` call. The order is the one CPU culling uses, so
+both draw the same picture.
+
+Earlier the pass packed the visible draws together through an atomic counter. That submitted fewer draws, but ordered
+them by whichever GPU thread came first, and one or two pixels flickered on SOS_Boom.wad MAP32.
+
+The count passed to the call is always the batch's full cluster count. The plain `multi_draw_indexed_indirect` needs
+none, but wgpu 30 validates each of its draws on the CPU, thousands per frame on large maps.
+
+Timings against CPU culling are in [Visibility and culling](visibility.md#measurements).
+
 ## GPU validation in tests
 
 naga validation in unit tests checks each shader alone. Mismatches between a shader and its pipeline or bind-group
