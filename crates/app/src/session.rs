@@ -23,8 +23,8 @@ use redlink_engine::{
 use redlink_input::InputState;
 use redlink_render::mesh::MapScene;
 use redlink_render::{
-    GAMMA_LEVELS, Renderer, ScreenFlash, ScreenSprite, ViewLight,
-    screen_position, screen_space_size,
+    Renderer, ScreenFlash, ScreenSprite, ViewLight, screen_position,
+    screen_space_size,
 };
 use redlink_resources::{LumpName, ResourceStore};
 
@@ -36,7 +36,9 @@ use crate::controls::{Camera, RuntimeController};
 use crate::frame_value::FrameValue;
 use crate::hud::HudArt;
 use crate::hud::face::{FaceInput, StatusFace};
-use crate::menu::{MenuAction, MenuController, MenuKind, MenuShortcut};
+use crate::menu::{
+    MenuAction, MenuController, MenuKind, MenuShortcut, next_gamma,
+};
 use crate::screen::ScreenPictures;
 use crate::settings::{RedlinkSettings, Settings};
 use crate::things::{ThingFrame, WorldThingSprites};
@@ -514,15 +516,27 @@ impl Session {
         }
     }
 
-    /// Steps to the next gamma correction level, wrapping to off, and says
-    /// which, as F11 does. The level lasts for this run only.
-    pub(super) fn cycle_gamma(&mut self, renderer: &mut Renderer<'_>) {
-        let level = (renderer.gamma() + 1) % GAMMA_LEVELS;
+    /// Steps the gamma correction level, wrapping at both ends. The level
+    /// lasts for this run only.
+    pub(super) fn change_gamma(
+        &mut self,
+        renderer: &mut Renderer<'_>,
+        brighter: bool,
+    ) {
+        let level = next_gamma(renderer.gamma(), brighter);
         renderer.set_gamma(level);
         self.applied_palette = None;
+        if let Some(menu) = &mut self.menu {
+            menu.show_gamma(level);
+        }
+    }
+
+    /// Steps to the next gamma correction level and says which, as F11 does.
+    pub(super) fn cycle_gamma(&mut self, renderer: &mut Renderer<'_>) {
+        self.change_gamma(renderer, true);
         push_game_message(
             &mut self.game_messages,
-            GameMessage::Gamma(level),
+            GameMessage::Gamma(renderer.gamma()),
             self.show_messages,
         );
     }

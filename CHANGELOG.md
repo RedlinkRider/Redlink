@@ -13,6 +13,8 @@
 - Switch on blocklink misses under Options > Compatibility to make movement
   checks miss wide monsters centred more than 32 units beyond the mover's
   box, as the original does. Off by default, as in Helion.
+- Set gamma correction under Options > Video, off or at one of four levels,
+  as F11 does.
 - Turn vertical sync on or off under Options > Video. It is on by default,
   so frames wait for the display's refresh; off draws as fast as the game
   can.

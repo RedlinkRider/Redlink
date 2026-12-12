@@ -330,6 +330,10 @@ impl WindowSession {
                 self.apply_settings();
                 Ok(false)
             }
+            Some(MenuAction::ChangeGamma { brighter }) => {
+                self.session.change_gamma(&mut self.renderer, brighter);
+                Ok(false)
+            }
             Some(MenuAction::ToggleFieldOfView) => {
                 self.redlink_settings.change_field_of_view(true);
                 self.apply_settings();

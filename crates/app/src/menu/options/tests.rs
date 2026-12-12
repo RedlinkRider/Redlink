@@ -116,6 +116,7 @@ fn settings_appear_once_in_their_requested_categories() {
         ("Mouse", Setting::MouseSensitivity),
         ("Gameplay", Setting::AlwaysRun),
         ("Video", Setting::FieldOfView),
+        ("Video", Setting::Gamma),
         ("Video", Setting::ScreenMelt),
         ("Video", Setting::Vsync),
         ("HUD", Setting::HudSize),
@@ -165,6 +166,24 @@ fn vertical_sync_toggles_only_towards_the_other_state() {
     );
     menu.options.vsync = false;
     assert_eq!(menu.options.value(Setting::Vsync), "OFF");
+}
+
+#[test]
+fn gamma_steps_both_ways_and_wraps() {
+    let mut menu = menu();
+    assert_eq!(menu.options.value(Setting::Gamma), "OFF");
+    menu.options.gamma = 4;
+    assert_eq!(menu.options.value(Setting::Gamma), "4");
+    for brighter in [false, true] {
+        assert_eq!(
+            menu.options.adjust(Setting::Gamma, brighter, false),
+            Some(MenuAction::ChangeGamma { brighter })
+        );
+    }
+    assert_eq!(next_gamma(0, true), 1);
+    assert_eq!(next_gamma(4, true), 0);
+    assert_eq!(next_gamma(0, false), 4);
+    assert_eq!(next_gamma(4, false), 3);
 }
 
 #[test]

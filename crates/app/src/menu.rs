@@ -5,7 +5,7 @@ mod layout;
 mod options;
 
 pub(super) use layout::append_full_screen_picture;
-pub(super) use options::next_screen_blocks;
+pub(super) use options::{next_gamma, next_screen_blocks};
 
 use layout::confirm_hit;
 
@@ -95,6 +95,9 @@ pub(super) enum MenuAction {
     ToggleAlwaysRun,
     ToggleScreenMelt,
     ToggleVsync,
+    ChangeGamma {
+        brighter: bool,
+    },
     ToggleFieldOfView,
     ChangeFieldOfView {
         wider: bool,
@@ -194,6 +197,10 @@ impl MenuController {
 
     pub(super) fn show_vsync(&mut self, enabled: bool) {
         self.doom.options.vsync = enabled;
+    }
+
+    pub(super) fn show_gamma(&mut self, level: u8) {
+        self.doom.options.gamma = level;
     }
 
     pub(super) fn show_options_field_of_view(&mut self, degrees: f32) {

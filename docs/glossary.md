@@ -161,7 +161,7 @@ for a classic or community concept.
   switch's own report shows either way. Source: `showMessages`,
   `M_ChangeMessages`.
 * **Gamma correction.** One of five brightening levels for the palette,
-  stepped with F11. Source: `usegamma`.
+  stepped with F11 or under Options > Video. Source: `usegamma`.
 * **View palette.** The PLAYPAL palette the whole screen is drawn with:
   0 normally, red for damage, gold for pickups, green for the radiation
   suit. Source: `ST_doPaletteStuff`.

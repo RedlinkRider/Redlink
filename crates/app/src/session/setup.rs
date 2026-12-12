@@ -376,6 +376,7 @@ impl SessionUiSetup {
             screen_width,
         );
         menu.show_hud_size(renderer.screen_blocks());
+        menu.show_gamma(renderer.gamma());
         menu.set_viewport_width((aspect * 240.0) as f32);
         let mut screen_text = ScreenUi::new(pictures.font());
         let version_text =

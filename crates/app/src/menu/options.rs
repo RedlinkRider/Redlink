@@ -1,7 +1,7 @@
 //! Redlink’s Options menu and the retained classic Options layout.
 
 use redlink_definitions::menu_text::OPTION_ITEM_LABELS;
-use redlink_render::{ScreenShade, ScreenSprite};
+use redlink_render::{GAMMA_LEVELS, ScreenShade, ScreenSprite};
 use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
 
@@ -67,6 +67,7 @@ enum Setting {
     Messages,
     ScreenMelt,
     Vsync,
+    Gamma,
     HudSize,
     MouseSensitivity,
     Compatibility(CompatibilityOption),
@@ -152,6 +153,7 @@ const ALWAYS_RUN: Entry = Entry::Setting("Always Run", Setting::AlwaysRun);
 const SHOW_MESSAGES: Entry = Entry::Setting("Messages", Setting::Messages);
 const SCREEN_MELT: Entry = Entry::Setting("Screen Melt", Setting::ScreenMelt);
 const VSYNC: Entry = Entry::Setting("Vertical Sync", Setting::Vsync);
+const GAMMA: Entry = Entry::Setting("Gamma Correction", Setting::Gamma);
 const HUD_SIZE: Entry = Entry::Setting("HUD Size", Setting::HudSize);
 const MOUSE_SPEED: Entry =
     Entry::Setting("Mouse Sensitivity", Setting::MouseSensitivity);
@@ -162,7 +164,7 @@ const CATEGORIES: &[Entry] = &[
     Entry::Category("Controller", &[]),
     Entry::Category("Gameplay", &[ALWAYS_RUN]),
     Entry::Category("Compatibility", COMPATIBILITY),
-    Entry::Category("Video", &[FIELD_OF_VIEW, SCREEN_MELT, VSYNC]),
+    Entry::Category("Video", &[FIELD_OF_VIEW, GAMMA, SCREEN_MELT, VSYNC]),
     Entry::Category("Audio", &[]),
     Entry::Category("Map", &[]),
     Entry::Category("HUD", &[HUD_SIZE]),
@@ -229,6 +231,7 @@ pub(super) struct OptionsMenu {
     pub(super) always_run: bool,
     pub(super) screen_melt: bool,
     pub(super) vsync: bool,
+    pub(super) gamma: u8,
     pub(super) compatibility: redlink_definitions::CompatibilityFlags,
     pub(super) ghost_monsters: bool,
     category: Entry,
@@ -323,6 +326,7 @@ impl OptionsMenu {
             always_run: false,
             screen_melt: true,
             vsync: true,
+            gamma: 0,
             compatibility: redlink_definitions::CompatibilityFlags::DEFAULT,
             ghost_monsters: true,
             category: OPTIONS,
@@ -418,6 +422,8 @@ impl OptionsMenu {
             Setting::Messages => on_off(self.messages_on),
             Setting::ScreenMelt => on_off(self.screen_melt),
             Setting::Vsync => on_off(self.vsync),
+            Setting::Gamma if self.gamma == 0 => on_off(false),
+            Setting::Gamma => self.gamma.to_string(),
             Setting::HudSize => self.screen_blocks.to_string(),
             Setting::MouseSensitivity => self.mouse_sensitivity.to_string(),
             Setting::Compatibility(option) => {
@@ -452,6 +458,9 @@ impl OptionsMenu {
             }
             Setting::Vsync if activate || self.vsync != increase => {
                 Some(MenuAction::ToggleVsync)
+            }
+            Setting::Gamma => {
+                Some(MenuAction::ChangeGamma { brighter: increase })
             }
             Setting::HudSize => {
                 Some(MenuAction::ChangeScreenSize { larger: increase })
@@ -892,6 +901,12 @@ pub(crate) fn next_screen_blocks(blocks: u8, larger: bool) -> u8 {
         blocks.saturating_sub(1)
     };
     step.clamp(*SCREEN_BLOCKS.start(), *SCREEN_BLOCKS.end())
+}
+
+/// The gamma correction level one step from `level`, wrapping at both ends.
+pub(crate) const fn next_gamma(level: u8, brighter: bool) -> u8 {
+    let step = if brighter { 1 } else { GAMMA_LEVELS - 1 };
+    (level + step) % GAMMA_LEVELS
 }
 
 /// A slider: its ends, a middle piece per step, and the dot over the step.
