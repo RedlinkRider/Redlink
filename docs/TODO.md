@@ -299,6 +299,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Adjustable background flat for settings.
 - [ ] Gameplay settings: pistol start, fall damage, and double damage taken
   on Nightmare, the counterpart of the Baby halving (not in the original).
+- [ ] Ingame console with logging and all
 
 ## Later: distribution
 
