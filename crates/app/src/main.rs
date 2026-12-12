@@ -3,6 +3,8 @@
 mod automap;
 #[cfg(not(target_arch = "wasm32"))]
 mod cli;
+#[cfg(not(target_arch = "wasm32"))]
+mod config;
 mod controls;
 mod frame_value;
 mod hud;
@@ -120,6 +122,10 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
         (false, false) => GpuCullingMode::Off,
     };
     let loading_screen_min_seconds = dev.dev_loading_screen_min_seconds;
+    // Measurements run with the defaults, and change no saved setting.
+    let config = (!measure_frames.enabled())
+        .then(|| config::ConfigFile::locate(request.config.clone()))
+        .flatten();
     let has_iwad = request.iwad.is_some();
     let new_game_request = has_iwad.then(|| request.clone());
     let startup_loader: Option<window::StartupLoader> = has_iwad.then(|| {
@@ -143,6 +149,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     run_window(
         None,
         window::WindowOptions {
+            config,
             loader: startup_loader,
             new_game_request,
             loading_screen_min_seconds,

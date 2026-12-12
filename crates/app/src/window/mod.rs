@@ -52,6 +52,8 @@ mod session_events;
 pub(super) struct WindowOptions {
     pub(super) flags: LaunchFlags,
     #[cfg(not(target_arch = "wasm32"))]
+    pub(super) config: Option<crate::config::ConfigFile>,
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) loader: Option<StartupLoader>,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) new_game_request: Option<crate::cli::LaunchRequest>,
@@ -74,6 +76,8 @@ pub(super) fn run_window(
         std::sync::mpsc::channel::<StartupMessage>();
     let mut handler = WindowLoop {
         startup: Some((startup, phases)),
+        #[cfg(not(target_arch = "wasm32"))]
+        config: options.config,
         #[cfg(not(target_arch = "wasm32"))]
         loader: options.loader,
         #[cfg(not(target_arch = "wasm32"))]
@@ -117,6 +121,8 @@ pub(super) fn run_window(
 
 struct WindowLoop {
     startup: Option<(Option<Startup>, StartupPhases)>,
+    #[cfg(not(target_arch = "wasm32"))]
+    config: Option<crate::config::ConfigFile>,
     #[cfg(not(target_arch = "wasm32"))]
     loader: Option<StartupLoader>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -195,7 +201,8 @@ impl ApplicationHandler for WindowLoop {
                     )
                 };
                 match result {
-                    Ok(session) => {
+                    Ok(mut session) => {
+                        session.attach_config(self.config.take());
                         self.session = Some(session);
                         if self.loader.is_some() {
                             phases.mark("window", Instant::now());
@@ -361,6 +368,8 @@ impl ApplicationHandler for WindowLoop {
                 return;
             };
             let outcome = session.handle_event(event);
+            #[cfg(not(target_arch = "wasm32"))]
+            session.save_config();
             let pending_new_game = session.pending_new_game.take();
             let campaign_transition =
                 session.session.take_campaign_transition();
@@ -484,6 +493,9 @@ struct WindowSession {
     compatibility: redlink_definitions::CompatibilityFlags,
     settings: Settings,
     redlink_settings: RedlinkSettings,
+    /// The configuration file and what it last held.
+    #[cfg(not(target_arch = "wasm32"))]
+    config: Option<(crate::config::ConfigFile, crate::config::Config)>,
     melt: Option<crate::wipe::Melt>,
     /// The secret exit a loading campaign map keeps; new games clear it.
     carried_did_secret: bool,
@@ -612,6 +624,8 @@ impl WindowSession {
                 vsync,
                 ..RedlinkSettings::default()
             },
+            #[cfg(not(target_arch = "wasm32"))]
+            config: None,
             melt: None,
             carried_did_secret: false,
             random: fastrand::Rng::with_seed(0),
@@ -622,8 +636,51 @@ impl WindowSession {
         set_vsync(&mut self.renderer, enabled);
     }
 
+    /// Loads the settings `file` holds, and saves them there from now on.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn attach_config(&mut self, file: Option<crate::config::ConfigFile>) {
+        let Some(file) = file else { return };
+        let config = file.load();
+        self.settings = config.settings;
+        self.redlink_settings = config.redlink;
+        set_vsync(&mut self.renderer, config.redlink.vsync);
+        self.renderer.set_screen_blocks(config.screen_blocks);
+        self.renderer.set_gamma(config.gamma);
+        self.compatibility = config.compatibility;
+        self.ghost_monsters = config.ghost_monsters;
+        self.session.set_compatibility_flags(config.compatibility);
+        self.session.set_ghost_monsters(config.ghost_monsters);
+        self.apply_settings();
+        self.config = Some((file, config));
+    }
+
+    /// Saves the settings when they differ from what the file holds.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn save_config(&mut self) {
+        let current = crate::config::Config {
+            settings: self.settings,
+            redlink: self.redlink_settings,
+            screen_blocks: self.renderer.screen_blocks(),
+            gamma: self.renderer.gamma(),
+            compatibility: self.compatibility,
+            ghost_monsters: self.ghost_monsters,
+        };
+        let Some((file, saved)) = &mut self.config else { return };
+        if *saved == current {
+            return;
+        }
+        if let Err(error) = file.save(&current) {
+            warn!(path = %file.path().display(), %error, "could not save the configuration");
+        }
+        *saved = current;
+    }
+
     fn apply_settings(&mut self) {
         self.session.apply_settings(self.settings, self.redlink_settings);
+        self.session.show_view_settings(
+            self.renderer.screen_blocks(),
+            self.renderer.gamma(),
+        );
         self.renderer.set_field_of_view_degrees(
             self.redlink_settings.field_of_view_degrees,
         );

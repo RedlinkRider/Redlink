@@ -59,6 +59,14 @@ flags to supported static things, pickups, and monsters. `--no-monsters` suppres
 active across new-game restarts and campaign map transitions. `--fast` enables fast monsters and `--respawn` enables
 Nightmare respawn independently of the chosen skill. Both remain active across new games and map transitions.
 
+`--config FILE` keeps the settings in `FILE` instead of `redlink.cfg` in the platform's configuration folder:
+`$XDG_CONFIG_HOME/redlink` or `~/.config/redlink` on Linux, `%APPDATA%\redlink` on Windows and
+`~/Library/Application Support/redlink` on macOS. The file holds one `name value` pair a line, as the original's
+`default.cfg` does, and is written whenever a setting changes. Names follow the original (`mouse_sensitivity`,
+`show_messages`, `screenblocks`, `usegamma`), Boom-family ports (`autorun`) or carry a `redlink_` or `compat_` prefix.
+Unknown names and unreadable values are skipped with a warning. `redlink dev frame-stats` neither reads nor writes it, so
+measurements run with the defaults. The browser build keeps settings for the session only.
+
 `--renderer` selects the native wgpu backend. It accepts `auto` (the default, which honors `WGPU_BACKEND`), `vulkan`,
 `gl`, `dx12` or `metal`. Explicit selection restricts adapter discovery to that backend; the chosen window surface must
 still support it.
@@ -74,8 +82,8 @@ for TRACE. DEBUG includes the base IWAD identification result, including unknown
 requires a base IWAD recognized by a supported adapter. `redlink dev iwad` can inspect a readable WAD even when startup
 would reject it. It reports the detected profile on standard output and can be combined with verbosity flags.
 
-`--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, `--fast`, `--respawn`, and `--renderer` are
-active. `--warp` accepts an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode and map numbers.
+`--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, `--fast`, `--respawn`, `--config` and
+`--renderer` are active. `--warp` accepts an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode and map numbers.
 With `--skill` alone,
 Redlink prefers `E1M1` when present and otherwise selects `MAP01`. The shareware IWAD refuses `--file`, as the original
 does. Other reserved options are currently placeholders.

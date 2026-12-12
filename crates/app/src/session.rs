@@ -505,6 +505,14 @@ impl Session {
         }
     }
 
+    /// Shows the view size and gamma level in the menus.
+    pub(super) fn show_view_settings(&mut self, screen_blocks: u8, gamma: u8) {
+        if let Some(menu) = &mut self.menu {
+            menu.show_hud_size(screen_blocks);
+            menu.show_gamma(gamma);
+        }
+    }
+
     /// Reports the detail level just chosen, which changes nothing else.
     /// Source: `M_ChangeDetail`.
     pub(super) fn announce_detail(&mut self, high: bool) {

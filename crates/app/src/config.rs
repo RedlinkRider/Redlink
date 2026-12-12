@@ -1,0 +1,280 @@
+//! The configuration file: one `name value` pair a line, as the original's
+//! `default.cfg`. Names follow the original where it has the setting,
+//! Boom-family ports for their options, and carry a `redlink_` or `compat_`
+//! prefix for Redlink's own.
+
+use std::io;
+use std::path::{Path, PathBuf};
+
+use redlink_definitions::CompatibilityFlags;
+use tracing::warn;
+
+use crate::settings::{RedlinkSettings, Settings};
+
+const FILE_NAME: &str = "redlink.cfg";
+
+/// Everything the configuration file keeps.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Config {
+    pub(crate) settings: Settings,
+    pub(crate) redlink: RedlinkSettings,
+    /// The view size. Source: `screenblocks`.
+    pub(crate) screen_blocks: u8,
+    /// The gamma correction level. Source: `usegamma`.
+    pub(crate) gamma: u8,
+    pub(crate) compatibility: CompatibilityFlags,
+    pub(crate) ghost_monsters: bool,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            settings: Settings::default(),
+            redlink: RedlinkSettings::default(),
+            screen_blocks: 10,
+            gamma: 0,
+            compatibility: CompatibilityFlags::DEFAULT,
+            ghost_monsters: true,
+        }
+    }
+}
+
+type FlagField = fn(&mut CompatibilityFlags) -> &mut bool;
+
+/// Every compatibility flag by its file name.
+const COMPATIBILITY_FLAGS: [(&str, FlagField); 12] = [
+    ("compat_hitscan_thing_diagonal", |f| &mut f.hitscan_thing_diagonal),
+    ("compat_blockmap_hitscan_miss", |f| &mut f.blockmap_hitscan_miss),
+    ("compat_blocklink_misses", |f| &mut f.blocklink_misses),
+    ("compat_infinitely_tall_things", |f| &mut f.infinitely_tall_things),
+    ("compat_classic_wall_sliding", |f| &mut f.classic_wall_sliding),
+    ("compat_sky_unaffected_by_invulnerability", |f| {
+        &mut f.sky_unaffected_by_invulnerability
+    }),
+    ("compat_nightmare_refuses_cheats", |f| &mut f.nightmare_refuses_cheats),
+    ("compat_positive_moves_split_only", |f| &mut f.positive_moves_split_only),
+    ("compat_monsters_telefrag_on_map30", |f| {
+        &mut f.monsters_telefrag_on_map30
+    }),
+    ("compat_slide_traces_whole_lines", |f| &mut f.slide_traces_whole_lines),
+    ("compat_corpses_slide_off_steps", |f| &mut f.corpses_slide_off_steps),
+    ("compat_shots_pass_through_planes", |f| &mut f.shots_pass_through_planes),
+];
+
+impl Config {
+    /// Reads `text` over the defaults. Unknown names and unreadable values
+    /// are skipped, so a file from another version still loads.
+    pub(crate) fn parse(text: &str) -> Self {
+        let mut config = Self::default();
+        for line in text.lines() {
+            let mut words = line.split_whitespace();
+            let (Some(name), Some(value), None) =
+                (words.next(), words.next(), words.next())
+            else {
+                continue;
+            };
+            if !config.set(name, value) {
+                warn!(name, value, "skipping a configuration line");
+            }
+        }
+        config
+    }
+
+    /// Sets the setting `name` to `value`, returning whether both are known.
+    fn set(&mut self, name: &str, value: &str) -> bool {
+        let flag = || match value {
+            "0" => Some(false),
+            "1" => Some(true),
+            _ => None,
+        };
+        let set_flag = |field: &mut bool| flag().map(|value| *field = value);
+        let number = |range: std::ops::RangeInclusive<u8>| {
+            value.parse().ok().filter(|number| range.contains(number))
+        };
+        let set = match name {
+            "mouse_sensitivity" => number(0..=9)
+                .map(|value| self.settings.mouse_sensitivity = value),
+            "show_messages" => set_flag(&mut self.settings.show_messages),
+            "screenblocks" => {
+                number(2..=12).map(|value| self.screen_blocks = value)
+            }
+            "usegamma" => number(0..=4).map(|value| self.gamma = value),
+            "autorun" => set_flag(&mut self.settings.always_run),
+            "redlink_screen_melt" => set_flag(&mut self.settings.screen_melt),
+            "redlink_vsync" => set_flag(&mut self.redlink.vsync),
+            "redlink_field_of_view" => value
+                .parse::<f32>()
+                .ok()
+                .filter(|degrees| degrees.is_finite())
+                .map(|degrees| self.redlink.field_of_view_degrees = degrees),
+            "compat_ghost_monsters" => set_flag(&mut self.ghost_monsters),
+            _ => COMPATIBILITY_FLAGS
+                .iter()
+                .find(|(flag_name, _)| *flag_name == name)
+                .and_then(|(_, field)| {
+                    set_flag(field(&mut self.compatibility))
+                }),
+        };
+        set.is_some()
+    }
+
+    /// The file's text, one setting a line.
+    pub(crate) fn text(&self) -> String {
+        let flag = |value: bool| u8::from(value).to_string();
+        let mut lines = vec![
+            ("mouse_sensitivity", self.settings.mouse_sensitivity.to_string()),
+            ("show_messages", flag(self.settings.show_messages)),
+            ("screenblocks", self.screen_blocks.to_string()),
+            ("usegamma", self.gamma.to_string()),
+            ("autorun", flag(self.settings.always_run)),
+            ("redlink_screen_melt", flag(self.settings.screen_melt)),
+            ("redlink_vsync", flag(self.redlink.vsync)),
+            (
+                "redlink_field_of_view",
+                self.redlink.field_of_view_degrees.to_string(),
+            ),
+            ("compat_ghost_monsters", flag(self.ghost_monsters)),
+        ];
+        let mut compatibility = self.compatibility;
+        for (name, field) in COMPATIBILITY_FLAGS {
+            lines.push((name, flag(*field(&mut compatibility))));
+        }
+        lines
+            .into_iter()
+            .map(|(name, value)| format!("{name} {value}\n"))
+            .collect()
+    }
+}
+
+/// Where the configuration is loaded from and saved to.
+#[derive(Clone, Debug)]
+pub(crate) struct ConfigFile {
+    path: PathBuf,
+}
+
+impl ConfigFile {
+    /// `path` when given, else `redlink.cfg` in the platform's
+    /// configuration folder, if one is known.
+    pub(crate) fn locate(path: Option<PathBuf>) -> Option<Self> {
+        path.or_else(|| Some(config_folder()?.join(FILE_NAME)))
+            .map(|path| Self { path })
+    }
+
+    /// The saved configuration, or the defaults when there is none.
+    pub(crate) fn load(&self) -> Config {
+        match std::fs::read_to_string(&self.path) {
+            Ok(text) => Config::parse(&text),
+            Err(error) => {
+                if error.kind() != io::ErrorKind::NotFound {
+                    warn!(path = %self.path.display(), %error, "could not read the configuration");
+                }
+                Config::default()
+            }
+        }
+    }
+
+    /// Writes `config`, replacing the file whole.
+    pub(crate) fn save(&self, config: &Config) -> io::Result<()> {
+        if let Some(folder) = self.path.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        let partial = self.path.with_extension("cfg.partial");
+        std::fs::write(&partial, config.text())?;
+        std::fs::rename(&partial, &self.path)
+    }
+
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+fn config_folder() -> Option<PathBuf> {
+    let variable = |name| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    let base = if cfg!(windows) {
+        variable("APPDATA")
+    } else if cfg!(target_os = "macos") {
+        variable("HOME").map(|home| home.join("Library/Application Support"))
+    } else {
+        variable("XDG_CONFIG_HOME")
+            .or_else(|| variable("HOME").map(|home| home.join(".config")))
+    };
+    base.map(|base| base.join("redlink"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_saved_configuration_reads_back_the_same() {
+        let mut config = Config::default();
+        config.settings.mouse_sensitivity = 8;
+        config.settings.always_run = true;
+        config.settings.screen_melt = false;
+        config.redlink.vsync = false;
+        config.redlink.field_of_view_degrees = 110.0;
+        config.screen_blocks = 7;
+        config.gamma = 3;
+        config.ghost_monsters = false;
+        config.compatibility.blocklink_misses = true;
+        config.compatibility.corpses_slide_off_steps = false;
+        assert_eq!(Config::parse(&config.text()), config);
+    }
+
+    #[test]
+    fn every_compatibility_flag_is_saved() {
+        let flags = |value| {
+            let mut flags = CompatibilityFlags::DEFAULT;
+            for (_, field) in COMPATIBILITY_FLAGS {
+                *field(&mut flags) = value;
+            }
+            flags
+        };
+        for value in [false, true] {
+            let config =
+                Config { compatibility: flags(value), ..Config::default() };
+            assert_eq!(Config::parse(&config.text()), config);
+        }
+        // Listing every field fails to build when a flag is added, until
+        // it is added to the file too.
+        assert_eq!(
+            flags(true),
+            CompatibilityFlags {
+                hitscan_thing_diagonal: true,
+                blockmap_hitscan_miss: true,
+                blocklink_misses: true,
+                infinitely_tall_things: true,
+                classic_wall_sliding: true,
+                sky_unaffected_by_invulnerability: true,
+                nightmare_refuses_cheats: true,
+                positive_moves_split_only: true,
+                monsters_telefrag_on_map30: true,
+                slide_traces_whole_lines: true,
+                corpses_slide_off_steps: true,
+                shots_pass_through_planes: true,
+            }
+        );
+    }
+
+    #[test]
+    fn unknown_names_and_bad_values_keep_the_defaults() {
+        let config = Config::parse(
+            "mouse_sensitivity 12\nscreenblocks x\nfuture_option 1\n\
+             autorun 1 extra\nshow_messages 0\n",
+        );
+        assert_eq!(
+            config,
+            Config {
+                settings: Settings {
+                    show_messages: false,
+                    ..Settings::default()
+                },
+                ..Config::default()
+            }
+        );
+    }
+}

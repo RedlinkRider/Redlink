@@ -10,6 +10,10 @@
 
 ### Features
 
+- Keep settings between runs in `redlink.cfg` in the platform's
+  configuration folder, or in the file `--config` names: mouse speed,
+  messages, view size, gamma, always run, the screen melt, vertical sync,
+  field of view and every compatibility switch.
 - Switch on blocklink misses under Options > Compatibility to make movement
   checks miss wide monsters centred more than 32 units beyond the mover's
   box, as the original does. Off by default, as in Helion.

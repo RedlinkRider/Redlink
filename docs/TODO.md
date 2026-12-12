@@ -14,6 +14,7 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 - [ ] Still finding invisible walls here and there, eliminate edge cases
 - [ ] Verify animations; I suspect frames being cut down here and there.
+  - [ ] Node handling overall seems to be buggy, regressions included.
 - [ ] linedefs and sector that shouldnt block me still can (Utakata had such one)
 - [ ] A lot of stuff can potentially stop animation. Invulnerability, among others. Check out other things that can do it and eliminate all. Except noclip mode, and other developer tools, nothing should impact animation, and even then it should be a flag. Note down instructions revolving these matters, and extend it to any simulation not only animations.
 - [ ] Puff effect still snaps upwards to edge of raised sectors on lower walls easily.
@@ -294,11 +295,8 @@ Expand these into smaller tasks only as their prerequisites become active.
   until then, and the music change `IDMUS` only reports today.
 - [ ] Automap: a comparison of GPU line mapping with classic marking, per
   [Automap architecture](architecture/automap.md).
-- [ ] Configuration persistence and control rebinding: save every setting
-  (mouse sensitivity, always-run, the screen melt, the free-look toggle,
-  gamma, messages, screen size and compatibility flags) and let controls be
-  rebound. The session-only settings and one default binding table come
-  first.
+- [ ] Control rebinding, saved in the configuration file with the other
+  settings, and the free-look toggle once it exists.
 - [ ] Read per-map pixel stretch from MAPINFO's `pixelstretch`.
 - [ ] Implement compatibility with notable engine bugs (on/off):
   - [ ] invulnerability colormap bug;

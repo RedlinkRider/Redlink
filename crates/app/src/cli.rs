@@ -231,7 +231,6 @@ impl LaunchRequest {
     }
 
     pub(super) fn report_placeholders(&self) {
-        report_option(self.config.is_some(), "--config");
         report_option(self.save_dir.is_some(), "--save-dir");
         report_option(self.no_sound, "--no-sound");
         report_option(self.no_music, "--no-music");
