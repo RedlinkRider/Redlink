@@ -92,7 +92,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Establish renderer performance budgets from the repeatable suite and
   optimize scene construction, culling, batching and uploads against those
   representative workloads.
-- [ ] Any extra optimization coming to one's mind; with enemies it's horrible.
 - [ ] Prevent window resizing and support preset resolutions.
   - [ ] OG: 320x200
   - [ ] 4:3/16:10 native: 640x400, 960x600, 1280x800
@@ -152,8 +151,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 - [ ] Investigate ledges players cannot get over and calibrate movement speed
   against reference implementations.
-- [ ] Add an always-run option and verify normal and running speed values
-  against reference implementations.
+- [ ] Verify normal and running speed values against reference
+  implementations.
   - [ ] Compare against Helion on a real map: same thrust, friction and
     momentum cap; the walking top speed is about 292 units per second and
     running about 583.
@@ -182,8 +181,7 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Crush corpses in every sector their radius touches, not only the one
   under their centre, and check after each plane move rather than once per
   world tic, as classic `P_ChangeSector` does.
-- [ ] Default ghost monsters from the compatibility level (off from Boom on)
-  and keep the debug menu's choice with configuration persistence.
+- [ ] Default ghost monsters from the compatibility level (off from Boom on).
 - [ ] Hit only the player, not a monster's target, with a monster missile
   that explodes as it spawns.
 - [ ] Batch identical messages. Time "countdown" is then reset.
@@ -344,7 +342,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   - [ ] Evaluate Android ARM64 (`aarch64-linux-android`), a Rust Tier 2 target
     that would need mobile lifecycle, touch controls, and app packaging.
 - [ ] Add CI and reproducible release builds for the supported matrix.
-- [ ] Define platform paths for configuration, saves, logs and resources.
+- [ ] Define platform paths for saves, logs and resources.
 - [ ] Audit distributed dependencies, assets, licenses and notices.
 - [ ] Test installation and startup failure behavior on clean systems.
 - [ ] Multi-language support.
