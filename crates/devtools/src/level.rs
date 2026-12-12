@@ -103,13 +103,14 @@ pub fn write_map_geometry_report(
 }
 
 /// Runs `tics` world tics of `map` with player one standing still at its
-/// start and writes one row per actor.
+/// start, or at `at`, and writes one row per actor.
 pub fn write_actor_sim_report(
     resources: &ResourceStore,
     map: LumpName,
     options: LevelOptions,
     tics: u32,
     fire: bool,
+    at: Option<crate::ViewPoint>,
     output: impl Write,
 ) -> Result<(), DevToolError> {
     let mut loaded = load_level(resources, map, options)?;
@@ -118,6 +119,7 @@ pub fn write_actor_sim_report(
         map.as_str(),
         tics,
         fire,
+        at,
         output,
     )
 }

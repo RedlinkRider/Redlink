@@ -63,11 +63,20 @@ fn developer_tools_run_only_under_dev() {
         |arguments: &[&str]| LaunchRequest::from(parse(arguments).unwrap());
     assert_eq!(
         request(&["redlink", "dev", "actor-sim", "35"]).dev_command,
-        Some(DevCommand::ActorSim { tics: 35, fire: false })
+        Some(DevCommand::ActorSim { tics: 35, fire: false, at: None })
     );
     assert_eq!(
         request(&["redlink", "dev", "actor-sim", "35", "--fire"]).dev_command,
-        Some(DevCommand::ActorSim { tics: 35, fire: true })
+        Some(DevCommand::ActorSim { tics: 35, fire: true, at: None })
+    );
+    assert_eq!(
+        request(&["redlink", "dev", "actor-sim", "1", "--at", "-64,32"])
+            .dev_command,
+        Some(DevCommand::ActorSim {
+            tics: 1,
+            fire: false,
+            at: Some("-64,32".parse().unwrap()),
+        })
     );
     assert_eq!(request(&["redlink", "-iwad", "x.wad"]).dev_command, None);
     assert!(parse(&["redlink", "actor-sim", "35"]).is_err());

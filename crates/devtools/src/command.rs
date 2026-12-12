@@ -25,6 +25,10 @@ pub enum DevCommand {
         /// Player one holds fire throughout, so its shots wake monsters.
         #[arg(long)]
         fire: bool,
+        /// Where player one starts instead: X,Y, or the IDMYPOS message or
+        /// the free-flight camera's x,y,z line pasted whole.
+        #[arg(long, value_name = "X,Y", allow_hyphen_values = true)]
+        at: Option<ViewPoint>,
     },
     /// Draw one view of the selected map, without HUD or things, to a PNG
     /// file without opening a window, then exit.

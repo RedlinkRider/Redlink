@@ -186,8 +186,8 @@ fn run_dev_command(
             )?;
         }
         DevCommand::MapGeometry => inspect_map_geometry(request)?,
-        DevCommand::ActorSim { tics, fire } => {
-            inspect_actor_sim(request, tics, fire)?
+        DevCommand::ActorSim { tics, fire, at } => {
+            inspect_actor_sim(request, tics, fire, at)?
         }
         DevCommand::Snapshot { output, at, angle, pitch, size, fov, steps } => {
             let view = redlink_devtools::SnapshotView {

@@ -123,6 +123,7 @@ pub(super) fn inspect_actor_sim(
     request: &LaunchRequest,
     tics: u32,
     fire: bool,
+    at: Option<redlink_devtools::ViewPoint>,
 ) -> Result<(), AppError> {
     let (resources, _) = mount_request_resources(request)?;
     let map_name = select_map_name(&resources, &request.warp)?;
@@ -132,6 +133,7 @@ pub(super) fn inspect_actor_sim(
         request.level_options(),
         tics,
         fire,
+        at,
         std::io::stdout().lock(),
     )?;
     Ok(())

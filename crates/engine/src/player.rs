@@ -671,7 +671,8 @@ impl PlayerBody {
         self.keys
     }
 
-    pub(crate) fn teleport_to(
+    /// Moves the body to `position`, as a teleporter does, when it fits there.
+    pub fn teleport_to(
         &mut self,
         level: &RuntimeLevel,
         position: MapPoint,

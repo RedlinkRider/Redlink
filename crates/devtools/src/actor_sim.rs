@@ -1,6 +1,6 @@
 //! Headless actor simulation report for checking monster behavior.
 
-use crate::DevToolError;
+use crate::{DevToolError, ViewPoint};
 use redlink_definitions::actors::StateLabel;
 use redlink_engine::{
     ActorId, MapPoint, PlayerBody, PlayerCommand, RuntimeActor, RuntimeLevel,
@@ -87,11 +87,20 @@ pub(crate) fn write_report(
     map: &str,
     tics: u32,
     fire: bool,
+    at: Option<ViewPoint>,
     mut output: impl Write,
 ) -> Result<(), DevToolError> {
     let rate = SimulationRate::DEFAULT;
     let mut player =
         PlayerBody::spawn(level).map_err(DevToolError::PlayerSpawn)?;
+    if let Some(at) = at {
+        let position = MapPoint { x: at.x, y: at.y };
+        let angle = at.angle_degrees.unwrap_or(0.0).rem_euclid(360.0);
+        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        if !player.teleport_to(level, position, angle as u16) {
+            return Err(DevToolError::PlayerDoesNotFit(at.x, at.y));
+        }
+    }
     let mut movers = SectorMovers::new(level, rate);
     let mut records: Vec<_> = level.actors().map(ActorRecord::new).collect();
     let mut player_death_tic = None;

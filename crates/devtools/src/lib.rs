@@ -47,6 +47,8 @@ pub enum DevToolError {
     OutsideMap,
     #[error("player-one start is not usable: {0:?}")]
     PlayerSpawn(PlayerSpawnError),
+    #[error("player one does not fit at {0},{1}")]
+    PlayerDoesNotFit(f64, f64),
     #[error("the mounted IWAD is unavailable in the resource store")]
     MountedIwadUnavailable,
     #[error("resource metadata is unavailable for directory entry {0}")]

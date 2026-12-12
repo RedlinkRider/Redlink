@@ -14,6 +14,8 @@
   description explains the selected switch. Changes apply for the session,
   and the ghost monster switch shares its value with F12.
 - Enable fast monsters with `--fast` and monster respawning with `--respawn` at any skill.
+- `redlink dev actor-sim TICS --at X,Y` starts player one there instead of
+  at its start, taking the `IDMYPOS` message as pasted.
 
 - `redlink dev snapshot OUT.png --at X,Y` draws one view of a map to a PNG
   without a window, falling back to a software adapter. `--at` also takes
