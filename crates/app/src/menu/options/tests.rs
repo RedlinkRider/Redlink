@@ -65,7 +65,7 @@ fn scrolling_keeps_the_pointer_and_hit_test_on_the_same_row() {
     let mut menu = menu();
     menu.open_options();
     menu.options.category =
-        Entry::Category("Long fixture", &[Entry::Placeholder; 50]);
+        Entry::Category("Long fixture", &[Entry::ComingSoon; 50]);
     menu.options.parent_selection = Some((0, 0));
     assert_eq!(
         menu.option_at([LIST_LEFT, row_y(LAST_VISIBLE_ROW)]),
@@ -98,7 +98,7 @@ fn scrolling_keeps_the_pointer_and_hit_test_on_the_same_row() {
 fn scrollbar_is_hidden_when_all_visible_rows_fit() {
     let mut menu = menu();
     menu.options.category =
-        Entry::Category("Exactly visible", &[Entry::Placeholder; VISIBLE_ROWS]);
+        Entry::Category("Exactly visible", &[Entry::ComingSoon; VISIBLE_ROWS]);
     menu.options.scrollbar_track =
         Some(ScreenPicture { image: 0, width: 8, height: 128, offset: [0; 2] });
     menu.options.scrollbar_thumb =
@@ -120,6 +120,10 @@ fn settings_appear_once_in_their_requested_categories() {
         ("Video", Setting::ScreenMelt),
         ("Video", Setting::Vsync),
         ("HUD", Setting::HudSize),
+        ("HUD", Setting::ShowText(TextOption::Fps)),
+        ("Map", Setting::ShowText(TextOption::MapStats)),
+        ("Map", Setting::ShowText(TextOption::MapTitle)),
+        ("Player Settings", Setting::PlayerName),
     ];
 
     for (category_label, setting) in expected {
@@ -259,7 +263,7 @@ fn compatibility_descriptions_are_neutral_and_follow_selection() {
 
     let mut menu = menu();
     open_compatibility(&mut menu);
-    menu.click([COMPAT_LABEL_LEFT, row_y(2)]);
+    menu.click([WIDE_LABEL_LEFT, row_y(2)]);
     assert_eq!(menu.options.selection, 2);
     assert!(
         menu.options
@@ -301,7 +305,7 @@ fn native_scrollbar_stays_inside_the_window_at_every_scroll_offset() {
     menu.options.scrollbar_thumb = Some(knob);
     menu.open_options();
     menu.options.category =
-        Entry::Category("Long fixture", &[Entry::Placeholder; 50]);
+        Entry::Category("Long fixture", &[Entry::ComingSoon; 50]);
     let last = menu.options.max_scroll();
 
     for viewport_width in [320.0, 426.0, 220.0] {
@@ -384,4 +388,102 @@ fn selected_text_uses_gold_translation_and_rows_are_a_glyph_pixel_apart() {
     let glyph = at(0).next().unwrap();
     let gap = ROW_STEP - 7.0 * glyph.scale[1];
     assert!((gap - glyph.scale[1]).abs() < 0.001);
+}
+
+#[test]
+fn categories_without_settings_yet_say_coming_soon() {
+    let coming_soon: Vec<_> = CATEGORIES
+        .iter()
+        .filter(|entry| {
+            matches!(entry, Entry::Category(_, [Entry::ComingSoon]))
+        })
+        .map(|entry| entry.label())
+        .collect();
+    assert_eq!(coming_soon, ["Keybindings", "Controller", "Audio"]);
+    let mut menu = menu();
+    open_category(&mut menu, "Audio");
+    assert_eq!(menu.options.entries().len(), 1);
+    assert_eq!(menu.key(KeyCode::Enter), None);
+    assert_eq!(menu.key(KeyCode::ArrowRight), None);
+    assert_eq!(menu.options.category.label(), "Audio");
+}
+
+#[test]
+fn the_fps_and_automap_settings_toggle_towards_the_other_state() {
+    let menu = menu();
+    for (option, enabled) in [
+        (TextOption::Fps, true),
+        (TextOption::MapTitle, true),
+        (TextOption::MapStats, false),
+    ] {
+        let setting = Setting::ShowText(option);
+        let action = MenuAction::ToggleText(option);
+        assert_eq!(menu.options.value(setting), on_off(enabled));
+        assert_eq!(menu.options.adjust(setting, enabled, false), None);
+        assert_eq!(
+            menu.options.adjust(setting, !enabled, false),
+            Some(action.clone())
+        );
+        assert_eq!(menu.options.adjust(setting, true, true), Some(action));
+    }
+}
+
+#[test]
+fn the_player_name_is_typed_kept_and_dropped() {
+    let mut menu = menu();
+    open_category(&mut menu, "Player Settings");
+    assert_eq!(menu.options.value(Setting::PlayerName), "Player");
+    menu.key(KeyCode::Enter);
+    assert_eq!(menu.options.value(Setting::PlayerName), "Player_");
+    for _ in 0..8 {
+        menu.options.name_key(Some(KeyCode::Backspace), Some("\u{8}"));
+    }
+    menu.options.name_key(Some(KeyCode::KeyO), Some("\u{151}"));
+    menu.options.name_key(Some(KeyCode::Space), Some(" "));
+    menu.options.name_key(None, Some("x"));
+    menu.cursor_moved([WIDE_LABEL_LEFT, row_y(0)]);
+    assert_eq!(menu.options.value(Setting::PlayerName), "? x_");
+    assert_eq!(
+        menu.options.name_key(Some(KeyCode::Enter), Some("\r")),
+        Some(MenuAction::SetPlayerName("\u{151} x".to_owned()))
+    );
+
+    menu.key(KeyCode::Enter);
+    menu.options.name_key(Some(KeyCode::KeyX), Some("x"));
+    assert_eq!(menu.options.name_key(Some(KeyCode::Escape), None), None);
+    assert_eq!(menu.options.value(Setting::PlayerName), "Player");
+
+    menu.options.name_edit = Some("  ".to_owned());
+    assert_eq!(menu.click([0.0; 2]), None);
+    assert!(menu.options.name_edit.is_none());
+}
+
+#[test]
+fn the_longest_player_name_stays_clear_of_its_label() {
+    let pictures = ScreenPictures::default();
+    let font = ScreenFont::from_glyphs((b'!'..=b'~').map(|code| {
+        let picture = ScreenPicture {
+            image: u32::from(code),
+            width: 9,
+            height: 7,
+            offset: [0; 2],
+        };
+        (char::from(code), picture)
+    }));
+    let mut menu = DoomMenu::new(
+        &pictures,
+        font.clone(),
+        vec![1],
+        MapNamingScheme::Episodes,
+    );
+    open_category(&mut menu, "Player Settings");
+    menu.key(KeyCode::Enter);
+    menu.options.name_key(None, Some(&"W".repeat(50)));
+    let value = menu.options.value(Setting::PlayerName);
+    assert_eq!(value.len(), PLAYER_NAME_LENGTH + 1);
+    let scale = menu.options.text_scale;
+    let label_right =
+        WIDE_LABEL_LEFT + font.measure_width("Player Name") * scale;
+    let value_left = WIDE_VALUE_RIGHT - font.measure_width(&value) * scale;
+    assert!(value_left > label_right, "{value_left} {label_right}");
 }

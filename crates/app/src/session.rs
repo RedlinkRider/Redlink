@@ -7,6 +7,7 @@ mod intermission;
 mod intermission_map;
 mod intermission_stats;
 mod intermission_ui;
+mod overlay_text;
 mod setup;
 mod title;
 
@@ -29,6 +30,7 @@ use redlink_render::{
 use redlink_resources::{LumpName, ResourceStore};
 
 use intermission::SessionState;
+use overlay_text::OverlayText;
 
 /// CPU time spent running game tics and building world sprites.
 #[cfg(feature = "devtools")]
@@ -42,8 +44,8 @@ use crate::AppError;
 use crate::automap::AutomapController;
 use crate::controls::{Camera, RuntimeController};
 use crate::frame_value::FrameValue;
-use crate::hud::HudArt;
 use crate::hud::face::{FaceInput, StatusFace};
+use crate::hud::{HudArt, SCREEN_HEIGHT, STATUS_BAR_TOP};
 use crate::menu::{
     MenuAction, MenuController, MenuKind, MenuShortcut, next_gamma,
 };
@@ -82,21 +84,16 @@ pub(super) struct Session {
     screen_text: Option<ScreenUi>,
     /// Doom-font main menu, drawn after the world and automap.
     menu: Option<MenuController>,
-    version_text: Option<ScreenUiId>,
-    fps_text: Option<ScreenUiId>,
     loading_message_text: Option<ScreenUiId>,
     game_message_text: Vec<ScreenUiId>,
     game_messages: VecDeque<(GameMessage, f32)>,
-    fps_visible: bool,
     /// Whether game messages are shown. Source: `showMessages`.
     show_messages: bool,
     /// Whether a full-screen page blacks out the frame.
     screen_covered: bool,
-    noclip_text: Option<ScreenUiId>,
     /// The free-flight camera's position line, shown while it flies.
     position_text: Option<ScreenUiId>,
-    /// The map's title, shown on the automap.
-    map_title_text: Option<ScreenUiId>,
+    overlay_text: Option<OverlayText>,
     hud_art: Option<HudArt>,
     status_face: StatusFace,
     resources: Option<Arc<ResourceStore>>,
@@ -423,6 +420,19 @@ impl Session {
         self.menu.as_mut().and_then(|menu| menu.key(key))
     }
 
+    pub(super) fn editing_name(&self) -> bool {
+        self.menu.as_ref().is_some_and(MenuController::editing_name)
+    }
+
+    /// Feeds a key press and its text to the name being typed.
+    pub(super) fn name_key(
+        &mut self,
+        key: Option<winit::keyboard::KeyCode>,
+        text: Option<&str>,
+    ) -> Option<MenuAction> {
+        self.menu.as_mut().and_then(|menu| menu.name_key(key, text))
+    }
+
     pub(super) fn menu_cursor_moved(&mut self, point: [f32; 2]) {
         if let Some(menu) = &mut self.menu {
             menu.cursor_moved(point);
@@ -442,11 +452,6 @@ impl Session {
     pub(super) fn toggle_noclip(&mut self) {
         if let Some(runtime) = &mut self.runtime {
             runtime.toggle_noclip();
-            if let (Some(text), Some(id)) =
-                (&mut self.screen_text, self.noclip_text)
-            {
-                text.set_visible(id, runtime.noclip_active());
-            }
         }
     }
 
@@ -488,8 +493,11 @@ impl Session {
     pub(super) fn apply_settings(
         &mut self,
         settings: Settings,
-        redlink: RedlinkSettings,
+        redlink: &RedlinkSettings,
     ) {
+        if let Some(overlay) = &mut self.overlay_text {
+            overlay.show(redlink.shown_text);
+        }
         self.show_messages = settings.show_messages;
         if let Some(runtime) = &mut self.runtime {
             runtime.set_always_run(settings.always_run);
@@ -502,6 +510,7 @@ impl Session {
             menu.show_screen_melt(settings.screen_melt);
             menu.show_vsync(redlink.vsync);
             menu.show_field_of_view(redlink.field_of_view_degrees);
+            menu.show_redlink_settings(redlink);
         }
     }
 
@@ -519,13 +528,6 @@ impl Session {
         let message =
             if high { GameMessage::DetailHigh } else { GameMessage::DetailLow };
         push_game_message(&mut self.game_messages, message, self.show_messages);
-    }
-
-    pub(super) fn toggle_fps(&mut self) {
-        self.fps_visible = !self.fps_visible;
-        if let (Some(text), Some(id)) = (&mut self.screen_text, self.fps_text) {
-            text.set_visible(id, self.fps_visible);
-        }
     }
 
     pub(super) fn change_view_size(
@@ -574,9 +576,10 @@ impl Session {
 
     /// Updates the right-aligned FPS overlay without changing its anchor.
     pub(super) fn set_fps(&mut self, fps: u32) {
-        if let (Some(text), Some(id)) = (&mut self.screen_text, self.fps_text) {
-            let label = format!("FPS: {fps}");
-            text.set_text(id, &label);
+        if let (Some(text), Some(overlay)) =
+            (&mut self.screen_text, &self.overlay_text)
+        {
+            overlay.set_fps(text, fps);
         }
     }
 
@@ -600,11 +603,6 @@ impl Session {
             && let Some(runtime) = &mut self.runtime
         {
             runtime.toggle_noclip();
-            if let (Some(text), Some(id)) =
-                (&mut self.screen_text, self.noclip_text)
-            {
-                text.set_visible(id, runtime.noclip_active());
-            }
         }
         // HUD state is sampled before simulation. World and pickup feedback
         // use the state produced by this update.
@@ -678,11 +676,6 @@ impl Session {
                 self.show_messages,
             );
         }
-        if let (Some(text), Some(id)) =
-            (&mut self.screen_text, self.map_title_text)
-        {
-            text.set_visible(id, map_open);
-        }
         let player_hud = self.runtime.as_ref().and_then(|runtime| {
             runtime.player().map(|(_, player)| (player.inventory(), *player))
         });
@@ -726,6 +719,7 @@ impl Session {
                 screen_blocks,
             );
         }
+        let mut hud_top = SCREEN_HEIGHT;
         if !intermission
             && let (Some(hud), Some((inventory, player))) =
                 (&self.hud_art, player_hud)
@@ -739,25 +733,34 @@ impl Session {
                         &player,
                         face,
                     );
+                    hud_top = STATUS_BAR_TOP;
                 }
-                11 => hud.append_mini(
-                    screen_sprites,
-                    top_right[0],
-                    &crate::hud::MiniHudValues::new(inventory, &player),
-                ),
+                11 => {
+                    hud_top = hud.append_mini(
+                        screen_sprites,
+                        top_right[0],
+                        &crate::hud::MiniHudValues::new(inventory, &player),
+                    );
+                }
                 _ => {}
             }
         }
+        if let (Some(text), Some(overlay)) =
+            (&mut self.screen_text, &mut self.overlay_text)
+        {
+            if map_open
+                && let Some(runtime) = &self.runtime
+                && let Some((level, _)) = runtime.player()
+            {
+                overlay.count(text, level, runtime.level_tics());
+            }
+            let noclip = self
+                .runtime
+                .as_ref()
+                .is_some_and(RuntimeController::noclip_active);
+            overlay.place(text, map_open, noclip, top_right, hud_top);
+        }
         if !intermission && let Some(text) = &mut self.screen_text {
-            if let Some(id) = self.version_text {
-                text.set_position(id, [top_right[0], top_right[1] + 8.0]);
-            }
-            if let Some(id) = self.noclip_text {
-                text.set_position(id, [top_right[0], top_right[1] + 16.0]);
-            }
-            if let Some(id) = self.fps_text {
-                text.set_position(id, top_right);
-            }
             if let Some(id) = self.loading_message_text {
                 let center = screen_space_size(window_size.0, window_size.1);
                 text.set_position(id, [center[0] * 0.5, center[1] * 0.5]);
@@ -860,11 +863,6 @@ impl Session {
         }
         let noclip_active = runtime.noclip_active();
         self.pending_exit = exit_request;
-        if let (Some(text), Some(id)) =
-            (&mut self.screen_text, self.noclip_text)
-        {
-            text.set_visible(id, noclip_active);
-        }
         if let (Some(text), Some(id)) =
             (&mut self.screen_text, self.position_text)
         {

@@ -3,6 +3,7 @@ use redlink_ui::{DebugMenu as Presentation, DebugMenuInput};
 use winit::keyboard::KeyCode;
 
 use crate::screen::{ScreenFont, ScreenPictures};
+use crate::settings::TextOption;
 
 use super::{CompatibilityOption, MenuAction};
 
@@ -82,7 +83,9 @@ impl From<redlink_ui::DebugMenuAction> for MenuAction {
         match action {
             redlink_ui::DebugMenuAction::Resume => Self::Resume,
             redlink_ui::DebugMenuAction::ToggleNoclip => Self::ToggleNoclip,
-            redlink_ui::DebugMenuAction::ToggleFps => Self::ToggleFps,
+            redlink_ui::DebugMenuAction::ToggleFps => {
+                Self::ToggleText(TextOption::Fps)
+            }
             redlink_ui::DebugMenuAction::ToggleGhostMonsters => {
                 Self::ToggleGhostMonsters
             }

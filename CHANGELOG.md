@@ -10,6 +10,17 @@
 
 ### Features
 
+- Type a player name under Options > Player Settings. Nothing uses it yet.
+- Switch the frame rate on or off under Options > HUD. The choice is kept
+  between runs and shared with F12.
+- Show the level's time, and its monsters, items and secrets, in the automap's
+  top right corner with Options > Map > Show Stats, and switch the map's title
+  there too. The title now stands just above the mini HUD instead of on top of
+  it.
+- Remove the `DEBUG: F12` label from the screen. F12 works as before. `NOCLIP`
+  now stands above the frame rate, and each line moves up when one above it is
+  off.
+- Mark the Keybindings, Controller and Audio pages as coming soon.
 - Keep settings between runs in `redlink.cfg` in the platform's
   configuration folder, or in the file `--config` names: mouse speed,
   messages, view size, gamma, always run, the screen melt, vertical sync,

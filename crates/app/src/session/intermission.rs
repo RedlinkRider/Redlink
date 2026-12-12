@@ -432,8 +432,10 @@ impl Session {
     }
 }
 
-fn item_completion_percent(level: &RuntimeLevel) -> u32 {
-    let (total, collected) = level
+/// Items picked up and items in the level, as classic `itemcount` and
+/// `totalitems`.
+pub(super) fn item_totals(level: &RuntimeLevel) -> (u32, u32) {
+    level
         .things()
         .filter(|thing| {
             level.thing_spawned(thing.id)
@@ -441,9 +443,13 @@ fn item_completion_percent(level: &RuntimeLevel) -> u32 {
                     |appearance| appearance.kind == DoomThingKind::Pickup,
                 )
         })
-        .fold((0_u32, 0_u32), |(total, collected), thing| {
-            (total + 1, collected + u32::from(level.thing_collected(thing.id)))
-        });
+        .fold((0, 0), |(collected, total), thing| {
+            (collected + u32::from(level.thing_collected(thing.id)), total + 1)
+        })
+}
+
+fn item_completion_percent(level: &RuntimeLevel) -> u32 {
+    let (collected, total) = item_totals(level);
     collected.saturating_mul(100).checked_div(total).unwrap_or_default()
 }
 

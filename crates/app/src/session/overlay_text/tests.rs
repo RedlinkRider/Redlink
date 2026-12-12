@@ -1,0 +1,110 @@
+use redlink_render::ScreenSprite;
+
+use super::*;
+use crate::screen::ScreenPicture;
+
+const GLYPH: f32 = 8.0;
+
+const NOTHING: ShownText =
+    ShownText { fps: false, map_title: false, map_stats: false };
+const EVERYTHING: ShownText =
+    ShownText { fps: true, map_title: true, map_stats: true };
+
+fn font() -> ScreenFont {
+    ScreenFont::from_glyphs((b'!'..=b'~').map(|code| {
+        let picture = ScreenPicture {
+            image: u32::from(code),
+            width: 8,
+            height: 8,
+            offset: [0; 2],
+        };
+        (char::from(code), picture)
+    }))
+}
+
+fn sprites(
+    shown: ShownText,
+    map_open: bool,
+    noclip: bool,
+    width: f32,
+    hud_top: f32,
+) -> Vec<ScreenSprite> {
+    let mut text = ScreenUi::new(font());
+    let mut overlay = OverlayText::new(&mut text, &font());
+    overlay.show(shown);
+    overlay.set_title(&mut text, "E1M1");
+    overlay.set_fps(&mut text, 60);
+    overlay.set_stats(&mut text, 35 * 83, [(3, 20), (1, 5), (0, 2)]);
+    overlay.place(&mut text, map_open, noclip, [width, 0.0], hud_top);
+    let mut output = Vec::new();
+    text.append_sprites(&mut output);
+    output
+}
+
+/// The right-aligned lines from the top down, without their spaces.
+fn corner_lines(sprites: &[ScreenSprite], width: f32) -> Vec<String> {
+    let mut lines = Vec::new();
+    loop {
+        let y = lines.len() as f32 * GLYPH;
+        let row: Vec<_> =
+            sprites.iter().filter(|sprite| sprite.position[1] == y).collect();
+        let Some(last) = row.last() else { return lines };
+        assert_eq!(last.position[0] + GLYPH, width);
+        lines.push(
+            row.iter().map(|sprite| char::from(sprite.image as u8)).collect(),
+        );
+    }
+}
+
+#[test]
+fn the_corner_lines_that_show_stack_without_gaps() {
+    let stats = ["00:01:23", "MONSTERS:3/20", "ITEMS:1/5", "SECRETS:0/2"];
+    for width in [320.0, 427.0] {
+        for (noclip, fps, map_stats) in [
+            (true, true, true),
+            (false, true, true),
+            (true, false, true),
+            (false, false, true),
+            (true, true, false),
+            (false, false, false),
+        ] {
+            let shown = ShownText { fps, map_stats, ..NOTHING };
+            let mut expected = Vec::new();
+            expected.extend(noclip.then_some("NOCLIP"));
+            expected.extend(fps.then_some("FPS:60"));
+            expected.extend(stats.into_iter().filter(|_| map_stats));
+            let sprites = sprites(shown, true, noclip, width, 168.0);
+            assert_eq!(corner_lines(&sprites, width), expected);
+        }
+    }
+}
+
+#[test]
+fn the_title_sits_just_above_the_hud() {
+    for hud_top in [144.0, 168.0, 200.0] {
+        let shown = ShownText { map_title: true, ..NOTHING };
+        let sprites = sprites(shown, true, false, 320.0, hud_top);
+        assert_eq!(sprites.len(), 4);
+        assert!(
+            sprites
+                .iter()
+                .all(|sprite| sprite.position[1] == hud_top - 1.0 - GLYPH)
+        );
+    }
+}
+
+#[test]
+fn a_closed_map_leaves_only_noclip_and_the_frame_rate() {
+    let sprites = sprites(EVERYTHING, false, true, 320.0, 168.0);
+    assert_eq!(corner_lines(&sprites, 320.0), ["NOCLIP", "FPS:60"]);
+    assert_eq!(sprites.len(), "NOCLIPFPS:60".len());
+}
+
+#[test]
+fn the_clock_shows_hours_minutes_and_seconds() {
+    for (tics, line) in
+        [(34, "00:00:00"), (35 * 83, "00:01:23"), (35 * 3723, "01:02:03")]
+    {
+        assert_eq!(clock(tics), line);
+    }
+}

@@ -103,11 +103,17 @@ each level. The application draws them on the virtual screen (see [Screen UI
 space](platform-rendering.md#screen-ui-space)). Classic Doom skips a mark whose digit would cross the map frame's edge;
 Redlink lets the frame clip it.
 
-### Messages and title
+### Messages, title and stats
 
 As `AM_Responder` does, the follow, grid, mark and clear keys report "Follow Mode ON" or "OFF", "Grid ON" or "OFF",
 "Marked Spot" with the slot's number, and "All Marks Cleared" as game messages. While the map is open, the map's title
-shows in the HUD font at the left, its bottom on the status bar's top (`HU_TITLEX`, `HU_TITLEY`).
+shows in the HUD font at the left, its bottom on the status bar's top (`HU_TITLEX`, `HU_TITLEY`). Options > Map > Show
+Map Title turns it off. It stands on the top of the HUD shown: the status bar, the mini HUD, or the bottom of the
+screen without either.
+
+Options > Map > Show Stats, off by default, shows the level's time in hours, minutes and seconds, and the monsters
+killed, items picked up and secrets found out of the totals the intermission uses. They stand in the top right corner,
+one line each, under `NOCLIP` and the frame rate when those show.
 
 ## Line mapping
 
@@ -190,7 +196,7 @@ Known limitations:
 | Input and application wiring | implemented, not visually verified |
 | Grid | implemented, not visually verified |
 | Marks | implemented, unit-tested; rendering checked once by screenshot (Freedoom 2 MAP01) |
-| Messages and map title | implemented, not visually verified |
+| Messages, map title and stats | implemented, layout unit-tested; not visually verified |
 | `IDDT` and the things display | implemented, unit-tested; not visually verified |
 | Computer area map | implemented, unit-tested; not visually verified |
 | GPU visible-surface sampling (renderer) | implemented, smoke-tested |

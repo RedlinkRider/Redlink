@@ -24,6 +24,14 @@ redlink_screen_melt 1
 redlink_vsync 1
 # The horizontal field of view in degrees. The menu steps through 75, 90, 100, 110 and 120.
 redlink_field_of_view 90
+# Show the frame rate in the top right corner.
+redlink_show_fps 1
+# Show the map's title on the automap.
+redlink_show_map_title 1
+# Show the level's time, monsters, items and secrets on the automap.
+redlink_show_map_stats 0
+# The player's name, in quotes and up to 20 characters long.
+redlink_player_name "Player"
 
 # Compatibility flags. docs/compatibility-flags.md describes each one.
 compat_ghost_monsters 1

@@ -11,6 +11,7 @@ use redlink_render::{Renderer, ScreenSprite};
 use redlink_resources::{LumpName, ResourceStore};
 use web_time::Instant;
 
+use super::overlay_text::OverlayText;
 use super::{
     GAME_MESSAGE_CAPACITY, GAME_MESSAGE_POSITION, Session, SessionState,
 };
@@ -25,11 +26,6 @@ use crate::startup::{Startup, StartupScene, TitleStartup};
 use crate::things::WorldThingSprites;
 use crate::timing::StartupPhases;
 use crate::ui::{ScreenUi, ScreenUiId};
-
-/// Where the automap's map title sits, its bottom on the status bar's top.
-/// Source: `HU_TITLEX`, `HU_TITLEY`.
-const MAP_TITLE_LEFT: f32 = 0.0;
-const MAP_TITLE_BOTTOM: f32 = 167.0;
 
 pub(super) fn new(
     startup: Option<Startup>,
@@ -95,7 +91,6 @@ impl SessionSetup {
             art,
             MenuGame { episodes: title.episodes, scheme },
             aspect,
-            false,
             renderer,
         )?;
         Ok(Self {
@@ -159,7 +154,6 @@ impl SessionSetup {
             art,
             MenuGame { episodes, scheme: map_naming_scheme },
             aspect,
-            runtime.noclip_active(),
             renderer,
         )?;
         let digits = MARK_DIGITS.map(|name| {
@@ -266,26 +260,23 @@ impl SessionSetup {
         let SessionUiSetup {
             mut screen_text,
             menu,
-            version_text,
-            fps_text,
             loading_message_text,
             game_message_text,
-            noclip_text,
             position_text,
-            map_title_text,
+            mut overlay_text,
             hud_art,
             screen_pictures,
             screen_art,
         } = ui;
-        if let (Some(text), Some(id), Some(title)) = (
+        if let (Some(text), Some(overlay_text), Some(title)) = (
             &mut screen_text,
-            map_title_text,
+            &mut overlay_text,
             resources
                 .as_ref()
                 .zip(map_name)
                 .and_then(|(resources, map)| resources.map_title(map.as_str())),
         ) {
-            text.set_text(id, &title);
+            overlay_text.set_title(text, &title);
         }
         let batch_materials = scene
             .iter()
@@ -298,17 +289,13 @@ impl SessionSetup {
             screen_sprites: FrameValue::new(Vec::<ScreenSprite>::new()),
             screen_text,
             menu,
-            version_text,
-            fps_text,
             loading_message_text,
             game_message_text,
             game_messages: VecDeque::new(),
-            fps_visible: true,
             show_messages: true,
             screen_covered: false,
-            noclip_text,
             position_text,
-            map_title_text,
+            overlay_text,
             hud_art,
             status_face: Default::default(),
             resources,
@@ -347,13 +334,10 @@ impl SessionSetup {
 struct SessionUiSetup {
     screen_text: Option<ScreenUi>,
     menu: Option<MenuController>,
-    version_text: Option<ScreenUiId>,
-    fps_text: Option<ScreenUiId>,
     loading_message_text: Option<ScreenUiId>,
     game_message_text: Vec<ScreenUiId>,
-    noclip_text: Option<ScreenUiId>,
     position_text: Option<ScreenUiId>,
-    map_title_text: Option<ScreenUiId>,
+    overlay_text: Option<OverlayText>,
     hud_art: Option<HudArt>,
     screen_pictures: Option<ScreenPictures>,
     screen_art: Option<ScreenArt>,
@@ -364,7 +348,6 @@ impl SessionUiSetup {
         art: ScreenArt,
         game: MenuGame,
         aspect: f64,
-        noclip_active: bool,
         renderer: &mut Renderer<'_>,
     ) -> Result<Self, AppError> {
         let pictures = art.upload(renderer)?;
@@ -381,16 +364,7 @@ impl SessionUiSetup {
         menu.show_gamma(renderer.gamma());
         menu.set_viewport_width((aspect * 240.0) as f32);
         let mut screen_text = ScreenUi::new(pictures.font());
-        let version_text =
-            Some(screen_text.add_right_aligned("DEBUG: F12", [0.0, 0.0]));
-        let noclip_id = screen_text.add_right_aligned("NOCLIP", [0.0, 8.0]);
-        screen_text.set_visible(noclip_id, noclip_active);
-        let fps_text =
-            Some(screen_text.add_right_aligned("FPS: 0", [screen_width, 2.0]));
-        let font_height = f32::from(pictures.font().line_height());
-        let map_title_id = screen_text
-            .add("", [MAP_TITLE_LEFT, MAP_TITLE_BOTTOM - font_height]);
-        screen_text.set_visible(map_title_id, false);
+        let overlay_text = OverlayText::new(&mut screen_text, &pictures.font());
         let loading_id = screen_text.add_centered("", [0.0, 0.0]);
         screen_text.set_visible(loading_id, false);
         let game_message_text = (0..GAME_MESSAGE_CAPACITY)
@@ -405,13 +379,10 @@ impl SessionUiSetup {
         Ok(Self {
             screen_text: Some(screen_text),
             menu: Some(menu),
-            version_text,
-            fps_text,
             loading_message_text: Some(loading_id),
             game_message_text,
-            noclip_text: Some(noclip_id),
             position_text: Some(position_id),
-            map_title_text: Some(map_title_id),
+            overlay_text: Some(overlay_text),
             hud_art,
             screen_pictures: Some(pictures),
             screen_art: Some(art),

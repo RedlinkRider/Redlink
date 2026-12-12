@@ -23,6 +23,7 @@ use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
 
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
+use crate::settings::{RedlinkSettings, TextOption};
 use crate::ui::{ScreenUi, ScreenUiId};
 
 const MAIN_ITEM_NAMES: [&str; 6] =
@@ -81,7 +82,7 @@ pub(super) enum MenuShortcut {
     EndGame,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum MenuAction {
     Resume,
     NewGame {
@@ -89,7 +90,8 @@ pub(super) enum MenuAction {
         skill: SkillLevel,
     },
     ToggleNoclip,
-    ToggleFps,
+    ToggleText(TextOption),
+    SetPlayerName(String),
     ToggleGhostMonsters,
     ToggleCompatibility(CompatibilityOption),
     ToggleAlwaysRun,
@@ -203,6 +205,13 @@ impl MenuController {
         self.doom.options.gamma = level;
     }
 
+    /// Shows the settings only the Options menu has.
+    pub(super) fn show_redlink_settings(&mut self, settings: &RedlinkSettings) {
+        let options = &mut self.doom.options;
+        options.shown_text = settings.shown_text;
+        options.player_name.clone_from(&settings.player_name);
+    }
+
     pub(super) fn show_options_field_of_view(&mut self, degrees: f32) {
         self.doom.options.field_of_view_degrees = degrees;
     }
@@ -270,6 +279,20 @@ impl MenuController {
             MenuKind::Doom => self.doom.key(key),
             MenuKind::Debug => self.debug.key(key),
         }
+    }
+
+    /// Whether a name is being typed, which takes every key.
+    pub(super) fn editing_name(&self) -> bool {
+        self.active == Some(MenuKind::Doom)
+            && self.doom.options.name_edit.is_some()
+    }
+
+    pub(super) fn name_key(
+        &mut self,
+        key: Option<KeyCode>,
+        text: Option<&str>,
+    ) -> Option<MenuAction> {
+        self.doom.options.name_key(key, text)
     }
 
     pub(super) fn cursor_moved(&mut self, point: [f32; 2]) {
@@ -578,12 +601,18 @@ impl DoomMenu {
     }
 
     fn cursor_moved(&mut self, point: [f32; 2]) {
+        if self.options.name_edit.is_some() {
+            return;
+        }
         if let Some(index) = self.selection_at(point) {
             self.set_page_selection(index);
         }
     }
 
     fn click(&mut self, point: [f32; 2]) -> Option<MenuAction> {
+        if self.options.name_edit.is_some() {
+            return self.options.finish_name();
+        }
         if self.page == DoomMenuPage::Options && self.click_scrollbar(point) {
             return None;
         }
@@ -922,6 +951,7 @@ impl DoomMenu {
 
     fn reset_page(&mut self) {
         self.page = DoomMenuPage::Main;
+        self.options.name_edit = None;
         self.from_game = false;
         self.selected = 0;
         self.episode_selected = 0;

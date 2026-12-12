@@ -13,9 +13,9 @@ pub(crate) mod face;
 
 use face::{DEAD_PICTURE, Face, GOD_PICTURE, expression_picture_names};
 
-const STATUS_BAR_TOP: f32 = 168.0;
+pub(crate) const STATUS_BAR_TOP: f32 = 168.0;
 const STATUS_BAR_WIDTH: f32 = 320.0;
-const SCREEN_HEIGHT: f32 = 200.0;
+pub(crate) const SCREEN_HEIGHT: f32 = 200.0;
 /// Gap between the mini HUD and the bottom edge; twice this to the left.
 const MINI_HUD_MARGIN: f32 = 4.0;
 /// The weapons the arms panel's numbers 2 to 7 light up for. Classic Doom
@@ -275,13 +275,13 @@ impl HudArt {
     }
 
     /// Appends a compact, icon-labeled block in the bottom-left corner,
-    /// used by view-size step 11.
+    /// used by view-size step 11, and returns its top.
     pub(crate) fn append_mini(
         &self,
         output: &mut Vec<ScreenSprite>,
         screen_width: f32,
         values: &MiniHudValues,
-    ) {
+    ) -> f32 {
         // Labels for ammo without an icon, in `MINI_AMMO` order.
         let ammo = ["B", "S", "C", "R"];
         let short_digit_width = digit_width(&self.short_digits);
@@ -324,7 +324,7 @@ impl HudArt {
         let content_width = status_row_width.max(ammo_row_width);
         let scale = ((screen_width - 16.0).max(0.0) / content_width).min(1.0);
         if scale <= 0.0 {
-            return;
+            return SCREEN_HEIGHT;
         }
 
         let red_digit_height = digit_height(&self.tall_digits) * red_scale;
@@ -462,6 +462,7 @@ impl HudArt {
             );
             ammo_x += ammo_widths.get(index).copied().unwrap_or(0.0) + 12.0;
         }
+        origin
     }
 
     fn push_mini_label(
@@ -664,7 +665,11 @@ mod tests {
         };
         for width in [320.0, 427.0] {
             let mut sprites = Vec::new();
-            HudArt::new(&pictures).append_mini(&mut sprites, width, &values);
+            let hud_top = HudArt::new(&pictures).append_mini(
+                &mut sprites,
+                width,
+                &values,
+            );
             assert!(!sprites.is_empty());
             let tops = sprites.iter().map(|sprite| sprite.position[1]);
             let bottoms = sprites.iter().map(|sprite| {
@@ -674,6 +679,8 @@ mod tests {
             let top = tops.fold(f32::MAX, f32::min);
             let bottom = bottoms.fold(0.0, f32::max);
             assert!((bottom - 196.0).abs() < 0.01, "{width}: {bottom}");
+            assert!((top - hud_top).abs() < 14.0, "{width}: {hud_top}");
+            assert!(hud_top <= top, "{width}: {hud_top}");
             assert!(top > 150.0, "{width}: {top}");
             assert!(sprites.iter().all(|sprite| sprite.position[0] >= 8.0));
         }

@@ -1,7 +1,7 @@
 //! The configuration file: one `name value` pair a line, as the original's
 //! `default.cfg`. Names follow the original where it has the setting,
 //! Boom-family ports for their options, and carry a `redlink_` or `compat_`
-//! prefix for Redlink's own.
+//! prefix for Redlink's own. Text values are quoted.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -9,12 +9,12 @@ use std::path::{Path, PathBuf};
 use redlink_definitions::CompatibilityFlags;
 use tracing::warn;
 
-use crate::settings::{RedlinkSettings, Settings};
+use crate::settings::{RedlinkSettings, Settings, player_name};
 
 const FILE_NAME: &str = "redlink.cfg";
 
 /// Everything the configuration file keeps.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Config {
     pub(crate) settings: Settings,
     pub(crate) redlink: RedlinkSettings,
@@ -71,12 +71,12 @@ impl Config {
             if line.trim_start().starts_with('#') {
                 continue;
             }
-            let mut words = line.split_whitespace();
-            let (Some(name), Some(value), None) =
-                (words.next(), words.next(), words.next())
+            let Some((name, value)) =
+                line.trim().split_once(char::is_whitespace)
             else {
                 continue;
             };
+            let value = value.trim();
             if !config.set(name, value) {
                 warn!(name, value, "skipping a configuration line");
             }
@@ -111,6 +111,18 @@ impl Config {
                 .ok()
                 .filter(|degrees| degrees.is_finite())
                 .map(|degrees| self.redlink.field_of_view_degrees = degrees),
+            "redlink_show_fps" => set_flag(&mut self.redlink.shown_text.fps),
+            "redlink_show_map_title" => {
+                set_flag(&mut self.redlink.shown_text.map_title)
+            }
+            "redlink_show_map_stats" => {
+                set_flag(&mut self.redlink.shown_text.map_stats)
+            }
+            "redlink_player_name" => value
+                .strip_prefix('"')
+                .and_then(|value| value.strip_suffix('"'))
+                .and_then(player_name)
+                .map(|name| self.redlink.player_name = name),
             "compat_ghost_monsters" => set_flag(&mut self.ghost_monsters),
             _ => COMPATIBILITY_FLAGS
                 .iter()
@@ -136,6 +148,13 @@ impl Config {
             (
                 "redlink_field_of_view",
                 self.redlink.field_of_view_degrees.to_string(),
+            ),
+            ("redlink_show_fps", flag(self.redlink.shown_text.fps)),
+            ("redlink_show_map_title", flag(self.redlink.shown_text.map_title)),
+            ("redlink_show_map_stats", flag(self.redlink.shown_text.map_stats)),
+            (
+                "redlink_player_name",
+                format!("\"{}\"", self.redlink.player_name),
             ),
             ("compat_ghost_monsters", flag(self.ghost_monsters)),
         ];
@@ -221,6 +240,10 @@ mod tests {
         config.settings.screen_melt = false;
         config.redlink.vsync = false;
         config.redlink.field_of_view_degrees = 110.0;
+        config.redlink.shown_text.fps = false;
+        config.redlink.shown_text.map_title = false;
+        config.redlink.shown_text.map_stats = true;
+        config.redlink.player_name = "Doom \"guy\" # 1".to_owned();
         config.screen_blocks = 7;
         config.gamma = 3;
         config.ghost_monsters = false;
@@ -284,7 +307,8 @@ mod tests {
     fn unknown_names_and_bad_values_keep_the_defaults() {
         let config = Config::parse(
             "mouse_sensitivity 12\nscreenblocks x\nfuture_option 1\n\
-             autorun 1 extra\nshow_messages 0\n",
+             autorun 1 extra\nredlink_player_name \" \"\n\
+             show_messages 0\n",
         );
         assert_eq!(
             config,

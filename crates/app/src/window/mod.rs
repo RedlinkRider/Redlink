@@ -633,7 +633,7 @@ impl WindowSession {
         let Some(file) = file else { return };
         let config = file.load();
         self.settings = config.settings;
-        self.redlink_settings = config.redlink;
+        self.redlink_settings = config.redlink.clone();
         set_vsync(&mut self.renderer, config.redlink.vsync);
         self.renderer.set_screen_blocks(config.screen_blocks);
         self.renderer.set_gamma(config.gamma);
@@ -650,7 +650,7 @@ impl WindowSession {
     fn save_config(&mut self) {
         let current = crate::config::Config {
             settings: self.settings,
-            redlink: self.redlink_settings,
+            redlink: self.redlink_settings.clone(),
             screen_blocks: self.renderer.screen_blocks(),
             gamma: self.renderer.gamma(),
             compatibility: self.compatibility,
@@ -667,7 +667,7 @@ impl WindowSession {
     }
 
     fn apply_settings(&mut self) {
-        self.session.apply_settings(self.settings, self.redlink_settings);
+        self.session.apply_settings(self.settings, &self.redlink_settings);
         self.session.show_view_settings(
             self.renderer.screen_blocks(),
             self.renderer.gamma(),

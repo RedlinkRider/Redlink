@@ -8,6 +8,9 @@ use winit::keyboard::KeyCode;
 use super::layout::append_picture;
 use super::{DoomMenu, DoomMenuPage, ITEM_STEP, MenuAction};
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
+use crate::settings::{
+    PLAYER_NAME_LENGTH, RedlinkSettings, ShownText, TextOption, player_name,
+};
 use crate::ui::{ScreenUi, ScreenUiId};
 
 /// Each row's picture and hotkey; the empty rows hold the classic sliders.
@@ -27,8 +30,8 @@ const SCREEN_SIZE: usize = 3;
 const MOUSE_SENSITIVITY: usize = 5;
 const LIST_LEFT: f32 = 68.0;
 const VALUE_RIGHT: f32 = 249.0;
-const COMPAT_LABEL_LEFT: f32 = 32.0;
-const COMPAT_VALUE_RIGHT: f32 = 280.0;
+const WIDE_LABEL_LEFT: f32 = 32.0;
+const WIDE_VALUE_RIGHT: f32 = 280.0;
 const LIST_TOP: f32 = 25.0;
 const ROW_STEP: f32 = 7.0;
 const VISIBLE_ROWS: usize = 22;
@@ -42,20 +45,21 @@ const SCROLLBAR_THUMB: &str = "M_THERMO";
 const SELECTED_SHADE: ScreenShade = ScreenShade::GoldTranslation;
 const TITLE_CENTER: [f32; 2] = [160.0, 5.0];
 
+const COMING_SOON: &str = "Coming Soon";
+
 #[derive(Clone, Copy)]
 enum Entry {
     Category(&'static str, &'static [Self]),
     Setting(&'static str, Setting),
-    #[cfg(test)]
-    Placeholder,
+    /// Stands for the settings a category does not have yet.
+    ComingSoon,
 }
 
 impl Entry {
     const fn label(self) -> &'static str {
         match self {
             Self::Category(label, _) | Self::Setting(label, _) => label,
-            #[cfg(test)]
-            Self::Placeholder => "TODO",
+            Self::ComingSoon => COMING_SOON,
         }
     }
 }
@@ -69,6 +73,8 @@ enum Setting {
     Vsync,
     Gamma,
     HudSize,
+    ShowText(TextOption),
+    PlayerName,
     MouseSensitivity,
     Compatibility(CompatibilityOption),
 }
@@ -157,19 +163,26 @@ const GAMMA: Entry = Entry::Setting("Gamma Correction", Setting::Gamma);
 const HUD_SIZE: Entry = Entry::Setting("HUD Size", Setting::HudSize);
 const MOUSE_SPEED: Entry =
     Entry::Setting("Mouse Sensitivity", Setting::MouseSensitivity);
+const SHOW_FPS: Entry =
+    Entry::Setting("Show FPS", Setting::ShowText(TextOption::Fps));
+const SHOW_MAP_STATS: Entry =
+    Entry::Setting("Show Stats", Setting::ShowText(TextOption::MapStats));
+const SHOW_MAP_TITLE: Entry =
+    Entry::Setting("Show Map Title", Setting::ShowText(TextOption::MapTitle));
+const PLAYER_NAME: Entry = Entry::Setting("Player Name", Setting::PlayerName);
 const CATEGORIES: &[Entry] = &[
     Entry::Category("General Settings", &[SHOW_MESSAGES]),
-    Entry::Category("Keybindings", &[]),
+    Entry::Category("Keybindings", &[Entry::ComingSoon]),
     Entry::Category("Mouse", &[MOUSE_SPEED]),
-    Entry::Category("Controller", &[]),
+    Entry::Category("Controller", &[Entry::ComingSoon]),
     Entry::Category("Gameplay", &[ALWAYS_RUN]),
     Entry::Category("Compatibility", COMPATIBILITY),
     Entry::Category("Video", &[FIELD_OF_VIEW, GAMMA, SCREEN_MELT, VSYNC]),
-    Entry::Category("Audio", &[]),
-    Entry::Category("Map", &[]),
-    Entry::Category("HUD", &[HUD_SIZE]),
+    Entry::Category("Audio", &[Entry::ComingSoon]),
+    Entry::Category("Map", &[SHOW_MAP_STATS, SHOW_MAP_TITLE]),
+    Entry::Category("HUD", &[HUD_SIZE, SHOW_FPS]),
     Entry::Category("Accessibility", &[]),
-    Entry::Category("Player Settings", &[]),
+    Entry::Category("Player Settings", &[PLAYER_NAME]),
     Entry::Category("Dev Settings", &[]),
 ];
 const OPTIONS: Entry = Entry::Category("Options", CATEGORIES);
@@ -232,6 +245,10 @@ pub(super) struct OptionsMenu {
     pub(super) screen_melt: bool,
     pub(super) vsync: bool,
     pub(super) gamma: u8,
+    pub(super) shown_text: ShownText,
+    pub(super) player_name: String,
+    /// The player name being typed.
+    pub(super) name_edit: Option<String>,
     pub(super) compatibility: redlink_definitions::CompatibilityFlags,
     pub(super) ghost_monsters: bool,
     category: Entry,
@@ -264,6 +281,7 @@ impl OptionsMenu {
             let _ = fallback.set_visible(label_id, false);
             Some(OptionRow { hotkey, picture: picture(name), label, label_id })
         });
+        let settings = RedlinkSettings::default();
         let text_scale = ROW_STEP / (font.cap_height().max(1.0) + 1.0);
         let mut ui = ScreenUi::new(font.clone());
         ui.set_scale([text_scale; 2]);
@@ -327,6 +345,9 @@ impl OptionsMenu {
             screen_melt: true,
             vsync: true,
             gamma: 0,
+            shown_text: settings.shown_text,
+            player_name: settings.player_name,
+            name_edit: None,
             compatibility: redlink_definitions::CompatibilityFlags::DEFAULT,
             ghost_monsters: true,
             category: OPTIONS,
@@ -380,9 +401,7 @@ impl OptionsMenu {
     const fn entries(&self) -> &'static [Entry] {
         match self.category {
             Entry::Category(_, entries) => entries,
-            Entry::Setting(..) => &[],
-            #[cfg(test)]
-            Entry::Placeholder => &[],
+            Entry::Setting(..) | Entry::ComingSoon => &[],
         }
     }
 
@@ -413,22 +432,45 @@ impl OptionsMenu {
         self.selection = self.selection.clamp(first, first + VISIBLE_ROWS - 1);
     }
 
+    /// Whether an on or off `setting` is on, and the action that toggles it.
+    fn switch(&self, setting: Setting) -> Option<(bool, MenuAction)> {
+        Some(match setting {
+            Setting::AlwaysRun => {
+                (self.always_run, MenuAction::ToggleAlwaysRun)
+            }
+            Setting::Messages => (self.messages_on, MenuAction::ToggleMessages),
+            Setting::ScreenMelt => {
+                (self.screen_melt, MenuAction::ToggleScreenMelt)
+            }
+            Setting::Vsync => (self.vsync, MenuAction::ToggleVsync),
+            Setting::ShowText(option) => {
+                (self.shown_text.shows(option), MenuAction::ToggleText(option))
+            }
+            Setting::Compatibility(option) => (
+                self.compatibility_value(option),
+                MenuAction::ToggleCompatibility(option),
+            ),
+            _ => return None,
+        })
+    }
+
     fn value(&self, setting: Setting) -> String {
+        if let Some((on, _)) = self.switch(setting) {
+            return on_off(on);
+        }
         match setting {
             Setting::FieldOfView => {
                 format!("{:.0}", self.field_of_view_degrees)
             }
-            Setting::AlwaysRun => on_off(self.always_run),
-            Setting::Messages => on_off(self.messages_on),
-            Setting::ScreenMelt => on_off(self.screen_melt),
-            Setting::Vsync => on_off(self.vsync),
             Setting::Gamma if self.gamma == 0 => on_off(false),
             Setting::Gamma => self.gamma.to_string(),
             Setting::HudSize => self.screen_blocks.to_string(),
+            Setting::PlayerName => match &self.name_edit {
+                Some(edit) => drawable(edit) + "_",
+                None => drawable(&self.player_name),
+            },
             Setting::MouseSensitivity => self.mouse_sensitivity.to_string(),
-            Setting::Compatibility(option) => {
-                on_off(self.compatibility_value(option))
-            }
+            _ => String::new(),
         }
     }
 
@@ -443,21 +485,12 @@ impl OptionsMenu {
         increase: bool,
         activate: bool,
     ) -> Option<MenuAction> {
+        if let Some((on, toggle)) = self.switch(setting) {
+            return (activate || on != increase).then_some(toggle);
+        }
         match setting {
             Setting::FieldOfView => {
                 Some(MenuAction::ChangeFieldOfView { wider: increase })
-            }
-            Setting::AlwaysRun if activate || self.always_run != increase => {
-                Some(MenuAction::ToggleAlwaysRun)
-            }
-            Setting::Messages if activate || self.messages_on != increase => {
-                Some(MenuAction::ToggleMessages)
-            }
-            Setting::ScreenMelt if activate || self.screen_melt != increase => {
-                Some(MenuAction::ToggleScreenMelt)
-            }
-            Setting::Vsync if activate || self.vsync != increase => {
-                Some(MenuAction::ToggleVsync)
             }
             Setting::Gamma => {
                 Some(MenuAction::ChangeGamma { brighter: increase })
@@ -468,13 +501,47 @@ impl OptionsMenu {
             Setting::MouseSensitivity => {
                 Some(MenuAction::ChangeMouseSensitivity { faster: increase })
             }
-            Setting::Compatibility(option)
-                if activate || self.compatibility_value(option) != increase =>
-            {
-                Some(MenuAction::ToggleCompatibility(option))
-            }
             _ => None,
         }
+    }
+
+    /// Whether the category's rows need the whole page width.
+    fn wide(&self) -> bool {
+        matches!(self.category.label(), "Compatibility" | "Player Settings")
+    }
+
+    /// Edits the name being typed: Enter keeps it and Escape drops it.
+    pub(super) fn name_key(
+        &mut self,
+        key: Option<KeyCode>,
+        text: Option<&str>,
+    ) -> Option<MenuAction> {
+        match key {
+            Some(KeyCode::Enter | KeyCode::NumpadEnter) => {
+                return self.finish_name();
+            }
+            Some(KeyCode::Escape) => self.name_edit = None,
+            Some(KeyCode::Backspace) => {
+                self.name_edit.as_mut()?.pop();
+            }
+            _ => {
+                let edit = self.name_edit.as_mut()?;
+                let room =
+                    PLAYER_NAME_LENGTH.saturating_sub(edit.chars().count());
+                edit.extend(
+                    text?
+                        .chars()
+                        .filter(|character| !character.is_control())
+                        .take(room),
+                );
+            }
+        }
+        None
+    }
+
+    /// Ends typing; a blank name keeps the one before.
+    pub(super) fn finish_name(&mut self) -> Option<MenuAction> {
+        player_name(&self.name_edit.take()?).map(MenuAction::SetPlayerName)
     }
 
     fn selected_entry(&self) -> Option<Entry> {
@@ -564,14 +631,9 @@ impl DoomMenu {
     }
 
     pub(super) fn option_at(&self, point: [f32; 2]) -> Option<usize> {
-        let compatibility = self.options.category.label() == "Compatibility";
-        let left = if compatibility {
-            COMPAT_LABEL_LEFT - 12.0
-        } else {
-            LIST_LEFT - 12.0
-        };
-        let right =
-            if compatibility { COMPAT_VALUE_RIGHT + 12.0 } else { LIST_RIGHT };
+        let wide = self.options.wide();
+        let left = if wide { WIDE_LABEL_LEFT - 12.0 } else { LIST_LEFT - 12.0 };
+        let right = if wide { WIDE_VALUE_RIGHT + 12.0 } else { LIST_RIGHT };
         if !(left..right).contains(&point[0]) {
             return None;
         }
@@ -631,9 +693,12 @@ impl DoomMenu {
                 options.select(0);
                 None
             }
+            Entry::Setting(_, Setting::PlayerName) => {
+                options.name_edit = Some(options.player_name.clone());
+                None
+            }
             Entry::Setting(_, setting) => options.adjust(setting, true, true),
-            #[cfg(test)]
-            Entry::Placeholder => None,
+            Entry::ComingSoon => None,
         }
     }
 
@@ -659,9 +724,9 @@ impl DoomMenu {
         let _ = options.ui.set_visible(options.title_id, !title_picture);
         let entries = options.entries();
         let compatibility = options.category.label() == "Compatibility";
-        let label_x = if compatibility { COMPAT_LABEL_LEFT } else { LIST_LEFT };
-        let value_x =
-            if compatibility { COMPAT_VALUE_RIGHT } else { VALUE_RIGHT };
+        let wide = options.wide();
+        let label_x = if wide { WIDE_LABEL_LEFT } else { LIST_LEFT };
+        let value_x = if wide { WIDE_VALUE_RIGHT } else { VALUE_RIGHT };
         for (row, (label, value)) in options.row_ids.into_iter().enumerate() {
             let entry = entries.get(options.first_visible + row).copied();
             let text = match entry {
@@ -833,6 +898,13 @@ fn scrollbar_fits(picture: ScreenPicture, viewport_width: f32) -> bool {
     picture.width > 0
         && f32::from(picture.width) <= viewport_width
         && (1..=SCREEN_HEIGHT).contains(&picture.height)
+}
+
+/// `text` with a question mark for each character the font cannot have.
+fn drawable(text: &str) -> String {
+    text.chars()
+        .map(|character| if character.is_ascii() { character } else { '?' })
+        .collect()
 }
 
 fn on_off(enabled: bool) -> String {

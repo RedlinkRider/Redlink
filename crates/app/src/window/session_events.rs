@@ -3,7 +3,7 @@ use std::sync::Arc;
 use redlink_render::{FrameStatus, SurfaceSize, screen_position};
 use web_time::Instant;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
-use winit::keyboard::PhysicalKey;
+use winit::keyboard::{KeyCode, PhysicalKey};
 
 use super::events::{
     KeyboardContext, KeyboardEvent, KeyboardRoute, classify_keyboard_route,
@@ -49,6 +49,15 @@ impl WindowSession {
                     PhysicalKey::Code(code) => Some(code),
                     _ => None,
                 };
+                if pressed && self.session.editing_name() {
+                    let repeats = code == Some(KeyCode::Backspace);
+                    if is_synthetic || (event.repeat && !repeats) {
+                        return Ok(false);
+                    }
+                    let action =
+                        self.session.name_key(code, event.text.as_deref());
+                    return self.apply_menu_action(action);
+                }
                 let route = classify_keyboard_route(
                     KeyboardEvent {
                         code,
@@ -289,8 +298,14 @@ impl WindowSession {
                 self.session.toggle_noclip();
                 Ok(false)
             }
-            Some(MenuAction::ToggleFps) => {
-                self.session.toggle_fps();
+            Some(MenuAction::ToggleText(option)) => {
+                self.redlink_settings.shown_text.toggle(option);
+                self.apply_settings();
+                Ok(false)
+            }
+            Some(MenuAction::SetPlayerName(name)) => {
+                self.redlink_settings.player_name = name;
+                self.apply_settings();
                 Ok(false)
             }
             Some(MenuAction::ToggleGhostMonsters) => {
