@@ -33,8 +33,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   as absence of panics, and add fuzz smoke runs to the regular check workflow.
   Done: property tests for WAD mounting, pictures, flats and map lumps. Left:
   fuzz targets and their seeds, resource-use bounds, and the smoke runs.
-- [ ] Determine the cause of the last pinholes `redlink dev view-coverage`
-  reports, in about 290 of its views.
 - [ ] Load maps whose BSP nodes have a zero-length partition, such as
   REKKR.wad E1M5, E3M5 and E3M6, as the original does.
 - [ ] Find why culling clusters on the GPU takes longer than on the CPU, most
@@ -46,17 +44,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   (Freedoom 2 MAP01, Intel UHD Tiger Lake GT1, vsync forced off with
   `vblank_mode=0`), with a GPU profiler since GL has no pass timings. The
   earlier 2.7 times was GL waiting for the display refresh.
-- [ ] Build a repeatable renderer performance suite around a balanced set of
-  ordinary IWAD scenes and generated stress scenes. Replay fixed camera paths
-  with input disabled; cover sparse and dense geometry, masked materials,
-  broad outdoor views and occluded indoor views. Pin resolution, backend,
-  build settings and adapter, report warm-up separately, and collect repeated
-  CPU and GPU timings plus scene-build, upload, geometry and draw counts.
-  Establish variance before setting budgets, and keep correctness captures
-  beside timing results so a faster but incomplete frame cannot pass.
-- [ ] Establish renderer performance budgets from the repeatable suite and
-  optimize scene construction, culling, batching and uploads against those
-  representative workloads.
 - [ ] Prevent window resizing and support preset resolutions.
   - [ ] OG: 320x200
   - [ ] 4:3/16:10 native: 640x400, 960x600, 1280x800
@@ -278,6 +265,20 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Editable seed.
 - [ ] Turn off automap on dying.
 
+## Later: performance
+
+- [ ] Build a repeatable renderer performance suite around a balanced set of
+  ordinary IWAD scenes and generated stress scenes. Replay fixed camera paths
+  with input disabled; cover sparse and dense geometry, masked materials,
+  broad outdoor views and occluded indoor views. Pin resolution, backend,
+  build settings and adapter, report warm-up separately, and collect repeated
+  CPU and GPU timings plus scene-build, upload, geometry and draw counts.
+  Establish variance before setting budgets, and keep correctness captures
+  beside timing results so a faster but incomplete frame cannot pass.
+- [ ] Establish renderer performance budgets from the repeatable suite and
+  optimize scene construction, culling, batching and uploads against those
+  representative workloads.
+
 ## Later: settings
 
 - [ ] Lock simulation and user input of opened map when another would be opened.
@@ -289,6 +290,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Gameplay settings: pistol start, fall damage, and double damage taken
   on Nightmare, the counterpart of the Baby halving (not in the original).
 - [ ] Ingame console with logging and all
+- [ ] Flag for showing ENDOOM screen
 
 ## Later: distribution
 
@@ -340,6 +342,14 @@ concrete need and its prerequisites justify design work.
     `~/.cache/redlink-parked/nodebuilder/` (patch, base commit and notes on
     the steps left). It loads planisf2 MAP01 but is not yet checked visually
     or tested.
+  - [ ] "Should be noted that recent versions of Woof already compile data 
+    for maps that are entirely missing NODES/SSECTORS/SEGS/BLOCKMAP/REJECT lumps.
+
+    Almost all ports already build BLOCKMAP if zero-size or too large, and pad 
+    REJECT if zero-size or too short, but not the other three because there's 
+    no demo-compatible precedent for strictly demo-compatible ports, like DSDA 
+    and Woof, to rely on -- on Woof's end we have NanoBSP for the casual 
+    (non-demo) use-case scenario. https://doomwiki.org/wiki/Node_builder#Internal_builders
 - [ ] Detect loaded mod map formats and activate the appropriate compatibility
   path (vanilla, limit-removing, Boom, Hexen or UDMF). The scene builder
   rejects Hexen-format maps today (Sonic.wad MAP27).
