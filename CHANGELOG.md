@@ -69,6 +69,9 @@
 
 ### Fixed bugs
 
+- Show the Arch-vile's healing frames from every side. A sprite rotation now
+  always comes from the newest WAD that names it, and a frame that lacks one
+  rotation shows another of its own instead of the monster's first frame.
 - Make barrels explode when shot, crushed or caught in a blast. They hurt and
   push the player and monsters around them and set off other barrels.
 - Keep a player caught under a crusher on the floor, with the view above it.

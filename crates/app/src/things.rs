@@ -711,14 +711,17 @@ fn resolve_monster_images(
 ) -> Option<[u32; 8]> {
     let mut directions = Vec::with_capacity(8);
     for direction in 1_u8..=8 {
-        let (name, flipped) =
-            match resources.sprite_rotation(sprite, frame, direction) {
-                Some(found) => (found.lump, found.flipped),
-                // Reported missing by name below.
-                None => {
-                    (LumpName::parse(&format!("{sprite}{frame}1")).ok()?, false)
-                }
-            };
+        // A frame that lacks a rotation shows another of its own.
+        let found = std::iter::once(direction)
+            .chain(1..=8)
+            .find_map(|from| resources.sprite_rotation(sprite, frame, from));
+        let (name, flipped) = match found {
+            Some(found) => (found.lump, found.flipped),
+            // Reported missing by name below.
+            None => {
+                (LumpName::parse(&format!("{sprite}{frame}1")).ok()?, false)
+            }
+        };
         let image = resolve_sprite_image(
             resources,
             palette,

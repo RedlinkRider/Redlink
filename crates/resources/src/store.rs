@@ -52,7 +52,8 @@ impl From<crustywad::WadKind> for WadKind {
 }
 
 /// Identifies one mounted source for the lifetime of a [`ResourceStore`].
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+/// Later mounts compare greater.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct MountId(u32);
 
 /// A stable reference to one directory entry in a mounted source.

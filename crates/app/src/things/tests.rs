@@ -1,10 +1,12 @@
 use super::{
     OverheadView, SpriteFrame, SpriteImage, ThingFrame, actor_sprite_frames,
     direction_index, frame_for_tick, mirror_sprite_image, object_base_height,
-    sprite_in_view, thing_sprite_frame, world_position,
+    resolve_monster_images, sprite_in_view, thing_sprite_frame, world_position,
 };
 use redlink_engine::{DoomThingSpawnHeight, MapPoint, doom_thing_appearance};
 use redlink_render::MaterialTexels;
+use redlink_resources::ResourceStore;
+use std::collections::{HashMap, HashSet};
 
 /// Full-surface 320x200 view.
 const VIEW_TANGENTS_320_200: [f32; 2] = [1.2, 0.625];
@@ -211,4 +213,58 @@ fn a_pitched_view_spans_more_of_the_map() {
     let behind = MapPoint { x: 0.0, y: -500.0 };
     assert!(!overhead_view(30.0).may_see(behind, 0.0));
     assert!(overhead_view(80.0).may_see(behind, 0.0));
+}
+
+/// A WAD of 1 by 1 sprite pictures and a palette.
+fn sprite_wad(names: &[&str]) -> Vec<u8> {
+    let mut picture = Vec::new();
+    for value in [1_i16, 1, 0, 0] {
+        picture.extend(value.to_le_bytes());
+    }
+    picture.extend(12_u32.to_le_bytes());
+    picture.extend([0, 1, 0, 7, 0, 0xff]);
+    let mut lumps = vec![("PLAYPAL", vec![0; 768]), ("S_START", vec![])];
+    lumps.extend(names.iter().map(|name| (*name, picture.clone())));
+    lumps.push(("S_END", vec![]));
+    let mut directory = Vec::new();
+    let mut data: Vec<u8> = Vec::new();
+    for (name, bytes) in &lumps {
+        directory.extend((12 + data.len() as u32).to_le_bytes());
+        directory.extend((bytes.len() as u32).to_le_bytes());
+        let mut field = [0; 8];
+        field[..name.len()].copy_from_slice(name.as_bytes());
+        directory.extend(field);
+        data.extend(bytes);
+    }
+    let mut wad = b"PWAD".to_vec();
+    wad.extend((lumps.len() as u32).to_le_bytes());
+    wad.extend((12 + data.len() as u32).to_le_bytes());
+    wad.extend(data);
+    wad.extend(directory);
+    wad
+}
+
+#[test]
+fn a_frame_that_lacks_a_rotation_shows_another_of_its_own() {
+    let mut resources = ResourceStore::new();
+    resources
+        .mount_wad_bytes("test.wad", sprite_wad(&["XKELE2E8", "XKELE5"]))
+        .unwrap();
+    let (_, palette) = resources.decode_game_palettes().unwrap();
+    let mut images = Vec::new();
+    let found = resolve_monster_images(
+        &resources,
+        &palette,
+        ("XKEL", 'E'),
+        None,
+        &mut HashMap::new(),
+        &mut HashSet::new(),
+        &mut images,
+    )
+    .unwrap();
+    let [front, right, _, _, back, _, _, left] = found;
+    assert_eq!(front, right);
+    assert_ne!(back, right);
+    assert_ne!(left, right);
+    assert_eq!(images.len(), 3);
 }
