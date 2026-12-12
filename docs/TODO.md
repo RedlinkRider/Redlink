@@ -21,15 +21,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 ## Now: dependable map rendering
 
-- [ ] **Developer tools crate and view snapshot** (owner-approved plan): `redlink dev snapshot OUT.png` renders one
-  view of a map to a PNG without a window, offscreen (a software adapter is allowed), so rendering bugs can be
-  reproduced and compared headlessly. Done: the view from a point, with tics and lines to cross or use first. Left: map
-  things and sprites in the view.
-  - It joins the other developer tools in `redlink-devtools` (`redlink dev iwad`, `gpu`, `map-geometry`, `actor-sim`,
-    `frame-stats`).
-  - Options: map, position and angle (or the IDMYPOS message pasted), pitch, size, field of view, tics to run first,
-    lines to cross or use first.
-  - Use it for MAP28 and MAP31, and as the basis for per-view render regression images.
+- [ ] Draw map things and sprites in `redlink dev snapshot`, then use it as
+  the basis for per-view render regression images.
 - [ ] **Blocker before advanced features:** render original 1993–1997 Doom
   levels without wall or plane holes. Prioritize a broad variety of vanilla
   maps within Doom's seg limits. Find and fix the systemic causes in level
@@ -115,11 +108,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
   lump top offsets and floor clipping; fix the general placement or clipping
   path without per-item Z nudges or changing source sprite coordinates.
-- [ ] Connect stored power-up timers to their gameplay and presentation
-  effects, including invisibility, light amplification, automap behavior
-  and MegaSphere game-mode filtering.
-- [ ] Add a pickup notification system for item names and acquired amounts;
-  the brief screen flash is only pickup feedback, not a notification.
+- [ ] Place the MegaSphere only in Doom II's games.
+- [ ] Optionally show the acquired amount with the pickup messages.
 - [ ] Add sounds once an audio system exists:
   - [ ] positional sound effects for weapons, pickups, doors and lifts;
   - [ ] monster sight, active, attack, pain and death sounds, which the
@@ -149,13 +139,10 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 ## Next: movement and visual polish
 
-- [ ] Investigate ledges players cannot get over and calibrate movement speed
-  against reference implementations.
-- [ ] Verify normal and running speed values against reference
-  implementations.
-  - [ ] Compare against Helion on a real map: same thrust, friction and
-    momentum cap; the walking top speed is about 292 units per second and
-    running about 583.
+- [ ] Investigate ledges players cannot get over.
+- [ ] Compare walking and running speed against Helion on a real map: same
+  thrust, friction and momentum cap; the walking top speed is about 292
+  units per second and running about 583.
 - [ ] Stop moving platforms from vibrating while in motion.
 - [ ] Optionally fit skies taller than 128 rows vertically, as Helion's
   default "Dynamic" sky mode does. Its "Vanilla" mode places them as the
@@ -198,7 +185,7 @@ parity plan unless a step is needed sooner.
     `tic_remainder`, so the player and the movers cannot differ by a tic.
   - [ ] Move the per-frame orchestration of `step_player` and the app's
     restart, exit and message handling behind it.
-  - [ ] Build the determinism check (F1) and the allocation check (F2) on it.
+  - [ ] Move the existing determinism and allocation checks onto it.
 - [ ] Narrow the engine's public API. `lib.rs` re-exports about 100 items.
   Make internals such as `PositionBlockReason`, `LineCrossing` and the
   per-special action enums crate-private, and give the app one small query
@@ -218,8 +205,8 @@ parity plan unless a step is needed sooner.
     spawn and reset, the sky-ceiling information for missiles, and the shared
     map indices used by the app and renderer. Keep parsing and original lump
     bytes in resources.
-- [ ] Move game rules that live in the app into the engine: the pickup bonus
-  count (C3), the intermission and finale flow, and the level restart.
+- [ ] Move game rules that live in the app into the engine: the intermission
+  and finale flow, and the level restart.
 - [ ] Count the test lines separately in `cargo xtask stats` so the crate
   sizes show production code only.
 - [ ] Reassess splitting `redlink-engine` into smaller crates (for example
@@ -227,13 +214,14 @@ parity plan unless a step is needed sooner.
   API have settled. Check which consumers need independent builds and which
   interfaces can stay small. In particular, automap line classification
   reads live sector heights and line specials.
-- [ ] More logging, if Rust makes it possible.
+- [ ] More logging, through the `tracing` crate already in use.
 
 ## Later: app modules and crate boundaries
 
 - [ ] Review the responsibility of each non-test Rust module. Start with the
-  longest files: `crates/engine/src/player.rs`, `crates/app/src/menu.rs`,
-  `crates/engine/src/specials/mod.rs`, and `crates/app/src/session.rs`. Describe
+  longest files: `crates/engine/src/player.rs`,
+  `crates/render/src/scene/mesh/geometry.rs`, `crates/app/src/session.rs`,
+  `crates/app/src/menu.rs`, and `crates/engine/src/specials/mod.rs`. Describe
   each module's job in one sentence and use responsibilities that change
   independently as candidates for splits. Add short `//!` docs where the
   module's purpose, ownership, or caller obligations are unclear from the code.
@@ -297,7 +285,6 @@ Expand these into smaller tasks only as their prerequisites become active.
   settings, and the free-look toggle once it exists.
 - [ ] Read per-map pixel stretch from MAPINFO's `pixelstretch`.
 - [ ] Implement compatibility with notable engine bugs (on/off):
-  - [ ] invulnerability colormap bug;
   - [ ] lost soul limit;
   - [ ] any other later proven to be matter of interest.
   - [ ] Also do a more thorough research for neede compatibility options.
@@ -310,7 +297,6 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Maintain a licensed compatibility corpus with layer-specific results.
 - [ ] Complete documented Doom and Doom II campaign smoke checks using
   contributor-supplied IWADs.
-- [ ] Serious efforts at optimization, in the future, are going to be necessary.
 - [ ] Prepare early on into the architecture/basics phase for exposing engine
   features for a potential future ZScript implementation.
   - [ ] Test actor lookup after removal and slot reuse, including removal during an action.
@@ -329,7 +315,8 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] For invisible monster fuzz, the algorithm should use the original solution primarily. Keep the current one, presumably from Helion, as an adjustable option for fuzz rendering with a config/setting param.
 - [ ] May worth trying to support this: <https://github.com/lizzieshinkicker/Cacoco>
 - [ ] Adjustable background flat for settings.
-- [ ] Gameplay settings: pistol start, fall damage
+- [ ] Gameplay settings: pistol start, fall damage, and double damage taken
+  on Nightmare, the counterpart of the Baby halving (not in the original).
 
 ## Later: distribution
 
@@ -342,7 +329,8 @@ Expand these into smaller tasks only as their prerequisites become active.
   - [ ] Evaluate Android ARM64 (`aarch64-linux-android`), a Rust Tier 2 target
     that would need mobile lifecycle, touch controls, and app packaging.
 - [ ] Add CI and reproducible release builds for the supported matrix.
-- [ ] Define platform paths for saves, logs and resources.
+- [ ] Define platform paths for saves, logs and resources, beside the
+  configuration folder settings already use.
 - [ ] Audit distributed dependencies, assets, licenses and notices.
 - [ ] Test installation and startup failure behavior on clean systems.
 - [ ] Multi-language support.
@@ -473,14 +461,8 @@ concrete need and its prerequisites justify design work.
   screen by default? If several IWADs are available, how should it choose one?
 - [ ] What representation should own sector plane topology independently of
   renderer batches?
-- [ ] Should the initial visibility system consume WAD BSP data directly or
-  build an engine-owned spatial index?
-- [ ] What reproducibility guarantees are required before actor simulation
-  grows beyond elapsed-time player movement?
 - [ ] Which freely licensed maps should form the first committed visual and
   gameplay corpus?
-- [ ] Is this project supposed to be a workspace or a package?
-  - [ ] Workspace is only used because of xtask. Is it Rust best practice?
 - [ ] How should Redlink treat games that share a base: Doom and Freedoom
   Phase 1, and Doom II, Freedoom Phase 2, TNT and Plutonia? Today each
   IWAD has its own profile, while gameplay, map progression and most text
@@ -498,4 +480,3 @@ concrete need and its prerequisites justify design work.
 - [ ] Update architecture and compatibility documentation when facts change.
 - [ ] Run the narrowest relevant check while iterating.
 - [ ] Run `cargo xtask check` before completing implementation work.
-- [ ] Take double damage on Nightmare, the counterpart of the Baby halving (not in the original; as a setting).

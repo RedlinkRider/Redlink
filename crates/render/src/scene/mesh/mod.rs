@@ -3,6 +3,7 @@
 mod animation;
 mod geometry;
 mod grouping;
+mod line_grid;
 mod masked_order;
 mod owner;
 mod planes;

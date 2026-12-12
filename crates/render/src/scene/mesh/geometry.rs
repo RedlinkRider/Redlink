@@ -1,3 +1,4 @@
+use super::line_grid::LineGrid;
 use redlink_resources::{
     DecodedMap, MapLinedef, MapNode, MapNodeChild, MapSeg, MapVertex,
     resolve_base_subsector_sector,
@@ -107,7 +108,7 @@ pub(crate) fn bsp_cell_polygons(
         })
         .collect();
 
-    let facing: Vec<Facing> = segs
+    let facing = segs
         .iter()
         .filter_map(|seg| {
             let line = lines.get(seg.linedef?)?;
@@ -123,6 +124,7 @@ pub(crate) fn bsp_cell_polygons(
             ))
         })
         .collect();
+    let facing = FacingSegs::new(facing);
     for (leaf, ((subsector, polygon), cell)) in
         subsectors.iter().zip(&mut polygons).zip(cells).enumerate()
     {
@@ -159,10 +161,7 @@ pub(crate) fn bsp_cell_polygons(
         for group in reflex_groups(leaf_segs, &boundaries) {
             let lines =
                 cut_lines(&group, leaf_segs, &boundaries, &ends, &walls);
-            pieces = pieces
-                .iter()
-                .flat_map(|piece| front_of_any(piece, &lines))
-                .collect();
+            pieces = parts_in_front(&pieces, &lines);
         }
         let touches_seed = |piece: &Vec<MapVertex>| {
             piece.iter().any(|point| {
@@ -172,15 +171,11 @@ pub(crate) fn bsp_cell_polygons(
                     || point.y == seed_max_y
             })
         };
-        pieces.retain(|piece| {
-            piece.len() >= 3
-                && polygon_area(piece) > 0.01
-                && !touches_seed(piece)
-        });
+        pieces.retain(|piece| has_area(piece) && !touches_seed(piece));
         let strips: Vec<_> =
             boundaries.iter().zip(&ends).filter_map(facing_strip).collect();
         let across = |part: &[MapVertex]| {
-            let other = nearest_facing_sector(centroid(part), &facing)?;
+            let other = facing.nearest_sector(centroid(part))?;
             (sectors.get(leaf).copied().flatten() != Some(other))
                 .then_some(other)
         };
@@ -248,44 +243,71 @@ fn split_by_strips(
 /// A SEG as the sector it faces, its line and its ends.
 type Facing = (usize, Boundary, Boundary);
 
-/// Sector of the nearest SEG with `point` in front of its span. A SEG that
-/// faces `point` on the way there is nearer, and gives its sector instead.
-fn nearest_facing_sector(point: MapVertex, segs: &[Facing]) -> Option<usize> {
-    let (_, sector, foot) = segs
-        .iter()
-        .filter_map(|(sector, line, (start, end))| {
+/// The SEGs a map's leaves can be handed the sectors of.
+struct FacingSegs {
+    segs: Vec<Facing>,
+    grid: LineGrid,
+}
+
+impl FacingSegs {
+    fn new(segs: Vec<Facing>) -> Self {
+        let grid = LineGrid::new(segs.iter().map(|(_, _, ends)| *ends));
+        Self { segs, grid }
+    }
+
+    /// Sector of the nearest SEG with `point` in front of its span. A SEG that
+    /// faces `point` on the way there is nearer, and gives its sector instead.
+    fn nearest_sector(&self, point: MapVertex) -> Option<usize> {
+        let (_, sector, foot) = self.grid.reaches(point).find_map(|reach| {
+            let corner =
+                |reach| MapVertex { x: point.x + reach, y: point.y + reach };
+            self.grid
+                .in_box_around([corner(-reach), corner(reach)])
+                .into_iter()
+                .filter_map(|index| foot_on(point, self.segs.get(index)?))
+                .min_by(|first, second| first.0.total_cmp(&second.0))
+                .filter(|(distance, ..)| *distance <= reach)
+        })?;
+        let crossing = |(sector, line, ends): &Facing| {
             let (dx, dy) = (line.1.x - line.0.x, line.1.y - line.0.y);
-            let length = dx.hypot(dy);
-            let along =
-                |at: &MapVertex| (point.x - at.x) * dx + (point.y - at.y) * dy;
-            let distance = side(point, line.0, dx, dy) / length;
-            let foot = MapVertex {
-                x: point.x - dy / length * distance,
-                y: point.y + dx / length * distance,
-            };
-            (length > 0.0
-                && distance >= 0.0
-                && along(start) >= 0.0
-                && along(end) <= 0.0)
-                .then_some((distance, *sector, foot))
-        })
-        .min_by(|first, second| first.0.total_cmp(&second.0))?;
-    let crossing = |(_, line, ends): &&Facing| {
-        let (dx, dy) = (line.1.x - line.0.x, line.1.y - line.0.y);
-        let near = side(point, line.0, dx, dy);
-        (near > 0.0 && segments_cross((point, foot), *ends))
-            .then(|| near / (near - side(foot, line.0, dx, dy)))
+            let near = side(point, line.0, dx, dy);
+            (near > 0.0 && segments_cross((point, foot), *ends))
+                .then(|| (near / (near - side(foot, line.0, dx, dy)), *sector))
+        };
+        Some(
+            self.grid
+                .along(point, foot)
+                .into_iter()
+                .filter_map(|index| crossing(self.segs.get(index)?))
+                .min_by(|first, second| first.0.total_cmp(&second.0))
+                .map_or(sector, |(_, crossed)| crossed),
+        )
+    }
+}
+
+/// Distance from `point` to the line of a SEG with `point` in front of its
+/// span, the SEG's sector and the nearest point on the line.
+fn foot_on(
+    point: MapVertex,
+    (sector, line, (start, end)): &Facing,
+) -> Option<(f64, usize, MapVertex)> {
+    let (dx, dy) = (line.1.x - line.0.x, line.1.y - line.0.y);
+    let length = dx.hypot(dy);
+    let along = |at: &MapVertex| (point.x - at.x) * dx + (point.y - at.y) * dy;
+    let distance = side(point, line.0, dx, dy) / length;
+    let foot = MapVertex {
+        x: point.x - dy / length * distance,
+        y: point.y + dx / length * distance,
     };
-    Some(
-        segs.iter()
-            .filter_map(|seg| Some((crossing(&seg)?, seg.0)))
-            .min_by(|first, second| first.0.total_cmp(&second.0))
-            .map_or(sector, |(_, crossed)| crossed),
-    )
+    (length > 0.0
+        && distance >= 0.0
+        && along(start) >= 0.0
+        && along(end) <= 0.0)
+        .then_some((distance, *sector, foot))
 }
 
 /// Whether two segments cross at a point inside both.
-fn segments_cross(first: Boundary, second: Boundary) -> bool {
+pub(super) fn segments_cross(first: Boundary, second: Boundary) -> bool {
     let turn = |(a, b): Boundary, point: MapVertex| {
         side(point, a, b.x - a.x, b.y - a.y)
     };
@@ -493,6 +515,23 @@ fn cut_lines(
         }
     }
     lines
+}
+
+/// The parts of `pieces` in front of any of `lines`, without empty ones,
+/// which would multiply with every group of a leaf's SEGs.
+fn parts_in_front(
+    pieces: &[Vec<MapVertex>],
+    lines: &[Boundary],
+) -> Vec<Vec<MapVertex>> {
+    pieces
+        .iter()
+        .flat_map(|piece| front_of_any(piece, lines))
+        .filter(|piece| has_area(piece))
+        .collect()
+}
+
+fn has_area(piece: &[MapVertex]) -> bool {
+    piece.len() >= 3 && polygon_area(piece) > 0.01
 }
 
 /// Splits the part of a convex polygon in front of any of `lines` into
@@ -1237,22 +1276,48 @@ mod tests {
     }
 
     #[test]
+    fn cutting_a_leaf_many_times_leaves_no_empty_pieces() {
+        let point = |x, y| MapVertex { x, y };
+        let cell = vec![
+            point(0.0, 0.0),
+            point(0.0, 64.0),
+            point(64.0, 64.0),
+            point(64.0, 0.0),
+        ];
+        // The whole cell lies in front of the first line, none of it behind.
+        let wall = (point(-8.0, 0.0), point(-8.0, 64.0));
+        let mut pieces = vec![cell.clone()];
+        for _ in 0..20 {
+            pieces = parts_in_front(&pieces, &[wall, wall]);
+            assert_eq!(pieces, std::slice::from_ref(&cell));
+        }
+    }
+
+    #[test]
     fn the_first_seg_facing_a_point_gives_its_sector() {
         let point = |x, y| MapVertex { x, y };
         let line = |a, b| (a, b);
         let near = line(point(64.0, 0.0), point(0.0, 0.0));
         let far = line(point(64.0, -8.0), point(0.0, -8.0));
         let short = line(point(8.0, 2.0), point(0.0, 2.0));
-        let segs = [(1, far, far), (2, near, near), (3, short, short)];
-        assert_eq!(nearest_facing_sector(point(32.0, 4.0), &segs), Some(2));
-        assert_eq!(nearest_facing_sector(point(4.0, 4.0), &segs), Some(3));
-        assert_eq!(nearest_facing_sector(point(32.0, -16.0), &segs), None);
+        let segs = FacingSegs::new(vec![
+            (1, far, far),
+            (2, near, near),
+            (3, short, short),
+        ]);
+        assert_eq!(segs.nearest_sector(point(32.0, 4.0)), Some(2));
+        assert_eq!(segs.nearest_sector(point(4.0, 4.0)), Some(3));
+        assert_eq!(segs.nearest_sector(point(32.0, -16.0)), None);
         let wall = line(point(48.0, 3.0), point(16.0, 3.0));
-        let walled = [(2, near, near), (4, wall, wall)];
-        assert_eq!(nearest_facing_sector(point(32.0, 4.0), &walled), Some(4));
+        let walled = FacingSegs::new(vec![(2, near, near), (4, wall, wall)]);
+        assert_eq!(walled.nearest_sector(point(32.0, 4.0)), Some(4));
         let away = line(point(16.0, 3.0), point(48.0, 3.0));
-        let behind = [(2, near, near), (4, away, away)];
-        assert_eq!(nearest_facing_sector(point(32.0, 4.0), &behind), Some(2));
+        let behind = FacingSegs::new(vec![(2, near, near), (4, away, away)]);
+        assert_eq!(behind.nearest_sector(point(32.0, 4.0)), Some(2));
+        // A SEG many cells away still counts.
+        let remote = line(point(9000.0, -5000.0), point(0.0, -5000.0));
+        let remote = FacingSegs::new(vec![(5, remote, remote)]);
+        assert_eq!(remote.nearest_sector(point(32.0, 4.0)), Some(5));
     }
 }
 

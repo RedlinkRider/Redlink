@@ -58,6 +58,8 @@
 
 ### Fixed bugs
 
+- Load maps with very many SEGs, in seconds instead of up to minutes, and 
+maps with many pillars in one BSP leaf, which never finished loading.
 - Draw monsters, items and decorations with the palette's own colours, not
   brightened a second time. They looked washed out beside the walls, most of
   all under the pain, pickup and suit tints or with gamma correction.
@@ -69,8 +71,8 @@
 - Load a PLAYPAL or COLORMAP with stray bytes after its last table, as
   nuts.wad has, and ignore them as the original does.
 - Check sight, shots and line crossings only against lines in the blockmap
-  blocks the trace passes through, instead of every
-  line in its bounding box.
+  blocks the trace passes through, instead of every line in its bounding
+  box, and stop a sight check at the first line that blocks it.
 - Centre a status bar wider than 320 columns, such as a widescreen STBAR,
   so its fields line up with the numbers, arms and face drawn over it.
 - Tile the border flat beside the status bar and around a reduced view at

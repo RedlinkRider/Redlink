@@ -10,6 +10,7 @@ use std::f64::consts::TAU;
 use redlink_resources::{MapLinedef, MapSector, MapSidedef, MapVertex};
 
 use super::super::geometry::split_by_line;
+use super::super::line_grid::LineGrid;
 
 /// Rays cast from a point to find the sector around it.
 const RAYS: u32 = 16;
@@ -25,6 +26,7 @@ const COINCIDENT: f64 = 1.0e-3;
 
 pub(super) struct FreeStandingLines {
     edges: Vec<Edge>,
+    grid: LineGrid,
     /// Sectors named by each group of lines joined at their vertices, if it
     /// has no one-sided line and stands in a sector it doesn't name.
     groups: Vec<Option<BTreeSet<usize>>>,
@@ -81,7 +83,9 @@ impl FreeStandingLines {
                 edges.push(Edge { start, end, front, back, group });
             }
         }
-        let mut lines = Self { edges, groups: Vec::new(), group_of_line };
+        let grid =
+            LineGrid::new(edges.iter().map(|edge| (edge.start, edge.end)));
+        let mut lines = Self { edges, grid, groups: Vec::new(), group_of_line };
         for (named, point) in groups.iter_mut().zip(lines.outermost_points()) {
             let stands_apart = named.as_ref().zip(point).is_some_and(
                 |(named, (group, point))| {
@@ -149,7 +153,8 @@ impl FreeStandingLines {
         let mut parts = Vec::new();
         for piece in pieces {
             let mut split = vec![piece.clone()];
-            for edge in self.edges.iter().filter(|edge| edge.group != group) {
+            let near = self.grid.in_box_around(piece.iter().copied());
+            for edge in self.others(near, group) {
                 split = split
                     .iter()
                     .flat_map(|part| split_by_line(part, edge.start, edge.end))
@@ -195,24 +200,57 @@ impl FreeStandingLines {
         ray: u32,
     ) -> BTreeSet<usize> {
         let angle = RAY_OFFSET + TAU * f64::from(ray) / f64::from(RAYS);
-        let direction = angle.sin_cos();
-        let mut nearest = f64::INFINITY;
-        let mut facing = BTreeSet::new();
-        for edge in self.edges.iter().filter(|edge| edge.group != group) {
-            let Some((distance, sector)) = crossing(point, direction, edge)
-            else {
-                continue;
+        let (sin, cos) = angle.sin_cos();
+        for reach in self.grid.reaches(point) {
+            let end = MapVertex {
+                x: point.x + cos * reach,
+                y: point.y + sin * reach,
             };
-            if distance < nearest - COINCIDENT {
-                nearest = distance;
-                facing.clear();
-            }
-            if distance <= nearest + COINCIDENT {
-                facing.extend(sector);
+            let near = self.grid.along(point, end);
+            let (distance, facing) =
+                first_crossed(point, (sin, cos), self.others(near, group));
+            if distance + COINCIDENT <= reach {
+                return facing;
             }
         }
-        facing
+        BTreeSet::new()
     }
+
+    /// The edges at `indices` that are not in `group`.
+    fn others(
+        &self,
+        indices: Vec<usize>,
+        group: usize,
+    ) -> impl Iterator<Item = &Edge> {
+        indices
+            .into_iter()
+            .filter_map(|index| self.edges.get(index))
+            .filter(move |edge| edge.group != group)
+    }
+}
+
+/// Distance along a ray to the first of `edges` it meets, and the sectors that
+/// face `point` there.
+fn first_crossed<'a>(
+    point: MapVertex,
+    direction: (f64, f64),
+    edges: impl Iterator<Item = &'a Edge>,
+) -> (f64, BTreeSet<usize>) {
+    let mut nearest = f64::INFINITY;
+    let mut facing = BTreeSet::new();
+    for edge in edges {
+        let Some((distance, sector)) = crossing(point, direction, edge) else {
+            continue;
+        };
+        if distance < nearest - COINCIDENT {
+            nearest = distance;
+            facing.clear();
+        }
+        if distance <= nearest + COINCIDENT {
+            facing.extend(sector);
+        }
+    }
+    (nearest, facing)
 }
 
 /// Distance along a ray to an edge and the sector on the side it meets.
