@@ -544,12 +544,8 @@ impl WindowSession {
     ) -> Result<Self, AppError> {
         let size = renderer.surface_size();
         info!(adapter = %renderer.adapter(), "graphics adapter selected");
-        if !renderer.set_vsync(!flags.measure_frames.enabled()) {
-            warn!(
-                "this surface waits for the display refresh, so frame times may \
-                 be capped at the refresh rate; with Mesa GL, set vblank_mode=0"
-            );
-        }
+        let vsync = !flags.measure_frames.enabled();
+        set_vsync(&mut renderer, vsync);
         renderer.set_gpu_timing(flags.measure_frames.enabled());
         let culling = renderer.set_gpu_culling(flags.gpu_culling);
         if culling != flags.gpu_culling {
@@ -612,11 +608,18 @@ impl WindowSession {
             ghost_monsters: true,
             compatibility: redlink_definitions::CompatibilityFlags::DEFAULT,
             settings: Settings::default(),
-            redlink_settings: RedlinkSettings::default(),
+            redlink_settings: RedlinkSettings {
+                vsync,
+                ..RedlinkSettings::default()
+            },
             melt: None,
             carried_did_secret: false,
             random: fastrand::Rng::with_seed(0),
         })
+    }
+
+    fn set_vsync(&mut self, enabled: bool) {
+        set_vsync(&mut self.renderer, enabled);
     }
 
     fn apply_settings(&mut self) {
@@ -738,6 +741,15 @@ pub(super) struct LaunchFlags {
 }
 
 /// Frame width divided by height, or 1 for an empty window.
+fn set_vsync(renderer: &mut Renderer<'_>, enabled: bool) {
+    if !renderer.set_vsync(enabled) {
+        warn!(
+            "this surface waits for the display refresh, so frame times may \
+             be capped at the refresh rate; with Mesa GL, set vblank_mode=0"
+        );
+    }
+}
+
 fn window_aspect(width: u32, height: u32) -> f64 {
     if width == 0 || height == 0 {
         1.0

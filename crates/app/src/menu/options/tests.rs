@@ -117,6 +117,7 @@ fn settings_appear_once_in_their_requested_categories() {
         ("Gameplay", Setting::AlwaysRun),
         ("Video", Setting::FieldOfView),
         ("Video", Setting::ScreenMelt),
+        ("Video", Setting::Vsync),
         ("HUD", Setting::HudSize),
     ];
 
@@ -146,6 +147,24 @@ fn settings_appear_once_in_their_requested_categories() {
         })
         .sum::<usize>();
     assert_eq!(total, expected.len() + COMPATIBILITY.len());
+}
+
+#[test]
+fn vertical_sync_toggles_only_towards_the_other_state() {
+    let mut menu = menu();
+    menu.options.vsync = true;
+    assert_eq!(menu.options.value(Setting::Vsync), "ON");
+    assert_eq!(menu.options.adjust(Setting::Vsync, true, false), None);
+    assert_eq!(
+        menu.options.adjust(Setting::Vsync, false, false),
+        Some(MenuAction::ToggleVsync)
+    );
+    assert_eq!(
+        menu.options.adjust(Setting::Vsync, true, true),
+        Some(MenuAction::ToggleVsync)
+    );
+    menu.options.vsync = false;
+    assert_eq!(menu.options.value(Setting::Vsync), "OFF");
 }
 
 #[test]

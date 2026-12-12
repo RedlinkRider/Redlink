@@ -317,6 +317,12 @@ impl WindowSession {
                 self.apply_settings();
                 Ok(false)
             }
+            Some(MenuAction::ToggleVsync) => {
+                self.redlink_settings.vsync = !self.redlink_settings.vsync;
+                self.set_vsync(self.redlink_settings.vsync);
+                self.apply_settings();
+                Ok(false)
+            }
             Some(MenuAction::ToggleFieldOfView) => {
                 self.redlink_settings.change_field_of_view(true);
                 self.apply_settings();

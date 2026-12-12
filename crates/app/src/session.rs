@@ -460,6 +460,7 @@ impl Session {
             menu.show_options_field_of_view(redlink.field_of_view_degrees);
             menu.show_always_run(settings.always_run);
             menu.show_screen_melt(settings.screen_melt);
+            menu.show_vsync(redlink.vsync);
             menu.show_field_of_view(redlink.field_of_view_degrees);
         }
     }

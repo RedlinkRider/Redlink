@@ -10,6 +10,9 @@
 
 ### Features
 
+- Turn vertical sync on or off under Options > Video. It is on by default,
+  so frames wait for the display's refresh; off draws as fast as the game
+  can.
 - Change six compatibility switches under Options > Compatibility. A short
   description explains the selected switch. Changes apply for the session,
   and the ghost monster switch shares its value with F12.

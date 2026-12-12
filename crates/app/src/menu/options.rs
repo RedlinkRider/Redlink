@@ -66,6 +66,7 @@ enum Setting {
     AlwaysRun,
     Messages,
     ScreenMelt,
+    Vsync,
     HudSize,
     MouseSensitivity,
     Compatibility(CompatibilityOption),
@@ -144,6 +145,7 @@ const FIELD_OF_VIEW: Entry =
 const ALWAYS_RUN: Entry = Entry::Setting("Always Run", Setting::AlwaysRun);
 const SHOW_MESSAGES: Entry = Entry::Setting("Messages", Setting::Messages);
 const SCREEN_MELT: Entry = Entry::Setting("Screen Melt", Setting::ScreenMelt);
+const VSYNC: Entry = Entry::Setting("Vertical Sync", Setting::Vsync);
 const HUD_SIZE: Entry = Entry::Setting("HUD Size", Setting::HudSize);
 const MOUSE_SPEED: Entry =
     Entry::Setting("Mouse Sensitivity", Setting::MouseSensitivity);
@@ -154,7 +156,7 @@ const CATEGORIES: &[Entry] = &[
     Entry::Category("Controller", &[]),
     Entry::Category("Gameplay", &[ALWAYS_RUN]),
     Entry::Category("Compatibility", COMPATIBILITY),
-    Entry::Category("Video", &[FIELD_OF_VIEW, SCREEN_MELT]),
+    Entry::Category("Video", &[FIELD_OF_VIEW, SCREEN_MELT, VSYNC]),
     Entry::Category("Audio", &[]),
     Entry::Category("Map", &[]),
     Entry::Category("HUD", &[HUD_SIZE]),
@@ -220,6 +222,7 @@ pub(super) struct OptionsMenu {
     pub(super) field_of_view_degrees: f32,
     pub(super) always_run: bool,
     pub(super) screen_melt: bool,
+    pub(super) vsync: bool,
     pub(super) compatibility: redlink_definitions::CompatibilityFlags,
     pub(super) ghost_monsters: bool,
     category: Entry,
@@ -313,6 +316,7 @@ impl OptionsMenu {
                 redlink_render::DEFAULT_FIELD_OF_VIEW_DEGREES,
             always_run: false,
             screen_melt: true,
+            vsync: true,
             compatibility: redlink_definitions::CompatibilityFlags::DEFAULT,
             ghost_monsters: true,
             category: OPTIONS,
@@ -407,6 +411,7 @@ impl OptionsMenu {
             Setting::AlwaysRun => on_off(self.always_run),
             Setting::Messages => on_off(self.messages_on),
             Setting::ScreenMelt => on_off(self.screen_melt),
+            Setting::Vsync => on_off(self.vsync),
             Setting::HudSize => self.screen_blocks.to_string(),
             Setting::MouseSensitivity => self.mouse_sensitivity.to_string(),
             Setting::Compatibility(option) => {
@@ -438,6 +443,9 @@ impl OptionsMenu {
             }
             Setting::ScreenMelt if activate || self.screen_melt != increase => {
                 Some(MenuAction::ToggleScreenMelt)
+            }
+            Setting::Vsync if activate || self.vsync != increase => {
+                Some(MenuAction::ToggleVsync)
             }
             Setting::HudSize => {
                 Some(MenuAction::ChangeScreenSize { larger: increase })

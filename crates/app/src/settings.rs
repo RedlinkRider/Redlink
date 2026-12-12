@@ -45,6 +45,8 @@ impl Settings {
 pub(crate) struct RedlinkSettings {
     /// Horizontal field of view of a 4:3 view, in degrees.
     pub field_of_view_degrees: f32,
+    /// Whether frames wait for the display's refresh.
+    pub vsync: bool,
 }
 
 impl Default for RedlinkSettings {
@@ -52,6 +54,7 @@ impl Default for RedlinkSettings {
         Self {
             field_of_view_degrees:
                 redlink_render::DEFAULT_FIELD_OF_VIEW_DEGREES,
+            vsync: true,
         }
     }
 }

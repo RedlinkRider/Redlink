@@ -94,6 +94,7 @@ pub(super) enum MenuAction {
     ToggleCompatibility(CompatibilityOption),
     ToggleAlwaysRun,
     ToggleScreenMelt,
+    ToggleVsync,
     ToggleFieldOfView,
     ChangeFieldOfView {
         wider: bool,
@@ -189,6 +190,10 @@ impl MenuController {
 
     pub(super) fn show_mouse_sensitivity(&mut self, sensitivity: u8) {
         self.doom.options.mouse_sensitivity = sensitivity;
+    }
+
+    pub(super) fn show_vsync(&mut self, enabled: bool) {
+        self.doom.options.vsync = enabled;
     }
 
     pub(super) fn show_options_field_of_view(&mut self, degrees: f32) {
