@@ -216,7 +216,11 @@ impl PlayerBody {
             }
             ready.push((PickupSource::Thing(thing.id), pickup));
         }
-        for actor in level.actors().filter(|actor| actor.is_dropped()) {
+        let things = ready.len();
+        for actor in level
+            .actors_near(position, REACH)
+            .filter(|actor| actor.is_dropped())
+        {
             let Some(pickup) = actor.type_id().and_then(doom_pickup_kind)
             else {
                 continue;
@@ -229,6 +233,12 @@ impl PlayerBody {
             {
                 ready.push((PickupSource::Dropped(actor.id()), pickup));
             }
+        }
+        if let Some(dropped) = ready.get_mut(things..) {
+            dropped.sort_by_key(|(source, _)| match source {
+                PickupSource::Dropped(id) => Some(*id),
+                PickupSource::Thing(_) => None,
+            });
         }
         let mut messages = Vec::new();
         for (source, pickup) in ready {
