@@ -362,6 +362,25 @@ fn latest_playpal_decodes_into_redlink_palettes() {
 }
 
 #[test]
+fn playpal_ignores_bytes_after_the_last_whole_palette() {
+    let decode = |playpal: &[u8]| {
+        let mut store = ResourceStore::new();
+        store
+            .mount_wad_bytes("colors.wad", wad(&[("PLAYPAL", playpal)]))
+            .unwrap();
+        let name = LumpName::parse("PLAYPAL").unwrap();
+        let id = store.find(Namespace::Global, name).unwrap();
+        store.decode_palette_set(id)
+    };
+    let mut playpal = vec![0; 2 * 768 + 72];
+    playpal[768..771].copy_from_slice(&[4, 5, 6]);
+    let palettes = decode(&playpal).unwrap();
+    assert_eq!(palettes.palettes().len(), 2);
+    assert_eq!(palettes.palettes()[1].color(0), [4, 5, 6]);
+    assert!(decode(&[0; 767]).is_err());
+}
+
+#[test]
 fn picture_decoding_preserves_offsets_and_transparency() {
     let picture = [
         1, 0, // width

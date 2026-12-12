@@ -41,6 +41,8 @@
 
 ### Fixed bugs
 
+- Load a PLAYPAL with stray bytes after its last palette, as nuts.wad has,
+  and ignore them as the original does.
 - Check sight, shots and line crossings only against lines in the blockmap
   blocks the trace passes through, instead of every
   line in its bounding box.

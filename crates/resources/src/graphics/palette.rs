@@ -54,13 +54,19 @@ impl ColormapSet {
 }
 
 impl ResourceStore {
-    /// Strictly decodes a `PLAYPAL` entry without exposing parser types.
+    /// Decodes a `PLAYPAL` entry without exposing parser types. Bytes after
+    /// the last whole palette are ignored, as vanilla never reads them.
     pub fn decode_palette_set(
         &self,
         id: ResourceId,
     ) -> Result<PaletteSet, ResourceError> {
         let bytes = self.bytes(id)?;
-        let playpal = Playpal::parse(bytes, &ParseOptions::default())
+        let options = if bytes.len() >= 768 {
+            ParseOptions::lenient()
+        } else {
+            ParseOptions::strict()
+        };
+        let playpal = Playpal::parse(bytes, &options)
             .map_err(|error| self.graphics_error(id, "PLAYPAL", error))?;
         let palettes = playpal
             .palettes()
