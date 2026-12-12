@@ -11,8 +11,7 @@ use super::{
     RuntimeActorSpawn,
 };
 use crate::player::{
-    MAX_STEP_HEIGHT, PLAYER_RADIUS, PositionQueryInput,
-    overlapping_solid_thing, query_position,
+    PLAYER_RADIUS, PositionQueryInput, overlapping_solid_thing, query_position,
 };
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
@@ -191,9 +190,10 @@ impl RuntimeLevel {
     }
 
     /// Classic `P_TryMove` for a missile: it stops at one-sided lines, at
-    /// openings it does not fit, at a step of more than 24 units and at
-    /// solid bodies other than its shooter. Hitting the player queues
-    /// damage. A missile blocked under a sky ceiling vanishes.
+    /// openings it does not fit, at any step up and at solid bodies other
+    /// than its shooter. Hitting the player queues damage. A missile
+    /// blocked under a sky ceiling vanishes. The original lets it climb 24
+    /// units and then explode on top of the step; Helion does not.
     fn missile_move(
         &mut self,
         id: ActorId,
@@ -234,7 +234,7 @@ impl RuntimeLevel {
         let blocked_by_lines = opening.one_sided
             || opening.ceiling - opening.floor < missile.height
             || opening.ceiling - feet_z < missile.height
-            || opening.floor - feet_z > MAX_STEP_HEIGHT;
+            || opening.floor > feet_z;
         if blocked_by_lines {
             return if opening.sky_ceiling_line {
                 Impact::Sky

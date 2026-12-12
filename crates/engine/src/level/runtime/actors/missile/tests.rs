@@ -188,3 +188,49 @@ fn a_rocket_with_no_target_flies_where_the_player_looks() {
         assert!((rise - 20.0 * slope).abs() < 1e-9, "{slope}: {rise}");
     }
 }
+
+/// Where a missile of `class` ends that flies level along x from `feet_z`
+/// toward a floor `step` units up at `x = 100`, if it explodes by then.
+fn explosion_at_step(
+    class: ActorClass,
+    feet_z: f64,
+    step: f64,
+) -> Option<(MapPoint, f64)> {
+    let lines = [
+        (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+        (point(512., -512.), point(512., 512.), Some(0), None, 0),
+        (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+        (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+        (point(100., -512.), point(100., 512.), Some(0), Some(1), 0),
+    ];
+    let mut level = RuntimeLevel::test_level(
+        &[(0., 256.), (step, 256.)],
+        &lines,
+        point(0., 0.),
+    );
+    let player = SightBody { feet_z: feet_z - 32., ..player_at(0.) };
+    let missile = level.fire_player_missile(player, (0., 0.0), class).unwrap();
+    for _ in 0..12 {
+        level.step_actors(None);
+        let actor = level.actor(missile)?;
+        if actor.state()?.label() == StateLabel::Death {
+            return Some((actor.position(), actor.feet_z()));
+        }
+    }
+    None
+}
+
+#[test]
+fn missiles_explode_against_a_step_instead_of_climbing_it() {
+    for class in
+        [ActorClass::PlasmaBall, ActorClass::Rocket, ActorClass::DoomImpBall]
+    {
+        for step in [8., 24., 64.] {
+            let (at, z) = explosion_at_step(class, 4., step).unwrap();
+            assert!(at.x < 100., "{class:?} at {}", at.x);
+            assert_eq!(z, 4., "{class:?} at a step of {step}");
+        }
+        assert!(explosion_at_step(class, 8., 8.).is_none(), "{class:?}");
+        assert!(explosion_at_step(class, 40., 24.).is_none(), "{class:?}");
+    }
+}

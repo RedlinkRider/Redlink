@@ -69,6 +69,11 @@
 
 ### Fixed bugs
 
+- Explode plasma, rockets and fireballs where they hit a lower wall. They
+  climbed steps of up to 24 units and exploded on the upper edge, as in the
+  original; Helion stops them too.
+- Keep a bullet puff where a shot grazes a lower wall, instead of moving it up
+  to the raised floor behind.
 - Let Arch-viles raise Demons, Spectres, Cacodemons, Barons of Hell, Hell
   Knights, Arachnotrons, Mancubi and Revenants, which stand up through their
   own frames as in the original.

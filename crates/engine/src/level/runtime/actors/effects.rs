@@ -56,7 +56,10 @@ impl RuntimeLevel {
             ShotStop::Floor | ShotStop::Ceiling { sky: false } => {}
         }
         let puff = ActorClass::BulletPuff;
-        self.spawn_effect(puff, position, z, index, PUFF_RISE);
+        let id = self.spawn_effect(puff, position, z, index, PUFF_RISE);
+        if let Some(puff) = id.and_then(|id| self.actors.get_mut(id)) {
+            puff.shot_sector = wall.sector;
+        }
     }
 
     /// What a bullet of `damage` leaves on the actor it hit at `fraction`:
@@ -132,11 +135,11 @@ impl RuntimeLevel {
         z: f64,
         index: u8,
         rise: f64,
-    ) {
+    ) -> Option<ActorId> {
         let first = f64::from(self.random.byte());
         let second = f64::from(self.random.byte());
         let feet_z = z + (first - second) / 64.0;
-        self.spawn_rising(class, position, feet_z, index, rise, 3);
+        self.spawn_rising(class, position, feet_z, index, rise, 3)
     }
 
     /// Spawns an effect at `feet_z` from state `index` of its `Spawn`
@@ -150,13 +153,10 @@ impl RuntimeLevel {
         index: u8,
         rise: f64,
         shorten: u8,
-    ) {
+    ) -> Option<ActorId> {
         let definition = class.definition();
-        let Some(mut state) =
-            ActorState::enter(definition, StateLabel::Spawn, index)
-        else {
-            return;
-        };
+        let mut state =
+            ActorState::enter(definition, StateLabel::Spawn, index)?;
         let spawn = RuntimeActorSpawn {
             position,
             feet_z,
@@ -165,9 +165,7 @@ impl RuntimeLevel {
             health: definition.health,
             solid: false,
         };
-        let Ok(id) = self.actors.spawn(spawn, false, None, None, 0) else {
-            return;
-        };
+        let id = self.actors.spawn(spawn, false, None, None, 0).ok()?;
         if shorten != 0 {
             state.shorten_tics(self.random.byte() & shorten);
         }
@@ -175,6 +173,7 @@ impl RuntimeLevel {
             effect.state = Some(state);
             effect.momentum = [0.0, 0.0, rise];
         }
+        Some(id)
     }
 }
 

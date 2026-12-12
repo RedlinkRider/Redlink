@@ -118,6 +118,9 @@ pub struct RuntimeActor {
     /// Whether this floating monster last rose or sank to fit a move, so
     /// it does not also float toward its target. Source: `MF_INFLOAT`.
     in_float: bool,
+    /// The sector the shot that left this puff came through, whose floor
+    /// and ceiling hold it.
+    shot_sector: Option<super::RuntimeSectorId>,
 }
 
 impl RuntimeActor {
@@ -445,6 +448,7 @@ impl ActorArena {
             skull_fly: false,
             fire: None,
             in_float: false,
+            shot_sector: None,
         });
         let links = self.actor_blocks(spawn.position, spawn.radius);
         self.link(slot_index, links);

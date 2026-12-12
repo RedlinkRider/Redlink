@@ -438,9 +438,12 @@ impl RuntimeLevel {
         start: ActorTracePoint,
         end: ActorTracePoint,
     ) -> Option<WallHit> {
-        let mut sector = (!self.profile.flags.shots_pass_through_planes)
-            .then(|| self.point_sector(start.position).ok())
-            .flatten();
+        let stops_at_planes = !self.profile.flags.shots_pass_through_planes;
+        let plane_hit = |sector: Option<RuntimeSectorId>, fraction| {
+            let sector = sector.filter(|_| stops_at_planes)?;
+            self.plane_hit(start, end, sector, fraction)
+        };
+        let mut sector = self.point_sector(start.position).ok();
         for crossing in
             line_trace::line_crossings(self, start.position, end.position)
         {
@@ -453,13 +456,11 @@ impl RuntimeLevel {
             ) else {
                 continue;
             };
-            if let Some(plane) =
-                sector.and_then(|id| self.plane_hit(start, end, id, fraction))
-            {
+            if let Some(plane) = plane_hit(sector, fraction) {
                 return Some(plane);
             }
-            let wall =
-                WallHit { fraction, stop: ShotStop::Wall(crossing.line) };
+            let stop = ShotStop::Wall(crossing.line);
+            let wall = WallHit { fraction, stop, sector };
             let sectors = line
                 .front
                 .and_then(|id| self.sector(id))
@@ -483,7 +484,7 @@ impl RuntimeLevel {
                 line.front
             });
         }
-        sector.and_then(|id| self.plane_hit(start, end, id, 1.0))
+        plane_hit(sector, 1.0)
     }
 
     /// Where a bullet's path in `sector` meets its floor or ceiling before
@@ -507,7 +508,7 @@ impl RuntimeLevel {
             return None;
         };
         let fraction = ((height - start.z) / rise).clamp(0.0, fraction);
-        Some(WallHit { fraction, stop })
+        Some(WallHit { fraction, stop, sector: Some(sector) })
     }
 }
 
@@ -517,6 +518,8 @@ pub(super) struct WallHit {
     /// Fraction along the bullet's path.
     pub(super) fraction: f64,
     pub(super) stop: ShotStop,
+    /// The sector the bullet was in when it stopped.
+    pub(super) sector: Option<RuntimeSectorId>,
 }
 
 /// What a bullet stops at.

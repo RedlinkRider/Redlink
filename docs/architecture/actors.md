@@ -211,7 +211,8 @@ A missile spawns 32 units above its shooter's feet, flying at its speed toward t
 that reaches the target's feet in the whole tics the flight takes. It starts half a move ahead, even into a wall, with
 its first state shortened by up to 3 tics; one blocked there explodes in front of its shooter. Each world tic a missile moves horizontally, split as other actors' moves are, then
 vertically, before its state counts down. It passes its shooter and lines flagged as blocking, and stops at one-sided
-lines, openings it does not fit, steps of more than 24 units, solid bodies, the floor and the ceiling. Hitting the
+lines, openings it does not fit, any step up, solid bodies, the floor and the ceiling. The original lets a missile climb
+a step of up to 24 units and explode on its upper edge; Redlink stops it at the lower wall, as Helion does. Hitting the
 player or another monster deals 1 to 8 times the missile's damage, from its shooter; a monster of the shooter's own kind
 takes none, as in classic `PIT_CheckThing`. A stopped missile enters its `Death` state, shortened by up to 3 tics, and
 is removed when the sequence ends; one blocked under a sky ceiling vanishes instead. A no-clip missile, the boss brain's
@@ -245,7 +246,8 @@ third below 9. Puffs rise 1 unit per tic; blood starts rising 2 units per tic an
 gravity (`P_ZMovement`), which also moves every other actor that is not a missile while it has vertical momentum or
 stands above the floor. An actor stops on the highest floor and below the lowest ceiling its radius reaches. Puffs,
 blood and other effects outside the blockmap never move sideways, so they keep the floor and ceiling of the sector under
-their centre, as `P_SpawnMobj` sets them: a puff on a step's lower texture stays where it hit.
+their centre, as `P_SpawnMobj` sets them: a puff on a step's lower texture stays where it hit. A bullet's wall puff keeps
+those of the sector the bullet came through, because the sector under a grazing hit may be the far side of the wall.
 
 The app draws the weapon and its flash over the scene where classic `R_DrawPSprite` does on a 320 by 200 view: the
 picture origin sits 1 unit right of the view's left edge and at the weapon's height relative to the view's middle, so it

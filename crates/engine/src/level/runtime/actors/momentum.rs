@@ -187,10 +187,14 @@ impl RuntimeLevel {
             return;
         };
         // Effects never move sideways, so they keep the floor and ceiling
-        // of the sector they spawned in, as `P_SpawnMobj` sets them.
+        // of the sector they spawned in, as `P_SpawnMobj` sets them. A
+        // lookup where a shot grazed a wall may find the far side.
         let own_sector = flags
             .no_blockmap
-            .then(|| self.point_sector(actor.position).ok())
+            .then(|| {
+                let lookup = || self.point_sector(actor.position).ok();
+                actor.shot_sector.or_else(lookup)
+            })
             .flatten()
             .and_then(|sector| self.sector(sector));
         let (floor, ceiling) = own_sector.map_or(

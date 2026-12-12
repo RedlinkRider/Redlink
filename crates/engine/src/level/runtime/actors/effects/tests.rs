@@ -1,4 +1,4 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
 use super::super::{ActorId, RuntimeActor};
 use redlink_definitions::actors::ActorClass;
 
@@ -123,10 +123,8 @@ fn monster_bullets_bleed_the_player_or_puff_on_a_wall() {
     assert_eq!(effects(&level, ActorClass::BulletPuff).len(), 20 - hits);
 }
 
-#[test]
-fn a_puff_on_a_step_s_lower_texture_stays_where_it_hit() {
-    // The step's higher floor lies within the puff's radius, but not
-    // under its centre.
+/// A room whose floor steps up 24 units at `x = 10`.
+fn stepped_room() -> RuntimeLevel {
     let lines = [
         (point(-512., -512.), point(512., -512.), Some(0), None, 0),
         (point(512., -512.), point(512., 512.), Some(0), None, 0),
@@ -134,15 +132,42 @@ fn a_puff_on_a_step_s_lower_texture_stays_where_it_hit() {
         (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
         (point(10., -512.), point(10., 512.), Some(0), Some(1), 0),
     ];
-    let mut level = RuntimeLevel::test_level(
+    RuntimeLevel::test_level(
         &[(0., 256.), (24., 256.)],
         &lines,
         point(-300., 0.),
-    );
+    )
+}
+
+#[test]
+fn a_puff_on_a_step_s_lower_texture_stays_where_it_hit() {
+    // The step's higher floor lies within the puff's radius, but not
+    // under its centre.
+    let mut level = stepped_room();
     level.spawn_rising(ActorClass::BulletPuff, point(6., 0.), 8., 0, 1., 0);
     level.step_actors(None);
     let puffs = effects(&level, ActorClass::BulletPuff);
     assert_eq!(puffs.first().unwrap().feet_z(), 9.);
+}
+
+#[test]
+fn a_wall_puff_keeps_the_floor_of_the_sector_its_shot_came_through() {
+    let shot =
+        |x| crate::player::ActorTracePoint { position: point(x, 0.), z: 8. };
+    let mut level = stepped_room();
+    let wall = level.bullet_wall_hit(shot(0.), shot(100.)).unwrap();
+    assert_eq!(wall.sector, Some(RuntimeSectorId(0)));
+
+    // Lookups in a test level always find sector 0, so raise its floor and
+    // let the shot come through the lower sector 1, as a lookup finds the
+    // far side of a wall that a shot grazes.
+    level.sectors[0].floor_height = 24.;
+    level.sectors[1].floor_height = 0.;
+    let wall = super::WallHit { sector: Some(RuntimeSectorId(1)), ..wall };
+    level.spawn_wall_puff(shot(0.), shot(100.), wall, 0);
+    level.step_actors(None);
+    let puffs = effects(&level, ActorClass::BulletPuff);
+    assert!((puffs.first().unwrap().feet_z() - 9.).abs() <= 4.);
 }
 
 #[test]
