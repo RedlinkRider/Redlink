@@ -287,6 +287,19 @@ snowfield to the floors of the castle behind.
 Sampled every 16 units over 427 maps, the drawn floor has the height and flat of the sector the linedefs give at 99.99%
 of 58 million points. The rest are mostly points on a line and deliberate self-referencing sectors.
 
+## Planes outside the map
+
+A leaf's cell has no walls where the node builder left none, so it can reach past the map into the void: the rock around
+the rooms. Nobody sees the planes there from inside, but a camera without clipping sees them float. Over 427 maps they
+were 12% of all plane area.
+
+Redlink splits each plane along the one-sided linedefs that run through it and drops the parts in the void: those from
+which at least 15 of 16 rays meet no sector first. Strips up to 2 units wide stay. They lie behind a wall and cover the
+seam at its foot, where rounded vertices would otherwise let single pixels through.
+
+A one-sided wall is seen only from its front, so from outside the map some rooms still show their floors and far walls,
+as in other source ports.
+
 ## Planes around free-standing lines
 
 Maps hang fake force fields on lines that touch no wall and name only dummy sectors, never the room they stand in. Their

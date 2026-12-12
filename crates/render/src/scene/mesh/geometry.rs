@@ -197,8 +197,55 @@ pub(crate) fn bsp_cell_polygons(
             polygon.own.extend(own);
             polygon.handed.extend(handed);
         }
+        polygon.own = std::mem::take(&mut polygon.own)
+            .into_iter()
+            .flat_map(|piece| outside_void(piece, sector_lines))
+            .collect();
+        polygon.handed = std::mem::take(&mut polygon.handed)
+            .into_iter()
+            .flat_map(|(sector, piece)| {
+                outside_void(piece, sector_lines)
+                    .into_iter()
+                    .map(move |part| (sector, part))
+            })
+            .collect();
     }
     polygons
+}
+
+/// Widest part behind a wall that stays, in units. It can't be seen past the
+/// wall and covers the seam at its foot, where rounding leaves pinholes.
+const MAX_SLIVER_WIDTH: f64 = 2.0;
+
+fn is_sliver(part: &[MapVertex]) -> bool {
+    let around: f64 = part
+        .iter()
+        .zip(part.iter().cycle().skip(1))
+        .map(|(a, b)| (b.x - a.x).hypot(b.y - a.y))
+        .sum();
+    polygon_area(part) < MAX_SLIVER_WIDTH * around
+}
+
+/// The parts of a convex piece inside the map: the piece whole, unless the
+/// walls that run through it leave some part of it in the void.
+pub(super) fn outside_void(
+    piece: Vec<MapVertex>,
+    sector_lines: &SectorLines,
+) -> Vec<Vec<MapVertex>> {
+    let mut parts = vec![piece.clone()];
+    for wall in
+        sector_lines.in_box_around(&piece).filter(|line| line.bounds_void())
+    {
+        parts = parts
+            .iter()
+            .flat_map(|part| split_by_line(part, wall.start, wall.end))
+            .collect();
+    }
+    let count = parts.len();
+    parts.retain(|part| {
+        is_sliver(part) || !sector_lines.is_void(centroid(part))
+    });
+    if parts.len() == count { vec![piece] } else { parts }
 }
 
 type Boundary = (MapVertex, MapVertex);

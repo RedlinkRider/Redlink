@@ -453,6 +453,7 @@ pub struct SceneDiagnostics {
     pub subsectors_total: usize,
     pub closed_seg_chains: usize,
     pub bounded_bsp_cells: usize,
+    /// Subsectors without planes, such as those wholly outside the map.
     pub rejected_bsp_cells: usize,
     pub valid_plane_polygons: usize,
     pub invalid_plane_polygons: usize,

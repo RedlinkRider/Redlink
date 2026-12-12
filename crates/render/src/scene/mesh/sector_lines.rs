@@ -10,6 +10,10 @@ use super::line_grid::LineGrid;
 /// Rays cast from a point to find the sector around it.
 const RAYS: u32 = 16;
 
+/// Rays that must see no sector for a point to lie in the void; one may slip
+/// through the corner of a wall.
+const VOID_RAYS: u32 = 15;
+
 /// Turns the rays off the axes, where they would pass through vertices.
 const RAY_OFFSET: f64 = 0.1234;
 
@@ -29,6 +33,13 @@ pub(super) struct SectorLine {
     pub(super) end: MapVertex,
     front: Option<usize>,
     back: Option<usize>,
+}
+
+impl SectorLine {
+    /// Whether the void lies on one side.
+    pub(super) const fn bounds_void(&self) -> bool {
+        self.front.is_none() || self.back.is_none()
+    }
 }
 
 impl SectorLines {
@@ -98,6 +109,14 @@ impl SectorLines {
             }
         }
         None
+    }
+
+    /// Whether `point` lies outside every sector, as in the rock around a map.
+    pub(super) fn is_void(&self, point: MapVertex) -> bool {
+        (0..RAYS)
+            .filter(|ray| !self.first_met(point, *ray, |_| true).is_empty())
+            .nth((RAYS - VOID_RAYS) as usize)
+            .is_none()
     }
 
     /// Sectors facing `point` on the nearest lines a ray meets; coincident

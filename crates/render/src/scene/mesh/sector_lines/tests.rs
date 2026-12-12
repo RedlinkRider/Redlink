@@ -1,3 +1,4 @@
+use super::super::geometry::{outside_void, polygon_area};
 use super::*;
 
 const YARD: usize = 0;
@@ -58,4 +59,23 @@ fn the_void_has_no_sector() {
     assert_eq!(at(512.0, 512.0), None);
     assert_eq!(at(-64.0, 512.0), None);
     assert_eq!(at(470.0, 512.0), Some(YARD));
+}
+
+#[test]
+fn a_plane_is_cut_where_it_leaves_the_map() {
+    let area = |hollow, (left, bottom), (right, top)| {
+        let corners =
+            [(left, bottom), (left, top), (right, top), (right, bottom)]
+                .map(|(x, y)| MapVertex { x, y });
+        outside_void(corners.to_vec(), &yard(hollow))
+            .iter()
+            .map(|part| polygon_area(part) / 2.0)
+            .sum::<f64>()
+    };
+    let (low, high) = ((400.0, 500.0), (700.0, 524.0));
+    assert_eq!(area(false, low, high), 300.0 * 24.0);
+    assert_eq!(area(true, low, high), (300.0 - 64.0) * 24.0);
+    assert_eq!(area(true, (490.0, 490.0), (530.0, 530.0)), 0.0);
+    // A strip one unit wide behind a wall stays, to cover the wall's foot.
+    assert_eq!(area(true, (400.0, 500.0), (481.0, 524.0)), 81.0 * 24.0);
 }
