@@ -58,6 +58,9 @@
 
 ### Fixed bugs
 
+- Keep a player caught under a crusher on the floor, with the view above it.
+  The body was pushed through the floor, so a crushed player saw the map from
+  below.
 - Load maps with very many SEGs, in seconds instead of up to minutes, and
   maps with many pillars in one BSP leaf, which never finished loading.
 - Draw monsters, items and decorations with the palette's own colours, not

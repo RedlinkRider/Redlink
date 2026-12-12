@@ -1397,6 +1397,29 @@ fn a_dead_player_sinks_and_turns_to_face_the_killer() {
 }
 
 #[test]
+fn a_crushed_player_stays_on_the_floor_with_the_eye_above_it() {
+    for dead in [false, true] {
+        let mut map = level(&[]);
+        let mut b = PlayerBody::spawn(&map).unwrap();
+        if dead {
+            b.apply_damage(200);
+        }
+        let sector = map.sector_id(0).unwrap();
+        for ceiling in (0..=128).rev() {
+            let ceiling = f64::from(ceiling);
+            map.sector_mut(sector).unwrap().ceiling_height = ceiling;
+            b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+            assert_eq!(b.feet_z, 0.0, "ceiling {ceiling}");
+            assert!(b.grounded);
+            let limit = (ceiling - 4.0).max(1.0);
+            assert!((1.0..=limit).contains(&b.view_z), "{}", b.view_z);
+        }
+        let standing = if dead { 6.0 } else { PLAYER_EYE_HEIGHT };
+        assert_eq!(b.view_height, standing);
+    }
+}
+
+#[test]
 fn a_dead_body_slides_to_a_stop_with_its_momentum() {
     let map = level(&[]);
     let mut b = PlayerBody::spawn(&map).unwrap();

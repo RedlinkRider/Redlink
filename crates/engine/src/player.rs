@@ -63,6 +63,8 @@ const MAX_BOB: f64 = 16.0;
 const VIEW_BOB_PERIOD_TICS: f64 = 20.0;
 /// Closest the eye may come to the ceiling. Source: `P_CalcHeight`.
 const VIEW_CEILING_GAP: f64 = 4.0;
+/// Closest the eye may come to the floor, even where the ceiling meets it.
+const VIEW_FLOOR_GAP: f64 = 1.0;
 /// View height a dead player's view sinks to. Source: `P_DeathThink`.
 const DEAD_VIEW_HEIGHT: f64 = 6.0;
 /// Turn per tic of a dead player toward the killer. Source: `ANG5`.
@@ -474,7 +476,8 @@ impl PlayerBody {
         }
         if self.feet_z + PLAYER_HEIGHT > bounds.ceiling_z {
             self.vertical_momentum = self.vertical_momentum.min(0.0);
-            self.feet_z = bounds.ceiling_z - PLAYER_HEIGHT;
+            self.feet_z =
+                (bounds.ceiling_z - PLAYER_HEIGHT).max(bounds.floor_z);
         }
         self.grounded = self.feet_z <= bounds.floor_z;
         let bob = if self.grounded {
@@ -484,7 +487,8 @@ impl PlayerBody {
             0.0
         };
         self.view_z = (self.feet_z + self.view_height + bob)
-            .min(bounds.ceiling_z - VIEW_CEILING_GAP);
+            .min(bounds.ceiling_z - VIEW_CEILING_GAP)
+            .max(bounds.floor_z + VIEW_FLOOR_GAP);
     }
 
     /// The tic command for `command`: its held keys built the classic way,
@@ -1087,7 +1091,8 @@ impl PlayerBody {
             self.vertical_momentum = 0.0;
             self.grounded = true;
         } else if self.feet_z + PLAYER_HEIGHT > opening.ceiling_z {
-            self.feet_z = opening.ceiling_z - PLAYER_HEIGHT;
+            self.feet_z =
+                (opening.ceiling_z - PLAYER_HEIGHT).max(opening.floor_z);
             self.vertical_momentum = self.vertical_momentum.min(0.0);
         }
     }
