@@ -9,23 +9,21 @@ Redlink is an independent, modern Doom engine written in Rust, built from first 
 
 ## Features 
 
-TODO :')
+- Vanilla Doom and Doom 2 gameplay loop.
+  - Combat, pickups, doors and lifts, the automap, level traversal, intermissions, boss fights, statistics.
+- Loading vanilla-compatible maps, even with custom textures. Limit-removing supported. 
+- GPU-accelerated rendering with widescreen support, classic palette effects and customizable FOV.
+  - Renderer performance has been measured on large maps. (`nuts.wad` works!)
+- Custom options menu for an extended set of settings, persisted in a CFG file.
+  - Compatibility flags for imitating engine quirks.
+- [Developer tools](docs/developer-tools/README.md) with `redlink dev` for things like profiling and automated screenshots.
+- **Important note**: load/save and audio is fully missing right now.
 
-- [Developer tools](docs/developer-tools/README.md): with `redlink dev`, you can have IWAD, GPU, map geometry and actor simulation reports, frame statistics, and a PNG of any view rendered without a window, after running tics and trigger lines.
+Redlink has been playtested thoroughly but discrepancies may remain here and there. In addition, certain extra features (most notably settings and devtools) may be lackluster so far.
 
-## What works today
+There's a lot of planned features - Boom-compatibility is certainly a goal.
 
-- Load Doom IWAD maps and explore them with Doom-style movement and a GPU-rendered world.
-- Interact with maps through pickups, doors, sector movers, and a developing set of combat and actor behaviors.
-- Start at the title screen and use Doom's menus, including Options and the end-game confirmation.
-- Use the automap, the count-up intermission with par times, and the finale with its story text, bunny scroll and
-  Doom II cast call.
-
-Redlink implements a partial slice of Doom gameplay. Map-rendering coverage, actor and weapon behavior, and full campaign play remain incomplete.
-
-### Used crates
-
-TODO. Not sure if needed, but may be nice for an intruction.
+[More details and documentation. (Work in Progress)](/public/docs/README.md)
 
 ## Get started
 
@@ -66,7 +64,7 @@ cargo run -p redlink -- dev gpu
 ./target/debug/redlink dev gpu
 ```
 
-You can explore samples of developer tool examples in crate `samples`.
+You can explore samples of developer tool examples in crate `redlink-samples`.
 
 For the full set of supported flags, see Help. (TODO: work in progress)
 
@@ -79,19 +77,7 @@ Builds have been tried on these Rust targets so far:
 | Linux x86_64 | `x86_64-unknown-linux-gnu` | 64-bit Linux (kernel 3.2+, glibc 2.17+) | 1 |
 | Windows x86_64 (GNU) | `x86_64-pc-windows-gnu` | 64-bit MinGW (Windows 10+, Windows Server 2016+) | 1 |
 
-<details>
-<summary>Future targets</summary>
-
-| Target | Triple | Tier | Why |
-| --- | --- | --- | --- |
-| Windows x86_64 (MSVC) | `x86_64-pc-windows-msvc` | 1 | The usual Windows toolchain - worth testing alongside GNU. |
-| macOS Apple Silicon | `aarch64-apple-darwin` | 1 | Current Macs - would need Metal testing. |
-| macOS Intel | `x86_64-apple-darwin` | 1 | Older Macs - could be bundled with Apple Silicon as a universal app. |
-| Linux ARM64 | `aarch64-unknown-linux-gnu` | 1 | ARM laptops and handhelds - graphics support varies by device. |
-| Android ARM64 | `aarch64-linux-android` | 2 (no host tools) | Opens phones and tablets, but needs mobile lifecycle, touch controls, and app packaging. |
-| WebAssembly | `wasm32-unknown-unknown` | 2 (no host tools) | Experimental. Browser runtime needs architectural reconsiderations (e.g. threading) before it can work; see the [web build notes](docs/web-build.md). |
-
-</details>
+Other build targets are planned for support.
 
 See [Graphics backend selection](docs/architecture/platform-rendering.md#graphics-backend-selection)
 for the selectable backends and documented frame verification.
@@ -109,6 +95,11 @@ Before opening a pull request, read [Getting started](docs/00_START.md) and the 
 
 ## Credits
 
+> [!NOTE]
+> Redlink uses LLM tools for research, implementation, debugging, and documentation. Project direction, new features, architectural decision, most of playtesting and interpersonal communications are all handled by the project maintainer, who takes ownership over such decisions.
+>
+> Much of `/docs` was drafted with AI assistance; these documents act like a starting point and may miss details or fall behind the code. Users and contributors are free to skip that documentation; a human-curated guied in `/public/docs` is in progress.  
+
 **[RedlinkRider](https://github.com/redlinkrider)** — project author and maintainer.
 
 **Budavári Márk / [budavarimark](https://github.com/budavarimark)** — BSP and player-movement
@@ -122,9 +113,9 @@ corrections, & classic and Boom rendering-compatibility contributions.
 
 **Luke Jones / [room4doom](https://gitlab.com/flukejones/room4doom)** — for behavior cross-check for player movement and classic linedef actions.
 
-**The [Helion](https://github.com/Helion-Engine/Helion) contributors, including [Nick St. Laurent](https://github.com/nstlaurent)** — references for modern Doom-port behavior and design.
+**The [Helion](https://github.com/Helion-Engine/Helion) contributors, especially [Nick St. Laurent](https://github.com/nstlaurent)** — references for modern Doom-port behavior and design.
 
-**[PrBoom+](https://github.com/coelckers/prboom-plus)** — for Boom generalized special definitions.
+**Andrey Budko / [PrBoom+](https://github.com/coelckers/prboom-plus)** — for Boom generalized special definitions.
 
 **[id Software's Classic Doom source](https://github.com/id-Software/DOOM) / [DoomGeneric](https://github.com/ozkl/doomgeneric)** — cross-references for classic behavior; original-source strings are included as documented in `docs/licensing/original-strings.md`.
 
