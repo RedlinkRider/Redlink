@@ -200,3 +200,23 @@ fn a_raised_zombieman_stands_up_and_is_alive_again() {
         StateLabel::Raise | StateLabel::Death
     ));
 }
+
+#[test]
+fn a_corpse_raised_whole_is_found_in_every_block_its_box_reaches() {
+    let (mut level, vile) = room(ActorTarget::Player);
+    level.set_ghost_monsters(false);
+    // A block edge at x = 60, inside the risen zombieman's box.
+    level.set_test_blockmap_origin(point(-68., 0.));
+    level.actors.get_mut(vile).unwrap().target = None;
+    let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
+    let sector = level.sector_id(0).unwrap();
+    level.sector_mut(sector).unwrap().ceiling_height = 10.;
+    level.crush_corpses(&[sector]);
+    level.sector_mut(sector).unwrap().ceiling_height = 128.;
+    // Moving the gibs links them to their center's block alone.
+    assert!(level.set_actor_pose(dead, point(50., 0.), 0.));
+    level.vile_chase(vile, None);
+    let beyond_edge =
+        level.actors_near(point(75., 0.), 8.).any(|actor| actor.id() == dead);
+    assert!(beyond_edge);
+}

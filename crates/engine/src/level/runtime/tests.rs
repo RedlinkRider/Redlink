@@ -898,6 +898,9 @@ fn actor_block_links_follow_spawns_moves_and_removals() {
     };
     assert_eq!(near(&level, 0.0), [small]);
     assert!(near(&level, 857.0).contains(&wide));
+    let around_wide: Vec<_> =
+        level.actors_near(at(1000.0), 300.0).map(RuntimeActor::id).collect();
+    assert_eq!(around_wide, [wide], "linked to several blocks, found once");
     assert!(level.set_actor_pose(small, at(5000.0), 0.0));
     assert!(!near(&level, 0.0).contains(&small));
     assert_eq!(near(&level, 5000.0), [small]);

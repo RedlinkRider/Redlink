@@ -261,16 +261,14 @@ pub enum ActorSpawnError {
     TooManyActors,
 }
 
-/// Live actors, with each one's blocklink: the blockmap block its center is
-/// in.
+/// Live actors, each linked to every blockmap block its box touches, as
+/// Helion links them, so a query visits only the blocks its own box
+/// touches.
 #[derive(Clone, Debug)]
 pub(super) struct ActorArena {
     slots: Vec<ActorSlot>,
     free: Vec<usize>,
     blocks: blocklinks::BlockLinks,
-    /// The largest radius any actor has had, so a block query can reach every
-    /// actor that touches its box.
-    max_radius: f64,
 }
 
 /// The reach of the original's movement checks beyond the mover. Source:
@@ -283,6 +281,33 @@ const MAX_ACTOR_QUERY_BLOCKS: i64 = 64;
 struct ActorSlot {
     generation: u32,
     actor: Option<RuntimeActor>,
+    /// The blocks the actor is linked to, which hold its box or more.
+    links: BlockRange,
+}
+
+/// The blocks from `min` to `max`, both included.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct BlockRange {
+    min: (i64, i64),
+    max: (i64, i64),
+}
+
+impl BlockRange {
+    fn blocks(self) -> impl Iterator<Item = (i64, i64)> {
+        (self.min.1..=self.max.1)
+            .flat_map(move |y| (self.min.0..=self.max.0).map(move |x| (x, y)))
+    }
+
+    /// The block where a query over `self` first meets `links`, so an actor
+    /// linked to several blocks is found once.
+    fn first_shared(self, links: Self) -> (i64, i64) {
+        (self.min.0.max(links.min.0), self.min.1.max(links.min.1))
+    }
+
+    fn is_bounded(self) -> bool {
+        self.max.0.saturating_sub(self.min.0) <= MAX_ACTOR_QUERY_BLOCKS
+            && self.max.1.saturating_sub(self.min.1) <= MAX_ACTOR_QUERY_BLOCKS
+    }
 }
 
 /// A map thing's angle rounded down to a multiple of 45 degrees, as classic
@@ -300,12 +325,51 @@ impl ActorArena {
             slots: Vec::new(),
             free: Vec::new(),
             blocks: blocklinks::BlockLinks::new(origin, extent),
-            max_radius: 0.0,
         }
     }
 
     fn block(&self, position: MapPoint) -> (i64, i64) {
         self.blocks.block(position)
+    }
+
+    fn box_blocks(&self, min: MapPoint, max: MapPoint) -> BlockRange {
+        BlockRange { min: self.block(min), max: self.block(max) }
+    }
+
+    fn actor_blocks(&self, position: MapPoint, radius: f64) -> BlockRange {
+        let radius = radius.max(0.0);
+        self.box_blocks(
+            MapPoint { x: position.x - radius, y: position.y - radius },
+            MapPoint { x: position.x + radius, y: position.y + radius },
+        )
+    }
+
+    fn link(&mut self, slot: usize, links: BlockRange) {
+        for block in links.blocks() {
+            self.blocks.link(block, slot);
+        }
+        if let Some(entry) = self.slots.get_mut(slot) {
+            entry.links = links;
+        }
+    }
+
+    fn unlink(&mut self, slot: usize) {
+        let Some(links) = self.slots.get(slot).map(|entry| entry.links) else {
+            return;
+        };
+        for block in links.blocks() {
+            self.blocks.unlink(block, slot);
+        }
+    }
+
+    /// Links an actor again when its box has moved into other blocks.
+    pub(super) fn relink(&mut self, id: ActorId) {
+        let Some(actor) = self.get(id) else { return };
+        let links = self.actor_blocks(actor.position, actor.radius);
+        if self.slots.get(id.slot).is_some_and(|slot| slot.links != links) {
+            self.unlink(id.slot);
+            self.link(id.slot, links);
+        }
     }
 
     /// Counts blocks from `origin` and files every actor again.
@@ -316,10 +380,13 @@ impl ActorArena {
             .slots
             .iter()
             .enumerate()
-            .filter_map(|(slot, entry)| Some((slot, entry.actor?.position)))
+            .filter_map(|(slot, entry)| {
+                let actor = entry.actor?;
+                Some((slot, self.actor_blocks(actor.position, actor.radius)))
+            })
             .collect();
-        for (slot, position) in linked {
-            self.blocks.link(self.block(position), slot);
+        for (slot, links) in linked {
+            self.link(slot, links);
         }
     }
 
@@ -338,7 +405,11 @@ impl ActorArena {
             if index == usize::MAX {
                 return Err(ActorSpawnError::TooManyActors);
             }
-            self.slots.push(ActorSlot { generation: 0, actor: None });
+            self.slots.push(ActorSlot {
+                generation: 0,
+                actor: None,
+                links: BlockRange::default(),
+            });
             index
         };
         let slot = self
@@ -375,44 +446,37 @@ impl ActorArena {
             fire: None,
             in_float: false,
         });
-        self.blocks.link(self.block(spawn.position), slot_index);
-        self.note_radius(spawn.radius);
+        let links = self.actor_blocks(spawn.position, spawn.radius);
+        self.link(slot_index, links);
         Ok(id)
     }
 
-    pub(super) fn note_radius(&mut self, radius: f64) {
-        self.max_radius = self.max_radius.max(radius);
-    }
-
-    fn unlink(&mut self, slot: usize, position: MapPoint) {
-        self.blocks.unlink(self.block(position), slot);
-    }
-
-    /// Moves an actor and its block link.
+    /// Moves an actor and its block links.
     fn set_position(&mut self, id: ActorId, position: MapPoint) -> bool {
         let Some(actor) = self.get_mut(id) else { return false };
-        let previous = std::mem::replace(&mut actor.position, position);
-        if self.block(previous) != self.block(position) {
-            self.unlink(id.slot, previous);
-            self.blocks.link(self.block(position), id.slot);
-        }
+        actor.position = position;
+        self.relink(id);
         true
     }
 
-    /// Actors whose center lies within `reach` of a box of `radius` around
-    /// `position`, by blocks, in no particular order.
+    /// Actors whose box may touch a box of `radius` around `position`, in no
+    /// particular order. `classic` finds instead those whose center is in a
+    /// block within `MAXRADIUS` of that box, as the original's movement
+    /// checks do.
     pub(super) fn near(
         &self,
         position: MapPoint,
         radius: f64,
-        reach: f64,
+        classic: bool,
     ) -> impl Iterator<Item = &RuntimeActor> {
-        let radius = radius.max(0.0);
-        self.in_box_within(
-            MapPoint { x: position.x - radius, y: position.y - radius },
-            MapPoint { x: position.x + radius, y: position.y + radius },
-            reach,
-        )
+        let reach =
+            radius.max(0.0) + if classic { CLASSIC_MAX_RADIUS } else { 0.0 };
+        let min = MapPoint { x: position.x - reach, y: position.y - reach };
+        let max = MapPoint { x: position.x + reach, y: position.y + reach };
+        let centered =
+            classic.then(|| self.centered_in(self.box_blocks(min, max)));
+        let touching = (!classic).then(|| self.in_box(min, max));
+        centered.into_iter().flatten().chain(touching.into_iter().flatten())
     }
 
     /// Actors whose box may touch the box from `min` to `max`, in no
@@ -422,28 +486,47 @@ impl ActorArena {
         min: MapPoint,
         max: MapPoint,
     ) -> impl Iterator<Item = &RuntimeActor> {
-        self.in_box_within(min, max, self.max_radius)
-    }
-
-    fn in_box_within(
-        &self,
-        min: MapPoint,
-        max: MapPoint,
-        reach: f64,
-    ) -> impl Iterator<Item = &RuntimeActor> {
-        let (min_x, min_y) =
-            self.block(MapPoint { x: min.x - reach, y: min.y - reach });
-        let (max_x, max_y) =
-            self.block(MapPoint { x: max.x + reach, y: max.y + reach });
-        let bounded = max_x.saturating_sub(min_x) <= MAX_ACTOR_QUERY_BLOCKS
-            && max_y.saturating_sub(min_y) <= MAX_ACTOR_QUERY_BLOCKS;
+        let query = self.box_blocks(min, max);
+        let bounded = query.is_bounded();
         let linked = bounded.then(|| {
-            (min_x..=max_x)
-                .flat_map(move |x| (min_y..=max_y).map(move |y| (x, y)))
-                .flat_map(|block| self.in_block(block))
+            query.blocks().flat_map(move |block| {
+                self.linked(block).filter_map(move |(links, actor)| {
+                    (query.first_shared(links) == block).then_some(actor)
+                })
+            })
         });
         let every = (!bounded).then(|| self.iter());
         linked.into_iter().flatten().chain(every.into_iter().flatten())
+    }
+
+    /// Actors whose center is in a block of `query`.
+    fn centered_in(
+        &self,
+        query: BlockRange,
+    ) -> impl Iterator<Item = &RuntimeActor> {
+        let bounded = query.is_bounded();
+        let linked = bounded.then(|| {
+            query.blocks().flat_map(move |block| self.in_block(block))
+        });
+        let every = (!bounded).then(|| {
+            self.iter().filter(move |actor| {
+                let (x, y) = self.block(actor.position);
+                (query.min.0..=query.max.0).contains(&x)
+                    && (query.min.1..=query.max.1).contains(&y)
+            })
+        });
+        linked.into_iter().flatten().chain(every.into_iter().flatten())
+    }
+
+    /// The actors linked to `block`, with the blocks each is linked to.
+    fn linked(
+        &self,
+        block: (i64, i64),
+    ) -> impl Iterator<Item = (BlockRange, &RuntimeActor)> {
+        self.blocks.get(block).iter().filter_map(|&slot| {
+            let entry = self.slots.get(slot)?;
+            Some((entry.links, entry.actor.as_ref()?))
+        })
     }
 
     /// Actors whose center is in `block`.
@@ -451,10 +534,9 @@ impl ActorArena {
         &self,
         block: (i64, i64),
     ) -> impl Iterator<Item = &RuntimeActor> {
-        self.blocks
-            .get(block)
-            .iter()
-            .filter_map(|&slot| self.slots.get(slot)?.actor.as_ref())
+        self.linked(block)
+            .map(|(_, actor)| actor)
+            .filter(move |actor| self.block(actor.position) == block)
     }
 
     pub(super) fn remove(&mut self, id: ActorId) -> Option<RuntimeActor> {
@@ -463,12 +545,11 @@ impl ActorArena {
             return None;
         }
         let actor = slot.actor.take()?;
-        let position = actor.position;
         if let Some(generation) = slot.generation.checked_add(1) {
             slot.generation = generation;
             self.free.push(id.slot);
         }
-        self.unlink(id.slot, position);
+        self.unlink(id.slot);
         Some(actor)
     }
 
@@ -701,12 +782,8 @@ impl RuntimeLevel {
         position: MapPoint,
         radius: f64,
     ) -> impl Iterator<Item = &RuntimeActor> {
-        let reach = if self.profile.flags.blocklink_misses {
-            CLASSIC_MAX_RADIUS
-        } else {
-            self.actors.max_radius
-        };
-        self.actors.near(position, radius, reach)
+        let classic = self.profile.flags.blocklink_misses;
+        self.actors.near(position, radius, classic)
     }
 
     /// Updates an actor's map position and feet height if the destination is

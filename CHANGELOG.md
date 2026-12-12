@@ -56,9 +56,9 @@
 
 - Return to the menu with its pictures intact when a new game's map fails to
   load, instead of stopping with a screen sprite error.
-- Check moving actors and shots only against actors in the blocks they
-  touch, as the original's blocklinks do, instead of every actor, so fights
-  with thousands of awake monsters stay fast.
+- Check moving actors and shots only against actors linked to the blocks
+  they touch, instead of every actor, so fights with thousands of awake
+  monsters stay fast.
 - Load a PLAYPAL or COLORMAP with stray bytes after its last table, as
   nuts.wad has, and ignore them as the original does.
 - Check sight, shots and line crossings only against lines in the blockmap

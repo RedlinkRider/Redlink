@@ -72,8 +72,8 @@ monster state.
   Mastermind.
 - **Modern ports:** Boom-family ports keep the original search. Helion and
   GZDoom link each thing into every block its box touches, so they find it.
-- **Off:** the search reaches as far as the widest actor in the map, so
-  every touching actor is found.
+- **Off:** each actor is linked to every block its box touches, as in
+  Helion, so every touching actor is found.
 - **Default:** off, as in Helion.
 - **Boom:** no `comp_*` equivalent.
 
