@@ -238,6 +238,44 @@ fn hitscan_attackers_and_weapons_spawn_bullet_puffs_and_blood() {
 }
 
 #[test]
+fn raised_monsters_play_their_death_backward_then_chase() {
+    for (class, frames, tics, see_offset) in [
+        (ActorClass::Demon, "NMLKJI", 5, 0),
+        (ActorClass::Spectre, "NMLKJI", 5, 0),
+        (ActorClass::Cacodemon, "LKJIHG", 8, 0),
+        (ActorClass::BaronOfHell, "ONMLKJI", 8, 0),
+        (ActorClass::HellKnight, "ONMLKJI", 8, 0),
+        (ActorClass::Arachnotron, "PONMLKJ", 5, 1),
+        (ActorClass::Fatso, "RQPONMLK", 5, 0),
+        (ActorClass::PainElemental, "MLKJIH", 8, 0),
+        (ActorClass::Revenant, "QPONML", 5, 0),
+    ] {
+        let raise = class.definition().states.raise.unwrap();
+        let [states] = raise.states else { panic!("{class:?}") };
+        assert_eq!((states.frames, states.tics), (frames, tics), "{class:?}");
+        assert_eq!(
+            raise.flow,
+            FlowControl::Goto { label: StateLabel::See, offset: see_offset },
+            "{class:?}"
+        );
+    }
+}
+
+#[test]
+fn the_chaingunner_s_refire_state_is_not_bright() {
+    let missile = ActorClass::ChaingunGuy.definition().states.missile;
+    let bright = missile.unwrap().states.iter().map(|states| states.bright);
+    assert_eq!(bright.collect::<Vec<_>>(), [false, true, false]);
+}
+
+#[test]
+fn the_cacodemon_bites_from_its_missile_states_only() {
+    let states = &ActorClass::Cacodemon.definition().states;
+    assert!(states.melee.is_none());
+    assert!(states.missile.is_some());
+}
+
+#[test]
 fn actors_that_die_share_the_gibs_crush_state() {
     let crush = ActorClass::ZombieMan.definition().states.crush();
     let states = crush.map(|crush| crush.states);

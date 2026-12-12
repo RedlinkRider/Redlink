@@ -69,6 +69,12 @@
 
 ### Fixed bugs
 
+- Let Arch-viles raise Demons, Spectres, Cacodemons, Barons of Hell, Hell
+  Knights, Arachnotrons, Mancubi and Revenants, which stand up through their
+  own frames as in the original.
+- Play the short techno floor lamp's fourth frame, light the pile of skulls
+  and candles at full brightness, and stop the Chaingunner from glowing between
+  bursts. Cacodemons fire from afar as often as in the original.
 - Show the Arch-vile's healing frames from every side. A sprite rotation now
   always comes from the newest WAD that names it, and a frame that lacks one
   rotation shows another of its own instead of the monster's first frame.

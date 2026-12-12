@@ -399,7 +399,7 @@ const DEMON: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
-        raise: None,
+        raise: Some(seq(&[s("SARG", "NMLKJI", 5, None)], SEE)),
         heal: None,
     },
     ..ZOMBIEMAN
@@ -432,7 +432,7 @@ const CACODEMON: ActorDefinition = ActorDefinition {
     states: ActorStates {
         spawn: seq(&[s("HEAD", "A", 10, a(Look))], LOOP),
         see: Some(seq(&[s("HEAD", "A", 3, a(Chase))], LOOP)),
-        melee: Some(CACODEMON_ATTACK),
+        melee: None,
         missile: Some(CACODEMON_ATTACK),
         pain: Some(seq(
             &[
@@ -453,7 +453,7 @@ const CACODEMON: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
-        raise: None,
+        raise: Some(seq(&[s("HEAD", "LKJIHG", 8, None)], SEE)),
         heal: None,
     },
     ..ZOMBIEMAN
@@ -494,7 +494,7 @@ const BARON_OF_HELL: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
-        raise: None,
+        raise: Some(seq(&[s("BOSS", "ONMLKJI", 8, None)], SEE)),
         heal: None,
     },
     ..ZOMBIEMAN

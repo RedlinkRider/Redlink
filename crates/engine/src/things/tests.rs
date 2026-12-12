@@ -108,7 +108,7 @@ fn animated_decorations_keep_each_spawn_cycle_and_duration() {
         (57, &["SMRTA0", "SMRTB0", "SMRTC0", "SMRTD0"], &[4, 4, 4, 4]),
         (63, &["GOR1A0", "GOR1B0", "GOR1C0", "GOR1B0"], &[10, 15, 8, 6]),
         (85, &["TLMPA0", "TLMPB0", "TLMPC0", "TLMPD0"], &[4, 4, 4, 4]),
-        (86, &["TLP2A0", "TLP2B0", "TLP2C0"], &[4, 4, 4]),
+        (86, &["TLP2A0", "TLP2B0", "TLP2C0", "TLP2D0"], &[4, 4, 4, 4]),
     ];
     for (type_id, expected_lumps, expected_tics) in cycles {
         let appearance = doom_thing_appearance(*type_id).unwrap();
@@ -210,6 +210,8 @@ fn bright_spawn_pictures_keep_their_full_brightness() {
     assert_eq!(bright_frames(5), [false, true]);
     assert_eq!(bright_frames(2018), [false, true]);
     assert_eq!(bright_frames(2045), [true, false]);
+    assert_eq!(bright_frames(29), [true, true]);
+    assert_eq!(bright_frames(86), [true; 4]);
     assert!(bright_frames(2013).iter().all(|bright| *bright));
     assert!(bright_frames(2014).iter().all(|bright| !bright));
     for (editor_number, bright) in [(34, true), (2028, true), (2025, true)] {

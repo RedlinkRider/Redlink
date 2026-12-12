@@ -303,7 +303,7 @@ const HANGING_GORE_FRAMES: &[DoomThingFrame] = &[
     frame("GOR1B0", 6),
 ];
 const POLY_OBJECT_3_FRAMES: &[DoomThingFrame] =
-    &[frame("POL3A0", 6), frame("POL3B0", 6)];
+    &[bright_frame("POL3A0", 6), bright_frame("POL3B0", 6)];
 const POLY_OBJECT_6_FRAMES: &[DoomThingFrame] =
     &[frame("POL6A0", 6), frame("POL6B0", 8)];
 const TALL_TORCH_FRAMES: &[DoomThingFrame] = &[
@@ -316,6 +316,7 @@ const SHORT_TORCH_FRAMES: &[DoomThingFrame] = &[
     bright_frame("TLP2A0", 4),
     bright_frame("TLP2B0", 4),
     bright_frame("TLP2C0", 4),
+    bright_frame("TLP2D0", 4),
 ];
 
 /// Classic Doom editor numbers with a scenery or nonweapon pickup appearance.

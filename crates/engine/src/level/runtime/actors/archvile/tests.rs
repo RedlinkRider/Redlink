@@ -6,7 +6,7 @@ use redlink_definitions::actors::{ActorClass, StateLabel};
 const ARCHVILE: u16 = 64;
 const BARON: u16 = 3003;
 const ZOMBIEMAN: u16 = 3004;
-const DEMON: u16 = 3002;
+const CYBERDEMON: u16 = 16;
 
 fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -128,13 +128,49 @@ fn a_moving_archvile_raises_a_corpse_in_its_stride_and_heals() {
 }
 
 #[test]
+fn every_monster_the_original_raises_stands_up_and_chases() {
+    for (type_id, health, radius) in [
+        (ZOMBIEMAN, 20, 20.),
+        (9, 30, 20.),
+        (3001, 60, 20.),
+        (3002, 150, 30.),
+        (58, 150, 30.),
+        (3005, 400, 31.),
+        (BARON, 1000, 24.),
+        (65, 70, 20.),
+        (69, 500, 24.),
+        (84, 50, 20.),
+        (68, 500, 64.),
+        (67, 600, 48.),
+        (66, 300, 20.),
+    ] {
+        let (mut level, vile) = room(ActorTarget::Player);
+        level.actors.get_mut(vile).unwrap().target = None;
+        // Within reach of the stride but clear of the arch-vile itself.
+        let at = point(radius + 25., 0.);
+        let dead = corpse(&mut level, type_id, at, health);
+        level.vile_chase(vile, None);
+        assert_eq!(label(&level, dead), StateLabel::Raise, "{type_id}");
+        level.actors.remove(vile);
+        for _ in 0..60 {
+            level.step_actors(None);
+        }
+        assert!(level.actor(dead).unwrap().is_alive(), "{type_id}");
+        assert!(
+            matches!(label(&level, dead), StateLabel::See | StateLabel::Spawn),
+            "{type_id}"
+        );
+    }
+}
+
+#[test]
 fn only_corpses_of_classes_that_rise_and_lie_in_reach_are_raised() {
     let (mut level, vile) = room(ActorTarget::Player);
     level.actors.get_mut(vile).unwrap().target = None;
-    let demon = corpse(&mut level, DEMON, point(50., 0.), 150);
+    let cyberdemon = corpse(&mut level, CYBERDEMON, point(50., 0.), 4000);
     let far = corpse(&mut level, ZOMBIEMAN, point(200., 0.), 20);
     level.vile_chase(vile, None);
-    assert_eq!(label(&level, demon), StateLabel::Death);
+    assert_eq!(label(&level, cyberdemon), StateLabel::Death);
     assert_eq!(label(&level, far), StateLabel::Death);
     assert_ne!(label(&level, vile), StateLabel::Heal);
 }

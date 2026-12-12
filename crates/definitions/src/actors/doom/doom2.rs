@@ -31,7 +31,7 @@ pub(super) const CHAINGUN_GUY: ActorDefinition = ActorDefinition {
             &[
                 s("CPOS", "E", 10, a(FaceTarget)),
                 lit("CPOS", "FE", 4, a(CPosAttack)),
-                lit("CPOS", "F", 1, a(CPosRefire)),
+                s("CPOS", "F", 1, a(CPosRefire)),
             ],
             goto(StateLabel::Missile, 1),
         )),
@@ -89,7 +89,7 @@ pub(super) const HELL_KNIGHT: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
-        raise: None,
+        raise: Some(seq(&[s("BOS2", "ONMLKJI", 8, None)], SEE)),
         heal: None,
     },
     ..BARON_OF_HELL
@@ -188,7 +188,10 @@ pub(super) const ARACHNOTRON: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
-        raise: None,
+        raise: Some(seq(
+            &[s("BSPI", "PONMLKJ", 5, None)],
+            goto(StateLabel::See, 1),
+        )),
         heal: None,
     },
     ..ZOMBIEMAN
@@ -245,7 +248,7 @@ pub(super) const FATSO: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
-        raise: None,
+        raise: Some(seq(&[s("FATT", "RQPONMLK", 5, None)], SEE)),
         heal: None,
     },
     ..ZOMBIEMAN
@@ -307,7 +310,7 @@ pub(super) const PAIN_ELEMENTAL: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
-        raise: None,
+        raise: Some(seq(&[s("PAIN", "MLKJIH", 8, None)], SEE)),
         heal: None,
     },
     ..ZOMBIEMAN
@@ -356,7 +359,7 @@ pub(super) const REVENANT: ActorDefinition = ActorDefinition {
             STOP,
         )),
         xdeath: None,
-        raise: None,
+        raise: Some(seq(&[s("SKEL", "QPONML", 5, None)], SEE)),
         heal: None,
     },
     ..ZOMBIEMAN
