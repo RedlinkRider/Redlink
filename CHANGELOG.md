@@ -69,6 +69,9 @@
 
 ### Fixed bugs
 
+- Keep monsters, sectors, lights and animations running with
+  `--dev-free-flight`, which froze the world for the whole session. The new
+  `--dev-freeze` switch does that on its own.
 - Explode plasma, rockets and fireballs where they hit a lower wall. They
   climbed steps of up to 24 units and exploded on the upper edge, as in the
   original; Helion stops them too.

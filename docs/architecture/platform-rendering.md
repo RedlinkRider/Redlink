@@ -410,9 +410,9 @@ redraw requests, window exit, and automap state.
 
 Gameplay simulation has a separate boolean control. When enabled, the engine advances the player and world; with the
 developer camera active, player movement and use input are neutral while world time continues. When disabled, player and
-world state stop advancing while the selected camera can still be controlled. `--dev-free-flight` starts with the
-developer camera selected and gameplay simulation disabled, preserving its launch behavior. `N` changes the view only and
-does not change the simulation flag. Escape opens the Doom menu and releases the mouse; closing the menu resumes play and
+world state stop advancing while the selected camera can still be controlled. Only `--dev-freeze`, an open menu and the
+screen melt disable it, as [Simulation never stops](../engineering-standards.md#simulation-never-stops) requires.
+`--dev-free-flight` starts with the developer camera selected, and `N` changes the view; neither stops the world. Escape opens the Doom menu and releases the mouse; closing the menu resumes play and
 recaptures it. `--dev-double-escape-quits` changes the second Escape to quit, and F12 toggles the developer menu. A
 click outside a menu captures an uncaptured mouse. Focus loss clears held input and releases the mouse; a capture
 dropped that way resumes when focus returns, while a mouse released by opening a menu stays released. Capture tries a

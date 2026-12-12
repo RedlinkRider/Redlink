@@ -6,7 +6,7 @@ use super::{
     events::{
         KeyboardContext, KeyboardEvent, KeyboardRoute, classify_keyboard_route,
     },
-    idle_frame_delay,
+    idle_frame_delay, simulation_runs,
 };
 use crate::menu::{MenuKind, MenuShortcut};
 
@@ -266,4 +266,12 @@ fn any_key_on_the_title_screen_opens_the_menu() {
         ),
         KeyboardRoute::MenuKey(KeyCode::Escape)
     );
+}
+
+#[test]
+fn only_the_freeze_switch_an_open_menu_and_the_melt_stop_the_world() {
+    assert!(simulation_runs(false, false, false));
+    assert!(!simulation_runs(true, false, false));
+    assert!(!simulation_runs(false, true, false));
+    assert!(!simulation_runs(false, false, true));
 }

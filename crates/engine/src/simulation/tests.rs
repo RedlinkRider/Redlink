@@ -1,7 +1,7 @@
 use super::step_player;
 use crate::{
-    MapPoint, PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers,
-    SimulationRate,
+    BeholdPower, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel,
+    SectorMovers, SimulationRate,
 };
 
 const IMP: u16 = 3001;
@@ -113,4 +113,70 @@ fn the_first_difference_names_its_field_path() {
         Some("Body.position.x: 1.0 != 2.0")
     );
     assert_eq!(first_difference(left, left), None);
+}
+
+/// Light, idle frames and level time of a blinking room with a sleeping
+/// monster, after each tic once `prepare` changed the player.
+fn blinking_room(prepare: impl Fn(&mut PlayerBody)) -> Vec<String> {
+    let lines = [(point(0., -512.), point(0., 512.), Some(0), Some(1), 0)];
+    let mut level = RuntimeLevel::test_level(
+        &[(0., 128.), (0., 128.)],
+        &lines,
+        point(-300., 0.),
+    );
+    // Type 13 blinks: dark 15 tics, bright 5.
+    level.set_test_sector_light(0, 200, 13);
+    level.set_test_sector_light(1, 96, 0);
+    // It faces east, away from the player.
+    let sleeper = level.add_test_monster(point(300., 0.), ZOMBIEMAN);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    prepare(&mut body);
+    (0..80)
+        .map(|_| {
+            let command = PlayerCommand::default();
+            step_player(
+                &mut level,
+                &mut movers,
+                &mut body,
+                command,
+                false,
+                SimulationRate::DEFAULT.step_seconds(),
+            );
+            let state = level.actor(sleeper).unwrap().state().unwrap();
+            format!(
+                "{} {:?} {} {}",
+                level.sectors().next().unwrap().light_level,
+                state.sprite_frame(),
+                state.tics(),
+                movers.level_tics()
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn no_power_cheat_or_death_stops_animation() {
+    let plain = blinking_room(|_| {});
+    let frames = |marker: &str| {
+        plain.iter().filter(|line| line.contains(marker)).count()
+    };
+    assert!(frames("'A'") > 20 && frames("'B'") > 20, "{plain:?}");
+    assert!(plain.iter().any(|line| line.starts_with("96 ")));
+    assert!(plain.iter().any(|line| line.starts_with("200 ")));
+    for power in [
+        BeholdPower::Invulnerability,
+        BeholdPower::Strength,
+        BeholdPower::Invisibility,
+        BeholdPower::RadiationSuit,
+        BeholdPower::ComputerMap,
+        BeholdPower::LightAmplification,
+    ] {
+        assert_eq!(blinking_room(|body| body.toggle_power(power)), plain);
+    }
+    let god = blinking_room(|body| _ = body.toggle_god_mode());
+    assert_eq!(god, plain);
+    let clip = blinking_room(|body| _ = body.toggle_no_clipping());
+    assert_eq!(clip, plain);
+    assert_eq!(blinking_room(|body| _ = body.apply_damage(200)), plain);
 }

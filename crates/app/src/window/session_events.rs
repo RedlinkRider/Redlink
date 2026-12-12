@@ -200,8 +200,11 @@ impl WindowSession {
         let size = self.renderer.surface_size();
         // The original runs no game tics while the screen melts.
         let melting = self.melt.is_some();
-        let simulate_gameplay =
-            self.simulate_gameplay && !self.session.menu_open() && !melting;
+        let simulate_gameplay = super::simulation_runs(
+            self.freeze,
+            self.session.menu_open(),
+            melting,
+        );
         let elapsed =
             if melting { 0.0 } else { frame_time.as_secs_f32().min(0.1) };
         if let Some(loading) = &mut self.loading {

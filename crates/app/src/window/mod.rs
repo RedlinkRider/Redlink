@@ -473,7 +473,8 @@ struct WindowSession {
     renderer: Renderer<'static>,
     session: Session,
     loading: Option<LoadingScreen>,
-    simulate_gameplay: bool,
+    /// Whether `--dev-freeze` stops the world.
+    freeze: bool,
     double_escape_quits: bool,
     input: WindowInput,
     cursor_position: [f32; 2],
@@ -594,7 +595,7 @@ impl WindowSession {
             renderer,
             session,
             loading: None,
-            simulate_gameplay: !flags.noclip,
+            freeze: flags.freeze,
             double_escape_quits: flags.double_escape_quits,
             input,
             cursor_position: [0.0; 2],
@@ -707,7 +708,7 @@ impl WindowSession {
         self.loading = None;
         self.loading_for_new_game = false;
         self.loading_started_at = None;
-        self.simulate_gameplay = !flags.noclip;
+        self.freeze = flags.freeze;
         #[cfg(not(target_arch = "wasm32"))]
         if self.session.has_scene() && self.focused {
             set_mouse_capture(&self.window, &mut self.input, true);
@@ -782,9 +783,16 @@ impl WindowSession {
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct LaunchFlags {
     pub(super) noclip: bool,
+    pub(super) freeze: bool,
     pub(super) renderer: RendererSelection,
     pub(super) measure_frames: FrameMeasurement,
     pub(super) double_escape_quits: bool,
+}
+
+/// Whether game tics run. Nothing else may stop them: see "Simulation never
+/// stops" in `docs/engineering-standards.md`.
+const fn simulation_runs(freeze: bool, menu_open: bool, melting: bool) -> bool {
+    !freeze && !menu_open && !melting
 }
 
 /// Turns vsync on or off, warning when the surface keeps waiting for the

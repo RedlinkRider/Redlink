@@ -29,6 +29,10 @@ only the baseline: design and check each screen, menu, HUD element, picture and 
 Switching screens MUST never show a black frame or the previous screen in between: the first frame after a switch
 shows the new screen or the melt into it. See [Screen transitions](docs/engineering-standards.md#screen-transitions).
 
+Nothing MAY stop, slow or skip animation or any other simulation: not a power, a cheat, a view or a display setting.
+Only an open menu, the screen melt and a developer switch made for it do. See
+[Simulation never stops](docs/engineering-standards.md#simulation-never-stops).
+
 ## Configuration file
 
 When a change adds, renames or removes a setting the configuration file keeps, update

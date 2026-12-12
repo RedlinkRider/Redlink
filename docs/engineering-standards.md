@@ -78,6 +78,21 @@ cleared surface or the previous screen in between:
 * Draw the new screen with the default palette (PLAYPAL 0). Pain, pickup and suit tints belong to the level that set
   them and never carry over a switch.
 
+### Simulation never stops
+
+Once a level runs, its animations and every other simulation MUST keep running at their own rate: monsters, missiles,
+effects, weapons, sectors, lights, animated and scrolling textures, item sprites and timers.
+
+* No power, cheat, view, screen effect, death or display setting may stop, slow or skip any of them. Invulnerability
+  recolours the picture and holds the status bar face; it changes nothing that moves.
+* Only two things in the game stop the world, as in the original: an open menu and the screen melt. A frame longer than
+  0.1 seconds also counts as 0.1 seconds, so a stall is not played back at high speed.
+* A developer tool may stop the world only through a switch of its own that does nothing else and is off by default
+  (`--dev-freeze`). Free flight and other tools leave it running.
+* Show every frame of a state or animation for its full time. Never drop a frame because one of its pictures is missing
+  or the frame rate is low, except where the display draws fewer frames than there are tics.
+* A change that gates game tics in any other way needs the owner's approval, an entry here and a test.
+
 ### No holes in the world
 
 The world view MUST never show a hole: a pixel where no wall, flat, sky or sprite of the map was drawn, so the clear

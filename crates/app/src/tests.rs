@@ -176,6 +176,16 @@ fn game_options_and_dev_switches_work_before_and_after_dev() {
     assert!(parse(&["redlink", "--noclip"]).is_err());
 }
 
+#[cfg(feature = "devtools")]
+#[test]
+fn free_flight_leaves_the_world_running_unless_it_is_frozen() {
+    let switches =
+        |args: &[&str]| LaunchRequest::from(parse(args).unwrap()).dev_switches;
+    assert!(!switches(&["redlink", "--dev-free-flight"]).dev_freeze);
+    assert!(switches(&["redlink", "--dev-freeze"]).dev_freeze);
+    assert!(!switches(&["redlink", "--dev-freeze"]).dev_free_flight);
+}
+
 #[cfg(not(feature = "devtools"))]
 #[test]
 fn a_build_without_developer_tools_has_no_dev_command_or_switches() {

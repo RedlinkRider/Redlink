@@ -107,6 +107,10 @@ pub(super) struct DevSwitches {
     #[arg(long, global = true)]
     pub(super) dev_free_flight: bool,
 
+    /// Stop the world: monsters, sectors, lights and animations stand still.
+    #[arg(long, global = true)]
+    pub(super) dev_freeze: bool,
+
     /// Make a second Escape press in the Doom menu quit instead of resume.
     #[arg(long, global = true)]
     pub(super) dev_double_escape_quits: bool,

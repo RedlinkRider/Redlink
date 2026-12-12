@@ -36,7 +36,7 @@ pub(super) fn new(
     renderer: &mut Renderer<'_>,
 ) -> Result<Session, AppError> {
     let mut setup = SessionSetup::new(startup, noclip, aspect, renderer)?;
-    setup.upload(noclip, measure_frames, phases, renderer)?;
+    setup.upload(measure_frames, phases, renderer)?;
     Ok(setup.into_session())
 }
 
@@ -187,7 +187,6 @@ impl SessionSetup {
 
     fn upload(
         &mut self,
-        noclip: bool,
         measure_frames: bool,
         phases: &mut StartupPhases,
         renderer: &mut Renderer<'_>,
@@ -228,7 +227,7 @@ impl SessionSetup {
                 false,
                 false,
                 0.0,
-                !noclip,
+                true,
             );
             renderer.set_camera(
                 camera.position.to_array(),

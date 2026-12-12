@@ -148,6 +148,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
             loading_screen_min_seconds,
             flags: window::LaunchFlags {
                 noclip,
+                freeze: dev.dev_freeze,
                 renderer,
                 measure_frames,
                 double_escape_quits,
