@@ -307,6 +307,10 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Implement compatibility with notable engine bugs (on/off):
   - [ ] invulnerability colormap bug;
   - [ ] lost soul limit;
+  - [ ] blocklink misses: movement checks search only `MAXRADIUS` (32)
+    beyond the mover, so actors wider than that, such as the Mancubus,
+    Arachnotron and Spider Mastermind, are sometimes not found and can be
+    walked into. Redlink finds them all today;
   - [ ] any other later proven to be matter of interest.
   - [ ] Also do a more thorough research for neede compatibility options.
 - [ ] Versioned, validated save and load support, with the Load and Save
@@ -373,6 +377,17 @@ These are directions, not scheduled work. Move an item upward only when a
 concrete need and its prerequisites justify design work.
 
 - [ ] PK3 and directory resources.
+- [ ] Build nodes at load time for maps that lack them, such as
+  planisf2.wad, whose map has only its five data lumps. crustywad's
+  `nodebuild` feature already provides `build_nodes`, `build_blockmap` and
+  `build_reject`.
+  - [ ] First, build only the lumps a map lacks or that fail to load. Nodes,
+    REJECT and BLOCKMAP built this way will not reproduce the quirks of the
+    map's original tools. Measure load time on the largest maps before
+    deciding whether to cache the results.
+  - [ ] Later, evaluate crustywad's GL nodes for rendering: their leaves are
+    closed polygons, which may remove some of the floor and ceiling
+    reconstruction work behind the missing-triangle items above.
 - [ ] Detect loaded mod map formats and activate the appropriate compatibility
   path (vanilla, limit-removing, Boom, Hexen or UDMF). The scene builder
   rejects Hexen-format maps today (Sonic.wad MAP27).

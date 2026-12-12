@@ -338,6 +338,10 @@ for a classic or community concept.
   `node_t`; lump `NODES`.
 * **Node builder.** The tool that builds segs, subsectors and nodes from a
   map. Doom Wiki usage.
+* **GL nodes.** Nodes whose subsectors are closed polygons, with extra
+  segs (minisegs) along edges no linedef covers, built for polygon
+  renderers. Source: glBSP; lumps `GL_VERT`, `GL_SEGS`, `GL_SSECT`,
+  `GL_NODES`.
 * **Blockmap.** A grid of 128-unit blocks listing the linedefs in each, used
   for collision. Source: `BLOCKMAP`.
 * **Blocklinks.** The things filed under the blockmap block their center is
