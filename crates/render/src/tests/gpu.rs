@@ -431,10 +431,11 @@ fn a_wipe_shows_the_new_screen_above_each_melted_column() {
 
 /// The colormap row the world sprite shader picks for a sprite in light
 /// `light_level` at `depth` units straight ahead, read back from a target
-/// whose colormap encodes each row in its red channel.
+/// whose colormap encodes each row in its red channel. The target is sRGB,
+/// as the window is, so a palette colour must come back unchanged.
 fn world_sprite_row(light_level: i32, depth: f32) -> Option<u8> {
     let (device, queue, backend) = device_and_queue()?;
-    let format = wgpu::TextureFormat::Bgra8Unorm;
+    let format = wgpu::TextureFormat::Bgra8UnormSrgb;
     let mut sprites = DevicePipelines::new_for_backend(
         &device,
         format,

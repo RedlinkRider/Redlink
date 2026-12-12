@@ -346,7 +346,7 @@ impl WorldSprites {
             queue,
             "Redlink world-sprite lit palette",
             [256, colormap_rows],
-            wgpu::TextureFormat::Rgba8Unorm,
+            wgpu::TextureFormat::Rgba8UnormSrgb,
             colormap,
             4,
         );

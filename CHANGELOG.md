@@ -54,6 +54,9 @@
 
 ### Fixed bugs
 
+- Draw monsters, items and decorations with the palette's own colours, not
+  brightened a second time. They looked washed out beside the walls, most of
+  all under the pain, pickup and suit tints or with gamma correction.
 - Return to the menu with its pictures intact when a new game's map fails to
   load, instead of stopping with a screen sprite error.
 - Check moving actors and shots only against actors linked to the blocks
