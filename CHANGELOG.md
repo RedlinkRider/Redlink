@@ -47,6 +47,9 @@
   without a window, falling back to a software adapter. `--at` also takes
   the `IDMYPOS` message as pasted. `--tics`, `--cross` and `--use` first
   run tics and trigger lines, in order, before the view is drawn.
+- `redlink dev view-coverage` renders sample views of one map, or of every
+  map, and reports those with pixels that no surface covers. Each position can
+  be passed to `redlink dev snapshot --at`.
 - Show the free-flight camera's position, height and angle on screen in
   decimal while it flies, as `x,y,z=(X,Y,Z) ang=DEGREES`, ready to paste
   into `redlink dev snapshot --at`.

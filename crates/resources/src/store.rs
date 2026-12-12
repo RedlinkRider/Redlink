@@ -384,6 +384,14 @@ impl ResourceStore {
         self.maps.get(&name).copied()
     }
 
+    /// Marker names of every map the mounted sources hold, in name order.
+    #[must_use]
+    pub fn map_names(&self) -> Vec<LumpName> {
+        let mut names: Vec<_> = self.maps.keys().copied().collect();
+        names.sort_unstable();
+        names
+    }
+
     /// Strictly assembles one discovered map into renderer-neutral data,
     /// discarding only a malformed optional BLOCKMAP when necessary.
     pub fn decode_map(

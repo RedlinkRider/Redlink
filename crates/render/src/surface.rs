@@ -244,6 +244,7 @@ impl<'window> Renderer<'window> {
             gamma: 0,
             wipe,
             field_of_view_degrees: crate::DEFAULT_FIELD_OF_VIEW_DEGREES,
+            transparent_background: false,
         })
     }
 

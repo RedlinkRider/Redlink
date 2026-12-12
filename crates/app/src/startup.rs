@@ -135,6 +135,29 @@ pub(super) fn inspect_actor_sim(
     Ok(())
 }
 
+/// Reports the view coverage of the selected map, or of every map without
+/// `-warp`.
+#[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
+pub(super) fn inspect_view_coverage(
+    request: &LaunchRequest,
+    run: &redlink_devtools::ViewCoverageRun,
+) -> Result<(), AppError> {
+    let (resources, _) = mount_request_resources(request)?;
+    let maps = if request.warp.is_empty() {
+        resources.map_names()
+    } else {
+        vec![select_map_name(&resources, &request.warp)?]
+    };
+    redlink_devtools::write_view_coverage_report(
+        &resources,
+        &maps,
+        request.level_options(),
+        run,
+        std::io::stdout().lock(),
+    )?;
+    Ok(())
+}
+
 /// Draws one view of the selected map to the PNG file `output`.
 #[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
 pub(super) fn write_snapshot(

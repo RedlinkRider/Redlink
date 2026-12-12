@@ -33,20 +33,14 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   as absence of panics, and add fuzz smoke runs to the regular check workflow.
   Done: property tests for WAD mounting, pictures, flats and map lumps. Left:
   fuzz targets and their seeds, resource-use bounds, and the smoke runs.
-- [ ] Investigate and fix remaining missing floor or ceiling triangles using
-  the headless geometry diagnostic before changing the reconstruction again.
-  In one large tested map, 43 of 44 rejected leaves already had cells under
-  0.01 square units before seg clipping. One single-seg leaf had a cell of
-  about 7,300 square units on the back side of its seg's linedef, so clipping
-  by the seg emptied it, with or without partition repair. Check whether
-  another leaf covers that area or whether it is a visible hole; if a hole,
-  find which node puts the leaf on the wrong side.
-- [ ] Investigate XNOD BSP rejections in mods: in one tested map, 14,426
-  single-seg leaves collapse to zero-area cells before seg clipping. Compare
-  source node paths with Redlink's reconstruction, then preserve renderable
-  cells or document genuinely degenerate ones.
-  - [ ] Compatibility question: should a map count as compatible when these
-    collapsed leaves are skipped, or must every leaf produce a nonzero plane?
+- [ ] Resolve the uncovered pixels `redlink dev view-coverage` reports:
+  - [ ] Assign every part of a BSP cell that SEG clipping discards to the
+    nearest sector facing it, unless it lies outside the map. A prototype
+    closed 39 of 41 such holes, most of them in Eternal Doom.
+  - [ ] Determine why some untextured two-sided steps remain uncovered.
+  - [ ] Determine the cause of the small gaps, most of them in SOS_Boom.wad.
+- [ ] Load maps whose BSP nodes have a zero-length partition, such as
+  REKKR.wad E1M5, E3M5 and E3M6, as the original does.
 - [ ] Find why culling clusters on the GPU takes longer than on the CPU, most
   clearly on the Intel GPU (see
   [Measurements](architecture/visibility.md#measurements)), and close the gap.

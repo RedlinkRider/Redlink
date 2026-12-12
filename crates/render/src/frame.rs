@@ -204,7 +204,12 @@ impl Renderer<'_> {
                 self.configuration.width,
                 self.configuration.height,
             ),
-            None => wgpu::Color { r: 0.025, g: 0.035, b: 0.055, a: 1.0 },
+            None => wgpu::Color {
+                r: 0.025,
+                g: 0.035,
+                b: 0.055,
+                a: if self.transparent_background { 0.0 } else { 1.0 },
+            },
         };
         let scene_viewport = self.scene_viewport();
         let mut scene = self.scene.as_mut().filter(|_| self.map_view.is_none());

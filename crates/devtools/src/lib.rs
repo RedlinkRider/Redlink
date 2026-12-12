@@ -11,6 +11,8 @@ mod reports;
 #[cfg(not(target_arch = "wasm32"))]
 mod snapshot;
 mod steps;
+#[cfg(not(target_arch = "wasm32"))]
+mod view_coverage;
 mod viewpoint;
 
 use std::io;
@@ -28,6 +30,8 @@ pub use crate::reports::{write_gpu_report, write_resource_report};
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::snapshot::{SnapshotView, render_snapshot, write_png};
 pub use crate::steps::{SnapshotStep, SnapshotSteps};
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::view_coverage::{ViewCoverageRun, write_view_coverage_report};
 pub use crate::viewpoint::{SnapshotSize, ViewPoint, ViewPointError};
 
 #[derive(Debug, Error)]

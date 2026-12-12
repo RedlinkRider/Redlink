@@ -72,6 +72,29 @@ cargo run -p redlink -- dev snapshot after.png -iwad DOOM1.WAD -warp 1 1 \
     --at 1056,-3616 --use 12 --tics 70
 ```
 
+`redlink dev view-coverage` reports uncovered pixels: those of the world view that no wall, flat or
+sky of the map covers. It renders sample views without opening a window and without things, then
+exits. With `-warp` it checks the selected map, otherwise every map of the mounted WADs, including
+IWAD maps that a PWAD does not replace. Maps are rendered in their initial state, with doors closed.
+
+`--views` sets the number of views per map (32). The first is from player one's start; the others
+are from thing positions distributed over the map, in varying directions. Half of them are level and
+the rest are pitched 30 degrees up or down. Positions outside the map or without room to stand are
+skipped, so small maps may have fewer views. `--size` sets the view size (`640x360`).
+
+The output is tab-separated, with one row per view that has at least `--min-pixels` uncovered pixels
+(10). Each row gives the map, the pixel count, the position and the pitch. The rows of a map are in
+descending order of the pixel count. A map that cannot be rendered has a row with the error, and the
+last line gives the totals. To inspect a view, pass its position to `redlink dev snapshot --at`.
+
+Compare the reports from before and after a change to walls, planes or BSP handling. The report
+covers only the sampled views, so an empty one does not prove that a map has no holes:
+
+```sh
+cargo run --release -p redlink -- dev view-coverage -iwad DOOM1.WAD
+cargo run --release -p redlink -- dev view-coverage -iwad DOOM2.WAD -file PWAD.wad -warp 4 --views 500
+```
+
 `redlink dev frame-stats` runs the game normally with vsync off. Once the scene is uploaded it
 prints the CPU time of each startup phase (mounting WADs, decoding the map, building the level,
 decoding textures and flats, building the scene, preparing assets, creating the window and renderer,
@@ -123,5 +146,5 @@ The `dev map-geometry` report is an integrity report, not a visual-correctness s
 closed seg chains, bounded and rejected BSP cells, and convex polygons accepted for fan
 triangulation. It deliberately does not report a “rendered subsector” total: emitting triangles does
 not establish correct sector coverage, absence of void slabs, or correct appearance from a player
-view. Geometry changes must still be checked against rendered views, such as `dev snapshot`, or
-image-based regression fixtures.
+view. Geometry changes must still be checked against rendered views, with `dev view-coverage`,
+`dev snapshot` or image-based regression fixtures.

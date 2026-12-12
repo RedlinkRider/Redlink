@@ -14,7 +14,7 @@ use redlink_resources::{LumpName, ResourceStore};
 
 use crate::DevToolError;
 use crate::SnapshotStep;
-use crate::level::load_level_scene;
+use crate::level::{LevelScene, load_level_scene};
 use crate::viewpoint::{SnapshotSize, ViewPoint};
 
 /// The view a snapshot draws.
@@ -47,22 +47,6 @@ pub fn render_snapshot(
         run_steps(&mut level.loaded.level, &mut movers, &view.steps)?;
     }
     let runtime = &level.loaded.level;
-    let colormaps = resources.decode_game_colormaps()?;
-    let assets = SceneAssets::decode(
-        &level.scene,
-        SceneSources {
-            textures: &level.loaded.textures,
-            flats: &level.flats,
-            palette: &level.palette,
-            palettes: &level.palettes,
-            colormaps: &colormaps,
-        },
-    )?;
-    let mut plane_heights = Vec::new();
-    movers.interpolated_plane_heights(runtime, &mut plane_heights);
-    let sector_lights: Vec<_> =
-        runtime.sectors().map(|sector| sector.light_level).collect();
-
     let eye = match view.at.z {
         Some(z) => z,
         None => {
@@ -85,6 +69,38 @@ pub fn render_snapshot(
     )?;
     renderer.set_screen_blocks(12);
     renderer.set_field_of_view_degrees(view.field_of_view_degrees);
+    upload_level(&mut renderer, resources, &level, &movers)?;
+    renderer.set_camera(
+        camera.position,
+        camera.forward,
+        movers.level_tics(),
+    )?;
+    Ok(renderer.screenshot()?)
+}
+
+/// Uploads `level` as it looks now, in the default palette.
+pub(crate) fn upload_level(
+    renderer: &mut Renderer<'_>,
+    resources: &ResourceStore,
+    level: &LevelScene,
+    movers: &SectorMovers,
+) -> Result<(), DevToolError> {
+    let runtime = &level.loaded.level;
+    let colormaps = resources.decode_game_colormaps()?;
+    let assets = SceneAssets::decode(
+        &level.scene,
+        SceneSources {
+            textures: &level.loaded.textures,
+            flats: &level.flats,
+            palette: &level.palette,
+            palettes: &level.palettes,
+            colormaps: &colormaps,
+        },
+    )?;
+    let mut plane_heights = Vec::new();
+    movers.interpolated_plane_heights(runtime, &mut plane_heights);
+    let sector_lights: Vec<_> =
+        runtime.sectors().map(|sector| sector.light_level).collect();
     renderer.upload_map_scene(
         &level.scene,
         &assets,
@@ -94,12 +110,7 @@ pub fn render_snapshot(
     if let Some(palette) = assets.view_palettes.first() {
         renderer.set_palette(&palette.plain, &palette.lit)?;
     }
-    renderer.set_camera(
-        camera.position,
-        camera.forward,
-        movers.level_tics(),
-    )?;
-    Ok(renderer.screenshot()?)
+    Ok(())
 }
 
 /// Runs `steps` with player one standing at its start, as the game's own

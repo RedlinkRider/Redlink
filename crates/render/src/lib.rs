@@ -314,6 +314,7 @@ pub struct Renderer<'window> {
     /// Gamma correction level, below [`GAMMA_LEVELS`].
     gamma: u8,
     wipe: wipe::Wipe,
+    transparent_background: bool,
 }
 
 /// Light the whole view is drawn in besides each sector's light.
@@ -550,6 +551,12 @@ impl<'window> Renderer<'window> {
     /// the surface, with different HUD visibility.
     pub fn set_screen_blocks(&mut self, blocks: u8) {
         self.screen_blocks = blocks.clamp(2, 12);
+    }
+
+    /// Leaves the pixels no surface of the world covers transparent in
+    /// [`Self::screenshot`], instead of opaque in the background colour.
+    pub fn set_transparent_background(&mut self, enabled: bool) {
+        self.transparent_background = enabled;
     }
 
     /// Sets the horizontal field of view of a 4:3 view in degrees, clamped to

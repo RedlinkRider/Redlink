@@ -587,6 +587,11 @@ fn a_headless_renderer_takes_a_screenshot_of_its_frame() {
     let (pixels, _) = shot.rgba.as_chunks::<4>();
     assert!(pixels.iter().all(|pixel| *pixel == pixels[0]));
     assert_eq!(pixels[0][3], 255);
+
+    renderer.set_transparent_background(true);
+    let shot = renderer.screenshot().unwrap();
+    let (pixels, _) = shot.rgba.as_chunks::<4>();
+    assert!(pixels.iter().all(|pixel| pixel[3] == 0));
     assert!(matches!(
         renderer.draw(|| {}),
         Ok(crate::FrameStatus::Unavailable)

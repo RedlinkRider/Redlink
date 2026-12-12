@@ -65,6 +65,30 @@ pub enum DevCommand {
         #[command(flatten)]
         steps: SnapshotSteps,
     },
+    /// Render sample views of the map -warp selects, or of every map, and
+    /// report those with pixels that no surface of the map covers, then exit.
+    ViewCoverage {
+        /// Number of views to render per map.
+        #[arg(
+            long,
+            value_name = "N",
+            default_value_t = 32,
+            value_parser = clap::value_parser!(u32).range(1..)
+        )]
+        views: u32,
+        /// Minimum number of uncovered pixels for a view to be listed. The
+        /// default excludes isolated pixels along surface edges.
+        #[arg(
+            long,
+            value_name = "PIXELS",
+            default_value_t = 10,
+            value_parser = clap::value_parser!(u32).range(1..)
+        )]
+        min_pixels: u32,
+        /// View size in pixels.
+        #[arg(long, value_name = "WxH", default_value = "640x360")]
+        size: SnapshotSize,
+    },
     /// Play with frame-time statistics every five seconds and vsync off.
     FrameStats {
         /// Turn the view 45 degrees after each summary.

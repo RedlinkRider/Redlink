@@ -103,6 +103,7 @@ colour or an earlier frame shows through. The original's hall-of-mirrors and tut
 * Where the original draws nothing for a missing texture, fill the gap as the original's flood does, or with the
   neighbouring plane, never with nothing.
 * Treat any hole found in a map as a bug to fix, not a map error to accept.
+* Compare `redlink dev view-coverage` reports from before and after any change to walls, planes or BSP handling.
 
 ### Renderer backend support
 

@@ -107,6 +107,18 @@ fn developer_tools_run_only_under_dev() {
         Some(DevCommand::FrameStats { turn: false, fire: false, god: true })
     );
     assert_eq!(request(&["redlink", "-iwad", "x.wad"]).dev_command, None);
+    assert_eq!(
+        request(&["redlink", "dev", "view-coverage", "--views", "8"])
+            .dev_command,
+        Some(DevCommand::ViewCoverage {
+            views: 8,
+            min_pixels: 10,
+            size: "640x360".parse().unwrap(),
+        })
+    );
+    assert!(
+        parse(&["redlink", "dev", "view-coverage", "--views", "0"]).is_err()
+    );
     assert!(parse(&["redlink", "actor-sim", "35"]).is_err());
     assert!(parse(&["redlink", "--inspect-gpu"]).is_err());
     assert!(parse(&["redlink", "dev"]).is_err());

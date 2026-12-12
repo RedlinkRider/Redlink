@@ -776,6 +776,9 @@ fn map_data_is_not_merged_across_mounts() {
         .unwrap();
     assert_eq!(first.name(), "E1M1");
     assert_eq!(second.name(), "E1M2");
+    let names = store.map_names();
+    let names: Vec<_> = names.iter().map(LumpName::as_str).collect();
+    assert_eq!(names, ["E1M1", "E1M2"]);
 }
 
 #[test]

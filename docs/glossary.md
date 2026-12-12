@@ -461,5 +461,8 @@ where it lives.
   common ones.
 * **Scene cluster.** A run of one material's scene triangles within one map
   cell, culled as a whole. Code: `SceneCluster`.
+* **View coverage.** Whether surfaces of the map cover every pixel of a world
+  view. A developer tool reports the uncovered pixels, where the original
+  shows a hall of mirrors. Code: `ViewCoverageRun`.
 * **View snapshot.** One view of a map rendered without a window and written
   to a PNG, a developer tool.

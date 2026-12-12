@@ -205,6 +205,20 @@ fn run_dev_command(
             };
             startup::write_snapshot(request, &view, &output)?;
         }
+        DevCommand::ViewCoverage { views, min_pixels, size } => {
+            startup::inspect_view_coverage(
+                request,
+                &redlink_devtools::ViewCoverageRun {
+                    views,
+                    min_pixels,
+                    size,
+                    renderer: request
+                        .renderer
+                        .map(cli::RendererChoice::selection)
+                        .unwrap_or_default(),
+                },
+            )?;
+        }
         DevCommand::FrameStats { .. } => return Ok(false),
     }
     Ok(true)
