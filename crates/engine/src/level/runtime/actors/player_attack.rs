@@ -263,9 +263,8 @@ impl RuntimeLevel {
         let end = point_at(start.position, angle_degrees, range);
         let blocks = self.shot_blocks(start.position, end);
         let mut candidates: Vec<(f64, &RuntimeActor)> = self
-            .actors()
+            .shot_actors(&blocks, start.position, end)
             .filter(|actor| actor.is_shootable())
-            .filter(|actor| blocks.reaches(actor.position))
             .filter_map(|actor| {
                 let (enter, _) = segment_box_fractions(
                     start.position,

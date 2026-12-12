@@ -37,9 +37,8 @@ pub fn trace_actors(
     }
     let blocks = level.shot_blocks(start.position, end.position);
     let mut hits: Vec<_> = level
-        .actors()
+        .shot_actors(&blocks, start.position, end.position)
         .filter(|actor| Some(actor.id()) != ignore_actor)
-        .filter(|actor| blocks.reaches(actor.position()))
         .filter_map(|actor| {
             segment_cylinder_fraction(
                 start,

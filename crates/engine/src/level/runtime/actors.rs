@@ -411,22 +411,46 @@ impl ActorArena {
         position: MapPoint,
         radius: f64,
     ) -> impl Iterator<Item = &RuntimeActor> {
-        let reach = radius.max(0.0) + self.max_radius;
-        let (min_x, min_y) = self
-            .block(MapPoint { x: position.x - reach, y: position.y - reach });
-        let (max_x, max_y) = self
-            .block(MapPoint { x: position.x + reach, y: position.y + reach });
+        let radius = radius.max(0.0);
+        self.in_box(
+            MapPoint { x: position.x - radius, y: position.y - radius },
+            MapPoint { x: position.x + radius, y: position.y + radius },
+        )
+    }
+
+    /// Actors whose box may touch the box from `min` to `max`, in no
+    /// particular order.
+    pub(super) fn in_box(
+        &self,
+        min: MapPoint,
+        max: MapPoint,
+    ) -> impl Iterator<Item = &RuntimeActor> {
+        let reach = self.max_radius;
+        let (min_x, min_y) =
+            self.block(MapPoint { x: min.x - reach, y: min.y - reach });
+        let (max_x, max_y) =
+            self.block(MapPoint { x: max.x + reach, y: max.y + reach });
         let bounded = max_x.saturating_sub(min_x) <= MAX_ACTOR_QUERY_BLOCKS
             && max_y.saturating_sub(min_y) <= MAX_ACTOR_QUERY_BLOCKS;
         let linked = bounded.then(|| {
             (min_x..=max_x)
                 .flat_map(move |x| (min_y..=max_y).map(move |y| (x, y)))
-                .filter_map(|block| self.blocks.get(&block))
-                .flatten()
-                .filter_map(|&slot| self.slots.get(slot)?.actor.as_ref())
+                .flat_map(|block| self.in_block(block))
         });
         let every = (!bounded).then(|| self.iter());
         linked.into_iter().flatten().chain(every.into_iter().flatten())
+    }
+
+    /// Actors whose center is in `block`.
+    pub(super) fn in_block(
+        &self,
+        block: (i64, i64),
+    ) -> impl Iterator<Item = &RuntimeActor> {
+        self.blocks
+            .get(&block)
+            .into_iter()
+            .flatten()
+            .filter_map(|&slot| self.slots.get(slot)?.actor.as_ref())
     }
 
     pub(super) fn remove(&mut self, id: ActorId) -> Option<RuntimeActor> {

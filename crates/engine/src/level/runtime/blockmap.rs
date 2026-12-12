@@ -3,7 +3,7 @@
 
 use redlink_resources::DecodedMap;
 
-use super::{MapPoint, RuntimeLevel};
+use super::{MapPoint, RuntimeActor, RuntimeLevel};
 
 const BLOCK_SIZE: f64 = 128.0;
 /// Node builders place the grid this far below and left of the lowest
@@ -122,6 +122,27 @@ impl RuntimeLevel {
                 })
             })
             .collect()
+    }
+
+    /// The actors a shot from `start` to `end` may hit, in no particular
+    /// order: those whose center is in a block it crosses, when the level
+    /// reproduces the original's blockmap misses, else those near its path.
+    pub(crate) fn shot_actors<'a>(
+        &'a self,
+        shot: &'a ShotBlocks,
+        start: MapPoint,
+        end: MapPoint,
+    ) -> impl Iterator<Item = &'a RuntimeActor> {
+        let crossed = shot.blocks.as_deref().map(|blocks| {
+            blocks.iter().flat_map(|&block| self.actors.in_block(block))
+        });
+        let near_path = shot.blocks.is_none().then(|| {
+            self.actors.in_box(
+                MapPoint { x: start.x.min(end.x), y: start.y.min(end.y) },
+                MapPoint { x: start.x.max(end.x), y: start.y.max(end.y) },
+            )
+        });
+        crossed.into_iter().flatten().chain(near_path.into_iter().flatten())
     }
 
     pub(crate) fn shot_blocks(
