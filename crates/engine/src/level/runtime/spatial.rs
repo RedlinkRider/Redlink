@@ -8,8 +8,87 @@ use super::{
 };
 use crate::things::{DoomThingKind, doom_thing_appearance};
 
-pub(super) type LineGrid = BTreeMap<(i32, i32), Vec<usize>>;
-pub(super) type ThingGrid = BTreeMap<(i32, i32), Vec<usize>>;
+pub(super) type LineGrid = CellGrid;
+pub(super) type ThingGrid = CellGrid;
+
+/// The most cells a dense [`CellGrid`] holds: a map within the 16-bit
+/// coordinates of the binary format needs at most 512 by 512.
+const MAX_DENSE_CELLS: usize = 1 << 20;
+
+/// Indices by 128-unit cell, in a dense array over the cells in use, or in
+/// a map when they spread too far for one.
+#[derive(Clone, Debug, Default)]
+pub(super) struct CellGrid {
+    min: (i32, i32),
+    columns: usize,
+    rows: usize,
+    dense: Vec<Vec<usize>>,
+    sparse: BTreeMap<(i32, i32), Vec<usize>>,
+}
+
+impl CellGrid {
+    pub(super) fn new() -> Self {
+        Self::default()
+    }
+
+    fn from_cells(cells: BTreeMap<(i32, i32), Vec<usize>>) -> Self {
+        let bounds = cells.keys().fold(
+            None::<((i32, i32), (i32, i32))>,
+            |bounds, &(x, y)| {
+                Some(match bounds {
+                    None => ((x, y), (x, y)),
+                    Some(((min_x, min_y), (max_x, max_y))) => (
+                        (min_x.min(x), min_y.min(y)),
+                        (max_x.max(x), max_y.max(y)),
+                    ),
+                })
+            },
+        );
+        let Some((min, max)) = bounds else { return Self::new() };
+        let span = |low: i32, high: i32| {
+            usize::try_from(i64::from(high) - i64::from(low) + 1).ok()
+        };
+        let (Some(columns), Some(rows)) =
+            (span(min.0, max.0), span(min.1, max.1))
+        else {
+            return Self { sparse: cells, ..Self::new() };
+        };
+        if columns.checked_mul(rows).is_none_or(|area| area > MAX_DENSE_CELLS) {
+            return Self { sparse: cells, ..Self::new() };
+        }
+        let mut grid = Self {
+            min,
+            columns,
+            rows,
+            dense: vec![Vec::new(); columns * rows],
+            ..Self::new()
+        };
+        for (cell, indices) in cells {
+            if let Some(slot) =
+                grid.index(cell).and_then(|i| grid.dense.get_mut(i))
+            {
+                *slot = indices;
+            }
+        }
+        grid
+    }
+
+    fn index(&self, (x, y): (i32, i32)) -> Option<usize> {
+        let column =
+            usize::try_from(i64::from(x) - i64::from(self.min.0)).ok()?;
+        let row = usize::try_from(i64::from(y) - i64::from(self.min.1)).ok()?;
+        (column < self.columns && row < self.rows)
+            .then(|| row * self.columns + column)
+    }
+
+    /// The indices in `cell`, if any.
+    pub(super) fn get(&self, &cell: &(i32, i32)) -> Option<&Vec<usize>> {
+        if self.dense.is_empty() {
+            return self.sparse.get(&cell);
+        }
+        self.dense.get(self.index(cell)?)
+    }
+}
 const MAX_GRID_CELLS_PER_LINE: i64 = 4_096;
 /// Line indices a query holds without allocating: more than a body-sized
 /// box meets in ordinary maps.
@@ -363,17 +442,17 @@ pub(super) fn build_line_grid(lines: &[RuntimeLine]) -> (LineGrid, Vec<usize>) {
             }
         }
     }
-    (grid, overflow_lines)
+    (CellGrid::from_cells(grid), overflow_lines)
 }
 
 pub(super) fn build_thing_grid(
     things: &[RuntimeThing],
     format: redlink_resources::MapFormat,
 ) -> (ThingGrid, Vec<usize>) {
-    let mut grid = ThingGrid::new();
+    let mut grid = BTreeMap::<(i32, i32), Vec<usize>>::new();
     let mut overflow = Vec::new();
     if format != redlink_resources::MapFormat::Doom {
-        return (grid, overflow);
+        return (ThingGrid::new(), overflow);
     }
     for (index, thing) in things.iter().enumerate() {
         let Some(appearance) = doom_thing_appearance(thing.type_id)
@@ -413,7 +492,7 @@ pub(super) fn build_thing_grid(
             }
         }
     }
-    (grid, overflow)
+    (CellGrid::from_cells(grid), overflow)
 }
 
 fn is_interactive_thing(type_id: u16) -> bool {
@@ -549,4 +628,38 @@ pub(super) fn point_subsector(
         }
     }
     Err(RuntimeLookupError::InvalidBspTraversal)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BTreeMap, CellGrid};
+
+    fn grid(cells: &[((i32, i32), usize)]) -> CellGrid {
+        let mut map = BTreeMap::<_, Vec<_>>::new();
+        for &(cell, index) in cells {
+            map.entry(cell).or_default().push(index);
+        }
+        CellGrid::from_cells(map)
+    }
+
+    #[test]
+    fn a_cell_grid_finds_cells_on_both_sides_of_zero_and_nothing_else() {
+        let grid = grid(&[((-3, 2), 7), ((5, -1), 9), ((5, -1), 4)]);
+        assert!(!grid.dense.is_empty());
+        assert_eq!(grid.get(&(-3, 2)), Some(&vec![7]));
+        assert_eq!(grid.get(&(5, -1)), Some(&vec![9, 4]));
+        assert_eq!(grid.get(&(0, 0)), Some(&vec![]));
+        assert_eq!(grid.get(&(6, -1)), None);
+        assert_eq!(grid.get(&(-4, 2)), None);
+    }
+
+    #[test]
+    fn cells_spread_too_far_for_an_array_stay_in_a_map() {
+        let grid = grid(&[((i32::MIN, 0), 1), ((i32::MAX, 0), 2)]);
+        assert!(grid.dense.is_empty());
+        assert_eq!(grid.get(&(i32::MIN, 0)), Some(&vec![1]));
+        assert_eq!(grid.get(&(i32::MAX, 0)), Some(&vec![2]));
+        assert_eq!(grid.get(&(0, 0)), None);
+        assert_eq!(CellGrid::new().get(&(0, 0)), None);
+    }
 }

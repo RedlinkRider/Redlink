@@ -87,9 +87,9 @@ fn level() -> RuntimeLevel {
     RuntimeLevel {
         initial_lines: vec![],
         lines: vec![],
-        line_grid: BTreeMap::new(),
+        line_grid: super::spatial::CellGrid::new(),
         overflow_lines: vec![],
-        thing_grid: BTreeMap::new(),
+        thing_grid: super::spatial::CellGrid::new(),
         overflow_blocking_things: vec![],
         initial_sectors: sectors.clone(),
         sectors,
