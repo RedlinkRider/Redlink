@@ -15,6 +15,8 @@ struct ActorRecord {
     start: MapPoint,
     first_state: String,
     last_state: String,
+    /// What `last_state` was written from, compared instead of the text.
+    last_key: StateKey,
     state_changes: u32,
     /// Melee and missile attacks started.
     attacks: u32,
@@ -36,6 +38,7 @@ impl ActorRecord {
             start: actor.position(),
             first_state: state.clone(),
             last_state: state,
+            last_key: state_key(actor),
             state_changes: 0,
             attacks: 0,
             moved: 0.0,
@@ -54,22 +57,32 @@ impl ActorRecord {
         if label == Some(StateLabel::See) {
             self.woke_tic.get_or_insert(tic);
         }
-        let state = state_text(actor);
-        if state != self.last_state {
+        let key = state_key(actor);
+        if key != self.last_key {
+            self.last_key = key;
+            let state = state_text(actor);
             let attacking = |text: &str| {
                 text.starts_with("Melee ") || text.starts_with("Missile ")
             };
             if attacking(&state) && !attacking(&self.last_state) {
                 self.attacks += 1;
             }
-            self.state_changes += 1;
-            self.last_state = state;
+            if state != self.last_state {
+                self.state_changes += 1;
+                self.last_state = state;
+            }
         }
         let position = actor.position();
         self.position = position;
         self.moved =
             (position.x - self.start.x).hypot(position.y - self.start.y);
     }
+}
+
+type StateKey = Option<(StateLabel, Option<(&'static str, char)>)>;
+
+fn state_key(actor: &RuntimeActor) -> StateKey {
+    actor.state().map(|state| (state.label(), state.sprite_frame()))
 }
 
 fn state_text(actor: &RuntimeActor) -> String {
