@@ -142,6 +142,11 @@
   no longer covers what lies behind it with its own floor, as in MAP28.
 - Close the pinholes along the edges where floors, ceilings and walls meet, in
   every map. Single pixels no longer flicker there as the view moves.
+- Continue a room's ceiling across an opening to a higher ceiling or sky that
+  the original never shows, as its steps have no texture and rise too far. The
+  patches in the ceilings of Eternal Doom MAP28 are gone.
+- Keep the floor of a pit with untextured walls from spreading under the room
+  around it, as in Eternal Doom MAP12 and MAP31.
 - Draw the floor and ceiling of the room around a force field's free-standing
   lines where the field's own planes are out of sight or have moved away, as
   the original shows them. Three holes in Eternal Doom MAP28 are gone.

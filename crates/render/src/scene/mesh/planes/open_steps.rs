@@ -3,18 +3,26 @@
 //! The original leaves such a step open: below its floor, or above its
 //! ceiling, the plane of the sector behind shows up to the step's foot.
 //! Nothing shows above a sky.
+//!
+//! Only a barrier narrow enough to see past counts. The floor of a pit does not
+//! go on under the room around it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use redlink_resources::{MapLinedef, MapSector, MapSidedef};
+use redlink_resources::{MapLinedef, MapSector, MapSidedef, MapVertex};
 
-use super::SKY_FLAT;
+use super::ceiling_openings::CeilingOpenings;
 use super::free_standing::ShownPlanes;
+use super::level_areas::{Outline, borders};
+use super::{PlaneKind, SKY_FLAT};
 
-/// For each sector, those on the open side of its untextured steps.
+/// Widest barrier the planes around it go on past, in map units.
+const WIDEST_BARRIER: f64 = 128.0;
+
 pub(super) struct OpenSteps {
-    floors: Vec<BTreeSet<usize>>,
-    ceilings: Vec<BTreeSet<usize>>,
+    barriers: Vec<Outline>,
+    /// For each sector, the barriers it is part of and what shows past it.
+    past: BTreeMap<usize, Vec<(usize, ShownPlanes)>>,
 }
 
 impl OpenSteps {
@@ -22,62 +30,85 @@ impl OpenSteps {
         lines: &[MapLinedef],
         sides: &[MapSidedef],
         sectors: &[MapSector],
+        vertices: &[MapVertex],
         moving: &BTreeSet<usize>,
+        ceiling_openings: &CeilingOpenings,
     ) -> Self {
-        let mut floors = vec![BTreeSet::new(); sectors.len()];
-        let mut ceilings = floors.clone();
-        let side = |index: Option<usize>| sides.get(index?);
-        for line in lines {
-            let (Some(front), Some(back)) = (side(line.front), side(line.back))
+        let open = |step: &MapSidedef, near: &MapSidedef, kind| {
+            let (Some(inner), Some(outer)) =
+                (sectors.get(step.sector), sectors.get(near.sector))
             else {
-                continue;
+                return false;
             };
-            for (near, far) in [(front, back), (back, front)] {
-                let (Some(here), Some(step)) =
-                    (sectors.get(near.sector), sectors.get(far.sector))
+            let moves = moving.contains(&step.sector);
+            match kind {
+                PlaneKind::Floor => {
+                    near.lower.is_none()
+                        && (moves || inner.floor_height > outer.floor_height)
+                }
+                PlaneKind::Ceiling => {
+                    near.upper.is_none()
+                        && (moves
+                            || inner.ceiling_height < outer.ceiling_height)
+                        && inner
+                            .ceiling_flat
+                            .is_none_or(|flat| flat.as_str() != SKY_FLAT)
+                }
+            }
+        };
+        let mut barriers = Vec::new();
+        let mut past: BTreeMap<usize, Vec<_>> = BTreeMap::new();
+        for kind in [PlaneKind::Floor, PlaneKind::Ceiling] {
+            for border in borders(lines, sides, sectors, vertices, moving, kind)
+            {
+                let Some(outline) = border
+                    .outline()
+                    .filter(|outline| outline.strip_width() <= WIDEST_BARRIER)
                 else {
                     continue;
                 };
-                if near.sector == far.sector {
-                    continue;
+                for edge in &border.0 {
+                    if kind == PlaneKind::Ceiling
+                        && ceiling_openings.border(edge.linedef)
+                    {
+                        continue;
+                    }
+                    let Some(near) =
+                        edge.far.filter(|near| open(edge.near, near, kind))
+                    else {
+                        continue;
+                    };
+                    let step = edge.near.sector;
+                    let shown = ShownPlanes {
+                        sector: near.sector,
+                        floor: kind == PlaneKind::Floor,
+                        ceiling: kind == PlaneKind::Ceiling,
+                        step: Some(step),
+                    };
+                    let past = past.entry(step).or_default();
+                    if !past.contains(&(barriers.len(), shown)) {
+                        past.push((barriers.len(), shown));
+                    }
                 }
-                let moves = moving.contains(&far.sector);
-                if near.lower.is_none()
-                    && (moves || step.floor_height > here.floor_height)
-                    && let Some(open) = floors.get_mut(far.sector)
-                {
-                    open.insert(near.sector);
-                }
-                let under_sky = step
-                    .ceiling_flat
-                    .is_some_and(|flat| flat.as_str() == SKY_FLAT);
-                if near.upper.is_none()
-                    && !under_sky
-                    && (moves || step.ceiling_height < here.ceiling_height)
-                    && let Some(open) = ceilings.get_mut(far.sector)
-                {
-                    open.insert(near.sector);
-                }
+                barriers.push(outline);
             }
         }
-        Self { floors, ceilings }
+        Self { barriers, past }
     }
 
-    /// What shows below `step`'s floor and above its ceiling.
+    /// What shows at `point` below the floor of `step` and above its ceiling.
     pub(super) fn shown_past(
         &self,
         step: usize,
+        point: MapVertex,
     ) -> impl Iterator<Item = ShownPlanes> {
-        let shown = move |planes: &[BTreeSet<usize>], floor| {
-            let open = planes.get(step).cloned().unwrap_or_default();
-            open.into_iter().map(move |sector| ShownPlanes {
-                sector,
-                floor,
-                ceiling: !floor,
-                step: Some(step),
-            })
-        };
-        shown(&self.floors, true).chain(shown(&self.ceilings, false))
+        let past = self.past.get(&step).into_iter().flatten();
+        past.filter(move |(barrier, _)| {
+            self.barriers
+                .get(*barrier)
+                .is_some_and(|outline| outline.contains(point))
+        })
+        .map(|(_, shown)| *shown)
     }
 }
 
@@ -87,21 +118,10 @@ mod tests {
 
     use super::*;
 
-    const fn side(sector: usize) -> MapSidedef {
-        MapSidedef {
-            x_offset: 0,
-            y_offset: 0,
-            upper: None,
-            lower: None,
-            middle: None,
-            sector,
-        }
-    }
-
-    fn sector(ceiling_height: i32, ceiling_flat: &str) -> MapSector {
+    fn sector(floor: i32, ceiling: i32, ceiling_flat: &str) -> MapSector {
         MapSector {
-            floor_height: 0,
-            ceiling_height,
+            floor_height: floor,
+            ceiling_height: ceiling,
             floor_flat: None,
             ceiling_flat: LumpName::parse(ceiling_flat).ok(),
             light_level: 160,
@@ -110,27 +130,62 @@ mod tests {
         }
     }
 
-    #[test]
-    fn nothing_shows_above_a_sky() {
-        let line = MapLinedef {
-            start: 0,
-            end: 1,
+    /// Number of planes that show past a square of `inner` with sides of
+    /// `size` standing in `outer`, and past `outer`.
+    fn shown(size: f64, inner: MapSector, outer: MapSector) -> [usize; 2] {
+        let square = |size: f64| {
+            [(-0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0.5, -0.5)]
+                .map(|(x, y)| MapVertex { x: x * size, y: y * size })
+        };
+        let vertices = [square(size), square(size + 128.0)].concat();
+        let line = |start: usize, front, back| MapLinedef {
+            start,
+            end: start / 4 * 4 + (start + 1) % 4,
             flags: 0,
             special: 0,
             tag: 0,
-            front: Some(0),
-            back: Some(1),
+            front: Some(front),
+            back,
         };
-        let shown = |flat| {
-            let sectors = [sector(192, "CEILING"), sector(160, flat)];
-            let moving = BTreeSet::from([1]);
-            OpenSteps::new(&[line], &[side(0), side(1)], &sectors, &moving)
-                .shown_past(1)
-                .filter(|shown| shown.ceiling)
-                .count()
-        };
+        let lines: Vec<_> = (0..4)
+            .map(|start| line(start, 0, Some(1)))
+            .chain((4..8).map(|start| line(start, 1, None)))
+            .collect();
+        let sides = [0, 1].map(|sector| MapSidedef {
+            x_offset: 0,
+            y_offset: 0,
+            upper: None,
+            lower: None,
+            middle: None,
+            sector,
+        });
+        let steps = OpenSteps::new(
+            &lines,
+            &sides,
+            &[inner, outer],
+            &vertices,
+            &BTreeSet::new(),
+            &CeilingOpenings::default(),
+        );
+        [(0, 0.0), (1, size / 2.0 + 8.0)].map(|(step, x)| {
+            steps.shown_past(step, MapVertex { x, y: 0.0 }).count()
+        })
+    }
 
-        assert_eq!(shown("CEILING"), 1);
-        assert_eq!(shown(SKY_FLAT), 0);
+    #[test]
+    fn planes_go_on_past_a_barrier() {
+        let room = sector(0, 192, "CEILING");
+
+        assert_eq!(shown(64.0, sector(128, 192, "CEILING"), room), [1, 0]);
+        assert_eq!(shown(64.0, sector(0, 160, "CEILING"), room), [1, 0]);
+        assert_eq!(shown(64.0, sector(0, 160, SKY_FLAT), room), [0, 0]);
+    }
+
+    #[test]
+    fn planes_stay_out_from_under_rooms() {
+        let room = sector(0, 192, "CEILING");
+
+        assert_eq!(shown(64.0, sector(-128, 192, "CEILING"), room), [0, 0]);
+        assert_eq!(shown(1024.0, sector(128, 192, "CEILING"), room), [0, 0]);
     }
 }

@@ -202,11 +202,27 @@ high above, and left a hole shaped like the step. `OpenSteps` (`mesh/planes/open
 leaf with the floor of the sector on the open side, at that sector's height. Ceilings work alike, upside down. The
 height limit `Past` hides the extra plane once the step's own plane has moved level with it. Nothing is drawn above a
 step with a sky ceiling: in Eternal Doom MAP12 the ceiling of a room at 192 would cover the open water beside it, whose
-sky is at 160. In Eternal Doom MAP31 this closes the hole under the force field of linedefs 2019 and 2021, whose hidden step stands at 127 over a floor at
-0.
+sky is at 160. In Eternal Doom MAP31 this closes the hole under the force field of linedefs 2019 and 2021, whose hidden
+step stands at 127 over a floor at 0.
+
+Only barriers count: level areas (`mesh/planes/level_areas.rs`) bounded from outside by the open step and at most
+`WIDEST_BARRIER` wide, taken as twice the area over the circumference. Without that, a pit with untextured walls spread
+its floor under the whole room around it, as under the courtyard of Eternal Doom MAP12 (sectors 657 and 658) and in
+MAP31 (sector 777). Views from inside such a pit show nothing past its walls, as in the original.
 
 Hanging the projected flat down from the step's far edge also fills the hole, but shows as a slab in the air from
 outside the map. Standing in a pit whose own walls have no texture still shows nothing past them, as in the original.
+
+### Ceiling openings the original never shows
+
+A room's ceiling can have an opening to a much higher ceiling or sky, with no upper texture on any step around it. The
+original draws the room's ceiling from behind the far step across the opening, and the higher one would only start above
+the highest slope it could look up. Looking up freely in Redlink, the opening showed as a patch hanging in the ceiling.
+`CeilingOpenings` (`mesh/planes/ceiling_openings.rs`) finds closed rings of such steps whose rise is at least
+`SKY_TOP_SLOPE` times the greatest distance across the ring, and draws the highest ceiling around them across the
+opening. `OpenSteps` then leaves the higher ceiling out around it too. The rule looks at rings of lines, not at sectors:
+the sky opening in Eternal Doom MAP28 (linedefs 755 to 852) shares sector 197 with a closed tile elsewhere. An opening
+with a lower rise or any upper texture stays, and one beside a moving sector is left alone.
 
 ### Barriers that hang loose
 

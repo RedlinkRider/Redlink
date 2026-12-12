@@ -8,16 +8,19 @@ use redlink_resources::{
     resolve_base_subsector_sector,
 };
 
+mod ceiling_openings;
 mod free_standing;
+mod level_areas;
 mod open_steps;
 mod render_sector;
 
+use ceiling_openings::CeilingOpenings;
 pub(super) use free_standing::joined_lines;
 use free_standing::{FreeStandingLines, ShownPlanes};
 use open_steps::OpenSteps;
 
 use super::geometry::{
-    bsp_cell_polygons, polygon_area, polygon_is_strictly_convex,
+    bsp_cell_polygons, centroid, polygon_area, polygon_is_strictly_convex,
     subsector_polygon,
 };
 use super::sector_lines::SectorLines;
@@ -51,7 +54,16 @@ pub(super) fn append_planes(
     let sector_lines = SectorLines::new(&lines, sidedefs, vertices);
     let free_standing =
         FreeStandingLines::new(&lines, sidedefs, vertices, &sector_lines);
-    let open_steps = OpenSteps::new(&lines, sidedefs, sectors, moving);
+    let ceiling_openings =
+        CeilingOpenings::new(&lines, sidedefs, sectors, vertices, moving);
+    let open_steps = OpenSteps::new(
+        &lines,
+        sidedefs,
+        sectors,
+        vertices,
+        moving,
+        &ceiling_openings,
+    );
     let mut bsp_polygons =
         bsp_cell_polygons(map, vertices, &sector_lines).into_iter();
     let mut diagnostics = SceneDiagnostics {
@@ -139,9 +151,11 @@ pub(super) fn append_planes(
             .iter()
             .filter(|(shown, _)| *shown == whole(shown.sector))
             .flat_map(|(shown, pieces)| {
-                open_steps
-                    .shown_past(shown.sector)
-                    .map(|past| (past, pieces.clone()))
+                pieces.iter().flat_map(|piece| {
+                    open_steps
+                        .shown_past(shown.sector, centroid(piece))
+                        .map(|past| (past, vec![*piece]))
+                })
             })
             .collect();
         parts.extend(past_steps);
@@ -150,6 +164,16 @@ pub(super) fn append_planes(
             let rendered = sectors
                 .get(plane_sector)
                 .ok_or(SceneError::InvalidSubsector(subsector_index))?;
+            let (above, ceiling) = pieces
+                .first()
+                .and_then(|piece| {
+                    ceiling_openings.ceiling_across(
+                        centroid(piece),
+                        rendered.ceiling_height,
+                    )
+                })
+                .and_then(|sector| Some((sector, sectors.get(sector)?)))
+                .unwrap_or((plane_sector, rendered));
             for (plane, height, flat) in [
                 (
                     ScenePlane::floor(plane_sector),
@@ -157,9 +181,9 @@ pub(super) fn append_planes(
                     rendered.floor_flat,
                 ),
                 (
-                    ScenePlane::ceiling(plane_sector),
-                    rendered.ceiling_height,
-                    rendered.ceiling_flat,
+                    ScenePlane::ceiling(above),
+                    ceiling.ceiling_height,
+                    ceiling.ceiling_flat,
                 ),
             ] {
                 let Some(flat) = flat else { continue };
