@@ -332,6 +332,8 @@ impl SessionSetup {
             applied_palette: None,
             #[cfg(feature = "devtools")]
             view_forward: None,
+            #[cfg(feature = "devtools")]
+            phase_times: super::PhaseTimes::default(),
             automap,
         };
         if title {

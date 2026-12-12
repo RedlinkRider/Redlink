@@ -30,6 +30,14 @@ use redlink_resources::{LumpName, ResourceStore};
 
 use intermission::SessionState;
 
+/// CPU time spent running game tics and building world sprites.
+#[cfg(feature = "devtools")]
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct PhaseTimes {
+    pub(crate) simulation: std::time::Duration,
+    pub(crate) sprites: std::time::Duration,
+}
+
 use crate::AppError;
 use crate::automap::AutomapController;
 use crate::controls::{Camera, RuntimeController};
@@ -61,6 +69,9 @@ pub(super) struct Session {
     /// Direction the world was last drawn facing, for frame statistics.
     #[cfg(feature = "devtools")]
     view_forward: Option<Vec3>,
+    /// CPU time spent since frame statistics last took it.
+    #[cfg(feature = "devtools")]
+    phase_times: PhaseTimes,
     pub(super) automap: Option<AutomapController>,
     plane_heights: FrameValue<f32>,
     sector_lights: FrameValue<i32>,
@@ -160,6 +171,12 @@ impl Session {
     #[cfg(feature = "devtools")]
     pub(super) const fn view_forward(&self) -> Option<Vec3> {
         self.view_forward
+    }
+
+    /// Takes the CPU time spent since the last call.
+    #[cfg(feature = "devtools")]
+    pub(super) fn take_phase_times(&mut self) -> PhaseTimes {
+        std::mem::take(&mut self.phase_times)
     }
 
     /// The missiles in flight and whether player one lives.
@@ -586,7 +603,13 @@ impl Session {
         self.prepare_screen_overlays(window_size, renderer.screen_blocks());
         let was_intermission = self.intermission_active();
         let screen = self.game_screen();
+        #[cfg(feature = "devtools")]
+        let started = web_time::Instant::now();
         let camera = self.advance_runtime(input, elapsed, simulate_gameplay);
+        #[cfg(feature = "devtools")]
+        {
+            self.phase_times.simulation += started.elapsed();
+        }
         if self.game_screen() != screen
             || std::mem::take(&mut self.level_restarted)
         {
@@ -880,6 +903,8 @@ impl Session {
         if let (Some(world_things), Some((level, _))) =
             (&mut self.world_things, runtime.player())
         {
+            #[cfg(feature = "devtools")]
+            let started = web_time::Instant::now();
             world_things.sync(
                 level,
                 runtime.level_tics(),
@@ -892,6 +917,10 @@ impl Session {
                 },
                 renderer,
             )?;
+            #[cfg(feature = "devtools")]
+            {
+                self.phase_times.sprites += started.elapsed();
+            }
         }
         if let Some(heights) = self.plane_heights.changed_nonempty() {
             renderer.set_plane_heights(heights)?;

@@ -16,6 +16,8 @@ pub(super) struct FrameReport {
     visibility_samples: u64,
     fires: bool,
     god: bool,
+    phases: crate::session::PhaseTimes,
+    phase_frames: u32,
 }
 
 impl FrameReport {
@@ -25,7 +27,16 @@ impl FrameReport {
             visibility_samples: 0,
             fires,
             god,
+            phases: crate::session::PhaseTimes::default(),
+            phase_frames: 0,
         }
+    }
+
+    /// Adds one frame's CPU time per phase.
+    pub(super) fn add_phases(&mut self, phases: crate::session::PhaseTimes) {
+        self.phases.simulation += phases.simulation;
+        self.phases.sprites += phases.sprites;
+        self.phase_frames += 1;
     }
 
     /// Whether player one holds fire throughout.
@@ -59,10 +70,20 @@ impl FrameReport {
             let player = if alive { "alive" } else { "dead" };
             format!("; {missiles} missiles in flight, player {player}")
         });
+        let per_frame = |time: Duration| {
+            time.as_secs_f64() * 1000.0 / f64::from(self.phase_frames.max(1))
+        };
+        let phases = format!(
+            "CPU ms per frame: simulation {:.2}, sprites {:.2}",
+            per_frame(self.phases.simulation),
+            per_frame(self.phases.sprites),
+        );
+        self.phases = crate::session::PhaseTimes::default();
+        self.phase_frames = 0;
         writeln!(
             io::stdout().lock(),
             "frame stats: {summary}; {}{fight}; visibility samples: {}\n  \
-             {}\n  {}\n  {}",
+             {phases}\n  {}\n  {}\n  {}",
             frame_stats::heading_report(view_forward),
             samples - self.visibility_samples,
             frame_stats::gpu_report(renderer.take_gpu_timings()),

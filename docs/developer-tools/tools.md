@@ -91,6 +91,10 @@ the map begins. `--god` keeps player one in god mode, so the fight goes on; a de
 turning too. Each summary then also gives the missiles in flight and whether player one lives. Use
 a map with at least 200 monsters to measure fights.
 
+Each summary's second line gives the mean CPU time per frame spent running game tics and building
+the world's sprites. A frame runs a tic only every few frames at high frame rates, so the
+simulation's figure is its share per frame, not a tic's cost; `actor-sim` measures that.
+
 The window cannot be resized in this mode. A compositor may otherwise maximize it shortly after it
 opens, which silently mixed 1600x900 and 1920x1080 runs and changed every pixel-bound pass. A
 summary whose surface changed during its interval says so. Compare runs only at equal surface sizes

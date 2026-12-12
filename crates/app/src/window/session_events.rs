@@ -209,6 +209,10 @@ impl WindowSession {
                 (size.width, size.height),
                 &mut self.renderer,
             )?;
+            #[cfg(feature = "devtools")]
+            if let Some(report) = &mut self.frame_report {
+                report.add_phases(self.session.take_phase_times());
+            }
         }
         self.advance_wipe(frame_time.as_secs_f32().min(0.1));
         let status = self.renderer.draw(|| {
