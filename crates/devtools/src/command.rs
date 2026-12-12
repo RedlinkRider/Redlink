@@ -25,6 +25,9 @@ pub enum DevCommand {
         /// Player one holds fire throughout, so its shots wake monsters.
         #[arg(long)]
         fire: bool,
+        /// Player one plays in god mode, so the fight goes on.
+        #[arg(long)]
+        god: bool,
         /// Where player one starts instead: X,Y, or the IDMYPOS message or
         /// the free-flight camera's x,y,z line pasted whole.
         #[arg(long, value_name = "X,Y", allow_hyphen_values = true)]
@@ -70,5 +73,8 @@ pub enum DevCommand {
         /// Player one holds fire throughout, so its shots wake monsters.
         #[arg(long)]
         fire: bool,
+        /// Player one plays in god mode, so the fight goes on.
+        #[arg(long)]
+        god: bool,
     },
 }

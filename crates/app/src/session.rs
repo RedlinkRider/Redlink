@@ -160,6 +160,27 @@ impl Session {
         self.view_forward
     }
 
+    /// The missiles in flight and whether player one lives.
+    #[cfg(feature = "devtools")]
+    pub(super) fn fight_report(&self) -> Option<(usize, bool)> {
+        let (level, body) = self.runtime.as_ref()?.player()?;
+        Some((redlink_devtools::missiles_in_flight(level), body.is_alive()))
+    }
+
+    /// Turns god mode on for player one when it is off.
+    #[cfg(feature = "devtools")]
+    pub(super) fn hold_god_mode(&mut self) {
+        let Some(runtime) = &mut self.runtime else {
+            return;
+        };
+        if runtime
+            .player()
+            .is_some_and(|(_, body)| !body.inventory().god_mode())
+        {
+            runtime.toggle_god_mode();
+        }
+    }
+
     /// The loading screen of a new game in `episode`, built from the
     /// mounted resources.
     pub(super) fn new_game_loading_art(

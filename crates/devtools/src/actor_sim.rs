@@ -95,17 +95,45 @@ fn state_text(actor: &RuntimeActor) -> String {
         .unwrap_or_else(|| "-".to_owned())
 }
 
+/// How `redlink dev actor-sim` runs a map.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ActorSimRun {
+    pub tics: u32,
+    /// Player one holds fire throughout.
+    pub fire: bool,
+    /// Player one plays in god mode.
+    pub god: bool,
+    /// Where player one starts instead of its start.
+    pub at: Option<ViewPoint>,
+}
+
+/// Counts the missiles in flight in `level`.
+#[must_use]
+pub fn missiles_in_flight(level: &RuntimeLevel) -> usize {
+    level
+        .actors()
+        .filter(|actor| {
+            actor.state().is_some_and(|state| {
+                state.definition().flags.missile
+                    && state.label() == StateLabel::Spawn
+            })
+        })
+        .count()
+}
+
 pub(crate) fn write_report(
     level: &mut RuntimeLevel,
     map: &str,
-    tics: u32,
-    fire: bool,
-    at: Option<ViewPoint>,
+    run: &ActorSimRun,
     mut output: impl Write,
 ) -> Result<(), DevToolError> {
+    let ActorSimRun { tics, fire, god, at } = *run;
     let rate = SimulationRate::DEFAULT;
     let mut player =
         PlayerBody::spawn(level).map_err(DevToolError::PlayerSpawn)?;
+    if god {
+        player.toggle_god_mode();
+    }
     if let Some(at) = at {
         let position = MapPoint { x: at.x, y: at.y };
         let angle = at.angle_degrees.unwrap_or(0.0).rem_euclid(360.0);
@@ -117,6 +145,8 @@ pub(crate) fn write_report(
     let mut movers = SectorMovers::new(level, rate);
     let mut records: Vec<_> = level.actors().map(ActorRecord::new).collect();
     let mut player_death_tic = None;
+    let mut missiles_peak = 0;
+    let mut missile_tics = 0;
     for tic in 1..=tics {
         if fire {
             player.hold_attack(true);
@@ -129,6 +159,9 @@ pub(crate) fn write_report(
         if !player.is_alive() {
             player_death_tic.get_or_insert(tic);
         }
+        let missiles = missiles_in_flight(level);
+        missiles_peak = missiles_peak.max(missiles);
+        missile_tics += missiles;
         for record in &mut records {
             record.observe(level.actor(record.id), tic);
         }
@@ -141,6 +174,12 @@ pub(crate) fn write_report(
     writeln!(output, "player\t{}\t{}", start.x, start.y)?;
     writeln!(output, "player_health\t{}", player.inventory().health())?;
     writeln!(output, "player_death_tic\t{}", tic_text(player_death_tic))?;
+    writeln!(output, "missiles_peak\t{missiles_peak}")?;
+    writeln!(
+        output,
+        "missile_tics\t{missile_tics}\t{:.1} a tic",
+        missile_tics as f64 / f64::from(tics.max(1))
+    )?;
     writeln!(output, "actors\t{}", records.len())?;
     writeln!(
         output,

@@ -108,18 +108,9 @@ pub fn write_actor_sim_report(
     resources: &ResourceStore,
     map: LumpName,
     options: LevelOptions,
-    tics: u32,
-    fire: bool,
-    at: Option<crate::ViewPoint>,
+    run: &crate::ActorSimRun,
     output: impl Write,
 ) -> Result<(), DevToolError> {
     let mut loaded = load_level(resources, map, options)?;
-    crate::actor_sim::write_report(
-        &mut loaded.level,
-        map.as_str(),
-        tics,
-        fire,
-        at,
-        output,
-    )
+    crate::actor_sim::write_report(&mut loaded.level, map.as_str(), run, output)
 }

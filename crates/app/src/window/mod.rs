@@ -558,8 +558,8 @@ impl WindowSession {
         phases.mark("window", Instant::now());
         #[cfg(feature = "devtools")]
         let frame_report = match flags.measure_frames {
-            FrameMeasurement::On { turn, fire } => {
-                Some(frame_report::FrameReport::new(turn, fire))
+            FrameMeasurement::On { turn, fire, god } => {
+                Some(frame_report::FrameReport::new(turn, fire, god))
             }
             FrameMeasurement::Off => None,
         };

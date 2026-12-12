@@ -22,6 +22,9 @@
 - Enable fast monsters with `--fast` and monster respawning with `--respawn` at any skill.
 - `redlink dev actor-sim TICS --at X,Y` starts player one there instead of
   at its start, taking the `IDMYPOS` message as pasted.
+- `--god` keeps player one alive in `redlink dev actor-sim` and
+  `redlink dev frame-stats`, so a fight goes on, and both count the
+  missiles in flight.
 
 - `redlink dev snapshot OUT.png --at X,Y` draws one view of a map to a PNG
   without a window, falling back to a software adapter. `--at` also takes

@@ -31,8 +31,11 @@ cargo run -p redlink -- dev actor-sim 1050 -iwad DOOM1.WAD -skill 4
 
 With `--fire` player one holds fire throughout, as the game's step does, so its shots alert monsters
 that can hear them. `--at X,Y` starts player one there instead, and takes the `IDMYPOS` message or
-the free-flight camera's line as pasted, so a fight seen in the game can be rerun. Time a run to
-measure the simulation's cost; use a map with at least 200 monsters, as smaller ones hide it.
+the free-flight camera's line as pasted, so a fight seen in the game can be rerun. With `--god`
+player one plays in god mode; without it a large fight soon kills it, and the monsters stop
+attacking. The report counts the missiles in flight: the peak, and summed over the tics with their
+mean. Time a run to measure the simulation's cost; use a map with at least 200 monsters, as
+smaller ones hide it.
 
 `redlink dev gpu` needs no IWAD. It lists the graphics adapters wgpu finds for the compiled backends
 (honoring `WGPU_BACKEND`) with their backend, device type, driver and PCI identifiers, names the
@@ -84,7 +87,9 @@ times. The turn is gameplay look input, which is dropped while a menu is open or
 changes; check that the headings advance by 45 degrees.
 
 With `--fire` player one holds fire throughout, as `actor-sim --fire` does, so a fight starts where
-the map begins. Use a map with at least 200 monsters to measure fights.
+the map begins. `--god` keeps player one in god mode, so the fight goes on; a dead player stops
+turning too. Each summary then also gives the missiles in flight and whether player one lives. Use
+a map with at least 200 monsters to measure fights.
 
 The window cannot be resized in this mode. A compositor may otherwise maximize it shortly after it
 opens, which silently mixed 1600x900 and 1920x1080 runs and changed every pixel-bound pass. A

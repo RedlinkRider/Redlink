@@ -173,13 +173,20 @@ impl WindowSession {
                 frame_time,
                 &mut self.renderer,
                 self.session.view_forward(),
+                || self.session.fight_report(),
             )?
         {
             self.input.gameplay.add_yaw(turn);
         }
         #[cfg(feature = "devtools")]
-        if self.frame_report.as_ref().is_some_and(|report| report.fires()) {
-            self.input.gameplay.set_action(redlink_input::Action::Attack, true);
+        if let Some(report) = &self.frame_report {
+            if report.fires() {
+                let attack = redlink_input::Action::Attack;
+                self.input.gameplay.set_action(attack, true);
+            }
+            if report.god() {
+                self.session.hold_god_mode();
+            }
         }
         let size = self.renderer.surface_size();
         // The original runs no game tics while the screen melts.

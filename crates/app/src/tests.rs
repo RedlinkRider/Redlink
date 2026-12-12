@@ -63,11 +63,21 @@ fn developer_tools_run_only_under_dev() {
         |arguments: &[&str]| LaunchRequest::from(parse(arguments).unwrap());
     assert_eq!(
         request(&["redlink", "dev", "actor-sim", "35"]).dev_command,
-        Some(DevCommand::ActorSim { tics: 35, fire: false, at: None })
+        Some(DevCommand::ActorSim {
+            tics: 35,
+            fire: false,
+            god: false,
+            at: None
+        })
     );
     assert_eq!(
         request(&["redlink", "dev", "actor-sim", "35", "--fire"]).dev_command,
-        Some(DevCommand::ActorSim { tics: 35, fire: true, at: None })
+        Some(DevCommand::ActorSim {
+            tics: 35,
+            fire: true,
+            god: false,
+            at: None
+        })
     );
     assert_eq!(
         request(&["redlink", "dev", "actor-sim", "1", "--at", "-64,32"])
@@ -75,12 +85,26 @@ fn developer_tools_run_only_under_dev() {
         Some(DevCommand::ActorSim {
             tics: 1,
             fire: false,
+            god: false,
             at: Some("-64,32".parse().unwrap()),
         })
     );
     assert_eq!(
         request(&["redlink", "dev", "frame-stats", "--fire"]).dev_command,
-        Some(DevCommand::FrameStats { turn: false, fire: true })
+        Some(DevCommand::FrameStats { turn: false, fire: true, god: false })
+    );
+    assert_eq!(
+        request(&["redlink", "dev", "actor-sim", "9", "--god"]).dev_command,
+        Some(DevCommand::ActorSim {
+            tics: 9,
+            fire: false,
+            god: true,
+            at: None
+        })
+    );
+    assert_eq!(
+        request(&["redlink", "dev", "frame-stats", "--god"]).dev_command,
+        Some(DevCommand::FrameStats { turn: false, fire: false, god: true })
     );
     assert_eq!(request(&["redlink", "-iwad", "x.wad"]).dev_command, None);
     assert!(parse(&["redlink", "actor-sim", "35"]).is_err());

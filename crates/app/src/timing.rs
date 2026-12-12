@@ -15,6 +15,8 @@ pub(crate) enum FrameMeasurement {
         turn: bool,
         /// Player one holds fire.
         fire: bool,
+        /// Player one plays in god mode.
+        god: bool,
     },
 }
 

@@ -15,20 +15,27 @@ pub(super) struct FrameReport {
     stats: FrameStats,
     visibility_samples: u64,
     fires: bool,
+    god: bool,
 }
 
 impl FrameReport {
-    pub(super) fn new(turns_view: bool, fires: bool) -> Self {
+    pub(super) fn new(turns_view: bool, fires: bool, god: bool) -> Self {
         Self {
             stats: FrameStats::new(Instant::now(), INTERVAL, turns_view),
             visibility_samples: 0,
             fires,
+            god,
         }
     }
 
     /// Whether player one holds fire throughout.
     pub(super) const fn fires(&self) -> bool {
         self.fires
+    }
+
+    /// Whether player one plays in god mode.
+    pub(super) const fn god(&self) -> bool {
+        self.god
     }
 
     /// Records one frame and prints a summary once per interval. Returns
@@ -39,6 +46,7 @@ impl FrameReport {
         frame_time: Duration,
         renderer: &mut Renderer<'_>,
         view_forward: Option<Vec3>,
+        fight: impl FnOnce() -> Option<(usize, bool)>,
     ) -> io::Result<Option<f32>> {
         let surface = renderer.surface_size();
         let Some(summary) =
@@ -47,10 +55,14 @@ impl FrameReport {
             return Ok(None);
         };
         let samples = renderer.visibility_samples();
+        let fight = fight().map_or_else(String::new, |(missiles, alive)| {
+            let player = if alive { "alive" } else { "dead" };
+            format!("; {missiles} missiles in flight, player {player}")
+        });
         writeln!(
             io::stdout().lock(),
-            "frame stats: {summary}; {}; visibility samples: {}\n  {}\n  \
-             {}\n  {}",
+            "frame stats: {summary}; {}{fight}; visibility samples: {}\n  \
+             {}\n  {}\n  {}",
             frame_stats::heading_report(view_forward),
             samples - self.visibility_samples,
             frame_stats::gpu_report(renderer.take_gpu_timings()),

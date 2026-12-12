@@ -186,9 +186,10 @@ fn run_dev_command(
             )?;
         }
         DevCommand::MapGeometry => inspect_map_geometry(request)?,
-        DevCommand::ActorSim { tics, fire, at } => {
-            inspect_actor_sim(request, tics, fire, at)?
-        }
+        DevCommand::ActorSim { tics, fire, god, at } => inspect_actor_sim(
+            request,
+            &redlink_devtools::ActorSimRun { tics, fire, god, at },
+        )?,
         DevCommand::Snapshot { output, at, angle, pitch, size, fov, steps } => {
             let view = redlink_devtools::SnapshotView {
                 at,
@@ -212,10 +213,10 @@ fn run_dev_command(
 #[cfg(not(target_arch = "wasm32"))]
 fn frame_measurement(request: &LaunchRequest) -> FrameMeasurement {
     #[cfg(feature = "devtools")]
-    if let Some(redlink_devtools::DevCommand::FrameStats { turn, fire }) =
+    if let Some(redlink_devtools::DevCommand::FrameStats { turn, fire, god }) =
         request.dev_command
     {
-        return FrameMeasurement::On { turn, fire };
+        return FrameMeasurement::On { turn, fire, god };
     }
     let _ = request;
     FrameMeasurement::Off
