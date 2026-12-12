@@ -1,0 +1,73 @@
+name: Version tag builds
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            executable: redlink
+            extension: tar.gz
+          - target: x86_64-pc-windows-gnu
+            executable: redlink.exe
+            extension: zip
+    env:
+      RUST_TARGET: ${{ matrix.target }}
+      EXECUTABLE: ${{ matrix.executable }}
+      PACKAGE: redlink-${{ github.ref_name }}-${{ matrix.target }}
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install MinGW
+        if: matrix.target == 'x86_64-pc-windows-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
+          echo CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc >> "$GITHUB_ENV"
+
+      - name: Build Redlink from the locked workspace
+        run: |
+          version=$(cargo metadata --locked --no-deps --format-version 1 |
+            jq -er '.packages[] | select(.name == "redlink") | .version')
+          test "$GITHUB_REF_NAME" = "v$version"
+          rustup target add "$RUST_TARGET"
+          cargo build --locked --release --package redlink --target "$RUST_TARGET"
+
+      - name: Package Redlink
+        run: |
+          binary="target/$RUST_TARGET/release/$EXECUTABLE"
+          mkdir "$PACKAGE"
+          install -m 755 "$binary" "$PACKAGE/$EXECUTABLE"
+          cp LICENSE README.md CHANGELOG.md docs/redlink.cfg.example "$PACKAGE/"
+          printf 'Source for this build: %s/%s/tree/%s\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$(git rev-parse HEAD)" > "$PACKAGE/SOURCE.txt"
+          case "$RUST_TARGET" in
+            x86_64-unknown-linux-gnu)
+              test "$("$binary" --version)" = "redlink ${GITHUB_REF_NAME#v}"
+              tar -czf "$PACKAGE.tar.gz" "$PACKAGE"
+              ;;
+            x86_64-pc-windows-gnu)
+              zip -qr "$PACKAGE.zip" "$PACKAGE"
+              ;;
+          esac
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PACKAGE }}.${{ matrix.extension }}
+          path: ${{ env.PACKAGE }}.${{ matrix.extension }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 7

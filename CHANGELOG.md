@@ -73,6 +73,10 @@
   CORPSE SLIDE, PIERCE FLATS). The menu has three columns with descriptive
   labels; the last wraps below the others on screens too narrow for three.
 
+- Download Linux and Windows x86-64 builds from the Actions run for each
+  version tag. The archives include a sample configuration and are retained
+  for seven days.
+
 ### Fixed bugs
 
 - Keep monsters, sectors, lights and animations running with
