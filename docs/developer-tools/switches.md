@@ -13,17 +13,3 @@ loads. The WAD loader still runs while the screen is visible; if loading finishe
 keeps rendering the loading screen until the requested time elapses. Its default is `0`, which adds
 no delay. For example, use `--dev-loading-screen-min-seconds 2` to keep each short load visible for
 at least two seconds.
-
-The `--dev-gpu-culling` switch culls scene clusters in a compute pass and draws them indirectly
-instead of culling them on the CPU. Where the device lacks compute shaders or indirect execution,
-Redlink warns and culls on the CPU. With `dev frame-stats`, the culling line then reports `GPU in N
-of M frames`, the clusters tested and the draws recorded; which clusters were drawn is known only to
-the GPU. See [Visibility and
-culling](../architecture/visibility.md#measured-occlusion) for its measured cost.
-
-The `--dev-gpu-occlusion` switch also culls scene clusters hidden behind depth already drawn. The
-scene is drawn in two passes: the first draws the clusters visible last frame, its depth is reduced
-to hierarchical depth (mip levels holding the farthest depth of the area each texel covers), and the
-second draws the clusters in view that this depth does not hide and the first pass did not draw. It
-needs indirect draw counts and otherwise falls back like `--dev-gpu-culling`. It is slower than CPU
-culling so far; see the TODO.

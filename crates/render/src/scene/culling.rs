@@ -17,17 +17,13 @@ use heights::ClusterHeights;
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Frustum {
     planes: [Vec4; 5],
-    view_projection: Mat4,
 }
 
 impl Frustum {
     /// Planes of a view-projection matrix whose clip depth is `0..=1`.
     pub(super) fn from_view_projection(matrix: Mat4) -> Self {
         let [x, y, z, w] = [0, 1, 2, 3].map(|row| matrix.row(row));
-        Self {
-            planes: [w + x, w - x, w + y, w - y, z],
-            view_projection: matrix,
-        }
+        Self { planes: [w + x, w - x, w + y, w - y, z] }
     }
 
     /// Whether any part of the box from `min` to `max` may be in view.
@@ -87,8 +83,6 @@ pub(super) struct SceneCulling {
     heights: ClusterHeights,
     /// Current view; `None` draws everything.
     frustum: Option<Frustum>,
-    /// Changes whenever some cluster's live bounds may have changed.
-    bounds_revision: u64,
 }
 
 impl SceneCulling {
@@ -157,18 +151,12 @@ impl SceneCulling {
                 plane_heights,
             ),
             frustum: None,
-            bounds_revision: 0,
         })
     }
 
-    pub(super) fn set_plane_heights(&mut self, plane_heights: &[f32]) {
-        if self.heights.update(plane_heights) {
-            self.bounds_revision = self.bounds_revision.wrapping_add(1);
-        }
-    }
-
-    pub(super) const fn bounds_revision(&self) -> u64 {
-        self.bounds_revision
+    /// Returns whether any cluster's bounds may have changed.
+    pub(super) fn set_plane_heights(&mut self, plane_heights: &[f32]) -> bool {
+        self.heights.update(plane_heights)
     }
 
     /// Every cluster with its lowest and highest live height.
@@ -186,21 +174,17 @@ impl SceneCulling {
         self.frustum.map(|frustum| frustum.planes)
     }
 
-    pub(super) fn view_projection(&self) -> Option<Mat4> {
-        self.frustum.map(|frustum| frustum.view_projection)
-    }
-
     /// The clusters of `batch`; empty for a batch drawn whole.
     pub(super) fn batch_cluster_range(&self, batch: usize) -> Range<usize> {
         self.batch_clusters.get(batch).cloned().unwrap_or(0..0)
     }
 
-    pub(super) fn set_view_projection(&mut self, matrix: Mat4) {
-        self.frustum = Some(Frustum::from_view_projection(matrix));
-    }
-
     pub(super) const fn batch_count(&self) -> usize {
         self.batch_clusters.len()
+    }
+
+    pub(super) fn set_view_projection(&mut self, matrix: Mat4) {
+        self.frustum = Some(Frustum::from_view_projection(matrix));
     }
 
     pub(super) const fn cluster_count(&self) -> usize {

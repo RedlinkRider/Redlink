@@ -25,7 +25,8 @@ fn device_and_queue() -> Option<(wgpu::Device, wgpu::Queue, wgpu::Backend)> {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("Redlink GPU smoke test"),
-                required_features: wgpu::Features::empty(),
+                required_features: adapter.features()
+                    & crate::scene::GpuCullingPipeline::FEATURE,
                 required_limits: wgpu::Limits::default(),
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 memory_hints: wgpu::MemoryHints::Performance,
@@ -215,7 +216,7 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
     });
     let target_view =
         target.create_view(&wgpu::TextureViewDescriptor::default());
-    let depth = crate::scene::create_depth_target(&device, 64, 48, false);
+    let depth = crate::scene::create_depth_target(&device, 64, 48);
     let mut encoder =
         device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("World sprite smoke-test encoder"),
@@ -491,7 +492,7 @@ fn world_sprite_row(light_level: i32, depth: f32) -> Option<u8> {
     });
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
     let depth_target =
-        crate::scene::create_depth_target(&device, width, height, false);
+        crate::scene::create_depth_target(&device, width, height);
     let mut encoder =
         device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("Sprite light test encoder"),

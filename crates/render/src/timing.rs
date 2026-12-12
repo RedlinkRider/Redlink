@@ -131,25 +131,12 @@ impl GpuTimer {
         &self,
         pass: TimedPass,
     ) -> Option<wgpu::RenderPassTimestampWrites<'_>> {
-        self.render_writes_part(pass, true, true)
-    }
-
-    /// Timestamp writes for a render pass that begins or ends `pass`, when
-    /// `pass` spans several render passes.
-    pub(super) fn render_writes_part(
-        &self,
-        pass: TimedPass,
-        begins: bool,
-        ends: bool,
-    ) -> Option<wgpu::RenderPassTimestampWrites<'_>> {
         let begin = pass as u32 * 2;
-        (self.timing && (begins || ends)).then_some(
-            wgpu::RenderPassTimestampWrites {
-                query_set: &self.queries,
-                beginning_of_pass_write_index: begins.then_some(begin),
-                end_of_pass_write_index: ends.then_some(begin + 1),
-            },
-        )
+        self.timing.then_some(wgpu::RenderPassTimestampWrites {
+            query_set: &self.queries,
+            beginning_of_pass_write_index: Some(begin),
+            end_of_pass_write_index: Some(begin + 1),
+        })
     }
 
     pub(super) fn compute_writes(

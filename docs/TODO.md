@@ -52,22 +52,21 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   cells or document genuinely degenerate ones.
   - [ ] Compatibility question: should a map count as compatible when these
     collapsed leaves are skipped, or must every leaf produce a nonzero plane?
-- [ ] Pursue occlusion culling as decided in
-  [Visibility and culling](architecture/visibility.md#decision), measuring
-  each step before the next.
-  - [ ] Add two-phase GPU hierarchical-depth occlusion with indirect draws
-    on capability-verified backends. On hold: the draft behind
-    `--dev-gpu-occlusion` (hierarchical depth, `cull_first`/`cull_second`,
-    split main pass). Evaluate one cost at a time against the CPU path on
-    suitable representative scenes:
-    - Cost of making the depth target sampled, alone (frustum mode).
-    - Cost of the pyramid build alone, and of splitting the main pass.
-    - Whether occlusion hides geometry it should not: compare screenshots of
-      a fixed view with input ignored, since live input moved the camera.
-    - IWAD-sized maps, where occlusion hides little.
-    - The RTX 3050 Ti, to tell Intel-specific costs from design costs.
-- [ ] Cull geometry hidden behind nearer walls; decide between the WAD's BSP
-  nodes and engine-owned structures. Helps indoor maps more than vast ones.
+- [ ] Skip what walls hide, as decided in
+  [Visibility and culling](architecture/visibility.md#decision). Measure each
+  step on Comatose.wad MAP01, FrozenT.wad MAP01, SOS_Boom.wad MAP32 and an
+  IWAD map, on the Intel and the NVIDIA GPU, with a fixed view and input
+  ignored. Drop a step that costs more than it saves.
+  - [ ] Walk the BSP from the camera, nearest leaf first, and collect the
+    visible leaves. Only one-sided walls and closed openings cover view
+    angles, at the live plane heights; pitched views widen the angles.
+    Fall back to frustum culling without usable nodes.
+  - [ ] Check that snapshots with and without it are identical, across
+    doors, pitched views and free flight.
+  - [ ] Skip sprites whose sector has no visible leaf, as the original does,
+    before choosing their picture, rotation and light.
+  - [ ] Skip scene clusters without a visible leaf, if the saving is
+    measurable.
 - [ ] Re-evaluate the depth pre-pass after culling reduces the geometry
   drawn, using the representative renderer workload suite.
 - [ ] Find where the GL backend's remaining 1.4–1.8 times longer frames go

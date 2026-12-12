@@ -1,11 +1,13 @@
 #[cfg(target_arch = "wasm32")]
 use crate::BrowserBackend;
 use crate::image::create_pipeline;
-use crate::scene::{create_depth_target, create_scene_pipelines};
+use crate::scene::{
+    GpuCullingPipeline, create_depth_target, create_scene_pipelines,
+};
 use crate::timing::GpuTimer;
 use crate::{
-    DevicePipelines, GpuCullingMode, RenderError, Renderer, RendererSelection,
-    SurfaceSize, backend,
+    DevicePipelines, RenderError, Renderer, RendererSelection, SurfaceSize,
+    backend,
 };
 
 impl<'window> Renderer<'window> {
@@ -142,11 +144,11 @@ impl<'window> Renderer<'window> {
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("Redlink GPU device"),
                 // Timestamps are optional; timing is reported unsupported
-                // without them. Without indirect counts, GPU culling
-                // submits a draw for every cluster.
+                // without them. Without indirect counts, scenes are culled
+                // on the CPU.
                 required_features: adapter.features()
                     & (wgpu::Features::TIMESTAMP_QUERY
-                        | wgpu::Features::MULTI_DRAW_INDIRECT_COUNT),
+                        | GpuCullingPipeline::FEATURE),
                 required_limits,
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 memory_hints: wgpu::MemoryHints::Performance,
@@ -175,7 +177,6 @@ impl<'window> Renderer<'window> {
             scene_pipeline,
             scene_surface_pipeline,
             gpu_culling,
-            hierarchical_depth,
             visibility,
             map,
             mut screen,
@@ -196,7 +197,6 @@ impl<'window> Renderer<'window> {
             &device,
             configuration.width,
             configuration.height,
-            false,
         );
         // GL timestamps were observed running backwards between passes
         // (Mesa, wgpu 30), so GL reports timing as unsupported rather than
@@ -228,10 +228,6 @@ impl<'window> Renderer<'window> {
             scene_surface_pipeline,
             scene: None,
             gpu_culling,
-            gpu_culling_mode: GpuCullingMode::Off,
-            hierarchical_depth_pipeline: hierarchical_depth,
-            hierarchical_depth: None,
-            depth_generation: 0,
             visibility,
             visibility_enabled: false,
             timer,

@@ -5,8 +5,7 @@ use std::time::Duration;
 
 use redlink_engine::SkillLevel;
 use redlink_render::{
-    FrameStatus, GpuCullingMode, Renderer, RendererSelection, ScreenFlash,
-    SurfaceSize,
+    FrameStatus, Renderer, RendererSelection, ScreenFlash, SurfaceSize,
 };
 use tracing::{info, warn};
 use web_time::Instant;
@@ -559,14 +558,6 @@ impl WindowSession {
         let vsync = !flags.measure_frames.enabled();
         set_vsync(&mut renderer, vsync);
         renderer.set_gpu_timing(flags.measure_frames.enabled());
-        let culling = renderer.set_gpu_culling(flags.gpu_culling);
-        if culling != flags.gpu_culling {
-            warn!(
-                requested = ?flags.gpu_culling,
-                used = ?culling,
-                "this device cannot cull scene clusters as requested"
-            );
-        }
         phases.mark("window", Instant::now());
         #[cfg(feature = "devtools")]
         let frame_report = match flags.measure_frames {
@@ -794,7 +785,6 @@ pub(super) struct LaunchFlags {
     pub(super) renderer: RendererSelection,
     pub(super) measure_frames: FrameMeasurement,
     pub(super) double_escape_quits: bool,
-    pub(super) gpu_culling: GpuCullingMode,
 }
 
 /// Turns vsync on or off, warning when the surface keeps waiting for the

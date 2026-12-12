@@ -36,8 +36,6 @@ use clap::Parser;
 #[cfg(not(target_arch = "wasm32"))]
 use cli::{Cli, LaunchRequest, normalize_legacy_args};
 use redlink_engine::{LevelLoadError, PlayerSpawnError, RuntimeMapError};
-#[cfg(not(target_arch = "wasm32"))]
-use redlink_render::GpuCullingMode;
 use redlink_render::RenderError;
 use redlink_render::mesh::SceneError;
 #[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
@@ -116,11 +114,6 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
         .unwrap_or_default();
     let measure_frames = frame_measurement(&request);
     let double_escape_quits = dev.dev_double_escape_quits;
-    let gpu_culling = match (dev.dev_gpu_culling, dev.dev_gpu_occlusion) {
-        (_, true) => GpuCullingMode::Occlusion,
-        (true, false) => GpuCullingMode::Frustum,
-        (false, false) => GpuCullingMode::Off,
-    };
     let loading_screen_min_seconds = dev.dev_loading_screen_min_seconds;
     // Measurements run with the defaults, and change no saved setting.
     let config = (!measure_frames.enabled())
@@ -158,7 +151,6 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
                 renderer,
                 measure_frames,
                 double_escape_quits,
-                gpu_culling,
             },
         },
         phases,

@@ -114,14 +114,6 @@ pub(super) struct DevSwitches {
     /// Keep a completed native loading screen visible for at least this many seconds.
     #[arg(long, global = true, value_name = "SECONDS", default_value_t = 0)]
     pub(super) dev_loading_screen_min_seconds: u16,
-
-    /// Cull scene clusters on the GPU and draw them indirectly, where supported.
-    #[arg(long, global = true)]
-    pub(super) dev_gpu_culling: bool,
-
-    /// Also cull scene clusters hidden behind drawn depth, where supported.
-    #[arg(long, global = true)]
-    pub(super) dev_gpu_occlusion: bool,
 }
 
 #[derive(Clone, Debug)]

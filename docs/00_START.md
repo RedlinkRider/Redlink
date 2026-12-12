@@ -23,7 +23,7 @@ Subsystem work must also follow the relevant architecture documents:
 * [Player feel audit](vanilla-feel-audit.md) for how player movement, view and weapon behaviour compare with the original source.
 * [Classic scene rendering](architecture/classic-rendering.md) for sector lighting, the sky, masked middle textures, texture animation and switch textures: the classic software-renderer behaviors reproduced on the GPU.
 * [Line specials and sector movers](architecture/sector-movers.md) for special translation, compatibility profiles, the use action, doors, fixed-step mover scheduling and GPU plane heights.
-* [Visibility and culling](architecture/visibility.md) for which map geometry a frame submits: requirements, alternatives and the selected culling direction.
+* [Visibility and culling](architecture/visibility.md) for which map geometry a frame submits: requirements, measurements and the next step.
 * [Actor architecture](architecture/actors.md) for actor definitions, their states and action functions, and implemented actor behavior.
 * [Developer tools](developer-tools/README.md) for the `redlink dev` tools, the `--dev-*` switches and
   their rules; its documents wrap at 100 columns.

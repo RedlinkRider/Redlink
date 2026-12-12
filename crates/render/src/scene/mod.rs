@@ -13,12 +13,8 @@ pub(super) fn native_scene_shader() -> std::borrow::Cow<'static, str> {
 use crate::backend::{self, RendererBackend};
 pub use culling::CullingStats;
 use culling::SceneCulling;
-pub use gpu_culling::GpuCullingMode;
+use gpu_culling::GpuCulling;
 pub(crate) use gpu_culling::GpuCullingPipeline;
-use gpu_culling::{CullingPhase, GpuCulling};
-pub(crate) use hierarchical_depth::{
-    HierarchicalDepth, HierarchicalDepthPipeline,
-};
 use material::{UploadedMaterial, upload_colormap, upload_material};
 pub use occlusion_probe::OcclusionSample;
 use occlusion_probe::{OcclusionProbe, ProbeTargets};
@@ -190,10 +186,10 @@ pub(super) struct UploadedScene {
     pub(super) batch_materials: Vec<usize>,
     culling: SceneCulling,
     culling_stats: CullingStats,
+    /// Present when clusters are culled on the GPU instead of the CPU.
+    gpu_culling: Option<GpuCulling>,
     /// Created on the first occlusion sample request.
     occlusion_probe: Option<OcclusionProbe>,
-    /// Culls clusters on the GPU when enabled.
-    gpu_culling: Option<GpuCulling>,
     camera_buffer: wgpu::Buffer,
     plane_buffer: wgpu::Buffer,
     plane_uniform_data: Option<Vec<[f32; 4]>>,
@@ -251,23 +247,14 @@ impl UploadedScene {
                 else {
                     continue;
                 };
-                if let Some(gpu) = &self.gpu_culling {
-                    let clusters = self.culling.batch_cluster_range(index);
+                let clusters = self.culling.batch_cluster_range(index);
+                if let Some(gpu) = &self.gpu_culling
+                    && !clusters.is_empty()
+                {
                     pass.set_bind_group(1, &material.bind_group, &[]);
+                    gpu.draw(pass, index, &clusters);
                     stats.draws += 1;
-                    stats.indices_total += u64::from(batch.index_count);
-                    if clusters.is_empty() {
-                        stats.indices_drawn += u64::from(batch.index_count);
-                        pass.draw_indexed(
-                            batch.first_index
-                                ..batch.first_index + batch.index_count,
-                            0,
-                            0..1,
-                        );
-                    } else {
-                        stats.clusters_tested += clusters.len() as u64;
-                        gpu.draw(pass, index, clusters, CullingPhase::First);
-                    }
+                    stats.clusters_tested += clusters.len() as u64;
                     continue;
                 }
                 let mut bound = false;
@@ -289,93 +276,24 @@ impl UploadedScene {
         self.culling_stats += stats;
     }
 
-    /// Draws the clusters found visible after the first phase's depth,
-    /// when the frame culls by occlusion.
-    pub(super) fn draw_second_phase(
-        &self,
-        pass: &mut wgpu::RenderPass<'_>,
-        pipelines: &ScenePipelines,
-    ) {
-        let Some(gpu) = self.gpu_culling.as_ref().filter(|gpu| gpu.phased())
-        else {
-            return;
-        };
-        pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
-        pass.set_index_buffer(
-            self.index_buffer.slice(..),
-            wgpu::IndexFormat::Uint32,
-        );
-        for (masked, pipeline) in
-            [(false, &pipelines.opaque), (true, &pipelines.masked)]
-        {
-            pass.set_pipeline(pipeline);
-            pass.set_bind_group(0, &self.camera_bind_group, &[]);
-            for (index, material) in self.batch_materials.iter().enumerate() {
-                let clusters = self.culling.batch_cluster_range(index);
-                let Some(material) = self
-                    .materials
-                    .get(*material)
-                    .filter(|material| material.masked == masked)
-                else {
-                    continue;
-                };
-                if clusters.is_empty() {
-                    continue;
-                }
-                pass.set_bind_group(1, &material.bind_group, &[]);
-                gpu.draw(pass, index, clusters, CullingPhase::Second);
-            }
-        }
-    }
-
-    /// Culls this scene's clusters on the GPU with `pipeline`, also by
-    /// occlusion when `occlusion` is set, or on the CPU without a pipeline.
-    pub(super) fn set_gpu_culling(
+    /// Culls this scene's clusters with `pipeline` from now on.
+    pub(super) fn cull_on_gpu(
         &mut self,
         device: &wgpu::Device,
-        pipeline: Option<&GpuCullingPipeline>,
-        occlusion: bool,
+        pipeline: &GpuCullingPipeline,
     ) {
-        self.gpu_culling = pipeline.and_then(|pipeline| {
-            GpuCulling::new(device, pipeline, &self.culling, occlusion)
-        });
+        self.gpu_culling = GpuCulling::new(device, pipeline, &self.culling);
     }
 
-    /// Records the GPU culling pass that this frame's first scene draws
-    /// read. With `hierarchy`, the frame culls by occlusion in two phases.
+    /// Records the GPU culling that [`Self::draw`] relies on, when enabled.
     pub(super) fn record_gpu_culling(
         &mut self,
-        device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
         queue: &wgpu::Queue,
         pipeline: &GpuCullingPipeline,
-        hierarchy: Option<(&HierarchicalDepth, [f32; 4])>,
     ) {
         if let Some(gpu) = &mut self.gpu_culling {
-            gpu.record(
-                device,
-                encoder,
-                queue,
-                pipeline,
-                &self.culling,
-                hierarchy,
-            );
-        }
-    }
-
-    /// Whether the frame recorded last draws a second occlusion phase.
-    pub(super) fn culls_in_two_phases(&self) -> bool {
-        self.gpu_culling.as_ref().is_some_and(GpuCulling::phased)
-    }
-
-    /// Records the second phase's culling against the filled `hierarchy`.
-    pub(super) fn record_second_culling(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        pipeline: &GpuCullingPipeline,
-    ) {
-        if let Some(gpu) = &self.gpu_culling {
-            gpu.record_second(encoder, pipeline);
+            gpu.record(encoder, queue, pipeline, &self.culling);
         }
     }
 
@@ -608,8 +526,8 @@ impl UploadedScene {
                 .collect(),
             culling,
             culling_stats: CullingStats::default(),
-            occlusion_probe: None,
             gpu_culling: None,
+            occlusion_probe: None,
             camera_buffer,
             plane_buffer,
             plane_uniform_data,
@@ -629,7 +547,11 @@ impl UploadedScene {
         plane_heights: &[f32],
     ) -> Result<(), RenderError> {
         validate_plane_heights(plane_heights, self.plane_count)?;
-        self.culling.set_plane_heights(plane_heights);
+        if self.culling.set_plane_heights(plane_heights)
+            && let Some(gpu) = &mut self.gpu_culling
+        {
+            gpu.invalidate_bounds();
+        }
         if let Some(packed) = &mut self.plane_uniform_data {
             backend::webgl2::update_f32(packed, plane_heights);
             queue.write_buffer(
@@ -748,7 +670,6 @@ impl UploadedScene {
 
 mod culling;
 mod gpu_culling;
-mod hierarchical_depth;
 mod material;
 mod occlusion_probe;
 mod pipeline;

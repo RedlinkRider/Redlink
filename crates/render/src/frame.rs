@@ -208,73 +208,24 @@ impl Renderer<'_> {
         };
         let scene_viewport = self.scene_viewport();
         let mut scene = self.scene.as_mut().filter(|_| self.map_view.is_none());
+        if let (Some(scene), Some(pipeline)) = (&mut scene, &self.gpu_culling) {
+            scene.record_gpu_culling(encoder, &self.queue, pipeline);
+        }
         let (viewport_x, viewport_y, viewport_width, viewport_height) =
             scene_viewport;
-        if let (Some(scene), Some(pipeline)) =
-            (scene.as_deref_mut(), self.gpu_culling.as_ref())
-        {
-            scene.record_gpu_culling(
-                &self.device,
-                encoder,
-                &self.queue,
-                pipeline,
-                self.hierarchical_depth.as_ref().map(|hierarchy| {
-                    (
-                        hierarchy,
-                        [
-                            viewport_x,
-                            viewport_y,
-                            viewport_width,
-                            viewport_height,
-                        ]
-                        .map(|value| value as f32),
-                    )
-                }),
-            );
-        }
-        let two_phases =
-            scene.as_ref().is_some_and(|scene| scene.culls_in_two_phases());
         let timer = self.timer.as_ref().filter(|_| measured);
         let surface_ids = match &scene {
             Some(_) if measured => self.visibility.begin_frame(),
             _ => None,
         };
         let wrote_ids = surface_ids.is_some();
-        // With occlusion, the scene is drawn in two passes, between which
-        // the first pass's depth is reduced and the rest of the scene culled.
-        for second in [false, true] {
-            if second {
-                if !two_phases {
-                    break;
-                }
-                if let (
-                    Some(scene),
-                    Some(hierarchy),
-                    Some(reduce),
-                    Some(cull),
-                ) = (
-                    scene.as_deref(),
-                    self.hierarchical_depth.as_ref(),
-                    self.hierarchical_depth_pipeline.as_ref(),
-                    self.gpu_culling.as_ref(),
-                ) {
-                    hierarchy.record(encoder, reduce);
-                    scene.record_second_culling(encoder, cull);
-                }
-            }
-            let load = |clear| {
-                if second {
-                    wgpu::LoadOp::Load
-                } else {
-                    wgpu::LoadOp::Clear(clear)
-                }
-            };
+        {
             let color = Some(wgpu::RenderPassColorAttachment {
                 view,
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: load(background),
+                    load: wgpu::LoadOp::Clear(background),
                     store: wgpu::StoreOp::Store,
                 },
             });
@@ -286,7 +237,7 @@ impl Renderer<'_> {
                         depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
-                            load: load(wgpu::Color {
+                            load: wgpu::LoadOp::Clear(wgpu::Color {
                                 r: f64::from(NO_SURFACE),
                                 g: 0.0,
                                 b: 0.0,
@@ -305,31 +256,25 @@ impl Renderer<'_> {
                 wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_target.view,
                     depth_ops: Some(wgpu::Operations {
-                        load: if second {
-                            wgpu::LoadOp::Load
-                        } else {
-                            wgpu::LoadOp::Clear(1.0)
-                        },
+                        load: wgpu::LoadOp::Clear(1.0),
                         store: wgpu::StoreOp::Store,
                     }),
                     stencil_ops: None,
                 }
             });
-            let last = second || !two_phases;
             let mut pass =
                 encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Redlink clear pass"),
                     color_attachments,
                     depth_stencil_attachment: depth_attachment,
-                    timestamp_writes: timer.and_then(|timer| {
-                        timer.render_writes_part(TimedPass::Main, !second, last)
-                    }),
+                    timestamp_writes: timer
+                        .and_then(|timer| timer.render_writes(TimedPass::Main)),
                     occlusion_query_set: None,
                     multiview_mask: None,
                 });
             if self.map_view.is_some() {
                 self.map.draw(&mut pass);
-            } else if let Some(scene) = scene.as_deref_mut() {
+            } else if let Some(scene) = scene {
                 pass.set_viewport(
                     viewport_x as f32,
                     viewport_y as f32,
@@ -345,14 +290,8 @@ impl Renderer<'_> {
                 } else {
                     &self.scene_pipeline
                 };
-                if second {
-                    scene.draw_second_phase(&mut pass, pipelines);
-                } else {
-                    scene.draw(&mut pass, pipelines);
-                }
-                if last {
-                    self.world_sprites.draw(&mut pass, with_ids.is_some());
-                }
+                scene.draw(&mut pass, pipelines);
+                self.world_sprites.draw(&mut pass, with_ids.is_some());
             } else if let Some(image) = &self.image {
                 image.draw(
                     &mut pass,

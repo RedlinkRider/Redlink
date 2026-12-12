@@ -58,8 +58,8 @@
 
 ### Fixed bugs
 
-- Load maps with very many SEGs, in seconds instead of up to minutes, and 
-maps with many pillars in one BSP leaf, which never finished loading.
+- Load maps with very many SEGs, in seconds instead of up to minutes, and
+  maps with many pillars in one BSP leaf, which never finished loading.
 - Draw monsters, items and decorations with the palette's own colours, not
   brightened a second time. They looked washed out beside the walls, most of
   all under the pain, pickup and suit tints or with gamma correction.
@@ -222,6 +222,8 @@ maps with many pillars in one BSP leaf, which never finished loading.
 
 ### Breaking changes
 
+- Cull scene clusters on the GPU by default where the device can draw them
+  indirectly; the CPU culls otherwise.
 - Launching without `--warp` or `--skill` shows the title screen instead of
   starting in the first map.
 - Developer tools run under a `dev` subcommand: `redlink dev iwad`,
