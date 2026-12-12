@@ -16,6 +16,7 @@ game and carry across levels for the session.
 | Blocklink misses | none |
 | Infinitely tall things | GZDoom `compat_nopassover` |
 | Sky color under invulnerability | MBF21 `comp_skymap` |
+| Hall of mirrors | the reverse of Helion's `ClearScreen` |
 | Positive movement splitting | DSDA-Doom `comp_moveblock` |
 | MAP30 monster telefrags | MBF21 `comp_telefrag` shares the enabled behavior. Redlink's off setting disables monster telefrags entirely. |
 
@@ -42,6 +43,7 @@ monster state.
 | `slide_traces_whole_lines` | on | yes |
 | `corpses_slide_off_steps` | on | yes |
 | `shots_pass_through_planes` | off | yes |
+| `hall_of_mirrors` | on | yes |
 | lost soul limit | off | no, documented only |
 
 ## `hitscan_thing_diagonal`
@@ -183,6 +185,20 @@ monster state.
 - **Off:** shots stop at the floor or ceiling, which also stops them from
   hitting things or activating lines beyond.
 - **Default:** off, as in Helion, because shots follow the view's pitch.
+- **Boom:** no `comp_*` equivalent.
+
+## `hall_of_mirrors`
+
+- **Vanilla:** the view is never cleared. Where nothing is drawn, as on a
+  wall without a texture, the previous frame stays and smears as the player
+  turns.
+- **Modern ports:** Helion does the same unless its `ClearScreen` is set.
+- **Redlink:** only the world smears; the weapon, the HUD and messages do
+  not. A new level or view size starts from a cleared view. Upper and lower
+  walls without a texture are still filled with the neighbouring flat where
+  the original's flood would fill them.
+- **Off:** such pixels show a plain dark colour.
+- **Default:** on, as in the original and Helion.
 - **Boom:** no `comp_*` equivalent.
 
 ## Lost soul limit

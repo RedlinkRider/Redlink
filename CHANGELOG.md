@@ -28,6 +28,9 @@
 - Switch on blocklink misses under Options > Compatibility to make movement
   checks miss wide monsters centred more than 32 units beyond the mover's
   box, as the original does. Off by default, as in Helion.
+- Switch the hall of mirrors on or off under Options > Compatibility. It is on
+  by default, as in the original: where a map draws nothing, as on a wall
+  without a texture, the view keeps what earlier frames left there.
 - Set gamma correction under Options > Video, off or at one of four levels,
   as F11 does.
 - Turn vertical sync on or off under Options > Video. It is on by default,

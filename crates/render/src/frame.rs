@@ -212,6 +212,28 @@ impl Renderer<'_> {
             },
         };
         let scene_viewport = self.scene_viewport();
+        let kept_view = if self.scene.is_some()
+            && self.map_view.is_none()
+            && !self.transparent_background
+        {
+            self.hall_of_mirrors.target(
+                &self.device,
+                format,
+                (self.configuration.width, self.configuration.height),
+            )
+        } else {
+            self.hall_of_mirrors.forget();
+            None
+        };
+        let (world_texture, world_view, world_load) = match &kept_view {
+            Some(kept) if kept.drawn => {
+                (&kept.texture, &kept.view, wgpu::LoadOp::Load)
+            }
+            Some(kept) => {
+                (&kept.texture, &kept.view, wgpu::LoadOp::Clear(background))
+            }
+            None => (texture, view, wgpu::LoadOp::Clear(background)),
+        };
         let mut scene = self.scene.as_mut().filter(|_| self.map_view.is_none());
         if let (Some(scene), Some(pipeline)) = (&mut scene, &self.gpu_culling) {
             scene.record_gpu_culling(encoder, &self.queue, pipeline);
@@ -226,11 +248,11 @@ impl Renderer<'_> {
         let wrote_ids = surface_ids.is_some();
         {
             let color = Some(wgpu::RenderPassColorAttachment {
-                view,
+                view: world_view,
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(background),
+                    load: world_load,
                     store: wgpu::StoreOp::Store,
                 },
             });
@@ -314,13 +336,13 @@ impl Renderer<'_> {
         if (world_fuzz || self.screen.has_fuzz())
             && let Some(copy) = &mut self.scene_copy
         {
-            copy.capture(&self.device, &self.queue, encoder, texture);
+            copy.capture(&self.device, &self.queue, encoder, world_texture);
         }
         let copy = self.scene_copy.as_ref().and_then(SceneCopy::bind_group);
         if world_fuzz && let Some(copy) = copy {
             self.world_sprites.draw_fuzz(
                 encoder,
-                (view, &self.depth_target.view),
+                (world_view, &self.depth_target.view),
                 scene_viewport,
                 copy,
             );
@@ -336,6 +358,9 @@ impl Renderer<'_> {
                 scene_viewport,
                 pipeline,
             );
+        }
+        if kept_view.is_some() {
+            self.hall_of_mirrors.record(encoder, view);
         }
         let wide = self.configuration.width as f32 * 240.0
             / self.configuration.height.max(1) as f32

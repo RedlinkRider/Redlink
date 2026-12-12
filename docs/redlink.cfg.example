@@ -47,3 +47,4 @@ compat_monsters_telefrag_on_map30 1
 compat_slide_traces_whole_lines 1
 compat_corpses_slide_off_steps 1
 compat_shots_pass_through_planes 0
+compat_hall_of_mirrors 1

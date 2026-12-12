@@ -123,6 +123,7 @@ fn gamma_brightens_colours_but_not_alpha_and_off_changes_nothing() {
 }
 
 mod gpu;
+mod hall_of_mirrors;
 
 #[test]
 fn only_immediate_or_mailbox_presentation_is_unpaced() {

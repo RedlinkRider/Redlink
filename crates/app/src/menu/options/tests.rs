@@ -204,7 +204,7 @@ fn compatibility_options_return_typed_toggle_actions() {
             Some(MenuAction::ToggleCompatibility(*option))
         );
     }
-    assert_eq!(COMPATIBILITY.len(), 7);
+    assert_eq!(COMPATIBILITY.len(), 8);
     assert_eq!(
         COMPATIBILITY.iter().map(|entry| entry.label()).collect::<Vec<_>>(),
         vec![
@@ -213,6 +213,7 @@ fn compatibility_options_return_typed_toggle_actions() {
             "Blocklink Misses",
             "Infinitely Tall Things",
             "Sky Under Invulnerability",
+            "Hall of Mirrors",
             "Positive Movement Splitting",
             "Monster Telefrags on MAP30",
         ]
@@ -259,7 +260,7 @@ fn compatibility_descriptions_are_neutral_and_follow_selection() {
         assert!(!description.is_empty());
         description
     });
-    assert_eq!(descriptions.count(), 7);
+    assert_eq!(descriptions.count(), 8);
 
     let mut menu = menu();
     open_compatibility(&mut menu);

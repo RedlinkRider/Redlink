@@ -129,6 +129,10 @@ pub struct CompatibilityFlags {
     /// only at a wall, where its puff appears, as the original does. Off,
     /// it stops at the floor or ceiling.
     pub shots_pass_through_planes: bool,
+    /// Where the map draws nothing, as on a wall without a texture, the view
+    /// keeps the earlier frames' pixels, as the original does. Off, it
+    /// shows a plain background colour.
+    pub hall_of_mirrors: bool,
 }
 
 impl CompatibilityFlags {
@@ -145,6 +149,7 @@ impl CompatibilityFlags {
         slide_traces_whole_lines: true,
         corpses_slide_off_steps: true,
         shots_pass_through_planes: false,
+        hall_of_mirrors: true,
     };
 }
 

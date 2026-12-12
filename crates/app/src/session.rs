@@ -893,6 +893,7 @@ impl Session {
                     .flags
                     .sky_unaffected_by_invulnerability,
             });
+            renderer.set_hall_of_mirrors(level.profile().flags.hall_of_mirrors);
         }
         renderer.set_camera(
             camera.position.to_array(),

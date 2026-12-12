@@ -190,6 +190,10 @@ impl<'window> Renderer<'window> {
             crate::fuzz::SceneCopy::new(&device, configuration.format)
         });
         let wipe = crate::wipe::Wipe::new(&device, configuration.format);
+        let hall_of_mirrors = crate::hall_of_mirrors::HallOfMirrors::new(
+            &device,
+            configuration.format,
+        );
         let copy_layout = scene_copy.as_ref().map(|copy| &copy.layout);
         world_sprites.set_fuzz(&device, configuration.format, copy_layout);
         screen.set_fuzz(&device, configuration.format, copy_layout);
@@ -243,6 +247,7 @@ impl<'window> Renderer<'window> {
             scene_copy,
             gamma: 0,
             wipe,
+            hall_of_mirrors,
             field_of_view_degrees: crate::DEFAULT_FIELD_OF_VIEW_DEGREES,
             transparent_background: false,
         })
@@ -332,6 +337,7 @@ impl<'window> Renderer<'window> {
                 self.backend.supports_visibility(),
             );
             self.wipe.set_format(&self.device, configuration.format);
+            self.hall_of_mirrors.set_format(&self.device, configuration.format);
         }
         match (&mut self.scene_copy, copyable) {
             (Some(copy), true) => copy.set_format(configuration.format),

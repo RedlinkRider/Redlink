@@ -89,6 +89,7 @@ pub(crate) enum CompatibilityOption {
     BlocklinkMisses,
     InfinitelyTallThings,
     SkyDuringInvulnerability,
+    HallOfMirrors,
     PositiveMovesSplitOnly,
     MonsterTelefragsMap30,
 }
@@ -111,6 +112,7 @@ impl CompatibilityOption {
             Option::SkyDuringInvulnerability => {
                 &mut flags.sky_unaffected_by_invulnerability
             }
+            Option::HallOfMirrors => &mut flags.hall_of_mirrors,
             Option::PositiveMovesSplitOnly => {
                 &mut flags.positive_moves_split_only
             }
@@ -142,6 +144,10 @@ const COMPATIBILITY: &[Entry] = &[
     Entry::Setting(
         "Sky Under Invulnerability",
         Setting::Compatibility(CompatibilityOption::SkyDuringInvulnerability),
+    ),
+    Entry::Setting(
+        "Hall of Mirrors",
+        Setting::Compatibility(CompatibilityOption::HallOfMirrors),
     ),
     Entry::Setting(
         "Positive Movement Splitting",
@@ -928,6 +934,9 @@ fn compatibility_description(option: CompatibilityOption) -> &'static str {
         }
         Option::SkyDuringInvulnerability => {
             "The sky keeps its normal colors while invulnerability changes the rest of the view."
+        }
+        Option::HallOfMirrors => {
+            "Where the map draws nothing, the view keeps what earlier frames left there."
         }
         Option::PositiveMovesSplitOnly => {
             "Only fast eastward and northward moves are split into steps."

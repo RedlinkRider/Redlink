@@ -281,7 +281,6 @@ Expand these into smaller tasks only as their prerequisites become active.
 
 ## Later: settings
 
-- [ ] Clear screen buffer before drawing for HoM effect. (Helion)
 - [ ] Lock simulation and user input of opened map when another would be opened.
   - [ ] maybe not a setting and enforce loading screen on IDCLEV too?
 - [ ] Mini HUD requires fine-tuning.

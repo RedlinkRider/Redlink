@@ -194,6 +194,16 @@ Y, Z), the lower-tier camera at (796, −1760, −431) faced linedef 2504 along 
 183,340 to zero in the lower view and from 159,547 to one in the upper view. Software-renderer pixel equivalence remains
 untested.
 
+## Hall of mirrors
+
+Where the map draws nothing, the compatibility flag `hall_of_mirrors` lets the earlier frames show through, as in the
+original. A presented surface is not preserved, so `HallOfMirrors` (`hall_of_mirrors.rs`) keeps one texture of the
+surface's size. The world is drawn into it without clearing its colour, then copied to the frame before the screen pass,
+so the weapon, the HUD and the palette flashes never smear. It starts cleared after a new scene, the automap, or a new
+view or surface size, so no other screen shows through. With the flag off the texture does not exist and the world is
+drawn straight into the cleared frame. On Vulkan at 1920x1080 the frame rate on Freedoom: Phase 2 MAP01 is the same
+either way (443 to 455 frames a second in four runs).
+
 ## Plane sectors behind self-referencing linedefs
 
 Eternal Doom MAP28 exposes the void from its start when looking up and off-center. Its missing upper wall tiers already

@@ -95,14 +95,17 @@ effects, weapons, sectors, lights, animated and scrolling textures, item sprites
 
 ### No holes in the world
 
-The world view MUST never show a hole: a pixel where no wall, flat, sky or sprite of the map was drawn, so the clear
-colour or an earlier frame shows through. The original's hall-of-mirrors and tutti-frutti glitches are not reproduced.
+The world view MUST never show a hole that the original does not: a pixel where no wall, flat, sky or sprite of the map
+was drawn, so the clear colour or an earlier frame shows through. Where the map itself draws nothing, as on a one-sided
+line without a texture, the view shows a hall of mirrors
+([`hall_of_mirrors`](compatibility-flags.md#hall_of_mirrors)). The original's tutti-frutti glitch is not reproduced.
 
 * A wall that is solid in the original stays solid: a texture's transparent texels show palette index 0 on one-sided
   lines and on upper and lower spans. Only a two-sided line's middle texture is cut out.
 * Where the original draws nothing for a missing texture, fill the gap as the original's flood does, or with the
   neighbouring plane, never with nothing.
-* Treat any hole found in a map as a bug to fix, not a map error to accept.
+* Treat any hole found in a map as a bug to fix until the map's own data explains it. The hall of mirrors MUST NOT hide
+  a fault of Redlink's: `redlink dev view-coverage` and `redlink dev snapshot` draw without it.
 * Compare `redlink dev view-coverage` reports from before and after any change to walls, planes or BSP handling.
 
 ### Renderer backend support

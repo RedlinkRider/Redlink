@@ -86,6 +86,7 @@ mod camera;
 mod error;
 mod frame;
 mod fuzz;
+mod hall_of_mirrors;
 mod image;
 mod map;
 mod scene;
@@ -314,6 +315,7 @@ pub struct Renderer<'window> {
     /// Gamma correction level, below [`GAMMA_LEVELS`].
     gamma: u8,
     wipe: wipe::Wipe,
+    hall_of_mirrors: hall_of_mirrors::HallOfMirrors,
     transparent_background: bool,
 }
 
@@ -420,6 +422,7 @@ impl<'window> Renderer<'window> {
             scene.cull_on_gpu(&self.device, pipeline);
         }
         self.scene = Some(scene);
+        self.hall_of_mirrors.forget();
         self.image = None;
         self.configure_visibility();
         Ok(())
@@ -550,7 +553,18 @@ impl<'window> Renderer<'window> {
     /// Sets Redlink's view-size step, clamped to 2..=12. Steps 11 and 12 fill
     /// the surface, with different HUD visibility.
     pub fn set_screen_blocks(&mut self, blocks: u8) {
-        self.screen_blocks = blocks.clamp(2, 12);
+        let blocks = blocks.clamp(2, 12);
+        if blocks != self.screen_blocks {
+            self.screen_blocks = blocks;
+            self.hall_of_mirrors.forget();
+        }
+    }
+
+    /// Lets the pixels no surface of the world covers keep what the frames
+    /// before left there, as the original does, instead of the background
+    /// colour. Off until set; a transparent background overrides it.
+    pub fn set_hall_of_mirrors(&mut self, enabled: bool) {
+        self.hall_of_mirrors.set_enabled(enabled);
     }
 
     /// Leaves the pixels no surface of the world covers transparent in
