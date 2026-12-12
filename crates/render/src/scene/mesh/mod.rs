@@ -618,6 +618,7 @@ pub fn build_map_scene(
         &mut indices,
         &mut materials,
         &mut batches,
+        moving,
         changing_floors,
         &mut floor_batches,
     )?;

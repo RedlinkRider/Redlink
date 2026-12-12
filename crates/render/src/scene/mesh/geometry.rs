@@ -514,6 +514,52 @@ fn front_of_any(
     pieces
 }
 
+/// Splits a convex polygon by the line through `start` and `end` where that
+/// segment runs through it.
+pub(crate) fn split_by_line(
+    polygon: &[MapVertex],
+    start: MapVertex,
+    end: MapVertex,
+) -> Vec<Vec<MapVertex>> {
+    let apart = |axis: fn(&MapVertex) -> f64| {
+        let (low, high) =
+            (axis(&start).min(axis(&end)), axis(&start).max(axis(&end)));
+        polygon.iter().all(|point| axis(point) < low)
+            || polygon.iter().all(|point| axis(point) > high)
+    };
+    if apart(|point| point.x) || apart(|point| point.y) {
+        return vec![polygon.to_vec()];
+    }
+    let (dx, dy) = (end.x - start.x, end.y - start.y);
+    let cut = |positive| {
+        let mut part = clip_polygon_to_line(polygon, start, dx, dy, positive);
+        remove_coincident_vertices(&mut part);
+        part
+    };
+    let parts = [cut(true), cut(false)];
+    // The stretch of the line inside the polygon, as distances along it.
+    let crosses = || {
+        let along = |point: &MapVertex| {
+            (point.x - start.x) * dx + (point.y - start.y) * dy
+        };
+        let [first, _] = &parts;
+        let on_line = first.iter().filter(|point| {
+            side(**point, start, dx, dy).abs() <= 1.0e-6 * dx.hypot(dy)
+        });
+        let (low, high) = on_line
+            .map(along)
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), at| {
+                (low.min(at), high.max(at))
+            });
+        high.min(dx * dx + dy * dy) - low.max(0.0) > 1.0e-6
+    };
+    if parts.iter().all(|part| polygon_is_strictly_convex(part)) && crosses() {
+        parts.into()
+    } else {
+        vec![polygon.to_vec()]
+    }
+}
+
 /// Maximum offset allowed when a partition's rounded SEG endpoints identify
 /// their authored linedef carrier.
 const MAX_CARRIER_OFFSET: f64 = 1.42;

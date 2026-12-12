@@ -8,7 +8,10 @@ use redlink_resources::{
     resolve_base_subsector_sector,
 };
 
+mod free_standing;
 mod render_sector;
+
+use free_standing::{FreeStandingLines, ShownPlanes};
 
 use super::geometry::{
     bsp_cell_polygons, polygon_area, polygon_is_strictly_convex,
@@ -34,12 +37,14 @@ pub(super) fn append_planes(
     indices: &mut Vec<u32>,
     materials: &mut Vec<SceneMaterial>,
     batches: &mut Vec<SceneBatch>,
+    moving: &BTreeSet<usize>,
     changing_floors: &BTreeSet<usize>,
     floor_batches: &mut Vec<SceneFloorBatch>,
 ) -> Result<SceneDiagnostics, SceneError> {
     let segs: Vec<_> = map.segs().collect();
     let lines: Vec<_> = map.linedefs().collect();
     let boundaries = render_sector::Boundaries::new(&lines, sidedefs, vertices);
+    let free_standing = FreeStandingLines::new(&lines, sidedefs, vertices);
     let mut bsp_polygons = bsp_cell_polygons(map, vertices).into_iter();
     let mut diagnostics = SceneDiagnostics {
         subsectors_total: map.subsectors().len(),
@@ -83,14 +88,38 @@ pub(super) fn append_planes(
         let plane_sector = boundaries
             .for_self_referencing_leaf(run, polygon)
             .unwrap_or(sector_index);
-        let mut parts = vec![(plane_sector, pieces.iter().collect::<Vec<_>>())];
-        for (sector, piece) in &leaf.handed {
-            match parts.iter_mut().find(|(other, _)| other == sector) {
+        let surrounded =
+            run.iter().find_map(|seg| seg.linedef).and_then(|line| {
+                free_standing.surrounded_parts(
+                    line,
+                    plane_sector,
+                    &pieces,
+                    sectors,
+                    moving,
+                )
+            });
+        // Split alike and drawn last, so that planes at one height agree.
+        let own: Vec<_> = match &surrounded {
+            Some(parts) => parts.iter().map(|(piece, _)| piece).collect(),
+            None => pieces.iter().collect(),
+        };
+        let around = surrounded
+            .iter()
+            .flatten()
+            .filter_map(|(piece, shown)| Some(((*shown)?, piece)));
+        let whole = |sector| ShownPlanes { sector, floor: true, ceiling: true };
+        let handed =
+            leaf.handed.iter().map(|(sector, piece)| (whole(*sector), piece));
+        let mut parts: Vec<(ShownPlanes, Vec<_>)> = Vec::new();
+        for (shown, piece) in handed.chain(around) {
+            match parts.iter_mut().find(|(other, _)| *other == shown) {
                 Some((_, pieces)) => pieces.push(piece),
-                None => parts.push((*sector, vec![piece])),
+                None => parts.push((shown, vec![piece])),
             }
         }
-        for (plane_sector, pieces) in parts {
+        parts.push((whole(plane_sector), own));
+        for (shown, pieces) in parts {
+            let plane_sector = shown.sector;
             let rendered = sectors
                 .get(plane_sector)
                 .ok_or(SceneError::InvalidSubsector(subsector_index))?;
@@ -107,6 +136,13 @@ pub(super) fn append_planes(
                 ),
             ] {
                 let Some(flat) = flat else { continue };
+                let drawn = match plane.kind {
+                    PlaneKind::Floor => shown.floor,
+                    PlaneKind::Ceiling => shown.ceiling,
+                };
+                if !drawn {
+                    continue;
+                }
                 let mutable_floor = plane.kind == PlaneKind::Floor
                     && changing_floors.contains(&plane.sector);
                 let resolved = if mutable_floor {

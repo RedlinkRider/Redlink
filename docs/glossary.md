@@ -448,6 +448,9 @@ where it lives.
 * **Developer tools.** Tools for developing Redlink rather than for playing:
   reports, measurements and the view snapshot. They live only in
   `redlink-devtools`, behind the app's optional `devtools` feature.
+* **Free-standing line.** A linedef in a group joined at its vertices that
+  has no one-sided line and doesn't name the sector around it, as in fake
+  force fields. Code: `FreeStandingLines`.
 * **Free-flight camera.** A developer camera that flies through walls with
   no player body. Not the classic no clipping cheat.
 * **IWAD profile.** Redlink's per-edition record of an identified IWAD: its

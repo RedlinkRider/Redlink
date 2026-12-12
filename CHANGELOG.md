@@ -72,6 +72,9 @@
 - Draw the part of a BSP leaf that none of its walls faces with the sector of
   the nearest wall facing it, as the original shows it, without looking
   through the walls between.
+- Draw the floor and ceiling of the room around a force field's free-standing
+  lines where the field's own planes are out of sight or have moved away, as
+  the original shows them. Three holes in Eternal Doom MAP28 are gone.
 - Draw masked middle textures that overlap in one plane in the original's
   order instead of letting them flicker through each other. A switch in
   Eternal Doom MAP28 no longer vanishes into the wall texture behind it.
