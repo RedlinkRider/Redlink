@@ -851,3 +851,33 @@ fn trace_candidates_hold_every_crossed_line_and_skip_distant_cells() {
         );
     }
 }
+
+#[test]
+fn actor_block_links_follow_spawns_moves_and_removals() {
+    let at = |x| MapPoint { x, y: 0.0 };
+    let mut level = RuntimeLevel::test_level(&[(0.0, 128.0)], &[], at(0.0));
+    let mut spawn = |x, radius| {
+        let solid = true;
+        let body = RuntimeActorSpawn {
+            position: at(x),
+            feet_z: 0.0,
+            radius,
+            height: 56.0,
+            health: 10,
+            solid,
+        };
+        level.spawn_actor(body).unwrap()
+    };
+    let small = spawn(0.0, 20.0);
+    let wide = spawn(1000.0, 128.0);
+    let near = |level: &RuntimeLevel, x| -> Vec<ActorId> {
+        level.actors_near(at(x), 16.0).map(RuntimeActor::id).collect()
+    };
+    assert_eq!(near(&level, 0.0), [small]);
+    assert!(near(&level, 857.0).contains(&wide));
+    assert!(level.set_actor_pose(small, at(5000.0), 0.0));
+    assert!(!near(&level, 0.0).contains(&small));
+    assert_eq!(near(&level, 5000.0), [small]);
+    assert!(level.remove_actor(small).is_some());
+    assert!(near(&level, 5000.0).is_empty());
+}

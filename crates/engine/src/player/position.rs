@@ -167,7 +167,7 @@ pub fn query_position(
     let vertical_top = input.feet_z + input.height;
     let any_height = infinitely_tall(level, input.missile);
     let blocking_actor = level
-        .actors()
+        .actors_near(input.position, input.radius)
         .filter(|actor| {
             actor.is_solid() && Some(actor.id()) != input.ignore_actor
         })

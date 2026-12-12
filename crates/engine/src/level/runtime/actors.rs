@@ -1,6 +1,7 @@
 use super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
 use crate::level::LineCrossing;
 use redlink_definitions::actors::{StateLabel, doom_actor};
+use std::collections::BTreeMap;
 use thiserror::Error;
 
 mod actions;
@@ -264,6 +265,24 @@ pub enum ActorSpawnError {
 pub(super) struct ActorArena {
     slots: Vec<ActorSlot>,
     free: Vec<usize>,
+    /// Slots by the block their actor's center is in, like classic blocklinks.
+    blocks: BTreeMap<(i32, i32), Vec<usize>>,
+    /// The largest radius any actor has had, so a block query can reach every
+    /// actor that touches its box.
+    max_radius: f64,
+}
+
+const ACTOR_BLOCK_SIZE: f64 = 128.0;
+/// Blocks per axis beyond which a query visits every actor instead.
+const MAX_ACTOR_QUERY_BLOCKS: i32 = 64;
+
+#[expect(clippy::cast_possible_truncation)]
+fn actor_block(coordinate: f64) -> i32 {
+    (coordinate / ACTOR_BLOCK_SIZE).floor() as i32
+}
+
+fn actor_block_of(position: MapPoint) -> (i32, i32) {
+    (actor_block(position.x), actor_block(position.y))
 }
 
 #[derive(Clone, Debug)]
@@ -332,7 +351,62 @@ impl ActorArena {
             fire: None,
             in_float: false,
         });
+        self.blocks
+            .entry(actor_block_of(spawn.position))
+            .or_default()
+            .push(slot_index);
+        self.note_radius(spawn.radius);
         Ok(id)
+    }
+
+    pub(super) fn note_radius(&mut self, radius: f64) {
+        self.max_radius = self.max_radius.max(radius);
+    }
+
+    fn unlink(&mut self, slot: usize, position: MapPoint) {
+        // Emptied blocks stay, so relinking there later does not allocate.
+        if let Some(slots) = self.blocks.get_mut(&actor_block_of(position)) {
+            slots.retain(|&linked| linked != slot);
+        }
+    }
+
+    /// Moves an actor and its block link.
+    fn set_position(&mut self, id: ActorId, position: MapPoint) -> bool {
+        let Some(actor) = self.get_mut(id) else { return false };
+        let previous = std::mem::replace(&mut actor.position, position);
+        if actor_block_of(previous) != actor_block_of(position) {
+            self.unlink(id.slot, previous);
+            self.blocks
+                .entry(actor_block_of(position))
+                .or_default()
+                .push(id.slot);
+        }
+        true
+    }
+
+    /// Actors whose box may touch a box of `radius` around `position`, in no
+    /// particular order.
+    pub(super) fn near(
+        &self,
+        position: MapPoint,
+        radius: f64,
+    ) -> impl Iterator<Item = &RuntimeActor> {
+        let reach = radius.max(0.0) + self.max_radius;
+        let (min_x, min_y) =
+            (actor_block(position.x - reach), actor_block(position.y - reach));
+        let (max_x, max_y) =
+            (actor_block(position.x + reach), actor_block(position.y + reach));
+        let bounded = max_x.saturating_sub(min_x) <= MAX_ACTOR_QUERY_BLOCKS
+            && max_y.saturating_sub(min_y) <= MAX_ACTOR_QUERY_BLOCKS;
+        let linked = bounded.then(|| {
+            (min_x..=max_x)
+                .flat_map(move |x| (min_y..=max_y).map(move |y| (x, y)))
+                .filter_map(|block| self.blocks.get(&block))
+                .flatten()
+                .filter_map(|&slot| self.slots.get(slot)?.actor.as_ref())
+        });
+        let every = (!bounded).then(|| self.iter());
+        linked.into_iter().flatten().chain(every.into_iter().flatten())
     }
 
     pub(super) fn remove(&mut self, id: ActorId) -> Option<RuntimeActor> {
@@ -341,10 +415,12 @@ impl ActorArena {
             return None;
         }
         let actor = slot.actor.take()?;
+        let position = actor.position;
         if let Some(generation) = slot.generation.checked_add(1) {
             slot.generation = generation;
             self.free.push(id.slot);
         }
+        self.unlink(id.slot, position);
         Some(actor)
     }
 
@@ -568,6 +644,16 @@ impl RuntimeLevel {
         self.actors.iter()
     }
 
+    /// Iterates, in no particular order, every actor whose box may touch a
+    /// box of `radius` around `position`, and maybe some farther ones.
+    pub(crate) fn actors_near(
+        &self,
+        position: MapPoint,
+        radius: f64,
+    ) -> impl Iterator<Item = &RuntimeActor> {
+        self.actors.near(position, radius)
+    }
+
     /// Updates an actor's map position and feet height if the destination is
     /// finite and belongs to a map sector. Collision resolution is performed
     /// by the position-query and movement operations, not this storage setter.
@@ -588,8 +674,10 @@ impl RuntimeLevel {
         };
         let Some(sector) = self.sector(sector_id) else { return false };
         let grounded = feet_z == sector.floor_height;
+        if !self.actors.set_position(id, position) {
+            return false;
+        }
         let Some(actor) = self.actors.get_mut(id) else { return false };
-        actor.position = position;
         actor.feet_z = feet_z;
         actor.grounded = grounded;
         true

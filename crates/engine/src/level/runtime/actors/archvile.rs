@@ -119,6 +119,7 @@ impl RuntimeLevel {
         actor.height = height;
         actor.solid = true;
         actor.target = None;
+        self.actors.note_radius(radius);
         self.enter_label(corpse, StateLabel::Raise, player);
     }
 
