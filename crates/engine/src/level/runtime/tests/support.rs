@@ -68,7 +68,7 @@ impl RuntimeLevel {
                 None,
             ],
             things: Vec::new(),
-            actors: ActorArena::default(),
+            actors: ActorArena::new(blockmap_origin),
             skill: SkillLevel::default(),
             monsters_enabled: true,
             fast: false,
@@ -201,6 +201,7 @@ impl RuntimeLevel {
     #[cfg(test)]
     pub(crate) fn set_test_blockmap_origin(&mut self, origin: MapPoint) {
         self.blockmap_origin = origin;
+        self.actors.set_origin(origin);
     }
 
     pub(crate) fn set_test_map30(&mut self) {

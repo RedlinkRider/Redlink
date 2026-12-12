@@ -103,7 +103,7 @@ fn level() -> RuntimeLevel {
             left: MapNodeChild::Subsector(1),
         }],
         things: vec![],
-        actors: super::ActorArena::default(),
+        actors: super::ActorArena::new(MapPoint { x: 0.0, y: 0.0 }),
         skill: SkillLevel::default(),
         monsters_enabled: true,
         fast: false,
@@ -877,6 +877,8 @@ fn actor_block_links_follow_spawns_moves_and_removals() {
     assert!(near(&level, 857.0).contains(&wide));
     assert!(level.set_actor_pose(small, at(5000.0), 0.0));
     assert!(!near(&level, 0.0).contains(&small));
+    assert_eq!(near(&level, 5000.0), [small]);
+    level.set_test_blockmap_origin(MapPoint { x: -40.0, y: 16.0 });
     assert_eq!(near(&level, 5000.0), [small]);
     assert!(level.remove_actor(small).is_some());
     assert!(near(&level, 5000.0).is_empty());

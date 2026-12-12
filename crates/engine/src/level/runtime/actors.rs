@@ -261,29 +261,22 @@ pub enum ActorSpawnError {
     TooManyActors,
 }
 
-#[derive(Clone, Debug, Default)]
+/// Live actors, with each one's blocklink: the blockmap block its center is
+/// in.
+#[derive(Clone, Debug)]
 pub(super) struct ActorArena {
     slots: Vec<ActorSlot>,
     free: Vec<usize>,
-    /// Slots by the block their actor's center is in, like classic blocklinks.
-    blocks: BTreeMap<(i32, i32), Vec<usize>>,
+    /// The blockmap's origin, which the blocks are counted from.
+    origin: MapPoint,
+    blocks: BTreeMap<(i64, i64), Vec<usize>>,
     /// The largest radius any actor has had, so a block query can reach every
     /// actor that touches its box.
     max_radius: f64,
 }
 
-const ACTOR_BLOCK_SIZE: f64 = 128.0;
 /// Blocks per axis beyond which a query visits every actor instead.
-const MAX_ACTOR_QUERY_BLOCKS: i32 = 64;
-
-#[expect(clippy::cast_possible_truncation)]
-fn actor_block(coordinate: f64) -> i32 {
-    (coordinate / ACTOR_BLOCK_SIZE).floor() as i32
-}
-
-fn actor_block_of(position: MapPoint) -> (i32, i32) {
-    (actor_block(position.x), actor_block(position.y))
-}
+const MAX_ACTOR_QUERY_BLOCKS: i64 = 64;
 
 #[derive(Clone, Debug)]
 struct ActorSlot {
@@ -299,6 +292,36 @@ fn spawn_angle_degrees(map_angle: u16) -> u16 {
 }
 
 impl ActorArena {
+    pub(super) fn new(origin: MapPoint) -> Self {
+        Self {
+            slots: Vec::new(),
+            free: Vec::new(),
+            origin,
+            blocks: BTreeMap::new(),
+            max_radius: 0.0,
+        }
+    }
+
+    fn block(&self, position: MapPoint) -> (i64, i64) {
+        super::blockmap::block_of(self.origin, position)
+    }
+
+    /// Counts blocks from `origin` and files every actor again.
+    #[cfg(test)]
+    pub(super) fn set_origin(&mut self, origin: MapPoint) {
+        self.origin = origin;
+        self.blocks.clear();
+        let linked: Vec<_> = self
+            .slots
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, entry)| Some((slot, entry.actor?.position)))
+            .collect();
+        for (slot, position) in linked {
+            self.blocks.entry(self.block(position)).or_default().push(slot);
+        }
+    }
+
     fn spawn(
         &mut self,
         spawn: RuntimeActorSpawn,
@@ -352,7 +375,7 @@ impl ActorArena {
             in_float: false,
         });
         self.blocks
-            .entry(actor_block_of(spawn.position))
+            .entry(self.block(spawn.position))
             .or_default()
             .push(slot_index);
         self.note_radius(spawn.radius);
@@ -365,7 +388,7 @@ impl ActorArena {
 
     fn unlink(&mut self, slot: usize, position: MapPoint) {
         // Emptied blocks stay, so relinking there later does not allocate.
-        if let Some(slots) = self.blocks.get_mut(&actor_block_of(position)) {
+        if let Some(slots) = self.blocks.get_mut(&self.block(position)) {
             slots.retain(|&linked| linked != slot);
         }
     }
@@ -374,12 +397,9 @@ impl ActorArena {
     fn set_position(&mut self, id: ActorId, position: MapPoint) -> bool {
         let Some(actor) = self.get_mut(id) else { return false };
         let previous = std::mem::replace(&mut actor.position, position);
-        if actor_block_of(previous) != actor_block_of(position) {
+        if self.block(previous) != self.block(position) {
             self.unlink(id.slot, previous);
-            self.blocks
-                .entry(actor_block_of(position))
-                .or_default()
-                .push(id.slot);
+            self.blocks.entry(self.block(position)).or_default().push(id.slot);
         }
         true
     }
@@ -392,10 +412,10 @@ impl ActorArena {
         radius: f64,
     ) -> impl Iterator<Item = &RuntimeActor> {
         let reach = radius.max(0.0) + self.max_radius;
-        let (min_x, min_y) =
-            (actor_block(position.x - reach), actor_block(position.y - reach));
-        let (max_x, max_y) =
-            (actor_block(position.x + reach), actor_block(position.y + reach));
+        let (min_x, min_y) = self
+            .block(MapPoint { x: position.x - reach, y: position.y - reach });
+        let (max_x, max_y) = self
+            .block(MapPoint { x: position.x + reach, y: position.y + reach });
         let bounded = max_x.saturating_sub(min_x) <= MAX_ACTOR_QUERY_BLOCKS
             && max_y.saturating_sub(min_y) <= MAX_ACTOR_QUERY_BLOCKS;
         let linked = bounded.then(|| {

@@ -168,7 +168,7 @@ fn segment_touches_box(
     true
 }
 
-fn block_of(origin: MapPoint, point: MapPoint) -> (i64, i64) {
+pub(super) fn block_of(origin: MapPoint, point: MapPoint) -> (i64, i64) {
     let cell = |value: f64, origin: f64| {
         ((value - origin) / BLOCK_SIZE).floor() as i64
     };

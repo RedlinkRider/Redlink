@@ -340,6 +340,9 @@ for a classic or community concept.
   map. Doom Wiki usage.
 * **Blockmap.** A grid of 128-unit blocks listing the linedefs in each, used
   for collision. Source: `BLOCKMAP`.
+* **Blocklinks.** The things filed under the blockmap block their center is
+  in, so a movement check looks only at nearby blocks. Source: `blocklinks`,
+  `P_SetThingPosition`.
 * **Teleport destination.** The thing (editor number 14) a teleporter line
   sends actors to, found in a sector carrying the line's tag. Source:
   `MT_TELEPORTMAN`; DECORATE: `TeleportDest`.
