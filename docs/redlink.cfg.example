@@ -1,0 +1,41 @@
+# Redlink configuration: one "name value" pair a line, as the original's default.cfg.
+# Copy this file to redlink.cfg in the configuration folder, or pass it with --config FILE:
+#   Linux:   $XDG_CONFIG_HOME/redlink/redlink.cfg or ~/.config/redlink/redlink.cfg
+#   Windows: %APPDATA%\redlink\redlink.cfg
+#   macOS:   ~/Library/Application Support/redlink/redlink.cfg
+# Redlink rewrites the file whenever a setting changes in the menus, so these comments are not kept.
+# Every value below is the default. Flags take 0 (off) or 1 (on).
+
+# Mouse sensitivity, 0 to 9.
+mouse_sensitivity 5
+# Show the messages at the top of the screen.
+show_messages 1
+# The view size, 2 to 12: 10 fills the screen above the status bar, 11 and 12 fill the whole screen.
+screenblocks 10
+# The gamma correction level, 0 to 4.
+usegamma 0
+# Run without holding the run key.
+autorun 0
+
+# Redlink's own settings.
+# The screen melt between screens.
+redlink_screen_melt 1
+# Vertical sync.
+redlink_vsync 1
+# The horizontal field of view in degrees. The menu steps through 75, 90, 100, 110 and 120.
+redlink_field_of_view 90
+
+# Compatibility flags. docs/compatibility-flags.md describes each one.
+compat_ghost_monsters 1
+compat_hitscan_thing_diagonal 0
+compat_blockmap_hitscan_miss 1
+compat_blocklink_misses 0
+compat_infinitely_tall_things 1
+compat_classic_wall_sliding 1
+compat_sky_unaffected_by_invulnerability 1
+compat_nightmare_refuses_cheats 1
+compat_positive_moves_split_only 1
+compat_monsters_telefrag_on_map30 1
+compat_slide_traces_whole_lines 1
+compat_corpses_slide_off_steps 1
+compat_shots_pass_through_planes 0

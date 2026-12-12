@@ -29,6 +29,11 @@ only the baseline: design and check each screen, menu, HUD element, picture and 
 Switching screens MUST never show a black frame or the previous screen in between: the first frame after a switch
 shows the new screen or the melt into it. See [Screen transitions](docs/engineering-standards.md#screen-transitions).
 
+## Configuration file
+
+When a change adds, renames or removes a setting the configuration file keeps, update
+`docs/redlink.cfg.example` in the same commit: every setting, at its default, with a short comment.
+
 ## Data and logic separation
 
 Keep data separate from behavior. Do not embed substantial or externally

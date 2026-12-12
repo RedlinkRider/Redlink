@@ -64,8 +64,10 @@ Nightmare respawn independently of the chosen skill. Both remain active across n
 `~/Library/Application Support/redlink` on macOS. The file holds one `name value` pair a line, as the original's
 `default.cfg` does, and is written whenever a setting changes. Names follow the original (`mouse_sensitivity`,
 `show_messages`, `screenblocks`, `usegamma`), Boom-family ports (`autorun`) or carry a `redlink_` or `compat_` prefix.
-Unknown names and unreadable values are skipped with a warning. `redlink dev frame-stats` neither reads nor writes it, so
-measurements run with the defaults. The browser build keeps settings for the session only.
+Lines starting with `#` are comments, which are not kept when the file is rewritten. Unknown names and unreadable values
+are skipped with a warning. `redlink dev frame-stats` neither reads nor writes the file, so measurements run with the
+defaults. The browser build keeps settings for the session only. [`redlink.cfg.example`](../redlink.cfg.example) lists
+every setting at its default.
 
 `--renderer` selects the native wgpu backend. It accepts `auto` (the default, which honors `WGPU_BACKEND`), `vulkan`,
 `gl`, `dx12` or `metal`. Explicit selection restricts adapter discovery to that backend; the chosen window surface must

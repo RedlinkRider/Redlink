@@ -62,11 +62,15 @@ const COMPATIBILITY_FLAGS: [(&str, FlagField); 12] = [
 ];
 
 impl Config {
-    /// Reads `text` over the defaults. Unknown names and unreadable values
-    /// are skipped, so a file from another version still loads.
+    /// Reads `text` over the defaults. Lines starting with `#` are comments.
+    /// Unknown names and unreadable values are skipped, so a file from
+    /// another version still loads.
     pub(crate) fn parse(text: &str) -> Self {
         let mut config = Self::default();
         for line in text.lines() {
+            if line.trim_start().starts_with('#') {
+                continue;
+            }
             let mut words = line.split_whitespace();
             let (Some(name), Some(value), None) =
                 (words.next(), words.next(), words.next())
@@ -258,6 +262,22 @@ mod tests {
                 shots_pass_through_planes: true,
             }
         );
+    }
+
+    #[test]
+    fn the_example_file_lists_every_setting_at_its_default() {
+        let example = include_str!("../../../docs/redlink.cfg.example");
+        let settings: Vec<&str> = example
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect();
+        let mut config = Config::default();
+        for line in &settings {
+            let (name, value) = line.split_once(' ').unwrap();
+            assert!(config.set(name, value), "{line}");
+        }
+        assert_eq!(config, Config::default());
+        assert_eq!(settings.len(), Config::default().text().lines().count());
     }
 
     #[test]
