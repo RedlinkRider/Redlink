@@ -376,6 +376,10 @@ concrete need and its prerequisites justify design work.
   - [ ] Later, evaluate crustywad's GL nodes for rendering: their leaves are
     closed polygons, which may remove some of the floor and ceiling
     reconstruction work behind the missing-triangle items above.
+  - [ ] Continue the half-finished node builder parked in
+    `~/.cache/redlink-parked/nodebuilder/` (patch, base commit and notes on
+    the steps left). It loads planisf2 MAP01 but is not yet checked visually
+    or tested.
 - [ ] Detect loaded mod map formats and activate the appropriate compatibility
   path (vanilla, limit-removing, Boom, Hexen or UDMF). The scene builder
   rejects Hexen-format maps today (Sonic.wad MAP27).
