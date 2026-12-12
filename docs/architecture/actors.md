@@ -64,6 +64,7 @@ and asset provenance](../engineering-standards.md#source-and-asset-provenance).
 | `LostSoul` | 3006 | Yes |
 | `SpiderMastermind` | 7 | Yes |
 | `Cyberdemon` | 16 | Yes |
+| `ExplosiveBarrel` | 2035 | Yes |
 | `DoomImpBall`, `CacodemonBall`, `BaronBall`, `Rocket` | — | Yes |
 | `BulletPuff`, `Blood` | — | Yes |
 | `Pistol` | — | Yes |
@@ -95,6 +96,15 @@ spawn pictures of the engine's thing appearance table, each picture marked brigh
 On entering a state, the actor runs the state's action function; one that changes state runs the new state's action
 function at once. `Look`, `Chase`, `FaceTarget`, `PosAttack`, `SPosAttack` and `TroopAttack` are implemented; the others
 do nothing yet.
+
+## Barrels
+
+An explosive barrel is an actor, not a decoration, but no monster: it never wakes, does not count as a kill and stays on
+the map without monsters. Bullets leave a puff on it instead of blood (`MF_NOBLOOD`). It bursts when its 20 health are
+gone and deals the splash damage of `Explode` 12 to 15 tics later, which can set off other barrels. The blast counts as
+the work of the attacker only if an earlier hit left the barrel standing, as in the original, where only a survivor
+takes its attacker as its target. Monsters hurt by a barrel blown up in one hit, or crushed, turn on nobody, but are
+still pushed.
 
 ## Waking
 

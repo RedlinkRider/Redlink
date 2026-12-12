@@ -17,8 +17,8 @@ const DROP_ITEM_HEIGHT: f64 = 16.0;
 /// Who damaged an actor, and what hit it.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct DamageSource {
-    /// The player or monster to retarget to. Source: `source`.
-    pub(super) attacker: ActorTarget,
+    /// The player or monster to retarget to, if any. Source: `source`.
+    pub(super) attacker: Option<ActorTarget>,
     /// The attacker itself or its missile, which thrust pushes away from.
     pub(super) inflictor: SightBody,
     /// Whether the damage pushes the victim. Source: the chainsaw case in
@@ -55,7 +55,7 @@ impl RuntimeLevel {
         attacker: Option<SightBody>,
     ) -> Option<u16> {
         let source = attacker.map(|inflictor| DamageSource {
-            attacker: ActorTarget::Player,
+            attacker: Some(ActorTarget::Player),
             inflictor,
             thrusts: true,
         });
@@ -70,7 +70,7 @@ impl RuntimeLevel {
         attacker: SightBody,
     ) -> Option<u16> {
         let source = DamageSource {
-            attacker: ActorTarget::Player,
+            attacker: Some(ActorTarget::Player),
             inflictor: attacker,
             thrusts: false,
         };
@@ -123,7 +123,7 @@ impl RuntimeLevel {
             self.enter_label(id, StateLabel::Pain, player);
         }
         let attacker = source
-            .map(|source| source.attacker)
+            .and_then(|source| source.attacker)
             .filter(|&attacker| attacker != ActorTarget::Actor(id))
             .filter(|&attacker| !self.is_archvile_target(attacker));
         let actor = self.actors.get_mut(id)?;

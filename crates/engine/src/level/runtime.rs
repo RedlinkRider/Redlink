@@ -6,7 +6,7 @@ use crate::compat::CompatibilityProfile;
 use crate::random::GameplayRandom;
 use crate::specials::{KeyColor, KeyItem, LineSpecial, SectorSpecial};
 use redlink_definitions::actors::{
-    BossDeathEffect, BossDeathSpecial, WeaponType,
+    ActorClass, BossDeathEffect, BossDeathSpecial, WeaponType, doom_actor,
 };
 use redlink_resources::{DecodedMap, LumpName, MapNodeChild};
 use std::collections::{BTreeMap, BTreeSet};
@@ -566,21 +566,25 @@ impl RuntimeLevel {
             self.actors.remove(actor);
         }
         self.collected_things.clear();
-        if self.monsters_enabled
-            && self.source_map.as_deref().is_some_and(|map| {
-                map.format() == redlink_resources::MapFormat::Doom
-            })
-        {
-            let monsters = self
+        if self.source_map.as_deref().is_some_and(|map| {
+            map.format() == redlink_resources::MapFormat::Doom
+        }) {
+            let placements = self
                 .things
                 .iter()
                 .filter(|thing| self.thing_spawned(thing.id))
+                .filter(|thing| {
+                    self.monsters_enabled
+                        || doom_actor(thing.type_id).is_some_and(|actor| {
+                            actor.class == ActorClass::ExplosiveBarrel
+                        })
+                })
                 .filter_map(|thing| {
                     crate::doom_monster_definition(thing.type_id)
                         .map(|definition| (*thing, definition))
                 })
                 .collect::<Vec<_>>();
-            for (thing, definition) in monsters {
+            for (thing, definition) in placements {
                 let _ = self.spawn_map_monster(&thing, definition);
             }
         }

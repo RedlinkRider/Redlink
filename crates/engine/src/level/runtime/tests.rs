@@ -475,6 +475,7 @@ fn monster_spawn_setting_survives_new_game_restarts() {
             one_sector_map_wad_with_things(&[
                 (32, 16, 0, 1, 7),
                 (48, 16, 180, 3001, 7),
+                (16, 48, 0, 2035, 7),
             ]),
         )
         .unwrap();
@@ -489,15 +490,15 @@ fn monster_spawn_setting_survives_new_game_restarts() {
     .unwrap();
 
     level.start_new_game(SkillLevel::Medium);
-    assert_eq!(level.actors().count(), 1);
+    assert_eq!(level.actors().count(), 2);
 
     level.set_monsters_enabled(false);
     level.start_new_game(SkillLevel::Medium);
-    assert_eq!(level.actors().count(), 0);
+    assert_eq!(level.actors().count(), 1);
     assert!(!level.monsters_enabled());
 
     level.start_new_game(SkillLevel::Hard);
-    assert_eq!(level.actors().count(), 0);
+    assert_eq!(level.actors().count(), 1);
 }
 
 #[test]

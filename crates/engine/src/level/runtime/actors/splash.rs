@@ -15,7 +15,8 @@ impl RuntimeLevel {
         self.radius_attack(id, EXPLOSION_DAMAGE, player);
     }
 
-    /// Classic `P_RadiusAttack` from actor `id` on behalf of its shooter:
+    /// Classic `P_RadiusAttack` from actor `id` on behalf of its shooter,
+    /// or of its target, which a barrel has if it survived an earlier hit:
     /// every shootable body in sight takes `damage` less its distance,
     /// along the farther axis, from `id` to its edge. Cyberdemons and spider
     /// masterminds take none.
@@ -28,7 +29,7 @@ impl RuntimeLevel {
         let full = damage;
         let Some(bomb) = self.actors.get(id) else { return };
         let spot = bomb.sight_body();
-        let shooter = bomb.shooter;
+        let shooter = bomb.shooter.or(bomb.target);
         let victims: Vec<_> = self
             .actors
             .iter()
@@ -51,13 +52,10 @@ impl RuntimeLevel {
                     .then_some((actor.id(), damage))
             })
             .collect();
-        let source = shooter.map(|attacker| DamageSource {
-            attacker,
-            inflictor: spot,
-            thrusts: true,
-        });
+        let source =
+            DamageSource { attacker: shooter, inflictor: spot, thrusts: true };
         for (victim, damage) in victims {
-            self.damage_by(victim, damage, source, player);
+            self.damage_by(victim, damage, Some(source), player);
         }
         let Some(player) = player else { return };
         let Some(damage) =

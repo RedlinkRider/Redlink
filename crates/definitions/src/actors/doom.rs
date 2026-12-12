@@ -59,6 +59,7 @@ pub(super) const fn definition(class: ActorClass) -> &'static ActorDefinition {
         ActorClass::RevenantTracerSmoke => &doom2::REVENANT_TRACER_SMOKE,
         ActorClass::ArchvileFire => &doom2::ARCHVILE_FIRE,
         ActorClass::BossBrain => &doom2::BOSS_BRAIN,
+        ActorClass::ExplosiveBarrel => &EXPLOSIVE_BARREL,
         ActorClass::BrainExplosion => &BRAIN_EXPLOSION,
         ActorClass::BossSpit => &doom2::BOSS_SPIT,
         ActorClass::BossTarget => &doom2::BOSS_TARGET,
@@ -103,6 +104,7 @@ const ACTORS: &[&ActorDefinition] = &[
     &doom2::BOSS_BRAIN,
     &doom2::BOSS_SPIT,
     &doom2::BOSS_TARGET,
+    &EXPLOSIVE_BARREL,
 ];
 
 const CLIP: u16 = 2007;
@@ -122,6 +124,7 @@ const NO_FLAGS: ActorFlags = ActorFlags {
     spawn_ceiling: false,
     no_sector: false,
     no_clip: false,
+    no_blood: false,
 };
 
 const MONSTER: ActorFlags =
@@ -730,6 +733,45 @@ const BRAIN_EXPLOSION: ActorDefinition = ActorDefinition {
         ..BULLET_PUFF.states
     },
     ..BULLET_PUFF
+};
+
+/// Source: `MT_BARREL`.
+const EXPLOSIVE_BARREL: ActorDefinition = ActorDefinition {
+    class: ActorClass::ExplosiveBarrel,
+    editor_number: Some(2035),
+    health: 20,
+    radius: 10,
+    height: 42,
+    speed: 0,
+    pain_chance: 0,
+    flags: ActorFlags {
+        solid: true,
+        shootable: true,
+        no_blood: true,
+        ..NO_FLAGS
+    },
+    drop_item: None,
+    states: ActorStates {
+        spawn: seq(&[s("BAR1", "AB", 6, None)], LOOP),
+        see: None,
+        melee: None,
+        missile: None,
+        pain: None,
+        death: Some(seq(
+            &[
+                lit("BEXP", "A", 5, None),
+                lit("BEXP", "B", 5, a(Scream)),
+                lit("BEXP", "C", 5, None),
+                lit("BEXP", "D", 10, a(Explode)),
+                lit("BEXP", "E", 10, None),
+            ],
+            STOP,
+        )),
+        xdeath: None,
+        raise: None,
+        heal: None,
+    },
+    ..ZOMBIEMAN
 };
 
 /// The pool of remains a crushed corpse becomes. Source: `S_GIBS`.

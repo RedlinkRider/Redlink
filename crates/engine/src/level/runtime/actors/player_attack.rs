@@ -303,7 +303,7 @@ impl RuntimeLevel {
 
     /// Classic `P_LineAttack` from the player: the bullet travels from
     /// `start` to `end` and damages the first shootable actor before a
-    /// wall, leaving blood on the actor or a bullet puff from state
+    /// wall, leaving blood on an actor that bleeds or a bullet puff from state
     /// `puff_index` on the wall. Every
     /// special line it reaches is queued for gun activation.
     fn player_line_attack(
@@ -328,7 +328,14 @@ impl RuntimeLevel {
         let lines = self.shot_special_lines(start, end, reach);
         self.shot_lines.extend(lines);
         if let Some(hit) = hit {
-            self.spawn_blood(start, end, hit.fraction, damage);
+            self.spawn_hit_effect(
+                hit.actor,
+                start,
+                end,
+                hit.fraction,
+                damage,
+                puff_index,
+            );
             if thrusts {
                 self.damage_actor(hit.actor, damage, Some(player));
             } else {

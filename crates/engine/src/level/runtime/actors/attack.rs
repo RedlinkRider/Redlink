@@ -274,7 +274,7 @@ impl RuntimeLevel {
             return;
         };
         let source = DamageSource {
-            attacker: ActorTarget::Actor(attacker),
+            attacker: Some(ActorTarget::Actor(attacker)),
             inflictor,
             thrusts: true,
         };
@@ -415,7 +415,7 @@ impl RuntimeLevel {
             (Some((body, victim)), player)
                 if player.is_none_or(|player| body < player) =>
             {
-                self.spawn_blood(start, end, body, damage);
+                self.spawn_hit_effect(victim, start, end, body, damage, 0);
                 self.damage_by_actor(victim, damage, id, player_body);
             }
             (_, Some(player)) => {

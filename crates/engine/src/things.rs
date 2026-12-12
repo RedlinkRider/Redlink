@@ -317,8 +317,6 @@ const SHORT_TORCH_FRAMES: &[DoomThingFrame] = &[
     bright_frame("TLP2B0", 4),
     bright_frame("TLP2C0", 4),
 ];
-const BARREL_FRAMES: &[DoomThingFrame] =
-    &[frame("BAR1A0", 6), frame("BAR1B0", 6)];
 
 /// Classic Doom editor numbers with a scenery or nonweapon pickup appearance.
 /// Sprite names, spawn cycles, and `MF_SOLID` classification follow Doom 1.10
@@ -424,13 +422,6 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
     (2025, bright(pickup("SUITA0"))),
     (2026, with_frames(pickup("PMAPA0"), COMPUTER_MAP_FRAMES)),
     (2028, bright(decoration("COLUA0", true))),
-    (
-        2035,
-        with_frames(
-            decoration_with_size("BAR1A0", true, 10, 42),
-            BARREL_FRAMES,
-        ),
-    ),
     (2045, with_frames(pickup("PVISA0"), INVISIBILITY_SPHERE_FRAMES)),
     (2046, pickup("BROKA0")),
     (2047, pickup("CELLA0")),

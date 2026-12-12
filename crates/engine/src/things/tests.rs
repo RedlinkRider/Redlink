@@ -15,10 +15,10 @@ fn classic_decorations_and_pickups_keep_their_blocking_classification() {
     assert!(column.blocking);
     assert_eq!((column.blocking_radius, column.blocking_height), (16, 16));
 
-    let barrel = doom_thing_appearance(2035).unwrap();
-    assert_eq!(barrel.sprite_lump, "BAR1A0");
-    assert!(barrel.blocking);
-    assert_eq!((barrel.blocking_radius, barrel.blocking_height), (10, 42));
+    assert_eq!(doom_thing_appearance(2035), None);
+    let barrel = doom_monster_definition(2035).unwrap();
+    assert_eq!((barrel.sprite, barrel.frame), ("BAR1", 'A'));
+    assert_eq!((barrel.radius, barrel.height), (10, 42));
 
     let tree = doom_thing_appearance(54).unwrap();
     assert_eq!((tree.blocking_radius, tree.blocking_height), (32, 16));

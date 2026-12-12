@@ -2,14 +2,14 @@
 
 use super::super::{MapPoint, RuntimeLevel};
 use super::attack::{ShotStop, WallHit};
-use super::{ActorState, RuntimeActorSpawn};
+use super::{ActorId, ActorState, RuntimeActor, RuntimeActorSpawn};
 use crate::player::ActorTracePoint;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// How far before the wall a bullet puff appears. Source: `4*FRACUNIT` in
 /// `PTR_ShootTraverse`.
 const PUFF_BEFORE_WALL: f64 = 4.0;
-/// How far before the actor hit blood appears. Source: `10*FRACUNIT` in
+/// How far before the actor hit blood or a puff appears. Source: `10*FRACUNIT` in
 /// `PTR_ShootTraverse`.
 const BLOOD_BEFORE_BODY: f64 = 10.0;
 /// Rise per tic of a new bullet puff.
@@ -57,6 +57,32 @@ impl RuntimeLevel {
         }
         let puff = ActorClass::BulletPuff;
         self.spawn_effect(puff, position, z, index, PUFF_RISE);
+    }
+
+    /// What a bullet of `damage` leaves on the actor it hit at `fraction`:
+    /// blood, or a bullet puff from state `puff_index` on one that does not
+    /// bleed. Source: `PTR_ShootTraverse`.
+    pub(super) fn spawn_hit_effect(
+        &mut self,
+        victim: ActorId,
+        start: ActorTracePoint,
+        end: ActorTracePoint,
+        fraction: f64,
+        damage: u16,
+        puff_index: u8,
+    ) {
+        let bleeds = self
+            .actor(victim)
+            .and_then(RuntimeActor::state)
+            .is_none_or(|state| !state.definition().flags.no_blood);
+        if bleeds {
+            self.spawn_blood(start, end, fraction, damage);
+            return;
+        }
+        let before = fraction - BLOOD_BEFORE_BODY / trace_length(start, end);
+        let (position, z) = trace_point(start, end, before);
+        let puff = ActorClass::BulletPuff;
+        self.spawn_effect(puff, position, z, puff_index, PUFF_RISE);
     }
 
     /// Classic `P_SpawnBlood` before the actor a bullet hit at `fraction`.

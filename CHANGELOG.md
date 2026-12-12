@@ -58,6 +58,8 @@
 
 ### Fixed bugs
 
+- Make barrels explode when shot, crushed or caught in a blast. They hurt and
+  push the player and monsters around them and set off other barrels.
 - Keep a player caught under a crusher on the floor, with the view above it.
   The body was pushed through the floor, so a crushed player saw the map from
   below.

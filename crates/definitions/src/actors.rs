@@ -33,6 +33,7 @@ pub enum ActorClass {
     CommanderKeen,
     Archvile,
     BossBrain,
+    ExplosiveBarrel,
     DoomImpBall,
     CacodemonBall,
     BaronBall,
@@ -251,6 +252,8 @@ pub struct ActorFlags {
     pub no_sector: bool,
     /// Moves through walls and bodies. Source: `MF_NOCLIP`.
     pub no_clip: bool,
+    /// Bullets leave a puff on it instead of blood. Source: `MF_NOBLOOD`.
+    pub no_blood: bool,
 }
 
 /// State sequences by state label. Absent labels mean the actor has no such

@@ -99,6 +99,7 @@ fn every_state_sequence_is_well_formed() {
         };
         assert_well_formed(actor.class);
     }
+    assert_well_formed(ActorClass::ExplosiveBarrel);
     for class in MISSILES {
         assert_well_formed(class);
         assert!(class.definition().flags.missile);

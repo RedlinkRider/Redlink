@@ -297,7 +297,7 @@ impl RuntimeLevel {
         let inflictor = missile.sight_body();
         let damage = (u16::from(self.random.byte() % 8) + 1) * multiplier;
         let source = shooter.map(|attacker| DamageSource {
-            attacker,
+            attacker: Some(attacker),
             inflictor,
             thrusts: true,
         });
