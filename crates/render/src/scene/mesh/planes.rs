@@ -17,6 +17,7 @@ use super::geometry::{
     bsp_cell_polygons, polygon_area, polygon_is_strictly_convex,
     subsector_polygon,
 };
+use super::sector_lines::SectorLines;
 use super::{
     PlaneKind, SKY_FLAT, SceneBatch, SceneDiagnostics, SceneError,
     SceneFloorBatch, SceneMaterial, SceneMaterialKind, ScenePlane, SceneVertex,
@@ -44,8 +45,11 @@ pub(super) fn append_planes(
     let segs: Vec<_> = map.segs().collect();
     let lines: Vec<_> = map.linedefs().collect();
     let boundaries = render_sector::Boundaries::new(&lines, sidedefs, vertices);
-    let free_standing = FreeStandingLines::new(&lines, sidedefs, vertices);
-    let mut bsp_polygons = bsp_cell_polygons(map, vertices).into_iter();
+    let sector_lines = SectorLines::new(&lines, sidedefs, vertices);
+    let free_standing =
+        FreeStandingLines::new(&lines, sidedefs, vertices, &sector_lines);
+    let mut bsp_polygons =
+        bsp_cell_polygons(map, vertices, &sector_lines).into_iter();
     let mut diagnostics = SceneDiagnostics {
         subsectors_total: map.subsectors().len(),
         ..SceneDiagnostics::default()
@@ -64,9 +68,13 @@ pub(super) fn append_planes(
             diagnostics.closed_seg_chains += 1;
         }
         // The largest piece stands for the leaf where one polygon is needed.
-        let Some(polygon) = pieces.iter().max_by(|first, second| {
-            polygon_area(first).total_cmp(&polygon_area(second))
-        }) else {
+        let largest = pieces
+            .iter()
+            .max_by(|first, second| {
+                polygon_area(first).total_cmp(&polygon_area(second))
+            })
+            .or_else(|| leaf.handed.first().map(|(_, piece)| piece));
+        let Some(polygon) = largest else {
             diagnostics.rejected_bsp_cells += 1;
             diagnostics.rejected_bsp_cell_indices.push(subsector_index);
             continue;
@@ -171,13 +179,13 @@ pub(super) fn append_planes(
                     Some((top, height)) => (ScenePlane::ceiling(top), height),
                     None => (plane, height),
                 };
-                if mutable_floor {
-                    floor_batches.push(SceneFloorBatch {
-                        sector: plane.sector,
-                        batch: batches.len(),
-                    });
-                }
                 for piece in &pieces {
+                    if mutable_floor {
+                        floor_batches.push(SceneFloorBatch {
+                            sector: plane.sector,
+                            batch: batches.len(),
+                        });
+                    }
                     append_plane(
                         piece,
                         subsector_index,

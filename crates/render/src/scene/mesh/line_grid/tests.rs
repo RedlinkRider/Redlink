@@ -1,5 +1,16 @@
-use super::super::geometry::segments_cross;
 use super::*;
+
+/// Whether two segments cross at a point inside both.
+fn segments_cross(
+    first: (MapVertex, MapVertex),
+    second: (MapVertex, MapVertex),
+) -> bool {
+    let turn = |(a, b): (MapVertex, MapVertex), point: MapVertex| {
+        (point.x - a.x) * (b.y - a.y) - (point.y - a.y) * (b.x - a.x)
+    };
+    turn(first, second.0) * turn(first, second.1) < 0.0
+        && turn(second, first.0) * turn(second, first.1) < 0.0
+}
 
 fn point(x: f64, y: f64) -> MapVertex {
     MapVertex { x, y }

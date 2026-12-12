@@ -7,6 +7,7 @@ mod line_grid;
 mod masked_order;
 mod owner;
 mod planes;
+mod sector_lines;
 mod sky;
 mod switches;
 mod walls;

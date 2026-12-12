@@ -5,41 +5,21 @@
 //! shows the plane of the walls behind it.
 
 use std::collections::{BTreeSet, HashMap};
-use std::f64::consts::TAU;
 
 use redlink_resources::{MapLinedef, MapSector, MapSidedef, MapVertex};
 
-use super::super::geometry::split_by_line;
-use super::super::line_grid::LineGrid;
-
-/// Rays cast from a point to find the sector around it.
-const RAYS: u32 = 16;
+use super::super::geometry::{centroid, split_by_line};
+use super::super::sector_lines::{SectorLine, SectorLines};
 
 /// Rays that show a group to be ordinary when all meet a sector it names.
 const PROBES: u32 = 3;
 
-/// Turns the rays off the axes, where they would pass through vertices.
-const RAY_OFFSET: f64 = 0.1234;
-
-/// Largest distance between crossings of coincident lines.
-const COINCIDENT: f64 = 1.0e-3;
-
-pub(super) struct FreeStandingLines {
-    edges: Vec<Edge>,
-    grid: LineGrid,
+pub(super) struct FreeStandingLines<'a> {
+    sector_lines: &'a SectorLines,
     /// Sectors named by each group of lines joined at their vertices, if it
     /// has no one-sided line and stands in a sector it doesn't name.
     groups: Vec<Option<BTreeSet<usize>>>,
     group_of_line: Vec<usize>,
-}
-
-/// A line between two sectors, or one sector and the void.
-struct Edge {
-    start: MapVertex,
-    end: MapVertex,
-    front: Option<usize>,
-    back: Option<usize>,
-    group: usize,
 }
 
 /// A sector and which of its planes a part of a leaf draws.
@@ -53,11 +33,12 @@ pub(super) struct ShownPlanes {
 /// A convex part of a leaf and what shows past its own planes there.
 pub(super) type SurroundedPart = (Vec<MapVertex>, Option<ShownPlanes>);
 
-impl FreeStandingLines {
+impl<'a> FreeStandingLines<'a> {
     pub(super) fn new(
         lines: &[MapLinedef],
         sides: &[MapSidedef],
         vertices: &[MapVertex],
+        sector_lines: &'a SectorLines,
     ) -> Self {
         let sector = |side: Option<usize>| {
             side.and_then(|index| sides.get(index)).map(|side| side.sector)
@@ -65,7 +46,6 @@ impl FreeStandingLines {
         let group_of_line = joined_lines(lines, vertices);
         let mut groups: Vec<_> =
             lines.iter().map(|_| Some(BTreeSet::new())).collect();
-        let mut edges = Vec::new();
         for (line, &group) in lines.iter().zip(&group_of_line) {
             let front = sector(line.front);
             let back = sector(line.back);
@@ -76,26 +56,23 @@ impl FreeStandingLines {
                     named.extend([front, back].into_iter().flatten());
                 }
             }
-            if let (Some(&start), Some(&end)) =
-                (vertices.get(line.start), vertices.get(line.end))
-                && front != back
-            {
-                edges.push(Edge { start, end, front, back, group });
-            }
         }
-        let grid =
-            LineGrid::new(edges.iter().map(|edge| (edge.start, edge.end)));
-        let mut lines = Self { edges, grid, groups: Vec::new(), group_of_line };
+        let mut lines =
+            Self { sector_lines, groups: Vec::new(), group_of_line };
         for (named, point) in groups.iter_mut().zip(lines.outermost_points()) {
             let stands_apart = named.as_ref().zip(point).is_some_and(
                 |(named, (group, point))| {
                     let ordinary = (0..PROBES).all(|ray| {
-                        let facing = lines.first_met(point, group, ray);
+                        let facing = lines.sector_lines.first_met(
+                            point,
+                            ray,
+                            lines.outside(group),
+                        );
                         !facing.is_disjoint(named)
                     });
                     !ordinary
-                        && lines
-                            .surrounding(point, group)
+                        && sector_lines
+                            .surrounding_past(point, lines.outside(group))
                             .is_some_and(|around| !named.contains(&around))
                 },
             );
@@ -110,13 +87,16 @@ impl FreeStandingLines {
     /// Each group's leftmost vertex, which none of its loops surrounds.
     fn outermost_points(&self) -> Vec<Option<(usize, MapVertex)>> {
         let mut points = vec![None; self.group_of_line.len()];
-        for edge in &self.edges {
-            let Some(entry) = points.get_mut(edge.group) else { continue };
-            for point in [edge.start, edge.end] {
+        for line in self.sector_lines.iter() {
+            let Some(&group) = self.group_of_line.get(line.linedef) else {
+                continue;
+            };
+            let Some(entry) = points.get_mut(group) else { continue };
+            for point in [line.start, line.end] {
                 if entry.is_none_or(|(_, other): (usize, MapVertex)| {
                     (point.x, point.y) < (other.x, other.y)
                 }) {
-                    *entry = Some((edge.group, point));
+                    *entry = Some((group, point));
                 }
             }
         }
@@ -153,11 +133,11 @@ impl FreeStandingLines {
         let mut parts = Vec::new();
         for piece in pieces {
             let mut split = vec![piece.clone()];
-            let near = self.grid.in_box_around(piece.iter().copied());
-            for edge in self.others(near, group) {
+            let near = self.sector_lines.in_box_around(piece);
+            for line in near.filter(|line| self.outside(group)(line)) {
                 split = split
                     .iter()
-                    .flat_map(|part| split_by_line(part, edge.start, edge.end))
+                    .flat_map(|part| split_by_line(part, line.start, line.end))
                     .collect();
             }
             parts.extend(split);
@@ -166,7 +146,8 @@ impl FreeStandingLines {
             .into_iter()
             .map(|part| {
                 let around = self
-                    .surrounding(centroid(&part), group)
+                    .sector_lines
+                    .surrounding_past(centroid(&part), self.outside(group))
                     .filter(|around| !named.contains(around))
                     .and_then(shows);
                 (part, around)
@@ -175,108 +156,9 @@ impl FreeStandingLines {
         parts.iter().any(|(_, around)| around.is_some()).then_some(parts)
     }
 
-    /// The sector most rays from `point` meet first, past the lines of
-    /// `group`.
-    fn surrounding(&self, point: MapVertex, group: usize) -> Option<usize> {
-        let mut votes = HashMap::<usize, u32>::new();
-        for ray in 0..RAYS {
-            for sector in self.first_met(point, group, ray) {
-                *votes.entry(sector).or_default() += 1;
-            }
-        }
-        votes
-            .into_iter()
-            .filter(|(_, count)| count * 2 > RAYS)
-            .max_by_key(|&(sector, count)| (count, sector))
-            .map(|(sector, _)| sector)
-    }
-
-    /// Sectors facing `point` on the nearest lines a ray meets; coincident
-    /// lines can name several.
-    fn first_met(
-        &self,
-        point: MapVertex,
-        group: usize,
-        ray: u32,
-    ) -> BTreeSet<usize> {
-        let angle = RAY_OFFSET + TAU * f64::from(ray) / f64::from(RAYS);
-        let (sin, cos) = angle.sin_cos();
-        for reach in self.grid.reaches(point) {
-            let end = MapVertex {
-                x: point.x + cos * reach,
-                y: point.y + sin * reach,
-            };
-            let near = self.grid.along(point, end);
-            let (distance, facing) =
-                first_crossed(point, (sin, cos), self.others(near, group));
-            if distance + COINCIDENT <= reach {
-                return facing;
-            }
-        }
-        BTreeSet::new()
-    }
-
-    /// The edges at `indices` that are not in `group`.
-    fn others(
-        &self,
-        indices: Vec<usize>,
-        group: usize,
-    ) -> impl Iterator<Item = &Edge> {
-        indices
-            .into_iter()
-            .filter_map(|index| self.edges.get(index))
-            .filter(move |edge| edge.group != group)
-    }
-}
-
-/// Distance along a ray to the first of `edges` it meets, and the sectors that
-/// face `point` there.
-fn first_crossed<'a>(
-    point: MapVertex,
-    direction: (f64, f64),
-    edges: impl Iterator<Item = &'a Edge>,
-) -> (f64, BTreeSet<usize>) {
-    let mut nearest = f64::INFINITY;
-    let mut facing = BTreeSet::new();
-    for edge in edges {
-        let Some((distance, sector)) = crossing(point, direction, edge) else {
-            continue;
-        };
-        if distance < nearest - COINCIDENT {
-            nearest = distance;
-            facing.clear();
-        }
-        if distance <= nearest + COINCIDENT {
-            facing.extend(sector);
-        }
-    }
-    (nearest, facing)
-}
-
-/// Distance along a ray to an edge and the sector on the side it meets.
-fn crossing(
-    point: MapVertex,
-    (sin, cos): (f64, f64),
-    edge: &Edge,
-) -> Option<(f64, Option<usize>)> {
-    // Distances of both ends from the ray's line.
-    let off = |at: MapVertex| (at.x - point.x) * sin - (at.y - point.y) * cos;
-    let (start, end) = (off(edge.start), off(edge.end));
-    if (start < 0.0) == (end < 0.0) {
-        return None;
-    }
-    let along = |at: MapVertex| (at.x - point.x) * cos + (at.y - point.y) * sin;
-    let (from, to) = (along(edge.start), along(edge.end));
-    let distance = from + (to - from) * start / (start - end);
-    (distance > 0.0)
-        .then_some((distance, if start < end { edge.front } else { edge.back }))
-}
-
-fn centroid(polygon: &[MapVertex]) -> MapVertex {
-    let count = polygon.len().max(1) as f64;
-    MapVertex {
-        x: polygon.iter().map(|point| point.x).sum::<f64>() / count,
-        y: polygon.iter().map(|point| point.y).sum::<f64>() / count,
+    /// Whether a line is not in `group`.
+    fn outside(&self, group: usize) -> impl Fn(&SectorLine) -> bool {
+        move |line| self.group_of_line.get(line.linedef) != Some(&group)
     }
 }
 

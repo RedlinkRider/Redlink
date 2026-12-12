@@ -289,3 +289,68 @@ fn a_map_without_nodes_draws_its_only_leaf() {
     assert_eq!(height, 0.0);
     assert_eq!(area(&floor), 128.0 * 64.0);
 }
+
+/// A 128 by 64 room with a lower sector west of x = 16. The partition runs at
+/// x = 64 instead, so the line between the sectors cuts the western leaf.
+const CUT_SHORT: MapFixture = MapFixture {
+    vertices: &[
+        [0, 0],
+        [0, 64],
+        [128, 64],
+        [128, 0],
+        [16, 0],
+        [16, 64],
+        [64, 0],
+        [64, 64],
+    ],
+    lines: &[
+        (0, 1, 0, None),
+        (1, 5, 0, None),
+        (5, 2, 1, None),
+        (2, 3, 1, None),
+        (3, 4, 1, None),
+        (4, 0, 0, None),
+        (4, 5, 1, Some(0)),
+    ],
+    sides: &[0, 1],
+    segs: &[
+        [0, 1, 0, 0],
+        [1, 5, 1, 0],
+        [5, 4, 6, 1],
+        [4, 0, 5, 0],
+        [7, 2, 2, 0],
+        [2, 3, 3, 0],
+        [3, 6, 4, 0],
+        [4, 5, 6, 0],
+    ],
+    subsectors: &[[4, 0], [4, 4]],
+    nodes: &[([64, 0, 0, 64], 1, 0)],
+    sectors: &[[0, 128], [24, 96]],
+};
+
+#[test]
+fn a_part_a_seg_cuts_off_its_leaf_takes_the_sector_around_it() {
+    let scene = CUT_SHORT.scene();
+
+    let mut areas = std::collections::BTreeMap::<i32, f32>::new();
+    for batch in &scene.batches {
+        let range = batch.first_index as usize
+            ..(batch.first_index + batch.index_count) as usize;
+        for corners in scene.indices[range].as_chunks::<3>().0 {
+            let corners =
+                [0, 1, 2].map(|at| scene.vertices[corners[at] as usize]);
+            let plane = corners[0].height.plane;
+            if corners[0].owner == SurfaceOwner::Subsector(0)
+                && plane.kind == PlaneKind::Floor
+            {
+                let points = corners.map(|v| [v.position.x, -v.position.z]);
+                *areas.entry(corners[0].position.y as i32).or_default() +=
+                    area(&points);
+            }
+        }
+    }
+    assert_eq!(
+        areas.into_iter().collect::<Vec<_>>(),
+        [(0, 16.0 * 64.0), (24, 48.0 * 64.0),]
+    );
+}

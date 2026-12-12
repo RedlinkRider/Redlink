@@ -255,14 +255,27 @@ the original, drawing planes outward from its SEGs, never shows:
   wedge off the floor: in Eternal Doom MAP28, a 16-unit wall stub tilted 3.5 degrees off its cell's edge cut floor 190
   units away.
 - A plane is stretched to the SEG ends lying up to 2 units outside it, where the partition runs in front of the wall.
-- The part of a leaf that none of its SEGs faces takes the sector of the nearest SEG anywhere that faces it, when that
-  sector differs. The original marks a leaf's planes only in the screen columns of its own walls, so the plane of the
-  wall behind shows there. In Eternal Doom MAP28, a 1-unit wedge of a pillar's sector runs 110 units past the end of its
-  wall across another sector's floor. A SEG that faces the part on the way to that SEG is nearer and gives its sector
-  instead, so a wall between them is not looked through.
 
 Sampling points just in front of every SEG and testing them against all planes finds about 20,500 uncovered points over
 Freedoom 2 and Eternal Doom MAP01 to MAP32 before these rules, and under 300 after them.
+
+## Parts of a leaf in another sector
+
+A leaf's cell can reach into a sector that none of its SEGs names. The original marks a leaf's planes only in the screen
+columns of its own walls, so the plane of the wall behind shows there. In Eternal Doom MAP28, a 1-unit wedge of a
+pillar's sector runs 110 units past the end of its wall across another sector's floor. Two kinds of parts take the
+sector around them instead of the leaf's:
+
+- The part that none of the leaf's SEGs faces, when that sector differs.
+- The part that the leaf's SEGs cut off. It is left out when it lies in the void.
+
+The sector around a part is the one that most of 16 rays from its centre meet first. The rays stop at linedefs and pass
+self-referencing ones, which can name a sector that isn't there. Taking the sector of the nearest SEG facing the part
+instead fails where the way to that SEG slips past the corner of a wall: in Frozen Time MAP01 it raised strips of the
+snowfield to the floors of the castle behind.
+
+Sampled every 16 units over 427 maps, the drawn floor has the height and flat of the sector the linedefs give at 99.99%
+of 58 million points. The rest are mostly points on a line and deliberate self-referencing sectors.
 
 ## Planes around free-standing lines
 

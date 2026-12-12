@@ -126,9 +126,11 @@
   leaf. Holes beside pillars in Eternal Doom MAP31 are gone.
 - Draw floors and ceilings out to their walls. Thin gaps and missing wedges
   along walls, as in Eternal Doom MAP28, are gone.
-- Draw the part of a BSP leaf that none of its walls faces with the sector of
-  the nearest wall facing it, as the original shows it, without looking
-  through the walls between.
+- Draw the parts of a BSP leaf that none of its walls faces, or that a wall
+  cuts off, with the sector around them, found from the linedefs. Strips of
+  floor no longer go missing or float at another sector's height, as they did
+  in Frozen Time, Eternal Doom and SOS_Boom.wad.
+- Change the flat of a whole floor when a BSP leaf draws it in several parts.
 - Draw the floor and ceiling of the room around a force field's free-standing
   lines where the field's own planes are out of sight or have moved away, as
   the original shows them. Three holes in Eternal Doom MAP28 are gone.

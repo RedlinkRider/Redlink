@@ -34,9 +34,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   Done: property tests for WAD mounting, pictures, flats and map lumps. Left:
   fuzz targets and their seeds, resource-use bounds, and the smoke runs.
 - [ ] Resolve the uncovered pixels `redlink dev view-coverage` reports:
-  - [ ] Assign every part of a BSP cell that SEG clipping discards to the
-    nearest sector facing it, unless it lies outside the map. A prototype
-    closed 39 of 41 such holes, most of them in Eternal Doom.
   - [ ] Determine why some untextured two-sided steps remain uncovered.
   - [ ] Determine the cause of the small gaps, most of them in SOS_Boom.wad.
 - [ ] Load maps whose BSP nodes have a zero-length partition, such as

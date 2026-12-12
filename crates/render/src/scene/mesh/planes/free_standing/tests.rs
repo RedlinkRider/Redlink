@@ -68,8 +68,10 @@ fn shown(
         vertex(0.0, 128.0),
     ];
     let moving = moving.iter().copied().collect();
-    let parts = FreeStandingLines::new(&lines, &sides, &vertices)
-        .surrounded_parts(4, near, &[piece], &sectors, &moving)?;
+    let sector_lines = SectorLines::new(&lines, &sides, &vertices);
+    let parts =
+        FreeStandingLines::new(&lines, &sides, &vertices, &sector_lines)
+            .surrounded_parts(4, near, &[piece], &sectors, &moving)?;
     assert_eq!(parts.len(), 1);
     parts.into_iter().next()?.1
 }
