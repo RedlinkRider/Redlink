@@ -12,12 +12,7 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 ## Bugs
 
-- [ ] Still finding invisible walls here and there, eliminate edge cases
-- [ ] Verify animations; I suspect frames being cut down here and there.
-  - [ ] Node handling overall seems to be buggy, regressions included.
-- [ ] linedefs and sector that shouldnt block me still can (Utakata had such one)
-- [ ] A lot of stuff can potentially stop animation. Invulnerability, among others. Check out other things that can do it and eliminate all. Except noclip mode, and other developer tools, nothing should impact animation, and even then it should be a flag. Note down instructions revolving these matters, and extend it to any simulation not only animations.
-- [ ] Puff effect still snaps upwards to edge of raised sectors on lower walls easily.
+- [ ] Node handling overall seems to be buggy, regressions included.
 
 ## Now: dependable map rendering
 
