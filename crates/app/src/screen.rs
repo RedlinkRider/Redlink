@@ -8,6 +8,23 @@ use tracing::warn;
 use redlink_render::MaterialTexels;
 
 /// Pictures decoded at load time, awaiting upload.
+/// Decoded screen pictures with the palettes they are uploaded with.
+pub(crate) struct ScreenArt {
+    pub(crate) pictures: DecodedPictures,
+    pub(crate) palette: Palette,
+    pub(crate) lit_palette: Vec<u8>,
+}
+
+impl ScreenArt {
+    /// Uploads the pictures; the same art always gets the same image indices.
+    pub(crate) fn upload(
+        &self,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<ScreenPictures, RenderError> {
+        self.pictures.upload(renderer, &self.palette, &self.lit_palette)
+    }
+}
+
 pub(crate) struct DecodedPictures {
     entries: Vec<(LumpName, MaterialTexels, [i16; 2])>,
     border_flat: Option<LumpName>,

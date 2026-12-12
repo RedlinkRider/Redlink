@@ -43,6 +43,8 @@
 
 ### Fixed bugs
 
+- Return to the menu with its pictures intact when a new game's map fails to
+  load, instead of stopping with a screen sprite error.
 - Check a moving actor only against actors in the blocks around it, as the
   original's blocklinks do, instead of every actor, so fights with thousands
   of awake monsters stay fast.

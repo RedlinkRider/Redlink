@@ -714,6 +714,10 @@ impl WindowSession {
         self.loading_started_at = None;
         self.window.set_title("Redlink");
         self.session.clear_map_loading_message();
+        if let Err(error) = self.session.restore_screen_art(&mut self.renderer)
+        {
+            warn!(%error, "could not restore the screen pictures after loading");
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if self.focused && self.session.has_scene() {
             set_mouse_capture(&self.window, &mut self.input, true);

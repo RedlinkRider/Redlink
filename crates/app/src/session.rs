@@ -101,6 +101,9 @@ pub(super) struct Session {
     pending_exit: Option<redlink_engine::ExitKind>,
     cheat_input: CheatInput,
     screen_pictures: Option<ScreenPictures>,
+    /// What `screen_pictures` was uploaded from, to restore after the
+    /// loading screen replaces the screen images.
+    screen_art: Option<crate::screen::ScreenArt>,
     /// Whether the player took a secret exit since starting the game or
     /// last dying; the episode map splats the secret level then. Source:
     /// `didsecret`.
@@ -128,6 +131,19 @@ impl Session {
         renderer: &mut Renderer<'_>,
     ) -> Result<Self, AppError> {
         setup::new(startup, noclip, measure_frames, aspect, phases, renderer)
+    }
+
+    /// Uploads the session's screen pictures again, after the loading screen
+    /// replaced them.
+    pub(super) fn restore_screen_art(
+        &mut self,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), redlink_render::RenderError> {
+        let Some(art) = &self.screen_art else { return Ok(()) };
+        let pictures = art.upload(renderer)?;
+        renderer.set_screen_border_fill(pictures.border_fill())?;
+        self.screen_pictures = Some(pictures);
+        Ok(())
     }
 
     pub(super) fn has_scene(&self) -> bool {

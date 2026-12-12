@@ -20,7 +20,7 @@ use crate::controls::RuntimeController;
 use crate::frame_value::FrameValue;
 use crate::hud::HudArt;
 use crate::menu::{MenuController, MenuGame};
-use crate::screen::ScreenPictures;
+use crate::screen::{ScreenArt, ScreenPictures};
 use crate::startup::{Startup, StartupScene, TitleStartup};
 use crate::things::WorldThingSprites;
 use crate::timing::StartupPhases;
@@ -86,10 +86,13 @@ impl SessionSetup {
         renderer: &mut Renderer<'_>,
     ) -> Result<Self, AppError> {
         let scheme = title.iwad_profile.map_naming_scheme;
+        let art = ScreenArt {
+            pictures: title.pictures,
+            palette: title.palette,
+            lit_palette: title.colormap,
+        };
         let ui = SessionUiSetup::new(
-            &title.pictures,
-            &title.palette,
-            &title.colormap,
+            art,
             MenuGame { episodes: title.episodes, scheme },
             aspect,
             false,
@@ -147,10 +150,13 @@ impl SessionSetup {
 
         let runtime =
             RuntimeController::new(startup.level, startup.player, noclip)?;
+        let art = ScreenArt {
+            pictures: startup.pictures,
+            palette: startup.palette,
+            lit_palette: startup.assets.colormap.clone(),
+        };
         let ui = SessionUiSetup::new(
-            &startup.pictures,
-            &startup.palette,
-            &startup.assets.colormap,
+            art,
             MenuGame { episodes, scheme: map_naming_scheme },
             aspect,
             runtime.noclip_active(),
@@ -269,6 +275,7 @@ impl SessionSetup {
             map_title_text,
             hud_art,
             screen_pictures,
+            screen_art,
         } = ui;
         if let (Some(text), Some(id), Some(title)) = (
             &mut screen_text,
@@ -315,6 +322,7 @@ impl SessionSetup {
             pending_exit: None,
             cheat_input: Default::default(),
             screen_pictures,
+            screen_art,
             did_secret: false,
             scene,
             runtime,
@@ -346,19 +354,18 @@ struct SessionUiSetup {
     map_title_text: Option<ScreenUiId>,
     hud_art: Option<HudArt>,
     screen_pictures: Option<ScreenPictures>,
+    screen_art: Option<ScreenArt>,
 }
 
 impl SessionUiSetup {
     fn new(
-        decoded: &crate::screen::DecodedPictures,
-        palette: &redlink_resources::Palette,
-        lit_palette: &[u8],
+        art: ScreenArt,
         game: MenuGame,
         aspect: f64,
         noclip_active: bool,
         renderer: &mut Renderer<'_>,
     ) -> Result<Self, AppError> {
-        let pictures = decoded.upload(renderer, palette, lit_palette)?;
+        let pictures = art.upload(renderer)?;
         renderer.set_screen_border_fill(pictures.border_fill())?;
         let hud_art = Some(HudArt::new(&pictures));
         let screen_width = (aspect * 240.0) as f32;
@@ -404,6 +411,7 @@ impl SessionUiSetup {
             map_title_text: Some(map_title_id),
             hud_art,
             screen_pictures: Some(pictures),
+            screen_art: Some(art),
         })
     }
 }
