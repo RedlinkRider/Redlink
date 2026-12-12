@@ -10,6 +10,9 @@
 
 ### Features
 
+- Switch on blocklink misses under Options > Compatibility to make movement
+  checks miss wide monsters centred more than 32 units beyond the mover's
+  box, as the original does. Off by default, as in Helion.
 - Turn vertical sync on or off under Options > Video. It is on by default,
   so frames wait for the display's refresh; off draws as fast as the game
   can.

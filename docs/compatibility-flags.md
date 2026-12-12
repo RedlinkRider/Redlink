@@ -13,6 +13,7 @@ game and carry across levels for the session.
 | --- | --- |
 | Arch-vile ghosts | MBF21 `comp_vile`, GZDoom `compat_vileghosts` |
 | Hitscan blockmap | Part of GZDoom `compat_hitscan`, which also changes the hit test |
+| Blocklink misses | none |
 | Infinitely tall things | GZDoom `compat_nopassover` |
 | Sky color under invulnerability | MBF21 `comp_skymap` |
 | Positive movement splitting | DSDA-Doom `comp_moveblock` |
@@ -30,6 +31,7 @@ monster state.
 | --- | --- | --- |
 | `hitscan_thing_diagonal` | off | the whole-box default only |
 | `blockmap_hitscan_miss` | on | yes |
+| `blocklink_misses` | off | yes |
 | `infinitely_tall_things` | on | yes |
 | `classic_wall_sliding` | on | yes |
 | ghost monsters | on | yes, outside the profile |
@@ -59,6 +61,20 @@ monster state.
   from the `BLOCKMAP` header's origin, or from 8 units below and left of the
   lowest vertex when the lump is missing, up to the original's 64 blocks.
 - **Default:** on, as the owner chose to reproduce it.
+- **Boom:** no `comp_*` equivalent.
+
+## `blocklink_misses`
+
+- **Vanilla:** a movement check looks for things only in the blockmap blocks
+  that its box, widened by `MAXRADIUS` (32), touches (`P_CheckPosition`).
+  A thing wider than 32 units whose centre is in a farther block is missed,
+  so a body can walk into the side of a Mancubus, Arachnotron or Spider
+  Mastermind.
+- **Modern ports:** Boom-family ports keep the original search. Helion and
+  GZDoom link each thing into every block its box touches, so they find it.
+- **Off:** the search reaches as far as the widest actor in the map, so
+  every touching actor is found.
+- **Default:** off, as in Helion.
 - **Boom:** no `comp_*` equivalent.
 
 ## `infinitely_tall_things`

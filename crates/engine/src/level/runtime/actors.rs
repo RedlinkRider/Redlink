@@ -275,6 +275,9 @@ pub(super) struct ActorArena {
     max_radius: f64,
 }
 
+/// The reach of the original's movement checks beyond the mover. Source:
+/// `MAXRADIUS`.
+const CLASSIC_MAX_RADIUS: f64 = 32.0;
 /// Blocks per axis beyond which a query visits every actor instead.
 const MAX_ACTOR_QUERY_BLOCKS: i64 = 64;
 
@@ -404,17 +407,19 @@ impl ActorArena {
         true
     }
 
-    /// Actors whose box may touch a box of `radius` around `position`, in no
-    /// particular order.
+    /// Actors whose center lies within `reach` of a box of `radius` around
+    /// `position`, by blocks, in no particular order.
     pub(super) fn near(
         &self,
         position: MapPoint,
         radius: f64,
+        reach: f64,
     ) -> impl Iterator<Item = &RuntimeActor> {
         let radius = radius.max(0.0);
-        self.in_box(
+        self.in_box_within(
             MapPoint { x: position.x - radius, y: position.y - radius },
             MapPoint { x: position.x + radius, y: position.y + radius },
+            reach,
         )
     }
 
@@ -425,7 +430,15 @@ impl ActorArena {
         min: MapPoint,
         max: MapPoint,
     ) -> impl Iterator<Item = &RuntimeActor> {
-        let reach = self.max_radius;
+        self.in_box_within(min, max, self.max_radius)
+    }
+
+    fn in_box_within(
+        &self,
+        min: MapPoint,
+        max: MapPoint,
+        reach: f64,
+    ) -> impl Iterator<Item = &RuntimeActor> {
         let (min_x, min_y) =
             self.block(MapPoint { x: min.x - reach, y: min.y - reach });
         let (max_x, max_y) =
@@ -690,12 +703,19 @@ impl RuntimeLevel {
 
     /// Iterates, in no particular order, every actor whose box may touch a
     /// box of `radius` around `position`, and maybe some farther ones.
+    /// With `blocklink_misses`, only actors whose center is in a block
+    /// within `MAXRADIUS` of that box, as the original's movement checks.
     pub(crate) fn actors_near(
         &self,
         position: MapPoint,
         radius: f64,
     ) -> impl Iterator<Item = &RuntimeActor> {
-        self.actors.near(position, radius)
+        let reach = if self.profile.flags.blocklink_misses {
+            CLASSIC_MAX_RADIUS
+        } else {
+            self.actors.max_radius
+        };
+        self.actors.near(position, radius, reach)
     }
 
     /// Updates an actor's map position and feet height if the destination is

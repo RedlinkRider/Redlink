@@ -92,6 +92,10 @@ pub struct CompatibilityFlags {
     /// Hitscans miss a thing whose centre is outside the blockmap blocks
     /// the shot crosses.
     pub blockmap_hitscan_miss: bool,
+    /// Movement checks find only actors whose centre lies in a blockmap
+    /// block within 32 units of the mover, so they miss parts of wider
+    /// ones, as the original does. Off, every touching actor is found.
+    pub blocklink_misses: bool,
     /// Solid things block walking bodies whatever their heights, as the
     /// original does; only missiles pass over and under them.
     pub infinitely_tall_things: bool,
@@ -131,6 +135,7 @@ impl CompatibilityFlags {
     pub const DEFAULT: Self = Self {
         hitscan_thing_diagonal: false,
         blockmap_hitscan_miss: true,
+        blocklink_misses: false,
         infinitely_tall_things: true,
         classic_wall_sliding: true,
         sky_unaffected_by_invulnerability: true,

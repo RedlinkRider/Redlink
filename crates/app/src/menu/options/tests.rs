@@ -181,12 +181,13 @@ fn compatibility_options_return_typed_toggle_actions() {
             Some(MenuAction::ToggleCompatibility(*option))
         );
     }
-    assert_eq!(COMPATIBILITY.len(), 6);
+    assert_eq!(COMPATIBILITY.len(), 7);
     assert_eq!(
         COMPATIBILITY.iter().map(|entry| entry.label()).collect::<Vec<_>>(),
         vec![
             "Arch-vile Ghosts",
             "Hitscan Blockmap Misses",
+            "Blocklink Misses",
             "Infinitely Tall Things",
             "Sky Under Invulnerability",
             "Positive Movement Splitting",
@@ -235,7 +236,7 @@ fn compatibility_descriptions_are_neutral_and_follow_selection() {
         assert!(!description.is_empty());
         description
     });
-    assert_eq!(descriptions.count(), 6);
+    assert_eq!(descriptions.count(), 7);
 
     let mut menu = menu();
     open_compatibility(&mut menu);
@@ -245,7 +246,7 @@ fn compatibility_descriptions_are_neutral_and_follow_selection() {
         menu.options
             .compatibility_description_lines
             .get(menu.options.selection)
-            .is_some_and(|lines| lines.join(" ").contains("any height"))
+            .is_some_and(|lines| lines.join(" ").contains("wide monsters"))
     );
 }
 

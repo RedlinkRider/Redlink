@@ -79,6 +79,7 @@ pub(crate) enum CompatibilityOption {
     CorpsesSlideOffSteps,
     ShotsThroughPlanes,
     BlockmapHitscanMisses,
+    BlocklinkMisses,
     InfinitelyTallThings,
     SkyDuringInvulnerability,
     PositiveMovesSplitOnly,
@@ -98,6 +99,7 @@ impl CompatibilityOption {
             Option::CorpsesSlideOffSteps => &mut flags.corpses_slide_off_steps,
             Option::ShotsThroughPlanes => &mut flags.shots_pass_through_planes,
             Option::BlockmapHitscanMisses => &mut flags.blockmap_hitscan_miss,
+            Option::BlocklinkMisses => &mut flags.blocklink_misses,
             Option::InfinitelyTallThings => &mut flags.infinitely_tall_things,
             Option::SkyDuringInvulnerability => {
                 &mut flags.sky_unaffected_by_invulnerability
@@ -121,6 +123,10 @@ const COMPATIBILITY: &[Entry] = &[
     Entry::Setting(
         "Hitscan Blockmap Misses",
         Setting::Compatibility(CompatibilityOption::BlockmapHitscanMisses),
+    ),
+    Entry::Setting(
+        "Blocklink Misses",
+        Setting::Compatibility(CompatibilityOption::BlocklinkMisses),
     ),
     Entry::Setting(
         "Infinitely Tall Things",
@@ -832,6 +838,9 @@ fn compatibility_description(option: CompatibilityOption) -> &'static str {
         }
         Option::BlockmapHitscanMisses => {
             "Hitscans can miss actors centered outside blocks crossed by the shot."
+        }
+        Option::BlocklinkMisses => {
+            "Moving bodies can walk into wide monsters centered more than one block away."
         }
         Option::InfinitelyTallThings => {
             "Actors block each other at any height, including across floors."

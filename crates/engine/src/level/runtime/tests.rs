@@ -853,6 +853,29 @@ fn trace_candidates_hold_every_crossed_line_and_skip_distant_cells() {
 }
 
 #[test]
+fn blocklink_misses_skip_wide_actors_centered_beyond_the_classic_reach() {
+    let at = |x| MapPoint { x, y: 64.0 };
+    let mut level = RuntimeLevel::test_level(&[(0.0, 128.0)], &[], at(0.0));
+    let wide = level
+        .spawn_actor(RuntimeActorSpawn {
+            position: at(1100.0),
+            feet_z: 0.0,
+            radius: 128.0,
+            height: 64.0,
+            health: 400,
+            solid: true,
+        })
+        .unwrap();
+    let near = |level: &RuntimeLevel| -> Vec<ActorId> {
+        level.actors_near(at(960.0), 16.0).map(RuntimeActor::id).collect()
+    };
+    level.profile.flags.blocklink_misses = false;
+    assert_eq!(near(&level), [wide]);
+    level.profile.flags.blocklink_misses = true;
+    assert!(near(&level).is_empty());
+}
+
+#[test]
 fn actor_block_links_follow_spawns_moves_and_removals() {
     let at = |x| MapPoint { x, y: 0.0 };
     let mut level = RuntimeLevel::test_level(&[(0.0, 128.0)], &[], at(0.0));
