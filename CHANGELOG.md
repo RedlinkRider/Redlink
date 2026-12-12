@@ -2,80 +2,58 @@
 
 ## Unreleased
 
-- Browse compact Options categories with up to 25 visible rows, a gold
-  selection, and a full-height DOORTRAK scrollbar. Keybindings, Mouse, and
-  Controller have top-level pages, and each setting appears in one category.
-  Video includes field of view, which sets the horizontal view at 4:3 and
-  keeps Hor+ on wide displays.
+## v0.8.0
+
+Released on 2026-12-12.
+
+Redlink now starts at the title screen and includes intermissions and finales,
+a reorganized Options menu with persistent settings, and headless rendering
+tools. This milestone also improves map rendering, combat and large-map
+performance.
 
 ### Features
 
-- Type a player name under Options > Player Settings. Nothing uses it yet.
-- Switch the frame rate on or off under Options > HUD. The choice is kept
-  between runs and shared with F12.
-- Show the level's time, and its monsters, items and secrets, in the automap's
-  top right corner with Options > Map > Show Stats, and switch the map's title
-  there too. The title now stands just above the mini HUD instead of on top of
-  it.
-- Remove the `DEBUG: F12` label from the screen. F12 works as before. `NOCLIP`
-  now stands above the frame rate, and each line moves up when one above it is
-  off.
-- Mark the Keybindings, Controller and Audio pages as coming soon.
-- Keep settings between runs in `redlink.cfg` in the platform's
-  configuration folder, or in the file `--config` names: mouse speed,
-  messages, view size, gamma, always run, the screen melt, vertical sync,
-  field of view and every compatibility switch.
-- Switch on blocklink misses under Options > Compatibility to make movement
-  checks miss wide monsters centred more than 32 units beyond the mover's
-  box, as the original does. Off by default, as in Helion.
-- Switch the hall of mirrors on or off under Options > Compatibility. It is on
-  by default, as in the original: where a map draws nothing, as on a wall
-  without a texture, the view keeps what earlier frames left there.
-- Set gamma correction under Options > Video, off or at one of four levels,
-  as F11 does.
-- Turn vertical sync on or off under Options > Video. It is on by default,
-  so frames wait for the display's refresh; off draws as fast as the game
-  can.
-- Change six compatibility switches under Options > Compatibility. A short
-  description explains the selected switch. Changes apply for the session,
-  and the ghost monster switch shares its value with F12.
-- Enable fast monsters with `--fast` and monster respawning with `--respawn` at any skill.
-- `redlink dev actor-sim TICS --at X,Y` starts player one there instead of
-  at its start, taking the `IDMYPOS` message as pasted.
-- `--god` keeps player one alive in `redlink dev actor-sim` and
-  `redlink dev frame-stats`, so a fight goes on, and both count the
-  missiles in flight.
-
-- `redlink dev snapshot OUT.png --at X,Y` draws one view of a map to a PNG
-  without a window, falling back to a software adapter. `--at` also takes
-  the `IDMYPOS` message as pasted. `--tics`, `--cross` and `--use` first
-  run tics and trigger lines, in order, before the view is drawn.
-- `redlink dev view-coverage` renders sample views of one map, or of every
-  map, and reports those with pixels that no surface covers. Each position can
-  be passed to `redlink dev snapshot --at`.
-- Show the free-flight camera's position, height and angle on screen in
-  decimal while it flies, as `x,y,z=(X,Y,Z) ang=DEGREES`, ready to paste
-  into `redlink dev snapshot --at`.
-- Open at the title screen and cycle its pages as the original does, without
-  the demos; any key opens the menu, and `--warp` or `--skill` starts a game
-  at once.
-- End the game from Options or with F7, after the original's confirmation,
-  and return to the title screen.
-- Count up the intermission's kills, items, secrets and time as the
-  original does, with Doom's and Doom II's par times.
-- Animate Doom's episode maps at the intermission, splat the finished
-  levels and point at the next one.
-- Type out the finale's story text over its flat, then show Doom's end
-  picture or the bunny scroll.
-- Roll Doom II's cast call after MAP30, each monster and the player
-  walking, attacking and dying on Attack or Use.
-- Add a compatibility column to the debug menu (VILE GHOSTS, SLIDE SNAGS,
-  CORPSE SLIDE, PIERCE FLATS). The menu has three columns with descriptive
-  labels; the last wraps below the others on screens too narrow for three.
-
-- Download Linux and Windows x86-64 builds from the Actions run for each
-  version tag. The archives include a sample configuration and are retained
-  for seven days.
+- Cycle the title pages and press any key to open the menu. End a game from
+  Options or with F7 and return to the title screen after confirmation.
+- Count up kills, items, secrets and time at intermission, with Doom and Doom II
+  par times. Doom's episode maps animate, mark completed levels and point to
+  the next one.
+- Show the finale story text, Doom's end picture or bunny scroll, and Doom II's
+  cast call. Attack or Use advances the cast by killing the current monster.
+  Title, intermission and finale art retain their proportions on wide screens,
+  and finale story flats fill the screen.
+- Browse scrolling Options categories with a gold selection and a DOORTRAK
+  scrollbar. Mouse settings have their own page. Keybindings, Controller and
+  Audio are marked Coming Soon.
+- Set horizontal field of view at 4:3 under Options > Video, with Hor+ on wide
+  screens. Set gamma there or with F11, and turn vertical sync off if desired.
+- Toggle the frame-rate display under Options > HUD or in the F12 debug menu.
+  The display omits the debug label and moves up when the noclip indicator is
+  absent.
+- Toggle the automap's title and its time, monster, item and secret counts under
+  Options > Map. The title sits above the mini HUD.
+- Save a player name under Options > Player Settings for future gameplay use.
+- Save settings and compatibility flags in `redlink.cfg` in the platform's
+  configuration directory or in the file supplied with `--config`. See
+  the settings and defaults in the [example configuration](docs/redlink.cfg.example).
+- Change compatibility settings under Options > Compatibility. Each switch has
+  a description. Blocklink Misses restores the original movement check's misses
+  against some wide monsters and defaults to off. Hall of Mirrors retains
+  earlier pixels where the map draws nothing and defaults to on. The debug menu
+  shows compatibility switches in a centred column that wraps on narrow
+  screens.
+- Enable fast monsters with `--fast` and monster respawning with `--respawn` at
+  any skill.
+- Render a headless PNG with `redlink dev snapshot OUT.png`, using a software
+  adapter as a fallback. Pass a position with `--at` and run tics or trigger lines
+  before rendering with `--tics`, `--cross` and `--use`. The free-flight position
+  display can be pasted into `--at`.
+- Sample one or all maps for uncovered pixels with `redlink dev view-coverage`
+  and pass any reported camera position to `redlink dev snapshot --at`.
+- Start `redlink dev actor-sim` at coordinates from `IDMYPOS` or free flight with
+  `--at`. Both `actor-sim` and `frame-stats` can hold fire with `--fire`, keep
+  player one alive with `--god` and report missiles in flight. Frame statistics
+  also report CPU time for simulation and sprite preparation.
 
 ### Fixed bugs
 
@@ -85,8 +63,6 @@
 - Explode plasma, rockets and fireballs where they hit a lower wall. They
   climbed steps of up to 24 units and exploded on the upper edge, as in the
   original; Helion stops them too.
-- Keep a bullet puff where a shot grazes a lower wall, instead of moving it up
-  to the raised floor behind.
 - Let Arch-viles raise Demons, Spectres, Cacodemons, Barons of Hell, Hell
   Knights, Arachnotrons, Mancubi and Revenants, which stand up through their
   own frames as in the original.
@@ -98,28 +74,19 @@
   rotation shows another of its own instead of the monster's first frame.
 - Make barrels explode when shot, crushed or caught in a blast. They hurt and
   push the player and monsters around them and set off other barrels.
-- Keep a player caught under a crusher on the floor, with the view above it.
-  The body was pushed through the floor, so a crushed player saw the map from
-  below.
-- Carry a dead player up with a rising lift or floor. The view sank through
-  the floor until the lift stopped.
-- Keep flying monsters and exploding missiles above the floor when a ceiling
-  comes down on them.
-- Load maps with very many SEGs, in seconds instead of up to minutes, and
-  maps with many pillars in one BSP leaf, which never finished loading.
+- Keep the player's body and view above the floor under a crusher and carry
+  the dead player, corpses and items up with rising lifts and floors. Keep
+  flying monsters and exploding missiles above the floor under descending
+  ceilings.
+- Load maps with very many SEGs in seconds where loading could take minutes.
+  Maps with many pillars in a single BSP leaf can now finish loading.
 - Draw monsters, items and decorations with the palette's own colours, not
   brightened a second time. They looked washed out beside the walls, most of
   all under the pain, pickup and suit tints or with gamma correction.
 - Return to the menu with its pictures intact when a new game's map fails to
   load, instead of stopping with a screen sprite error.
-- Check moving actors and shots only against actors linked to the blocks
-  they touch, instead of every actor, so fights with thousands of awake
-  monsters stay fast.
-- Load a PLAYPAL or COLORMAP with stray bytes after its last table, as
-  nuts.wad has, and ignore them as the original does.
-- Check sight, shots and line crossings only against lines in the blockmap
-  blocks the trace passes through, instead of every line in its bounding
-  box, and stop a sight check at the first line that blocks it.
+- Ignore stray bytes after the last complete PLAYPAL or COLORMAP table, as
+  the original does.
 - Centre a status bar wider than 320 columns, such as a widescreen STBAR,
   so its fields line up with the numbers, arms and face drawn over it.
 - Tile the border flat beside the status bar and around a reduced view at
@@ -127,36 +94,28 @@
   screen pixel. Its tiles, and the loading screen's, start at the page corner.
 - Draw a masked middle texture down to its side's own floor, and up to its
   own ceiling, when that side draws no lower or upper wall, and past them
-  where the eye is beyond them, as the original does. Force fields such as
-  Eternal Doom MAP28's no longer vanish.
-- Keep the floor and sky on both sides of a pillar corner standing in a BSP
-  leaf. Holes beside pillars in Eternal Doom MAP31 are gone.
-- Draw floors and ceilings out to their walls. Thin gaps and missing wedges
-  along walls, as in Eternal Doom MAP28, are gone.
+  where the eye is beyond them, as the original does.
+- Draw floors, ceilings and skies on both sides of pillar corners and out to
+  the walls. Close gaps, missing wedges and flickering pinholes along the
+  joins.
 - Draw the parts of a BSP leaf that none of its walls faces, or that a wall
   cuts off, with the sector around them, found from the linedefs. Strips of
-  floor no longer go missing or float at another sector's height, as they did
-  in Frozen Time, Eternal Doom and SOS_Boom.wad.
+  floor no longer go missing or float at another sector's height.
 - Change the flat of a whole floor when a BSP leaf draws it in several parts.
 - Stop drawing floors and ceilings outside the map. Without clipping, stray
   ones floated in the rock around the rooms.
 - Carry the floor or ceiling on past steps without a texture, as the original
-  does, instead of leaving a hole shaped like the step, as under the force
-  field in Eternal Doom MAP31. An invisible barrier that hangs loose in a room
-  no longer covers what lies behind it with its own floor, as in MAP28.
-- Close the pinholes along the edges where floors, ceilings and walls meet, in
-  every map. Single pixels no longer flicker there as the view moves.
+  does. A free-standing invisible barrier no longer covers what lies behind it
+  with its own floor.
 - Continue a room's ceiling across an opening to a higher ceiling or sky that
-  the original never shows, as its steps have no texture and rise too far. The
-  patches in the ceilings of Eternal Doom MAP28 are gone.
+  the original never shows, when the steps are untextured and rise too far.
 - Keep the floor of a pit with untextured walls from spreading under the room
-  around it, as in Eternal Doom MAP12 and MAP31.
+  around it.
 - Draw the floor and ceiling of the room around a force field's free-standing
   lines where the field's own planes are out of sight or have moved away, as
-  the original shows them. Three holes in Eternal Doom MAP28 are gone.
-- Draw masked middle textures that overlap in one plane in the original's
-  order instead of letting them flicker through each other. A switch in
-  Eternal Doom MAP28 no longer vanishes into the wall texture behind it.
+  the original shows them.
+- Draw overlapping masked middle textures in the original's order to keep them
+  from flickering through each other or hiding switches.
 - Apply damage, pickup and radiation suit palette changes to the whole automap.
 - Keep fake force fields and other masked middle textures hung past their
   sector's planes from vanishing as the player approaches: view culling now
@@ -169,38 +128,27 @@
   floor or ceiling that looks the same on both sides of its line, so a
   self-referencing sector's texture hangs its full height as in the
   original.
-- Pick up items by walking into them where the body cannot go, as at a key
-  in a niche behind a high step: the original touches items at the
-  position a move tries before it tests the walls.
+- Pick up items within reach across sector boundaries or when walls refuse the
+  move, including keys tucked in a niche behind a high step.
 - Draw the loading screen of a game started from a level with the plain
   palette, not the pain or pickup tint the level had.
 - Stop the player at passages exactly as wide as its body, as the original
   does in practice; hugging a wall let it squeeze in.
 - Move the mini HUD (screen size 11) to the bottom-left corner, where game
   messages no longer cover it.
-- Pick up a key from beside its ledge, as any item within reach of the
-  player's feet and body; keys were taken only from their own sector.
-- Tile the finale text's flat across the whole of a wide screen instead of a
-  pillarboxed 4:3 page.
 - Tint the sky's edge caps with the pain, pickup and suit palettes, gamma and
   the fixed colormaps, as the rest of the sky, so looking up keeps the tint.
-- Draw the walls of sectors that only a boss death moves, such as E1M8's
-  star once the barons die; they were left out because they start closed.
-- Lift corpses and items with a rising floor instead of letting it swallow
-  them.
+- Draw the walls of sectors that start closed and open only after a boss dies.
 - Stop shots at the floor or ceiling they are aimed into, with the puff
   there, instead of at the foot of the next wall; the
   `shots_pass_through_planes` compatibility flag, in the debug menu,
   restores the original's behaviour.
-- Keep bullet puffs where they hit a step's lower or upper texture,
-  instead of lifting them to the step's top or pushing them under the lower
-  ceiling.
+- Keep bullet puffs at the point where a shot strikes or grazes a step's lower
+  or upper texture.
 - Keep the border flat beside the status bar on wide screens while the
   automap is open.
 - Show the monsters the boss cube brings that the map never places, and
   their missiles, which were invisible but still solid.
-- Centre the title, intermission and finale screens in black bars on wide
-  screens instead of stretching them or leaving them at the left edge.
 - Show the revenant's, arch-vile's and arachnotron's walking frames, which
   their lumps store as mirrors of other frames.
 - Count kills of monsters spawned in play, such as the boss cube's, so the
@@ -211,36 +159,27 @@
 - Split fast missiles' moves as the original does, so fireballs no longer
   skip thin walls when flying east or north; flying west or south they
   still may, as in the original, unless `positive_moves_split_only` is off.
-- Melt from the loading screen into the new game instead of briefly showing
-  the menu or title screen again first.
-- Show the loading screen of a new game at once, instead of a black screen
-  while the WADs are mounted again.
-- Show the loading screen while the engine starts up to the title screen
-  too, without a map name, instead of an empty window.
-- Draw only the running game's own art on the loading screen: Doom no longer
-  shows Doom II's spawn cube, and flies an imp fireball over its border flat
-  instead. A status bar face now glances around between the skulls, and the
-  items stack by their sizes so none covers another. When a tall logo leaves no
-  room below it, the face and skulls are drawn over the centred logo instead of
-  off the screen.
+- Show the loading screen immediately at startup and when starting a new game,
+  and melt directly from it into the new game. Use the running game's own art,
+  including Doom's imp fireball, and keep the face and skulls visible with tall
+  logos.
 - Draw the level once more after its exit is taken, so the exit switch shows
   flipped and the intermission melts in from it, as in the original.
 - Let the dead player's body slide on off a step as monster corpses do, as in
   the original, behind the `corpses_slide_off_steps` compatibility flag.
-- Let short wall-slide traces meet walls beyond their ends, as the original
-  does, behind the `slide_traces_whole_lines` compatibility flag.
+- Ignore walls that a slide trace never crosses. With
+  `slide_traces_whole_lines` enabled, short traces can still meet walls
+  beyond their ends, as in the original.
 - Align the automap grid to the map's `BLOCKMAP` origin, as the original does,
   instead of guessing it from the map's bounds.
 - Fire shots and missiles where the player looks when autoaim finds no
   target, as Helion does with free look, instead of always level.
-- Let monsters telefrag on MAP30, as the original does: a boss cube's monster
-  or a teleporting monster kills whatever stands where it lands, the player
-  too. The `monsters_telefrag_on_map30` flag turns it off.
+- Restore Doom II's conditional monster telefrags. Where the original allows
+  them, monsters spawned by boss cubes and teleporting monsters kill anything
+  at their destination, including the player. The compatibility switch can
+  disable this behavior.
 - Select and click menu rows wherever the mouse is across the screen, not only
   over their labels.
-- Centre the debug menu's columns with as much room on the left as on the right,
-  where they sat flush against the right edge, and set the labels in the
-  middle of their stripes.
 - Look up each game's own strings only, so Doom no longer finds Doom II's
   finale texts, quit messages or cast names, nor TNT Plutonia's.
 - Explode rockets, plasma and fireballs fired point-blank into a wall half a
@@ -252,13 +191,23 @@
 - Refuse `--file` with the shareware IWAD, as the original does, instead of
   playing other games' maps on it.
 
+### Performance
+
+- Use actor blocklinks for movement checks, hitscans and dropped-item pickups.
+  Restrict traces to the blockmap cells they cross and stop sight checks at the
+  first blocking line.
+- Cull scene clusters by frustum on the GPU where the device supports indirect
+  draws, and fall back to CPU culling. Skip things outside the view in groups
+  before preparing their sprites. Pack world sprites into an atlas as wide
+  as the GPU allows.
+- Find nearby lines, step actors and walk a shot's blockmap blocks without
+  allocating. The warmed-up world tic regression test allows at most four
+  allocations, down from 29.
+
 ### Architecture
 
-- Skip things outside the view in groups, which prepares the sprites of maps
-  with thousands of things about three times as fast.
 - Expose the checked Doom-to-renderer camera conversion as `CameraPose::from_map`
   for the app, developer snapshots, and library users.
-
 - Mount the launch WADs and find the palettes, colormaps and texture
   definitions in `redlink-resources` rather than the app, so tools outside the
   app load a game the same way. The engine loads a level from them
@@ -266,8 +215,8 @@
 - Turn decoded resources and the CPU scene into the renderer's upload format
   in `redlink-render` (`SceneAssets`, `Renderer::upload_map_scene`), not the
   app.
-- Draw without a window: a headless renderer, falling back to a software
-  adapter, and screenshots read back from any renderer.
+- Support headless rendering with a software adapter fallback and read
+  screenshots from any renderer.
 - Add `redlink-samples` with a short example that loads a map through the
   public resource API and an example that renders a player start view to a PPM.
   Workspace checks compile the examples without running them.
@@ -276,29 +225,14 @@
   only the libraries, and `cargo xtask check` fails if it depends on the app,
   winit, `redlink-input` or `redlink-ui`. `--inspect-map-geometry` now prints
   its report on standard output.
-- Find nearby lines, step actors and walk a shot's blockmap blocks without
-  allocating: a world tic without shots makes no heap allocation, and one
-  with shots at most 4, down from 29.
-- Check that the world tic is deterministic: a test runs the same world twice
-  and names the first field that differs.
-- Cap the allocations of a warmed-up world tic at today's worst, 29, with a
-  counting allocator in its own test binary, to lower toward zero.
+- Test world-tic determinism by running the same world twice and reporting the
+  first field that differs. Add property tests for WAD mounting and picture,
+  flat and map decoding.
 
 ### Breaking changes
 
-- Cull scene clusters on the GPU by default where the device can draw them
-  indirectly; the CPU culls otherwise.
-- Launching without `--warp` or `--skill` shows the title screen instead of
-  starting in the first map.
-- Developer tools run under a `dev` subcommand: `redlink dev iwad`,
-  `dev gpu`, `dev map-geometry`, `dev actor-sim TICS` and
-  `dev frame-stats [--turn]` replace `--inspect-iwad`, `--inspect-gpu`,
-  `--inspect-map-geometry`, `--inspect-actor-sim`, `--frame-stats` and
-  `--frame-stats-turn`. Game options work before or after `dev`.
 - `--noclip` is now `--dev-free-flight`, since noclip names the `IDCLIP`
   cheat.
-- The developer tools and `--dev-*` switches sit behind the default
-  `devtools` feature; `--no-default-features` builds the game without them.
 
 ## v0.7.0
 
