@@ -103,7 +103,7 @@ fn level() -> RuntimeLevel {
             left: MapNodeChild::Subsector(1),
         }],
         things: vec![],
-        actors: super::ActorArena::new(MapPoint { x: 0.0, y: 0.0 }),
+        actors: super::ActorArena::new(MapPoint { x: 0.0, y: 0.0 }, (8, 8)),
         skill: SkillLevel::default(),
         monsters_enabled: true,
         fast: false,

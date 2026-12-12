@@ -28,6 +28,14 @@ pub(super) fn blockmap_origin(map: &DecodedMap) -> MapPoint {
     })
 }
 
+/// The blocks along x and y from `origin` to the farthest vertex.
+pub(super) fn block_extent(origin: MapPoint, map: &DecodedMap) -> (i64, i64) {
+    map.vertices().fold((0, 0), |(columns, rows), vertex| {
+        let (x, y) = block_of(origin, MapPoint { x: vertex.x, y: vertex.y });
+        (columns.max(x + 1), rows.max(y + 1))
+    })
+}
+
 /// The point below and left of every point in `points` by the builders'
 /// margin.
 pub(super) fn lowest_corner(

@@ -273,7 +273,10 @@ impl RuntimeLevel {
             nodes,
             player_starts,
             things,
-            actors: ActorArena::new(blockmap_origin),
+            actors: ActorArena::new(
+                blockmap_origin,
+                super::blockmap::block_extent(blockmap_origin, map),
+            ),
             skill: SkillLevel::default(),
             monsters_enabled: true,
             fast: false,

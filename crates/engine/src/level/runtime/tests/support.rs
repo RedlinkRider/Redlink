@@ -68,7 +68,7 @@ impl RuntimeLevel {
                 None,
             ],
             things: Vec::new(),
-            actors: ActorArena::new(blockmap_origin),
+            actors: ActorArena::new(blockmap_origin, (8, 8)),
             skill: SkillLevel::default(),
             monsters_enabled: true,
             fast: false,

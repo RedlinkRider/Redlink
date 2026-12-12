@@ -1,12 +1,12 @@
 use super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
 use crate::level::LineCrossing;
 use redlink_definitions::actors::{StateLabel, doom_actor};
-use std::collections::BTreeMap;
 use thiserror::Error;
 
 mod actions;
 mod archvile;
 mod attack;
+mod blocklinks;
 mod boss_death;
 mod brain;
 mod chase;
@@ -267,9 +267,7 @@ pub enum ActorSpawnError {
 pub(super) struct ActorArena {
     slots: Vec<ActorSlot>,
     free: Vec<usize>,
-    /// The blockmap's origin, which the blocks are counted from.
-    origin: MapPoint,
-    blocks: BTreeMap<(i64, i64), Vec<usize>>,
+    blocks: blocklinks::BlockLinks,
     /// The largest radius any actor has had, so a block query can reach every
     /// actor that touches its box.
     max_radius: f64,
@@ -295,25 +293,25 @@ fn spawn_angle_degrees(map_angle: u16) -> u16 {
 }
 
 impl ActorArena {
-    pub(super) fn new(origin: MapPoint) -> Self {
+    /// Actors linked to blocks counted from `origin`, over a grid of
+    /// `extent` blocks along x and y.
+    pub(super) fn new(origin: MapPoint, extent: (i64, i64)) -> Self {
         Self {
             slots: Vec::new(),
             free: Vec::new(),
-            origin,
-            blocks: BTreeMap::new(),
+            blocks: blocklinks::BlockLinks::new(origin, extent),
             max_radius: 0.0,
         }
     }
 
     fn block(&self, position: MapPoint) -> (i64, i64) {
-        super::blockmap::block_of(self.origin, position)
+        self.blocks.block(position)
     }
 
     /// Counts blocks from `origin` and files every actor again.
     #[cfg(test)]
     pub(super) fn set_origin(&mut self, origin: MapPoint) {
-        self.origin = origin;
-        self.blocks.clear();
+        self.blocks = self.blocks.with_origin(origin);
         let linked: Vec<_> = self
             .slots
             .iter()
@@ -321,7 +319,7 @@ impl ActorArena {
             .filter_map(|(slot, entry)| Some((slot, entry.actor?.position)))
             .collect();
         for (slot, position) in linked {
-            self.blocks.entry(self.block(position)).or_default().push(slot);
+            self.blocks.link(self.block(position), slot);
         }
     }
 
@@ -377,10 +375,7 @@ impl ActorArena {
             fire: None,
             in_float: false,
         });
-        self.blocks
-            .entry(self.block(spawn.position))
-            .or_default()
-            .push(slot_index);
+        self.blocks.link(self.block(spawn.position), slot_index);
         self.note_radius(spawn.radius);
         Ok(id)
     }
@@ -390,10 +385,7 @@ impl ActorArena {
     }
 
     fn unlink(&mut self, slot: usize, position: MapPoint) {
-        // Emptied blocks stay, so relinking there later does not allocate.
-        if let Some(slots) = self.blocks.get_mut(&self.block(position)) {
-            slots.retain(|&linked| linked != slot);
-        }
+        self.blocks.unlink(self.block(position), slot);
     }
 
     /// Moves an actor and its block link.
@@ -402,7 +394,7 @@ impl ActorArena {
         let previous = std::mem::replace(&mut actor.position, position);
         if self.block(previous) != self.block(position) {
             self.unlink(id.slot, previous);
-            self.blocks.entry(self.block(position)).or_default().push(id.slot);
+            self.blocks.link(self.block(position), id.slot);
         }
         true
     }
@@ -460,9 +452,8 @@ impl ActorArena {
         block: (i64, i64),
     ) -> impl Iterator<Item = &RuntimeActor> {
         self.blocks
-            .get(&block)
-            .into_iter()
-            .flatten()
+            .get(block)
+            .iter()
             .filter_map(|&slot| self.slots.get(slot)?.actor.as_ref())
     }
 
