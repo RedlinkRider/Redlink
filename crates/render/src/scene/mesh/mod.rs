@@ -8,6 +8,7 @@ mod line_grid;
 mod masked_order;
 mod owner;
 mod planes;
+mod seams;
 mod sector_lines;
 mod sky;
 mod switches;
@@ -658,6 +659,7 @@ pub fn build_map_scene(
         flats,
         &rules.animations,
     );
+    seams::join_seams(&mut scene_vertices, &mut indices, &mut batches)?;
     grouping::group_by_material(
         &mut indices,
         &mut batches,

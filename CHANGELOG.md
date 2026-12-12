@@ -140,6 +140,8 @@
   does, instead of leaving a hole shaped like the step, as under the force
   field in Eternal Doom MAP31. An invisible barrier that hangs loose in a room
   no longer covers what lies behind it with its own floor, as in MAP28.
+- Close the pinholes along the edges where floors, ceilings and walls meet, in
+  every map. Single pixels no longer flicker there as the view moves.
 - Draw the floor and ceiling of the room around a force field's free-standing
   lines where the field's own planes are out of sight or have moved away, as
   the original shows them. Three holes in Eternal Doom MAP28 are gone.

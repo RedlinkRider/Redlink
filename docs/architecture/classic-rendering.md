@@ -325,6 +325,20 @@ seam at its foot, where rounded vertices would otherwise let single pixels throu
 A one-sided wall is seen only from its front, so from outside the map some rooms still show their floors and far walls,
 as in other source ports.
 
+## Edges that surfaces share
+
+Walls run the length of their linedef, while the BSP cuts the planes beside them into leaves, so a corner of one surface
+often lies partway along another's edge. Rounding puts the two edges a hair apart, and single pixels between them
+stayed uncovered, or showed what lies behind, in every map. `join_seams` (`mesh/seams.rs`) is the last step before
+batches are grouped: it merges corners within 1/512 of a unit and splits each level edge at the corners that lie on it.
+Sectors can still move, because a new corner follows the same plane as the edge it splits. Masked middle textures keep
+their quads. A tolerance of 1/32 folded over thin triangles and opened new gaps.
+
+Over 32 views of each of the local maps, the views with uncovered pixels drop from 5,160 to 613. Most of the rest look
+into places where the map has no texture. The largest local scene, SOS_Boom MAP32, grows from 444,000 to 806,000
+triangles and takes 0.45 s longer to build; its frame rate did not change measurably on an NVIDIA GeForce RTX 3050 Ti
+Laptop GPU at 1080p. Eternal Doom MAP28 fell from about 960 to 940 frames per second.
+
 ## Planes around free-standing lines
 
 Maps hang fake force fields on lines that touch no wall and name only dummy sectors, never the room they stand in. Their

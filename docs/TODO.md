@@ -33,8 +33,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   as absence of panics, and add fuzz smoke runs to the regular check workflow.
   Done: property tests for WAD mounting, pictures, flats and map lumps. Left:
   fuzz targets and their seeds, resource-use bounds, and the smoke runs.
-- [ ] Resolve the uncovered pixels `redlink dev view-coverage` reports:
-  - [ ] Determine the cause of the small gaps, most of them in SOS_Boom.wad.
+- [ ] Determine the cause of the last pinholes `redlink dev view-coverage`
+  reports, in about 290 of its views.
 - [ ] Load maps whose BSP nodes have a zero-length partition, such as
   REKKR.wad E1M5, E3M5 and E3M6, as the original does.
 - [ ] Find why culling clusters on the GPU takes longer than on the CPU, most
