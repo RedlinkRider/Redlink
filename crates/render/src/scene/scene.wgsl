@@ -25,6 +25,7 @@ const SURFACE_SKY: i32 = 4;
 const NO_PLANE: u32 = 0xffffffffu;
 const LIMIT_AT_MOST: u32 = 1u;
 const LIMIT_AT_LEAST: u32 = 2u;
+const LIMIT_PAST: u32 = 3u;
 // Masked-edge modes start here: +1 placed from the floor, +2 bottom edge,
 // +4 and +8 same floor and ceiling, +16 and +32 no lower and upper texture,
 // +64 sky ceiling.
@@ -87,6 +88,7 @@ fn vertex_main(
 ) -> VertexOutput {
     var y = plane_height(planes.x);
     var v = uv.y;
+    var hidden = false;
     if planes.z >= MODE_MASKED {
         // An edge of a texture hung once in the opening between two
         // sectors; planes.xy are their floors, each ceiling one entry on.
@@ -130,6 +132,9 @@ fn vertex_main(
             y = min(y, plane_height(planes.y));
         } else if planes.z == LIMIT_AT_LEAST {
             y = max(y, plane_height(planes.y));
+        } else if planes.z == LIMIT_PAST {
+            let limit = plane_height(planes.y);
+            hidden = select(y >= limit, y <= limit, (planes.x & 1u) != 0u);
         }
         if planes.w != NO_PLANE {
             v = (plane_height(planes.w) + anchor.x - y) * anchor.y;
@@ -139,18 +144,17 @@ fn vertex_main(
     let world = vec3(position.x, y, position.z);
     let projected_flood = planes.w != NO_PLANE && i32(shade.y) == SURFACE_PLANE;
     var projection_height = 0.0;
-    var flood_from_visible_side = true;
     if projected_flood {
         projection_height = plane_height(planes.w) - camera.position.y;
-        if (planes.w & 1u) != 0u {
-            flood_from_visible_side = projection_height > 0.0;
-        } else {
-            flood_from_visible_side = projection_height < 0.0;
-        }
+        // Not seen from the wrong side of its source plane.
+        hidden = select(
+            projection_height >= 0.0,
+            projection_height <= 0.0,
+            (planes.w & 1u) != 0u,
+        );
     }
-    if projected_flood && !flood_from_visible_side {
-        // Collapse the whole span before rasterization when viewed from the
-        // wrong side of its source plane.
+    if hidden {
+        // Collapse the whole surface before rasterization.
         output.clip_position = vec4(0.0, 0.0, 0.0, 1.0);
     } else {
         output.clip_position = camera.view_projection * vec4(world, 1.0);

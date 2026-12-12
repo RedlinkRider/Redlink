@@ -194,6 +194,31 @@ Y, Z), the lower-tier camera at (796, −1760, −431) faced linedef 2504 along 
 183,340 to zero in the lower view and from 159,547 to one in the upper view. Software-renderer pixel equivalence remains
 untested.
 
+### The plane behind the step
+
+With the eye below the step's floor, the original shows the floor behind the step up to the step's foot, so a thin
+barrier without textures leaves no trace on the ground. Redlink had nothing to draw there but the step's own floor,
+high above, and left a hole shaped like the step. `OpenSteps` (`mesh/planes/open_steps.rs`) now also draws each such
+leaf with the floor of the sector on the open side, at that sector's height. Ceilings work alike, upside down. The
+height limit `Past` hides the extra plane once the step's own plane has moved level with it. Nothing is drawn above a
+step with a sky ceiling: in Eternal Doom MAP12 the ceiling of a room at 192 would cover the open water beside it, whose
+sky is at 160. In Eternal Doom MAP31 this closes the hole under the force field of linedefs 2019 and 2021, whose hidden step stands at 127 over a floor at
+0.
+
+Hanging the projected flat down from the step's far edge also fills the hole, but shows as a slab in the air from
+outside the map. Standing in a pit whose own walls have no texture still shows nothing past them, as in the original.
+
+### Barriers that hang loose
+
+A two-sided line can stand in a room without closing off a sector, as an invisible barrier does, and name a dummy
+sector on its far side. The original draws planes from the edges that face the eye, so a sector without such an edge
+never shows. Redlink projected its floor through the line regardless: in Eternal Doom MAP28, linedef 4602 covered the
+lift shaft's railing and the room behind it as soon as the eye rose above 64. `faced_sides` now leaves the gap open
+when no line joined to it has a side in the far sector that faces the near side. Lines joined to a one-sided wall keep
+the projection.
+
+Over 32 views of each of the local maps, both rules leave fewer uncovered pixels in 317 views and more in one.
+
 ## Hall of mirrors
 
 Where the map draws nothing, the compatibility flag `hall_of_mirrors` lets the earlier frames show through, as in the

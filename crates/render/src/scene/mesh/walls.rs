@@ -25,6 +25,7 @@ pub(super) fn append_line_walls(
     (line_index, line): (usize, MapLinedef),
     [front_rate, back_rate]: [u32; 2],
     [front_steps, back_steps]: [u32; 2],
+    [front_faced, back_faced]: [bool; 2],
     start: redlink_resources::MapVertex,
     end: redlink_resources::MapVertex,
     sidedefs: &[MapSidedef],
@@ -58,6 +59,7 @@ pub(super) fn append_line_walls(
         pending_switch: None,
         scroll_rate: front_rate,
         masked_steps: front_steps,
+        faced: front_faced,
     };
     let front = line
         .front
@@ -79,6 +81,7 @@ pub(super) fn append_line_walls(
             builder.switch_part = None;
             builder.scroll_rate = back_rate;
             builder.masked_steps = back_steps;
+            builder.faced = back_faced;
             builder.append_side(end, start, back, front.sector, line.flags)?;
         }
         (Some(side), None) => {
@@ -143,6 +146,8 @@ pub(super) struct WallBuilder<'a> {
     /// Overlapping middles in the plane of this side's masked middle that
     /// the original draws before it.
     pub(super) masked_steps: u32,
+    /// Whether the opposite sector has an edge facing this side.
+    pub(super) faced: bool,
 }
 
 impl WallBuilder<'_> {
@@ -324,7 +329,9 @@ impl WallBuilder<'_> {
         source_sector: usize,
         kind: PlaneKind,
     ) -> Result<(), SceneError> {
-        let Some(sector) = self.sectors.get(source_sector) else {
+        let Some(sector) =
+            self.sectors.get(source_sector).filter(|_| self.faced)
+        else {
             return Ok(());
         };
         let Some(flat) = (match kind {
@@ -405,7 +412,7 @@ impl WallBuilder<'_> {
     fn vertex_height(&self, height: VertexHeight) -> i32 {
         let value = self.plane_height(height.plane);
         match height.limit {
-            HeightLimit::None => value,
+            HeightLimit::None | HeightLimit::Past(_) => value,
             HeightLimit::AtMost(plane) => value.min(self.plane_height(plane)),
             HeightLimit::AtLeast(plane) => value.max(self.plane_height(plane)),
         }
@@ -415,9 +422,9 @@ impl WallBuilder<'_> {
         [span.bottom, span.top].iter().any(|height| {
             let limit = match height.limit {
                 HeightLimit::None => None,
-                HeightLimit::AtMost(plane) | HeightLimit::AtLeast(plane) => {
-                    Some(plane.sector)
-                }
+                HeightLimit::AtMost(plane)
+                | HeightLimit::AtLeast(plane)
+                | HeightLimit::Past(plane) => Some(plane.sector),
             };
             self.moving.contains(&height.plane.sector)
                 || limit.is_some_and(|sector| self.moving.contains(&sector))

@@ -54,6 +54,8 @@ pub enum HeightLimit {
     None,
     AtMost(u32),
     AtLeast(u32),
+    /// Draws a floor only while it lies below this plane, or a ceiling above.
+    Past(u32),
 }
 
 /// Edge of a texture hung once, without tiling, in the opening between two

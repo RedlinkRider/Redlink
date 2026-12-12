@@ -34,7 +34,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   Done: property tests for WAD mounting, pictures, flats and map lumps. Left:
   fuzz targets and their seeds, resource-use bounds, and the smoke runs.
 - [ ] Resolve the uncovered pixels `redlink dev view-coverage` reports:
-  - [ ] Determine why some untextured two-sided steps remain uncovered.
   - [ ] Determine the cause of the small gaps, most of them in SOS_Boom.wad.
 - [ ] Load maps whose BSP nodes have a zero-length partition, such as
   REKKR.wad E1M5, E3M5 and E3M6, as the original does.

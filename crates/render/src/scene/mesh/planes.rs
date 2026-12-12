@@ -9,9 +9,12 @@ use redlink_resources::{
 };
 
 mod free_standing;
+mod open_steps;
 mod render_sector;
 
+pub(super) use free_standing::joined_lines;
 use free_standing::{FreeStandingLines, ShownPlanes};
+use open_steps::OpenSteps;
 
 use super::geometry::{
     bsp_cell_polygons, polygon_area, polygon_is_strictly_convex,
@@ -19,9 +22,9 @@ use super::geometry::{
 };
 use super::sector_lines::SectorLines;
 use super::{
-    PlaneKind, SKY_FLAT, SceneBatch, SceneDiagnostics, SceneError,
+    HeightLimit, PlaneKind, SKY_FLAT, SceneBatch, SceneDiagnostics, SceneError,
     SceneFloorBatch, SceneMaterial, SceneMaterialKind, ScenePlane, SceneVertex,
-    Sky, SurfaceKind, SurfaceOwner, VertexLight, finite_f32, unlimited,
+    Sky, SurfaceKind, SurfaceOwner, VertexHeight, VertexLight, finite_f32,
 };
 #[allow(
     clippy::too_many_arguments,
@@ -48,6 +51,7 @@ pub(super) fn append_planes(
     let sector_lines = SectorLines::new(&lines, sidedefs, vertices);
     let free_standing =
         FreeStandingLines::new(&lines, sidedefs, vertices, &sector_lines);
+    let open_steps = OpenSteps::new(&lines, sidedefs, sectors, moving);
     let mut bsp_polygons =
         bsp_cell_polygons(map, vertices, &sector_lines).into_iter();
     let mut diagnostics = SceneDiagnostics {
@@ -115,7 +119,12 @@ pub(super) fn append_planes(
             .iter()
             .flatten()
             .filter_map(|(piece, shown)| Some(((*shown)?, piece)));
-        let whole = |sector| ShownPlanes { sector, floor: true, ceiling: true };
+        let whole = |sector| ShownPlanes {
+            sector,
+            floor: true,
+            ceiling: true,
+            step: None,
+        };
         let handed =
             leaf.handed.iter().map(|(sector, piece)| (whole(*sector), piece));
         let mut parts: Vec<(ShownPlanes, Vec<_>)> = Vec::new();
@@ -126,6 +135,16 @@ pub(super) fn append_planes(
             }
         }
         parts.push((whole(plane_sector), own));
+        let past_steps: Vec<_> = parts
+            .iter()
+            .filter(|(shown, _)| *shown == whole(shown.sector))
+            .flat_map(|(shown, pieces)| {
+                open_steps
+                    .shown_past(shown.sector)
+                    .map(|past| (past, pieces.clone()))
+            })
+            .collect();
+        parts.extend(past_steps);
         for (shown, pieces) in parts {
             let plane_sector = shown.sector;
             let rendered = sectors
@@ -144,6 +163,9 @@ pub(super) fn append_planes(
                 ),
             ] {
                 let Some(flat) = flat else { continue };
+                let limit = shown.step.map_or(HeightLimit::None, |sector| {
+                    HeightLimit::Past(ScenePlane { sector, kind: plane.kind })
+                });
                 let drawn = match plane.kind {
                     PlaneKind::Floor => shown.floor,
                     PlaneKind::Ceiling => shown.ceiling,
@@ -190,7 +212,7 @@ pub(super) fn append_planes(
                         piece,
                         subsector_index,
                         height,
-                        plane,
+                        VertexHeight { plane, limit },
                         material,
                         surface,
                         scene_vertices,
@@ -249,8 +271,8 @@ pub(super) fn plane_surface(
 pub(super) fn append_plane(
     polygon: &[redlink_resources::MapVertex],
     subsector: usize,
-    height: i32,
-    plane: ScenePlane,
+    initial: i32,
+    height: VertexHeight,
     key: SceneMaterial,
     surface: SurfaceKind,
     vertices: &mut Vec<SceneVertex>,
@@ -258,15 +280,16 @@ pub(super) fn append_plane(
     materials: &mut Vec<SceneMaterial>,
     batches: &mut Vec<SceneBatch>,
 ) -> Result<(), SceneError> {
+    let plane = height.plane;
     let base = u32::try_from(vertices.len())
         .map_err(|_| SceneError::TooManyVertices)?;
     for point in polygon {
         let x = finite_f32("subsector X", point.x)?;
         let map_y = finite_f32("subsector Y", point.y)?;
         vertices.push(SceneVertex {
-            position: Vec3::new(x, height as f32, -map_y),
+            position: Vec3::new(x, initial as f32, -map_y),
             uv: [x / 64.0, -map_y / 64.0],
-            height: unlimited(plane),
+            height,
             texture_anchor: None,
             masked: None,
             light: VertexLight { sector: plane.sector, surface },

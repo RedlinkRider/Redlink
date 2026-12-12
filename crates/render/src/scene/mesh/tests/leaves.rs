@@ -112,7 +112,7 @@ impl MapFixture {
     }
 }
 
-/// Map-space corners and height of one leaf's plane, in emitted order.
+/// Map-space corners and height of one leaf's own plane, in emitted order.
 fn leaf_plane(
     scene: &MapScene,
     subsector: usize,
@@ -124,6 +124,7 @@ fn leaf_plane(
         .filter(|vertex| {
             vertex.owner == SurfaceOwner::Subsector(subsector)
                 && vertex.height.plane.kind == kind
+                && vertex.height.limit == HeightLimit::None
         })
         .collect();
     let height = vertices.first().map_or(f32::NAN, |vertex| vertex.position.y);
@@ -339,9 +340,10 @@ fn a_part_a_seg_cuts_off_its_leaf_takes_the_sector_around_it() {
         for corners in scene.indices[range].as_chunks::<3>().0 {
             let corners =
                 [0, 1, 2].map(|at| scene.vertices[corners[at] as usize]);
-            let plane = corners[0].height.plane;
+            let height = corners[0].height;
             if corners[0].owner == SurfaceOwner::Subsector(0)
-                && plane.kind == PlaneKind::Floor
+                && height.plane.kind == PlaneKind::Floor
+                && height.limit == HeightLimit::None
             {
                 let points = corners.map(|v| [v.position.x, -v.position.z]);
                 *areas.entry(corners[0].position.y as i32).or_default() +=
@@ -352,5 +354,33 @@ fn a_part_a_seg_cuts_off_its_leaf_takes_the_sector_around_it() {
     assert_eq!(
         areas.into_iter().collect::<Vec<_>>(),
         [(0, 16.0 * 64.0), (24, 48.0 * 64.0),]
+    );
+}
+
+#[test]
+fn a_plane_goes_on_past_an_untextured_step() {
+    let scene = CUT_SHORT.scene();
+
+    let past: std::collections::BTreeSet<_> = scene
+        .vertices
+        .iter()
+        .filter_map(|vertex| match vertex.height.limit {
+            HeightLimit::Past(step) => {
+                assert_eq!(vertex.light.sector, vertex.height.plane.sector);
+                assert_eq!(step.kind, vertex.height.plane.kind);
+                Some((
+                    step.sector,
+                    step.kind == PlaneKind::Floor,
+                    vertex.position.y as i32,
+                ))
+            }
+            _ => None,
+        })
+        .collect();
+
+    // Below the floor at 24 the floor at 0, above the ceiling at 96 that at 128.
+    assert_eq!(
+        past.into_iter().collect::<Vec<_>>(),
+        [(1, false, 128), (1, true, 0)]
     );
 }

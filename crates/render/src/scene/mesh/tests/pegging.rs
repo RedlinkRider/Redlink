@@ -48,6 +48,7 @@ fn front_corners(flags: u32, two_sided: bool) -> Vec<Corner> {
         (0, line),
         [0, 0],
         [0, 0],
+        [true; 2],
         redlink_resources::MapVertex { x: 0.0, y: 0.0 },
         redlink_resources::MapVertex { x: 64.0, y: 0.0 },
         &[side(0), side(1)],

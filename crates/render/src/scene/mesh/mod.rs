@@ -1,6 +1,7 @@
 //! CPU construction of a renderable mesh from decoded map geometry.
 
 mod animation;
+mod faced_sides;
 mod geometry;
 mod grouping;
 mod line_grid;
@@ -13,6 +14,7 @@ mod switches;
 mod walls;
 
 pub use animation::{AnimatedRange, SceneAnimation};
+use faced_sides::faced_sides;
 pub use owner::SurfaceOwner;
 use planes::append_planes;
 use sky::{SKY_FLAT, Sky, sky_group_tops};
@@ -121,6 +123,8 @@ pub enum HeightLimit {
     None,
     AtMost(ScenePlane),
     AtLeast(ScenePlane),
+    /// Draws a floor only while it lies below this plane, or a ceiling above.
+    Past(ScenePlane),
 }
 
 /// How a vertex height follows sector planes.
@@ -314,7 +318,7 @@ impl SceneVertex {
         let height = |plane: ScenePlane| heights.get(plane.height_index());
         let mut y = *height(self.height.plane)?;
         match self.height.limit {
-            HeightLimit::None => {}
+            HeightLimit::None | HeightLimit::Past(_) => {}
             HeightLimit::AtMost(plane) => y = y.min(*height(plane)?),
             HeightLimit::AtLeast(plane) => y = y.max(*height(plane)?),
         }
@@ -543,7 +547,10 @@ pub fn build_map_scene(
     let mut floor_batches = Vec::new();
     let mut pending_switches = Vec::new();
     let masked_steps = masked_order::masked_steps(map, &vertices);
-    for (line_index, line) in map.linedefs().enumerate() {
+    let lines: Vec<_> = map.linedefs().collect();
+    let faced = faced_sides(&lines, &sidedefs, &vertices);
+    for ((line_index, line), faced) in lines.into_iter().enumerate().zip(faced)
+    {
         let Some(start) = vertices.get(line.start).copied() else {
             continue;
         };
@@ -560,6 +567,7 @@ pub fn build_map_scene(
             [0, 1].map(|side| {
                 masked_steps.get(&(line_index, side)).copied().unwrap_or(0)
             }),
+            faced,
             start,
             end,
             &sidedefs,

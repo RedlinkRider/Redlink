@@ -28,6 +28,8 @@ pub(super) struct ShownPlanes {
     pub(super) sector: usize,
     pub(super) floor: bool,
     pub(super) ceiling: bool,
+    /// The sector past whose untextured step the planes go on.
+    pub(super) step: Option<usize>,
 }
 
 /// A convex part of a leaf and what shows past its own planes there.
@@ -128,6 +130,7 @@ impl<'a> FreeStandingLines<'a> {
                 sector,
                 floor,
                 ceiling,
+                step: None,
             })
         };
         let mut parts = Vec::new();
@@ -163,7 +166,10 @@ impl<'a> FreeStandingLines<'a> {
 }
 
 /// Group of each line: lines that share a vertex position are in one group.
-fn joined_lines(lines: &[MapLinedef], vertices: &[MapVertex]) -> Vec<usize> {
+pub(in super::super) fn joined_lines(
+    lines: &[MapLinedef],
+    vertices: &[MapVertex],
+) -> Vec<usize> {
     fn root(parents: &mut [usize], mut line: usize) -> usize {
         while let Some(parent) = parents.get(line).copied()
             && parent != line

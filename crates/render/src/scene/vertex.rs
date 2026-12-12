@@ -10,6 +10,7 @@ pub(super) const NO_PLANE: u32 = u32::MAX;
 pub(super) const LIMIT_NONE: u32 = 0;
 pub(super) const LIMIT_AT_MOST: u32 = 1;
 pub(super) const LIMIT_AT_LEAST: u32 = 2;
+pub(super) const LIMIT_PAST: u32 = 3;
 /// First of four masked-edge modes: add 1 when placed from the floor and
 /// 2 for the bottom edge. Must match `scene.wgsl`.
 pub(super) const MODE_MASKED: u32 = 4;
@@ -160,6 +161,7 @@ pub(super) fn gpu_vertex(
         HeightLimit::None => (height_plane, LIMIT_NONE),
         HeightLimit::AtMost(plane) => (check(plane)?, LIMIT_AT_MOST),
         HeightLimit::AtLeast(plane) => (check(plane)?, LIMIT_AT_LEAST),
+        HeightLimit::Past(plane) => (check(plane)?, LIMIT_PAST),
     };
     let (anchor_plane, anchor) = match vertex.texture_anchor {
         None => (NO_PLANE, [0.0, 0.0]),

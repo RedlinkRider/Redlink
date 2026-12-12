@@ -77,7 +77,7 @@ fn shown(
 }
 
 fn planes(floor: bool, ceiling: bool) -> Option<ShownPlanes> {
-    Some(ShownPlanes { sector: ROOM, floor, ceiling })
+    Some(ShownPlanes { sector: ROOM, floor, ceiling, step: None })
 }
 
 #[test]

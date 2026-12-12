@@ -236,6 +236,9 @@ fn render_vertex(
             HeightLimit::AtLeast(plane) => {
                 RenderHeightLimit::AtLeast(render_plane(plane)?)
             }
+            HeightLimit::Past(plane) => {
+                RenderHeightLimit::Past(render_plane(plane)?)
+            }
         },
         texture_anchor: vertex
             .texture_anchor
