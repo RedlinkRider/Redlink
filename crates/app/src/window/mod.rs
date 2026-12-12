@@ -740,7 +740,8 @@ pub(super) struct LaunchFlags {
     pub(super) gpu_culling: GpuCullingMode,
 }
 
-/// Frame width divided by height, or 1 for an empty window.
+/// Turns vsync on or off, warning when the surface keeps waiting for the
+/// display refresh.
 fn set_vsync(renderer: &mut Renderer<'_>, enabled: bool) {
     if !renderer.set_vsync(enabled) {
         warn!(
@@ -750,6 +751,7 @@ fn set_vsync(renderer: &mut Renderer<'_>, enabled: bool) {
     }
 }
 
+/// Frame width divided by height, or 1 for an empty window.
 fn window_aspect(width: u32, height: u32) -> f64 {
     if width == 0 || height == 0 {
         1.0
