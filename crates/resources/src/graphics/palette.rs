@@ -78,13 +78,19 @@ impl ResourceStore {
         Ok(PaletteSet { palettes })
     }
 
-    /// Strictly decodes a `COLORMAP` entry without exposing parser types.
+    /// Decodes a `COLORMAP` entry without exposing parser types. Bytes after
+    /// the last whole map are ignored, as vanilla never reads them.
     pub fn decode_colormaps(
         &self,
         id: ResourceId,
     ) -> Result<ColormapSet, ResourceError> {
         let bytes = self.bytes(id)?;
-        let colormap = Colormap::parse(bytes, &ParseOptions::default())
+        let options = if bytes.len() >= 8192 {
+            ParseOptions::lenient()
+        } else {
+            ParseOptions::strict()
+        };
+        let colormap = Colormap::parse(bytes, &options)
             .map_err(|error| self.graphics_error(id, "COLORMAP", error))?;
         Ok(ColormapSet { maps: colormap.tables().to_vec() })
     }

@@ -362,6 +362,25 @@ fn latest_playpal_decodes_into_redlink_palettes() {
 }
 
 #[test]
+fn colormap_ignores_bytes_after_the_last_whole_map() {
+    let decode = |colormap: &[u8]| {
+        let mut store = ResourceStore::new();
+        store
+            .mount_wad_bytes("maps.wad", wad(&[("COLORMAP", colormap)]))
+            .unwrap();
+        let name = LumpName::parse("COLORMAP").unwrap();
+        let id = store.find(Namespace::Global, name).unwrap();
+        store.decode_colormaps(id)
+    };
+    let mut colormap = vec![0; 34 * 256 + 72];
+    colormap[33 * 256] = 7;
+    let maps = decode(&colormap).unwrap();
+    assert_eq!(maps.maps().len(), 34);
+    assert_eq!(maps.maps()[33][0], 7);
+    assert!(decode(&[0; 8191]).is_err());
+}
+
+#[test]
 fn playpal_ignores_bytes_after_the_last_whole_palette() {
     let decode = |playpal: &[u8]| {
         let mut store = ResourceStore::new();
