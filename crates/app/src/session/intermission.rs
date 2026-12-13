@@ -2,12 +2,11 @@ use std::sync::Arc;
 
 use redlink_definitions::{GameMission, MapNamingScheme};
 use redlink_engine::{
-    CastCall, ExitKind, MapExitRoute, PlayerInventory, RuntimeLevel,
-    SkillLevel, StatsCount,
+    CastCall, ExitKind, IntermissionMap, MapExitRoute, PlayerInventory,
+    RuntimeLevel, SkillLevel, StatsCount,
 };
 use redlink_resources::LumpName;
 
-use super::intermission_map::IntermissionMap;
 use super::{CampaignTransition, Session};
 use crate::map_progression;
 use crate::screen::ScreenPicture;

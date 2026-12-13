@@ -3,7 +3,6 @@
 //! change from frame to frame.
 
 mod intermission;
-mod intermission_map;
 mod intermission_ui;
 mod overlay_text;
 mod setup;

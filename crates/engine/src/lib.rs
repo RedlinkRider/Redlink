@@ -26,7 +26,7 @@ pub use compat::{
     compatibility_for_map,
 };
 pub use finale::CastCall;
-pub use intermission::StatsCount;
+pub use intermission::{IntermissionMap, StatsCount};
 pub use level::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
     LevelLoadError, LevelOptions, LineCandidates, LineCandidatesIter,

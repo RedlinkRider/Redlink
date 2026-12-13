@@ -12,14 +12,24 @@ pub enum IntermissionAnimationKind {
     Entering(u8),
 }
 
-/// One animation: its frames are the lumps `WIAexxff`, for the episode `e`
-/// counted from 0, the animation's place `xx` in its list and frame `ff`.
+/// One animation; [`episode_animation_lump`] names its frames.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct IntermissionAnimation {
     pub kind: IntermissionAnimationKind,
     pub period_tics: u8,
     pub frames: u8,
     pub position: [i16; 2],
+}
+
+/// The picture of one frame of an animation: `episode` counts from 1,
+/// `animation` is its place in [`EpisodeMap::animations`].
+#[must_use]
+pub fn episode_animation_lump(
+    episode: u8,
+    animation: usize,
+    frame: u8,
+) -> String {
+    format!("WIA{}{animation:02}{frame:02}", episode.saturating_sub(1))
 }
 
 /// An episode's map: the spot of each of its nine levels, and its

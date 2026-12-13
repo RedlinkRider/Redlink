@@ -22,7 +22,8 @@ pub use compat::{
 pub use finales::{FinaleText, finale_text};
 pub use game_messages::GameMessage;
 pub use intermission_maps::{
-    EpisodeMap, IntermissionAnimation, IntermissionAnimationKind, episode_map,
+    EpisodeMap, IntermissionAnimation, IntermissionAnimationKind,
+    episode_animation_lump, episode_map,
 };
 pub use language::{GameMission, common_string};
 

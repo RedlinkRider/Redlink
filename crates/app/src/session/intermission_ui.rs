@@ -1,9 +1,8 @@
-use redlink_engine::{CastCall, StatsCount};
+use redlink_engine::{CastCall, IntermissionMap, StatsCount};
 use redlink_resources::LumpName;
 
 use super::Session;
 use super::intermission::{FINALE_TEXT_TICS, FinalePage};
-use super::intermission_map::IntermissionMap;
 use crate::map_progression;
 use crate::screen::ScreenPicture;
 use crate::ui::{ScreenUi, ScreenUiBuilder};
@@ -41,6 +40,27 @@ fn backdrop_origin(backdrop: ScreenPicture) -> [f32; 2] {
     [(320.0 - f32::from(backdrop.width)) * 0.5, 0.0]
 }
 
+/// Draws the first picture that fits the page at a level's spot. Source:
+/// `WI_drawOnLnode`.
+fn add_on_spot(
+    builder: &mut ScreenUiBuilder,
+    [x, y]: [i16; 2],
+    pictures: &[Option<ScreenPicture>],
+) {
+    let fitting = pictures.iter().flatten().find(|picture| {
+        let left = i32::from(x) - i32::from(picture.offset[0]);
+        let top = i32::from(y) - i32::from(picture.offset[1]);
+        left >= 0
+            && top >= 0
+            && left + i32::from(picture.width) < 320
+            && top + i32::from(picture.height) < 200
+    });
+    if let Some(picture) = fitting {
+        let [left, top] = [x - picture.offset[0], y - picture.offset[1]];
+        builder.picture(*picture, [f32::from(left), f32::from(top)]);
+    }
+}
+
 impl Session {
     pub(super) fn build_stats_ui(
         &self,
@@ -55,7 +75,7 @@ impl Session {
             builder.picture(backdrop, backdrop_origin(backdrop));
         }
         if let Some(map) = episode_map {
-            map.append_animations(&|name| self.picture(name), &mut builder);
+            self.add_animations(&mut builder, map);
         }
         let title = map_progression::map_title_picture(map)
             .and_then(|name| self.screen_pictures.as_ref()?.get(name));
@@ -184,9 +204,8 @@ impl Session {
             builder.picture(backdrop, backdrop_origin(backdrop));
         }
         if let Some(map) = episode_map {
-            let picture = |name: &str| self.picture(name);
-            map.append_animations(&picture, &mut builder);
-            map.append_locations(&picture, pointer_on, &mut builder);
+            self.add_animations(&mut builder, map);
+            self.add_locations(&mut builder, map, pointer_on);
         }
         if let Some(entering) = self.picture("WIENTER") {
             builder.picture(
@@ -214,6 +233,37 @@ impl Session {
             }
         }
         Some(builder.build())
+    }
+
+    /// Draws the episode map's animations over the backdrop.
+    fn add_animations(
+        &self,
+        builder: &mut ScreenUiBuilder,
+        map: &IntermissionMap,
+    ) {
+        for (name, position) in map.animation_pictures() {
+            if let Some(picture) = self.picture(&name) {
+                builder.picture(picture, position.map(f32::from));
+            }
+        }
+    }
+
+    /// Splats the finished levels and points at the one entered. Source:
+    /// `WI_drawShowNextLoc`.
+    fn add_locations(
+        &self,
+        builder: &mut ScreenUiBuilder,
+        map: &IntermissionMap,
+        pointer_on: bool,
+    ) {
+        let splat = self.picture("WISPLAT");
+        for spot in map.finished_spots() {
+            add_on_spot(builder, spot, &[splat]);
+        }
+        if pointer_on && let Some(spot) = map.entered_spot() {
+            let pointers = [self.picture("WIURH0"), self.picture("WIURH1")];
+            add_on_spot(builder, spot, &pointers);
+        }
     }
 
     pub(super) fn build_finale_ui(

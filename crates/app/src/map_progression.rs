@@ -78,7 +78,11 @@ fn episode_map_picture_names(map: LumpName) -> impl Iterator<Item = String> {
     let frames =
         animations.iter().enumerate().flat_map(move |(index, animation)| {
             (0..animation.frames).map(move |frame| {
-                format!("WIA{}{index:02}{frame:02}", episode.unwrap_or(1) - 1)
+                redlink_definitions::episode_animation_lump(
+                    episode.unwrap_or(1),
+                    index,
+                    frame,
+                )
             })
         });
     let markers = (!animations.is_empty())
