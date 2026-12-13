@@ -120,6 +120,7 @@ fn settings_appear_once_in_their_requested_categories() {
         ("Video", Setting::Gamma),
         ("Video", Setting::ScreenMelt),
         ("Video", Setting::Vsync),
+        ("Video", Setting::LinearSky),
         ("HUD", Setting::HudSize),
         ("HUD", Setting::ShowText(TextOption::Fps)),
         ("Map", Setting::ShowText(TextOption::MapStats)),

@@ -99,6 +99,7 @@ enum Setting {
     Messages,
     ScreenMelt,
     Vsync,
+    LinearSky,
     Gamma,
     HudSize,
     ShowText(TextOption),
@@ -193,6 +194,7 @@ const ALWAYS_RUN: Entry = Entry::Setting("Always Run", Setting::AlwaysRun);
 const SHOW_MESSAGES: Entry = Entry::Setting("Messages", Setting::Messages);
 const SCREEN_MELT: Entry = Entry::Setting("Screen Melt", Setting::ScreenMelt);
 const VSYNC: Entry = Entry::Setting("Vertical Sync", Setting::Vsync);
+const LINEAR_SKY: Entry = Entry::Setting("Linear Sky", Setting::LinearSky);
 const GAMMA: Entry = Entry::Setting("Gamma Correction", Setting::Gamma);
 const HUD_SIZE: Entry = Entry::Setting("HUD Size", Setting::HudSize);
 const MOUSE_SPEED: Entry =
@@ -212,7 +214,10 @@ const CATEGORIES: &[Entry] = &[
     Entry::Category("Controller", &[Entry::ComingSoon]),
     Entry::Category("Gameplay", &[ALWAYS_RUN]),
     Entry::Category("Compatibility", COMPATIBILITY),
-    Entry::Category("Video", &[FIELD_OF_VIEW, GAMMA, SCREEN_MELT, VSYNC]),
+    Entry::Category(
+        "Video",
+        &[FIELD_OF_VIEW, GAMMA, LINEAR_SKY, SCREEN_MELT, VSYNC],
+    ),
     Entry::Category("Audio", &[Entry::ComingSoon]),
     Entry::Category("Map", &[SHOW_MAP_STATS, SHOW_MAP_TITLE]),
     Entry::Category("HUD", &[HUD_SIZE, SHOW_FPS]),
@@ -280,6 +285,7 @@ pub(super) struct OptionsMenu {
     pub(super) mouselook: bool,
     pub(super) screen_melt: bool,
     pub(super) vsync: bool,
+    pub(super) linear_sky: bool,
     pub(super) gamma: u8,
     pub(super) shown_text: ShownText,
     pub(super) player_name: String,
@@ -385,6 +391,7 @@ impl OptionsMenu {
             mouselook: true,
             screen_melt: true,
             vsync: true,
+            linear_sky: false,
             gamma: 0,
             shown_text: settings.shown_text,
             player_name: settings.player_name,
@@ -514,6 +521,9 @@ impl OptionsMenu {
                 (self.screen_melt, MenuAction::ToggleScreenMelt)
             }
             Setting::Vsync => (self.vsync, MenuAction::ToggleVsync),
+            Setting::LinearSky => {
+                (self.linear_sky, MenuAction::ToggleLinearSky)
+            }
             Setting::ShowText(option) => {
                 (self.shown_text.shows(option), MenuAction::ToggleText(option))
             }

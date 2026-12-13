@@ -83,7 +83,7 @@ struct CameraUniform {
     /// In the final word of the existing 16-byte aligned camera slot.
     level_tics: u32,
     /// Light steps added to every sector light, the fixed colormap row or
-    /// -1, whether the sky takes it too, then padding.
+    /// -1, whether the sky takes it too, and whether its columns are linear.
     lighting: [i32; 4],
 }
 
@@ -109,6 +109,22 @@ struct CameraUniform {
 pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
     let [x, _, z] = direction;
     let column = (-z).atan2(x) * (1024.0 / std::f32::consts::TAU);
+    [column, sky_row(direction, forward)]
+}
+
+/// Sky texel `[column, row]` as [`classic_sky_texel`], but with columns
+/// spaced evenly across the screen instead of by view angle, so the sky is
+/// not stretched towards the sides of a wide view. 45 degrees of sky span
+/// each unit of view slope to either side, so both agree in the middle and
+/// at the edges of a 90 degree view, and the view direction still turns the
+/// sky as before.
+#[must_use]
+pub fn linear_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
+    let [x, _, z] = direction;
+    let left = forward[1] * x - forward[0] * z;
+    let middle = (-forward[1]).atan2(forward[0]);
+    let column = middle * (1024.0 / std::f32::consts::TAU)
+        + 128.0 * left / sky_depth(direction, forward);
     [column, sky_row(direction, forward)]
 }
 
@@ -145,10 +161,14 @@ pub fn sky_cap_weight(row: f32, edges: [f32; 2]) -> f32 {
 
 /// Sky row along a direction: negative above row 0.
 fn sky_row(direction: [f32; 3], forward: [f32; 2]) -> f32 {
+    100.0 - sky_rows_per_slope() * direction[1] / sky_depth(direction, forward)
+}
+
+/// Depth of `direction` along the level view direction, kept positive.
+fn sky_depth(direction: [f32; 3], forward: [f32; 2]) -> f32 {
     let [x, y, z] = direction;
     let length = (x * x + y * y + z * z).sqrt();
-    let depth = (x * forward[0] + z * forward[1]).max(0.001 * length);
-    100.0 - sky_rows_per_slope() * y / depth
+    (x * forward[0] + z * forward[1]).max(0.001 * length)
 }
 
 /// Display height of a world unit against its width, from the original's
@@ -178,6 +198,8 @@ fn sky_rows_per_slope() -> f32 {
 }
 
 pub(super) struct UploadedScene {
+    /// Whether sky columns are spaced evenly across the screen.
+    pub(super) linear_sky: bool,
     pub(super) vertex_buffer: wgpu::Buffer,
     pub(super) index_buffer: wgpu::Buffer,
     materials: Vec<UploadedMaterial>,
@@ -516,6 +538,7 @@ impl UploadedScene {
             &cluster_height_reach(clusters, indices, &vertices),
         )?;
         Ok(Self {
+            linear_sky: false,
             vertex_buffer,
             index_buffer,
             materials,
@@ -656,7 +679,7 @@ impl UploadedScene {
                     .and_then(|row| i32::try_from(row).ok())
                     .unwrap_or(-1),
                 i32::from(light.fixed_sky),
-                0,
+                i32::from(self.linear_sky),
             ],
         };
         queue.write_buffer(

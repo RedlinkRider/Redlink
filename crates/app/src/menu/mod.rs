@@ -100,6 +100,7 @@ pub(super) enum MenuAction {
     ToggleMouselook,
     ToggleScreenMelt,
     ToggleVsync,
+    ToggleLinearSky,
     ChangeGamma {
         brighter: bool,
     },
@@ -216,6 +217,7 @@ impl MenuController {
     pub(super) fn show_redlink_settings(&mut self, settings: &RedlinkSettings) {
         let options = &mut self.doom.options;
         options.shown_text = settings.shown_text;
+        options.linear_sky = settings.linear_sky;
         options.player_name.clone_from(&settings.player_name);
     }
 

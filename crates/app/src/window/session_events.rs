@@ -363,6 +363,12 @@ impl WindowSession {
                 self.apply_settings();
                 Ok(false)
             }
+            Some(MenuAction::ToggleLinearSky) => {
+                let linear_sky = &mut self.redlink_settings.linear_sky;
+                *linear_sky = !*linear_sky;
+                self.apply_settings();
+                Ok(false)
+            }
             Some(MenuAction::ChangeGamma { brighter }) => {
                 self.session.change_gamma(&mut self.renderer, brighter);
                 Ok(false)

@@ -283,6 +283,38 @@ fn sky_texels_follow_view_angle_and_slope() {
 }
 
 #[test]
+fn linear_sky_columns_are_even_across_the_screen() {
+    for yaw in [0.0_f32, 0.7, 3.0, -2.2] {
+        let forward = [yaw.cos(), -yaw.sin()];
+        // `side` is the view slope to the left, as across a level screen.
+        let texel = |side: f32| {
+            let direction = [
+                forward[0] + side * forward[1],
+                0.3,
+                forward[1] - side * forward[0],
+            ];
+            (
+                linear_sky_texel(direction, forward),
+                classic_sky_texel(direction, forward),
+            )
+        };
+        // Both agree in the middle and 45 degrees to either side.
+        for side in [-1.0, 0.0, 1.0] {
+            let (linear, classic) = texel(side);
+            let turns = (linear[0] - classic[0]) / 1024.0;
+            assert!((turns - turns.round()).abs() < 1e-4, "{yaw} {side}");
+            assert_eq!(linear[1], classic[1]);
+        }
+        // Equal steps across the screen are equal steps in the texture.
+        let columns =
+            [-1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5].map(|side| texel(side).0[0]);
+        for pair in columns.windows(2) {
+            assert!((pair[1] - pair[0] - 64.0).abs() < 1e-2, "{columns:?}");
+        }
+    }
+}
+
+#[test]
 fn the_sky_holds_its_edge_rows_beyond_both_edges() {
     // A sky covering texture rows 8 to 119, as a short patch leaves it.
     let edges = [8.0, 120.0];

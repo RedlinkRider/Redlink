@@ -6,7 +6,8 @@ struct Camera {
     forward: vec3<f32>,
     level_tics: u32,
     // x: light steps added to every sector light (`extralight`); y: the
-    // fixed colormap row, or -1; z: whether the sky takes it too.
+    // fixed colormap row, or -1; z: whether the sky takes it too;
+    // w: whether sky columns are linear.
     lighting: vec4<i32>,
 };
 
@@ -199,18 +200,28 @@ fn colormap_row(light_level: i32, surface: i32, depth: f32) -> i32 {
 // Sky row along a world-space direction: negative above row 0. Mirrors
 // `sky_row` in mod.rs.
 fn sky_row(direction: vec3<f32>) -> f32 {
-    // Depth along the level view direction, so a row is a screen row of
-    // a level view; kept positive for views pitched far up or down.
-    let depth = max(
+    return 100.0 - camera.position.w * direction.y / sky_depth(direction);
+}
+
+// Depth along the level view direction, so a row is a screen row of
+// a level view; kept positive for views pitched far up or down.
+fn sky_depth(direction: vec3<f32>) -> f32 {
+    return max(
         dot(direction.xz, camera.forward.xz),
         0.001 * length(direction),
     );
-    return 100.0 - camera.position.w * direction.y / depth;
 }
 
 // Sky column along a world-space direction. With `sky_row`, mirrors
-// `classic_sky_texel` in mod.rs, which documents the derivation.
+// `classic_sky_texel` and `linear_sky_texel` in mod.rs, which document the
+// derivation.
 fn sky_column(direction: vec3<f32>) -> f32 {
+    if camera.lighting.w != 0 {
+        let forward = camera.forward;
+        let left = forward.z * direction.x - forward.x * direction.z;
+        return atan2(-forward.z, forward.x) * (1024.0 / 6.2831853)
+            + 128.0 * left / sky_depth(direction);
+    }
     return atan2(-direction.z, direction.x) * (1024.0 / 6.2831853);
 }
 

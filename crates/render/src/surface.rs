@@ -244,6 +244,7 @@ impl<'window> Renderer<'window> {
             configured,
             screen_blocks: 10,
             light: crate::ViewLight::default(),
+            linear_sky: false,
             scene_copy,
             gamma: 0,
             wipe,

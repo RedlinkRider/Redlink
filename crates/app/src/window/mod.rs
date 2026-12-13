@@ -676,6 +676,7 @@ impl WindowSession {
         self.renderer.set_field_of_view_degrees(
             self.redlink_settings.field_of_view_degrees,
         );
+        self.renderer.set_linear_sky(self.redlink_settings.linear_sky);
     }
 
     fn finish_loading(

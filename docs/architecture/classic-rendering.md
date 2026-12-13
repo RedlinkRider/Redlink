@@ -111,7 +111,9 @@ shader ignores their texture coordinates and samples the map's sky texture from 
 fragment (`redlink_render::classic_sky_texel` is the CPU reference):
 
 * 1024 texture columns span a full turn, counted counterclockwise from map east, so a 256-wide sky repeats four times
-  and appears mirrored, as in the original.
+  and appears mirrored, as in the original. Columns by view angle stretch towards the sides of a wide view. Options >
+  Video > Linear Sky (`linearsky`, off by default) spaces them evenly across the screen instead, 128 columns per unit of
+  view slope (`redlink_render::linear_sky_texel`). Both agree in the middle and 45 degrees to either side.
 * Row 100 lies on the horizon and row 0 on the top edge of the classic full-height view, at view slope 100/160
   (`SKY_TOP_SLOPE`). This calibration is fixed rather than taken from the camera, so a different field of view shows
   more or less of the same world-fixed sky instead of rescaling it. A row is a screen row of a level view, straight
