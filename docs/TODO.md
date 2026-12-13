@@ -180,11 +180,13 @@ parity plan unless a step is needed sooner.
 
 - [ ] Review the responsibility of each non-test Rust module. Start with the
   longest files: `crates/render/src/scene/mesh/geometry.rs`,
-  `crates/app/src/session/mod.rs`, `crates/app/src/menu/mod.rs`, and `crates/engine/src/specials/mod.rs`. Describe
+  `crates/app/src/session/mod.rs`, and `crates/app/src/menu/mod.rs`. Describe
   each module's job in one sentence and use responsibilities that change
   independently as candidates for splits. Add short `//!` docs where the
   module's purpose, ownership, or caller obligations are unclear from the code.
   Record boundaries that span crates or subsystems in the architecture docs.
+- [ ] Check the [action reference](linedef-action-reference.md) against the code: it lists crushers, sector damage
+  and timed doors as decoded only, though they run.
 - [ ] Make `PlayerSpawnError` usable with `?` in ordinary Rust clients. Give each variant a
   readable message, implement `std::error::Error`, and remove debug-string conversion from
   the offscreen example. Review other public spawn errors for the same issue.

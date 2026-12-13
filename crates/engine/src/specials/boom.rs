@@ -5,10 +5,11 @@
 //! GPL-2.0-or-later). Only the documented facts are used.
 
 use super::action::TriggerRules;
+use super::clock::tics;
 use super::{
     ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, KeyColor,
     KeyItem, KeyLock, LineAction, LineSpecial, SectorDamage, SectorSpecial,
-    SectorTarget, SuitProtection, Trigger, tics,
+    SectorTarget, SuitProtection, Trigger,
 };
 
 const CRUSHER_BASE: i32 = 0x2F80;

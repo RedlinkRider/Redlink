@@ -2,14 +2,80 @@
 
 use std::ops::ControlFlow;
 
+use super::use_line::{UseTarget, find_use_target};
 use super::{
-    Activation, LightAction, LineAction, LineActivator, LineSpecial,
-    PlatformAction, SectorMovers, SectorTarget, Trigger, UseOutcome,
+    Activation, ExitKind, KeyLock, LightAction, LineAction, LineActivator,
+    LineSpecial, PlatformAction, SectorMovers, SectorTarget, Trigger,
 };
-use crate::level::{LineCrossing, RuntimeLevel};
+use crate::level::{LineCrossing, RuntimeLevel, RuntimeSectorId};
 use crate::player::PlayerBody;
 
+/// Result of one use action.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum UseOutcome {
+    /// No line lies within reach.
+    Nothing,
+    /// A wall or closed opening is in the way.
+    Blocked { line: usize },
+    /// A manual door started moving.
+    DoorStarted { line: usize, sector: RuntimeSectorId },
+    /// A manual door that was already moving changed course.
+    DoorReversed { line: usize, sector: RuntimeSectorId },
+    /// A switch started doors in `count` tagged sectors.
+    DoorsStarted { line: usize, count: usize },
+    /// An action started floors in `count` tagged sectors.
+    FloorsStarted { line: usize, count: usize },
+    /// An action started ceilings in `count` tagged sectors.
+    CeilingsStarted { line: usize, count: usize },
+    /// A platform action started in `count` tagged sectors.
+    PlatformsStarted { line: usize, count: usize },
+    /// An eligible light action ran, including a switch with no targets.
+    LightActionTriggered { line: usize },
+    /// The level requested a normal or secret exit.
+    ExitRequested { line: usize, kind: ExitKind },
+    /// The action applied but every target was busy, absent or unusable.
+    NoEffect { line: usize },
+    /// The special cannot be used from the back of its line.
+    WrongSide { line: usize },
+    /// The special fires on crossing or shooting, not on use.
+    NotUseActivated { line: usize },
+    /// The player lacks a key required by this door.
+    Locked { line: usize, lock: KeyLock },
+    /// A manual door has no back sector or no neighbouring ceiling.
+    InvalidDoor { line: usize },
+    /// The special is defined but its action is not implemented.
+    Unsupported { line: usize, special: i32 },
+    /// The active compatibility profile does not define the special.
+    Unknown { line: usize, special: i32 },
+}
+
 impl SectorMovers {
+    /// Performs the player's use action against the nearest line ahead.
+    pub fn use_line(
+        &mut self,
+        level: &mut RuntimeLevel,
+        body: &PlayerBody,
+    ) -> UseOutcome {
+        match find_use_target(level, body) {
+            UseTarget::Nothing => UseOutcome::Nothing,
+            UseTarget::Blocked { line } => UseOutcome::Blocked { line },
+            UseTarget::Special { line, front_side } => {
+                self.activate_use(level, line, front_side, body)
+            }
+        }
+    }
+
+    /// Performs the player's use action on `line` from its front side,
+    /// wherever the player stands.
+    pub fn use_line_from_front(
+        &mut self,
+        level: &mut RuntimeLevel,
+        line: usize,
+        body: &PlayerBody,
+    ) -> UseOutcome {
+        self.activate_use(level, line, true, body)
+    }
+
     pub(super) fn activate_use(
         &mut self,
         level: &mut RuntimeLevel,

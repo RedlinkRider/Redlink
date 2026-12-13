@@ -1,5 +1,6 @@
 use super::*;
 use crate::compat::CompatLevel;
+use crate::specials::*;
 
 fn line(raw: i32, level: CompatLevel) -> LineSpecial {
     decode_line_special(

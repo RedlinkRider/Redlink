@@ -1,10 +1,12 @@
 //! Single-pass classic ceiling movement and tag-scoped stops.
 
 use super::door::{occupant_fits, set_ceiling};
-use super::{
-    CeilingAction, FloorAction, MoverOccupant, SectorMovers, SimulationRate,
-    UseOutcome, crusher_damage_due, damage_crushed_occupants,
+use super::occupants::{
+    MoverOccupant, crusher_damage_due, damage_crushed_occupants,
     has_crushed_occupants,
+};
+use super::{
+    CeilingAction, FloorAction, SectorMovers, SimulationRate, UseOutcome,
 };
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 

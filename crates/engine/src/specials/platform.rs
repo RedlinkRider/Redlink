@@ -1,7 +1,7 @@
 //! Fixed-step classic platform movers for tagged sectors.
 
-use super::MoverOccupant;
 use super::floor::{FLOOR_SPEED, FloorMover, PlaneStepResult};
+use super::occupants::MoverOccupant;
 use super::{PlatformAction, SectorMovers, SectorSpecial, SimulationRate};
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 

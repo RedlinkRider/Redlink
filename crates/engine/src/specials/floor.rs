@@ -2,12 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use super::{
-    FloorAction, SectorMovers, SectorSpecial, SimulationRate, StairAction,
-};
-use super::{
+use super::occupants::{
     MoverOccupant, actors_fit_sector, carry_actors_with_floor,
     crusher_damage_due, damage_crushed_occupants, has_crushed_occupants,
+};
+use super::{
+    FloorAction, SectorMovers, SectorSpecial, SimulationRate, StairAction,
 };
 use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
 use redlink_resources::LumpName;

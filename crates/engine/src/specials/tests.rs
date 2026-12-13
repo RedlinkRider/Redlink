@@ -1,9 +1,10 @@
+use redlink_definitions::actors::BossDeathEffect;
 use redlink_resources::MapNodeChild;
 
 use super::*;
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{MapPoint, RuntimeActorSpawn};
-use crate::player::{PLAYER_HEIGHT, PlayerCommand};
+use crate::player::{PLAYER_HEIGHT, PlayerBody, PlayerCommand};
 
 type Line = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
 

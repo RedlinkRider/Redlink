@@ -9,11 +9,12 @@
 //! Only facts are used; no code is copied or translated.
 
 use super::action::{StairAction, TriggerRules};
+use super::clock::tics;
 use super::{
     Activation, ActiveDoorUse, CeilingAction, DoorAction, DoorKind, ExitKind,
     FloorAction, KeyColor, KeyItem, KeyLock, LightAction, LightEffect,
     LineAction, LineSpecial, PlatformAction, SectorDamage, SectorSpecial,
-    SectorTarget, SuitProtection, TimedDoor, Trigger, tics,
+    SectorTarget, SuitProtection, TimedDoor, Trigger,
 };
 use crate::compat::CompatibilityProfile;
 

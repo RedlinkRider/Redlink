@@ -5,6 +5,11 @@ const MAX_ELAPSED_SECONDS: f64 = 0.25;
 /// Fraction of a step treated as reaching it; far above `f64` rounding.
 const STEP_BOUNDARY_TOLERANCE: f64 = 1e-9;
 
+/// Seconds in `count` classic 35 Hz tics.
+pub(super) fn tics(count: u32) -> f64 {
+    f64::from(count) / 35.0
+}
+
 /// Fixed simulation steps per second for discrete world state.
 ///
 /// Gameplay runs at [`Self::DEFAULT`], the classic tic. Mover behavior is

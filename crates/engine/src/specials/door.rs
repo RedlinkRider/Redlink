@@ -1,8 +1,12 @@
 //! Vertical door movers acting on a sector ceiling.
 
+use std::collections::BTreeMap;
+
 use super::clock::SimulationRate;
+use super::occupants::{MoverOccupant, actors_fit_sector};
 use super::{
-    DoorAction, DoorKind, MoverOccupant, TimedDoor, actors_fit_sector,
+    ActiveDoorUse, DoorAction, DoorKind, LineAction, SectorMovers, TimedDoor,
+    UseOutcome, doom,
 };
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 
@@ -188,6 +192,126 @@ impl Door {
             | DoorPhase::Waiting { .. }
             | DoorPhase::Delayed { .. } => DoorPhase::Closing,
         };
+    }
+}
+
+/// The doors timed-door sector specials schedule at level start.
+pub(super) fn timed_doors(
+    level: &RuntimeLevel,
+    rate: SimulationRate,
+) -> BTreeMap<RuntimeSectorId, Door> {
+    level
+        .sectors()
+        .enumerate()
+        .filter_map(|(index, sector)| {
+            let timed = sector.special.timed_door?;
+            let id = level.sector_id(index)?;
+            let action = doom::timed_door();
+            Some((id, Door::timed(level, id, timed, action, rate)?))
+        })
+        .collect()
+}
+
+impl SectorMovers {
+    pub(super) fn use_manual_door(
+        &mut self,
+        level: &RuntimeLevel,
+        line: usize,
+        action: DoorAction,
+    ) -> UseOutcome {
+        let Some(sector) = level.line(line).and_then(|line| line.back) else {
+            return UseOutcome::InvalidDoor { line };
+        };
+        if self.door_slot_conflicts(level, sector) {
+            return UseOutcome::NoEffect { line };
+        }
+        if let Some(door) = self.doors.get_mut(&sector) {
+            match action.reuse {
+                ActiveDoorUse::Reverse => door.reverse(),
+                ActiveDoorUse::Restart => {
+                    door.action = action;
+                    door.phase = match action.kind {
+                        DoorKind::OpenWaitClose | DoorKind::OpenStay => {
+                            DoorPhase::Opening
+                        }
+                        DoorKind::CloseWaitOpen | DoorKind::CloseStay => {
+                            DoorPhase::Closing
+                        }
+                    };
+                }
+                ActiveDoorUse::Ignore => return UseOutcome::NoEffect { line },
+            }
+            return UseOutcome::DoorReversed { line, sector };
+        }
+        let Some(door) = Door::start(level, sector, action) else {
+            return UseOutcome::InvalidDoor { line };
+        };
+        self.doors.insert(sector, door);
+        UseOutcome::DoorStarted { line, sector }
+    }
+
+    /// Opens the manual door of a line a monster walked into. Monsters never
+    /// close doors: they reopen a closing door and leave any other active
+    /// door alone.
+    pub(super) fn open_door_for_monster(
+        &mut self,
+        level: &RuntimeLevel,
+        line: usize,
+    ) {
+        let Some(line) = level.line(line) else { return };
+        let (LineAction::Door(action), Some(sector)) =
+            (line.special.action, line.back)
+        else {
+            return;
+        };
+        if let Some(door) = self.doors.get_mut(&sector) {
+            if door.phase == DoorPhase::Closing {
+                door.phase = DoorPhase::Opening;
+            }
+            return;
+        }
+        if self.door_slot_conflicts(level, sector) {
+            return;
+        }
+        if let Some(door) = Door::start(level, sector, action) {
+            self.doors.insert(sector, door);
+        }
+    }
+
+    /// Starts `action` in every idle sector the line's tag selects.
+    pub(super) fn start_tagged_doors(
+        &mut self,
+        level: &RuntimeLevel,
+        line: usize,
+        action: DoorAction,
+    ) -> UseOutcome {
+        let tag = level.line(line).map_or(0, |line| line.tag);
+        let count = self.start_doors_by_tag(level, tag, action);
+        if count == 0 {
+            UseOutcome::NoEffect { line }
+        } else {
+            UseOutcome::DoorsStarted { line, count }
+        }
+    }
+
+    /// Starts `action` in every idle sector tagged `tag`.
+    pub(super) fn start_doors_by_tag(
+        &mut self,
+        level: &RuntimeLevel,
+        tag: i32,
+        action: DoorAction,
+    ) -> usize {
+        let mut count = 0;
+        for sector in level.tagged_sectors(tag) {
+            if !self.ceiling_slot_available(level, sector) {
+                continue;
+            }
+            if let Some(door) = Door::start(level, sector, action) {
+                self.doors.insert(sector, door);
+                count += 1;
+            }
+        }
+        count
     }
 }
 

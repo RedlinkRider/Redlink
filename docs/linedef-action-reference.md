@@ -46,7 +46,7 @@ translated values, and gameplay systems consume those values.
 | Classic Doom sector types | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Light, damage, secret, timed door, or unrecognized marker | Types 1–17 are decoded, with unused values remaining unrecognized. Listed lighting effects run; timed-door scheduling, damage and secrets are data only. |
 | Boom generalized sector types | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Decoded light, damage, secret, friction, and pusher flags | Generalized fields are decoded. Damage, friction, and pushers do not yet have runtime behavior. |
 
-`specials/mod.rs` selects a catalog using map format and compatibility
+[`decode.rs`](../crates/engine/src/specials/decode.rs) selects a catalog using map format and compatibility
 profile. The public helpers are `decode_line_special` and
 `decode_sector_special`. The typed definitions are in
 [`action.rs`](../crates/engine/src/specials/action.rs), and level construction stores
