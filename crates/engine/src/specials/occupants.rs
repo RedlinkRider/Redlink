@@ -2,7 +2,7 @@
 //! carrying them along.
 
 use super::SimulationRate;
-use crate::level::{RuntimeLevel, RuntimeSectorId};
+use crate::level::{MapPoint, RuntimeLevel, RuntimeSectorId};
 use crate::player::{
     PLAYER_HEIGHT, PlayerBody, PositionCheck, PositionQueryInput,
     check_position, query_position,
@@ -13,7 +13,7 @@ use crate::player::{
 /// Keep mover collision independent of player inventory, input, and action
 /// state. Implementations may also move the occupant when a floor carries it.
 pub(super) trait MoverOccupant {
-    fn position(&self) -> crate::level::MapPoint;
+    fn position(&self) -> MapPoint;
 
     fn feet_z(&self) -> f64;
 
@@ -25,55 +25,11 @@ pub(super) trait MoverOccupant {
 
     fn follow_floor(&mut self, previous_floor: f64, opening: PositionCheck);
 
-    /// Damages the occupant, from a monster standing at `attacker` if any.
-    fn take_damage(
-        &mut self,
-        amount: u16,
-        attacker: Option<crate::level::MapPoint>,
-    );
-
-    fn health(&self) -> u16;
-
-    /// Adds a push in map units per tic to the occupant's movement.
-    fn thrust(&mut self, push: [f64; 2]);
-
-    fn launch(&mut self, rise: f64);
-
-    fn step_weapon(
-        &mut self,
-        level_tics: u32,
-        random: &mut crate::random::GameplayRandom,
-    ) -> Option<crate::player::WeaponAttack>;
-
-    /// Fades the pain and pickup flashes by one tic.
-    fn fade_flashes(&mut self);
-
-    /// Applies the special of the sector stood on for one world tic. Returns
-    /// whether to exit the level.
-    fn sector_tic(&mut self, level: &mut RuntimeLevel) -> bool;
-
-    fn angle_degrees(&self) -> f64;
-
-    /// Slope of the view for shots autoaim finds no target for.
-    fn aim_slope(&self) -> f64;
-
-    /// Turns to face `angle_degrees`, as the chainsaw pulls the player.
-    fn set_angle_degrees(&mut self, angle_degrees: f64);
-
-    /// Lunges forward on the next tic, as a chainsaw hit pulls the player.
-    fn lunge(&mut self);
-
-    fn is_invisible(&self) -> bool;
-
-    fn take_weapon_noise(&mut self) -> bool;
+    fn take_damage(&mut self, amount: u16);
 }
 
 impl MoverOccupant for PlayerBody {
-    fn aim_slope(&self) -> f64 {
-        PlayerBody::aim_slope(self)
-    }
-
-    fn position(&self) -> crate::level::MapPoint {
+    fn position(&self) -> MapPoint {
         PlayerBody::position(*self)
     }
 
@@ -97,63 +53,8 @@ impl MoverOccupant for PlayerBody {
         PlayerBody::follow_floor(self, previous_floor, opening);
     }
 
-    fn take_damage(
-        &mut self,
-        amount: u16,
-        attacker: Option<crate::level::MapPoint>,
-    ) {
-        self.apply_damage_from(amount, attacker);
-    }
-
-    fn health(&self) -> u16 {
-        self.inventory().health()
-    }
-
-    fn thrust(&mut self, push: [f64; 2]) {
-        PlayerBody::thrust(self, push);
-    }
-
-    fn launch(&mut self, rise: f64) {
-        PlayerBody::launch(self, rise);
-    }
-
-    fn step_weapon(
-        &mut self,
-        level_tics: u32,
-        random: &mut crate::random::GameplayRandom,
-    ) -> Option<crate::player::WeaponAttack> {
-        PlayerBody::step_weapon(self, level_tics, random)
-    }
-
-    fn sector_tic(&mut self, level: &mut RuntimeLevel) -> bool {
-        PlayerBody::sector_tic(self, level)
-    }
-
-    fn fade_flashes(&mut self) {
-        if self.is_alive() {
-            self.damage_count = self.damage_count.saturating_sub(1);
-            self.bonus_count = self.bonus_count.saturating_sub(1);
-        }
-    }
-
-    fn angle_degrees(&self) -> f64 {
-        self.yaw_radians().to_degrees()
-    }
-
-    fn set_angle_degrees(&mut self, angle_degrees: f64) {
-        self.set_yaw_radians(angle_degrees.to_radians());
-    }
-
-    fn lunge(&mut self) {
-        Self::lunge(self);
-    }
-
-    fn is_invisible(&self) -> bool {
-        self.inventory().powers().invisibility_tics() > 0
-    }
-
-    fn take_weapon_noise(&mut self) -> bool {
-        PlayerBody::take_weapon_noise(self)
+    fn take_damage(&mut self, amount: u16) {
+        self.apply_damage_from(amount, None);
     }
 }
 
@@ -190,7 +91,7 @@ pub(super) fn damage_crushed_occupants<O: MoverOccupant>(
         && (occupant.feet_z() < floor
             || occupant.feet_z() + occupant.standing_height() > ceiling)
     {
-        occupant.take_damage(CRUSH_DAMAGE, None);
+        occupant.take_damage(CRUSH_DAMAGE);
     }
     let actors: Vec<_> = level
         .actors()

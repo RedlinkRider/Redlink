@@ -72,6 +72,14 @@ impl PlayerBody {
         self.yaw_radians += self.tic_turn_radians;
     }
 
+    /// Fades the pain and pickup flashes of a living player by one tic.
+    pub(crate) fn fade_flashes(&mut self) {
+        if self.is_alive() {
+            self.damage_count = self.damage_count.saturating_sub(1);
+            self.bonus_count = self.bonus_count.saturating_sub(1);
+        }
+    }
+
     /// Moves the view height by its change and speeds the change up, so a
     /// squatted or stepped-up view rises back to standing height. Source:
     /// `P_CalcHeight`.

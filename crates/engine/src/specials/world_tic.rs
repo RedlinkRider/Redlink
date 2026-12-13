@@ -3,179 +3,82 @@
 use redlink_definitions::actors::BossDeathEffect;
 
 use super::door::DoorStatus;
-use super::occupants::MoverOccupant;
-use super::{ExitKind, FloorAction, LineActivator, SectorMovers, doom, floor};
-use crate::level::{RuntimeLevel, SightBody};
+use super::floor::PlaneStepResult;
+use super::{
+    ExitKind, FloorAction, LineActivator, SectorMovers, doom, plane_heights,
+};
+use crate::level::{RuntimeLevel, RuntimeSectorId};
 use crate::player::{PlayerBody, WeaponAttack};
 
 impl SectorMovers {
-    /// Starts what the death of a map's last boss does.
-    pub(super) fn start_boss_death(
-        &mut self,
-        level: &mut RuntimeLevel,
-        effect: BossDeathEffect,
-    ) {
-        match effect {
-            BossDeathEffect::LowerFloorToLowest { tag } => {
-                self.start_floors_by_tag(
-                    level,
-                    i32::from(tag),
-                    FloorAction::LowerToLowest,
-                );
-            }
-            BossDeathEffect::RaiseFloorByLowerTexture { tag } => {
-                self.start_floors_by_tag(
-                    level,
-                    i32::from(tag),
-                    FloorAction::RaiseByLowerTexture,
-                );
-            }
-            BossDeathEffect::OpenDoor { tag } => {
-                self.start_doors_by_tag(
-                    level,
-                    i32::from(tag),
-                    doom::keen_death_door(),
-                );
-            }
-            BossDeathEffect::BlazeOpenDoor { tag } => {
-                self.start_doors_by_tag(
-                    level,
-                    i32::from(tag),
-                    doom::boss_death_door(),
-                );
-            }
-            BossDeathEffect::ExitLevel => {
-                self.exit.get_or_insert(ExitKind::Normal);
-            }
-        }
-    }
-
     /// Advances movers and light effects by the fixed steps that fit in
     /// `elapsed_seconds`.
     ///
-    /// The occupant can stop a closing door or be carried by a moving floor.
+    /// The player can stop a closing door or be carried by a moving floor.
     pub fn advance(
         &mut self,
         level: &mut RuntimeLevel,
-        body: Option<&mut PlayerBody>,
+        mut body: Option<&mut PlayerBody>,
         elapsed_seconds: f64,
     ) {
-        self.advance_with_occupant(level, body, elapsed_seconds);
-    }
-
-    fn advance_with_occupant<O: MoverOccupant>(
-        &mut self,
-        level: &mut RuntimeLevel,
-        mut occupant: Option<&mut O>,
-        elapsed_seconds: f64,
-    ) {
-        let rate = self.clock.rate();
         for _ in 0..self.clock.advance(elapsed_seconds) {
-            self.previous_planes.clear();
-            self.previous_planes.extend(
-                level
-                    .sectors()
-                    .map(|sector| [sector.floor_height, sector.ceiling_height]),
-            );
-            if let Some(occupant) = occupant.as_deref_mut() {
-                occupant.fade_flashes();
-                if occupant.sector_tic(level) {
-                    self.exit.get_or_insert(ExitKind::Normal);
-                }
-                self.fire_weapon(level, occupant);
-            }
-            let player = occupant
-                .as_deref()
-                .filter(|occupant| occupant.is_alive())
-                .map(|occupant| SightBody {
-                    position: occupant.position(),
-                    feet_z: occupant.feet_z(),
-                    height: occupant.standing_height(),
-                });
-            if let Some(occupant) = occupant.as_deref() {
-                level.set_player_angle_degrees(occupant.angle_degrees());
-                level.set_player_shadow(occupant.is_invisible());
-            }
-            level.step_actors(player);
-            for effect in level.take_boss_death_effects() {
-                self.start_boss_death(level, effect);
-            }
-            for line in level.take_monster_line_uses() {
-                self.open_door_for_monster(level, line);
-            }
-            for crossing in level.take_monster_line_crossings() {
-                self.cross_line_by(level, crossing, LineActivator::Monster);
-            }
-            for line in level.take_monster_shot_lines() {
-                self.shoot_line(level, line, LineActivator::Monster);
-            }
-            for hit in level.take_player_hits() {
-                let Some(occupant) = occupant.as_deref_mut() else { continue };
-                if occupant.is_alive() {
-                    let body = SightBody {
-                        position: occupant.position(),
-                        feet_z: occupant.feet_z(),
-                        height: occupant.standing_height(),
-                    };
-                    let push =
-                        level.player_thrust(hit, body, occupant.health());
-                    occupant.thrust(push);
-                    if let Some(rise) = hit.rise {
-                        occupant.launch(rise);
-                    }
-                }
-                occupant.take_damage(hit.damage, Some(hit.attacker));
-            }
-            self.doors.retain(|&sector, door| {
-                door.step(level, sector, occupant.as_deref(), rate)
-                    == DoorStatus::Active
-            });
-            self.ceilings.retain(|&sector, mover| {
-                mover.step(level, sector, occupant.as_deref_mut(), rate)
-            });
-            self.floors.retain(|&sector, mover| {
-                mover.step(level, sector, occupant.as_deref_mut(), rate)
-                    != floor::PlaneStepResult::Arrived
-            });
-            self.platforms.retain(|&sector, mover| {
-                mover.step(level, sector, occupant.as_deref_mut(), rate)
-            });
-            let moved: Vec<_> = level
-                .sectors()
-                .enumerate()
-                .filter(|&(index, sector)| {
-                    self.previous_planes.get(index)
-                        != Some(&[sector.floor_height, sector.ceiling_height])
-                })
-                .filter_map(|(index, _)| level.sector_id(index))
-                .collect();
-            level.crush_corpses(&moved);
-            self.lights.step(level, rate);
-            self.switches.step();
-            self.steps = self.steps.saturating_add(1);
+            self.world_tic(level, body.as_deref_mut());
         }
     }
 
-    /// Steps the occupant's weapon, alerts monsters that hear it start an
+    fn world_tic(
+        &mut self,
+        level: &mut RuntimeLevel,
+        mut player: Option<&mut PlayerBody>,
+    ) {
+        self.previous_planes.clear();
+        self.previous_planes.extend(level.sectors().map(plane_heights));
+        if let Some(player) = player.as_deref_mut() {
+            self.player_tic(level, player);
+        }
+        let target = player.as_deref().filter(|player| player.is_alive());
+        level.step_actors(target.map(PlayerBody::sight_body));
+        self.run_monster_actions(level);
+        hit_player(level, player.as_deref_mut());
+        self.move_planes(level, player);
+        level.crush_corpses(&self.moved_sectors(level));
+        self.lights.step(level, self.clock.rate());
+        self.switches.step();
+        self.steps = self.steps.saturating_add(1);
+    }
+
+    fn player_tic(
+        &mut self,
+        level: &mut RuntimeLevel,
+        player: &mut PlayerBody,
+    ) {
+        player.fade_flashes();
+        if player.sector_tic(level) {
+            self.exit.get_or_insert(ExitKind::Normal);
+        }
+        self.fire_weapon(level, player);
+        level.set_player_angle_degrees(player.yaw_radians().to_degrees());
+        level.set_player_shadow(
+            player.inventory().powers().invisibility_tics() > 0,
+        );
+    }
+
+    /// Steps the player's weapon, alerts monsters that hear it start an
     /// attack and fires the attack; lines the shot hits run their gun
     /// activation.
-    fn fire_weapon<O: MoverOccupant>(
+    fn fire_weapon(
         &mut self,
         level: &mut RuntimeLevel,
-        occupant: &mut O,
+        player: &mut PlayerBody,
     ) {
         let level_tics = level.level_tics();
-        let attack = occupant.step_weapon(level_tics, level.random_mut());
-        if occupant.take_weapon_noise() {
-            level.noise_alert(occupant.position());
+        let attack = player.step_weapon(level_tics, level.random_mut());
+        if player.take_weapon_noise() {
+            level.noise_alert(player.position());
         }
-        let shooter = SightBody {
-            position: occupant.position(),
-            feet_z: occupant.feet_z(),
-            height: occupant.standing_height(),
-        };
-        let angle = occupant.angle_degrees();
-        let aim = (angle, occupant.aim_slope());
+        let shooter = player.sight_body();
+        let angle = player.yaw_radians().to_degrees();
+        let aim = (angle, player.aim_slope());
         match attack {
             Some(WeaponAttack::GunShots { count, accurate }) => {
                 level.fire_player_bullets(shooter, aim, count, accurate);
@@ -187,13 +90,13 @@ impl SectorMovers {
                 if let Some(facing) =
                     level.player_punch(shooter, angle, berserk)
                 {
-                    occupant.set_angle_degrees(facing);
+                    player.set_yaw_radians(facing.to_radians());
                 }
             }
             Some(WeaponAttack::Saw) => {
                 if let Some(facing) = level.player_saw(shooter, angle) {
-                    occupant.set_angle_degrees(facing);
-                    occupant.lunge();
+                    player.set_yaw_radians(facing.to_radians());
+                    player.lunge();
                 }
             }
             Some(WeaponAttack::Missile { class }) => {
@@ -204,5 +107,107 @@ impl SectorMovers {
         for line in level.take_shot_lines() {
             self.shoot_line(level, line, LineActivator::Player);
         }
+    }
+
+    /// Starts what the monsters' deaths, uses, steps and shots of this tic
+    /// activated.
+    fn run_monster_actions(&mut self, level: &mut RuntimeLevel) {
+        for effect in level.take_boss_death_effects() {
+            self.start_boss_death(level, effect);
+        }
+        for line in level.take_monster_line_uses() {
+            self.open_door_for_monster(level, line);
+        }
+        for crossing in level.take_monster_line_crossings() {
+            self.cross_line_by(level, crossing, LineActivator::Monster);
+        }
+        for line in level.take_monster_shot_lines() {
+            self.shoot_line(level, line, LineActivator::Monster);
+        }
+    }
+
+    /// Starts what the death of a map's last boss does.
+    pub(super) fn start_boss_death(
+        &mut self,
+        level: &mut RuntimeLevel,
+        effect: BossDeathEffect,
+    ) {
+        match effect {
+            BossDeathEffect::LowerFloorToLowest { tag } => {
+                let action = FloorAction::LowerToLowest;
+                self.start_floors_by_tag(level, tag.into(), action);
+            }
+            BossDeathEffect::RaiseFloorByLowerTexture { tag } => {
+                let action = FloorAction::RaiseByLowerTexture;
+                self.start_floors_by_tag(level, tag.into(), action);
+            }
+            BossDeathEffect::OpenDoor { tag } => {
+                let action = doom::keen_death_door();
+                self.start_doors_by_tag(level, tag.into(), action);
+            }
+            BossDeathEffect::BlazeOpenDoor { tag } => {
+                let action = doom::boss_death_door();
+                self.start_doors_by_tag(level, tag.into(), action);
+            }
+            BossDeathEffect::ExitLevel => {
+                self.exit.get_or_insert(ExitKind::Normal);
+            }
+        }
+    }
+
+    /// Moves every door, ceiling, floor and platform, and forgets those that
+    /// finished.
+    fn move_planes(
+        &mut self,
+        level: &mut RuntimeLevel,
+        mut player: Option<&mut PlayerBody>,
+    ) {
+        let rate = self.clock.rate();
+        self.doors.retain(|&sector, door| {
+            door.step(level, sector, player.as_deref(), rate)
+                == DoorStatus::Active
+        });
+        self.ceilings.retain(|&sector, mover| {
+            mover.step(level, sector, player.as_deref_mut(), rate)
+        });
+        self.floors.retain(|&sector, mover| {
+            mover.step(level, sector, player.as_deref_mut(), rate)
+                != PlaneStepResult::Arrived
+        });
+        self.platforms.retain(|&sector, mover| {
+            mover.step(level, sector, player.as_deref_mut(), rate)
+        });
+    }
+
+    /// The sectors with a floor or ceiling that moved this tic.
+    fn moved_sectors(&self, level: &RuntimeLevel) -> Vec<RuntimeSectorId> {
+        level
+            .sectors()
+            .enumerate()
+            .filter(|&(index, sector)| {
+                self.previous_planes.get(index) != Some(&plane_heights(sector))
+            })
+            .filter_map(|(index, _)| level.sector_id(index))
+            .collect()
+    }
+}
+
+/// Applies the monsters' hits of this tic to the player.
+fn hit_player(level: &mut RuntimeLevel, player: Option<&mut PlayerBody>) {
+    let hits = level.take_player_hits();
+    let Some(player) = player else { return };
+    for hit in hits {
+        if player.is_alive() {
+            let health = player.inventory().health();
+            player.thrust(level.player_thrust(
+                hit,
+                player.sight_body(),
+                health,
+            ));
+            if let Some(rise) = hit.rise {
+                player.launch(rise);
+            }
+        }
+        player.apply_damage_from(hit.damage, Some(hit.attacker));
     }
 }

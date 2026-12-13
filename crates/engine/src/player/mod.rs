@@ -1,6 +1,6 @@
 //! The player: its body, inventory and weapon, and how it starts a level.
 
-use crate::level::{DoomPlayerNumber, MapPoint, RuntimeLevel};
+use crate::level::{DoomPlayerNumber, MapPoint, RuntimeLevel, SightBody};
 use crate::random::GameplayRandom;
 use crate::specials::KeyLock;
 use crate::tic_command::{TicCommandBuilder, TicInput};
@@ -128,10 +128,10 @@ pub struct PlayerBody {
     in_exit_sector: bool,
     /// Recent damage, at most [`damage::MAX_DAMAGE_COUNT`], fading by one per tic;
     /// it reddens the view. Source: `damagecount`.
-    pub(crate) damage_count: u8,
+    damage_count: u8,
     /// Recent pickups, fading by one per tic; it tints the view gold.
     /// Source: `bonuscount`.
-    pub(crate) bonus_count: u8,
+    bonus_count: u8,
     /// Where the monster that last hurt the player stood. Source:
     /// `attacker`.
     attacker: Option<MapPoint>,
@@ -260,6 +260,16 @@ impl PlayerBody {
     pub const fn feet_z(self) -> f64 {
         self.feet_z
     }
+
+    /// The body as monsters' sight and attacks see it.
+    pub(crate) const fn sight_body(&self) -> SightBody {
+        SightBody {
+            position: self.position,
+            feet_z: self.feet_z,
+            height: PLAYER_HEIGHT,
+        }
+    }
+
     #[must_use]
     pub const fn yaw_radians(self) -> f64 {
         self.yaw_radians

@@ -25,7 +25,7 @@ mod world_tic;
 
 use std::collections::BTreeMap;
 
-use crate::level::{RuntimeLevel, RuntimeSectorId};
+use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
 use door::{Door, timed_doors};
 use floor::FloorMover;
 use light::SectorLights;
@@ -79,10 +79,7 @@ impl SectorMovers {
             switches: Switches::default(),
             exit: None,
             steps: 0,
-            previous_planes: level
-                .sectors()
-                .map(|sector| [sector.floor_height, sector.ceiling_height])
-                .collect(),
+            previous_planes: level.sectors().map(plane_heights).collect(),
         }
     }
 
@@ -190,19 +187,19 @@ impl SectorMovers {
         let alpha = self.clock.alpha();
         out.clear();
         for (index, sector) in level.sectors().enumerate() {
-            let previous = self
-                .previous_planes
-                .get(index)
-                .copied()
-                .unwrap_or([sector.floor_height, sector.ceiling_height]);
-            for (from, to) in previous
-                .into_iter()
-                .zip([sector.floor_height, sector.ceiling_height])
-            {
+            let current = plane_heights(sector);
+            let previous =
+                self.previous_planes.get(index).copied().unwrap_or(current);
+            for (from, to) in previous.into_iter().zip(current) {
                 out.push((from + (to - from) * alpha) as f32);
             }
         }
     }
+}
+
+/// A sector's `[floor, ceiling]`.
+const fn plane_heights(sector: &RuntimeSector) -> [f64; 2] {
+    [sector.floor_height, sector.ceiling_height]
 }
 
 #[cfg(test)]
