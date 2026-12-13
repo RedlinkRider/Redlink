@@ -178,7 +178,7 @@ impl PlayerBody {
     /// map.
     pub fn spawn_with_inventory_for_player(
         level: &RuntimeLevel,
-        inventory: PlayerInventory,
+        mut inventory: PlayerInventory,
         player_number: DoomPlayerNumber,
     ) -> Result<Self, PlayerSpawnError> {
         let start = level
@@ -190,10 +190,14 @@ impl PlayerBody {
         let bounds =
             level.sector(sector).ok_or(PlayerSpawnError::OutsideLevel)?;
         let feet_z = bounds.floor_height + start.height;
-        let mut inventory = inventory;
+        let check = check_position(level, start.position)
+            .ok_or(PlayerSpawnError::OutsideLevel)?;
+        if !spawn_fits(level, check, start.position, feet_z) {
+            return Err(PlayerSpawnError::InsufficientClearance);
+        }
         inventory.set_missing_weapons(level.missing_weapons());
         let weapon = PlayerWeapon::bring_up(&mut inventory);
-        let body = Self {
+        Ok(Self {
             player_number,
             position: start.position,
             feet_z,
@@ -224,32 +228,7 @@ impl PlayerBody {
             attack_held: false,
             attack_pressed: false,
             just_attacked: false,
-        };
-        let check = check_position(level, start.position)
-            .ok_or(PlayerSpawnError::OutsideLevel)?;
-        if check.fits()
-            && check.floor_z <= feet_z
-            && check.ceiling_z - feet_z >= PLAYER_HEIGHT
-            && blocking_thing_normal(
-                level,
-                start.position,
-                feet_z,
-                PlayerVector::ZERO,
-            )
-            .is_none()
-            && blocking_actor_normal(
-                level,
-                start.position,
-                feet_z,
-                PlayerVector::ZERO,
-                None,
-            )
-            .is_none()
-        {
-            Ok(body)
-        } else {
-            Err(PlayerSpawnError::InsufficientClearance)
-        }
+        })
     }
 
     /// Inventory carried into the next level after level-local power effects
@@ -438,6 +417,22 @@ impl PlayerBody {
     pub const fn damage_count(&self) -> u8 {
         self.damage_count
     }
+}
+
+/// Whether the opening at a player start admits a body standing at `feet_z`
+/// and no solid thing or actor is in its way.
+fn spawn_fits(
+    level: &RuntimeLevel,
+    opening: PositionCheck,
+    position: MapPoint,
+    feet_z: f64,
+) -> bool {
+    let still = PlayerVector::ZERO;
+    opening.fits()
+        && opening.floor_z <= feet_z
+        && opening.ceiling_z - feet_z >= PLAYER_HEIGHT
+        && blocking_thing_normal(level, position, feet_z, still).is_none()
+        && blocking_actor_normal(level, position, feet_z, still, None).is_none()
 }
 
 fn add_point(point: MapPoint, vector: PlayerVector) -> MapPoint {

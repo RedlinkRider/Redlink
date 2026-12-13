@@ -300,36 +300,20 @@ impl PlayerBody {
         // Classic map things round the yaw down to a multiple of 45 degrees.
         let yaw_radians = f64::from(angle_degrees / 45 * 45).to_radians();
         *self = Self {
-            player_number: self.player_number,
             position,
             feet_z: bounds.floor_z,
             velocity: PlayerVector::ZERO,
             vertical_momentum: 0.0,
-            view_height: self.view_height,
-            view_height_change: self.view_height_change,
-            bob: self.bob,
             view_z: bounds.floor_z + self.view_height,
             yaw_radians,
-            aim_slope: self.aim_slope,
             grounded: true,
             teleport_hold_tics: TELEPORT_HOLD_TICS,
-            tic_remainder: self.tic_remainder,
             tic_start_position: position,
             blocked_moves: slide::BlockedMoves::default(),
             tic_start_view_z: bounds.floor_z + self.view_height,
             tic_turn_radians: 0.0,
-            tic_builder: self.tic_builder,
-            keys: self.keys,
-            inventory: self.inventory,
-            partial_suit_damage_count: self.partial_suit_damage_count,
             in_exit_sector: false,
-            damage_count: self.damage_count,
-            bonus_count: self.bonus_count,
-            attacker: self.attacker,
-            weapon: self.weapon,
-            attack_held: self.attack_held,
-            attack_pressed: self.attack_pressed,
-            just_attacked: self.just_attacked,
+            ..*self
         };
         true
     }
