@@ -1,0 +1,270 @@
+//! Picking up items.
+
+use std::ops::ControlFlow;
+
+use super::*;
+use crate::level::SkillLevel;
+use crate::things::DoomPickupKind;
+
+#[test]
+fn baby_and_nightmare_double_ammo_pickups() {
+    let mut baby = PlayerInventory::new();
+    assert!(baby.apply_pickup(
+        DoomPickupKind::BulletClip,
+        SkillLevel::Baby,
+        false
+    ));
+    assert_eq!(baby.ammo(AmmoType::Bullets), 70);
+
+    let mut medium = PlayerInventory::new();
+    assert!(medium.apply_pickup(
+        DoomPickupKind::BulletClip,
+        SkillLevel::Medium,
+        false
+    ));
+    assert_eq!(medium.ammo(AmmoType::Bullets), 60);
+
+    let mut nightmare = PlayerInventory::new();
+    assert!(nightmare.apply_pickup(
+        DoomPickupKind::BulletClip,
+        SkillLevel::Nightmare,
+        false
+    ));
+    assert_eq!(nightmare.ammo(AmmoType::Bullets), 70);
+}
+
+#[test]
+fn player_contacts_are_separate_from_the_motion_only_update() {
+    let mut map = level(&[]);
+    let item = map.add_test_thing(p(8.0, 0.0), 0.0, 2048, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let inventory = body.inventory();
+
+    body.update(&map, PlayerCommand::default(), 0.05);
+    assert_eq!(body.inventory(), inventory);
+    assert!(!map.thing_collected(item));
+
+    let mut movers =
+        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+    crate::step_player(
+        &mut map,
+        &mut movers,
+        &mut body,
+        PlayerCommand::default(),
+        false,
+        0.0,
+    );
+    assert!(map.thing_collected(item));
+}
+
+#[test]
+fn health_armor_and_ammo_pickups_update_inventory_and_collect_once() {
+    let mut map = level(&[]);
+    let stimpack = map.add_test_thing(p(8.0, 0.0), 0.0, 2011, 0);
+    let blue_armor = map.add_test_thing(p(12.0, 0.0), 0.0, 2019, 0);
+    let bullet_box = map.add_test_thing(p(16.0, 0.0), 0.0, 2048, 0);
+    let unsupported_thing = map.add_test_thing(p(20.0, 0.0), 0.0, 3001, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.inventory.health = 90;
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| std::ops::ControlFlow::Continue(()),
+    );
+
+    let inventory = body.inventory();
+    assert_eq!(inventory.health(), 100);
+    assert_eq!(inventory.armor(), 200);
+    assert_eq!(inventory.armor_class(), 2);
+    assert_eq!(inventory.ammo(AmmoType::Bullets), 100);
+    assert!(map.thing_collected(stimpack));
+    assert!(map.thing_collected(blue_armor));
+    assert!(map.thing_collected(bullet_box));
+    assert!(!map.thing_collected(unsupported_thing));
+    assert_eq!(map.thing_pickup_revision(), 3);
+    assert_eq!(body.bonus_count, 18, "each pickup adds to the gold flash");
+
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| std::ops::ControlFlow::Continue(()),
+    );
+    assert_eq!(body.inventory(), inventory);
+    assert_eq!(map.thing_pickup_revision(), 3);
+}
+
+#[test]
+fn powerup_pickups_set_doom_power_state_and_persistent_map_access() {
+    let mut map = level(&[]);
+    let invulnerability = map.add_test_thing(p(8.0, 0.0), 0.0, 2022, 0);
+    let invisibility = map.add_test_thing(p(8.0, 0.0), 0.0, 2024, 0);
+    let radiation_suit = map.add_test_thing(p(8.0, 0.0), 0.0, 2025, 0);
+    let computer_map = map.add_test_thing(p(8.0, 0.0), 0.0, 2026, 0);
+    let duplicate_map = map.add_test_thing(p(8.0, 0.0), 0.0, 2026, 0);
+    let light_amplification = map.add_test_thing(p(8.0, 0.0), 0.0, 2045, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| ControlFlow::Continue(()),
+    );
+
+    let powers = body.inventory().powers();
+    assert_eq!(powers.invulnerability_tics(), 30 * 35);
+    assert_eq!(powers.invisibility_tics(), 60 * 35);
+    assert_eq!(powers.radiation_suit_tics(), 60 * 35);
+    assert_eq!(powers.light_amplification_tics(), 120 * 35);
+    assert!(powers.computer_map());
+    assert!(map.thing_collected(invulnerability));
+    assert!(map.thing_collected(invisibility));
+    assert!(map.thing_collected(radiation_suit));
+    assert!(map.thing_collected(computer_map));
+    assert!(!map.thing_collected(duplicate_map));
+    assert!(map.thing_collected(light_amplification));
+}
+
+#[test]
+fn berserk_heals_to_one_hundred_and_remains_active() {
+    let mut map = level(&[]);
+    let berserk = map.add_test_thing(p(8.0, 0.0), 0.0, 2023, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.inventory.health = 30;
+
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| ControlFlow::Continue(()),
+    );
+
+    assert_eq!(body.inventory().health(), 100);
+    assert!(body.inventory().powers().berserk());
+    assert!(map.thing_collected(berserk));
+}
+
+#[test]
+fn timed_powerups_advance_on_classic_tics_and_expire() {
+    let mut map = level(&[]);
+    let invulnerability = map.add_test_thing(p(8.0, 0.0), 0.0, 2022, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| ControlFlow::Continue(()),
+    );
+    assert!(map.thing_collected(invulnerability));
+
+    for _ in 0..120 {
+        body.update(&map, PlayerCommand::default(), 0.25);
+    }
+
+    assert_eq!(body.inventory().powers().invulnerability_tics(), 0);
+}
+
+#[test]
+fn mega_sphere_sets_health_and_blue_armor_values() {
+    let mut map = level(&[]);
+    let mega_sphere = map.add_test_thing(p(8.0, 0.0), 0.0, 83, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.inventory.health = 25;
+
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| ControlFlow::Continue(()),
+    );
+
+    assert_eq!(body.inventory().health(), 200);
+    assert_eq!(body.inventory().armor(), 200);
+    assert_eq!(body.inventory().armor_class(), 2);
+    assert!(map.thing_collected(mega_sphere));
+}
+
+#[test]
+fn pickups_use_dooms_vertical_reach_from_the_players_feet() {
+    let mut map = level(&[]);
+    let lower_edge = map.add_test_thing(p(8.0, 0.0), -8.0, 2007, 0);
+    let too_low = map.add_test_thing(p(8.0, 0.0), -9.0, 2008, 0);
+    let upper_edge = map.add_test_thing(p(8.0, 0.0), 56.0, 2048, 0);
+    let too_high = map.add_test_thing(p(8.0, 0.0), 57.0, 2046, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| std::ops::ControlFlow::Continue(()),
+    );
+
+    assert!(map.thing_collected(lower_edge));
+    assert!(!map.thing_collected(too_low));
+    assert!(map.thing_collected(upper_edge));
+    assert!(!map.thing_collected(too_high));
+}
+
+#[test]
+fn full_inventory_does_not_consume_a_pickup_without_an_effect() {
+    let mut map = level(&[]);
+    let stimpack = map.add_test_thing(p(8.0, 0.0), 0.0, 2011, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| std::ops::ControlFlow::Continue(()),
+    );
+    assert!(!map.thing_collected(stimpack));
+    assert_eq!(map.thing_pickup_revision(), 0);
+}
+
+#[test]
+fn a_dropped_clip_gives_half_the_ammo_and_disappears() {
+    let mut map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let zombieman = map.add_test_monster(p(30.0, 0.0), 3004);
+    map.damage_actor(zombieman, 20, None);
+    let revision = map.thing_pickup_revision();
+
+    body.update_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0.0,
+        |_, _, _| std::ops::ControlFlow::Continue(()),
+    );
+
+    assert_eq!(body.inventory().ammo(AmmoType::Bullets), 55);
+    assert!(!map.actors().any(|actor| actor.is_dropped()));
+    assert_eq!(map.thing_pickup_revision(), revision + 1);
+}
+
+#[test]
+fn weapon_pickups_give_the_weapon_and_two_clips_or_one_when_dropped() {
+    let shotgun = DoomPickupKind::Weapon(WeaponType::Shotgun);
+    let mut inventory = PlayerInventory::new();
+    assert!(inventory.owns_weapon(WeaponType::Fist));
+    assert!(inventory.owns_weapon(WeaponType::Pistol));
+    assert!(!inventory.owns_weapon(WeaponType::Shotgun));
+
+    assert!(inventory.apply_pickup(shotgun, SkillLevel::Medium, false));
+    assert!(inventory.owns_weapon(WeaponType::Shotgun));
+    assert_eq!(inventory.ammo(AmmoType::Shells), 8);
+    assert!(inventory.apply_pickup(shotgun, SkillLevel::Medium, true));
+    assert_eq!(inventory.ammo(AmmoType::Shells), 12);
+    assert!(inventory.apply_pickup(shotgun, SkillLevel::Baby, true));
+    assert_eq!(inventory.ammo(AmmoType::Shells), 20);
+}
+
+#[test]
+fn an_owned_weapon_without_ammo_stays_where_it_lies() {
+    let chainsaw = DoomPickupKind::Weapon(WeaponType::Chainsaw);
+    let mut inventory = PlayerInventory::new();
+    assert!(inventory.apply_pickup(chainsaw, SkillLevel::Medium, false));
+    assert!(inventory.owns_weapon(WeaponType::Chainsaw));
+    assert!(!inventory.apply_pickup(chainsaw, SkillLevel::Medium, false));
+}
