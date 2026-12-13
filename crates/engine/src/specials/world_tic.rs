@@ -7,7 +7,7 @@ use super::floor::PlaneStepResult;
 use super::{
     ExitKind, FloorAction, LineActivator, SectorMovers, doom, plane_heights,
 };
-use crate::level::{RuntimeLevel, RuntimeSectorId};
+use crate::level::RuntimeLevel;
 use crate::player::{PlayerBody, WeaponAttack};
 
 impl SectorMovers {
@@ -41,7 +41,6 @@ impl SectorMovers {
         self.run_monster_actions(level);
         hit_player(level, player.as_deref_mut());
         self.move_planes(level, player);
-        level.crush_corpses(&self.moved_sectors(level));
         self.lights.step(level, self.clock.rate());
         self.switches.step();
         self.steps = self.steps.saturating_add(1);
@@ -177,18 +176,6 @@ impl SectorMovers {
         self.platforms.retain(|&sector, mover| {
             mover.step(level, sector, player.as_deref_mut(), rate)
         });
-    }
-
-    /// The sectors with a floor or ceiling that moved this tic.
-    fn moved_sectors(&self, level: &RuntimeLevel) -> Vec<RuntimeSectorId> {
-        level
-            .sectors()
-            .enumerate()
-            .filter(|&(index, sector)| {
-                self.previous_planes.get(index) != Some(&plane_heights(sector))
-            })
-            .filter_map(|(index, _)| level.sector_id(index))
-            .collect()
     }
 }
 

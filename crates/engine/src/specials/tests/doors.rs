@@ -647,3 +647,28 @@ fn a_closing_door_pushes_a_floating_monster_down_before_it_stops() {
     let (level, _) = close_door_on(CACODEMON, 8., 30., 100);
     assert_eq!(door_ceiling(&level), 56.);
 }
+
+#[test]
+fn a_closing_door_crushes_a_corpse_even_when_a_monster_stops_it() {
+    const ZOMBIEMAN: u16 = 3004;
+    let mut level = corridor(DOOR_OPEN_HEIGHT, p(-100., 0.), &[]);
+    let raised = level.point_sector(p(100., 0.)).unwrap();
+    level.sector_mut(raised).unwrap().floor_height = 42.;
+    level.set_test_sector_tag(DOOR, 9);
+    level.set_test_line_tag(WEST_WALL, 9);
+    level.set_test_line_special(WEST_WALL, 75);
+    level.add_test_monster(p(-10., 0.), ZOMBIEMAN);
+    let corpse = level.add_test_monster(p(26., 0.), ZOMBIEMAN);
+    level.damage_actor(corpse, 1000, None);
+    let mut movers =
+        SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+    run_steps(&mut movers, &mut level, None, 40);
+    let crossing = crate::LineCrossing { line: WEST_WALL, from_front: true };
+    movers.cross_line(&mut level, crossing);
+    run_steps(&mut movers, &mut level, None, 40);
+    // The corpse, 14 units tall, still fits where the monster holds the
+    // door, but not where the door tries to go.
+    assert_eq!(door_ceiling(&level), 56.);
+    let label = level.actor(corpse).unwrap().state().unwrap().label();
+    assert_eq!(label, redlink_definitions::actors::StateLabel::Crush);
+}

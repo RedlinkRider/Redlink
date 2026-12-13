@@ -127,10 +127,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   sound, WAD lumps) as they are implemented.
 - [ ] Move the light flicker and platform direction generators onto the
   level's `GameplayRandom` stream.
-- [ ] Bring moving planes in line with the original. The [action
-  reference](linedef-action-reference.md#redlink-runtime-coverage) lists each
-  difference; `p_floor.c` and `p_map.c` hold the original's behavior.
-  - [ ] Check corpses after each plane move rather than once per world tic.
 - [ ] Default ghost monsters from the compatibility level (off from Boom on).
 - [ ] Hit only the player, not a monster's target, with a monster missile
   that explodes as it spawns.

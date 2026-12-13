@@ -37,8 +37,8 @@ it. The renderer receives plane heights interpolated between the last two steps 
 
 `SectorMovers::advance` runs the whole world tic, not only the movers. Each tic runs, in this order: the player's damage
 and weapon, the monsters and other actors, what the monsters activated, their hits on the player, the moving planes, the
-crushing of corpses, the lights, and the switch textures. The order decides which random number each part draws, so it
-must not change by accident.
+lights, and the switch textures. The order decides which random number each part draws, so it must not change by
+accident.
 
 Alternatives considered:
 
@@ -238,18 +238,11 @@ living player or actor is squeezed. One in the air does not stop a ceiling until
 it down first.
 
 A body is squeezed when it reaches into the moving sector, if only with its edge, and the floors and ceilings it reaches
-leave less room than its height, as `P_ThingHeightClip` decides. After the planes moved, corpses squeezed in a sector
-that moved turn into gibs, and dropped items there vanish.
+leave less room than its height, as `P_ThingHeightClip` decides. Each time a ceiling comes down or a floor rises,
+corpses squeezed there turn into gibs and dropped items vanish, also when a living body then sends the plane back.
 
 The mover's fixed-step clock converts the classic damage interval to elapsed time, so the damage cadence does not depend
 on render-frame timing.
-
-Known differences from the original:
-
-* Corpses are checked once a tic, after all planes moved, so a door that a living body sends back up spares the corpse
-  beside it.
-
-These are defects to fix, not decisions; the [working TODO](../TODO.md) lists them.
 
 ## Floor movement
 

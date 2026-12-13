@@ -376,6 +376,9 @@ impl FloorMover {
         if let Some(sector) = level.sector_mut(id) {
             sector.floor_height = next;
         }
+        if self.rising {
+            level.crush_corpses(id);
+        }
         let mut blocked = !actors_fit_sector(level, id) && !self.crushing;
         if blocked && let Some(sector) = level.sector_mut(id) {
             sector.floor_height = previous;

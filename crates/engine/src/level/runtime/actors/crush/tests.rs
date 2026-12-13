@@ -26,7 +26,7 @@ fn room() -> (RuntimeLevel, ActorId) {
 fn lower_ceiling(level: &mut RuntimeLevel, height: f64) {
     let sector = level.sector_id(0).unwrap();
     level.sector_mut(sector).unwrap().ceiling_height = height;
-    level.crush_corpses(&[sector]);
+    level.crush_corpses(sector);
 }
 
 fn kill(level: &mut RuntimeLevel, id: ActorId) {
@@ -97,7 +97,7 @@ fn a_corpse_that_only_reaches_into_the_sector_is_crushed_too() {
     kill(&mut level, clear);
     let sector = level.sector_id(1).unwrap();
     level.sector_mut(sector).unwrap().ceiling_height = 4.;
-    level.crush_corpses(&[sector]);
+    level.crush_corpses(sector);
     let label = |id| level.actor(id).unwrap().state().unwrap().label();
     assert_eq!(label(edge), StateLabel::Crush);
     assert_ne!(label(clear), StateLabel::Crush);

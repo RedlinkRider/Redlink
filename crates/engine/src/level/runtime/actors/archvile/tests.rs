@@ -183,7 +183,7 @@ fn raised_gibs(ghost_monsters: bool) -> (RuntimeLevel, ActorId) {
     let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
     let sector = level.sector_id(0).unwrap();
     level.sector_mut(sector).unwrap().ceiling_height = 10.;
-    level.crush_corpses(&[sector]);
+    level.crush_corpses(sector);
     level.sector_mut(sector).unwrap().ceiling_height = 128.;
     level.vile_chase(vile, None);
     assert_eq!(label(&level, vile), StateLabel::Heal);
@@ -247,7 +247,7 @@ fn a_corpse_raised_whole_is_found_in_every_block_its_box_reaches() {
     let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
     let sector = level.sector_id(0).unwrap();
     level.sector_mut(sector).unwrap().ceiling_height = 10.;
-    level.crush_corpses(&[sector]);
+    level.crush_corpses(sector);
     level.sector_mut(sector).unwrap().ceiling_height = 128.;
     // Moving the gibs links them to their center's block alone.
     assert!(level.set_actor_pose(dead, point(50., 0.), 0.));

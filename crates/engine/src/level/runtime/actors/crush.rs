@@ -1,29 +1,21 @@
 //! Corpses and dropped items crushed by moving sectors.
 
-use std::collections::BTreeSet;
-
 use super::super::{RuntimeLevel, RuntimeSectorId};
 use super::RuntimeActor;
 use crate::player::{PositionCheck, PositionQueryInput, query_position};
 use redlink_definitions::actors::StateLabel;
 
 impl RuntimeLevel {
-    /// Classic `PIT_ChangeSector` for bodies that are not alive, in the
-    /// sectors whose planes `moved`: a corpse that no longer fits turns
-    /// into gibs with no size, and an item a monster dropped vanishes.
-    pub(crate) fn crush_corpses(&mut self, moved: &[RuntimeSectorId]) {
-        if moved.is_empty() {
-            return;
-        }
-        let crushed: BTreeSet<_> = moved
-            .iter()
-            .flat_map(|&sector| {
-                self.squeezed_actors(sector, |actor| {
-                    (!actor.is_alive() || actor.dropped)
-                        && actor.state.is_none_or(|state| {
-                            state.label() != StateLabel::Crush
-                        })
-                })
+    /// Classic `PIT_ChangeSector` for bodies that are not alive, after a
+    /// plane of `sector` moved: a corpse that no longer fits turns into gibs
+    /// with no size, and an item a monster dropped vanishes.
+    pub(crate) fn crush_corpses(&mut self, sector: RuntimeSectorId) {
+        let crushed: Vec<_> = self
+            .squeezed_actors(sector, |actor| {
+                (!actor.is_alive() || actor.dropped)
+                    && actor
+                        .state
+                        .is_none_or(|state| state.label() != StateLabel::Crush)
             })
             .map(|actor| (actor.id, actor.dropped))
             .collect();

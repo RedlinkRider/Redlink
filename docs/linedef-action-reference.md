@@ -98,14 +98,9 @@ it, from monsters. Hitscan attacks activate 24, 46 and 47. Exits lead through
 the intermission to the next map. Sounds are missing, since Redlink has no
 audio yet.
 
-Known deviations from the original, each a defect to fix:
-
-| Numbers | Original | Redlink |
-|---|---|---|
-| All movers | Crush corpses after each plane move | Crush them once per tic, after all planes moved |
-
-A few smaller differences are deliberate, such as an open-and-stay door that
-restarts instead of getting a second mover. See [Line specials and sector
+No deviation that would be a defect is known. A few small differences are
+deliberate, such as an open-and-stay door that restarts instead of getting a
+second mover. See [Line specials and sector
 movers](architecture/sector-movers.md).
 
 ### Crossing actions

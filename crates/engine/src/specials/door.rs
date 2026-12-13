@@ -311,13 +311,17 @@ impl SectorMovers {
     }
 }
 
+/// Moves a ceiling, crushing the corpses it comes down on.
 pub(super) fn set_ceiling(
     level: &mut RuntimeLevel,
     sector: RuntimeSectorId,
     height: f64,
 ) {
-    if let Some(state) = level.sector_mut(sector) {
-        state.ceiling_height = height;
+    let Some(state) = level.sector_mut(sector) else { return };
+    let lowered = height < state.ceiling_height;
+    state.ceiling_height = height;
+    if lowered {
+        level.crush_corpses(sector);
     }
 }
 
