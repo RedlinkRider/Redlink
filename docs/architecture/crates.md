@@ -153,9 +153,9 @@ ID represents.
 - The [window loop](../../crates/app/src/window/mod.rs) dispatches events. [Window
   loading](../../crates/app/src/window/loading.rs) coordinates launch and map loads. [Session
   events](../../crates/app/src/window/session_events.rs) handle per-window input and drawing.
-- The [session frame loop](../../crates/app/src/session/mod.rs) coordinates simulation and presentation. [Intermission
-  progression](../../crates/app/src/session/intermission.rs) drives stages, and [intermission
-  UI](../../crates/app/src/session/intermission_ui.rs) builds their pages.
+- The [session frame loop](../../crates/app/src/session/mod.rs) coordinates simulation and presentation. The [intermission
+  adapter](../../crates/app/src/session/intermission.rs) advances the engine's intermission and loads the map it names,
+  and [intermission UI](../../crates/app/src/session/intermission_ui.rs) builds its pages.
 - The [runtime level](../../crates/engine/src/level/runtime/mod.rs) owns gameplay map state. Its child modules handle [map
   construction](../../crates/engine/src/level/runtime/decoded.rs), [spatial
   queries](../../crates/engine/src/level/runtime/spatial.rs), and [actor
@@ -163,7 +163,7 @@ ID represents.
 - The [map exit routes](../../crates/engine/src/level/exit.rs) name the map and finale that follow an exit; the app
   tells them which maps the loaded archives hold.
 - The [intermission](../../crates/engine/src/intermission/mod.rs) and [finale](../../crates/engine/src/finale/mod.rs)
-  count the tallies and run the cast call between levels.
+  run every stage between two levels in tics and say which page shows.
 - The [player body](../../crates/engine/src/player/mod.rs) integrates movement. Its child modules handle [position
   queries](../../crates/engine/src/player/position.rs), [actor traces](../../crates/engine/src/player/trace.rs), and
   [inventory](../../crates/engine/src/player/inventory.rs).

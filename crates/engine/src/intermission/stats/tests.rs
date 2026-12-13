@@ -1,10 +1,8 @@
 use super::StatsCount;
 
-const TIC: f32 = 1.0 / 35.0 + 1e-6;
-
 fn run_tics(count: &mut StatsCount, tics: u32) {
     for _ in 0..tics {
-        count.advance(TIC);
+        count.tic();
     }
 }
 

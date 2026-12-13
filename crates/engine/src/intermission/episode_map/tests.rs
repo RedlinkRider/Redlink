@@ -1,7 +1,5 @@
 use super::IntermissionMap;
 
-const TIC: f32 = 1.0 / 35.0 + 1e-6;
-
 #[test]
 fn only_doom_episodes_one_to_three_have_maps() {
     assert!(IntermissionMap::new("E1M1", Some("E1M2"), false, 0).is_some());
@@ -13,7 +11,7 @@ fn only_doom_episodes_one_to_three_have_maps() {
 #[test]
 fn level_animations_show_only_for_the_level_entered() {
     let mut map = IntermissionMap::new("E2M2", Some("E2M3"), false, 0).unwrap();
-    map.advance(TIC);
+    map.tic();
     let shown: Vec<_> =
         map.frames.iter().map(|(frame, _)| frame.is_some()).collect();
     assert_eq!(
@@ -25,11 +23,11 @@ fn level_animations_show_only_for_the_level_entered() {
 #[test]
 fn the_secret_tower_waits_until_the_stats_are_counted() {
     let mut map = IntermissionMap::new("E2M5", Some("E2M9"), true, 0).unwrap();
-    map.advance(TIC);
+    map.tic();
     assert_eq!((map.frames[7].0, map.frames[8].0), (None, Some(0)));
     map.restart(false);
     for _ in 0..23 {
-        map.advance(TIC);
+        map.tic();
     }
     assert_eq!((map.frames[7].0, map.frames[8].0), (Some(2), Some(0)));
 }
@@ -38,11 +36,11 @@ fn the_secret_tower_waits_until_the_stats_are_counted() {
 fn always_animations_cycle_their_frames() {
     let mut map = IntermissionMap::new("E1M1", Some("E1M2"), false, 0).unwrap();
     for _ in 0..11 {
-        map.advance(TIC);
+        map.tic();
     }
     assert!(map.frames.iter().all(|(frame, _)| frame.is_some()));
     for _ in 0..33 {
-        map.advance(TIC);
+        map.tic();
     }
     assert!(
         map.frames

@@ -7,7 +7,6 @@ use redlink_definitions::{
     parse_episode_map,
 };
 
-const TICS_PER_SECOND: f32 = 35.0;
 /// The level the secret exit leads to, counted from 0.
 const SECRET_LEVEL: u8 = 8;
 
@@ -23,14 +22,13 @@ pub struct IntermissionMap {
     frames: Vec<(Option<u8>, u32)>,
     tic: u32,
     counting_stats: bool,
-    pending_seconds: f32,
     random: fastrand::Rng,
 }
 
 impl IntermissionMap {
     /// The map for leaving `finished` for `entering`, both `E#M#` names;
     /// `None` outside Doom's first three episodes.
-    pub fn new(
+    pub(crate) fn new(
         finished: &str,
         entering: Option<&str>,
         did_secret: bool,
@@ -49,7 +47,6 @@ impl IntermissionMap {
             frames: Vec::new(),
             tic: 0,
             counting_stats: true,
-            pending_seconds: 0.0,
             random: fastrand::Rng::with_seed(seed),
         };
         map.restart(true);
@@ -57,7 +54,7 @@ impl IntermissionMap {
     }
 
     /// Starts the animations again, as each intermission stage does.
-    pub fn restart(&mut self, counting_stats: bool) {
+    pub(crate) fn restart(&mut self, counting_stats: bool) {
         self.counting_stats = counting_stats;
         let tic = self.tic;
         self.frames = self
@@ -76,17 +73,6 @@ impl IntermissionMap {
                 (None, tic + wait)
             })
             .collect();
-    }
-
-    /// Runs the tics in `elapsed` and returns whether a frame changed.
-    pub fn advance(&mut self, elapsed: f32) -> bool {
-        self.pending_seconds += elapsed;
-        let mut changed = false;
-        while self.pending_seconds >= 1.0 / TICS_PER_SECOND {
-            self.pending_seconds -= 1.0 / TICS_PER_SECOND;
-            changed |= self.tic();
-        }
-        changed
     }
 
     /// Runs one tic and returns whether a frame changed.

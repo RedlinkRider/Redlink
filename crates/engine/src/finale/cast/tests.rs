@@ -8,18 +8,24 @@ fn label(cast: &CastCall) -> StateLabel {
     cast.state.label()
 }
 
+fn run_tics(cast: &mut CastCall, tics: i32) {
+    for _ in 0..tics {
+        cast.tic();
+    }
+}
+
 #[test]
 fn a_member_walks_twelve_states_then_attacks_and_walks_again() {
     let mut cast =
         CastCall::new(GameMission::DoomII).unwrap_or_else(|| unreachable!());
     assert_eq!(cast.name(), "ZOMBIEMAN");
     // The zombieman's walk states last 4 tics each.
-    cast.advance_to(12 * 4 - 1);
+    run_tics(&mut cast, 12 * 4 - 1);
     assert_eq!(label(&cast), StateLabel::See);
-    cast.advance_to(12 * 4);
+    run_tics(&mut cast, 1);
     assert_eq!(label(&cast), StateLabel::Missile);
     // Its attack lasts 10, 8 and 8 tics before it walks again.
-    cast.advance_to(12 * 4 + 26);
+    run_tics(&mut cast, 26);
     assert_eq!(label(&cast), StateLabel::See);
     assert!(!cast.attacking);
 }
@@ -32,9 +38,9 @@ fn a_killed_member_dies_once_then_the_next_walks_on() {
     assert!(!cast.kill());
     assert_eq!(label(&cast), StateLabel::Death);
     // The zombieman falls in 4 states of 5 tics, then lies for 15.
-    cast.advance_to(4 * 5 + 15 - 1);
+    run_tics(&mut cast, 4 * 5 + 15 - 1);
     assert_eq!(cast.name(), "ZOMBIEMAN");
-    cast.advance_to(4 * 5 + 15);
+    run_tics(&mut cast, 1);
     assert_eq!(cast.name(), "SHOTGUN GUY");
     assert_eq!(label(&cast), StateLabel::See);
     assert!(cast.kill());

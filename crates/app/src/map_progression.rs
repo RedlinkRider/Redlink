@@ -1,5 +1,7 @@
 use redlink_definitions::{GameMission, MapNamingScheme, parse_episode_map};
-use redlink_engine::{CheatAction, ExitKind, MapExitRoute};
+use redlink_engine::{
+    BUNNY_MAP, CAST_MAP, CheatAction, ExitKind, MapExitRoute,
+};
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
 pub(super) fn picture_names(
@@ -92,12 +94,6 @@ fn episode_map_picture_names(map: LumpName) -> impl Iterator<Item = String> {
         .map(str::to_owned);
     frames.chain(markers)
 }
-
-/// The map whose finale goes on to the cast call. Source: `F_Ticker`.
-pub(super) const CAST_MAP: &str = "MAP30";
-
-/// The map whose finale scrolls to the bunny. Source: `F_BunnyScroll`.
-pub(super) const BUNNY_MAP: &str = "E3M8";
 
 pub(super) fn finale_picture(
     edition: &str,

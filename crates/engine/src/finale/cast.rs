@@ -23,14 +23,12 @@ pub struct CastCall {
     on_melee: bool,
     attacking: bool,
     dying: bool,
-    /// Tics run since the cast started.
-    elapsed_tics: u32,
     /// The game whose cast names are shown.
     mission: GameMission,
 }
 
 impl CastCall {
-    pub fn new(mission: GameMission) -> Option<Self> {
+    pub(crate) fn new(mission: GameMission) -> Option<Self> {
         let state = see_state(CAST_CALL.first()?.class.definition())?;
         Some(Self {
             member: 0,
@@ -40,7 +38,6 @@ impl CastCall {
             on_melee: false,
             attacking: false,
             dying: false,
-            elapsed_tics: 0,
             mission,
         })
     }
@@ -57,18 +54,18 @@ impl CastCall {
         self.state.sprite_frame()
     }
 
-    /// Runs the tics up to `tics` since the start; whether anything changed.
-    pub fn advance_to(&mut self, tics: u32) -> bool {
-        let mut changed = false;
-        while self.elapsed_tics < tics {
-            self.elapsed_tics += 1;
-            changed |= self.tic();
+    /// Runs one tic and returns whether the picture or name changed.
+    pub(crate) fn tic(&mut self) -> bool {
+        let before = (self.member, self.state);
+        self.tics -= 1;
+        if self.tics <= 0 {
+            self.change_state();
         }
-        changed
+        before != (self.member, self.state)
     }
 
     /// Kills the shown member, unless it is already dying.
-    pub fn kill(&mut self) -> bool {
+    pub(crate) fn kill(&mut self) -> bool {
         if self.dying {
             return false;
         }
@@ -83,16 +80,6 @@ impl CastCall {
         self.frames = 0;
         self.attacking = false;
         true
-    }
-
-    /// Runs one tic and returns whether the picture or name changed.
-    pub(crate) fn tic(&mut self) -> bool {
-        let before = (self.member, self.state);
-        self.tics -= 1;
-        if self.tics <= 0 {
-            self.change_state();
-        }
-        before != (self.member, self.state)
     }
 
     fn change_state(&mut self) {

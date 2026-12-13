@@ -1,7 +1,6 @@
 //! The intermission's tallies counted up tic by tic. Source:
 //! `WI_initStats`, `WI_updateStats`.
 
-const TICS_PER_SECOND: f32 = 35.0;
 /// The stage that shows every tally in full and waits for a button.
 const DONE: u8 = 10;
 const PAUSE_TICS: u32 = 35;
@@ -20,11 +19,10 @@ pub struct StatsCount {
     /// Odd stages pause; 2, 4 and 6 count the percentages and 8 the times.
     stage: u8,
     pause: u32,
-    pending_seconds: f32,
 }
 
 impl StatsCount {
-    pub fn new(
+    pub(crate) fn new(
         percents: [u32; 3],
         seconds: u32,
         par_seconds: Option<u32>,
@@ -39,31 +37,19 @@ impl StatsCount {
             count_par: -1,
             stage: 1,
             pause: PAUSE_TICS,
-            pending_seconds: 0.0,
         }
     }
 
-    pub fn done(&self) -> bool {
+    pub(crate) fn done(&self) -> bool {
         self.stage == DONE
     }
 
     /// Shows every tally in full, as a button press during the count does.
-    pub fn finish(&mut self) {
+    pub(crate) fn finish(&mut self) {
         self.counts = self.targets;
         self.count_seconds = self.seconds;
         self.count_par = self.par_seconds.unwrap_or(-1);
         self.stage = DONE;
-    }
-
-    /// Runs the tics in `elapsed` and returns whether a tally changed.
-    pub fn advance(&mut self, elapsed: f32) -> bool {
-        self.pending_seconds += elapsed;
-        let mut changed = false;
-        while self.pending_seconds >= 1.0 / TICS_PER_SECOND && !self.done() {
-            self.pending_seconds -= 1.0 / TICS_PER_SECOND;
-            changed |= self.tic();
-        }
-        changed
     }
 
     /// Runs one tic and returns whether a tally changed.

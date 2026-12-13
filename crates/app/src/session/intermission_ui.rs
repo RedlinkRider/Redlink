@@ -2,7 +2,6 @@ use redlink_engine::{CastCall, IntermissionMap, StatsCount};
 use redlink_resources::LumpName;
 
 use super::Session;
-use super::intermission::{FINALE_TEXT_TICS, FinalePage};
 use crate::map_progression;
 use crate::screen::ScreenPicture;
 use crate::ui::{ScreenUi, ScreenUiBuilder};
@@ -286,18 +285,16 @@ impl Session {
     /// `F_TextWrite`.
     pub(super) fn build_finale_text_ui(
         &self,
-        finale: &FinalePage,
-        tics: u32,
+        flat: Option<ScreenPicture>,
+        text: &str,
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font);
-        if let Some(flat) = finale.flat {
+        if let Some(flat) = flat {
             for origin in flat_tiles(flat.width, flat.height) {
                 builder.picture(flat, origin);
             }
         }
-        let typed = (tics.saturating_sub(10) / FINALE_TEXT_TICS) as usize;
-        let text: String = finale.text.chars().take(typed).collect();
         for (line, text) in text.split('\n').enumerate() {
             builder.text(text, [10.0, 10.0 + line as f32 * 11.0]);
         }
