@@ -540,8 +540,7 @@ impl Session {
         }
     }
 
-    /// Steps the gamma correction level, wrapping at both ends. The level
-    /// lasts for this run only.
+    /// Steps the gamma correction level, wrapping at both ends.
     pub(super) fn change_gamma(
         &mut self,
         renderer: &mut Renderer<'_>,

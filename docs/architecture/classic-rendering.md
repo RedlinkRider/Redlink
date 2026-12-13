@@ -42,14 +42,16 @@ Alternatives considered:
   flickering or glowing sector.
 
 The player's view palette (see the glossary) switches the whole screen to another PLAYPAL palette, as the original's
-`I_SetPalette` does: the scene colormap, the world-sprite lit palette, the screen palette and the automap palette are rewritten in place
-from colours prepared for all 14 palettes at load. The pain, pickup and radiation suit tints use PLAYPAL's own colours.
+`I_SetPalette` does: the scene colormap, the world-sprite lit palette, the screen palette and the automap palette are
+rewritten in place from colours prepared for all 14 palettes at load. The pain, pickup and radiation suit tints use
+PLAYPAL's own colours.
 
 F11 steps through five gamma correction levels, from off, and says which in the original's words (`GAMMALVL0` to
 `GAMMALVL4`). Options > Video steps the same level both ways without the message, as its row shows the level. The
 renderer brightens every palette it receives, so the scene, automap, sprites, weapon, status bar and menus brighten
 together; changing the level sends the view palette again. Each level raises colours to the power `1 / (1 + level / 4)`,
-Redlink's own curves rising like the original's `gammatable`, which is not copied. The level lasts for the run only.
+Redlink's own curves rising like the original's `gammatable`, which is not copied. The level is saved as `usegamma` in
+`redlink.cfg`.
 
 Shadow actors, such as the spectre, and an invisible player's weapon are drawn as fuzz (`R_DrawFuzzColumn`): where the
 sprite covers, the scene behind it shows one classic pixel up or down, darkened by the factor of colormap 6. The
@@ -75,9 +77,7 @@ cannot start a map.
     kind of walls and planes. Freedoom 0.13 `E1M1` was rendered offscreen
     through the repository's shader on lavapipe (Vulkan) and inspected by eye
     for banding, wall contrast and darker sectors; no image is committed.
-  * Exclusions: the limitations listed above, comparison against a
-    reference software-renderer image, and light effects in `--dev-free-flight`
-    mode, which runs no simulation.
+    * Exclusions: the limitations listed above and comparison against a reference software-renderer image.
 
 ## Screen wipe
 
@@ -284,10 +284,10 @@ verify that a reversed carrier does not reverse the node's child sides.
 
 ## Leaves around a pillar corner
 
-A node builder may stop splitting where a leaf is not convex: a pillar's corner can stand in the leaf, the pillar's faces
-being two of its SEGs. The original never notices, because it draws a leaf's planes in front of its SEGs rather than as
-a polygon. Clipping the BSP cell by both faces' lines kept only what lies in front of both, so the plane lost the parts
-beside the corner and left holes in the floor and sky.
+A node builder may stop splitting where a leaf is not convex: a pillar's corner can stand in the leaf, the pillar's
+faces being two of its SEGs. The original never notices, because it draws a leaf's planes in front of its SEGs rather
+than as a polygon. Clipping the BSP cell by both faces' lines kept only what lies in front of both, so the plane lost
+the parts beside the corner and left holes in the floor and sky.
 
 Redlink groups SEGs where one ends at the next one's start and turns left or back. A group bounds the plane by what lies
 in front of any of its lines, built as disjoint convex pieces; other SEGs bound it on their own. In Eternal Doom MAP31,
@@ -405,9 +405,9 @@ faces a sector spanning -24 to -23, so from the room above that ceiling the fiel
 The texture's edges depend on four planes of two sectors, so they cannot follow one plane with one limit like other wall
 vertices. A masked vertex instead names both sectors, the placing rule, the offset of the texture's top and the texture
 height (`MaskedEdge`), and the vertex shader derives the height and vertical texture coordinate from the live plane
-table. A door or, later, a lift beside a fence therefore needs no geometry rebuild, and a closed opening collapses the
-texture. `SceneVertex::resolve` is the CPU reference. The GPU form reuses the existing plane and anchor slots, so the
-vertex size is unchanged.
+table. A door or a lift beside a fence therefore needs no geometry rebuild, and a closed opening collapses the texture.
+`SceneVertex::resolve` is the CPU reference. The GPU form reuses the existing plane and anchor slots, so the vertex size
+is unchanged.
 
 Transparent texels are discarded in the fragment shader, which also keeps them out of the depth buffer; no sorting is
 needed because texels are either opaque or absent. A texture used both as a middle texture and as a solid wall becomes
@@ -475,8 +475,7 @@ layers or atlas packing, which classic textures do not offer, and it is unnecess
     Every Freedoom 0.13 map was built headlessly: 67 of 68 maps use at least
     one range, and advancing one frame changes the material of thousands of
     batches without an out-of-range material.
-  * Exclusions: scrolling walls (line special 48) and visual comparison of an animating view; only still frames were
-    inspected.
+    * Exclusions: visual comparison of an animating view; only still frames were inspected.
 * **Partial**: Boom's `ANIMATED` lump.
   * Evidence: resource tests for decoding and malformed lumps; scene tests
     for per-range frame times and for the lump replacing the classic list
@@ -510,25 +509,20 @@ that carries both looks of one pair on different parts.
 
 ### Compatibility status
 
-* **Partial**: classic switch textures on use-activated door switches.
-  * Evidence: scene tests for part selection, batch isolation, the switch
-    surface and the shown material; mover tests for one-shot and repeatable
-    switches, a press during the second, switches without effect and manual
-    doors. Building every Freedoom 0.13 map headlessly found 880 switch
-    surfaces, each a single-quad batch of a switch texture whose other
-    texture is shown when its line is reported exchanged.
-  * Exclusions: switch specials whose action is not implemented do nothing
-    and so change no texture; gun-activated switches; the switch sound; and
-    visual inspection of a pressed switch in the running application.
+* **Partial**: classic switch textures, on switches that are used or shot. * Evidence: scene tests for part selection,
+  batch isolation, the switch surface and the shown material; mover tests for one-shot and repeatable switches, a press
+  during the second, switches without effect and manual doors. Building every Freedoom 0.13 map headlessly found 880
+  switch surfaces, each a single-quad batch of a switch texture whose other texture is shown when its line is reported
+  exchanged.
+    * Exclusions: the switch sound.
 * **Partial**: Boom's `SWITCHES` lump.
   * Evidence: resource tests for decoding and malformed lumps; scene tests
     for pairs without the classic naming and for the lump replacing the
     classic list only under Boom rules. Building the 32 maps of Ancient
     Aliens v1.2 headlessly with its lump found 505 switch surfaces, against
     23 with the classic list.
-  * Exclusions: as for classic switches. Most of those surfaces belong to
-    switches whose action is not implemented, so pressing them changes
-    nothing yet.
+    * Exclusions: as for classic switches. Most of those surfaces belong to Boom specials that do not run, so pressing
+    them changes nothing yet.
 
 ## Horizontal wall scrolling
 

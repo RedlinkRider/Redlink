@@ -1,9 +1,11 @@
 # Web build and run
 
-> **Experimental and untested:** The WebAssembly target currently compiles, but
-> its browser runtime has not been verified. This build is not required for the
-> `v1.0.0` release. The current threading model must be reconsidered before the
-> browser build can work. Native builds remain the supported release targets.
+> **Experimental and not working:** The WebAssembly target does not compile at
+> present, and its browser runtime has never been verified. The errors are >
+listed in the [working TODO](TODO.md#later-platform-support). This build is >
+not required for the `v1.0.0` release. The current threading model must be >
+reconsidered before the browser build can work. Native builds remain the >
+supported release targets. The steps below are for whoever restores it.
 
 Install the wasm target and wasm-bindgen CLI once. Keep the CLI version in
 sync with the `wasm-bindgen` crate version in `Cargo.lock`:

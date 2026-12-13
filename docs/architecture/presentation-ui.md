@@ -5,9 +5,13 @@ This document defines the ownership boundary for Doom's screen UI and the staged
 
 ## Responsibilities
 
-`redlink-ui` owns reusable screen presentation: bitmap-font layout, positioned text and pictures, timed animations, HUD
-and menu composition, loading screens, intermissions, and transient messages. It consumes resolved WAD resources and
-presentation snapshots, then produces `ScreenSprite` batches for `redlink-render`.
+`redlink-ui` owns reusable screen presentation: bitmap-font layout, positioned text and pictures, timed animations, the
+layout helpers for a screen's items, and the developer menu. It consumes resolved WAD resources and presentation
+snapshots, then produces `ScreenSprite` batches for `redlink-render`.
+
+The HUD, the main and Options menus, the loading screen, the intermission and finale pages and the message lines are
+composed with these pieces in the app for now. They are meant to move here; see [Scope and
+migration](#scope-and-migration).
 
 The app owns the window and event loop, converts platform input to UI actions, maps UI actions to session or engine
 operations, and adapts engine state into UI snapshots. UI code does not consume `winit` events or mutate gameplay state.
@@ -40,16 +44,16 @@ presentation reusable and allows both sides to be checked without a window.
 
 ## Scope and migration
 
-The first extraction stages move `ScreenFont`, uploaded screen-picture handles, `ScreenUi`, and its builder into
-`redlink-ui`. The developer menu's presentation, keyboard-neutral selection, and hit testing also live there; the app
-translates platform keys and UI actions at the boundary. The app retains resource resolution and session glue behind
-thin adapters. The Doom main menu, HUD, loading screens, and intermission composition remain planned for focused
-follow-up changes. Window lifecycle and session transitions remain in the app.
+`redlink-ui` holds `ScreenFont`, uploaded screen-picture handles, `ScreenUi`, its builder and the layout helpers. The
+developer menu's presentation, keyboard-neutral selection, and hit testing also live there; the app translates platform
+keys and UI actions at the boundary. The app retains resource resolution and session glue behind thin adapters. Moving
+the Doom main menu, HUD, loading screens, and intermission composition remains planned for focused follow-up changes.
+Window lifecycle and session transitions remain in the app.
 
 Screens lay their items out with `ScreenAnchor`, a position from the left edge, the centre or the right edge, and
-`ScreenColumn`, which stacks rows down a screen a gap apart above a space held at the bottom. A screen measures its items
-from their lumps and asks the column whether they fit, so no item covers another, and an item that does not fit is left
-out rather than pushing the others off the screen. The loading screen is the first to use them.
+`ScreenColumn`, which stacks rows down a screen a gap apart above a space held at the bottom. A screen measures its
+items from their lumps and asks the column whether they fit, so no item covers another, and an item that does not fit is
+left out rather than pushing the others off the screen. The loading screen is the first to use them.
 
 Keep the current IWAD-driven layout behavior during extraction: use actual picture dimensions and draw offsets, retain
 optional-asset fallbacks, and preserve the existing logical screen coordinates. A move must not silently replace missing

@@ -54,10 +54,10 @@ Without `--warp` or `--skill`, the game opens at the title screen, as the origin
 once. `redlink dev frame-stats` also starts a game, since it measures a map.
 
 `--skill` selects the classic Doom skill number when loading the initial map. The New Game menu offers the five classic
-labels and restarts the current map at the chosen skill. Current gameplay applies easy, medium, and hard map-thing spawn
-flags to supported static things, pickups, and monsters. `--no-monsters` suppresses classic monster actors and remains
-active across new-game restarts and campaign map transitions. `--fast` enables fast monsters and `--respawn` enables
-Nightmare respawn independently of the chosen skill. Both remain active across new games and map transitions.
+labels and starts the first map of the chosen episode, or of the game without episodes, at the chosen skill. The skill
+selects map things by their easy, medium, or hard spawn flag. `--no-monsters` suppresses classic monster actors and
+remains active across new-game restarts and campaign map transitions. `--fast` enables fast monsters and `--respawn`
+enables Nightmare respawn independently of the chosen skill. Both remain active across new games and map transitions.
 
 `--config FILE` keeps the settings in `FILE` instead of `redlink.cfg` in the platform's configuration folder:
 `$XDG_CONFIG_HOME/redlink` or `~/.config/redlink` on Linux, `%APPDATA%\redlink` on Windows and
@@ -85,12 +85,12 @@ requires a base IWAD recognized by a supported adapter. `redlink dev iwad` can i
 would reject it. It reports the detected profile on standard output and can be combined with verbosity flags.
 
 `--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, `--fast`, `--respawn`, `--config` and
-`--renderer` are active. `--warp` accepts an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode and map numbers.
-With `--skill` alone,
-Redlink prefers `E1M1` when present and otherwise selects `MAP01`. The shareware IWAD refuses `--file`, as the original
-does. Other reserved options are currently placeholders.
-Supplying one must produce an explicit diagnostic rather than silently pretending that its behavior exists. Each option
-should be activated only with the subsystem implementation and tests that establish its semantics.
+`--renderer` are active. `--warp` accepts an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode
+and map numbers. With `--skill` alone, Redlink prefers `E1M1` when present and otherwise selects `MAP01`. The shareware
+IWAD refuses `--file`, as the original does. The other options (`--save-dir`, `--no-sound`, `--no-music`, `--deh`,
+`--response`, `--record`, `--play-demo` and `--load-game`) are placeholders that only log a warning. Supplying one must
+produce an explicit diagnostic rather than silently pretending that its behavior exists. Each option should be activated
+only with the subsystem implementation and tests that establish its semantics.
 
 Ordered resource arguments must retain user-supplied order because later mounts can override earlier mounts. Paths are
 represented with `PathBuf`; they must not be forced through UTF-8 conversion.

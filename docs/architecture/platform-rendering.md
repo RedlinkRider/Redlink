@@ -31,13 +31,14 @@ artwork is composed, so the window never shows an empty frame. The completed sce
 and is uploaded on the event-loop thread, which retains ownership of the window and renderer. A new game composes its
 loading screen from the resources already mounted before the first loading frame. After WAD mounts, a Doom resource
 adapter resolves the logo, skull and status bar face pictures, font glyphs and the art of the IWAD's game mission only:
-Doom tiles `FLOOR7_2` under a flying imp fireball, and Doom II, TNT and Plutonia tile `GRNROCK` under a flying spawn cube
-and its spawn fire. Its items stack down from the top a gap apart, measured from the lumps, so none covers another. When the face's
-row does not fit below a tall logo, the row is drawn over the centred logo, after it; the flyer is left out when no room is left. It turns those assets and resource-backed map metadata into renderer-neutral background, picture,
-text and animation elements. The shared `ScreenUi` owns placement and animation of
-pictures and text for loading screens, menus, and overlays; the renderer consumes only sprite batches. UI code MUST NOT
-contain tables of game-specific map or episode titles. The loading screen asks `ResourceStore::map_title` for the text
-and displays the map marker alone when no title resolves.
+Doom tiles `FLOOR7_2` under a flying imp fireball, and Doom II, TNT and Plutonia tile `GRNROCK` under a flying spawn
+cube and its spawn fire. Its items stack down from the top a gap apart, measured from the lumps, so none covers another.
+When the face's row does not fit below a tall logo, the row is drawn over the centred logo, after it; the flyer is left
+out when no room is left. It turns those assets and resource-backed map metadata into renderer-neutral background,
+picture, text and animation elements. The shared `ScreenUi` owns placement and animation of pictures and text for
+loading screens, menus, and overlays; the renderer consumes only sprite batches. UI code MUST NOT contain tables of
+game-specific map or episode titles. The loading screen asks `ResourceStore::map_title` for the text and displays the
+map marker alone when no title resolves.
 
 Unless the command line names a map or skill, startup loads no map: the worker decodes only the palettes and screen
 pictures, and the session opens at the title screen. It cycles the IWAD profile's title pages for their tics, as
@@ -103,9 +104,8 @@ not as the UI boundary.
 
 The scene camera uses the same pixel aspect: world heights are drawn 1.2× taller than widths. A full-surface 4:3 view
 spans 90° horizontally, the original's camera; wider surfaces keep its vertical view and show more to the sides, and
-narrower ones keep 90° horizontally. The Options menu exposes horizontal field of view at 4:3 in five steps from 75° to
-120°, with 90° as the default. It appears on Redlink's General submenu under Options. Hor+ on wide displays follows the
-renderer's existing view policy.
+narrower ones keep 90° horizontally. Options > Video sets the horizontal field of view at 4:3 in five steps from 75° to
+120°, with 90° as the default. Hor+ on wide displays follows the renderer's existing view policy.
 
 The Doom view-size control uses `=`/numpad `+` and `-`/numpad `-` to select steps 2 through 12. Step 2 is Redlink's
 smaller extension; the historical range begins at step 3. Steps 2–10 scale both viewport dimensions and keep the
@@ -116,13 +116,13 @@ commercial `MAP##` maps or `FLOOR7_2` for episodic maps, falling back to the oth
 status bar uses the mounted IWAD's `STBAR`, number, key, face, and weapon-panel patches. It shows the ready weapon's
 ammunition in the large counter, blank for the fist and chainsaw, health and armor percentages, the starting-weapon
 panel, keycards/skulls, all four carried ammo counts, and all four ammo capacities. The complete 320-unit bar scales
-uniformly to fit narrower logical screens. Weapon ownership and face expressions remain provisional until those gameplay
-states exist. Step 11 fills the surface with a compact HUD using health, armor, and ammo pickup icons; red digits show
-health and armor, while small yellow digits show carried ammo. The mini HUD omits ammo capacities and uses the IWAD font
-to label an ammo type when its pickup sprite is absent. Held key icons remain visible. It sits in the bottom-left
-corner, ammo above health, armor and keys, so game messages keep the top. Step 12 fills the surface with gameplay HUD
-elements hidden. The `SCREEN SIZE` value stays visible in the upper-right corner. Screen UI remains in full-surface logical
-space.
+uniformly to fit narrower logical screens. The panel shows the weapons owned, and the
+[face](../glossary.md#monster-behavior) follows the player's health, damage, pickups and attacks. Step 11 fills the
+surface with a compact HUD using health, armor, and ammo pickup icons; red digits show health and armor, while small
+yellow digits show carried ammo. The mini HUD omits ammo capacities and uses the IWAD font to label an ammo type when
+its pickup sprite is absent. Held key icons remain visible. It sits in the bottom-left corner, ammo above health, armor
+and keys, so game messages keep the top. Step 12 fills the surface with gameplay HUD elements hidden. The `SCREEN SIZE`
+value stays visible in the upper-right corner. Screen UI remains in full-surface logical space.
 
 ### Custom HUD and screen UI layout
 
@@ -158,23 +158,25 @@ A successful build does not establish that a layout is readable or free of colli
   `M_Responder`. Read This (or R) shows the help screens as the 1.9 executables do: `HELP2` then `HELP1` in Doom, and
   `HELP` alone in Doom II, whose main menu drops the item and sits 8 pixels lower. Enter, Space or a click turns the
   page. The page blacks out the frame, border included, and is centred; wider art keeps its width (see [Screen
-  aspect](../engineering-standards.md#screen-aspect)). Options (or O) lays out `OptionsDef`'s rows: Messages toggles as F8
-  does, Detail switches and reports `DETAILHI` or `DETAILLO` without changing the view, and the cursor skips the slider
-  rows. Letter hotkeys there only move the cursor, as in `M_Responder`. The Screen Size and Mouse Sensitivity sliders
-  step with Left and Right, or right with Enter: screen size spans view sizes 3 to 11, and sensitivity 0 to 9 scales
-  mouse motion by `(sensitivity + 5) / 10`, so the default of 5 leaves it unchanged. Both last for the session. End Game
-  asks with `ENDGAME` and, on Y, leaves the level, intermission or finale for the title screen with a wipe; outside a
-  game it does nothing, as with `usergame` unset. Sound Volume waits for sound. The menu also opens over the
-  intermission and finale, which wait while it is open. In the game, the function keys work as in `M_Responder`: F1
-  opens Read This, F5 toggles the detail level, F8 messages, F11 gamma, and F10 asks to quit, where N returns straight
-  to the game. F7 asks to end the game in the same way. F2, F3, F4, F6 and F9 wait for saving and sound. F12 opens a
-  separate Redlink developer menu during a level. `--dev-double-escape-quits` restores quitting on a second Escape press
-  while the classic menu is open. Doom menu artwork remains centered as the viewport expands; developer labels and mouse
-  hit testing use the full viewport transform, including widescreen area beyond the classic 4:3 layout reference.
-* The screen renderer supports a blended colour wash before screen sprites for transient feedback. Item pickup feedback
-  uses a muted warm tint over six classic tics, matching Doom's brief bonus-palette window. Exact PLAYPAL palette
-  replacement and other effects such as damage flashes, plus per-image scaling, translucency and colour translation,
-  remain unsupported.
+  aspect](../engineering-standards.md#screen-aspect)). Options (or O) opens Redlink's own menu, a list of categories set
+  in the IWAD's font: General Settings, Keybindings, Mouse, Controller, Gameplay, Compatibility, Video, Audio, Map, HUD,
+  Accessibility, Player Settings and Dev Settings. Categories without settings yet say so. Left, Right and Enter change
+  a setting, which is saved in [`redlink.cfg`](../redlink.cfg.example). Screen size spans view sizes 3 to 11, and mouse
+  sensitivity 0 to 9 scales mouse motion by `(sensitivity + 5) / 10`, so the default of 5 leaves it unchanged. The
+  classic Options page (`OptionsDef`) is kept in the code but not shown. Its detail level only exists as F5, which
+  reports `DETAILHI` or `DETAILLO` without changing the view. End Game asks with `ENDGAME` and, on Y, leaves the level,
+  intermission or finale for the title screen with a wipe; outside a game it does nothing, as with `usergame` unset.
+  Sound Volume waits for sound. The menu also opens over the intermission and finale, which wait while it is open. In
+  the game, the function keys work as in `M_Responder`: F1 opens Read This, F5 toggles the detail level, F8 messages,
+  F11 gamma, and F10 asks to quit, where N returns straight to the game. F7 asks to end the game in the same way. F2,
+  F3, F4, F6 and F9 wait for saving and sound. F12 opens a separate Redlink developer menu during a level.
+  `--dev-double-escape-quits` restores quitting on a second Escape press while the classic menu is open. Doom menu
+  artwork remains centered as the viewport expands; developer labels and mouse hit testing use the full viewport
+  transform, including widescreen area beyond the classic 4:3 layout reference.
+* Damage, pickups and the radiation suit tint the view through the original's `PLAYPAL` palettes; see [Classic scene
+  rendering](classic-rendering.md#decision-palette-indices-and-the-colormap-on-the-gpu). The screen renderer also
+  supports a blended colour wash before screen sprites, which nothing uses now, and a gold colour translation for the
+  selected menu row.
 
 ## World sprites
 
@@ -188,13 +190,14 @@ are discarded and the remaining texels use the same light palette and map depth 
 definitions also retain whether an object spawns from the floor or hangs from the ceiling, including the source object
 height used to place it.
 
-The app resolves the same editor-number appearance table for every classic Doom map. It covers scenery and nonweapon
-pickups, and keeps `MF_SOLID` classification alongside each appearance; the renderer does not use that classification to
-decide gameplay collision. Supported static-object spawn-state cycles advance from level tics. Directional actor
-rotations, actor movement, weapon pickups and non-Doom format definitions remain TODOs. Unrecognized or missing pictures
-do not remove their source map records; they remain in the runtime's retained map snapshot. Each frame, floor and
-ceiling spawn heights are resolved from the sector's interpolated plane heights, so floor decorations ride rising
-platforms and ceiling-attached objects follow moving ceilings without changing their map height offsets.
+The app resolves the same editor-number appearance table for every classic Doom map. It covers scenery and pickups, and
+keeps `MF_SOLID` classification alongside each appearance; the renderer does not use that classification to decide
+gameplay collision. Supported static-object spawn-state cycles advance from level tics. Monsters, missiles and effects
+are drawn from their [actor states](actors.md#runtime-states), in the rotation the camera sees and interpolated between
+tics. Non-Doom format definitions remain TODOs. Unrecognized or missing pictures do not remove their source map records;
+they remain in the runtime's retained map snapshot. Each frame, floor and ceiling spawn heights are resolved from the
+sector's interpolated plane heights, so floor decorations ride rising platforms and ceiling-attached objects follow
+moving ceilings without changing their map height offsets.
 
 Recognized world sprites are culled against the active camera frustum before GPU submission. The culler uses each
 current picture's dimensions and lump offsets to keep partially visible billboards, and leaves placements retained for
@@ -224,9 +227,9 @@ of it decoding every patch, with 1–2 ms more in building the scene, which now 
 the patches in parallel (12 hardware threads) cut texture loading further to 6–7 ms. Creating the window and renderer
 took a further 48–72 ms. Building the scene takes a few milliseconds. Each batch is one draw call, and batches merge
 only consecutive geometry of one material in map order, so the scene has 50 to 80 times more batches than materials; the
-main pass time grows with them. The whole map is drawn every frame, without culling. Sonic.wad MAP27 (Hexen format) and
-FrozenT.wad MAP01 (a PNG sky) could not be measured: the scene builder rejects Hexen maps and the undecodable sky stops
-startup.
+main pass time grows with them. The whole map was then drawn every frame, without culling. Sonic.wad MAP27 (Hexen
+format) and FrozenT.wad MAP01 (a PNG sky) could not be measured: the scene builder rejects Hexen maps and the
+undecodable sky stops startup.
 
 The scene builder now orders geometry by material (`crates/render/src/scene/mesh/grouping.rs`), so each material is one
 batch; only switch surfaces keep batches of their own. Measured A/B on the same setup (second 5 s window, alternating
@@ -258,14 +261,14 @@ neighbours in index order tend to be neighbours on the map, and visible ones can
 splitting adds some scene-build work; track its cost alongside draw-time savings in the repeatable workload suite.
 
 Each frame the renderer then tests every cluster's bounds against the view frustum
-(`crates/render/src/scene/culling/mod.rs`) and draws the visible clusters of a batch, merging neighbours in index order into
-one draw. The vertical extent of every cluster was then the lowest to highest live plane height of the map, so moving
-sectors and pitched views stayed conservative; each cluster now spans the live heights of the planes its own vertices
-follow, widened by how far a masked middle texture hangs past them (see
-[Visibility and culling](visibility.md#current-state)). Use fixed camera paths and repeated measurements to
-evaluate culling benefit and the remaining per-pixel cost of sky shading across the representative workload suite.
-Drawing the sky material after other opaque surfaces can allow early depth rejection of hidden sky pixels, but needs
-controlled measurements before adoption.
+(`crates/render/src/scene/culling/mod.rs`) and draws the visible clusters of a batch, merging neighbours in index order
+into one draw. The vertical extent of every cluster was then the lowest to highest live plane height of the map, so
+moving sectors and pitched views stayed conservative; each cluster now spans the live heights of the planes its own
+vertices follow, widened by how far a masked middle texture hangs past them (see [Visibility and
+culling](visibility.md#current-state)). Use fixed camera paths and repeated measurements to evaluate culling benefit and
+the remaining per-pixel cost of sky shading across the representative workload suite. Drawing the sky material after
+other opaque surfaces can allow early depth rejection of hidden sky pixels, but needs controlled measurements before
+adoption.
 
 ### Draw order of clusters culled on the GPU
 
@@ -340,13 +343,15 @@ window-relative pointer coordinates into that size before menu hit testing.
 
 ## WebAssembly browser target
 
-Redlink supports a browser build on `wasm32-unknown-unknown`. The browser path uses winit's canvas and event loop, and
-wgpu's browser WebGPU backend with a WebGL2 fallback. GPU initialization is asynchronous. The app attempts WebGPU first
-and retries on a fresh canvas after a recoverable initialization error, since a canvas can only acquire one context
-type. The event loop binds to the canvas selected by GPU initialization. The renderer uses the canvas as a browser
-surface without a native display handle. Visible-surface sampling requires compute shaders and is unavailable on WebGL2.
-The launch page accepts an IWAD from a local file picker and parses its bytes in memory. Browser controls and the local
-development commands are in [Web build and run](../web-build.md).
+Redlink has an experimental browser build for `wasm32-unknown-unknown`. It does not compile at present, and its browser
+runtime has never been verified; see [Web build and run](../web-build.md). This section describes its design. The
+browser path uses winit's canvas and event loop, and wgpu's browser WebGPU backend with a WebGL2 fallback. GPU
+initialization is asynchronous. The app attempts WebGPU first and retries on a fresh canvas after a recoverable
+initialization error, since a canvas can only acquire one context type. The event loop binds to the canvas selected by
+GPU initialization. The renderer uses the canvas as a browser surface without a native display handle. Visible-surface
+sampling requires compute shaders and is unavailable on WebGL2. The launch page accepts an IWAD from a local file picker
+and parses its bytes in memory. Browser controls and the local development commands are in [Web build and
+run](../web-build.md).
 
 The browser path is an additional application target. It does not change the native desktop boundary or imply support
 for command-line, filesystem-backed configurations, save files, or every browser and graphics adapter. Verify each
@@ -355,25 +360,19 @@ browser target with a real launch before describing its runtime support.
 The locked web-rendering dependency closure inspected for this target contains no Apache-2.0-only crate; wgpu and its
 browser-side dependencies use MIT-compatible options.
 
-## Deferred supporting dependencies
+## Supporting dependencies
 
 Supporting crates are introduced when the subsystem that owns their use is implemented, rather than being added as
 unused workspace dependencies.
 
-* `glam` is the preferred math crate for camera, transform, projection and render-geometry work. Add it with the first
-  code that consumes those types, and keep gameplay-domain units and invariants explicit at API boundaries.
-* `bytemuck` is the preferred conversion layer for Redlink-owned GPU vertex, index and uniform representations when
-  buffer uploads are implemented. It is not a parser for untrusted WAD bytes; external content continues through
-  validated `crustywad` decoding before conversion to GPU data.
-* `bitflags` is appropriate when the engine first models combinable map, gameplay, input or renderer flags. Flag types
-  must preserve unknown external bits where compatibility requires them.
-* `slotmap` is reserved for dynamic objects that need deletion-safe, generation-checked handles, such as runtime
-  entities or transient render objects. The append-only resource store does not currently need it.
+* `glam` does the camera, transform, projection and render-geometry math. Gameplay-domain units and invariants stay
+  explicit at API boundaries.
+* `bytemuck` converts Redlink-owned GPU vertex, index and uniform representations for buffer uploads. It is not a parser
+  for untrusted WAD bytes; external content goes through validated `crustywad` decoding before conversion to GPU data.
+* `bitflags` and `slotmap` are not used. Map flags are read from their retained raw values, and actors live in an
+  engine-owned arena with generation-checked `ActorId`s. Reconsider them if a need appears that these do not cover.
 * `byteorder` is not planned as a direct dependency. Standard integer byte conversions cover isolated fields, while
   structured Doom-format decoding is already owned by `crustywad` and its parsing stack.
-
-This order reflects expected implementation pressure: `glam` and `bytemuck` arrive with real rendering data, `bitflags`
-with map or gameplay semantics, and `slotmap` only when dynamic lifetime management demonstrates the need.
 
 ## Current scope
 
@@ -399,7 +398,8 @@ deltas to `redlink-input`. It also owns key repeat filtering, focus handling, an
 resulting gameplay input into engine `PlayerCommand`s and applies camera input to its player-follow camera or separate
 free-flight developer camera; `N` selects which view is active. The free-flight camera keeps its own pose while
 inactive. The normal player view derives its position from the engine's `f64` map-space body; a checked adapter converts
-finite, representable values into the renderer's `f32` coordinates. Pitch remains presentation-only.
+finite, representable values into the renderer's `f32` coordinates. Pitch does not affect movement; the engine uses it
+only to [aim shots](player-movement.md#decisions) that autoaim finds no target for.
 
 Keyboard routing first classifies each physical event against scene, menu, quit-setting, and capture state, then applies
 the resulting app action. Escape and F12 menu behavior take precedence when a scene is active; without a scene, Escape
@@ -412,15 +412,15 @@ Gameplay simulation has a separate boolean control. When enabled, the engine adv
 developer camera active, player movement and use input are neutral while world time continues. When disabled, player and
 world state stop advancing while the selected camera can still be controlled. Only `--dev-freeze`, an open menu and the
 screen melt disable it, as [Simulation never stops](../engineering-standards.md#simulation-never-stops) requires.
-`--dev-free-flight` starts with the developer camera selected, and `N` changes the view; neither stops the world. Escape opens the Doom menu and releases the mouse; closing the menu resumes play and
-recaptures it. `--dev-double-escape-quits` changes the second Escape to quit, and F12 toggles the developer menu. A
-click outside a menu captures an uncaptured mouse. Focus loss clears held input and releases the mouse; a capture
-dropped that way resumes when focus returns, while a mouse released by opening a menu stays released. Capture tries a
-cursor lock first and falls back to confinement. Only a focused window with an active capture consumes raw mouse motion.
-A frame that cannot be presented because the surface is suspended or unavailable is retried after a short event-loop
-wait. Drawing happens on redraw events. Before normal presentation, the renderer lets the application notify winit so
-Wayland can align the next redraw with the compositor. Frame statistics mode bypasses that pacing and requests unpaced
-presentation where the graphics backend supports it.
+`--dev-free-flight` starts with the developer camera selected, and `N` changes the view; neither stops the world. Escape
+opens the Doom menu and releases the mouse; closing the menu resumes play and recaptures it. `--dev-double-escape-quits`
+changes the second Escape to quit, and F12 toggles the developer menu. A click outside a menu captures an uncaptured
+mouse. Focus loss clears held input and releases the mouse; a capture dropped that way resumes when focus returns, while
+a mouse released by opening a menu stays released. Capture tries a cursor lock first and falls back to confinement. Only
+a focused window with an active capture consumes raw mouse motion. A frame that cannot be presented because the surface
+is suspended or unavailable is retried after a short event-loop wait. Drawing happens on redraw events. Before normal
+presentation, the renderer lets the application notify winit so Wayland can align the next redraw with the compositor.
+Frame statistics mode bypasses that pacing and requests unpaced presentation where the graphics backend supports it.
 
 The scene builder currently supports classic Doom-format maps only. One-sided lines use their middle texture, while
 two-sided lines use lower and upper textures for height differences around the opening. Classic offsets and upper/lower
@@ -433,9 +433,9 @@ is skipped as unbounded instead of becoming a surface in non-playable void. Thes
 repeating floor and ceiling flats. `F_SKY1` planes are drawn as the classic sky backdrop, and two-sided middle textures
 once in their opening. Classic animated textures and flats change through a per-batch material table. Separately, the
 engine now builds gameplay-owned runtime topology, locates sectors through the loaded BSP, rebuilds an overflow-safe
-collision line grid, and simulates player collision, stepping, gravity, wall sliding and grounded damping. The use
-action and classic manual doors move sector ceilings in fixed steps; see [Line specials and sector
-movers](sector-movers.md). Actor collision, other moving sectors and other line/sector specials remain unimplemented.
+collision line grid, and simulates player collision, stepping, gravity, wall sliding and grounded damping. Actors, every
+classic line and sector special and all their movers run on the world tic; see [Line specials and sector
+movers](sector-movers.md) and [Actor architecture](actors.md).
 
 The map runtime is deliberately split into BSP traversal and geometry modules, but that boundary must not imply that seg
 fragments alone are exact subsector geometry. An earlier implementation made that mistake after the split: it required
@@ -447,11 +447,12 @@ rounding](classic-rendering.md#bsp-partition-and-seg-rounding) for the carrier i
 fallback rules. The earlier title-image upload path remains renderer capability but is not the current IWAD startup
 presentation.
 
-The current map-to-scene and scene-rendering pipeline is an early proof of concept, not a scalability baseline. It still
-produces missing plane triangles. Redlink is intended to support maps substantially larger than ordinary IWAD levels;
-renderer performance must be characterized with the representative workload suite rather than inferred from one map.
+Known gaps in drawn geometry are in the [map compatibility log](../map-compatibility-log.md); `redlink dev
+view-coverage` and `dev map-geometry` look for new ones. Redlink is intended to support maps substantially larger than
+ordinary IWAD levels; renderer performance must be characterized with the representative workload suite rather than
+inferred from one map.
 
-No Redlink BSP construction or traversal algorithm has been selected yet. Reading a WAD's node records and temporarily
-using subsector data for geometry must not be mistaken for an established BSP architecture. Culling follows [Visibility
+Redlink draws from the WAD's own nodes and has no node builder. Reading a WAD's node records and using subsector data
+for geometry must not be mistaken for an established BSP architecture. Culling follows [Visibility
 and culling](visibility.md#decision). Future work must revisit plane reconstruction, spatial indexing, visibility,
 batching, GPU uploads and profiling together, and must not treat one map as a maximum-size target.

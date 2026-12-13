@@ -92,8 +92,8 @@ and maps styles to the classic `PLAYPAL` indices.
 | Arrow keys | pan while follow mode is off |
 
 The game keeps running while the map is open, as in classic Doom. Level lines are reclassified and uploaded when the map
-opens and whenever sector plane heights change; only the player arrow is uploaded every frame. The automap is available
-only with a simulated player, not in noclip mode.
+opens and whenever sector plane heights change; only the player arrow is uploaded every frame. The automap also works
+while the free-flight camera is selected.
 
 ### Marks
 

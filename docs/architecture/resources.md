@@ -1,19 +1,19 @@
 # Resource and WAD architecture
 
-This document establishes the initial architecture for loading Doom content. It applies to WAD parsing, future archive
-formats, lump lookup and the boundary between external data and engine-owned runtime objects.
+This document describes the architecture for loading Doom content. It applies to WAD parsing, future archive formats,
+lump lookup and the boundary between external data and engine-owned runtime objects.
 
 The design is intentionally incremental. Classic WAD support comes first, but its implementation must not make PK3
 resources, UDMF or additional game families require a replacement resource system.
 
 ## Decision
 
-Redlink will separate resource resolution from container and content parsing.
+Redlink separates resource resolution from container and content parsing.
 
-The intended dependency direction is:
+The dependency direction is:
 
 ```text
-redlink-engine, redlink-render, redlink-audio
+redlink-engine, redlink-render, redlink-ui
                     |
                     v
             redlink-resources
@@ -30,15 +30,15 @@ This choice does not make `crustywad` responsible for Redlink's runtime architec
 resource boundary so that mount policy, stable identifiers, diagnostics and engine-specific conversion remain under
 Redlink's control.
 
-The initial implementation uses the released `crustywad` 0.9.6 crate with default features disabled and no optional
-features enabled. Its Rust 1.94 minimum supported version is within Redlink's Rust 1.100 baseline. It is available under
-either MIT or Apache-2.0. Both options are compatible with Redlink's GPL-3.0-only license. A path or Git dependency is
-appropriate only for temporary coordinated development and must follow the dependency requirements in [Engineering
+Redlink uses the released `crustywad` 0.9.6 crate with default features disabled and no optional features enabled. Its
+Rust 1.94 minimum supported version is within Redlink's Rust 1.100 baseline. It is available under either MIT or
+Apache-2.0. Both options are compatible with Redlink's GPL-3.0-only license. A path or Git dependency is appropriate
+only for temporary coordinated development and must follow the dependency requirements in [Engineering
 standards](../engineering-standards.md).
 
 ## Current implementation
 
-`crates/resources` contains the initial WAD-only implementation. It accepts a WAD from a path or owned bytes and retains
+`crates/resources` reads WADs only. It accepts a WAD from a path or owned bytes and retains
 the internally parsed WAD as the source of raw lump bytes. Parser-specific types do not appear in its public API.
 
 `ResourceStore` is an append-only ordered collection of mounts. It assigns a `MountId` at mount time and identifies an
@@ -114,22 +114,23 @@ Zero-length organizational labels and other non-4096-byte entries inside flat ma
 flat catalog.
 
 Classic `PLAYPAL` support is intentionally strict at this stage. A lump must be non-empty and contain an exact whole
-number of 768-byte palettes; every decoded palette remains available in source order. Normal startup currently selects
-the first palette for its resource context. Lenient salvage of malformed palettes and Doom 64's different graphics
-family are not implemented by this path. Successful decoding alone does not guarantee that every game-specific palette
-animation or effect has a runtime implementation.
+number of 768-byte palettes; every decoded palette remains available in source order. The app prepares colours for all
+14 of the original's palettes, which the [view
+palette](classic-rendering.md#decision-palette-indices-and-the-colormap-on-the-gpu) switches between. Lenient salvage of
+malformed palettes and Doom 64's different graphics family are not implemented by this path. Successful decoding alone
+does not guarantee that every game-specific palette animation or effect has a runtime implementation.
 
 This is not yet a complete virtual filesystem. PK3s, directories, decoded-resource caches and loading data-driven game
-definitions are intentionally deferred. Wall texture composition does not yet cover modern `TX` textures, namespace
-mixing rules from advanced ports, animated textures or renderer material creation. Although `crustywad` can expose more
-typed decoding and optional archive support, Redlink has not enabled or integrated those features yet.
+definitions are intentionally deferred. Wall texture composition does not yet cover modern `TX` textures or namespace
+mixing rules from advanced ports. Although `crustywad` can expose more typed decoding and optional archive support,
+Redlink has not enabled or integrated those features yet.
 
 ## IWAD identity
 
-[IWAD adapters](../../crates/resources/src/iwad/) keep each edition's identity metadata and matching rules in a dedicated
-Rust module. They return the shared [`IwadProfile`](../../crates/definitions/src/lib.rs) type from `redlink-definitions`.
-They are matched by checksum, then file name, then contents; [IWAD identification](iwad-identification.md) describes the
-order and each edition's rules.
+[IWAD adapters](../../crates/resources/src/iwad/) keep each edition's identity metadata and matching rules in a
+dedicated Rust module. They return the shared [`IwadProfile`](../../crates/definitions/src/lib.rs) type from
+`redlink-definitions`. They are matched by checksum, then file name, then contents; [IWAD
+identification](iwad-identification.md) describes the order and each edition's rules.
 
 Doom shareware and Freedoom Phase 2 are the owner's reference IWADs. Ultimate Doom, Freedoom Phase 1, TNT and Plutonia
 also have adapters. An adapter allows startup to select the edition without implying verification of every map. Game
@@ -194,10 +195,10 @@ Classic lump names use the `LumpName` domain type: at most eight ASCII bytes, no
 case-insensitive lookup. The normalized name is intentionally distinct from the original parser-provided spelling;
 `ResourceStore::original_name` and `ResourceId::entry` preserve the latter for diagnostics and compatibility behavior.
 
-Raw resources remain checked views into `crustywad`'s owned backing buffer. The initial implementation does not enable
-memory mapping or copy every resource lump. Map decoding is an intentional exception: `DecodedMap` copies the selected
-map marker and its complete data-lump group so its source fields remain available after the `ResourceStore` is released.
-Parsed or decoded data may be cached when reuse or conversion cost justifies it.
+Raw resources remain checked views into `crustywad`'s owned backing buffer. Redlink does not enable memory mapping or
+copy every resource lump. Map decoding is an intentional exception: `DecodedMap` copies the selected map marker and its
+complete data-lump group so its source fields remain available after the `ResourceStore` is released. Parsed or decoded
+data may be cached when reuse or conversion cost justifies it.
 
 All arithmetic involving file offsets, counts and sizes must be checked. External content is untrusted: malformed input,
 unsupported formats and missing resources return contextual errors rather than panicking. Compatibility recovery must be
@@ -213,8 +214,9 @@ The implemented WAD loading flow is:
 
 1. The application turns CLI arguments into a launch request containing the selected IWAD, ordered add-on WADs,
    requested map and skill.
-2. `ResourceStore::mount_game` mounts and validates the IWAD first, identifies its game profile, refuses add-ons with
-   a shareware IWAD, then mounts add-ons in request order. Later sources override earlier resource lookups; mounted map groups are replaced as complete units.
+2. `ResourceStore::mount_game` mounts and validates the IWAD first, identifies its game profile, refuses add-ons with a
+   shareware IWAD, then mounts add-ons in request order. Later sources override earlier resource lookups; mounted map
+   groups are replaced as complete units.
 3. Startup selects a map marker from the mounted sources. `decode_map` resolves the complete marker group from its
    owning WAD and assembles it with `crustywad`; it never combines map lumps across sources.
 4. `DecodedMap` owns the normalized parser graph, Redlink's shared classic BSP view, and copies of the original marker
