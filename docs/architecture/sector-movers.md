@@ -51,9 +51,9 @@ Alternatives considered:
 
 Known limitation: collision reads the latest step while the view shows interpolated heights, up to one step behind.
 Mover steps see the player through a small engine-private occupant contract, `MoverOccupant`: position, feet height,
-whether it is alive, the opening at its position, its standing height, following a floor and taking damage. The movers
-do not need the player's inventory or activation state. Actors are checked directly: solid ones block planes that do not
-crush, and those standing on a moving floor ride it.
+radius, whether it is alive, the opening at its position, its standing height, following a floor and taking damage. The
+movers do not need the player's inventory or activation state. Actors are checked directly: solid ones block planes that
+do not crush, and those standing on a moving floor ride it.
 
 ### Plane heights live on the GPU
 
@@ -328,10 +328,10 @@ are 255 (13, 81, 138) and 35 (35, 79, 139). The switch variants 138 and 139 pres
 the tag. Special 17 starts a slow strobe in each target without an active mover and clears that sector's special.
 Existing animated effects and linedef lighting both write the live sector light.
 
-Classic ceiling specials 41 and 43 lower to the floor. Special 44 stops eight units above it and slows to one eighth
-speed on an obstructed descending step. These three leave occupants unharmed. Stops 57 and 74 suspend matching ceiling
-movers and preserve their slot. Special 40 first starts a raise to the highest neighbouring ceiling, then tries to lower
-the floor. The shared classic slot admits the ceiling only, while a profile with separate slots can admit both.
+Classic ceiling specials 41 and 43 lower to the floor. Specials 44 and 72 stop eight units above it and slow to one
+eighth speed on an obstructed descending step. These four leave occupants unharmed. Stops 57 and 74 suspend matching
+ceiling movers and preserve their slot. Special 40 first starts a raise to the highest neighbouring ceiling, then tries
+to lower the floor. The shared classic slot admits the ceiling only, while a profile with separate slots can admit both.
 
 ## Teleports
 

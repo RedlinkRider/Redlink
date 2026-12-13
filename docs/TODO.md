@@ -297,6 +297,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   on Nightmare, the counterpart of the Baby halving (not in the original).
 - [ ] Ingame console with logging and all
 - [ ] Flag for showing ENDOOM screen
+- [ ] Render player on free-flight mode
 
 ## Later: distribution
 
