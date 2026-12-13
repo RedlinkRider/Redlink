@@ -73,17 +73,27 @@ fn sector_hazards_damage_every_32_tics_of_level_time_and_respect_suits() {
 }
 
 #[test]
-fn partial_suit_protection_leaks_at_a_repeatable_one_in_fifty_one_rate() {
+fn a_suit_leaks_about_five_hits_in_256_at_random() {
+    const HITS: u32 = 20_000;
     let mut map = level(&[]);
     map.set_test_sector_light(0, 255, 4);
     let mut body = PlayerBody::spawn(&map).unwrap();
-    body.inventory.powers.radiation_suit_tics = 10_000;
-    for hit in 0..50 {
-        sector_tics(&mut body, &mut map, hit * 32, hit * 32 + 1);
-        assert_eq!(body.inventory().health(), 100);
+    let mut leaks = Vec::new();
+    for hit in 0..HITS {
+        body.inventory.powers.radiation_suit_tics = 100;
+        body.inventory.health = 100;
+        sector_tics(&mut body, &mut map, hit * 32, hit * 32 + 32);
+        match body.inventory().health() {
+            100 => {}
+            80 => leaks.push(hit),
+            health => panic!("{health}"),
+        }
     }
-    sector_tics(&mut body, &mut map, 50 * 32, 50 * 32 + 1);
-    assert_eq!(body.inventory().health(), 80);
+    let rate = leaks.len() as f64 / f64::from(HITS);
+    assert!((0.016..0.023).contains(&rate), "{rate}");
+    let gaps: std::collections::BTreeSet<_> =
+        leaks.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    assert!(gaps.len() > 20, "{gaps:?}");
 }
 
 #[test]

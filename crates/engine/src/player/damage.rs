@@ -8,6 +8,8 @@ use crate::specials::{SectorDamage, SuitProtection};
 const MAX_DAMAGE_COUNT: u8 = 100;
 /// Level tics between hits from a damaging floor. Source: `leveltime & 0x1f`.
 const SECTOR_DAMAGE_TICS: u32 = 32;
+/// Chance out of 256 that a radiation suit leaks. Source: `P_Random() < 5`.
+const SUIT_LEAK_CHANCE: u8 = 5;
 /// Damage that god mode and invulnerability cannot stop. Source:
 /// `P_DamageMobj`.
 const UNBLOCKABLE_DAMAGE: u16 = 1000;
@@ -72,31 +74,28 @@ impl PlayerBody {
         if damage.ends_level {
             self.inventory.god_mode = false;
         }
-        if level.level_tics().is_multiple_of(SECTOR_DAMAGE_TICS) {
-            self.apply_sector_damage(SectorDamage {
-                amount: level.player_damage(damage.amount),
-                ..damage
-            });
+        let stopped = self.suit_stops(damage, level);
+        if !stopped && level.level_tics().is_multiple_of(SECTOR_DAMAGE_TICS) {
+            self.apply_damage(level.player_damage(damage.amount));
         }
         damage.ends_level && self.is_alive() && self.inventory.health <= 10
     }
 
-    pub(crate) fn apply_sector_damage(&mut self, damage: SectorDamage) -> u16 {
-        if self.inventory.powers.radiation_suit_tics > 0 {
-            match damage.suit {
-                SuitProtection::Full => return 0,
+    /// Whether a radiation suit stops this tic's `damage`; it leaks on some
+    /// floors. Draws a random number even on tics that deal no damage, as
+    /// the original does.
+    fn suit_stops(
+        &self,
+        damage: SectorDamage,
+        level: &mut RuntimeLevel,
+    ) -> bool {
+        self.inventory.powers.radiation_suit_tics > 0
+            && match damage.suit {
+                SuitProtection::Full => true,
                 SuitProtection::Partial => {
-                    self.partial_suit_damage_count =
-                        self.partial_suit_damage_count.wrapping_add(1);
-                    // Doom's P_Random() < 5 leak is about one hit in 51.
-                    // TODO: draw it from the level's `GameplayRandom`.
-                    if !self.partial_suit_damage_count.is_multiple_of(51) {
-                        return 0;
-                    }
+                    level.random_mut().byte() >= SUIT_LEAK_CHANCE
                 }
-                SuitProtection::None => {}
+                SuitProtection::None => false,
             }
-        }
-        self.apply_damage(damage.amount)
     }
 }

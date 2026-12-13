@@ -122,7 +122,6 @@ pub struct PlayerBody {
     tic_builder: TicCommandBuilder,
     keys: PlayerKeys,
     inventory: PlayerInventory,
-    partial_suit_damage_count: u8,
     /// Whether the player's centre is in an exit sector, where no damage
     /// takes the last point of health. Source: `P_DamageMobj`.
     in_exit_sector: bool,
@@ -221,7 +220,6 @@ impl PlayerBody {
             tic_builder: TicCommandBuilder::default(),
             keys: PlayerKeys::default(),
             inventory,
-            partial_suit_damage_count: 0,
             in_exit_sector: false,
             damage_count: 0,
             bonus_count: 0,

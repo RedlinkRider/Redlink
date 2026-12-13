@@ -29,6 +29,8 @@
   floating monster down before it opens again.
 - Place the MegaSphere only in Doom II's games. Maps for Doom could hand it out
   too.
+- Let a radiation suit leak by chance on the most damaging floors, 5 times in
+  256, as in the original. It used to leak after a fixed number of hits.
 
 ## v0.8.0
 

@@ -154,7 +154,7 @@ impl RuntimeLevel {
         first - second
     }
 
-    /// The level's gameplay random stream, for the player's weapon.
+    /// The level's gameplay random stream.
     pub(crate) const fn random_mut(&mut self) -> &mut GameplayRandom {
         &mut self.random
     }

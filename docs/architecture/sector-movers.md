@@ -466,7 +466,6 @@ frame's mirror, with the name beneath.
 * Boom friction and pushers.
 * The random sequences of lights and perpetual platforms come from their own generators, not from the shared
   `GameplayRandom` stream.
-* A radiation suit lets every 51st hit of a strongly damaging floor through, where the original rolls a random number.
 
 ## References and provenance
 

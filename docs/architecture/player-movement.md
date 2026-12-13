@@ -146,11 +146,11 @@ Doom rotations. Unknown type IDs stay in the retained map snapshot until a featu
 
 The player begins with 100 health. Damage applies green or blue armor absorption, then invulnerability, and cannot
 reduce health below zero. A dead player takes no damage. Radiation suits fully protect against fully-protected sector
-types and do not protect against type 11. Against partial-protection types they let every 51st hit through, where the
-original rolls a random number with about that chance. Classic floor hazards deal damage on every 32nd tic of level time
-while the player stands on the floor, so the phase follows the level clock as in `P_PlayerInSpecialSector`. Type 11
-turns god mode off, requests the normal level exit at 10 health or less, and while the player's centre is in it no
-damage takes the last point of health (`P_DamageMobj`). Crushers deal 10 damage every four tics while the player is
+types and do not protect against type 11. Against partial-protection types each hit gets through with a chance of
+5 in 256; the number is drawn every tic, as in the original. Classic floor hazards deal damage on every 32nd tic of
+level time while the player stands on the floor, so the phase follows the level clock as in `P_PlayerInSpecialSector`.
+Type 11 turns god mode off, requests the normal level exit at 10 health or less, and while the player's centre is in it
+no damage takes the last point of health (`P_DamageMobj`). Crushers deal 10 damage every four tics while the player is
 squeezed.
 
 The player chooses the PLAYPAL palette the view is drawn with (`view_palette`, from `ST_doPaletteStuff`). The damage
