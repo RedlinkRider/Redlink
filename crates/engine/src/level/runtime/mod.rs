@@ -507,7 +507,6 @@ impl RuntimeLevel {
         self.missing_weapons = weapons;
     }
 
-    /// Selects whether classic Doom monsters are spawned on new attempts.
     /// World tics since the level began. Source: `leveltime`.
     pub(crate) const fn level_tics(&self) -> u32 {
         self.level_tics
@@ -518,6 +517,7 @@ impl RuntimeLevel {
         self.level_tics = tics;
     }
 
+    /// Selects whether classic Doom monsters are spawned on new attempts.
     pub fn set_monsters_enabled(&mut self, enabled: bool) {
         self.monsters_enabled = enabled;
     }
@@ -586,29 +586,42 @@ impl RuntimeLevel {
             self.actors.remove(actor);
         }
         self.collected_things.clear();
-        if self.source_map.as_deref().is_some_and(|map| {
-            map.format() == redlink_resources::MapFormat::Doom
-        }) {
-            let placements = self
-                .things
-                .iter()
-                .filter(|thing| self.thing_spawned(thing.id))
-                .filter(|thing| {
-                    self.monsters_enabled
-                        || doom_actor(thing.type_id).is_some_and(|actor| {
-                            actor.class == ActorClass::ExplosiveBarrel
-                        })
-                })
-                .filter_map(|thing| {
-                    crate::doom_monster_definition(thing.type_id)
-                        .map(|definition| (*thing, definition))
-                })
-                .collect::<Vec<_>>();
-            for (thing, definition) in placements {
-                let _ = self.spawn_map_monster(&thing, definition);
-            }
-        }
+        self.spawn_map_monsters();
         self.thing_pickup_revision = self.thing_pickup_revision.wrapping_add(1);
+    }
+
+    /// Spawns the monsters and barrels the map places at the level's skill,
+    /// or only the barrels when monsters are off.
+    fn spawn_map_monsters(&mut self) {
+        if !self.is_classic_doom() {
+            return;
+        }
+        let placements: Vec<_> = self
+            .things
+            .iter()
+            .filter(|thing| self.thing_spawned(thing.id))
+            .filter_map(|thing| {
+                let definition = crate::doom_monster_definition(thing.type_id)?;
+                Some((*thing, definition))
+            })
+            .filter(|(thing, _)| {
+                self.monsters_enabled
+                    || doom_actor(thing.type_id).is_some_and(|actor| {
+                        actor.class == ActorClass::ExplosiveBarrel
+                    })
+            })
+            .collect();
+        for (thing, definition) in placements {
+            let _ = self.spawn_map_monster(&thing, definition);
+        }
+    }
+
+    /// Whether the level comes from a Doom-format map; a level built in a
+    /// test has no map.
+    fn is_classic_doom(&self) -> bool {
+        self.source_map.as_deref().is_some_and(|map| {
+            map.format() == redlink_resources::MapFormat::Doom
+        })
     }
 
     /// Whether this map thing exists in a single-player game at the selected
@@ -616,10 +629,7 @@ impl RuntimeLevel {
     #[must_use]
     pub fn thing_spawned(&self, id: RuntimeThingId) -> bool {
         let Some(thing) = self.thing(id) else { return false };
-        let is_classic_doom = self.source_map.as_deref().is_some_and(|map| {
-            map.format() == redlink_resources::MapFormat::Doom
-        });
-        !is_classic_doom
+        !self.is_classic_doom()
             || (thing.flags & DOOM_THING_NOT_SINGLE_PLAYER == 0
                 && thing.flags
                     & DOOM_THING_SKILL_FLAGS
@@ -670,13 +680,13 @@ impl RuntimeLevel {
         }
     }
 
-    /// Returns one linedef by its stable index in [`Self::lines`] order.
     /// Returns the live floor flat by decoded sector index.
     #[must_use]
     pub fn floor_flat(&self, index: usize) -> Option<LumpName> {
         self.sectors.get(index)?.floor_flat
     }
 
+    /// Returns one linedef by its stable index in [`Self::lines`] order.
     #[must_use]
     pub fn line(&self, index: usize) -> Option<&RuntimeLine> {
         self.lines.get(index)
