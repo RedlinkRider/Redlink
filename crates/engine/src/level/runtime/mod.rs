@@ -25,7 +25,7 @@ pub use spatial::{LineCandidates, LineCandidatesIter};
 
 #[cfg(test)]
 use spatial::validate_bsp;
-use spatial::{LineGrid, ThingGrid};
+use spatial::{LineGrid, SectorBox, ThingGrid};
 
 use actors::ActorArena;
 pub(crate) use actors::StateTic;
@@ -298,6 +298,7 @@ pub struct RuntimeLevel {
     overflow_blocking_things: Vec<usize>,
     sectors: Vec<RuntimeSector>,
     initial_sectors: Vec<RuntimeSector>,
+    sector_boxes: Vec<Option<SectorBox>>,
     subsector_sectors: Vec<RuntimeSectorId>,
     /// Linedef of every seg in seg order; `None` for a seg without one.
     seg_lines: Vec<Option<usize>>,

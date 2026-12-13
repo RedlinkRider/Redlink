@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use super::spatial::{build_line_grid, build_thing_grid};
+use super::spatial::{build_line_grid, build_thing_grid, sector_boxes};
 use super::{
     ActorArena, DoomPlayerNumber, KeyPickup, MapPoint, PlayerStart,
     RuntimeLevel, RuntimeLine, RuntimeNode, RuntimeSector, RuntimeSectorId,
@@ -52,6 +52,7 @@ impl RuntimeLevel {
         let (line_grid, overflow_lines) = build_line_grid(&lines);
         let (thing_grid, overflow_blocking_things) = build_thing_grid(&things);
         let keys = key_pickups(&things);
+        let sector_boxes = sector_boxes(&lines, sectors.len());
         Self {
             initial_lines: lines.clone(),
             lines,
@@ -61,6 +62,7 @@ impl RuntimeLevel {
             overflow_blocking_things,
             initial_sectors: sectors.clone(),
             sectors,
+            sector_boxes,
             subsector_sectors: subsectors.sectors,
             seg_lines: subsectors.seg_lines,
             subsector_segs: subsectors.segs,

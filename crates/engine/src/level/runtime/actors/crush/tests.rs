@@ -78,3 +78,27 @@ fn crushing_removes_items_monsters_dropped() {
     lower_ceiling(&mut level, 8.);
     assert_eq!(dropped(&level), 0);
 }
+
+#[test]
+fn a_corpse_that_only_reaches_into_the_sector_is_crushed_too() {
+    let wall = |from, to| (from, to, Some(0), Some(1), 0);
+    let lines = [
+        wall(point(0., 100.), point(0., -100.)),
+        (point(-512., -100.), point(-512., 100.), Some(0), None, 0),
+    ];
+    let mut level = RuntimeLevel::test_level(
+        &[(0., 128.), (0., 128.)],
+        &lines,
+        point(-300., 0.),
+    );
+    let edge = level.add_test_monster(point(-10., 0.), ZOMBIEMAN);
+    let clear = level.add_test_monster(point(-100., 0.), ZOMBIEMAN);
+    kill(&mut level, edge);
+    kill(&mut level, clear);
+    let sector = level.sector_id(1).unwrap();
+    level.sector_mut(sector).unwrap().ceiling_height = 4.;
+    level.crush_corpses(&[sector]);
+    let label = |id| level.actor(id).unwrap().state().unwrap().label();
+    assert_eq!(label(edge), StateLabel::Crush);
+    assert_ne!(label(clear), StateLabel::Crush);
+}

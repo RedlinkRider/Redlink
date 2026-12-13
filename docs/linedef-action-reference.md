@@ -104,7 +104,7 @@ Known deviations from the original, each a defect to fix:
 |---|---|---|
 | 55, 56, 65, 94 | Stop eight units below the lowest adjacent ceiling | Rise up to it |
 | All crushers | Draw blood from what they hurt | Draw none |
-| All crushers | Hurt every body that overlaps the sector | Hurt only bodies whose centre is in it |
+| All doors, lifts and other harmless planes | A monster that only reaches into the sector stops them | A monster stops them only when its centre is in it |
 
 A few smaller differences are deliberate, such as an open-and-stay door that
 restarts instead of getting a second mover. See [Line specials and sector

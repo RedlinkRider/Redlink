@@ -150,7 +150,10 @@ fn crushing_floors_damage_squeezed_actors_and_skip_corpses() {
     let make_level = || {
         RuntimeLevel::test_level(
             &[(0., 64.)],
-            &[(p(100., -64.), p(100., 64.), Some(0), None, 0)],
+            &[
+                (p(100., -64.), p(100., 64.), Some(0), None, 0),
+                (p(-100., 64.), p(-100., -64.), Some(0), None, 0),
+            ],
             p(0., 0.),
         )
     };
@@ -175,7 +178,8 @@ fn crushing_floors_damage_squeezed_actors_and_skip_corpses() {
         &mut level,
         crate::LineCrossing { line: 0, from_front: true },
     );
-    run_steps(&mut movers, &mut level, None, 24);
+    // The 32 units tall actor has no room once the floor is above 32.
+    run_steps(&mut movers, &mut level, None, 40);
     assert_eq!(level.actor(actor).unwrap().health(), 80);
 
     let mut dead_level = make_level();
@@ -197,14 +201,14 @@ fn crushing_floors_damage_squeezed_actors_and_skip_corpses() {
         &mut dead_level,
         crate::LineCrossing { line: 0, from_front: true },
     );
-    run_steps(&mut dead_movers, &mut dead_level, None, 24);
+    run_steps(&mut dead_movers, &mut dead_level, None, 40);
     assert_eq!(dead_level.actor(corpse).unwrap().health(), 0);
     assert_eq!(
         dead_level
             .sector(dead_level.sector_id(0).unwrap())
             .unwrap()
             .floor_height,
-        24.
+        40.
     );
 }
 
@@ -286,4 +290,44 @@ fn special_72_stops_above_a_body_without_hurting_it() {
     run_steps(&mut movers, &mut level, Some(&mut body), 40);
     assert_eq!(ceiling(&level), 56.);
     assert_eq!(body.inventory().health(), 100);
+}
+
+/// A corridor whose middle part is a crusher, set off from the west wall.
+fn crusher_corridor() -> (RuntimeLevel, SectorMovers) {
+    let mut level = corridor(64., p(-100., 0.), &[]);
+    level.set_test_sector_tag(DOOR, 9);
+    level.set_test_line_tag(WEST_WALL, 9);
+    level.set_test_line_special(WEST_WALL, 73);
+    let mut movers =
+        SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+    walk_over(&mut movers, &mut level, WEST_WALL);
+    (level, movers)
+}
+
+#[test]
+fn a_crusher_hurts_monsters_that_only_reach_into_its_sector() {
+    let (mut level, mut movers) = crusher_corridor();
+    let edge = level.add_test_monster(p(-10., 0.), 3004);
+    let clear = level.add_test_monster(p(-60., 0.), 3004);
+    let health = |level: &RuntimeLevel, id| level.actor(id).unwrap().health();
+    let (edge_health, clear_health) =
+        (health(&level, edge), health(&level, clear));
+    run_steps(&mut movers, &mut level, None, 16);
+    assert!(health(&level, edge) < edge_health);
+    assert_eq!(health(&level, clear), clear_health);
+}
+
+#[test]
+fn a_crusher_hurts_a_player_at_its_edge_unless_walls_do_not_stop_them() {
+    for (x, no_clipping, hurt) in
+        [(-10., false, true), (-10., true, false), (-17., false, false)]
+    {
+        let (mut level, mut movers) = crusher_corridor();
+        let mut body = body_at(64., p(x, 0.), 0.);
+        if no_clipping {
+            body.toggle_no_clipping();
+        }
+        run_steps(&mut movers, &mut level, Some(&mut body), 16);
+        assert_eq!(body.inventory().health() < 100, hurt, "at {x}");
+    }
 }

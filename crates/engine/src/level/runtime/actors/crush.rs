@@ -1,8 +1,10 @@
 //! Corpses and dropped items crushed by moving sectors.
 
+use std::collections::BTreeSet;
+
 use super::super::{RuntimeLevel, RuntimeSectorId};
 use super::RuntimeActor;
-use crate::player::{PositionQueryInput, query_position};
+use crate::player::{PositionCheck, PositionQueryInput, query_position};
 use redlink_definitions::actors::StateLabel;
 
 impl RuntimeLevel {
@@ -13,19 +15,16 @@ impl RuntimeLevel {
         if moved.is_empty() {
             return;
         }
-        let crushed: Vec<_> = self
-            .actors()
-            .filter(|actor| !actor.is_alive() || actor.dropped)
-            .filter(|actor| {
-                actor
-                    .state
-                    .is_none_or(|state| state.label() != StateLabel::Crush)
+        let crushed: BTreeSet<_> = moved
+            .iter()
+            .flat_map(|&sector| {
+                self.squeezed_actors(sector, |actor| {
+                    (!actor.is_alive() || actor.dropped)
+                        && actor.state.is_none_or(|state| {
+                            state.label() != StateLabel::Crush
+                        })
+                })
             })
-            .filter(|actor| {
-                self.point_sector(actor.position)
-                    .is_ok_and(|sector| moved.contains(&sector))
-            })
-            .filter(|actor| !self.has_height_room(actor))
             .map(|actor| (actor.id, actor.dropped))
             .collect();
         for (id, dropped) in crushed {
@@ -47,22 +46,48 @@ impl RuntimeLevel {
         }
     }
 
-    /// Whether the floor and ceiling the actor's radius reaches leave room
-    /// for its height. Source: `P_ThingHeightClip`.
-    fn has_height_room(&self, actor: &RuntimeActor) -> bool {
-        query_position(
-            self,
-            PositionQueryInput {
-                position: actor.position,
-                feet_z: actor.feet_z,
-                radius: actor.radius,
-                height: actor.height,
-                ignore_actor: Some(actor.id),
-                missile: false,
-            },
-        )
-        .is_none_or(|query| {
-            query.geometry.ceiling_z - query.geometry.floor_z >= actor.height
+    /// The actors `chosen` by the caller that reach into `sector` and have no
+    /// room for their height there.
+    pub(crate) fn squeezed_actors(
+        &self,
+        sector: RuntimeSectorId,
+        chosen: impl Fn(&RuntimeActor) -> bool,
+    ) -> impl Iterator<Item = &RuntimeActor> {
+        let bounds = self.sector_boxes.get(sector.0).copied().flatten();
+        self.actors().filter(move |actor| {
+            bounds.is_some_and(|bounds| {
+                bounds.is_near(actor.position, actor.radius)
+            }) && chosen(actor)
+                && self.is_squeezed(
+                    sector,
+                    PositionQueryInput {
+                        position: actor.position,
+                        feet_z: actor.feet_z,
+                        radius: actor.radius,
+                        height: actor.height,
+                        ignore_actor: Some(actor.id),
+                        missile: false,
+                    },
+                )
+        })
+    }
+
+    /// Whether `body` reaches into `sector`, and the floors and ceilings it
+    /// reaches leave less room than its height. Source: `P_ThingHeightClip`.
+    pub(crate) fn is_squeezed(
+        &self,
+        sector: RuntimeSectorId,
+        body: PositionQueryInput,
+    ) -> bool {
+        query_position(self, body).is_some_and(|query| {
+            let PositionCheck { floor_z, ceiling_z, .. } = query.geometry;
+            ceiling_z - floor_z < body.height
+                && (query.geometry.sector == sector
+                    || query.contacted_lines.iter().any(|&line| {
+                        self.line(line).is_some_and(|line| {
+                            [line.front, line.back].contains(&Some(sector))
+                        })
+                    }))
         })
     }
 }

@@ -4,8 +4,8 @@
 use super::SimulationRate;
 use crate::level::{MapPoint, RuntimeActor, RuntimeLevel, RuntimeSectorId};
 use crate::player::{
-    PLAYER_HEIGHT, PlayerBody, PositionCheck, PositionQueryInput,
-    check_position, query_position,
+    PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PositionCheck,
+    PositionQueryInput, check_position, query_position,
 };
 
 /// The small part of an occupant that moving sector planes need to observe.
@@ -16,6 +16,10 @@ pub(super) trait MoverOccupant {
     fn position(&self) -> MapPoint;
 
     fn feet_z(&self) -> f64;
+
+    /// Zero for a body that passes through walls, which only touches the
+    /// sector under its centre.
+    fn radius(&self) -> f64;
 
     fn is_alive(&self) -> bool;
 
@@ -35,6 +39,10 @@ impl MoverOccupant for PlayerBody {
 
     fn feet_z(&self) -> f64 {
         PlayerBody::feet_z(*self)
+    }
+
+    fn radius(&self) -> f64 {
+        if self.inventory().no_clipping() { 0.0 } else { PLAYER_RADIUS }
     }
 
     fn is_alive(&self) -> bool {
@@ -75,7 +83,7 @@ pub(super) fn crusher_damage_due(
     }
 }
 
-/// Damages living occupants whose height no longer fits the moving sector.
+/// Damages the living bodies `sector` squeezes.
 pub(super) fn damage_crushed_occupants<O: MoverOccupant>(
     level: &mut RuntimeLevel,
     sector: RuntimeSectorId,
@@ -86,8 +94,10 @@ pub(super) fn damage_crushed_occupants<O: MoverOccupant>(
     {
         occupant.take_damage(CRUSH_DAMAGE);
     }
-    let actors: Vec<_> =
-        crushed_actors(level, sector).map(RuntimeActor::id).collect();
+    let actors: Vec<_> = level
+        .squeezed_actors(sector, RuntimeActor::is_shootable)
+        .map(RuntimeActor::id)
+        .collect();
     for actor in actors {
         level.damage_actor(actor, CRUSH_DAMAGE, None);
     }
@@ -100,7 +110,10 @@ pub(super) fn has_crushed_occupants<O: MoverOccupant>(
 ) -> bool {
     occupant
         .is_some_and(|occupant| is_occupant_crushed(level, sector, occupant))
-        || crushed_actors(level, sector).next().is_some()
+        || level
+            .squeezed_actors(sector, RuntimeActor::is_shootable)
+            .next()
+            .is_some()
 }
 
 fn is_occupant_crushed(
@@ -109,29 +122,17 @@ fn is_occupant_crushed(
     occupant: &impl MoverOccupant,
 ) -> bool {
     occupant.is_alive()
-        && stands_in(level, sector, occupant.position())
-        && !fits_between_planes(
-            level,
+        && level.is_squeezed(
             sector,
-            occupant.feet_z(),
-            occupant.standing_height(),
+            PositionQueryInput {
+                position: occupant.position(),
+                feet_z: occupant.feet_z(),
+                radius: occupant.radius(),
+                height: occupant.standing_height(),
+                ignore_actor: None,
+                missile: false,
+            },
         )
-}
-
-fn crushed_actors(
-    level: &RuntimeLevel,
-    sector: RuntimeSectorId,
-) -> impl Iterator<Item = &RuntimeActor> {
-    level.actors().filter(move |actor| {
-        actor.is_alive()
-            && stands_in(level, sector, actor.position())
-            && !fits_between_planes(
-                level,
-                sector,
-                actor.feet_z(),
-                actor.height(),
-            )
-    })
 }
 
 /// Whether the centre of a body at `position` is in `sector`.
@@ -141,18 +142,6 @@ fn stands_in(
     position: MapPoint,
 ) -> bool {
     level.point_sector(position).ok() == Some(sector)
-}
-
-fn fits_between_planes(
-    level: &RuntimeLevel,
-    sector: RuntimeSectorId,
-    feet_z: f64,
-    height: f64,
-) -> bool {
-    level.sector(sector).is_none_or(|sector| {
-        feet_z >= sector.floor_height
-            && feet_z + height <= sector.ceiling_height
-    })
 }
 
 /// Whether solid actors whose bodies occupy `sector` still fit after its

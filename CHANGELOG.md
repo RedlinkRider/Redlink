@@ -20,6 +20,8 @@
 - Run crushers as in the original: normal-speed ones slow down while they
   squeeze somebody, and a stopped one starts again from its line. Line special
   25 works by walking over it, not as a switch, and 72 no longer hurts.
+- Crush monsters, corpses and players that stand only partly under a crusher.
+  Dropped items and corpses at the edge of a closing door are crushed too.
 
 ## v0.8.0
 

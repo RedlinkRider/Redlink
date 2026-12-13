@@ -384,6 +384,52 @@ fn grid_cells(
     })
 }
 
+/// The smallest box around a sector's lines. Source: `blockbox`.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct SectorBox {
+    min: MapPoint,
+    max: MapPoint,
+}
+
+impl SectorBox {
+    const fn around(point: MapPoint) -> Self {
+        Self { min: point, max: point }
+    }
+
+    fn include(&mut self, point: MapPoint) {
+        self.min.x = self.min.x.min(point.x);
+        self.min.y = self.min.y.min(point.y);
+        self.max.x = self.max.x.max(point.x);
+        self.max.y = self.max.y.max(point.y);
+    }
+
+    /// Whether a body of `radius` at `position` reaches into the box.
+    pub(super) fn is_near(&self, position: MapPoint, radius: f64) -> bool {
+        position.x + radius >= self.min.x
+            && position.x - radius <= self.max.x
+            && position.y + radius >= self.min.y
+            && position.y - radius <= self.max.y
+    }
+}
+
+/// The box of every sector, `None` for one without lines.
+pub(super) fn sector_boxes(
+    lines: &[RuntimeLine],
+    sector_count: usize,
+) -> Vec<Option<SectorBox>> {
+    let mut boxes = vec![None; sector_count];
+    for line in lines {
+        for sector in [line.front, line.back].into_iter().flatten() {
+            let Some(slot) = boxes.get_mut(sector.0) else { continue };
+            let bounds =
+                slot.get_or_insert_with(|| SectorBox::around(line.start));
+            bounds.include(line.start);
+            bounds.include(line.end);
+        }
+    }
+    boxes
+}
+
 pub(super) fn build_line_grid(lines: &[RuntimeLine]) -> (LineGrid, Vec<usize>) {
     let mut grid = BTreeMap::new();
     let mut overflow_lines = Vec::new();

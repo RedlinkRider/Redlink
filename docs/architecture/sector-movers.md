@@ -234,16 +234,21 @@ Floor crushers 55, 56, 65 and 94 raise toward the lowest neighboring ceiling. Wh
 squeezed, a crusher applies 10 damage every 4 classic tics, as the original does, and keeps moving. Ordinary doors and
 noncrushing planes stop or reverse when clearance fails.
 
-After the planes moved, corpses left without room in a sector that moved turn into gibs, and dropped items there vanish.
+A body is squeezed when it reaches into the moving sector, if only with its edge, and the floors and ceilings it reaches
+leave less room than its height, as `P_ThingHeightClip` decides. After the planes moved, corpses squeezed in a sector
+that moved turn into gibs, and dropped items there vanish.
 
 The mover's fixed-step clock converts the classic damage interval to elapsed time, so the damage cadence does not depend
 on render-frame timing.
 
 Known differences from the original:
 
-* A crusher hurts only bodies whose centre is in the moving sector. The original hurts every body that overlaps it.
 * Floor crushers rise to the ceiling. The original's stop eight units below it (`EV_DoFloor`).
 * A crusher draws no blood from what it hurts (`PIT_ChangeSector`).
+* A monster stops a door, lift or other harmless plane only when its centre is in the moving sector. The original also
+  counts one that reaches in with its edge, as Redlink does for the player.
+* Corpses are checked once a tic, after all planes moved, so a door that a living body sends back up spares the corpse
+  beside it.
 
 These are defects to fix, not decisions; the [working TODO](../TODO.md) lists them.
 

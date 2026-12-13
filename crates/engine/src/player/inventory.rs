@@ -417,6 +417,10 @@ impl PlayerInventory {
         self.backpack
     }
 
+    pub(crate) const fn no_clipping(self) -> bool {
+        self.no_clipping
+    }
+
     #[must_use]
     pub const fn powers(self) -> PlayerPowers {
         self.powers
