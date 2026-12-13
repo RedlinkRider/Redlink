@@ -138,6 +138,11 @@ migrating a dependency update.
 
 * Keep related steps in execution order when that makes the data flow easier to follow.
   Extract a helper when naming the operation makes the caller easier to understand.
+* When a folder describes one neatly separated entity or concept, keep all of it in that folder, with
+  `mod.rs` as its main file: `intermission/mod.rs` beside `intermission/stats.rs`, not
+  `intermission.rs` beside `intermission/`. Do not name the main file after its folder
+  (`intermission/intermission.rs`). A module whose only child is its tests stays a single file, with
+  the tests in `name/tests.rs`.
 * Name values whose meaning is unclear at the call site, including ignored results or callback
   arguments when their role matters. Prefer named fields when positional arguments are easy to mix up.
 * Error messages should identify the operation that failed and preserve the underlying cause.
