@@ -291,6 +291,34 @@ fn classic_runtime_gaps_match_the_inventory() {
 }
 
 #[test]
+fn specials_44_and_72_lower_the_ceiling_without_damage() {
+    for raw in [44, 72] {
+        assert_eq!(
+            line(raw, CompatLevel::Doom19).action,
+            LineAction::Ceiling(CeilingAction::LowerToFloorWithClearance)
+        );
+    }
+}
+
+#[test]
+fn crushers_start_from_walked_lines_except_special_49() {
+    for (raw, activation, repeatable) in [
+        (6, Activation::Walk, false),
+        (25, Activation::Walk, false),
+        (49, Activation::Switch, false),
+        (73, Activation::Walk, true),
+        (77, Activation::Walk, true),
+        (141, Activation::Walk, false),
+    ] {
+        let trigger = line(raw, CompatLevel::Doom19).trigger.unwrap();
+        assert_eq!(
+            (trigger.activation, trigger.repeatable),
+            (activation, repeatable)
+        );
+    }
+}
+
+#[test]
 fn classic_crusher_specials_translate_to_damaging_movers() {
     let action = |raw| line(raw, CompatLevel::Doom19).action;
     assert_eq!(
@@ -298,7 +326,6 @@ fn classic_crusher_specials_translate_to_damaging_movers() {
         LineAction::Ceiling(CeilingAction::FastCrushAndRaise)
     );
     assert_eq!(action(25), LineAction::Ceiling(CeilingAction::CrushAndRaise));
-    assert_eq!(action(72), LineAction::Ceiling(CeilingAction::LowerAndCrush));
     assert_eq!(
         action(56),
         LineAction::Floor(FloorAction::RaiseToLowestCeilingCrush)

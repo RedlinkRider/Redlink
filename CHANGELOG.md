@@ -17,6 +17,9 @@
 - Ignore keys held or pressed on the intermission when the next level starts.
   They used to fire or change the weapon there.
 - Keep the weapon in hand when the player leaves during a weapon change.
+- Run crushers as in the original: normal-speed ones slow down while they
+  squeeze somebody, and a stopped one starts again from its line. Line special
+  25 works by walking over it, not as a switch, and 72 no longer hurts.
 
 ## v0.8.0
 

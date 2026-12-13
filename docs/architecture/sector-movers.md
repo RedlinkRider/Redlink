@@ -228,7 +228,9 @@ original while the distribution of durations is the same.
 
 Classic crusher specials translate to typed ceiling or floor actions. Ceiling crushers 6, 25, 49, 73, 77 and 141 lower
 to eight units above the floor and cycle back to their starting height; 6 and 77 move at twice the normal 35 units per
-second. Floor crushers 55, 56, 65 and 94 raise toward the lowest neighboring ceiling. While a living player or actor is
+second. A normal-speed crusher slows to one eighth once it squeezes a body and gets its speed back at the bottom; 6 and
+77 never slow. 57 and 74 stop a ceiling, and a later crusher action with the same tag lets it go on the way it went.
+Floor crushers 55, 56, 65 and 94 raise toward the lowest neighboring ceiling. While a living player or actor is
 squeezed, a crusher applies 10 damage every 4 classic tics, as the original does, and keeps moving. Ordinary doors and
 noncrushing planes stop or reverse when clearance fails.
 
@@ -240,12 +242,8 @@ on render-frame timing.
 Known differences from the original:
 
 * A crusher hurts only bodies whose centre is in the moving sector. The original hurts every body that overlaps it.
-* Special 72 damages whoever it squeezes. The original's 72 does the same as 44: it lowers the ceiling and slows down on
-  an obstacle, without damage.
-* Special 25 is decoded as a switch. In the original it is a once-only walk-over action.
-* A ceiling stopped by 57 or 74 stays stopped. In the original, a later crusher action with the same tag restarts it.
-* Crushers keep their speed while squeezing a body. In the original, the normal-speed ones slow to one eighth until they
-  reach the bottom.
+* Floor crushers rise to the ceiling. The original's stop eight units below it (`EV_DoFloor`).
+* A crusher draws no blood from what it hurts (`PIT_ChangeSector`).
 
 These are defects to fix, not decisions; the [working TODO](../TODO.md) lists them.
 

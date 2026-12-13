@@ -127,14 +127,11 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   sound, WAD lumps) as they are implemented.
 - [ ] Move the light flicker and platform direction generators onto the
   level's `GameplayRandom` stream.
-- [ ] Bring crushers and special 25 in line with the original. The [action
+- [ ] Bring crushers in line with the original. The [action
   reference](linedef-action-reference.md#redlink-runtime-coverage) lists each
-  difference; `p_ceilng.c`, `p_spec.c` and `p_map.c` hold the original's
-  behavior.
-  - [ ] Decode special 25 as a once-only walk-over action, not as a switch.
-  - [ ] Lower the ceiling of special 72 as 44 does, without damage.
-  - [ ] Restart a stopped crusher when a crusher action with its tag runs.
-  - [ ] Slow normal-speed crushers to one eighth while they squeeze a body.
+  difference; `p_floor.c` and `p_map.c` hold the original's behavior.
+  - [ ] Stop floor crushers eight units below the lowest adjacent ceiling.
+  - [ ] Spray blood from living bodies a crusher hurts.
   - [ ] Crush living bodies and corpses in every sector they overlap, not only
     the one under their centre, and check corpses after each plane move rather
     than once per world tic.

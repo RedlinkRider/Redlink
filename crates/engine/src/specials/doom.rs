@@ -331,7 +331,7 @@ pub(super) fn line_special(
         72 => special(
             raw,
             trigger(WR, false),
-            LineAction::Ceiling(CeilingAction::LowerAndCrush),
+            LineAction::Ceiling(CeilingAction::LowerToFloorWithClearance),
         ),
         57 => special(
             raw,
@@ -348,7 +348,12 @@ pub(super) fn line_special(
             trigger(W1, false),
             LineAction::Ceiling(CeilingAction::FastCrushAndRaise),
         ),
-        25 | 49 => special(
+        25 | 141 => special(
+            raw,
+            trigger(W1, false),
+            LineAction::Ceiling(CeilingAction::CrushAndRaise),
+        ),
+        49 => special(
             raw,
             trigger(S1, false),
             LineAction::Ceiling(CeilingAction::CrushAndRaise),
@@ -362,11 +367,6 @@ pub(super) fn line_special(
             raw,
             trigger(WR, false),
             LineAction::Ceiling(CeilingAction::FastCrushAndRaise),
-        ),
-        141 => special(
-            raw,
-            trigger(W1, false),
-            LineAction::Ceiling(CeilingAction::CrushAndRaise),
         ),
         7 => special(
             raw,

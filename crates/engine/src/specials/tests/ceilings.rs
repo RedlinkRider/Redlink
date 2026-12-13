@@ -207,3 +207,83 @@ fn crushing_floors_damage_squeezed_actors_and_skip_corpses() {
         24.
     );
 }
+
+const CRUSHER_LINE: usize = 0;
+const STOP_LINE: usize = 1;
+
+/// A 64 unit high room whose ceiling `special` moves and 74 stops.
+fn crusher_room(special: i32) -> (RuntimeLevel, PlayerBody, SectorMovers) {
+    let wall = |x| (p(x, -64.), p(x, 64.), Some(0), None, 0);
+    let mut level = RuntimeLevel::test_level(
+        &[(0., 64.)],
+        &[wall(100.), wall(140.)],
+        p(0., 0.),
+    );
+    level.set_test_sector_tag(0, 9);
+    for (line, special) in [(CRUSHER_LINE, special), (STOP_LINE, 74)] {
+        level.set_test_line_tag(line, 9);
+        level.set_test_line_special(line, special);
+    }
+    let body = PlayerBody::spawn(&level).unwrap();
+    let movers = SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+    (level, body, movers)
+}
+
+fn walk_over(movers: &mut SectorMovers, level: &mut RuntimeLevel, line: usize) {
+    movers.cross_line(level, crate::LineCrossing { line, from_front: true });
+}
+
+fn ceiling(level: &RuntimeLevel) -> f64 {
+    level.sectors().next().unwrap().ceiling_height
+}
+
+#[test]
+fn a_squeezing_crusher_slows_to_one_eighth_until_it_turns_at_the_bottom() {
+    let (mut level, mut body, mut movers) = crusher_room(73);
+    walk_over(&mut movers, &mut level, CRUSHER_LINE);
+    run_steps(&mut movers, &mut level, Some(&mut body), 9);
+    assert_eq!(ceiling(&level), 55.);
+    run_steps(&mut movers, &mut level, Some(&mut body), 8);
+    assert_eq!(ceiling(&level), 54.);
+    assert!(body.inventory().health() < 100);
+
+    // It stays slow when the body is gone, and rises at full speed.
+    run_steps(&mut movers, &mut level, None, 8);
+    assert_eq!(ceiling(&level), 53.);
+    run_steps(&mut movers, &mut level, None, 45 * 8);
+    assert_eq!(ceiling(&level), 8.);
+    run_steps(&mut movers, &mut level, None, 4);
+    assert_eq!(ceiling(&level), 12.);
+}
+
+#[test]
+fn a_fast_crusher_keeps_its_speed_while_it_squeezes() {
+    let (mut level, mut body, mut movers) = crusher_room(77);
+    walk_over(&mut movers, &mut level, CRUSHER_LINE);
+    run_steps(&mut movers, &mut level, Some(&mut body), 10);
+    assert_eq!(ceiling(&level), 44.);
+}
+
+#[test]
+fn a_crusher_line_restarts_a_stopped_crusher_the_way_it_went() {
+    let (mut level, _, mut movers) = crusher_room(73);
+    walk_over(&mut movers, &mut level, CRUSHER_LINE);
+    // Down to 8 and 4 units back up.
+    run_steps(&mut movers, &mut level, None, 60);
+    assert_eq!(ceiling(&level), 12.);
+    walk_over(&mut movers, &mut level, STOP_LINE);
+    run_steps(&mut movers, &mut level, None, 10);
+    assert_eq!(ceiling(&level), 12.);
+    walk_over(&mut movers, &mut level, CRUSHER_LINE);
+    run_steps(&mut movers, &mut level, None, 10);
+    assert_eq!(ceiling(&level), 22.);
+}
+
+#[test]
+fn special_72_stops_above_a_body_without_hurting_it() {
+    let (mut level, mut body, mut movers) = crusher_room(72);
+    walk_over(&mut movers, &mut level, CRUSHER_LINE);
+    run_steps(&mut movers, &mut level, Some(&mut body), 40);
+    assert_eq!(ceiling(&level), 56.);
+    assert_eq!(body.inventory().health(), 100);
+}

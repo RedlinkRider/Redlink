@@ -102,10 +102,8 @@ Known deviations from the original, each a defect to fix:
 
 | Numbers | Original | Redlink |
 |---|---|---|
-| 25 | Cross once (`W1`) | Decoded as a switch (`S1`) |
-| 72 | Lowers without damage, as 44 | Damages what it squeezes |
-| 6, 25, 73, 77, 141 | Restart a crusher that 57 or 74 stopped | The ceiling stays stopped |
-| 25, 49, 73, 141 | Slow to one eighth while squeezing a body | Keep their speed |
+| 55, 56, 65, 94 | Stop eight units below the lowest adjacent ceiling | Rise up to it |
+| All crushers | Draw blood from what they hurt | Draw none |
 | All crushers | Hurt every body that overlaps the sector | Hurt only bodies whose centre is in it |
 
 A few smaller differences are deliberate, such as an open-and-stay door that

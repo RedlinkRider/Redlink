@@ -184,14 +184,20 @@ pub enum CeilingAction {
     /// Raise the ceiling first, then attempt to lower the floor.
     RaiseToHighestAndLowerFloor,
     LowerToFloor,
+    /// Lower to floor plus 8 without damage. Source: `lowerAndCrush`.
     LowerToFloorWithClearance,
     /// Repeat between the starting ceiling and floor plus 8, damaging occupants.
     CrushAndRaise,
     /// As [`Self::CrushAndRaise`] at twice its speed.
     FastCrushAndRaise,
-    /// Lower to floor plus 8 while damaging occupants, then stop.
-    LowerAndCrush,
     Stop,
+}
+
+impl CeilingAction {
+    /// Whether the ceiling goes up and down and damages what it squeezes.
+    pub(super) const fn is_crusher(self) -> bool {
+        matches!(self, Self::CrushAndRaise | Self::FastCrushAndRaise)
+    }
 }
 
 /// A chain of floors raised in steps from a tagged sector.

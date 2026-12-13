@@ -1,4 +1,4 @@
-//! Single-pass classic ceiling movement and tag-scoped stops.
+//! Classic ceiling movement, crushers and stopping them by tag.
 
 use super::door::{occupant_fits, set_ceiling};
 use super::occupants::{
@@ -11,6 +11,9 @@ use super::{
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 
 const CEILING_SPEED: f64 = 35.0;
+/// How fast a ceiling goes on down once a body is in its way. Fast crushers
+/// keep their speed. Source: `T_MoveCeiling`.
+const SQUEEZING_SPEED: f64 = CEILING_SPEED / 8.0;
 const CRUSHER_CLEARANCE: f64 = 8.0;
 
 #[derive(Clone, Copy, Debug)]
@@ -44,6 +47,9 @@ impl SectorMovers {
             }
             return UseOutcome::NoEffect { line };
         }
+        if action.is_crusher() {
+            self.restart_stopped_ceilings(tag);
+        }
         let mut count = 0;
         for id in level.tagged_sectors(tag) {
             if self.ceiling_slot_available(level, id)
@@ -57,6 +63,15 @@ impl SectorMovers {
             self.start_tagged_floors(level, line, FloorAction::LowerToLowest);
         }
         UseOutcome::CeilingsStarted { line, count }.unless_none()
+    }
+
+    /// Lets every stopped ceiling tagged `tag` go on the way it went. Source:
+    /// `P_ActivateInStasisCeiling`.
+    fn restart_stopped_ceilings(&mut self, tag: i32) {
+        for mover in self.ceilings.values_mut().filter(|mover| mover.tag == tag)
+        {
+            mover.stopped = false;
+        }
     }
 }
 
@@ -90,9 +105,9 @@ impl CeilingMover {
                 .map(|other| other.ceiling_height)
                 .reduce(f64::max)
                 .unwrap_or(ceiling_height),
-            CeilingAction::CrushAndRaise
-            | CeilingAction::FastCrushAndRaise
-            | CeilingAction::LowerAndCrush => floor_height + CRUSHER_CLEARANCE,
+            CeilingAction::CrushAndRaise | CeilingAction::FastCrushAndRaise => {
+                floor_height + CRUSHER_CLEARANCE
+            }
             CeilingAction::Stop => return None,
         };
         let speed = match action {
@@ -125,12 +140,7 @@ impl CeilingMover {
         }
         let Some(sector) = level.sector(id) else { return false };
         let current = sector.ceiling_height;
-        let crusher = matches!(
-            self.action,
-            CeilingAction::CrushAndRaise
-                | CeilingAction::FastCrushAndRaise
-                | CeilingAction::LowerAndCrush
-        );
+        let crusher = self.action.is_crusher();
         let rising = self.going_up;
         let step = self.speed * rate.step_seconds();
         let attempted = if rising { current + step } else { current - step };
@@ -156,12 +166,15 @@ impl CeilingMover {
             if !arrived
                 && self.action == CeilingAction::LowerToFloorWithClearance
             {
-                self.speed = CEILING_SPEED / 8.0;
+                self.speed = SQUEEZING_SPEED;
             }
         }
         let squeezed = crusher
             && next < current
             && has_crushed_occupants(level, id, occupant.as_deref());
+        if squeezed && self.action == CeilingAction::CrushAndRaise {
+            self.speed = SQUEEZING_SPEED;
+        }
         if squeezed && crusher_damage_due(&mut self.damage_tic_remainder, rate)
         {
             damage_crushed_occupants(level, id, occupant);
@@ -171,6 +184,9 @@ impl CeilingMover {
         }
         match self.action {
             CeilingAction::CrushAndRaise | CeilingAction::FastCrushAndRaise => {
+                if self.action == CeilingAction::CrushAndRaise {
+                    self.speed = CEILING_SPEED;
+                }
                 self.going_up = !self.going_up;
                 self.destination = if self.going_up {
                     self.top_height
@@ -179,7 +195,6 @@ impl CeilingMover {
                 };
                 true
             }
-            CeilingAction::LowerAndCrush => false,
             _ => false,
         }
     }
