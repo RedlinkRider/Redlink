@@ -169,8 +169,9 @@ ID represents.
   substeps](../../crates/engine/src/player/substep.rs) or with [classic wall
   sliding](../../crates/engine/src/player/slide.rs), [position queries](../../crates/engine/src/player/position.rs),
   [actor traces](../../crates/engine/src/player/trace.rs), the [view](../../crates/engine/src/player/view.rs),
-  [damage](../../crates/engine/src/player/damage.rs), [inventory](../../crates/engine/src/player/inventory.rs) and
-  [contacts](../../crates/engine/src/player/interactions.rs) with pickups and crossed lines.
+  [damage](../../crates/engine/src/player/damage.rs), [inventory](../../crates/engine/src/player/inventory.rs),
+  [keys](../../crates/engine/src/player/keys.rs) and [contacts](../../crates/engine/src/player/interactions.rs) with
+  pickups and crossed lines.
 - The renderer separates [surface lifecycle](../../crates/render/src/surface.rs) from [frame drawing and
   presentation](../../crates/render/src/frame.rs).
 - Resource graphics separates [picture decoding](../../crates/resources/src/graphics/picture.rs), [palettes and

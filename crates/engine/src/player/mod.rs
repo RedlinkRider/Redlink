@@ -2,12 +2,13 @@
 
 use crate::level::{DoomPlayerNumber, MapPoint, RuntimeLevel};
 use crate::random::GameplayRandom;
-use crate::specials::{KeyColor, KeyItem, KeyLock};
+use crate::specials::KeyLock;
 use crate::tic_command::{TicCommandBuilder, TicInput};
 
 mod damage;
 mod interactions;
 mod inventory;
+mod keys;
 mod movement;
 mod position;
 mod slide;
@@ -17,6 +18,7 @@ mod view;
 mod weapon;
 
 pub use inventory::{AmmoType, PlayerInventory, PlayerPowers, WeaponType};
+use keys::PlayerKeys;
 pub(crate) use movement::CORPSE_SLIDE_SPEED;
 pub(crate) use position::overlapping_solid_thing;
 pub use position::{
@@ -118,7 +120,7 @@ pub struct PlayerBody {
     tic_start_view_z: f64,
     tic_turn_radians: f64,
     tic_builder: TicCommandBuilder,
-    keys: [[bool; 2]; 3],
+    keys: PlayerKeys,
     inventory: PlayerInventory,
     partial_suit_damage_count: u8,
     /// Whether the player's centre is in an exit sector, where no damage
@@ -217,7 +219,7 @@ impl PlayerBody {
             tic_start_view_z: feet_z + PLAYER_EYE_HEIGHT,
             tic_turn_radians: 0.0,
             tic_builder: TicCommandBuilder::default(),
-            keys: [[false; 2]; 3],
+            keys: PlayerKeys::default(),
             inventory,
             partial_suit_damage_count: 0,
             in_exit_sector: false,
@@ -241,28 +243,7 @@ impl PlayerBody {
     /// Checks the carried cards and skulls against a door lock.
     #[must_use]
     pub fn has_keys_for(&self, lock: KeyLock) -> bool {
-        match lock {
-            KeyLock::Color { color, item } => {
-                let [red, blue, yellow] = self.keys;
-                let [card, skull] = match color {
-                    KeyColor::Red => red,
-                    KeyColor::Blue => blue,
-                    KeyColor::Yellow => yellow,
-                };
-                match item {
-                    KeyItem::Card => card,
-                    KeyItem::Skull => skull,
-                    KeyItem::Either => card || skull,
-                }
-            }
-            KeyLock::Any => self.keys.iter().flatten().any(|&held| held),
-            KeyLock::All { by_color: false } => {
-                self.keys.iter().flatten().all(|&held| held)
-            }
-            KeyLock::All { by_color: true } => {
-                self.keys.iter().all(|&[card, skull]| card || skull)
-            }
-        }
+        self.keys.opens(lock)
     }
 
     #[must_use]
@@ -391,7 +372,7 @@ impl PlayerBody {
     pub fn give_all_weapons(&mut self, keys: bool) {
         self.inventory.give_all_weapons();
         if keys {
-            self.keys = [[true; 2]; 3];
+            self.keys = PlayerKeys::ALL;
         }
     }
 

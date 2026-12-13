@@ -135,23 +135,14 @@ impl PlayerBody {
                 return true;
             }
             let offset = offset_between(position, key.position);
-            if !reachable.contains(&key.id)
+            if key.item == KeyItem::Either
+                || !reachable.contains(&key.id)
                 || offset.x.abs() >= REACH
                 || offset.y.abs() >= REACH
             {
                 return true;
             }
-            let [red, blue, yellow] = &mut self.keys;
-            let [card, skull] = match key.color {
-                KeyColor::Red => red,
-                KeyColor::Blue => blue,
-                KeyColor::Yellow => yellow,
-            };
-            match key.item {
-                KeyItem::Card => *card = true,
-                KeyItem::Skull => *skull = true,
-                KeyItem::Either => return true,
-            }
+            self.keys.give(key.color, key.item);
             collected.push((key.id, key_message(key.color, key.item)));
             false
         });

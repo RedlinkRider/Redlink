@@ -880,8 +880,8 @@ fn keys_stay_behind_when_the_player_leaves_a_level() {
         PlayerBody::spawn_with_inventory(&map, body.inventory_for_next_level())
             .unwrap();
 
-    assert_eq!(body.keys, [[true; 2]; 3]);
-    assert_eq!(next.keys, [[false; 2]; 3]);
+    assert_eq!(body.keys, PlayerKeys::ALL);
+    assert_eq!(next.keys, PlayerKeys::default());
     assert_eq!(next.inventory().armor(), body.inventory().armor());
 }
 
