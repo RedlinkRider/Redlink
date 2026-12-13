@@ -4,7 +4,6 @@ use std::io::{self, Write};
 use std::sync::Arc;
 
 use redlink_definitions::MapNamingScheme;
-use redlink_engine::{SectorMovers, SimulationRate};
 use redlink_input::{CameraInput, HeldMovement};
 use redlink_render::mesh::MapScene;
 use redlink_render::{Renderer, ScreenSprite};
@@ -139,12 +138,10 @@ impl SessionSetup {
 
         let sector_lights =
             startup.level.sectors().map(|sector| sector.light_level).collect();
-        let mut plane_heights = Vec::new();
-        SectorMovers::new(&startup.level, SimulationRate::DEFAULT)
-            .interpolated_plane_heights(&startup.level, &mut plane_heights);
-
         let runtime =
             RuntimeController::new(startup.level, startup.player, noclip)?;
+        let mut plane_heights = Vec::new();
+        runtime.plane_heights(&mut plane_heights);
         let art = ScreenArt {
             pictures: startup.pictures,
             palette: startup.palette,

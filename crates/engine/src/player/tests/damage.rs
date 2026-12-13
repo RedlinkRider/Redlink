@@ -103,7 +103,7 @@ fn exit_sector_requests_an_exit_when_health_reaches_ten() {
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.apply_damage(90);
     let mut movers =
-        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
 
     let outcome = crate::step_player(
         &mut map,
@@ -127,7 +127,7 @@ fn the_exit_sector_turns_god_mode_off() {
     let mut body = PlayerBody::spawn(&map).unwrap();
     assert!(body.toggle_god_mode());
     let mut movers =
-        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
 
     crate::step_player(
         &mut map,
@@ -147,7 +147,7 @@ fn monster_hits_on_world_tics_push_the_player_away() {
     map.add_test_monster(p(60., 0.), 3001);
     let mut body = PlayerBody::spawn(&map).unwrap();
     let mut movers =
-        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
     for _ in 0..350 {
         movers.advance(&mut map, Some(&mut body), 1.0 / 35.0);
         if body.inventory().health() < 100 {
@@ -176,7 +176,7 @@ fn damage_adds_to_the_pain_flash_up_to_100_and_fades_once_a_tic() {
     body.inventory.powers.invulnerability_tics = 0;
 
     let mut movers =
-        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
     for _ in 0..10 {
         crate::step_player(
             &mut map,
@@ -198,7 +198,7 @@ fn the_player_remembers_where_the_monster_that_hurt_them_stood() {
     let mut body = PlayerBody::spawn(&map).unwrap();
     let zombieman = map.add_test_monster(p(-200.0, 0.0), 3004);
     let mut movers =
-        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
     for _ in 0..35 * 30 {
         crate::step_player(
             &mut map,

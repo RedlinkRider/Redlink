@@ -20,7 +20,7 @@ fn compound_ceiling_action_reserves_the_classic_slot_before_trying_the_floor() {
         level.set_test_line_tag(0, 5);
         level.set_test_line_special(0, 40);
         let rate = SimulationRate::new(35.).unwrap();
-        let mut movers = SectorMovers::new(&level, rate);
+        let mut movers = SectorMovers::new(&mut level, rate);
         movers.cross_line(
             &mut level,
             crate::LineCrossing { line: 0, from_front: true },
@@ -52,7 +52,7 @@ fn classic_clearance_ceiling_slows_when_blocked_and_can_be_stopped_by_tag() {
     level.set_test_line_special(1, 74);
     let mut body = PlayerBody::spawn(&level).unwrap();
     let rate = SimulationRate::new(35.).unwrap();
-    let mut movers = SectorMovers::new(&level, rate);
+    let mut movers = SectorMovers::new(&mut level, rate);
     movers.cross_line(
         &mut level,
         crate::LineCrossing { line: 0, from_front: true },
@@ -112,7 +112,7 @@ fn ceiling_crushers_damage_living_players_but_ignore_dead_players() {
     level.set_test_line_tag(0, 9);
     level.set_test_line_special(0, 6);
     let mut player = PlayerBody::spawn(&level).unwrap();
-    let mut movers = SectorMovers::new(&level, rate);
+    let mut movers = SectorMovers::new(&mut level, rate);
     movers.cross_line(
         &mut level,
         crate::LineCrossing { line: 0, from_front: true },
@@ -130,7 +130,7 @@ fn ceiling_crushers_damage_living_players_but_ignore_dead_players() {
     dead_level.set_test_line_special(0, 6);
     let mut dead = PlayerBody::spawn(&dead_level).unwrap();
     dead.apply_damage(100);
-    let mut dead_movers = SectorMovers::new(&dead_level, rate);
+    let mut dead_movers = SectorMovers::new(&mut dead_level, rate);
     dead_movers.cross_line(
         &mut dead_level,
         crate::LineCrossing { line: 0, from_front: true },
@@ -174,7 +174,7 @@ fn crushing_floors_damage_squeezed_actors_and_skip_corpses() {
             solid: true,
         })
         .unwrap();
-    let mut movers = SectorMovers::new(&level, rate);
+    let mut movers = SectorMovers::new(&mut level, rate);
     movers.cross_line(
         &mut level,
         crate::LineCrossing { line: 0, from_front: true },
@@ -197,7 +197,7 @@ fn crushing_floors_damage_squeezed_actors_and_skip_corpses() {
             solid: true,
         })
         .unwrap();
-    let mut dead_movers = SectorMovers::new(&dead_level, rate);
+    let mut dead_movers = SectorMovers::new(&mut dead_level, rate);
     dead_movers.cross_line(
         &mut dead_level,
         crate::LineCrossing { line: 0, from_front: true },
@@ -230,7 +230,8 @@ fn crusher_room(special: i32) -> (RuntimeLevel, PlayerBody, SectorMovers) {
         level.set_test_line_special(line, special);
     }
     let body = PlayerBody::spawn(&level).unwrap();
-    let movers = SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+    let movers =
+        SectorMovers::new(&mut level, SimulationRate::new(35.).unwrap());
     (level, body, movers)
 }
 
@@ -300,7 +301,7 @@ fn crusher_corridor() -> (RuntimeLevel, SectorMovers) {
     level.set_test_line_tag(WEST_WALL, 9);
     level.set_test_line_special(WEST_WALL, 73);
     let mut movers =
-        SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+        SectorMovers::new(&mut level, SimulationRate::new(35.).unwrap());
     walk_over(&mut movers, &mut level, WEST_WALL);
     (level, movers)
 }

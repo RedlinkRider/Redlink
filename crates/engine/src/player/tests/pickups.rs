@@ -45,7 +45,7 @@ fn player_contacts_are_separate_from_the_motion_only_update() {
     assert!(!map.thing_collected(item));
 
     let mut movers =
-        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
     crate::step_player(
         &mut map,
         &mut movers,

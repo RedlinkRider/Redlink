@@ -116,7 +116,7 @@ fn world() -> Result<World, Box<dyn std::error::Error>> {
         &textures,
     )?;
     level.start_new_game(SkillLevel::from_number(3));
-    let movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     let body = PlayerBody::spawn(&level)
         .map_err(|error| format!("no player start: {error:?}"))?;
     Ok((level, movers, body))

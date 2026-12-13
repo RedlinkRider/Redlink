@@ -62,8 +62,7 @@ Gameplay randomness comes from a seeded `fastrand` generator: one stream per lev
 0–255 like Doom's `P_Random`. Chances and ranges documented in classic terms, such as a pain chance out of 256, keep
 their meaning and distribution. Gameplay draws from it at the points the reference behavior does; presentation effects
 do not use it. Every draw goes through one engine type, `GameplayRandom` on the runtime level, so the source can later
-be split into independent streams without changing behavior code. A new game reseeds it with a fixed seed. The light
-flicker and platform direction generators that predate this decision are not yet moved onto it.
+be split into independent streams without changing behavior code. A new game reseeds it with a fixed seed.
 
 Alternatives considered:
 

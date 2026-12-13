@@ -94,7 +94,7 @@ fn held_attack_fires_the_pistol_on_world_tics() {
     let mut map = level(&[]);
     let mut body = PlayerBody::spawn(&map).unwrap();
     let mut movers =
-        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
     let mut run_tics = |body: &mut PlayerBody, tics: u32| {
         for _ in 0..tics {
             movers.advance(&mut map, Some(body), 1.0 / 35.0);
@@ -115,7 +115,7 @@ fn pistol_bullets_fired_on_world_tics_damage_the_monster_ahead() {
     let zombieman = map.add_test_monster(p(200., 0.), 3004);
     let mut body = PlayerBody::spawn(&map).unwrap();
     let mut movers =
-        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
     body.hold_attack(true);
     for _ in 0..21 {
         movers.advance(&mut map, Some(&mut body), 1.0 / 35.0);
@@ -130,7 +130,7 @@ fn firing_wakes_a_monster_that_faces_away_from_the_player() {
     let zombieman = map.add_test_monster(p(200., 100.), 3004);
     let mut body = PlayerBody::spawn(&map).unwrap();
     let mut movers =
-        crate::SectorMovers::new(&map, crate::SimulationRate::DEFAULT);
+        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
     let label = |map: &RuntimeLevel| {
         map.actor(zombieman).unwrap().state().unwrap().label()
     };

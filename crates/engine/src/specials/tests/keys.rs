@@ -20,7 +20,7 @@ fn classic_blue_doors_accept_a_blue_skull_collected_during_movement() {
         level.set_test_key(p(-60., 0.), 13);
         level.set_test_key(p(-20., 0.), 40);
         let mut body = PlayerBody::spawn(&level).unwrap();
-        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
         let command = PlayerCommand { forward: 1., ..Default::default() };
         body.update_with_crossings(
             &mut level,
@@ -88,7 +88,7 @@ fn all_classic_card_and_skull_keys_open_their_matching_locked_doors() {
         level.set_test_line_special(WEST_DOOR_LINE, special);
         level.set_test_key(p(-40., 0.), key_type);
         let mut body = PlayerBody::spawn(&level).unwrap();
-        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
 
         body.update_with_crossings(
             &mut level,
@@ -112,7 +112,7 @@ fn every_classic_color_locked_door_rejects_a_missing_key() {
         let mut level = corridor(0., p(-40., 0.), &[]);
         level.set_test_line_special(WEST_DOOR_LINE, special);
         let body = PlayerBody::spawn(&level).unwrap();
-        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
 
         assert_eq!(
             movers.use_line(&mut level, &body),
@@ -134,7 +134,7 @@ fn key_pickup_reach_and_inventory_feedback_survive_a_player_teleport() {
     level.set_test_teleport_destination(p(90., 0.), 90);
     level.set_test_key(p(-32., 0.), 5);
     let mut body = PlayerBody::spawn(&level).unwrap();
-    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
 
     body.update_with_crossings(
         &mut level,

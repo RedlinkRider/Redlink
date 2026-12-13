@@ -221,9 +221,9 @@ rendering](classic-rendering.md)).
   plus 16.
 
 Tic durations are converted to seconds and rounded to whole steps, so they are exact at the default 35 Hz and at any
-multiple of it; at other rates a one-tic duration can be off by up to half a step. Random timing comes from a generator
-private to the level's lights, not from a reproduction of the classic random table, so the sequence differs from the
-original while the distribution of durations is the same.
+multiple of it; at other rates a one-tic duration can be off by up to half a step. Random timing draws from the
+[level's random numbers](player-movement.md#world-tic-and-gameplay-randomness), not from a reproduction of the classic
+random table, so the sequence differs from the original while the distribution of durations is the same.
 
 ## Crushers
 
@@ -280,9 +280,8 @@ Platforms implement `DownWaitUpStay`, blazing `DownWaitUpStay`, perpetual raise,
 These actions select sectors by line tag. A down-wait-up platform descends to the lowest surrounding floor, clamped to
 its current height, waits three seconds, returns to its starting height and finishes. Its normal speed is 140 map units
 per second; the blazing form travels at 280. Perpetual platforms travel at 35 units per second between the lowest and
-highest surrounding floors, with each bound clamped to the current height. They start in a deterministic private random
-direction, wait three seconds at each endpoint, and continue until stopped. Their initial direction sequence is not
-Doom's random table.
+highest surrounding floors, with each bound clamped to the current height. They start up or down by the level's
+random numbers, wait three seconds at each endpoint, and continue until stopped.
 
 Rising platforms do not crush: an obstructed upward step reverses downward; a blocked downward step retries. A final
 step that cannot maintain body clearance is rolled back but still counts as arrival, following the classic plane mover.
@@ -464,8 +463,6 @@ frame's mirror, with the name beneath.
 * Boom's and MBF's numbered specials, and the generalized families other than doors, with generalized crossing and shot
   triggers.
 * Boom friction and pushers.
-* The random sequences of lights and perpetual platforms come from their own generators, not from the shared
-  `GameplayRandom` stream.
 
 ## References and provenance
 

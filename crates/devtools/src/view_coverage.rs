@@ -105,9 +105,9 @@ fn check_map(
     options: LevelOptions,
     run: &ViewCoverageRun,
 ) -> Result<MapResult, DevToolError> {
-    let level = load_level_scene(resources, map, options)?;
+    let mut level = load_level_scene(resources, map, options)?;
     let movers =
-        SectorMovers::new(&level.loaded.level, SimulationRate::DEFAULT);
+        SectorMovers::new(&mut level.loaded.level, SimulationRate::DEFAULT);
     upload_level(renderer, resources, &level, &movers)?;
 
     let mut result = MapResult::default();

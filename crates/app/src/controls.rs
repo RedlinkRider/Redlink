@@ -133,7 +133,7 @@ struct PlayerController {
 
 impl RuntimeController {
     pub(super) fn new(
-        level: RuntimeLevel,
+        mut level: RuntimeLevel,
         body: PlayerBody,
         noclip: bool,
     ) -> Result<Self, RenderError> {
@@ -141,7 +141,7 @@ impl RuntimeController {
             camera_from_player(body, 0.0).ok_or(RenderError::InvalidCamera)?;
         let player = PlayerController {
             movers: Box::new(SectorMovers::new(
-                &level,
+                &mut level,
                 SimulationRate::DEFAULT,
             )),
             level: Box::new(level),

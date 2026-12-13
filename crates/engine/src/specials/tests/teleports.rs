@@ -11,7 +11,7 @@ fn player_teleport_uses_the_accepted_crossing_and_cancels_remaining_motion() {
     level.set_test_teleport_destination(p(100., 0.), 180);
     let mut body = PlayerBody::spawn(&level).unwrap();
     let mut movers =
-        SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+        SectorMovers::new(&mut level, SimulationRate::new(35.).unwrap());
     let command = PlayerCommand { forward: 1., ..Default::default() };
     body.update_with_crossings(
         &mut level,
@@ -51,7 +51,7 @@ fn teleports_reject_backside_and_player_crossing_of_monster_only_lines() {
     let mut body = PlayerBody::spawn(&level).unwrap();
     let start = body;
     let mut movers =
-        SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+        SectorMovers::new(&mut level, SimulationRate::new(35.).unwrap());
     for (special, from_front, remaining) in
         [(39, false, false), (97, false, true), (125, true, true)]
     {
@@ -85,7 +85,7 @@ fn player_teleports_choose_the_first_tagged_sector_and_repeat_when_requested() {
     level.set_test_teleport_destination(p(90., 0.), 90);
     level.set_test_teleport_destination(p(-80., 0.), 180);
     let mut body = PlayerBody::spawn(&level).unwrap();
-    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     let crossing =
         crate::LineCrossing { line: WEST_DOOR_LINE, from_front: true };
 
@@ -126,7 +126,7 @@ fn a_player_teleport_kills_a_shootable_actor_on_the_destination() {
         })
         .unwrap();
     let mut body = PlayerBody::spawn(&level).unwrap();
-    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
 
     assert!(
         movers
@@ -152,7 +152,8 @@ fn undersized_destinations_fail_without_fallback() {
     undersized.set_test_teleport_destination(p(8., 0.), 180);
     let mut body = PlayerBody::spawn(&undersized).unwrap();
     let start = body.position();
-    let mut movers = SectorMovers::new(&undersized, SimulationRate::DEFAULT);
+    let mut movers =
+        SectorMovers::new(&mut undersized, SimulationRate::DEFAULT);
 
     assert!(
         movers
@@ -176,7 +177,7 @@ fn teleport_movement_hold_last_exactly_eighteen_tics() {
     let destination = p(90., 0.);
     level.set_test_teleport_destination(destination, 90);
     let mut body = PlayerBody::spawn(&level).unwrap();
-    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     assert!(
         movers
             .cross_player_line(

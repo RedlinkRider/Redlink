@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         no_monsters: true,
         ..LevelOptions::default()
     };
-    let loaded = RuntimeLevel::load(
+    let mut loaded = RuntimeLevel::load(
         &resources,
         LumpName::parse(&map_name)?,
         &palette,
@@ -81,7 +81,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // SectorMovers supplies floor and ceiling heights at the default simulation rate.
     // The renderer also needs the light level of each sector.
-    let movers = SectorMovers::new(&loaded.level, SimulationRate::DEFAULT);
+    let movers = SectorMovers::new(&mut loaded.level, SimulationRate::DEFAULT);
     let mut plane_heights = Vec::new();
     movers.interpolated_plane_heights(&loaded.level, &mut plane_heights);
     let light_levels: Vec<_> =

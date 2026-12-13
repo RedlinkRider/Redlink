@@ -55,7 +55,6 @@ pub struct SectorMovers {
     ceilings: BTreeMap<RuntimeSectorId, ceiling::CeilingMover>,
     floors: BTreeMap<RuntimeSectorId, FloorMover>,
     platforms: BTreeMap<RuntimeSectorId, platform::PlatformMover>,
-    platform_random: u32,
     lights: SectorLights,
     switches: Switches,
     exit: Option<ExitKind>,
@@ -66,15 +65,17 @@ pub struct SectorMovers {
 }
 
 impl SectorMovers {
+    /// Starts the level's timed doors and lights. Draws random numbers for
+    /// the lights, so start each level's movers only once, after its things
+    /// are placed. Source: `P_SpawnSpecials`.
     #[must_use]
-    pub fn new(level: &RuntimeLevel, rate: SimulationRate) -> Self {
+    pub fn new(level: &mut RuntimeLevel, rate: SimulationRate) -> Self {
         Self {
             clock: FixedStepClock::new(rate),
             doors: timed_doors(level, rate),
             ceilings: BTreeMap::new(),
             floors: BTreeMap::new(),
             platforms: BTreeMap::new(),
-            platform_random: 0xA341_316C,
             lights: SectorLights::new(level, rate),
             switches: Switches::default(),
             exit: None,

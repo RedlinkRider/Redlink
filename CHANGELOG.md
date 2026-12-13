@@ -31,6 +31,9 @@
   too.
 - Let a radiation suit leak by chance on the most damaging floors, 5 times in
   256, as in the original. It used to leak after a fixed number of hits.
+- Draw flickering lights and the first direction of perpetual lifts from the
+  level's random numbers, so they vary with what happens there, as in the
+  original. They used to follow the same fixed sequence on every map.
 
 ## v0.8.0
 

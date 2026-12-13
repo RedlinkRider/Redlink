@@ -36,13 +36,6 @@ pub(super) struct PlatformMover {
     paused_phase: PlatformPhase,
 }
 
-pub(super) fn initial_direction(random: &mut u32) -> bool {
-    *random ^= *random << 13;
-    *random ^= *random >> 17;
-    *random ^= *random << 5;
-    *random & 1 != 0
-}
-
 impl SectorMovers {
     pub(super) fn start_tagged_platforms(
         &mut self,
@@ -66,7 +59,7 @@ impl SectorMovers {
                 continue;
             }
             let starts_up = action == PlatformAction::PerpetualRaise
-                && initial_direction(&mut self.platform_random);
+                && level.random_mut().byte() & 1 == 0;
             let Some(platform) = PlatformMover::start(
                 level,
                 sector,

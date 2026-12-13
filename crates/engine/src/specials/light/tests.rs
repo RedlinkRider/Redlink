@@ -145,8 +145,8 @@ fn light_effects_do_not_depend_on_frame_partition() {
     let rate = SimulationRate::DEFAULT;
     let mut whole = level(192, 1, 64);
     let mut split = level(192, 1, 64);
-    let mut whole_movers = SectorMovers::new(&whole, rate);
-    let mut split_movers = SectorMovers::new(&split, rate);
+    let mut whole_movers = SectorMovers::new(&mut whole, rate);
+    let mut split_movers = SectorMovers::new(&mut split, rate);
     for _ in 0..40 {
         whole_movers.advance(&mut whole, None, 0.2);
         for part in [0.013, 0.087, 0.04, 0.06] {
@@ -171,7 +171,7 @@ fn classic_walk_lights_use_their_decoded_brightness_rules() {
         level.set_test_sector_tag(LIT, 5);
         level.set_test_line_tag(0, 5);
         level.set_test_line_special(0, special);
-        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
         movers.cross_line(
             &mut level,
             crate::LineCrossing { line: 0, from_front: false },
@@ -187,7 +187,7 @@ fn walk_strobe_starts_a_slow_effect_and_clears_the_sector_special() {
     level.set_test_sector_tag(LIT, 5);
     level.set_test_line_tag(0, 5);
     level.set_test_line_special(0, 17);
-    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     movers.cross_line(
         &mut level,
         crate::LineCrossing { line: 0, from_front: true },
@@ -201,4 +201,20 @@ fn walk_strobe_starts_a_slow_effect_and_clears_the_sector_special() {
         .skip_while(|&value| value == 160)
         .collect();
     assert_eq!(runs(&values)[..2], [(96, 35), (160, 5)]);
+}
+
+#[test]
+fn lights_draw_from_the_levels_random_numbers_and_repeat_in_a_new_game() {
+    const FLICKER: i32 = 1;
+    let mut first = level(200, FLICKER, 100);
+    let expected = trace(&mut first, 35.0, 500);
+    first.start_new_game(first.skill());
+    // A new game restores the sectors from before the fixture lit them.
+    first.set_test_sector_light(LIT, 200, FLICKER);
+    first.set_test_sector_light(NEIGHBOUR, 100, 0);
+    assert_eq!(trace(&mut first, 35.0, 500), expected);
+
+    let mut later = level(200, FLICKER, 100);
+    later.random_mut().byte();
+    assert_ne!(trace(&mut later, 35.0, 500), expected);
 }

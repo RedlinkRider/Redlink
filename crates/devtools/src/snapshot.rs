@@ -42,7 +42,7 @@ pub fn render_snapshot(
 ) -> Result<Screenshot, DevToolError> {
     let mut level = load_level_scene(resources, map, options)?;
     let rate = SimulationRate::DEFAULT;
-    let mut movers = SectorMovers::new(&level.loaded.level, rate);
+    let mut movers = SectorMovers::new(&mut level.loaded.level, rate);
     if !view.steps.is_empty() {
         run_steps(&mut level.loaded.level, &mut movers, &view.steps)?;
     }

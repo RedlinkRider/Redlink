@@ -12,7 +12,7 @@ fn classic_raise_floor_carries_grounded_body_at_each_rate() {
         level.set_test_line_tag(line, 5);
         let mut body = PlayerBody::spawn(&level).unwrap();
         let rate = SimulationRate::new(hz).unwrap();
-        let mut movers = SectorMovers::new(&level, rate);
+        let mut movers = SectorMovers::new(&mut level, rate);
         assert!(movable_sectors(&level).contains(&DOOR));
         movers.cross_line(
             &mut level,
@@ -40,7 +40,7 @@ fn a_raising_floor_lifts_a_corpse_lying_on_it() {
     let line = WEST_DOOR_LINE;
     level.set_test_line_special(line, 58);
     level.set_test_line_tag(line, 5);
-    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     movers
         .cross_line(&mut level, crate::LineCrossing { line, from_front: true });
     run_steps(&mut movers, &mut level, None, 70);
@@ -57,7 +57,7 @@ fn classic_upward_floor_retries_when_clearance_is_blocked() {
     level.set_test_line_special(line, 58);
     level.set_test_line_tag(line, 5);
     let mut body = PlayerBody::spawn(&level).unwrap();
-    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     movers.cross_line(
         &mut level,
         crate::LineCrossing { line, from_front: false },
@@ -86,7 +86,7 @@ fn floor_and_door_share_a_slot_only_in_classic_profiles() {
         level.set_test_line_special(line, 58);
         level.set_test_line_tag(line, 5);
         let body = PlayerBody::spawn(&level).unwrap();
-        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
         assert!(matches!(
             movers.use_line(&mut level, &body),
             UseOutcome::DoorStarted { .. }
@@ -121,7 +121,7 @@ fn classic_floor_destinations_and_speeds_follow_the_tagged_geometry() {
         level.set_test_line_special(line, special);
         level.set_test_line_tag(line, 5);
         let rate = SimulationRate::new(35.).unwrap();
-        let mut movers = SectorMovers::new(&level, rate);
+        let mut movers = SectorMovers::new(&mut level, rate);
         movers.cross_line(
             &mut level,
             crate::LineCrossing { line, from_front: true },
@@ -150,7 +150,7 @@ fn classic_floor_switch_uses_shared_switch_completion() {
     let adjacent = level.sector_id(ROOM_B).unwrap();
     level.sector_mut(adjacent).unwrap().floor_height = 24.;
     let body = facing_switch(&mut level, 18, 5);
-    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     assert_eq!(
         movers.use_line(&mut level, &body),
         UseOutcome::FloorsStarted { line: WEST_WALL, count: 1 }
@@ -175,7 +175,7 @@ fn classic_raise_by_lower_texture_uses_the_cached_height() {
         let line = WEST_DOOR_LINE;
         level.set_test_line_special(line, raw);
         level.set_test_line_tag(line, 5);
-        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
         movers.cross_line(
             &mut level,
             crate::LineCrossing { line, from_front: true },
@@ -207,7 +207,7 @@ fn floor_transfers_capture_the_model_at_activation() {
         let line = WEST_DOOR_LINE;
         level.set_test_line_special(line, special);
         level.set_test_line_tag(line, 5);
-        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
         movers.cross_line(
             &mut level,
             crate::LineCrossing { line, from_front: true },
@@ -246,7 +246,7 @@ fn classic_stairs_follow_oriented_matching_floors_and_carry_the_player() {
     assert_eq!(movable_sectors(&level), [0, 1, 2].into());
     let mut body = PlayerBody::spawn(&level).unwrap();
     let rate = SimulationRate::new(35.).unwrap();
-    let mut movers = SectorMovers::new(&level, rate);
+    let mut movers = SectorMovers::new(&mut level, rate);
     movers.cross_line(
         &mut level,
         crate::LineCrossing { line: 0, from_front: true },
@@ -285,7 +285,7 @@ fn classic_donut_changes_both_heights_and_transfers_the_ring_flat_on_arrival() {
     assert_eq!(movable_sectors(&level), [0, 1].into());
     assert_eq!(changing_floor_surfaces(&level), [1].into());
     let rate = SimulationRate::new(35.).unwrap();
-    let mut movers = SectorMovers::new(&level, rate);
+    let mut movers = SectorMovers::new(&mut level, rate);
     let body = PlayerBody::spawn(&level).unwrap();
     assert_eq!(
         movers.activate_use(&mut level, 0, true, &body),
@@ -314,7 +314,8 @@ fn middle_floor(floor: f64, special: i32) -> (RuntimeLevel, SectorMovers) {
     level.set_test_sector_tag(DOOR, 9);
     level.set_test_line_tag(WEST_WALL, 9);
     level.set_test_line_special(WEST_WALL, special);
-    let movers = SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+    let movers =
+        SectorMovers::new(&mut level, SimulationRate::new(35.).unwrap());
     (level, movers)
 }
 

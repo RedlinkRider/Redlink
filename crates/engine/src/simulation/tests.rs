@@ -35,7 +35,7 @@ fn world() -> (RuntimeLevel, SectorMovers, PlayerBody) {
     ] {
         level.add_test_monster(position, type_id);
     }
-    let movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     let body = PlayerBody::spawn(&level).unwrap();
     (level, movers, body)
 }
@@ -129,7 +129,7 @@ fn blinking_room(prepare: impl Fn(&mut PlayerBody)) -> Vec<String> {
     level.set_test_sector_light(1, 96, 0);
     // It faces east, away from the player.
     let sleeper = level.add_test_monster(point(300., 0.), ZOMBIEMAN);
-    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     let mut body = PlayerBody::spawn(&level).unwrap();
     prepare(&mut body);
     (0..80)
@@ -215,7 +215,7 @@ fn a_body_sliding_over_an_exit_starts_the_next_level_fresh() {
         point(-40., 0.),
     );
     level.set_test_line_special(0, WALK_OVER_EXIT);
-    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     let mut body = PlayerBody::spawn(&level).unwrap();
     let fresh = body.inventory();
     body.give_all_weapons(true);

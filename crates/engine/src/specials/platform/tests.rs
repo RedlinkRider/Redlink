@@ -1,7 +1,7 @@
 use crate::level::{LineCrossing, MapPoint, RuntimeLevel};
 use crate::player::{PlayerBody, PlayerCommand};
 use crate::simulation::step_player;
-use crate::specials::{SectorMovers, SimulationRate};
+use crate::specials::{PlatformPhase, SectorMovers, SimulationRate};
 
 fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -39,7 +39,7 @@ fn walk_once_lift_carries_the_player_down_waits_then_returns() {
     level.set_test_line_special(0, 10);
     let mut player = PlayerBody::spawn(&level).unwrap();
     let rate = SimulationRate::new(35.).unwrap();
-    let mut movers = SectorMovers::new(&level, rate);
+    let mut movers = SectorMovers::new(&mut level, rate);
     cross(&mut movers, &mut level, 0);
     assert!(!level.line(0).unwrap().special.is_special());
     movers.advance(&mut level, Some(&mut player), rate.step_seconds());
@@ -64,7 +64,7 @@ fn stopped_platform_retains_ownership_then_resumes_for_its_tag() {
     level.set_test_line_special(0, 87);
     level.set_test_line_special(1, 54);
     let rate = SimulationRate::new(35.).unwrap();
-    let mut movers = SectorMovers::new(&level, rate);
+    let mut movers = SectorMovers::new(&mut level, rate);
     cross(&mut movers, &mut level, 0);
     movers.advance(&mut level, None, rate.step_seconds());
     let before = floor(&level);
@@ -90,7 +90,7 @@ fn resumed_platform_finishes_the_wait_it_was_in() {
     level.set_test_line_special(0, 87);
     level.set_test_line_special(1, 89);
     let rate = SimulationRate::new(35.).unwrap();
-    let mut movers = SectorMovers::new(&level, rate);
+    let mut movers = SectorMovers::new(&mut level, rate);
     cross(&mut movers, &mut level, 0);
     for _ in 0..68 {
         movers.advance(&mut level, None, rate.step_seconds());
@@ -131,7 +131,7 @@ fn next_floor_platform_copies_the_front_flat_and_clears_the_special_at_start() {
     level.set_test_line_special(0, 22);
     assert_eq!(changing_floor_surfaces(&level), [0].into());
     let rate = SimulationRate::new(35.).unwrap();
-    let mut movers = SectorMovers::new(&level, rate);
+    let mut movers = SectorMovers::new(&mut level, rate);
     cross(&mut movers, &mut level, 0);
     let sector = level.sector(target).unwrap();
     assert_eq!(sector.floor_flat, Some(flat));
@@ -156,7 +156,7 @@ fn a_rising_lift_carries_the_player_with_the_eye_above_its_floor() {
         if dead {
             player.apply_damage(200);
         }
-        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
         cross(&mut movers, &mut level, 0);
         let mut planes = Vec::new();
         for frame in 0..600 {
@@ -175,4 +175,23 @@ fn a_rising_lift_carries_the_player_with_the_eye_above_its_floor() {
         assert_eq!(floor(&level), 64.);
         assert_eq!(player.feet_z(), 64.);
     }
+}
+
+#[test]
+fn perpetual_platforms_start_up_or_down_by_the_levels_random_numbers() {
+    let starts_up = |draws: u32| {
+        let mut level = fixture();
+        level.set_test_line_special(0, 87);
+        let rate = SimulationRate::new(35.).unwrap();
+        let mut movers = SectorMovers::new(&mut level, rate);
+        for _ in 0..draws {
+            level.random_mut().byte();
+        }
+        cross(&mut movers, &mut level, 0);
+        let sector = level.tagged_sectors(level.line(0).unwrap().tag).next();
+        movers.platform_phase(sector.unwrap()) == Some(PlatformPhase::Up)
+    };
+    let ups = (0..64).filter(|&draws| starts_up(draws)).count();
+    assert!((16..48).contains(&ups), "{ups}");
+    assert_eq!(starts_up(5), starts_up(5));
 }
