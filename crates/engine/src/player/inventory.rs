@@ -179,11 +179,15 @@ impl PlayerInventory {
         }
     }
 
-    /// State retained when the player starts another campaign map.
+    /// What the player takes to the next level. One who left dead starts
+    /// again from nothing, and a weapon change under way is dropped. Source:
+    /// `G_PlayerFinishLevel`, `PST_REBORN`, `P_SetupPsprites`.
     #[must_use]
-    pub fn for_next_level(mut self) -> Self {
-        self.powers = PlayerPowers::new();
-        self
+    pub fn for_next_level(self) -> Self {
+        if self.health == 0 {
+            return Self::new();
+        }
+        Self { powers: PlayerPowers::new(), pending_weapon: None, ..self }
     }
 
     /// Whether the god mode cheat is on.

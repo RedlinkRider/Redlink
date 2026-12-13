@@ -704,6 +704,9 @@ impl WindowSession {
         self.session
             .set_did_secret(std::mem::take(&mut self.carried_did_secret));
         self.apply_settings();
+        // Keys held or pressed on the screen before do nothing in the new
+        // level. Source: `G_DoLoadLevel` clearing `gamekeydown`.
+        self.input.clear_gameplay();
         self.renderer.set_screen_flash(ScreenFlash::default())?;
         self.loading = None;
         self.loading_for_new_game = false;

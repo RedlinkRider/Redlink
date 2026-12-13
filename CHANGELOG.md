@@ -12,6 +12,11 @@
 
 - Take the key cards and skulls away when the player leaves a level. They used
   to open locked doors on the next map.
+- Start the next level with a fresh player after leaving one dead, as when the
+  body slides over an exit line. The player used to arrive dead.
+- Ignore keys held or pressed on the intermission when the next level starts.
+  They used to fire or change the weapon there.
+- Keep the weapon in hand when the player leaves during a weapon change.
 
 ## v0.8.0
 

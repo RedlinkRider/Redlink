@@ -880,6 +880,20 @@ fn keys_stay_behind_when_the_player_leaves_a_level() {
 }
 
 #[test]
+fn a_weapon_change_under_way_ends_with_the_level() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.select_weapon_slot(1);
+    assert_eq!(body.inventory().pending_weapon(), Some(WeaponType::Fist));
+
+    let next =
+        PlayerBody::spawn_with_inventory(&map, body.inventory_for_next_level())
+            .unwrap();
+    assert_eq!(next.inventory().ready_weapon(), WeaponType::Pistol);
+    assert_eq!(next.inventory().pending_weapon(), None);
+}
+
+#[test]
 fn god_mode_restores_health_ignores_damage_and_lasts_to_the_next_level() {
     let map = level(&[]);
     let mut body = PlayerBody::spawn(&map).unwrap();

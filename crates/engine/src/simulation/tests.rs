@@ -1,6 +1,6 @@
 use super::step_player;
 use crate::{
-    BeholdPower, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel,
+    BeholdPower, ExitKind, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel,
     SectorMovers, SimulationRate,
 };
 
@@ -203,4 +203,43 @@ fn use_restarts_the_level_for_a_dead_player_only() {
     assert_eq!(body.position(), point(-300., 0.));
     assert_eq!(movers.level_tics(), 0);
     assert_eq!(level.kill_totals().0, 0);
+}
+
+#[test]
+fn a_body_sliding_over_an_exit_starts_the_next_level_fresh() {
+    const WALK_OVER_EXIT: i32 = 52;
+    let lines = [(point(0., 512.), point(0., -512.), Some(0), Some(1), 0)];
+    let mut level = RuntimeLevel::test_level(
+        &[(0., 128.), (0., 128.)],
+        &lines,
+        point(-40., 0.),
+    );
+    level.set_test_line_special(0, WALK_OVER_EXIT);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let fresh = body.inventory();
+    body.give_all_weapons(true);
+    body.apply_damage(1000);
+    body.thrust([12., 0.]);
+
+    let exit = (0..35).find_map(|_| {
+        step_player(
+            &mut level,
+            &mut movers,
+            &mut body,
+            PlayerCommand::default(),
+            false,
+            SimulationRate::DEFAULT.step_seconds(),
+        )
+        .exit_request
+    });
+
+    assert_eq!(exit, Some(ExitKind::Normal));
+    assert!(!body.is_alive());
+    let next = PlayerBody::spawn_with_inventory(
+        &level,
+        body.inventory_for_next_level(),
+    )
+    .unwrap();
+    assert_eq!(next.inventory(), fresh);
 }

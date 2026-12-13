@@ -95,7 +95,7 @@ impl Session {
         else {
             return;
         };
-        let Some((level, _)) = runtime.player() else { return };
+        let Some((level, body)) = runtime.player() else { return };
         let route = map_progression::map_exit_route(
             resources,
             naming_scheme,
@@ -114,6 +114,8 @@ impl Session {
             level_tics,
             did_secret: self.did_secret,
         });
+        // Rebirth on the next map clears the player, the secret exit with it.
+        self.did_secret &= body.is_alive();
         let picture = |name| self.screen_pictures.as_ref()?.get(name);
         let backdrop =
             map_progression::intermission_background(naming_scheme, map)
