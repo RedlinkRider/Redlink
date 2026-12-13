@@ -85,6 +85,7 @@ impl RuntimeLevel {
         self.overflow_blocking_things = overflow;
         id
     }
+
     /// Builds a test level whose point lookup follows explicit BSP nodes.
     ///
     /// Each node is `(origin, direction, right, left)`; the root is last,
@@ -152,7 +153,6 @@ impl RuntimeLevel {
         self.sectors[sector].tag = tag;
     }
 
-    /// Replaces the profile and retranslates every line special.
     #[cfg(test)]
     pub(crate) fn set_test_blockmap_origin(&mut self, origin: MapPoint) {
         self.blockmap_origin = origin;
@@ -163,6 +163,7 @@ impl RuntimeLevel {
         self.map30 = true;
     }
 
+    /// Replaces the profile and retranslates every line special.
     pub(crate) fn set_test_profile(&mut self, profile: CompatibilityProfile) {
         self.profile = profile;
         for line in &mut self.lines {

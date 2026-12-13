@@ -3,7 +3,7 @@ mod support;
 use super::parts::{LevelParts, RuntimeSubsectors};
 use super::*;
 use crate::{LevelLoadError, LevelOptions};
-use redlink_resources::{LumpName, ResourceStore};
+use redlink_resources::{LumpName, ResourceStore, WallTextureCatalog};
 
 const PLAYER_RADIUS: f64 = 16.0;
 const BLOCKING_LINE: u32 = 0x0001;
@@ -112,17 +112,37 @@ fn level() -> RuntimeLevel {
     level
 }
 
-fn one_sector_map_wad() -> Vec<u8> {
-    one_sector_map_wad_with_things(&[
-        (32, 16, 0, 1, 7),
-        (48, 16, 180, 0xFEDC, 0xA55A),
-    ])
+/// A thing placement: `(x, y, angle, type, flags)`.
+type TestThing = (i16, i16, u16, u16, u16);
+
+const ONE_SECTOR_THINGS: [TestThing; 2] =
+    [(32, 16, 0, 1, 7), (48, 16, 180, 0xFEDC, 0xA55A)];
+
+/// The level of [`one_sector_map_wad_with_things`].
+fn one_sector_level(things: &[TestThing]) -> RuntimeLevel {
+    let (source_map, textures) =
+        decode_e1m1(one_sector_map_wad_with_things(things));
+    RuntimeLevel::from_decoded(
+        source_map,
+        CompatibilityProfile::DEFAULT,
+        &textures,
+    )
+    .unwrap()
 }
 
-/// Things are `(x, y, angle, type, flags)`.
-fn one_sector_map_wad_with_things(
-    placements: &[(i16, i16, u16, u16, u16)],
-) -> Vec<u8> {
+fn decode_e1m1(wad: Vec<u8>) -> (Arc<DecodedMap>, WallTextureCatalog) {
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("runtime-map.wad", wad).unwrap();
+    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let source_map = Arc::new(resources.decode_map(marker).unwrap());
+    (source_map, resources.decode_wall_textures().unwrap())
+}
+
+fn one_sector_map_wad() -> Vec<u8> {
+    one_sector_map_wad_with_things(&ONE_SECTOR_THINGS)
+}
+
+fn one_sector_map_wad_with_things(placements: &[TestThing]) -> Vec<u8> {
     let mut things = Vec::new();
     for &(x, y, angle, type_id, flags) in placements {
         things.extend_from_slice(&x.to_le_bytes());
@@ -208,11 +228,7 @@ fn runtime_things_keep_stable_decoded_order_identity() {
 
 #[test]
 fn runtime_retains_the_complete_decoded_map_snapshot() {
-    let mut resources = ResourceStore::new();
-    resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();
-    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
-    let source_map = Arc::new(resources.decode_map(marker).unwrap());
-    let textures = resources.decode_wall_textures().unwrap();
+    let (source_map, textures) = decode_e1m1(one_sector_map_wad());
     let level = RuntimeLevel::from_decoded(
         Arc::clone(&source_map),
         CompatibilityProfile::DEFAULT,
@@ -235,25 +251,7 @@ fn runtime_retains_the_complete_decoded_map_snapshot() {
 
 #[test]
 fn player_spawns_select_the_requested_slot_and_last_duplicate() {
-    let mut resources = ResourceStore::new();
-    resources
-        .mount_wad_bytes(
-            "runtime-map.wad",
-            one_sector_map_wad_with_things(&[
-                (32, 16, 90, 2, 7),
-                (48, 16, 180, 2, 7),
-            ]),
-        )
-        .unwrap();
-    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
-    let source_map = Arc::new(resources.decode_map(marker).unwrap());
-    let textures = resources.decode_wall_textures().unwrap();
-    let level = RuntimeLevel::from_decoded(
-        source_map,
-        CompatibilityProfile::DEFAULT,
-        &textures,
-    )
-    .unwrap();
+    let level = one_sector_level(&[(32, 16, 90, 2, 7), (48, 16, 180, 2, 7)]);
 
     assert_eq!(level.player_start(DoomPlayerNumber::One), None);
     assert_eq!(
@@ -274,11 +272,7 @@ fn player_spawns_select_the_requested_slot_and_last_duplicate() {
 
 #[test]
 fn runtime_rejects_maps_without_action_game_parameters() {
-    let mut resources = ResourceStore::new();
-    resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();
-    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
-    let source_map = Arc::new(resources.decode_map(marker).unwrap());
-    let textures = resources.decode_wall_textures().unwrap();
+    let (source_map, textures) = decode_e1m1(one_sector_map_wad());
     let profile = CompatibilityProfile::new(
         crate::compat::GameFamily::Hexen,
         crate::compat::CompatLevel::Doom19,
@@ -295,11 +289,7 @@ fn runtime_rejects_maps_without_action_game_parameters() {
 
 #[test]
 fn runtime_rejects_unconfigured_compatibility_standards() {
-    let mut resources = ResourceStore::new();
-    resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();
-    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
-    let source_map = Arc::new(resources.decode_map(marker).unwrap());
-    let textures = resources.decode_wall_textures().unwrap();
+    let (source_map, textures) = decode_e1m1(one_sector_map_wad());
     for level in [
         crate::compat::CompatLevel::Mbf,
         crate::compat::CompatLevel::Mbf21,
@@ -324,25 +314,8 @@ fn runtime_rejects_unconfigured_compatibility_standards() {
 
 #[test]
 fn classic_skill_filters_map_things_and_new_game_restores_them() {
-    let mut resources = ResourceStore::new();
-    resources
-        .mount_wad_bytes(
-            "runtime-map.wad",
-            one_sector_map_wad_with_things(&[
-                (32, 16, 0, 1, 7),
-                (48, 16, 180, 0xFEDC, 0x0002),
-            ]),
-        )
-        .unwrap();
-    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
-    let source_map = Arc::new(resources.decode_map(marker).unwrap());
-    let textures = resources.decode_wall_textures().unwrap();
-    let mut level = RuntimeLevel::from_decoded(
-        source_map,
-        CompatibilityProfile::DEFAULT,
-        &textures,
-    )
-    .unwrap();
+    let mut level =
+        one_sector_level(&[(32, 16, 0, 1, 7), (48, 16, 180, 0xFEDC, 0x0002)]);
 
     assert_eq!(level.skill(), SkillLevel::Medium);
     assert!(level.thing_spawned(RuntimeThingId(0)));
@@ -362,26 +335,11 @@ fn classic_skill_filters_map_things_and_new_game_restores_them() {
 
 #[test]
 fn multiplayer_only_things_are_not_spawned_in_single_player() {
-    let mut resources = ResourceStore::new();
-    resources
-        .mount_wad_bytes(
-            "runtime-map.wad",
-            one_sector_map_wad_with_things(&[
-                (32, 16, 0, 1, 0x0017),
-                (40, 16, 0, 2001, 0x0017),
-                (48, 16, 0, 2001, 0x0007),
-            ]),
-        )
-        .unwrap();
-    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
-    let source_map = Arc::new(resources.decode_map(marker).unwrap());
-    let textures = resources.decode_wall_textures().unwrap();
-    let level = RuntimeLevel::from_decoded(
-        source_map,
-        CompatibilityProfile::DEFAULT,
-        &textures,
-    )
-    .unwrap();
+    let level = one_sector_level(&[
+        (32, 16, 0, 1, 0x0017),
+        (40, 16, 0, 2001, 0x0017),
+        (48, 16, 0, 2001, 0x0007),
+    ]);
 
     assert!(level.player_start(DoomPlayerNumber::One).is_some());
     assert!(!level.thing_spawned(RuntimeThingId(1)));
@@ -390,25 +348,8 @@ fn multiplayer_only_things_are_not_spawned_in_single_player() {
 
 #[test]
 fn spawned_monsters_advance_their_states_on_the_world_tic() {
-    let mut resources = ResourceStore::new();
-    resources
-        .mount_wad_bytes(
-            "runtime-map.wad",
-            one_sector_map_wad_with_things(&[
-                (32, 16, 0, 1, 7),
-                (48, 16, 180, 3001, 7),
-            ]),
-        )
-        .unwrap();
-    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
-    let source_map = Arc::new(resources.decode_map(marker).unwrap());
-    let textures = resources.decode_wall_textures().unwrap();
-    let mut level = RuntimeLevel::from_decoded(
-        source_map,
-        CompatibilityProfile::DEFAULT,
-        &textures,
-    )
-    .unwrap();
+    let mut level =
+        one_sector_level(&[(32, 16, 0, 1, 7), (48, 16, 180, 3001, 7)]);
     level.start_new_game(SkillLevel::Medium);
     let state =
         |level: &RuntimeLevel| *level.actors().next().unwrap().state().unwrap();
@@ -428,26 +369,11 @@ fn spawned_monsters_advance_their_states_on_the_world_tic() {
 
 #[test]
 fn monster_spawn_setting_survives_new_game_restarts() {
-    let mut resources = ResourceStore::new();
-    resources
-        .mount_wad_bytes(
-            "runtime-map.wad",
-            one_sector_map_wad_with_things(&[
-                (32, 16, 0, 1, 7),
-                (48, 16, 180, 3001, 7),
-                (16, 48, 0, 2035, 7),
-            ]),
-        )
-        .unwrap();
-    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
-    let source_map = Arc::new(resources.decode_map(marker).unwrap());
-    let textures = resources.decode_wall_textures().unwrap();
-    let mut level = RuntimeLevel::from_decoded(
-        source_map,
-        CompatibilityProfile::DEFAULT,
-        &textures,
-    )
-    .unwrap();
+    let mut level = one_sector_level(&[
+        (32, 16, 0, 1, 7),
+        (48, 16, 180, 3001, 7),
+        (16, 48, 0, 2035, 7),
+    ]);
 
     level.start_new_game(SkillLevel::Medium);
     assert_eq!(level.actors().count(), 2);
@@ -463,26 +389,11 @@ fn monster_spawn_setting_survives_new_game_restarts() {
 
 #[test]
 fn teleport_destinations_follow_the_selected_skill() {
-    let mut resources = ResourceStore::new();
-    resources
-        .mount_wad_bytes(
-            "runtime-map.wad",
-            one_sector_map_wad_with_things(&[
-                (32, 16, 0, 1, 7),
-                (16, 16, 90, 14, 0x0001),
-                (48, 16, 180, 14, 0x0006),
-            ]),
-        )
-        .unwrap();
-    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
-    let source_map = Arc::new(resources.decode_map(marker).unwrap());
-    let textures = resources.decode_wall_textures().unwrap();
-    let mut level = RuntimeLevel::from_decoded(
-        source_map,
-        CompatibilityProfile::DEFAULT,
-        &textures,
-    )
-    .unwrap();
+    let mut level = one_sector_level(&[
+        (32, 16, 0, 1, 7),
+        (16, 16, 90, 14, 0x0001),
+        (48, 16, 180, 14, 0x0006),
+    ]);
     level.sectors[0].tag = 5;
 
     let destination = level.teleport_destination(5).unwrap();
@@ -751,17 +662,7 @@ fn a_level_loads_from_mounted_resources_and_reports_its_stages() {
 
 #[test]
 fn a_scrolling_wall_reports_its_front_side_and_rate() {
-    let mut resources = ResourceStore::new();
-    resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();
-    let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
-    let source_map = Arc::new(resources.decode_map(marker).unwrap());
-    let textures = resources.decode_wall_textures().unwrap();
-    let mut level = RuntimeLevel::from_decoded(
-        source_map,
-        CompatibilityProfile::DEFAULT,
-        &textures,
-    )
-    .unwrap();
+    let mut level = one_sector_level(&ONE_SECTOR_THINGS);
     assert!(crate::scrolling_sides(&level).is_empty());
 
     level.set_test_line_special(0, 48);
