@@ -180,3 +180,27 @@ fn no_power_cheat_or_death_stops_animation() {
     assert_eq!(clip, plain);
     assert_eq!(blinking_room(|body| _ = body.apply_damage(200)), plain);
 }
+
+#[test]
+fn use_restarts_the_level_for_a_dead_player_only() {
+    let step = SimulationRate::DEFAULT.step_seconds();
+    let use_once = |(level, movers, body): &mut _| {
+        step_player(level, movers, body, command(0), true, step)
+    };
+    let mut world = world();
+    assert_eq!(use_once(&mut world).restart, None);
+    world.2.apply_damage(1000);
+    let (level, movers, body) = &mut world;
+    let outcome = step_player(level, movers, body, command(0), false, step);
+    assert_eq!(outcome.restart, None);
+    assert!(!body.is_alive());
+
+    let outcome = use_once(&mut world);
+    assert_eq!(outcome.restart, Some(Ok(())));
+    assert_eq!(outcome.use_outcome, None);
+    let (level, movers, body) = &world;
+    assert!(body.is_alive());
+    assert_eq!(body.position(), point(-300., 0.));
+    assert_eq!(movers.level_tics(), 0);
+    assert_eq!(level.kill_totals().0, 0);
+}

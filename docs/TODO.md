@@ -130,6 +130,9 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Default ghost monsters from the compatibility level (off from Boom on).
 - [ ] Hit only the player, not a monster's target, with a monster missile
   that explodes as it spawns.
+- [ ] Take the key cards away on leaving a level, as classic
+  `G_PlayerFinishLevel` does; Redlink carries them to the next map. The
+  spawn functions then need no carried keys.
 - [ ] Batch identical messages. Time "countdown" is then reset.
 
 ## Next: engine crate shape
@@ -143,7 +146,7 @@ parity plan unless a step is needed sooner.
   - [ ] Run the player tic from that clock instead of the body's own
     `tic_remainder`, so the player and the movers cannot differ by a tic.
   - [ ] Move the per-frame orchestration of `step_player` and the app's
-    restart, exit and message handling behind it.
+    exit and message handling behind it.
   - [ ] Move the existing determinism and allocation checks onto it.
 - [ ] Narrow the engine's public API. `lib.rs` re-exports about 100 items.
   Make internals such as `PositionBlockReason`, `LineCrossing` and the
@@ -164,8 +167,6 @@ parity plan unless a step is needed sooner.
     spawn and reset, the sky-ceiling information for missiles, and the shared
     map indices used by the app and renderer. Keep parsing and original lump
     bytes in resources.
-- [ ] Move game rules that live in the app into the engine: the intermission
-  and finale flow, and the level restart.
 - [ ] Count the test lines separately in `cargo xtask stats` so the crate
   sizes show production code only.
 - [ ] Reassess splitting `redlink-engine` into smaller crates (for example

@@ -392,7 +392,8 @@ a tic, pausing a second before each, as `WI_updateStats` does; Attack or Use sho
 advances. Par times come from the definitions crate's `par_seconds`. The next-location page also advances after four
 seconds. In Doom's first three episodes, the episode map animates behind both pages from the definitions crate's
 `episode_map` data, and the next-location page splats the finished levels, the secret level once a secret exit was
-taken, and blinks the "you are here" pointer at the level entered. Dying clears the secret exit, as the original's
+taken, and blinks the "you are here" pointer at the level entered. Use restarts the level for a dead player inside the
+engine's `step_player`, which tells the app to reset its view. Dying clears the secret exit, as the original's
 player rebirth does. The finale types its story text over a tiled flat at three tics a character, from the definitions
 crate's `finale_text` data and the original strings. In Doom the text stands 250 tics once typed, then wipes to the end
 picture, or after episode 3 to the bunny scroll and its spelled-out end, as `F_Ticker` and `F_BunnyScroll` do. In Doom

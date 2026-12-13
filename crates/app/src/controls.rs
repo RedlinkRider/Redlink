@@ -228,29 +228,6 @@ impl RuntimeController {
             let elapsed = f64::from(elapsed_seconds);
             let player_active = self.views.player_active();
             let alive_before_step = body.is_alive();
-            if !alive_before_step && use_requested {
-                let skill = level.skill();
-                let player_number = body.player_number();
-                level.start_new_game(skill);
-                let rate = movers.rate();
-                **movers = SectorMovers::new(level, rate);
-                match PlayerBody::spawn_for_player(level, player_number) {
-                    Ok(spawned) => {
-                        *body = spawned;
-                        *pitch = 0.0;
-                        self.views.active = ActiveView::Player;
-                        if let Some(camera) = camera_from_player(*body, 0.0) {
-                            *view = camera;
-                            self.views.developer =
-                                NoclipController::new(camera, 320.0);
-                        }
-                        return (*view, true, None, Vec::new());
-                    }
-                    Err(error) => {
-                        warn!(?error, "could not restart the current level");
-                    }
-                }
-            }
             let command = if player_active && alive_before_step {
                 PlayerCommand {
                     yaw_delta_radians: f64::from(input.yaw),
@@ -267,9 +244,23 @@ impl RuntimeController {
                 movers,
                 body,
                 command,
-                player_active && alive_before_step && use_requested,
+                player_active && use_requested,
                 elapsed,
             );
+            match outcome.restart {
+                Some(Ok(())) => {
+                    *pitch = 0.0;
+                    if let Some(camera) = camera_from_player(*body, 0.0) {
+                        *view = camera;
+                        self.views = CameraViews::new(camera, false);
+                    }
+                    return (*view, true, None, Vec::new());
+                }
+                Some(Err(error)) => {
+                    warn!(?error, "could not restart the current level");
+                }
+                None => {}
+            }
             if let Some(use_outcome) = outcome.use_outcome {
                 report_use(use_outcome);
             }

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Architecture
+
+- Move the map exit routes, the intermission and finale flow, and the restart
+  after death from the app into the engine. They now run by tics and have
+  tests that need no window; the app only draws them.
+
 ## v0.8.0
 
 Released on 2026-12-12.
