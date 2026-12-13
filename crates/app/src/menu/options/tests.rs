@@ -155,7 +155,9 @@ fn settings_appear_once_in_each_of_their_categories() {
             _ => 0,
         })
         .sum::<usize>();
-    assert_eq!(total, expected.len() + COMPATIBILITY.len());
+    let accessibility =
+        accessibility::ROWS.iter().filter(|entry| entry.selectable()).count();
+    assert_eq!(total, expected.len() + COMPATIBILITY.len() + accessibility);
 }
 
 #[test]
@@ -270,12 +272,39 @@ fn compatibility_descriptions_are_neutral_and_follow_selection() {
     open_compatibility(&mut menu);
     menu.click([WIDE_LABEL_LEFT, row_y(2)]);
     assert_eq!(menu.options.selection, 2);
-    assert!(
-        menu.options
-            .compatibility_description_lines
-            .get(menu.options.selection)
-            .is_some_and(|lines| lines.join(" ").contains("wide monsters"))
-    );
+    let description = selected_description(&menu).join(" ");
+    assert!(description.contains("wide monsters"));
+}
+
+fn selected_description(menu: &DoomMenu) -> &[String] {
+    described(&menu.options.descriptions, menu.options.selected_entry())
+}
+
+#[test]
+fn accessibility_rows_change_their_option_and_describe_it() {
+    let mut menu = menu();
+    open_category(&mut menu, accessibility::LABEL);
+    assert_eq!(menu.options.selection, 1);
+    for entry in accessibility::ROWS.iter().filter(|row| row.selectable()) {
+        let selected = menu.options.selected_entry().unwrap();
+        let Entry::Setting(label, Setting::Accessibility(option)) = selected
+        else {
+            panic!("accessibility rows must be accessibility settings");
+        };
+        assert_eq!(label, entry.label());
+        assert!(!menu.options.value(Setting::Accessibility(option)).is_empty());
+        assert!(!selected_description(&menu).is_empty());
+        for (key, increase) in
+            [(KeyCode::ArrowLeft, false), (KeyCode::ArrowRight, true)]
+        {
+            assert_eq!(
+                menu.key(key),
+                Some(MenuAction::ChangeAccessibility { option, increase })
+            );
+        }
+        menu.key(KeyCode::ArrowDown);
+    }
+    assert_eq!(menu.options.selection, 1);
 }
 
 #[test]

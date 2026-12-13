@@ -1,5 +1,6 @@
 //! Redlink’s Options menu and the retained classic Options layout.
 
+mod accessibility;
 mod keybindings;
 
 #[cfg(test)]
@@ -13,6 +14,7 @@ use winit::keyboard::KeyCode;
 
 use super::layout::append_picture;
 use super::{DoomMenu, DoomMenuPage, ITEM_STEP, MenuAction};
+use crate::accessibility::{Accessibility, AccessibilityOption};
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
 use crate::settings::{
     PLAYER_NAME_LENGTH, RedlinkSettings, ShownText, TextOption, player_name,
@@ -107,6 +109,7 @@ enum Setting {
     PlayerName,
     MouseSensitivity,
     Compatibility(CompatibilityOption),
+    Accessibility(AccessibilityOption),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -228,7 +231,7 @@ const CATEGORIES: &[Entry] = &[
     Entry::Category("Sound and Music", &[Entry::ComingSoon]),
     Entry::Category("Automap Display", &[SHOW_MAP_STATS, SHOW_MAP_TITLE]),
     Entry::Category("HUD and Messages", &[HUD_SIZE, SHOW_MESSAGES, SHOW_FPS]),
-    Entry::Category("Accessibility", &[]),
+    Entry::Category(accessibility::LABEL, accessibility::ROWS),
     Entry::Category(PLAYER_LABEL, &[PLAYER_NAME]),
     Entry::Category("Dev Settings", &[]),
 ];
@@ -296,6 +299,7 @@ pub(super) struct OptionsMenu {
     pub(super) stretch_sky: bool,
     pub(super) gamma: u8,
     pub(super) shown_text: ShownText,
+    pub(super) accessibility: Accessibility,
     pub(super) player_name: String,
     /// The player name being typed.
     pub(super) name_edit: Option<String>,
@@ -310,7 +314,8 @@ pub(super) struct OptionsMenu {
     title_id: ScreenUiId,
     pointer_id: ScreenUiId,
     row_ids: [(ScreenUiId, ScreenUiId); VISIBLE_ROWS],
-    compatibility_description_lines: Vec<Vec<String>>,
+    /// The wrapped descriptions of the settings that have one.
+    descriptions: Vec<(Setting, Vec<String>)>,
     keybindings_notice: Vec<String>,
     description_ids: Vec<ScreenUiId>,
 }
@@ -348,23 +353,21 @@ impl OptionsMenu {
                 ui.add_right_aligned("", text_position([VALUE_RIGHT, y])),
             )
         });
-        let compatibility_description_lines = COMPATIBILITY
+        let descriptions = COMPATIBILITY
             .iter()
-            .filter_map(|entry| match entry {
-                Entry::Setting(_, Setting::Compatibility(option)) => {
-                    Some(super::wrap_message(
-                        compatibility_description(*option),
-                        &font,
-                        DESCRIPTION_WIDTH,
-                    ))
-                }
-                _ => None,
+            .chain(accessibility::ROWS)
+            .filter_map(|entry| {
+                let Entry::Setting(_, setting) = *entry else { return None };
+                let text = description(setting)?;
+                let lines = super::wrap_message(text, &font, DESCRIPTION_WIDTH);
+                Some((setting, lines))
             })
             .collect::<Vec<_>>();
         let keybindings_notice =
             super::wrap_message(keybindings::NOTICE, &font, DESCRIPTION_WIDTH);
-        let description_capacity = compatibility_description_lines
+        let description_capacity = descriptions
             .iter()
+            .map(|(_, lines)| lines)
             .chain([&keybindings_notice])
             .map(Vec::len)
             .max()
@@ -403,6 +406,7 @@ impl OptionsMenu {
             stretch_sky: false,
             gamma: 0,
             shown_text: settings.shown_text,
+            accessibility: settings.accessibility,
             player_name: settings.player_name,
             name_edit: None,
             compatibility: redlink_definitions::CompatibilityFlags::DEFAULT,
@@ -416,7 +420,7 @@ impl OptionsMenu {
             title_id,
             pointer_id,
             row_ids,
-            compatibility_description_lines,
+            descriptions,
             keybindings_notice,
             description_ids,
         }
@@ -563,6 +567,7 @@ impl OptionsMenu {
                 None => drawable(&self.player_name),
             },
             Setting::MouseSensitivity => self.mouse_sensitivity.to_string(),
+            Setting::Accessibility(option) => self.accessibility.value(option),
             _ => String::new(),
         }
     }
@@ -594,6 +599,9 @@ impl OptionsMenu {
             Setting::MouseSensitivity => {
                 Some(MenuAction::ChangeMouseSensitivity { faster: increase })
             }
+            Setting::Accessibility(option) => {
+                Some(MenuAction::ChangeAccessibility { option, increase })
+            }
             _ => None,
         }
     }
@@ -602,7 +610,10 @@ impl OptionsMenu {
     fn wide(&self) -> bool {
         matches!(
             self.category.label(),
-            COMPATIBILITY_LABEL | PLAYER_LABEL | keybindings::LABEL
+            COMPATIBILITY_LABEL
+                | PLAYER_LABEL
+                | accessibility::LABEL
+                | keybindings::LABEL
         )
     }
 
@@ -821,7 +832,6 @@ impl DoomMenu {
         let _ = options.ui.set_text(options.title_id, options.category.label());
         let _ = options.ui.set_visible(options.title_id, !title_picture);
         let entries = options.entries();
-        let compatibility = options.category.label() == COMPATIBILITY_LABEL;
         let visible_rows = options.visible_rows();
         let wide = options.wide();
         let label_x = if wide { WIDE_LABEL_LEFT } else { LIST_LEFT };
@@ -858,16 +868,10 @@ impl DoomMenu {
             let _ = options.ui.set_visible(value, !text.is_empty());
             let _ = options.ui.set_text(value, &text);
         }
-        let lines = if compatibility {
-            let selected = options.selection;
-            options
-                .compatibility_description_lines
-                .get(selected)
-                .map_or(&[][..], Vec::as_slice)
-        } else if options.category.label() == keybindings::LABEL {
+        let lines = if options.category.label() == keybindings::LABEL {
             options.keybindings_notice.as_slice()
         } else {
-            &[][..]
+            described(&options.descriptions, options.selected_entry())
         };
         let description_height = lines.len() as f32 * DESCRIPTION_LINE_STEP;
         let description_top = DESCRIPTION_BOTTOM - description_height;
@@ -1013,6 +1017,30 @@ fn drawable(text: &str) -> String {
 
 fn on_off(enabled: bool) -> String {
     if enabled { "ON" } else { "OFF" }.to_owned()
+}
+
+/// The wrapped description of `entry`'s setting, or nothing.
+fn described(
+    descriptions: &[(Setting, Vec<String>)],
+    entry: Option<Entry>,
+) -> &[String] {
+    let Some(Entry::Setting(_, setting)) = entry else { return &[] };
+    descriptions
+        .iter()
+        .find(|(described, _)| *described == setting)
+        .map_or(&[], |(_, lines)| lines)
+}
+
+fn description(setting: Setting) -> Option<&'static str> {
+    match setting {
+        Setting::Compatibility(option) => {
+            Some(compatibility_description(option))
+        }
+        Setting::Accessibility(option) => {
+            Some(accessibility::description(option))
+        }
+        _ => None,
+    }
 }
 
 fn compatibility_description(option: CompatibilityOption) -> &'static str {

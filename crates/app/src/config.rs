@@ -96,6 +96,7 @@ impl Config {
         let number = |range: std::ops::RangeInclusive<u8>| {
             value.parse().ok().filter(|number| range.contains(number))
         };
+        let accessibility = &mut self.redlink.accessibility;
         let set = match name {
             "mouse_sensitivity" => number(0..=9)
                 .map(|value| self.settings.mouse_sensitivity = value),
@@ -122,6 +123,15 @@ impl Config {
             "redlink_show_map_stats" => {
                 set_flag(&mut self.redlink.shown_text.map_stats)
             }
+            "redlink_view_bob" => {
+                number(0..=100).map(|percent| accessibility.view_bob = percent)
+            }
+            "redlink_weapon_bob" => number(0..=100)
+                .map(|percent| accessibility.weapon_bob = percent),
+            "redlink_damage_tint" => number(0..=100)
+                .map(|percent| accessibility.damage_tint = percent),
+            "redlink_pickup_tint" => number(0..=100)
+                .map(|percent| accessibility.pickup_tint = percent),
             "redlink_player_name" => value
                 .strip_prefix('"')
                 .and_then(|value| value.strip_suffix('"'))
@@ -141,6 +151,7 @@ impl Config {
     /// The file's text, one setting a line.
     pub(crate) fn text(&self) -> String {
         let flag = |value: bool| u8::from(value).to_string();
+        let accessibility = &self.redlink.accessibility;
         let mut lines = vec![
             ("mouse_sensitivity", self.settings.mouse_sensitivity.to_string()),
             ("mouselook", flag(self.settings.mouselook)),
@@ -159,6 +170,10 @@ impl Config {
             ("redlink_show_fps", flag(self.redlink.shown_text.fps)),
             ("redlink_show_map_title", flag(self.redlink.shown_text.map_title)),
             ("redlink_show_map_stats", flag(self.redlink.shown_text.map_stats)),
+            ("redlink_view_bob", accessibility.view_bob.to_string()),
+            ("redlink_weapon_bob", accessibility.weapon_bob.to_string()),
+            ("redlink_damage_tint", accessibility.damage_tint.to_string()),
+            ("redlink_pickup_tint", accessibility.pickup_tint.to_string()),
             (
                 "redlink_player_name",
                 format!("\"{}\"", self.redlink.player_name),
@@ -238,6 +253,7 @@ fn config_folder() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::accessibility::Accessibility;
 
     #[test]
     fn a_saved_configuration_reads_back_the_same() {
@@ -253,6 +269,12 @@ mod tests {
         config.redlink.shown_text.fps = false;
         config.redlink.shown_text.map_title = false;
         config.redlink.shown_text.map_stats = true;
+        config.redlink.accessibility = Accessibility {
+            view_bob: 0,
+            weapon_bob: 10,
+            damage_tint: 20,
+            pickup_tint: 30,
+        };
         config.redlink.player_name = "Doom \"guy\" # 1".to_owned();
         config.screen_blocks = 7;
         config.gamma = 3;

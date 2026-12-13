@@ -24,6 +24,7 @@ use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
 
+use crate::accessibility::AccessibilityOption;
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
 use crate::settings::{RedlinkSettings, TextOption};
 use crate::ui::{ScreenUi, ScreenUiId};
@@ -102,6 +103,10 @@ pub(super) enum MenuAction {
     ToggleScreenMelt,
     ToggleVsync,
     ToggleStretchSky,
+    ChangeAccessibility {
+        option: AccessibilityOption,
+        increase: bool,
+    },
     ChangeGamma {
         brighter: bool,
     },
@@ -223,6 +228,7 @@ impl MenuController {
         let options = &mut self.doom.options;
         options.shown_text = settings.shown_text;
         options.stretch_sky = settings.stretch_sky;
+        options.accessibility = settings.accessibility;
         options.player_name.clone_from(&settings.player_name);
     }
 

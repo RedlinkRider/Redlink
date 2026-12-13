@@ -16,6 +16,8 @@
   default.
 - Give the Options categories fuller names, and split Video into Display Options,
   for how the view looks, and Video Settings, for gamma and vertical sync.
+- Fill Options > Accessibility, starting with how much the view and the weapon
+  bob and how strong the red and gold tints are.
 
 ### Architecture
 

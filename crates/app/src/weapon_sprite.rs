@@ -67,7 +67,7 @@ pub(crate) struct WeaponLight {
     pub(crate) fuzz: bool,
 }
 
-/// Appends the weapon and its flash in the view of `screen_blocks` on a
+/// Appends the weapon and its flash, moved by the offset, in the view of `screen_blocks` on a
 /// screen `screen_width` wide: centred, and scaled with a reduced view, as
 /// `pspritescale` does. The renderer clips them to the view.
 pub(crate) fn append(
@@ -75,11 +75,10 @@ pub(crate) fn append(
     pictures: &ScreenPictures,
     weapon: &PlayerWeapon,
     light: WeaponLight,
-    alpha: f64,
+    [offset_x, offset_y]: [f64; 2],
     screen_width: f32,
     screen_blocks: u8,
 ) {
-    let [offset_x, offset_y] = weapon.offset(alpha);
     let (draw_at, scale) = weapon_position(
         screen_width,
         screen_blocks,

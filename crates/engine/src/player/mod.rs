@@ -28,6 +28,7 @@ pub use position::{
 use position::{blocking_actor_normal, blocking_thing_normal};
 pub use trace::{ActorTraceHit, ActorTracePoint, trace_actors};
 pub(crate) use trace::{segment_box_fractions, segment_cylinder_fraction};
+pub use view::TintStrength;
 use weapon::WeaponInput;
 pub use weapon::{PlayerWeapon, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack};
 
@@ -106,6 +107,8 @@ pub struct PlayerBody {
     /// Height of the drawn eye: feet, view height and bob, below the
     /// ceiling. Source: `viewz`.
     view_z: f64,
+    /// How much of `view_z` is bob.
+    view_bob: f64,
     yaw_radians: f64,
     /// Slope of the view, up positive, for shots autoaim finds no target
     /// for.
@@ -118,6 +121,7 @@ pub struct PlayerBody {
     tic_start_position: MapPoint,
     blocked_moves: slide::BlockedMoves,
     tic_start_view_z: f64,
+    tic_start_view_bob: f64,
     tic_turn_radians: f64,
     tic_builder: TicCommandBuilder,
     keys: PlayerKeys,
@@ -208,6 +212,7 @@ impl PlayerBody {
             view_height_change: 0.0,
             bob: 0.0,
             view_z: feet_z + PLAYER_EYE_HEIGHT,
+            view_bob: 0.0,
             yaw_radians: f64::from(start.angle_degrees).to_radians(),
             aim_slope: 0.0,
             grounded: true,
@@ -216,6 +221,7 @@ impl PlayerBody {
             tic_start_position: start.position,
             blocked_moves: slide::BlockedMoves::default(),
             tic_start_view_z: feet_z + PLAYER_EYE_HEIGHT,
+            tic_start_view_bob: 0.0,
             tic_turn_radians: 0.0,
             tic_builder: TicCommandBuilder::default(),
             keys: PlayerKeys::default(),

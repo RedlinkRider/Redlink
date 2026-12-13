@@ -289,6 +289,7 @@ impl SessionSetup {
             game_message_text,
             game_messages: VecDeque::new(),
             show_messages: true,
+            accessibility: crate::accessibility::Accessibility::default(),
             screen_covered: false,
             position_text,
             overlay_text,

@@ -2,7 +2,8 @@ use redlink_definitions::actors::{ActorClass, StateLabel};
 
 use super::super::inventory::PlayerInventory;
 use super::{
-    PlayerWeapon, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack, WeaponInput,
+    PlayerWeapon, RAISE_SPEED, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack,
+    WeaponInput,
 };
 use crate::AmmoType;
 use crate::level::SkillLevel;
@@ -441,4 +442,21 @@ fn a_ready_weapon_sways_with_the_bob_and_is_drawn_between_tics() {
     sway(&mut weapon, 32);
     let [x, y] = weapon.offset(0.5);
     assert!((x + 8.0).abs() < 1e-9 && (y - (WEAPON_TOP + 8.0)).abs() < 1e-9);
+    let [x, y] = weapon.offset_with_bob(0.5, 0.5);
+    assert!((x + 4.0).abs() < 1e-9 && (y - (WEAPON_TOP + 4.0)).abs() < 1e-9);
+    let [x, y] = weapon.offset_with_bob(0.5, 0.0);
+    assert!(x.abs() < 1e-9 && (y - WEAPON_TOP).abs() < 1e-9);
+
+    // A swayed weapon still goes all the way down, without a jump.
+    sway(&mut weapon, 16);
+    let mut last = WEAPON_TOP;
+    while weapon.offset_y < WEAPON_BOTTOM {
+        weapon.previous_offset = [weapon.offset_x, weapon.offset_y];
+        weapon.previous_sway_y = weapon.sway_y;
+        weapon.offset_y = (weapon.offset_y + RAISE_SPEED).min(WEAPON_BOTTOM);
+        let [_, y] = weapon.offset_with_bob(1.0, 0.0);
+        assert!(y > last && y - last < RAISE_SPEED * 1.5, "{last} {y}");
+        last = y;
+    }
+    assert_eq!(last, WEAPON_BOTTOM);
 }

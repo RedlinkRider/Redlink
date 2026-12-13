@@ -1,3 +1,5 @@
+use crate::accessibility::Accessibility;
+
 const FIELD_OF_VIEW_STEPS: [f32; 5] = [75.0, 90.0, 100.0, 110.0, 120.0];
 
 /// Player preferences. A later configuration file loads and saves them.
@@ -107,6 +109,7 @@ pub(crate) struct RedlinkSettings {
     /// Whether the sky is stretched to the height of the view.
     pub stretch_sky: bool,
     pub shown_text: ShownText,
+    pub accessibility: Accessibility,
     pub player_name: String,
 }
 
@@ -118,6 +121,7 @@ impl Default for RedlinkSettings {
             vsync: true,
             stretch_sky: false,
             shown_text: ShownText::default(),
+            accessibility: Accessibility::default(),
             player_name: "Player".to_owned(),
         }
     }

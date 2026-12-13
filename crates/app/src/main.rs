@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod accessibility;
 mod automap;
 #[cfg(not(target_arch = "wasm32"))]
 mod cli;

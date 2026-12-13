@@ -46,6 +46,19 @@ const LIGHT_AMPLIFICATION_COLORMAP: u8 = 1;
 /// The smallest nonzero fixed-point view height change.
 const FRACTION_UNIT: f64 = 1.0 / 65536.0;
 
+/// How strongly the view shows the red and gold tints, from 0 to 1.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TintStrength {
+    /// The red of damage and of a fresh berserk.
+    pub damage: f64,
+    /// The gold of pickups.
+    pub pickup: f64,
+}
+
+impl TintStrength {
+    pub const FULL: Self = Self { damage: 1.0, pickup: 1.0 };
+}
+
 impl PlayerBody {
     /// A dead player's view sinks toward the floor and turns toward the
     /// killer; the pain flash fades only once the view faces it. Source:
@@ -122,9 +135,13 @@ impl PlayerBody {
         } else {
             0.0
         };
-        self.view_z = (self.feet_z + self.view_height + bob)
-            .min(bounds.ceiling_z - VIEW_CEILING_GAP)
-            .max(bounds.floor_z + VIEW_FLOOR_GAP);
+        let eye_z = |bob: f64| {
+            (self.feet_z + self.view_height + bob)
+                .min(bounds.ceiling_z - VIEW_CEILING_GAP)
+                .max(bounds.floor_z + VIEW_FLOOR_GAP)
+        };
+        self.view_z = eye_z(bob);
+        self.view_bob = self.view_z - eye_z(0.0);
     }
 
     #[must_use]
@@ -137,8 +154,17 @@ impl PlayerBody {
     /// elapsed. Mouse turning is already in the yaw, so it is never delayed.
     #[must_use]
     pub fn view_pose(self) -> (MapPoint, f64, f64) {
+        self.view_pose_with_bob(1.0)
+    }
+
+    /// [`Self::view_pose`] with the view's bob scaled by `bob`, which only
+    /// changes what is drawn.
+    #[must_use]
+    pub fn view_pose_with_bob(self, bob: f64) -> (MapPoint, f64, f64) {
         let position = self.position;
-        let eye_z = self.view_z;
+        let removed = 1.0 - bob;
+        let start_z = self.tic_start_view_z - self.tic_start_view_bob * removed;
+        let eye_z = self.view_z - self.view_bob * removed;
         let alpha = self.tic_remainder.clamp(0.0, 1.0);
         let start = self.tic_start_position;
         (
@@ -146,7 +172,7 @@ impl PlayerBody {
                 x: start.x + (position.x - start.x) * alpha,
                 y: start.y + (position.y - start.y) * alpha,
             },
-            self.tic_start_view_z + (eye_z - self.tic_start_view_z) * alpha,
+            start_z + (eye_z - start_z) * alpha,
             self.yaw_radians - self.tic_turn_radians * (1.0 - alpha),
         )
     }
@@ -178,6 +204,13 @@ impl PlayerBody {
     /// suit lasts and is not about to run out. Source: `ST_doPaletteStuff`.
     #[must_use]
     pub fn view_palette(&self) -> u8 {
+        self.view_palette_with(TintStrength::FULL)
+    }
+
+    /// [`Self::view_palette`] with the red and gold tints weakened to
+    /// `strength`.
+    #[must_use]
+    pub fn view_palette_with(&self, strength: TintStrength) -> u8 {
         let powers = self.inventory.powers();
         let berserk_fade = if powers.berserk() {
             BERSERK_FADE_START
@@ -185,13 +218,16 @@ impl PlayerBody {
         } else {
             0
         };
-        let red = u16::from(self.damage_count).max(berserk_fade);
+        let red = weakened(
+            u16::from(self.damage_count).max(berserk_fade),
+            strength.damage,
+        );
+        let gold = weakened(u16::from(self.bonus_count), strength.pickup);
         let suit = powers.radiation_suit_tics();
         if red > 0 {
             FIRST_RED_PALETTE + palette_step(red, RED_PALETTES)
-        } else if self.bonus_count > 0 {
-            FIRST_BONUS_PALETTE
-                + palette_step(u16::from(self.bonus_count), BONUS_PALETTES)
+        } else if gold > 0 {
+            FIRST_BONUS_PALETTE + palette_step(gold, BONUS_PALETTES)
         } else if power_showing(suit) {
             RADIATION_PALETTE
         } else {
@@ -204,6 +240,11 @@ impl PlayerBody {
 /// tics, then for 8 tics in 16.
 const fn power_showing(tics: u16) -> bool {
     tics > POWER_WARNING_TICS || tics & POWER_BLINK_TICS != 0
+}
+
+/// A tint's `count` at `strength`, rounded up so that a weak tint still shows.
+fn weakened(count: u16, strength: f64) -> u16 {
+    (f64::from(count) * strength.clamp(0.0, 1.0)).ceil() as u16
 }
 
 /// One palette per eight counts, rounded up, below `palettes`.

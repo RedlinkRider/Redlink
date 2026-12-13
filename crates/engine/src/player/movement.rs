@@ -107,6 +107,7 @@ impl PlayerBody {
     ) -> ControlFlow<()> {
         self.tic_start_position = self.position;
         self.tic_start_view_z = self.view_z;
+        self.tic_start_view_bob = self.view_bob;
         self.tic_turn_radians = 0.0;
         let tic = if self.is_alive() {
             self.inventory.powers.advance(1);
@@ -305,12 +306,14 @@ impl PlayerBody {
             velocity: PlayerVector::ZERO,
             vertical_momentum: 0.0,
             view_z: bounds.floor_z + self.view_height,
+            view_bob: 0.0,
             yaw_radians,
             grounded: true,
             teleport_hold_tics: TELEPORT_HOLD_TICS,
             tic_start_position: position,
             blocked_moves: slide::BlockedMoves::default(),
             tic_start_view_z: bounds.floor_z + self.view_height,
+            tic_start_view_bob: 0.0,
             tic_turn_radians: 0.0,
             in_exit_sector: false,
             ..*self

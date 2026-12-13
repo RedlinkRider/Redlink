@@ -38,6 +38,7 @@ pub(crate) struct PhaseTimes {
 }
 
 use crate::AppError;
+use crate::accessibility::Accessibility;
 use crate::automap::AutomapController;
 use crate::controls::{Camera, RuntimeController};
 use crate::frame_value::FrameValue;
@@ -86,6 +87,7 @@ pub(super) struct Session {
     game_messages: VecDeque<(GameMessage, f32)>,
     /// Whether game messages are shown. Source: `showMessages`.
     show_messages: bool,
+    accessibility: Accessibility,
     /// Whether a full-screen page blacks out the frame.
     screen_covered: bool,
     /// The free-flight camera's position line, shown while it flies.
@@ -496,9 +498,11 @@ impl Session {
             overlay.show(redlink.shown_text);
         }
         self.show_messages = settings.show_messages;
+        self.accessibility = redlink.accessibility;
         if let Some(runtime) = &mut self.runtime {
             runtime.set_always_run(settings.always_run);
             runtime.set_mouselook(settings.mouselook);
+            runtime.set_view_bob(redlink.accessibility.view_bob_scale());
         }
         if let Some(menu) = &mut self.menu {
             menu.show_messages(settings.show_messages);
@@ -691,7 +695,11 @@ impl Session {
                     fixed_colormap: player.fixed_colormap(),
                     fuzz: player.weapon_fuzz(),
                 };
-                Some((weapon, light, runtime.interpolation_alpha()))
+                let offset = weapon.offset_with_bob(
+                    runtime.interpolation_alpha(),
+                    self.accessibility.weapon_bob_scale(),
+                );
+                Some((weapon, light, offset))
             });
         if let Some(runtime) = &self.runtime
             && let Some((_, player)) = &player_hud
@@ -705,7 +713,7 @@ impl Session {
         let intermission = self.showing_page();
         let screen_sprites = self.screen_sprites.next();
         if !intermission
-            && let (Some(pictures), Some((weapon, light, alpha))) =
+            && let (Some(pictures), Some((weapon, light, offset))) =
                 (&self.screen_pictures, weapon)
         {
             crate::weapon_sprite::append(
@@ -713,7 +721,7 @@ impl Session {
                 pictures,
                 &weapon,
                 light,
-                alpha,
+                offset,
                 top_right[0],
                 screen_blocks,
             );
@@ -976,10 +984,12 @@ impl Session {
         let palette = if self.intermission_active() {
             0
         } else {
-            self.runtime
-                .as_ref()
-                .and_then(|runtime| runtime.player())
-                .map_or(0, |(_, body)| body.view_palette())
+            self.runtime.as_ref().and_then(|runtime| runtime.player()).map_or(
+                0,
+                |(_, body)| {
+                    body.view_palette_with(self.accessibility.tint_strength())
+                },
+            )
         };
         self.apply_palette(palette, renderer)
     }

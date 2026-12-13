@@ -71,6 +71,8 @@ pub(super) struct RuntimeController {
     views: CameraViews,
     always_run: bool,
     mouselook: bool,
+    /// How much the view bobs, from 0 to 1.
+    view_bob: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,8 +140,8 @@ impl RuntimeController {
         body: PlayerBody,
         noclip: bool,
     ) -> Result<Self, RenderError> {
-        let initial_view =
-            camera_from_player(body, 0.0).ok_or(RenderError::InvalidCamera)?;
+        let initial_view = camera_from_player(body, 0.0, 1.0)
+            .ok_or(RenderError::InvalidCamera)?;
         let player = PlayerController {
             movers: Box::new(SectorMovers::new(
                 &mut level,
@@ -155,6 +157,7 @@ impl RuntimeController {
             views: CameraViews::new(initial_view, noclip),
             always_run: false,
             mouselook: true,
+            view_bob: 1.0,
         })
     }
 
@@ -212,9 +215,21 @@ impl RuntimeController {
         self.mouselook = enabled;
         if !enabled {
             self.player.pitch = 0.0;
-            if let Some(camera) = camera_from_player(self.player.body, 0.0) {
-                self.player.view = camera;
-            }
+            self.refresh_player_view();
+        }
+    }
+
+    pub(super) fn set_view_bob(&mut self, scale: f64) {
+        self.view_bob = scale;
+        self.refresh_player_view();
+    }
+
+    /// Shows a changed setting in the player's view at once, even while a
+    /// menu stops the world.
+    fn refresh_player_view(&mut self) {
+        let PlayerController { body, pitch, .. } = self.player;
+        if let Some(camera) = camera_from_player(body, pitch, self.view_bob) {
+            self.player.view = camera;
         }
     }
 
@@ -263,7 +278,9 @@ impl RuntimeController {
             match outcome.restart {
                 Some(Ok(())) => {
                     *pitch = 0.0;
-                    if let Some(camera) = camera_from_player(*body, 0.0) {
+                    if let Some(camera) =
+                        camera_from_player(*body, 0.0, self.view_bob)
+                    {
                         *view = camera;
                         self.views = CameraViews::new(camera, false);
                     }
@@ -292,7 +309,9 @@ impl RuntimeController {
                 *pitch = 0.0;
                 view_input = CameraInput::default();
             }
-            if let Some(camera) = camera_from_player(*body, *pitch) {
+            if let Some(camera) =
+                camera_from_player(*body, *pitch, self.view_bob)
+            {
                 *view = camera;
             }
         } else if !body.is_alive() {
@@ -399,8 +418,12 @@ fn report_use(outcome: UseOutcome) {
     }
 }
 
-fn camera_from_player(body: PlayerBody, pitch: f32) -> Option<Camera> {
-    let (position, eye_height, yaw_radians) = body.view_pose();
+fn camera_from_player(
+    body: PlayerBody,
+    pitch: f32,
+    view_bob: f64,
+) -> Option<Camera> {
+    let (position, eye_height, yaw_radians) = body.view_pose_with_bob(view_bob);
     let pose = CameraPose::from_map(
         position.x,
         position.y,

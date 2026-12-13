@@ -36,6 +36,12 @@ redlink_show_fps 1
 redlink_show_map_title 1
 # Show the level's time, monsters, items and secrets on the automap.
 redlink_show_map_stats 0
+# Accessibility. How much the view and the weapon bob while moving, from 0 to 100 percent.
+redlink_view_bob 100
+redlink_weapon_bob 100
+# Strength of the red tint of damage and berserk and of the gold tint of pickups, from 0 to 100 percent.
+redlink_damage_tint 100
+redlink_pickup_tint 100
 # The player's name, in quotes and up to 20 characters long.
 redlink_player_name "Player"
 

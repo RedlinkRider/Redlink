@@ -66,8 +66,12 @@ pub struct PlayerWeapon {
     /// Height below the view's top edge, from [`WEAPON_TOP`] raised to
     /// [`WEAPON_BOTTOM`] lowered.
     offset_y: f64,
-    /// Both offsets when the last tic began, to draw the weapon between tics.
+    /// How far down the bob moved the weapon when it was last ready.
+    sway_y: f64,
+    /// Both offsets and the downward sway when the last tic began, to draw
+    /// the weapon between tics.
     previous_offset: [f64; 2],
+    previous_sway_y: f64,
     /// Shots fired in a row by holding attack. Source: `refire`.
     refire: u8,
     /// Whether attack was held when the weapon last fired from ready, so
@@ -78,6 +82,13 @@ pub struct PlayerWeapon {
     extra_light: u8,
     /// Set when the weapon starts an attack, for the world's noise alert.
     noise: bool,
+}
+
+/// The height `y` of a weapon swayed down by `sway_y`, with that sway scaled
+/// by `bob`. A weapon being lowered reaches [`WEAPON_BOTTOM`] all the same.
+fn scale_sway(y: f64, sway_y: f64, bob: f64) -> f64 {
+    let raised = (WEAPON_BOTTOM - y) / (WEAPON_BOTTOM - WEAPON_TOP - sway_y);
+    y - sway_y * (1.0 - bob) * raised.clamp(0.0, 1.0)
 }
 
 impl PlayerWeapon {
@@ -98,7 +109,9 @@ impl PlayerWeapon {
             flash: None,
             offset_x: 0.0,
             offset_y: WEAPON_BOTTOM,
+            sway_y: 0.0,
             previous_offset: [0.0, WEAPON_BOTTOM],
+            previous_sway_y: 0.0,
             refire: 0,
             attack_down: false,
             extra_light: 0,
@@ -128,9 +141,21 @@ impl PlayerWeapon {
     /// last tic's start to now.
     #[must_use]
     pub fn offset(&self, alpha: f64) -> [f64; 2] {
+        self.offset_with_bob(alpha, 1.0)
+    }
+
+    /// [`Self::offset`] with the weapon's bob scaled by `bob`, which only
+    /// changes what is drawn.
+    #[must_use]
+    pub fn offset_with_bob(&self, alpha: f64, bob: f64) -> [f64; 2] {
         let alpha = alpha.clamp(0.0, 1.0);
-        let [x, y] = self.previous_offset;
-        [x + (self.offset_x - x) * alpha, y + (self.offset_y - y) * alpha]
+        let [start_x, start_y] = self.previous_offset;
+        let start_y = scale_sway(start_y, self.previous_sway_y, bob);
+        let end_y = scale_sway(self.offset_y, self.sway_y, bob);
+        [
+            (start_x + (self.offset_x - start_x) * alpha) * bob,
+            start_y + (end_y - start_y) * alpha,
+        ]
     }
 
     /// Light added to the view by the muzzle flash.
@@ -147,6 +172,7 @@ impl PlayerWeapon {
     ) -> Option<WeaponAttack> {
         let mut fired = None;
         self.previous_offset = [self.offset_x, self.offset_y];
+        self.previous_sway_y = self.sway_y;
         if !input.alive && self.weapon.label() != StateLabel::Deselect {
             self.refire = 0;
             self.set_state(StateLabel::Deselect, input);
@@ -280,7 +306,8 @@ impl PlayerWeapon {
         }
         let angle = f64::from(input.level_tics) / WEAPON_BOB_PERIOD_TICS * TAU;
         self.offset_x = input.bob * angle.cos();
-        self.offset_y = WEAPON_TOP + input.bob * angle.sin().abs();
+        self.sway_y = input.bob * angle.sin().abs();
+        self.offset_y = WEAPON_TOP + self.sway_y;
         None
     }
 

@@ -145,6 +145,47 @@ fn running_bobs_the_view_by_up_to_eight_units_each_way() {
 }
 
 #[test]
+fn the_view_bob_can_be_scaled_down_without_changing_the_player() {
+    let mut map = level(&[]);
+    let run = PlayerCommand { forward: 1., ..Default::default() };
+    let mut b = PlayerBody::spawn(&map).unwrap();
+    let mut bobbed = false;
+    for tic in 0..60 {
+        map.set_level_tics(tic);
+        b.update(&map, run, 1.25 / 35.0);
+        let steady = b.feet_z + b.view_height;
+        let (_, full, _) = b.view_pose();
+        let (_, half, _) = b.view_pose_with_bob(0.5);
+        let (_, none, _) = b.view_pose_with_bob(0.0);
+        assert!((none - steady).abs() < 1e-9, "{none}");
+        assert!((half - (full + steady) / 2.0).abs() < 1e-9, "{half}");
+        assert_eq!(b.view_pose_with_bob(1.0), b.view_pose());
+        bobbed |= (full - steady).abs() > 4.0;
+    }
+    assert!(bobbed);
+}
+
+#[test]
+fn weaker_tints_show_fainter_palettes_until_none() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let palette = |body: &PlayerBody, damage, pickup| {
+        body.view_palette_with(TintStrength { damage, pickup })
+    };
+    body.bonus_count = 24;
+    assert_eq!(palette(&body, 0.0, 1.0), body.view_palette());
+    assert_eq!(palette(&body, 1.0, 0.1), 10);
+    assert_eq!(palette(&body, 1.0, 0.0), 0);
+    body.damage_count = 64;
+    assert_eq!(palette(&body, 1.0, 0.0), body.view_palette());
+    assert_eq!(palette(&body, 0.5, 0.0), 5);
+    assert_eq!(palette(&body, 0.1, 0.0), 2);
+    // Without the red, the pickup under it shows.
+    assert_eq!(palette(&body, 0.0, 1.0), 12);
+    assert_eq!(palette(&body, 0.0, 0.0), 0);
+}
+
+#[test]
 fn a_dead_player_sinks_and_turns_to_face_the_killer() {
     let map = level(&[]);
     let mut b = PlayerBody::spawn(&map).unwrap();
