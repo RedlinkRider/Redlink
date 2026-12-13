@@ -283,33 +283,31 @@ fn sky_texels_follow_view_angle_and_slope() {
 }
 
 #[test]
-fn linear_sky_columns_are_even_across_the_screen() {
-    for yaw in [0.0_f32, 0.7, 3.0, -2.2] {
-        let forward = [yaw.cos(), -yaw.sin()];
-        // `side` is the view slope to the left, as across a level screen.
-        let texel = |side: f32| {
-            let direction = [
-                forward[0] + side * forward[1],
-                0.3,
-                forward[1] - side * forward[0],
-            ];
-            (
-                linear_sky_texel(direction, forward),
-                classic_sky_texel(direction, forward),
-            )
+fn a_stretched_sky_spans_a_level_view_and_fades_only_when_pitched() {
+    let forward = [0.6, -0.8];
+    for (edges, half_height) in [([0.0, 128.0], 0.5), ([8.0, 120.0], 1.3)] {
+        let row = |slope: f32| {
+            let direction = [forward[0] * 5.0, slope * 5.0, forward[1] * 5.0];
+            stretched_sky_row(direction, forward, edges, half_height)
         };
-        // Both agree in the middle and 45 degrees to either side.
-        for side in [-1.0, 0.0, 1.0] {
-            let (linear, classic) = texel(side);
-            let turns = (linear[0] - classic[0]) / 1024.0;
-            assert!((turns - turns.round()).abs() < 1e-4, "{yaw} {side}");
-            assert_eq!(linear[1], classic[1]);
+        for (slope, expected) in
+            [(half_height, edges[0]), (0.0, 64.0), (-half_height, edges[1])]
+        {
+            assert!((row(slope) - expected).abs() < 1e-3, "{slope}");
         }
-        // Equal steps across the screen are equal steps in the texture.
-        let columns =
-            [-1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5].map(|side| texel(side).0[0]);
-        for pair in columns.windows(2) {
-            assert!((pair[1] - pair[0] - 64.0).abs() < 1e-2, "{columns:?}");
+
+        let fade = |pitch| stretched_sky_fade_rows(pitch, edges, half_height);
+        assert_eq!(fade(0.0), 0.0);
+        for row in [edges[0] + 0.5, 64.0, edges[1] - 0.5] {
+            assert_eq!(sky_cap_weight(row, edges, fade(0.0)), 0.0);
+        }
+        assert_eq!(fade(0.1), fade(-0.1));
+        assert!(fade(0.1) > 0.0 && fade(0.1) < SKY_CAP_FADE_ROWS);
+        assert_eq!(fade(50.0), SKY_CAP_FADE_ROWS);
+        // Beyond an edge only the cap shows, however small the fade.
+        for pitch in [0.0, 0.1, 50.0] {
+            assert_eq!(sky_cap_weight(edges[0], edges, fade(pitch)), 1.0);
+            assert_eq!(sky_cap_weight(edges[1], edges, fade(pitch)), 1.0);
         }
     }
 }
@@ -335,16 +333,16 @@ fn the_sky_fades_into_its_caps_inside_both_edges() {
     let edges = [8.0, 120.0];
     // Away from both edges, the horizon included, the texture shows.
     for row in [8.0 + SKY_CAP_FADE_ROWS, 64.0, 120.0 - SKY_CAP_FADE_ROWS] {
-        assert_eq!(sky_cap_weight(row, edges), 0.0);
+        assert_eq!(sky_cap_weight(row, edges, SKY_CAP_FADE_ROWS), 0.0);
     }
     // Each fade is linear and ends at its edge.
     let half = SKY_CAP_FADE_ROWS / 2.0;
     for row in [8.0 + half, 120.0 - half] {
-        let weight = sky_cap_weight(row, edges);
+        let weight = sky_cap_weight(row, edges, SKY_CAP_FADE_ROWS);
         assert!((weight - 0.5).abs() < 1e-3, "{weight}");
     }
     for row in [8.0, 120.0, -1e6, 1e6] {
-        assert_eq!(sky_cap_weight(row, edges), 1.0);
+        assert_eq!(sky_cap_weight(row, edges, SKY_CAP_FADE_ROWS), 1.0);
     }
     // The shader fades over the same rows.
     let constant =

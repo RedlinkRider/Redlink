@@ -1,13 +1,15 @@
 struct Camera {
     view_projection: mat4x4<f32>,
-    // World-space eye position; w is the sky rows per unit of view slope.
+    // World-space eye position; w is the sky rows per unit of view slope,
+    // or the view slope of half the view's height when the sky is stretched.
     position: vec4<f32>,
-    // Unit view direction projected on the ground in x and z.
+    // Unit view direction projected on the ground in x and z; y is the slope of
+    // the view's pitch.
     forward: vec3<f32>,
     level_tics: u32,
     // x: light steps added to every sector light (`extralight`); y: the
     // fixed colormap row, or -1; z: whether the sky takes it too;
-    // w: whether sky columns are linear.
+    // w: whether the sky is stretched.
     lighting: vec4<i32>,
 };
 
@@ -198,9 +200,25 @@ fn colormap_row(light_level: i32, surface: i32, depth: f32) -> i32 {
 }
 
 // Sky row along a world-space direction: negative above row 0. Mirrors
-// `sky_row` in mod.rs.
-fn sky_row(direction: vec3<f32>) -> f32 {
-    return 100.0 - camera.position.w * direction.y / sky_depth(direction);
+// `sky_row` and, for a stretched sky, `stretched_sky_row` in mod.rs.
+fn sky_row(direction: vec3<f32>, edges: vec2<f32>) -> f32 {
+    let slope = direction.y / sky_depth(direction);
+    if camera.lighting.w != 0 {
+        return 0.5 * (edges.x + edges.y)
+            - 0.5 * (edges.y - edges.x) * slope / camera.position.w;
+    }
+    return 100.0 - camera.position.w * slope;
+}
+
+// Rows over which the sky fades into its caps. Mirrors
+// `stretched_sky_fade_rows` in mod.rs for a stretched sky.
+fn sky_fade_rows(edges: vec2<f32>) -> f32 {
+    if camera.lighting.w != 0 {
+        let past_edge = 0.5 * (edges.y - edges.x) * abs(camera.forward.y)
+            / camera.position.w;
+        return min(past_edge, SKY_CAP_FADE_ROWS);
+    }
+    return SKY_CAP_FADE_ROWS;
 }
 
 // Depth along the level view direction, so a row is a screen row of
@@ -213,15 +231,8 @@ fn sky_depth(direction: vec3<f32>) -> f32 {
 }
 
 // Sky column along a world-space direction. With `sky_row`, mirrors
-// `classic_sky_texel` and `linear_sky_texel` in mod.rs, which document the
-// derivation.
+// `classic_sky_texel` in mod.rs, which documents the derivation.
 fn sky_column(direction: vec3<f32>) -> f32 {
-    if camera.lighting.w != 0 {
-        let forward = camera.forward;
-        let left = forward.z * direction.x - forward.x * direction.z;
-        return atan2(-forward.z, forward.x) * (1024.0 / 6.2831853)
-            + 128.0 * left / sky_depth(direction);
-    }
     return atan2(-direction.z, direction.x) * (1024.0 / 6.2831853);
 }
 
@@ -235,7 +246,7 @@ fn sky_texture_row(row: f32, edges: vec2<f32>) -> f32 {
 // mod.rs.
 fn sky_cap_weight(row: f32, edges: vec2<f32>) -> f32 {
     let inside = min(row - edges.x, edges.y - row);
-    return 1.0 - clamp(inside / SKY_CAP_FADE_ROWS, 0.0, 1.0);
+    return 1.0 - clamp(inside / max(sky_fade_rows(edges), 0.001), 0.0, 1.0);
 }
 
 // A shaded texel and whether the texture covers it.
@@ -263,7 +274,7 @@ fn shade(input: VertexOutput) -> Shaded {
     var cap_index = i32(sky_caps.top.r);
     if sky {
         let edges = vec2(sky_caps.top.a, sky_caps.bottom.a);
-        let row = sky_row(input.view_offset);
+        let row = sky_row(input.view_offset, edges);
         uv = vec2(
             sky_column(input.view_offset),
             sky_texture_row(row, edges),

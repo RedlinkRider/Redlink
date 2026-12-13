@@ -10,9 +10,8 @@
   fire.
 - Add Mouselook under Options > Mouse. When it is off, the view stays level and
   the mouse only turns it.
-- Add Linear Sky under Options > Video. It spaces the sky evenly across the
-  window instead of stretching it towards the sides of wide screens. It is off
-  by default.
+- Add Stretch Sky under Options > Video. It makes the sky as tall as the view,
+  so rooms with a sky floor show it down to the bottom. It is off by default.
 
 ### Architecture
 

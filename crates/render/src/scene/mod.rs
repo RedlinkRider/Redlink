@@ -76,14 +76,16 @@ pub fn classic_colormap_row(
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct CameraUniform {
     view_projection: [[f32; 4]; 4],
-    /// World-space eye position, then the sky rows per unit of view slope.
+    /// World-space eye position, then the sky rows per unit of view slope,
+    /// or the view slope of half the view's height when the sky is stretched.
     position: [f32; 4],
-    /// Unit view direction projected on the ground, in X and Z.
+    /// Unit view direction projected on the ground, in X and Z, with the
+    /// slope of the view's pitch in Y.
     forward: [f32; 3],
     /// In the final word of the existing 16-byte aligned camera slot.
     level_tics: u32,
     /// Light steps added to every sector light, the fixed colormap row or
-    /// -1, whether the sky takes it too, and whether its columns are linear.
+    /// -1, whether the sky takes it too, and whether it is stretched.
     lighting: [i32; 4],
 }
 
@@ -112,20 +114,34 @@ pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
     [column, sky_row(direction, forward)]
 }
 
-/// Sky texel `[column, row]` as [`classic_sky_texel`], but with columns
-/// spaced evenly across the screen instead of by view angle, so the sky is
-/// not stretched towards the sides of a wide view. 45 degrees of sky span
-/// each unit of view slope to either side, so both agree in the middle and
-/// at the edges of a 90 degree view, and the view direction still turns the
-/// sky as before.
+/// Sky row along `direction` when the sky is stretched to the view's height:
+/// the whole sky, texture rows `edges[0]` to `edges[1]`, spans a level view
+/// whose half height has the view slope `half_height`. This is the reference
+/// for the stretched case of `sky_row` in the shader.
 #[must_use]
-pub fn linear_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
-    let [x, _, z] = direction;
-    let left = forward[1] * x - forward[0] * z;
-    let middle = (-forward[1]).atan2(forward[0]);
-    let column = middle * (1024.0 / std::f32::consts::TAU)
-        + 128.0 * left / sky_depth(direction, forward);
-    [column, sky_row(direction, forward)]
+pub fn stretched_sky_row(
+    direction: [f32; 3],
+    forward: [f32; 2],
+    edges: [f32; 2],
+    half_height: f32,
+) -> f32 {
+    let [top, bottom] = edges;
+    let slope = direction[1] / sky_depth(direction, forward);
+    0.5 * (top + bottom) - 0.5 * (bottom - top) * slope / half_height
+}
+
+/// Rows over which a stretched sky fades into its caps, for a view pitched
+/// by the slope `pitch`. A level view shows the sky up to both edges, so
+/// nothing fades; the fade grows with the rows of cap the pitch brings into
+/// view, up to [`SKY_CAP_FADE_ROWS`].
+#[must_use]
+pub fn stretched_sky_fade_rows(
+    pitch: f32,
+    edges: [f32; 2],
+    half_height: f32,
+) -> f32 {
+    let past_edge = 0.5 * (edges[1] - edges[0]) * pitch.abs() / half_height;
+    past_edge.min(SKY_CAP_FADE_ROWS)
 }
 
 /// Texture row shown at sky `row`, for a sky spanning texture rows
@@ -149,14 +165,13 @@ pub const SKY_CAP_FADE_ROWS: f32 = 28.0;
 /// rows `edges[0]` to just before `edges[1]`. This is the reference for
 /// `sky_cap_weight` in the shader.
 ///
-/// The weight is 0 farther than [`SKY_CAP_FADE_ROWS`] rows inside both
-/// edges, rises linearly to 1 at the nearer edge and stays 1 beyond it, as
+/// The weight is 0 farther than `fade_rows` rows inside both edges, rises linearly to 1 at the nearer edge and stays 1 beyond it, as
 /// in Helion. Rows advance without bound toward the zenith and the nadir,
 /// so the caps fill a view pitched far up or down.
 #[must_use]
-pub fn sky_cap_weight(row: f32, edges: [f32; 2]) -> f32 {
+pub fn sky_cap_weight(row: f32, edges: [f32; 2], fade_rows: f32) -> f32 {
     let inside = (row - edges[0]).min(edges[1] - row);
-    1.0 - (inside / SKY_CAP_FADE_ROWS).clamp(0.0, 1.0)
+    1.0 - (inside / fade_rows.max(0.001)).clamp(0.0, 1.0)
 }
 
 /// Sky row along a direction: negative above row 0.
@@ -198,8 +213,8 @@ fn sky_rows_per_slope() -> f32 {
 }
 
 pub(super) struct UploadedScene {
-    /// Whether sky columns are spaced evenly across the screen.
-    pub(super) linear_sky: bool,
+    /// Whether the sky is stretched to the view's height.
+    pub(super) stretch_sky: bool,
     pub(super) vertex_buffer: wgpu::Buffer,
     pub(super) index_buffer: wgpu::Buffer,
     materials: Vec<UploadedMaterial>,
@@ -538,7 +553,7 @@ impl UploadedScene {
             &cluster_height_reach(clusters, indices, &vertices),
         )?;
         Ok(Self {
-            linear_sky: false,
+            stretch_sky: false,
             vertex_buffer,
             index_buffer,
             materials,
@@ -664,12 +679,17 @@ impl UploadedScene {
             rh::view::look_to_mat4(position, forward.normalize(), Vec3::Y);
         let view_projection = perspective(tangents) * view;
         self.culling.set_view_projection(view_projection);
+        let sky_scale =
+            if self.stretch_sky { tangents[1] } else { sky_rows_per_slope() };
+        let level = Vec3::new(forward.x, 0.0, forward.z);
+        let pitch = forward.y / level.length().max(0.001 * forward.length());
         let uniform = CameraUniform {
             view_projection: view_projection.to_cols_array_2d(),
-            position: position.extend(sky_rows_per_slope()).to_array(),
-            forward: Vec3::new(forward.x, 0.0, forward.z)
+            position: position.extend(sky_scale).to_array(),
+            forward: level
                 .try_normalize()
                 .unwrap_or(Vec3::X)
+                .with_y(pitch)
                 .to_array(),
             level_tics,
             lighting: [
@@ -679,7 +699,7 @@ impl UploadedScene {
                     .and_then(|row| i32::try_from(row).ok())
                     .unwrap_or(-1),
                 i32::from(light.fixed_sky),
-                i32::from(self.linear_sky),
+                i32::from(self.stretch_sky),
             ],
         };
         queue.write_buffer(

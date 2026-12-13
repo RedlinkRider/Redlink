@@ -106,7 +106,7 @@ impl Config {
             }
             "usegamma" => number(0..=4).map(|value| self.gamma = value),
             "autorun" => set_flag(&mut self.settings.always_run),
-            "linearsky" => set_flag(&mut self.redlink.linear_sky),
+            "stretchsky" => set_flag(&mut self.redlink.stretch_sky),
             "redlink_screen_melt" => set_flag(&mut self.settings.screen_melt),
             "redlink_vsync" => set_flag(&mut self.redlink.vsync),
             "redlink_field_of_view" => value
@@ -147,7 +147,7 @@ impl Config {
             ("screenblocks", self.screen_blocks.to_string()),
             ("usegamma", self.gamma.to_string()),
             ("autorun", flag(self.settings.always_run)),
-            ("linearsky", flag(self.redlink.linear_sky)),
+            ("stretchsky", flag(self.redlink.stretch_sky)),
             ("redlink_screen_melt", flag(self.settings.screen_melt)),
             ("redlink_vsync", flag(self.redlink.vsync)),
             (
@@ -245,7 +245,7 @@ mod tests {
         config.settings.always_run = true;
         config.settings.screen_melt = false;
         config.redlink.vsync = false;
-        config.redlink.linear_sky = true;
+        config.redlink.stretch_sky = true;
         config.redlink.field_of_view_degrees = 110.0;
         config.redlink.shown_text.fps = false;
         config.redlink.shown_text.map_title = false;

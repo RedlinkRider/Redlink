@@ -363,9 +363,9 @@ impl WindowSession {
                 self.apply_settings();
                 Ok(false)
             }
-            Some(MenuAction::ToggleLinearSky) => {
-                let linear_sky = &mut self.redlink_settings.linear_sky;
-                *linear_sky = !*linear_sky;
+            Some(MenuAction::ToggleStretchSky) => {
+                let stretch_sky = &mut self.redlink_settings.stretch_sky;
+                *stretch_sky = !*stretch_sky;
                 self.apply_settings();
                 Ok(false)
             }

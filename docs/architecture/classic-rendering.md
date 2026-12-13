@@ -111,9 +111,7 @@ shader ignores their texture coordinates and samples the map's sky texture from 
 fragment (`redlink_render::classic_sky_texel` is the CPU reference):
 
 * 1024 texture columns span a full turn, counted counterclockwise from map east, so a 256-wide sky repeats four times
-  and appears mirrored, as in the original. Columns by view angle stretch towards the sides of a wide view. Options >
-  Video > Linear Sky (`linearsky`, off by default) spaces them evenly across the screen instead, 128 columns per unit of
-  view slope (`redlink_render::linear_sky_texel`). Both agree in the middle and 45 degrees to either side.
+  and appears mirrored, as in the original.
 * Row 100 lies on the horizon and row 0 on the top edge of the classic full-height view, at view slope 100/160
   (`SKY_TOP_SLOPE`). This calibration is fixed rather than taken from the camera, so a different field of view shows
   more or less of the same world-fixed sky instead of rescaling it. A row is a screen row of a level view, straight
@@ -128,6 +126,11 @@ fragment (`redlink_render::classic_sky_texel` is the CPU reference):
   `redlink_render::sky_cap_weight` is the CPU reference), so the rows of a level view nearest each edge are tinted
   toward its cap. Rows advance without bound toward the zenith and nadir, so a view pitched far up or down shows only
   the cap.
+* Options > Video > Stretch Sky (`stretchsky`, off by default) makes the sky exactly as tall as a level view, at any
+  field of view and view size (`redlink_render::stretched_sky_row`). The middle of the sky then lies on the horizon
+  instead of row 100, so the bottom of the texture, such as the mountains of `SKY1`, sinks below it and shows only where
+  a view sees sky that low. A level view has no fade. Pitching the view brings in a cap, and the fade grows with the
+  rows of cap in view, up to the same 28 rows (`redlink_render::stretched_sky_fade_rows`).
 
 Sky surfaces write depth, so they hide what lies beyond them. The classic renderer hides geometry behind the sky in some
 places and not in others, and Redlink places its sky surfaces to match:
@@ -173,7 +176,7 @@ the fade on the edge; the mirrored rows read as a repetition of the sky and were
 
 * **Partial**: classic sky ceilings and floors, and upper spans between sky ceilings.
   * Evidence: renderer tests for the texel mapping, the sky edges, the
-    held edges and the cap fades; scene tests for sky
+    held edges, the cap fades and the stretched sky; scene tests for sky
     texture selection, sky planes, the missing-texture fallback, sky groups
     and the sky surfaces above walls and neighbours. Freedoom 0.13 `freedoom2.wad` `MAP01` was
     rendered offscreen through the repository's shader on lavapipe (Vulkan)

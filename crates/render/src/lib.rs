@@ -13,7 +13,8 @@ use crate::map::MapRenderer;
 pub use crate::scene::mesh;
 pub use crate::scene::{
     CullingStats, OcclusionSample, SKY_CAP_FADE_ROWS, classic_colormap_row,
-    classic_sky_texel, linear_sky_texel, sky_cap_weight, sky_texture_row,
+    classic_sky_texel, sky_cap_weight, sky_texture_row,
+    stretched_sky_fade_rows, stretched_sky_row,
 };
 use crate::scene::{
     DepthTarget, GpuCullingPipeline, ScenePipelines, UploadedScene,
@@ -310,7 +311,7 @@ pub struct Renderer<'window> {
     screen_blocks: u8,
     field_of_view_degrees: f32,
     light: ViewLight,
-    linear_sky: bool,
+    stretch_sky: bool,
     /// The copy of the scene fuzz samples, when the surface can be copied.
     scene_copy: Option<fuzz::SceneCopy>,
     /// Gamma correction level, below [`GAMMA_LEVELS`].
@@ -522,7 +523,7 @@ impl<'window> Renderer<'window> {
     ) -> Result<(), RenderError> {
         let tangents = self.scene_view_tangents();
         if let Some(scene) = &mut self.scene {
-            scene.linear_sky = self.linear_sky;
+            scene.stretch_sky = self.stretch_sky;
             scene.update_camera(
                 &self.queue,
                 position,
@@ -552,10 +553,10 @@ impl<'window> Renderer<'window> {
         self.light = light;
     }
 
-    /// Spaces the sky's columns evenly across the view instead of by view
-    /// angle, from the next [`Self::set_camera`]. Off until set.
-    pub const fn set_linear_sky(&mut self, enabled: bool) {
-        self.linear_sky = enabled;
+    /// Stretches the whole sky to the height of a level view, from the next
+    /// [`Self::set_camera`]. Off until set.
+    pub const fn set_stretch_sky(&mut self, enabled: bool) {
+        self.stretch_sky = enabled;
     }
 
     /// Sets Redlink's view-size step, clamped to 2..=12. Steps 11 and 12 fill

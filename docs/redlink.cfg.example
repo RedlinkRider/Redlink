@@ -18,8 +18,8 @@ screenblocks 10
 usegamma 0
 # Run without holding the run key.
 autorun 0
-# Space the sky evenly across the window instead of stretching it towards the sides.
-linearsky 0
+# Stretch the sky to the height of the view.
+stretchsky 0
 
 # Redlink's own settings.
 # The screen melt between screens.

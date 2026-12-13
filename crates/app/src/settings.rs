@@ -93,8 +93,8 @@ pub(crate) struct RedlinkSettings {
     pub field_of_view_degrees: f32,
     /// Whether frames wait for the display's refresh.
     pub vsync: bool,
-    /// Whether the sky's columns are spaced evenly across the window.
-    pub linear_sky: bool,
+    /// Whether the sky is stretched to the height of the view.
+    pub stretch_sky: bool,
     pub shown_text: ShownText,
     pub player_name: String,
 }
@@ -105,7 +105,7 @@ impl Default for RedlinkSettings {
             field_of_view_degrees:
                 redlink_render::DEFAULT_FIELD_OF_VIEW_DEGREES,
             vsync: true,
-            linear_sky: false,
+            stretch_sky: false,
             shown_text: ShownText::default(),
             player_name: "Player".to_owned(),
         }

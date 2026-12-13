@@ -374,8 +374,8 @@ for a classic or community concept.
   `F_END`. Doom Wiki usage.
 * **Sky.** The ceiling flat `F_SKY1` drawn as the level's sky texture.
   Source: `skyflatnum`.
-* **Linear sky.** A sky whose columns are spaced evenly across the screen
-  instead of by view angle. Community term.
+* **Stretched sky.** A sky drawn taller than its texture, to cover more of
+  the view. Community term.
 * **Mouselook.** Looking up and down with the mouse. Community term, also
   free look.
 * **Hall of mirrors (HOM).** The smeared picture left where the map draws
