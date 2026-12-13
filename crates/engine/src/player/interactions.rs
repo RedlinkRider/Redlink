@@ -9,16 +9,22 @@ use super::{
 };
 use crate::level::line_trace::crossings;
 use crate::level::{
-    ActorId, LineCrossing, MapPoint, RuntimeLevel, RuntimeThingId,
+    ActorId, LineCrossing, MapPoint, RuntimeLevel, RuntimeThing, RuntimeThingId,
 };
 use crate::specials::{KeyColor, KeyItem};
 use crate::things::{
-    DoomThingKind, DoomThingSpawnHeight, doom_pickup_kind,
+    DoomPickupKind, DoomThingKind, DoomThingSpawnHeight, doom_pickup_kind,
     doom_thing_appearance,
 };
 
 /// Pickup flash added per item. Source: `BONUSADD`.
 const BONUS_ADD: u8 = 6;
+/// How far from the body's centre an item is touched, along either axis: the
+/// radii of the player and of an item. Source: `PIT_CheckThing`.
+const ITEM_REACH: f64 = PLAYER_RADIUS + 20.0;
+/// How far below the feet an item is still touched. Source: `8*FRACUNIT` in
+/// `P_TouchSpecialThing`.
+const ITEM_REACH_BELOW: f64 = 8.0;
 
 impl PlayerBody {
     /// Collects items at the starting position and after each accepted
@@ -96,63 +102,51 @@ impl PlayerBody {
         messages
     }
 
+    /// Whether the body at `position` touches an item lying at `item`, with
+    /// its base at `item_z`: within reach of the feet and body, from any
+    /// sector. Source: `P_TouchSpecialThing`.
+    fn touches_item(
+        &self,
+        position: MapPoint,
+        item: MapPoint,
+        item_z: f64,
+    ) -> bool {
+        let offset = offset_between(position, item);
+        offset.x.abs() < ITEM_REACH
+            && offset.y.abs() < ITEM_REACH
+            && (-ITEM_REACH_BELOW..=PLAYER_HEIGHT)
+                .contains(&(item_z - self.feet_z))
+    }
+
     fn collect_keys(
         &mut self,
         level: &mut RuntimeLevel,
         position: MapPoint,
     ) -> Vec<GameMessage> {
-        const REACH: f64 = PLAYER_RADIUS + 20.0;
-        if level.keys.is_empty()
-            || !level.keys.iter().any(|key| {
-                let offset = offset_between(position, key.position);
-                offset.x.abs() < REACH && offset.y.abs() < REACH
-            })
-        {
-            return Vec::new();
-        }
-        // A key touches the player within reach of its feet and body, from
-        // any sector. Source: `P_TouchSpecialThing`.
-        let reachable: std::collections::BTreeSet<_> = level
+        let touched: Vec<_> = level
             .keys
             .iter()
             .filter(|key| {
                 level.sector(key.sector).is_some_and(|sector| {
-                    (-8.0..=PLAYER_HEIGHT)
-                        .contains(&(sector.floor_height - self.feet_z))
-                })
+                    self.touches_item(
+                        position,
+                        key.position,
+                        sector.floor_height,
+                    )
+                }) && level.thing_spawned(key.id)
             })
-            .map(|key| key.id)
+            .copied()
             .collect();
-        let mut collected = Vec::new();
-        let spawned_keys: std::collections::BTreeSet<_> = level
-            .keys
-            .iter()
-            .filter(|key| level.thing_spawned(key.id))
-            .map(|key| key.id)
-            .collect();
-        level.keys.retain(|key| {
-            if !spawned_keys.contains(&key.id) {
-                return true;
-            }
-            let offset = offset_between(position, key.position);
-            if key.item == KeyItem::Either
-                || !reachable.contains(&key.id)
-                || offset.x.abs() >= REACH
-                || offset.y.abs() >= REACH
-            {
-                return true;
-            }
-            self.keys.give(key.color, key.item);
-            collected.push((key.id, key_message(key.color, key.item)));
-            false
-        });
         let mut messages = Vec::new();
-        for (id, key_message) in collected {
-            level.mark_thing_collected(id);
-            self.bonus_count = self.bonus_count.saturating_add(BONUS_ADD);
-            if let Some(message) = key_message {
-                messages.push(message);
-            }
+        for key in touched {
+            let Some(message) = key_message(key.color, key.item) else {
+                continue;
+            };
+            level.keys.retain(|other| other.id != key.id);
+            level.mark_thing_collected(key.id);
+            self.keys.give(key.color, key.item);
+            self.flash_for_pickup();
+            messages.push(message);
         }
         messages
     }
@@ -162,7 +156,31 @@ impl PlayerBody {
         level: &mut RuntimeLevel,
         position: MapPoint,
     ) -> Vec<GameMessage> {
-        const REACH: f64 = PLAYER_RADIUS + 20.0;
+        let mut touched = self.touched_things(level, position);
+        touched.extend(self.touched_dropped_items(level, position));
+        let mut messages = Vec::new();
+        for (source, pickup) in touched {
+            let badly_injured = self.inventory.health() < 25;
+            let dropped = matches!(source, PickupSource::Dropped(_));
+            if !self.inventory.apply_pickup(pickup, level.skill(), dropped) {
+                continue;
+            }
+            match source {
+                PickupSource::Thing(id) => _ = level.mark_thing_collected(id),
+                PickupSource::Dropped(id) => level.collect_dropped_item(id),
+            }
+            self.flash_for_pickup();
+            messages.extend(pickup_message(pickup, badly_injured));
+        }
+        messages
+    }
+
+    /// The map's pickups the body touches at `position`, not yet collected.
+    fn touched_things(
+        &self,
+        level: &RuntimeLevel,
+        position: MapPoint,
+    ) -> Vec<(PickupSource, DoomPickupKind)> {
         let candidates = level.thing_candidates(
             MapPoint {
                 x: position.x - PLAYER_RADIUS,
@@ -173,24 +191,16 @@ impl PlayerBody {
                 y: position.y + PLAYER_RADIUS,
             },
         );
-        let mut ready = Vec::new();
-        for thing in candidates {
+        let touched = |thing: &RuntimeThing| {
             if level.thing_collected(thing.id) {
-                continue;
+                return None;
             }
-            let Some(appearance) = doom_thing_appearance(thing.type_id)
-                .filter(|appearance| appearance.kind == DoomThingKind::Pickup)
-            else {
-                continue;
-            };
-            let Some(pickup) = doom_pickup_kind(thing.type_id) else {
-                continue;
-            };
-            let offset = offset_between(position, thing.position);
-            if offset.x.abs() >= REACH || offset.y.abs() >= REACH {
-                continue;
-            }
-            let Some(sector) = level.sector(thing.sector) else { continue };
+            let appearance =
+                doom_thing_appearance(thing.type_id).filter(|appearance| {
+                    appearance.kind == DoomThingKind::Pickup
+                })?;
+            let pickup = doom_pickup_kind(thing.type_id)?;
+            let sector = level.sector(thing.sector)?;
             let bottom = match appearance.spawn_height {
                 DoomThingSpawnHeight::Floor => {
                     sector.floor_height + thing.height
@@ -201,53 +211,44 @@ impl PlayerBody {
                         - thing.height
                 }
             };
-            let bottom_from_feet = bottom - self.feet_z;
-            // Doom checks the pickup base against the player's feet and body
-            // height, allowing only eight units of reach below the feet.
-            if bottom_from_feet > PLAYER_HEIGHT || bottom_from_feet < -8.0 {
-                continue;
-            }
-            ready.push((PickupSource::Thing(thing.id), pickup));
-        }
-        let things = ready.len();
-        for actor in level
-            .actors_near(position, REACH)
-            .filter(|actor| actor.is_dropped())
-        {
-            let Some(pickup) = actor.type_id().and_then(doom_pickup_kind)
-            else {
-                continue;
-            };
-            let offset = offset_between(position, actor.position());
-            let bottom_from_feet = actor.feet_z() - self.feet_z;
-            if offset.x.abs() < REACH
-                && offset.y.abs() < REACH
-                && (-8.0..=PLAYER_HEIGHT).contains(&bottom_from_feet)
-            {
-                ready.push((PickupSource::Dropped(actor.id()), pickup));
-            }
-        }
-        if let Some(dropped) = ready.get_mut(things..) {
-            dropped.sort_by_key(|(source, _)| match source {
-                PickupSource::Dropped(id) => Some(*id),
-                PickupSource::Thing(_) => None,
-            });
-        }
-        let mut messages = Vec::new();
-        for (source, pickup) in ready {
-            let badly_injured = self.inventory.health() < 25;
-            let dropped = matches!(source, PickupSource::Dropped(_));
-            if !self.inventory.apply_pickup(pickup, level.skill(), dropped) {
-                continue;
-            }
-            match source {
-                PickupSource::Thing(id) => _ = level.mark_thing_collected(id),
-                PickupSource::Dropped(id) => level.collect_dropped_item(id),
-            }
-            self.bonus_count = self.bonus_count.saturating_add(BONUS_ADD);
-            messages.extend(pickup_message(pickup, badly_injured));
-        }
-        messages
+            self.touches_item(position, thing.position, bottom)
+                .then_some((PickupSource::Thing(thing.id), pickup))
+        };
+        candidates.into_iter().filter_map(touched).collect()
+    }
+
+    /// The items killed monsters dropped that the body touches at `position`,
+    /// in actor order.
+    fn touched_dropped_items(
+        &self,
+        level: &RuntimeLevel,
+        position: MapPoint,
+    ) -> Vec<(PickupSource, DoomPickupKind)> {
+        let mut touched: Vec<_> = level
+            .actors_near(position, ITEM_REACH)
+            .filter(|actor| {
+                actor.is_dropped()
+                    && self.touches_item(
+                        position,
+                        actor.position(),
+                        actor.feet_z(),
+                    )
+            })
+            .filter_map(|actor| {
+                let pickup = actor.type_id().and_then(doom_pickup_kind)?;
+                Some((actor.id(), pickup))
+            })
+            .collect();
+        touched.sort_by_key(|&(id, _)| id);
+        touched
+            .into_iter()
+            .map(|(id, pickup)| (PickupSource::Dropped(id), pickup))
+            .collect()
+    }
+
+    /// Tints the view gold for an item picked up.
+    fn flash_for_pickup(&mut self) {
+        self.bonus_count = self.bonus_count.saturating_add(BONUS_ADD);
     }
 }
 
@@ -272,11 +273,11 @@ fn key_message(color: KeyColor, item: KeyItem) -> Option<GameMessage> {
 
 /// The message for `pickup`; none for weapons that are never picked up.
 fn pickup_message(
-    pickup: crate::DoomPickupKind,
+    pickup: DoomPickupKind,
     badly_injured: bool,
 ) -> Option<GameMessage> {
-    use crate::DoomPickupKind as Pickup;
     use crate::WeaponType as Weapon;
+    use DoomPickupKind as Pickup;
     Some(match pickup {
         Pickup::HealthBonus => GameMessage::HealthBonus,
         Pickup::ArmorBonus => GameMessage::ArmorBonus,
