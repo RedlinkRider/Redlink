@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
     Activation, CeilingAction, FloorAction, LineAction, LineActivator,
-    PlatformAction, SectorTarget, floor,
+    PlatformAction, SectorTarget, Trigger, floor,
 };
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 
@@ -18,36 +18,27 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
     let mut moving = BTreeSet::new();
     let mut changing_surfaces = None;
     for tag in level.boss_death_tags() {
-        moving.extend(
-            level.tagged_sectors(i32::from(tag)).map(RuntimeSectorId::index),
-        );
+        moving.extend(tagged_indices(level, tag.into()));
     }
     for line in level.lines() {
         let Some(trigger) = line.special.trigger else { continue };
-        if line.special.action == LineAction::Donut {
-            for hole in level.tagged_sectors(line.tag) {
-                if let Some((ring, _)) = floor::donut_sectors(level, hole) {
-                    moving.extend([hole.index(), ring.index()]);
+        match line.special.action {
+            LineAction::Donut => {
+                for hole in level.tagged_sectors(line.tag) {
+                    if let Some((ring, _)) = floor::donut_sectors(level, hole) {
+                        moving.extend([hole.index(), ring.index()]);
+                    }
                 }
             }
-            continue;
-        }
-        if let LineAction::Ceiling(action) = line.special.action {
-            if action != CeilingAction::Stop
-                && (trigger.by_classic_player_crossing()
-                    || (trigger.activation == Activation::Switch
-                        && trigger.players))
+            LineAction::Door(door)
+                if door.target == SectorTarget::BackSector =>
             {
-                moving.extend(
-                    level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
-                );
+                if trigger.activation == Activation::Manual {
+                    moving.extend(line.back.map(RuntimeSectorId::index));
+                }
             }
-            continue;
-        }
-        if let LineAction::Stairs(_) = line.special.action {
-            if trigger.by_classic_player_crossing()
-                || (trigger.activation == Activation::Switch && trigger.players)
-            {
+            _ if !started_by_player(trigger) => {}
+            LineAction::Stairs(_) => {
                 let changing = changing_surfaces
                     .get_or_insert_with(|| changing_floor_surfaces(level));
                 floor::collect_stair_sectors(
@@ -57,58 +48,31 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
                     &mut moving,
                 );
             }
-            continue;
-        }
-        if let LineAction::Floor(_) = line.special.action {
-            if trigger.by_classic_player_crossing()
-                || trigger.by_classic_shot(LineActivator::Player)
-                || (trigger.activation == Activation::Switch && trigger.players)
-            {
-                moving.extend(
-                    level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
-                );
-            }
-            continue;
-        }
-        if let LineAction::Platform(action) = line.special.action {
-            if !matches!(action, PlatformAction::Stop)
-                && (trigger.by_classic_player_crossing()
-                    || trigger.by_classic_shot(LineActivator::Player)
-                    || (trigger.activation == Activation::Switch
-                        && trigger.players))
-            {
-                moving.extend(
-                    level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
-                );
-            }
-            continue;
-        }
-        let LineAction::Door(door) = line.special.action else { continue };
-        match (trigger.activation, door.target) {
-            (Activation::Manual, SectorTarget::BackSector) => {
-                moving.extend(line.back.map(RuntimeSectorId::index));
-            }
-            (Activation::Switch, SectorTarget::Tagged) => moving.extend(
-                level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
-            ),
-            (Activation::Walk, SectorTarget::Tagged)
-                if trigger.by_classic_player_crossing() =>
-            {
-                moving.extend(
-                    level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
-                );
-            }
-            (Activation::Gun, SectorTarget::Tagged)
-                if trigger.by_classic_shot(LineActivator::Player) =>
-            {
-                moving.extend(
-                    level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
-                );
+            LineAction::Ceiling(CeilingAction::Stop)
+            | LineAction::Platform(PlatformAction::Stop) => {}
+            LineAction::Door(_)
+            | LineAction::Ceiling(_)
+            | LineAction::Floor(_)
+            | LineAction::Platform(_) => {
+                moving.extend(tagged_indices(level, line.tag));
             }
             _ => {}
         }
     }
     moving
+}
+
+fn started_by_player(trigger: Trigger) -> bool {
+    trigger.by_classic_player_crossing()
+        || trigger.by_classic_shot(LineActivator::Player)
+        || (trigger.activation == Activation::Switch && trigger.players)
+}
+
+fn tagged_indices(
+    level: &RuntimeLevel,
+    tag: i32,
+) -> impl Iterator<Item = usize> {
+    level.tagged_sectors(tag).map(RuntimeSectorId::index)
 }
 
 /// Texels per tic each front sidedef scrolls, by decoded sidedef index, for
@@ -148,9 +112,7 @@ pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
                     | FloorAction::LowerToLowestAndCopyNeighbour
             )
         ) {
-            sectors.extend(
-                level.tagged_sectors(line.tag).map(RuntimeSectorId::index),
-            );
+            sectors.extend(tagged_indices(level, line.tag));
         }
     }
     sectors
