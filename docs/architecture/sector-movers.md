@@ -305,8 +305,9 @@ attacks. Switch feedback runs even when no mover can start. The engine entry poi
 weapon input and hitscan tracing are pending.
 
 The six classic card and skull thing types can be collected by a player in the same sector and within pickup reach.
-Classic locked doors accept either key of the requested colour. The inventory survives teleportation. Keys not spawned
-at the current skill cannot be collected. Pickup sprites, sounds and HUD feedback are pending.
+Classic locked doors accept either key of the requested colour. The inventory survives teleportation. Keys are taken
+away on leaving a level, as in `G_PlayerFinishLevel`. Keys not spawned at the current skill cannot be collected. Pickup
+sprites, sounds and HUD feedback are pending.
 
 ## Compatibility status
 

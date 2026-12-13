@@ -533,10 +533,9 @@ impl PlayerBody {
         level: &RuntimeLevel,
         player_number: DoomPlayerNumber,
     ) -> Result<Self, PlayerSpawnError> {
-        Self::spawn_with_campaign_state_for_player(
+        Self::spawn_with_inventory_for_player(
             level,
             PlayerInventory::new(),
-            [[false; 2]; 3],
             player_number,
         )
     }
@@ -559,36 +558,6 @@ impl PlayerBody {
     pub fn spawn_with_inventory_for_player(
         level: &RuntimeLevel,
         inventory: PlayerInventory,
-        player_number: DoomPlayerNumber,
-    ) -> Result<Self, PlayerSpawnError> {
-        Self::spawn_with_campaign_state_for_player(
-            level,
-            inventory,
-            [[false; 2]; 3],
-            player_number,
-        )
-    }
-
-    /// Builds a player with resources and key cards carried between maps.
-    pub fn spawn_with_campaign_state(
-        level: &RuntimeLevel,
-        inventory: PlayerInventory,
-        keys: [[bool; 2]; 3],
-    ) -> Result<Self, PlayerSpawnError> {
-        Self::spawn_with_campaign_state_for_player(
-            level,
-            inventory,
-            keys,
-            DoomPlayerNumber::One,
-        )
-    }
-
-    /// Builds a selected Doom player with resources and key cards carried
-    /// between maps.
-    pub fn spawn_with_campaign_state_for_player(
-        level: &RuntimeLevel,
-        inventory: PlayerInventory,
-        keys: [[bool; 2]; 3],
         player_number: DoomPlayerNumber,
     ) -> Result<Self, PlayerSpawnError> {
         let start = level
@@ -623,7 +592,7 @@ impl PlayerBody {
             tic_start_view_z: feet_z + PLAYER_EYE_HEIGHT,
             tic_turn_radians: 0.0,
             tic_builder: TicCommandBuilder::default(),
-            keys,
+            keys: [[false; 2]; 3],
             inventory,
             partial_suit_damage_count: 0,
             in_exit_sector: false,
@@ -663,16 +632,10 @@ impl PlayerBody {
     }
 
     /// Inventory carried into the next level after level-local power effects
-    /// expire. Cards are stored on the body and are not part of this value.
+    /// expire. Key cards stay behind, as in `G_PlayerFinishLevel`.
     #[must_use]
     pub fn inventory_for_next_level(self) -> PlayerInventory {
         self.inventory.for_next_level()
-    }
-
-    /// Key cards retained when the player advances to another map.
-    #[must_use]
-    pub const fn keys(self) -> [[bool; 2]; 3] {
-        self.keys
     }
 
     /// Moves the body to `position`, as a teleporter does, when it fits there.

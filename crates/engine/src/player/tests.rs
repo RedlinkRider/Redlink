@@ -866,6 +866,20 @@ fn player_damage_applies_armor_invulnerability_and_death() {
 }
 
 #[test]
+fn keys_stay_behind_when_the_player_leaves_a_level() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.give_all_weapons(true);
+    let next =
+        PlayerBody::spawn_with_inventory(&map, body.inventory_for_next_level())
+            .unwrap();
+
+    assert_eq!(body.keys, [[true; 2]; 3]);
+    assert_eq!(next.keys, [[false; 2]; 3]);
+    assert_eq!(next.inventory().armor(), body.inventory().armor());
+}
+
+#[test]
 fn god_mode_restores_health_ignores_damage_and_lasts_to_the_next_level() {
     let map = level(&[]);
     let mut body = PlayerBody::spawn(&map).unwrap();

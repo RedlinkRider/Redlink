@@ -63,10 +63,7 @@ pub(super) fn load_startup_scene(
         &resources,
         iwad_profile,
         map_name,
-        StartupGameOptions {
-            level: request.level_options(),
-            campaign_state: None,
-        },
+        StartupGameOptions { level: request.level_options(), inventory: None },
         phases,
         on_status,
     )
@@ -203,10 +200,7 @@ pub(super) fn load_startup_scene_from_bytes(
         &resources,
         iwad_profile,
         map_name,
-        StartupGameOptions {
-            level: LevelOptions::default(),
-            campaign_state: None,
-        },
+        StartupGameOptions { level: LevelOptions::default(), inventory: None },
         phases,
         &mut |_| {},
     )?
@@ -233,7 +227,7 @@ pub(super) fn load_new_game_from_resources(
         map_name,
         StartupGameOptions {
             level: LevelOptions { skill, ..LevelOptions::default() },
-            campaign_state: None,
+            inventory: None,
         },
         phases,
         &mut |_| {},
@@ -244,7 +238,7 @@ pub(super) fn load_new_game_from_resources(
 
 struct StartupGameOptions {
     level: LevelOptions,
-    campaign_state: Option<(redlink_engine::PlayerInventory, [[bool; 2]; 3])>,
+    inventory: Option<redlink_engine::PlayerInventory>,
 }
 
 fn load_mounted_startup_scene(
@@ -263,15 +257,12 @@ fn load_mounted_startup_scene(
         phases,
         on_status,
     )?;
-    let player = match options.campaign_state {
-        Some((inventory, keys)) => {
-            PlayerBody::spawn_with_campaign_state_for_player(
-                &inputs.level,
-                inventory,
-                keys,
-                DoomPlayerNumber::One,
-            )
-        }
+    let player = match options.inventory {
+        Some(inventory) => PlayerBody::spawn_with_inventory_for_player(
+            &inputs.level,
+            inventory,
+            DoomPlayerNumber::One,
+        ),
         None => {
             PlayerBody::spawn_for_player(&inputs.level, DoomPlayerNumber::One)
         }
@@ -344,7 +335,7 @@ pub(super) fn load_campaign_scene(
     resources: Arc<ResourceStore>,
     map_name: LumpName,
     options: LevelOptions,
-    player_state: Option<(redlink_engine::PlayerInventory, [[bool; 2]; 3])>,
+    inventory: Option<redlink_engine::PlayerInventory>,
     phases: &mut StartupPhases,
     on_status: &mut dyn FnMut(&'static str),
 ) -> Result<StartupScene, AppError> {
@@ -355,7 +346,7 @@ pub(super) fn load_campaign_scene(
         &resources,
         profile,
         map_name,
-        StartupGameOptions { level: options, campaign_state: player_state },
+        StartupGameOptions { level: options, inventory },
         phases,
         on_status,
     )?

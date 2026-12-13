@@ -299,16 +299,11 @@ impl RuntimeController {
 
     pub(super) fn campaign_state(
         &self,
-    ) -> (
-        redlink_engine::SkillLevel,
-        redlink_engine::PlayerInventory,
-        [[bool; 2]; 3],
-        u32,
-    ) {
+    ) -> (redlink_engine::SkillLevel, redlink_engine::PlayerInventory, u32)
+    {
         (
             self.player.level.skill(),
             self.player.body.inventory_for_next_level(),
-            self.player.body.keys(),
             self.player.movers.level_tics(),
         )
     }

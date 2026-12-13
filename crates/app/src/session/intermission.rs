@@ -44,7 +44,6 @@ pub(super) struct IntermissionState {
     /// What the player takes to the next map.
     skill: SkillLevel,
     inventory: PlayerInventory,
-    keys: [[bool; 2]; 3],
 }
 
 #[derive(Clone, Copy)]
@@ -104,7 +103,7 @@ impl Session {
             exit,
         );
         self.did_secret |= route.secret_exit;
-        let (skill, inventory, keys, level_tics) = runtime.campaign_state();
+        let (skill, inventory, level_tics) = runtime.campaign_state();
         let mission = map_progression::game_mission(resources, naming_scheme);
         let intermission = Intermission::new(&IntermissionInput {
             map,
@@ -147,7 +146,6 @@ impl Session {
             pictures,
             skill,
             inventory,
-            keys,
         }));
         tracing::info!(?map, ?exit, ?route, "campaign intermission started");
     }
@@ -168,7 +166,7 @@ impl Session {
                     skill: state.skill,
                     ..self.level_options
                 },
-                player_state: Some((state.inventory, state.keys)),
+                inventory: Some(state.inventory),
                 show_loading_message: false,
                 did_secret: self.did_secret,
             });

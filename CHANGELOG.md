@@ -8,6 +8,11 @@
   after death from the app into the engine. They now run by tics and have
   tests that need no window; the app only draws them.
 
+### Fixed bugs
+
+- Take the key cards and skulls away when the player leaves a level. They used
+  to open locked doors on the next map.
+
 ## v0.8.0
 
 Released on 2026-12-12.
