@@ -80,8 +80,7 @@ impl RuntimeLevel {
             flags: 0,
             sector: RuntimeSectorId(sector_index),
         });
-        let (grid, overflow) =
-            build_thing_grid(&self.things, redlink_resources::MapFormat::Doom);
+        let (grid, overflow) = build_thing_grid(&self.things);
         self.thing_grid = grid;
         self.overflow_blocking_things = overflow;
         id

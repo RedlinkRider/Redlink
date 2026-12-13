@@ -89,7 +89,8 @@ impl CellGrid {
         self.dense.get(self.index(cell)?)
     }
 }
-const MAX_GRID_CELLS_PER_LINE: i64 = 4_096;
+
+const MAX_GRID_CELLS_PER_BOX: i64 = 4_096;
 /// Line indices a query holds without allocating: more than a body-sized
 /// box meets in ordinary maps.
 const INLINE_LINE_CANDIDATES: usize = 64;
@@ -235,23 +236,14 @@ impl RuntimeLevel {
         min: MapPoint,
         max: MapPoint,
     ) -> LineCandidates {
-        let Some((min_x, max_x, min_y, max_y)) = grid_bounds(min, max) else {
+        let Some(cells) = grid_cells(min, max) else {
             return (0..self.lines.len()).collect();
         };
-        let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
-        else {
-            return (0..self.lines.len()).collect();
-        };
-        if cell_count > MAX_GRID_CELLS_PER_LINE {
-            return (0..self.lines.len()).collect();
-        }
         let mut found: LineCandidates =
             self.overflow_lines.iter().copied().collect();
-        for x in min_x..=max_x {
-            for y in min_y..=max_y {
-                if let Some(indices) = self.line_grid.get(&(x, y)) {
-                    found.extend(indices.iter().copied());
-                }
+        for cell in cells {
+            if let Some(indices) = self.line_grid.get(&cell) {
+                found.extend(indices.iter().copied());
             }
         }
         found.sort_and_dedup();
@@ -321,10 +313,7 @@ impl RuntimeLevel {
         min: MapPoint,
         max: MapPoint,
     ) -> Vec<&RuntimeThing> {
-        if !self.thing_collision_enabled {
-            return Vec::new();
-        }
-        let Some((min_x, max_x, min_y, max_y)) = grid_bounds(min, max) else {
+        let Some(cells) = grid_cells(min, max) else {
             return self
                 .things
                 .iter()
@@ -334,33 +323,10 @@ impl RuntimeLevel {
                 })
                 .collect();
         };
-        let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
-        else {
-            return self
-                .things
-                .iter()
-                .filter(|thing| {
-                    is_interactive_thing(thing.type_id)
-                        && self.thing_spawned(thing.id)
-                })
-                .collect();
-        };
-        if cell_count > MAX_GRID_CELLS_PER_LINE {
-            return self
-                .things
-                .iter()
-                .filter(|thing| {
-                    is_interactive_thing(thing.type_id)
-                        && self.thing_spawned(thing.id)
-                })
-                .collect();
-        }
         let mut found = self.overflow_blocking_things.clone();
-        for x in min_x..=max_x {
-            for y in min_y..=max_y {
-                if let Some(indices) = self.thing_grid.get(&(x, y)) {
-                    found.extend_from_slice(indices);
-                }
+        for cell in cells {
+            if let Some(indices) = self.thing_grid.get(&cell) {
+                found.extend_from_slice(indices);
             }
         }
         found.sort_unstable();
@@ -404,42 +370,30 @@ fn grid_bounds(min: MapPoint, max: MapPoint) -> Option<(i32, i32, i32, i32)> {
     Some((min_x, max_x, min_y, max_y))
 }
 
-fn grid_cell_count(
-    min_x: i32,
-    max_x: i32,
-    min_y: i32,
-    max_y: i32,
-) -> Option<i64> {
-    let width =
-        i64::from(max_x).checked_sub(i64::from(min_x))?.checked_add(1)?;
-    let height =
-        i64::from(max_y).checked_sub(i64::from(min_y))?.checked_add(1)?;
-    width.checked_mul(height)
+/// The cells of the box between two corners, or `None` when there are too many
+/// to visit or a corner lies outside the grid's range.
+fn grid_cells(
+    min: MapPoint,
+    max: MapPoint,
+) -> Option<impl Iterator<Item = (i32, i32)>> {
+    let (min_x, max_x, min_y, max_y) = grid_bounds(min, max)?;
+    let width = i64::from(max_x) - i64::from(min_x) + 1;
+    let height = i64::from(max_y) - i64::from(min_y) + 1;
+    (width.checked_mul(height)? <= MAX_GRID_CELLS_PER_BOX).then(|| {
+        (min_x..=max_x).flat_map(move |x| (min_y..=max_y).map(move |y| (x, y)))
+    })
 }
 
 pub(super) fn build_line_grid(lines: &[RuntimeLine]) -> (LineGrid, Vec<usize>) {
     let mut grid = BTreeMap::new();
     let mut overflow_lines = Vec::new();
     for (index, line) in lines.iter().enumerate() {
-        let Some((min_x, max_x, min_y, max_y)) =
-            grid_bounds(line.start, line.end)
-        else {
+        let Some(cells) = grid_cells(line.start, line.end) else {
             overflow_lines.push(index);
             continue;
         };
-        let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
-        else {
-            overflow_lines.push(index);
-            continue;
-        };
-        if cell_count > MAX_GRID_CELLS_PER_LINE {
-            overflow_lines.push(index);
-            continue;
-        }
-        for x in min_x..=max_x {
-            for y in min_y..=max_y {
-                grid.entry((x, y)).or_insert_with(Vec::new).push(index);
-            }
+        for cell in cells {
+            grid.entry(cell).or_insert_with(Vec::new).push(index);
         }
     }
     (CellGrid::from_cells(grid), overflow_lines)
@@ -447,13 +401,9 @@ pub(super) fn build_line_grid(lines: &[RuntimeLine]) -> (LineGrid, Vec<usize>) {
 
 pub(super) fn build_thing_grid(
     things: &[RuntimeThing],
-    format: redlink_resources::MapFormat,
 ) -> (ThingGrid, Vec<usize>) {
     let mut grid = BTreeMap::<(i32, i32), Vec<usize>>::new();
     let mut overflow = Vec::new();
-    if format != redlink_resources::MapFormat::Doom {
-        return (ThingGrid::new(), overflow);
-    }
     for (index, thing) in things.iter().enumerate() {
         let Some(appearance) = doom_thing_appearance(thing.type_id)
             .filter(|_| is_interactive_thing(thing.type_id))
@@ -473,23 +423,12 @@ pub(super) fn build_thing_grid(
             x: thing.position.x + radius,
             y: thing.position.y + radius,
         };
-        let Some((min_x, max_x, min_y, max_y)) = grid_bounds(min, max) else {
+        let Some(cells) = grid_cells(min, max) else {
             overflow.push(index);
             continue;
         };
-        let Some(cell_count) = grid_cell_count(min_x, max_x, min_y, max_y)
-        else {
-            overflow.push(index);
-            continue;
-        };
-        if cell_count > MAX_GRID_CELLS_PER_LINE {
-            overflow.push(index);
-            continue;
-        }
-        for x in min_x..=max_x {
-            for y in min_y..=max_y {
-                grid.entry((x, y)).or_default().push(index);
-            }
+        for cell in cells {
+            grid.entry(cell).or_default().push(index);
         }
     }
     (CellGrid::from_cells(grid), overflow)

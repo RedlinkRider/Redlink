@@ -50,8 +50,7 @@ impl RuntimeLevel {
             profile,
         } = parts;
         let (line_grid, overflow_lines) = build_line_grid(&lines);
-        let (thing_grid, overflow_blocking_things) =
-            build_thing_grid(&things, redlink_resources::MapFormat::Doom);
+        let (thing_grid, overflow_blocking_things) = build_thing_grid(&things);
         let keys = key_pickups(&things);
         Self {
             initial_lines: lines.clone(),
@@ -74,7 +73,6 @@ impl RuntimeLevel {
             monsters_enabled: true,
             fast: false,
             respawn: false,
-            thing_collision_enabled: true,
             collected_things: BTreeSet::new(),
             thing_pickup_revision: 0,
             source_map: None,

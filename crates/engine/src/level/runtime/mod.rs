@@ -311,7 +311,6 @@ pub struct RuntimeLevel {
     monsters_enabled: bool,
     pub(super) fast: bool,
     pub(super) respawn: bool,
-    thing_collision_enabled: bool,
     collected_things: BTreeSet<RuntimeThingId>,
     thing_pickup_revision: u64,
     /// Full parser-owned map snapshot, including original map-lump bytes, so
