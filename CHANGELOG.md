@@ -19,7 +19,8 @@
 - Keep the weapon in hand when the player leaves during a weapon change.
 - Run crushers as in the original: normal-speed ones slow down while they
   squeeze somebody, and a stopped one starts again from its line. Line special
-  25 works by walking over it, not as a switch, and 72 no longer hurts.
+  25 works by walking over it, not as a switch, and 72 no longer hurts. Floor
+  crushers stop 8 units below the ceiling, and crushers draw blood.
 - Crush monsters, corpses and players that stand only partly under a crusher.
   Dropped items and corpses at the edge of a closing door are crushed too.
 - Stop doors and lifts for monsters that stand only partly in their way, and

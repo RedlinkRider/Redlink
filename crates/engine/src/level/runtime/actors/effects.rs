@@ -74,11 +74,7 @@ impl RuntimeLevel {
         damage: u16,
         puff_index: u8,
     ) {
-        let bleeds = self
-            .actor(victim)
-            .and_then(RuntimeActor::state)
-            .is_none_or(|state| !state.definition().flags.no_blood);
-        if bleeds {
+        if self.actor(victim).is_none_or(RuntimeActor::bleeds) {
             self.spawn_blood(start, end, fraction, damage);
             return;
         }
@@ -109,6 +105,22 @@ impl RuntimeLevel {
             _ => 0,
         };
         self.spawn_effect(ActorClass::Blood, position, z, index, BLOOD_RISE);
+    }
+
+    /// The blood a crusher draws at `position` and `z`, flying off in a
+    /// random direction. Source: `PIT_ChangeSector`.
+    pub(crate) fn spawn_crush_blood(&mut self, position: MapPoint, z: f64) {
+        let blood =
+            self.spawn_rising(ActorClass::Blood, position, z, 0, 0.0, 0);
+        let mut speed = || {
+            let first = f64::from(self.random.byte());
+            let second = f64::from(self.random.byte());
+            (first - second) / 16.0
+        };
+        let momentum = [speed(), speed(), 0.0];
+        if let Some(blood) = blood.and_then(|id| self.actors.get_mut(id)) {
+            blood.momentum = momentum;
+        }
     }
 
     /// The trail a tracer at `position` and `z` leaves: a bullet puff where

@@ -117,8 +117,8 @@ for a classic or community concept.
 * **Bullet puff.** The small smoke a hitscan leaves where it hits a wall or
   a bloodless actor. Source: `MT_PUFF`, `P_SpawnPuff`; DECORATE:
   `BulletPuff`.
-* **Blood.** The spray a hitscan leaves where it hits a bleeding actor.
-  Source: `MT_BLOOD`, `P_SpawnBlood`; DECORATE: `Blood`.
+* **Blood.** The spray a hitscan leaves where it hits a bleeding actor, or
+  a crusher draws. Source: `MT_BLOOD`, `P_SpawnBlood`; DECORATE: `Blood`.
 * **Missile (projectile).** An actor that flies and damages what it hits.
   Source: `MF_MISSILE`; DECORATE uses `Missile` for both the flag and the
   attack state label.

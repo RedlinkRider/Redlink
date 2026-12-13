@@ -14,7 +14,8 @@ const CEILING_SPEED: f64 = 35.0;
 /// How fast a ceiling goes on down once a body is in its way. Fast crushers
 /// keep their speed. Source: `T_MoveCeiling`.
 const SQUEEZING_SPEED: f64 = CEILING_SPEED / 8.0;
-const CRUSHER_CLEARANCE: f64 = 8.0;
+/// The gap a crusher leaves between floor and ceiling.
+pub(super) const CRUSHER_CLEARANCE: f64 = 8.0;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct CeilingMover {

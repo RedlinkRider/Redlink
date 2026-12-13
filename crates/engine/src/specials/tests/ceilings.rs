@@ -1,4 +1,5 @@
 use super::*;
+use redlink_definitions::actors::ActorClass;
 
 #[test]
 fn compound_ceiling_action_reserves_the_classic_slot_before_trying_the_floor() {
@@ -330,4 +331,33 @@ fn a_crusher_hurts_a_player_at_its_edge_unless_walls_do_not_stop_them() {
         run_steps(&mut movers, &mut level, Some(&mut body), 16);
         assert_eq!(body.inventory().health() < 100, hurt, "at {x}");
     }
+}
+
+#[test]
+fn a_crusher_draws_blood_from_monsters_and_players_but_not_from_barrels() {
+    const BARREL: u16 = 2035;
+    let blood = |level: &RuntimeLevel| {
+        let is_blood = |actor: &&crate::level::RuntimeActor| {
+            actor.state().is_some_and(|state| {
+                state.definition().class == ActorClass::Blood
+            })
+        };
+        level.actors().filter(is_blood).map(|actor| actor.feet_z()).next()
+    };
+    for (type_id, bleeds) in [(3004, true), (BARREL, false)] {
+        let (mut level, mut movers) = crusher_corridor();
+        let id = level.add_test_monster(p(8., 0.), type_id);
+        let before = level.actor(id).unwrap().health();
+        while level.actor(id).unwrap().health() == before {
+            assert_eq!(blood(&level), None);
+            run_steps(&mut movers, &mut level, None, 1);
+        }
+        // Half way up a body of 56 units.
+        assert_eq!(blood(&level), bleeds.then_some(28.));
+    }
+    let (mut level, mut movers) = crusher_corridor();
+    let mut body = body_at(64., p(8., 0.), 0.);
+    run_steps(&mut movers, &mut level, Some(&mut body), 13);
+    assert!(body.inventory().health() < 100);
+    assert!(blood(&level).is_some());
 }

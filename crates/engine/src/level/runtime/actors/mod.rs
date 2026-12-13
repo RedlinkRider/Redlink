@@ -190,6 +190,11 @@ impl RuntimeActor {
             && self.state.is_none_or(|state| state.definition().flags.shootable)
     }
 
+    /// Whether hits draw blood from this actor. Source: `MF_NOBLOOD`.
+    pub(crate) fn bleeds(&self) -> bool {
+        self.state.is_none_or(|state| !state.definition().flags.no_blood)
+    }
+
     /// Whether this actor is alive.
     #[must_use]
     pub const fn is_alive(&self) -> bool {

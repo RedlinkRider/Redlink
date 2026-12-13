@@ -367,3 +367,14 @@ fn a_monster_at_the_edge_of_a_rising_lift_sends_it_back_down() {
     }
     assert_eq!(highest, 44.);
 }
+
+#[test]
+fn crushing_floors_stop_8_units_below_the_lowest_ceiling_around() {
+    let (mut level, mut movers) = middle_floor(0., 94);
+    cross_west_wall(&mut movers, &mut level);
+    run_steps(&mut movers, &mut level, None, 120);
+    // Room B is 96 units high.
+    let middle = door_sector(&level);
+    assert_eq!(level.sector(middle).unwrap().floor_height, 88.);
+    assert_eq!(movers.active_count(), 0);
+}

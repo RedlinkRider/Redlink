@@ -102,8 +102,7 @@ Known deviations from the original, each a defect to fix:
 
 | Numbers | Original | Redlink |
 |---|---|---|
-| 55, 56, 65, 94 | Stop eight units below the lowest adjacent ceiling | Rise up to it |
-| All crushers | Draw blood from what they hurt | Draw none |
+| All movers | Crush corpses after each plane move | Crush them once per tic, after all planes moved |
 
 A few smaller differences are deliberate, such as an open-and-stay door that
 restarts instead of getting a second mover. See [Line specials and sector

@@ -52,9 +52,9 @@ Alternatives considered:
 Known limitation: collision reads the latest step while the view shows interpolated heights, up to one step behind.
 Mover steps see the player through a small engine-private occupant contract, `MoverOccupant`: position, feet height,
 radius, whether it is alive, the opening at its position, its standing height, following a floor and taking damage. The
-movers do not need the player's inventory or activation state. Actors are checked directly: living ones block planes that
-do not crush, and those on a floor ride it, corpses and items too. Both rules count every actor that reaches into the
-sector, if only with its edge, and put it on the highest floor it reaches (`P_ThingHeightClip`).
+movers do not need the player's inventory or activation state. Actors are checked directly: living ones block planes
+that do not crush, and those on a floor ride it, corpses and items too. Both rules count every actor that reaches into
+the sector, if only with its edge, and put it on the highest floor it reaches (`P_ThingHeightClip`).
 
 ### Plane heights live on the GPU
 
@@ -231,10 +231,11 @@ Classic crusher specials translate to typed ceiling or floor actions. Ceiling cr
 to eight units above the floor and cycle back to their starting height; 6 and 77 move at twice the normal 35 units per
 second. A normal-speed crusher slows to one eighth once it squeezes a body and gets its speed back at the bottom; 6 and
 77 never slow. 57 and 74 stop a ceiling, and a later crusher action with the same tag lets it go on the way it went.
-Floor crushers 55, 56, 65 and 94 raise toward the lowest neighboring ceiling. While a living player or actor is
-squeezed, a crusher applies 10 damage every 4 classic tics, as the original does, and keeps moving. Ordinary doors and
-noncrushing planes stop or reverse when a living player or actor is squeezed. One in the air does not stop a ceiling
-until it has no room left; the ceiling pushes it down first.
+Floor crushers 55, 56, 65 and 94 stop eight units below the lowest neighboring ceiling. While a living player or actor
+is squeezed, a crusher applies 10 damage every 4 classic tics, as the original does, draws blood and keeps moving.
+Barrels do not bleed, as in Helion; the original's do. Ordinary doors and noncrushing planes stop or reverse when a
+living player or actor is squeezed. One in the air does not stop a ceiling until it has no room left; the ceiling pushes
+it down first.
 
 A body is squeezed when it reaches into the moving sector, if only with its edge, and the floors and ceilings it reaches
 leave less room than its height, as `P_ThingHeightClip` decides. After the planes moved, corpses squeezed in a sector
@@ -245,8 +246,6 @@ on render-frame timing.
 
 Known differences from the original:
 
-* Floor crushers rise to the ceiling. The original's stop eight units below it (`EV_DoFloor`).
-* A crusher draws no blood from what it hurts (`PIT_ChangeSector`).
 * Corpses are checked once a tic, after all planes moved, so a door that a living body sends back up spares the corpse
   beside it.
 

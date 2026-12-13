@@ -294,11 +294,11 @@ units before it (`P_SpawnBlood`), spawned before the damage. Both appear up to 4
 height with their first state shortened by up to 3 tics. Blood starts at its second state for 9 to 12 damage and at its
 third below 9. Puffs rise 1 unit per tic; blood starts rising 2 units per tic and falls back to the floor under classic
 gravity (`P_ZMovement`), which also moves every other actor that is not a missile while it has vertical momentum or
-stands above the floor. An actor stops on the highest floor and below the lowest ceiling its radius reaches. Puffs,
-blood and other effects outside the blockmap never move sideways, so they keep the floor and ceiling of the sector under
-their centre, as `P_SpawnMobj` sets them: a puff on a step's lower texture stays where it hit. A bullet's wall puff
-keeps those of the sector the bullet came through, because the sector under a grazing hit may be the far side of the
-wall.
+stands above the floor. Blood a crusher draws starts at the middle of the body and flies off in a random direction
+instead (`PIT_ChangeSector`). An actor stops on the highest floor and below the lowest ceiling its radius reaches.
+Puffs, blood and other effects outside the blockmap use the floor and ceiling of the sector under their centre, as
+`P_SpawnMobj` sets them: a puff on a step's lower texture stays where it hit. A bullet's wall puff keeps those of the
+sector the bullet came through, because the sector under a grazing hit may be the far side of the wall.
 
 The app draws the weapon and its flash over the scene where classic `R_DrawPSprite` does on a 320 by 200 view: the
 picture origin sits 1 unit right of the view's left edge and at the weapon's height relative to the view's middle, so it

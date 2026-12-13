@@ -85,7 +85,7 @@ pub(super) fn crusher_damage_due(
     }
 }
 
-/// Damages the living bodies `sector` squeezes.
+/// Damages the living bodies `sector` squeezes and draws their blood.
 pub(super) fn damage_crushed_occupants<O: MoverOccupant>(
     level: &mut RuntimeLevel,
     sector: RuntimeSectorId,
@@ -95,13 +95,21 @@ pub(super) fn damage_crushed_occupants<O: MoverOccupant>(
         && is_occupant_crushed(level, sector, occupant)
     {
         occupant.take_damage(CRUSH_DAMAGE);
+        let middle = occupant.feet_z() + occupant.standing_height() / 2.0;
+        level.spawn_crush_blood(occupant.position(), middle);
     }
     let actors: Vec<_> = level
         .squeezed_actors(sector, RuntimeActor::is_shootable)
-        .map(RuntimeActor::id)
+        .map(|actor| {
+            let middle = actor.feet_z() + actor.height() / 2.0;
+            (actor.id(), actor.position(), middle, actor.bleeds())
+        })
         .collect();
-    for actor in actors {
+    for (actor, position, middle, bleeds) in actors {
         level.damage_actor(actor, CRUSH_DAMAGE, None);
+        if bleeds {
+            level.spawn_crush_blood(position, middle);
+        }
     }
 }
 

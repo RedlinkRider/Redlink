@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use super::ceiling::CRUSHER_CLEARANCE;
 use super::occupants::{
     MoverOccupant, actors_fit_sector, actors_on_floor, carry_actors,
     crusher_damage_due, damage_crushed_occupants, has_crushed_occupants,
@@ -295,10 +296,16 @@ impl FloorMover {
             }
             FloorAction::RaiseToCeiling
             | FloorAction::RaiseToLowestCeilingCrush => {
-                let destination = neighbours()
+                let ceiling = neighbours()
                     .map(|other| other.ceiling_height)
                     .fold(sector.ceiling_height, f64::min);
-                (destination, true, false)
+                let clearance =
+                    if action == FloorAction::RaiseToLowestCeilingCrush {
+                        CRUSHER_CLEARANCE
+                    } else {
+                        0.0
+                    };
+                (ceiling - clearance, true, false)
             }
             FloorAction::RaiseToNextFloor { turbo } => {
                 let destination = neighbours()
