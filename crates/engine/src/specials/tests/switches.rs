@@ -1,0 +1,228 @@
+use super::*;
+
+#[test]
+fn switches_start_doors_in_tagged_sectors_and_are_consumed() {
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_sector_tag(DOOR, 5);
+    let mut body = facing_switch(&mut level, SWITCH_OPEN_STAY, 5);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert_eq!(
+        movers.use_line(&mut level, &body),
+        UseOutcome::DoorsStarted { line: WEST_WALL, count: 1 }
+    );
+    assert_eq!(level.line(WEST_WALL).unwrap().special.raw, 0);
+    run_seconds(&mut movers, &mut level, Some(&mut body), 3.0);
+    assert_eq!(door_ceiling(&level), DOOR_OPEN_HEIGHT);
+    assert_eq!(movers.active_count(), 0);
+    assert_eq!(movable_sectors(&level), [DOOR].into());
+}
+
+#[test]
+fn a_switch_whose_targets_are_busy_keeps_its_special() {
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_sector_tag(DOOR, 5);
+    let user = PlayerBody::spawn(&level).unwrap();
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    movers.use_line(&mut level, &user);
+    let body = facing_switch(&mut level, SWITCH_OPEN_STAY, 5);
+    assert_eq!(
+        movers.use_line(&mut level, &body),
+        UseOutcome::NoEffect { line: WEST_WALL }
+    );
+    assert_eq!(level.line(WEST_WALL).unwrap().special.raw, SWITCH_OPEN_STAY);
+}
+
+#[test]
+fn a_switch_that_starts_something_changes_its_texture() {
+    // 103 is a one-shot switch: its texture stays changed.
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_sector_tag(DOOR, 5);
+    let mut body = facing_switch(&mut level, SWITCH_OPEN_STAY, 5);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert!(!movers.switch_toggled(WEST_WALL));
+    movers.use_line(&mut level, &body);
+    run_seconds(&mut movers, &mut level, Some(&mut body), 5.0);
+    assert!(movers.switch_toggled(WEST_WALL));
+
+    // 63 is a repeatable switch door: it changes back after a second.
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_sector_tag(DOOR, 5);
+    let mut body = facing_switch(&mut level, 63, 5);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    movers.use_line(&mut level, &body);
+    run_seconds(&mut movers, &mut level, Some(&mut body), 0.9);
+    assert!(movers.switch_toggled(WEST_WALL));
+    run_seconds(&mut movers, &mut level, Some(&mut body), 0.2);
+    assert!(!movers.switch_toggled(WEST_WALL));
+}
+
+#[test]
+fn switches_without_effect_and_manual_doors_keep_their_texture() {
+    // No sector carries the switch's tag, so nothing starts.
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    let body = facing_switch(&mut level, SWITCH_OPEN_STAY, 9);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert_eq!(
+        movers.use_line(&mut level, &body),
+        UseOutcome::NoEffect { line: WEST_WALL }
+    );
+    assert!(!movers.switch_toggled(WEST_WALL));
+
+    // A manual door opens without a switch texture to change.
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    let body = body_at(0., p(-17., 0.), 0.);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert!(matches!(
+        movers.use_line(&mut level, &body),
+        UseOutcome::DoorStarted { line: WEST_DOOR_LINE, .. }
+    ));
+    assert!(!movers.switch_toggled(WEST_DOOR_LINE));
+}
+
+#[test]
+fn classic_walk_once_clears_on_failed_attempt_but_repeatable_stays() {
+    for busy in [false, true] {
+        let mut level = corridor(0., p(-40., 0.), &[]);
+        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        if busy {
+            level.set_test_sector_tag(DOOR, 5);
+            let body = PlayerBody::spawn(&level).unwrap();
+            assert!(matches!(
+                movers.use_line(&mut level, &body),
+                UseOutcome::DoorStarted { .. }
+            ));
+        }
+        let line = EAST_DOOR_LINE;
+        level.set_test_line_tag(line, 5);
+        for raw in [2, 86] {
+            level.set_test_line_special(line, raw);
+            movers.cross_line(
+                &mut level,
+                crate::LineCrossing { line, from_front: true },
+            );
+            let expected = if raw == 2 { 0 } else { raw };
+            assert_eq!(level.line(line).unwrap().special.raw, expected);
+            assert_eq!(movers.active_count(), usize::from(busy));
+        }
+    }
+}
+
+#[test]
+fn classic_light_button_without_a_tagged_sector_still_resets() {
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    let line = WEST_DOOR_LINE;
+    level.set_test_line_special(line, 138);
+    level.set_test_line_tag(line, 5);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert_eq!(
+        movers.use_line(&mut level, &body),
+        UseOutcome::LightActionTriggered { line }
+    );
+    assert!(movers.switch_toggled(line));
+    run_steps(&mut movers, &mut level, Some(&mut body), 70);
+    assert!(!movers.switch_toggled(line));
+}
+
+#[test]
+fn classic_exit_switch_requests_the_route_and_updates_switch_feedback() {
+    for (number, kind) in [(11, ExitKind::Normal), (51, ExitKind::Secret)] {
+        let mut level = corridor(0., p(-40., 0.), &[]);
+        let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+        level.set_test_line_special(WEST_DOOR_LINE, number);
+        let body = PlayerBody::spawn(&level).unwrap();
+        assert_eq!(
+            movers.activate_use(&mut level, WEST_DOOR_LINE, false, &body),
+            UseOutcome::WrongSide { line: WEST_DOOR_LINE },
+        );
+        assert_eq!(movers.take_exit_request(), None);
+        assert_eq!(
+            movers.use_line(&mut level, &body),
+            UseOutcome::ExitRequested { line: WEST_DOOR_LINE, kind },
+        );
+        assert!(movers.switch_toggled(WEST_DOOR_LINE));
+        assert!(!level.line(WEST_DOOR_LINE).unwrap().special.is_special());
+        assert_eq!(movers.take_exit_request(), Some(kind));
+        assert_eq!(movers.take_exit_request(), None);
+    }
+}
+
+#[test]
+fn crossing_exit_retains_the_special_and_stops_the_movement_update() {
+    let mut level = corridor(128., p(-32., 0.), &[]);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    level.set_test_line_special(WEST_DOOR_LINE, 124);
+    body.update_with_crossings(
+        &mut level,
+        PlayerCommand { forward: 1., ..Default::default() },
+        0.25,
+        |level, body, crossing| movers.cross_player_line(level, body, crossing),
+    );
+    assert!(body.position().x >= 0. && body.position().x < 8.);
+    assert!(level.line(WEST_DOOR_LINE).unwrap().special.is_special());
+    assert_eq!(movers.take_exit_request(), Some(ExitKind::Secret));
+}
+
+#[test]
+fn classic_shot_actions_move_the_correct_plane_and_request_switch_feedback() {
+    for number in [24, 46, 47] {
+        let mut level = corridor(80., p(-40., 0.), &[]);
+        level.set_test_sector_tag(DOOR, 5);
+        level.set_test_line_tag(WEST_DOOR_LINE, 5);
+        level.set_test_line_special(WEST_DOOR_LINE, number);
+        // Give the platform a higher neighbouring floor.
+        let neighbour = level.sector_id(ROOM_A).unwrap();
+        level.sector_mut(neighbour).unwrap().floor_height = 8.;
+        assert!(movable_sectors(&level).contains(&DOOR));
+
+        let mut movers =
+            SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+        if number != 46 {
+            assert!(!movers.shoot_line(
+                &mut level,
+                WEST_DOOR_LINE,
+                LineActivator::Monster
+            ));
+        }
+        let activator = if number == 46 {
+            LineActivator::Monster
+        } else {
+            LineActivator::Player
+        };
+        assert!(movers.shoot_line(&mut level, WEST_DOOR_LINE, activator));
+        assert!(movers.switch_toggled(WEST_DOOR_LINE));
+        assert_eq!(
+            level.line(WEST_DOOR_LINE).unwrap().special.is_special(),
+            number == 46
+        );
+        run_steps(&mut movers, &mut level, None, 1);
+        let sector = level.sector(door_sector(&level)).unwrap();
+        assert_eq!(
+            (sector.floor_height, sector.ceiling_height),
+            match number {
+                24 => (1., 80.),
+                46 => (0., 82.),
+                _ => (0.5, 80.),
+            }
+        );
+        run_steps(&mut movers, &mut level, None, 34);
+        assert_eq!(movers.switch_toggled(WEST_DOOR_LINE), number != 46);
+    }
+}
+
+#[test]
+fn one_shot_impact_changes_feedback_even_without_a_target_sector() {
+    let mut level = corridor(128., p(-32., 0.), &[]);
+    level.set_test_line_tag(WEST_DOOR_LINE, 5);
+    level.set_test_line_special(WEST_DOOR_LINE, 24);
+    let mut movers = SectorMovers::new(&level, SimulationRate::DEFAULT);
+    assert!(movers.shoot_line(
+        &mut level,
+        WEST_DOOR_LINE,
+        LineActivator::Player
+    ));
+    assert!(movers.switch_toggled(WEST_DOOR_LINE));
+    assert!(!level.line(WEST_DOOR_LINE).unwrap().special.is_special());
+    assert_eq!(movers.active_count(), 0);
+}
