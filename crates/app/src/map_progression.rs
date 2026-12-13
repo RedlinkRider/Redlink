@@ -1,5 +1,5 @@
-use redlink_definitions::{GameMission, MapNamingScheme};
-use redlink_engine::{CheatAction, ExitKind};
+use redlink_definitions::{GameMission, MapNamingScheme, parse_episode_map};
+use redlink_engine::{CheatAction, ExitKind, MapExitRoute};
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
 pub(super) fn picture_names(
@@ -25,8 +25,7 @@ pub(super) fn picture_names(
     );
     for exit in [ExitKind::Normal, ExitKind::Secret] {
         if let Some(destination) =
-            resolve_map_exit_route(resources, naming_scheme, current, exit)
-                .and_then(|route| route.destination)
+            map_exit_route(resources, naming_scheme, current, exit).destination
         {
             names.push(map_title_picture(destination));
         }
@@ -148,13 +147,6 @@ pub(super) fn map_title_picture(map: LumpName) -> Option<LumpName> {
     LumpName::parse(&format!("WILV{}{}", episode - 1, mission - 1)).ok()
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) struct MapExitRoute {
-    pub(super) destination: Option<LumpName>,
-    pub(super) finale_before_destination: bool,
-    pub(super) secret_exit: bool,
-}
-
 pub(super) fn cheat_destination(
     resources: &ResourceStore,
     naming_scheme: MapNamingScheme,
@@ -178,90 +170,16 @@ pub(super) fn cheat_destination(
     resources.find_map(destination).map(|_| destination)
 }
 
-pub(super) fn resolve_map_exit_route(
+/// The route for leaving `current`, among the maps the archives hold.
+pub(super) fn map_exit_route(
     resources: &ResourceStore,
     naming_scheme: MapNamingScheme,
     current: LumpName,
     exit: ExitKind,
-) -> Option<MapExitRoute> {
-    let name = current.as_str();
-    let numbered = naming_scheme == MapNamingScheme::Numbered;
-    let destination = if numbered {
-        doom_ii_destination(resources, name, exit)
-    } else {
-        doom_i_destination(resources, name, exit)
-    };
-    let finale_before_destination = match (numbered, name, exit) {
-        (true, "MAP06" | "MAP11" | "MAP20", ExitKind::Normal) => true,
-        (true, "MAP15" | "MAP31", ExitKind::Secret) => true,
-        (true, "MAP30", ExitKind::Normal) => true,
-        (_, map, ExitKind::Normal) if map.ends_with("M8") => true,
-        _ => false,
-    };
-    Some(MapExitRoute {
-        destination,
-        finale_before_destination,
-        secret_exit: exit == ExitKind::Secret,
+) -> MapExitRoute {
+    MapExitRoute::new(naming_scheme, current, exit, |map| {
+        resources.find_map(map).is_some()
     })
-}
-
-fn doom_i_destination(
-    resources: &ResourceStore,
-    map: &str,
-    exit: ExitKind,
-) -> Option<LumpName> {
-    let (episode, mission) = parse_episode_map(map)?;
-    let next = match (mission, exit) {
-        (_, ExitKind::Secret) => 9,
-        (8, ExitKind::Normal) => return None,
-        (9, ExitKind::Normal) => match episode {
-            1 => 4,
-            2 => 6,
-            3 => 7,
-            4 => 3,
-            _ => return None,
-        },
-        (mission, ExitKind::Normal) => mission.saturating_add(1),
-    };
-    let marker = LumpName::parse(&format!("E{episode}M{next}")).ok()?;
-    resources.find_map(marker).map(|_| marker)
-}
-
-fn doom_ii_destination(
-    resources: &ResourceStore,
-    map: &str,
-    exit: ExitKind,
-) -> Option<LumpName> {
-    let mission = parse_commercial_map(map)?;
-    let next = match (mission, exit) {
-        (15, ExitKind::Secret) => 31,
-        (31, ExitKind::Secret) => 32,
-        (31 | 32, ExitKind::Normal) => 16,
-        (30, ExitKind::Normal) => return None,
-        (mission, ExitKind::Normal) => mission.saturating_add(1),
-        (mission, ExitKind::Secret) => mission.saturating_add(1),
-    };
-    let marker = LumpName::parse(&format!("MAP{next:02}")).ok()?;
-    resources.find_map(marker).map(|_| marker)
-}
-
-fn parse_episode_map(map: &str) -> Option<(u8, u8)> {
-    let bytes = map.as_bytes();
-    if bytes.len() != 4
-        || bytes.first() != Some(&b'E')
-        || bytes.get(2) != Some(&b'M')
-    {
-        return None;
-    }
-    let episode = bytes.get(1).copied()?.checked_sub(b'0')?;
-    let mission = bytes.get(3).copied()?.checked_sub(b'0')?;
-    ((1..=4).contains(&episode) && (1..=9).contains(&mission))
-        .then_some((episode, mission))
-}
-
-fn parse_commercial_map(map: &str) -> Option<u8> {
-    let mission = map.strip_prefix("MAP")?.parse().ok()?;
-    (1..=99).contains(&mission).then_some(mission)
 }
 
 /// The picture behind the cast call. Source: `F_CastDrawer`.

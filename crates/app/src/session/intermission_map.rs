@@ -3,7 +3,9 @@
 //! `WI_initAnimatedBack`, `WI_updateAnimatedBack`, `WI_drawOnLnode`,
 //! `WI_drawShowNextLoc`.
 
-use redlink_definitions::{EpisodeMap, IntermissionAnimationKind};
+use redlink_definitions::{
+    EpisodeMap, IntermissionAnimationKind, parse_episode_map,
+};
 
 use crate::screen::ScreenPicture;
 use crate::ui::ScreenUiBuilder;
@@ -37,13 +39,14 @@ impl IntermissionMap {
         did_secret: bool,
         seed: u64,
     ) -> Option<Self> {
-        let (episode, finished) = episode_level(finished)?;
+        let (episode, finished) = parse_episode_map(finished)?;
         let map = redlink_definitions::episode_map(episode)?;
-        let entering = entering.and_then(episode_level).map(|(_, level)| level);
+        let entering =
+            entering.and_then(parse_episode_map).map(|(_, map)| map - 1);
         let mut map = Self {
             episode,
             map,
-            finished,
+            finished: finished - 1,
             entering,
             did_secret,
             frames: Vec::new(),
@@ -193,17 +196,6 @@ impl IntermissionMap {
                 ],
             );
         }
-    }
-}
-
-/// An `E#M#` name's episode, counted from 1, and level, counted from 0.
-fn episode_level(name: &str) -> Option<(u8, u8)> {
-    let bytes = name.as_bytes();
-    match bytes {
-        [b'E', episode, b'M', level] => {
-            Some((episode.checked_sub(b'0')?, level.checked_sub(b'1')?))
-        }
-        _ => None,
     }
 }
 

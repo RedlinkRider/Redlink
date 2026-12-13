@@ -321,6 +321,9 @@ for a classic or community concept.
   its animations, a splat on each finished level and the "you are here"
   pointer at the next. Source: `WIMAP0` to `WIMAP2`, `lnodes`,
   `WI_drawShowNextLoc`.
+* **Map exit.** Leaving a level by its normal or secret exit; the map left
+  and the exit taken decide the next map and whether a finale comes first.
+  Source: `G_ExitLevel`, `G_SecretExitLevel`, `G_DoCompleted`.
 * **Par time.** The target time the intermission shows beside the level
   time; Doom's fourth episode has none. Source: `pars`, `cpars`,
   `wminfo.partime`.

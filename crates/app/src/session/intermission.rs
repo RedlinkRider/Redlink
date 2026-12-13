@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use redlink_definitions::{GameMission, MapNamingScheme};
 use redlink_engine::{
-    DoomThingKind, ExitKind, PlayerInventory, RuntimeLevel, SkillLevel,
-    doom_thing_appearance,
+    DoomThingKind, ExitKind, MapExitRoute, PlayerInventory, RuntimeLevel,
+    SkillLevel, doom_thing_appearance,
 };
 use redlink_resources::LumpName;
 
@@ -11,7 +11,7 @@ use super::cast::CastCall;
 use super::intermission_map::IntermissionMap;
 use super::intermission_stats::StatsCount;
 use super::{CampaignTransition, Session};
-use crate::map_progression::{self, MapExitRoute};
+use crate::map_progression;
 use crate::screen::ScreenPicture;
 use crate::ui::ScreenUi;
 
@@ -139,15 +139,12 @@ impl Session {
         else {
             return;
         };
-        let Some(route) = map_progression::resolve_map_exit_route(
+        let route = map_progression::map_exit_route(
             resources,
             map_naming_scheme,
             map_name,
             exit,
-        ) else {
-            tracing::warn!(?map_name, ?exit, "no campaign route is available");
-            return;
-        };
+        );
         let (skill, inventory, keys, tics) = runtime.campaign_state();
         self.did_secret |= route.secret_exit;
         let episode_map = IntermissionMap::new(

@@ -160,6 +160,8 @@ ID represents.
   construction](../../crates/engine/src/level/runtime/decoded.rs), [spatial
   queries](../../crates/engine/src/level/runtime/spatial.rs), and [actor
   storage](../../crates/engine/src/level/runtime/actors.rs).
+- The [map exit routes](../../crates/engine/src/level/exit.rs) name the map and finale that follow an exit; the app
+  tells them which maps the loaded archives hold.
 - The [player body](../../crates/engine/src/player.rs) integrates movement. Its child modules handle [position
   queries](../../crates/engine/src/player/position.rs), [actor traces](../../crates/engine/src/player/trace.rs), and
   [inventory](../../crates/engine/src/player/inventory.rs).

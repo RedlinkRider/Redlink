@@ -42,6 +42,17 @@ pub enum MapNamingScheme {
     Numbered,
 }
 
+/// The episode and map numbers of an `E#M#` name, both counted from 1.
+#[must_use]
+pub fn parse_episode_map(name: &str) -> Option<(u8, u8)> {
+    let &[b'E', episode @ b'1'..=b'4', b'M', map @ b'1'..=b'9'] =
+        name.as_bytes()
+    else {
+        return None;
+    };
+    Some((episode - b'0', map - b'0'))
+}
+
 /// A known IWAD identity, independent of gameplay compatibility rules.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct IwadProfile {
