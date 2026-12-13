@@ -4,6 +4,9 @@ use redlink_engine::TintStrength;
 
 /// The steps a percentage changes by.
 const PERCENT_STEP: u8 = 10;
+/// The most light steps [`Accessibility::extra_light`] adds, half the range of
+/// sector lights.
+pub(crate) const MAX_EXTRA_LIGHT: u8 = 8;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum AccessibilityOption {
@@ -11,6 +14,10 @@ pub(crate) enum AccessibilityOption {
     WeaponBob,
     DamageTint,
     PickupTint,
+    FlickeringLights,
+    WeaponFlashLighting,
+    WeaponFlashSprite,
+    ExtraLight,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -23,6 +30,15 @@ pub(crate) struct Accessibility {
     pub damage_tint: u8,
     /// Strength of the gold tint of pickups, in percent.
     pub pickup_tint: u8,
+    /// Whether flickering sectors are drawn in their changing light, not in
+    /// a steady one.
+    pub flickering_lights: bool,
+    /// Whether the player's muzzle flash lights the view up.
+    pub weapon_flash_lighting: bool,
+    /// Whether the player's muzzle flash picture is drawn.
+    pub weapon_flash_sprite: bool,
+    /// Light steps added to everything in the view.
+    pub extra_light: u8,
 }
 
 impl Default for Accessibility {
@@ -32,6 +48,10 @@ impl Default for Accessibility {
             weapon_bob: 100,
             damage_tint: 100,
             pickup_tint: 100,
+            flickering_lights: true,
+            weapon_flash_lighting: true,
+            weapon_flash_sprite: true,
+            extra_light: 0,
         }
     }
 }
@@ -52,32 +72,78 @@ impl Accessibility {
         }
     }
 
-    /// Moves `option` one step up or down, stopping at either end.
+    /// Light steps to draw the view with while the weapon's flash adds
+    /// `weapon_flash`.
+    pub(crate) fn light_steps(self, weapon_flash: u8) -> i32 {
+        let flash = if self.weapon_flash_lighting { weapon_flash } else { 0 };
+        i32::from(self.extra_light) + i32::from(flash)
+    }
+
+    /// Moves `option` one step up or down, stopping at either end; up turns
+    /// a switch on.
     pub(crate) fn change(
         &mut self,
         option: AccessibilityOption,
         increase: bool,
     ) {
-        let percent = match option {
-            AccessibilityOption::ViewBob => &mut self.view_bob,
-            AccessibilityOption::WeaponBob => &mut self.weapon_bob,
-            AccessibilityOption::DamageTint => &mut self.damage_tint,
-            AccessibilityOption::PickupTint => &mut self.pickup_tint,
+        use AccessibilityOption as Option;
+        let (number, step, most) = match option {
+            Option::ViewBob => (&mut self.view_bob, PERCENT_STEP, 100),
+            Option::WeaponBob => (&mut self.weapon_bob, PERCENT_STEP, 100),
+            Option::DamageTint => (&mut self.damage_tint, PERCENT_STEP, 100),
+            Option::PickupTint => (&mut self.pickup_tint, PERCENT_STEP, 100),
+            Option::ExtraLight => (&mut self.extra_light, 1, MAX_EXTRA_LIGHT),
+            Option::FlickeringLights => {
+                self.flickering_lights = increase;
+                return;
+            }
+            Option::WeaponFlashLighting => {
+                self.weapon_flash_lighting = increase;
+                return;
+            }
+            Option::WeaponFlashSprite => {
+                self.weapon_flash_sprite = increase;
+                return;
+            }
         };
-        *percent = if increase {
-            (*percent + PERCENT_STEP).min(100)
+        *number = if increase {
+            number.saturating_add(step).min(most)
         } else {
-            percent.saturating_sub(PERCENT_STEP)
+            number.saturating_sub(step)
         };
     }
 
-    /// What the menu shows for `option`.
+    /// Whether `option` is on, if it is a switch.
+    pub(crate) const fn switch(
+        self,
+        option: AccessibilityOption,
+    ) -> Option<bool> {
+        match option {
+            AccessibilityOption::FlickeringLights => {
+                Some(self.flickering_lights)
+            }
+            AccessibilityOption::WeaponFlashLighting => {
+                Some(self.weapon_flash_lighting)
+            }
+            AccessibilityOption::WeaponFlashSprite => {
+                Some(self.weapon_flash_sprite)
+            }
+            _ => None,
+        }
+    }
+
+    /// What the menu shows for an `option` that is no switch.
     pub(crate) fn value(self, option: AccessibilityOption) -> String {
+        use AccessibilityOption as Option;
         let percent = match option {
-            AccessibilityOption::ViewBob => self.view_bob,
-            AccessibilityOption::WeaponBob => self.weapon_bob,
-            AccessibilityOption::DamageTint => self.damage_tint,
-            AccessibilityOption::PickupTint => self.pickup_tint,
+            Option::ViewBob => self.view_bob,
+            Option::WeaponBob => self.weapon_bob,
+            Option::DamageTint => self.damage_tint,
+            Option::PickupTint => self.pickup_tint,
+            Option::ExtraLight => return self.extra_light.to_string(),
+            Option::FlickeringLights
+            | Option::WeaponFlashLighting
+            | Option::WeaponFlashSprite => return String::new(),
         };
         format!("{percent}%")
     }
@@ -105,5 +171,18 @@ mod tests {
         assert_eq!(accessibility.value(option), "0%");
         assert_eq!(accessibility.view_bob_scale(), 0.0);
         assert_eq!(accessibility.weapon_bob_scale(), 1.0);
+    }
+
+    #[test]
+    fn extra_light_and_the_weapon_flash_add_up_unless_the_flash_is_off() {
+        let mut accessibility = Accessibility::default();
+        assert_eq!(accessibility.light_steps(2), 2);
+        for _ in 0..20 {
+            accessibility.change(AccessibilityOption::ExtraLight, true);
+        }
+        assert_eq!(accessibility.extra_light, MAX_EXTRA_LIGHT);
+        assert_eq!(accessibility.light_steps(2), 10);
+        accessibility.change(AccessibilityOption::WeaponFlashLighting, false);
+        assert_eq!(accessibility.light_steps(2), 8);
     }
 }

@@ -547,6 +547,10 @@ impl OptionsMenu {
                 self.compatibility_value(option),
                 MenuAction::ToggleCompatibility(option),
             ),
+            Setting::Accessibility(option) => {
+                let on = self.accessibility.switch(option)?;
+                (on, MenuAction::ChangeAccessibility { option, increase: !on })
+            }
             _ => return None,
         })
     }

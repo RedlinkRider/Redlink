@@ -42,6 +42,13 @@ redlink_weapon_bob 100
 # Strength of the red tint of damage and berserk and of the gold tint of pickups, from 0 to 100 percent.
 redlink_damage_tint 100
 redlink_pickup_tint 100
+# Draw flickering and strobing sectors in their changing light. When off, they are drawn in a steady light.
+redlink_flickering_lights 1
+# Let the player's muzzle flash light up the view, and draw the flash itself.
+redlink_weapon_flash_lighting 1
+redlink_weapon_flash_sprite 1
+# Light steps added to everything in the view, 0 to 8.
+redlink_extra_light 0
 # The player's name, in quotes and up to 20 characters long.
 redlink_player_name "Player"
 

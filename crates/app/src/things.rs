@@ -107,6 +107,8 @@ pub(crate) struct ThingFrame<'a> {
     /// Tangents of the scene's horizontal and vertical half view angles.
     pub(crate) view_tangents: [f32; 2],
     pub(crate) plane_heights: &'a [f32],
+    /// The light each sector is drawn in, by sector index.
+    pub(crate) sector_lights: &'a [i32],
     /// Fraction of the next world tic elapsed, for drawing moving actors.
     pub(crate) interpolation_alpha: f64,
 }
@@ -448,11 +450,11 @@ impl WorldThingSprites {
             {
                 continue;
             }
-            let light_level = level
-                .sector(placement.sector)
-                .map_or(placement.sprite.light_level, |sector| {
-                    sector.light_level
-                });
+            let light_level = frame
+                .sector_lights
+                .get(placement.sector.index())
+                .copied()
+                .unwrap_or(placement.sprite.light_level);
             let sprite = WorldSprite {
                 position: placement.position_at(level, frame.plane_heights),
                 ..placement.sprite_at(level_tics, light_level)
@@ -517,7 +519,7 @@ impl WorldThingSprites {
             FULL_BRIGHT
         } else {
             let sector = level.point_sector(actor.position()).ok()?;
-            level.sector(sector)?.light_level
+            *frame.sector_lights.get(sector.index())?
         };
         Some(WorldSprite {
             image: *images.images.get(direction)?,

@@ -503,6 +503,8 @@ impl Session {
             runtime.set_always_run(settings.always_run);
             runtime.set_mouselook(settings.mouselook);
             runtime.set_view_bob(redlink.accessibility.view_bob_scale());
+            runtime
+                .set_flickering_lights(redlink.accessibility.flickering_lights);
         }
         if let Some(menu) = &mut self.menu {
             menu.show_messages(settings.show_messages);
@@ -691,7 +693,11 @@ impl Session {
                 let weapon = player.weapon().copied()?;
                 let sector = level.point_sector(player.position()).ok()?;
                 let light = WeaponLight {
-                    light_level: level.sector(sector)?.light_level,
+                    light_level: runtime.sector_light(sector)?,
+                    light_steps: self
+                        .accessibility
+                        .light_steps(weapon.extra_light()),
+                    flash: self.accessibility.weapon_flash_sprite,
                     fixed_colormap: player.fixed_colormap(),
                     fuzz: player.weapon_fuzz(),
                 };
@@ -891,7 +897,7 @@ impl Session {
         let Some(runtime) = self.runtime.as_ref() else { return Ok(()) };
         if let Some((level, player)) = runtime.player() {
             renderer.set_view_light(ViewLight {
-                extra_light: i32::from(
+                extra_light: self.accessibility.light_steps(
                     player.weapon().map_or(0, PlayerWeapon::extra_light),
                 ),
                 fixed_colormap: player.fixed_colormap().map(u32::from),
@@ -914,6 +920,8 @@ impl Session {
         let view_tangents = renderer.scene_view_tangents();
         runtime.plane_heights(self.plane_heights.next());
         let plane_heights = self.plane_heights.next().as_slice();
+        runtime.sector_lights(self.sector_lights.next());
+        let sector_lights = self.sector_lights.next().as_slice();
         if let (Some(world_things), Some((level, _))) =
             (&mut self.world_things, runtime.player())
         {
@@ -927,6 +935,7 @@ impl Session {
                     camera_forward: camera.forward.to_array(),
                     view_tangents,
                     plane_heights,
+                    sector_lights,
                     interpolation_alpha: runtime.interpolation_alpha(),
                 },
                 renderer,
@@ -968,7 +977,6 @@ impl Session {
                 renderer.set_batch_materials(materials)?;
             }
         }
-        runtime.sector_lights(self.sector_lights.next());
         if let Some(lights) = self.sector_lights.changed_nonempty() {
             renderer.set_sector_lights(lights)?;
         }

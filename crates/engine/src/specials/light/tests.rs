@@ -141,6 +141,30 @@ fn sectors_without_a_light_special_keep_their_light() {
 }
 
 #[test]
+fn steady_lights_stay_bright_while_the_effect_keeps_running() {
+    // Flicker, fast strobe, slow strobe and fire flicker.
+    for special in [1, 2, 3, 17] {
+        let mut level = level(160, special, 96);
+        let mut movers =
+            SectorMovers::new(&mut level, SimulationRate::default());
+        let mut darkest = i32::MAX;
+        for _ in 0..200 {
+            let steady: Vec<_> = movers.steady_lights().collect();
+            assert_eq!(steady, [(level.sector_id(0).unwrap(), 160)]);
+            movers.advance(&mut level, None, 1.0 / 35.0);
+            darkest = darkest.min(light(&level));
+        }
+        assert!(darkest < 160, "{special}");
+    }
+    // A glow is slow enough to leave alone, and so is a plain sector.
+    for special in [8, 0] {
+        let mut level = level(160, special, 96);
+        let movers = SectorMovers::new(&mut level, SimulationRate::default());
+        assert_eq!(movers.steady_lights().count(), 0);
+    }
+}
+
+#[test]
 fn light_effects_do_not_depend_on_frame_partition() {
     let rate = SimulationRate::DEFAULT;
     let mut whole = level(192, 1, 64);

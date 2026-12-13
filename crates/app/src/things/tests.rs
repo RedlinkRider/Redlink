@@ -189,6 +189,7 @@ fn overhead_view(degrees: f32) -> OverheadView {
         camera_forward: [0.0, height, -north],
         view_tangents: [1.0, 0.75],
         plane_heights: &[],
+        sector_lights: &[],
         interpolation_alpha: 1.0,
     })
 }

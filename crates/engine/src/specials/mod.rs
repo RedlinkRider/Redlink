@@ -89,6 +89,14 @@ impl SectorMovers {
         self.clock.rate()
     }
 
+    /// The sectors whose light flickers, with a steady light to draw them in
+    /// instead. The effects themselves keep running.
+    pub fn steady_lights(
+        &self,
+    ) -> impl Iterator<Item = (RuntimeSectorId, i32)> + '_ {
+        self.lights.steady()
+    }
+
     /// Simulated time since the level started, in whole fixed steps.
     /// Classic texture animation is timed by it.
     #[must_use]

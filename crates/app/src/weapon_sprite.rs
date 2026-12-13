@@ -61,6 +61,10 @@ pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
 pub(crate) struct WeaponLight {
     /// The player's sector light level.
     pub(crate) light_level: i32,
+    /// Light steps added to it.
+    pub(crate) light_steps: i32,
+    /// Whether the muzzle flash picture is drawn.
+    pub(crate) flash: bool,
     /// The view's fixed colormap row, which replaces any other.
     pub(crate) fixed_colormap: Option<u8>,
     /// Whether the player is invisible, which draws the weapon as fuzz.
@@ -84,7 +88,9 @@ pub(crate) fn append(
         screen_blocks,
         [offset_x as f32, offset_y as f32],
     );
-    for state in std::iter::once(weapon.state()).chain(weapon.flash()) {
+    for state in std::iter::once(weapon.state())
+        .chain(weapon.flash().filter(|_| light.flash))
+    {
         let Some(picture) = frame_picture(pictures, state) else { continue };
         output.push(ScreenSprite {
             image: picture.image,
@@ -101,7 +107,7 @@ pub(crate) fn append(
                         weapon_colormap_row(
                             state.is_bright(),
                             light.light_level,
-                            weapon.extra_light(),
+                            light.light_steps,
                         )
                     },
                     u32::from,
@@ -139,16 +145,15 @@ fn weapon_position(
 /// The weapon's colormap row: the brightest of its light level, as for a
 /// wall right in front of the view, or the full-bright row for a bright
 /// state. Source: `R_DrawPlayerSprites`, `R_DrawPSprite`.
-fn weapon_colormap_row(bright: bool, light_level: i32, extra_light: u8) -> u32 {
+fn weapon_colormap_row(
+    bright: bool,
+    light_level: i32,
+    light_steps: i32,
+) -> u32 {
     if bright {
         return 0;
     }
-    classic_colormap_row(
-        light_level,
-        i32::from(extra_light),
-        SurfaceKind::Wall,
-        0.0,
-    )
+    classic_colormap_row(light_level, light_steps, SurfaceKind::Wall, 0.0)
 }
 
 fn frame_picture(

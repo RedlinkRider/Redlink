@@ -294,14 +294,20 @@ fn accessibility_rows_change_their_option_and_describe_it() {
         assert_eq!(label, entry.label());
         assert!(!menu.options.value(Setting::Accessibility(option)).is_empty());
         assert!(!selected_description(&menu).is_empty());
+        let on = menu.options.accessibility.switch(option);
         for (key, increase) in
             [(KeyCode::ArrowLeft, false), (KeyCode::ArrowRight, true)]
         {
-            assert_eq!(
-                menu.key(key),
-                Some(MenuAction::ChangeAccessibility { option, increase })
+            let action = (on != Some(increase)).then_some(
+                MenuAction::ChangeAccessibility { option, increase },
             );
+            assert_eq!(menu.key(key), action);
         }
+        let increase = !on.unwrap_or(false);
+        assert_eq!(
+            menu.key(KeyCode::Enter),
+            Some(MenuAction::ChangeAccessibility { option, increase })
+        );
         menu.key(KeyCode::ArrowDown);
     }
     assert_eq!(menu.options.selection, 1);

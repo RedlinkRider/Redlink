@@ -124,6 +124,18 @@ impl SectorLights {
         Self { lights }
     }
 
+    /// The sectors whose light flickers, strobes or burns like fire, with
+    /// the brighter light of their effect. A glow changes slowly and is left
+    /// out.
+    pub(super) fn steady(
+        &self,
+    ) -> impl Iterator<Item = (RuntimeSectorId, i32)> + '_ {
+        self.lights
+            .iter()
+            .filter(|light| !matches!(light.behavior, Behavior::Glow { .. }))
+            .map(|light| (light.sector, light.max_light))
+    }
+
     pub(super) fn start_slow_strobe(
         &mut self,
         level: &mut RuntimeLevel,

@@ -85,6 +85,9 @@ effects, weapons, sectors, lights, animated and scrolling textures, item sprites
 
 * No power, cheat, view, screen effect, death or display setting may stop, slow or skip any of them. Invulnerability
   recolours the picture and holds the status bar face; it changes nothing that moves.
+* Accessibility settings may leave a light effect, flash, tint or bob out of the drawing, or draw it weaker, for players
+  it harms. The simulation still runs it at its own rate, and nothing in the game may depend on the setting. By default
+  everything is drawn as in the original.
 * Only two things in the game stop the world, as in the original: an open menu and the screen melt. A frame longer than
   0.1 seconds also counts as 0.1 seconds, so a stall is not played back at high speed.
 * A developer tool may stop the world only through a switch of its own that does nothing else and is off by default

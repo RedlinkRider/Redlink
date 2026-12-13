@@ -108,6 +108,7 @@ corrections, & classic and Boom rendering-compatibility contributions.
 - Daniel Olano / [NeuroDoom](https://codeberg.org/olanod/NeuroDoom) — structural reference for organizing player physics.
 - Luke Jones / [room4doom](https://gitlab.com/flukejones/room4doom) — behavior cross-checks for player movement and classic linedef actions, and the text of the Boom key-lock messages.
 - Nick St. Laurent and the [Helion](https://github.com/Helion-Engine/Helion) contributors — reference for modern Doom-port behavior and design.
+- Fabian Greffrath and the [Crispy Doom](https://github.com/fabiangreffrath/crispy-doom) contributors — reference for the accessibility settings.
 - TeamTNT, for Boom, and Andrey Budko and the [PrBoom+](https://github.com/coelckers/prboom-plus) contributors — reference for Boom's generalized specials and compatibility behavior.
 - Developers of [DoomGeneric](https://github.com/ozkl/doomgeneric) — cross-references for classic behavior.
 

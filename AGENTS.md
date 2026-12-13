@@ -30,7 +30,8 @@ Switching screens MUST never show a black frame or the previous screen in betwee
 shows the new screen or the melt into it. See [Screen transitions](docs/engineering-standards.md#screen-transitions).
 
 Nothing MAY stop, slow or skip animation or any other simulation: not a power, a cheat, a view or a display setting.
-Only an open menu, the screen melt and a developer switch made for it do. See
+Only an open menu, the screen melt and a developer switch made for it do. Accessibility settings may change how
+something is drawn, never whether it runs. See
 [Simulation never stops](docs/engineering-standards.md#simulation-never-stops).
 
 ## Stale documentation

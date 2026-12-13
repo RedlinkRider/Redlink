@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use redlink_definitions::CompatibilityFlags;
 use tracing::warn;
 
+use crate::accessibility::MAX_EXTRA_LIGHT;
 use crate::settings::{RedlinkSettings, Settings, player_name};
 
 const FILE_NAME: &str = "redlink.cfg";
@@ -132,6 +133,17 @@ impl Config {
                 .map(|percent| accessibility.damage_tint = percent),
             "redlink_pickup_tint" => number(0..=100)
                 .map(|percent| accessibility.pickup_tint = percent),
+            "redlink_flickering_lights" => {
+                set_flag(&mut accessibility.flickering_lights)
+            }
+            "redlink_weapon_flash_lighting" => {
+                set_flag(&mut accessibility.weapon_flash_lighting)
+            }
+            "redlink_weapon_flash_sprite" => {
+                set_flag(&mut accessibility.weapon_flash_sprite)
+            }
+            "redlink_extra_light" => number(0..=MAX_EXTRA_LIGHT)
+                .map(|steps| accessibility.extra_light = steps),
             "redlink_player_name" => value
                 .strip_prefix('"')
                 .and_then(|value| value.strip_suffix('"'))
@@ -174,6 +186,19 @@ impl Config {
             ("redlink_weapon_bob", accessibility.weapon_bob.to_string()),
             ("redlink_damage_tint", accessibility.damage_tint.to_string()),
             ("redlink_pickup_tint", accessibility.pickup_tint.to_string()),
+            (
+                "redlink_flickering_lights",
+                flag(accessibility.flickering_lights),
+            ),
+            (
+                "redlink_weapon_flash_lighting",
+                flag(accessibility.weapon_flash_lighting),
+            ),
+            (
+                "redlink_weapon_flash_sprite",
+                flag(accessibility.weapon_flash_sprite),
+            ),
+            ("redlink_extra_light", accessibility.extra_light.to_string()),
             (
                 "redlink_player_name",
                 format!("\"{}\"", self.redlink.player_name),
@@ -274,6 +299,10 @@ mod tests {
             weapon_bob: 10,
             damage_tint: 20,
             pickup_tint: 30,
+            flickering_lights: false,
+            weapon_flash_lighting: false,
+            weapon_flash_sprite: false,
+            extra_light: 4,
         };
         config.redlink.player_name = "Doom \"guy\" # 1".to_owned();
         config.screen_blocks = 7;

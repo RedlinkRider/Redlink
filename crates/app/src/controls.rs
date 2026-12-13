@@ -3,8 +3,8 @@
 use glam::Vec3;
 use redlink_definitions::GameMessage;
 use redlink_engine::{
-    PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers, SimulationRate,
-    TicInput, UseOutcome, step_player,
+    PlayerBody, PlayerCommand, RuntimeLevel, RuntimeSectorId, SectorMovers,
+    SimulationRate, TicInput, UseOutcome, step_player,
 };
 use redlink_input::{CameraInput, HeldMovement};
 use redlink_render::{CameraPose, RenderError};
@@ -73,6 +73,8 @@ pub(super) struct RuntimeController {
     mouselook: bool,
     /// How much the view bobs, from 0 to 1.
     view_bob: f64,
+    /// Whether flickering sectors are drawn in their changing light.
+    flickering_lights: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -158,6 +160,7 @@ impl RuntimeController {
             always_run: false,
             mouselook: true,
             view_bob: 1.0,
+            flickering_lights: true,
         })
     }
 
@@ -222,6 +225,10 @@ impl RuntimeController {
     pub(super) fn set_view_bob(&mut self, scale: f64) {
         self.view_bob = scale;
         self.refresh_player_view();
+    }
+
+    pub(super) fn set_flickering_lights(&mut self, shown: bool) {
+        self.flickering_lights = shown;
     }
 
     /// Shows a changed setting in the player's view at once, even while a
@@ -368,12 +375,33 @@ impl RuntimeController {
         self.player.movers.switch_toggled(line)
     }
 
-    /// Writes current sector light levels.
+    /// Writes the light each sector is drawn in: its own, or the steady one
+    /// of its effect while flickering lights are off.
     pub(super) fn sector_lights(&self, out: &mut Vec<i32>) {
         out.clear();
         out.extend(
             self.player.level.sectors().map(|sector| sector.light_level),
         );
+        for (sector, light) in self.steady_lights() {
+            if let Some(drawn) = out.get_mut(sector.index()) {
+                *drawn = light;
+            }
+        }
+    }
+
+    /// The light one sector is drawn in, as in [`Self::sector_lights`].
+    pub(super) fn sector_light(&self, sector: RuntimeSectorId) -> Option<i32> {
+        self.steady_lights()
+            .filter(|(lit, _)| *lit == sector)
+            .last()
+            .map(|(_, light)| light)
+            .or_else(|| Some(self.player.level.sector(sector)?.light_level))
+    }
+
+    fn steady_lights(
+        &self,
+    ) -> impl Iterator<Item = (RuntimeSectorId, i32)> + '_ {
+        self.player.movers.steady_lights().filter(|_| !self.flickering_lights)
     }
 }
 
