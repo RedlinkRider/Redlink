@@ -507,6 +507,7 @@ impl Session {
             menu.show_always_run(settings.always_run);
             menu.show_screen_melt(settings.screen_melt);
             menu.show_mouselook(settings.mouselook);
+            menu.show_invert_mouse(settings.invert_mouse);
             menu.show_vsync(redlink.vsync);
             menu.show_field_of_view(redlink.field_of_view_degrees);
             menu.show_redlink_settings(redlink);

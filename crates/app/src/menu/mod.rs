@@ -98,6 +98,7 @@ pub(super) enum MenuAction {
     ToggleCompatibility(CompatibilityOption),
     ToggleAlwaysRun,
     ToggleMouselook,
+    ToggleInvertMouse,
     ToggleScreenMelt,
     ToggleVsync,
     ToggleStretchSky,
@@ -203,6 +204,10 @@ impl MenuController {
 
     pub(super) fn show_mouselook(&mut self, enabled: bool) {
         self.doom.options.mouselook = enabled;
+    }
+
+    pub(super) fn show_invert_mouse(&mut self, enabled: bool) {
+        self.doom.options.invert_mouse = enabled;
     }
 
     pub(super) fn show_vsync(&mut self, enabled: bool) {

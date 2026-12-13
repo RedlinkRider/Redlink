@@ -10,6 +10,7 @@
   fire.
 - Add Mouselook under Options > Mouse. When it is off, the view stays level and
   the mouse only turns it.
+- Add Invert Mouse under Options > Mouse. It swaps looking up and down.
 - Add Stretch Sky under Options > Video. It makes the sky as tall as the view,
   so rooms with a sky floor show it down to the bottom. It is off by default.
 

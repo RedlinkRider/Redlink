@@ -12,6 +12,8 @@ pub(crate) struct Settings {
     pub mouse_sensitivity: u8,
     /// Whether vertical mouse motion looks up and down.
     pub mouselook: bool,
+    /// Whether moving the mouse forward looks down instead of up.
+    pub invert_mouse: bool,
 }
 
 impl Default for Settings {
@@ -22,6 +24,7 @@ impl Default for Settings {
             show_messages: true,
             mouse_sensitivity: 5,
             mouselook: true,
+            invert_mouse: false,
         }
     }
 }
@@ -30,8 +33,16 @@ impl Settings {
     /// How much the mouse sensitivity scales mouse motion: 1 at the default
     /// of 5, as the original's `(sensitivity + 5) / 10`. Source:
     /// `G_Responder`.
-    pub(crate) fn mouse_scale(&self) -> f32 {
+    fn mouse_scale(&self) -> f32 {
         (f32::from(self.mouse_sensitivity) + 5.0) / 10.0
+    }
+
+    /// Scales relative mouse motion for the view. Inverting the mouse only
+    /// flips the vertical motion.
+    pub(crate) fn look_delta(&self, x: f32, y: f32) -> [f32; 2] {
+        let scale = self.mouse_scale();
+        let vertical = if self.invert_mouse { -scale } else { scale };
+        [x * scale, y * vertical]
     }
 
     pub(crate) fn change_mouse_sensitivity(&mut self, faster: bool) {

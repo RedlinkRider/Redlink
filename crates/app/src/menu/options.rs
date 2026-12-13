@@ -96,6 +96,7 @@ enum Setting {
     FieldOfView,
     AlwaysRun,
     Mouselook,
+    InvertMouse,
     Messages,
     ScreenMelt,
     Vsync,
@@ -200,6 +201,8 @@ const HUD_SIZE: Entry = Entry::Setting("HUD Size", Setting::HudSize);
 const MOUSE_SPEED: Entry =
     Entry::Setting("Mouse Sensitivity", Setting::MouseSensitivity);
 const MOUSELOOK: Entry = Entry::Setting("Mouselook", Setting::Mouselook);
+const INVERT_MOUSE: Entry =
+    Entry::Setting("Invert Mouse", Setting::InvertMouse);
 const SHOW_FPS: Entry =
     Entry::Setting("Show FPS", Setting::ShowText(TextOption::Fps));
 const SHOW_MAP_STATS: Entry =
@@ -210,7 +213,7 @@ const PLAYER_NAME: Entry = Entry::Setting("Player Name", Setting::PlayerName);
 const CATEGORIES: &[Entry] = &[
     Entry::Category("General Settings", &[SHOW_MESSAGES]),
     Entry::Category(keybindings::LABEL, keybindings::ROWS),
-    Entry::Category("Mouse", &[MOUSE_SPEED, MOUSELOOK]),
+    Entry::Category("Mouse", &[MOUSE_SPEED, MOUSELOOK, INVERT_MOUSE]),
     Entry::Category("Controller", &[Entry::ComingSoon]),
     Entry::Category("Gameplay", &[ALWAYS_RUN]),
     Entry::Category("Compatibility", COMPATIBILITY),
@@ -283,6 +286,7 @@ pub(super) struct OptionsMenu {
     pub(super) field_of_view_degrees: f32,
     pub(super) always_run: bool,
     pub(super) mouselook: bool,
+    pub(super) invert_mouse: bool,
     pub(super) screen_melt: bool,
     pub(super) vsync: bool,
     pub(super) stretch_sky: bool,
@@ -389,6 +393,7 @@ impl OptionsMenu {
                 redlink_render::DEFAULT_FIELD_OF_VIEW_DEGREES,
             always_run: false,
             mouselook: true,
+            invert_mouse: false,
             screen_melt: true,
             vsync: true,
             stretch_sky: false,
@@ -516,6 +521,9 @@ impl OptionsMenu {
                 (self.always_run, MenuAction::ToggleAlwaysRun)
             }
             Setting::Mouselook => (self.mouselook, MenuAction::ToggleMouselook),
+            Setting::InvertMouse => {
+                (self.invert_mouse, MenuAction::ToggleInvertMouse)
+            }
             Setting::Messages => (self.messages_on, MenuAction::ToggleMessages),
             Setting::ScreenMelt => {
                 (self.screen_melt, MenuAction::ToggleScreenMelt)

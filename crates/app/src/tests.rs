@@ -610,6 +610,17 @@ fn the_view_stays_level_without_mouselook() {
 }
 
 #[test]
+fn inverting_the_mouse_only_flips_vertical_motion() {
+    use crate::settings::Settings;
+
+    let mut settings = Settings { mouse_sensitivity: 9, ..Settings::default() };
+    let [x, y] = settings.look_delta(10.0, -20.0);
+    assert!((x - 14.0).abs() < 1e-4 && (y + 28.0).abs() < 1e-4);
+    settings.invert_mouse = true;
+    assert_eq!(settings.look_delta(10.0, -20.0), [x, -y]);
+}
+
+#[test]
 fn always_run_inverts_the_run_key() {
     let walking = HeldMovement::default();
     let running = HeldMovement { run: true, ..HeldMovement::default() };

@@ -115,6 +115,7 @@ fn settings_appear_once_in_their_requested_categories() {
         ("General Settings", Setting::Messages),
         ("Mouse", Setting::MouseSensitivity),
         ("Mouse", Setting::Mouselook),
+        ("Mouse", Setting::InvertMouse),
         ("Gameplay", Setting::AlwaysRun),
         ("Video", Setting::FieldOfView),
         ("Video", Setting::Gamma),
