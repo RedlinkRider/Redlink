@@ -56,11 +56,7 @@ impl SectorMovers {
         if action == CeilingAction::RaiseToHighestAndLowerFloor {
             self.start_tagged_floors(level, line, FloorAction::LowerToLowest);
         }
-        if count == 0 {
-            UseOutcome::NoEffect { line }
-        } else {
-            UseOutcome::CeilingsStarted { line, count }
-        }
+        UseOutcome::CeilingsStarted { line, count }.unless_none()
     }
 }
 

@@ -49,6 +49,21 @@ pub enum UseOutcome {
     Unknown { line: usize, special: i32 },
 }
 
+impl UseOutcome {
+    /// Itself, or [`Self::NoEffect`] when it started nothing in any sector.
+    pub(super) const fn unless_none(self) -> Self {
+        match self {
+            Self::DoorsStarted { line, count: 0 }
+            | Self::FloorsStarted { line, count: 0 }
+            | Self::CeilingsStarted { line, count: 0 }
+            | Self::PlatformsStarted { line, count: 0 } => {
+                Self::NoEffect { line }
+            }
+            started => started,
+        }
+    }
+}
+
 impl SectorMovers {
     /// Performs the player's use action against the nearest line ahead.
     pub fn use_line(
@@ -151,44 +166,11 @@ impl SectorMovers {
         let Some(line) = level.line(crossing.line) else {
             return ControlFlow::Continue(());
         };
-        if line.special.action != LineAction::Teleport {
-            self.cross_line(level, crossing);
-            return if self.exit.is_some() {
-                ControlFlow::Break(())
-            } else {
-                ControlFlow::Continue(())
-            };
+        if line.special.action == LineAction::Teleport {
+            return teleport_player(level, body, crossing);
         }
-        let Some(trigger) = line
-            .special
-            .trigger
-            .filter(|trigger| trigger.by_classic_player_crossing())
-        else {
-            return ControlFlow::Continue(());
-        };
-        let destination = level.teleport_destination(line.tag);
-        if !trigger.repeatable {
-            level.clear_line_special(crossing.line);
-        }
-        let from = (body.position(), body.feet_z());
-        if crossing.from_front
-            && let Some(destination) = destination
-        {
-            level.telefrag_at(destination.position);
-        }
-        if crossing.from_front
-            && let Some(destination) = destination
-            && body.teleport_to(
-                level,
-                destination.position,
-                destination.angle_degrees,
-            )
-        {
-            level.spawn_teleport_fogs(
-                from,
-                (body.position(), body.feet_z()),
-                body.yaw_radians().to_degrees(),
-            );
+        self.cross_line(level, crossing);
+        if self.exit.is_some() {
             ControlFlow::Break(())
         } else {
             ControlFlow::Continue(())
@@ -247,59 +229,49 @@ impl SectorMovers {
         special: LineSpecial,
         activation: Activation,
     ) -> UseOutcome {
-        let floors = match special.action {
+        match special.action {
             LineAction::Floor(action) => {
-                Some(self.start_tagged_floors(level, line, action))
+                let count = self.start_tagged_floors(level, line, action);
+                UseOutcome::FloorsStarted { line, count }.unless_none()
             }
             LineAction::Stairs(action) => {
-                Some(self.start_stairs(level, line, action))
+                let count = self.start_stairs(level, line, action);
+                UseOutcome::FloorsStarted { line, count }.unless_none()
             }
-            LineAction::Donut => Some(self.start_donuts(level, line)),
-            _ => None,
-        };
-        if let Some(count) = floors {
-            return if count == 0 {
-                UseOutcome::NoEffect { line }
-            } else {
-                UseOutcome::FloorsStarted { line, count }
-            };
-        }
-        if let LineAction::Light(action) = special.action {
-            self.apply_light(level, line, action);
-            return UseOutcome::LightActionTriggered { line };
-        }
-        if let LineAction::Ceiling(action) = special.action {
-            return self.run_ceiling_action(level, line, action);
-        }
-        if let LineAction::Platform(action) = special.action {
-            if action == PlatformAction::Stop {
+            LineAction::Donut => {
+                let count = self.start_donuts(level, line);
+                UseOutcome::FloorsStarted { line, count }.unless_none()
+            }
+            LineAction::Ceiling(action) => {
+                self.run_ceiling_action(level, line, action)
+            }
+            LineAction::Platform(PlatformAction::Stop) => {
                 self.stop_tagged_platforms(level, line);
-                return UseOutcome::NoEffect { line };
-            }
-            let count = self.start_tagged_platforms(level, line, action);
-            return if count == 0 {
                 UseOutcome::NoEffect { line }
-            } else {
-                UseOutcome::PlatformsStarted { line, count }
-            };
-        }
-        if let LineAction::Exit(kind) = special.action {
-            self.exit.get_or_insert(kind);
-            return UseOutcome::ExitRequested { line, kind };
-        }
-        let raw = special.raw;
-        let LineAction::Door(door) = special.action else {
-            return UseOutcome::Unsupported { line, special: raw };
-        };
-        match (activation, door.target) {
-            (Activation::Manual, SectorTarget::BackSector) => {
-                self.use_manual_door(level, line, door)
             }
-            (
-                Activation::Switch | Activation::Walk | Activation::Gun,
-                SectorTarget::Tagged,
-            ) => self.start_tagged_doors(level, line, door),
-            _ => UseOutcome::Unsupported { line, special: raw },
+            LineAction::Platform(action) => {
+                let count = self.start_tagged_platforms(level, line, action);
+                UseOutcome::PlatformsStarted { line, count }.unless_none()
+            }
+            LineAction::Light(action) => {
+                self.apply_light(level, line, action);
+                UseOutcome::LightActionTriggered { line }
+            }
+            LineAction::Exit(kind) => {
+                self.exit.get_or_insert(kind);
+                UseOutcome::ExitRequested { line, kind }
+            }
+            LineAction::Door(door) => match (activation, door.target) {
+                (Activation::Manual, SectorTarget::BackSector) => {
+                    self.use_manual_door(level, line, door)
+                }
+                (
+                    Activation::Switch | Activation::Walk | Activation::Gun,
+                    SectorTarget::Tagged,
+                ) => self.start_tagged_doors(level, line, door),
+                _ => UseOutcome::Unsupported { line, special: special.raw },
+            },
+            _ => UseOutcome::Unsupported { line, special: special.raw },
         }
     }
 
@@ -376,4 +348,39 @@ impl SectorMovers {
             self.switches.press(line, trigger.repeatable, self.clock.rate());
         }
     }
+}
+
+/// Teleports the player across a teleport line. A successful teleport stops
+/// the current movement update.
+fn teleport_player(
+    level: &mut RuntimeLevel,
+    body: &mut PlayerBody,
+    crossing: LineCrossing,
+) -> ControlFlow<()> {
+    let Some((trigger, tag)) = level
+        .line(crossing.line)
+        .and_then(|line| Some((line.special.trigger?, line.tag)))
+        .filter(|(trigger, _)| trigger.by_classic_player_crossing())
+    else {
+        return ControlFlow::Continue(());
+    };
+    let destination = level.teleport_destination(tag);
+    if !trigger.repeatable {
+        level.clear_line_special(crossing.line);
+    }
+    let Some(destination) = destination.filter(|_| crossing.from_front) else {
+        return ControlFlow::Continue(());
+    };
+    let from = (body.position(), body.feet_z());
+    level.telefrag_at(destination.position);
+    if !body.teleport_to(level, destination.position, destination.angle_degrees)
+    {
+        return ControlFlow::Continue(());
+    }
+    level.spawn_teleport_fogs(
+        from,
+        (body.position(), body.feet_z()),
+        body.yaw_radians().to_degrees(),
+    );
+    ControlFlow::Break(())
 }

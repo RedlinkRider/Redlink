@@ -287,11 +287,7 @@ impl SectorMovers {
     ) -> UseOutcome {
         let tag = level.line(line).map_or(0, |line| line.tag);
         let count = self.start_doors_by_tag(level, tag, action);
-        if count == 0 {
-            UseOutcome::NoEffect { line }
-        } else {
-            UseOutcome::DoorsStarted { line, count }
-        }
+        UseOutcome::DoorsStarted { line, count }.unless_none()
     }
 
     /// Starts `action` in every idle sector tagged `tag`.
