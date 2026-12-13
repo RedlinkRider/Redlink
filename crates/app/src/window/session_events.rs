@@ -347,6 +347,11 @@ impl WindowSession {
                 self.apply_settings();
                 Ok(false)
             }
+            Some(MenuAction::ToggleMouselook) => {
+                self.settings.mouselook = !self.settings.mouselook;
+                self.apply_settings();
+                Ok(false)
+            }
             Some(MenuAction::ToggleScreenMelt) => {
                 self.settings.screen_melt = !self.settings.screen_melt;
                 self.apply_settings();

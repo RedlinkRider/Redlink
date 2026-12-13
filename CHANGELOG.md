@@ -8,6 +8,8 @@
   is not possible yet.
 - Attack with the left mouse button. The click that captures the mouse does not
   fire.
+- Add Mouselook under Options > Mouse. When it is off, the view stays level and
+  the mouse only turns it.
 
 ### Architecture
 

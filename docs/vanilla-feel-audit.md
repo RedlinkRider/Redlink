@@ -15,7 +15,7 @@ owner decision to differ).
 | The strafe key turns the turn keys into side moves | `TicCommandBuilder` | match |
 | Forward and side moves clamped to 50, so straferunning reaches 50 | `clamp_move` | match |
 | Mouse turning in the tic command | mouse yaw goes straight to the view | decided (Helion model) |
-| Vertical mouse movement moves forward | free look uses it for pitch | decided |
+| Vertical mouse movement moves forward | mouselook uses it for pitch, and ignores it when off | decided |
 | Mouse movement strafes while the strafe key is held | mouse always turns | deviation, parked in the TODO |
 | Double-clicking a mouse button uses | not supported | deviation, parked in the TODO |
 

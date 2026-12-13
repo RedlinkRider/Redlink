@@ -99,6 +99,7 @@ impl Config {
         let set = match name {
             "mouse_sensitivity" => number(0..=9)
                 .map(|value| self.settings.mouse_sensitivity = value),
+            "mouselook" => set_flag(&mut self.settings.mouselook),
             "show_messages" => set_flag(&mut self.settings.show_messages),
             "screenblocks" => {
                 number(2..=12).map(|value| self.screen_blocks = value)
@@ -140,6 +141,7 @@ impl Config {
         let flag = |value: bool| u8::from(value).to_string();
         let mut lines = vec![
             ("mouse_sensitivity", self.settings.mouse_sensitivity.to_string()),
+            ("mouselook", flag(self.settings.mouselook)),
             ("show_messages", flag(self.settings.show_messages)),
             ("screenblocks", self.screen_blocks.to_string()),
             ("usegamma", self.gamma.to_string()),
@@ -237,6 +239,7 @@ mod tests {
     fn a_saved_configuration_reads_back_the_same() {
         let mut config = Config::default();
         config.settings.mouse_sensitivity = 8;
+        config.settings.mouselook = false;
         config.settings.always_run = true;
         config.settings.screen_melt = false;
         config.redlink.vsync = false;

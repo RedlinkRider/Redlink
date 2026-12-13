@@ -601,6 +601,15 @@ fn developer_camera_keeps_its_pose_separate_from_player_view() {
 }
 
 #[test]
+fn the_view_stays_level_without_mouselook() {
+    use crate::controls::next_pitch;
+
+    assert_eq!(next_pitch(0.25, 0.5, true), 0.75);
+    assert_eq!(next_pitch(1.0, 9.0, true), 89.0_f32.to_radians());
+    assert_eq!(next_pitch(0.25, 0.5, false), 0.0);
+}
+
+#[test]
 fn always_run_inverts_the_run_key() {
     let walking = HeldMovement::default();
     let running = HeldMovement { run: true, ..HeldMovement::default() };

@@ -97,6 +97,7 @@ pub(super) enum MenuAction {
     ToggleGhostMonsters,
     ToggleCompatibility(CompatibilityOption),
     ToggleAlwaysRun,
+    ToggleMouselook,
     ToggleScreenMelt,
     ToggleVsync,
     ChangeGamma {
@@ -197,6 +198,10 @@ impl MenuController {
 
     pub(super) fn show_mouse_sensitivity(&mut self, sensitivity: u8) {
         self.doom.options.mouse_sensitivity = sensitivity;
+    }
+
+    pub(super) fn show_mouselook(&mut self, enabled: bool) {
+        self.doom.options.mouselook = enabled;
     }
 
     pub(super) fn show_vsync(&mut self, enabled: bool) {

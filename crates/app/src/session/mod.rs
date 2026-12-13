@@ -498,6 +498,7 @@ impl Session {
         self.show_messages = settings.show_messages;
         if let Some(runtime) = &mut self.runtime {
             runtime.set_always_run(settings.always_run);
+            runtime.set_mouselook(settings.mouselook);
         }
         if let Some(menu) = &mut self.menu {
             menu.show_messages(settings.show_messages);
@@ -505,6 +506,7 @@ impl Session {
             menu.show_options_field_of_view(redlink.field_of_view_degrees);
             menu.show_always_run(settings.always_run);
             menu.show_screen_melt(settings.screen_melt);
+            menu.show_mouselook(settings.mouselook);
             menu.show_vsync(redlink.vsync);
             menu.show_field_of_view(redlink.field_of_view_degrees);
             menu.show_redlink_settings(redlink);

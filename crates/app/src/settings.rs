@@ -10,6 +10,8 @@ pub(crate) struct Settings {
     pub show_messages: bool,
     /// Mouse speed from 0 to 9. Source: `mouseSensitivity`.
     pub mouse_sensitivity: u8,
+    /// Whether vertical mouse motion looks up and down.
+    pub mouselook: bool,
 }
 
 impl Default for Settings {
@@ -19,6 +21,7 @@ impl Default for Settings {
             screen_melt: true,
             show_messages: true,
             mouse_sensitivity: 5,
+            mouselook: true,
         }
     }
 }

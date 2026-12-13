@@ -70,6 +70,7 @@ pub(super) struct RuntimeController {
     player: PlayerController,
     views: CameraViews,
     always_run: bool,
+    mouselook: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -153,6 +154,7 @@ impl RuntimeController {
             player,
             views: CameraViews::new(initial_view, noclip),
             always_run: false,
+            mouselook: true,
         })
     }
 
@@ -203,6 +205,17 @@ impl RuntimeController {
 
     pub(super) fn set_always_run(&mut self, enabled: bool) {
         self.always_run = enabled;
+    }
+
+    /// Turns looking up and down on or off; off levels the player's view.
+    pub(super) fn set_mouselook(&mut self, enabled: bool) {
+        self.mouselook = enabled;
+        if !enabled {
+            self.player.pitch = 0.0;
+            if let Some(camera) = camera_from_player(self.player.body, 0.0) {
+                self.player.view = camera;
+            }
+        }
     }
 
     pub(super) fn noclip_active(&self) -> bool {
@@ -270,8 +283,7 @@ impl RuntimeController {
                 tracing::info!(?kind, "level exit requested");
             }
             if body.is_alive() && player_active {
-                *pitch = (*pitch + input.pitch)
-                    .clamp(-89.0_f32.to_radians(), 89.0_f32.to_radians());
+                *pitch = next_pitch(*pitch, input.pitch, self.mouselook);
             }
             if !body.is_alive() {
                 if alive_before_step {
@@ -343,6 +355,15 @@ impl RuntimeController {
         out.extend(
             self.player.level.sectors().map(|sector| sector.light_level),
         );
+    }
+}
+
+/// The pitch after `delta` of mouse motion; level without mouselook.
+pub(super) fn next_pitch(pitch: f32, delta: f32, mouselook: bool) -> f32 {
+    if mouselook {
+        (pitch + delta).clamp(-89.0_f32.to_radians(), 89.0_f32.to_radians())
+    } else {
+        0.0
     }
 }
 

@@ -124,8 +124,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] With Boom and MBF support: scrolling and animated sky textures, the
   fire sky and MBF's sky-transfer lines (271 and 272), as Helion supports
   them.
-- [ ] Add a vertical-center-look option that disables vertical mouse movement
-  when enabled.
 - [ ] Strafe with the mouse while the strafe key is held, as
   `G_BuildTiccmd` does (see `docs/vanilla-feel-audit.md`).
 - [ ] Use on a double click of the forward mouse button, as the original
@@ -250,7 +248,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Automap: a comparison of GPU line mapping with classic marking, per
   [Automap architecture](architecture/automap.md).
 - [ ] Control rebinding, saved in the configuration file with the other
-  settings, and the free-look toggle once it exists.
+  settings.
 - [ ] Read per-map pixel stretch from MAPINFO's `pixelstretch`.
 - [ ] Implement compatibility with notable engine bugs (on/off):
   - [ ] a switch for the lost soul limit, which is always on;
