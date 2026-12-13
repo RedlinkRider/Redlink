@@ -3,7 +3,7 @@
 > [!NOTE]
 > Redlink is in early development, so expect bugs and unfinished features. If you run into a problem or have feedback, please [open an issue](https://github.com/redlinkrider/redlink/issues).
 
-![E1M1 rednered in Redlink.](assets/e1m1-wayland.png)
+![E1M1 rendered in Redlink.](public/assets/e1m1-wayland.png)
 
 Redlink is an independent, modern Doom engine written in Rust, built from first principles with an emphasis on correctness, performance, maintainability, and developer experience. It aims to be faithful to Doom’s gameplay and content without inheriting the limitations of its original implementation, with room for future support for modern mapping and modding features.
 
@@ -24,6 +24,8 @@ Redlink has been playtested thoroughly but discrepancies may remain here and the
 There's a lot of planned features - Boom-compatibility is certainly a goal.
 
 [More details and documentation. (Work in Progress)](/public/docs/README.md)
+
+Redlink is developed with the help of AI tools; see [how they are used](#use-of-ai-tools).
 
 ## Get started
 
@@ -89,40 +91,46 @@ See the [Rust crate architecture guide](docs/architecture/crates.md) for workspa
 ## Contributing
 
 > [!NOTE]
-> Redlink is still in early development, and I currently guide most decisions about its direction and development. Broad community contributions aren't planned yet, but focused contributions and constructive feedback are welcome.
+> Redlink is still in early development, and the project maintainer currently guides most decisions about its direction and development. Broad community contributions aren't planned yet, but focused contributions and constructive feedback are welcome.
 
 Before opening a pull request, read [Getting started](docs/00_START.md) and the [engineering standards](docs/engineering-standards.md). Include reproducible steps in bug reports and record the provenance of any assets or fixtures.
 
 ## Credits
-
-> [!NOTE]
-> Redlink uses LLM tools for research, implementation, debugging, and documentation. Project direction, new features, architectural decisions, most of playtesting and interpersonal communications are all handled by the project maintainer, who takes ownership over such decisions.
->
-> Much of `/docs` was drafted with AI assistance; these documents act like a starting point and may miss details or fall behind the code. Users and contributors are free to skip that documentation; a human-curated guied in `/public/docs` is in progress.  
 
 **[RedlinkRider](https://github.com/redlinkrider)** — project author and maintainer.
 
 **Budavári Márk / [budavarimark](https://github.com/budavarimark)** — BSP and player-movement
 corrections, & classic and Boom rendering-compatibility contributions.
 
-**Amir Masri and the [crustywad](https://github.com/masriamir/crustywad) project** — safe, typed Doom WAD and map-format decoding used in the project.
+**id Software** — the [original Doom source code](https://github.com/id-Software/DOOM).
 
-### Technical references
+**Developers and contributors of source ports used as technical reference**:
+- Daniel Olano / [NeuroDoom](https://codeberg.org/olanod/NeuroDoom) — structural reference for organizing player physics.
+- Luke Jones / [room4doom](https://gitlab.com/flukejones/room4doom) — behavior cross-checks for player movement and classic linedef actions, and the text of the Boom key-lock messages.
+- Nick St. Laurent and the [Helion](https://github.com/Helion-Engine/Helion) contributors — reference for modern Doom-port behavior and design.
+- TeamTNT, for Boom, and Andrey Budko and the [PrBoom+](https://github.com/coelckers/prboom-plus) contributors — reference for Boom's generalized specials and compatibility behavior.
+- Developers of [DoomGeneric](https://github.com/ozkl/doomgeneric) — cross-references for classic behavior.
 
-**Daniel Olano / [NeuroDoom](https://codeberg.org/olanod/NeuroDoom)** — for structural reference for player-physics organization.
+**Developers and contributors of the crates used in Redlink**:
+- The gfx-rs developers / [wgpu](https://github.com/gfx-rs/wgpu) — the graphics layer beneath the entire renderer.
+- The winit contributors / [winit](https://github.com/rust-windowing/winit) — windowing and input across platforms.
+- Amir Masri / [crustywad](https://github.com/masriamir/crustywad) — safe, typed Doom WAD and map-format decoding.
+- ...and the authors of every other crate Redlink builds on, as well as the Rust community at large.
 
-**Luke Jones / [room4doom](https://gitlab.com/flukejones/room4doom)** — for behavior cross-check for player movement and classic linedef actions.
+### Use of AI tools
 
-**The [Helion](https://github.com/Helion-Engine/Helion) contributors, especially [Nick St. Laurent](https://github.com/nstlaurent)** — references for modern Doom-port behavior and design.
+Redlink uses LLM tools for research, implementation, debugging and documentation. The project maintainer handles project direction, new features, architectural decisions, interpersonal communications and most playtesting, and takes responsibility for the result.
 
-**Andrey Budko / [PrBoom+](https://github.com/coelckers/prboom-plus)** — for Boom generalized special definitions.
+Much of `/docs` was drafted with AI assistance. Those documents are a starting point, and may miss details or fall behind the code. A human-curated guide in [`/public/docs`](public/docs/README.md) is in progress.
 
-**[id Software's Classic Doom source](https://github.com/id-Software/DOOM) / [DoomGeneric](https://github.com/ozkl/doomgeneric)** — cross-references for classic behavior; original-source strings are included as documented in `docs/licensing/original-strings.md`.
-
-Redlink is an independent project and is not affiliated with or endorsed by id Software.
+*No artwork in Redlink is AI-generated.* The project aims to draw its own additions (such as the extended Options menu) using only graphics from loaded IWADs. Any custom artwork is listed in [`/public/docs/assets.md`](/public/docs/assets.md).
 
 ## License
 
 Redlink is free software licensed under the [GNU General Public License, version 3 only (`GPL-3.0-only`)](LICENSE).
 
 You may redistribute and/or modify it under the terms of that license. There is no warranty, to the extent permitted by law.
+
+Redlink is an independent project and is not affiliated with or endorsed by id Software.
+
+Redlink includes text strings from the original Doom source release; see [their provenance](docs/licensing/original-strings.md). Other third-party material is listed in the [third-party notices](docs/third-party-notices.md).

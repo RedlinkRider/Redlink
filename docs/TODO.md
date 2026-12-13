@@ -10,6 +10,20 @@ be removed; significant completed work belongs in Git history and should be
 summarized in the [changelog](../CHANGELOG.md) according to its
 [policy](versioning/changelog-policy.md).
 
+## Mandatory for next release
+
+- [ ] Ship third-party license notices with binary builds. Generate them from
+  the dependency tree with `cargo-about`, separately for each build target and
+  feature set released, and include the file in every binary package.
+- [ ] Rewrite the licensing documents by hand, without LLM tools; agents must
+  not draft them:
+  - [ ] [Third-party notices](third-party-notices.md), keeping the required
+    license texts verbatim.
+  - [ ] [Original game strings](licensing/original-strings.md), settling its
+    open point on the "or any later version" grant.
+  - [ ] [Provenance review](licensing/2026-12-09-gpl3-provenance-review.md),
+    which still cites a no-code-copied sentence the README no longer has.
+
 ## Bugs
 
 - [ ] Node handling overall seems to be buggy, regressions included.
