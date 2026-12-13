@@ -66,7 +66,8 @@ impl StatsCount {
         changed
     }
 
-    fn tic(&mut self) -> bool {
+    /// Runs one tic and returns whether a tally changed.
+    pub(crate) fn tic(&mut self) -> bool {
         match self.stage {
             2 | 4 | 6 => {
                 let index = usize::from(self.stage / 2 - 1);

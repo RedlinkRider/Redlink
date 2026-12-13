@@ -59,12 +59,12 @@ impl CastCall {
 
     /// Runs the tics up to `tics` since the start; whether anything changed.
     pub fn advance_to(&mut self, tics: u32) -> bool {
-        let before = (self.member, self.state);
+        let mut changed = false;
         while self.elapsed_tics < tics {
             self.elapsed_tics += 1;
-            self.tic();
+            changed |= self.tic();
         }
-        before != (self.member, self.state)
+        changed
     }
 
     /// Kills the shown member, unless it is already dying.
@@ -85,11 +85,17 @@ impl CastCall {
         true
     }
 
-    fn tic(&mut self) {
+    /// Runs one tic and returns whether the picture or name changed.
+    pub(crate) fn tic(&mut self) -> bool {
+        let before = (self.member, self.state);
         self.tics -= 1;
-        if self.tics > 0 {
-            return;
+        if self.tics <= 0 {
+            self.change_state();
         }
+        before != (self.member, self.state)
+    }
+
+    fn change_state(&mut self) {
         let definition = self.state.definition();
         let following =
             (self.state.tics() != -1).then(|| self.state.following()).flatten();

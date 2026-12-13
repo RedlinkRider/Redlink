@@ -27,7 +27,6 @@ use crate::player::{
     PLAYER_HEIGHT, PlayerBody, PositionCheck, PositionQueryInput, WeaponAttack,
     check_position, query_position,
 };
-use clock::FixedStepClock;
 use door::{Door, DoorStatus};
 use floor::FloorMover;
 use light::SectorLights;
@@ -43,6 +42,7 @@ pub use action::{
     SectorDamage, SectorSpecial, SectorTarget, StairAction, SuitProtection,
     TimedDoor, Trigger,
 };
+pub(crate) use clock::FixedStepClock;
 pub use clock::SimulationRate;
 pub use door::DoorPhase;
 pub use platform::PlatformPhase;

@@ -2,4 +2,138 @@
 
 mod cast;
 
+use redlink_definitions::{GameMission, MapNamingScheme, finale_text};
+
 pub use cast::CastCall;
+
+/// Tics per typed character, and how long Doom's text stands once typed.
+/// Source: `TEXTSPEED`, `TEXTWAIT`.
+const TEXT_TICS: u32 = 3;
+const TEXT_WAIT_TICS: u32 = 250;
+/// Tics before the first character is typed. Source: `F_TextWrite`.
+const TEXT_DELAY_TICS: u32 = 10;
+/// Tics before a press ends Doom II's text. Source: `F_Ticker`.
+const PRESS_DELAY_TICS: u32 = 50;
+
+/// The map whose finale goes on to the cast call. Source: `F_Ticker`.
+pub const CAST_MAP: &str = "MAP30";
+/// The map whose finale scrolls to the bunny. Source: `F_Drawer`.
+pub const BUNNY_MAP: &str = "E3M8";
+
+/// Runs a finale's text and what follows it.
+pub struct Finale {
+    text: &'static str,
+    stage: Stage,
+    stage_tics: u32,
+    /// What the text gives way to; `None` when the next map loads.
+    after_text: Option<Stage>,
+    /// Whether a press ends the text, as in Doom II; Doom's ends by itself.
+    text_ends_on_press: bool,
+    over: bool,
+}
+
+enum Stage {
+    Text,
+    Art,
+    BunnyScroll,
+    Cast(CastCall),
+    TheEnd,
+}
+
+/// The finale page to show.
+pub enum FinalePage<'a> {
+    /// The finale text typed so far.
+    Text(&'a str),
+    /// Doom's end picture.
+    Art,
+    /// The bunny scroll, after running for this many tics.
+    BunnyScroll(u32),
+    Cast(&'a CastCall),
+    /// The end of a game whose next map is missing.
+    TheEnd,
+}
+
+impl Finale {
+    pub(crate) fn new(
+        map: &str,
+        naming_scheme: MapNamingScheme,
+        mission: GameMission,
+        has_next_map: bool,
+    ) -> Self {
+        let after_text = match (naming_scheme, map) {
+            (MapNamingScheme::Episodes, BUNNY_MAP) => Some(Stage::BunnyScroll),
+            (MapNamingScheme::Episodes, _) => Some(Stage::Art),
+            (MapNamingScheme::Numbered, CAST_MAP) => {
+                Some(CastCall::new(mission).map_or(Stage::TheEnd, Stage::Cast))
+            }
+            (MapNamingScheme::Numbered, _) => {
+                (!has_next_map).then_some(Stage::TheEnd)
+            }
+        };
+        Self {
+            text: finale_text(map, mission)
+                .and_then(|text| mission.string(&text.text))
+                .unwrap_or_default(),
+            stage: Stage::Text,
+            stage_tics: 0,
+            after_text,
+            text_ends_on_press: naming_scheme == MapNamingScheme::Numbered,
+            over: false,
+        }
+    }
+
+    /// Whether the finale gives way to the next map.
+    pub(crate) const fn over(&self) -> bool {
+        self.over
+    }
+
+    pub(crate) fn page(&self) -> FinalePage<'_> {
+        match &self.stage {
+            Stage::Text => FinalePage::Text(self.typed_text()),
+            Stage::Art => FinalePage::Art,
+            Stage::BunnyScroll => FinalePage::BunnyScroll(self.stage_tics),
+            Stage::Cast(cast) => FinalePage::Cast(cast),
+            Stage::TheEnd => FinalePage::TheEnd,
+        }
+    }
+
+    /// Runs one tic and returns whether the page changed. Source:
+    /// `F_Ticker`.
+    pub(crate) fn tic(&mut self, button: bool) -> bool {
+        self.stage_tics += 1;
+        if matches!(self.stage, Stage::Text) && self.text_ends(button) {
+            return self.leave_text();
+        }
+        match &mut self.stage {
+            Stage::Text | Stage::BunnyScroll => true,
+            Stage::Cast(cast) => (button && cast.kill()) | cast.tic(),
+            Stage::Art | Stage::TheEnd => false,
+        }
+    }
+
+    fn leave_text(&mut self) -> bool {
+        let Some(stage) = self.after_text.take() else {
+            self.over = true;
+            return false;
+        };
+        self.stage = stage;
+        self.stage_tics = 0;
+        true
+    }
+
+    fn text_ends(&self, button: bool) -> bool {
+        if self.text_ends_on_press {
+            return button && self.stage_tics >= PRESS_DELAY_TICS;
+        }
+        self.stage_tics > self.text.len() as u32 * TEXT_TICS + TEXT_WAIT_TICS
+    }
+
+    fn typed_text(&self) -> &'static str {
+        let typed = self.stage_tics.saturating_sub(TEXT_DELAY_TICS) / TEXT_TICS;
+        self.text
+            .char_indices()
+            .nth(typed as usize)
+            .and_then(|(end, _)| self.text.get(..end))
+            .unwrap_or(self.text)
+    }
+}

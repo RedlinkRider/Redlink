@@ -84,13 +84,14 @@ impl IntermissionMap {
         let mut changed = false;
         while self.pending_seconds >= 1.0 / TICS_PER_SECOND {
             self.pending_seconds -= 1.0 / TICS_PER_SECOND;
-            self.tic += 1;
-            changed |= self.step();
+            changed |= self.tic();
         }
         changed
     }
 
-    fn step(&mut self) -> bool {
+    /// Runs one tic and returns whether a frame changed.
+    pub(crate) fn tic(&mut self) -> bool {
+        self.tic += 1;
         let mut changed = false;
         for (index, (animation, (frame, next_tic))) in
             self.map.animations.iter().zip(&mut self.frames).enumerate()
