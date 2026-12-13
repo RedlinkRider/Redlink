@@ -104,7 +104,7 @@ not as the UI boundary.
 
 The scene camera uses the same pixel aspect: world heights are drawn 1.2× taller than widths. A full-surface 4:3 view
 spans 90° horizontally, the original's camera; wider surfaces keep its vertical view and show more to the sides, and
-narrower ones keep 90° horizontally. Options > Video sets the horizontal field of view at 4:3 in five steps from 75° to
+narrower ones keep 90° horizontally. Options > Display Options sets the horizontal field of view at 4:3 in five steps from 75° to
 120°, with 90° as the default. Hor+ on wide displays follows the renderer's existing view policy.
 
 The Doom view-size control uses `=`/numpad `+` and `-`/numpad `-` to select steps 2 through 12. Step 2 is Redlink's
@@ -159,8 +159,9 @@ A successful build does not establish that a layout is readable or free of colli
   `HELP` alone in Doom II, whose main menu drops the item and sits 8 pixels lower. Enter, Space or a click turns the
   page. The page blacks out the frame, border included, and is centred; wider art keeps its width (see [Screen
   aspect](../engineering-standards.md#screen-aspect)). Options (or O) opens Redlink's own menu, a list of categories set
-  in the IWAD's font: General Settings, Keybindings, Mouse, Controller, Gameplay, Compatibility, Video, Audio, Map, HUD,
-  Accessibility, Player Settings and Dev Settings. Categories without settings yet say so. Keybindings lists the keys
+  in the IWAD's font: General Settings, Keybindings, Mouse Controls, Controller Setup, Gameplay Rules, Classic
+  Compatibility, Display Options (how the view looks), Video Settings (how it reaches the screen), Sound and Music,
+  Automap Display, HUD and Messages, Accessibility, Player Settings and Dev Settings. Categories without settings yet say so. Keybindings lists the keys
   and mouse controls under headings and changes none of them; its gameplay rows read the binding table, the others
   repeat the keys the window, automap and menus handle. It leaves out the free-flight camera, automap panning and menu
   hotkeys. Left, Right and Enter change a setting, which is saved in [`redlink.cfg`](../redlink.cfg.example). Screen

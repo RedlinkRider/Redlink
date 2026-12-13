@@ -17,8 +17,8 @@ not renderer mesh construction or window event handling.
   them from that tic on. Keyboard turning goes through the tic. The camera position, view height and keyboard turning
   interpolate between tics.
 * With mouselook, the default, vertical mouse motion changes pitch. Pitch only aims the player's shots and missiles when
-  autoaim finds no target, as Helion does; level, as in the original, when the view is centred. Turning Options > Mouse >
-  Mouselook off levels the view and ignores vertical motion, giving the classic view. The free-flight camera still
+  autoaim finds no target, as Helion does; level, as in the original, when the view is centred. Turning Options > Mouse
+  Controls > Mouselook off levels the view and ignores vertical motion, giving the classic view. The free-flight camera still
   pitches.
 * The engine owns gameplay state and `PlayerCommand`. The dependency-free `redlink-input` crate represents
   device-independent actions, held state, and per-update camera input. The app maps winit events to actions and builds

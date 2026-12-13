@@ -8,11 +8,14 @@
   is not possible yet.
 - Attack with the left mouse button. The click that captures the mouse does not
   fire.
-- Add Mouselook under Options > Mouse. When it is off, the view stays level and
-  the mouse only turns it.
-- Add Invert Mouse under Options > Mouse. It swaps looking up and down.
-- Add Stretch Sky under Options > Video. It makes the sky as tall as the view,
-  so rooms with a sky floor show it down to the bottom. It is off by default.
+- Add Mouselook under Options > Mouse Controls. When it is off, the view stays
+  level and the mouse only turns it.
+- Add Invert Mouse under Options > Mouse Controls. It swaps looking up and down.
+- Add Stretch Sky under Options > Display Options. It makes the sky as tall as
+  the view, so rooms with a sky floor show it down to the bottom. It is off by
+  default.
+- Give the Options categories fuller names, and split Video into Display Options,
+  for how the view looks, and Video Settings, for gamma and vertical sync.
 
 ### Architecture
 

@@ -47,7 +47,7 @@ rewritten in place from colours prepared for all 14 palettes at load. The pain, 
 PLAYPAL's own colours.
 
 F11 steps through five gamma correction levels, from off, and says which in the original's words (`GAMMALVL0` to
-`GAMMALVL4`). Options > Video steps the same level both ways without the message, as its row shows the level. The
+`GAMMALVL4`). Options > Video Settings steps the same level both ways without the message, as its row shows the level. The
 renderer brightens every palette it receives, so the scene, automap, sprites, weapon, status bar and menus brighten
 together; changing the level sends the view palette again. Each level raises colours to the power `1 / (1 + level / 4)`,
 Redlink's own curves rising like the original's `gammatable`, which is not copied. The level is saved as `usegamma` in
@@ -126,7 +126,7 @@ fragment (`redlink_render::classic_sky_texel` is the CPU reference):
   `redlink_render::sky_cap_weight` is the CPU reference), so the rows of a level view nearest each edge are tinted
   toward its cap. Rows advance without bound toward the zenith and nadir, so a view pitched far up or down shows only
   the cap.
-* Options > Video > Stretch Sky (`stretchsky`, off by default) makes the sky exactly as tall as a level view, at any
+* Options > Display Options > Stretch Sky (`stretchsky`, off by default) makes the sky exactly as tall as a level view, at any
   field of view and view size (`redlink_render::stretched_sky_row`). The middle of the sky then lies on the horizon
   instead of row 100, so the bottom of the texture, such as the mountains of `SKY1`, sinks below it and shows only where
   a view sees sky that low. A level view has no fade. Pitching the view brings in a cap, and the fade grows with the

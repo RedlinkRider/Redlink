@@ -154,6 +154,9 @@ impl CompatibilityOption {
     }
 }
 
+const COMPATIBILITY_LABEL: &str = "Classic Compatibility";
+const PLAYER_LABEL: &str = "Player Settings";
+
 const COMPATIBILITY: &[Entry] = &[
     Entry::Setting(
         "Arch-vile Ghosts",
@@ -213,19 +216,20 @@ const PLAYER_NAME: Entry = Entry::Setting("Player Name", Setting::PlayerName);
 const CATEGORIES: &[Entry] = &[
     Entry::Category("General Settings", &[SHOW_MESSAGES]),
     Entry::Category(keybindings::LABEL, keybindings::ROWS),
-    Entry::Category("Mouse", &[MOUSE_SPEED, MOUSELOOK, INVERT_MOUSE]),
-    Entry::Category("Controller", &[Entry::ComingSoon]),
-    Entry::Category("Gameplay", &[ALWAYS_RUN]),
-    Entry::Category("Compatibility", COMPATIBILITY),
+    Entry::Category("Mouse Controls", &[MOUSE_SPEED, MOUSELOOK, INVERT_MOUSE]),
+    Entry::Category("Controller Setup", &[Entry::ComingSoon]),
+    Entry::Category("Gameplay Rules", &[ALWAYS_RUN]),
+    Entry::Category(COMPATIBILITY_LABEL, COMPATIBILITY),
     Entry::Category(
-        "Video",
-        &[FIELD_OF_VIEW, GAMMA, SCREEN_MELT, STRETCH_SKY, VSYNC],
+        "Display Options",
+        &[FIELD_OF_VIEW, SCREEN_MELT, STRETCH_SKY],
     ),
-    Entry::Category("Audio", &[Entry::ComingSoon]),
-    Entry::Category("Map", &[SHOW_MAP_STATS, SHOW_MAP_TITLE]),
-    Entry::Category("HUD", &[HUD_SIZE, SHOW_FPS]),
+    Entry::Category("Video Settings", &[GAMMA, VSYNC]),
+    Entry::Category("Sound and Music", &[Entry::ComingSoon]),
+    Entry::Category("Automap Display", &[SHOW_MAP_STATS, SHOW_MAP_TITLE]),
+    Entry::Category("HUD and Messages", &[HUD_SIZE, SHOW_MESSAGES, SHOW_FPS]),
     Entry::Category("Accessibility", &[]),
-    Entry::Category("Player Settings", &[PLAYER_NAME]),
+    Entry::Category(PLAYER_LABEL, &[PLAYER_NAME]),
     Entry::Category("Dev Settings", &[]),
 ];
 const OPTIONS: Entry = Entry::Category("Options", CATEGORIES);
@@ -598,7 +602,7 @@ impl OptionsMenu {
     fn wide(&self) -> bool {
         matches!(
             self.category.label(),
-            "Compatibility" | "Player Settings" | keybindings::LABEL
+            COMPATIBILITY_LABEL | PLAYER_LABEL | keybindings::LABEL
         )
     }
 
@@ -817,7 +821,7 @@ impl DoomMenu {
         let _ = options.ui.set_text(options.title_id, options.category.label());
         let _ = options.ui.set_visible(options.title_id, !title_picture);
         let entries = options.entries();
-        let compatibility = options.category.label() == "Compatibility";
+        let compatibility = options.category.label() == COMPATIBILITY_LABEL;
         let visible_rows = options.visible_rows();
         let wide = options.wide();
         let label_x = if wide { WIDE_LABEL_LEFT } else { LIST_LEFT };

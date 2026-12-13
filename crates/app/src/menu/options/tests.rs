@@ -28,13 +28,13 @@ fn options_opens_general_and_escape_returns_to_the_parent() {
 #[test]
 fn sliders_step_with_the_arrows_and_enter_steps_right() {
     let mut menu = menu();
-    open_category(&mut menu, "HUD");
+    open_category(&mut menu, "HUD and Messages");
     assert_eq!(
         menu.key(KeyCode::ArrowLeft),
         Some(MenuAction::ChangeScreenSize { larger: false })
     );
     menu.key(KeyCode::Backspace);
-    open_category(&mut menu, "Mouse");
+    open_category(&mut menu, "Mouse Controls");
     assert_eq!(
         menu.key(KeyCode::Enter),
         Some(MenuAction::ChangeMouseSensitivity { faster: true })
@@ -49,7 +49,7 @@ fn sliders_step_with_the_arrows_and_enter_steps_right() {
 }
 
 fn open_compatibility(menu: &mut DoomMenu) {
-    open_category(menu, "Compatibility");
+    open_category(menu, COMPATIBILITY_LABEL);
 }
 
 fn open_category(menu: &mut DoomMenu, name: &str) {
@@ -110,22 +110,23 @@ fn scrollbar_is_hidden_when_all_visible_rows_fit() {
 }
 
 #[test]
-fn settings_appear_once_in_their_requested_categories() {
+fn settings_appear_once_in_each_of_their_categories() {
     let expected = [
         ("General Settings", Setting::Messages),
-        ("Mouse", Setting::MouseSensitivity),
-        ("Mouse", Setting::Mouselook),
-        ("Mouse", Setting::InvertMouse),
-        ("Gameplay", Setting::AlwaysRun),
-        ("Video", Setting::FieldOfView),
-        ("Video", Setting::Gamma),
-        ("Video", Setting::ScreenMelt),
-        ("Video", Setting::Vsync),
-        ("Video", Setting::StretchSky),
-        ("HUD", Setting::HudSize),
-        ("HUD", Setting::ShowText(TextOption::Fps)),
-        ("Map", Setting::ShowText(TextOption::MapStats)),
-        ("Map", Setting::ShowText(TextOption::MapTitle)),
+        ("Mouse Controls", Setting::MouseSensitivity),
+        ("Mouse Controls", Setting::Mouselook),
+        ("Mouse Controls", Setting::InvertMouse),
+        ("Gameplay Rules", Setting::AlwaysRun),
+        ("Display Options", Setting::FieldOfView),
+        ("Video Settings", Setting::Gamma),
+        ("Display Options", Setting::ScreenMelt),
+        ("Video Settings", Setting::Vsync),
+        ("Display Options", Setting::StretchSky),
+        ("HUD and Messages", Setting::HudSize),
+        ("HUD and Messages", Setting::Messages),
+        ("HUD and Messages", Setting::ShowText(TextOption::Fps)),
+        ("Automap Display", Setting::ShowText(TextOption::MapStats)),
+        ("Automap Display", Setting::ShowText(TextOption::MapTitle)),
         ("Player Settings", Setting::PlayerName),
     ];
 
@@ -285,10 +286,10 @@ fn mouse_category_reuses_the_existing_sensitivity_action() {
     assert_eq!(menu.options.category.label(), "Keybindings");
     menu.key(KeyCode::Backspace);
     menu.click([LIST_LEFT, row_y(3)]);
-    assert_eq!(menu.options.category.label(), "Controller");
+    assert_eq!(menu.options.category.label(), "Controller Setup");
     menu.key(KeyCode::Backspace);
     menu.click([LIST_LEFT, row_y(2)]);
-    assert_eq!(menu.options.category.label(), "Mouse");
+    assert_eq!(menu.options.category.label(), "Mouse Controls");
     assert_eq!(
         menu.key(KeyCode::ArrowLeft),
         Some(MenuAction::ChangeMouseSensitivity { faster: false })
@@ -403,13 +404,13 @@ fn categories_without_settings_yet_say_coming_soon() {
         })
         .map(|entry| entry.label())
         .collect();
-    assert_eq!(coming_soon, ["Controller", "Audio"]);
+    assert_eq!(coming_soon, ["Controller Setup", "Sound and Music"]);
     let mut menu = menu();
-    open_category(&mut menu, "Audio");
+    open_category(&mut menu, "Sound and Music");
     assert_eq!(menu.options.entries().len(), 1);
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.key(KeyCode::ArrowRight), None);
-    assert_eq!(menu.options.category.label(), "Audio");
+    assert_eq!(menu.options.category.label(), "Sound and Music");
 }
 
 #[test]
