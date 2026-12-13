@@ -19,7 +19,8 @@
 - Fill Options > Accessibility. Set how much the view and the weapon bob and how
   strong the red and gold tints are. Draw flickering rooms in a steady light,
   turn off the light or the picture of the muzzle flash, and brighten dark
-  rooms.
+  rooms. Keep normal colors during invulnerability, or shift colors that are
+  hard to tell apart with protanopia, deuteranopia or tritanopia.
 
 ### Architecture
 

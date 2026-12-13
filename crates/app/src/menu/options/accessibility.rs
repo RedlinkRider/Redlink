@@ -16,9 +16,11 @@ pub(super) const ROWS: &[Entry] = &[
     row("Flickering Lights", Option::FlickeringLights),
     row("Weapon Flash Lighting", Option::WeaponFlashLighting),
     row("Weapon Flash Sprite", Option::WeaponFlashSprite),
+    row("Invulnerability Colors", Option::InvulnerabilityColors),
     Entry::Heading(""),
     Entry::Heading("Visibility"),
     row("Extra Light", Option::ExtraLight),
+    row("Color Blind Filter", Option::ColorBlindFilter),
 ];
 
 const fn row(label: &'static str, option: Option) -> Entry {
@@ -41,6 +43,12 @@ pub(super) const fn description(option: Option) -> &'static str {
         }
         Option::WeaponFlashSprite => {
             "Whether the muzzle flash itself is drawn."
+        }
+        Option::InvulnerabilityColors => {
+            "When off, invulnerability brightens the view instead of inverting its colors."
+        }
+        Option::ColorBlindFilter => {
+            "Shifts colors that are hard to tell apart."
         }
         Option::ExtraLight => "Brightens everything in dark rooms.",
     }

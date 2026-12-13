@@ -674,6 +674,10 @@ impl WindowSession {
             self.redlink_settings.field_of_view_degrees,
         );
         self.renderer.set_stretch_sky(self.redlink_settings.stretch_sky);
+        let filter = self.redlink_settings.accessibility.color_blind_filter;
+        if self.renderer.set_color_blind_filter(filter) {
+            self.session.refresh_palette();
+        }
     }
 
     fn finish_loading(

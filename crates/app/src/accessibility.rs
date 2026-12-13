@@ -1,6 +1,7 @@
 //! Accessibility preferences. They change only what is drawn, never the game.
 
-use redlink_engine::TintStrength;
+use redlink_engine::{PlayerBody, TintStrength};
+use redlink_render::ColorBlindFilter;
 
 /// The steps a percentage changes by.
 const PERCENT_STEP: u8 = 10;
@@ -17,7 +18,9 @@ pub(crate) enum AccessibilityOption {
     FlickeringLights,
     WeaponFlashLighting,
     WeaponFlashSprite,
+    InvulnerabilityColors,
     ExtraLight,
+    ColorBlindFilter,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -39,6 +42,9 @@ pub(crate) struct Accessibility {
     pub weapon_flash_sprite: bool,
     /// Light steps added to everything in the view.
     pub extra_light: u8,
+    /// Whether invulnerability turns the view into inverse greys.
+    pub invulnerability_colors: bool,
+    pub color_blind_filter: ColorBlindFilter,
 }
 
 impl Default for Accessibility {
@@ -52,6 +58,8 @@ impl Default for Accessibility {
             weapon_flash_lighting: true,
             weapon_flash_sprite: true,
             extra_light: 0,
+            invulnerability_colors: true,
+            color_blind_filter: ColorBlindFilter::Off,
         }
     }
 }
@@ -79,8 +87,17 @@ impl Accessibility {
         i32::from(self.extra_light) + i32::from(flash)
     }
 
+    /// The colormap row `player`'s whole view is drawn with, if any.
+    pub(crate) fn fixed_colormap(self, player: &PlayerBody) -> Option<u8> {
+        if self.invulnerability_colors {
+            player.fixed_colormap()
+        } else {
+            player.fixed_colormap_without_inverse()
+        }
+    }
+
     /// Moves `option` one step up or down, stopping at either end; up turns
-    /// a switch on.
+    /// a switch on. The filters wrap around.
     pub(crate) fn change(
         &mut self,
         option: AccessibilityOption,
@@ -93,6 +110,15 @@ impl Accessibility {
             Option::DamageTint => (&mut self.damage_tint, PERCENT_STEP, 100),
             Option::PickupTint => (&mut self.pickup_tint, PERCENT_STEP, 100),
             Option::ExtraLight => (&mut self.extra_light, 1, MAX_EXTRA_LIGHT),
+            Option::ColorBlindFilter => {
+                self.color_blind_filter =
+                    next_filter(self.color_blind_filter, increase);
+                return;
+            }
+            Option::InvulnerabilityColors => {
+                self.invulnerability_colors = increase;
+                return;
+            }
             Option::FlickeringLights => {
                 self.flickering_lights = increase;
                 return;
@@ -128,6 +154,9 @@ impl Accessibility {
             AccessibilityOption::WeaponFlashSprite => {
                 Some(self.weapon_flash_sprite)
             }
+            AccessibilityOption::InvulnerabilityColors => {
+                Some(self.invulnerability_colors)
+            }
             _ => None,
         }
     }
@@ -141,12 +170,31 @@ impl Accessibility {
             Option::DamageTint => self.damage_tint,
             Option::PickupTint => self.pickup_tint,
             Option::ExtraLight => return self.extra_light.to_string(),
-            Option::FlickeringLights
+            Option::ColorBlindFilter => {
+                return match self.color_blind_filter {
+                    ColorBlindFilter::Off => "OFF",
+                    ColorBlindFilter::Protanopia => "Protanopia",
+                    ColorBlindFilter::Deuteranopia => "Deuteranopia",
+                    ColorBlindFilter::Tritanopia => "Tritanopia",
+                }
+                .to_owned();
+            }
+            Option::InvulnerabilityColors
+            | Option::FlickeringLights
             | Option::WeaponFlashLighting
             | Option::WeaponFlashSprite => return String::new(),
         };
         format!("{percent}%")
     }
+}
+
+fn next_filter(filter: ColorBlindFilter, forward: bool) -> ColorBlindFilter {
+    let count = ColorBlindFilter::ALL.len();
+    let step = if forward { 1 } else { count - 1 };
+    ColorBlindFilter::ALL
+        .get((filter as usize + step) % count)
+        .copied()
+        .unwrap_or_default()
 }
 
 fn fraction(percent: u8) -> f64 {
@@ -184,5 +232,20 @@ mod tests {
         assert_eq!(accessibility.light_steps(2), 10);
         accessibility.change(AccessibilityOption::WeaponFlashLighting, false);
         assert_eq!(accessibility.light_steps(2), 8);
+    }
+
+    #[test]
+    fn the_filters_wrap_both_ways() {
+        let option = AccessibilityOption::ColorBlindFilter;
+        let mut accessibility = Accessibility::default();
+        let mut seen = Vec::new();
+        for _ in ColorBlindFilter::ALL {
+            seen.push(accessibility.color_blind_filter);
+            accessibility.change(option, true);
+        }
+        assert_eq!(seen, ColorBlindFilter::ALL);
+        assert_eq!(accessibility, Accessibility::default());
+        accessibility.change(option, false);
+        assert_eq!(accessibility.value(option), "Tritanopia");
     }
 }

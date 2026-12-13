@@ -563,6 +563,12 @@ impl Session {
         }
     }
 
+    /// Sends the palette again with the next frame, after the renderer's
+    /// colour filter changed.
+    pub(super) const fn refresh_palette(&mut self) {
+        self.applied_palette = None;
+    }
+
     /// Steps to the next gamma correction level and says which, as F11 does.
     pub(super) fn cycle_gamma(&mut self, renderer: &mut Renderer<'_>) {
         self.change_gamma(renderer, true);
@@ -698,7 +704,7 @@ impl Session {
                         .accessibility
                         .light_steps(weapon.extra_light()),
                     flash: self.accessibility.weapon_flash_sprite,
-                    fixed_colormap: player.fixed_colormap(),
+                    fixed_colormap: self.accessibility.fixed_colormap(player),
                     fuzz: player.weapon_fuzz(),
                 };
                 let offset = weapon.offset_with_bob(
@@ -900,7 +906,10 @@ impl Session {
                 extra_light: self.accessibility.light_steps(
                     player.weapon().map_or(0, PlayerWeapon::extra_light),
                 ),
-                fixed_colormap: player.fixed_colormap().map(u32::from),
+                fixed_colormap: self
+                    .accessibility
+                    .fixed_colormap(player)
+                    .map(u32::from),
                 fixed_sky: !level
                     .profile()
                     .flags

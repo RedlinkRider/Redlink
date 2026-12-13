@@ -186,6 +186,26 @@ fn weaker_tints_show_fainter_palettes_until_none() {
 }
 
 #[test]
+fn invulnerability_can_keep_normal_colours_without_blinking() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    assert_eq!(body.fixed_colormap_without_inverse(), None);
+    assert!(body.inventory.apply_pickup(
+        DoomPickupKind::Invulnerability,
+        SkillLevel::Medium,
+        false
+    ));
+    let mut blinked = false;
+    while body.inventory.powers().invulnerability_tics() > 0 {
+        assert_eq!(body.fixed_colormap_without_inverse(), Some(1));
+        blinked |= body.fixed_colormap().is_none();
+        body.inventory.powers.advance(1);
+    }
+    assert!(blinked);
+    assert_eq!(body.fixed_colormap_without_inverse(), None);
+}
+
+#[test]
 fn a_dead_player_sinks_and_turns_to_face_the_killer() {
     let map = level(&[]);
     let mut b = PlayerBody::spawn(&map).unwrap();

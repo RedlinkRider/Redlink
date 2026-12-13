@@ -247,6 +247,7 @@ impl<'window> Renderer<'window> {
             stretch_sky: false,
             scene_copy,
             gamma: 0,
+            color_blind_filter: crate::ColorBlindFilter::Off,
             wipe,
             hall_of_mirrors,
             field_of_view_degrees: crate::DEFAULT_FIELD_OF_VIEW_DEGREES,

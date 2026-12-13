@@ -7,6 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use redlink_definitions::CompatibilityFlags;
+use redlink_render::ColorBlindFilter;
 use tracing::warn;
 
 use crate::accessibility::MAX_EXTRA_LIGHT;
@@ -144,6 +145,14 @@ impl Config {
             }
             "redlink_extra_light" => number(0..=MAX_EXTRA_LIGHT)
                 .map(|steps| accessibility.extra_light = steps),
+            "redlink_invulnerability_colors" => {
+                set_flag(&mut accessibility.invulnerability_colors)
+            }
+            "redlink_color_blind_filter" => value
+                .parse::<usize>()
+                .ok()
+                .and_then(|index| ColorBlindFilter::ALL.get(index))
+                .map(|filter| accessibility.color_blind_filter = *filter),
             "redlink_player_name" => value
                 .strip_prefix('"')
                 .and_then(|value| value.strip_suffix('"'))
@@ -199,6 +208,14 @@ impl Config {
                 flag(accessibility.weapon_flash_sprite),
             ),
             ("redlink_extra_light", accessibility.extra_light.to_string()),
+            (
+                "redlink_invulnerability_colors",
+                flag(accessibility.invulnerability_colors),
+            ),
+            (
+                "redlink_color_blind_filter",
+                (accessibility.color_blind_filter as u8).to_string(),
+            ),
             (
                 "redlink_player_name",
                 format!("\"{}\"", self.redlink.player_name),
@@ -303,6 +320,8 @@ mod tests {
             weapon_flash_lighting: false,
             weapon_flash_sprite: false,
             extra_light: 4,
+            invulnerability_colors: false,
+            color_blind_filter: ColorBlindFilter::Tritanopia,
         };
         config.redlink.player_name = "Doom \"guy\" # 1".to_owned();
         config.screen_blocks = 7;

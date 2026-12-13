@@ -376,6 +376,8 @@ for a classic or community concept.
   Source: `skyflatnum`.
 * **Stretched sky.** A sky drawn taller than its texture, to cover more of
   the view. Community term.
+* **Color blind filter.** A change of the palette's colours that keeps apart
+  what a colour blind player confuses. Community term.
 * **Mouselook.** Looking up and down with the mouse. Community term, also
   free look.
 * **Hall of mirrors (HOM).** The smeared picture left where the map draws

@@ -192,6 +192,17 @@ impl PlayerBody {
         power_showing(tics).then_some(row)
     }
 
+    /// [`Self::fixed_colormap`], but with normal colours near full brightness
+    /// until invulnerability ends, without inverse greys or blinking.
+    #[must_use]
+    pub fn fixed_colormap_without_inverse(&self) -> Option<u8> {
+        if self.inventory.powers().invulnerability_tics() > 0 {
+            Some(LIGHT_AMPLIFICATION_COLORMAP)
+        } else {
+            self.fixed_colormap()
+        }
+    }
+
     /// Whether the weapon is drawn as fuzz: while the player is invisible,
     /// blinking back as invisibility runs out. Source: `R_DrawPSprite`.
     #[must_use]

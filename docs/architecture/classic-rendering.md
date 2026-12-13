@@ -53,6 +53,11 @@ together; changing the level sends the view palette again. Each level raises col
 Redlink's own curves rising like the original's `gammatable`, which is not copied. The level is saved as `usegamma` in
 `redlink.cfg`.
 
+Options > Accessibility > Color Blind Filter changes the same palettes before gamma (`ColorBlindFilter`), so it covers
+everything drawn and costs nothing while the palette stays the same. It simulates what a player without red, green or
+blue cones sees (Machado, Oliveira and Fernandes, 2009, severity 1.0, in linear RGB) and moves what they miss into the
+channels they do see (Fidaner, Lin and Ozguven, 2005). Greys stay as they are.
+
 Shadow actors, such as the spectre, and an invisible player's weapon are drawn as fuzz (`R_DrawFuzzColumn`): where the
 sprite covers, the scene behind it shows one classic pixel up or down, darkened by the factor of colormap 6. The
 original reads the frame buffer it is drawing; Redlink copies the frame after the scene and the lit sprites, then draws

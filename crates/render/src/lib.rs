@@ -4,6 +4,7 @@
 
 pub use crate::adapter::{AdapterProbe, AdapterReport, probe_adapters};
 pub use crate::camera::CameraPose;
+pub use crate::color_blind::ColorBlindFilter;
 pub use crate::image::GAMMA_LEVELS;
 use crate::image::{
     UploadedImage, create_bind_group_layout, create_pipeline,
@@ -84,6 +85,7 @@ mod backend {
     pub(super) mod webgl2;
 }
 mod camera;
+mod color_blind;
 mod error;
 mod frame;
 mod fuzz;
@@ -316,6 +318,7 @@ pub struct Renderer<'window> {
     scene_copy: Option<fuzz::SceneCopy>,
     /// Gamma correction level, below [`GAMMA_LEVELS`].
     gamma: u8,
+    color_blind_filter: ColorBlindFilter,
     wipe: wipe::Wipe,
     hall_of_mirrors: hall_of_mirrors::HallOfMirrors,
     transparent_background: bool,
@@ -406,8 +409,7 @@ impl<'window> Renderer<'window> {
         &mut self,
         scene: SceneUpload<'_>,
     ) -> Result<(), RenderError> {
-        let colormap =
-            image::gamma_corrected(scene.colormap.pixels, self.gamma);
+        let colormap = self.displayed(scene.colormap.pixels);
         let scene = SceneUpload {
             colormap: SceneColormap { pixels: &colormap, ..scene.colormap },
             ..scene
@@ -673,7 +675,7 @@ impl<'window> Renderer<'window> {
         images: &[ScreenImage<'_>],
         palette: &[u8],
     ) -> Result<(), RenderError> {
-        let palette = image::gamma_corrected(palette, self.gamma);
+        let palette = self.displayed(palette);
         self.screen.set_images(&self.device, &self.queue, images, &palette)
     }
 
@@ -711,10 +713,10 @@ impl<'window> Renderer<'window> {
         plain: &[u8],
         lit: &[u8],
     ) -> Result<(), RenderError> {
-        let plain = image::gamma_corrected(plain, self.gamma);
+        let plain = self.displayed(plain).into_owned();
         let map_palette = bytemuck::try_from_bytes::<[[u8; 4]; 256]>(&plain)
             .map_err(|_| RenderError::InvalidScreenPalette)?;
-        let lit = image::gamma_corrected(lit, self.gamma);
+        let lit = self.displayed(lit);
         let lit = lit.as_ref();
         if let Some(scene) = &self.scene {
             scene.set_palette(&self.queue, lit)?;
@@ -735,7 +737,7 @@ impl<'window> Renderer<'window> {
         colormap: &[u8],
         colormap_rows: u32,
     ) -> Result<(), RenderError> {
-        let colormap = image::gamma_corrected(colormap, self.gamma);
+        let colormap = self.displayed(colormap);
         self.world_sprites.set_images(
             &self.device,
             &self.queue,
@@ -756,6 +758,17 @@ impl<'window> Renderer<'window> {
     #[must_use]
     pub const fn gamma(&self) -> u8 {
         self.gamma
+    }
+
+    /// Filters the colours of the palettes uploaded from now on, like
+    /// [`Self::set_gamma`]. Returns whether this changes the filter.
+    pub fn set_color_blind_filter(&mut self, filter: ColorBlindFilter) -> bool {
+        std::mem::replace(&mut self.color_blind_filter, filter) != filter
+    }
+
+    /// Palette colours as they are shown: filtered, then gamma corrected.
+    fn displayed<'a>(&self, colors: &'a [u8]) -> std::borrow::Cow<'a, [u8]> {
+        displayed_colors(colors, self.color_blind_filter, self.gamma)
     }
 
     /// Replaces the static map-thing placements rendered as world sprites.
@@ -836,6 +849,17 @@ impl<'window> Renderer<'window> {
         });
         Ok(())
     }
+}
+
+fn displayed_colors(
+    colors: &[u8],
+    filter: ColorBlindFilter,
+    gamma: u8,
+) -> std::borrow::Cow<'_, [u8]> {
+    if filter == ColorBlindFilter::Off {
+        return image::gamma_corrected(colors, gamma);
+    }
+    image::gamma_corrected(&filter.apply(colors), gamma).into_owned().into()
 }
 
 /// Tangents of the half view angles in world units. A reduced view keeps the
