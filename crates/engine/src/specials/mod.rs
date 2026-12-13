@@ -1,7 +1,7 @@
 //! Line specials, the sector movers they start, and sector light effects.
 //!
-//! Movers and lights advance in fixed steps at a configurable
-//! [`SimulationRate`] while the player body keeps elapsed-time integration.
+//! Movers and lights advance with the world tic, in fixed steps at a
+//! configurable [`SimulationRate`].
 //! Presentation reads plane heights interpolated between the last two steps,
 //! so motion is smooth at any frame rate without making rendering part of the
 //! simulation.

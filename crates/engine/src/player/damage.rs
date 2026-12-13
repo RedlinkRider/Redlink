@@ -89,8 +89,7 @@ impl PlayerBody {
                     self.partial_suit_damage_count =
                         self.partial_suit_damage_count.wrapping_add(1);
                     // Doom's P_Random() < 5 leak is about one hit in 51.
-                    // Use a repeatable approximation until gameplay has a
-                    // shared random stream.
+                    // TODO: draw it from the level's `GameplayRandom`.
                     if !self.partial_suit_damage_count.is_multiple_of(51) {
                         return 0;
                     }

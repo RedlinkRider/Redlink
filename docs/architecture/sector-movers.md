@@ -1,39 +1,59 @@
 # Line specials and sector movers
 
-This document records how Redlink interprets line and sector specials across games and compatibility generations, the
-player's use action, and the doors it operates. It covers how sector movers are scheduled, how moving planes reach the
-renderer, and what is deliberately left out.
+This document records how Redlink interprets line and sector specials across games and compatibility generations, what
+activates them, and the doors, floors, ceilings, platforms and lights they move or change. It covers how sector movers
+are scheduled, how moving planes reach the renderer, and what is deliberately left out. The [action
+reference](../linedef-action-reference.md) lists every action number.
+
+## Source files
+
+All are in [`crates/engine/src/specials`](../../crates/engine/src/specials).
+
+| File | Holds |
+|---|---|
+| `action.rs` | The typed model: triggers, actions, sector specials |
+| `decode.rs`, `doom.rs`, `boom.rs` | Choosing a numbering scheme, and the two schemes |
+| `mod.rs`, `clock.rs` | `SectorMovers`, its state and questions about it; the fixed-step clock |
+| `world_tic.rs` | One world tic, as a list of named parts in order |
+| `use_line.rs`, `activation.rs` | Finding the line a use reaches; use, crossing and shot activation |
+| `door.rs`, `floor.rs`, `ceiling.rs`, `platform.rs` | Starting and stepping each kind of mover |
+| `occupants.rs` | Who stands in a moving sector: crushing, fitting, riding a floor |
+| `light.rs`, `switch.rs` | Sector light effects and switch textures |
+| `surfaces.rs` | What can move, change or scroll on a map, for the renderer |
 
 ## Decisions
 
 ### Fixed-step movers on the world tic
 
 Sector movers advance in whole fixed steps of the classic 35 Hz [world
-tic](player-movement.md#world-tic-and-classic-randomness), `SimulationRate::DEFAULT`. Mover behavior is defined in
+tic](player-movement.md#world-tic-and-gameplay-randomness), `SimulationRate::DEFAULT`. Mover behavior is defined in
 seconds and map units per second; classic values are converted once at the special-definition boundary (`2 units/tic`
-becomes 70 units/s; a 150-tic wait becomes 150/35 s). Tests also run movers at other `SimulationRate` values, from 10 to
-1000 Hz, to keep that behavior rate-independent.
+becomes 70 units/s; a 150-tic wait becomes 150/35 s). Tests also run movers at other `SimulationRate` values, to keep
+that behavior rate-independent.
 
 For a given rate, results do not depend on frame timing. Elapsed frame time enters a step accumulator that accepts at
-most 0.25 s per frame; frame times summing to a step boundary within rounding error reach it. The renderer receives
-plane heights interpolated between the last two steps by the accumulator's remainder. The player body keeps its existing
-elapsed-time integration; see [Player movement](player-movement.md).
+most 0.25 s per frame (the app passes at most 0.1 s); frame times summing to a step boundary within rounding error reach
+it. The renderer receives plane heights interpolated between the last two steps by the accumulator's remainder.
+
+`SectorMovers::advance` runs the whole world tic, not only the movers. Each tic runs, in this order: the player's damage
+and weapon, the monsters and other actors, what the monsters activated, their hits on the player, the moving planes, the
+crushing of corpses, the lights, and the switch textures. The order decides which random number each part draws, so it
+must not change by accident.
 
 Alternatives considered:
 
 * **A configurable 70 Hz default.** Movers used it until the world tic decision. It halved mover step latency, which
   interpolation already hides, and would have left actors either rounding classic durations or on a second clock.
-* **Pure elapsed time like the player.** This needs no interpolation, but the order of discrete events (a door reaching
-  a body, a wait expiring) would vary slightly with frame partition. That weakens the reproducibility that later actors,
-  saves and Redlink-defined demos will need.
+* **Pure elapsed time, as the player's movement had then.** This needs no interpolation, but the order of discrete
+  events (a door reaching a body, a wait expiring) would vary slightly with frame partition. That weakens the
+  reproducibility that actors, saves and Redlink-defined demos need. Player movement has since moved to the 35 Hz tic
+  too; see [Player movement](player-movement.md).
 
 Known limitation: collision reads the latest step while the view shows interpolated heights, up to one step behind.
-Mixed timing between the player (elapsed) and movers (fixed) is a transitional state.
-
-Mover steps depend on a small engine-private occupant contract: they query the opening at an occupant's position, use
-its standing height for clearance, and can ask it to follow a rising floor. `SectorMovers::advance` adapts the current
-player body to that contract. The mover implementation does not need the player's inventory or activation state; monster
-occupancy and actor movement remain future work.
+Mover steps see the player through a small engine-private occupant contract, `MoverOccupant`: position, feet height,
+whether it is alive, the opening at its position, its standing height, following a floor and taking damage. The movers
+do not need the player's inventory or activation state. Actors are checked directly: solid ones block planes that do not
+crush, and those standing on a moving floor ride it.
 
 ### Plane heights live on the GPU
 
@@ -48,7 +68,7 @@ Spans with no height at load time are normally omitted. They are emitted when a 
 implemented special can move, such as a closed door's tracks. This keeps static maps' geometry unchanged.
 
 Alternatives considered: rebuilding and re-uploading the whole scene on any change (simplest, but its cost grows with
-map size), or rewriting per-sector vertex ranges (adds bookkeeping without removing CPU work). The table also fits later
+map size), or rewriting per-sector vertex ranges (adds bookkeeping without removing CPU work). The table also serves
 lifts, crushers and floor movers without changing the vertex format.
 
 Requirement: vertex-stage storage buffers. These are part of wgpu's default limits on every currently selected native
@@ -64,9 +84,11 @@ The compatibility profile and its predicates come from [`redlink-definitions`](.
 
 * `LineSpecial` keeps the raw number for diagnostics. It adds a `Trigger` (walk, switch, manual use, or gun; once or
   repeatable; whether players or monsters may fire it) and a `LineAction`.
-* `LineAction::Door(DoorAction)` is fully typed: target (back sector or the line's tag), kind, speed in units/s, wait in
-  seconds, key lock, and what using an active door does. Other actions are `Recognized(ActionFamily)` until they are
-  modelled, and numbers the active rules do not define are `Unknown` and have no effect.
+* `LineAction` holds a typed action: door, floor, ceiling, platform, stairs, donut, light, teleport, exit or scrolling
+  wall. A `DoorAction`, for example, names its target (back sector or the line's tag), kind, speed in units/s, wait in
+  seconds, key lock, and what using an active door does. Boom's generalized families other than doors are
+  `Recognized(ActionFamily)` until they are modelled, and numbers the active rules do not define are `Unknown`. Neither
+  has an effect.
 * `SectorSpecial` describes light effect, damage (amount, radiation-suit protection, level exit), secret, timed door,
   Boom friction and pushers, and whether the value is recognized at all.
 
@@ -107,8 +129,8 @@ returns an error naming the map and missing support. It does not silently treat 
 
 * **`GameFamily`**: Doom, Heretic, Hexen or Strife. This decides which numbering exists at all. Doom, Doom II, Final
   Doom, Freedoom and Chex Quest share one line-special numbering, so IWAD differences inside the Doom family are not
-  special-table differences. Map-specific scripted behavior, such as boss-death tag 666 actions, belongs to future
-  game-mission rules.
+  special-table differences. Map-specific behavior, such as the boss deaths that move the sectors tagged 666 and 667,
+  comes from the definitions crate's boss death data, not from the special tables.
 * **`CompatLevel`**: a named behavior profile. Historical Doom releases (Doom 1.2, 1.666, 1.9, Ultimate Doom, Final
   Doom) are variants of the Vanilla standard; Boom 2.02, MBF, MBF21 and ID24 remain distinct standards. Complevel
   numbers are port-specific aliases, not the identity of a standard.
@@ -139,7 +161,7 @@ ties going to the lower index. A line without a special ends the trace when it l
 two-sided opening). The first line with any special, known or not, ends the trace whether or not it can be used. Only
 use-activated triggers (switch and manual) fire, and only from the line's front side, where the body is strictly right
 of start→end. These rules follow classic behavior. A one-shot special is consumed only when its action started
-something. Holding the use key does not repeat it. The app binds E and Space.
+something. Holding the use key does not repeat it. The app binds it to E and Space by default.
 
 The activation code separates trigger eligibility, typed effect dispatch, and the feedback applied afterward. The use
 path clears a successful one-shot and changes a successful switch texture. Other activation paths can apply their own
@@ -147,20 +169,28 @@ feedback rules to the same effect dispatcher.
 
 ## Walk-over activation
 
-Player movement dispatches classic tagged door specials from accepted linedef crossings. Either side can activate these
-doors. The once-only specials 2, 3, 4, 16, and 108–110 clear after the attempt even if there is no available target. The
-repeatable specials 75, 76, 86, 90, and 105–107 stay active. Crossing a door special does not press a switch texture.
-Generalized crossing and non-player activation are outside this implementation.
+Player movement passes every accepted linedef crossing to the specials. All classic walk-over actions run from either
+side, except teleports, which need a crossing from the front. A once-only special clears after the attempt even if no
+target was available; a repeatable one stays active. Crossing never presses a switch texture.
+
+Monsters trigger the few walk-over actions the original allows them: door 4, lifts 10 and 88, and teleports 39, 97, 125
+and 126. The last two refuse players.
+
+Boom's generalized crossing triggers decode but do not run.
 
 ## Doors
 
 Implemented door paths:
 
-* **Manual doors** act on the line's back sector: classic 1, 31, 117 and 118, and Boom generalized doors with push
-  triggers.
-* **Switch doors** act on every idle sector carrying the line's tag: classic 29, 42, 50, 61, 63, 103 and 111–116, and
-  Boom generalized switch doors. A switch that starts something exchanges its texture, and a repeatable one changes back
-  after one second; see [Classic scene rendering](classic-rendering.md).
+* **Manual doors** act on the line's back sector: classic 1, 26–28, 31–34, 117 and 118, and Boom generalized doors with
+  push triggers. Monsters can open special 1, unless the line is flagged secret.
+* **Switch doors** act on every idle sector carrying the line's tag: classic 29, 42, 50, 61, 63, 99, 103, 111–116 and
+  133–137, and Boom generalized switch doors. A switch that starts something exchanges its texture, and a repeatable one
+  changes back after one second; see [Classic scene rendering](classic-rendering.md).
+* **Walk-over and shot doors** act on tagged sectors too: 2–4, 16, 75, 76, 86, 90 and 105–110 by crossing, 46 by a shot.
+* **Locked doors** need the card or skull of their colour; see [Keys](#keys).
+* **Timed doors** belong to a sector, not a line: sector type 10 closes 30 seconds into the level, and type 14 opens
+  after five minutes.
 
 Classic doors travel at 70 units/s, or 280 units/s for blazing doors. They wait 150/35 s; close-then-open doors wait 30
 s. Boom generalized doors decode their own speed (2, 4, 8 or 16 units per tic) and delay (1, 4, 9 or 30 s). Opening
@@ -196,15 +226,28 @@ original while the distribution of durations is the same.
 
 ## Crushers
 
-Classic crusher specials translate to typed ceiling or floor actions. Ceiling crushers 6, 25, 49, 72, 73, 77 and 141
-lower into the sector and either stop or cycle back to their starting height; fast variants move at twice the normal
-speed. Floor crushers 55, 56, 65 and 94 raise toward the lowest neighboring ceiling. When a living player or actor is
-actually squeezed, crushers apply 10 damage every 8 classic tics. They continue moving past dead occupants, which keep
-their identity but no longer block a mover. Ordinary doors and noncrushing planes still stop or reverse when clearance
-fails.
+Classic crusher specials translate to typed ceiling or floor actions. Ceiling crushers 6, 25, 49, 73, 77 and 141 lower
+to eight units above the floor and cycle back to their starting height; 6 and 77 move at twice the normal 35 units per
+second. Floor crushers 55, 56, 65 and 94 raise toward the lowest neighboring ceiling. While a living player or actor is
+squeezed, a crusher applies 10 damage every 4 classic tics, as the original does, and keeps moving. Ordinary doors and
+noncrushing planes stop or reverse when clearance fails.
 
-The mover's fixed-step clock converts the classic damage interval to elapsed time, so the damage cadence remains stable
-when render-frame timing changes.
+After the planes moved, corpses left without room in a sector that moved turn into gibs, and dropped items there vanish.
+
+The mover's fixed-step clock converts the classic damage interval to elapsed time, so the damage cadence does not depend
+on render-frame timing.
+
+Known differences from the original:
+
+* A crusher hurts only bodies whose centre is in the moving sector. The original hurts every body that overlaps it.
+* Special 72 damages whoever it squeezes. The original's 72 does the same as 44: it lowers the ceiling and slows down on
+  an obstacle, without damage.
+* Special 25 is decoded as a switch. In the original it is a once-only walk-over action.
+* A ceiling stopped by 57 or 74 stays stopped. In the original, a later crusher action with the same tag restarts it.
+* Crushers keep their speed while squeezing a body. In the original, the normal-speed ones slow to one eighth until they
+  reach the bottom.
+
+These are defects to fix, not decisions; the [working TODO](../TODO.md) lists them.
 
 ## Floor movement
 
@@ -230,7 +273,7 @@ batches. A replacement sky material selects sky projection for that floor.
 
 ## Classic platforms
 
-The first platform slice implements `DownWaitUpStay`, blazing `DownWaitUpStay`, perpetual raise, and stop/resume:
+Platforms implement `DownWaitUpStay`, blazing `DownWaitUpStay`, perpetual raise, and stop/resume:
 
 | Action | Specials | Trigger |
 |---|---|---|
@@ -260,7 +303,7 @@ movable-sector geometry so zero-height spans needed during motion are present be
 Raise-and-copy platforms 14, 15, 20, 22, 66–68 and 95 copy the front flat when they start. The next-higher-floor
 variants also clear the target sector special. These platforms rise at 17.5 units per second and finish on arrival. If
 blocked, they can descend to their starting floor and retry after one simulation step. The original source leaves the
-lower bound unset for these variants. Special 47 runs when the host supplies a hitscan impact.
+lower bound unset for these variants. Special 47 starts one when a shot hits its line.
 
 Classic stairs start at tagged sectors and follow front-to-back, two-sided links in map line order while the floor flat
 matches the seed sector's flat. Specials 7 and 8 build 8-unit steps at 8.75 units per second. Specials 100 and 127 build
@@ -282,38 +325,53 @@ are 255 (13, 81, 138) and 35 (35, 79, 139). The switch variants 138 and 139 pres
 the tag. Special 17 starts a slow strobe in each target without an active mover and clears that sector's special.
 Existing animated effects and linedef lighting both write the live sector light.
 
-Classic ceiling specials 41 and 43 lower to the floor. Specials 44 and 72 stop eight units above it and slow to one
-eighth speed on an obstructed descending step. These four actions leave occupants unharmed. Stops 57 and 74 suspend
-matching ceiling movers and preserve their slot. Special 40 first starts a raise to the highest neighbouring ceiling,
-then tries to lower the floor. The shared classic slot admits the ceiling only, while a profile with separate slots can
-admit both.
+Classic ceiling specials 41 and 43 lower to the floor. Special 44 stops eight units above it and slows to one eighth
+speed on an obstructed descending step. These three leave occupants unharmed. Stops 57 and 74 suspend matching ceiling
+movers and preserve their slot. Special 40 first starts a raise to the highest neighbouring ceiling, then tries to lower
+the floor. The shared classic slot admits the ceiling only, while a profile with separate slots can admit both.
+
+## Teleports
 
 Player teleports 39 and 97 look up classic type-14 destinations by tagged sector in map order, then by thing order
 within that sector. A successful front-side crossing places the player at the destination, sets yaw, resets momentum,
 and holds movement and turning for 18 classic tics. The movement update drops its remaining displacement. Special 39
 clears after the crossing attempt, including a backside crossing or an absent destination. Redlink rejects destinations
-that cannot fit a player and skips destination things not spawned at the current skill. Fog, sound, telefragging and
-monster activation remain unsupported.
+that cannot fit a player and skips destination things not spawned at the current skill.
+
+The player telefrags whatever stands at the destination. Monsters teleport through the same lines and through 125 and
+126, but telefrag only on MAP30; elsewhere an occupied destination stops them. Teleport fog appears where the body left
+and 20 units in front of where it arrives. Teleports make no sound yet, since Redlink has no audio.
+
+## Exits
 
 Classic exits 11 and 51 request the normal and secret routes on switch use and consume the switch. Walk exits 52 and 124
 request those routes without clearing the line. The engine retains the first request until the host consumes it. The app
 freezes simulation and releases the active map scene as soon as it accepts a campaign exit, then advances the profile's
 intermission and mounted-resource map transition. It keeps the final intermission page visible while the next map loads.
 
-Classic shot activations 24, 46, and 47 accept an impacted line from a hitscan caller. Special 46 also accepts monster
-attacks. Switch feedback runs even when no mover can start. The engine entry point runs all three effects, while live
-weapon input and hitscan tracing are pending.
+## Shot activation
 
-The six classic card and skull thing types can be collected by a player in the same sector and within pickup reach.
-Classic locked doors accept either key of the requested colour. The inventory survives teleportation. Keys are taken
-away on leaving a level, as in `G_PlayerFinishLevel`. Keys not spawned at the current skill cannot be collected. Pickup
-sprites, sounds and HUD feedback are pending.
+Classic shot activations 24, 46, and 47 run when a hitscan attack reaches their line: one it stops at, or an open one it
+passes through. The player's guns, fist and chainsaw trigger all three; monsters' bullets trigger only 46. The switch
+texture changes even when no mover can start. Missiles and splash damage do not activate lines.
+
+## Keys
+
+The player collects any of the six classic card and skull things within pickup reach: their boxes overlap (36 units on
+each axis) and the key is at most 8 units below and 56 above the feet, whichever sector it lies in. Classic locked doors
+accept either key of the requested colour. The inventory survives teleportation. Keys are taken away on leaving a level,
+as in `G_PlayerFinishLevel`. Keys not spawned at the current skill cannot be collected. The game shows the pickup
+message, the gold tint and the keys on the status bar; the pickup sound is missing.
 
 ## Compatibility status
 
-* **Implemented**: height-based classic floor actions triggered by player crossing or switch use. Engine tests cover
+The engine tests named below are in `crates/engine/src/specials`: `tests.rs` holds the shared rooms, and `tests/` one
+file each for ceilings, decoding, doors, floors, keys, monsters, switches and teleports. Lights, platforms and switches
+have their own `tests.rs`.
+
+* **Implemented**: height-based classic floor actions triggered by crossing, switch use or a shot. Engine tests cover
   destination and speed, grounded following at three rates, obstruction and retry, switch completion, and classic versus
-  Boom sector ownership. Special 24 runs through the engine impact entry point and awaits weapon tracing.
+  Boom sector ownership.
 
 * **Partial**: classic sector light effects (types 1, 2, 3, 4, 8, 12, 13 and 17, and the same effects in Boom
   generalized sector types).
@@ -327,8 +385,9 @@ sprites, sounds and HUD feedback are pending.
   brightness settings, slow strobe and sector special clearing, and a light button with no target.
 
 * **Partial**: classic platforms. Engine tests cover the lift cycle with a grounded player, stop and resume during
-  motion and a wait, and an immediate flat change with the next-higher floor as the destination. Weapon tracing and
-  platform sounds remain unsupported.
+  motion and a wait, and an immediate flat change with the next-higher floor as the destination. Platform sounds are
+  missing.
+* **Partial**: classic crushers, with the known differences listed under [Crushers](#crushers).
 * **Partial**: classic Doom line-special translation (1–141) and sector types (1–17) under the Doom family.
   * Evidence: `specials/tests/decode.rs` checks that every classic number
     except the unused 78 and 85 is defined; that Doom 1.2 lacks 99–141;
@@ -338,8 +397,7 @@ sprites, sounds and HUD feedback are pending.
     (contributor-supplied shareware) and Freedoom 0.13 `freedoom2.wad`: 427 and
     3,256 special lines, with zero unknown line specials and zero unrecognized
     sector specials. Every map's scene built with the movable-sector set.
-  * Other effects range from typed and active to recognized by family. See
-    the [action inventory](../linedef-action-reference.md) for the current boundary.
+  * Every classic number has a typed action that runs. See the [action inventory](../linedef-action-reference.md).
 * **Partial**: Boom generalized line specials (0x2F80–0x7FFF) and generalized sector bits.
   * Generalized doors and locked doors decode completely. Other generalized
     families decode their trigger and monster permission only.
@@ -348,13 +406,12 @@ sprites, sounds and HUD feedback are pending.
     found them, for example 242, 260, 271 and 272, as its only unknown line
     specials.
 * **Partial**: manual, switch-activated, and classic walk-over doors as listed above.
-  * Evidence: `crates/engine/src/specials/tests.rs` covers target height,
-    cycle timing at three rates, frame-partition independence, reopening on
-    an occupant, an undone downward snap onto an occupant, passage, reach, blocking, back-side use, reverse and ignore
-    reuse, consumption, blazing speed, tagged switches, busy targets, the
-    vanilla and Boom zero-tag difference, decoded generalized parameters and
-    close-wait-open doors. Scene tests cover spans that exist only for movers,
-    live pegging and collapse limits.
+  * Evidence: `tests/doors.rs`, `tests/switches.rs`, `tests/keys.rs` and `tests/monsters.rs` cover target height, cycle
+    timing at three rates, frame-partition independence, reopening on an occupant, an undone downward snap onto an
+    occupant, passage, reach, blocking, back-side use, reverse and ignore reuse, consumption, blazing speed, tagged
+    switches, busy targets, the vanilla and Boom zero-tag difference, decoded generalized parameters, close-wait-open
+    doors, timed doors and monsters' door use. Scene tests cover spans that exist only for movers, live pegging and
+    collapse limits.
   * Measured (not committed) with a headless probe against every classic
     manual door line in DOOM1.WAD and Freedoom 0.13 `freedoom2.wad`. The probe
     used each door from 24 units in front, ran the movers for 2 s, then held
@@ -370,40 +427,51 @@ sprites, sounds and HUD feedback are pending.
   * Walking tests cover crossing from both sides with accepted movement,
     tagged motion, and once-only consumption versus repeatable behavior
     when targets are busy or missing.
-  * Exclusions: sounds, monster activation, weapon-driven shot triggers, generalized
-    crossing, and timed sector doors.
+  * Exclusions: sounds and Boom's generalized crossing and shot triggers.
   * Visual door motion has not been verified against a rendered oracle. The
     shader is validated by naga, and the app was confirmed to start E1M1
     without wgpu validation errors.
 * **Unsupported**: Heretic, Hexen, Strife and UDMF special numbering. Their specials translate to `Unknown`.
 
-## Outstanding gameplay integration
+## Level exits, intermission and finale
 
-Partial radiation suit leakage currently uses a deterministic one-in-51 approximation; matching Doom's random stream
-awaits shared gameplay RNG. Classic monsters are spawned as dynamic actors with health and collision bodies, but monster
-AI, movement, attacks, and state transitions are not implemented. Monster activation remains unavailable. Weapon tracing
-needs to call the existing impact entry point. The app consumes player exit requests through Doom I and Doom II campaign
-routes, preserves player resources across maps, and loads destinations from the already mounted resource stack. IWAD
-profiles declare whether their campaigns use episode maps or numbered maps; Freedoom Phase 2 keeps its distinct profile
-while using the numbered-map layout. The engine's `Intermission` runs the stats, next location and finale in tics and
-names the next map; the app draws the page it shows. The 320×200 composition scales per axis
-to fill the viewport, including the original 50/320 left and right margins. Pages use IWAD backdrops, labels, fonts and
-number patches. The stats page counts kills, items and secrets up by 2% a tic and the time and par time by three seconds
-a tic, pausing a second before each, as `WI_updateStats` does; Attack or Use shows them in full, and a second press
-advances. Par times come from the definitions crate's `par_seconds`. The next-location page also advances after four
-seconds. In Doom's first three episodes, the episode map animates behind both pages from the definitions crate's
-`episode_map` data, and the next-location page splats the finished levels, the secret level once a secret exit was
-taken, and blinks the "you are here" pointer at the level entered. Use restarts the level for a dead player inside the
-engine's `step_player`, which tells the app to reset its view. Dying clears the secret exit, as the original's
-player rebirth does. The finale types its story text over a tiled flat at three tics a character, from the definitions
-crate's `finale_text` data and the original strings. In Doom the text stands 250 tics once typed, then wipes to the end
-picture, or after episode 3 to the bunny scroll and its spelled-out end, as `F_Ticker` and `F_BunnyScroll` do. In Doom
-II, Attack or Use after 50 tics moves on; after MAP30 it wipes to the cast call. The definitions crate's `CAST_CALL`
-data names each actor class in `castorder`'s order; each walks its `See` states, attacks after twelve state changes,
-alternating melee and missile, and dies on Attack or Use, as `F_CastTicker` and `F_CastResponder` do. The original
-restarts the cast when Attack or Use is pressed and kills on other keys; Redlink kills on Attack or Use. Each frame is
-drawn front on over `BOSSBACK`, mirrored when its lump stores it as another frame's mirror, with the name beneath. Boom and MBF numbered additions,
-generalized mover families, and sound effects remain outside the classic slice.
+The app consumes player exit requests through Doom I and Doom II campaign routes, preserves player resources across
+maps, and loads destinations from the already mounted resource stack. IWAD profiles declare whether their campaigns use
+episode maps or numbered maps; Freedoom Phase 2 keeps its distinct profile while using the numbered-map layout. The
+engine's `Intermission` runs the stats, next location and finale in tics and names the next map; the app draws the page
+it shows. The 320×200 composition scales per axis to fill the viewport, including the original 50/320 left and right
+margins. Pages use IWAD backdrops, labels, fonts and number patches.
+
+The stats page counts kills, items and secrets up by 2% a tic and the time and par time by three seconds a tic, pausing
+a second before each, as `WI_updateStats` does; Attack or Use shows them in full, and a second press advances. Par times
+come from the definitions crate's `par_seconds`. The next-location page also advances after four seconds. In Doom's
+first three episodes, the episode map animates behind both pages from the definitions crate's `episode_map` data. The
+next-location page splats the finished levels, and the secret level once a secret exit was taken, and blinks the "you
+are here" pointer at the level entered.
+
+Use restarts the level for a dead player inside the engine's `step_player`, which tells the app to reset its view. Dying
+clears the secret exit, as the original's player rebirth does.
+
+The finale types its story text over a tiled flat at three tics a character, from the definitions crate's `finale_text`
+data and the original strings. In Doom the text stands 250 tics once typed, then wipes to the end picture, or after
+episode 3 to the bunny scroll and its spelled-out end, as `F_Ticker` and `F_BunnyScroll` do. In Doom II, Attack or Use
+after 50 tics moves on; after MAP30 it wipes to the cast call.
+
+The definitions crate's `CAST_CALL` data names each actor class in `castorder`'s order; each walks its `See` states,
+attacks after twelve state changes, alternating melee and missile, and dies on Attack or Use, as `F_CastTicker` and
+`F_CastResponder` do. The original restarts the cast when Attack or Use is pressed and kills on other keys; Redlink
+kills on Attack or Use. Each frame is drawn front on over `BOSSBACK`, mirrored when its lump stores it as another
+frame's mirror, with the name beneath.
+
+## Remaining gaps
+
+* Sounds.
+* Boom's and MBF's numbered specials, and the generalized families other than doors, with generalized crossing and shot
+  triggers.
+* Boom friction and pushers.
+* The random sequences of lights and perpetual platforms come from their own generators, not from the shared
+  `GameplayRandom` stream.
+* A radiation suit lets every 51st hit of a strongly damaging floor through, where the original rolls a random number.
 
 ## References and provenance
 

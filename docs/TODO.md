@@ -125,11 +125,19 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   `docs/glossary.md` and rename non-glossary terms in mechanical commits.
   Extend the glossary with further topics (weapons, status bar, menus,
   sound, WAD lumps) as they are implemented.
-- [ ] Move the light flicker and platform direction generators and the
-  partial radiation-suit leak onto the level's `GameplayRandom` stream.
-- [ ] Crush corpses in every sector their radius touches, not only the one
-  under their centre, and check after each plane move rather than once per
-  world tic, as classic `P_ChangeSector` does.
+- [ ] Move the light flicker and platform direction generators onto the
+  level's `GameplayRandom` stream.
+- [ ] Bring crushers and special 25 in line with the original. The [action
+  reference](linedef-action-reference.md#redlink-runtime-coverage) lists each
+  difference; `p_ceilng.c`, `p_spec.c` and `p_map.c` hold the original's
+  behavior.
+  - [ ] Decode special 25 as a once-only walk-over action, not as a switch.
+  - [ ] Lower the ceiling of special 72 as 44 does, without damage.
+  - [ ] Restart a stopped crusher when a crusher action with its tag runs.
+  - [ ] Slow normal-speed crushers to one eighth while they squeeze a body.
+  - [ ] Crush living bodies and corpses in every sector they overlap, not only
+    the one under their centre, and check corpses after each plane move rather
+    than once per world tic.
 - [ ] Default ghost monsters from the compatibility level (off from Boom on).
 - [ ] Hit only the player, not a monster's target, with a monster missile
   that explodes as it spawns.
@@ -167,6 +175,8 @@ parity plan unless a step is needed sooner.
     spawn and reset, the sky-ceiling information for missiles, and the shared
     map indices used by the app and renderer. Keep parsing and original lump
     bytes in resources.
+- [ ] Check links, heading anchors and named files of the documents in
+  `cargo xtask check`.
 - [ ] Count the test lines separately in `cargo xtask stats` so the crate
   sizes show production code only.
 - [ ] Reassess splitting `redlink-engine` into smaller crates (for example
@@ -185,8 +195,6 @@ parity plan unless a step is needed sooner.
   independently as candidates for splits. Add short `//!` docs where the
   module's purpose, ownership, or caller obligations are unclear from the code.
   Record boundaries that span crates or subsystems in the architecture docs.
-- [ ] Check the [action reference](linedef-action-reference.md) against the code: it lists crushers, sector damage
-  and timed doors as decoded only, though they run.
 - [ ] Make `PlayerSpawnError` usable with `?` in ordinary Rust clients. Give each variant a
   readable message, implement `std::error::Error`, and remove debug-string conversion from
   the offscreen example. Review other public spawn errors for the same issue.
@@ -204,8 +212,8 @@ parity plan unless a step is needed sooner.
   import group and preserve the standalone read-map introduction. Compare the E1M1 player-start
   image before and after on the same backend.
 
-- [ ] Rename the app's internal `noclip` names (`LaunchFlags::noclip`, `toggle_noclip`, `noclip_active`,
-  `noclip_text`) to free flight, in a mechanical commit. The launch switch is already `--dev-free-flight`. The
+- [ ] Rename the app's internal `noclip` names (`LaunchFlags::noclip`, `toggle_noclip`, `noclip_active`) to
+  free flight, in a mechanical commit. The launch switch is already `--dev-free-flight`. The
   on-screen `NOCLIP` label is the owner's call.
 - [ ] Move startup sprite decoding into `crates/app/src/things/decode.rs`.
   Group sprite lump lookup, frames, rotations, mirroring, and image caching
@@ -246,7 +254,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   settings, and the free-look toggle once it exists.
 - [ ] Read per-map pixel stretch from MAPINFO's `pixelstretch`.
 - [ ] Implement compatibility with notable engine bugs (on/off):
-  - [ ] lost soul limit;
+  - [ ] a switch for the lost soul limit, which is always on;
   - [ ] any other later proven to be matter of interest.
   - [ ] Also do a more thorough research for neede compatibility options.
 - [ ] Versioned, validated save and load support, with the Load and Save
@@ -413,7 +421,6 @@ concrete need and its prerequisites justify design work.
 - [ ] Align contributor instructions on commit permissions: agents may commit
   only after explicit user approval; without it, they stage changes for the
   project owner to commit.
-- [ ] Evaluate `cargo-mutants` on selected resource decoding and gameplay tests.
 - [ ] Controller and accessibility expansion.
 - [ ] Multiplayer after simulation ownership and determinism are established:
   co-op, deathmatch and the chat line.

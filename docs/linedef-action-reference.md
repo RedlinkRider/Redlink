@@ -41,10 +41,10 @@ translated values, and gameplay systems consume those values.
 
 | Scope | Decoder catalog | Semantic result | Current boundary |
 |---|---|---|---|
-| Classic Doom linedef specials | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Typed door, plane, lighting, scrolling, teleport, and exit actions, plus recognized crusher families | All 139 defined numbers translate. The coverage table below records which effects run and which still need a gameplay system. |
-| Boom generalized linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Trigger and decoded door parameters, or recognized action family | Generalized bit-fields are decoded. Doors are modeled in detail. Other families do not yet execute. Numbered Boom and MBF additions are not tabulated. |
-| Classic Doom sector types | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Light, damage, secret, timed door, or unrecognized marker | Types 1–17 are decoded, with unused values remaining unrecognized. Listed lighting effects run; timed-door scheduling, damage and secrets are data only. |
-| Boom generalized sector types | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Decoded light, damage, secret, friction, and pusher flags | Generalized fields are decoded. Damage, friction, and pushers do not yet have runtime behavior. |
+| Classic Doom linedef specials | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Typed door, plane, crusher, stair, donut, lighting, scrolling, teleport, and exit actions | All 139 defined numbers translate and run. [Known deviations](#redlink-runtime-coverage) are listed below. |
+| Boom generalized linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Trigger and decoded door parameters, or recognized action family | Doors, including locked ones, run when used. Crossing and shot triggers, and every other family, decode but do not run. Numbered Boom and MBF additions are not tabulated. |
+| Classic Doom sector types | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Light, damage, secret, timed door, or unrecognized marker | Types 1–17 are decoded, with unused values remaining unrecognized. All their effects run. |
+| Boom generalized sector types | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Decoded light, damage, secret, friction, and pusher flags | Light, damage and secrets run. Friction and pushers do not yet have runtime behavior. |
 
 [`decode.rs`](../crates/engine/src/specials/decode.rs) selects a catalog using map format and compatibility
 profile. The public helpers are `decode_line_special` and
@@ -93,16 +93,24 @@ Specials 125 and 126 explicitly refuse players and are for monsters.
 
 ### Redlink runtime coverage
 
-| State | Classic numbers | Boundary |
-|---|---|---|
-| Player crossing, use, or continuous action | 120 numbers, comprising the defined inventory outside the rows below | Includes doors with keys, lighting, scrolling, floor and flat changes, platforms, stairs, donuts, non-damaging ceilings, and player teleportation. Coverage describes the activation path and core effect. Monster activation, sound, pickup rendering, and original timing quirks have separate limitations. |
-| Engine handles resolved shot impacts | 24, 46, 47 | Weapon tracing and input still need to supply the impacted line. |
-| Engine emits exit requests | 11, 51, 52, 124 | The app records the route. Map transitions and intermission are pending. |
-| Monster-only teleports | 125, 126 | Decoded with monster-only eligibility. Actor movement and placement are pending. |
-| Damage-dealing crushers | 6, 25, 49, 55, 56, 65, 73, 77, 94, 141 | Recognized. Motion depends on occupant damage and death behavior. |
+All 139 classic numbers run, from the player and, where the original allows
+it, from monsters. Hitscan attacks activate 24, 46 and 47. Exits lead through
+the intermission to the next map. Sounds are missing, since Redlink has no
+audio yet.
 
-Other monster-eligible numbers use the same definitions as their player
-counterparts. The engine has no monster movement or manual-use path yet.
+Known deviations from the original, each a defect to fix:
+
+| Numbers | Original | Redlink |
+|---|---|---|
+| 25 | Cross once (`W1`) | Decoded as a switch (`S1`) |
+| 72 | Lowers without damage, as 44 | Damages what it squeezes |
+| 6, 25, 73, 77, 141 | Restart a crusher that 57 or 74 stopped | The ceiling stays stopped |
+| 25, 49, 73, 141 | Slow to one eighth while squeezing a body | Keep their speed |
+| All crushers | Hurt every body that overlaps the sector | Hurt only bodies whose centre is in it |
+
+A few smaller differences are deliberate, such as an open-and-stay door that
+restarts instead of getting a second mover. See [Line specials and sector
+movers](architecture/sector-movers.md).
 
 ### Crossing actions
 
