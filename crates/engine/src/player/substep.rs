@@ -1,0 +1,220 @@
+//! Movement in small collision substeps, which slides along whatever
+//! blocks it. The classic wall sliding is in `slide.rs`.
+
+use std::borrow::Borrow;
+use std::ops::ControlFlow;
+
+use super::movement::MAX_ELAPSED_SECONDS;
+use super::position::{
+    blocking_actor_normal, blocking_thing_normal, box_segment_contact,
+    check_position, square_normal,
+};
+use super::{
+    MAX_STEP_HEIGHT, PLAYER_HEIGHT, PlayerBody, PlayerVector, PositionCheck,
+    TIC_RATE, add_point, offset_between,
+};
+use crate::level::{MapPoint, RuntimeLevel};
+
+pub(super) const MAX_SUBSTEP_DISTANCE: f64 = 0.5;
+const MAX_SUBSTEPS: u32 = 128;
+/// Constraints one displacement substep may slide along before stopping.
+const MAX_SLIDE_PASSES: usize = 4;
+
+impl PlayerBody {
+    /// Advances the body by elapsed seconds of its velocity, with no thrust or
+    /// friction, and falls for each tic begun. Long frames use bounded
+    /// collision substeps.
+    pub fn advance(&mut self, mut level: &RuntimeLevel, elapsed_seconds: f64) {
+        if !elapsed_seconds.is_finite()
+            || elapsed_seconds <= 0.0
+            || !self.is_finite()
+        {
+            return;
+        }
+        let elapsed = elapsed_seconds.min(MAX_ELAPSED_SECONDS);
+        let _ = self.advance_displacement(
+            &mut level,
+            self.velocity.scale(elapsed),
+            &mut |_, _, _| ControlFlow::Continue(()),
+        );
+        for _ in 0..(elapsed * TIC_RATE).ceil() as u32 {
+            self.move_vertically(level);
+        }
+    }
+
+    pub(super) fn advance_displacement<L: Borrow<RuntimeLevel>>(
+        &mut self,
+        level: &mut L,
+        horizontal_displacement: PlayerVector,
+        after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
+        let horizontal_displacement = horizontal_displacement
+            .clamp_length(MAX_SUBSTEP_DISTANCE * f64::from(MAX_SUBSTEPS));
+        let steps = (horizontal_displacement.length() / MAX_SUBSTEP_DISTANCE)
+            .ceil()
+            .max(1.0) as u32;
+        for _ in 0..steps {
+            let from = self.position;
+            self.advance_step(
+                (*level).borrow(),
+                horizontal_displacement.scale(1.0 / f64::from(steps)),
+            );
+            after_step(level, self, from)?;
+        }
+        ControlFlow::Continue(())
+    }
+
+    fn advance_step(
+        &mut self,
+        level: &RuntimeLevel,
+        horizontal_delta: PlayerVector,
+    ) {
+        self.move_horizontally(level, horizontal_delta);
+        // Derived from the resolved position so every horizontal path,
+        // including a slide off a ledge, agrees on support. Feet below a
+        // floor just stepped onto stay there until the tic's vertical move.
+        if let Some(bounds) = check_position(level, self.position) {
+            self.grounded = self.feet_z <= bounds.floor_z;
+        }
+    }
+
+    /// Moves by `delta`, sliding along each constraint that rejects the
+    /// remaining displacement. A fully blocked body keeps its position and
+    /// loses its horizontal velocity.
+    fn move_horizontally(&mut self, level: &RuntimeLevel, delta: PlayerVector) {
+        let tolerance = delta.length() * 1e-9;
+        let mut remaining = delta;
+        let mut normals = [PlayerVector::ZERO; MAX_SLIDE_PASSES];
+        for pass in 0..=MAX_SLIDE_PASSES {
+            let attempted = add_point(self.position, remaining);
+            let check = check_position(level, attempted);
+            let thing_normal =
+                blocking_thing_normal(level, attempted, self.feet_z, remaining);
+            let actor_normal = blocking_actor_normal(
+                level,
+                attempted,
+                self.feet_z,
+                remaining,
+                None,
+            );
+            if check.is_some_and(|check| self.can_enter(check))
+                && thing_normal.is_none()
+                && actor_normal.is_none()
+            {
+                self.position = attempted;
+                return;
+            }
+            // Slide along the first responsible line the displacement
+            // actually moves into. A rejection without such a line means
+            // the body already overlaps its constraint, which sliding
+            // cannot resolve.
+            let line_constraint = check.and_then(|check| {
+                self.constraining_lines_for(check)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|line| self.constraint_normal(level, line))
+                    .map(|normal| (normal, remaining.dot(normal)))
+                    .find(|(_, into)| *into < 0.0)
+            });
+            let thing_constraint = thing_normal
+                .map(|normal| (normal, remaining.dot(normal)))
+                .filter(|(_, into)| *into < 0.0);
+            let actor_constraint = actor_normal
+                .map(|normal| (normal, remaining.dot(normal)))
+                .filter(|(_, into)| *into < 0.0);
+            let Some((normal, into)) =
+                line_constraint.or(thing_constraint).or(actor_constraint)
+            else {
+                break;
+            };
+            let Some(slot) = normals.get_mut(pass) else { break };
+            remaining = remaining.add(normal.scale(-into));
+            *slot = normal;
+            // Sliding along this constraint must not re-enter an earlier
+            // one; that is a corner the body cannot leave in this direction.
+            if normals
+                .iter()
+                .take(pass)
+                .any(|earlier| remaining.dot(*earlier) < -tolerance)
+            {
+                break;
+            }
+            let velocity_into = self.velocity.dot(normal);
+            if velocity_into < 0.0 {
+                self.velocity = self.velocity.add(normal.scale(-velocity_into));
+            }
+        }
+        self.velocity = PlayerVector::ZERO;
+    }
+
+    pub(super) fn can_enter(self, check: PositionCheck) -> bool {
+        check.fits()
+            && check.ceiling_z - self.feet_z.max(check.floor_z) >= PLAYER_HEIGHT
+            && check.floor_z - self.feet_z <= MAX_STEP_HEIGHT
+    }
+
+    /// Lines that may be responsible for rejecting `check`, most likely
+    /// first.
+    ///
+    /// A floor that is too high to step onto is reported before a ceiling
+    /// that is too low: the ceiling test assumes the body stands on the
+    /// destination floor, which is meaningless when that floor is out of
+    /// reach. Both are returned because a combined floor and ceiling can
+    /// reject a destination whose individual lines are passable.
+    fn constraining_lines_for(
+        self,
+        check: PositionCheck,
+    ) -> [Option<usize>; 2] {
+        if let Some(line) = check.blocking_line {
+            return [Some(line), None];
+        }
+        if check.floor_z - self.feet_z > MAX_STEP_HEIGHT {
+            return [
+                check.floor_constraint_line,
+                check.ceiling_constraint_line,
+            ];
+        }
+        let destination_feet = self.feet_z.max(check.floor_z);
+        if check.ceiling_z - destination_feet < PLAYER_HEIGHT {
+            return [
+                check.ceiling_constraint_line,
+                check.floor_constraint_line,
+            ];
+        }
+        [None, None]
+    }
+
+    /// Unit direction from a constraining line toward the body's current
+    /// position.
+    ///
+    /// Contact inside the segment pushes away along its perpendicular, so
+    /// the body slides along the line. A segment end touches a side of the
+    /// body's square box, so it pushes away along that side's axis and the
+    /// body slides past the end as a box does.
+    fn constraint_normal(
+        self,
+        level: &RuntimeLevel,
+        line_index: usize,
+    ) -> Option<PlayerVector> {
+        let line = level.line(line_index)?;
+        let along = offset_between(line.start, line.end);
+        let length = along.length();
+        let (_, amount) =
+            box_segment_contact(self.position, line.start, line.end);
+        let nearest = add_point(line.start, along.scale(amount));
+        let offset = offset_between(nearest, self.position);
+        if length == 0.0 || amount <= 0.0 || amount >= 1.0 {
+            return (offset.length() > 0.0).then(|| square_normal(offset));
+        }
+        // Contact inside the segment uses its exact perpendicular, so
+        // sliding along an axis-aligned wall leaves the distance to that
+        // wall bit-for-bit unchanged.
+        let perpendicular =
+            PlayerVector { x: -along.y, y: along.x }.scale(1.0 / length);
+        let side = offset.dot(perpendicular);
+        if side == 0.0 {
+            return None;
+        }
+        Some(if side < 0.0 { perpendicular.scale(-1.0) } else { perpendicular })
+    }
+}

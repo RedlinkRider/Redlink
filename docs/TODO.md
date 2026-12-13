@@ -176,9 +176,8 @@ parity plan unless a step is needed sooner.
 ## Later: app modules and crate boundaries
 
 - [ ] Review the responsibility of each non-test Rust module. Start with the
-  longest files: `crates/engine/src/player/mod.rs`,
-  `crates/render/src/scene/mesh/geometry.rs`, `crates/app/src/session/mod.rs`,
-  `crates/app/src/menu/mod.rs`, and `crates/engine/src/specials/mod.rs`. Describe
+  longest files: `crates/render/src/scene/mesh/geometry.rs`,
+  `crates/app/src/session/mod.rs`, `crates/app/src/menu/mod.rs`, and `crates/engine/src/specials/mod.rs`. Describe
   each module's job in one sentence and use responsibilities that change
   independently as candidates for splits. Add short `//!` docs where the
   module's purpose, ownership, or caller obligations are unclear from the code.

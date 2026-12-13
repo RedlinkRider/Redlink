@@ -5,8 +5,7 @@ use std::ops::ControlFlow;
 use redlink_definitions::GameMessage;
 
 use super::{
-    BONUS_ADD, PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerCommand,
-    offset_between,
+    PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerCommand, offset_between,
 };
 use crate::level::line_trace::crossings;
 use crate::level::{
@@ -17,6 +16,9 @@ use crate::things::{
     DoomThingKind, DoomThingSpawnHeight, doom_pickup_kind,
     doom_thing_appearance,
 };
+
+/// Pickup flash added per item. Source: `BONUSADD`.
+const BONUS_ADD: u8 = 6;
 
 impl PlayerBody {
     /// Collects items at the starting position and after each accepted

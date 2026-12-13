@@ -6,10 +6,11 @@ use std::borrow::Borrow;
 use std::f64::consts::{PI, TAU};
 use std::ops::ControlFlow;
 
+use super::movement::MAX_MOMENTUM;
 use super::position::{blocking_actor_normal, blocking_thing_normal};
 use super::{
-    MAX_MOMENTUM, MAX_STEP_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody,
-    PlayerVector, TIC_RATE, add_point, check_position, offset_between,
+    MAX_STEP_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerVector,
+    TIC_RATE, add_point, check_position, offset_between,
 };
 use crate::level::line_trace::point_on_front_side;
 use crate::level::{MapPoint, RuntimeLevel, RuntimeLine};

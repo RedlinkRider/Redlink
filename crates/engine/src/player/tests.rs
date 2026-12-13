@@ -1,4 +1,10 @@
+use std::ops::ControlFlow;
+
+use super::movement::{
+    FRICTION, MAX_ELAPSED_SECONDS, STOP_SPEED, THRUST_PER_MOVE,
+};
 use super::position::{BLOCKING_LINE, CONTACT_TOLERANCE};
+use super::substep::MAX_SUBSTEP_DISTANCE;
 use super::*;
 use crate::level::SkillLevel;
 use crate::things::DoomPickupKind;

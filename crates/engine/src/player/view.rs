@@ -1,0 +1,171 @@
+//! What the player sees: the eye's height, the view of a dead player and
+//! the palette and colormap the view is drawn with.
+
+use std::f64::consts::TAU;
+
+use super::{PLAYER_EYE_HEIGHT, PlayerBody};
+use crate::level::MapPoint;
+
+/// Lowest the view height recovers from, half the standing height.
+const MIN_VIEW_HEIGHT: f64 = PLAYER_EYE_HEIGHT / 2.0;
+/// Speed-up per tic of the view height's recovery. Source: `P_CalcHeight`.
+const VIEW_HEIGHT_RECOVERY: f64 = 0.25;
+/// View height a dead player's view sinks to. Source: `P_DeathThink`.
+const DEAD_VIEW_HEIGHT: f64 = 6.0;
+/// Turn per tic of a dead player toward the killer. Source: `ANG5`.
+const DEATH_TURN_RADIANS: f64 = 5.0 * std::f64::consts::PI / 180.0;
+/// The red palettes, from PLAYPAL 1. Source: `STARTREDPALS`, `NUMREDPALS`.
+const FIRST_RED_PALETTE: u8 = 1;
+const RED_PALETTES: u8 = 8;
+/// The gold palettes, from PLAYPAL 9. Source: `STARTBONUSPALS`.
+const FIRST_BONUS_PALETTE: u8 = 9;
+const BONUS_PALETTES: u8 = 4;
+/// The radiation suit's green palette. Source: `RADIATIONPAL`.
+const RADIATION_PALETTE: u8 = 13;
+/// Red count a fresh berserk shows, fading by one every 64 tics.
+const BERSERK_FADE_START: u16 = 12;
+const BERSERK_FADE_SHIFT: u32 = 6;
+/// Power tics left below which its palette or colormap blinks. Source:
+/// `4*32`.
+const POWER_WARNING_TICS: u16 = 4 * 32;
+/// The blink of a running-out power: on for 8 tics in 16.
+const POWER_BLINK_TICS: u16 = 8;
+/// The COLORMAP rows of invulnerability, the inverse greys, and of light
+/// amplification, the brightest but one. Source: `INVERSECOLORMAP`.
+const INVERSE_COLORMAP: u8 = 32;
+const LIGHT_AMPLIFICATION_COLORMAP: u8 = 1;
+/// The smallest nonzero fixed-point view height change.
+const FRACTION_UNIT: f64 = 1.0 / 65536.0;
+
+impl PlayerBody {
+    /// A dead player's view sinks toward the floor and turns toward the
+    /// killer; the pain flash fades only once the view faces it. Source:
+    /// `P_DeathThink`.
+    pub(super) fn death_think(&mut self) {
+        self.view_height = (self.view_height - 1.0).max(DEAD_VIEW_HEIGHT);
+        self.view_height_change = 0.0;
+        let Some(killer) = self.attacker else {
+            self.damage_count = self.damage_count.saturating_sub(1);
+            return;
+        };
+        let toward =
+            (killer.y - self.position.y).atan2(killer.x - self.position.x);
+        let delta = (toward - self.yaw_radians).rem_euclid(TAU);
+        self.tic_turn_radians =
+            if delta < DEATH_TURN_RADIANS || delta > TAU - DEATH_TURN_RADIANS {
+                self.damage_count = self.damage_count.saturating_sub(1);
+                if delta > std::f64::consts::PI { delta - TAU } else { delta }
+            } else if delta < std::f64::consts::PI {
+                DEATH_TURN_RADIANS
+            } else {
+                -DEATH_TURN_RADIANS
+            };
+        self.yaw_radians += self.tic_turn_radians;
+    }
+
+    /// Moves the view height by its change and speeds the change up, so a
+    /// squatted or stepped-up view rises back to standing height. Source:
+    /// `P_CalcHeight`.
+    pub(super) fn settle_view_height(&mut self) {
+        self.view_height += self.view_height_change;
+        if self.view_height > PLAYER_EYE_HEIGHT {
+            self.view_height = PLAYER_EYE_HEIGHT;
+            self.view_height_change = 0.0;
+        }
+        if self.view_height < MIN_VIEW_HEIGHT {
+            self.view_height = MIN_VIEW_HEIGHT;
+            if self.view_height_change <= 0.0 {
+                self.view_height_change = FRACTION_UNIT;
+            }
+        }
+        if self.view_height_change != 0.0 {
+            self.view_height_change += VIEW_HEIGHT_RECOVERY;
+            if self.view_height_change == 0.0 {
+                self.view_height_change = FRACTION_UNIT;
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn eye_position(self) -> (MapPoint, f64) {
+        (self.position, self.feet_z + self.view_height)
+    }
+
+    /// Position, eye height and yaw to draw between tics: the last tic's
+    /// movement and keyboard turn, shown in part as far as the next tic has
+    /// elapsed. Mouse turning is already in the yaw, so it is never delayed.
+    #[must_use]
+    pub fn view_pose(self) -> (MapPoint, f64, f64) {
+        let position = self.position;
+        let eye_z = self.view_z;
+        let alpha = self.tic_remainder.clamp(0.0, 1.0);
+        let start = self.tic_start_position;
+        (
+            MapPoint {
+                x: start.x + (position.x - start.x) * alpha,
+                y: start.y + (position.y - start.y) * alpha,
+            },
+            self.tic_start_view_z + (eye_z - self.tic_start_view_z) * alpha,
+            self.yaw_radians - self.tic_turn_radians * (1.0 - alpha),
+        )
+    }
+
+    /// The COLORMAP row the whole view is drawn with whatever its light:
+    /// the inverse greys under invulnerability, otherwise near full
+    /// brightness under light amplification, blinking off as either runs
+    /// out. Source: `fixedcolormap` in `P_PlayerThink`.
+    #[must_use]
+    pub fn fixed_colormap(&self) -> Option<u8> {
+        let powers = self.inventory.powers();
+        let (tics, row) = if powers.invulnerability_tics() > 0 {
+            (powers.invulnerability_tics(), INVERSE_COLORMAP)
+        } else {
+            (powers.light_amplification_tics(), LIGHT_AMPLIFICATION_COLORMAP)
+        };
+        power_showing(tics).then_some(row)
+    }
+
+    /// Whether the weapon is drawn as fuzz: while the player is invisible,
+    /// blinking back as invisibility runs out. Source: `R_DrawPSprite`.
+    #[must_use]
+    pub fn weapon_fuzz(&self) -> bool {
+        power_showing(self.inventory.powers().invisibility_tics())
+    }
+
+    /// The PLAYPAL palette the view is drawn with: red for recent damage or
+    /// a fresh berserk, gold for recent pickups, green while a radiation
+    /// suit lasts and is not about to run out. Source: `ST_doPaletteStuff`.
+    #[must_use]
+    pub fn view_palette(&self) -> u8 {
+        let powers = self.inventory.powers();
+        let berserk_fade = if powers.berserk() {
+            BERSERK_FADE_START
+                .saturating_sub(powers.berserk_tics() >> BERSERK_FADE_SHIFT)
+        } else {
+            0
+        };
+        let red = u16::from(self.damage_count).max(berserk_fade);
+        let suit = powers.radiation_suit_tics();
+        if red > 0 {
+            FIRST_RED_PALETTE + palette_step(red, RED_PALETTES)
+        } else if self.bonus_count > 0 {
+            FIRST_BONUS_PALETTE
+                + palette_step(u16::from(self.bonus_count), BONUS_PALETTES)
+        } else if power_showing(suit) {
+            RADIATION_PALETTE
+        } else {
+            0
+        }
+    }
+}
+
+/// Whether a power's palette or colormap shows: always until its last 128
+/// tics, then for 8 tics in 16.
+const fn power_showing(tics: u16) -> bool {
+    tics > POWER_WARNING_TICS || tics & POWER_BLINK_TICS != 0
+}
+
+/// One palette per eight counts, rounded up, below `palettes`.
+fn palette_step(count: u16, palettes: u8) -> u8 {
+    u8::try_from(count.div_ceil(8)).unwrap_or(u8::MAX).min(palettes - 1)
+}
