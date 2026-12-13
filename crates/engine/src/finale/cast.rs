@@ -1,9 +1,9 @@
 //! Doom II's cast call after MAP30's text. Source: `F_StartCast`,
 //! `F_CastTicker`, `F_CastResponder`.
 
+use crate::ActorState;
 use redlink_definitions::actors::{ActorClass, ActorDefinition, StateLabel};
 use redlink_definitions::{CAST_CALL, GameMission};
-use redlink_engine::ActorState;
 
 /// State changes a member walks before it attacks, and before it stops
 /// attacking. Source: `castframes`.
@@ -12,7 +12,7 @@ const STOP_FRAMES: u32 = 24;
 /// How long a state that lasts forever is shown.
 const FOREVER_TICS: i16 = 15;
 
-pub(super) struct CastCall {
+pub struct CastCall {
     member: usize,
     state: ActorState,
     /// Tics left in the state shown. Source: `casttics`.
@@ -30,7 +30,7 @@ pub(super) struct CastCall {
 }
 
 impl CastCall {
-    pub(super) fn new(mission: GameMission) -> Option<Self> {
+    pub fn new(mission: GameMission) -> Option<Self> {
         let state = see_state(CAST_CALL.first()?.class.definition())?;
         Some(Self {
             member: 0,
@@ -46,19 +46,19 @@ impl CastCall {
     }
 
     /// The shown member's name.
-    pub(super) fn name(&self) -> &'static str {
+    pub fn name(&self) -> &'static str {
         CAST_CALL
             .get(self.member)
             .and_then(|member| self.mission.string(member.name))
             .unwrap_or_default()
     }
 
-    pub(super) fn sprite_frame(&self) -> Option<(&'static str, char)> {
+    pub fn sprite_frame(&self) -> Option<(&'static str, char)> {
         self.state.sprite_frame()
     }
 
     /// Runs the tics up to `tics` since the start; whether anything changed.
-    pub(super) fn advance_to(&mut self, tics: u32) -> bool {
+    pub fn advance_to(&mut self, tics: u32) -> bool {
         let before = (self.member, self.state);
         while self.elapsed_tics < tics {
             self.elapsed_tics += 1;
@@ -68,7 +68,7 @@ impl CastCall {
     }
 
     /// Kills the shown member, unless it is already dying.
-    pub(super) fn kill(&mut self) -> bool {
+    pub fn kill(&mut self) -> bool {
         if self.dying {
             return false;
         }
@@ -154,46 +154,4 @@ fn see_state(definition: &'static ActorDefinition) -> Option<ActorState> {
 }
 
 #[cfg(test)]
-mod tests {
-    use redlink_definitions::actors::StateLabel;
-
-    use redlink_definitions::GameMission;
-
-    use super::CastCall;
-
-    fn label(cast: &CastCall) -> StateLabel {
-        cast.state.label()
-    }
-
-    #[test]
-    fn a_member_walks_twelve_states_then_attacks_and_walks_again() {
-        let mut cast = CastCall::new(GameMission::DoomII)
-            .unwrap_or_else(|| unreachable!());
-        assert_eq!(cast.name(), "ZOMBIEMAN");
-        // The zombieman's walk states last 4 tics each.
-        cast.advance_to(12 * 4 - 1);
-        assert_eq!(label(&cast), StateLabel::See);
-        cast.advance_to(12 * 4);
-        assert_eq!(label(&cast), StateLabel::Missile);
-        // Its attack lasts 10, 8 and 8 tics before it walks again.
-        cast.advance_to(12 * 4 + 26);
-        assert_eq!(label(&cast), StateLabel::See);
-        assert!(!cast.attacking);
-    }
-
-    #[test]
-    fn a_killed_member_dies_once_then_the_next_walks_on() {
-        let mut cast = CastCall::new(GameMission::DoomII)
-            .unwrap_or_else(|| unreachable!());
-        assert!(cast.kill());
-        assert!(!cast.kill());
-        assert_eq!(label(&cast), StateLabel::Death);
-        // The zombieman falls in 4 states of 5 tics, then lies for 15.
-        cast.advance_to(4 * 5 + 15 - 1);
-        assert_eq!(cast.name(), "ZOMBIEMAN");
-        cast.advance_to(4 * 5 + 15);
-        assert_eq!(cast.name(), "SHOTGUN GUY");
-        assert_eq!(label(&cast), StateLabel::See);
-        assert!(cast.kill());
-    }
-}
+mod tests;

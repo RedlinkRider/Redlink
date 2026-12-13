@@ -2,10 +2,8 @@
 //! noclip camera driving it, the automap, and the renderer inputs they
 //! change from frame to frame.
 
-mod cast;
 mod intermission;
 mod intermission_map;
-mod intermission_stats;
 mod intermission_ui;
 mod overlay_text;
 mod setup;

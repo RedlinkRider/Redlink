@@ -5,6 +5,7 @@ use super::load::LevelOptions;
 use crate::compat::CompatibilityProfile;
 use crate::random::GameplayRandom;
 use crate::specials::{KeyColor, KeyItem, LineSpecial, SectorSpecial};
+use crate::things::{DoomThingKind, doom_thing_appearance};
 use redlink_definitions::actors::{
     ActorClass, BossDeathEffect, BossDeathSpecial, WeaponType, doom_actor,
 };
@@ -531,6 +532,25 @@ impl RuntimeLevel {
             .filter(|sector| sector.special.secret)
             .count();
         (self.found_secrets, u32::try_from(total).unwrap_or(u32::MAX))
+    }
+
+    /// Items picked up and items in the level, as classic `itemcount` and
+    /// `totalitems`.
+    #[must_use]
+    pub fn item_totals(&self) -> (u32, u32) {
+        self.things()
+            .filter(|thing| {
+                self.thing_spawned(thing.id)
+                    && doom_thing_appearance(thing.type_id).is_some_and(
+                        |appearance| appearance.kind == DoomThingKind::Pickup,
+                    )
+            })
+            .fold((0, 0), |(collected, total), thing| {
+                (
+                    collected + u32::from(self.thing_collected(thing.id)),
+                    total + 1,
+                )
+            })
     }
 
     /// Counts the secret of `sector` as found and clears it, so it counts

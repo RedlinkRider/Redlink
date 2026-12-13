@@ -3,7 +3,6 @@
 
 use redlink_engine::RuntimeLevel;
 
-use super::intermission::item_totals;
 use crate::screen::ScreenFont;
 use crate::settings::ShownText;
 use crate::ui::{ScreenUi, ScreenUiId};
@@ -60,7 +59,7 @@ impl OverlayText {
             self.counted_tic = Some(tic);
             let totals = [
                 level.kill_totals(),
-                item_totals(level),
+                level.item_totals(),
                 level.secret_totals(),
             ];
             self.set_stats(text, tic, totals);

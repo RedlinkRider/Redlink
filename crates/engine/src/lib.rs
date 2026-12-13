@@ -5,6 +5,8 @@
 mod automap;
 mod cheats;
 mod compat;
+mod finale;
+mod intermission;
 pub(crate) mod level;
 mod player;
 mod random;
@@ -23,6 +25,8 @@ pub use compat::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
     compatibility_for_map,
 };
+pub use finale::CastCall;
+pub use intermission::StatsCount;
 pub use level::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
     LevelLoadError, LevelOptions, LineCandidates, LineCandidatesIter,

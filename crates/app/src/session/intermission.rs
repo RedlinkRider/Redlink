@@ -2,14 +2,12 @@ use std::sync::Arc;
 
 use redlink_definitions::{GameMission, MapNamingScheme};
 use redlink_engine::{
-    DoomThingKind, ExitKind, MapExitRoute, PlayerInventory, RuntimeLevel,
-    SkillLevel, doom_thing_appearance,
+    CastCall, ExitKind, MapExitRoute, PlayerInventory, RuntimeLevel,
+    SkillLevel, StatsCount,
 };
 use redlink_resources::LumpName;
 
-use super::cast::CastCall;
 use super::intermission_map::IntermissionMap;
-use super::intermission_stats::StatsCount;
 use super::{CampaignTransition, Session};
 use crate::map_progression;
 use crate::screen::ScreenPicture;
@@ -429,24 +427,8 @@ impl Session {
     }
 }
 
-/// Items picked up and items in the level, as classic `itemcount` and
-/// `totalitems`.
-pub(super) fn item_totals(level: &RuntimeLevel) -> (u32, u32) {
-    level
-        .things()
-        .filter(|thing| {
-            level.thing_spawned(thing.id)
-                && doom_thing_appearance(thing.type_id).is_some_and(
-                    |appearance| appearance.kind == DoomThingKind::Pickup,
-                )
-        })
-        .fold((0, 0), |(collected, total), thing| {
-            (collected + u32::from(level.thing_collected(thing.id)), total + 1)
-        })
-}
-
 fn item_completion_percent(level: &RuntimeLevel) -> u32 {
-    let (collected, total) = item_totals(level);
+    let (collected, total) = level.item_totals();
     collected.saturating_mul(100).checked_div(total).unwrap_or_default()
 }
 

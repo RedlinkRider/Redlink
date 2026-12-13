@@ -10,7 +10,7 @@ const SECONDS_STEP: i32 = 3;
 
 /// Kills, items and secrets as percentages, the level time and the par
 /// time, each shown once its count starts.
-pub(super) struct StatsCount {
+pub struct StatsCount {
     targets: [i32; 3],
     seconds: i32,
     par_seconds: Option<i32>,
@@ -24,7 +24,7 @@ pub(super) struct StatsCount {
 }
 
 impl StatsCount {
-    pub(super) fn new(
+    pub fn new(
         percents: [u32; 3],
         seconds: u32,
         par_seconds: Option<u32>,
@@ -43,12 +43,12 @@ impl StatsCount {
         }
     }
 
-    pub(super) fn done(&self) -> bool {
+    pub fn done(&self) -> bool {
         self.stage == DONE
     }
 
     /// Shows every tally in full, as a button press during the count does.
-    pub(super) fn finish(&mut self) {
+    pub fn finish(&mut self) {
         self.counts = self.targets;
         self.count_seconds = self.seconds;
         self.count_par = self.par_seconds.unwrap_or(-1);
@@ -56,7 +56,7 @@ impl StatsCount {
     }
 
     /// Runs the tics in `elapsed` and returns whether a tally changed.
-    pub(super) fn advance(&mut self, elapsed: f32) -> bool {
+    pub fn advance(&mut self, elapsed: f32) -> bool {
         self.pending_seconds += elapsed;
         let mut changed = false;
         while self.pending_seconds >= 1.0 / TICS_PER_SECOND && !self.done() {
@@ -103,16 +103,16 @@ impl StatsCount {
     }
 
     /// The kills, items or secrets percentage shown so far.
-    pub(super) fn percent(&self, index: usize) -> Option<u32> {
+    pub fn percent(&self, index: usize) -> Option<u32> {
         shown(*self.counts.get(index)?)
     }
 
-    pub(super) fn seconds(&self) -> Option<u32> {
+    pub fn seconds(&self) -> Option<u32> {
         shown(self.count_seconds)
     }
 
     /// The par time shown so far; the outer `None` when the map has none.
-    pub(super) fn par_seconds(&self) -> Option<Option<u32>> {
+    pub fn par_seconds(&self) -> Option<Option<u32>> {
         self.par_seconds.map(|_| shown(self.count_par))
     }
 }
@@ -122,62 +122,4 @@ fn shown(count: i32) -> Option<u32> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::StatsCount;
-
-    const TIC: f32 = 1.0 / 35.0 + 1e-6;
-
-    fn run_tics(count: &mut StatsCount, tics: u32) {
-        for _ in 0..tics {
-            count.advance(TIC);
-        }
-    }
-
-    #[test]
-    fn tallies_count_up_two_percent_a_tic_after_a_second_each() {
-        let mut count = StatsCount::new([5, 100, 0], 100, Some(90));
-        run_tics(&mut count, 34);
-        assert_eq!(count.percent(0), None);
-        run_tics(&mut count, 1);
-        run_tics(&mut count, 1);
-        assert_eq!(count.percent(0), Some(1));
-        run_tics(&mut count, 2);
-        assert_eq!(count.percent(0), Some(5));
-        assert_eq!(count.percent(1), None);
-        run_tics(&mut count, 35 + 50);
-        assert_eq!(count.percent(1), Some(99));
-        run_tics(&mut count, 1);
-        assert_eq!(count.percent(1), Some(100));
-        run_tics(&mut count, 35 + 1);
-        assert_eq!(count.percent(2), Some(0));
-        assert_eq!(count.seconds(), None);
-        run_tics(&mut count, 35 + 1);
-        assert_eq!(
-            (count.seconds(), count.par_seconds()),
-            (Some(2), Some(Some(2)))
-        );
-        run_tics(&mut count, 33);
-        assert_eq!(
-            (count.seconds(), count.par_seconds()),
-            (Some(100), Some(Some(90)))
-        );
-        assert!(!count.done());
-        run_tics(&mut count, 34);
-        assert!(!count.done());
-        run_tics(&mut count, 1);
-        assert!(count.done());
-    }
-
-    #[test]
-    fn a_press_shows_every_tally_at_once() {
-        let mut count = StatsCount::new([40, 60, 80], 75, None);
-        run_tics(&mut count, 40);
-        count.finish();
-        assert!(count.done());
-        assert_eq!(
-            [0, 1, 2].map(|index| count.percent(index)),
-            [Some(40), Some(60), Some(80)]
-        );
-        assert_eq!((count.seconds(), count.par_seconds()), (Some(75), None));
-    }
-}
+mod tests;

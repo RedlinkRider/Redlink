@@ -1,10 +1,9 @@
+use redlink_engine::{CastCall, StatsCount};
 use redlink_resources::LumpName;
 
 use super::Session;
-use super::cast::CastCall;
 use super::intermission::{FINALE_TEXT_TICS, FinalePage};
 use super::intermission_map::IntermissionMap;
-use super::intermission_stats::StatsCount;
 use crate::map_progression;
 use crate::screen::ScreenPicture;
 use crate::ui::{ScreenUi, ScreenUiBuilder};

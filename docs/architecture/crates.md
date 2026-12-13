@@ -162,6 +162,8 @@ ID represents.
   storage](../../crates/engine/src/level/runtime/actors/mod.rs).
 - The [map exit routes](../../crates/engine/src/level/exit.rs) name the map and finale that follow an exit; the app
   tells them which maps the loaded archives hold.
+- The [intermission](../../crates/engine/src/intermission/mod.rs) and [finale](../../crates/engine/src/finale/mod.rs)
+  count the tallies and run the cast call between levels.
 - The [player body](../../crates/engine/src/player/mod.rs) integrates movement. Its child modules handle [position
   queries](../../crates/engine/src/player/position.rs), [actor traces](../../crates/engine/src/player/trace.rs), and
   [inventory](../../crates/engine/src/player/inventory.rs).

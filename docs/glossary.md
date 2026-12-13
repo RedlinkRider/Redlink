@@ -324,6 +324,11 @@ for a classic or community concept.
 * **Map exit.** Leaving a level by its normal or secret exit; the map left
   and the exit taken decide the next map and whether a finale comes first.
   Source: `G_ExitLevel`, `G_SecretExitLevel`, `G_DoCompleted`.
+* **Intermission.** The screens between two levels: the tallies, then the
+  next location. Source: `GS_INTERMISSION`, `wi_stuff.c`.
+* **Finale.** The screens after an episode or a Doom II map group: the
+  finale text, then the end art or the cast call. Source: `GS_FINALE`,
+  `f_finale.c`.
 * **Par time.** The target time the intermission shows beside the level
   time; Doom's fourth episode has none. Source: `pars`, `cpars`,
   `wminfo.partime`.
