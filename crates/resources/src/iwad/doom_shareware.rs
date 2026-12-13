@@ -1,4 +1,4 @@
-use super::{Adapter, IwadProfile, MapNamingScheme};
+use super::{Adapter, DOOM_MISSING_THINGS, IwadProfile, MapNamingScheme};
 use redlink_definitions::GameMission;
 use redlink_definitions::REGISTERED_TITLE_PAGES;
 use redlink_definitions::actors::WeaponType;
@@ -15,6 +15,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
             WeaponType::Bfg9000,
             WeaponType::SuperShotgun,
         ],
+        missing_things: DOOM_MISSING_THINGS,
         title_pages: REGISTERED_TITLE_PAGES,
         mission: GameMission::Doom,
         shareware: true,

@@ -10,6 +10,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         display_name: "Freedoom: Phase 2",
         episode_title_pictures: &[],
         missing_weapons: &[],
+        missing_things: &[],
         title_pages: COMMERCIAL_TITLE_PAGES,
         mission: GameMission::DoomII,
         shareware: false,

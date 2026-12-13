@@ -27,6 +27,8 @@
   carry monsters, corpses and items at the edge of a moving floor along. They
   used to hang in the air or sink into the lift. A closing door pushes a
   floating monster down before it opens again.
+- Place the MegaSphere only in Doom II's games. Maps for Doom could hand it out
+  too.
 
 ## v0.8.0
 

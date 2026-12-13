@@ -73,6 +73,7 @@ impl RuntimeLevel {
         level.respawn = options.respawn;
         if let Some(iwad) = resources.base_iwad_profile() {
             level.set_missing_weapons(iwad.missing_weapons);
+            level.missing_things = iwad.missing_things;
         }
         level.start_new_game(options.skill);
         Ok(LoadedLevel { map, profile, textures, level })

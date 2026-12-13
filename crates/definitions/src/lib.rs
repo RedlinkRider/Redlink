@@ -72,6 +72,9 @@ pub struct IwadProfile {
     /// Weapons this edition lacks, which the player never selects. Source:
     /// the `gamemode` checks in `P_PlayerThink` and `P_CheckAmmo`.
     pub missing_weapons: &'static [actors::WeaponType],
+    /// Editor numbers of things this edition lacks, which its maps do not
+    /// place.
+    pub missing_things: &'static [u16],
     /// The pages the title screen cycles through.
     pub title_pages: &'static [TitlePage],
     /// The game whose original strings this edition uses.

@@ -10,6 +10,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         display_name: "Doom II: Hell on Earth",
         episode_title_pictures: &[],
         missing_weapons: &[],
+        missing_things: &[],
         title_pages: COMMERCIAL_TITLE_PAGES,
         mission: GameMission::DoomII,
         shareware: false,

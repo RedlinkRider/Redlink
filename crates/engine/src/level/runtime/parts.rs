@@ -97,6 +97,7 @@ impl RuntimeLevel {
             player_shadow: false,
             ghost_monsters: true,
             missing_weapons: &[],
+            missing_things: &[],
             boss_deaths: &[],
             boss_death_effects: Vec::new(),
             step_ids: Vec::new(),

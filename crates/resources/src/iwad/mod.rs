@@ -12,6 +12,10 @@ mod plutonia;
 mod tnt;
 mod ultimate_doom;
 
+/// The MegaSphere, which only Doom II has. Source: the `gamemode` check for
+/// `SPR_MEGA` in `P_TouchSpecialThing`.
+const DOOM_MISSING_THINGS: &[u16] = &[83];
+
 struct Adapter {
     profile: IwadProfile,
     /// The file name the original executable looks for, matched
@@ -151,6 +155,19 @@ mod tests {
             .map(|adapter| adapter.profile.id)
             .collect();
         assert_eq!(shareware, ["doom-shareware"]);
+    }
+
+    #[test]
+    fn only_dooms_games_lack_the_mega_sphere() {
+        for adapter in &super::ADAPTERS {
+            let profile = adapter.profile;
+            assert_eq!(
+                profile.missing_things.contains(&83),
+                profile.mission == redlink_definitions::GameMission::Doom,
+                "{}",
+                profile.id
+            );
+        }
     }
 
     #[test]

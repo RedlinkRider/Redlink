@@ -1,4 +1,4 @@
-use super::{Adapter, IwadProfile, MapNamingScheme};
+use super::{Adapter, DOOM_MISSING_THINGS, IwadProfile, MapNamingScheme};
 use redlink_definitions::GameMission;
 use redlink_definitions::RETAIL_TITLE_PAGES;
 use redlink_definitions::actors::WeaponType;
@@ -11,6 +11,7 @@ pub(super) const ADAPTER: Adapter = Adapter {
         display_name: "Freedoom: Phase 1",
         episode_title_pictures: &["M_EPI1", "M_EPI2", "M_EPI3", "M_EPI4"],
         missing_weapons: &[WeaponType::SuperShotgun],
+        missing_things: DOOM_MISSING_THINGS,
         title_pages: RETAIL_TITLE_PAGES,
         mission: GameMission::Doom,
         shareware: false,

@@ -347,6 +347,20 @@ fn multiplayer_only_things_are_not_spawned_in_single_player() {
 }
 
 #[test]
+fn things_the_game_lacks_are_not_placed_or_counted() {
+    const MEGA_SPHERE: u16 = 83;
+    let mut level =
+        one_sector_level(&[(32, 16, 0, 1, 7), (48, 16, 0, MEGA_SPHERE, 7)]);
+    assert!(level.thing_spawned(RuntimeThingId(1)));
+    assert_eq!(level.item_totals(), (0, 1));
+    level.missing_things = &[MEGA_SPHERE];
+    assert!(!level.thing_spawned(RuntimeThingId(1)));
+    assert_eq!(level.item_totals(), (0, 0));
+    let near = MapPoint { x: 48.0, y: 16.0 };
+    assert!(level.thing_candidates(near, near).is_empty());
+}
+
+#[test]
 fn spawned_monsters_advance_their_states_on_the_world_tic() {
     let mut level =
         one_sector_level(&[(32, 16, 0, 1, 7), (48, 16, 180, 3001, 7)]);

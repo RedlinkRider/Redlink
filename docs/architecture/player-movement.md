@@ -109,9 +109,10 @@ the easy, medium, or hard spawn flag. The filter applies to monsters, supported 
 solid-decoration collision, and teleport destinations. Nightmare shares hard-skill thing eligibility, as in the
 original, and adds [fast monsters and respawning](actors.md), which `--fast` and `--respawn` switch on at any skill.
 Things flagged as multiplayer-only are never spawned, because only single player exists; player starts are exempt, as in
-Doom. Player-one start selection, key pickups, and teleport destinations are derived from this shared representation.
-Map formats with different thing semantics retain their raw type identifiers but do not gain Doom actor behavior from
-this conversion.
+Doom. Nor are things the game lacks, which its [IWAD profile](iwad-identification.md) lists: only Doom II's games place
+the MegaSphere. The original also places it in Doom but refuses to give it. Player-one start selection, key pickups, and
+teleport destinations are derived from this shared representation. Map formats with different thing semantics retain
+their raw type identifiers but do not gain Doom actor behavior from this conversion.
 
 Dynamic runtime actors have a separate arena and generation-checked `ActorId`. Map thing indices remain immutable level
 references; removing an actor invalidates its ID, and reusing a slot advances its generation. The actor body stores map

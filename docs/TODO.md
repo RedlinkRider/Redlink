@@ -67,7 +67,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
   lump top offsets and floor clipping; fix the general placement or clipping
   path without per-item Z nudges or changing source sprite coordinates.
-- [ ] Place the MegaSphere only in Doom II's games.
+- [ ] Leave Doom II's monsters out of Doom's games, as `P_LoadThings` does. An
+  IWAD's `missing_things` can list them.
 - [ ] Leak damage through a radiation suit by the shared random numbers, as
   `P_PlayerInSpecialSector` does with `P_Random() < 5`, instead of on every
   51st hit. The random numbers did not exist yet when that was written.

@@ -355,6 +355,8 @@ pub struct RuntimeLevel {
     ghost_monsters: bool,
     /// Weapons the game lacks, which the player never selects.
     missing_weapons: &'static [WeaponType],
+    /// Editor numbers of things the game lacks, which are not placed.
+    pub(super) missing_things: &'static [u16],
     /// This map's boss death specials.
     boss_deaths: &'static [BossDeathSpecial],
     /// Boss death effects due this world tic, for the sector movers.
@@ -630,6 +632,9 @@ impl RuntimeLevel {
     #[must_use]
     pub fn thing_spawned(&self, id: RuntimeThingId) -> bool {
         let Some(thing) = self.thing(id) else { return false };
+        if self.missing_things.contains(&thing.type_id) {
+            return false;
+        }
         !self.is_classic_doom()
             || (thing.flags & DOOM_THING_NOT_SINGLE_PLAYER == 0
                 && thing.flags
