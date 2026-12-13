@@ -20,6 +20,13 @@ const MAX_SUBSTEPS: u32 = 128;
 /// Constraints one displacement substep may slide along before stopping.
 const MAX_SLIDE_PASSES: usize = 4;
 
+/// What refused a move.
+struct Obstacle {
+    /// Unit direction to slide away in; `None` when the move does not go
+    /// into it, so sliding cannot help.
+    normal: Option<PlayerVector>,
+}
+
 impl PlayerBody {
     /// Advances the body by elapsed seconds of its velocity, with no thrust or
     /// friction, and falls for each tic begun. Long frames use bounded
@@ -87,46 +94,13 @@ impl PlayerBody {
         let mut normals = [PlayerVector::ZERO; MAX_SLIDE_PASSES];
         for pass in 0..=MAX_SLIDE_PASSES {
             let attempted = add_point(self.position, remaining);
-            let check = check_position(level, attempted);
-            let thing_normal =
-                blocking_thing_normal(level, attempted, self.feet_z, remaining);
-            let actor_normal = blocking_actor_normal(
-                level,
-                attempted,
-                self.feet_z,
-                remaining,
-                None,
-            );
-            if check.is_some_and(|check| self.can_enter(check))
-                && thing_normal.is_none()
-                && actor_normal.is_none()
-            {
+            let Some(obstacle) = self.obstacle_at(level, attempted, remaining)
+            else {
                 self.position = attempted;
                 return;
-            }
-            // Slide along the first responsible line the displacement
-            // actually moves into. A rejection without such a line means
-            // the body already overlaps its constraint, which sliding
-            // cannot resolve.
-            let line_constraint = check.and_then(|check| {
-                self.constraining_lines_for(check)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|line| self.constraint_normal(level, line))
-                    .map(|normal| (normal, remaining.dot(normal)))
-                    .find(|(_, into)| *into < 0.0)
-            });
-            let thing_constraint = thing_normal
-                .map(|normal| (normal, remaining.dot(normal)))
-                .filter(|(_, into)| *into < 0.0);
-            let actor_constraint = actor_normal
-                .map(|normal| (normal, remaining.dot(normal)))
-                .filter(|(_, into)| *into < 0.0);
-            let Some((normal, into)) =
-                line_constraint.or(thing_constraint).or(actor_constraint)
-            else {
-                break;
             };
+            let Some(normal) = obstacle.normal else { break };
+            let into = remaining.dot(normal);
             let Some(slot) = normals.get_mut(pass) else { break };
             remaining = remaining.add(normal.scale(-into));
             *slot = normal;
@@ -145,6 +119,40 @@ impl PlayerBody {
             }
         }
         self.velocity = PlayerVector::ZERO;
+    }
+
+    /// What keeps the body, moving by `delta`, out of `attempted`: a line
+    /// before a thing, and a thing before an actor. `None` when it fits.
+    fn obstacle_at(
+        &self,
+        level: &RuntimeLevel,
+        attempted: MapPoint,
+        delta: PlayerVector,
+    ) -> Option<Obstacle> {
+        let check = check_position(level, attempted);
+        let thing = blocking_thing_normal(level, attempted, self.feet_z, delta);
+        let actor =
+            blocking_actor_normal(level, attempted, self.feet_z, delta, None);
+        if check.is_some_and(|check| self.can_enter(check))
+            && thing.is_none()
+            && actor.is_none()
+        {
+            return None;
+        }
+        // Slide along the first responsible line the displacement actually
+        // moves into. A rejection without such a line means the body already
+        // overlaps its constraint, which sliding cannot resolve.
+        let moves_into = |normal: &PlayerVector| delta.dot(*normal) < 0.0;
+        let line = check.and_then(|check| {
+            self.constraining_lines_for(check)
+                .into_iter()
+                .flatten()
+                .filter_map(|line| self.constraint_normal(level, line))
+                .find(moves_into)
+        });
+        let normal =
+            line.or(thing.filter(moves_into)).or(actor.filter(moves_into));
+        Some(Obstacle { normal })
     }
 
     pub(super) fn can_enter(self, check: PositionCheck) -> bool {

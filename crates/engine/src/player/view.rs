@@ -3,13 +3,22 @@
 
 use std::f64::consts::TAU;
 
-use super::{PLAYER_EYE_HEIGHT, PlayerBody};
+use super::{PLAYER_EYE_HEIGHT, PlayerBody, PositionCheck};
 use crate::level::MapPoint;
 
 /// Lowest the view height recovers from, half the standing height.
 const MIN_VIEW_HEIGHT: f64 = PLAYER_EYE_HEIGHT / 2.0;
 /// Speed-up per tic of the view height's recovery. Source: `P_CalcHeight`.
 const VIEW_HEIGHT_RECOVERY: f64 = 0.25;
+/// Most bob, in squared map units per tic, so the view rises and falls by at
+/// most half of it. Source: `MAXBOB`.
+const MAX_BOB: f64 = 16.0;
+/// Level tics per view bob cycle. Source: `FINEANGLES / 20` per tic.
+const VIEW_BOB_PERIOD_TICS: f64 = 20.0;
+/// Closest the eye may come to the ceiling. Source: `P_CalcHeight`.
+const VIEW_CEILING_GAP: f64 = 4.0;
+/// Closest the eye may come to the floor, even where the ceiling meets it.
+const VIEW_FLOOR_GAP: f64 = 1.0;
 /// View height a dead player's view sinks to. Source: `P_DeathThink`.
 const DEAD_VIEW_HEIGHT: f64 = 6.0;
 /// Turn per tic of a dead player toward the killer. Source: `ANG5`.
@@ -84,6 +93,30 @@ impl PlayerBody {
                 self.view_height_change = FRACTION_UNIT;
             }
         }
+    }
+
+    /// Sets the view's bob from the momentum. Source: `P_CalcHeight`.
+    pub(super) fn update_bob(&mut self) {
+        let momentum = self.momentum();
+        self.bob = (momentum.dot(momentum) / 4.0).min(MAX_BOB);
+    }
+
+    /// Places the drawn eye at the view height, bobbing on the ground, between
+    /// the floor and ceiling of `bounds`. Source: `P_CalcHeight`.
+    pub(super) fn update_view_z(
+        &mut self,
+        bounds: PositionCheck,
+        level_tics: u32,
+    ) {
+        let bob = if self.grounded {
+            let turns = f64::from(level_tics) / VIEW_BOB_PERIOD_TICS;
+            self.bob / 2.0 * (turns * TAU).sin()
+        } else {
+            0.0
+        };
+        self.view_z = (self.feet_z + self.view_height + bob)
+            .min(bounds.ceiling_z - VIEW_CEILING_GAP)
+            .max(bounds.floor_z + VIEW_FLOOR_GAP);
     }
 
     #[must_use]

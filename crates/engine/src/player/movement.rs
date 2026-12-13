@@ -18,15 +18,6 @@ use crate::tic_command::{TicCommand, clamp_move};
 const GRAVITY: f64 = 1.0;
 /// Landing faster than this squats the view. Source: `P_ZMovement`.
 const SQUAT_SPEED: f64 = 8.0 * GRAVITY;
-/// Most bob, in squared map units per tic, so the view rises and falls by at
-/// most half of it. Source: `MAXBOB`.
-const MAX_BOB: f64 = 16.0;
-/// Level tics per view bob cycle. Source: `FINEANGLES / 20` per tic.
-const VIEW_BOB_PERIOD_TICS: f64 = 20.0;
-/// Closest the eye may come to the ceiling. Source: `P_CalcHeight`.
-const VIEW_CEILING_GAP: f64 = 4.0;
-/// Closest the eye may come to the floor, even where the ceiling meets it.
-const VIEW_FLOOR_GAP: f64 = 1.0;
 /// Maximum event-response interval; this is numerical integration, not a simulation tick.
 pub(super) const MAX_ELAPSED_SECONDS: f64 = 0.25;
 /// Absorbs float error when counting whole tics in an elapsed time.
@@ -105,11 +96,10 @@ impl PlayerBody {
     }
 
     /// One tic of player movement: turn, thrust on the ground, settle the view
-    /// height, move by the momentum, apply friction, then fall or land. The
-    /// pause after a teleport skips only the turn and thrust.
+    /// height, move by the momentum, apply friction, then fall or land.
     /// Source: `P_PlayerThink`, `P_MovePlayer`, `P_CalcHeight`,
     /// `P_XYMovement` and `P_ZMovement`.
-    pub(crate) fn tic_move<L: Borrow<RuntimeLevel>>(
+    fn tic_move<L: Borrow<RuntimeLevel>>(
         &mut self,
         level: &mut L,
         command: PlayerCommand,
@@ -120,24 +110,8 @@ impl PlayerBody {
         self.tic_turn_radians = 0.0;
         let tic = if self.is_alive() {
             self.inventory.powers.advance(1);
-            let mut tic = self.tic_command(command);
-            if std::mem::take(&mut self.just_attacked) {
-                tic = TicCommand {
-                    forward_move: LUNGE_MOVE,
-                    side_move: 0,
-                    turn: 0,
-                    ..tic
-                };
-            }
-            if self.teleport_hold_tics > 0 {
-                self.teleport_hold_tics -= 1;
-            } else {
-                self.tic_turn_radians = f64::from(tic.turn) / TURN_UNITS * TAU;
-                self.yaw_radians += self.tic_turn_radians;
-                if self.grounded {
-                    self.thrust_by_command(tic);
-                }
-            }
+            let tic = self.tic_command(command);
+            self.turn_and_thrust(tic);
             if self.grounded {
                 self.settle_view_height();
             }
@@ -146,44 +120,62 @@ impl PlayerBody {
             self.death_think();
             TicCommand::default()
         };
-        let momentum = self.velocity.scale(1.0 / TIC_RATE);
-        self.bob = (momentum.dot(momentum) / 4.0).min(MAX_BOB);
-        self.velocity = PlayerVector {
-            x: self
-                .velocity
-                .x
-                .clamp(-MAX_MOMENTUM * TIC_RATE, MAX_MOMENTUM * TIC_RATE),
-            y: self
-                .velocity
-                .y
-                .clamp(-MAX_MOMENTUM * TIC_RATE, MAX_MOMENTUM * TIC_RATE),
-        };
+        self.update_bob();
+        self.limit_momentum();
         let flow = if self.inventory.no_clipping {
             self.move_without_clipping((*level).borrow());
             ControlFlow::Continue(())
         } else if (*level).borrow().profile().flags.classic_wall_sliding {
             self.classic_xy_move(level, after_step)
         } else {
-            self.advance_displacement(
-                level,
-                self.velocity.scale(1.0 / TIC_RATE),
-                after_step,
-            )
+            self.advance_displacement(level, self.momentum(), after_step)
         };
-        if self.grounded && !self.corpse_sliding_off_step((*level).borrow()) {
-            let idle = tic.forward_move == 0 && tic.side_move == 0;
-            let stop = STOP_SPEED * TIC_RATE;
-            if idle
-                && self.velocity.x.abs() < stop
-                && self.velocity.y.abs() < stop
-            {
-                self.velocity = PlayerVector::ZERO;
-            } else {
-                self.velocity = self.velocity.scale(FRICTION);
-            }
-        }
+        self.apply_friction((*level).borrow(), tic);
         self.move_vertically((*level).borrow());
         flow
+    }
+
+    /// Turns and, on the ground, thrusts by the tic command, except in the
+    /// pause after a teleport. Source: `P_MovePlayer`.
+    fn turn_and_thrust(&mut self, tic: TicCommand) {
+        if self.teleport_hold_tics > 0 {
+            self.teleport_hold_tics -= 1;
+            return;
+        }
+        self.tic_turn_radians = f64::from(tic.turn) / TURN_UNITS * TAU;
+        self.yaw_radians += self.tic_turn_radians;
+        if self.grounded {
+            self.thrust_by_command(tic);
+        }
+    }
+
+    /// The horizontal velocity in map units per tic. Source: `momx`, `momy`.
+    pub(super) fn momentum(&self) -> PlayerVector {
+        self.velocity.scale(1.0 / TIC_RATE)
+    }
+
+    fn limit_momentum(&mut self) {
+        const LIMIT: f64 = MAX_MOMENTUM * TIC_RATE;
+        self.velocity = PlayerVector {
+            x: self.velocity.x.clamp(-LIMIT, LIMIT),
+            y: self.velocity.y.clamp(-LIMIT, LIMIT),
+        };
+    }
+
+    /// Slows the body on the ground, and stops it once it is slow and no move
+    /// is held. Source: `P_XYMovement`.
+    fn apply_friction(&mut self, level: &RuntimeLevel, tic: TicCommand) {
+        if !self.grounded || self.corpse_sliding_off_step(level) {
+            return;
+        }
+        let stop = STOP_SPEED * TIC_RATE;
+        let idle = tic.forward_move == 0 && tic.side_move == 0;
+        let slow = self.velocity.x.abs() < stop && self.velocity.y.abs() < stop;
+        self.velocity = if idle && slow {
+            PlayerVector::ZERO
+        } else {
+            self.velocity.scale(FRICTION)
+        };
     }
 
     /// Whether the dead body moves fast enough, half off a step, to slide
@@ -210,7 +202,7 @@ impl PlayerBody {
     /// Moves by the tic's momentum through walls and things, crossing no
     /// lines and touching nothing. Source: `MF_NOCLIP` in `P_TryMove`.
     fn move_without_clipping(&mut self, level: &RuntimeLevel) {
-        let to = add_point(self.position, self.velocity.scale(1.0 / TIC_RATE));
+        let to = add_point(self.position, self.momentum());
         if let Some(check) = sector_position(level, to) {
             self.position = to;
             self.grounded = self.feet_z <= check.floor_z;
@@ -252,19 +244,11 @@ impl PlayerBody {
                 (bounds.ceiling_z - PLAYER_HEIGHT).max(bounds.floor_z);
         }
         self.grounded = self.feet_z <= bounds.floor_z;
-        let bob = if self.grounded {
-            let turns = f64::from(level.level_tics()) / VIEW_BOB_PERIOD_TICS;
-            self.bob / 2.0 * (turns * TAU).sin()
-        } else {
-            0.0
-        };
-        self.view_z = (self.feet_z + self.view_height + bob)
-            .min(bounds.ceiling_z - VIEW_CEILING_GAP)
-            .max(bounds.floor_z + VIEW_FLOOR_GAP);
+        self.update_view_z(bounds, level.level_tics());
     }
 
     /// The tic command for `command`: its held keys built the classic way,
-    /// plus any analog move.
+    /// plus any analog move. After a chainsaw hit, a straight lunge instead.
     fn tic_command(&mut self, command: PlayerCommand) -> TicCommand {
         let mut tic = self.tic_builder.build(command.input);
         let analog = |amount: f64, full: f64| {
@@ -277,6 +261,11 @@ impl PlayerBody {
         tic.side_move = clamp_move(
             i16::from(tic.side_move) + analog(command.strafe, FULL_SIDE_MOVE),
         );
+        if std::mem::take(&mut self.just_attacked) {
+            tic.forward_move = LUNGE_MOVE;
+            tic.side_move = 0;
+            tic.turn = 0;
+        }
         tic
     }
 

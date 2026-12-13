@@ -69,7 +69,7 @@ impl PlayerBody {
         level: &mut L,
         after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
-        let mut remaining = self.velocity.scale(1.0 / TIC_RATE);
+        let mut remaining = self.momentum();
         let positive_only = Borrow::<RuntimeLevel>::borrow(level)
             .profile()
             .flags
@@ -130,7 +130,7 @@ impl PlayerBody {
         after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
         for _ in 0..SLIDE_ATTEMPTS {
-            let momentum = self.velocity.scale(1.0 / TIC_RATE);
+            let momentum = self.momentum();
             let Some((fraction, line)) =
                 self.nearest_slide_line((*level).borrow(), momentum)
             else {
@@ -156,7 +156,7 @@ impl PlayerBody {
                 return ControlFlow::Continue(());
             }
         }
-        let momentum = self.velocity.scale(1.0 / TIC_RATE);
+        let momentum = self.momentum();
         let MapPoint { x, y } = self.position;
         let along_y = MapPoint { x, y: y + momentum.y };
         if !self.try_move(level, along_y, after_step)? {

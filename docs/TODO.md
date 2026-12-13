@@ -68,6 +68,9 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   lump top offsets and floor clipping; fix the general placement or clipping
   path without per-item Z nudges or changing source sprite coordinates.
 - [ ] Place the MegaSphere only in Doom II's games.
+- [ ] Leak damage through a radiation suit by the shared random numbers, as
+  `P_PlayerInSpecialSector` does with `P_Random() < 5`, instead of on every
+  51st hit. The random numbers did not exist yet when that was written.
 - [ ] Optionally show the acquired amount with the pickup messages.
 - [ ] Add sounds once an audio system exists:
   - [ ] positional sound effects for weapons, pickups, doors and lifts;
