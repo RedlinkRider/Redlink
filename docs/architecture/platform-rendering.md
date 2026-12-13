@@ -258,7 +258,7 @@ neighbours in index order tend to be neighbours on the map, and visible ones can
 splitting adds some scene-build work; track its cost alongside draw-time savings in the repeatable workload suite.
 
 Each frame the renderer then tests every cluster's bounds against the view frustum
-(`crates/render/src/scene/culling.rs`) and draws the visible clusters of a batch, merging neighbours in index order into
+(`crates/render/src/scene/culling/mod.rs`) and draws the visible clusters of a batch, merging neighbours in index order into
 one draw. The vertical extent of every cluster was then the lowest to highest live plane height of the map, so moving
 sectors and pitched views stayed conservative; each cluster now spans the live heights of the planes its own vertices
 follow, widened by how far a masked middle texture hangs past them (see

@@ -36,7 +36,7 @@ type PixelRect = (u32, u32, u32, u32);
 
 /// The screen shader with the shared fuzz functions.
 pub(super) const SCREEN_SHADER: &str =
-    concat!(include_str!("screen.wgsl"), include_str!("fuzz.wgsl"));
+    concat!(include_str!("screen.wgsl"), include_str!("../fuzz.wgsl"));
 
 /// Logical height used by screen layouts, independent of surface resolution.
 const SCREEN_HEIGHT: f32 = 200.0;

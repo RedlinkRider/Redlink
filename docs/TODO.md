@@ -178,9 +178,9 @@ parity plan unless a step is needed sooner.
 ## Later: app modules and crate boundaries
 
 - [ ] Review the responsibility of each non-test Rust module. Start with the
-  longest files: `crates/engine/src/player.rs`,
-  `crates/render/src/scene/mesh/geometry.rs`, `crates/app/src/session.rs`,
-  `crates/app/src/menu.rs`, and `crates/engine/src/specials/mod.rs`. Describe
+  longest files: `crates/engine/src/player/mod.rs`,
+  `crates/render/src/scene/mesh/geometry.rs`, `crates/app/src/session/mod.rs`,
+  `crates/app/src/menu/mod.rs`, and `crates/engine/src/specials/mod.rs`. Describe
   each module's job in one sentence and use responsibilities that change
   independently as candidates for splits. Add short `//!` docs where the
   module's purpose, ownership, or caller obligations are unclear from the code.
@@ -317,7 +317,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   incompatible with the browser target; design and verify a browser worker or
   executor approach before restoring WebAssembly as a supported target.
 - [ ] Fix the browser build: `cargo check -p redlink --target
-  wasm32-unknown-unknown` fails in `web.rs` (`window` is unresolved) and in
+  wasm32-unknown-unknown` fails in `web/mod.rs` (`window` is unresolved) and in
   `window/mod.rs` (a startup tuple is dereferenced). Seen at `06c0ce8` and
   later; the workspace check builds only native targets, so it passes.
 

@@ -51,7 +51,7 @@ profile. The public helpers are `decode_line_special` and
 `decode_sector_special`. The typed definitions are in
 [`action.rs`](../crates/engine/src/specials/action.rs), and level construction stores
 the result on each `RuntimeLine` or `RuntimeSector` in
-[`runtime.rs`](../crates/engine/src/level/runtime.rs).
+[`runtime/mod.rs`](../crates/engine/src/level/runtime/mod.rs).
 
 ## Classic Doom linedef inventory
 

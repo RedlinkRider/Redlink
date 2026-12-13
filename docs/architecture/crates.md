@@ -111,7 +111,7 @@ Import count alone says little about these costs. The following are candidates f
    and state. During an update, the app translates those values into engine `PlayerCommand`s and camera/session
    operations. On redraw, the session samples the HUD before advancing the runtime, then synchronizes the camera and
    world from the resulting state. It finishes the flash, menu, and screen sprite updates before the renderer draws and
-   presents the frame. [App session](../../crates/app/src/session.rs)
+   presents the frame. [App session](../../crates/app/src/session/mod.rs)
 4. Visibility sampling is a return path across the same boundary. The renderer reports visible surface IDs. The app
    resolves them to level line indices and passes those to the engine automap. [Automap line
    mapping](automap.md#line-mapping)
@@ -147,22 +147,22 @@ ID represents.
 
 ### Source entry points
 
-- The [menu controller](../../crates/app/src/menu.rs) owns navigation. The [Doom menu
+- The [menu controller](../../crates/app/src/menu/mod.rs) owns navigation. The [Doom menu
   layout](../../crates/app/src/menu/layout.rs) owns drawing and hit testing, and the [developer
   menu](../../crates/app/src/menu/debug.rs) has its own controller.
 - The [window loop](../../crates/app/src/window/mod.rs) dispatches events. [Window
   loading](../../crates/app/src/window/loading.rs) coordinates launch and map loads. [Session
   events](../../crates/app/src/window/session_events.rs) handle per-window input and drawing.
-- The [session frame loop](../../crates/app/src/session.rs) coordinates simulation and presentation. [Intermission
+- The [session frame loop](../../crates/app/src/session/mod.rs) coordinates simulation and presentation. [Intermission
   progression](../../crates/app/src/session/intermission.rs) drives stages, and [intermission
   UI](../../crates/app/src/session/intermission_ui.rs) builds their pages.
-- The [runtime level](../../crates/engine/src/level/runtime.rs) owns gameplay map state. Its child modules handle [map
+- The [runtime level](../../crates/engine/src/level/runtime/mod.rs) owns gameplay map state. Its child modules handle [map
   construction](../../crates/engine/src/level/runtime/decoded.rs), [spatial
   queries](../../crates/engine/src/level/runtime/spatial.rs), and [actor
-  storage](../../crates/engine/src/level/runtime/actors.rs).
+  storage](../../crates/engine/src/level/runtime/actors/mod.rs).
 - The [map exit routes](../../crates/engine/src/level/exit.rs) name the map and finale that follow an exit; the app
   tells them which maps the loaded archives hold.
-- The [player body](../../crates/engine/src/player.rs) integrates movement. Its child modules handle [position
+- The [player body](../../crates/engine/src/player/mod.rs) integrates movement. Its child modules handle [position
   queries](../../crates/engine/src/player/position.rs), [actor traces](../../crates/engine/src/player/trace.rs), and
   [inventory](../../crates/engine/src/player/inventory.rs).
 - The renderer separates [surface lifecycle](../../crates/render/src/surface.rs) from [frame drawing and

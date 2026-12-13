@@ -5,7 +5,7 @@ implemented behavior; anything not listed here is not implemented. Terms follow 
 
 ## Definitions
 
-Actor definitions live in [`redlink-definitions`](../../crates/definitions/src/actors.rs); action function behavior lives
+Actor definitions live in [`redlink-definitions`](../../crates/definitions/src/actors/mod.rs); action function behavior lives
 in the engine. A definition holds:
 
 * **Properties:** actor class, editor number (none for actors spawned only at runtime, such as missiles), health,
