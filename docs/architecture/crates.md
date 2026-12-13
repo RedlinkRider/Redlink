@@ -19,12 +19,12 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
 | Crate | Ownership |
 | --- | --- |
 | [`redlink`](../../crates/app/src/main.rs) | Owns process and window lifetime, winit bindings and input routing, camera/session policy, and coordination between the libraries. |
-| [`redlink-definitions`](../../crates/definitions/src/lib.rs) | Defines shared IWAD identity, compatibility profiles, the original game strings and map titles, and actor definitions. Has no dependencies. |
+| [`redlink-definitions`](../../crates/definitions/src/lib.rs) | Defines shared IWAD identity, compatibility profiles, the original game strings, map titles and finale texts, par times, intermission maps, the cast call, and actor definitions. Has no dependencies. |
 | [`redlink-input`](../../crates/input/src/lib.rs) | Owns device-independent actions, held state, one-shot requests, and relative look. Has no dependencies. |
 | [`redlink-resources`](../../crates/resources/src/lib.rs) | Owns WAD mounts, lookup, and decoded content. Keeps parser types behind its public API. |
 | [`redlink-engine`](../../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, Doom thing appearance/blocking definitions, specials, and automap. |
 | [`redlink-render`](../../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
-| [`redlink-ui`](../../crates/ui/src/lib.rs) | Owns reusable WAD-backed screen presentation, including bitmap-font layout and screen composition. It emits renderer sprite batches and UI actions, not gameplay mutations. |
+| [`redlink-ui`](../../crates/ui/src/lib.rs) | Owns reusable WAD-backed screen presentation: bitmap-font layout, screen composition helpers and the developer menu. It emits renderer sprite batches and UI actions, not gameplay mutations. |
 | [`redlink-devtools`](../../crates/devtools/src/lib.rs) | Owns the developer tools: the IWAD, GPU, map geometry and actor simulation reports, the frame statistics, the view snapshot, and the view coverage report. Uses the libraries' public APIs only. |
 | [`redlink-samples`](../../crates/samples/src/lib.rs) | Holds the demo snippets as examples. Uses the libraries' public APIs only. |
 | [`xtask`](../../xtask/src/main.rs) | Runs workspace checks, including the devtools dependency check, and counts Rust source lines. |
@@ -43,7 +43,8 @@ Document shared indices, units, and timing wherever they cross a crate boundary.
 The library crates must be usable without the app. Two crates prove it:
 
 * `redlink-devtools` gathers every developer tool: the IWAD, GPU, map geometry and actor simulation reports, the frame
-  statistics, the view snapshot and the view coverage report. The app reaches it only through its optional `devtools` feature.
+  statistics, the view snapshot and the view coverage report. The app reaches it only through its optional `devtools`
+  feature.
 * `redlink-samples` holds short, standalone examples such as
   [loading a map](../../crates/samples/examples/read_map.rs) and
   [drawing an offscreen view](../../crates/samples/examples/offscreen_view.rs). Other crates and
@@ -106,7 +107,8 @@ Import count alone says little about these costs. The following are candidates f
    the scene and decoded resources into its upload format (`SceneAssets::decode`), and the app uploads them with
    `Renderer::upload_map_scene` when it opens a session. [Runtime
    ownership](player-movement.md#runtime-ownership-and-data-flow) · [CPU scene
-   builder](../../crates/render/src/scene/mesh/mod.rs) · [Scene assets and upload](../../crates/render/src/scene_assets.rs)
+   builder](../../crates/render/src/scene/mesh/mod.rs) · [Scene assets and
+   upload](../../crates/render/src/scene_assets.rs)
 3. The app's event loop maps winit events through its binding and routing adapter into `redlink-input` semantic actions
    and state. During an update, the app translates those values into engine `PlayerCommand`s and camera/session
    operations. On redraw, the session samples the HUD before advancing the runtime, then synchronizes the camera and
@@ -140,7 +142,8 @@ ID represents.
 | Per-map encoding and action interpretation | `redlink-resources::MapFormat` and `redlink-engine::specials` | [Map encoding and action dialect](sector-movers.md#map-encoding-action-dialect-and-compatibility-profile) |
 | CPU geometry and surface ownership | `redlink-render::mesh` | [Scene source](../../crates/render/src/scene/mesh/mod.rs) · [Height-dependent wall geometry](classic-rendering.md#decision-an-opening-relative-vertex-form) |
 | GPU uploads, culling, shading, or presentation | `redlink-render` | [Renderer responsibilities](platform-rendering.md#responsibilities) · [Visibility and culling](visibility.md#decision) · [Palette and colormap shading](classic-rendering.md#decision-palette-indices-and-the-colormap-on-the-gpu) |
-| Screen fonts, menus, HUD, loading and intermission composition | `redlink-ui` | [Presentation UI ownership](presentation-ui.md) |
+| Screen fonts, layout helpers and the developer menu | `redlink-ui` | [Presentation UI ownership](presentation-ui.md) |
+| Main menu, Options, HUD, loading and intermission composition | `redlink` | [What moves to `redlink-ui`](presentation-ui.md#scope-and-migration) |
 | Automap semantics, controls, or drawing | Engine, app, or renderer according to the responsibility | [Automap ownership](automap.md#ownership) · [Controls](automap.md#application-controls) · [Rendering](automap.md#rendering) |
 | Physical bindings, input routing and capture, launch, window events, and crate adapters | `redlink` | [Launch options](command-line.md#initial-option-surface) · [Platform boundary](platform-rendering.md#dependency-direction) |
 | Check sequence or source counts | `xtask` | [Required verification](../engineering-standards.md#required-verification) |
@@ -153,14 +156,18 @@ ID represents.
 - The [window loop](../../crates/app/src/window/mod.rs) dispatches events. [Window
   loading](../../crates/app/src/window/loading.rs) coordinates launch and map loads. [Session
   events](../../crates/app/src/window/session_events.rs) handle per-window input and drawing.
-- The [session frame loop](../../crates/app/src/session/mod.rs) coordinates simulation and presentation. The [intermission
-  adapter](../../crates/app/src/session/intermission.rs) advances the engine's intermission and loads the map it names,
-  and [intermission UI](../../crates/app/src/session/intermission_ui.rs) builds its pages.
-- The [runtime level](../../crates/engine/src/level/runtime/mod.rs) owns gameplay map state. Its child modules handle [map
-  construction](../../crates/engine/src/level/runtime/decoded.rs), [starting
+- The [session frame loop](../../crates/app/src/session/mod.rs) coordinates simulation and presentation. The
+  [intermission adapter](../../crates/app/src/session/intermission.rs) advances the engine's intermission and loads the
+  map it names, and [intermission UI](../../crates/app/src/session/intermission_ui.rs) builds its pages.
+- The [runtime level](../../crates/engine/src/level/runtime/mod.rs) owns gameplay map state. Its child modules handle
+  [map construction](../../crates/engine/src/level/runtime/decoded.rs), [starting
   state](../../crates/engine/src/level/runtime/parts.rs), [spatial
   queries](../../crates/engine/src/level/runtime/spatial.rs), and [actor
   storage](../../crates/engine/src/level/runtime/actors/mod.rs).
+- The [specials](../../crates/engine/src/specials/mod.rs) own the sector movers. [One world
+  tic](../../crates/engine/src/specials/world_tic.rs) lists everything that happens in a tic, in order, and
+  [activation](../../crates/engine/src/specials/activation.rs) runs what a line does. The other files are in [Source
+  files](sector-movers.md#source-files).
 - The [map exit routes](../../crates/engine/src/level/exit.rs) name the map and finale that follow an exit; the app
   tells them which maps the loaded archives hold.
 - The [intermission](../../crates/engine/src/intermission/mod.rs) and [finale](../../crates/engine/src/finale/mod.rs)
@@ -176,10 +183,12 @@ ID represents.
 - The renderer separates [surface lifecycle](../../crates/render/src/surface.rs) from [frame drawing and
   presentation](../../crates/render/src/frame.rs).
 - Resource graphics separates [picture decoding](../../crates/resources/src/graphics/picture.rs), [palettes and
-  colormaps](../../crates/resources/src/graphics/palette.rs), [flats](../../crates/resources/src/graphics/flats.rs), and [wall
-  textures](../../crates/resources/src/graphics/walls.rs).
+  colormaps](../../crates/resources/src/graphics/palette.rs), [flats](../../crates/resources/src/graphics/flats.rs), and
+  [wall textures](../../crates/resources/src/graphics/walls.rs).
 
 ## Headless entry points
+
+Which check proves what is in [Verification methodology](../verification.md).
 
 The resources and engine tests exercise decoding and simulation without a window. Run `cargo test -p redlink-render
 scene::mesh` for CPU scene tests. The `redlink dev iwad`, `dev map-geometry`, `dev actor-sim`, `dev gpu` and

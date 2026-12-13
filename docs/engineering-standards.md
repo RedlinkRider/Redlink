@@ -156,10 +156,15 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 cognitive_complexity = "deny"
-too_many_arguments = "deny"
-wildcard_imports = "deny"
 dbg_macro = "warn"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
 todo = "warn"
+too_many_arguments = "deny"
+unimplemented = "warn"
+unwrap_used = "deny"
+wildcard_imports = "deny"
 ```
 
 * Code SHOULD be corrected when a lint reports a defect or maintainability problem.
@@ -179,6 +184,8 @@ todo = "warn"
 * Established Rust conventions SHOULD be followed unless there is a documented technical reason to deviate.
 
 ## Testing
+
+[Verification methodology](verification.md) describes how to choose and run a check for a given claim.
 
 * Tests SHOULD protect observable behavior or important invariants that plausible changes could break.
 * Tests SHOULD assert behavior and relationships instead of incidental implementation details.
@@ -235,7 +242,13 @@ cargo --locked fmt --all --check
 cargo --locked test --workspace
 cargo --locked clippy --workspace --all-targets -- -D warnings
 cargo --locked build --workspace
+cargo --locked clippy --package redlink --all-targets --no-default-features -- -D warnings
+cargo --locked test --package redlink --no-default-features
 ```
+
+Last, it reads `cargo tree` to check that `redlink-devtools` and
+`redlink-samples` do not depend on the app, winit, `redlink-input` or
+`redlink-ui`.
 
 Every dependency addition or update MUST pass the dependency policy in
 `deny.toml` before commit. The check uses the committed dependency resolution
@@ -354,7 +367,7 @@ tags as development milestones, so “scope cutoff” is the term for this rule.
 * Changes SHOULD be incremental and limited to one coherent purpose; commit
   size and shape follow [Commit size](#commit-size).
 * Consequential architectural decisions MUST document the alternatives considered, trade-offs, assumptions, and known limitations.
-* Documentation MUST be updated when a change alters architecture, compatibility guarantees, supported formats, or platform requirements.
+* Documentation MUST stay true to the code; see [Keeping documents true](#keeping-documents-true).
 * The [Rust crate architecture guide](architecture/crates.md) MUST link to
   the relevant subsystem sections for details already covered there.
   Changes that move or rename a linked file or section, or change which
@@ -365,6 +378,25 @@ tags as development milestones, so “scope cutoff” is the term for this rule.
 * Architectural discoveries, relevant reference implementations, open questions, and compatibility requirements SHOULD be recorded where they will help future work.
 * Temporary workarounds MUST identify the underlying problem and the conditions under which the workaround can be removed.
 * Compatibility claims MUST be supported by tests, corpus results, or documented manual verification.
+
+### Keeping documents true
+
+A stale document MUST always be corrected, whoever made it stale and whatever the task is.
+
+* A change MUST update, in the same commit, every document and doc comment it makes untrue. Before handing over, search
+  `docs/`, `README.md` and the code comments for the names, files, settings, numbers and behavior the change touched.
+* Implementing something MUST also remove the statements that it is missing: "not implemented", "yet", "for now",
+  "future work", and finished TODO items.
+* A stale statement found along the way, in a document read for any reason, MUST be corrected in the same task, in a
+  commit of its own when it has nothing to do with the change.
+* Correct a statement from the code, the original source or a test run, never from memory. If it can't be settled, put
+  it in the [working TODO](TODO.md) and say so.
+* When the code is wrong and the document describes the right behavior, do not bend the document to the code. Note the
+  difference and put the fix in the TODO.
+* Measurements and log entries are dated evidence. Keep them, and mark what has changed since.
+* Documents the owner writes by hand (`public/docs`) are not edited without asking; report what is stale there.
+
+How to check a document is in [Verification methodology](verification.md#checking-documents).
 
 ## Commit size
 

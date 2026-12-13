@@ -19,10 +19,11 @@ Subsystem work must also follow the relevant architecture documents:
 * [Game identity, map encoding, and action rules](architecture/game-content.md) for the separation between IWAD profiles, game editions, per-map encodings, action dialects and compatibility levels.
   Use its [compatibility-note vocabulary](architecture/game-content.md#compatibility-note-vocabulary)
   when describing vanilla, limit-removing, Boom, MBF, MBF21 or ID24 support.
-* [Player movement and runtime-level architecture](architecture/player-movement.md) for elapsed-time player simulation, collision and gameplay map ownership.
+* [Player movement and runtime-level architecture](architecture/player-movement.md) for player simulation on the 35 Hz tic, collision and gameplay map ownership.
+* [Verification methodology](verification.md) for which check proves which claim, and how to run and report it.
 * [Player feel audit](vanilla-feel-audit.md) for how player movement, view and weapon behaviour compare with the original source.
 * [Classic scene rendering](architecture/classic-rendering.md) for sector lighting, the sky, masked middle textures, texture animation and switch textures: the classic software-renderer behaviors reproduced on the GPU.
-* [Line specials and sector movers](architecture/sector-movers.md) for special translation, compatibility profiles, the use action, doors, fixed-step mover scheduling and GPU plane heights.
+* [Line specials and sector movers](architecture/sector-movers.md) for special translation, compatibility profiles, activation, doors, floors, lifts and crushers, the world tic and GPU plane heights.
 * [Visibility and culling](architecture/visibility.md) for which map geometry a frame submits: requirements, measurements and decisions.
 * [Actor architecture](architecture/actors.md) for actor definitions, their states and action functions, and implemented actor behavior.
 * [Developer tools](developer-tools/README.md) for the `redlink dev` tools, the `--dev-*` switches and

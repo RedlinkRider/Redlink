@@ -33,6 +33,12 @@ Nothing MAY stop, slow or skip animation or any other simulation: not a power, a
 Only an open menu, the screen melt and a developer switch made for it do. See
 [Simulation never stops](docs/engineering-standards.md#simulation-never-stops).
 
+## Stale documentation
+
+Always correct stale documentation: in the same commit for what a change makes untrue, and in the same task for
+anything stale you come across, whoever caused it. Follow
+[Keeping documents true](docs/engineering-standards.md#keeping-documents-true).
+
 ## Configuration file
 
 When a change adds, renames or removes a setting the configuration file keeps, update
@@ -154,6 +160,8 @@ milestone cutoff in the `Scope control` section of
 Where applicable, use a tight evidence-based loop: establish a baseline diagnostic, make one coherent change, run the narrowest headless check for the changed subsystem, inspect its structured output, and only then make the next change. Where applicable, do not repeatedly change code based only on intuition or compile/test success; compare each iteration against the last measured result and continue until the relevant diagnostic reaches its target.
 
 Run the full `cargo xtask check` after the narrow check is green.
+
+[Verification methodology](docs/verification.md) describes which check proves which claim, and how to run and report it.
 
 ## Resolving ambiguity
 
