@@ -1,6 +1,7 @@
 //! Physical gameplay bindings and window capture state.
 
 use redlink_input::{Action, InputState};
+use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
 #[derive(Debug, Default)]
@@ -36,6 +37,23 @@ impl WindowInput {
             }
         }
     }
+
+    /// Sets the actions bound to `button`. A press counts only while the
+    /// mouse is captured, so the click that captures it does nothing else.
+    pub(crate) fn set_mouse_button(
+        &mut self,
+        button: MouseButton,
+        pressed: bool,
+    ) {
+        if pressed && !self.mouse_captured {
+            return;
+        }
+        for &(bound, action) in DEFAULT_MOUSE_BINDINGS {
+            if bound == button {
+                self.gameplay.set_action(action, pressed);
+            }
+        }
+    }
 }
 
 /// The default key for each gameplay action, the one place to change when
@@ -65,6 +83,20 @@ pub(crate) const DEFAULT_BINDINGS: &[(KeyCode, &[Action])] = &[
     (KeyCode::Digit7, &[Action::WeaponSlot(7)]),
     (KeyCode::ControlLeft, &[Action::Attack, Action::Down]),
 ];
+
+/// The default mouse button for each gameplay action.
+const DEFAULT_MOUSE_BINDINGS: &[(MouseButton, Action)] =
+    &[(MouseButton::Left, Action::Attack)];
+
+/// The mouse buttons bound to `action`.
+pub(crate) fn bound_mouse_buttons(
+    action: Action,
+) -> impl Iterator<Item = MouseButton> {
+    DEFAULT_MOUSE_BINDINGS
+        .iter()
+        .filter(move |(_, bound)| *bound == action)
+        .map(|&(button, _)| button)
+}
 
 /// The keys bound to `action`, in the order of the binding table.
 pub(crate) fn bound_keys(action: Action) -> impl Iterator<Item = KeyCode> {

@@ -395,13 +395,13 @@ discards its transparent texels; elsewhere they show palette index 0, so walls n
 
 The dependency-free `redlink-input` crate defines device-independent semantic `Action`s and held `InputState`, including
 one-shot requests, plus per-update `CameraInput` values containing movement axes and relative look. The app routes winit
-events to menus, the automap, or the gameplay bindings. It maps gameplay keys to actions and delivers captured mouse
-deltas to `redlink-input`. It also owns key repeat filtering, focus handling, and session policy. The app translates the
-resulting gameplay input into engine `PlayerCommand`s and applies camera input to its player-follow camera or separate
-free-flight developer camera; `N` selects which view is active. The free-flight camera keeps its own pose while
-inactive. The normal player view derives its position from the engine's `f64` map-space body; a checked adapter converts
-finite, representable values into the renderer's `f32` coordinates. Pitch does not affect movement; the engine uses it
-only to [aim shots](player-movement.md#decisions) that autoaim finds no target for.
+events to menus, the automap, or the gameplay bindings. It maps gameplay keys and mouse buttons to actions and delivers
+captured mouse deltas to `redlink-input`. It also owns key repeat filtering, focus handling, and session policy. The app
+translates the resulting gameplay input into engine `PlayerCommand`s and applies camera input to its player-follow
+camera or separate free-flight developer camera; `N` selects which view is active. The free-flight camera keeps its own
+pose while inactive. The normal player view derives its position from the engine's `f64` map-space body; a checked
+adapter converts finite, representable values into the renderer's `f32` coordinates. Pitch does not affect movement; the
+engine uses it only to [aim shots](player-movement.md#decisions) that autoaim finds no target for.
 
 Keyboard routing first classifies each physical event against scene, menu, quit-setting, and capture state, then applies
 the resulting app action. Escape and F12 menu behavior take precedence when a scene is active; without a scene, Escape

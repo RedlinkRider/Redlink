@@ -1,10 +1,11 @@
 //! The rows of Options > Keybindings.
 
 use redlink_input::Action;
+use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
 use super::Entry;
-use crate::window::input::bound_keys;
+use crate::window::input::{bound_keys, bound_mouse_buttons};
 
 pub(super) const LABEL: &str = "Keybindings";
 pub(super) const NOTICE: &str =
@@ -80,15 +81,23 @@ pub(super) const ROWS: &[Entry] = &[
 /// What the right column shows for a binding row.
 pub(super) fn value(entry: Entry) -> String {
     match entry {
-        Entry::Action(_, action) => key_names(bound_keys(action)),
-        Entry::Keys(_, keys) => key_names(keys.iter().copied()),
+        Entry::Action(_, action) => join(
+            bound_keys(action)
+                .map(key_name)
+                .chain(bound_mouse_buttons(action).map(mouse_button_name)),
+        ),
+        Entry::Keys(_, keys) => join(keys.iter().copied().map(key_name)),
         Entry::Mouse(_, control) => control.to_owned(),
         _ => String::new(),
     }
 }
 
-fn key_names(keys: impl Iterator<Item = KeyCode>) -> String {
-    keys.map(key_name).collect::<Vec<_>>().join(", ")
+fn join(names: impl Iterator<Item = String>) -> String {
+    names.collect::<Vec<_>>().join(", ")
+}
+
+fn mouse_button_name(button: MouseButton) -> String {
+    format!("{button:?} Mouse")
 }
 
 fn key_name(key: KeyCode) -> String {

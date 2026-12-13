@@ -11,6 +11,7 @@ use glam::Vec3;
 use redlink_definitions::MapNamingScheme;
 use redlink_input::{CameraInput, HeldMovement};
 use redlink_resources::ResourceStore;
+use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
 fn parse(arguments: &[&str]) -> Result<Cli, clap::Error> {
@@ -502,6 +503,25 @@ fn use_keys_request_one_use_per_press() {
     assert_eq!(input.gameplay.take_camera_input().vertical, 1.0);
     input.set_key(KeyCode::Space, false);
     assert_eq!(input.gameplay.take_camera_input().vertical, 0.0);
+}
+
+#[test]
+fn the_left_mouse_button_attacks_only_while_the_mouse_is_captured() {
+    let mut input = WindowInput::default();
+    input.set_mouse_button(MouseButton::Left, true);
+    assert!(!input.gameplay.attack_held());
+    assert!(!input.gameplay.take_attack_request());
+
+    input.mouse_captured = true;
+    input.set_mouse_button(MouseButton::Right, true);
+    assert!(!input.gameplay.attack_held());
+    input.set_mouse_button(MouseButton::Left, true);
+    assert!(input.gameplay.attack_held());
+    assert!(input.gameplay.take_attack_request());
+
+    input.mouse_captured = false;
+    input.set_mouse_button(MouseButton::Left, false);
+    assert!(!input.gameplay.attack_held());
 }
 
 #[test]

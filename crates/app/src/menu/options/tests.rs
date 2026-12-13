@@ -516,6 +516,7 @@ fn keybinding_rows_name_their_keys() {
     };
     assert_eq!(value("Move Forward"), "W, Up Arrow");
     assert_eq!(value("Use"), "Space, E");
+    assert_eq!(value("Attack"), "Left Ctrl, Left Mouse");
     assert_eq!(value("Weapon Slot 3"), "3");
     assert_eq!(value("Larger View"), "=, Keypad +");
     assert_eq!(value("Debug Menu"), "F12");

@@ -6,6 +6,8 @@
 
 - List the keys and mouse controls under Options > Keybindings. Changing them
   is not possible yet.
+- Attack with the left mouse button. The click that captures the mouse does not
+  fire.
 
 ### Architecture
 

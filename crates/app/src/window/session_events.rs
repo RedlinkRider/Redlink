@@ -163,6 +163,12 @@ impl WindowSession {
             } if self.session.has_scene() && !self.input.mouse_captured => {
                 set_mouse_capture(&self.window, &mut self.input, true);
             }
+            WindowEvent::MouseInput { state, button, .. }
+                if self.session.has_scene() =>
+            {
+                self.input
+                    .set_mouse_button(button, state == ElementState::Pressed);
+            }
             _ => {}
         }
         Ok(false)
