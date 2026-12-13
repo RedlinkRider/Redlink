@@ -1,6 +1,12 @@
 //! Redlink’s Options menu and the retained classic Options layout.
 
+mod keybindings;
+
+#[cfg(test)]
+pub(crate) use keybindings::listed_keys;
+
 use redlink_definitions::menu_text::OPTION_ITEM_LABELS;
+use redlink_input::Action;
 use redlink_render::{GAMMA_LEVELS, ScreenShade, ScreenSprite};
 use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
@@ -35,11 +41,15 @@ const WIDE_VALUE_RIGHT: f32 = 280.0;
 const LIST_TOP: f32 = 25.0;
 const ROW_STEP: f32 = 7.0;
 const VISIBLE_ROWS: usize = 22;
+/// Leaves room for the notice under the Keybindings rows.
+const VISIBLE_KEYBINDINGS: usize = 19;
+/// How far a heading stands out to the left of its rows.
+const HEADING_OUTDENT: f32 = 12.0;
 const LIST_RIGHT: f32 = 263.0;
 const SCREEN_HEIGHT: u16 = 200;
-const COMPAT_DESCRIPTION_WIDTH: f32 = 272.0;
-const COMPAT_DESCRIPTION_BOTTOM: f32 = 184.0;
-const COMPAT_DESCRIPTION_LINE_STEP: f32 = 8.0;
+const DESCRIPTION_WIDTH: f32 = 272.0;
+const DESCRIPTION_BOTTOM: f32 = 184.0;
+const DESCRIPTION_LINE_STEP: f32 = 8.0;
 const SCROLLBAR_TRACK: &str = "DOORTRAK";
 const SCROLLBAR_THUMB: &str = "M_THERMO";
 const SELECTED_SHADE: ScreenShade = ScreenShade::GoldTranslation;
@@ -51,6 +61,14 @@ const COMING_SOON: &str = "Coming Soon";
 enum Entry {
     Category(&'static str, &'static [Self]),
     Setting(&'static str, Setting),
+    /// Names the rows under it; the selection skips it.
+    Heading(&'static str),
+    /// The keys bound to a gameplay action.
+    Action(&'static str, Action),
+    /// Keys handled outside the gameplay bindings.
+    Keys(&'static str, &'static [KeyCode]),
+    /// A use of the mouse.
+    Mouse(&'static str, &'static str),
     /// Stands for the settings a category does not have yet.
     ComingSoon,
 }
@@ -58,9 +76,18 @@ enum Entry {
 impl Entry {
     const fn label(self) -> &'static str {
         match self {
-            Self::Category(label, _) | Self::Setting(label, _) => label,
+            Self::Category(label, _)
+            | Self::Setting(label, _)
+            | Self::Heading(label)
+            | Self::Action(label, _)
+            | Self::Keys(label, _)
+            | Self::Mouse(label, _) => label,
             Self::ComingSoon => COMING_SOON,
         }
+    }
+
+    const fn selectable(self) -> bool {
+        !matches!(self, Self::Heading(_))
     }
 }
 
@@ -178,7 +205,7 @@ const SHOW_MAP_TITLE: Entry =
 const PLAYER_NAME: Entry = Entry::Setting("Player Name", Setting::PlayerName);
 const CATEGORIES: &[Entry] = &[
     Entry::Category("General Settings", &[SHOW_MESSAGES]),
-    Entry::Category("Keybindings", &[Entry::ComingSoon]),
+    Entry::Category(keybindings::LABEL, keybindings::ROWS),
     Entry::Category("Mouse", &[MOUSE_SPEED]),
     Entry::Category("Controller", &[Entry::ComingSoon]),
     Entry::Category("Gameplay", &[ALWAYS_RUN]),
@@ -267,7 +294,8 @@ pub(super) struct OptionsMenu {
     pointer_id: ScreenUiId,
     row_ids: [(ScreenUiId, ScreenUiId); VISIBLE_ROWS],
     compatibility_description_lines: Vec<Vec<String>>,
-    compatibility_description_ids: Vec<ScreenUiId>,
+    keybindings_notice: Vec<String>,
+    description_ids: Vec<ScreenUiId>,
 }
 
 impl OptionsMenu {
@@ -310,18 +338,21 @@ impl OptionsMenu {
                     Some(super::wrap_message(
                         compatibility_description(*option),
                         &font,
-                        COMPAT_DESCRIPTION_WIDTH,
+                        DESCRIPTION_WIDTH,
                     ))
                 }
                 _ => None,
             })
             .collect::<Vec<_>>();
+        let keybindings_notice =
+            super::wrap_message(keybindings::NOTICE, &font, DESCRIPTION_WIDTH);
         let description_capacity = compatibility_description_lines
             .iter()
+            .chain([&keybindings_notice])
             .map(Vec::len)
             .max()
             .unwrap_or_default();
-        let compatibility_description_ids = (0..description_capacity)
+        let description_ids = (0..description_capacity)
             .map(|_| {
                 let id = ui.add_centered("", text_position([160.0, 0.0]));
                 let _ = ui.set_visible(id, false);
@@ -366,7 +397,8 @@ impl OptionsMenu {
             pointer_id,
             row_ids,
             compatibility_description_lines,
-            compatibility_description_ids,
+            keybindings_notice,
+            description_ids,
         }
     }
 
@@ -407,35 +439,63 @@ impl OptionsMenu {
     const fn entries(&self) -> &'static [Entry] {
         match self.category {
             Entry::Category(_, entries) => entries,
-            Entry::Setting(..) | Entry::ComingSoon => &[],
+            _ => &[],
         }
     }
 
+    fn visible_rows(&self) -> usize {
+        if self.category.label() == keybindings::LABEL {
+            VISIBLE_KEYBINDINGS
+        } else {
+            VISIBLE_ROWS
+        }
+    }
+
+    fn selectable(&self, row: usize) -> bool {
+        self.entries().get(row).copied().is_some_and(Entry::selectable)
+    }
+
+    /// Selects `row` and shows it with any heading above it.
     fn select(&mut self, row: usize) {
         self.selection = row;
-        self.first_visible =
-            self.first_visible.clamp(row.saturating_sub(VISIBLE_ROWS - 1), row);
+        let top = (0..row)
+            .rev()
+            .find(|&above| self.selectable(above))
+            .map_or(0, |above| above + 1);
+        self.first_visible = self
+            .first_visible
+            .clamp((row + 1).saturating_sub(self.visible_rows()), top);
     }
 
     pub(super) fn move_selection(&mut self, forward: bool) {
         let count = self.entries().len();
-        if count != 0 {
-            self.select(if forward {
-                (self.selection + 1) % count
-            } else {
-                (self.selection + count - 1) % count
-            });
+        let next = (1..=count)
+            .map(|step| {
+                if forward {
+                    (self.selection + step) % count
+                } else {
+                    (self.selection + count - step) % count
+                }
+            })
+            .find(|&row| self.selectable(row));
+        if let Some(row) = next {
+            self.select(row);
         }
     }
 
     fn max_scroll(&self) -> usize {
-        self.entries().len().saturating_sub(VISIBLE_ROWS)
+        self.entries().len().saturating_sub(self.visible_rows())
     }
 
     fn scroll_to(&mut self, first: usize) {
         let first = first.min(self.max_scroll());
         self.first_visible = first;
-        self.selection = self.selection.clamp(first, first + VISIBLE_ROWS - 1);
+        let last = first + self.visible_rows() - 1;
+        let nearest = self.selection.clamp(first, last);
+        self.selection = (nearest..=last)
+            .chain((first..nearest).rev())
+            .find(|&row| self.selectable(row))
+            .unwrap_or(nearest);
     }
 
     /// Whether an on or off `setting` is on, and the action that toggles it.
@@ -513,7 +573,10 @@ impl OptionsMenu {
 
     /// Whether the category's rows need the whole page width.
     fn wide(&self) -> bool {
-        matches!(self.category.label(), "Compatibility" | "Player Settings")
+        matches!(
+            self.category.label(),
+            "Compatibility" | "Player Settings" | keybindings::LABEL
+        )
     }
 
     /// Edits the name being typed: Enter keeps it and Escape drops it.
@@ -643,9 +706,9 @@ impl DoomMenu {
         if !(left..right).contains(&point[0]) {
             return None;
         }
-        (0..VISIBLE_ROWS).find_map(|row| {
+        (0..self.options.visible_rows()).find_map(|row| {
             let index = self.options.first_visible + row;
-            (index < self.options.entries().len()
+            (self.options.selectable(index)
                 && super::layout::row_hit(point, row_y(row), ROW_STEP))
             .then_some(index)
         })
@@ -696,7 +759,9 @@ impl DoomMenu {
                 options.parent_selection =
                     Some((options.selection, options.first_visible));
                 options.category = entry;
-                options.select(0);
+                let first = (0..options.entries().len())
+                    .find(|&row| options.selectable(row));
+                options.select(first.unwrap_or_default());
                 None
             }
             Entry::Setting(_, Setting::PlayerName) => {
@@ -704,7 +769,7 @@ impl DoomMenu {
                 None
             }
             Entry::Setting(_, setting) => options.adjust(setting, true, true),
-            Entry::ComingSoon => None,
+            _ => None,
         }
     }
 
@@ -730,20 +795,28 @@ impl DoomMenu {
         let _ = options.ui.set_visible(options.title_id, !title_picture);
         let entries = options.entries();
         let compatibility = options.category.label() == "Compatibility";
+        let visible_rows = options.visible_rows();
         let wide = options.wide();
         let label_x = if wide { WIDE_LABEL_LEFT } else { LIST_LEFT };
         let value_x = if wide { WIDE_VALUE_RIGHT } else { VALUE_RIGHT };
         for (row, (label, value)) in options.row_ids.into_iter().enumerate() {
-            let entry = entries.get(options.first_visible + row).copied();
+            let entry = entries
+                .get(options.first_visible + row)
+                .copied()
+                .filter(|_| row < visible_rows);
             let text = match entry {
                 Some(Entry::Setting(_, setting)) => options.value(setting),
-                _ => String::new(),
+                Some(entry) => keybindings::value(entry),
+                None => String::new(),
+            };
+            let left = match entry {
+                Some(Entry::Heading(_)) => label_x - HEADING_OUTDENT,
+                _ => label_x,
             };
             let position = |x: f32, y: f32| {
                 [x / options.text_scale, y / options.text_scale]
             };
-            let _ =
-                options.ui.set_position(label, position(label_x, row_y(row)));
+            let _ = options.ui.set_position(label, position(left, row_y(row)));
             let _ =
                 options.ui.set_position(value, position(value_x, row_y(row)));
             let shade = if options.first_visible + row == options.selection {
@@ -764,23 +837,21 @@ impl DoomMenu {
                 .compatibility_description_lines
                 .get(selected)
                 .map_or(&[][..], Vec::as_slice)
+        } else if options.category.label() == keybindings::LABEL {
+            options.keybindings_notice.as_slice()
         } else {
             &[][..]
         };
-        let description_height =
-            lines.len() as f32 * COMPAT_DESCRIPTION_LINE_STEP;
-        let description_top = COMPAT_DESCRIPTION_BOTTOM - description_height;
-        for (line, id) in
-            options.compatibility_description_ids.iter().copied().enumerate()
-        {
+        let description_height = lines.len() as f32 * DESCRIPTION_LINE_STEP;
+        let description_top = DESCRIPTION_BOTTOM - description_height;
+        for (line, id) in options.description_ids.iter().copied().enumerate() {
             let text = lines.get(line).map_or("", String::as_str);
             let _ = options.ui.set_text(id, text);
             let _ = options.ui.set_position(
                 id,
                 [
                     160.0 / options.text_scale,
-                    (description_top
-                        + line as f32 * COMPAT_DESCRIPTION_LINE_STEP)
+                    (description_top + line as f32 * DESCRIPTION_LINE_STEP)
                         / options.text_scale,
                 ],
             );

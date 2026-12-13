@@ -160,19 +160,21 @@ A successful build does not establish that a layout is readable or free of colli
   page. The page blacks out the frame, border included, and is centred; wider art keeps its width (see [Screen
   aspect](../engineering-standards.md#screen-aspect)). Options (or O) opens Redlink's own menu, a list of categories set
   in the IWAD's font: General Settings, Keybindings, Mouse, Controller, Gameplay, Compatibility, Video, Audio, Map, HUD,
-  Accessibility, Player Settings and Dev Settings. Categories without settings yet say so. Left, Right and Enter change
-  a setting, which is saved in [`redlink.cfg`](../redlink.cfg.example). Screen size spans view sizes 3 to 11, and mouse
-  sensitivity 0 to 9 scales mouse motion by `(sensitivity + 5) / 10`, so the default of 5 leaves it unchanged. The
-  classic Options page (`OptionsDef`) is kept in the code but not shown. Its detail level only exists as F5, which
-  reports `DETAILHI` or `DETAILLO` without changing the view. End Game asks with `ENDGAME` and, on Y, leaves the level,
-  intermission or finale for the title screen with a wipe; outside a game it does nothing, as with `usergame` unset.
-  Sound Volume waits for sound. The menu also opens over the intermission and finale, which wait while it is open. In
-  the game, the function keys work as in `M_Responder`: F1 opens Read This, F5 toggles the detail level, F8 messages,
-  F11 gamma, and F10 asks to quit, where N returns straight to the game. F7 asks to end the game in the same way. F2,
-  F3, F4, F6 and F9 wait for saving and sound. F12 opens a separate Redlink developer menu during a level.
-  `--dev-double-escape-quits` restores quitting on a second Escape press while the classic menu is open. Doom menu
-  artwork remains centered as the viewport expands; developer labels and mouse hit testing use the full viewport
-  transform, including widescreen area beyond the classic 4:3 layout reference.
+  Accessibility, Player Settings and Dev Settings. Categories without settings yet say so. Keybindings lists the keys
+  and mouse controls under headings and changes none of them; its gameplay rows read the binding table, the others
+  repeat the keys the window, automap and menus handle. It leaves out the free-flight camera, automap panning and menu
+  hotkeys. Left, Right and Enter change a setting, which is saved in [`redlink.cfg`](../redlink.cfg.example). Screen
+  size spans view sizes 3 to 11, and mouse sensitivity 0 to 9 scales mouse motion by `(sensitivity + 5) / 10`, so the
+  default of 5 leaves it unchanged. The classic Options page (`OptionsDef`) is kept in the code but not shown. Its
+  detail level only exists as F5, which reports `DETAILHI` or `DETAILLO` without changing the view. End Game asks with
+  `ENDGAME` and, on Y, leaves the level, intermission or finale for the title screen with a wipe; outside a game it does
+  nothing, as with `usergame` unset. Sound Volume waits for sound. The menu also opens over the intermission and finale,
+  which wait while it is open. In the game, the function keys work as in `M_Responder`: F1 opens Read This, F5 toggles
+  the detail level, F8 messages, F11 gamma, and F10 asks to quit, where N returns straight to the game. F7 asks to end
+  the game in the same way. F2, F3, F4, F6 and F9 wait for saving and sound. F12 opens a separate Redlink developer menu
+  during a level. `--dev-double-escape-quits` restores quitting on a second Escape press while the classic menu is open.
+  Doom menu artwork remains centered as the viewport expands; developer labels and mouse hit testing use the full
+  viewport transform, including widescreen area beyond the classic 4:3 layout reference.
 * Damage, pickups and the radiation suit tint the view through the original's `PLAYPAL` palettes; see [Classic scene
   rendering](classic-rendering.md#decision-palette-indices-and-the-colormap-on-the-gpu). The screen renderer also
   supports a blended colour wash before screen sprites, which nothing uses now, and a gold colour translation for the

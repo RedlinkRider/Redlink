@@ -275,3 +275,34 @@ fn only_the_freeze_switch_an_open_menu_and_the_melt_stop_the_world() {
     assert!(!simulation_runs(false, true, false));
     assert!(!simulation_runs(false, false, true));
 }
+
+#[test]
+fn the_keybindings_page_lists_every_key_the_window_takes_in_a_game() {
+    let mut listed = crate::menu::listed_keys("Game");
+    listed.extend(crate::menu::listed_keys("Developer"));
+    let context = keyboard_context(true, None, false, true);
+    for code in [
+        KeyCode::Escape,
+        KeyCode::Equal,
+        KeyCode::Minus,
+        KeyCode::NumpadAdd,
+        KeyCode::NumpadSubtract,
+        KeyCode::F1,
+        KeyCode::F2,
+        KeyCode::F3,
+        KeyCode::F4,
+        KeyCode::F5,
+        KeyCode::F6,
+        KeyCode::F7,
+        KeyCode::F8,
+        KeyCode::F9,
+        KeyCode::F10,
+        KeyCode::F11,
+        KeyCode::F12,
+    ] {
+        let route =
+            classify_keyboard_route(keyboard_event(Some(code), true), context);
+        let taken = !matches!(route, KeyboardRoute::ForwardGameplayKey { .. });
+        assert_eq!(listed.contains(&code), taken, "{code:?}");
+    }
+}

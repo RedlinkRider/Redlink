@@ -12,6 +12,8 @@ use layout::confirm_hit;
 use debug::DebugMenu;
 pub(super) use options::CompatibilityOption;
 use options::OptionsMenu;
+#[cfg(test)]
+pub(super) use options::listed_keys;
 use redlink_definitions::menu_text::{
     MAIN_ITEM_LABELS, end_game_message, nightmare_message, quit_messages,
     unavailable_episode_message,

@@ -400,7 +400,7 @@ fn categories_without_settings_yet_say_coming_soon() {
         })
         .map(|entry| entry.label())
         .collect();
-    assert_eq!(coming_soon, ["Keybindings", "Controller", "Audio"]);
+    assert_eq!(coming_soon, ["Controller", "Audio"]);
     let mut menu = menu();
     open_category(&mut menu, "Audio");
     assert_eq!(menu.options.entries().len(), 1);
@@ -487,4 +487,96 @@ fn the_longest_player_name_stays_clear_of_its_label() {
         WIDE_LABEL_LEFT + font.measure_width("Player Name") * scale;
     let value_left = WIDE_VALUE_RIGHT - font.measure_width(&value) * scale;
     assert!(value_left > label_right, "{value_left} {label_right}");
+}
+
+#[test]
+fn bound_actions_are_listed_except_the_free_flight_camera() {
+    for (key, actions) in crate::window::input::DEFAULT_BINDINGS {
+        for action in *actions {
+            let rows = keybindings::ROWS.iter().filter(
+                |entry| matches!(entry, Entry::Action(_, listed) if listed == action),
+            );
+            let free_flight = matches!(
+                action,
+                redlink_input::Action::ToggleNoclip
+                    | redlink_input::Action::Up
+                    | redlink_input::Action::Down
+            );
+            let expected = usize::from(!free_flight);
+            assert_eq!(rows.count(), expected, "{key:?} {action:?}");
+        }
+    }
+}
+
+#[test]
+fn keybinding_rows_name_their_keys() {
+    let value = |label| {
+        let mut rows = keybindings::ROWS.iter().copied();
+        keybindings::value(rows.find(|row| row.label() == label).unwrap())
+    };
+    assert_eq!(value("Move Forward"), "W, Up Arrow");
+    assert_eq!(value("Use"), "Space, E");
+    assert_eq!(value("Weapon Slot 3"), "3");
+    assert_eq!(value("Larger View"), "=, Keypad +");
+    assert_eq!(value("Debug Menu"), "F12");
+    assert_eq!(value("Select in Menu"), "Left Button");
+}
+
+#[test]
+fn keybindings_change_nothing_and_the_selection_skips_headings() {
+    let mut menu = menu();
+    open_category(&mut menu, "Keybindings");
+    let selectable =
+        keybindings::ROWS.iter().filter(|entry| entry.selectable()).count();
+    assert_eq!(menu.options.selection, 1);
+    assert_eq!(menu.option_at([WIDE_LABEL_LEFT, row_y(0)]), None);
+    for _ in 0..selectable {
+        for key in [KeyCode::Enter, KeyCode::ArrowLeft, KeyCode::ArrowRight] {
+            assert_eq!(menu.key(key), None);
+        }
+        assert_eq!(menu.options.category.label(), "Keybindings");
+        assert!(menu.options.selectable(menu.options.selection));
+        menu.key(KeyCode::ArrowDown);
+    }
+    assert_eq!((menu.options.selection, menu.options.first_visible), (1, 0));
+    menu.key(KeyCode::ArrowUp);
+    assert_eq!(menu.options.selection, keybindings::ROWS.len() - 1);
+    assert_eq!(menu.options.first_visible, menu.options.max_scroll());
+    for forward in [false, true] {
+        for _ in 0..keybindings::ROWS.len() {
+            menu.scroll_options(forward);
+            let row = menu.options.selection - menu.options.first_visible;
+            assert!(row < VISIBLE_KEYBINDINGS);
+            assert!(menu.options.selectable(menu.options.selection));
+        }
+    }
+}
+
+#[test]
+fn the_rebinding_notice_stays_clear_of_the_keybinding_rows() {
+    let font = ScreenFont::from_glyphs((b'!'..=b'~').map(|code| {
+        let picture = ScreenPicture {
+            image: u32::from(code),
+            width: 8,
+            height: 7,
+            offset: [0; 2],
+        };
+        (char::from(code), picture)
+    }));
+    let mut menu = DoomMenu::new(
+        &ScreenPictures::default(),
+        font,
+        vec![1],
+        MapNamingScheme::Episodes,
+    );
+    open_category(&mut menu, "Keybindings");
+    let lines = menu.options.keybindings_notice.len();
+    assert!(lines > 0);
+    let notice_top = DESCRIPTION_BOTTOM - lines as f32 * DESCRIPTION_LINE_STEP;
+    assert!(row_y(VISIBLE_KEYBINDINGS) < notice_top);
+    let mut sprites = Vec::new();
+    menu.append_options_sprites(&mut sprites);
+    let drawn = sprites.iter().filter(|s| s.position[1] >= notice_top).count();
+    let letters = keybindings::NOTICE.chars().filter(|c| *c != ' ').count();
+    assert_eq!(drawn, letters);
 }

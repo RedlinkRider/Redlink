@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Features
+
+- List the keys and mouse controls under Options > Keybindings. Changing them
+  is not possible yet.
+
 ### Architecture
 
 - Move the map exit routes, the intermission and finale flow, and the restart

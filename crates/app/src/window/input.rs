@@ -40,7 +40,7 @@ impl WindowInput {
 
 /// The default key for each gameplay action, the one place to change when
 /// rebinding arrives.
-const DEFAULT_BINDINGS: &[(KeyCode, &[Action])] = &[
+pub(crate) const DEFAULT_BINDINGS: &[(KeyCode, &[Action])] = &[
     (KeyCode::KeyW, &[Action::Forward]),
     (KeyCode::ArrowUp, &[Action::Forward]),
     (KeyCode::KeyS, &[Action::Backward]),
@@ -65,6 +65,14 @@ const DEFAULT_BINDINGS: &[(KeyCode, &[Action])] = &[
     (KeyCode::Digit7, &[Action::WeaponSlot(7)]),
     (KeyCode::ControlLeft, &[Action::Attack, Action::Down]),
 ];
+
+/// The keys bound to `action`, in the order of the binding table.
+pub(crate) fn bound_keys(action: Action) -> impl Iterator<Item = KeyCode> {
+    DEFAULT_BINDINGS
+        .iter()
+        .filter(move |(_, actions)| actions.contains(&action))
+        .map(|&(key, _)| key)
+}
 
 pub(super) fn cheat_character(code: KeyCode) -> Option<char> {
     let character = match code {
