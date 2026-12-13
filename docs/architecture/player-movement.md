@@ -6,11 +6,12 @@ not renderer mesh construction or window event handling.
 
 ## Decisions
 
-* Player movement moves onto the [classic tic](#world-tic-and-gameplay-randomness) (decided 2026-12-09): tic commands
-  with classic forward, side and turn amounts, run and strafe; thrust only on the ground; classic friction, stop speed
-  and gravity; view height with landing squat, step-up smoothing and bob; and weapon bob. It still makes no
+* Player movement runs on the [classic tic](#world-tic-and-gameplay-randomness) (decided 2026-12-09): tic commands with
+  classic forward, side and turn amounts, run and strafe; thrust only on the ground; classic friction, stop speed and
+  gravity; view height with landing squat, step-up smoothing and bob; and weapon bob. It still makes no
   demo-compatibility claim. Thrust, the momentum cap, friction, the stop speed, gravity, the view height, view bob and
-  weapon bob run once per tic. Collision displacement is split into bounded map-space substeps of half a unit.
+  weapon bob run once per tic. Each tic's move follows the original's whole moves and wall sliding by default; with
+  `classic_wall_sliding` off, it is split into bounded map-space substeps of half a unit.
 * Mouse turning follows Helion's model. Mouse yaw and pitch gathered since the last tic are added to the rendered view
   every frame, without lag or interpolation; the next tic command applies them to the player, so aim and movement use
   them from that tic on. Keyboard turning goes through the tic. The camera position, view height and keyboard turning
@@ -36,8 +37,8 @@ not renderer mesh construction or window event handling.
   missiles. Nonblocking decorations and pickups do not obstruct movement. Other map formats do not inherit Doom
   collision rules.
 * The implemented player body is a square box of radius (half side) 16, height 56 and maximum step 24 map units, with
-  the eye 41 units above the feet. The camera derives its map position and yaw from the body while pitch remains
-  presentation-only. These choices do not promise historical fixed-point arithmetic or demo playback.
+  the eye 41 units above the feet. The camera derives its map position and yaw from the body. Its pitch does not affect
+  collision. These choices do not promise historical fixed-point arithmetic or demo playback.
 * A line touches the body when it crosses the body's square box, as `PIT_CheckLine` tests with `P_BoxOnLineSide`: when
   the smallest square around the centre that touches the segment is smaller than the radius less a 1/65536-unit
   contact margin. Classic Doom lets a body rest exactly flush against a line, but its fixed-point positions almost
@@ -54,8 +55,8 @@ not renderer mesh construction or window event handling.
 The world advances on one fixed 35 Hz tic, Doom's original rate. Sector movers, actor state machines, actor and
 projectile movement and weapon states all step on it in one order per tic. The renderer draws positions and plane
 heights interpolated between the last two tics. Classic values stay in tics, in data and in behavior code, so timing can
-be checked directly against the reference behavior. Player movement moves onto the tic as well; see
-[Decisions](#decisions).
+be checked directly against the reference behavior. Player movement steps at the same rate with its own remainder of
+elapsed time, just before the world's tics of the frame; see [Decisions](#decisions).
 
 Gameplay randomness comes from a seeded `fastrand` generator: one stream per level, reset on a new game, yielding bytes
 0–255 like Doom's `P_Random`. Chances and ranges documented in classic terms, such as a pain chance out of 256, keep
@@ -104,52 +105,51 @@ the current heights on every query, so an opening door admits the body without f
 Every decoded map thing is copied into `RuntimeLevel` with its map-order index, position, height, angle, editor type,
 normalized spawn flags, and containing sector. The index is a stable identity while the level lives; the retained thing
 records stay static, with collected state tracked separately. Classic Doom skill selection filters map things through
-the easy, medium, or hard spawn flag. The filter applies to supported static thing rendering, pickups, solid-decoration
-collision, and teleport destinations. Nightmare currently shares hard-skill thing eligibility; monster respawning and
-fast monsters are not implemented because actor behavior is not modeled yet. Things flagged as multiplayer-only are
-never spawned, because only single player exists; player starts are exempt, as in Doom. Player-one start selection, key
-pickups, and teleport destinations are derived from this shared representation. Map formats with different thing
-semantics retain their raw type identifiers but do not gain Doom actor behavior from this conversion.
+the easy, medium, or hard spawn flag. The filter applies to monsters, supported static thing rendering, pickups,
+solid-decoration collision, and teleport destinations. Nightmare shares hard-skill thing eligibility, as in the
+original, and adds [fast monsters and respawning](actors.md), which `--fast` and `--respawn` switch on at any skill.
+Things flagged as multiplayer-only are never spawned, because only single player exists; player starts are exempt, as in
+Doom. Player-one start selection, key pickups, and teleport destinations are derived from this shared representation.
+Map formats with different thing semantics retain their raw type identifiers but do not gain Doom actor behavior from
+this conversion.
 
 Dynamic runtime actors have a separate arena and generation-checked `ActorId`. Map thing indices remain immutable level
 references; removing an actor invalidates its ID, and reusing a slot advances its generation. The actor body stores map
 position, feet height, radius, height, solidity and grounded state. It also stores hit points. Damage reduces health to
 zero without removing the actor or invalidating its ID; dead actors no longer block movement or movers. Spawn and pose
-updates require finite bounds and a point inside the map. Classic Doom monster map things are instantiated as dynamic
-actors when a new level attempt starts. Their definitions provide the spawn-state sprite family, health and collision
-body. Monster AI, movement, attacks, and state transitions are not implemented.
+updates require finite bounds and a point inside the map. Classic Doom monsters and barrels are instantiated as dynamic
+actors when a new level attempt starts. Their definitions and behavior are in [Actor architecture](actors.md).
 
 `query_position` accepts a body pose and optional actor to ignore. It reports geometry constraints, the lowest nearby
 floor, contacted lines, and the nearest overlapping solid dynamic actor. `line_crossings` returns every crossed line in
-travel order; the player interaction path can continue filtering to active specials. These are read-only query results
-for movement, pickups and triggers.
+travel order; the specials keep those with an action. These are read-only query results for movement, pickups and
+triggers.
 
-Player movement treats solid dynamic actors as cylinder obstacles, and sector doors, ceilings and floors include solid
+Player movement treats solid dynamic actors as square box obstacles, and sector doors, ceilings and floors include solid
 actors in clearance checks. Grounded actors standing on a successfully moving floor are carried with it. `trace_actors`
-provides ordered cylinder hits along a 3D segment for future hitscan weapons; weapon behavior remains separate from
+provides ordered hits on actor boxes along a 3D segment for hitscan attacks; weapon behavior remains separate from
 damage application.
 
 For every classic Doom map, the app resolves supported static editor numbers through
 `engine::things::doom_thing_appearance`. Each definition keeps its spawn sprite, floor-or-ceiling placement, source
 object height where needed, and whether the object blocks, using the original Doom 1.10 [`info.c` object
 definitions](https://github.com/id-Software/DOOM/blob/master/linuxdoom-1.10/info.c) as reference data. Static scenery
-and nonweapon pickups are drawn as world sprites. Solid decorations now participate in player collision. Key, health,
-armor, and ammunition pickups update engine-owned player state and are removed from the world-sprite instances once
-collected. As in `P_CheckPosition`, which touches things before it tests the walls, the body also picks up what it
-reaches at a position a move tried but was refused, such as an item in a niche behind a step too high to climb.
-Supported static Doom spawn cycles advance from level tics. Monster idle sprites select among the eight Doom
-rotations from the monster's map angle and camera direction. Remaining actor states and weapon pickup effects remain
-TODOs. Unknown type IDs stay in the retained map snapshot until a feature-specific definition exists.
+and pickups are drawn as world sprites. Solid decorations block the player. Key, health, armor, ammunition, power-up and
+weapon pickups update engine-owned player state and are removed from the world-sprite instances once collected. As in
+`P_CheckPosition`, which touches things before it tests the walls, the body also picks up what it reaches at a position
+a move tried but was refused, such as an item in a niche behind a step too high to climb. Supported static Doom spawn
+cycles advance from level tics. Actor sprites are drawn from the actors' current states and angles, in one of the eight
+Doom rotations. Unknown type IDs stay in the retained map snapshot until a feature-specific definition exists.
 
 ## Health and sector damage
 
 The player begins with 100 health. Damage applies green or blue armor absorption, then invulnerability, and cannot
 reduce health below zero. A dead player takes no damage. Radiation suits fully protect against fully-protected sector
-types, ignore suit protection for type 11, and use a repeatable one-in-51 leak for partial-protection types while a
-shared gameplay random stream is not available. Classic floor hazards deal damage on every 32nd tic of level time while
-the player stands on the floor, so the phase follows the level clock as in `P_PlayerInSpecialSector`. Type 11 turns god
-mode off, requests the normal level exit at 10 health or less, and while the player's centre is in it no damage takes
-the last point of health (`P_DamageMobj`). Crushers deal 10 damage every four classic player tics while an occupant is
+types and do not protect against type 11. Against partial-protection types they let every 51st hit through, where the
+original rolls a random number with about that chance. Classic floor hazards deal damage on every 32nd tic of level time
+while the player stands on the floor, so the phase follows the level clock as in `P_PlayerInSpecialSector`. Type 11
+turns god mode off, requests the normal level exit at 10 health or less, and while the player's centre is in it no
+damage takes the last point of health (`P_DamageMobj`). Crushers deal 10 damage every four tics while the player is
 squeezed.
 
 The player chooses the PLAYPAL palette the view is drawn with (`view_palette`, from `ST_doPaletteStuff`). The damage
@@ -165,13 +165,15 @@ derived views; normalized parser arenas and the original map marker/data-lump by
 The application owns the active `RuntimeLevel` and `PlayerBody`, but gameplay state changes through the engine player's
 update operation. The app maps physical input to `redlink-input` actions and state, then translates routed movement axes
 and yaw into engine-owned `PlayerCommand` values before calling the engine's `step_player` operation. It processes
-movement and crossings, then use and exit requests, then advances the fixed step movers. The body stores its feet
-position, horizontal and vertical velocity, yaw and grounded state. The application derives a renderer camera from the
-body's eye position; camera pitch does not affect collision, while body yaw drives movement.
+movement and crossings, then the use action, then runs the [world
+tic](sector-movers.md#fixed-step-movers-on-the-world-tic) with the player's weapon, the actors, the movers and the
+lights, and last reports an exit request. The body stores its feet position, horizontal and vertical velocity, yaw and
+grounded state. The application derives a renderer camera from the body's eye position. Camera pitch does not affect
+movement or collision, only the aim of shots that autoaim finds no target for; body yaw drives movement.
 
-When player health reaches zero, the app discards gameplay and camera input, levels the view pitch, and lowers the eye
-toward six map units above the containing sector floor. The view lowers at 35 map units per second, matching Doom's
-one-unit-per-35-Hz-tic death-view lowering rate. This presentation state does not move the collision body.
+When player health reaches zero, the app returns to the player's view, discards gameplay and camera input, and levels
+the view pitch. The engine lowers the eye and turns the body, one tic at a time; see
+[below](#collision-and-movement-contract).
 
 Pressing Use while dead starts a fresh attempt of the same map from the in-memory runtime data. The level restores its
 original lines, sector planes, key pickups and uncollected map things, removes dynamic actors, and resets its mover
@@ -190,24 +192,23 @@ runs before the next collision query and can stop the remaining movement if an a
 `check_position(level, destination)` is a pure query for the current player cylinder. It examines the destination
 radius, obtains containing-sector bounds, and considers grid-selected line candidates. It returns whether the body fits,
 the effective floor and ceiling over every touched two-sided line, the nearest blocking line and its reason, and the
-lines that imposed floor or ceiling constraints. Equally near blocking lines resolve to the lowest line index. Drop-off
-and crossed-line reporting for actors and specials remain future work.
+lines that imposed floor or ceiling constraints. Equally near blocking lines resolve to the lowest line index. The
+lowest nearby floor, which monsters use to refuse drop-offs, comes from `query_position`.
 
 One-sided lines, explicitly blocking lines, closed portals and openings below body height reject movement. For each
 traversable two-sided contact, the effective floor is the highest opening bottom and the effective ceiling is the lowest
 opening top. This handles bodies spanning several sectors without making the renderer responsible for collision.
 
-Horizontal movement applies grounded thrust, then tries bounded displacement substeps, then friction. As in
-`P_XYMovement`, a grounded body with no move in its command stops when its momentum before friction is below the stop
-speed on both axes. Airborne commands preserve horizontal momentum. For 18 tics after a teleport the command neither
-turns nor thrusts the body, but momentum, friction, the view height and bob still run. Successful movement may step onto
-a floor at most 24 units above the feet when the body still fits. The feet stay where they are until the tic's vertical
-move, as in `P_ZMovement`: it raises feet below the floor to it and lowers the view height by the same amount, so the
-eye does not jump, then falls by the momentum. A body starting to fall drops 2 units in its first tic and gains 1 per
-tic after. Landing faster than 8 units per tic squats the view by an eighth of the landing speed. While grounded, the
-view height moves by its change each tic and the change grows by a quarter unit, so the view rises back to 41 units,
-never below half of that (`P_CalcHeight`). The grounded state is derived from the resolved position after every substep
-and after the vertical move.
+Horizontal movement applies grounded thrust, then tries the tic's move, then friction. As in `P_XYMovement`, a grounded
+body with no move in its command stops when its momentum before friction is below the stop speed on both axes. Airborne
+commands preserve horizontal momentum. For 18 tics after a teleport the command neither turns nor thrusts the body, but
+momentum, friction, the view height and bob still run. Successful movement may step onto a floor at most 24 units above
+the feet when the body still fits. The feet stay where they are until the tic's vertical move, as in `P_ZMovement`: it
+raises feet below the floor to it and lowers the view height by the same amount, so the eye does not jump, then falls by
+the momentum. A body starting to fall drops 2 units in its first tic and gains 1 per tic after. Landing faster than 8
+units per tic squats the view by an eighth of the landing speed. While grounded, the view height moves by its change
+each tic and the change grows by a quarter unit, so the view rises back to 41 units, never below half of that
+(`P_CalcHeight`). The grounded state is derived from the resolved position after every move and after the vertical move.
 
 View bob follows `P_CalcHeight`. Each tic the bob is a quarter of the squared momentum per tic, at most 16, and a
 grounded view rises and falls by half of it on a sine of 20 level tics. The drawn eye stays 4 units below the ceiling. A
@@ -240,8 +241,8 @@ side's axis: the box catches on a door jamb as the original's does, rather than 
 along up to four constraints. It stops, and the body loses its horizontal velocity, when no responsible line opposes the
 displacement or when sliding along one constraint would re-enter an earlier one, which is a concave corner.
 
-Thrust, friction, the momentum cap, gravity, elapsed-time limits and substep bounds are engine gameplay parameters with
-focused tests. Changing them is gameplay behavior, not a rendering adjustment.
+Thrust, friction, the momentum cap, gravity, the limit on elapsed time and the substep bounds are engine gameplay
+parameters with focused tests. Changing them is gameplay behavior, not a rendering adjustment.
 
 ## Scope
 
@@ -254,28 +255,29 @@ The `IDCLIP` and `IDSPISPOPD` cheats are separate from free flight: the physical
 taking damage, but its moves skip every wall and thing test, cross no special lines and pick nothing up, taking the
 floor and ceiling of the sector under its centre (`CF_NOCLIP`, `MF_NOCLIP` in `P_CheckPosition` and `P_TryMove`).
 
-It excludes jumping, crouching, slopes, 3D floors, portals, polyobjects, actor-to-actor collision, monster AI, weapon
-behavior, and historical demo synchronization. The engine implements selected doors, floor movers, platforms, crushers,
-pickups, and sector damage. Grounded players and actors follow moving floors. See the sector mover document for the
-implemented action set. Noclip is a developer mode, not the normal player controller.
+It excludes jumping, crouching, slopes, 3D floors, portals, polyobjects and historical demo synchronization. Monsters
+and weapons are described in [Actor architecture](actors.md), and the specials that movement triggers in [Line specials
+and sector movers](sector-movers.md). Free flight is a developer mode, not the normal player controller.
 
 ## Future pressure
 
-Monster AI, actor movement, combat and weapon behavior remain future work. `RuntimeLevel` already gives dynamic actors
-explicit identities, collision and floor carrying. Movement reports crossed lines, and selected movement-triggered
-actions already run through the sector mover system. Slopes, 3D floors and portals will require a richer floor/ceiling
+Slopes, 3D floors and portals will require a richer floor/ceiling
 query; they must not make `MapScene` gameplay state.
 
 ## Verification
 
-Headless tests currently cover BSP point lookup orientation and validation, mutable sector state, line and thing
-collision-grid queries and overflow fallback, blocking and nonblocking Thing movement, infinitely tall things,
-large-coordinate precision, spawn clearance, flush contact, nearest-blocker reporting, blocking reasons, portal bounds,
-raised-floor headroom interaction, wall sliding, sliding around a segment end, exact-width doorways, step and ceiling
-constraint selection, concave corners, ledge departure, gravity and landing, long-frame anti-tunnelling, grounded
-acceleration and release friction, strafe direction, eye height, elapsed-time clamping, non-finite inputs, speed limits,
-and equivalent command streams at 30, 60, 144 Hz and irregular frame partitions. Application tests cover
+Headless tests cover BSP point lookup orientation and validation, mutable sector state, line and thing collision-grid
+queries and overflow fallback, blocking and nonblocking Thing movement, infinitely tall things, large-coordinate
+precision, spawn clearance, flush contact, nearest-blocker reporting, blocking reasons, portal bounds, raised-floor
+headroom interaction, classic and full-speed wall sliding, sliding around a segment end, exact-width doorways, step and
+ceiling constraint selection, concave corners, ledge departure, gravity and landing, long-frame anti-tunnelling,
+grounded acceleration and release friction, strafe direction, eye height, elapsed-time clamping, non-finite inputs,
+speed limits, and equivalent command streams at 30, 60, 144 Hz and irregular frame partitions. Application tests cover
 `--dev-free-flight` and checked player-camera conversion.
+
+The measurements below are dated evidence. They were taken before movement ran on the tic and before classic wall
+sliding became the default, so they describe the full-speed slide that `classic_wall_sliding` off still uses, in small
+substeps.
 
 The collision response was additionally measured, not committed as a test, with a headless random walk over all 68 maps
 of Freedoom 0.13: held forward input with a random heading each second, eight 30-second episodes per map. It recorded no
@@ -285,12 +287,11 @@ corners. The same walk over the 32 maps of Ancient Aliens v1.2 mounted on `freed
 and no overlap, with 8 of 7680 such seconds. Contributor-supplied IWAD traversal checks remain required before broader
 Doom compatibility claims.
 
-Collision rejects a whole displacement substep instead of advancing to the point of contact, so the distance at which a
-body comes to rest against a line varies by up to one substep and depends on how elapsed time was partitioned. Replaying
-one timed command stream over the Freedoom maps at 30, 144 and 240 Hz against 60 Hz gave a median end-position
-difference of 0.11 map units after four seconds and 1.1 units at the 90th percentile; larger differences occurred where
-a slightly different path passed a corner or ledge on the other side. Turns were applied between frames for that
-comparison, because a turn supplied with a frame is spread over that frame's duration.
+Collision there rejects a whole displacement substep instead of advancing to the point of contact, so the distance at
+which a body comes to rest against a line varies by up to one substep. While movement still followed elapsed time,
+replaying one timed command stream over the Freedoom maps at 30, 144 and 240 Hz against 60 Hz gave a median end-position
+difference of 0.11 map units after four seconds and 1.1 units at the 90th percentile. Movement on the 35 Hz tic removed
+that dependence on the frame rate.
 
 ## References and provenance
 

@@ -6,8 +6,7 @@ Doom 1.9 executables; see the
 `CompatibilityFlags`, part of `CompatibilityProfile`
 (`crates/definitions/src/compat.rs`). **Options > Compatibility** exposes
 switches with named counterparts in other Doom source ports. Selecting a
-switch explains the behavior it controls. Changes apply to the running
-game and carry across levels for the session.
+switch explains the behavior it controls. Changes apply to the running game and are kept in `redlink.cfg`.
 
 | Options switch | Source-port counterpart |
 | --- | --- |
@@ -44,7 +43,7 @@ monster state.
 | `corpses_slide_off_steps` | on | yes |
 | `shots_pass_through_planes` | off | yes |
 | `hall_of_mirrors` | on | yes |
-| lost soul limit | off | no, documented only |
+| lost soul limit | on | the limit, without a switch |
 
 ## `hitscan_thing_diagonal`
 
@@ -203,9 +202,8 @@ monster state.
 
 ## Lost soul limit
 
-- **Vanilla:** a Pain Elemental's `A_PainShootSkull` spawns lost souls
-  without a limit.
-- **Boom:** limits the count of lost souls to 20; its `comp_pain` flag
-  restores the vanilla behaviour.
-- **Default:** off, the vanilla behaviour. Not implemented.
-
+- **Vanilla:** a Pain Elemental spits no lost soul while the map holds more
+  than 20 (`A_PainShootSkull`).
+- **Boom:** spits without a limit unless `comp_pain` is set.
+- **Redlink:** always keeps the limit. It has no switch yet.
+- **Boom equivalent:** `comp_pain`.

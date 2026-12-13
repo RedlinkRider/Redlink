@@ -90,7 +90,8 @@ a contributor-supplied WAD.
 - Recovery: plane construction uses the first seg with a resolvable side, the
   rule runtime-level conversion already applied, and reports the affected
   subsectors as `mixed_sector_subsectors` in the integrity report.
-- Regression: `subsector_sector_follows_the_first_resolvable_seg`.
+- Regression:
+  `base_subsector_sector_uses_first_resolvable_seg_in_source_order`.
 
 ### 2026-11-29 — Repeated clip vertices made convex cells look degenerate
 

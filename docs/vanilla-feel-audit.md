@@ -1,7 +1,8 @@
 # Player feel audit against the original source
 
-This audit compares the functions that shape how the player moves, looks and fights with Redlink, as of the classic tic
-movement work (plan phase B). The reference is linuxdoom 1.10. room4doom is noted where it helps as a second reading.
+This audit compares the functions that shape how the player moves, looks and fights with Redlink. It was made with
+the classic tic movement work (2026-12) and is corrected as the code changes. The reference is linuxdoom 1.10. room4doom
+is noted where it helps as a second reading.
 Each row is one behaviour: **match**, **deviation** (with the planned fix or the reason to keep it) or **decided** (an
 owner decision to differ).
 
@@ -22,10 +23,10 @@ owner decision to differ).
 
 | Behaviour | Redlink | Status |
 |---|---|---|
-| Turn by the command, then thrust along the new angle | `tic_move` | match |
+| Turn by the command, then thrust along the new angle | `turn_and_thrust` | match |
 | Thrust only on the ground, `move * 2048` per tic | `thrust_by_command` | match |
-| During the teleport pause, only the command is skipped; momentum, height and bob still run | `tic_move` | match |
-| A chainsaw hit makes the next command a straight lunge of forward move 100 (`MF_JUSTATTACKED`); room4doom has it | `tic_move` | match |
+| During the teleport pause, only the command is skipped; momentum, height and bob still run | `turn_and_thrust` | match |
+| A chainsaw hit makes the next command a straight lunge of forward move 100 (`MF_JUSTATTACKED`); room4doom has it | `tic_command` | match |
 | Use acts on the press, not while held | the app sends one use per press | match |
 | Number keys toggle fist and chainsaw, shotgun and super shotgun | `select_slot` | match |
 
@@ -33,10 +34,10 @@ owner decision to differ).
 
 | Behaviour | Redlink | Status |
 |---|---|---|
-| Bob from the momentum after thrust, quartered and capped at 16 | `tic_move` | match |
-| View bob on a 20-tic cycle of level time, only on the ground | `move_vertically` | match |
+| Bob from the momentum after thrust, quartered and capped at 16 | `update_bob` | match |
+| View bob on a 20-tic cycle of level time, only on the ground | `update_view_z` | match |
 | View height recovery toward 41, at least 20.5 | `settle_view_height` | match |
-| The eye stays 4 below the ceiling on the ground | `move_vertically` | match |
+| The eye stays 4 below the ceiling on the ground | `update_view_z` | match |
 | In the air the ceiling clamp is overwritten | always clamped | match: the body stays 56 below the ceiling and the eye at most 41 above the feet, so the clamp never acts either way |
 | The view height is drawn from the height before the tic's vertical move | after the move, and drawn between tics | deviation, kept: interpolation hides it |
 
@@ -48,15 +49,15 @@ owner decision to differ).
 | Turn 5° per tic toward the killer, the red fades once facing it | `death_think` | match |
 | Tracks the killer's live position | the position where it last hurt the player | deviation, kept until actors can be referenced |
 | The body keeps sliding and the view keeps bobbing | `tic_move` | match |
-| Use restarts the level at once | `controls.rs` | match |
+| Use restarts the level at once | `step_player` | match |
 
 ## `P_XYMovement`
 
 | Behaviour | Redlink | Status |
 |---|---|---|
-| Momentum capped at 30 per axis | `tic_move` | match |
-| No friction in the air | `grounded` after the horizontal move | match |
-| The stop test runs on the momentum before friction; otherwise friction applies | `tic_move` | match |
+| Momentum capped at 30 per axis | `limit_momentum` | match |
+| No friction in the air | `apply_friction` | match |
+| The stop test runs on the momentum before friction; otherwise friction applies | `apply_friction` | match |
 | Moves above 15 toward positive x or y are tried in halves | `classic_xy_move`, `positive_moves_split_only` | match |
 | A blocked player slides by `P_SlideMove` | `slide_move` (see below) | match |
 | A corpse over a ledge keeps its momentum | `corpse_sliding_off_step` | match, behind `corpses_slide_off_steps` |

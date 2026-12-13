@@ -440,7 +440,7 @@ for a classic or community concept.
   `D_DoAdvanceDemo`.
 * **Pillarbox.** The black bars beside a 320 by 200 page centred on a wide
   screen, as Helion draws full-screen pictures. Community term.
-* **Detail level.** High or low detail, toggled by the Options page and F5.
+* **Detail level.** High or low detail, toggled by F5.
   Redlink reports the level but always draws at full detail. Source:
   `detailLevel`, `M_ChangeDetail`.
 

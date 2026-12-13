@@ -1,18 +1,20 @@
 # Actor architecture
 
-This document describes how Redlink defines actors and which actor behavior is implemented. It grows with each
-implemented behavior; anything not listed here is not implemented. Terms follow the [glossary](../glossary.md).
+This document describes how Redlink defines actors and how they behave: the monsters, barrels, missiles, effects and the
+player's weapon. Terms follow the [glossary](../glossary.md). Sounds are missing everywhere, since Redlink has no audio
+yet.
 
 ## Definitions
 
-Actor definitions live in [`redlink-definitions`](../../crates/definitions/src/actors/mod.rs); action function behavior lives
-in the engine. A definition holds:
+Actor definitions live in [`redlink-definitions`](../../crates/definitions/src/actors/mod.rs); action function behavior
+lives in the engine. A definition holds:
 
 * **Properties:** actor class, editor number (none for actors spawned only at runtime, such as missiles), health,
   radius, height, speed, mass, missile damage, pain chance, reaction time and drop item.
 * **Flags:** the classic flags these actors use, named as in DECORATE.
-* **States** under the state labels `Spawn`, `See`, `Melee`, `Missile`, `Pain`, `Death` and `XDeath`. An absent label
-  means the actor has no such behavior.
+* **States** under the state labels `Spawn`, `See`, `Melee`, `Missile`, `Pain`, `Death`, `XDeath`, `Raise`, `Heal` (the
+  arch-vile's pose while it raises a corpse) and `Crush` (the gibs). An absent label means the actor has no such
+  behavior.
 * **Weapon** properties for weapon classes: ammo type, ammo use and the states under `Select`, `Deselect`, `Ready`,
   `Fire` and `Flash`. The `Spawn` state is the pickup picture. A flash sequence ends with `Stop`, which turns the flash
   and its light off, in place of DECORATE's `Goto LightDone`.
@@ -56,23 +58,35 @@ and asset provenance](../engineering-standards.md#source-and-asset-provenance).
 |---|---|---|
 | `ZombieMan` | 3004 | Yes |
 | `ShotgunGuy` | 9 | Yes |
+| `ChaingunGuy` | 65 | Yes |
+| `WolfensteinSS` | 84 | Yes |
 | `DoomImp` | 3001 | Yes |
 | `Demon` | 3002 | Yes |
 | `Spectre` | 58 | Yes |
-| `Cacodemon` | 3005 | Yes |
-| `BaronOfHell` | 3003 | Yes |
 | `LostSoul` | 3006 | Yes |
+| `Cacodemon` | 3005 | Yes |
+| `PainElemental` | 71 | Yes |
+| `HellKnight` | 69 | Yes |
+| `BaronOfHell` | 3003 | Yes |
+| `Revenant` | 66 | Yes |
+| `Fatso` | 67 | Yes |
+| `Arachnotron` | 68 | Yes |
+| `Archvile` | 64 | Yes |
 | `SpiderMastermind` | 7 | Yes |
 | `Cyberdemon` | 16 | Yes |
+| `CommanderKeen` | 72 | Yes |
+| `BossBrain`, `BossSpit`, `BossTarget` | 88, 89, 87 | Yes |
 | `ExplosiveBarrel` | 2035 | Yes |
-| `DoomImpBall`, `CacodemonBall`, `BaronBall`, `Rocket` | — | Yes |
-| `BulletPuff`, `Blood` | — | Yes |
-| `Pistol` | — | Yes |
+| `DoomImpBall`, `CacodemonBall`, `BaronBall`, `Rocket`, `PlasmaBall`, `BfgBall`, `ArachnotronPlasma`, `FatShot`, `RevenantTracer`, `SpawnShot` | — | Yes |
+| `BulletPuff`, `Blood`, `BfgExtra`, `RevenantTracerSmoke`, `ArchvileFire`, `BrainExplosion`, `SpawnFire`, `TeleportFog` | — | Yes |
+| `Fist`, `Chainsaw`, `Pistol`, `Shotgun`, `SuperShotgun`, `Chaingun`, `RocketLauncher`, `PlasmaRifle`, `Bfg9000` | — | Yes |
 | `DoomPlayer` (states for the cast call only) | — | Yes |
 
+Pickups and decorations are not actor classes yet; they come from the engine's thing appearance table. An item a monster
+drops is an actor without states.
+
 Hitscan action functions name `BulletPuff` and `Blood` among the classes they spawn, so their pictures load with the
-attacker or weapon. The engine spawns Doom monsters from these definitions. Doom II monsters keep only their spawn data
-in the engine until their definitions are added.
+attacker or weapon. The engine spawns the monsters and barrels of a map from these definitions.
 
 ## Runtime states
 
@@ -84,19 +98,19 @@ the actor.
 
 When the level loads, the app resolves the rotations of every sprite frame shown by the states of each class present and
 of the classes their action functions or the player's weapons spawn, such as missiles, bullet puffs and blood. It uses
-the single rotation-0 picture where a frame has one, and matches lumps by name as `R_InitSpriteDefs` does, so the
-second half of a name such as `SKELA2D8` gives frame D's rotation 8, mirrored. When WADs name the same rotation in different lumps, the
-newest WAD's lump wins, and a frame that lacks a rotation shows another of its own. Each frame it draws every live
-actor, including those spawned during play, with the frame of its current state. It picks the rotation from the actor's current angle and position and
-lights it by its current sector, or at full brightness when the state is bright. Positions are interpolated between the
-previous world tic and the current one, as sector planes are, so actors move smoothly at any frame rate. Doom II
-monsters without definitions keep their first spawn frame. Map pickups and decorations without actor states cycle the
-spawn pictures of the engine's thing appearance table, each picture marked bright as its spawn state is in the original
-(`FF_FULLBRIGHT`), so lamps, torches, power-ups and the blinking key frames glow in dark rooms.
+the single rotation-0 picture where a frame has one, and matches lumps by name as `R_InitSpriteDefs` does, so the second
+half of a name such as `SKELA2D8` gives frame D's rotation 8, mirrored. When WADs name the same rotation in different
+lumps, the newest WAD's lump wins, and a frame that lacks a rotation shows another of its own. Each frame it draws every
+live actor, including those spawned during play, with the frame of its current state. It picks the rotation from the
+actor's current angle and position and lights it by its current sector, or at full brightness when the state is bright.
+Positions are interpolated between the previous world tic and the current one, as sector planes are, so actors move
+smoothly at any frame rate. Map pickups and decorations without actor states cycle the spawn pictures of the engine's
+thing appearance table, each picture marked bright as its spawn state is in the original (`FF_FULLBRIGHT`), so lamps,
+torches, power-ups and the blinking key frames glow in dark rooms.
 
 On entering a state, the actor runs the state's action function; one that changes state runs the new state's action
-function at once. `Look`, `Chase`, `FaceTarget`, `PosAttack`, `SPosAttack` and `TroopAttack` are implemented; the others
-do nothing yet.
+function at once. Every action function of these classes that acts on the world is implemented. The ones that only play
+a sound, such as `Pain`, `Scream`, `XScream`, `Metal`, `Hoof` and `BabyMetal`, do nothing yet.
 
 ## Barrels
 
@@ -132,7 +146,9 @@ direction lasts 0 to 15 more steps.
 
 A step fails on a blocking line, a line flagged to block monsters, another actor, a solid map thing, the player, too
 little standing room, a step up of more than 24 units or, unless the monster may drop off or floats, a drop of more than
-24 units. Walking monsters stand on the floor they reach. Floating monsters keep their height for now.
+24 units. Walking monsters stand on the floor they reach. A floating monster rises or sinks 4 units per tic toward the
+height of its target's middle once it is close enough, and by the same amount when a step too high or an opening too low
+blocks its way.
 
 ## Opening doors
 
@@ -148,20 +164,21 @@ also count as used, though they stay shut, so a monster stalls against one inste
 Every move an actor makes through `try_move`, walking or sliding on momentum, checks the special lines it crossed, as
 classic `P_TryMove` does. A teleporter line monsters may cross teleports the actor at once when it crossed from the
 front; one-shot lines are used up from either side. The actor lands on the floor at the teleport destination, takes the
-destination's angle and stops. Unlike the player it never telefrags: a shootable actor or the player overlapping the
-destination refuses the teleport. Missiles move by their own path and never cross specials. The other walk-over specials
-monsters may trigger, door 4 and lifts 10 and 88, are queued on the level; the sector movers run them after the actors
-step, in the same world tic, through the player's walk-over path.
+destination's angle and stops. Teleport fog appears at both ends. Unlike the player it does not telefrag: a shootable
+actor or the player overlapping the destination refuses the teleport. On MAP30 it does telefrag, as in the original,
+behind the `monsters_telefrag_on_map30` compatibility flag. Missiles move by their own path and never cross specials.
+The other walk-over specials monsters may trigger, door 4 and lifts 10 and 88, are queued on the level; the sector
+movers run them after the actors step, in the same world tic, through the player's walk-over path.
 
 ## Attacking
 
 Before walking, `Chase` decides whether to attack, as classic `A_Chase` does. A monster with a melee attack uses it when
 the target is in sight and closer than melee range less 20 plus the target's radius. Otherwise a monster with a missile
-attack considers it when its move count has run out (with fast monsters, always), its reaction time is over and the target is
-in sight. It then holds fire with a chance out of 256 equal to the approximate distance less 64, less 128 more without a
-melee attack, halved for `MISSILEMORE` classes (Spider Mastermind, Cyberdemon, Lost Soul) and capped at the class's
-`MinMissileChance` (200, the Cyberdemon 160). The `Chase` after a missile attack picks a new direction instead of
-attacking again, except with fast monsters. Reaction time starts at the class value (none on Nightmare).
+attack considers it when its move count has run out (with fast monsters, always), its reaction time is over and the
+target is in sight. It then holds fire with a chance out of 256 equal to the approximate distance less 64, less 128 more
+without a melee attack, halved for `MISSILEMORE` classes (Spider Mastermind, Cyberdemon, Lost Soul) and capped at the
+class's `MinMissileChance` (200, the Cyberdemon 160). The `Chase` after a missile attack picks a new direction instead
+of attacking again, except with fast monsters. Reaction time starts at the class value (none on Nightmare).
 
 `FaceTarget` turns the monster toward its target. `PosAttack` fires one bullet and `SPosAttack` three, each with its own
 spread of up to about 22 degrees and 3 to 15 damage. Bullets start 8 units above the shooter's middle and aim at the
@@ -179,10 +196,11 @@ the target's radius.
 `RuntimeLevel::damage_actor` hurts actors as classic `P_DamageMobj` does. Only living shootable actors take damage. A
 survivor enters its `Pain` state when a random byte falls below its pain chance, and is marked just hit: its next
 missile range check attacks at once, even before its reaction time has run out. Damage clears the reaction time. The
-actor then targets its attacker, the player or another monster, unless that is itself or its threshold is still running.
-A new target sets the threshold to 100 `Chase` calls (`BASETHRESHOLD`), and an actor still in its first `Spawn` state
-enters `See`. So monsters that hurt each other fight (infighting), and a monster keeps fighting its new enemy for a
-while even when the player shoots it. Crushers deal damage without an attacker.
+actor then targets its attacker, the player or another monster, unless that is itself, an arch-vile, or its threshold is
+still running. An arch-vile switches targets whatever its threshold. A new target sets the threshold to 100 `Chase`
+calls (`BASETHRESHOLD`), and an actor still in its first `Spawn` state enters `See`. So monsters that hurt each other
+fight (infighting), and a monster keeps fighting its new enemy for a while even when the player shoots it. Crushers deal
+damage without an attacker.
 
 Damage from an attacker thrusts the actor away from it by the damage times 12.5 over the actor's mass, in map units per
 tic. A hit of under 40 that kills an actor standing more than 64 units above the attacker throws it toward the attacker
@@ -194,48 +212,80 @@ unit, except for a corpse still sliding off a step.
 
 Monster hits on the player are queued with their damage and inflictor: the attacking monster, or its missile. The sector
 movers push the player away from the inflictor by the same rule, with the player's mass of 100, before applying the
-damage. The push, in map units per tic, adds 35 times as much to the player's velocity in units per second. The player's
-elapsed-time movement then slows it with its own ground damping, so a push carries the player about three quarters as
-far as classic friction would.
+damage. The player's momentum then carries and slows it like any other. An arch-vile's attack also throws the player
+upward.
 
 Damage that takes the last of an actor's health kills it, as classic `P_KillMobj` does. The corpse shrinks to a quarter
 of its height and enters its `XDeath` state when the hit exceeds its remaining health plus its spawn health, otherwise
 its `Death` state. The state's first tics are shortened by up to 3. The corpse blocks until its `Fall` action runs; an
 actor without states stops blocking at once. Each death of a monster marked to count adds a kill, whoever caused it, as
 single-player classic Doom does, including monsters spawned in play; the intermission shows kills as a percentage of the
-counted map monsters, which can pass 100%. Item drops are not implemented yet.
+counted map monsters, which can pass 100%. A monster with a drop item leaves it on the floor beneath it, marked as
+dropped, so a clip or weapon holds half its ammo.
 
 ## Missiles
 
 A missile spawns 32 units above its shooter's feet, flying at its speed toward the target with the vertical momentum
 that reaches the target's feet in the whole tics the flight takes. It starts half a move ahead, even into a wall, with
-its first state shortened by up to 3 tics; one blocked there explodes in front of its shooter. Each world tic a missile moves horizontally, split as other actors' moves are, then
-vertically, before its state counts down. It passes its shooter and lines flagged as blocking, and stops at one-sided
-lines, openings it does not fit, any step up, solid bodies, the floor and the ceiling. The original lets a missile climb
-a step of up to 24 units and explode on its upper edge; Redlink stops it at the lower wall, as Helion does. Hitting the
-player or another monster deals 1 to 8 times the missile's damage, from its shooter; a monster of the shooter's own kind
-takes none, as in classic `PIT_CheckThing`. A stopped missile enters its `Death` state, shortened by up to 3 tics, and
-is removed when the sequence ends; one blocked under a sky ceiling vanishes instead. A no-clip missile, the boss brain's
-spawn shot, passes through everything and is held at the floor or ceiling it reaches, as in classic `P_ZMovement`.
+its first state shortened by up to 3 tics; one blocked there explodes in front of its shooter. Each world tic a missile
+moves horizontally, split as other actors' moves are, then vertically, before its state counts down. It passes its
+shooter and lines flagged as blocking, and stops at one-sided lines, openings it does not fit, any step up, solid
+bodies, the floor and the ceiling. The original lets a missile climb a step of up to 24 units and explode on its upper
+edge; Redlink stops it at the lower wall, as Helion does. Hitting the player or another monster deals 1 to 8 times the
+missile's damage, from its shooter; a monster of the shooter's own kind takes none, as in classic `PIT_CheckThing`. A
+stopped missile enters its `Death` state, shortened by up to 3 tics, and is removed when the sequence ends; one blocked
+under a sky ceiling vanishes instead. A no-clip missile, the boss brain's spawn shot, passes through everything and is
+held at the floor or ceiling it reaches, as in classic `P_ZMovement`.
+
+## Special attacks and behavior
+
+Each follows the action function of the same name, with its classic numbers:
+
+* **Lost soul** (`SkullAttack`): charges at 20 units per tic, rams the first body for 1 to 8 times its damage and stops
+  at walls.
+* **Pain elemental** (`PainAttack`, `PainDie`): spits a lost soul at its target and three when it dies, but none while
+  more than 20 are on the map. One without room to stand dies at once.
+* **Revenant** (`SkelFist`, `SkelMissile`, `Tracer`): punches, or fires a missile that every fourth tic steers toward
+  the live target by up to 16.875 degrees.
+* **Mancubus** (`FatAttack1` to `FatAttack3`): three volleys of two shots, spread by 11.25 degrees.
+* **Arch-vile** (`VileChase`, `VileTarget`, `VileAttack`): raises corpses that fit where they lie, and lights a fire
+  before its victim that hurts for 20, throws it upward and explodes for 70 splash damage while the victim stays in
+  sight. A corpse raised from gibs becomes a ghost monster, as in the original, unless the [compatibility
+  flag](../compatibility-flags.md) for it is off.
+* **Boss brain** (`BrainAwake`, `BrainSpit`, `SpawnFly`, `BrainDie`): the eye spits cubes at the boss targets in turn;
+  each brings a random monster, which telefrags what stands there. The brain's death fills the room with explosions and
+  ends the level.
+* **Splash damage** (`Explode`): 128 at the centre, less with distance, to every shootable body in sight. Cyberdemons
+  and spider masterminds take none.
+* **Boss death** (`BossDeath`, `KeenDie`): when no other actor of the class lives, starts what the map expects, such as
+  lowering the floor tagged 666. The definitions crate holds the list by map.
+* **Nightmare respawn**: a counted monster's corpse that has lain 12 seconds gets a 5 in 256 chance every 32 tics to
+  rise at its map spot, with teleport fog, unless the spot is blocked. `--respawn` turns it on at any skill.
+* **Fast monsters**: on Nightmare or with `--fast`, states marked fast last half as long and some missiles fly faster.
 
 ## Player weapon
 
-The player carries the pistol as a weapon sprite and a flash sprite, stepped once per world tic before monsters, as
-classic `P_MovePsprites` does. A new player's weapon starts lowered and rises 6 units per tic (`Raise`) to its `Ready`
-state. `WeaponReady` fires while attack is held and the ammo suffices; a press shorter than a tic still fires.
-`FirePistol` uses one bullet, shows the flash with extra light and reports an accurate shot for the first of a refire
-run. `ReFire` fires again while attack is held. A dead player's weapon lowers out of view and stays there. Weapon
-switching, the fist and weapon bob are not implemented yet.
+The player carries one weapon sprite and a flash sprite, stepped once per world tic before monsters, as classic
+`P_MovePsprites` does. A weapon starts lowered and rises 6 units per tic (`Raise`) to its `Ready` state. `WeaponReady`
+fires while attack is held and the ammo suffices; a press shorter than a tic still fires. The rocket launcher and
+BFG9000 wait for a new press. While ready, the weapon sways with the player's bob.
 
-`SectorMovers` resolves each reported shot with `RuntimeLevel::fire_player_bullet`. Autoaim (`P_BulletSlope`) traces
-1024 units straight ahead, then 5.625 degrees to the left and to the right, for the first shootable actor whose height
-the crossed lines' openings leave visible; the slope to the middle of its visible part becomes the shot's slope. When
-none is found the shot follows the view's pitch, as Helion does with free look; the original fires level. Missiles
-(`P_SpawnPlayerMissile`) aim the same way. The bullet (`P_GunShot`) draws 5, 10 or 15 damage and, unless accurate, a spread of up to
-about 5.6 degrees, then travels 2048 units from 8 units above the player's middle. It damages the first shootable actor
-before a wall. Every special line it reaches is queued, and `SectorMovers` runs their gun activation. Shots and autoaim
-miss a thing whose centre lies in a blockmap block they never cross, as the original's `P_PathTraverse` does, behind the
-`blockmap_hitscan_miss` compatibility flag.
+`ReFire` fires again while attack is held; only the first pistol or chaingun shot of such a run is accurate. A number
+key, a new weapon or running out of ammo makes another weapon pending: the one in hand lowers and the new one rises. A
+dead player's weapon lowers out of view and stays there.
+
+The world tic resolves each attack the weapon reports (`WeaponAttack`): bullets of the pistol, shotgun and chaingun
+through `RuntimeLevel::fire_player_bullets`, the super shotgun's 20 wide pellets, the punch, the chainsaw's cut, or a
+missile. Autoaim (`P_BulletSlope`) traces 1024 units straight ahead, then 5.625 degrees to the left and to the right,
+for the first shootable actor whose height the crossed lines' openings leave visible; the slope to the middle of its
+visible part becomes the shot's slope. When none is found the shot follows the view's pitch, as Helion does with free
+look; the original fires level. Missiles (`P_SpawnPlayerMissile`) aim the same way. The bullet (`P_GunShot`) draws 5, 10
+or 15 damage and, unless accurate, a spread of up to about 5.6 degrees, then travels 2048 units from 8 units above the
+player's middle. It damages the first shootable actor before a wall. Every special line it reaches is queued, and the
+world tic runs their gun activation. The fist and chainsaw reach 64 and 65 units, deal 2 to 20 damage, ten times that
+for a berserk fist, and turn the player toward what they hit. The BFG9000's ball sends out 40 tracers when it explodes.
+Shots and autoaim miss a thing whose centre lies in a blockmap block they never cross, as the original's
+`P_PathTraverse` does, behind the `blockmap_hitscan_miss` compatibility flag.
 
 A bullet stops at a wall, or at the floor or ceiling it crosses first unless the `shots_pass_through_planes`
 compatibility flag is on. It leaves a bullet puff 4 units before it, as classic `P_SpawnPuff` does, unless it flies
@@ -246,8 +296,9 @@ third below 9. Puffs rise 1 unit per tic; blood starts rising 2 units per tic an
 gravity (`P_ZMovement`), which also moves every other actor that is not a missile while it has vertical momentum or
 stands above the floor. An actor stops on the highest floor and below the lowest ceiling its radius reaches. Puffs,
 blood and other effects outside the blockmap never move sideways, so they keep the floor and ceiling of the sector under
-their centre, as `P_SpawnMobj` sets them: a puff on a step's lower texture stays where it hit. A bullet's wall puff keeps
-those of the sector the bullet came through, because the sector under a grazing hit may be the far side of the wall.
+their centre, as `P_SpawnMobj` sets them: a puff on a step's lower texture stays where it hit. A bullet's wall puff
+keeps those of the sector the bullet came through, because the sector under a grazing hit may be the far side of the
+wall.
 
 The app draws the weapon and its flash over the scene where classic `R_DrawPSprite` does on a 320 by 200 view: the
 picture origin sits 1 unit right of the view's left edge and at the weapon's height relative to the view's middle, so it
