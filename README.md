@@ -96,7 +96,7 @@ Before opening a pull request, read [Getting started](docs/00_START.md) and the 
 ## Credits
 
 > [!NOTE]
-> Redlink uses LLM tools for research, implementation, debugging, and documentation. Project direction, new features, architectural decision, most of playtesting and interpersonal communications are all handled by the project maintainer, who takes ownership over such decisions.
+> Redlink uses LLM tools for research, implementation, debugging, and documentation. Project direction, new features, architectural decisions, most of playtesting and interpersonal communications are all handled by the project maintainer, who takes ownership over such decisions.
 >
 > Much of `/docs` was drafted with AI assistance; these documents act like a starting point and may miss details or fall behind the code. Users and contributors are free to skip that documentation; a human-curated guied in `/public/docs` is in progress.  
 
