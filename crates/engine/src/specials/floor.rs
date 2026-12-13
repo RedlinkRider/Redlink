@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::occupants::{
-    MoverOccupant, actors_fit_sector, carry_actors_with_floor,
+    MoverOccupant, actors_fit_sector, actors_on_floor, carry_actors,
     crusher_damage_due, damage_crushed_occupants, has_crushed_occupants,
 };
 use super::{
@@ -365,6 +365,7 @@ impl FloorMover {
         };
         let before =
             occupant.as_deref().and_then(|occupant| occupant.opening(level));
+        let riders = actors_on_floor(level, id);
         if let Some(sector) = level.sector_mut(id) {
             sector.floor_height = next;
         }
@@ -391,7 +392,7 @@ impl FloorMover {
             }
         }
         if !blocked {
-            carry_actors_with_floor(level, id, previous);
+            carry_actors(level, id, &riders);
         }
         if self.crushing
             && has_crushed_occupants(level, id, occupant.as_deref())

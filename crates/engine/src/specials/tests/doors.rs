@@ -604,3 +604,46 @@ fn timed_door_sectors_close_after_30_seconds_and_open_after_5_minutes() {
         Some(DoorPhase::Waiting { .. })
     ));
 }
+
+/// A monster of type `type_id` at `x` while the corridor's door closes from
+/// its open height; returns the level after `tics`.
+fn close_door_on(
+    type_id: u16,
+    x: f64,
+    feet_z: f64,
+    tics: u32,
+) -> (RuntimeLevel, crate::level::ActorId) {
+    let mut level = corridor(DOOR_OPEN_HEIGHT, p(-100., 0.), &[]);
+    level.set_test_sector_tag(DOOR, 9);
+    level.set_test_line_tag(WEST_WALL, 9);
+    level.set_test_line_special(WEST_WALL, 75);
+    let id = level.add_test_monster(p(x, 0.), type_id);
+    level.set_actor_pose(id, p(x, 0.), feet_z);
+    let mut movers =
+        SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+    let crossing = crate::LineCrossing { line: WEST_WALL, from_front: true };
+    movers.cross_line(&mut level, crossing);
+    run_steps(&mut movers, &mut level, None, tics);
+    (level, id)
+}
+
+#[test]
+fn a_monster_that_only_reaches_into_a_doorway_stops_the_door() {
+    const ZOMBIEMAN: u16 = 3004;
+    // A door lowers 2 units per tic and may not squeeze 56 units.
+    let (level, _) = close_door_on(ZOMBIEMAN, -10., 0., 100);
+    assert_eq!(door_ceiling(&level), 56.);
+    let (level, _) = close_door_on(ZOMBIEMAN, -30., 0., 100);
+    assert_eq!(door_ceiling(&level), 0.);
+}
+
+#[test]
+fn a_closing_door_pushes_a_floating_monster_down_before_it_stops() {
+    const CACODEMON: u16 = 3005;
+    let (level, id) = close_door_on(CACODEMON, 8., 30., 12);
+    let ceiling = door_ceiling(&level);
+    assert_eq!(ceiling, 68.);
+    assert!(level.actor(id).unwrap().feet_z() + 56. <= ceiling + 2.);
+    let (level, _) = close_door_on(CACODEMON, 8., 30., 100);
+    assert_eq!(door_ceiling(&level), 56.);
+}

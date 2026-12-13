@@ -2,10 +2,12 @@
 //! carrying them along.
 
 use super::SimulationRate;
-use crate::level::{MapPoint, RuntimeActor, RuntimeLevel, RuntimeSectorId};
+use crate::level::{
+    ActorId, MapPoint, RuntimeActor, RuntimeLevel, RuntimeSectorId,
+};
 use crate::player::{
     PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PositionCheck,
-    PositionQueryInput, check_position, query_position,
+    PositionQueryInput, check_position,
 };
 
 /// The small part of an occupant that moving sector planes need to observe.
@@ -135,74 +137,48 @@ fn is_occupant_crushed(
         )
 }
 
-/// Whether the centre of a body at `position` is in `sector`.
-fn stands_in(
-    level: &RuntimeLevel,
-    sector: RuntimeSectorId,
-    position: MapPoint,
-) -> bool {
-    level.point_sector(position).ok() == Some(sector)
-}
-
-/// Whether solid actors whose bodies occupy `sector` still fit after its
-/// current plane change.
+/// Whether every living actor that reaches into `sector` still has room for
+/// its height after a plane change. One in the air does not count where it
+/// is: the ceiling pushes it down. Source: `PIT_ChangeSector`.
 pub(super) fn actors_fit_sector(
     level: &RuntimeLevel,
     sector: RuntimeSectorId,
 ) -> bool {
-    level.actors().filter(|actor| actor.is_solid()).all(|actor| {
-        if !stands_in(level, sector, actor.position()) {
-            return true;
-        }
-        query_position(
-            level,
-            PositionQueryInput {
-                position: actor.position(),
-                feet_z: actor.feet_z(),
-                radius: actor.radius(),
-                height: actor.height(),
-                ignore_actor: Some(actor.id()),
-                missile: false,
-            },
-        )
-        .is_some_and(|query| {
-            query.geometry.fits()
-                && query.geometry.ceiling_z
-                    - actor.feet_z().max(query.geometry.floor_z)
-                    >= actor.height()
-        })
-    })
+    level.squeezed_actors(sector, RuntimeActor::is_shootable).next().is_none()
 }
 
-/// Carries grounded actors standing on a floor that advanced successfully:
-/// corpses and items too, as `P_ThingHeightClip` moves every thing in the
-/// blockmap. Missiles and effects outside it stay.
-pub(super) fn carry_actors_with_floor(
+/// The actors that stand or lie on a floor and reach into `sector`: corpses
+/// and items too, but no missiles or effects, which are not in the blockmap.
+pub(super) fn actors_on_floor(
+    level: &RuntimeLevel,
+    sector: RuntimeSectorId,
+) -> Vec<ActorId> {
+    let on_floor = |actor: &RuntimeActor| {
+        actor.grounded()
+            && actor.state().is_none_or(|state| {
+                let flags = state.definition().flags;
+                !flags.missile && !flags.no_blockmap
+            })
+    };
+    level
+        .actors_reaching(sector, on_floor)
+        .map(|(actor, _)| actor.id())
+        .collect()
+}
+
+/// Puts `riders` on the highest floor each reaches, after the floor of
+/// `sector` moved. Source: `P_ThingHeightClip`.
+pub(super) fn carry_actors(
     level: &mut RuntimeLevel,
     sector: RuntimeSectorId,
-    previous_floor: f64,
+    riders: &[ActorId],
 ) {
-    let Some(next_floor) = level.sector(sector).map(|state| state.floor_height)
-    else {
-        return;
-    };
-    if next_floor == previous_floor {
-        return;
-    }
-    let ids: Vec<_> = level
-        .actors()
-        .filter(|actor| {
-            actor.grounded()
-                && actor.state().is_none_or(|state| {
-                    let flags = state.definition().flags;
-                    !flags.missile && !flags.no_blockmap
-                })
-        })
-        .filter(|actor| stands_in(level, sector, actor.position()))
-        .filter(|actor| actor.feet_z() == previous_floor)
-        .map(|actor| (actor.id(), actor.position()))
+    let poses: Vec<_> = level
+        .actors_reaching(sector, |actor| riders.contains(&actor.id()))
+        .filter(|(actor, opening)| actor.feet_z() != opening.floor_z)
+        .map(|(actor, opening)| (actor.id(), actor.position(), opening.floor_z))
         .collect();
-    for (id, position) in ids {
-        level.set_actor_pose(id, position, next_floor);
+    for (id, position, floor) in poses {
+        level.set_actor_pose(id, position, floor);
     }
 }

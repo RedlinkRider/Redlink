@@ -304,3 +304,66 @@ fn classic_donut_changes_both_heights_and_transfers_the_ring_flat_on_arrival() {
     assert_eq!(level.sector(ring).unwrap().floor_flat, Some(flat));
     assert_eq!(level.sector(ring).unwrap().special, SectorSpecial::NONE);
 }
+
+/// The corridor with the middle part's floor at `floor`, moved by `special`
+/// on the west wall.
+fn middle_floor(floor: f64, special: i32) -> (RuntimeLevel, SectorMovers) {
+    let mut level = corridor(128., p(-100., 0.), &[]);
+    let middle = door_sector(&level);
+    level.sector_mut(middle).unwrap().floor_height = floor;
+    level.set_test_sector_tag(DOOR, 9);
+    level.set_test_line_tag(WEST_WALL, 9);
+    level.set_test_line_special(WEST_WALL, special);
+    let movers = SectorMovers::new(&level, SimulationRate::new(35.).unwrap());
+    (level, movers)
+}
+
+fn cross_west_wall(movers: &mut SectorMovers, level: &mut RuntimeLevel) {
+    let crossing = crate::LineCrossing { line: WEST_WALL, from_front: true };
+    movers.cross_line(level, crossing);
+}
+
+#[test]
+fn a_floor_carries_monsters_and_corpses_that_only_reach_into_it() {
+    let feet = |level: &RuntimeLevel, id| level.actor(id).unwrap().feet_z();
+    let (mut level, mut movers) = middle_floor(0., 92);
+    let edge = level.add_test_monster(p(-10., 0.), 3004);
+    let corpse = level.add_test_monster(p(26., 0.), 3004);
+    let clear = level.add_test_monster(p(-60., 0.), 3004);
+    level.damage_actor(corpse, 1000, None);
+    run_steps(&mut movers, &mut level, None, 40);
+    cross_west_wall(&mut movers, &mut level);
+    run_steps(&mut movers, &mut level, None, 30);
+    assert_eq!(feet(&level, edge), 24.);
+    assert_eq!(feet(&level, corpse), 24.);
+    assert_eq!(feet(&level, clear), 0.);
+
+    level.set_test_line_special(WEST_WALL, 82);
+    cross_west_wall(&mut movers, &mut level);
+    run_steps(&mut movers, &mut level, None, 10);
+    assert_eq!(feet(&level, edge), 14.);
+    run_steps(&mut movers, &mut level, None, 20);
+    assert_eq!(feet(&level, edge), 0.);
+    assert_eq!(feet(&level, corpse), 0.);
+}
+
+#[test]
+fn a_monster_at_the_edge_of_a_rising_lift_sends_it_back_down() {
+    let (mut level, mut movers) = middle_floor(60., 88);
+    let middle = door_sector(&level);
+    level.sector_mut(middle).unwrap().ceiling_height = 100.;
+    let floor =
+        |level: &RuntimeLevel| level.sector(middle).unwrap().floor_height;
+    cross_west_wall(&mut movers, &mut level);
+    run_steps(&mut movers, &mut level, None, 20);
+    assert_eq!(floor(&level), 0.);
+    level.add_test_monster(p(-10., 0.), 3004);
+    // Three seconds down, then up until less than the 56 units a zombieman
+    // needs are left below the ceiling.
+    let mut highest = 0_f64;
+    for _ in 0..200 {
+        run_steps(&mut movers, &mut level, None, 1);
+        highest = highest.max(floor(&level));
+    }
+    assert_eq!(highest, 44.);
+}

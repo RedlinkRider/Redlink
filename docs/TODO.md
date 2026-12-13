@@ -132,7 +132,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   difference; `p_floor.c` and `p_map.c` hold the original's behavior.
   - [ ] Stop floor crushers eight units below the lowest adjacent ceiling.
   - [ ] Spray blood from living bodies a crusher hurts.
-  - [ ] Let a monster that only reaches into a sector stop its door or lift.
   - [ ] Check corpses after each plane move rather than once per world tic.
 - [ ] Default ghost monsters from the compatibility level (off from Boom on).
 - [ ] Hit only the player, not a monster's target, with a monster missile

@@ -22,6 +22,10 @@
   25 works by walking over it, not as a switch, and 72 no longer hurts.
 - Crush monsters, corpses and players that stand only partly under a crusher.
   Dropped items and corpses at the edge of a closing door are crushed too.
+- Stop doors and lifts for monsters that stand only partly in their way, and
+  carry monsters, corpses and items at the edge of a moving floor along. They
+  used to hang in the air or sink into the lift. A closing door pushes a
+  floating monster down before it opens again.
 
 ## v0.8.0
 

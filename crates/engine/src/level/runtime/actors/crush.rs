@@ -53,23 +53,38 @@ impl RuntimeLevel {
         sector: RuntimeSectorId,
         chosen: impl Fn(&RuntimeActor) -> bool,
     ) -> impl Iterator<Item = &RuntimeActor> {
+        self.actors_reaching(sector, chosen)
+            .filter(|(actor, opening)| {
+                opening.ceiling_z - opening.floor_z < actor.height
+            })
+            .map(|(actor, _)| actor)
+    }
+
+    /// The actors `chosen` by the caller that reach into `sector`, each with
+    /// the highest floor and lowest ceiling it reaches.
+    pub(crate) fn actors_reaching(
+        &self,
+        sector: RuntimeSectorId,
+        chosen: impl Fn(&RuntimeActor) -> bool,
+    ) -> impl Iterator<Item = (&RuntimeActor, PositionCheck)> {
         let bounds = self.sector_boxes.get(sector.0).copied().flatten();
-        self.actors().filter(move |actor| {
-            bounds.is_some_and(|bounds| {
-                bounds.is_near(actor.position, actor.radius)
-            }) && chosen(actor)
-                && self.is_squeezed(
-                    sector,
-                    PositionQueryInput {
-                        position: actor.position,
-                        feet_z: actor.feet_z,
-                        radius: actor.radius,
-                        height: actor.height,
-                        ignore_actor: Some(actor.id),
-                        missile: false,
-                    },
-                )
-        })
+        self.actors()
+            .filter(move |actor| {
+                bounds.is_some_and(|bounds| {
+                    bounds.is_near(actor.position, actor.radius)
+                }) && chosen(actor)
+            })
+            .filter_map(move |actor| {
+                let body = PositionQueryInput {
+                    position: actor.position,
+                    feet_z: actor.feet_z,
+                    radius: actor.radius,
+                    height: actor.height,
+                    ignore_actor: Some(actor.id),
+                    missile: false,
+                };
+                Some((actor, self.opening_in(sector, body)?))
+            })
     }
 
     /// Whether `body` reaches into `sector`, and the floors and ceilings it
@@ -79,16 +94,25 @@ impl RuntimeLevel {
         sector: RuntimeSectorId,
         body: PositionQueryInput,
     ) -> bool {
-        query_position(self, body).is_some_and(|query| {
-            let PositionCheck { floor_z, ceiling_z, .. } = query.geometry;
-            ceiling_z - floor_z < body.height
-                && (query.geometry.sector == sector
-                    || query.contacted_lines.iter().any(|&line| {
-                        self.line(line).is_some_and(|line| {
-                            [line.front, line.back].contains(&Some(sector))
-                        })
-                    }))
+        self.opening_in(sector, body).is_some_and(|opening| {
+            opening.ceiling_z - opening.floor_z < body.height
         })
+    }
+
+    /// The floors and ceilings around `body`, if it reaches into `sector`.
+    fn opening_in(
+        &self,
+        sector: RuntimeSectorId,
+        body: PositionQueryInput,
+    ) -> Option<PositionCheck> {
+        let query = query_position(self, body)?;
+        let reaches = query.geometry.sector == sector
+            || query.contacted_lines.iter().any(|&line| {
+                self.line(line).is_some_and(|line| {
+                    [line.front, line.back].contains(&Some(sector))
+                })
+            });
+        reaches.then_some(query.geometry)
     }
 }
 
