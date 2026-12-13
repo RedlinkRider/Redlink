@@ -2,7 +2,7 @@
 //! carrying them along.
 
 use super::SimulationRate;
-use crate::level::{MapPoint, RuntimeLevel, RuntimeSectorId};
+use crate::level::{MapPoint, RuntimeActor, RuntimeLevel, RuntimeSectorId};
 use crate::player::{
     PLAYER_HEIGHT, PlayerBody, PositionCheck, PositionQueryInput,
     check_position, query_position,
@@ -81,29 +81,13 @@ pub(super) fn damage_crushed_occupants<O: MoverOccupant>(
     sector: RuntimeSectorId,
     occupant: Option<&mut O>,
 ) {
-    let Some(bounds) = level.sector(sector) else { return };
-    let floor = bounds.floor_height;
-    let ceiling = bounds.ceiling_height;
-    let clearance = ceiling - floor;
     if let Some(occupant) = occupant
-        && occupant.is_alive()
-        && level.point_sector(occupant.position()).ok() == Some(sector)
-        && (occupant.feet_z() < floor
-            || occupant.feet_z() + occupant.standing_height() > ceiling)
+        && is_occupant_crushed(level, sector, occupant)
     {
         occupant.take_damage(CRUSH_DAMAGE);
     }
-    let actors: Vec<_> = level
-        .actors()
-        .filter(|actor| {
-            actor.is_alive()
-                && level.point_sector(actor.position()).ok() == Some(sector)
-                && (actor.feet_z() < floor
-                    || actor.feet_z() + actor.height() > ceiling
-                    || actor.height() > clearance)
-        })
-        .map(|actor| actor.id())
-        .collect();
+    let actors: Vec<_> =
+        crushed_actors(level, sector).map(RuntimeActor::id).collect();
     for actor in actors {
         level.damage_actor(actor, CRUSH_DAMAGE, None);
     }
@@ -114,21 +98,60 @@ pub(super) fn has_crushed_occupants<O: MoverOccupant>(
     sector: RuntimeSectorId,
     occupant: Option<&O>,
 ) -> bool {
-    let Some(bounds) = level.sector(sector) else { return false };
-    let floor = bounds.floor_height;
-    let ceiling = bounds.ceiling_height;
-    let clearance = ceiling - floor;
-    occupant.is_some_and(|occupant| {
-        occupant.is_alive()
-            && level.point_sector(occupant.position()).ok() == Some(sector)
-            && (occupant.feet_z() < floor
-                || occupant.feet_z() + occupant.standing_height() > ceiling)
-    }) || level.actors().any(|actor| {
+    occupant
+        .is_some_and(|occupant| is_occupant_crushed(level, sector, occupant))
+        || crushed_actors(level, sector).next().is_some()
+}
+
+fn is_occupant_crushed(
+    level: &RuntimeLevel,
+    sector: RuntimeSectorId,
+    occupant: &impl MoverOccupant,
+) -> bool {
+    occupant.is_alive()
+        && stands_in(level, sector, occupant.position())
+        && !fits_between_planes(
+            level,
+            sector,
+            occupant.feet_z(),
+            occupant.standing_height(),
+        )
+}
+
+fn crushed_actors(
+    level: &RuntimeLevel,
+    sector: RuntimeSectorId,
+) -> impl Iterator<Item = &RuntimeActor> {
+    level.actors().filter(move |actor| {
         actor.is_alive()
-            && level.point_sector(actor.position()).ok() == Some(sector)
-            && (actor.feet_z() < floor
-                || actor.feet_z() + actor.height() > ceiling
-                || actor.height() > clearance)
+            && stands_in(level, sector, actor.position())
+            && !fits_between_planes(
+                level,
+                sector,
+                actor.feet_z(),
+                actor.height(),
+            )
+    })
+}
+
+/// Whether the centre of a body at `position` is in `sector`.
+fn stands_in(
+    level: &RuntimeLevel,
+    sector: RuntimeSectorId,
+    position: MapPoint,
+) -> bool {
+    level.point_sector(position).ok() == Some(sector)
+}
+
+fn fits_between_planes(
+    level: &RuntimeLevel,
+    sector: RuntimeSectorId,
+    feet_z: f64,
+    height: f64,
+) -> bool {
+    level.sector(sector).is_none_or(|sector| {
+        feet_z >= sector.floor_height
+            && feet_z + height <= sector.ceiling_height
     })
 }
 
@@ -139,7 +162,7 @@ pub(super) fn actors_fit_sector(
     sector: RuntimeSectorId,
 ) -> bool {
     level.actors().filter(|actor| actor.is_solid()).all(|actor| {
-        if level.point_sector(actor.position()).ok() != Some(sector) {
+        if !stands_in(level, sector, actor.position()) {
             return true;
         }
         query_position(
@@ -186,9 +209,7 @@ pub(super) fn carry_actors_with_floor(
                     !flags.missile && !flags.no_blockmap
                 })
         })
-        .filter(|actor| {
-            level.point_sector(actor.position()).ok() == Some(sector)
-        })
+        .filter(|actor| stands_in(level, sector, actor.position()))
         .filter(|actor| actor.feet_z() == previous_floor)
         .map(|actor| (actor.id(), actor.position()))
         .collect();
