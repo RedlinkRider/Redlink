@@ -1,5 +1,3 @@
-use std::collections::{BTreeMap, BTreeSet};
-use std::ops::Range;
 use std::sync::Arc;
 
 use redlink_definitions::actors::boss_death_specials;
@@ -9,21 +7,14 @@ use redlink_resources::{
 };
 
 use super::blockmap::{block_extent, blockmap_origin};
-use super::spatial::{
-    build_line_grid, build_thing_grid, point_subsector, runtime_node,
-    validate_bsp,
-};
+use super::parts::{LevelParts, RuntimeSubsectors};
+use super::spatial::{point_subsector, runtime_node, validate_bsp};
 use super::{
-    ActorArena, DoomPlayerNumber, KeyPickup, MapPoint, PlayerStart,
-    RuntimeLevel, RuntimeLine, RuntimeMapError, RuntimeNode, RuntimeSector,
-    RuntimeSectorId, RuntimeThing, RuntimeThingId, SkillLevel,
-    TeleportDestination,
+    MapPoint, RuntimeLevel, RuntimeLine, RuntimeMapError, RuntimeNode,
+    RuntimeSector, RuntimeSectorId, RuntimeThing, RuntimeThingId,
 };
 use crate::compat::{CompatibilityProfile, GameFamily};
-use crate::random::GameplayRandom;
 use crate::specials::{decode_line_special, decode_sector_special};
-
-const TELEPORT_DESTINATION: u16 = 14;
 
 impl RuntimeLevel {
     /// Converts resource-owned decoded map records into gameplay state,
@@ -50,72 +41,26 @@ impl RuntimeLevel {
         validate_bsp(&nodes, subsectors.sectors.len())?;
         let things = runtime_things(map, &nodes, &subsectors.sectors)?;
 
-        let (line_grid, overflow_lines) = build_line_grid(&lines);
-        let (thing_grid, overflow_blocking_things) =
-            build_thing_grid(&things, map.format());
-        let reject = map
+        let blockmap_origin = blockmap_origin(map);
+        let mut level = Self::new(LevelParts {
+            lines,
+            sectors,
+            subsectors,
+            nodes,
+            things,
+            blockmap_origin,
+            blockmap_size: block_extent(blockmap_origin, map),
+            profile,
+        });
+        level.reject = map
             .source_lumps()
             .find(|lump| lump.name() == "REJECT")
             .map(|lump| lump.bytes().to_vec())
             .unwrap_or_default();
-        let keys = key_pickups(&things);
-        let map30 = map.name().eq_ignore_ascii_case("MAP30");
-        let boss_deaths = boss_death_specials(map.name());
-        let blockmap_origin = blockmap_origin(map);
-        Ok(Self {
-            initial_lines: lines.clone(),
-            lines,
-            line_grid,
-            overflow_lines,
-            thing_grid,
-            overflow_blocking_things,
-            initial_sectors: sectors.clone(),
-            sectors,
-            subsector_sectors: subsectors.sectors,
-            seg_lines: map.segs().map(|seg| seg.linedef).collect(),
-            subsector_segs: subsectors.segs,
-            nodes,
-            player_starts: player_starts(&things),
-            teleport_destinations: teleport_destinations(&things),
-            things,
-            actors: ActorArena::new(
-                blockmap_origin,
-                block_extent(blockmap_origin, map),
-            ),
-            skill: SkillLevel::default(),
-            monsters_enabled: true,
-            fast: false,
-            respawn: false,
-            thing_collision_enabled: true,
-            collected_things: BTreeSet::new(),
-            thing_pickup_revision: 0,
-            source_map: Some(source_map),
-            initial_keys: keys.clone(),
-            keys,
-            profile,
-            random: GameplayRandom::new_game(),
-            reject,
-            monster_line_uses: Vec::new(),
-            monster_line_crossings: Vec::new(),
-            player_hits: Vec::new(),
-            shot_lines: Vec::new(),
-            monster_shot_lines: Vec::new(),
-            kills: 0,
-            blockmap_origin,
-            map30,
-            found_secrets: 0,
-            level_tics: 0,
-            player_angle_degrees: 0.0,
-            player_shadow: false,
-            ghost_monsters: true,
-            missing_weapons: &[],
-            boss_deaths,
-            boss_death_effects: Vec::new(),
-            step_ids: Vec::new(),
-            brain_targets: Vec::new(),
-            brain_target_next: 0,
-            brain_spit_toggle: false,
-        })
+        level.map30 = map.name().eq_ignore_ascii_case("MAP30");
+        level.boss_deaths = boss_death_specials(map.name());
+        level.source_map = Some(source_map);
+        Ok(level)
     }
 }
 
@@ -264,20 +209,16 @@ fn set_lower_texture_heights(
     }
 }
 
-/// The sector and the seg range of every subsector.
-struct RuntimeSubsectors {
-    sectors: Vec<RuntimeSectorId>,
-    segs: Vec<Range<usize>>,
-}
-
 fn runtime_subsectors(
     map: &DecodedMap,
     sidedefs: &[MapSidedef],
 ) -> Result<RuntimeSubsectors, RuntimeMapError> {
     let linedefs: Vec<_> = map.linedefs().collect();
     let segs: Vec<_> = map.segs().collect();
-    let mut subsectors =
-        RuntimeSubsectors { sectors: Vec::new(), segs: Vec::new() };
+    let mut subsectors = RuntimeSubsectors {
+        seg_lines: segs.iter().map(|seg| seg.linedef).collect(),
+        ..RuntimeSubsectors::default()
+    };
     for (index, subsector) in map.subsectors().enumerate() {
         let first = subsector.first_seg;
         if subsector.seg_count == 0 {
@@ -335,56 +276,4 @@ fn runtime_things(
         });
     }
     Ok(things)
-}
-
-/// Each player's start; the last one placed counts.
-fn player_starts(things: &[RuntimeThing]) -> [Option<PlayerStart>; 4] {
-    let mut starts = [None; 4];
-    for thing in things {
-        if let Some(player) = DoomPlayerNumber::from_thing_type(thing.type_id)
-            && let Some(start) = starts.get_mut(player.index())
-        {
-            *start = Some(PlayerStart {
-                position: thing.position,
-                height: thing.height,
-                angle_degrees: thing.angle_degrees,
-                sector: thing.sector,
-            });
-        }
-    }
-    starts
-}
-
-fn key_pickups(things: &[RuntimeThing]) -> Vec<KeyPickup> {
-    things
-        .iter()
-        .filter_map(|thing| {
-            let (color, item) = KeyPickup::kind(thing.type_id)?;
-            Some(KeyPickup {
-                id: thing.id,
-                position: thing.position,
-                sector: thing.sector,
-                color,
-                item,
-            })
-        })
-        .collect()
-}
-
-fn teleport_destinations(
-    things: &[RuntimeThing],
-) -> BTreeMap<RuntimeSectorId, Vec<TeleportDestination>> {
-    let mut destinations = BTreeMap::<_, Vec<_>>::new();
-    for thing in things {
-        if thing.type_id == TELEPORT_DESTINATION {
-            destinations.entry(thing.sector).or_default().push(
-                TeleportDestination {
-                    id: thing.id,
-                    position: thing.position,
-                    angle_degrees: thing.angle_degrees,
-                },
-            );
-        }
-    }
-    destinations
 }

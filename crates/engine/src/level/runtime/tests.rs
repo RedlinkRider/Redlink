@@ -1,5 +1,6 @@
 mod support;
 
+use super::parts::{LevelParts, RuntimeSubsectors};
 use super::*;
 use crate::{LevelLoadError, LevelOptions};
 use redlink_resources::{LumpName, ResourceStore};
@@ -84,18 +85,13 @@ fn assert_grid_matches_oracle(level: &RuntimeLevel, point: MapPoint) {
 fn level() -> RuntimeLevel {
     let sectors =
         vec![RuntimeSector::new(0.0, 128.0), RuntimeSector::new(24.0, 128.0)];
-    RuntimeLevel {
-        initial_lines: vec![],
+    let mut level = RuntimeLevel::new(LevelParts {
         lines: vec![],
-        line_grid: super::spatial::CellGrid::new(),
-        overflow_lines: vec![],
-        thing_grid: super::spatial::CellGrid::new(),
-        overflow_blocking_things: vec![],
-        initial_sectors: sectors.clone(),
         sectors,
-        subsector_sectors: vec![RuntimeSectorId(0), RuntimeSectorId(1)],
-        seg_lines: vec![],
-        subsector_segs: vec![],
+        subsectors: RuntimeSubsectors {
+            sectors: vec![RuntimeSectorId(0), RuntimeSectorId(1)],
+            ..RuntimeSubsectors::default()
+        },
         nodes: vec![RuntimeNode {
             origin: MapPoint { x: 0.0, y: 0.0 },
             direction: MapPoint { x: 0.0, y: 1.0 },
@@ -103,53 +99,17 @@ fn level() -> RuntimeLevel {
             left: MapNodeChild::Subsector(1),
         }],
         things: vec![],
-        actors: super::ActorArena::new(MapPoint { x: 0.0, y: 0.0 }, (8, 8)),
-        skill: SkillLevel::default(),
-        monsters_enabled: true,
-        fast: false,
-        respawn: false,
-        thing_collision_enabled: false,
-        collected_things: BTreeSet::new(),
-        thing_pickup_revision: 0,
-        source_map: None,
-        teleport_destinations: BTreeMap::new(),
-        keys: Vec::new(),
-        initial_keys: Vec::new(),
-        player_starts: [
-            Some(PlayerStart {
-                position: MapPoint { x: 1.0, y: 0.0 },
-                height: 0.0,
-                angle_degrees: 0,
-                sector: RuntimeSectorId(0),
-            }),
-            None,
-            None,
-            None,
-        ],
-        profile: CompatibilityProfile::DEFAULT,
-        random: crate::random::GameplayRandom::new_game(),
-        reject: Vec::new(),
-        monster_line_uses: Vec::new(),
-        monster_line_crossings: Vec::new(),
-        player_hits: Vec::new(),
-        shot_lines: Vec::new(),
-        monster_shot_lines: Vec::new(),
-        kills: 0,
         blockmap_origin: MapPoint { x: 0.0, y: 0.0 },
-        map30: false,
-        found_secrets: 0,
-        level_tics: 0,
-        player_angle_degrees: 0.0,
-        player_shadow: false,
-        ghost_monsters: true,
-        missing_weapons: &[],
-        boss_deaths: &[],
-        boss_death_effects: Vec::new(),
-        step_ids: Vec::new(),
-        brain_targets: Vec::new(),
-        brain_target_next: 0,
-        brain_spit_toggle: false,
-    }
+        blockmap_size: (8, 8),
+        profile: CompatibilityProfile::DEFAULT,
+    });
+    level.player_starts[0] = Some(PlayerStart {
+        position: MapPoint { x: 1.0, y: 0.0 },
+        height: 0.0,
+        angle_degrees: 0,
+        sector: RuntimeSectorId(0),
+    });
+    level
 }
 
 fn one_sector_map_wad() -> Vec<u8> {

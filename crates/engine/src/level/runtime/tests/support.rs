@@ -1,13 +1,11 @@
-use std::collections::{BTreeMap, BTreeSet};
-
 use redlink_resources::MapNodeChild;
 
-use super::super::spatial::{ThingGrid, build_line_grid, build_thing_grid};
+use super::super::parts::{LevelParts, RuntimeSubsectors};
+use super::super::spatial::build_thing_grid;
 use super::super::{
-    ActorArena, CompatibilityProfile, KeyPickup, LineSpecial, MapPoint,
-    PlayerStart, RuntimeLevel, RuntimeLine, RuntimeNode, RuntimeSector,
-    RuntimeSectorId, RuntimeThing, RuntimeThingId, SkillLevel,
-    TeleportDestination,
+    CompatibilityProfile, KeyPickup, LineSpecial, MapPoint, PlayerStart,
+    RuntimeLevel, RuntimeLine, RuntimeNode, RuntimeSector, RuntimeSectorId,
+    RuntimeThing, RuntimeThingId, TeleportDestination,
 };
 use crate::specials::{decode_line_special, decode_sector_special};
 
@@ -39,71 +37,29 @@ impl RuntimeLevel {
                 tag: 0,
             })
             .collect();
-        let (line_grid, overflow_lines) = build_line_grid(&lines);
         let blockmap_origin = super::super::blockmap::lowest_corner(
             lines.iter().flat_map(|line| [line.start, line.end]),
         );
-        Self {
-            initial_lines: lines.clone(),
+        let mut level = Self::new(LevelParts {
             lines,
-            line_grid,
-            overflow_lines,
-            thing_grid: ThingGrid::new(),
-            overflow_blocking_things: Vec::new(),
-            initial_sectors: sectors.clone(),
             sectors,
-            subsector_sectors: vec![RuntimeSectorId(0)],
-            seg_lines: Vec::new(),
-            subsector_segs: Vec::new(),
+            subsectors: RuntimeSubsectors {
+                sectors: vec![RuntimeSectorId(0)],
+                ..RuntimeSubsectors::default()
+            },
             nodes: Vec::new(),
-            player_starts: [
-                Some(PlayerStart {
-                    position: start,
-                    height: 0.0,
-                    angle_degrees: 0,
-                    sector: RuntimeSectorId(0),
-                }),
-                None,
-                None,
-                None,
-            ],
             things: Vec::new(),
-            actors: ActorArena::new(blockmap_origin, (8, 8)),
-            skill: SkillLevel::default(),
-            monsters_enabled: true,
-            fast: false,
-            respawn: false,
-            thing_collision_enabled: true,
-            collected_things: BTreeSet::new(),
-            thing_pickup_revision: 0,
-            source_map: None,
-            teleport_destinations: BTreeMap::new(),
-            keys: Vec::new(),
-            initial_keys: Vec::new(),
-            profile: CompatibilityProfile::DEFAULT,
-            random: crate::random::GameplayRandom::new_game(),
-            reject: Vec::new(),
-            monster_line_uses: Vec::new(),
-            monster_line_crossings: Vec::new(),
-            player_hits: Vec::new(),
-            shot_lines: Vec::new(),
-            monster_shot_lines: Vec::new(),
-            kills: 0,
             blockmap_origin,
-            map30: false,
-            found_secrets: 0,
-            level_tics: 0,
-            player_angle_degrees: 0.0,
-            player_shadow: false,
-            ghost_monsters: true,
-            missing_weapons: &[],
-            boss_deaths: &[],
-            boss_death_effects: Vec::new(),
-            step_ids: Vec::new(),
-            brain_targets: Vec::new(),
-            brain_target_next: 0,
-            brain_spit_toggle: false,
-        }
+            blockmap_size: (8, 8),
+            profile: CompatibilityProfile::DEFAULT,
+        });
+        level.player_starts[0] = Some(PlayerStart {
+            position: start,
+            height: 0.0,
+            angle_degrees: 0,
+            sector: RuntimeSectorId(0),
+        });
+        level
     }
 
     #[cfg(test)]

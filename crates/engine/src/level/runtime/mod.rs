@@ -18,6 +18,7 @@ use thiserror::Error;
 mod actors;
 mod blockmap;
 mod decoded;
+mod parts;
 mod sight;
 mod spatial;
 pub use spatial::{LineCandidates, LineCandidatesIter};

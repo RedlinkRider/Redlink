@@ -1,0 +1,160 @@
+//! Puts a level together from its parts, ready for a new game.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
+
+use super::spatial::{build_line_grid, build_thing_grid};
+use super::{
+    ActorArena, DoomPlayerNumber, KeyPickup, MapPoint, PlayerStart,
+    RuntimeLevel, RuntimeLine, RuntimeNode, RuntimeSector, RuntimeSectorId,
+    RuntimeThing, SkillLevel, TeleportDestination,
+};
+use crate::compat::CompatibilityProfile;
+use crate::random::GameplayRandom;
+
+const TELEPORT_DESTINATION: u16 = 14;
+
+/// What differs between one level and the next.
+pub(super) struct LevelParts {
+    pub(super) lines: Vec<RuntimeLine>,
+    pub(super) sectors: Vec<RuntimeSector>,
+    pub(super) subsectors: RuntimeSubsectors,
+    pub(super) nodes: Vec<RuntimeNode>,
+    pub(super) things: Vec<RuntimeThing>,
+    pub(super) blockmap_origin: MapPoint,
+    /// Blocks along x and y.
+    pub(super) blockmap_size: (i64, i64),
+    pub(super) profile: CompatibilityProfile,
+}
+
+#[derive(Default)]
+pub(super) struct RuntimeSubsectors {
+    /// The sector of every subsector.
+    pub(super) sectors: Vec<RuntimeSectorId>,
+    /// The seg range of every subsector.
+    pub(super) segs: Vec<Range<usize>>,
+    /// The linedef of every seg; `None` for a seg without one.
+    pub(super) seg_lines: Vec<Option<usize>>,
+}
+
+impl RuntimeLevel {
+    pub(super) fn new(parts: LevelParts) -> Self {
+        let LevelParts {
+            lines,
+            sectors,
+            subsectors,
+            nodes,
+            things,
+            blockmap_origin,
+            blockmap_size,
+            profile,
+        } = parts;
+        let (line_grid, overflow_lines) = build_line_grid(&lines);
+        let (thing_grid, overflow_blocking_things) =
+            build_thing_grid(&things, redlink_resources::MapFormat::Doom);
+        let keys = key_pickups(&things);
+        Self {
+            initial_lines: lines.clone(),
+            lines,
+            line_grid,
+            overflow_lines,
+            thing_grid,
+            overflow_blocking_things,
+            initial_sectors: sectors.clone(),
+            sectors,
+            subsector_sectors: subsectors.sectors,
+            seg_lines: subsectors.seg_lines,
+            subsector_segs: subsectors.segs,
+            nodes,
+            player_starts: player_starts(&things),
+            teleport_destinations: teleport_destinations(&things),
+            things,
+            actors: ActorArena::new(blockmap_origin, blockmap_size),
+            skill: SkillLevel::default(),
+            monsters_enabled: true,
+            fast: false,
+            respawn: false,
+            thing_collision_enabled: true,
+            collected_things: BTreeSet::new(),
+            thing_pickup_revision: 0,
+            source_map: None,
+            initial_keys: keys.clone(),
+            keys,
+            profile,
+            random: GameplayRandom::new_game(),
+            reject: Vec::new(),
+            monster_line_uses: Vec::new(),
+            monster_line_crossings: Vec::new(),
+            player_hits: Vec::new(),
+            shot_lines: Vec::new(),
+            monster_shot_lines: Vec::new(),
+            kills: 0,
+            blockmap_origin,
+            map30: false,
+            found_secrets: 0,
+            level_tics: 0,
+            player_angle_degrees: 0.0,
+            player_shadow: false,
+            ghost_monsters: true,
+            missing_weapons: &[],
+            boss_deaths: &[],
+            boss_death_effects: Vec::new(),
+            step_ids: Vec::new(),
+            brain_targets: Vec::new(),
+            brain_target_next: 0,
+            brain_spit_toggle: false,
+        }
+    }
+}
+
+/// Each player's start; the last one placed counts.
+fn player_starts(things: &[RuntimeThing]) -> [Option<PlayerStart>; 4] {
+    let mut starts = [None; 4];
+    for thing in things {
+        if let Some(player) = DoomPlayerNumber::from_thing_type(thing.type_id)
+            && let Some(start) = starts.get_mut(player.index())
+        {
+            *start = Some(PlayerStart {
+                position: thing.position,
+                height: thing.height,
+                angle_degrees: thing.angle_degrees,
+                sector: thing.sector,
+            });
+        }
+    }
+    starts
+}
+
+fn key_pickups(things: &[RuntimeThing]) -> Vec<KeyPickup> {
+    things
+        .iter()
+        .filter_map(|thing| {
+            let (color, item) = KeyPickup::kind(thing.type_id)?;
+            Some(KeyPickup {
+                id: thing.id,
+                position: thing.position,
+                sector: thing.sector,
+                color,
+                item,
+            })
+        })
+        .collect()
+}
+
+fn teleport_destinations(
+    things: &[RuntimeThing],
+) -> BTreeMap<RuntimeSectorId, Vec<TeleportDestination>> {
+    let mut destinations = BTreeMap::<_, Vec<_>>::new();
+    for thing in things {
+        if thing.type_id == TELEPORT_DESTINATION {
+            destinations.entry(thing.sector).or_default().push(
+                TeleportDestination {
+                    id: thing.id,
+                    position: thing.position,
+                    angle_degrees: thing.angle_degrees,
+                },
+            );
+        }
+    }
+    destinations
+}

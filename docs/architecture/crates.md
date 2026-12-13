@@ -157,7 +157,8 @@ ID represents.
   adapter](../../crates/app/src/session/intermission.rs) advances the engine's intermission and loads the map it names,
   and [intermission UI](../../crates/app/src/session/intermission_ui.rs) builds its pages.
 - The [runtime level](../../crates/engine/src/level/runtime/mod.rs) owns gameplay map state. Its child modules handle [map
-  construction](../../crates/engine/src/level/runtime/decoded.rs), [spatial
+  construction](../../crates/engine/src/level/runtime/decoded.rs), [starting
+  state](../../crates/engine/src/level/runtime/parts.rs), [spatial
   queries](../../crates/engine/src/level/runtime/spatial.rs), and [actor
   storage](../../crates/engine/src/level/runtime/actors/mod.rs).
 - The [map exit routes](../../crates/engine/src/level/exit.rs) name the map and finale that follow an exit; the app
