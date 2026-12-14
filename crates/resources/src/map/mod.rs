@@ -5,6 +5,7 @@ use crustywad::map::{Map, TextureRef};
 use crate::LumpName;
 
 mod bsp;
+mod decode;
 #[cfg(test)]
 mod tests;
 
