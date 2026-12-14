@@ -342,26 +342,33 @@ fn new_game_and_skill_hotkeys_match_the_original_menu() {
 }
 
 #[test]
-fn registered_episode_four_uses_episode_one_like_doom_110() {
-    let mut menu = MenuController::new(
-        &ScreenPictures::default(),
-        vec![1, 2, 3],
-        MapNamingScheme::Episodes,
-        320.0,
-    );
-    menu.open(MenuKind::Doom);
-    assert_eq!(menu.key(KeyCode::Enter), None);
-    for _ in 0..3 {
-        assert_eq!(menu.key(KeyCode::ArrowDown), None);
+fn the_menu_lists_episode_four_only_when_it_is_there() {
+    for (available, down_presses, chosen) in [
+        (vec![1], 3, 1),
+        (vec![1, 2, 3], 3, 1),
+        (vec![1, 2, 3, 4], 3, 4),
+        (vec![1, 2, 3, 4], 4, 1),
+    ] {
+        let mut menu = MenuController::new(
+            &ScreenPictures::default(),
+            available,
+            MapNamingScheme::Episodes,
+            320.0,
+        );
+        menu.open(MenuKind::Doom);
+        assert_eq!(menu.key(KeyCode::Enter), None);
+        for _ in 0..down_presses {
+            assert_eq!(menu.key(KeyCode::ArrowDown), None);
+        }
+        assert_eq!(menu.key(KeyCode::Enter), None);
+        assert_eq!(
+            menu.key(KeyCode::Enter),
+            Some(MenuAction::NewGame {
+                episode: Some(chosen),
+                skill: redlink_engine::SkillLevel::Medium,
+            }),
+        );
     }
-    assert_eq!(menu.key(KeyCode::Enter), None);
-    assert_eq!(
-        menu.key(KeyCode::Enter),
-        Some(MenuAction::NewGame {
-            episode: Some(1),
-            skill: redlink_engine::SkillLevel::Medium,
-        }),
-    );
 }
 
 #[test]

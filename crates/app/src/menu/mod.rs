@@ -443,6 +443,16 @@ struct HelpPage {
     skull: [f32; 2],
 }
 
+/// The episodes the menu lists: the first three even when they are missing,
+/// since the shareware refuses them with a message, and the fourth only when
+/// it is there. Source: `M_Init`.
+fn listed_episodes(available: &[u8]) -> Vec<u8> {
+    match available.last() {
+        None => Vec::new(),
+        Some(&last) => (1..=last.max(3)).collect(),
+    }
+}
+
 impl DoomMenu {
     fn new(
         pictures: &ScreenPictures,
@@ -545,11 +555,7 @@ impl DoomMenu {
         let options = OptionsMenu::new(pictures, &mut fallback, font);
         let options_background = pictures.border_picture();
         let available_episodes = episodes;
-        let episodes = if available_episodes.is_empty() {
-            Vec::new()
-        } else {
-            vec![1, 2, 3, 4]
-        };
+        let episodes = listed_episodes(&available_episodes);
         Self {
             logo,
             labels,
@@ -929,16 +935,6 @@ impl DoomMenu {
         let episode = self.episodes.get(self.episode_selected).copied()?;
         if self.available_episodes.contains(&episode) {
             self.chosen_episode = Some(episode);
-            self.skill_selected = 2;
-            self.page = DoomMenuPage::Skill;
-        } else if episode == 4
-            && [1, 2, 3]
-                .iter()
-                .all(|episode| self.available_episodes.contains(episode))
-        {
-            // Doom 1.10's registered game accepts this choice but starts
-            // episode one because Thy Flesh Consumed requires Ultimate Doom.
-            self.chosen_episode = Some(1);
             self.skill_selected = 2;
             self.page = DoomMenuPage::Skill;
         } else {
