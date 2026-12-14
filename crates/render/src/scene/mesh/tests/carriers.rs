@@ -1,3 +1,4 @@
+use super::super::polygon::polygon_area;
 use super::*;
 use redlink_resources::{MapLinedef, MapNode, MapSeg};
 

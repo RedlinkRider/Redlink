@@ -19,10 +19,8 @@ pub(super) use free_standing::joined_lines;
 use free_standing::{FreeStandingLines, ShownPlanes};
 use open_steps::OpenSteps;
 
-use super::geometry::{
-    bsp_cell_polygons, centroid, polygon_area, polygon_is_strictly_convex,
-    subsector_polygon,
-};
+use super::leaves::{bsp_cell_polygons, subsector_polygon};
+use super::polygon::{centroid, polygon_area, polygon_is_strictly_convex};
 use super::sector_lines::SectorLines;
 use super::{
     HeightLimit, PlaneKind, SKY_FLAT, SceneBatch, SceneDiagnostics, SceneError,

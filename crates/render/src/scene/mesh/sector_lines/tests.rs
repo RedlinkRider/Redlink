@@ -1,4 +1,5 @@
-use super::super::geometry::{outside_void, polygon_area};
+use super::super::leaves::outside_void;
+use super::super::polygon::polygon_area;
 use super::*;
 
 const YARD: usize = 0;

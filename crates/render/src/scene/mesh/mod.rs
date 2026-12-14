@@ -2,12 +2,14 @@
 
 mod animation;
 mod faced_sides;
-mod geometry;
 mod grouping;
+mod leaves;
 mod line_grid;
 mod masked_order;
 mod owner;
+mod partitions;
 mod planes;
+mod polygon;
 mod seams;
 mod sector_lines;
 mod sky;

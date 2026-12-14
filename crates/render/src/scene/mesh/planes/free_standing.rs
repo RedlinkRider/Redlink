@@ -8,7 +8,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use redlink_resources::{MapLinedef, MapSector, MapSidedef, MapVertex};
 
-use super::super::geometry::{centroid, split_by_line};
+use super::super::polygon::{centroid, split_by_line};
 use super::super::sector_lines::{SectorLine, SectorLines};
 
 /// Rays that show a group to be ordinary when all meet a sector it names.

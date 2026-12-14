@@ -83,7 +83,7 @@ fn subsector_polygon_requires_a_closed_seg_chain() {
     ];
 
     let polygon =
-        super::super::geometry::subsector_polygon(&edges, &vertices).unwrap();
+        super::super::leaves::subsector_polygon(&edges, &vertices).unwrap();
     assert_eq!(polygon, [vertices[0], vertices[1], vertices[2], vertices[3]]);
 }
 
@@ -106,7 +106,7 @@ fn subsector_polygon_does_not_bridge_partition_gaps() {
     ];
 
     assert!(
-        super::super::geometry::subsector_polygon(&edges, &vertices).is_none()
+        super::super::leaves::subsector_polygon(&edges, &vertices).is_none()
     );
 }
 
