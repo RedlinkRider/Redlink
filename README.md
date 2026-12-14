@@ -1,3 +1,7 @@
+<p align="center">
+  <img align="center" width="150" src="public/assets/redlink-logo.png" alt="Redlink logo">
+</p>
+
 # Redlink
 
 > [!NOTE]

@@ -212,10 +212,6 @@ parity plan unless a step is needed sooner.
   positioning the camera at player one’s start, rendering, and writing the PPM. Explain each
   import group and preserve the standalone read-map introduction. Compare the E1M1 player-start
   image before and after on the same backend.
-
-- [ ] Rename the app's internal `noclip` names (`LaunchFlags::noclip`, `toggle_noclip`, `noclip_active`) to
-  free flight, in a mechanical commit. The launch switch is already `--dev-free-flight`. The
-  on-screen `NOCLIP` label is the owner's call.
 - [ ] Reassess extracting CPU scene construction from `redlink-render` if a
   standalone geometry tool or CI job needs to compile without `wgpu`.
   `build_map_scene` already accepts decoded map and texture data and returns a
@@ -271,20 +267,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   - [ ] Prepare map metadata handling for UMAPINFO.
 - [ ] Editable seed.
 - [ ] Turn off automap on dying.
-
-## Later: performance
-
-- [ ] Build a repeatable renderer performance suite around a balanced set of
-  ordinary IWAD scenes and generated stress scenes. Replay fixed camera paths
-  with input disabled; cover sparse and dense geometry, masked materials,
-  broad outdoor views and occluded indoor views. Pin resolution, backend,
-  build settings and adapter, report warm-up separately, and collect repeated
-  CPU and GPU timings plus scene-build, upload, geometry and draw counts.
-  Establish variance before setting budgets, and keep correctness captures
-  beside timing results so a faster but incomplete frame cannot pass.
-- [ ] Establish renderer performance budgets from the repeatable suite and
-  optimize scene construction, culling, batching and uploads against those
-  representative workloads.
+- [ ] Be able to jump to the end when intermission texts are rendered.
 
 ## Later: settings
 
@@ -300,6 +283,9 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Flag for showing ENDOOM screen
 - [ ] Render player on free-flight mode
 - [ ] Very quick and easy access for mod loading without flags or outside windows.
+- [ ] Separate menu for mod settings; store them appropriately flagged in the CFG.
+- [ ] Establish, handle and document  common system path defaults for file configs.
+- [ ] Evaluate whether CFG is the best format here?
 
 ## Later: distribution
 
@@ -319,11 +305,26 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Multi-language support.
 - [ ] Give proof that there are many commits but a vast majority of them are of manageable size.
 
+## Later: performance
+
+- [ ] Build a repeatable renderer performance suite around a balanced set of
+  ordinary IWAD scenes and generated stress scenes. Replay fixed camera paths
+  with input disabled; cover sparse and dense geometry, masked materials,
+  broad outdoor views and occluded indoor views. Pin resolution, backend,
+  build settings and adapter, report warm-up separately, and collect repeated
+  CPU and GPU timings plus scene-build, upload, geometry and draw counts.
+  Establish variance before setting budgets, and keep correctness captures
+  beside timing results so a faster but incomplete frame cannot pass.
+- [ ] Establish renderer performance budgets from the repeatable suite and
+  optimize scene construction, culling, batching and uploads against those
+  representative workloads.
+
 ## Parking lot
 
 These are directions, not scheduled work. Move an item upward only when a
 concrete need and its prerequisites justify design work.
 
+- [ ] Add Woof as technical reference.
 - [ ] PK3 and directory resources.
 - [ ] Build nodes at load time for maps that lack them, such as
   planisf2.wad, whose map has only its five data lumps. crustywad's

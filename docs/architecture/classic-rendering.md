@@ -332,8 +332,7 @@ sector around them instead of the leaf's:
 
 The sector around a part is the one that most of 16 rays from its centre meet first. The rays stop at linedefs and pass
 self-referencing ones, which can name a sector that isn't there. Taking the sector of the nearest SEG facing the part
-instead fails where the way to that SEG slips past the corner of a wall: in Frozen Time MAP01 it raised strips of the
-snowfield to the floors of the castle behind.
+instead fails where the way to that SEG slips past the corner of a wall.
 
 Sampled every 16 units over 427 maps, the drawn floor has the height and flat of the sector the linedefs give at 99.99%
 of 58 million points. The rest are mostly points on a line and deliberate self-referencing sectors.

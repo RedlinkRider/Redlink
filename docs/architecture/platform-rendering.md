@@ -234,18 +234,10 @@ of it decoding every patch, with 1–2 ms more in building the scene, which now 
 the patches in parallel (12 hardware threads) cut texture loading further to 6–7 ms. Creating the window and renderer
 took a further 48–72 ms. Building the scene takes a few milliseconds. Each batch is one draw call, and batches merge
 only consecutive geometry of one material in map order, so the scene has 50 to 80 times more batches than materials; the
-main pass time grows with them. The whole map was then drawn every frame, without culling. Sonic.wad MAP27 (Hexen
-format) and FrozenT.wad MAP01 (a PNG sky) could not be measured: the scene builder rejects Hexen maps and the
-undecodable sky stops startup.
+main pass time grows with them. The whole map was then drawn every frame, without culling.
 
 The scene builder now orders geometry by material (`crates/render/src/scene/mesh/grouping.rs`), so each material is one
-batch; only switch surfaces keep batches of their own. Measured A/B on the same setup (second 5 s window, alternating
-runs):
-
-| Map | Batches | Main pass ms | Mean frame ms |
-|---|---|---|---|
-| Freedoom 2 MAP01 | 2,306 → 79 | 2.67 → 2.28 | 3.32 → 3.06 |
-| Freedoom 2 MAP12 | 11,191 → 251 | 3.60–4.20 → 2.60–2.63 | 6.15–6.98 → 3.14–3.32 |
+batch; only switch surfaces keep batches of their own.
 
 Ordering adds 0.3–0.5 ms to building the scene. Frame time fell more than the main pass did, so issuing the draw calls
 was much of the earlier cost. The pipeline depth-tests every surface without blending, so draw order does not change the
