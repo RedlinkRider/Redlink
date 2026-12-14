@@ -409,14 +409,9 @@ fn picture_decoding_preserves_offsets_and_transparency() {
         12, 0, 0, 0, // column offset
         1, 1, 0, 7, 0, 0xFF, // one pixel on row 1, then terminator
     ];
-    let mut playpal = vec![0; 768];
-    playpal[21..24].copy_from_slice(&[10, 20, 30]);
     let mut store = ResourceStore::new();
     store
-        .mount_wad_bytes(
-            "picture.wad",
-            wad(&[("PLAYPAL", &playpal), ("TITLEPIC", &picture)]),
-        )
+        .mount_wad_bytes("picture.wad", wad(&[("TITLEPIC", &picture)]))
         .unwrap();
     let id = store
         .find(Namespace::Global, LumpName::parse("TITLEPIC").unwrap())
@@ -427,13 +422,6 @@ fn picture_decoding_preserves_offsets_and_transparency() {
     assert_eq!((image.left_offset, image.top_offset), (-2, 4));
     assert_eq!(image.pixels, [0, 7, 0]);
     assert_eq!(image.coverage, [0, 255, 0]);
-
-    let palette_id = store
-        .find(Namespace::Global, LumpName::parse("PLAYPAL").unwrap())
-        .unwrap();
-    let palettes = store.decode_palette_set(palette_id).unwrap();
-    let rgba = image.to_rgba(&palettes.palettes()[0]);
-    assert_eq!(rgba.pixels, [0, 0, 0, 0, 10, 20, 30, 255, 0, 0, 0, 0]);
 }
 
 #[test]

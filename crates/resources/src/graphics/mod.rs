@@ -32,35 +32,6 @@ pub struct IndexedImage {
     pub coverage: Vec<u8>,
 }
 
-impl IndexedImage {
-    /// Expands this indexed image into row-major RGBA8 pixels.
-    #[must_use]
-    pub fn to_rgba(&self, palette: &Palette) -> RgbaImage {
-        let mut pixels =
-            Vec::with_capacity(self.pixels.len().saturating_mul(4));
-        for (index, coverage) in self.pixels.iter().zip(&self.coverage) {
-            if *coverage != 0 {
-                let [red, green, blue] = palette.color(*index);
-                pixels.extend_from_slice(&[red, green, blue, 255]);
-            } else {
-                pixels.extend_from_slice(&[0, 0, 0, 0]);
-            }
-        }
-        RgbaImage { width: self.width, height: self.height, pixels }
-    }
-}
-
-/// Renderer-neutral, row-major RGBA8 pixels suitable for a future GPU upload.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct RgbaImage {
-    /// Width in pixels.
-    pub width: u16,
-    /// Height in pixels.
-    pub height: u16,
-    /// Four bytes per pixel in red, green, blue, alpha order.
-    pub pixels: Vec<u8>,
-}
-
 fn sequence(
     order: &[LumpName],
     first: LumpName,

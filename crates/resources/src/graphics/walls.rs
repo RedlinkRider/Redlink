@@ -146,16 +146,7 @@ impl ResourceStore {
     pub fn decode_wall_textures(
         &self,
     ) -> Result<WallTextureCatalog, ResourceError> {
-        self.decode_wall_textures_with_optional_palette(None)
-    }
-
-    /// Strictly builds the mounted classic Doom wall-texture namespace using
-    /// `palette` when a patch picture is a PNG resource.
-    pub fn decode_wall_textures_with_palette(
-        &self,
-        palette: &Palette,
-    ) -> Result<WallTextureCatalog, ResourceError> {
-        self.decode_wall_textures_with_optional_palette(Some(palette))
+        self.decode_wall_textures_internal(None, None)
     }
 
     /// Builds the wall-texture catalog and supplies direct patch pictures for
@@ -166,13 +157,6 @@ impl ResourceStore {
         palette: &Palette,
     ) -> Result<WallTextureCatalog, ResourceError> {
         self.decode_wall_textures_internal(Some(palette), Some(map))
-    }
-
-    fn decode_wall_textures_with_optional_palette(
-        &self,
-        palette: Option<&Palette>,
-    ) -> Result<WallTextureCatalog, ResourceError> {
-        self.decode_wall_textures_internal(palette, None)
     }
 
     fn decode_wall_textures_internal(
