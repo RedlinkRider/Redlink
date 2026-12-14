@@ -34,12 +34,17 @@ pub struct SceneVertex {
 }
 
 /// Which classic light falloff a surface uses.
+///
+/// Classic Doom darkens walls running along the map X axis by one light
+/// step and brightens walls along the Y axis by one, and fades planes
+/// with distance by a slightly different table than walls.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SurfaceKind {
+    /// A wall along neither map axis.
     Wall,
-    /// A wall one light step darker (classic walls along the map X axis).
+    /// A wall along the map X axis, one light step darker.
     DarkWall,
-    /// A wall one light step brighter (classic walls along the map Y axis).
+    /// A wall along the map Y axis, one light step brighter.
     BrightWall,
     /// A floor or ceiling.
     Plane,
@@ -165,7 +170,9 @@ pub struct SceneBatch {
     pub index_count: u32,
 }
 
-/// Part of a batch with the horizontal world bounds of its vertices.
+/// Part of a batch with the horizontal world bounds of its vertices, which
+/// view culling tests. A scene's clusters hold the triangles of one square
+/// map cell each.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneCluster {
     /// Index of the batch this cluster belongs to.

@@ -8,14 +8,12 @@ use redlink_resources::{
 
 use crate::mesh::{
     HeightLimit, MapScene, PlaneKind, SceneError, SceneMaterialKind,
-    ScenePlane, SceneVertex, SurfaceKind,
+    ScenePlane, SceneVertex,
 };
 use crate::{
     HeightLimit as RenderHeightLimit, MaskedEdge as RenderMaskedEdge,
-    RenderError, Renderer, SceneBatch as RenderSceneBatch,
-    SceneCluster as RenderSceneCluster, SceneColormap,
-    SceneMaterial as RenderSceneMaterial, SceneUpload,
-    SceneVertex as RenderSceneVertex, SurfaceKind as RenderSurfaceKind,
+    RenderError, Renderer, SceneColormap, SceneMaterial as RenderSceneMaterial,
+    SceneUpload, SceneVertex as RenderSceneVertex,
     TextureAnchor as RenderTextureAnchor,
 };
 
@@ -180,32 +178,12 @@ impl Renderer<'_> {
                 cut_out: descriptor.kind == SceneMaterialKind::MaskedWall,
             })
             .collect();
-        let batches: Vec<_> = scene
-            .batches
-            .iter()
-            .map(|batch| RenderSceneBatch {
-                material: batch.material,
-                first_index: batch.first_index,
-                index_count: batch.index_count,
-            })
-            .collect();
-        let clusters: Vec<_> = scene
-            .clusters
-            .iter()
-            .map(|cluster| RenderSceneCluster {
-                batch: cluster.batch,
-                first_index: cluster.first_index,
-                index_count: cluster.index_count,
-                min: cluster.min,
-                max: cluster.max,
-            })
-            .collect();
         self.set_scene(SceneUpload {
             vertices: &vertices,
             indices: &scene.indices,
             materials: &materials,
-            batches: &batches,
-            clusters: &clusters,
+            batches: &scene.batches,
+            clusters: &scene.clusters,
             plane_heights,
             sector_lights,
             colormap: SceneColormap {
@@ -272,13 +250,7 @@ fn render_vertex(
             .transpose()?,
         light_sector: u32::try_from(vertex.light.sector)
             .map_err(|_| RenderError::TooManyScenePlanes)?,
-        surface: match vertex.light.surface {
-            SurfaceKind::Wall => RenderSurfaceKind::Wall,
-            SurfaceKind::DarkWall => RenderSurfaceKind::DarkWall,
-            SurfaceKind::BrightWall => RenderSurfaceKind::BrightWall,
-            SurfaceKind::Plane => RenderSurfaceKind::Plane,
-            SurfaceKind::Sky => RenderSurfaceKind::Sky,
-        },
+        surface: vertex.light.surface,
         surface_id: vertex.owner.id(),
         wall_scroll: vertex.wall_scroll,
     })

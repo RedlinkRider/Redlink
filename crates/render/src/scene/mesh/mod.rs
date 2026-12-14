@@ -27,6 +27,8 @@ pub use switches::SceneSwitch;
 use switches::isolate_batches;
 use walls::{PendingSwitch, WallEnds, WallLine, WallSide, append_line_walls};
 
+pub use crate::upload::{SceneBatch, SceneCluster, SurfaceKind};
+
 /// Which textures animate and which are switches in a scene.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextureRules {
@@ -150,26 +152,6 @@ pub struct TextureAnchor {
     pub offset: f32,
     /// Texture height in map units.
     pub texture_height: f32,
-}
-
-/// Which classic light falloff a surface uses.
-///
-/// Classic Doom darkens walls running along the map X axis by one light
-/// step and brightens walls along the Y axis by one, and fades planes
-/// with distance by a slightly different table than walls.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SurfaceKind {
-    /// A wall along neither map axis.
-    Wall,
-    /// A wall along the map X axis, one light step darker.
-    DarkWall,
-    /// A wall along the map Y axis, one light step brighter.
-    BrightWall,
-    /// A floor or ceiling.
-    Plane,
-    /// Sky backdrop, drawn by view direction at full brightness; texture
-    /// coordinates and light sector are unused.
-    Sky,
 }
 
 /// Sector whose live light level shades a vertex, and how it fades.
@@ -358,34 +340,6 @@ pub enum SceneMaterialKind {
     Flat,
     /// A wall texture rendered with sky projection on a mutable floor.
     Sky,
-}
-
-/// Contiguous index range drawn with one material.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct SceneBatch {
-    /// Index into [`MapScene::materials`].
-    pub material: usize,
-    /// First index in [`MapScene::indices`].
-    pub first_index: u32,
-    /// Number of indices in this batch.
-    pub index_count: u32,
-}
-
-/// Part of a batch whose triangles lie in one square map cell, with the
-/// horizontal bounds that view culling tests. A batch's clusters are
-/// contiguous, in index order, and cover the batch exactly.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SceneCluster {
-    /// Index into [`MapScene::batches`].
-    pub batch: usize,
-    /// First index in [`MapScene::indices`].
-    pub first_index: u32,
-    /// Number of indices in this cluster.
-    pub index_count: u32,
-    /// Smallest world X and Z of the cluster's vertices.
-    pub min: [f32; 2],
-    /// Largest world X and Z of the cluster's vertices.
-    pub max: [f32; 2],
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
