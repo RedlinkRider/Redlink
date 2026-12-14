@@ -3,7 +3,9 @@
 use std::collections::{HashMap, HashSet};
 
 use redlink_definitions::actors::{ActorClass, ActorDefinition};
-use redlink_engine::{MapPoint, RuntimeLevel};
+use redlink_engine::{
+    DoomThingAppearance, MapPoint, RuntimeLevel, RuntimeThing,
+};
 use redlink_render::{MaterialTexels, WorldSprite};
 use redlink_resources::{
     IndexedImage, LumpName, MapFormat, Namespace, Palette, ResourceStore,
@@ -43,143 +45,19 @@ impl WorldThingSprites {
             // interpreting Hexen, UDMF, Doom 64, or unknown map type IDs.
             return result;
         }
-        let mut image_indices = HashMap::<(LumpName, bool), u32>::new();
-        let mut missing_images = HashSet::<LumpName>::new();
-        for thing in level.things() {
-            let Some(appearance) =
-                redlink_engine::doom_thing_appearance(thing.type_id)
-            else {
-                continue;
-            };
-            let first_sprite = appearance
-                .sprite_frames
-                .first()
-                .map_or(appearance.sprite_lump, |frame| frame.sprite_lump);
-            let name = match LumpName::parse(first_sprite) {
-                Ok(name) => name,
-                Err(error) => {
-                    warn!(thing_type = thing.type_id, %error, "invalid built-in map-thing sprite name");
-                    continue;
-                }
-            };
-            let Some(image) = resolve_sprite_image(
-                resources,
-                palette,
-                name,
-                Some(thing.type_id),
-                &mut image_indices,
-                &mut missing_images,
-                &mut result.images,
-            ) else {
-                continue;
-            };
-            let frames = appearance
-                .sprite_frames
-                .iter()
-                .map(|frame| {
-                    let frame_image = match LumpName::parse(frame.sprite_lump)
-                    {
-                        Ok(name) => resolve_sprite_image(
-                            resources,
-                            palette,
-                            name,
-                            Some(thing.type_id),
-                            &mut image_indices,
-                            &mut missing_images,
-                            &mut result.images,
-                        )
-                        .unwrap_or(image),
-                        Err(error) => {
-                            warn!(thing_type = thing.type_id, %error, "invalid built-in map-thing animation sprite name");
-                            image
-                        }
-                    };
-                    SpriteFrame {
-                        image: frame_image,
-                        duration_tics: frame.duration_tics,
-                        bright: frame.bright,
-                    }
-                })
-                .collect();
-            let Some(sector) = level.sector(thing.sector) else {
-                warn!(
-                    thing_type = thing.type_id,
-                    "map thing has no runtime sector"
-                );
-                continue;
-            };
-            let base_height = object_base_height(
-                appearance.spawn_height,
-                sector.floor_height,
-                sector.ceiling_height,
-                thing.height,
-            );
-            let Some(position) =
-                world_position(thing.position.x, thing.position.y, base_height)
-            else {
-                warn!(
-                    thing_type = thing.type_id,
-                    "map-thing sprite position is outside renderer range"
-                );
-                continue;
-            };
-            result.placements.push(ThingPlacement {
-                id: thing.id,
-                sector: thing.sector,
-                spawn_height: appearance.spawn_height,
-                thing_height: thing.height,
-                sprite: WorldSprite {
-                    image,
-                    position,
-                    light_level: sector.light_level,
-                    fuzz: false,
-                },
-                bright: appearance.bright,
-                frames,
-                cell: 0,
-            });
-        }
+        let mut decoder = SpriteDecoder::new(resources, palette);
+        result.placements = level
+            .things()
+            .filter_map(|thing| decoder.placement(level, thing))
+            .collect();
         result.group_placements();
-        let weapon_effects = WEAPONS
-            .iter()
-            .flat_map(|weapon| weapon.definition().spawned_classes())
-            .chain([ActorClass::TeleportFog])
-            .map(ActorImagesKey::Class);
-        let actor_keys = level.actors().flat_map(|actor| -> Vec<_> {
-            match actor.state() {
-                Some(state) => {
-                    let definition = state.definition();
-                    std::iter::once(definition.class)
-                        .chain(definition.spawned_classes())
-                        .map(ActorImagesKey::Class)
-                        .chain(
-                            definition
-                                .drop_item
-                                .map(ActorImagesKey::EditorNumber),
-                        )
-                        .collect()
-                }
-                None => actor
-                    .type_id()
-                    .map(ActorImagesKey::EditorNumber)
-                    .into_iter()
-                    .collect(),
-            }
-        });
-        for key in weapon_effects.chain(actor_keys) {
-            if result.actor_images.contains_key(&key) {
-                continue;
-            }
-            let images = resolve_actor_images(
-                resources,
-                palette,
-                key,
-                &mut image_indices,
-                &mut missing_images,
-                &mut result.images,
-            );
-            result.actor_images.insert(key, images);
+        for key in actor_keys(level) {
+            result
+                .actor_images
+                .entry(key)
+                .or_insert_with(|| decoder.actor_images(key));
         }
+        result.images = decoder.images;
         result
     }
 
@@ -214,88 +92,240 @@ impl SpriteImage {
     }
 }
 
-fn resolve_sprite_image(
-    resources: &ResourceStore,
-    palette: &Palette,
-    name: LumpName,
-    thing_type: Option<u16>,
-    image_indices: &mut HashMap<(LumpName, bool), u32>,
-    missing_images: &mut HashSet<LumpName>,
-    images: &mut Vec<SpriteImage>,
-) -> Option<u32> {
-    if let Some(image) = image_indices.get(&(name, false)).copied() {
-        return Some(image);
-    }
-    if missing_images.contains(&name) {
-        return None;
-    }
-    let Some(id) = resources.find(Namespace::Sprites, name) else {
-        warn!(
-            thing_type = ?thing_type,
-            sprite = name.as_str(),
-            "map-thing spawn sprite is missing"
-        );
-        missing_images.insert(name);
-        return None;
-    };
-    let decoded = match resources.decode_picture_with_palette(id, palette) {
-        Ok(image) => image,
-        Err(error) => {
-            warn!(thing_type = ?thing_type, %error, "map-thing spawn sprite could not be decoded");
-            missing_images.insert(name);
-            return None;
-        }
-    };
-    let image_index = match u32::try_from(images.len()) {
-        Ok(index) => index,
-        Err(_) => {
-            warn!("too many map-thing spawn sprites");
-            return None;
-        }
-    };
-    images.push(SpriteImage::from_image(&decoded));
-    image_indices.insert((name, false), image_index);
-    Some(image_index)
+/// Decodes each sprite lump once, however many frames show it.
+pub(super) struct SpriteDecoder<'a> {
+    resources: &'a ResourceStore,
+    palette: &'a Palette,
+    pub(super) images: Vec<SpriteImage>,
+    /// Index into `images` by lump and whether it is mirrored.
+    indices: HashMap<(LumpName, bool), u32>,
+    /// Lumps already reported missing or malformed.
+    missing: HashSet<LumpName>,
 }
 
-/// The rotations of every sprite frame an actor shows.
-fn resolve_actor_images(
-    resources: &ResourceStore,
-    palette: &Palette,
-    key: ActorImagesKey,
-    image_indices: &mut HashMap<(LumpName, bool), u32>,
-    missing_images: &mut HashSet<LumpName>,
-    images: &mut Vec<SpriteImage>,
-) -> Vec<ActorFrameImages> {
-    let (sprite_frames, thing_type) = match key {
-        ActorImagesKey::Class(class) => {
-            let definition = class.definition();
-            (actor_sprite_frames(definition), definition.editor_number)
+impl<'a> SpriteDecoder<'a> {
+    pub(super) fn new(
+        resources: &'a ResourceStore,
+        palette: &'a Palette,
+    ) -> Self {
+        Self {
+            resources,
+            palette,
+            images: Vec::new(),
+            indices: HashMap::new(),
+            missing: HashSet::new(),
         }
-        ActorImagesKey::EditorNumber(editor_number) => (
-            redlink_engine::doom_monster_definition(editor_number)
-                .map(|definition| (definition.sprite, definition.frame))
-                .or_else(|| thing_sprite_frame(editor_number))
-                .into_iter()
-                .collect(),
-            Some(editor_number),
-        ),
-    };
-    sprite_frames
-        .into_iter()
-        .filter_map(|(sprite, frame)| {
-            let rotations = resolve_monster_images(
-                resources,
-                palette,
-                (sprite, frame),
+    }
+
+    /// Where a map thing stands and what it shows; none for things that the
+    /// game gives no picture.
+    fn placement(
+        &mut self,
+        level: &RuntimeLevel,
+        thing: &RuntimeThing,
+    ) -> Option<ThingPlacement> {
+        let thing_type = thing.type_id;
+        let appearance = redlink_engine::doom_thing_appearance(thing_type)?;
+        let image = self.named_image(first_sprite(&appearance), thing_type)?;
+        let frames = appearance
+            .sprite_frames
+            .iter()
+            .map(|frame| SpriteFrame {
+                image: self
+                    .named_image(frame.sprite_lump, thing_type)
+                    .unwrap_or(image),
+                duration_tics: frame.duration_tics,
+                bright: frame.bright,
+            })
+            .collect();
+        let Some(sector) = level.sector(thing.sector) else {
+            warn!(thing_type, "map thing has no runtime sector");
+            return None;
+        };
+        let base_height = object_base_height(
+            appearance.spawn_height,
+            sector.floor_height,
+            sector.ceiling_height,
+            thing.height,
+        );
+        let Some(position) =
+            world_position(thing.position.x, thing.position.y, base_height)
+        else {
+            warn!(
                 thing_type,
-                image_indices,
-                missing_images,
-                images,
-            )?;
-            Some(ActorFrameImages { sprite, frame, images: rotations })
+                "map-thing sprite position is outside renderer range"
+            );
+            return None;
+        };
+        Some(ThingPlacement {
+            id: thing.id,
+            sector: thing.sector,
+            spawn_height: appearance.spawn_height,
+            thing_height: thing.height,
+            sprite: WorldSprite {
+                image,
+                position,
+                light_level: sector.light_level,
+                fuzz: false,
+            },
+            bright: appearance.bright,
+            frames,
+            cell: 0,
         })
-        .collect()
+    }
+
+    /// The rotations of every sprite frame an actor shows.
+    fn actor_images(&mut self, key: ActorImagesKey) -> Vec<ActorFrameImages> {
+        let (sprite_frames, thing_type) = match key {
+            ActorImagesKey::Class(class) => {
+                let definition = class.definition();
+                (actor_sprite_frames(definition), definition.editor_number)
+            }
+            ActorImagesKey::EditorNumber(editor_number) => (
+                redlink_engine::doom_monster_definition(editor_number)
+                    .map(|definition| (definition.sprite, definition.frame))
+                    .or_else(|| thing_sprite_frame(editor_number))
+                    .into_iter()
+                    .collect(),
+                Some(editor_number),
+            ),
+        };
+        sprite_frames
+            .into_iter()
+            .filter_map(|(sprite, frame)| {
+                let images = self.rotations(sprite, frame, thing_type)?;
+                Some(ActorFrameImages { sprite, frame, images })
+            })
+            .collect()
+    }
+
+    pub(super) fn rotations(
+        &mut self,
+        sprite: &str,
+        frame: char,
+        thing_type: Option<u16>,
+    ) -> Option<[u32; 8]> {
+        let mut directions = Vec::with_capacity(8);
+        for direction in 1_u8..=8 {
+            // A frame that lacks a rotation shows another of its own.
+            let found =
+                std::iter::once(direction).chain(1..=8).find_map(|from| {
+                    self.resources.sprite_rotation(sprite, frame, from)
+                });
+            let (name, flipped) = match found {
+                Some(found) => (found.lump, found.flipped),
+                // Reported missing by name below.
+                None => {
+                    (LumpName::parse(&format!("{sprite}{frame}1")).ok()?, false)
+                }
+            };
+            let image = self.image(name, thing_type)?;
+            directions.push(if flipped {
+                self.mirrored_image(name, image)?
+            } else {
+                image
+            });
+        }
+        directions.try_into().ok()
+    }
+
+    fn named_image(&mut self, name: &str, thing_type: u16) -> Option<u32> {
+        match LumpName::parse(name) {
+            Ok(name) => self.image(name, Some(thing_type)),
+            Err(error) => {
+                warn!(thing_type, %error, "invalid built-in map-thing sprite name");
+                None
+            }
+        }
+    }
+
+    fn image(
+        &mut self,
+        name: LumpName,
+        thing_type: Option<u16>,
+    ) -> Option<u32> {
+        if let Some(&image) = self.indices.get(&(name, false)) {
+            return Some(image);
+        }
+        if self.missing.contains(&name) {
+            return None;
+        }
+        let Some(id) = self.resources.find(Namespace::Sprites, name) else {
+            warn!(
+                ?thing_type,
+                sprite = name.as_str(),
+                "map-thing spawn sprite is missing"
+            );
+            self.missing.insert(name);
+            return None;
+        };
+        match self.resources.decode_picture_with_palette(id, self.palette) {
+            Ok(image) => {
+                self.add_image((name, false), SpriteImage::from_image(&image))
+            }
+            Err(error) => {
+                warn!(?thing_type, %error, "map-thing spawn sprite could not be decoded");
+                self.missing.insert(name);
+                None
+            }
+        }
+    }
+
+    fn mirrored_image(&mut self, name: LumpName, source: u32) -> Option<u32> {
+        if let Some(&image) = self.indices.get(&(name, true)) {
+            return Some(image);
+        }
+        let source = self.images.get(usize::try_from(source).ok()?)?;
+        let mirrored = mirror_sprite_image(source)?;
+        self.add_image((name, true), mirrored)
+    }
+
+    fn add_image(
+        &mut self,
+        key: (LumpName, bool),
+        image: SpriteImage,
+    ) -> Option<u32> {
+        let Ok(index) = u32::try_from(self.images.len()) else {
+            warn!("too many map-thing spawn sprites");
+            return None;
+        };
+        self.images.push(image);
+        self.indices.insert(key, index);
+        Some(index)
+    }
+}
+
+/// The actors whose sprites the level can show: those on it, what they fire,
+/// spawn and drop, and what the player's weapons spawn.
+fn actor_keys(level: &RuntimeLevel) -> impl Iterator<Item = ActorImagesKey> {
+    let weapon_effects = WEAPONS
+        .iter()
+        .flat_map(|weapon| weapon.definition().spawned_classes())
+        .chain([ActorClass::TeleportFog])
+        .map(ActorImagesKey::Class);
+    let actors = level.actors().flat_map(|actor| -> Vec<_> {
+        let Some(state) = actor.state() else {
+            let editor_number = actor.type_id();
+            return editor_number
+                .map(ActorImagesKey::EditorNumber)
+                .into_iter()
+                .collect();
+        };
+        let definition = state.definition();
+        std::iter::once(definition.class)
+            .chain(definition.spawned_classes())
+            .map(ActorImagesKey::Class)
+            .chain(definition.drop_item.map(ActorImagesKey::EditorNumber))
+            .collect()
+    });
+    weapon_effects.chain(actors)
+}
+
+fn first_sprite(appearance: &DoomThingAppearance) -> &'static str {
+    appearance
+        .sprite_frames
+        .first()
+        .map_or(appearance.sprite_lump, |frame| frame.sprite_lump)
 }
 
 /// The sprite and frame of a map thing's first picture, such as the item a
@@ -304,10 +334,7 @@ pub(super) fn thing_sprite_frame(
     editor_number: u16,
 ) -> Option<(&'static str, char)> {
     let appearance = redlink_engine::doom_thing_appearance(editor_number)?;
-    let lump = appearance
-        .sprite_frames
-        .first()
-        .map_or(appearance.sprite_lump, |frame| frame.sprite_lump);
+    let lump = first_sprite(&appearance);
     Some((lump.get(..4)?, lump.chars().nth(4)?))
 }
 
@@ -326,65 +353,6 @@ pub(super) fn actor_sprite_frames(
         }
     }
     frames
-}
-
-pub(super) fn resolve_monster_images(
-    resources: &ResourceStore,
-    palette: &Palette,
-    (sprite, frame): (&str, char),
-    thing_type: Option<u16>,
-    image_indices: &mut HashMap<(LumpName, bool), u32>,
-    missing_images: &mut HashSet<LumpName>,
-    images: &mut Vec<SpriteImage>,
-) -> Option<[u32; 8]> {
-    let mut directions = Vec::with_capacity(8);
-    for direction in 1_u8..=8 {
-        // A frame that lacks a rotation shows another of its own.
-        let found = std::iter::once(direction)
-            .chain(1..=8)
-            .find_map(|from| resources.sprite_rotation(sprite, frame, from));
-        let (name, flipped) = match found {
-            Some(found) => (found.lump, found.flipped),
-            // Reported missing by name below.
-            None => {
-                (LumpName::parse(&format!("{sprite}{frame}1")).ok()?, false)
-            }
-        };
-        let image = resolve_sprite_image(
-            resources,
-            palette,
-            name,
-            thing_type,
-            image_indices,
-            missing_images,
-            images,
-        )?;
-        let image = if flipped {
-            resolve_mirrored_sprite_image(name, image, image_indices, images)?
-        } else {
-            image
-        };
-        directions.push(image);
-    }
-    directions.try_into().ok()
-}
-
-fn resolve_mirrored_sprite_image(
-    name: LumpName,
-    source: u32,
-    image_indices: &mut HashMap<(LumpName, bool), u32>,
-    images: &mut Vec<SpriteImage>,
-) -> Option<u32> {
-    if let Some(image) = image_indices.get(&(name, true)).copied() {
-        return Some(image);
-    }
-    let source_index = usize::try_from(source).ok()?;
-    let source = images.get(source_index)?;
-    let mirrored = mirror_sprite_image(source)?;
-    let image_index = u32::try_from(images.len()).ok()?;
-    images.push(mirrored);
-    image_indices.insert((name, true), image_index);
-    Some(image_index)
 }
 
 pub(super) fn mirror_sprite_image(image: &SpriteImage) -> Option<SpriteImage> {

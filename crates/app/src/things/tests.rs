@@ -1,6 +1,5 @@
 use super::decode::{
-    actor_sprite_frames, mirror_sprite_image, resolve_monster_images,
-    thing_sprite_frame,
+    SpriteDecoder, actor_sprite_frames, mirror_sprite_image, thing_sprite_frame,
 };
 use super::{
     OverheadView, SpriteFrame, SpriteImage, ThingFrame, direction_index,
@@ -9,7 +8,6 @@ use super::{
 use redlink_engine::{DoomThingSpawnHeight, MapPoint, doom_thing_appearance};
 use redlink_render::MaterialTexels;
 use redlink_resources::ResourceStore;
-use std::collections::{HashMap, HashSet};
 
 /// Full-surface 320x200 view.
 const VIEW_TANGENTS_320_200: [f32; 2] = [1.2, 0.625];
@@ -255,20 +253,11 @@ fn a_frame_that_lacks_a_rotation_shows_another_of_its_own() {
         .mount_wad_bytes("test.wad", sprite_wad(&["XKELE2E8", "XKELE5"]))
         .unwrap();
     let (_, palette) = resources.decode_game_palettes().unwrap();
-    let mut images = Vec::new();
-    let found = resolve_monster_images(
-        &resources,
-        &palette,
-        ("XKEL", 'E'),
-        None,
-        &mut HashMap::new(),
-        &mut HashSet::new(),
-        &mut images,
-    )
-    .unwrap();
+    let mut decoder = SpriteDecoder::new(&resources, &palette);
+    let found = decoder.rotations("XKEL", 'E', None).unwrap();
     let [front, right, _, _, back, _, _, left] = found;
     assert_eq!(front, right);
     assert_ne!(back, right);
     assert_ne!(left, right);
-    assert_eq!(images.len(), 3);
+    assert_eq!(decoder.images.len(), 3);
 }
