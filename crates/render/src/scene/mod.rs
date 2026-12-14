@@ -69,21 +69,6 @@ impl CameraUniform {
     };
 }
 
-/// Display height of a world unit against its width, from the original's
-/// 320x200 view shown at 4:3.
-pub(crate) const PIXEL_STRETCH: f32 = 1.2;
-
-/// Projection whose half view angles have the given horizontal and vertical
-/// tangents.
-pub(crate) fn perspective(tangents: [f32; 2]) -> Mat4 {
-    rh::proj::directx::perspective(
-        2.0 * tangents[1].atan(),
-        tangents[0] / tangents[1],
-        1.0,
-        32_768.0,
-    )
-}
-
 pub(super) struct UploadedScene {
     /// Whether the sky is stretched to the view's height.
     pub(super) stretch_sky: bool,
@@ -439,7 +424,7 @@ impl UploadedScene {
         }
         let view =
             rh::view::look_to_mat4(position, forward.normalize(), Vec3::Y);
-        let view_projection = perspective(tangents) * view;
+        let view_projection = crate::view::perspective(tangents) * view;
         self.culling.set_view_projection(view_projection);
         let sky_scale =
             if self.stretch_sky { tangents[1] } else { sky_rows_per_slope() };

@@ -1,6 +1,9 @@
 use super::*;
-use crate::image::{Viewport, aspect_fit_viewport, gamma_corrected};
+use crate::image::{
+    Viewport, aspect_fit_viewport, gamma_corrected, validate_image_data,
+};
 use crate::surface::presents_unpaced;
+use crate::view::scene_view_tangents;
 
 #[test]
 fn camera_pose_preserves_eye_height_and_maps_north_to_negative_z() {

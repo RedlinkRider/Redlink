@@ -7,7 +7,8 @@
 //! that is a missing capability of the environment, not a passed check.
 
 use crate::backend::{RendererBackend, webgl2};
-use crate::{DEFAULT_FIELD_OF_VIEW_DEGREES, SurfaceSize, scene_view_tangents};
+use crate::view::scene_view_tangents;
+use crate::{DEFAULT_FIELD_OF_VIEW_DEGREES, SurfaceSize};
 use crate::{
     DevicePipelines, ScreenFlash, ScreenImage, ScreenShade, ScreenSprite,
     WorldSprite, WorldSpriteImage,

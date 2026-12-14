@@ -9,6 +9,49 @@ pub(super) struct UploadedImage {
 }
 
 impl UploadedImage {
+    pub(super) fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layout: &wgpu::BindGroupLayout,
+        width: u32,
+        height: u32,
+        pixels: &[u8],
+    ) -> Result<Self, RenderError> {
+        validate_image_data(width, height, pixels.len())?;
+        gpu::check_texture_size(device, width, height)?;
+        let texture = gpu::upload_texture(
+            device,
+            queue,
+            "Redlink presented image",
+            [width, height],
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+            pixels,
+        );
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("Redlink presented image sampler"),
+            mag_filter: wgpu::FilterMode::Nearest,
+            min_filter: wgpu::FilterMode::Nearest,
+            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            ..Default::default()
+        });
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Redlink presented image bindings"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&sampler),
+                },
+            ],
+        });
+        Ok(Self { _texture: texture, bind_group, width, height })
+    }
+
     /// Draws the image aspect-fitted and centred on a surface of `surface`
     /// size; nothing when no viewport fits.
     pub(super) fn draw(

@@ -412,7 +412,7 @@ impl WorldSprites {
             return Err(RenderError::InvalidCamera);
         }
         let forward = forward.normalize();
-        let projection = crate::scene::perspective(tangents);
+        let projection = crate::view::perspective(tangents);
         let view = rh::view::look_to_mat4(position, forward, Vec3::Y);
         let right = Vec3::new(-forward.z, 0.0, forward.x)
             .try_normalize()
