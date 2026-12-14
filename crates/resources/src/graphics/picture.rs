@@ -176,83 +176,89 @@ fn decode_tall_picture(
     picture: &Picture,
     bytes: &[u8],
 ) -> Result<IndexedImage, String> {
-    let width = usize::from(picture.width);
-    let height = usize::from(picture.height);
-    let pixel_count = width.checked_mul(height).ok_or_else(|| {
-        format!(
-            "picture dimensions {}x{} overflow",
-            picture.width, picture.height
-        )
-    })?;
-    let mut pixels = vec![0; pixel_count];
-    let mut coverage = vec![0; pixel_count];
-
-    for column_index in 0..width {
-        let table_start = 8 + column_index * 4;
-        let offset_bytes =
-            bytes.get(table_start..table_start + 4).ok_or_else(|| {
-                format!("column {column_index} offset is outside the picture")
-            })?;
-        let raw_offset =
-            i32::from_le_bytes(offset_bytes.try_into().map_err(|_| {
-                format!("column {column_index} offset is truncated")
-            })?);
-        let mut position = usize::try_from(raw_offset).map_err(|_| {
-            format!("column {column_index} has negative offset {raw_offset}")
+    let pixel_count = usize::from(picture.width)
+        .checked_mul(usize::from(picture.height))
+        .ok_or_else(|| {
+            format!(
+                "picture dimensions {}x{} overflow",
+                picture.width, picture.height
+            )
         })?;
-        let mut previous_top = None::<usize>;
-        loop {
-            let raw_top = *bytes.get(position).ok_or_else(|| {
-                format!("column {column_index} has no terminator")
-            })?;
-            if raw_top == 0xFF {
-                break;
-            }
-            let length =
-                usize::from(*bytes.get(position + 1).ok_or_else(|| {
-                    format!("column {column_index} has a truncated post header")
-                })?);
-            let top_delta = usize::from(raw_top);
-            let top = match previous_top {
-                Some(previous) if top_delta <= previous => previous + top_delta,
-                _ => top_delta,
-            };
-            previous_top = Some(top);
-            let end = top + length;
-            if end > height {
-                return Err(format!(
-                    "column {column_index} resolved post at row {top} with length {} exceeds picture height {height}",
-                    length
-                ));
-            }
-            let pixel_start = position + 3;
-            let post_pixels = bytes
-                .get(pixel_start..pixel_start + length)
-                .ok_or_else(|| {
-                    format!("column {column_index} has truncated post pixels")
-                })?;
-            for (offset, &pixel) in post_pixels.iter().enumerate() {
-                let index = (top + offset) * width + column_index;
-                let Some((pixel_slot, coverage_slot)) =
-                    pixels.get_mut(index).zip(coverage.get_mut(index))
-                else {
-                    return Err(format!(
-                        "column {column_index} resolved pixel is outside the picture"
-                    ));
-                };
-                *pixel_slot = pixel;
-                *coverage_slot = 255;
-            }
-            position += 4 + length;
-        }
-    }
-
-    Ok(IndexedImage {
+    let mut image = IndexedImage {
         width: picture.width,
         height: picture.height,
         left_offset: picture.left_offset,
         top_offset: picture.top_offset,
-        pixels,
-        coverage,
-    })
+        pixels: vec![0; pixel_count],
+        coverage: vec![0; pixel_count],
+    };
+    for column in 0..usize::from(picture.width) {
+        decode_tall_column(&mut image, column, bytes)
+            .map_err(|error| format!("column {column} {error}"))?;
+    }
+    Ok(image)
+}
+
+fn decode_tall_column(
+    image: &mut IndexedImage,
+    column: usize,
+    bytes: &[u8],
+) -> Result<(), String> {
+    let height = usize::from(image.height);
+    let mut position = column_offset(bytes, column)?;
+    let mut previous_top = None::<usize>;
+    loop {
+        let top_delta = *bytes.get(position).ok_or("has no terminator")?;
+        if top_delta == 0xFF {
+            return Ok(());
+        }
+        let length =
+            *bytes.get(position + 1).ok_or("has a truncated post header")?;
+        let (top_delta, length) = (usize::from(top_delta), usize::from(length));
+        let top = match previous_top {
+            Some(previous) if top_delta <= previous => previous + top_delta,
+            _ => top_delta,
+        };
+        previous_top = Some(top);
+        if top + length > height {
+            return Err(format!(
+                "resolved post at row {top} with length {length} exceeds picture height {height}"
+            ));
+        }
+        let pixel_start = position + 3;
+        let pixels = bytes
+            .get(pixel_start..pixel_start + length)
+            .ok_or("has truncated post pixels")?;
+        draw_post(image, column, top, pixels)?;
+        position += 4 + length;
+    }
+}
+
+/// Reads where a column's posts start from the picture's offset table.
+fn column_offset(bytes: &[u8], column: usize) -> Result<usize, String> {
+    let offset = bytes
+        .get(8 + column * 4..)
+        .and_then(|table| table.first_chunk())
+        .ok_or("offset is outside the picture")?;
+    let offset = i32::from_le_bytes(*offset);
+    usize::try_from(offset).map_err(|_| format!("has negative offset {offset}"))
+}
+
+fn draw_post(
+    image: &mut IndexedImage,
+    column: usize,
+    top: usize,
+    pixels: &[u8],
+) -> Result<(), String> {
+    for (row, &post_pixel) in (top..).zip(pixels) {
+        let at = row * usize::from(image.width) + column;
+        let (pixel, alpha) = image
+            .pixels
+            .get_mut(at)
+            .zip(image.coverage.get_mut(at))
+            .ok_or("resolved pixel is outside the picture")?;
+        *pixel = post_pixel;
+        *alpha = 255;
+    }
+    Ok(())
 }

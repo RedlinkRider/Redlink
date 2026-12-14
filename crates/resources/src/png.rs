@@ -26,21 +26,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<PngImage, String> {
     let mut reader = decoder
         .read_info()
         .map_err(|error| format!("could not read PNG header: {error}"))?;
-    let info = reader.info();
-    let width = usize::try_from(info.width)
-        .map_err(|_| format!("PNG width {} is too large", info.width))?;
-    let height = usize::try_from(info.height)
-        .map_err(|_| format!("PNG height {} is too large", info.height))?;
-    let pixel_count = width
-        .checked_mul(height)
-        .filter(|count| *count <= MAX_PIXELS)
-        .ok_or_else(|| {
-            "PNG dimensions exceed the decoded pixel limit".to_owned()
-        })?;
-    let width = u16::try_from(width)
-        .map_err(|_| "PNG width exceeds 65535 pixels".to_owned())?;
-    let height = u16::try_from(height)
-        .map_err(|_| "PNG height exceeds 65535 pixels".to_owned())?;
+    let (width, height) = checked_size(reader.info())?;
     let buffer_size = reader
         .output_buffer_size()
         .ok_or_else(|| "PNG output buffer size overflowed".to_owned())?;
@@ -58,46 +44,62 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<PngImage, String> {
         ));
     }
 
-    let channels = match frame.color_type {
-        ::png::ColorType::Grayscale => 1,
-        ::png::ColorType::GrayscaleAlpha => 2,
-        ::png::ColorType::Rgb => 3,
-        ::png::ColorType::Rgba => 4,
-        ::png::ColorType::Indexed => {
-            return Err("PNG palette indices were not expanded".to_owned());
-        }
-    };
+    let pixels = expand_to_rgba(
+        &decoded,
+        frame.color_type,
+        usize::from(width) * usize::from(height),
+    )?;
+    Ok(PngImage { width, height, pixels })
+}
+
+fn checked_size(info: &::png::Info<'_>) -> Result<(u16, u16), String> {
+    let width = usize::try_from(info.width)
+        .map_err(|_| format!("PNG width {} is too large", info.width))?;
+    let height = usize::try_from(info.height)
+        .map_err(|_| format!("PNG height {} is too large", info.height))?;
+    if width.checked_mul(height).is_none_or(|count| count > MAX_PIXELS) {
+        return Err("PNG dimensions exceed the decoded pixel limit".to_owned());
+    }
+    let width = u16::try_from(width)
+        .map_err(|_| "PNG width exceeds 65535 pixels".to_owned())?;
+    let height = u16::try_from(height)
+        .map_err(|_| "PNG height exceeds 65535 pixels".to_owned())?;
+    Ok((width, height))
+}
+
+/// Expands 8-bit samples of any color type but indexed to RGBA8.
+fn expand_to_rgba(
+    samples: &[u8],
+    color_type: ::png::ColorType,
+    pixel_count: usize,
+) -> Result<Vec<u8>, String> {
+    if color_type == ::png::ColorType::Indexed {
+        return Err("PNG palette indices were not expanded".to_owned());
+    }
+    let channels = color_type.samples();
     let expected_bytes = pixel_count
         .checked_mul(channels)
         .ok_or_else(|| "PNG pixel byte count overflowed".to_owned())?;
-    let decoded = decoded
+    let samples = samples
         .get(..expected_bytes)
         .ok_or_else(|| "PNG pixel data is truncated".to_owned())?;
-    let rgba_capacity = pixel_count
+    let capacity = pixel_count
         .checked_mul(4)
         .ok_or_else(|| "PNG RGBA byte count overflowed".to_owned())?;
-    let mut pixels = Vec::with_capacity(rgba_capacity);
-    for sample in decoded.chunks_exact(channels) {
-        match (frame.color_type, sample) {
-            (::png::ColorType::Grayscale, [gray]) => {
-                pixels.extend_from_slice(&[*gray, *gray, *gray, 255]);
-            }
-            (::png::ColorType::GrayscaleAlpha, [gray, alpha]) => {
-                pixels.extend_from_slice(&[*gray, *gray, *gray, *alpha]);
-            }
-            (::png::ColorType::Rgb, [red, green, blue]) => {
-                pixels.extend_from_slice(&[*red, *green, *blue, 255]);
-            }
-            (::png::ColorType::Rgba, [red, green, blue, alpha]) => {
-                pixels.extend_from_slice(&[*red, *green, *blue, *alpha]);
-            }
+    let mut pixels = Vec::with_capacity(capacity);
+    for sample in samples.chunks_exact(channels) {
+        let rgba = match *sample {
+            [gray] => [gray, gray, gray, 255],
+            [gray, alpha] => [gray, gray, gray, alpha],
+            [red, green, blue] => [red, green, blue, 255],
+            [red, green, blue, alpha] => [red, green, blue, alpha],
             _ => {
                 return Err(
                     "PNG scanline has an invalid pixel width".to_owned()
                 );
             }
-        }
+        };
+        pixels.extend_from_slice(&rgba);
     }
-
-    Ok(PngImage { width, height, pixels })
+    Ok(pixels)
 }
