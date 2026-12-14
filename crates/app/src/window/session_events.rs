@@ -1,8 +1,12 @@
 use std::sync::Arc;
+use std::time::Duration;
 
+use redlink_input::Action;
 use redlink_render::{FrameStatus, SurfaceSize, screen_position};
 use web_time::Instant;
-use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event::{
+    ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent,
+};
 use winit::keyboard::{KeyCode, PhysicalKey};
 
 use super::events::{
@@ -12,6 +16,7 @@ use super::events::{
 use super::input::cheat_character;
 use super::{WindowSession, idle_frame_delay};
 use crate::AppError;
+use crate::automap::AutomapController;
 use crate::menu::{MenuAction, MenuKind, MenuShortcut, next_screen_blocks};
 
 impl WindowSession {
@@ -44,137 +49,146 @@ impl WindowSession {
                 }
             }
             WindowEvent::KeyboardInput { event, is_synthetic, .. } => {
-                let pressed = event.state == ElementState::Pressed;
-                let code = match event.physical_key {
-                    PhysicalKey::Code(code) => Some(code),
-                    _ => None,
-                };
-                if pressed && self.session.editing_name() {
-                    let repeats = code == Some(KeyCode::Backspace);
-                    if is_synthetic || (event.repeat && !repeats) {
-                        return Ok(false);
-                    }
-                    let action =
-                        self.session.name_key(code, event.text.as_deref());
-                    return self.apply_menu_action(action);
-                }
-                let route = classify_keyboard_route(
-                    KeyboardEvent {
-                        code,
-                        pressed,
-                        repeat: event.repeat,
-                        synthetic: is_synthetic,
-                    },
-                    KeyboardContext {
-                        has_scene: self.session.has_scene(),
-                        intermission: self.session.intermission_active(),
-                        title: self.session.title_active(),
-                        menu: self.session.menu_kind(),
-                        double_escape_quits: self.double_escape_quits
-                            || self
-                                .redlink_settings
-                                .dev
-                                .active()
-                                .double_escape_quits,
-                        mouse_captured: self.input.mouse_captured,
-                        automap_open: self
-                            .session
-                            .automap
-                            .as_ref()
-                            .is_some_and(
-                                crate::automap::AutomapController::is_open,
-                            ),
-                    },
-                );
-                match route {
-                    KeyboardRoute::Ignore => {}
-                    KeyboardRoute::OpenMenu(kind) => self.open_menu(kind),
-                    KeyboardRoute::CloseMenu => self.close_menu_and_resume(),
-                    KeyboardRoute::CloseWindow => return Ok(true),
-                    KeyboardRoute::ReleaseMouse => {
-                        set_mouse_capture(&self.window, &mut self.input, false);
-                    }
-                    KeyboardRoute::MenuKey(code) => {
-                        let action = self.session.menu_key(code);
-                        return self.apply_menu_action(action);
-                    }
-                    KeyboardRoute::ToggleMessages => self.toggle_messages(),
-                    KeyboardRoute::MenuShortcut(shortcut) => {
-                        self.open_menu_shortcut(shortcut);
-                    }
-                    KeyboardRoute::ToggleDetail => self.session.toggle_detail(),
-                    KeyboardRoute::CycleGamma => {
-                        self.session.cycle_gamma(&mut self.renderer);
-                        self.window.request_redraw();
-                    }
-                    KeyboardRoute::ChangeHudSize(direction) => {
-                        self.session
-                            .change_view_size(&mut self.renderer, direction);
-                        self.window.request_redraw();
-                    }
-                    KeyboardRoute::ForwardGameplayKey { code, pressed } => {
-                        if pressed
-                            && let Some(character) = cheat_character(code)
-                        {
-                            self.session.cheat_character(character);
-                        }
-                        let handled =
-                            self.session.automap.as_mut().is_some_and(
-                                |automap| automap.set_key(code, pressed),
-                            );
-                        if !pressed || !handled {
-                            self.input.set_key(code, pressed);
-                        }
-                    }
-                }
+                return self.handle_key(&event, is_synthetic);
             }
-            WindowEvent::MouseWheel { delta, .. }
-                if self.session.menu_open() =>
-            {
-                let vertical = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => y,
-                    MouseScrollDelta::PixelDelta(point) => point.y as f32,
-                };
-                if vertical != 0.0 {
-                    self.session.menu_scroll(vertical < 0.0);
-                }
-            }
-            WindowEvent::MouseInput {
-                state: ElementState::Pressed,
-                button: MouseButton::Left,
-                ..
-            } if self.session.menu_open() => {
-                let point = self.menu_cursor_position();
-                let action = self.session.menu_click(point);
-                return self.apply_menu_action(action);
-            }
-            WindowEvent::MouseInput {
-                state: ElementState::Pressed, ..
-            } if self.session.title_active() => {
-                self.open_menu(MenuKind::Doom);
-            }
-            WindowEvent::MouseInput {
-                state,
-                button: MouseButton::Left,
-                ..
-            } if self.session.intermission_active() => {
-                self.input.gameplay.set_action(
-                    redlink_input::Action::Attack,
+            WindowEvent::MouseWheel { delta, .. } => self.handle_wheel(delta),
+            WindowEvent::MouseInput { state, button, .. } => {
+                return self.handle_mouse_button(
+                    button,
                     state == ElementState::Pressed,
                 );
             }
-            WindowEvent::MouseInput {
-                state: ElementState::Pressed, ..
-            } if self.session.has_scene() && !self.input.mouse_captured => {
-                set_mouse_capture(&self.window, &mut self.input, true);
-            }
-            WindowEvent::MouseInput { state, button, .. }
-                if self.session.has_scene() =>
-            {
-                self.input
-                    .set_mouse_button(button, state == ElementState::Pressed);
-            }
             _ => {}
+        }
+        Ok(false)
+    }
+
+    fn handle_key(
+        &mut self,
+        event: &KeyEvent,
+        synthetic: bool,
+    ) -> Result<bool, AppError> {
+        let pressed = event.state == ElementState::Pressed;
+        let code = match event.physical_key {
+            PhysicalKey::Code(code) => Some(code),
+            _ => None,
+        };
+        if pressed && self.session.editing_name() {
+            let repeats = code == Some(KeyCode::Backspace);
+            if synthetic || (event.repeat && !repeats) {
+                return Ok(false);
+            }
+            let action = self.session.name_key(code, event.text.as_deref());
+            return self.apply_menu_action(action);
+        }
+        let route = classify_keyboard_route(
+            KeyboardEvent { code, pressed, repeat: event.repeat, synthetic },
+            self.keyboard_context(),
+        );
+        self.follow_keyboard_route(route)
+    }
+
+    fn keyboard_context(&self) -> KeyboardContext {
+        let dev = self.redlink_settings.dev.active();
+        KeyboardContext {
+            has_scene: self.session.has_scene(),
+            intermission: self.session.intermission_active(),
+            title: self.session.title_active(),
+            menu: self.session.menu_kind(),
+            double_escape_quits: self.double_escape_quits
+                || dev.double_escape_quits,
+            mouse_captured: self.input.mouse_captured,
+            automap_open: self
+                .session
+                .automap
+                .as_ref()
+                .is_some_and(AutomapController::is_open),
+        }
+    }
+
+    fn follow_keyboard_route(
+        &mut self,
+        route: KeyboardRoute,
+    ) -> Result<bool, AppError> {
+        match route {
+            KeyboardRoute::Ignore => {}
+            KeyboardRoute::OpenMenu(kind) => self.open_menu(kind),
+            KeyboardRoute::CloseMenu => self.close_menu_and_resume(),
+            KeyboardRoute::CloseWindow => return Ok(true),
+            KeyboardRoute::ReleaseMouse => {
+                set_mouse_capture(&self.window, &mut self.input, false);
+            }
+            KeyboardRoute::MenuKey(code) => {
+                let action = self.session.menu_key(code);
+                return self.apply_menu_action(action);
+            }
+            KeyboardRoute::ToggleMessages => self.toggle_messages(),
+            KeyboardRoute::MenuShortcut(shortcut) => {
+                self.open_menu_shortcut(shortcut);
+            }
+            KeyboardRoute::ToggleDetail => self.session.toggle_detail(),
+            KeyboardRoute::CycleGamma => {
+                self.session.cycle_gamma(&mut self.renderer);
+                self.window.request_redraw();
+            }
+            KeyboardRoute::ChangeHudSize(direction) => {
+                self.session.change_view_size(&mut self.renderer, direction);
+                self.window.request_redraw();
+            }
+            KeyboardRoute::ForwardGameplayKey { code, pressed } => {
+                self.forward_gameplay_key(code, pressed);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Offers the key to the cheats, then the automap, then the player. The
+    /// player gets every release, so no key stays held.
+    fn forward_gameplay_key(&mut self, code: KeyCode, pressed: bool) {
+        if pressed && let Some(character) = cheat_character(code) {
+            self.session.cheat_character(character);
+        }
+        let handled = self
+            .session
+            .automap
+            .as_mut()
+            .is_some_and(|automap| automap.set_key(code, pressed));
+        if !pressed || !handled {
+            self.input.set_key(code, pressed);
+        }
+    }
+
+    fn handle_wheel(&mut self, delta: MouseScrollDelta) {
+        let vertical = match delta {
+            MouseScrollDelta::LineDelta(_, y) => y,
+            MouseScrollDelta::PixelDelta(point) => point.y as f32,
+        };
+        if self.session.menu_open() && vertical != 0.0 {
+            self.session.menu_scroll(vertical < 0.0);
+        }
+    }
+
+    fn handle_mouse_button(
+        &mut self,
+        button: MouseButton,
+        pressed: bool,
+    ) -> Result<bool, AppError> {
+        let left = button == MouseButton::Left;
+        if pressed && left && self.session.menu_open() {
+            let point = self.menu_cursor_position();
+            let action = self.session.menu_click(point);
+            return self.apply_menu_action(action);
+        }
+        if pressed && self.session.title_active() {
+            self.open_menu(MenuKind::Doom);
+        } else if left && self.session.intermission_active() {
+            self.input.gameplay.set_action(Action::Attack, pressed);
+        } else if self.session.has_scene() {
+            if pressed && !self.input.mouse_captured {
+                set_mouse_capture(&self.window, &mut self.input, true);
+            } else {
+                self.input.set_mouse_button(button, pressed);
+            }
         }
         Ok(false)
     }
@@ -183,50 +197,10 @@ impl WindowSession {
         let now = Instant::now();
         let frame_time = now.duration_since(self.last_frame);
         self.last_frame = now;
-        if let Some(fps) = self.fps_counter.record(frame_time) {
-            self.session.set_fps(fps);
-            #[cfg(feature = "devtools")]
-            if self.frame_report.is_none() {
-                self.session.set_renderer_info(
-                    &redlink_devtools::frame_stats::renderer_info(
-                        &self.renderer.adapter().backend,
-                        self.renderer.take_culling_stats(),
-                    ),
-                );
-            }
-        }
+        self.update_frame_rate(frame_time);
         #[cfg(feature = "devtools")]
-        if let Some(report) = &mut self.frame_report
-            && let Some(turn) = report.record(
-                now,
-                frame_time,
-                &mut self.renderer,
-                self.session.view_forward(),
-                || self.session.fight_report(),
-            )?
-        {
-            self.input.gameplay.add_yaw(turn);
-        }
-        #[cfg(feature = "devtools")]
-        if let Some(report) = &self.frame_report {
-            if report.fires() {
-                let attack = redlink_input::Action::Attack;
-                self.input.gameplay.set_action(attack, true);
-            }
-            if report.god() {
-                self.session.hold_god_mode();
-            }
-        }
-        let size = self.renderer.surface_size();
-        // The original runs no game tics while the screen melts.
-        let melting = self.melt.is_some();
-        let simulate_gameplay = super::simulation_runs(
-            self.freeze,
-            self.session.menu_open(),
-            melting,
-        );
-        let elapsed =
-            if melting { 0.0 } else { frame_time.as_secs_f32().min(0.1) };
+        self.update_frame_report(now, frame_time)?;
+        let elapsed = frame_time.as_secs_f32().min(0.1);
         if let Some(loading) = &mut self.loading {
             // Present nothing rather than an empty frame before the artwork.
             if !loading.composed() {
@@ -234,20 +208,9 @@ impl WindowSession {
             }
             loading.draw(&mut self.renderer)?;
         } else {
-            self.session.show_level_switches(self.freeze);
-            self.session.update(
-                &mut self.input.gameplay,
-                elapsed,
-                simulate_gameplay,
-                (size.width, size.height),
-                &mut self.renderer,
-            )?;
-            #[cfg(feature = "devtools")]
-            if let Some(report) = &mut self.frame_report {
-                report.add_phases(self.session.take_phase_times());
-            }
+            self.update_session(elapsed)?;
         }
-        self.advance_wipe(frame_time.as_secs_f32().min(0.1));
+        self.advance_wipe(elapsed);
         let status = self.renderer.draw(|| {
             // Wayland aligns future redraw requests with compositor frame callbacks.
             if !self.measures_frames {
@@ -259,6 +222,72 @@ impl WindowSession {
         }
         self.retry_at =
             idle_frame_delay(status).map(|delay| Instant::now() + delay);
+        Ok(())
+    }
+
+    fn update_frame_rate(&mut self, frame_time: Duration) {
+        let Some(fps) = self.fps_counter.record(frame_time) else { return };
+        self.session.set_fps(fps);
+        #[cfg(feature = "devtools")]
+        if self.frame_report.is_none() {
+            self.session.set_renderer_info(
+                &redlink_devtools::frame_stats::renderer_info(
+                    &self.renderer.adapter().backend,
+                    self.renderer.take_culling_stats(),
+                ),
+            );
+        }
+    }
+
+    /// Records the last frame for `redlink dev frame-stats`, and plays as it
+    /// asks: turning, firing or in god mode.
+    #[cfg(feature = "devtools")]
+    fn update_frame_report(
+        &mut self,
+        now: Instant,
+        frame_time: Duration,
+    ) -> Result<(), AppError> {
+        let Some(report) = &mut self.frame_report else { return Ok(()) };
+        let turn = report.record(
+            now,
+            frame_time,
+            &mut self.renderer,
+            self.session.view_forward(),
+            || self.session.fight_report(),
+        )?;
+        if let Some(turn) = turn {
+            self.input.gameplay.add_yaw(turn);
+        }
+        if report.fires() {
+            self.input.gameplay.set_action(Action::Attack, true);
+        }
+        if report.god() {
+            self.session.hold_god_mode();
+        }
+        Ok(())
+    }
+
+    fn update_session(&mut self, elapsed: f32) -> Result<(), AppError> {
+        let size = self.renderer.surface_size();
+        // The original runs no game tics while the screen melts.
+        let melting = self.melt.is_some();
+        let simulate_gameplay = super::simulation_runs(
+            self.freeze,
+            self.session.menu_open(),
+            melting,
+        );
+        self.session.show_level_switches(self.freeze);
+        self.session.update(
+            &mut self.input.gameplay,
+            if melting { 0.0 } else { elapsed },
+            simulate_gameplay,
+            (size.width, size.height),
+            &mut self.renderer,
+        )?;
+        #[cfg(feature = "devtools")]
+        if let Some(report) = &mut self.frame_report {
+            report.add_phases(self.session.take_phase_times());
+        }
         Ok(())
     }
 
