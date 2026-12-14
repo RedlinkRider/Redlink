@@ -30,6 +30,7 @@ use table::SceneTable;
 use web_time::Instant;
 
 use crate::gpu;
+use crate::view::{PixelRect, perspective};
 use crate::visibility::{NO_SURFACE, surface_words};
 use crate::{
     HeightLimit, MaskedEdge, PALETTE_SIZE, RenderError, SceneBatch,
@@ -191,7 +192,7 @@ impl UploadedScene {
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
         depth: &wgpu::TextureView,
-        viewport: (u32, u32, u32, u32),
+        viewport: PixelRect,
         pipeline: &wgpu::RenderPipeline,
     ) {
         let Some(probe) =
@@ -424,7 +425,7 @@ impl UploadedScene {
         }
         let view =
             rh::view::look_to_mat4(position, forward.normalize(), Vec3::Y);
-        let view_projection = crate::view::perspective(tangents) * view;
+        let view_projection = perspective(tangents) * view;
         self.culling.set_view_projection(view_projection);
         let sky_scale =
             if self.stretch_sky { tangents[1] } else { sky_rows_per_slope() };

@@ -11,6 +11,9 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 
+use crate::gpu;
+use crate::view::PixelRect;
+
 const IDLE: u8 = 0;
 const MAPPING: u8 = 1;
 const READY: u8 = 2;
@@ -68,7 +71,7 @@ pub(super) struct OcclusionProbe {
 /// What one probe pass draws with.
 pub(super) struct ProbeTargets<'a> {
     pub(super) depth: &'a wgpu::TextureView,
-    pub(super) viewport: (u32, u32, u32, u32),
+    pub(super) viewport: PixelRect,
     pub(super) pipeline: &'a wgpu::RenderPipeline,
     pub(super) camera: &'a wgpu::BindGroup,
     pub(super) vertices: &'a wgpu::Buffer,
@@ -147,29 +150,15 @@ impl OcclusionProbe {
                 encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Redlink occlusion probe pass"),
                     color_attachments: &[],
-                    depth_stencil_attachment: Some(
-                        wgpu::RenderPassDepthStencilAttachment {
-                            view: targets.depth,
-                            depth_ops: Some(wgpu::Operations {
-                                load: wgpu::LoadOp::Load,
-                                store: wgpu::StoreOp::Store,
-                            }),
-                            stencil_ops: None,
-                        },
-                    ),
+                    depth_stencil_attachment: Some(gpu::depth_attachment(
+                        targets.depth,
+                        wgpu::LoadOp::Load,
+                    )),
                     timestamp_writes: None,
                     occlusion_query_set: Some(set),
                     multiview_mask: None,
                 });
-            let (x, y, width, height) = targets.viewport;
-            pass.set_viewport(
-                x as f32,
-                y as f32,
-                width as f32,
-                height as f32,
-                0.0,
-                1.0,
-            );
+            targets.viewport.set_viewport(&mut pass);
             pass.set_pipeline(targets.pipeline);
             pass.set_bind_group(0, targets.camera, &[]);
             pass.set_vertex_buffer(0, targets.vertices.slice(..));

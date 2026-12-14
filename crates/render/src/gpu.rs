@@ -155,6 +155,31 @@ pub(crate) fn check_texture_size(
     Ok(())
 }
 
+/// Draws to `view` with `load`, and keeps the result.
+pub(crate) const fn color_attachment(
+    view: &wgpu::TextureView,
+    load: wgpu::LoadOp<wgpu::Color>,
+) -> wgpu::RenderPassColorAttachment<'_> {
+    wgpu::RenderPassColorAttachment {
+        view,
+        depth_slice: None,
+        resolve_target: None,
+        ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
+    }
+}
+
+/// Tests against the depth in `view` with `load`, and keeps the result.
+pub(crate) const fn depth_attachment(
+    view: &wgpu::TextureView,
+    load: wgpu::LoadOp<f32>,
+) -> wgpu::RenderPassDepthStencilAttachment<'_> {
+    wgpu::RenderPassDepthStencilAttachment {
+        view,
+        depth_ops: Some(wgpu::Operations { load, store: wgpu::StoreOp::Store }),
+        stencil_ops: None,
+    }
+}
+
 /// A vertex buffer with one instance per drawn thing, which grows when more
 /// are written than it holds.
 pub(crate) struct InstanceBuffer {

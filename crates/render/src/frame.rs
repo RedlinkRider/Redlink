@@ -2,10 +2,12 @@ use std::ops::ControlFlow;
 
 use crate::fuzz::SceneCopy;
 use crate::gpu;
+use crate::hall_of_mirrors::ViewTarget;
+use crate::screen::ScreenTarget;
 use crate::timing::{FramePasses, GpuTimer, TimedPass};
 use crate::visibility::NO_SURFACE;
 use crate::wipe::Wipe;
-use crate::{FrameStatus, RenderError, Renderer, SurfaceSize};
+use crate::{FrameStatus, RenderError, Renderer};
 
 impl Renderer<'_> {
     /// Clears and presents one frame when the surface is drawable.
@@ -115,17 +117,7 @@ impl Renderer<'_> {
             size,
         );
         self.queue.submit([encoder.finish()]);
-        let (sender, receiver) = std::sync::mpsc::channel();
-        staging.map_async(wgpu::MapMode::Read, .., move |result| {
-            let _ = sender.send(result);
-        });
-        self.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .map_err(|_| RenderError::ScreenshotReadback)?;
-        receiver
-            .recv()
-            .map_err(|_| RenderError::ScreenshotReadback)?
-            .map_err(|_| RenderError::ScreenshotReadback)?;
+        wait_for_readback(&self.device, &staging)?;
         let swap_red_blue = matches!(
             format,
             wgpu::TextureFormat::Bgra8Unorm
@@ -192,36 +184,8 @@ impl Renderer<'_> {
         view: &wgpu::TextureView,
         measured: bool,
     ) -> bool {
-        let format = self.configuration.format;
-        let background = match &self.map_view {
-            Some(map_view) => self.map.set_view(
-                &self.queue,
-                map_view,
-                format,
-                self.configuration.width,
-                self.configuration.height,
-            ),
-            None => wgpu::Color {
-                r: 0.025,
-                g: 0.035,
-                b: 0.055,
-                a: if self.transparent_background { 0.0 } else { 1.0 },
-            },
-        };
-        let scene_viewport = self.scene_viewport();
-        let kept_view = if self.scene.is_some()
-            && self.map_view.is_none()
-            && !self.transparent_background
-        {
-            self.hall_of_mirrors.target(
-                &self.device,
-                format,
-                (self.configuration.width, self.configuration.height),
-            )
-        } else {
-            self.hall_of_mirrors.forget();
-            None
-        };
+        let background = self.prepare_background();
+        let kept_view = self.kept_view();
         let (world_texture, world_view, world_load) = match &kept_view {
             Some(kept) if kept.drawn => {
                 (&kept.texture, &kept.view, wgpu::LoadOp::Load)
@@ -231,157 +195,178 @@ impl Renderer<'_> {
             }
             None => (texture, view, wgpu::LoadOp::Clear(background)),
         };
-        let mut scene = self.scene.as_mut().filter(|_| self.map_view.is_none());
-        if let (Some(scene), Some(pipeline)) = (&mut scene, &self.gpu_culling) {
-            scene.record_gpu_culling(encoder, &self.queue, pipeline);
-        }
-        let (viewport_x, viewport_y, viewport_width, viewport_height) =
-            scene_viewport;
-        let timer = self.timer.as_ref().filter(|_| measured);
-        let surface_ids = match &scene {
-            Some(_) if measured => self.visibility.begin_frame(),
-            _ => None,
-        };
-        let wrote_ids = surface_ids.is_some();
-        {
-            let color = Some(wgpu::RenderPassColorAttachment {
-                view: world_view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: world_load,
-                    store: wgpu::StoreOp::Store,
-                },
-            });
-            let with_ids = surface_ids.map(|ids| {
-                [
-                    color.clone(),
-                    Some(wgpu::RenderPassColorAttachment {
-                        view: ids,
-                        depth_slice: None,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color {
-                                r: f64::from(NO_SURFACE),
-                                g: 0.0,
-                                b: 0.0,
-                                a: 0.0,
-                            }),
-                            store: wgpu::StoreOp::Store,
-                        },
-                    }),
-                ]
-            });
-            let color_attachments = match &with_ids {
-                Some(attachments) => attachments.as_slice(),
-                None => std::slice::from_ref(&color),
-            };
-            let depth_attachment = scene.as_ref().map(|_| {
-                wgpu::RenderPassDepthStencilAttachment {
-                    view: &self.depth_target.view,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
-                        store: wgpu::StoreOp::Store,
-                    }),
-                    stencil_ops: None,
-                }
-            });
-            let mut pass =
-                encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("Redlink clear pass"),
-                    color_attachments,
-                    depth_stencil_attachment: depth_attachment,
-                    timestamp_writes: timer
-                        .and_then(|timer| timer.render_writes(TimedPass::Main)),
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
-            if self.map_view.is_some() {
-                self.map.draw(&mut pass);
-            } else if let Some(scene) = scene {
-                pass.set_viewport(
-                    viewport_x as f32,
-                    viewport_y as f32,
-                    viewport_width as f32,
-                    viewport_height as f32,
-                    0.0,
-                    1.0,
-                );
-                let pipelines = if with_ids.is_some() {
-                    self.scene_surface_pipeline
-                        .as_ref()
-                        .unwrap_or(&self.scene_pipeline)
-                } else {
-                    &self.scene_pipeline
-                };
-                scene.draw(&mut pass, pipelines);
-                self.world_sprites.draw(&mut pass, with_ids.is_some());
-            } else if let Some(image) = &self.image {
-                image.draw(
-                    &mut pass,
-                    &self.image_pipeline,
-                    SurfaceSize::new(
-                        self.configuration.width,
-                        self.configuration.height,
-                    ),
-                );
-            }
-        }
-        let world_fuzz = self.map_view.is_none()
-            && self.scene.is_some()
-            && self.world_sprites.has_fuzz();
-        if (world_fuzz || self.screen.has_fuzz())
-            && let Some(copy) = &mut self.scene_copy
-        {
-            copy.capture(&self.device, &self.queue, encoder, world_texture);
-        }
-        let copy = self.scene_copy.as_ref().and_then(SceneCopy::bind_group);
-        if world_fuzz && let Some(copy) = copy {
-            self.world_sprites.draw_fuzz(
-                encoder,
-                (world_view, &self.depth_target.view),
-                scene_viewport,
-                copy,
-            );
-        }
-        if measured
-            && self.map_view.is_none()
-            && let (Some(scene), Some(pipeline)) =
-                (self.scene.as_mut(), self.scene_pipeline.depth_test.as_ref())
-        {
-            scene.record_occlusion_probe(
-                encoder,
-                &self.depth_target.view,
-                scene_viewport,
-                pipeline,
-            );
+        let wrote_ids =
+            self.record_main_pass(encoder, world_view, world_load, measured);
+        self.record_fuzz(encoder, world_texture, world_view);
+        if measured {
+            self.record_occlusion_probe(encoder);
         }
         if kept_view.is_some() {
             self.hall_of_mirrors.record(encoder, view);
         }
-        let wide = self.configuration.width as f32 * 240.0
-            / self.configuration.height.max(1) as f32
-            > 320.0;
-        // The map covers the whole width above the status bar, which the
-        // border flanks on wide screens.
-        let screen_border = if self.map_view.is_some() {
-            (self.scene.is_some() && self.screen_blocks <= 10 && wide)
-                .then(|| self.map_area())
-        } else {
-            (self.scene.is_some()
-                && self.screen_blocks <= 10
-                && (self.screen_blocks < 10 || wide))
-                .then_some(scene_viewport)
-        };
+        let timer = self.timer.as_ref().filter(|_| measured);
         self.screen.record_pass(
             &self.queue,
             encoder,
-            view,
-            (self.configuration.width, self.configuration.height),
-            (screen_border, copy),
+            &ScreenTarget {
+                view,
+                size: self.surface_size(),
+                bordered: self.bordered_area(),
+                scene_copy: self
+                    .scene_copy
+                    .as_ref()
+                    .and_then(SceneCopy::bind_group),
+            },
             timer.and_then(|timer| timer.render_writes(TimedPass::Screen)),
         );
         wrote_ids
+    }
+
+    const fn shows_scene(&self) -> bool {
+        self.scene.is_some() && self.map_view.is_none()
+    }
+
+    /// Uploads the map's view, when it shows, and returns the colour behind
+    /// the scene or map.
+    fn prepare_background(&mut self) -> wgpu::Color {
+        match &self.map_view {
+            Some(map_view) => self.map.set_view(
+                &self.queue,
+                map_view,
+                self.configuration.format,
+                self.configuration.width,
+                self.configuration.height,
+            ),
+            None => wgpu::Color {
+                r: 0.025,
+                g: 0.035,
+                b: 0.055,
+                a: if self.transparent_background { 0.0 } else { 1.0 },
+            },
+        }
+    }
+
+    /// The hall of mirrors' texture, when the scene is drawn into it instead
+    /// of the frame.
+    fn kept_view(&mut self) -> Option<ViewTarget> {
+        if !self.shows_scene() || self.transparent_background {
+            self.hall_of_mirrors.forget();
+            return None;
+        }
+        self.hall_of_mirrors.target(
+            &self.device,
+            self.configuration.format,
+            (self.configuration.width, self.configuration.height),
+        )
+    }
+
+    /// Records the map, the scene with its lit sprites or the presented
+    /// image. Returns whether it wrote surface IDs.
+    fn record_main_pass(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        load: wgpu::LoadOp<wgpu::Color>,
+        measured: bool,
+    ) -> bool {
+        let viewport = self.scene_viewport();
+        let surface = self.surface_size();
+        let mut scene = self.scene.as_mut().filter(|_| self.map_view.is_none());
+        if let (Some(scene), Some(pipeline)) = (&mut scene, &self.gpu_culling) {
+            scene.record_gpu_culling(encoder, &self.queue, pipeline);
+        }
+        let surface_ids = match &scene {
+            Some(_) if measured => self.visibility.begin_frame(),
+            _ => None,
+        };
+        let writes_ids = surface_ids.is_some();
+        let color = Some(gpu::color_attachment(view, load));
+        let with_ids = surface_ids.map(|ids| {
+            let no_surface = wgpu::Color {
+                r: f64::from(NO_SURFACE),
+                g: 0.0,
+                b: 0.0,
+                a: 0.0,
+            };
+            let load = wgpu::LoadOp::Clear(no_surface);
+            [color.clone(), Some(gpu::color_attachment(ids, load))]
+        });
+        let depth = scene.as_ref().map(|_| {
+            gpu::depth_attachment(
+                &self.depth_target.view,
+                wgpu::LoadOp::Clear(1.0),
+            )
+        });
+        let timer = self.timer.as_ref().filter(|_| measured);
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Redlink clear pass"),
+            color_attachments: with_ids
+                .as_ref()
+                .map_or(std::slice::from_ref(&color), |both| both.as_slice()),
+            depth_stencil_attachment: depth,
+            timestamp_writes: timer
+                .and_then(|timer| timer.render_writes(TimedPass::Main)),
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        if self.map_view.is_some() {
+            self.map.draw(&mut pass);
+        } else if let Some(scene) = scene {
+            viewport.set_viewport(&mut pass);
+            let pipelines = self
+                .scene_surface_pipeline
+                .as_ref()
+                .filter(|_| writes_ids)
+                .unwrap_or(&self.scene_pipeline);
+            scene.draw(&mut pass, pipelines);
+            self.world_sprites.draw(&mut pass, writes_ids);
+        } else if let Some(image) = &self.image {
+            image.draw(&mut pass, &self.image_pipeline, surface);
+        }
+        writes_ids
+    }
+
+    /// Copies the finished scene from `texture` when any fuzz will sample
+    /// it, and draws the world's fuzz sprites over `view`.
+    fn record_fuzz(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        texture: &wgpu::Texture,
+        view: &wgpu::TextureView,
+    ) {
+        let viewport = self.scene_viewport();
+        let world_fuzz = self.shows_scene() && self.world_sprites.has_fuzz();
+        if !world_fuzz && !self.screen.has_fuzz() {
+            return;
+        }
+        let Some(copy) = &mut self.scene_copy else {
+            return;
+        };
+        copy.capture(&self.device, &self.queue, encoder, texture);
+        if world_fuzz && let Some(copy) = copy.bind_group() {
+            self.world_sprites.draw_fuzz(
+                encoder,
+                view,
+                &self.depth_target.view,
+                viewport,
+                copy,
+            );
+        }
+    }
+
+    fn record_occlusion_probe(&mut self, encoder: &mut wgpu::CommandEncoder) {
+        let viewport = self.scene_viewport();
+        if self.map_view.is_none()
+            && let (Some(scene), Some(pipeline)) =
+                (&mut self.scene, &self.scene_pipeline.depth_test)
+        {
+            scene.record_occlusion_probe(
+                encoder,
+                &self.depth_target.view,
+                viewport,
+                pipeline,
+            );
+        }
     }
 
     /// Acquires the surface texture to draw into, with whether the surface
@@ -428,6 +413,24 @@ pub struct Screenshot {
     pub height: u32,
     /// Row-major RGBA8, as the screen shows it.
     pub rgba: Vec<u8>,
+}
+
+/// Waits until the GPU has written `staging` and the CPU can read it.
+fn wait_for_readback(
+    device: &wgpu::Device,
+    staging: &wgpu::Buffer,
+) -> Result<(), RenderError> {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    staging.map_async(wgpu::MapMode::Read, .., move |result| {
+        let _ = sender.send(result);
+    });
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .map_err(|_| RenderError::ScreenshotReadback)?;
+    receiver
+        .recv()
+        .map_err(|_| RenderError::ScreenshotReadback)?
+        .map_err(|_| RenderError::ScreenshotReadback)
 }
 
 /// Unpads the rows of a copied texture and orders each pixel's channels as

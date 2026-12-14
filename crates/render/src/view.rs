@@ -5,6 +5,34 @@ use glam::{Mat4, camera::rh};
 
 use crate::{Renderer, SurfaceSize};
 
+/// A rectangle of the surface in device pixels.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct PixelRect {
+    pub(super) x: u32,
+    pub(super) y: u32,
+    pub(super) width: u32,
+    pub(super) height: u32,
+}
+
+impl PixelRect {
+    /// All of a surface of this size.
+    pub(super) const fn whole(width: u32, height: u32) -> Self {
+        Self { x: 0, y: 0, width, height }
+    }
+
+    /// Scales what `pass` draws next into this rectangle.
+    pub(super) fn set_viewport(self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_viewport(
+            self.x as f32,
+            self.y as f32,
+            self.width as f32,
+            self.height as f32,
+            0.0,
+            1.0,
+        );
+    }
+}
+
 /// Light the whole view is drawn in besides each sector's light.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ViewLight {
@@ -75,12 +103,9 @@ impl Renderer<'_> {
     /// Tangents of the scene's horizontal and vertical half view angles.
     #[must_use]
     pub fn scene_view_tangents(&self) -> [f32; 2] {
-        let (_, _, width, height) = self.scene_viewport();
+        let PixelRect { width, height, .. } = self.scene_viewport();
         scene_view_tangents(
-            SurfaceSize::new(
-                self.configuration.width,
-                self.configuration.height,
-            ),
+            self.surface_size(),
             self.screen_blocks,
             self.field_of_view_degrees,
             width,
@@ -88,25 +113,46 @@ impl Renderer<'_> {
         )
     }
 
-    pub(super) fn scene_viewport(&self) -> (u32, u32, u32, u32) {
+    /// Where the surface shows the scene.
+    pub(super) fn scene_viewport(&self) -> PixelRect {
+        let surface = self.surface_size();
         if self.screen_blocks >= 11 {
-            return (0, 0, self.configuration.width, self.configuration.height);
+            return PixelRect::whole(surface.width, surface.height);
         }
-        let viewport_width =
-            (self.configuration.width * u32::from(self.screen_blocks) / 10)
-                .max(1);
-        let scene_area_height = self.map_area().3;
-        let viewport_height =
-            (scene_area_height * u32::from(self.screen_blocks) / 10).max(1);
-        let viewport_x = (self.configuration.width - viewport_width) / 2;
-        let viewport_y = (scene_area_height - viewport_height) / 2;
-        (viewport_x, viewport_y, viewport_width, viewport_height)
+        let blocks = u32::from(self.screen_blocks);
+        let area = self.map_area();
+        let width = (area.width * blocks / 10).max(1);
+        let height = (area.height * blocks / 10).max(1);
+        PixelRect {
+            x: (area.width - width) / 2,
+            y: (area.height - height) / 2,
+            width,
+            height,
+        }
     }
 
     /// The screen above the status bar, which the map fills.
-    pub(super) fn map_area(&self) -> (u32, u32, u32, u32) {
-        let height = (self.configuration.height * 168 / 200).max(1);
-        (0, 0, self.configuration.width, height)
+    pub(super) fn map_area(&self) -> PixelRect {
+        let surface = self.surface_size();
+        let height = (surface.height * 168 / 200).max(1);
+        PixelRect::whole(surface.width, height)
+    }
+
+    /// The scene or map that the border fill surrounds, when it shows.
+    pub(super) fn bordered_area(&self) -> Option<PixelRect> {
+        if self.scene.is_none() || self.screen_blocks > 10 {
+            return None;
+        }
+        let surface = self.surface_size();
+        let wide =
+            surface.width as f32 * 240.0 / surface.height.max(1) as f32 > 320.0;
+        // The map covers the whole width above the status bar, which the
+        // border flanks on wide screens.
+        if self.map_view.is_some() {
+            wide.then(|| self.map_area())
+        } else {
+            (self.screen_blocks < 10 || wide).then(|| self.scene_viewport())
+        }
     }
 }
 

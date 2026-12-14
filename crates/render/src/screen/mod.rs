@@ -9,7 +9,8 @@
 use bytemuck::{Pod, Zeroable};
 
 use crate::gpu::{self, InstanceBuffer};
-use crate::{RenderError, ScreenFlash, ScreenShade, ScreenSprite};
+use crate::view::PixelRect;
+use crate::{RenderError, ScreenFlash, ScreenShade, ScreenSprite, SurfaceSize};
 
 pub(crate) mod atlas;
 mod pipelines;
@@ -32,8 +33,16 @@ struct SpriteRun {
     framed: bool,
 }
 
-/// A device-pixel rectangle: x, y, width and height.
-type PixelRect = (u32, u32, u32, u32);
+/// What one frame's screen is drawn onto.
+pub(super) struct ScreenTarget<'a> {
+    pub(super) view: &'a wgpu::TextureView,
+    /// Size of `view` in device pixels.
+    pub(super) size: SurfaceSize,
+    /// The scene or map the border fill surrounds, when it shows.
+    pub(super) bordered: Option<PixelRect>,
+    /// The scene copy that fuzz samples.
+    pub(super) scene_copy: Option<&'a wgpu::BindGroup>,
+}
 
 /// The screen shader with the shared fuzz functions.
 pub(super) const SCREEN_SHADER: &str =
@@ -332,15 +341,12 @@ impl ScreenRenderer {
         Ok(())
     }
 
-    /// Records screen overlays and the optional border fill over `view`,
-    /// with fuzz sprites over the scene copy bound by `copy`.
+    /// Records the screen flash, the border fill and the sprites.
     pub(super) fn record_pass(
         &self,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-        (width, height): (u32, u32),
-        (border_viewport, copy): (Option<PixelRect>, Option<&wgpu::BindGroup>),
+        target: &ScreenTarget<'_>,
         timestamp_writes: Option<wgpu::RenderPassTimestampWrites<'_>>,
     ) {
         if !self.has_draw_work() {
@@ -348,21 +354,16 @@ impl ScreenRenderer {
         }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Redlink screen pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
+            color_attachments: &[Some(gpu::color_attachment(
+                target.view,
+                wgpu::LoadOp::Load,
+            ))],
             depth_stencil_attachment: None,
             timestamp_writes,
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        self.draw(queue, &mut pass, (width, height), border_viewport, copy);
+        self.draw(queue, &mut pass, target);
     }
 
     pub(super) fn has_sprites(&self) -> bool {
@@ -373,26 +374,20 @@ impl ScreenRenderer {
         self.flash_active || self.has_sprites() || self.border_rect.is_some()
     }
 
-    pub(super) fn draw(
+    fn draw(
         &self,
         queue: &wgpu::Queue,
         pass: &mut wgpu::RenderPass<'_>,
-        (width, height): (u32, u32),
-        border_viewport: Option<(u32, u32, u32, u32)>,
-        copy: Option<&wgpu::BindGroup>,
+        target: &ScreenTarget<'_>,
     ) {
+        let SurfaceSize { width, height } = target.size;
         if self.flash_active {
             pass.set_pipeline(&self.flash_pipeline);
             pass.set_bind_group(0, &self.flash_bind_group, &[]);
             pass.draw(0..3, 0..1);
         }
-        if let (
-            Some((x, y, view_width, view_height)),
-            Some(rect),
-            Some(atlas),
-            Some(bindings),
-        ) = (
-            border_viewport,
+        if let (Some(area), Some(flat), Some(atlas), Some(bindings)) = (
+            target.bordered,
             self.border_rect,
             &self.atlas,
             &self.border_bind_group,
@@ -401,8 +396,8 @@ impl ScreenRenderer {
                 &self.border_buffer,
                 0,
                 bytemuck::bytes_of(&BorderUniform {
-                    viewport: [x, y, view_width, view_height],
-                    flat: rect,
+                    viewport: [area.x, area.y, area.width, area.height],
+                    flat,
                     page: page_texels(width, height),
                 }),
             );
@@ -423,18 +418,19 @@ impl ScreenRenderer {
         pass.set_bind_group(0, &atlas.bind_group, &[]);
         pass.set_vertex_buffer(0, sprites.slice(..));
         for run in &self.runs {
-            match (run.fuzz, &self.fuzz, copy) {
+            match (run.fuzz, &self.fuzz, target.scene_copy) {
                 (true, Some(pipeline), Some(copy)) => {
                     pass.set_pipeline(pipeline);
                     pass.set_bind_group(1, copy, &[]);
                 }
                 _ => pass.set_pipeline(&self.pipeline),
             }
-            let (x, y, clip_width, clip_height) = border_viewport
+            let clip = target
+                .bordered
                 .filter(|_| run.in_view)
                 .or_else(|| run.framed.then(|| page_frame(width, height)))
-                .unwrap_or((0, 0, width, height));
-            pass.set_scissor_rect(x, y, clip_width, clip_height);
+                .unwrap_or(PixelRect::whole(width, height));
+            pass.set_scissor_rect(clip.x, clip.y, clip.width, clip.height);
             pass.draw(0..6, run.range.clone());
         }
     }
@@ -471,12 +467,12 @@ fn page_frame(width: u32, height: u32) -> PixelRect {
     let frame_height = (fit * height as f32).round();
     let frame_width = (frame_width as u32).clamp(1, width.max(1));
     let frame_height = (frame_height as u32).clamp(1, height.max(1));
-    (
-        (width - frame_width) / 2,
-        (height - frame_height) / 2,
-        frame_width,
-        frame_height,
-    )
+    PixelRect {
+        x: (width - frame_width) / 2,
+        y: (height - frame_height) / 2,
+        width: frame_width,
+        height: frame_height,
+    }
 }
 
 /// Logical width and height that fill the complete surface while retaining

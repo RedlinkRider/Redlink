@@ -1,9 +1,7 @@
 use super::*;
-use crate::image::{
-    Viewport, aspect_fit_viewport, gamma_corrected, validate_image_data,
-};
+use crate::image::{aspect_fit_viewport, gamma_corrected, validate_image_data};
 use crate::surface::presents_unpaced;
-use crate::view::scene_view_tangents;
+use crate::view::{PixelRect, scene_view_tangents};
 
 #[test]
 fn camera_pose_preserves_eye_height_and_maps_north_to_negative_z() {
@@ -71,7 +69,7 @@ fn aspect_fit_letterboxes_a_wide_surface() {
             SurfaceSize::new(1280, 720),
             SurfaceSize::new(320, 200)
         ),
-        Some(Viewport { x: 64, y: 0, width: 1152, height: 720 })
+        Some(PixelRect { x: 64, y: 0, width: 1152, height: 720 })
     );
 }
 
@@ -82,7 +80,7 @@ fn aspect_fit_letterboxes_a_tall_surface() {
             SurfaceSize::new(800, 800),
             SurfaceSize::new(320, 200)
         ),
-        Some(Viewport { x: 0, y: 150, width: 800, height: 500 })
+        Some(PixelRect { x: 0, y: 150, width: 800, height: 500 })
     );
 }
 

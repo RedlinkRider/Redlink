@@ -7,7 +7,8 @@
 //! that is a missing capability of the environment, not a passed check.
 
 use crate::backend::{RendererBackend, webgl2};
-use crate::view::scene_view_tangents;
+use crate::screen::ScreenTarget;
+use crate::view::{PixelRect, scene_view_tangents};
 use crate::{DEFAULT_FIELD_OF_VIEW_DEGREES, SurfaceSize};
 use crate::{
     DevicePipelines, ScreenFlash, ScreenImage, ScreenShade, ScreenSprite,
@@ -253,8 +254,9 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
     copy.capture(&device, &queue, &mut encoder, &target);
     sprites.draw_fuzz(
         &mut encoder,
-        (&target_view, &depth.view),
-        (0, 0, 64, 48),
+        &target_view,
+        &depth.view,
+        PixelRect::whole(64, 48),
         copy.bind_group().unwrap(),
     );
     queue.submit([encoder.finish()]);
@@ -349,9 +351,12 @@ fn a_fuzz_weapon_draws_over_the_scene_copy_on_an_available_adapter() {
     screen.record_pass(
         &queue,
         &mut encoder,
-        &view,
-        (64, 48),
-        (None, copy.bind_group()),
+        &ScreenTarget {
+            view: &view,
+            size: SurfaceSize::new(64, 48),
+            bordered: None,
+            scene_copy: copy.bind_group(),
+        },
         None,
     );
     queue.submit([encoder.finish()]);

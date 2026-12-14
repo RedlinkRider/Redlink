@@ -1,4 +1,5 @@
 use crate::gpu;
+use crate::view::PixelRect;
 use crate::{RenderError, SurfaceSize};
 
 pub(super) struct UploadedImage {
@@ -65,27 +66,12 @@ impl UploadedImage {
             SurfaceSize::new(self.width, self.height),
         );
         if let Some(viewport) = viewport {
-            pass.set_viewport(
-                viewport.x as f32,
-                viewport.y as f32,
-                viewport.width as f32,
-                viewport.height as f32,
-                0.0,
-                1.0,
-            );
+            viewport.set_viewport(pass);
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
             pass.draw(0..6, 0..1);
         }
     }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) struct Viewport {
-    pub(super) x: u32,
-    pub(super) y: u32,
-    pub(super) width: u32,
-    pub(super) height: u32,
 }
 
 pub(super) fn create_bind_group_layout(
@@ -143,7 +129,7 @@ pub(super) fn create_pipeline(
 pub(super) fn aspect_fit_viewport(
     surface: SurfaceSize,
     image: SurfaceSize,
-) -> Option<Viewport> {
+) -> Option<PixelRect> {
     if !surface.is_renderable() || !image.is_renderable() {
         return None;
     }
@@ -160,7 +146,7 @@ pub(super) fn aspect_fit_viewport(
         };
     let width = u32::try_from(width).ok()?;
     let height = u32::try_from(height).ok()?;
-    Some(Viewport {
+    Some(PixelRect {
         x: (surface.width - width) / 2,
         y: (surface.height - height) / 2,
         width,

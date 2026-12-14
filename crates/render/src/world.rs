@@ -6,6 +6,7 @@ use glam::{Vec3, camera::rh};
 use crate::gpu::{self, InstanceBuffer};
 use crate::image::validate_texel_data;
 use crate::screen::atlas;
+use crate::view::PixelRect;
 use crate::{RenderError, WorldSprite, WorldSpriteImage};
 
 /// The world-sprite shader with the shared fuzz functions.
@@ -109,8 +110,9 @@ impl WorldSprites {
     pub(super) fn draw_fuzz(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        targets: (&wgpu::TextureView, &wgpu::TextureView),
-        viewport: (u32, u32, u32, u32),
+        view: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
+        viewport: PixelRect,
         copy: &wgpu::BindGroup,
     ) {
         let (Some(material), Some(buffer), Some(pipeline)) =
@@ -118,41 +120,21 @@ impl WorldSprites {
         else {
             return;
         };
-        let (view, depth) = targets;
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Redlink fuzz pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            color_attachments: &[Some(gpu::color_attachment(
                 view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(
-                wgpu::RenderPassDepthStencilAttachment {
-                    view: depth,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    }),
-                    stencil_ops: None,
-                },
-            ),
+                wgpu::LoadOp::Load,
+            ))],
+            depth_stencil_attachment: Some(gpu::depth_attachment(
+                depth,
+                wgpu::LoadOp::Load,
+            )),
             timestamp_writes: None,
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        let (x, y, width, height) = viewport;
-        pass.set_viewport(
-            x as f32,
-            y as f32,
-            width as f32,
-            height as f32,
-            0.0,
-            1.0,
-        );
+        viewport.set_viewport(&mut pass);
         pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &self.camera_bind_group, &[]);
         pass.set_bind_group(1, &material.bind_group, &[]);
