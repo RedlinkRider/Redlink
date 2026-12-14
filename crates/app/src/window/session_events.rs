@@ -17,7 +17,12 @@ use super::input::cheat_character;
 use super::{WindowSession, idle_frame_delay};
 use crate::AppError;
 use crate::automap::AutomapController;
-use crate::menu::{MenuAction, MenuKind, MenuShortcut, next_screen_blocks};
+use crate::menu::{
+    CompatibilityOption, MenuAction, MenuKind, MenuShortcut, next_screen_blocks,
+};
+#[cfg(feature = "devtools")]
+use crate::settings::DevOption;
+use crate::settings::{RedlinkSettings, Settings};
 
 impl WindowSession {
     /// Returns true if the window should close.
@@ -331,174 +336,159 @@ impl WindowSession {
         )
     }
 
+    /// Does what the menu asked for. Returns true if the window should close.
     fn apply_menu_action(
         &mut self,
         action: Option<MenuAction>,
     ) -> Result<bool, AppError> {
         match action {
-            Some(MenuAction::Resume) => {
-                self.close_menu_and_resume();
-                Ok(false)
-            }
-            Some(MenuAction::NewGame { episode, skill }) => {
-                self.session.close_menu();
-                self.input.clear_gameplay();
-                set_mouse_capture(&self.window, &mut self.input, false);
+            Some(MenuAction::Quit) => return Ok(true),
+            Some(action) => self.run_menu_action(action)?,
+            None => {}
+        }
+        Ok(false)
+    }
+
+    fn run_menu_action(&mut self, action: MenuAction) -> Result<(), AppError> {
+        match action {
+            MenuAction::Resume => self.close_menu_and_resume(),
+            MenuAction::NewGame { episode, skill } => {
+                self.close_menu_and_release_mouse();
                 self.pending_new_game = Some((episode, skill));
-                Ok(false)
             }
-            Some(MenuAction::ToggleNoclip) => {
-                self.session.toggle_noclip();
-                Ok(false)
+            MenuAction::EndGame => {
+                self.close_menu_and_release_mouse();
+                self.session.end_game(&mut self.renderer)?;
             }
-            Some(MenuAction::ToggleText(option)) => {
-                self.redlink_settings.shown_text.toggle(option);
-                self.apply_settings();
-                Ok(false)
-            }
-            Some(MenuAction::SetPlayerName(name)) => {
-                self.redlink_settings.player_name = name;
-                self.apply_settings();
-                Ok(false)
-            }
-            Some(MenuAction::ToggleGhostMonsters) => {
-                self.ghost_monsters = !self.ghost_monsters;
-                self.session.set_ghost_monsters(self.ghost_monsters);
-                Ok(false)
-            }
-            Some(MenuAction::ToggleCompatibility(option)) => {
-                use crate::menu::CompatibilityOption;
-                match option {
-                    CompatibilityOption::GhostMonsters => {
-                        self.ghost_monsters = !self.ghost_monsters;
-                        self.session.set_ghost_monsters(self.ghost_monsters);
-                    }
-                    option => {
-                        let Some(flag) =
-                            option.flag_mut(&mut self.compatibility)
-                        else {
-                            return Ok(false);
-                        };
-                        *flag = !*flag;
-                        self.session
-                            .set_compatibility_flags(self.compatibility);
-                    }
-                }
-                Ok(false)
-            }
-            Some(MenuAction::ToggleAlwaysRun) => {
-                self.settings.always_run = !self.settings.always_run;
-                self.apply_settings();
-                Ok(false)
-            }
-            Some(MenuAction::ToggleMouselook) => {
-                self.settings.mouselook = !self.settings.mouselook;
-                self.apply_settings();
-                Ok(false)
-            }
-            Some(MenuAction::ToggleInvertMouse) => {
-                self.settings.invert_mouse = !self.settings.invert_mouse;
-                self.apply_settings();
-                Ok(false)
-            }
-            Some(MenuAction::ToggleScreenMelt) => {
-                self.settings.screen_melt = !self.settings.screen_melt;
-                self.apply_settings();
-                Ok(false)
-            }
-            Some(MenuAction::ToggleVsync) => {
-                self.redlink_settings.vsync = !self.redlink_settings.vsync;
-                self.set_vsync(self.redlink_settings.vsync);
-                self.apply_settings();
-                Ok(false)
-            }
-            Some(MenuAction::ToggleStretchSky) => {
-                let stretch_sky = &mut self.redlink_settings.stretch_sky;
-                *stretch_sky = !*stretch_sky;
-                self.apply_settings();
-                Ok(false)
+            // Handled by the caller, which closes the window.
+            MenuAction::Quit => {}
+            MenuAction::ToggleNoclip => self.session.toggle_noclip(),
+            MenuAction::ToggleGhostMonsters => self.toggle_ghost_monsters(),
+            MenuAction::ToggleCompatibility(option) => {
+                self.toggle_compatibility(option);
             }
             #[cfg(feature = "devtools")]
-            Some(MenuAction::ToggleDev(option)) => {
-                use crate::settings::DevOption;
-                let dev = &mut self.redlink_settings.dev;
-                match option {
-                    DevOption::FreeFlight => self.session.toggle_noclip(),
-                    DevOption::Freeze => {
-                        self.freeze = !self.freeze && self.session.has_scene();
-                    }
-                    DevOption::ShowPosition => {
-                        dev.show_position = !dev.show_position;
-                    }
-                    DevOption::RendererInfo => {
-                        dev.renderer_info = !dev.renderer_info;
-                    }
-                    DevOption::HideWeapon => {
-                        dev.hide_weapon = !dev.hide_weapon;
-                    }
-                    DevOption::DoubleEscapeQuits => {
-                        dev.double_escape_quits = !dev.double_escape_quits;
-                    }
-                }
-                self.apply_settings();
-                Ok(false)
+            MenuAction::ToggleDev(option) => self.toggle_dev_option(option),
+            MenuAction::ToggleMessages => self.toggle_messages(),
+            MenuAction::ToggleAlwaysRun => self.change_settings(|settings| {
+                settings.always_run = !settings.always_run;
+            }),
+            MenuAction::ToggleMouselook => self.change_settings(|settings| {
+                settings.mouselook = !settings.mouselook;
+            }),
+            MenuAction::ToggleInvertMouse => self.change_settings(|settings| {
+                settings.invert_mouse = !settings.invert_mouse;
+            }),
+            MenuAction::ToggleScreenMelt => self.change_settings(|settings| {
+                settings.screen_melt = !settings.screen_melt;
+            }),
+            MenuAction::ChangeMouseSensitivity { faster } => self
+                .change_settings(|settings| {
+                    settings.change_mouse_sensitivity(faster);
+                }),
+            MenuAction::ToggleText(option) => {
+                self.change_redlink_settings(|settings| {
+                    settings.shown_text.toggle(option);
+                });
             }
-            Some(MenuAction::ChangeAccessibility { option, increase }) => {
-                self.redlink_settings.accessibility.change(option, increase);
-                self.apply_settings();
-                Ok(false)
+            MenuAction::SetPlayerName(name) => {
+                self.change_redlink_settings(|settings| {
+                    settings.player_name = name;
+                });
             }
-            Some(MenuAction::ChangeGamma { brighter }) => {
+            MenuAction::ToggleVsync => {
+                self.change_redlink_settings(|settings| {
+                    settings.vsync = !settings.vsync;
+                });
+                self.set_vsync(self.redlink_settings.vsync);
+            }
+            MenuAction::ToggleStretchSky => {
+                self.change_redlink_settings(|settings| {
+                    settings.stretch_sky = !settings.stretch_sky;
+                });
+            }
+            MenuAction::ChangeAccessibility { option, increase } => {
+                self.change_redlink_settings(|settings| {
+                    settings.accessibility.change(option, increase);
+                });
+            }
+            MenuAction::ToggleFieldOfView => {
+                self.change_redlink_settings(|settings| {
+                    settings.change_field_of_view(true);
+                });
+            }
+            MenuAction::ChangeFieldOfView { wider } => {
+                self.change_redlink_settings(|settings| {
+                    settings.change_field_of_view(wider);
+                });
+            }
+            MenuAction::ChangeGamma { brighter } => {
                 self.session.change_gamma(&mut self.renderer, brighter);
-                Ok(false)
             }
-            Some(MenuAction::ToggleFieldOfView) => {
-                self.redlink_settings.change_field_of_view(true);
-                self.apply_settings();
-                Ok(false)
-            }
-            Some(MenuAction::ChangeFieldOfView { wider }) => {
-                self.redlink_settings.change_field_of_view(wider);
-                self.apply_settings();
-                Ok(false)
-            }
-            Some(MenuAction::ChangeHudSize) => {
+            MenuAction::ChangeHudSize => {
                 self.session.cycle_view_size(&mut self.renderer);
-                Ok(false)
             }
-            Some(MenuAction::ToggleMessages) => {
-                self.toggle_messages();
-                Ok(false)
-            }
-            Some(MenuAction::ChangeScreenSize { larger }) => {
+            MenuAction::ChangeScreenSize { larger } => {
                 let blocks = self.renderer.screen_blocks();
                 let direction = i16::from(next_screen_blocks(blocks, larger))
                     - i16::from(blocks);
                 self.session.change_view_size(&mut self.renderer, direction);
-                Ok(false)
             }
-            Some(MenuAction::ChangeMouseSensitivity { faster }) => {
-                self.settings.change_mouse_sensitivity(faster);
-                self.apply_settings();
-                Ok(false)
-            }
-            Some(MenuAction::EndGame) => {
-                self.session.close_menu();
-                self.input.clear_gameplay();
-                set_mouse_capture(&self.window, &mut self.input, false);
-                self.session.end_game(&mut self.renderer)?;
-                Ok(false)
-            }
-            Some(MenuAction::Quit) => Ok(true),
-            None => Ok(false),
         }
+        Ok(())
+    }
+
+    fn change_settings(&mut self, change: impl FnOnce(&mut Settings)) {
+        change(&mut self.settings);
+        self.apply_settings();
+    }
+
+    fn change_redlink_settings(
+        &mut self,
+        change: impl FnOnce(&mut RedlinkSettings),
+    ) {
+        change(&mut self.redlink_settings);
+        self.apply_settings();
+    }
+
+    fn toggle_ghost_monsters(&mut self) {
+        self.ghost_monsters = !self.ghost_monsters;
+        self.session.set_ghost_monsters(self.ghost_monsters);
+    }
+
+    fn toggle_compatibility(&mut self, option: CompatibilityOption) {
+        if let Some(flag) = option.flag_mut(&mut self.compatibility) {
+            *flag = !*flag;
+            self.session.set_compatibility_flags(self.compatibility);
+        } else {
+            self.toggle_ghost_monsters();
+        }
+    }
+
+    #[cfg(feature = "devtools")]
+    fn toggle_dev_option(&mut self, option: DevOption) {
+        let dev = &mut self.redlink_settings.dev;
+        match option {
+            DevOption::FreeFlight => self.session.toggle_noclip(),
+            DevOption::Freeze => {
+                self.freeze = !self.freeze && self.session.has_scene();
+            }
+            DevOption::ShowPosition => dev.show_position = !dev.show_position,
+            DevOption::RendererInfo => dev.renderer_info = !dev.renderer_info,
+            DevOption::HideWeapon => dev.hide_weapon = !dev.hide_weapon,
+            DevOption::DoubleEscapeQuits => {
+                dev.double_escape_quits = !dev.double_escape_quits;
+            }
+        }
+        self.apply_settings();
     }
 
     /// Shows or hides game messages and says which. Source:
     /// `M_ChangeMessages`.
     fn toggle_messages(&mut self) {
-        self.settings.show_messages = !self.settings.show_messages;
-        self.apply_settings();
+        self.change_settings(|settings| {
+            settings.show_messages = !settings.show_messages;
+        });
         self.session.announce_messages(self.settings.show_messages);
     }
 
@@ -514,6 +504,12 @@ impl WindowSession {
         }
         set_mouse_capture(&self.window, &mut self.input, false);
         self.session.open_menu(kind);
+    }
+
+    fn close_menu_and_release_mouse(&mut self) {
+        self.session.close_menu();
+        self.input.clear_gameplay();
+        set_mouse_capture(&self.window, &mut self.input, false);
     }
 
     pub(super) fn close_menu_and_resume(&mut self) {

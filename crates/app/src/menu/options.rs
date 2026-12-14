@@ -135,6 +135,8 @@ pub(crate) enum CompatibilityOption {
 }
 
 impl CompatibilityOption {
+    /// The level's flag for this quirk; none for ghost monsters, which it
+    /// keeps apart.
     pub(crate) fn flag_mut(
         self,
         flags: &mut redlink_definitions::CompatibilityFlags,
