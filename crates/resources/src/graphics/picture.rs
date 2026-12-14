@@ -4,7 +4,7 @@ use crustywad::gfx::Picture;
 use std::panic::resume_unwind;
 
 use super::{IndexedImage, Palette, coverage_bytes};
-use crate::{ResourceError, ResourceId, ResourceStore};
+use crate::{ResourceError, ResourceId, ResourceStore, png};
 
 impl ResourceStore {
     /// Strictly decodes a classic Doom picture or sprite entry.
@@ -34,7 +34,7 @@ impl ResourceStore {
         palette: Option<&Palette>,
     ) -> Result<IndexedImage, ResourceError> {
         let bytes = self.bytes(id)?;
-        if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        if png::is_png(bytes) {
             let palette = palette.ok_or_else(|| {
                 self.graphics_error(
                     id,
@@ -71,7 +71,7 @@ fn decode_png_picture(
     bytes: &[u8],
     palette: &Palette,
 ) -> Result<IndexedImage, String> {
-    let image = crate::png::decode(bytes)?;
+    let image = png::decode(bytes)?;
     let pixel_count = usize::from(image.width)
         .checked_mul(usize::from(image.height))
         .ok_or_else(|| "PNG pixel count overflowed".to_owned())?;
@@ -104,26 +104,11 @@ fn palette_lookup(palette: &Palette) -> Vec<u8> {
         for green in 0..32_u8 {
             for blue in 0..32_u8 {
                 let color = [red * 8 + 4, green * 8 + 4, blue * 8 + 4];
-                let mut closest = (u32::MAX, 0_u8);
-                for (index, candidate) in palette.colors.iter().enumerate() {
-                    let distance = color
-                        .iter()
-                        .zip(candidate)
-                        .map(|(channel, target)| {
-                            let delta =
-                                i32::from(*channel) - i32::from(*target);
-                            (delta * delta) as u32
-                        })
-                        .sum();
-                    if distance < closest.0 {
-                        closest = (distance, u8::try_from(index).unwrap_or(0));
-                    }
-                }
                 let index = usize::from(red) * 1024
                     + usize::from(green) * 32
                     + usize::from(blue);
                 if let Some(slot) = lookup.get_mut(index) {
-                    *slot = closest.1;
+                    *slot = palette.nearest(color);
                 }
             }
         }

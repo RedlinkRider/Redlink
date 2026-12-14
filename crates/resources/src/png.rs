@@ -2,11 +2,20 @@
 
 use std::io::Cursor;
 
+/// Largest picture that is decoded, in pixels.
+pub(crate) const MAX_PIXELS: usize = 1 << 24;
+
+const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+
 /// A decoded PNG normalized to row-major RGBA8 pixels.
 pub(crate) struct PngImage {
     pub(crate) width: u16,
     pub(crate) height: u16,
     pub(crate) pixels: Vec<u8>,
+}
+
+pub(crate) fn is_png(bytes: &[u8]) -> bool {
+    bytes.starts_with(SIGNATURE)
 }
 
 /// Decodes a PNG into RGBA8 with bounded dimensions and decoder allocation.
@@ -24,7 +33,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<PngImage, String> {
         .map_err(|_| format!("PNG height {} is too large", info.height))?;
     let pixel_count = width
         .checked_mul(height)
-        .filter(|count| *count <= 1 << 24)
+        .filter(|count| *count <= MAX_PIXELS)
         .ok_or_else(|| {
             "PNG dimensions exceed the decoded pixel limit".to_owned()
         })?;

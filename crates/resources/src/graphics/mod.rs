@@ -1,4 +1,4 @@
-use crate::LumpName;
+use crate::{LumpName, png};
 
 mod flats;
 mod palette;
@@ -52,12 +52,12 @@ fn diagnostic_picture(
     height: u16,
     colors: (u8, u8),
 ) -> IndexedImage {
-    let (width, height) =
-        if checked_picture_dimensions(width, height, 1 << 24).is_some() {
-            (width, height)
-        } else {
-            (64, 64)
-        };
+    let (width, height) = if checked_picture_dimensions(width, height).is_some()
+    {
+        (width, height)
+    } else {
+        (64, 64)
+    };
     let pixel_count = usize::from(width) * usize::from(height);
     let (dark, bright) = colors;
     let mut pixels = vec![dark; pixel_count];
@@ -80,33 +80,12 @@ fn diagnostic_picture(
 
 fn diagnostic_palette_colors(palette: Option<&Palette>) -> (u8, u8) {
     palette.map_or((0, u8::MAX), |palette| {
-        (
-            nearest_palette_index(palette, [0, 0, 0]),
-            nearest_palette_index(palette, [255, 0, 255]),
-        )
+        (palette.nearest([0, 0, 0]), palette.nearest([255, 0, 255]))
     })
 }
 
-fn nearest_palette_index(palette: &Palette, color: [u8; 3]) -> u8 {
-    let mut closest = (u32::MAX, 0_u8);
-    for (index, candidate) in palette.colors.iter().enumerate() {
-        let distance = color
-            .iter()
-            .zip(candidate)
-            .map(|(channel, target)| {
-                let delta = i32::from(*channel) - i32::from(*target);
-                (delta * delta) as u32
-            })
-            .sum();
-        if distance < closest.0 {
-            closest = (distance, u8::try_from(index).unwrap_or(0));
-        }
-    }
-    closest.1
-}
-
 fn picture_dimensions(bytes: &[u8]) -> Option<(u16, u16)> {
-    let (width, height) = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+    let (width, height) = if png::is_png(bytes) {
         if bytes.get(12..16)? != b"IHDR" {
             return None;
         }
@@ -118,22 +97,16 @@ fn picture_dimensions(bytes: &[u8]) -> Option<(u16, u16)> {
         let height = u16::from_le_bytes(bytes.get(2..4)?.try_into().ok()?);
         (width, height)
     };
-    checked_picture_dimensions(width, height, 1 << 24)
+    checked_picture_dimensions(width, height)
 }
 
-fn checked_picture_dimensions(
-    width: u16,
-    height: u16,
-    max_pixels: usize,
-) -> Option<(u16, u16)> {
+fn checked_picture_dimensions(width: u16, height: u16) -> Option<(u16, u16)> {
     usize::from(width)
         .checked_mul(usize::from(height))
-        .filter(|count| width > 0 && height > 0 && *count <= max_pixels)
+        .filter(|count| width > 0 && height > 0 && *count <= png::MAX_PIXELS)
         .map(|_| (width, height))
 }
 
-/// Validates a texture definition and gives every patch it places a slot
-/// in `ids`, unless `slots` already maps that patch to one.
 pub(super) fn coverage_bytes(mask: &[bool]) -> Vec<u8> {
     mask.iter().map(|covered| u8::from(*covered) * 255).collect()
 }

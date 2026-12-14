@@ -6,7 +6,7 @@ use crate::{ResourceError, ResourceId, ResourceStore};
 /// One 256-color RGB palette decoded from a Doom `PLAYPAL` lump.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Palette {
-    pub(super) colors: [[u8; 3]; 256],
+    colors: [[u8; 3]; 256],
 }
 
 impl Palette {
@@ -18,6 +18,19 @@ impl Palette {
     )]
     pub fn color(&self, index: u8) -> [u8; 3] {
         self.colors[usize::from(index)]
+    }
+
+    /// Returns the index of the closest color, the lowest one on a tie.
+    pub(super) fn nearest(&self, color: [u8; 3]) -> u8 {
+        (0..=u8::MAX)
+            .min_by_key(|&index| {
+                color
+                    .into_iter()
+                    .zip(self.color(index))
+                    .map(|(a, b)| u32::from(a.abs_diff(b)).pow(2))
+                    .sum::<u32>()
+            })
+            .unwrap_or(0)
     }
 }
 
