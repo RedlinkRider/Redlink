@@ -299,6 +299,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Ingame console with logging and all
 - [ ] Flag for showing ENDOOM screen
 - [ ] Render player on free-flight mode
+- [ ] Very quick and easy access for mod loading without flags or outside windows.
 
 ## Later: distribution
 
@@ -317,17 +318,6 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Test installation and startup failure behavior on clean systems.
 - [ ] Multi-language support.
 - [ ] Give proof that there are many commits but a vast majority of them are of manageable size.
-
-## Later: platform support
-
-- [ ] Re-think threading before attempting to make the experimental
-  `wasm32-unknown-unknown` browser build work. The current threading model is
-  incompatible with the browser target; design and verify a browser worker or
-  executor approach before restoring WebAssembly as a supported target.
-- [ ] Fix the browser build: `cargo check -p redlink --target
-  wasm32-unknown-unknown` fails in `web/mod.rs` (`window` is unresolved) and in
-  `window/mod.rs` (a startup tuple is dereferenced). Seen at `06c0ce8` and
-  later; the workspace check builds only native targets, so it passes.
 
 ## Parking lot
 
@@ -435,6 +425,14 @@ concrete need and its prerequisites justify design work.
 - [ ] Evaluate ZDoom `MAPINFO` and `ZMAPINFO` for campaign and engine settings
   beyond UMAPINFO.
 - [ ] ZScript compatibility is extremely ambitious and far plan, out of question.
+- [ ] Re-think threading before attempting to make the experimental
+  `wasm32-unknown-unknown` browser build work. The current threading model is
+  incompatible with the browser target; design and verify a browser worker or
+  executor approach before restoring WebAssembly as a supported target.
+- [ ] Fix the browser build: `cargo check -p redlink --target
+  wasm32-unknown-unknown` fails in `web/mod.rs` (`window` is unresolved) and in
+  `window/mod.rs` (a startup tuple is dereferenced). Seen at `06c0ce8` and
+  later; the workspace check builds only native targets, so it passes.
 
 ## Unhinged ideas for the very far future
 

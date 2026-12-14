@@ -66,7 +66,9 @@ lilith.pk3 is **NOT intended** to be compatible with Redlink, *ever*.
 Almost all of these are currently extremely far ambitions.
 
 * [ ] Ashes 2063
+* [ ] Brutal Doom
 * [ ] Hocus Pocus Doom
 * [ ] myhouse.wad
+* [ ] Total Chaos
 * [ ] Pirate Doom
 * [ ] Winter's Fury
