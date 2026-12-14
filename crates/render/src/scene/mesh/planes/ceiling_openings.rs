@@ -11,7 +11,7 @@ use redlink_resources::{MapLinedef, MapSector, MapSidedef, MapVertex};
 
 use super::PlaneKind;
 use super::level_areas::{Border, Outline, borders};
-use crate::scene::SKY_TOP_SLOPE;
+use crate::scene::shading::SKY_TOP_SLOPE;
 
 #[derive(Default)]
 pub(super) struct CeilingOpenings(Vec<Opening>);

@@ -2,8 +2,9 @@ use bytemuck::{Pod, Zeroable};
 
 use super::{
     HeightLimit, MaskedEdge, NO_SURFACE, RenderError, SceneBatch, SceneCluster,
-    SceneVertex, SurfaceKind,
+    SceneVertex,
 };
+use crate::SurfaceKind;
 
 /// Marks a vertex without a texture anchor; must match `scene.wgsl`.
 pub(super) const NO_PLANE: u32 = u32::MAX;

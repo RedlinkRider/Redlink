@@ -1,0 +1,150 @@
+//! The light and sky formulas of the scene shader, for the CPU. The tests
+//! check `scene.wgsl` against them.
+
+use crate::SurfaceKind;
+
+/// Colormap row classic Doom draws a surface with: 0 is the brightest of
+/// [`crate::LIGHT_ROWS`]. This is the reference for `colormap_row` in the shader.
+///
+/// `depth` is the distance along the view direction in map units. Classic
+/// rendering turns a sector light level into one of 16 light steps, each
+/// starting four rows darker than the next, and brightens nearby surfaces.
+/// A wall brightens by half its projection scale index (`2560 / depth`,
+/// at most 47); a plane by half of `160 / (band + 1)`, where a band is 16
+/// map units of depth, at most 127 bands. Both are the classic lookup
+/// tables for an unscaled 320-pixel-wide view, so shading does not depend
+/// on the window size or field of view.
+#[must_use]
+pub fn classic_colormap_row(
+    light_level: i32,
+    extra_light: i32,
+    surface: SurfaceKind,
+    depth: f32,
+) -> u32 {
+    let contrast = match surface {
+        SurfaceKind::Sky => return 0,
+        SurfaceKind::DarkWall => -1,
+        SurfaceKind::BrightWall => 1,
+        SurfaceKind::Wall | SurfaceKind::Plane => 0,
+    };
+    let step = (light_level >> 4)
+        .saturating_add(extra_light)
+        .saturating_add(contrast)
+        .clamp(0, 15);
+    let start = (15 - step) * 4;
+    let fade = if surface == SurfaceKind::Plane {
+        let band = ((depth.max(0.0) / 16.0) as i32).min(127);
+        (160 / (band + 1)) / 2
+    } else {
+        ((2560.0 / depth.max(1.0)) as i32).min(47) / 2
+    };
+    u32::try_from((start - fade).clamp(0, 31)).unwrap_or(0)
+}
+
+/// Sky texel `[column, row]` classic Doom shows along a world-space
+/// direction (map X, height, negative map Y), before holding at the
+/// sky's edges (see [`sky_texture_row`]). This is the reference for
+/// `sky_column` and `sky_row` in the shader.
+///
+/// `forward` is the unit view direction projected on the ground, as map X
+/// and negative map Y.
+///
+/// The classic sky is a backdrop, not geometry: its column depends only on
+/// the view angle and its row only on the screen row. 1024 columns span a
+/// full turn, counted counterclockwise from map east, so a 256-wide
+/// texture repeats four times and appears mirrored, as in the original.
+/// Row 100 lies on the horizon and row 0 on the top edge of a level view
+/// at [`SKY_TOP_SLOPE`], as in the classic full-height view. A
+/// screen row of a level view is a constant slope against depth along
+/// `forward`, not against distance, so rows advance by
+/// [`sky_rows_per_slope`] per unit of that slope and are straight across
+/// the screen.
+#[must_use]
+pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
+    let [x, _, z] = direction;
+    let column = (-z).atan2(x) * (1024.0 / std::f32::consts::TAU);
+    [column, sky_row(direction, forward)]
+}
+
+/// Sky row along `direction` when the sky is stretched to the view's height:
+/// the whole sky, texture rows `edges[0]` to `edges[1]`, spans a level view
+/// whose half height has the view slope `half_height`. This is the reference
+/// for the stretched case of `sky_row` in the shader.
+#[must_use]
+pub fn stretched_sky_row(
+    direction: [f32; 3],
+    forward: [f32; 2],
+    edges: [f32; 2],
+    half_height: f32,
+) -> f32 {
+    let [top, bottom] = edges;
+    let slope = direction[1] / sky_depth(direction, forward);
+    0.5 * (top + bottom) - 0.5 * (bottom - top) * slope / half_height
+}
+
+/// Rows over which a stretched sky fades into its caps, for a view pitched
+/// by the slope `pitch`. A level view shows the sky up to both edges, so
+/// nothing fades; the fade grows with the rows of cap the pitch brings into
+/// view, up to [`SKY_CAP_FADE_ROWS`].
+#[must_use]
+pub fn stretched_sky_fade_rows(
+    pitch: f32,
+    edges: [f32; 2],
+    half_height: f32,
+) -> f32 {
+    let past_edge = 0.5 * (edges[1] - edges[0]) * pitch.abs() / half_height;
+    past_edge.min(SKY_CAP_FADE_ROWS)
+}
+
+/// Texture row shown at sky `row`, for a sky spanning texture rows
+/// `edges[0]` to just before `edges[1]` (see [`super::material::sky_edges`]). This is the
+/// reference for `sky_texture_row` in the shader.
+///
+/// The original could not look past the sky's edges. Beyond them the edge
+/// row is held, under that edge's cap colour (see [`sky_cap_weight`]).
+#[must_use]
+pub fn sky_texture_row(row: f32, edges: [f32; 2]) -> f32 {
+    let [top, bottom] = edges;
+    row.clamp(top, (bottom - 0.5).max(top))
+}
+
+/// Texture rows inside each edge of the sky over which it fades into that
+/// edge's cap colour; must match `SKY_CAP_FADE_ROWS` in `scene.wgsl`. Helion
+/// blends over the same share of a classic 128-row sky.
+pub const SKY_CAP_FADE_ROWS: f32 = 28.0;
+
+/// Weight of an edge's cap colour at sky `row`, for a sky spanning texture
+/// rows `edges[0]` to just before `edges[1]`. This is the reference for
+/// `sky_cap_weight` in the shader.
+///
+/// The weight is 0 farther than `fade_rows` rows inside both edges, rises linearly to 1 at the nearer edge and stays 1 beyond it, as
+/// in Helion. Rows advance without bound toward the zenith and the nadir,
+/// so the caps fill a view pitched far up or down.
+#[must_use]
+pub fn sky_cap_weight(row: f32, edges: [f32; 2], fade_rows: f32) -> f32 {
+    let inside = (row - edges[0]).min(edges[1] - row);
+    1.0 - (inside / fade_rows.max(0.001)).clamp(0.0, 1.0)
+}
+
+/// Sky row along a direction: negative above row 0.
+fn sky_row(direction: [f32; 3], forward: [f32; 2]) -> f32 {
+    100.0 - sky_rows_per_slope() * direction[1] / sky_depth(direction, forward)
+}
+
+/// Depth of `direction` along the level view direction, kept positive.
+fn sky_depth(direction: [f32; 3], forward: [f32; 2]) -> f32 {
+    let [x, y, z] = direction;
+    let length = (x * x + y * y + z * z).sqrt();
+    (x * forward[0] + z * forward[1]).max(0.001 * length)
+}
+
+/// View slope of the top edge of the original's full-height view: 100 rows
+/// above the horizon on its 160-column projection. The sky's 100 rows above
+/// the horizon fill it at any field of view, because the sky is fixed to the
+/// world.
+pub(super) const SKY_TOP_SLOPE: f32 = 100.0 / 160.0;
+
+/// Sky rows per unit of view slope.
+pub(super) fn sky_rows_per_slope() -> f32 {
+    100.0 / SKY_TOP_SLOPE
+}

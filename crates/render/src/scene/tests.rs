@@ -1,9 +1,10 @@
+use super::shading::SKY_TOP_SLOPE;
 use super::vertex::{
     LIMIT_AT_LEAST, LIMIT_AT_MOST, LIMIT_NONE, MODE_MASKED, NO_PLANE,
     SURFACE_BRIGHT_WALL, height_planes,
 };
 use super::*;
-use crate::{MaskedEdge, TextureAnchor};
+use crate::{MaskedEdge, SurfaceKind, TextureAnchor};
 
 #[test]
 fn gpu_vertex_layout_matches_pipeline_attributes() {
