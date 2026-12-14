@@ -20,6 +20,13 @@ pub(crate) const SCREEN_HEIGHT: f32 = 200.0;
 const NUMBER_PLACES: u8 = 3;
 /// Gap between the fullscreen HUD and the bottom edge; twice this to the left.
 const FULLSCREEN_HUD_MARGIN: f32 = 4.0;
+/// Size of the red health and armor digits beside the fullscreen HUD's icons.
+const FULLSCREEN_RED_DIGIT_SIZE: f32 = 0.65;
+const MARK_TO_NUMBER_GAP: f32 = 5.0;
+const READOUT_GAP: f32 = 12.0;
+const ARMOR_TO_KEYS_GAP: f32 = 14.0;
+const KEY_GAP: f32 = 6.0;
+const ROW_GAP: f32 = 8.0;
 /// The weapons the arms panel's numbers 2 to 7 light up for. Classic Doom
 /// lights 3 for the shotgun only, not the super shotgun.
 const ARMS: [WeaponType; 6] = [
@@ -60,6 +67,8 @@ pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
 /// The ammo types in both HUDs' order.
 const AMMO: [AmmoType; 4] =
     [AmmoType::Bullets, AmmoType::Shells, AmmoType::Cells, AmmoType::Rockets];
+/// Stand-ins for missing ammo icons, in [`AMMO`] order.
+const AMMO_LABELS: [&str; 4] = ["B", "S", "C", "R"];
 
 /// The key colours of the status bar, top to bottom.
 const STATUS_BAR_KEY_COLORS: [KeyColor; 3] =
@@ -219,231 +228,116 @@ impl HudArt {
 
     /// Appends a compact, icon-labeled block in the bottom-left corner,
     /// used by view-size step 11, and returns its top.
+    ///
+    /// Ammo stands above health, armor and keys, so messages keep the top.
     pub(crate) fn append_fullscreen(
         &self,
         output: &mut Vec<ScreenSprite>,
         screen_width: f32,
         values: &FullscreenHudValues,
     ) -> f32 {
-        // Labels for ammo without an icon, in `AMMO` order.
-        let ammo = ["B", "S", "C", "R"];
-        let short_digit_width = digit_width(&self.short_digits);
-        let ammo_widths: [f32; 4] = std::array::from_fn(|index| {
-            let icon_width =
-                self.ammo_icons.get(index).copied().flatten().map_or_else(
-                    || {
-                        self.font.measure_width(
-                            ammo.get(index).copied().unwrap_or("?"),
-                        )
-                    },
-                    |icon| f32::from(icon.width),
-                );
-            icon_width + 5.0 + 3.0 * short_digit_width
-        });
-        let ammo_row_width =
-            ammo_widths.iter().copied().sum::<f32>() + 3.0 * 12.0;
+        let red = Digits {
+            size: FULLSCREEN_RED_DIGIT_SIZE,
+            ..Digits::new(&self.tall_digits)
+        };
+        let yellow = Digits::new(&self.short_digits);
+        let health = self.readout(self.health_icon, "HP", red, values.health);
+        let armor = self.readout(self.armor_icon, "AR", red, values.armor);
+        let ammo =
+            self.ammo_icons.into_iter().zip(AMMO_LABELS).zip(values.ammo).map(
+                |((icon, label), value)| {
+                    self.readout(icon, label, yellow, value)
+                },
+            );
 
-        let red_scale = 0.65;
-        let red_digit_width = digit_width(&self.tall_digits) * red_scale;
-        let health_mark_width = self.health_icon.map_or_else(
-            || self.font.measure_width("HP"),
-            |icon| f32::from(icon.width),
-        );
-        let armor_mark_width = self.armor_icon.map_or_else(
-            || self.font.measure_width("AR"),
-            |icon| f32::from(icon.width),
-        );
-        let health_width = health_mark_width + 5.0 + 3.0 * red_digit_width;
-        let armor_width = armor_mark_width + 5.0 + 3.0 * red_digit_width;
-        let key_icon_width = self
-            .keys
-            .iter()
-            .flatten()
-            .map(|icon| f32::from(icon.width))
-            .fold(8.0_f32, f32::max);
-        let key_row_width = 3.0 * key_icon_width + 2.0 * 6.0;
-        let status_row_width =
-            health_width + 12.0 + armor_width + 14.0 + key_row_width;
+        let armor_left = health.width() + READOUT_GAP;
+        let keys_left = armor_left + armor.width() + ARMOR_TO_KEYS_GAP;
+        let status_row_width = keys_left + self.key_row_width();
+        let ammo_row_width =
+            ammo.clone().map(|readout| readout.width()).sum::<f32>()
+                + 3.0 * READOUT_GAP;
         let content_width = status_row_width.max(ammo_row_width);
-        let scale = ((screen_width - 16.0).max(0.0) / content_width).min(1.0);
+        let scale = ((screen_width - 4.0 * FULLSCREEN_HUD_MARGIN).max(0.0)
+            / content_width)
+            .min(1.0);
         if scale <= 0.0 {
             return SCREEN_HEIGHT;
         }
 
-        let red_digit_height = digit_height(&self.tall_digits) * red_scale;
-        let health_mark_height = self.health_icon.map_or_else(
-            || f32::from(self.font.line_height()),
-            |icon| f32::from(icon.height),
-        );
-        let armor_mark_height = self.armor_icon.map_or_else(
-            || f32::from(self.font.line_height()),
-            |icon| f32::from(icon.height),
-        );
-        let status_height =
-            health_mark_height.max(armor_mark_height).max(red_digit_height);
-        let ammo_digit_height = digit_height(&self.short_digits);
-        let ammo_row_height = ammo
-            .iter()
-            .enumerate()
-            .map(|(index, _)| {
-                self.ammo_icons.get(index).copied().flatten().map_or_else(
-                    || f32::from(self.font.line_height()),
-                    |icon| f32::from(icon.height),
-                )
-            })
-            .fold(ammo_digit_height, f32::max);
-        // Ammo above the status row, the whole block on the bottom edge, so
-        // messages keep the top.
-        let ammo_top = 0.0;
-        let status_top = ammo_row_height + 8.0;
-        let bottom = status_top + status_height;
-        let origin = SCREEN_HEIGHT - FULLSCREEN_HUD_MARGIN - bottom * scale;
-        let x = |value: f32| FULLSCREEN_HUD_MARGIN * 2.0 + value * scale;
-        let y = |value: f32| origin + value * scale;
-
-        if let Some(icon) = self.health_icon {
-            self.push_icon(output, Some(icon), [x(0.0), y(status_top)], scale);
-        } else {
-            self.push_label(output, "HP", [x(0.0), y(status_top)], scale);
-        }
-        append_number(
+        let ammo_row = Row {
+            top: 0.0,
+            height: ammo
+                .clone()
+                .map(|readout| readout.height())
+                .fold(0.0, f32::max),
+        };
+        let status_row = Row {
+            top: ammo_row.height + ROW_GAP,
+            height: health.height().max(armor.height()),
+        };
+        let bottom = status_row.top + status_row.height;
+        let hud_top = SCREEN_HEIGHT - FULLSCREEN_HUD_MARGIN - bottom * scale;
+        let mut painter = Painter {
             output,
-            &self.tall_digits,
-            values.health,
-            x(health_mark_width + 5.0 + 3.0 * red_digit_width),
-            y(status_top + (status_height - red_digit_height) * 0.5),
-            3,
-            red_scale * scale,
-        );
-
-        let armor_left = health_width + 12.0;
-        if let Some(icon) = self.armor_icon {
-            self.push_icon(
-                output,
-                Some(icon),
-                [x(armor_left), y(status_top)],
-                scale,
-            );
-        } else {
-            self.push_label(
-                output,
-                "AR",
-                [x(armor_left), y(status_top)],
-                scale,
-            );
-        }
-        append_number(
-            output,
-            &self.tall_digits,
-            values.armor,
-            x(armor_left + armor_mark_width + 5.0 + 3.0 * red_digit_width),
-            y(status_top + (status_height - red_digit_height) * 0.5),
-            3,
-            red_scale * scale,
-        );
-
-        let mut key_x = armor_left + armor_width + 14.0;
-        for (color, item) in FULLSCREEN_KEY_COLORS.into_iter().zip(values.keys)
-        {
-            let Some(item) = item else { continue };
-            let picture = self.key_picture(color, item);
-            if let Some(picture) = picture {
-                let top = status_top
-                    + (status_height - f32::from(picture.height)) * 0.5;
-                self.push_icon(
-                    output,
-                    Some(picture),
-                    [x(key_x), y(top)],
-                    scale,
-                );
-                key_x += f32::from(picture.width) + 6.0;
-            }
-        }
-
-        let mut ammo_x = 0.0;
-        for (index, label) in ammo.into_iter().enumerate() {
-            let icon = self.ammo_icons.get(index).copied().flatten();
-            let marker_width = icon.map_or_else(
-                || self.font.measure_width(label),
-                |picture| f32::from(picture.width),
-            );
-            let marker_height = icon.map_or_else(
-                || f32::from(self.font.line_height()),
-                |picture| f32::from(picture.height),
-            );
-            if let Some(icon) = icon {
-                self.push_icon(
-                    output,
-                    Some(icon),
-                    [
-                        x(ammo_x),
-                        y(ammo_top + (ammo_row_height - marker_height) * 0.5),
-                    ],
-                    scale,
-                );
-            } else {
-                self.push_label(
-                    output,
-                    label,
-                    [
-                        x(ammo_x),
-                        y(ammo_top + (ammo_row_height - marker_height) * 0.5),
-                    ],
-                    scale,
-                );
-            }
-            let number_right =
-                ammo_x + marker_width + 5.0 + 3.0 * short_digit_width;
-            append_number(
-                output,
-                &self.short_digits,
-                values.ammo.get(index).copied().unwrap_or(0),
-                x(number_right),
-                y(ammo_top + (ammo_row_height - ammo_digit_height) * 0.5),
-                3,
-                scale,
-            );
-            ammo_x += ammo_widths.get(index).copied().unwrap_or(0.0) + 12.0;
-        }
-        origin
-    }
-
-    fn push_label(
-        &self,
-        output: &mut Vec<ScreenSprite>,
-        label: &str,
-        top_left: [f32; 2],
-        scale: f32,
-    ) {
-        output.extend(self.font.layout(label, top_left).into_iter().map(
-            |mut sprite| {
-                sprite.position = [
-                    top_left[0] + (sprite.position[0] - top_left[0]) * scale,
-                    top_left[1] + (sprite.position[1] - top_left[1]) * scale,
-                ];
-                sprite.scale = [scale, scale];
-                sprite
-            },
-        ));
-    }
-
-    fn push_icon(
-        &self,
-        output: &mut Vec<ScreenSprite>,
-        picture: Option<ScreenPicture>,
-        top_left: [f32; 2],
-        scale: f32,
-    ) {
-        let Some(picture) = picture else { return };
-        self.push(
-            output,
-            Some(picture),
-            [
-                top_left[0] + f32::from(picture.offset[0]) * scale,
-                top_left[1] + f32::from(picture.offset[1]) * scale,
-            ],
+            origin: [FULLSCREEN_HUD_MARGIN * 2.0, hud_top],
+            layout_top: 0.0,
             scale,
+        };
+
+        painter.readout(health, 0.0, status_row.top, status_row);
+        painter.readout(armor, armor_left, status_row.top, status_row);
+        self.paint_fullscreen_keys(
+            &mut painter,
+            values.keys,
+            keys_left,
+            status_row,
         );
+        let mut left = 0.0;
+        for readout in ammo {
+            let mark_top = ammo_row.centered(readout.mark.height());
+            painter.readout(readout, left, mark_top, ammo_row);
+            left += readout.width() + READOUT_GAP;
+        }
+        hud_top
+    }
+
+    fn paint_fullscreen_keys(
+        &self,
+        painter: &mut Painter<'_>,
+        keys: [Option<KeyItem>; 3],
+        mut left: f32,
+        row: Row,
+    ) {
+        for (color, item) in FULLSCREEN_KEY_COLORS.into_iter().zip(keys) {
+            let Some(key) = item.and_then(|item| self.key_picture(color, item))
+            else {
+                continue;
+            };
+            painter.icon(key, left, row.centered(f32::from(key.height)));
+            left += f32::from(key.width) + KEY_GAP;
+        }
+    }
+
+    /// The width of three keys, whether held or not.
+    fn key_row_width(&self) -> f32 {
+        let widest = self
+            .keys
+            .iter()
+            .flatten()
+            .map(|key| f32::from(key.width))
+            .fold(8.0, f32::max);
+        3.0 * widest + 2.0 * KEY_GAP
+    }
+
+    fn readout<'a>(
+        &'a self,
+        icon: Option<ScreenPicture>,
+        label: &'static str,
+        digits: Digits<'a>,
+        value: u16,
+    ) -> Readout<'a> {
+        let mark = icon.map_or(Mark::Label(label, &self.font), Mark::Icon);
+        Readout { mark, digits, value }
     }
 
     fn key_picture(
@@ -463,16 +357,6 @@ impl HudArt {
             Face::God => self.god_face,
             Face::Dead => self.dead_face,
         }
-    }
-
-    fn push(
-        &self,
-        output: &mut Vec<ScreenSprite>,
-        picture: Option<ScreenPicture>,
-        draw_at: [f32; 2],
-        scale: f32,
-    ) {
-        output.extend(picture.map(|picture| picture.sprite_at(draw_at, scale)));
     }
 }
 
@@ -498,6 +382,48 @@ impl Painter<'_> {
         let position = self.at(x, y);
         self.output.extend(
             picture.map(|picture| picture.sprite_at(position, self.scale)),
+        );
+    }
+
+    /// Draws a picture with its top-left corner at the position.
+    fn icon(&mut self, icon: ScreenPicture, left: f32, top: f32) {
+        let [x, y] = self.at(left, top);
+        let offset = icon.offset.map(|offset| f32::from(offset) * self.scale);
+        self.output
+            .push(icon.sprite_at([x + offset[0], y + offset[1]], self.scale));
+    }
+
+    fn label(&mut self, text: &str, font: &ScreenFont, left: f32, top: f32) {
+        let [x, y] = self.at(left, top);
+        let scale = self.scale;
+        self.output.extend(font.layout(text, [x, y]).into_iter().map(
+            |mut sprite| {
+                sprite.position = [
+                    x + (sprite.position[0] - x) * scale,
+                    y + (sprite.position[1] - y) * scale,
+                ];
+                sprite.scale = [scale, scale];
+                sprite
+            },
+        ));
+    }
+
+    fn readout(
+        &mut self,
+        readout: Readout<'_>,
+        left: f32,
+        mark_top: f32,
+        row: Row,
+    ) {
+        match readout.mark {
+            Mark::Icon(icon) => self.icon(icon, left, mark_top),
+            Mark::Label(text, font) => self.label(text, font, left, mark_top),
+        }
+        self.number(
+            readout.digits,
+            readout.value,
+            readout.right(left),
+            row.centered(readout.digits.height()),
         );
     }
 
@@ -540,6 +466,76 @@ impl<'a> Digits<'a> {
             size: 1.0,
         }
     }
+
+    fn number_width(self) -> f32 {
+        f32::from(NUMBER_PLACES) * (f32::from(self.cell[0]) * self.size)
+    }
+
+    fn height(self) -> f32 {
+        f32::from(self.cell[1]) * self.size
+    }
+}
+
+/// What tells the fullscreen HUD's numbers apart: the pickup's icon, or a
+/// text label when the WAD lacks it.
+#[derive(Clone, Copy)]
+enum Mark<'a> {
+    Icon(ScreenPicture),
+    Label(&'static str, &'a ScreenFont),
+}
+
+impl Mark<'_> {
+    fn width(self) -> f32 {
+        match self {
+            Self::Icon(icon) => f32::from(icon.width),
+            Self::Label(text, font) => font.measure_width(text),
+        }
+    }
+
+    fn height(self) -> f32 {
+        match self {
+            Self::Icon(icon) => f32::from(icon.height),
+            Self::Label(_, font) => f32::from(font.line_height()),
+        }
+    }
+}
+
+/// A marked number of the fullscreen HUD.
+#[derive(Clone, Copy)]
+struct Readout<'a> {
+    mark: Mark<'a>,
+    digits: Digits<'a>,
+    value: u16,
+}
+
+impl Readout<'_> {
+    /// The right edge of a readout that starts at `left`.
+    fn right(self, left: f32) -> f32 {
+        left + self.mark.width()
+            + MARK_TO_NUMBER_GAP
+            + self.digits.number_width()
+    }
+
+    fn width(self) -> f32 {
+        self.right(0.0)
+    }
+
+    fn height(self) -> f32 {
+        self.mark.height().max(self.digits.height())
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Row {
+    top: f32,
+    height: f32,
+}
+
+impl Row {
+    /// The top of an item centred in the row.
+    fn centered(self, item_height: f32) -> f32 {
+        self.top + (self.height - item_height) * 0.5
+    }
 }
 
 /// A wider STBAR keeps the classic 320 columns in its middle.
@@ -561,54 +557,11 @@ fn held_key(player: &PlayerBody, color: KeyColor) -> Option<KeyItem> {
         .find(|&item| player.has_keys_for(KeyLock::Color { color, item }))
 }
 
-fn append_number(
-    output: &mut Vec<ScreenSprite>,
-    digits: &[Option<ScreenPicture>; 10],
-    value: u16,
-    right: f32,
-    y: f32,
-    places: u32,
-    scale: f32,
-) {
-    let digit_width = digits
-        .first()
-        .and_then(|picture| *picture)
-        .map_or(8.0, |picture| f32::from(picture.width))
-        * scale;
-    let mut divisor = 10_u16.pow(places.saturating_sub(1));
-    let mut leading = true;
-    for place in 0..places {
-        let digit = usize::from((value / divisor) % 10);
-        if digit != 0 || !leading || place + 1 == places {
-            if let Some(picture) = digits.get(digit).copied().flatten() {
-                let left = right - (places - place) as f32 * digit_width;
-                output.push(picture.sprite_at([left, y], scale));
-            }
-            leading = false;
-        }
-        divisor = (divisor / 10).max(1);
-    }
-}
-
 fn digits(
     pictures: &ScreenPictures,
     prefix: &str,
 ) -> [Option<ScreenPicture>; 10] {
     std::array::from_fn(|digit| picture(pictures, &format!("{prefix}{digit}")))
-}
-
-fn digit_width(digits: &[Option<ScreenPicture>; 10]) -> f32 {
-    digits
-        .first()
-        .and_then(|picture| *picture)
-        .map_or(8.0, |picture| f32::from(picture.width))
-}
-
-fn digit_height(digits: &[Option<ScreenPicture>; 10]) -> f32 {
-    digits
-        .first()
-        .and_then(|picture| *picture)
-        .map_or(8.0, |picture| f32::from(picture.height))
 }
 
 fn picture(pictures: &ScreenPictures, name: &str) -> Option<ScreenPicture> {
