@@ -159,9 +159,9 @@ A successful build does not establish that a layout is readable or free of colli
   `HELP` alone in Doom II, whose main menu drops the item and sits 8 pixels lower. Enter, Space or a click turns the
   page. The page blacks out the frame, border included, and is centred; wider art keeps its width (see [Screen
   aspect](../engineering-standards.md#screen-aspect)). Options (or O) opens Redlink's own menu, a list of categories set
-  in the IWAD's font: General Settings, Keybindings, Mouse Controls, Controller Setup, Gameplay Rules, Classic
-  Compatibility, Display Options (how the view looks), Video Settings (how it reaches the screen), Sound and Music,
-  Automap Display, HUD and Messages, Accessibility, Player Settings and Dev Settings. Categories without settings yet
+  in the IWAD's font: General Settings, Keybindings, Mouse Controls, Controller Setup, Gameplay,
+  Compatibility, Display Options (how the view looks), Video Settings (how it reaches the screen), Audio Settings,
+  Automap Display, HUD Settings, Accessibility, Player Settings and Dev Settings. Categories without settings yet
   say so. Accessibility settings change only what is drawn: the simulation bobs, tints and lights as ever, and each draw
   takes out what a setting removes (`Accessibility` in the app). Dev Settings exists only in builds with the `devtools`
   feature; see [Developer switches](../developer-tools/switches.md). Keybindings lists the keys and mouse controls under

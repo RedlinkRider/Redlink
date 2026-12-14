@@ -28,7 +28,7 @@ fn options_opens_general_and_escape_returns_to_the_parent() {
 #[test]
 fn sliders_step_with_the_arrows_and_enter_steps_right() {
     let mut menu = menu();
-    open_category(&mut menu, "HUD and Messages");
+    open_category(&mut menu, "HUD Settings");
     assert_eq!(
         menu.key(KeyCode::ArrowLeft),
         Some(MenuAction::ChangeScreenSize { larger: false })
@@ -116,15 +116,15 @@ fn settings_appear_once_in_each_of_their_categories() {
         ("Mouse Controls", Setting::MouseSensitivity),
         ("Mouse Controls", Setting::Mouselook),
         ("Mouse Controls", Setting::InvertMouse),
-        ("Gameplay Rules", Setting::AlwaysRun),
+        ("Gameplay", Setting::AlwaysRun),
         ("Display Options", Setting::FieldOfView),
         ("Video Settings", Setting::Gamma),
         ("Display Options", Setting::ScreenMelt),
         ("Video Settings", Setting::Vsync),
         ("Display Options", Setting::StretchSky),
-        ("HUD and Messages", Setting::HudSize),
-        ("HUD and Messages", Setting::Messages),
-        ("HUD and Messages", Setting::ShowText(TextOption::Fps)),
+        ("HUD Settings", Setting::HudSize),
+        ("HUD Settings", Setting::Messages),
+        ("HUD Settings", Setting::ShowText(TextOption::Fps)),
         ("Automap Display", Setting::ShowText(TextOption::MapStats)),
         ("Automap Display", Setting::ShowText(TextOption::MapTitle)),
         ("Player Settings", Setting::PlayerName),
@@ -476,13 +476,13 @@ fn categories_without_settings_yet_say_coming_soon() {
         })
         .map(|entry| entry.label())
         .collect();
-    assert_eq!(coming_soon, ["Controller Setup", "Sound and Music"]);
+    assert_eq!(coming_soon, ["Controller Setup", "Audio Settings"]);
     let mut menu = menu();
-    open_category(&mut menu, "Sound and Music");
+    open_category(&mut menu, "Audio Settings");
     assert_eq!(menu.options.entries().len(), 1);
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.key(KeyCode::ArrowRight), None);
-    assert_eq!(menu.options.category.label(), "Sound and Music");
+    assert_eq!(menu.options.category.label(), "Audio Settings");
 }
 
 #[test]

@@ -4,7 +4,7 @@ Single engine quirks that a profile can switch. "Vanilla" below means the
 Doom 1.9 executables; see the
 [vanilla target](compatibility-status.md#vanilla-target). They live in
 `CompatibilityFlags`, part of `CompatibilityProfile`
-(`crates/definitions/src/compat.rs`). **Options > Classic Compatibility** exposes
+(`crates/definitions/src/compat.rs`). **Options > Compatibility** exposes
 switches with named counterparts in other Doom source ports. Selecting a
 switch explains the behavior it controls. Changes apply to the running game and are kept in `redlink.cfg`.
 

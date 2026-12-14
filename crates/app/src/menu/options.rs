@@ -164,7 +164,7 @@ impl CompatibilityOption {
     }
 }
 
-const COMPATIBILITY_LABEL: &str = "Classic Compatibility";
+const COMPATIBILITY_LABEL: &str = "Compatibility";
 const PLAYER_LABEL: &str = "Player Settings";
 
 const COMPATIBILITY: &[Entry] = &[
@@ -228,16 +228,16 @@ const CATEGORIES: &[Entry] = &[
     Entry::Category(keybindings::LABEL, keybindings::ROWS),
     Entry::Category("Mouse Controls", &[MOUSE_SPEED, MOUSELOOK, INVERT_MOUSE]),
     Entry::Category("Controller Setup", &[Entry::ComingSoon]),
-    Entry::Category("Gameplay Rules", &[ALWAYS_RUN]),
+    Entry::Category("Gameplay", &[ALWAYS_RUN]),
     Entry::Category(COMPATIBILITY_LABEL, COMPATIBILITY),
     Entry::Category(
         "Display Options",
         &[FIELD_OF_VIEW, SCREEN_MELT, STRETCH_SKY],
     ),
     Entry::Category("Video Settings", &[GAMMA, VSYNC]),
-    Entry::Category("Sound and Music", &[Entry::ComingSoon]),
+    Entry::Category("Audio Settings", &[Entry::ComingSoon]),
     Entry::Category("Automap Display", &[SHOW_MAP_STATS, SHOW_MAP_TITLE]),
-    Entry::Category("HUD and Messages", &[HUD_SIZE, SHOW_MESSAGES, SHOW_FPS]),
+    Entry::Category("HUD Settings", &[HUD_SIZE, SHOW_MESSAGES, SHOW_FPS]),
     Entry::Category(accessibility::LABEL, accessibility::ROWS),
     Entry::Category(PLAYER_LABEL, &[PLAYER_NAME]),
     #[cfg(feature = "devtools")]
