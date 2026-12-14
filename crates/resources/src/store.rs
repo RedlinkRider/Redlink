@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::OnceLock;
 
-use crustywad::map::{Map, MapAssembleError, MapWarning};
+use crustywad::map::{Map, MapAssembleError, MapGroup, MapWarning};
 use crustywad::{ParseError, ParseOptions, Wad};
 use thiserror::Error;
 use tracing::{debug, warn};
@@ -210,6 +210,23 @@ impl ResourceStore {
         self.mounts.iter().map(|mount| mount.id)
     }
 
+    fn mount(&self, id: MountId) -> Option<&Mount> {
+        self.mounts.get(id.0 as usize).filter(|mount| mount.id == id)
+    }
+
+    fn wad(&self, id: MountId) -> Option<&Wad> {
+        self.mount(id).map(|mount| &mount.wad)
+    }
+
+    fn entry(&self, id: ResourceId) -> Option<&Entry> {
+        self.mount(id.mount)?.entries.get(id.entry)
+    }
+
+    /// Startup mounts the base IWAD before any add-on.
+    fn base_iwad(&self) -> Option<&Mount> {
+        self.mounts.iter().find(|mount| mount.kind == WadKind::Iwad)
+    }
+
     /// Creates an empty resource store.
     #[must_use]
     pub fn new() -> Self {
@@ -264,27 +281,7 @@ impl ResourceStore {
         let map_groups = wad.map_groups();
         let kind = WadKind::from(wad.kind());
         let profile = if kind == WadKind::Iwad {
-            let file_name = std::path::Path::new(&source_label)
-                .file_name()
-                .and_then(|name| name.to_str())
-                .unwrap_or_default();
-            let detected =
-                iwad::identify(checksum, file_name, &wad, &map_groups);
-            match detected {
-                Ok(Some((profile, method))) => debug!(
-                    source = %source_label,
-                    profile = profile.id,
-                    method = ?method,
-                    "IWAD identification"
-                ),
-                Ok(None) => {
-                    debug!(source = %source_label, profile = "unknown", "IWAD identification")
-                }
-                Err(()) => {
-                    debug!(source = %source_label, profile = "ambiguous", "IWAD identification")
-                }
-            }
-            detected.ok().flatten().map(|(profile, _)| profile)
+            identify_iwad(&source_label, &wad, &map_groups, checksum)
         } else {
             None
         };
@@ -398,70 +395,27 @@ impl ResourceStore {
         &self,
         id: ResourceId,
     ) -> Result<crate::DecodedMap, ResourceError> {
-        let mount = self
-            .mounts
-            .get(id.mount.0 as usize)
-            .filter(|mount| mount.id == id.mount)
-            .ok_or(ResourceError::InvalidResourceId(id))?;
-        let group = mount
-            .wad
+        let wad =
+            self.wad(id.mount()).ok_or(ResourceError::InvalidResourceId(id))?;
+        let group = wad
             .map_groups()
             .into_iter()
-            .find(|group| group.marker_index == id.entry)
+            .find(|group| group.marker_index == id.entry())
             .ok_or(ResourceError::NotMap(id))?;
-        let name = mount
-            .entries
-            .get(id.entry)
-            .map(|entry| entry.name)
-            .ok_or(ResourceError::InvalidResourceId(id))?;
-        let source_lumps = std::iter::once(id.entry)
+        let source_lumps = std::iter::once(id.entry())
             .chain(group.data_indices.iter().copied())
-            .map(|entry| {
-                let source_name = mount
-                    .wad
-                    .lump(entry)
-                    .map(|lump| lump.name().to_owned())
-                    .ok_or_else(|| ResourceError::MapDecode {
-                        source_label: mount.source_label.clone(),
-                        entry: id.entry,
-                        name,
-                        detail: format!(
-                            "map group refers to missing source lump at entry {entry}"
-                        ),
-                    })?;
-                let bytes = mount.wad.lump_bytes(entry).ok_or_else(|| {
-                    ResourceError::MapDecode {
-                        source_label: mount.source_label.clone(),
-                        entry: id.entry,
-                        name,
-                        detail: format!(
-                            "map group source lump {source_name} at entry {entry} has no byte view"
-                        ),
-                    }
-                })?;
-                Ok(crate::map::RawMapLump::new(
-                    source_name,
-                    bytes.to_vec(),
-                ))
-            })
-            .collect::<Result<Vec<_>, ResourceError>>()?;
-        assemble_map(&mount.wad, &group)
+            .map(|entry| source_lump(wad, entry))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| self.map_error(id, error))?;
+        assemble_map(wad, &group)
             .map(|map| crate::DecodedMap::from_source(map, source_lumps))
-            .map_err(|error| ResourceError::MapDecode {
-                source_label: mount.source_label.clone(),
-                entry: id.entry,
-                name,
-                detail: error.to_string(),
-            })
+            .map_err(|error| self.map_error(id, error))
     }
 
     /// Returns metadata for one resource entry.
     #[must_use]
     pub fn info(&self, id: ResourceId) -> Option<ResourceInfo> {
-        let mount = self.mounts.get(id.mount.0 as usize)?;
-        if mount.id != id.mount {
-            return None;
-        }
+        let mount = self.mount(id.mount)?;
         let entry = mount.entries.get(id.entry)?;
         Some(ResourceInfo {
             id,
@@ -474,11 +428,7 @@ impl ResourceStore {
     /// Returns the original WAD directory spelling for an entry.
     #[must_use]
     pub fn original_name(&self, id: ResourceId) -> Option<&str> {
-        let mount = self.mounts.get(id.mount.0 as usize)?;
-        (mount.id == id.mount)
-            .then(|| mount.entries.get(id.entry))
-            .flatten()
-            .map(|entry| entry.original_name.as_str())
+        self.entry(id).map(|entry| entry.original_name.as_str())
     }
 
     /// Iterates every entry in a mount in its original directory order.
@@ -489,42 +439,27 @@ impl ResourceStore {
         &self,
         mount: MountId,
     ) -> Option<impl ExactSizeIterator<Item = ResourceId> + '_> {
-        let item = self.mounts.get(mount.0 as usize)?;
-        (item.id == mount).then(|| {
-            (0..item.entries.len())
-                .map(move |entry| ResourceId { mount, entry })
-        })
+        let entries = 0..self.mount(mount)?.entries.len();
+        Some(entries.map(move |entry| ResourceId { mount, entry }))
     }
 
     /// Returns raw, parser-validated bytes for one resource entry.
     pub fn bytes(&self, id: ResourceId) -> Result<&[u8], ResourceError> {
-        let mount = self
-            .mounts
-            .get(id.mount.0 as usize)
-            .filter(|mount| mount.id == id.mount)
-            .ok_or(ResourceError::InvalidResourceId(id))?;
-        mount
-            .wad
-            .lump_bytes(id.entry)
+        self.wad(id.mount)
+            .and_then(|wad| wad.lump_bytes(id.entry))
             .ok_or(ResourceError::InvalidResourceId(id))
     }
 
     /// Returns a mounted WAD's kind, if it belongs to this store.
     #[must_use]
     pub fn mount_kind(&self, mount: MountId) -> Option<WadKind> {
-        self.mounts
-            .get(mount.0 as usize)
-            .filter(|item| item.id == mount)
-            .map(|item| item.kind)
+        self.mount(mount).map(|mount| mount.kind)
     }
 
     /// Returns the detected identity of a mounted IWAD.
     #[must_use]
     pub fn iwad_profile(&self, mount: MountId) -> Option<IwadProfile> {
-        self.mounts
-            .get(mount.0 as usize)
-            .filter(|item| item.id == mount)?
-            .profile
+        self.mount(mount)?.profile
     }
 
     /// Returns the profile of the first mounted IWAD, when recognized.
@@ -533,16 +468,13 @@ impl ResourceStore {
     /// scene reloads retain that edition's static presentation metadata.
     #[must_use]
     pub fn base_iwad_profile(&self) -> Option<IwadProfile> {
-        self.mounts.iter().find(|mount| mount.kind == WadKind::Iwad)?.profile
+        self.base_iwad()?.profile
     }
 
     /// Returns whether the base IWAD contains the named map marker.
     #[must_use]
     pub fn base_iwad_has_map(&self, name: LumpName) -> bool {
-        self.mounts
-            .iter()
-            .find(|mount| mount.kind == WadKind::Iwad)
-            .is_some_and(|mount| mount.map_names.contains(&name))
+        self.base_iwad().is_some_and(|mount| mount.map_names.contains(&name))
     }
 
     /// Returns whether the base IWAD has a resource in the named namespace.
@@ -552,25 +484,19 @@ impl ResourceStore {
         namespace: Namespace,
         name: LumpName,
     ) -> bool {
-        self.mounts
-            .iter()
-            .find(|mount| mount.kind == WadKind::Iwad)
-            .is_some_and(|mount| {
-                mount.entries.iter().any(|entry| {
-                    entry.name == name
-                        && entry.namespace == namespace
-                        && !entry.is_marker
-                })
+        self.base_iwad().is_some_and(|mount| {
+            mount.entries.iter().any(|entry| {
+                entry.name == name
+                    && entry.namespace == namespace
+                    && !entry.is_marker
             })
+        })
     }
 
     /// Returns the source label supplied when the WAD was mounted.
     #[must_use]
     pub fn mount_source(&self, mount: MountId) -> Option<&str> {
-        self.mounts
-            .get(mount.0 as usize)
-            .filter(|item| item.id == mount)
-            .map(|item| item.source_label.as_str())
+        self.mount(mount).map(|mount| mount.source_label.as_str())
     }
 
     pub(crate) fn graphics_error(
@@ -579,15 +505,64 @@ impl ResourceStore {
         format: &'static str,
         error: impl std::fmt::Display,
     ) -> ResourceError {
-        let source_label =
-            self.mount_source(id.mount).unwrap_or("<invalid mount>").to_owned();
-        let name = self.info(id).map_or_else(LumpName::empty, |info| info.name);
         ResourceError::GraphicsDecode {
-            source_label,
+            source_label: self.source_label(id),
             entry: id.entry,
-            name,
+            name: self.entry_name(id),
             format,
             detail: error.to_string(),
+        }
+    }
+
+    fn map_error(
+        &self,
+        id: ResourceId,
+        error: impl std::fmt::Display,
+    ) -> ResourceError {
+        ResourceError::MapDecode {
+            source_label: self.source_label(id),
+            entry: id.entry,
+            name: self.entry_name(id),
+            detail: error.to_string(),
+        }
+    }
+
+    fn source_label(&self, id: ResourceId) -> String {
+        self.mount_source(id.mount).unwrap_or("<invalid mount>").to_owned()
+    }
+
+    fn entry_name(&self, id: ResourceId) -> LumpName {
+        self.entry(id).map_or_else(LumpName::empty, |entry| entry.name)
+    }
+}
+
+fn identify_iwad(
+    source_label: &str,
+    wad: &Wad,
+    map_groups: &[MapGroup],
+    checksum: Option<&str>,
+) -> Option<IwadProfile> {
+    let file_name = Path::new(source_label)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    match iwad::identify(checksum, file_name, wad, map_groups) {
+        Ok(Some((profile, method))) => {
+            debug!(
+                source = %source_label,
+                profile = profile.id,
+                method = ?method,
+                "IWAD identification"
+            );
+            Some(profile)
+        }
+        Ok(None) => {
+            debug!(source = %source_label, profile = "unknown", "IWAD identification");
+            None
+        }
+        Err(()) => {
+            debug!(source = %source_label, profile = "ambiguous", "IWAD identification");
+            None
         }
     }
 }
@@ -656,10 +631,22 @@ fn range_marker_start(name: LumpName) -> Option<Namespace> {
     }
 }
 
-fn assemble_map(
+fn source_lump(
     wad: &Wad,
-    group: &crustywad::map::MapGroup,
-) -> Result<Map, MapAssembleError> {
+    entry: usize,
+) -> Result<crate::map::RawMapLump, String> {
+    let name = wad.lump(entry).map(|lump| lump.name()).ok_or_else(|| {
+        format!("map group refers to missing source lump at entry {entry}")
+    })?;
+    let bytes = wad.lump_bytes(entry).ok_or_else(|| {
+        format!(
+            "map group source lump {name} at entry {entry} has no byte view"
+        )
+    })?;
+    Ok(crate::map::RawMapLump::new(name.to_owned(), bytes.to_vec()))
+}
+
+fn assemble_map(wad: &Wad, group: &MapGroup) -> Result<Map, MapAssembleError> {
     match Map::assemble(wad, group) {
         Ok(map) => Ok(map),
         Err(error) if is_blockmap_error(&error) => {
