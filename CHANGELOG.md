@@ -22,8 +22,8 @@
   rooms. Keep normal colors during invulnerability, or shift colors that are
   hard to tell apart with protanopia, deuteranopia or tritanopia.
 - Fill Options > Dev Settings in builds with developer tools: fly the camera
-  freely, freeze the world, show the position, hide the weapon and quit with a
-  second Escape.
+  freely, freeze the world, show the position, show the graphics backend and
+  draw calls, hide the weapon and quit with a second Escape.
 
 ### Architecture
 

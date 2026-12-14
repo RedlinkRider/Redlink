@@ -162,6 +162,9 @@ impl Config {
             "redlink_dev_double_escape_quits" => {
                 set_flag(&mut self.redlink.dev.double_escape_quits)
             }
+            "redlink_dev_renderer_info" => {
+                set_flag(&mut self.redlink.dev.renderer_info)
+            }
             "redlink_player_name" => value
                 .strip_prefix('"')
                 .and_then(|value| value.strip_suffix('"'))
@@ -235,6 +238,7 @@ impl Config {
                 "redlink_dev_double_escape_quits",
                 flag(self.redlink.dev.double_escape_quits),
             ),
+            ("redlink_dev_renderer_info", flag(self.redlink.dev.renderer_info)),
             ("compat_ghost_monsters", flag(self.ghost_monsters)),
         ];
         let mut compatibility = self.compatibility;
@@ -343,6 +347,7 @@ mod tests {
             show_position: true,
             hide_weapon: true,
             double_escape_quits: true,
+            renderer_info: true,
         };
         config.redlink.player_name = "Doom \"guy\" # 1".to_owned();
         config.screen_blocks = 7;

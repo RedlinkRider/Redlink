@@ -574,6 +574,7 @@ impl OptionsMenu {
                     DevOption::FreeFlight => self.free_flight,
                     DevOption::Freeze => self.freeze,
                     DevOption::ShowPosition => self.dev.show_position,
+                    DevOption::RendererInfo => self.dev.renderer_info,
                     DevOption::HideWeapon => self.dev.hide_weapon,
                     DevOption::DoubleEscapeQuits => {
                         self.dev.double_escape_quits

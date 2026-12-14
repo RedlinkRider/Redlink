@@ -111,9 +111,9 @@ shows in the HUD font at the left, its bottom on the status bar's top (`HU_TITLE
 Map Title turns it off. It stands on the top of the HUD shown: the status bar, the mini HUD, or the bottom of the
 screen without either.
 
-Options > Automap Display > Show Stats, off by default, shows the level's time in hours, minutes and seconds, and the monsters
-killed, items picked up and secrets found out of the totals the intermission uses. They stand in the top right corner,
-one line each, under `NOCLIP` and the frame rate when those show.
+Options > Automap Display > Show Stats, off by default, shows the level's time in hours, minutes and
+seconds, and the monsters killed, items picked up and secrets found out of the totals the intermission uses. They stand
+in the top right corner, one line each, under `NOCLIP` and the frame rate when those show.
 
 ## Line mapping
 

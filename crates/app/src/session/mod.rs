@@ -507,7 +507,8 @@ impl Session {
         redlink: &RedlinkSettings,
     ) {
         if let Some(overlay) = &mut self.overlay_text {
-            overlay.show(redlink.shown_text);
+            overlay
+                .show(redlink.shown_text, redlink.dev.active().renderer_info);
         }
         self.show_messages = settings.show_messages;
         self.accessibility = redlink.accessibility;
@@ -604,6 +605,15 @@ impl Session {
             (&mut self.screen_text, &self.overlay_text)
         {
             overlay.set_fps(text, fps);
+        }
+    }
+
+    #[cfg(feature = "devtools")]
+    pub(super) fn set_renderer_line(&mut self, line: &str) {
+        if let (Some(text), Some(overlay)) =
+            (&mut self.screen_text, &self.overlay_text)
+        {
+            overlay.set_renderer(text, line);
         }
     }
 
@@ -792,7 +802,18 @@ impl Session {
                 .runtime
                 .as_ref()
                 .is_some_and(RuntimeController::noclip_active);
-            overlay.place(text, map_open, noclip, top_right, hud_top);
+            let left_lines = self.game_messages.len()
+                + usize::from(noclip || self.dev.show_position);
+            let left_bottom = GAME_MESSAGE_POSITION[1]
+                + left_lines as f32 * GAME_MESSAGE_LINE_SPACING;
+            overlay.place(
+                text,
+                map_open,
+                noclip,
+                top_right,
+                hud_top,
+                left_bottom,
+            );
         }
         if !intermission && let Some(text) = &mut self.screen_text {
             if let Some(id) = self.loading_message_text {

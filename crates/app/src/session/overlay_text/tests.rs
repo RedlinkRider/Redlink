@@ -31,11 +31,11 @@ fn sprites(
 ) -> Vec<ScreenSprite> {
     let mut text = ScreenUi::new(font());
     let mut overlay = OverlayText::new(&mut text, &font());
-    overlay.show(shown);
+    overlay.show(shown, false);
     overlay.set_title(&mut text, "E1M1");
     overlay.set_fps(&mut text, 60);
     overlay.set_stats(&mut text, 35 * 83, [(3, 20), (1, 5), (0, 2)]);
-    overlay.place(&mut text, map_open, noclip, [width, 0.0], hud_top);
+    overlay.place(&mut text, map_open, noclip, [width, 0.0], hud_top, 0.0);
     let mut output = Vec::new();
     text.append_sprites(&mut output);
     output
@@ -76,6 +76,32 @@ fn the_corner_lines_that_show_stack_without_gaps() {
             let sprites = sprites(shown, true, noclip, width, 168.0);
             assert_eq!(corner_lines(&sprites, width), expected);
         }
+    }
+}
+
+#[cfg(feature = "devtools")]
+#[test]
+fn renderer_info_stays_below_the_text_at_the_top_left() {
+    for (fps, left_bottom, top) in
+        [(true, 0.0, GLYPH), (false, 0.0, 0.0), (true, 50.0, 50.0)]
+    {
+        let mut text = ScreenUi::new(font());
+        let mut overlay = OverlayText::new(&mut text, &font());
+        overlay.show(ShownText { fps, ..NOTHING }, true);
+        overlay.set_fps(&mut text, 60);
+        overlay.set_renderer(&mut text, "VULKAN");
+        overlay.place(
+            &mut text,
+            false,
+            false,
+            [320.0, 0.0],
+            168.0,
+            left_bottom,
+        );
+        let mut sprites = Vec::new();
+        text.append_sprites(&mut sprites);
+        let line = &sprites[sprites.len() - "VULKAN".len()..];
+        assert!(line.iter().all(|sprite| sprite.position[1] == top));
     }
 }
 

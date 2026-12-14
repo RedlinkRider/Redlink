@@ -185,6 +185,15 @@ impl WindowSession {
         self.last_frame = now;
         if let Some(fps) = self.fps_counter.record(frame_time) {
             self.session.set_fps(fps);
+            #[cfg(feature = "devtools")]
+            if self.frame_report.is_none() {
+                self.session.set_renderer_line(
+                    &redlink_devtools::frame_stats::renderer_line(
+                        &self.renderer.adapter().backend,
+                        self.renderer.take_culling_stats(),
+                    ),
+                );
+            }
         }
         #[cfg(feature = "devtools")]
         if let Some(report) = &mut self.frame_report
@@ -391,6 +400,9 @@ impl WindowSession {
                     }
                     DevOption::ShowPosition => {
                         dev.show_position = !dev.show_position;
+                    }
+                    DevOption::RendererInfo => {
+                        dev.renderer_info = !dev.renderer_info;
                     }
                     DevOption::HideWeapon => {
                         dev.hide_weapon = !dev.hide_weapon;

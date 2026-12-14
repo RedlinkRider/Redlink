@@ -12,6 +12,7 @@ pub(super) const ROWS: &[Entry] = &[
     Entry::Heading(""),
     Entry::Heading("Always"),
     row("Show Position", DevOption::ShowPosition),
+    row("Show Renderer Info", DevOption::RendererInfo),
     row("Hide Weapon", DevOption::HideWeapon),
     row("Double Escape Quits", DevOption::DoubleEscapeQuits),
 ];
@@ -30,6 +31,9 @@ pub(super) const fn description(option: DevOption) -> &'static str {
         }
         DevOption::ShowPosition => {
             "Shows the view's position, eye height and angle."
+        }
+        DevOption::RendererInfo => {
+            "Shows the graphics backend, clusters and draw calls per frame."
         }
         DevOption::HideWeapon => "Draws the view without the weapon in hand.",
         DevOption::DoubleEscapeQuits => {

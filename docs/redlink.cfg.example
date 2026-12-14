@@ -63,6 +63,8 @@ redlink_dev_show_position 0
 redlink_dev_hide_weapon 0
 # Quit when Escape is pressed in the open main menu.
 redlink_dev_double_escape_quits 0
+# Show the graphics backend, clusters and draw calls per frame.
+redlink_dev_renderer_info 0
 
 # Compatibility flags. docs/compatibility-flags.md describes each one.
 compat_ghost_monsters 1

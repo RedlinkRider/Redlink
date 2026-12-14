@@ -130,6 +130,25 @@ fn gpu_culling_reports_the_work_the_cpu_still_sees() {
 }
 
 #[test]
+fn the_renderer_line_says_what_the_cpu_knows() {
+    let cpu = CullingStats {
+        frames: 2,
+        clusters_tested: 200,
+        clusters_drawn: 50,
+        draws: 30,
+        ..CullingStats::default()
+    };
+    let gpu = CullingStats { gpu_frames: 2, ..cpu };
+    for (stats, line) in [
+        (CullingStats::default(), ""),
+        (cpu, "vulkan: 25/100 clusters, 15 draws"),
+        (gpu, "vulkan: 100 clusters, GPU culled, 15 draws"),
+    ] {
+        assert_eq!(renderer_line("vulkan", stats), line);
+    }
+}
+
+#[test]
 fn occlusion_reports_visible_and_hidden_shares() {
     assert_eq!(occlusion_report(None), "occlusion probe: no sample");
     let sample = OcclusionSample {

@@ -171,6 +171,24 @@ pub fn culling_report(stats: CullingStats) -> String {
     )
 }
 
+/// The mean scene work per frame in one short line for the screen; empty when
+/// no frame drew a scene.
+pub fn renderer_line(backend: &str, stats: CullingStats) -> String {
+    if stats.frames == 0 {
+        return String::new();
+    }
+    let per_frame = |total: u64| total as f64 / stats.frames as f64;
+    let tested = per_frame(stats.clusters_tested);
+    let draws = per_frame(stats.draws);
+    if stats.gpu_frames > 0 {
+        return format!(
+            "{backend}: {tested:.0} clusters, GPU culled, {draws:.0} draws"
+        );
+    }
+    let drawn = per_frame(stats.clusters_drawn);
+    format!("{backend}: {drawn:.0}/{tested:.0} clusters, {draws:.0} draws")
+}
+
 /// Describes one occlusion probe of the interval's view.
 pub fn occlusion_report(sample: Option<OcclusionSample>) -> String {
     let Some(sample) = sample else {

@@ -1,5 +1,6 @@
 //! Text over the view and the automap: the map's title at the bottom left, and
-//! NOCLIP, the frame rate and the level's time and stats at the top right.
+//! NOCLIP, the frame rate, the level's time and stats, and renderer info at the
+//! top right.
 
 use redlink_engine::RuntimeLevel;
 
@@ -16,9 +17,12 @@ pub(super) struct OverlayText {
     fps: ScreenUiId,
     /// The level's time, monsters, items and secrets.
     stats: [ScreenUiId; 4],
+    /// The graphics backend, clusters and draw calls.
+    renderer: ScreenUiId,
     /// The level tic the stats were last counted on.
     counted_tic: Option<u32>,
     shown: ShownText,
+    renderer_shown: bool,
 }
 
 impl OverlayText {
@@ -31,8 +35,10 @@ impl OverlayText {
             stats: std::array::from_fn(|_| {
                 text.add_right_aligned("", [0.0; 2])
             }),
+            renderer: text.add_right_aligned("", [0.0; 2]),
             counted_tic: None,
             shown: ShownText::default(),
+            renderer_shown: false,
         }
     }
 
@@ -44,8 +50,14 @@ impl OverlayText {
         text.set_text(self.fps, &format!("FPS: {fps}"));
     }
 
-    pub(super) const fn show(&mut self, shown: ShownText) {
+    #[cfg(feature = "devtools")]
+    pub(super) fn set_renderer(&self, text: &mut ScreenUi, line: &str) {
+        text.set_text(self.renderer, line);
+    }
+
+    pub(super) const fn show(&mut self, shown: ShownText, renderer: bool) {
         self.shown = shown;
+        self.renderer_shown = renderer;
     }
 
     /// Counts the stats of `level`, at most once a tic while they show.
@@ -85,7 +97,8 @@ impl OverlayText {
     }
 
     /// Places the title above `hud_top`, and stacks the other lines that show
-    /// down from the `top_right` corner.
+    /// down from the `top_right` corner. Renderer info comes last, below the
+    /// text at the top left, which ends at `left_bottom`.
     pub(super) fn place(
         &self,
         text: &mut ScreenUi,
@@ -93,6 +106,7 @@ impl OverlayText {
         noclip: bool,
         top_right: [f32; 2],
         hud_top: f32,
+        left_bottom: f32,
     ) {
         let title_top = hud_top - 1.0 - self.line_height;
         text.set_position(self.title, [0.0, title_top]);
@@ -109,6 +123,8 @@ impl OverlayText {
                 y += self.line_height;
             }
         }
+        text.set_position(self.renderer, [right, y.max(left_bottom)]);
+        text.set_visible(self.renderer, self.renderer_shown);
     }
 }
 
