@@ -42,7 +42,7 @@ use crate::automap::AutomapController;
 use crate::controls::{Camera, RuntimeController};
 use crate::frame_value::FrameValue;
 use crate::hud::face::{FaceInput, StatusFace};
-use crate::hud::{HudArt, SCREEN_HEIGHT, STATUS_BAR_TOP};
+use crate::hud::{FullscreenHudValues, HudArt, SCREEN_HEIGHT, STATUS_BAR_TOP};
 use crate::menu::{
     MenuAction, MenuController, MenuKind, MenuShortcut, next_gamma,
 };
@@ -351,8 +351,7 @@ impl Session {
     /// Shows in the menu whether the camera flies freely and whether `freeze`
     /// stops the world.
     pub(super) fn show_level_switches(&mut self, freeze: bool) {
-        let free_flight =
-            self.runtime.as_ref().is_some_and(RuntimeController::noclip_active);
+        let free_flight = self.noclip_active();
         if let Some(menu) = &mut self.menu {
             menu.show_level_switches(free_flight, freeze);
         }
@@ -576,141 +575,147 @@ impl Session {
         Ok(())
     }
 
+    /// Draws what lies over the world: the weapon, the HUD and the text.
     fn prepare_screen_overlays(
         &mut self,
         window_size: (u32, u32),
         screen_blocks: u8,
     ) {
-        let top_right = screen_position(
-            [window_size.0 as f32, 0.0],
-            window_size.0,
-            window_size.1,
-        );
-        let map_open =
-            self.automap.as_ref().is_some_and(AutomapController::is_open);
         if let Some(message) =
             self.automap.as_mut().and_then(AutomapController::take_message)
         {
             self.messages.push(message);
         }
-        let player_hud = self.runtime.as_ref().and_then(|runtime| {
-            runtime.player().map(|(_, player)| (player.inventory(), *player))
-        });
-        let weapon = self
-            .runtime
-            .as_ref()
-            .filter(|runtime| {
-                !runtime.noclip_active() && !map_open && !self.dev.hide_weapon
-            })
-            .and_then(|runtime| {
-                let (level, player) = runtime.player()?;
-                let weapon = player.weapon().copied()?;
-                let sector = level.point_sector(player.position()).ok()?;
-                let light = WeaponLight {
-                    light_level: runtime.sector_light(sector)?,
-                    light_steps: self
-                        .accessibility
-                        .light_steps(weapon.extra_light()),
-                    flash: self.accessibility.weapon_flash_sprite,
-                    fixed_colormap: self.accessibility.fixed_colormap(player),
-                    fuzz: player.weapon_fuzz(),
-                };
-                let offset = weapon.offset_with_bob(
-                    runtime.interpolation_alpha(),
-                    self.accessibility.weapon_bob_scale(),
-                );
-                Some((weapon, light, offset))
-            });
+        self.advance_status_face();
+        let top_right = screen_position(
+            [window_size.0 as f32, 0.0],
+            window_size.0,
+            window_size.1,
+        );
+        if self.showing_page() {
+            self.place_overlay_text(top_right, SCREEN_HEIGHT);
+            return;
+        }
+        self.append_weapon(top_right[0], screen_blocks);
+        let hud_top = self.append_hud(top_right[0], screen_blocks);
+        self.place_overlay_text(top_right, hud_top);
+        self.append_screen_text(screen_space_size(
+            window_size.0,
+            window_size.1,
+        ));
+    }
+
+    fn advance_status_face(&mut self) {
         if let Some(runtime) = &self.runtime
-            && let Some((_, player)) = &player_hud
+            && let Some((_, player)) = runtime.player()
         {
             self.status_face.advance_to(
                 runtime.level_tics(),
                 &FaceInput::from_player(player),
             );
         }
-        let face = self.status_face.face();
-        let intermission = self.showing_page();
-        let screen_sprites = self.screen_sprites.next();
-        if !intermission
-            && let (Some(pictures), Some((weapon, light, offset))) =
-                (&self.screen_pictures, weapon)
-        {
-            crate::weapon_sprite::append(
-                screen_sprites,
-                pictures,
-                &weapon,
-                light,
-                offset,
-                top_right[0],
-                screen_blocks,
-            );
+    }
+
+    fn map_open(&self) -> bool {
+        self.automap.as_ref().is_some_and(AutomapController::is_open)
+    }
+
+    fn noclip_active(&self) -> bool {
+        self.runtime.as_ref().is_some_and(RuntimeController::noclip_active)
+    }
+
+    fn append_weapon(&mut self, screen_width: f32, screen_blocks: u8) {
+        if self.noclip_active() || self.map_open() || self.dev.hide_weapon {
+            return;
         }
-        let mut hud_top = SCREEN_HEIGHT;
-        if !intermission
-            && let (Some(hud), Some((inventory, player))) =
-                (&self.hud_art, player_hud)
-        {
-            match screen_blocks {
-                2..=10 => {
-                    hud.append_status_bar(
-                        screen_sprites,
-                        top_right[0],
-                        inventory,
-                        &player,
-                        face,
-                    );
-                    hud_top = STATUS_BAR_TOP;
-                }
-                11 => {
-                    hud_top = hud.append_fullscreen(
-                        screen_sprites,
-                        top_right[0],
-                        &crate::hud::FullscreenHudValues::new(
-                            inventory, &player,
-                        ),
-                    );
-                }
-                _ => {}
+        let (Some(pictures), Some(runtime)) =
+            (&self.screen_pictures, &self.runtime)
+        else {
+            return;
+        };
+        let Some((weapon, light)) =
+            weapon_in_light(runtime, self.accessibility)
+        else {
+            return;
+        };
+        let offset = weapon.offset_with_bob(
+            runtime.interpolation_alpha(),
+            self.accessibility.weapon_bob_scale(),
+        );
+        crate::weapon_sprite::append(
+            self.screen_sprites.next(),
+            pictures,
+            &weapon,
+            light,
+            offset,
+            screen_width,
+            screen_blocks,
+        );
+    }
+
+    /// Draws the HUD that goes with the view size and returns its top.
+    fn append_hud(&mut self, screen_width: f32, screen_blocks: u8) -> f32 {
+        let Some(hud) = &self.hud_art else { return SCREEN_HEIGHT };
+        let Some((_, player)) =
+            self.runtime.as_ref().and_then(RuntimeController::player)
+        else {
+            return SCREEN_HEIGHT;
+        };
+        let inventory = player.inventory();
+        let sprites = self.screen_sprites.next();
+        match screen_blocks {
+            2..=10 => {
+                let face = self.status_face.face();
+                hud.append_status_bar(
+                    sprites,
+                    screen_width,
+                    inventory,
+                    player,
+                    face,
+                );
+                STATUS_BAR_TOP
             }
-        }
-        if let (Some(text), Some(overlay)) =
-            (&mut self.screen_text, &mut self.overlay_text)
-        {
-            if map_open
-                && let Some(runtime) = &self.runtime
-                && let Some((level, _)) = runtime.player()
-            {
-                overlay.count(text, level, runtime.level_tics());
-            }
-            let noclip = self
-                .runtime
-                .as_ref()
-                .is_some_and(RuntimeController::noclip_active);
-            let position_lines = usize::from(noclip || self.dev.show_position);
-            let [_, left_bottom] = self.messages.position_below(position_lines);
-            overlay.place(
-                text,
-                map_open,
-                noclip,
-                top_right,
-                hud_top,
-                left_bottom,
-            );
-        }
-        if !intermission && let Some(text) = &mut self.screen_text {
-            if let Some(id) = self.loading_message_text {
-                let center = screen_space_size(window_size.0, window_size.1);
-                text.set_position(id, [center[0] * 0.5, center[1] * 0.5]);
-            }
-            self.messages.place(text);
-            if let Some(id) = self.position_text {
-                text.set_position(id, self.messages.position_below(0));
-            }
-            text.append_sprites(screen_sprites);
+            11 => hud.append_fullscreen(
+                sprites,
+                screen_width,
+                &FullscreenHudValues::new(inventory, player),
+            ),
+            _ => SCREEN_HEIGHT,
         }
     }
 
+    fn place_overlay_text(&mut self, top_right: [f32; 2], hud_top: f32) {
+        let map_open = self.map_open();
+        let noclip = self.noclip_active();
+        let (Some(text), Some(overlay)) =
+            (&mut self.screen_text, &mut self.overlay_text)
+        else {
+            return;
+        };
+        if map_open
+            && let Some(runtime) = &self.runtime
+            && let Some((level, _)) = runtime.player()
+        {
+            overlay.count(text, level, runtime.level_tics());
+        }
+        let position_lines = usize::from(noclip || self.dev.show_position);
+        let [_, left_bottom] = self.messages.position_below(position_lines);
+        overlay.place(text, map_open, noclip, top_right, hud_top, left_bottom);
+    }
+
+    fn append_screen_text(&mut self, [width, height]: [f32; 2]) {
+        let Some(text) = &mut self.screen_text else { return };
+        if let Some(id) = self.loading_message_text {
+            text.set_position(id, [width * 0.5, height * 0.5]);
+        }
+        self.messages.place(text);
+        if let Some(id) = self.position_text {
+            text.set_position(id, self.messages.position_below(0));
+        }
+        text.append_sprites(self.screen_sprites.next());
+    }
+
+    /// Advances the screen showing, and returns the camera of a level.
     fn advance_runtime(
         &mut self,
         input: &mut InputState,
@@ -719,9 +724,7 @@ impl Session {
     ) -> Option<Camera> {
         if self.title_active() {
             self.advance_title(elapsed);
-            input.take_use_request();
-            input.take_attack_request();
-            input.take_camera_input();
+            input.discard_requests();
             return None;
         }
         if self.intermission_active() {
@@ -732,18 +735,25 @@ impl Session {
             } else {
                 self.advance_intermission(button, elapsed);
             }
-            input.take_camera_input();
+            input.discard_requests();
             return None;
         }
         if let Some(exit) = self.pending_exit.take() {
             self.start_campaign(exit);
             if self.intermission_active() {
-                input.take_use_request();
-                input.take_attack_request();
-                input.take_camera_input();
+                input.discard_requests();
                 return None;
             }
         }
+        self.advance_level(input, elapsed, simulate_gameplay)
+    }
+
+    fn advance_level(
+        &mut self,
+        input: &mut InputState,
+        elapsed: f32,
+        simulate_gameplay: bool,
+    ) -> Option<Camera> {
         let runtime = self.runtime.as_mut()?;
         if let Some(slot) = input.take_weapon_slot() {
             runtime.select_weapon_slot(slot);
@@ -752,7 +762,7 @@ impl Session {
         let attack = input.take_attack_request() | input.attack_held();
         let held = input.held_movement();
         let camera_input = input.take_camera_input();
-        let (camera, restarted, exit_request, message) = runtime.update(
+        let (camera, restarted, exit_request, messages) = runtime.update(
             camera_input,
             held,
             use_requested,
@@ -760,29 +770,36 @@ impl Session {
             elapsed,
             simulate_gameplay,
         );
-        for message in message {
+        for message in messages {
             self.messages.push(message);
         }
-        self.level_restarted |= restarted;
-        // Rebirth clears the player, the secret exit with it.
-        self.did_secret &= !restarted;
-        if restarted && let Some((level, body)) = runtime.player() {
-            *input = InputState::default();
-            if let Some(automap) = &mut self.automap {
-                automap.reset_for_new_game(level, body);
-            }
-        }
-        let position_shown = runtime.noclip_active() || self.dev.show_position;
         self.pending_exit = exit_request;
-        if let (Some(text), Some(id)) =
-            (&mut self.screen_text, self.position_text)
-        {
-            if position_shown {
-                text.set_text(id, &camera_position_line(camera));
+        if restarted {
+            self.level_restarted = true;
+            // Rebirth clears the player, the secret exit with it.
+            self.did_secret = false;
+            if let Some((level, body)) = runtime.player() {
+                *input = InputState::default();
+                if let Some(automap) = &mut self.automap {
+                    automap.reset_for_new_game(level, body);
+                }
             }
-            text.set_visible(id, position_shown);
         }
+        self.show_camera_position(camera);
         Some(camera)
+    }
+
+    fn show_camera_position(&mut self, camera: Camera) {
+        let shown = self.noclip_active() || self.dev.show_position;
+        let (Some(text), Some(id)) =
+            (&mut self.screen_text, self.position_text)
+        else {
+            return;
+        };
+        if shown {
+            text.set_text(id, &camera_position_line(camera));
+        }
+        text.set_visible(id, shown);
     }
 
     fn sync_world_frame(
@@ -998,6 +1015,24 @@ impl Session {
         }
         Ok(())
     }
+}
+
+/// The player's weapon and the light it is held in.
+fn weapon_in_light(
+    runtime: &RuntimeController,
+    accessibility: Accessibility,
+) -> Option<(PlayerWeapon, WeaponLight)> {
+    let (level, player) = runtime.player()?;
+    let weapon = player.weapon().copied()?;
+    let sector = level.point_sector(player.position()).ok()?;
+    let light = WeaponLight {
+        light_level: runtime.sector_light(sector)?,
+        light_steps: accessibility.light_steps(weapon.extra_light()),
+        flash: accessibility.weapon_flash_sprite,
+        fixed_colormap: accessibility.fixed_colormap(player),
+        fuzz: player.weapon_fuzz(),
+    };
+    Some((weapon, light))
 }
 
 /// The free-flight camera's position and angle in decimal map units and

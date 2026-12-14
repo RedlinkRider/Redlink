@@ -42,3 +42,28 @@ fn held_movement_follows_presses_and_releases() {
     let held = input.held_movement();
     assert!(held.run && held.turn_left && !held.forward && !held.strafe);
 }
+
+#[test]
+fn discarding_requests_keeps_held_keys_weapon_slot_and_noclip() {
+    let mut input = InputState::default();
+    for action in [
+        Action::Use,
+        Action::Attack,
+        Action::Forward,
+        Action::WeaponSlot(3),
+        Action::ToggleNoclip,
+    ] {
+        input.set_action(action, true);
+    }
+    input.add_look_delta(4.0, 2.0);
+
+    input.discard_requests();
+
+    assert!(!input.take_use_request());
+    assert!(!input.take_attack_request());
+    let camera = input.take_camera_input();
+    assert_eq!(camera, CameraInput { forward: 1.0, ..CameraInput::default() });
+    assert!(input.attack_held());
+    assert_eq!(input.take_weapon_slot(), Some(3));
+    assert!(input.take_noclip_toggle());
+}

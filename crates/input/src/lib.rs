@@ -119,6 +119,14 @@ impl InputState {
         self.look_y = 0.0;
     }
 
+    /// Forgets the pending use, attack and look input, which a screen without
+    /// a player can't act on. Held keys stay held.
+    pub fn discard_requests(&mut self) {
+        self.use_requested = false;
+        self.attack_requested = false;
+        self.clear_look();
+    }
+
     /// The movement keys held now.
     #[must_use]
     pub const fn held_movement(&self) -> HeldMovement {
