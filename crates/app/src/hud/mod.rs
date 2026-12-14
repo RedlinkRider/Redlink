@@ -4,7 +4,7 @@ use redlink_engine::{
     AmmoType, KeyColor, KeyItem, KeyLock, PlayerBody, PlayerInventory,
     WeaponType,
 };
-use redlink_render::{ScreenShade, ScreenSprite};
+use redlink_render::ScreenSprite;
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
@@ -521,18 +521,7 @@ impl HudArt {
         draw_at: [f32; 2],
         scale: f32,
     ) {
-        if let Some(picture) = picture {
-            output.push(ScreenSprite {
-                image: picture.image,
-                position: [
-                    draw_at[0] - f32::from(picture.offset[0]) * scale,
-                    draw_at[1] - f32::from(picture.offset[1]) * scale,
-                ],
-                scale: [scale, scale],
-                shade: ScreenShade::Plain,
-                framed: false,
-            });
-        }
+        output.extend(picture.map(|picture| picture.sprite_at(draw_at, scale)));
     }
 }
 
@@ -568,18 +557,8 @@ fn append_number(
         let digit = usize::from((value / divisor) % 10);
         if digit != 0 || !leading || place + 1 == places {
             if let Some(picture) = digits.get(digit).copied().flatten() {
-                output.push(ScreenSprite {
-                    image: picture.image,
-                    position: [
-                        right
-                            - (places - place) as f32 * digit_width
-                            - f32::from(picture.offset[0]) * scale,
-                        y - f32::from(picture.offset[1]) * scale,
-                    ],
-                    scale: [scale, scale],
-                    shade: ScreenShade::Plain,
-                    framed: false,
-                });
+                let left = right - (places - place) as f32 * digit_width;
+                output.push(picture.sprite_at([left, y], scale));
             }
             leading = false;
         }

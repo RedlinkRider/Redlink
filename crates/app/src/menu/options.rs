@@ -373,12 +373,12 @@ impl OptionsMenu {
             .filter_map(|entry| {
                 let Entry::Setting(_, setting) = *entry else { return None };
                 let text = description(setting)?;
-                let lines = super::wrap_message(text, &font, DESCRIPTION_WIDTH);
+                let lines = font.wrap(text, DESCRIPTION_WIDTH);
                 Some((setting, lines))
             })
             .collect::<Vec<_>>();
         let keybindings_notice =
-            super::wrap_message(keybindings::NOTICE, &font, DESCRIPTION_WIDTH);
+            font.wrap(keybindings::NOTICE, DESCRIPTION_WIDTH);
         let description_capacity = descriptions
             .iter()
             .map(|(_, lines)| lines)

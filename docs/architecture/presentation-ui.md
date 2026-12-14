@@ -44,11 +44,12 @@ presentation reusable and allows both sides to be checked without a window.
 
 ## Scope and migration
 
-`redlink-ui` holds `ScreenFont`, uploaded screen-picture handles, `ScreenUi`, its builder and the layout helpers. The
-developer menu's presentation, keyboard-neutral selection, and hit testing also live there; the app translates platform
-keys and UI actions at the boundary. The app retains resource resolution and session glue behind thin adapters. Moving
-the Doom main menu, HUD, loading screens, and intermission composition remains planned for focused follow-up changes.
-Window lifecycle and session transitions remain in the app.
+`redlink-ui` holds `ScreenFont`, which lays out and wraps text, uploaded screen-picture handles, which place themselves
+by their draw offsets or as a full-screen page, `ScreenUi`, its builder and the layout helpers. The developer menu's
+presentation, keyboard-neutral selection, and hit testing also live there; the app translates platform keys and UI
+actions at the boundary. The app retains resource resolution and session glue behind thin adapters. Moving the Doom main
+menu, HUD, loading screens, and intermission composition remains planned for focused follow-up changes. Window lifecycle
+and session transitions remain in the app.
 
 Screens lay their items out with `ScreenAnchor`, a position from the left edge, the centre or the right edge, and
 `ScreenColumn`, which stacks rows down a screen a gap apart above a space held at the bottom. A screen measures its

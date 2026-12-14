@@ -93,12 +93,6 @@ pub(crate) fn append(
     {
         let Some(picture) = frame_picture(pictures, state) else { continue };
         output.push(ScreenSprite {
-            image: picture.image,
-            position: [
-                draw_at[0] - f32::from(picture.offset[0]) * scale,
-                draw_at[1] - f32::from(picture.offset[1]) * scale,
-            ],
-            scale: [scale, scale],
             shade: if light.fuzz {
                 ScreenShade::Fuzz
             } else {
@@ -113,7 +107,7 @@ pub(crate) fn append(
                     u32::from,
                 ))
             },
-            framed: false,
+            ..picture.sprite_at(draw_at, scale)
         });
     }
 }

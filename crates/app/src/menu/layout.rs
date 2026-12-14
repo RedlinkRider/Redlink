@@ -1,4 +1,4 @@
-use redlink_render::{ScreenShade, ScreenSprite};
+use redlink_render::ScreenSprite;
 
 use crate::screen::ScreenPicture;
 use crate::ui::{ScreenUi, ScreenUiId};
@@ -168,7 +168,7 @@ impl DoomMenu {
         let Some(page) = self.help_pages.get(self.help_page).copied() else {
             return;
         };
-        append_full_screen_picture(page.picture, self.viewport_width, output);
+        output.push(page.picture.full_screen_sprite(self.viewport_width));
         self.append_selection_cursor(
             page.skull[0],
             page.skull[1],
@@ -291,28 +291,7 @@ pub(super) fn row_hit(point: [f32; 2], top: f32, height: f32) -> bool {
     point[1] >= top && point[1] < top + height
 }
 
-/// A full-screen page, centred. Art wider than 320 keeps its width so it can
-/// fill a wide screen, shrunk whole when the viewport is narrower, as
-/// Helion draws it.
-pub(crate) fn append_full_screen_picture(
-    picture: ScreenPicture,
-    viewport_width: f32,
-    output: &mut Vec<ScreenSprite>,
-) {
-    let width = f32::from(picture.width);
-    let fit = (viewport_width / width).min(1.0);
-    output.push(ScreenSprite {
-        image: picture.image,
-        position: [
-            (320.0 - width * fit) * 0.5,
-            (200.0 - f32::from(picture.height) * fit) * 0.5,
-        ],
-        scale: [fit, fit],
-        shade: ScreenShade::Plain,
-        framed: false,
-    });
-}
-
+/// Draws `picture` at `origin` and returns whether there was one.
 pub(super) fn append_picture(
     picture: Option<ScreenPicture>,
     origin: [f32; 2],
@@ -321,16 +300,7 @@ pub(super) fn append_picture(
     let Some(picture) = picture else {
         return false;
     };
-    output.push(ScreenSprite {
-        image: picture.image,
-        position: [
-            origin[0] - f32::from(picture.offset[0]),
-            origin[1] - f32::from(picture.offset[1]),
-        ],
-        scale: [1.0, 1.0],
-        shade: ScreenShade::Plain,
-        framed: false,
-    });
+    output.push(picture.sprite_at(origin, 1.0));
     true
 }
 
@@ -354,27 +324,4 @@ pub(super) fn confirm_hit(point: [f32; 2]) -> Option<bool> {
         && point[1] >= 108.0
         && point[1] < 126.0)
         .then_some(point[0] >= 160.0)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn placed(width: u16, viewport_width: f32) -> ([f32; 2], [f32; 2]) {
-        let picture =
-            ScreenPicture { image: 0, width, height: 200, offset: [0, 0] };
-        let mut output = Vec::new();
-        append_full_screen_picture(picture, viewport_width, &mut output);
-        let sprite = output.first().copied().unwrap_or_else(|| unreachable!());
-        (sprite.position, sprite.scale)
-    }
-
-    #[test]
-    fn wide_art_fills_a_wide_screen_and_shrinks_whole_on_a_narrow_one() {
-        assert_eq!(placed(320, 426.0), ([0.0, 0.0], [1.0, 1.0]));
-        assert_eq!(placed(426, 426.0), ([-53.0, 0.0], [1.0, 1.0]));
-        let (position, scale) = placed(640, 320.0);
-        assert_eq!(scale, [0.5, 0.5]);
-        assert_eq!(position, [0.0, 50.0]);
-    }
 }

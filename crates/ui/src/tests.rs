@@ -236,3 +236,33 @@ fn a_column_stacks_rows_apart_above_its_held_bottom() {
     assert_eq!(ScreenAnchor::Center(-30.0).x(320.0, 20.0), 120.0);
     assert_eq!(ScreenAnchor::Right(4.0).x(320.0, 20.0), 296.0);
 }
+
+#[test]
+fn wide_art_fills_a_wide_screen_and_shrinks_whole_on_a_narrow_one() {
+    let placed = |width, viewport_width| {
+        let picture =
+            ScreenPicture { image: 0, width, height: 200, offset: [0, 0] };
+        let sprite = picture.full_screen_sprite(viewport_width);
+        (sprite.position, sprite.scale)
+    };
+    assert_eq!(placed(320, 426.0), ([0.0, 0.0], [1.0, 1.0]));
+    assert_eq!(placed(426, 426.0), ([-53.0, 0.0], [1.0, 1.0]));
+    assert_eq!(placed(640, 320.0), ([0.0, 50.0], [0.5, 0.5]));
+}
+
+#[test]
+fn a_picture_is_moved_by_its_scaled_draw_offsets() {
+    let picture =
+        ScreenPicture { image: 3, width: 8, height: 8, offset: [4, -6] };
+    let sprite = picture.sprite_at([100.0, 50.0], 0.5);
+    assert_eq!(sprite.position, [98.0, 53.0]);
+    assert_eq!((sprite.image, sprite.scale), (3, [0.5, 0.5]));
+}
+
+#[test]
+fn wrapping_keeps_lines_inside_the_width_and_empty_lines() {
+    let font = ScreenPictures::default().font();
+    let lines = font.wrap("A LONG WARNING\n\nPRESS Y OR N.", 32.0);
+    assert_eq!(lines, ["A LONG", "WARNING", "", "PRESS Y", "OR N."]);
+    assert!(lines.iter().all(|line| font.measure_width(line) <= 32.0));
+}

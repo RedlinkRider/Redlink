@@ -11,6 +11,43 @@ pub struct ScreenPicture {
     pub offset: [i16; 2],
 }
 
+impl ScreenPicture {
+    /// The picture drawn at `origin`, moved by its draw offsets, as the
+    /// original's `V_DrawPatch` places it.
+    #[must_use]
+    pub fn sprite_at(self, origin: [f32; 2], scale: f32) -> ScreenSprite {
+        ScreenSprite {
+            image: self.image,
+            position: [
+                origin[0] - f32::from(self.offset[0]) * scale,
+                origin[1] - f32::from(self.offset[1]) * scale,
+            ],
+            scale: [scale, scale],
+            shade: ScreenShade::Plain,
+            framed: false,
+        }
+    }
+
+    /// The picture as a full-screen page, centred. Art wider than 320 keeps
+    /// its width so it can fill a wide screen, shrunk whole when the viewport
+    /// is narrower, as Helion draws it.
+    #[must_use]
+    pub fn full_screen_sprite(self, viewport_width: f32) -> ScreenSprite {
+        let width = f32::from(self.width);
+        let fit = (viewport_width / width).min(1.0);
+        ScreenSprite {
+            image: self.image,
+            position: [
+                (320.0 - width * fit) * 0.5,
+                (200.0 - f32::from(self.height) * fit) * 0.5,
+            ],
+            scale: [fit, fit],
+            shade: ScreenShade::Plain,
+            framed: false,
+        }
+    }
+}
+
 /// Available uploaded screen pictures from mounted game resources.
 #[derive(Clone, Debug, Default)]
 pub struct ScreenPictures {
@@ -131,6 +168,42 @@ impl ScreenFont {
         widest.max(x)
     }
 
+    /// Breaks `text` between words into lines at most `max_width` wide. A
+    /// longer word keeps a line of its own, and empty lines stay.
+    #[must_use]
+    pub fn wrap(&self, text: &str, max_width: f32) -> Vec<String> {
+        let mut wrapped = Vec::new();
+        for paragraph in text.split('\n') {
+            if paragraph.is_empty() {
+                wrapped.push(String::new());
+                continue;
+            }
+            let mut line = String::new();
+            for word in paragraph.split_whitespace() {
+                let candidate = if line.is_empty() {
+                    word.to_owned()
+                } else {
+                    format!("{line} {word}")
+                };
+                if !line.is_empty()
+                    && self.measure_width(&candidate) > max_width
+                {
+                    wrapped.push(std::mem::take(&mut line));
+                }
+                if line.is_empty() {
+                    line.push_str(word);
+                } else {
+                    line.push(' ');
+                    line.push_str(word);
+                }
+            }
+            if !line.is_empty() {
+                wrapped.push(line);
+            }
+        }
+        wrapped
+    }
+
     fn advance(&self, character: char) -> f32 {
         match character {
             '\r' | '\n' => 0.0,
@@ -176,16 +249,7 @@ impl ScreenFont {
                 x += self.advance(character);
                 continue;
             };
-            sprites.push(ScreenSprite {
-                image: glyph.image,
-                position: [
-                    x - f32::from(glyph.offset[0]),
-                    y - f32::from(glyph.offset[1]),
-                ],
-                scale: [1.0, 1.0],
-                shade: ScreenShade::Plain,
-                framed: false,
-            });
+            sprites.push(glyph.sprite_at([x, y], 1.0));
             x += self.advance(character);
         }
         sprites

@@ -2,7 +2,6 @@ use redlink_definitions::TitlePage;
 use redlink_render::ScreenSprite;
 
 use super::{Session, SessionState};
-use crate::menu::append_full_screen_picture;
 use crate::screen::ScreenPicture;
 
 const TICS_PER_SECOND: f32 = 35.0;
@@ -24,7 +23,7 @@ impl TitleState {
         output: &mut Vec<ScreenSprite>,
     ) {
         if let Some(picture) = self.picture {
-            append_full_screen_picture(picture, viewport_width, output);
+            output.push(picture.full_screen_sprite(viewport_width));
         }
     }
 }

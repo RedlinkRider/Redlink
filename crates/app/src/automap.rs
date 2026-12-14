@@ -8,8 +8,8 @@ use redlink_engine::{
 };
 use redlink_render::mesh::SurfaceOwner;
 use redlink_render::{
-    MapGrid, MapLine, MapLineSet, MapView, RenderError, Renderer, ScreenShade,
-    ScreenSprite, screen_ndc_position,
+    MapGrid, MapLine, MapLineSet, MapView, RenderError, Renderer, ScreenSprite,
+    screen_ndc_position,
 };
 
 use crate::screen::ScreenPicture;
@@ -347,16 +347,7 @@ impl AutomapController {
             let [x, y] = self.view.to_frame(point);
             let [x, y] =
                 screen_ndc_position([x as f32, y as f32], width, height);
-            sprites.push(ScreenSprite {
-                image: digit.image,
-                position: [
-                    x - f32::from(digit.offset[0]),
-                    y - f32::from(digit.offset[1]),
-                ],
-                scale: [1.0, 1.0],
-                shade: ScreenShade::Plain,
-                framed: false,
-            });
+            sprites.push(digit.sprite_at([x, y], 1.0));
         }
     }
 }

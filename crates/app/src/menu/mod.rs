@@ -4,7 +4,6 @@ mod debug;
 mod layout;
 mod options;
 
-pub(super) use layout::append_full_screen_picture;
 pub(super) use options::{next_gamma, next_screen_blocks};
 
 use layout::confirm_hit;
@@ -1000,7 +999,7 @@ fn add_centered_message(
     font: &ScreenFont,
     message: &str,
 ) -> Vec<ScreenUiId> {
-    let lines = wrap_message(message, font, 272.0);
+    let lines = font.wrap(message, 272.0);
     let line_height = f32::from(font.line_height());
     let top = 100.0 - lines.len() as f32 * line_height * 0.5;
     lines
@@ -1016,41 +1015,6 @@ fn add_centered_message(
             Some(id)
         })
         .collect()
-}
-
-fn wrap_message(
-    message: &str,
-    font: &ScreenFont,
-    max_width: f32,
-) -> Vec<String> {
-    let mut wrapped = Vec::new();
-    for paragraph in message.split('\n') {
-        if paragraph.is_empty() {
-            wrapped.push(String::new());
-            continue;
-        }
-        let mut line = String::new();
-        for word in paragraph.split_whitespace() {
-            let candidate = if line.is_empty() {
-                word.to_owned()
-            } else {
-                format!("{line} {word}")
-            };
-            if !line.is_empty() && font.measure_width(&candidate) > max_width {
-                wrapped.push(std::mem::take(&mut line));
-            }
-            if line.is_empty() {
-                line.push_str(word);
-            } else {
-                line.push(' ');
-                line.push_str(word);
-            }
-        }
-        if !line.is_empty() {
-            wrapped.push(line);
-        }
-    }
-    wrapped
 }
 
 /// A menu message is answered by Y, or dismissed by N, Space or Escape; other
@@ -1166,14 +1130,5 @@ mod tests {
         assert_eq!((menu.page, menu.help_page), (DoomMenuPage::ReadThis, 1));
         menu.click([10.0, 10.0]);
         assert_eq!(menu.page, DoomMenuPage::Main);
-    }
-
-    #[test]
-    fn centered_message_wrapping_keeps_lines_inside_the_reference_layout() {
-        let font = ScreenPictures::default().font();
-        let lines =
-            wrap_message("A LONG WARNING\n\nPRESS Y OR N.", &font, 32.0);
-        assert_eq!(lines.iter().filter(|line| line.is_empty()).count(), 1);
-        assert!(lines.iter().all(|line| font.measure_width(line) <= 32.0));
     }
 }
