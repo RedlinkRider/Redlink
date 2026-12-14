@@ -163,7 +163,8 @@ A successful build does not establish that a layout is readable or free of colli
   Compatibility, Display Options (how the view looks), Video Settings (how it reaches the screen), Sound and Music,
   Automap Display, HUD and Messages, Accessibility, Player Settings and Dev Settings. Categories without settings yet
   say so. Accessibility settings change only what is drawn: the simulation bobs, tints and lights as ever, and each draw
-  takes out what a setting removes (`Accessibility` in the app). Keybindings lists the keys and mouse controls under
+  takes out what a setting removes (`Accessibility` in the app). Dev Settings exists only in builds with the `devtools`
+  feature; see [Developer switches](../developer-tools/switches.md). Keybindings lists the keys and mouse controls under
   headings and changes none of them; its gameplay rows read the binding table, the others repeat the keys the window,
   automap and menus handle. It leaves out the free-flight camera, automap panning and menu hotkeys. Left, Right and
   Enter change a setting, which is saved in [`redlink.cfg`](../redlink.cfg.example). Screen size spans view sizes 3 to

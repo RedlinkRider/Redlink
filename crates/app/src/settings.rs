@@ -99,6 +99,48 @@ impl ShownText {
     }
 }
 
+/// A developer switch under Options > Dev Settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(feature = "devtools"),
+    expect(dead_code, reason = "Dev Settings needs the devtools feature")
+)]
+pub(crate) enum DevOption {
+    /// Lasts until the next level and is never saved.
+    FreeFlight,
+    /// Lasts until the next level and is never saved.
+    Freeze,
+    ShowPosition,
+    HideWeapon,
+    DoubleEscapeQuits,
+}
+
+/// The developer switches the configuration file keeps.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct DevSettings {
+    /// Whether the player's position shows, as it always does in free
+    /// flight.
+    pub show_position: bool,
+    pub hide_weapon: bool,
+    pub double_escape_quits: bool,
+}
+
+impl DevSettings {
+    /// The switches in force: all off in a build without developer tools,
+    /// which has no menu to turn them off again.
+    pub(crate) const fn active(self) -> Self {
+        if cfg!(feature = "devtools") {
+            self
+        } else {
+            Self {
+                show_position: false,
+                hide_weapon: false,
+                double_escape_quits: false,
+            }
+        }
+    }
+}
+
 /// Redlink-owned presentation preferences, separate from classic game settings.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RedlinkSettings {
@@ -110,6 +152,7 @@ pub(crate) struct RedlinkSettings {
     pub stretch_sky: bool,
     pub shown_text: ShownText,
     pub accessibility: Accessibility,
+    pub dev: DevSettings,
     pub player_name: String,
 }
 
@@ -122,6 +165,7 @@ impl Default for RedlinkSettings {
             stretch_sky: false,
             shown_text: ShownText::default(),
             accessibility: Accessibility::default(),
+            dev: DevSettings::default(),
             player_name: "Player".to_owned(),
         }
     }

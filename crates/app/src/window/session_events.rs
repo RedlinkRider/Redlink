@@ -70,7 +70,12 @@ impl WindowSession {
                         intermission: self.session.intermission_active(),
                         title: self.session.title_active(),
                         menu: self.session.menu_kind(),
-                        double_escape_quits: self.double_escape_quits,
+                        double_escape_quits: self.double_escape_quits
+                            || self
+                                .redlink_settings
+                                .dev
+                                .active()
+                                .double_escape_quits,
                         mouse_captured: self.input.mouse_captured,
                         automap_open: self
                             .session
@@ -220,6 +225,7 @@ impl WindowSession {
             }
             loading.draw(&mut self.renderer)?;
         } else {
+            self.session.show_level_switches(self.freeze);
             self.session.update(
                 &mut self.input.gameplay,
                 elapsed,
@@ -371,6 +377,28 @@ impl WindowSession {
             Some(MenuAction::ToggleStretchSky) => {
                 let stretch_sky = &mut self.redlink_settings.stretch_sky;
                 *stretch_sky = !*stretch_sky;
+                self.apply_settings();
+                Ok(false)
+            }
+            #[cfg(feature = "devtools")]
+            Some(MenuAction::ToggleDev(option)) => {
+                use crate::settings::DevOption;
+                let dev = &mut self.redlink_settings.dev;
+                match option {
+                    DevOption::FreeFlight => self.session.toggle_noclip(),
+                    DevOption::Freeze => {
+                        self.freeze = !self.freeze && self.session.has_scene();
+                    }
+                    DevOption::ShowPosition => {
+                        dev.show_position = !dev.show_position;
+                    }
+                    DevOption::HideWeapon => {
+                        dev.hide_weapon = !dev.hide_weapon;
+                    }
+                    DevOption::DoubleEscapeQuits => {
+                        dev.double_escape_quits = !dev.double_escape_quits;
+                    }
+                }
                 self.apply_settings();
                 Ok(false)
             }

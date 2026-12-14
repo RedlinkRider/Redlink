@@ -1,6 +1,8 @@
 //! Redlink’s Options menu and the retained classic Options layout.
 
 mod accessibility;
+#[cfg(feature = "devtools")]
+mod dev;
 mod keybindings;
 
 #[cfg(test)]
@@ -16,8 +18,11 @@ use super::layout::append_picture;
 use super::{DoomMenu, DoomMenuPage, ITEM_STEP, MenuAction};
 use crate::accessibility::{Accessibility, AccessibilityOption};
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
+#[cfg(feature = "devtools")]
+use crate::settings::DevOption;
 use crate::settings::{
-    PLAYER_NAME_LENGTH, RedlinkSettings, ShownText, TextOption, player_name,
+    DevSettings, PLAYER_NAME_LENGTH, RedlinkSettings, ShownText, TextOption,
+    player_name,
 };
 use crate::ui::{ScreenUi, ScreenUiId};
 
@@ -110,6 +115,8 @@ enum Setting {
     MouseSensitivity,
     Compatibility(CompatibilityOption),
     Accessibility(AccessibilityOption),
+    #[cfg(feature = "devtools")]
+    Dev(DevOption),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -233,7 +240,8 @@ const CATEGORIES: &[Entry] = &[
     Entry::Category("HUD and Messages", &[HUD_SIZE, SHOW_MESSAGES, SHOW_FPS]),
     Entry::Category(accessibility::LABEL, accessibility::ROWS),
     Entry::Category(PLAYER_LABEL, &[PLAYER_NAME]),
-    Entry::Category("Dev Settings", &[]),
+    #[cfg(feature = "devtools")]
+    Entry::Category(dev::LABEL, dev::ROWS),
 ];
 const OPTIONS: Entry = Entry::Category("Options", CATEGORIES);
 
@@ -300,6 +308,9 @@ pub(super) struct OptionsMenu {
     pub(super) gamma: u8,
     pub(super) shown_text: ShownText,
     pub(super) accessibility: Accessibility,
+    pub(super) dev: DevSettings,
+    pub(super) free_flight: bool,
+    pub(super) freeze: bool,
     pub(super) player_name: String,
     /// The player name being typed.
     pub(super) name_edit: Option<String>,
@@ -353,9 +364,12 @@ impl OptionsMenu {
                 ui.add_right_aligned("", text_position([VALUE_RIGHT, y])),
             )
         });
-        let descriptions = COMPATIBILITY
+        let descriptions = CATEGORIES
             .iter()
-            .chain(accessibility::ROWS)
+            .flat_map(|category| match category {
+                Entry::Category(_, entries) => *entries,
+                _ => &[],
+            })
             .filter_map(|entry| {
                 let Entry::Setting(_, setting) = *entry else { return None };
                 let text = description(setting)?;
@@ -407,6 +421,9 @@ impl OptionsMenu {
             gamma: 0,
             shown_text: settings.shown_text,
             accessibility: settings.accessibility,
+            dev: settings.dev,
+            free_flight: false,
+            freeze: false,
             player_name: settings.player_name,
             name_edit: None,
             compatibility: redlink_definitions::CompatibilityFlags::DEFAULT,
@@ -550,6 +567,19 @@ impl OptionsMenu {
             Setting::Accessibility(option) => {
                 let on = self.accessibility.switch(option)?;
                 (on, MenuAction::ChangeAccessibility { option, increase: !on })
+            }
+            #[cfg(feature = "devtools")]
+            Setting::Dev(option) => {
+                let on = match option {
+                    DevOption::FreeFlight => self.free_flight,
+                    DevOption::Freeze => self.freeze,
+                    DevOption::ShowPosition => self.dev.show_position,
+                    DevOption::HideWeapon => self.dev.hide_weapon,
+                    DevOption::DoubleEscapeQuits => {
+                        self.dev.double_escape_quits
+                    }
+                };
+                (on, MenuAction::ToggleDev(option))
             }
             _ => return None,
         })
@@ -1043,6 +1073,8 @@ fn description(setting: Setting) -> Option<&'static str> {
         Setting::Accessibility(option) => {
             Some(accessibility::description(option))
         }
+        #[cfg(feature = "devtools")]
+        Setting::Dev(option) => Some(dev::description(option)),
         _ => None,
     }
 }

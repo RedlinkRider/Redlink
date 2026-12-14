@@ -21,6 +21,9 @@
   turn off the light or the picture of the muzzle flash, and brighten dark
   rooms. Keep normal colors during invulnerability, or shift colors that are
   hard to tell apart with protanopia, deuteranopia or tritanopia.
+- Fill Options > Dev Settings in builds with developer tools: fly the camera
+  freely, freeze the world, show the position, hide the weapon and quit with a
+  second Escape.
 
 ### Architecture
 

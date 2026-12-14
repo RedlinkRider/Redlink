@@ -153,6 +153,15 @@ impl Config {
                 .ok()
                 .and_then(|index| ColorBlindFilter::ALL.get(index))
                 .map(|filter| accessibility.color_blind_filter = *filter),
+            "redlink_dev_show_position" => {
+                set_flag(&mut self.redlink.dev.show_position)
+            }
+            "redlink_dev_hide_weapon" => {
+                set_flag(&mut self.redlink.dev.hide_weapon)
+            }
+            "redlink_dev_double_escape_quits" => {
+                set_flag(&mut self.redlink.dev.double_escape_quits)
+            }
             "redlink_player_name" => value
                 .strip_prefix('"')
                 .and_then(|value| value.strip_suffix('"'))
@@ -219,6 +228,12 @@ impl Config {
             (
                 "redlink_player_name",
                 format!("\"{}\"", self.redlink.player_name),
+            ),
+            ("redlink_dev_show_position", flag(self.redlink.dev.show_position)),
+            ("redlink_dev_hide_weapon", flag(self.redlink.dev.hide_weapon)),
+            (
+                "redlink_dev_double_escape_quits",
+                flag(self.redlink.dev.double_escape_quits),
             ),
             ("compat_ghost_monsters", flag(self.ghost_monsters)),
         ];
@@ -296,6 +311,7 @@ fn config_folder() -> Option<PathBuf> {
 mod tests {
     use super::*;
     use crate::accessibility::Accessibility;
+    use crate::settings::DevSettings;
 
     #[test]
     fn a_saved_configuration_reads_back_the_same() {
@@ -322,6 +338,11 @@ mod tests {
             extra_light: 4,
             invulnerability_colors: false,
             color_blind_filter: ColorBlindFilter::Tritanopia,
+        };
+        config.redlink.dev = DevSettings {
+            show_position: true,
+            hide_weapon: true,
+            double_escape_quits: true,
         };
         config.redlink.player_name = "Doom \"guy\" # 1".to_owned();
         config.screen_blocks = 7;

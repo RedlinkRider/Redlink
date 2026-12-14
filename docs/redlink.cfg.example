@@ -56,6 +56,14 @@ redlink_color_blind_filter 0
 # The player's name, in quotes and up to 20 characters long.
 redlink_player_name "Player"
 
+# Developer switches. They do nothing in a build without developer tools.
+# Show the view's position, eye height and angle.
+redlink_dev_show_position 0
+# Draw the view without the weapon in hand.
+redlink_dev_hide_weapon 0
+# Quit when Escape is pressed in the open main menu.
+redlink_dev_double_escape_quits 0
+
 # Compatibility flags. docs/compatibility-flags.md describes each one.
 compat_ghost_monsters 1
 compat_hitscan_thing_diagonal 0

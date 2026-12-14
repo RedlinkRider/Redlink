@@ -470,7 +470,7 @@ struct WindowSession {
     renderer: Renderer<'static>,
     session: Session,
     loading: Option<LoadingScreen>,
-    /// Whether `--dev-freeze` stops the world.
+    /// Whether `--dev-freeze` or Dev Settings stops the world.
     freeze: bool,
     double_escape_quits: bool,
     input: WindowInput,

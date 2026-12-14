@@ -48,7 +48,7 @@ use crate::menu::{
     MenuAction, MenuController, MenuKind, MenuShortcut, next_gamma,
 };
 use crate::screen::ScreenPictures;
-use crate::settings::{RedlinkSettings, Settings};
+use crate::settings::{DevSettings, RedlinkSettings, Settings};
 use crate::things::{ThingFrame, WorldThingSprites};
 use crate::ui::{ScreenUi, ScreenUiId};
 use crate::weapon_sprite::WeaponLight;
@@ -88,6 +88,8 @@ pub(super) struct Session {
     /// Whether game messages are shown. Source: `showMessages`.
     show_messages: bool,
     accessibility: Accessibility,
+    /// The developer switches in force.
+    dev: DevSettings,
     /// Whether a full-screen page blacks out the frame.
     screen_covered: bool,
     /// The free-flight camera's position line, shown while it flies.
@@ -454,6 +456,16 @@ impl Session {
         }
     }
 
+    /// Shows in the menu whether the camera flies freely and whether `freeze`
+    /// stops the world.
+    pub(super) fn show_level_switches(&mut self, freeze: bool) {
+        let free_flight =
+            self.runtime.as_ref().is_some_and(RuntimeController::noclip_active);
+        if let Some(menu) = &mut self.menu {
+            menu.show_level_switches(free_flight, freeze);
+        }
+    }
+
     /// Selects whether arch-viles raise crushed corpses as ghost monsters.
     pub(super) fn set_ghost_monsters(&mut self, enabled: bool) {
         if let Some(runtime) = &mut self.runtime {
@@ -499,6 +511,7 @@ impl Session {
         }
         self.show_messages = settings.show_messages;
         self.accessibility = redlink.accessibility;
+        self.dev = redlink.dev.active();
         if let Some(runtime) = &mut self.runtime {
             runtime.set_always_run(settings.always_run);
             runtime.set_mouselook(settings.mouselook);
@@ -693,7 +706,9 @@ impl Session {
         let weapon = self
             .runtime
             .as_ref()
-            .filter(|runtime| !runtime.noclip_active() && !map_open)
+            .filter(|runtime| {
+                !runtime.noclip_active() && !map_open && !self.dev.hide_weapon
+            })
             .and_then(|runtime| {
                 let (level, player) = runtime.player()?;
                 let weapon = player.weapon().copied()?;
@@ -880,15 +895,15 @@ impl Session {
                 automap.reset_for_new_game(level, body);
             }
         }
-        let noclip_active = runtime.noclip_active();
+        let position_shown = runtime.noclip_active() || self.dev.show_position;
         self.pending_exit = exit_request;
         if let (Some(text), Some(id)) =
             (&mut self.screen_text, self.position_text)
         {
-            if noclip_active {
+            if position_shown {
                 text.set_text(id, &camera_position_line(camera));
             }
-            text.set_visible(id, noclip_active);
+            text.set_visible(id, position_shown);
         }
         Some(camera)
     }

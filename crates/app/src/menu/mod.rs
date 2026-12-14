@@ -26,6 +26,8 @@ use winit::keyboard::KeyCode;
 
 use crate::accessibility::AccessibilityOption;
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
+#[cfg(feature = "devtools")]
+use crate::settings::DevOption;
 use crate::settings::{RedlinkSettings, TextOption};
 use crate::ui::{ScreenUi, ScreenUiId};
 
@@ -103,6 +105,8 @@ pub(super) enum MenuAction {
     ToggleScreenMelt,
     ToggleVsync,
     ToggleStretchSky,
+    #[cfg(feature = "devtools")]
+    ToggleDev(DevOption),
     ChangeAccessibility {
         option: AccessibilityOption,
         increase: bool,
@@ -229,7 +233,18 @@ impl MenuController {
         options.shown_text = settings.shown_text;
         options.stretch_sky = settings.stretch_sky;
         options.accessibility = settings.accessibility;
+        options.dev = settings.dev;
         options.player_name.clone_from(&settings.player_name);
+    }
+
+    /// Shows the developer switches that last one level.
+    pub(super) const fn show_level_switches(
+        &mut self,
+        free_flight: bool,
+        freeze: bool,
+    ) {
+        self.doom.options.free_flight = free_flight;
+        self.doom.options.freeze = freeze;
     }
 
     pub(super) fn show_options_field_of_view(&mut self, degrees: f32) {

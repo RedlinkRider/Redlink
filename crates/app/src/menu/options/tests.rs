@@ -157,7 +157,14 @@ fn settings_appear_once_in_each_of_their_categories() {
         .sum::<usize>();
     let accessibility =
         accessibility::ROWS.iter().filter(|entry| entry.selectable()).count();
-    assert_eq!(total, expected.len() + COMPATIBILITY.len() + accessibility);
+    #[cfg(feature = "devtools")]
+    let dev = dev::ROWS.iter().filter(|entry| entry.selectable()).count();
+    #[cfg(not(feature = "devtools"))]
+    let dev = 0;
+    assert_eq!(
+        total,
+        expected.len() + COMPATIBILITY.len() + accessibility + dev
+    );
 }
 
 #[test]
@@ -311,6 +318,36 @@ fn accessibility_rows_change_their_option_and_describe_it() {
         menu.key(KeyCode::ArrowDown);
     }
     assert_eq!(menu.options.selection, 1);
+}
+
+#[cfg(feature = "devtools")]
+#[test]
+fn dev_settings_toggle_and_show_their_switch() {
+    let mut menu = menu();
+    open_category(&mut menu, dev::LABEL);
+    for _ in dev::ROWS.iter().filter(|entry| entry.selectable()) {
+        let Some(Entry::Setting(_, Setting::Dev(option))) =
+            menu.options.selected_entry()
+        else {
+            panic!("dev rows must be dev settings");
+        };
+        assert_eq!(menu.options.value(Setting::Dev(option)), "OFF");
+        assert!(!selected_description(&menu).is_empty());
+        assert_eq!(
+            menu.key(KeyCode::Enter),
+            Some(MenuAction::ToggleDev(option))
+        );
+        menu.key(KeyCode::ArrowDown);
+    }
+    menu.options.freeze = true;
+    menu.options.dev.hide_weapon = true;
+    for (option, value) in [
+        (DevOption::Freeze, "ON"),
+        (DevOption::HideWeapon, "ON"),
+        (DevOption::FreeFlight, "OFF"),
+    ] {
+        assert_eq!(menu.options.value(Setting::Dev(option)), value);
+    }
 }
 
 #[test]
