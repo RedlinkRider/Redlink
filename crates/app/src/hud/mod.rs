@@ -16,6 +16,8 @@ use face::{DEAD_PICTURE, Face, GOD_PICTURE, expression_picture_names};
 pub(crate) const STATUS_BAR_TOP: f32 = 168.0;
 const STATUS_BAR_WIDTH: f32 = 320.0;
 pub(crate) const SCREEN_HEIGHT: f32 = 200.0;
+/// Every HUD number is right-aligned in this many digits.
+const NUMBER_PLACES: u8 = 3;
 /// Gap between the fullscreen HUD and the bottom edge; twice this to the left.
 const FULLSCREEN_HUD_MARGIN: f32 = 4.0;
 /// The weapons the arms panel's numbers 2 to 7 light up for. Classic Doom
@@ -55,7 +57,13 @@ pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
     patches.into_iter().chain(pickups).collect()
 }
 
-/// IWAD artwork used by the status-bar composition.
+/// The ammo types in both HUDs' order.
+const AMMO: [AmmoType; 4] =
+    [AmmoType::Bullets, AmmoType::Shells, AmmoType::Cells, AmmoType::Rockets];
+
+/// The key colours of the status bar, top to bottom.
+const STATUS_BAR_KEY_COLORS: [KeyColor; 3] =
+    [KeyColor::Red, KeyColor::Blue, KeyColor::Yellow];
 /// The key colours of the fullscreen HUD, left to right.
 const FULLSCREEN_KEY_COLORS: [KeyColor; 3] =
     [KeyColor::Blue, KeyColor::Yellow, KeyColor::Red];
@@ -71,25 +79,16 @@ pub(crate) struct FullscreenHudValues {
 
 impl FullscreenHudValues {
     pub(crate) fn new(inventory: PlayerInventory, player: &PlayerBody) -> Self {
-        let held =
-            |color, item| player.has_keys_for(KeyLock::Color { color, item });
         Self {
             health: inventory.health(),
             armor: inventory.armor(),
-            ammo: FULLSCREEN_AMMO.map(|kind| inventory.ammo(kind)),
-            keys: FULLSCREEN_KEY_COLORS.map(|color| {
-                [KeyItem::Skull, KeyItem::Card]
-                    .into_iter()
-                    .find(|&item| held(color, item))
-            }),
+            ammo: AMMO.map(|kind| inventory.ammo(kind)),
+            keys: FULLSCREEN_KEY_COLORS.map(|color| held_key(player, color)),
         }
     }
 }
 
-/// The ammo types of the fullscreen HUD, left to right.
-const FULLSCREEN_AMMO: [AmmoType; 4] =
-    [AmmoType::Bullets, AmmoType::Shells, AmmoType::Cells, AmmoType::Rockets];
-
+/// IWAD artwork used by both HUDs.
 #[derive(Clone, Debug)]
 pub(crate) struct HudArt {
     status_bar: Option<ScreenPicture>,
@@ -149,128 +148,72 @@ impl HudArt {
     ) {
         let scale = (screen_width / STATUS_BAR_WIDTH).min(1.0);
         let left = (screen_width - STATUS_BAR_WIDTH * scale) * 0.5;
-        let at = |x: f32, y: f32| {
-            [left + x * scale, STATUS_BAR_TOP + (y - STATUS_BAR_TOP) * scale]
+        let mut painter = Painter {
+            output,
+            origin: [left, STATUS_BAR_TOP],
+            layout_top: STATUS_BAR_TOP,
+            scale,
         };
-        self.push(
-            output,
-            self.status_bar,
-            at(self.status_bar.map_or(0.0, status_bar_left), STATUS_BAR_TOP),
-            scale,
-        );
-        self.push(
-            output,
-            self.arms_background,
-            at(104.0, STATUS_BAR_TOP),
-            scale,
-        );
-        self.push(
-            output,
-            self.face_picture(face),
-            at(143.0, STATUS_BAR_TOP),
-            scale,
-        );
+        let bar_left = self.status_bar.map_or(0.0, status_bar_left);
+        painter.picture(self.status_bar, bar_left, STATUS_BAR_TOP);
+        painter.picture(self.arms_background, 104.0, STATUS_BAR_TOP);
+        painter.picture(self.face_picture(face), 143.0, STATUS_BAR_TOP);
 
+        let red = Digits::new(&self.tall_digits);
         if let Some(ammo) = ready_ammo(inventory) {
-            append_number(
-                output,
-                &self.tall_digits,
-                ammo,
-                left + 44.0 * scale,
-                STATUS_BAR_TOP + (171.0 - STATUS_BAR_TOP) * scale,
-                3,
-                scale,
-            );
+            painter.number(red, ammo, 44.0, 171.0);
         }
-        append_number(
-            output,
-            &self.tall_digits,
-            inventory.health(),
-            left + 90.0 * scale,
-            STATUS_BAR_TOP + (171.0 - STATUS_BAR_TOP) * scale,
-            3,
-            scale,
-        );
-        self.push(output, self.percent, at(90.0, 171.0), scale);
-        append_number(
-            output,
-            &self.tall_digits,
-            inventory.armor(),
-            left + 221.0 * scale,
-            STATUS_BAR_TOP + (171.0 - STATUS_BAR_TOP) * scale,
-            3,
-            scale,
-        );
-        self.push(output, self.percent, at(221.0, 171.0), scale);
+        painter.number(red, inventory.health(), 90.0, 171.0);
+        painter.picture(self.percent, 90.0, 171.0);
+        painter.number(red, inventory.armor(), 221.0, 171.0);
+        painter.picture(self.percent, 221.0, 171.0);
 
-        for (index, (number, weapon)) in (2_u8..=7).zip(ARMS).enumerate() {
-            let picture = if inventory.owns_weapon(weapon) {
-                self.short_digits.get(usize::from(number)).copied().flatten()
+        self.paint_arms(&mut painter, inventory);
+        self.paint_status_bar_keys(&mut painter, player);
+        self.paint_ammo_table(&mut painter, inventory);
+    }
+
+    fn paint_arms(
+        &self,
+        painter: &mut Painter<'_>,
+        inventory: PlayerInventory,
+    ) {
+        for (index, (number, weapon)) in (2_usize..=7).zip(ARMS).enumerate() {
+            let digits = if inventory.owns_weapon(weapon) {
+                &self.short_digits
             } else {
-                self.gray_digits.get(usize::from(number)).copied().flatten()
+                &self.gray_digits
             };
-            self.push(
-                output,
-                picture,
-                at(
-                    110.0 + (index % 3) as f32 * 12.0,
-                    172.0 + (index / 3) as f32 * 10.0,
-                ),
-                scale,
+            painter.picture(
+                digits.get(number).copied().flatten(),
+                110.0 + (index % 3) as f32 * 12.0,
+                172.0 + (index / 3) as f32 * 10.0,
             );
         }
+    }
 
-        for (row, color) in [KeyColor::Red, KeyColor::Blue, KeyColor::Yellow]
-            .into_iter()
-            .enumerate()
-        {
-            let card = player
-                .has_keys_for(KeyLock::Color { color, item: KeyItem::Card });
-            let skull = player
-                .has_keys_for(KeyLock::Color { color, item: KeyItem::Skull });
-            let item = if skull {
-                Some(KeyItem::Skull)
-            } else if card {
-                Some(KeyItem::Card)
-            } else {
-                None
-            };
-            let Some(item) = item else {
-                continue;
-            };
-            let index = key_patch_index(color, item);
-            self.push(
-                output,
-                self.keys.get(index).copied().flatten(),
-                at(239.0, 171.0 + row as f32 * 10.0),
-                scale,
-            );
+    fn paint_status_bar_keys(
+        &self,
+        painter: &mut Painter<'_>,
+        player: &PlayerBody,
+    ) {
+        for (row, color) in STATUS_BAR_KEY_COLORS.into_iter().enumerate() {
+            let key = held_key(player, color)
+                .and_then(|item| self.key_picture(color, item));
+            painter.picture(key, 239.0, 171.0 + row as f32 * 10.0);
         }
+    }
 
-        for (kind, y) in [
-            (AmmoType::Bullets, 173.0),
-            (AmmoType::Shells, 179.0),
-            (AmmoType::Cells, 185.0),
-            (AmmoType::Rockets, 191.0),
-        ] {
-            append_number(
-                output,
-                &self.short_digits,
-                inventory.ammo(kind),
-                left + 288.0 * scale,
-                STATUS_BAR_TOP + (y - STATUS_BAR_TOP) * scale,
-                3,
-                scale,
-            );
-            append_number(
-                output,
-                &self.short_digits,
-                inventory.max_ammo(kind),
-                left + 314.0 * scale,
-                STATUS_BAR_TOP + (y - STATUS_BAR_TOP) * scale,
-                3,
-                scale,
-            );
+    fn paint_ammo_table(
+        &self,
+        painter: &mut Painter<'_>,
+        inventory: PlayerInventory,
+    ) {
+        let yellow = Digits::new(&self.short_digits);
+        for (row, kind) in AMMO.into_iter().enumerate() {
+            let y = 173.0 + row as f32 * 6.0;
+            painter.number(yellow, inventory.ammo(kind), 288.0, y);
+            painter.number(yellow, inventory.max_ammo(kind), 314.0, y);
         }
     }
 
@@ -282,7 +225,7 @@ impl HudArt {
         screen_width: f32,
         values: &FullscreenHudValues,
     ) -> f32 {
-        // Labels for ammo without an icon, in `FULLSCREEN_AMMO` order.
+        // Labels for ammo without an icon, in `AMMO` order.
         let ammo = ["B", "S", "C", "R"];
         let short_digit_width = digit_width(&self.short_digits);
         let ammo_widths: [f32; 4] = std::array::from_fn(|index| {
@@ -403,8 +346,7 @@ impl HudArt {
         for (color, item) in FULLSCREEN_KEY_COLORS.into_iter().zip(values.keys)
         {
             let Some(item) = item else { continue };
-            let picture =
-                self.keys.get(key_patch_index(color, item)).copied().flatten();
+            let picture = self.key_picture(color, item);
             if let Some(picture) = picture {
                 let top = status_top
                     + (status_height - f32::from(picture.height)) * 0.5;
@@ -504,6 +446,14 @@ impl HudArt {
         );
     }
 
+    fn key_picture(
+        &self,
+        color: KeyColor,
+        item: KeyItem,
+    ) -> Option<ScreenPicture> {
+        self.keys.get(key_patch_index(color, item)).copied().flatten()
+    }
+
     fn face_picture(&self, face: Face) -> Option<ScreenPicture> {
         match face {
             Face::Expression { expression, pain_level } => *self
@@ -526,6 +476,72 @@ impl HudArt {
     }
 }
 
+/// Draws HUD widgets at layout positions, scaled into the screen.
+struct Painter<'a> {
+    output: &'a mut Vec<ScreenSprite>,
+    /// Where layout column 0 at `layout_top` lands on the screen.
+    origin: [f32; 2],
+    layout_top: f32,
+    scale: f32,
+}
+
+impl Painter<'_> {
+    fn at(&self, x: f32, y: f32) -> [f32; 2] {
+        [
+            self.origin[0] + x * self.scale,
+            self.origin[1] + (y - self.layout_top) * self.scale,
+        ]
+    }
+
+    /// Draws a picture whose own offset counts, as `V_DrawPatch` does.
+    fn picture(&mut self, picture: Option<ScreenPicture>, x: f32, y: f32) {
+        let position = self.at(x, y);
+        self.output.extend(
+            picture.map(|picture| picture.sprite_at(position, self.scale)),
+        );
+    }
+
+    /// Draws a right-aligned number without leading zeros.
+    fn number(&mut self, digits: Digits<'_>, value: u16, right: f32, top: f32) {
+        let [right, top] = self.at(right, top);
+        let scale = digits.size * self.scale;
+        let digit_width = f32::from(digits.cell[0]) * scale;
+        let value = value % 10_u16.pow(u32::from(NUMBER_PLACES));
+        for places_left in (1..=NUMBER_PLACES).rev() {
+            let place_value = 10_u16.pow(u32::from(places_left - 1));
+            if value < place_value && places_left > 1 {
+                continue;
+            }
+            let digit = usize::from(value / place_value % 10);
+            if let Some(picture) = digits.pictures.get(digit).copied().flatten()
+            {
+                let left = right - f32::from(places_left) * digit_width;
+                self.output.push(picture.sprite_at([left, top], scale));
+            }
+        }
+    }
+}
+
+/// One set of digit pictures at one size.
+#[derive(Clone, Copy)]
+struct Digits<'a> {
+    pictures: &'a [Option<ScreenPicture>; 10],
+    /// Width and height of the zero, which every digit takes up.
+    cell: [u16; 2],
+    size: f32,
+}
+
+impl<'a> Digits<'a> {
+    fn new(pictures: &'a [Option<ScreenPicture>; 10]) -> Self {
+        let [zero, ..] = pictures;
+        Self {
+            pictures,
+            cell: zero.map_or([8, 8], |zero| [zero.width, zero.height]),
+            size: 1.0,
+        }
+    }
+}
+
 /// A wider STBAR keeps the classic 320 columns in its middle.
 fn status_bar_left(status_bar: ScreenPicture) -> f32 {
     (STATUS_BAR_WIDTH - f32::from(status_bar.width)) * 0.5
@@ -536,6 +552,13 @@ fn status_bar_left(status_bar: ScreenPicture) -> f32 {
 fn ready_ammo(inventory: PlayerInventory) -> Option<u16> {
     let kind = inventory.ready_weapon().ammo_type()?;
     Some(inventory.ammo(kind))
+}
+
+/// The key of a color the player holds, the skull before the card.
+fn held_key(player: &PlayerBody, color: KeyColor) -> Option<KeyItem> {
+    [KeyItem::Skull, KeyItem::Card]
+        .into_iter()
+        .find(|&item| player.has_keys_for(KeyLock::Color { color, item }))
 }
 
 fn append_number(
