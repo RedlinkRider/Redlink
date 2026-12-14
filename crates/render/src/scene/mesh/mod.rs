@@ -25,7 +25,7 @@ use planes::append_planes;
 use sky::{SKY_FLAT, Sky, sky_group_tops};
 pub use switches::SceneSwitch;
 use switches::isolate_batches;
-use walls::{WallEnds, WallLine, WallSide, append_line_walls};
+use walls::{PendingSwitch, WallEnds, WallLine, WallSide, append_line_walls};
 
 /// Which textures animate and which are switches in a scene.
 #[derive(Clone, Debug, PartialEq)]
@@ -394,7 +394,7 @@ struct SceneFloorBatch {
     batch: usize,
 }
 
-/// Static textured-wall proof-of-concept scene derived from a validated map.
+/// Renderable scene built from a validated map.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapScene {
     /// Wall vertices.
@@ -522,7 +522,7 @@ struct SceneInputs<'a> {
     changing_floors: &'a BTreeSet<usize>,
 }
 
-/// Builds textured vertical wall spans and a provisional starting camera.
+/// Builds the textured walls, floors, ceilings and sky of a map.
 ///
 /// `moving` lists sectors whose planes can move (see
 /// [`crate::movable_sectors`]); spans bounded by them are kept even when
@@ -570,90 +570,17 @@ pub fn build_map_scene(
         changing_floors,
     };
     let mut mesh = MeshBuffers::default();
-
-    let mut pending_switches = Vec::new();
-    let masked_steps = masked_order::masked_steps(map, &vertices);
-    let lines: Vec<_> = map.linedefs().collect();
-    let faced = faced_sides(&lines, &sidedefs, &vertices);
-    for ((index, linedef), [front_faced, back_faced]) in
-        lines.into_iter().enumerate().zip(faced)
-    {
-        let (Some(start), Some(end)) =
-            (vertices.get(linedef.start), vertices.get(linedef.end))
-        else {
-            continue;
-        };
-        let side = |sidedef: Option<usize>, side, faced| WallSide {
-            scroll_rate: sidedef
-                .and_then(|sidedef| scrolling_sides.get(&sidedef).copied())
-                .unwrap_or(0),
-            masked_steps: masked_steps
-                .get(&(index, side))
-                .copied()
-                .unwrap_or(0),
-            faced,
-        };
-        let line = WallLine {
-            index,
-            linedef,
-            ends: WallEnds { left: *start, right: *end },
-            front: side(linedef.front, 0, front_faced),
-            back: side(linedef.back, 1, back_faced),
-        };
-        let switch =
-            append_line_walls(&line, &rules.switches, &inputs, &mut mesh)?;
-        pending_switches.extend(switch.map(|switch| (index, switch)));
-    }
-
-    let ranges: Vec<_> = pending_switches
-        .iter()
-        .map(|(_, switch)| (switch.first_index, QUAD_INDICES))
-        .collect();
-    // Isolating switches can split an earlier wall batch. Flood quads each
-    // have a dedicated batch; their first indices survive the splits.
-    let flood_ranges: Vec<_> = mesh
-        .floor_batches
-        .iter()
-        .filter_map(|floor| {
-            let batch = mesh.batches.get(floor.batch)?;
-            Some(batch.first_index)
-        })
-        .collect();
-    let mut switches: Vec<_> = isolate_batches(&mut mesh.batches, &ranges)
-        .into_iter()
-        .zip(&pending_switches)
-        .filter_map(|(batch, (line, switch))| {
-            Some(SceneSwitch {
-                line: *line,
-                batch: batch?,
-                toggled_material: switch.toggled_material,
-            })
-        })
-        .collect();
-    for (floor, first_index) in mesh.floor_batches.iter_mut().zip(flood_ranges)
-    {
-        if let Ok(batch) = mesh
-            .batches
-            .binary_search_by_key(&first_index, |batch| batch.first_index)
-        {
-            floor.batch = batch;
-        }
-    }
+    let pending = append_walls(
+        map,
+        &inputs,
+        &rules.switches,
+        scrolling_sides,
+        &mut mesh,
+    )?;
+    let mut switches = isolate_switches(&pending, &mut mesh);
     let diagnostics = append_planes(map, &inputs, &mut mesh)?;
-
-    // Transfers copy original floor names, even through a chain of sectors.
-    // Register the candidate materials before resolving animation ranges.
-    let mut floor_materials = HashMap::new();
-    if !mesh.floor_batches.is_empty() {
-        for name in sectors.iter().filter_map(|sector| sector.floor_flat) {
-            let Some(key) = planes::floor_material(name, sky, flats) else {
-                continue;
-            };
-            floor_materials
-                .entry(name)
-                .or_insert_with(|| mesh.material_index(key));
-        }
-    }
+    // Before the animations, which add frames only of materials in use.
+    let floor_materials = add_floor_materials(&inputs, &mut mesh);
     let animations = animation::add_animations(
         &mut mesh.materials,
         textures,
@@ -689,6 +616,113 @@ pub fn build_map_scene(
         floor_materials,
         diagnostics,
     })
+}
+
+/// Appends the walls of every linedef and returns the switch surfaces among
+/// them, with their linedefs.
+fn append_walls(
+    map: &DecodedMap,
+    inputs: &SceneInputs<'_>,
+    switches: &[[LumpName; 2]],
+    scrolling_sides: &BTreeMap<usize, u32>,
+    mesh: &mut MeshBuffers,
+) -> Result<Vec<(usize, PendingSwitch)>, SceneError> {
+    let mut pending = Vec::new();
+    let masked_steps = masked_order::masked_steps(map, inputs.vertices);
+    let lines: Vec<_> = map.linedefs().collect();
+    let faced = faced_sides(&lines, inputs.sidedefs, inputs.vertices);
+    for ((index, linedef), [front_faced, back_faced]) in
+        lines.into_iter().enumerate().zip(faced)
+    {
+        let (Some(start), Some(end)) = (
+            inputs.vertices.get(linedef.start),
+            inputs.vertices.get(linedef.end),
+        ) else {
+            continue;
+        };
+        let side = |sidedef: Option<usize>, side, faced| WallSide {
+            scroll_rate: sidedef
+                .and_then(|sidedef| scrolling_sides.get(&sidedef).copied())
+                .unwrap_or(0),
+            masked_steps: masked_steps
+                .get(&(index, side))
+                .copied()
+                .unwrap_or(0),
+            faced,
+        };
+        let line = WallLine {
+            index,
+            linedef,
+            ends: WallEnds { left: *start, right: *end },
+            front: side(linedef.front, 0, front_faced),
+            back: side(linedef.back, 1, back_faced),
+        };
+        let switch = append_line_walls(&line, switches, inputs, mesh)?;
+        pending.extend(switch.map(|switch| (index, switch)));
+    }
+    Ok(pending)
+}
+
+/// Gives every switch surface a batch of its own.
+fn isolate_switches(
+    pending: &[(usize, PendingSwitch)],
+    mesh: &mut MeshBuffers,
+) -> Vec<SceneSwitch> {
+    let ranges: Vec<_> = pending
+        .iter()
+        .map(|(_, switch)| (switch.first_index, QUAD_INDICES))
+        .collect();
+    // Isolating switches can split an earlier wall batch. Flood quads each
+    // have a dedicated batch; their first indices survive the splits.
+    let flood_ranges: Vec<_> = mesh
+        .floor_batches
+        .iter()
+        .filter_map(|floor| Some(mesh.batches.get(floor.batch)?.first_index))
+        .collect();
+    let switches = isolate_batches(&mut mesh.batches, &ranges)
+        .into_iter()
+        .zip(pending)
+        .filter_map(|(batch, (line, switch))| {
+            Some(SceneSwitch {
+                line: *line,
+                batch: batch?,
+                toggled_material: switch.toggled_material,
+            })
+        })
+        .collect();
+    for (floor, first_index) in mesh.floor_batches.iter_mut().zip(flood_ranges)
+    {
+        if let Ok(batch) = mesh
+            .batches
+            .binary_search_by_key(&first_index, |batch| batch.first_index)
+        {
+            floor.batch = batch;
+        }
+    }
+    switches
+}
+
+/// Adds the materials a changing floor may take, by flat name. Transfers
+/// copy original floor names, even through a chain of sectors.
+fn add_floor_materials(
+    inputs: &SceneInputs<'_>,
+    mesh: &mut MeshBuffers,
+) -> HashMap<LumpName, usize> {
+    let mut floor_materials = HashMap::new();
+    if mesh.floor_batches.is_empty() {
+        return floor_materials;
+    }
+    for name in inputs.sectors.iter().filter_map(|sector| sector.floor_flat) {
+        let Some(material) =
+            planes::floor_material(name, inputs.sky, inputs.flats)
+        else {
+            continue;
+        };
+        floor_materials
+            .entry(name)
+            .or_insert_with(|| mesh.material_index(material));
+    }
+    floor_materials
 }
 
 const fn unlimited(plane: ScenePlane) -> VertexHeight {
