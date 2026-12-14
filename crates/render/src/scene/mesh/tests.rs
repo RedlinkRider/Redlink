@@ -199,8 +199,10 @@ impl WallFixture {
         let line = WallLine {
             index,
             linedef,
-            start: MapVertex { x: 0.0, y: 0.0 },
-            end: MapVertex { x: end.0, y: end.1 },
+            ends: WallEnds {
+                left: MapVertex { x: 0.0, y: 0.0 },
+                right: MapVertex { x: end.0, y: end.1 },
+            },
             front: side,
             back: side,
         };

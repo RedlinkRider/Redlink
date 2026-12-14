@@ -244,16 +244,13 @@ fn degenerate_spans_do_not_create_triangles() {
         sky: false,
         part: WallPart::Middle,
     };
-    builder.append_span(point, point, span, &side, wall).unwrap();
-    builder
-        .append_span(
-            MapVertex { x: 0.0, y: 0.0 },
-            MapVertex { x: 1.0, y: 0.0 },
-            span,
-            &side,
-            wall,
-        )
-        .unwrap();
+    let point = WallEnds { left: point, right: point };
+    builder.append_span(point, span, &side, wall).unwrap();
+    let flat = WallEnds {
+        left: MapVertex { x: 0.0, y: 0.0 },
+        right: MapVertex { x: 1.0, y: 0.0 },
+    };
+    builder.append_span(flat, span, &side, wall).unwrap();
     assert!(mesh.vertices.is_empty());
     assert!(mesh.indices.is_empty());
 }

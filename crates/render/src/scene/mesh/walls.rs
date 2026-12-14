@@ -13,13 +13,17 @@ use super::{
     WallScroll, finite_f32, unlimited,
 };
 
+/// Linedef flags that choose where wall textures start.
+const UPPER_UNPEGGED: u32 = 0x08;
+const LOWER_UNPEGGED: u32 = 0x10;
+
 /// A linedef and what decides how its walls are drawn.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct WallLine {
     pub(super) index: usize,
     pub(super) linedef: MapLinedef,
-    pub(super) start: MapVertex,
-    pub(super) end: MapVertex,
+    /// Its ends as seen from the front.
+    pub(super) ends: WallEnds,
     pub(super) front: WallSide,
     pub(super) back: WallSide,
 }
@@ -34,6 +38,50 @@ pub(super) struct WallSide {
     pub(super) masked_steps: u32,
     /// Whether the opposite sector has an edge facing this side.
     pub(super) faced: bool,
+}
+
+/// A wall's ends as its viewer sees them.
+///
+/// A back side has the ends of its linedef swapped, so texture columns
+/// always advance from `left`. This matches classic Doom, where no side is
+/// drawn mirrored.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct WallEnds {
+    pub(super) left: MapVertex,
+    pub(super) right: MapVertex,
+}
+
+impl WallEnds {
+    const fn swapped(self) -> Self {
+        Self { left: self.right, right: self.left }
+    }
+
+    fn coincide(self) -> bool {
+        self.left.x == self.right.x && self.left.y == self.right.y
+    }
+
+    /// Scene X and Z of the left and the right end.
+    fn in_scene(self) -> Result<[[f32; 2]; 2], SceneError> {
+        let point = |end: MapVertex| {
+            Ok([
+                finite_f32("vertex X", end.x)?,
+                -finite_f32("vertex Y", end.y)?,
+            ])
+        };
+        Ok([point(self.left)?, point(self.right)?])
+    }
+
+    /// Classic wall contrast: walls along the map X axis are one light step
+    /// darker and walls along the Y axis one step brighter.
+    fn surface(self) -> SurfaceKind {
+        if self.left.y == self.right.y {
+            SurfaceKind::DarkWall
+        } else if self.left.x == self.right.x {
+            SurfaceKind::BrightWall
+        } else {
+            SurfaceKind::Wall
+        }
+    }
 }
 
 /// Appends the walls of both sides of a linedef. `switches` are the texture
@@ -52,7 +100,7 @@ pub(super) fn append_line_walls(
     };
     let front = sidedef(line.linedef.front);
     let back = sidedef(line.linedef.back);
-    let (start, end) = (line.start, line.end);
+    let ends = line.ends;
     let flags = line.linedef.flags;
     let mut builder = WallBuilder {
         mesh,
@@ -68,17 +116,17 @@ pub(super) fn append_line_walls(
     };
     match (front, back) {
         (Some(front), Some(back)) => {
-            builder.append_side(start, end, front, back.sector, flags)?;
+            builder.append_side(ends, front, back.sector, flags)?;
             builder.switch_part = None;
             builder.side = line.back;
-            builder.append_side(end, start, back, front.sector, flags)?;
+            builder.append_side(ends.swapped(), back, front.sector, flags)?;
         }
         (Some(side), None) => {
-            builder.append_middle(start, end, side, flags)?;
+            builder.append_middle(ends, side, flags)?;
         }
         (None, Some(side)) => {
             builder.side = line.back;
-            builder.append_middle(end, start, side, flags)?;
+            builder.append_middle(ends.swapped(), side, flags)?;
         }
         (None, None) => {}
     }
@@ -125,17 +173,16 @@ pub(super) struct WallBuilder<'a> {
 impl WallBuilder<'_> {
     fn append_middle(
         &mut self,
-        start: MapVertex,
-        end: MapVertex,
+        ends: WallEnds,
         side: &MapSidedef,
         flags: u32,
     ) -> Result<(), SceneError> {
         let Some(material) = side.middle else {
-            return self.append_sky_above(start, end, side, None);
+            return self.append_sky_above(ends, side, None);
         };
         self.texture(material)?;
         let sector = side.sector;
-        let lower_unpegged = flags & 0x10 != 0;
+        let lower_unpegged = flags & LOWER_UNPEGGED != 0;
         let span = WallSpan {
             bottom: unlimited(ScenePlane::floor(sector)),
             top: unlimited(ScenePlane::ceiling(sector)),
@@ -149,8 +196,8 @@ impl WallBuilder<'_> {
             sky: false,
             part: WallPart::Middle,
         };
-        self.append_span(start, end, span, side, material)?;
-        self.append_sky_above(start, end, side, None)
+        self.append_span(ends, span, side, material)?;
+        self.append_sky_above(ends, side, None)
     }
 
     /// Closes the gap between a sky sector's own ceiling and the height
@@ -168,8 +215,7 @@ impl WallBuilder<'_> {
     /// compared as the map starts.
     fn append_sky_above(
         &mut self,
-        start: MapVertex,
-        end: MapVertex,
+        ends: WallEnds,
         side: &MapSidedef,
         opposite: Option<usize>,
     ) -> Result<(), SceneError> {
@@ -204,81 +250,39 @@ impl WallBuilder<'_> {
             sky: true,
             part: WallPart::Top,
         };
-        self.append_span(start, end, span, side, sky.texture)
+        self.append_span(ends, span, side, sky.texture)
     }
 
-    /// Appends the lower and upper spans of one side of a two-sided line.
-    ///
-    /// Each span runs between this side's plane and the opposite sector's
-    /// plane, limited so it collapses instead of inverting when the
-    /// opposite plane passes this one.
+    /// Appends the lower, upper and masked middle of one side of a
+    /// two-sided line.
     fn append_side(
         &mut self,
-        start: MapVertex,
-        end: MapVertex,
+        ends: WallEnds,
         side: &MapSidedef,
         opposite: usize,
         flags: u32,
     ) -> Result<(), SceneError> {
-        let sector = side.sector;
-        let lower = WallSpan {
-            bottom: unlimited(ScenePlane::floor(sector)),
-            top: VertexHeight {
-                plane: ScenePlane::floor(opposite),
-                limit: HeightLimit::AtLeast(ScenePlane::floor(sector)),
-            },
-            anchor: if flags & 0x10 != 0 {
-                ScenePlane::ceiling(sector)
-            } else {
-                ScenePlane::floor(opposite)
-            },
-            anchor_offset: side.y_offset,
-            anchor_above_texture: false,
-            sky: false,
-            part: WallPart::Bottom,
-        };
+        let span = lower_span(side, opposite, flags);
         if let Some(material) = side.lower {
-            self.append_span(start, end, lower, side, material)?;
+            self.append_span(ends, span, side, material)?;
         } else {
-            self.append_flood(start, end, lower, opposite, PlaneKind::Floor)?;
+            self.append_flood(ends, span, ScenePlane::floor(opposite))?;
         }
-        let both_sky = self.inputs.sky.is_some_and(|sky| {
-            sky.top(sector).is_some() && sky.top(opposite).is_some()
-        });
-        self.append_sky_above(start, end, side, Some(opposite))?;
+        self.append_sky_above(ends, side, Some(opposite))?;
         // Between two sky ceilings classic Doom draws no upper texture.
+        let both_sky = self.inputs.sky.is_some_and(|sky| {
+            sky.top(side.sector).is_some() && sky.top(opposite).is_some()
+        });
         if !both_sky {
-            let upper_unpegged = flags & 0x08 != 0;
-            let upper = WallSpan {
-                bottom: VertexHeight {
-                    plane: ScenePlane::ceiling(opposite),
-                    limit: HeightLimit::AtMost(ScenePlane::ceiling(sector)),
-                },
-                top: unlimited(ScenePlane::ceiling(sector)),
-                anchor: if upper_unpegged {
-                    ScenePlane::ceiling(sector)
-                } else {
-                    ScenePlane::ceiling(opposite)
-                },
-                anchor_offset: side.y_offset,
-                anchor_above_texture: !upper_unpegged,
-                sky: false,
-                part: WallPart::Top,
-            };
+            let span = upper_span(side, opposite, flags);
             if let Some(material) = side.upper {
-                self.append_span(start, end, upper, side, material)?;
+                self.append_span(ends, span, side, material)?;
             } else {
-                self.append_flood(
-                    start,
-                    end,
-                    upper,
-                    opposite,
-                    PlaneKind::Ceiling,
-                )?;
+                self.append_flood(ends, span, ScenePlane::ceiling(opposite))?;
             }
         }
         if let Some(material) = side.middle {
-            self.append_masked(start, end, side, opposite, flags, material)?;
+            self.append_masked(ends, side, opposite, flags, material)?;
         }
         Ok(())
     }
@@ -293,63 +297,35 @@ impl WallBuilder<'_> {
             .ok_or(SceneError::MissingWallTexture(name))
     }
 
-    /// Projects the opposite sector's plane through a missing step span.
-    /// The fragment shader intersects each camera ray with `plane`, so the
-    /// flat keeps its world projection and the gap is filled only from the
-    /// plane's visible side.
+    /// Projects `source`, a plane of the opposite sector, through a missing
+    /// step span. The fragment shader intersects each camera ray with the
+    /// plane, so the flat keeps its world projection and the gap is filled
+    /// only from the plane's visible side.
     fn append_flood(
         &mut self,
-        start: MapVertex,
-        end: MapVertex,
+        ends: WallEnds,
         span: WallSpan,
-        source_sector: usize,
-        kind: PlaneKind,
+        source: ScenePlane,
     ) -> Result<(), SceneError> {
         let Some(sector) =
-            self.inputs.sectors.get(source_sector).filter(|_| self.side.faced)
+            self.inputs.sectors.get(source.sector).filter(|_| self.side.faced)
         else {
             return Ok(());
         };
-        let Some(flat) = (match kind {
+        let Some(flat) = (match source.kind {
             PlaneKind::Floor => sector.floor_flat,
             PlaneKind::Ceiling => sector.ceiling_flat,
         }) else {
             return Ok(());
         };
-        if kind == PlaneKind::Ceiling && flat.as_str() == super::SKY_FLAT {
-            return Ok(());
-        }
-        let bottom = self.vertex_height(span.bottom);
-        let top = self.vertex_height(span.top);
-        if (bottom >= top && !self.may_move(span))
-            || (start.x == end.x && start.y == end.y)
+        if source.kind == PlaneKind::Ceiling && flat.as_str() == super::SKY_FLAT
         {
             return Ok(());
         }
-        let x1 = finite_f32("vertex X", start.x)?;
-        let z1 = -finite_f32("vertex Y", start.y)?;
-        let x2 = finite_f32("vertex X", end.x)?;
-        let z2 = -finite_f32("vertex Y", end.y)?;
-        let source_plane = match kind {
-            PlaneKind::Floor => ScenePlane::floor(source_sector),
-            PlaneKind::Ceiling => ScenePlane::ceiling(source_sector),
+        let Some([bottom, top]) = self.span_heights(ends, span) else {
+            return Ok(());
         };
-        let light =
-            VertexLight { sector: source_sector, surface: SurfaceKind::Plane };
-        let vertex = |x, z, y, height| SceneVertex {
-            position: Vec3::new(x, y, z),
-            uv: [x / 64.0, z / 64.0],
-            height,
-            texture_anchor: Some(TextureAnchor {
-                plane: source_plane,
-                offset: 0.0,
-                texture_height: 1.0,
-            }),
-            masked: None,
-            light,
-            owner: SurfaceOwner::Line(self.line),
-            wall_scroll: WallScroll::default(),
-        };
+        let [left, right] = ends.in_scene()?;
         let Some(material) = super::planes::floor_material(
             flat,
             self.inputs.sky,
@@ -357,23 +333,50 @@ impl WallBuilder<'_> {
         ) else {
             return Ok(());
         };
+        let vertex = |[x, z]: [f32; 2], y, height| SceneVertex {
+            position: Vec3::new(x, y, z),
+            uv: [x / 64.0, z / 64.0],
+            height,
+            texture_anchor: Some(TextureAnchor {
+                plane: source,
+                offset: 0.0,
+                texture_height: 1.0,
+            }),
+            masked: None,
+            light: VertexLight {
+                sector: source.sector,
+                surface: SurfaceKind::Plane,
+            },
+            owner: SurfaceOwner::Line(self.line),
+            wall_scroll: WallScroll::default(),
+        };
         let first_index = self.mesh.push_quad([
-            vertex(x1, z1, bottom as f32, span.bottom),
-            vertex(x2, z2, bottom as f32, span.bottom),
-            vertex(x2, z2, top as f32, span.top),
-            vertex(x1, z1, top as f32, span.top),
+            vertex(left, bottom as f32, span.bottom),
+            vertex(right, bottom as f32, span.bottom),
+            vertex(right, top as f32, span.top),
+            vertex(left, top as f32, span.top),
         ])?;
-        let batch = self.mesh.batches.len();
-        let material = self.mesh.material_index(material);
-        self.mesh.push_batch(material, first_index)?;
-        if kind == PlaneKind::Floor
-            && self.inputs.changing_floors.contains(&source_sector)
+        if source.kind == PlaneKind::Floor
+            && self.inputs.changing_floors.contains(&source.sector)
         {
-            self.mesh
-                .floor_batches
-                .push(SceneFloorBatch { sector: source_sector, batch });
+            self.mesh.floor_batches.push(SceneFloorBatch {
+                sector: source.sector,
+                batch: self.mesh.batches.len(),
+            });
         }
-        Ok(())
+        let material = self.mesh.material_index(material);
+        self.mesh.push_batch(material, first_index)
+    }
+
+    /// Initial bottom and top of a span, or `None` when it isn't drawn.
+    ///
+    /// A span with no height at load time is kept only when an adjacent
+    /// sector can move; the renderer resolves its live height.
+    fn span_heights(&self, ends: WallEnds, span: WallSpan) -> Option<[i32; 2]> {
+        let bottom = self.vertex_height(span.bottom);
+        let top = self.vertex_height(span.top);
+        ((bottom < top || self.may_move(span)) && !ends.coincide())
+            .then_some([bottom, top])
     }
 
     /// Initial map height of a plane.
@@ -409,32 +412,18 @@ impl WallBuilder<'_> {
         })
     }
 
-    /// Appends one wall quad seen from the right-hand side of `start` to
-    /// `end`.
-    ///
-    /// Callers pass a back side with its endpoints swapped, so `start` is
-    /// always the viewer's left edge and texture columns always advance from
-    /// it. This matches classic Doom, where no side is drawn mirrored.
-    ///
-    /// A span with no height at load time is kept only when an adjacent
-    /// sector can move; the renderer resolves its live height.
+    /// Appends one wall quad, if it has any height or can get some.
     pub(super) fn append_span(
         &mut self,
-        start: MapVertex,
-        end: MapVertex,
+        ends: WallEnds,
         span: WallSpan,
         side: &MapSidedef,
         material_name: LumpName,
     ) -> Result<(), SceneError> {
-        let bottom = self.vertex_height(span.bottom);
-        let top = self.vertex_height(span.top);
-        if (bottom >= top && !self.may_move(span))
-            || (start.x == end.x && start.y == end.y)
-        {
+        let Some([bottom, top]) = self.span_heights(ends, span) else {
             return Ok(());
-        }
+        };
         let texture = self.texture(material_name)?;
-        let texture_width = f32::from(texture.width);
         let texture_height = f32::from(texture.height);
         let anchor_offset = span.anchor_offset
             + if span.anchor_above_texture {
@@ -442,50 +431,35 @@ impl WallBuilder<'_> {
             } else {
                 0
             };
-        let anchor = self.plane_height(span.anchor) + anchor_offset;
-        let x1 = finite_f32("vertex X", start.x)?;
-        let z1 = -finite_f32("vertex Y", start.y)?;
-        let x2 = finite_f32("vertex X", end.x)?;
-        let z2 = -finite_f32("vertex Y", end.y)?;
-        let length = ((x2 - x1).powi(2) + (z2 - z1).powi(2)).sqrt();
-        let bottom_f32 = bottom as f32;
-        let top_f32 = top as f32;
-        let u0 = side.x_offset as f32 / texture_width;
-        let u1 = (side.x_offset as f32 + length) / texture_width;
-        let v_bottom = (anchor as f32 - bottom_f32) / texture_height;
-        let v_top = (anchor as f32 - top_f32) / texture_height;
-        let texture_anchor = Some(TextureAnchor {
-            plane: span.anchor,
-            offset: anchor_offset as f32,
-            texture_height,
-        });
+        let anchor = (self.plane_height(span.anchor) + anchor_offset) as f32;
+        let [left, right] = ends.in_scene()?;
+        let [u_left, u_right] =
+            texture_columns(side, distance(left, right), texture.width);
         let light = VertexLight {
             sector: side.sector,
-            surface: if span.sky {
-                SurfaceKind::Sky
-            } else {
-                wall_surface(start, end)
-            },
+            surface: if span.sky { SurfaceKind::Sky } else { ends.surface() },
         };
-        let vertex = |x, z, y, u, v, height| SceneVertex {
+        let wall_scroll = self.wall_scroll(texture.width);
+        let vertex = |[x, z]: [f32; 2], y: f32, u, height| SceneVertex {
             position: Vec3::new(x, y, z),
-            uv: [u, v],
+            uv: [u, (anchor - y) / texture_height],
             height,
-            texture_anchor,
+            texture_anchor: Some(TextureAnchor {
+                plane: span.anchor,
+                offset: anchor_offset as f32,
+                texture_height,
+            }),
             masked: None,
             light,
             owner: SurfaceOwner::Line(self.line),
-            wall_scroll: WallScroll {
-                texels_per_tic: self.side.scroll_rate,
-                texture_width: texture_width as u16,
-            },
+            wall_scroll,
         };
         self.push_wall(
             [
-                vertex(x1, z1, bottom_f32, u0, v_bottom, span.bottom),
-                vertex(x2, z2, bottom_f32, u1, v_bottom, span.bottom),
-                vertex(x2, z2, top_f32, u1, v_top, span.top),
-                vertex(x1, z1, top_f32, u0, v_top, span.top),
+                vertex(left, bottom as f32, u_left, span.bottom),
+                vertex(right, bottom as f32, u_right, span.bottom),
+                vertex(right, top as f32, u_right, span.top),
+                vertex(left, top as f32, u_left, span.top),
             ],
             material_name,
             // The sky replaces the upper texture, so no switch shows there.
@@ -494,8 +468,7 @@ impl WallBuilder<'_> {
         )
     }
 
-    /// Appends the masked middle texture of one side of a two-sided line,
-    /// seen from the right-hand side of `start` to `end`.
+    /// Appends the masked middle texture of one side of a two-sided line.
     ///
     /// Classic Doom draws it once, without vertical tiling, hanging from
     /// the lower ceiling or, on a lower-unpegged line, standing on the
@@ -504,34 +477,84 @@ impl WallBuilder<'_> {
     /// texture unless one of the sectors can move.
     fn append_masked(
         &mut self,
-        start: MapVertex,
-        end: MapVertex,
+        ends: WallEnds,
         side: &MapSidedef,
         opposite: usize,
         flags: u32,
         material_name: LumpName,
     ) -> Result<(), SceneError> {
-        if start.x == end.x && start.y == end.y {
+        if ends.coincide() {
             return Ok(());
         }
         let texture = self.texture(material_name)?;
-        let texture_width = f32::from(texture.width);
         let texture_height = f32::from(texture.height);
-        let on_floor = flags & 0x10 != 0;
-        let (same_floor, same_ceiling) = match (
-            self.inputs.sectors.get(side.sector),
-            self.inputs.sectors.get(opposite),
-        ) {
-            (Some(a), Some(b)) => {
-                let light = a.light_level == b.light_level;
-                (
-                    light && a.floor_flat == b.floor_flat,
-                    light && a.ceiling_flat == b.ceiling_flat,
-                )
-            }
-            _ => (false, false),
+        let on_floor = flags & LOWER_UNPEGGED != 0;
+        let top_edge =
+            self.masked_top_edge(side, opposite, on_floor, texture_height);
+        let bottom_edge = MaskedEdge { bottom: true, ..top_edge };
+        let (Some((bottom, top_of_texture)), Some((top, _))) =
+            (self.initial_edge(bottom_edge), self.initial_edge(top_edge))
+        else {
+            return Ok(());
         };
-        let edge = |bottom| MaskedEdge {
+        let may_move = [side.sector, opposite]
+            .iter()
+            .any(|sector| self.inputs.moving.contains(sector));
+        if bottom >= top && !may_move {
+            return Ok(());
+        }
+        let [left, right] = ends.in_scene()?;
+        let length = distance(left, right);
+        let [u_left, u_right] = texture_columns(side, length, texture.width);
+        // Toward the viewer, so the middle the original draws last wins.
+        let nudge = self.side.masked_steps as f32 * MASKED_NUDGE / length;
+        let ([x1, z1], [x2, z2]) = (left, right);
+        let (nudge_x, nudge_z) = ((z1 - z2) * nudge, (x2 - x1) * nudge);
+        let wall_scroll = self.wall_scroll(texture.width);
+        let vertex = |[x, z]: [f32; 2], y: f32, u, edge| SceneVertex {
+            position: Vec3::new(x + nudge_x, y, z + nudge_z),
+            uv: [u, (top_of_texture - y) / texture_height],
+            // Unused: the masked edge decides the height.
+            height: unlimited(ScenePlane::floor(side.sector)),
+            texture_anchor: None,
+            masked: Some(edge),
+            light: VertexLight { sector: side.sector, surface: ends.surface() },
+            owner: SurfaceOwner::Line(self.line),
+            wall_scroll,
+        };
+        self.push_wall(
+            [
+                vertex(left, bottom, u_left, bottom_edge),
+                vertex(right, bottom, u_right, bottom_edge),
+                vertex(right, top, u_right, top_edge),
+                vertex(left, top, u_left, top_edge),
+            ],
+            material_name,
+            Some(WallPart::Middle),
+            SceneMaterialKind::MaskedWall,
+        )
+    }
+
+    fn masked_top_edge(
+        &self,
+        side: &MapSidedef,
+        opposite: usize,
+        on_floor: bool,
+        texture_height: f32,
+    ) -> MaskedEdge {
+        let sectors = &self.inputs.sectors;
+        let (same_floor, same_ceiling) =
+            match (sectors.get(side.sector), sectors.get(opposite)) {
+                (Some(a), Some(b)) => {
+                    let light = a.light_level == b.light_level;
+                    (
+                        light && a.floor_flat == b.floor_flat,
+                        light && a.ceiling_flat == b.ceiling_flat,
+                    )
+                }
+                _ => (false, false),
+            };
+        MaskedEdge {
             same_floor,
             same_ceiling,
             lower_texture: side.lower.is_some(),
@@ -545,67 +568,21 @@ impl WallBuilder<'_> {
             top_offset: side.y_offset as f32
                 + if on_floor { texture_height } else { 0.0 },
             texture_height,
-            bottom,
-        };
-        let initial = |sector: usize, kind| {
-            let sector = self.inputs.sectors.get(sector)?;
-            Some(match kind {
-                PlaneKind::Floor => sector.floor_height,
-                PlaneKind::Ceiling => sector.ceiling_height,
-            } as f32)
-        };
-        let (Some((bottom, top_of_texture)), Some((top, _))) = (
-            edge(true).resolve_with(initial, None),
-            edge(false).resolve_with(initial, None),
-        ) else {
-            return Ok(());
-        };
-        let may_move = [side.sector, opposite]
-            .iter()
-            .any(|sector| self.inputs.moving.contains(sector));
-        if bottom >= top && !may_move {
-            return Ok(());
+            bottom: false,
         }
-        let x1 = finite_f32("vertex X", start.x)?;
-        let z1 = -finite_f32("vertex Y", start.y)?;
-        let x2 = finite_f32("vertex X", end.x)?;
-        let z2 = -finite_f32("vertex Y", end.y)?;
-        let length = ((x2 - x1).powi(2) + (z2 - z1).powi(2)).sqrt();
-        // Toward the viewer, so the middle the original draws last wins.
-        let nudge = self.side.masked_steps as f32 * MASKED_NUDGE / length;
-        let (nx, nz) = ((z1 - z2) * nudge, (x2 - x1) * nudge);
-        let (x1, z1, x2, z2) = (x1 + nx, z1 + nz, x2 + nx, z2 + nz);
-        let u0 = side.x_offset as f32 / texture_width;
-        let u1 = (side.x_offset as f32 + length) / texture_width;
-        let light = VertexLight {
-            sector: side.sector,
-            surface: wall_surface(start, end),
+    }
+
+    /// Height of a masked edge, and of its texture's top, as the map starts.
+    fn initial_edge(&self, edge: MaskedEdge) -> Option<(f32, f32)> {
+        let height = |sector: usize, kind| {
+            self.inputs.sectors.get(sector)?;
+            Some(self.plane_height(ScenePlane { sector, kind }) as f32)
         };
-        let placeholder = unlimited(ScenePlane::floor(side.sector));
-        let vertex = |x, z, y: f32, u, is_bottom| SceneVertex {
-            position: Vec3::new(x, y, z),
-            uv: [u, (top_of_texture - y) / texture_height],
-            height: placeholder,
-            texture_anchor: None,
-            masked: Some(edge(is_bottom)),
-            light,
-            owner: SurfaceOwner::Line(self.line),
-            wall_scroll: WallScroll {
-                texels_per_tic: self.side.scroll_rate,
-                texture_width: texture_width as u16,
-            },
-        };
-        self.push_wall(
-            [
-                vertex(x1, z1, bottom, u0, true),
-                vertex(x2, z2, bottom, u1, true),
-                vertex(x2, z2, top, u1, false),
-                vertex(x1, z1, top, u0, false),
-            ],
-            material_name,
-            Some(WallPart::Middle),
-            SceneMaterialKind::MaskedWall,
-        )
+        edge.resolve_with(height, None)
+    }
+
+    const fn wall_scroll(&self, texture_width: u16) -> WallScroll {
+        WallScroll { texels_per_tic: self.side.scroll_rate, texture_width }
     }
 
     /// Appends a quad given as bottom-left, bottom-right, top-right and
@@ -637,14 +614,61 @@ impl WallBuilder<'_> {
     }
 }
 
-/// Classic wall contrast: walls along the map X axis are one light step
-/// darker and walls along the Y axis one step brighter.
-fn wall_surface(start: MapVertex, end: MapVertex) -> SurfaceKind {
-    if start.y == end.y {
-        SurfaceKind::DarkWall
-    } else if start.x == end.x {
-        SurfaceKind::BrightWall
-    } else {
-        SurfaceKind::Wall
+/// The step up to the opposite floor.
+///
+/// Like [`upper_span`] it runs between this side's plane and the opposite
+/// sector's, limited so it collapses instead of inverting when the opposite
+/// plane passes this one.
+fn lower_span(side: &MapSidedef, opposite: usize, flags: u32) -> WallSpan {
+    let own_floor = ScenePlane::floor(side.sector);
+    let opposite_floor = ScenePlane::floor(opposite);
+    WallSpan {
+        bottom: unlimited(own_floor),
+        top: VertexHeight {
+            plane: opposite_floor,
+            limit: HeightLimit::AtLeast(own_floor),
+        },
+        anchor: if flags & LOWER_UNPEGGED != 0 {
+            ScenePlane::ceiling(side.sector)
+        } else {
+            opposite_floor
+        },
+        anchor_offset: side.y_offset,
+        anchor_above_texture: false,
+        sky: false,
+        part: WallPart::Bottom,
     }
+}
+
+/// The step down to the opposite ceiling.
+fn upper_span(side: &MapSidedef, opposite: usize, flags: u32) -> WallSpan {
+    let own_ceiling = ScenePlane::ceiling(side.sector);
+    let opposite_ceiling = ScenePlane::ceiling(opposite);
+    let unpegged = flags & UPPER_UNPEGGED != 0;
+    WallSpan {
+        bottom: VertexHeight {
+            plane: opposite_ceiling,
+            limit: HeightLimit::AtMost(own_ceiling),
+        },
+        top: unlimited(own_ceiling),
+        anchor: if unpegged { own_ceiling } else { opposite_ceiling },
+        anchor_offset: side.y_offset,
+        anchor_above_texture: !unpegged,
+        sky: false,
+        part: WallPart::Top,
+    }
+}
+
+fn distance([x1, z1]: [f32; 2], [x2, z2]: [f32; 2]) -> f32 {
+    ((x2 - x1).powi(2) + (z2 - z1).powi(2)).sqrt()
+}
+
+/// Texture coordinates of a wall's left and right end.
+fn texture_columns(
+    side: &MapSidedef,
+    length: f32,
+    texture_width: u16,
+) -> [f32; 2] {
+    let offset = side.x_offset as f32;
+    [offset, offset + length].map(|column| column / f32::from(texture_width))
 }

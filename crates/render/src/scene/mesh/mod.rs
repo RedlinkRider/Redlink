@@ -25,7 +25,7 @@ use planes::append_planes;
 use sky::{SKY_FLAT, Sky, sky_group_tops};
 pub use switches::SceneSwitch;
 use switches::isolate_batches;
-use walls::{WallLine, WallSide, append_line_walls};
+use walls::{WallEnds, WallLine, WallSide, append_line_walls};
 
 /// Which textures animate and which are switches in a scene.
 #[derive(Clone, Debug, PartialEq)]
@@ -596,8 +596,7 @@ pub fn build_map_scene(
         let line = WallLine {
             index,
             linedef,
-            start: *start,
-            end: *end,
+            ends: WallEnds { left: *start, right: *end },
             front: side(linedef.front, 0, front_faced),
             back: side(linedef.back, 1, back_faced),
         };
