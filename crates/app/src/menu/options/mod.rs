@@ -39,6 +39,8 @@ const VISIBLE_ROWS: usize = 22;
 const VISIBLE_KEYBINDINGS: usize = 19;
 /// How far a heading stands out to the left of its rows.
 const HEADING_OUTDENT: f32 = 12.0;
+/// How far the pointer stands out to the left of the rows.
+const POINTER_GAP: f32 = 12.0;
 const LIST_RIGHT: f32 = 263.0;
 const SCREEN_HEIGHT: u16 = 200;
 const DESCRIPTION_WIDTH: f32 = 272.0;
@@ -312,7 +314,7 @@ impl OptionsMenu {
         let text_position = |[x, y]: [f32; 2]| [x / text_scale, y / text_scale];
         let title_id = ui.add_centered("", text_position(TITLE_CENTER));
         let pointer_id =
-            ui.add(">", text_position([LIST_LEFT - 12.0, LIST_TOP]));
+            ui.add(">", text_position([LIST_LEFT - POINTER_GAP, LIST_TOP]));
         ui.set_text_shade(pointer_id, SELECTED_SHADE);
         let row_ids = std::array::from_fn(|row| {
             let y = row_y(row);
@@ -321,19 +323,7 @@ impl OptionsMenu {
                 ui.add_right_aligned("", text_position([VALUE_RIGHT, y])),
             )
         });
-        let descriptions = CATEGORIES
-            .iter()
-            .flat_map(|category| match category {
-                Entry::Category(_, entries) => *entries,
-                _ => &[],
-            })
-            .filter_map(|entry| {
-                let Entry::Setting(_, setting) = *entry else { return None };
-                let text = description(setting)?;
-                let lines = font.wrap(text, DESCRIPTION_WIDTH);
-                Some((setting, lines))
-            })
-            .collect::<Vec<_>>();
+        let descriptions = setting_descriptions(&font);
         let keybindings_notice =
             font.wrap(keybindings::NOTICE, DESCRIPTION_WIDTH);
         let description_capacity = descriptions
@@ -346,7 +336,7 @@ impl OptionsMenu {
         let description_ids = (0..description_capacity)
             .map(|_| {
                 let id = ui.add_centered("", text_position([160.0, 0.0]));
-                let _ = ui.set_visible(id, false);
+                ui.set_visible(id, false);
                 id
             })
             .collect();
@@ -644,6 +634,100 @@ impl OptionsMenu {
     }
 }
 
+impl OptionsMenu {
+    /// Draws the Options picture, or the name of the category shown.
+    fn show_title(&mut self, output: &mut Vec<ScreenSprite>) {
+        let picture = self.title.filter(|_| self.parent_selection.is_none());
+        if let Some(picture) = picture {
+            let origin = [
+                TITLE_CENTER[0] - f32::from(picture.width) * 0.5
+                    + f32::from(picture.offset[0]),
+                TITLE_CENTER[1] + f32::from(picture.offset[1]),
+            ];
+            append_picture(Some(picture), origin, output);
+        }
+        self.ui.set_text(self.title_id, self.category.label());
+        self.ui.set_visible(self.title_id, picture.is_none());
+    }
+
+    fn show_rows(&mut self) {
+        let entries = self.entries();
+        let visible_rows = self.visible_rows();
+        let [label_x, value_x] = self.columns();
+        for (row, (label, value)) in self.row_ids.into_iter().enumerate() {
+            let index = self.first_visible + row;
+            let entry =
+                entries.get(index).copied().filter(|_| row < visible_rows);
+            let text = match entry {
+                Some(Entry::Setting(_, setting)) => self.value(setting),
+                Some(entry) => keybindings::value(entry),
+                None => String::new(),
+            };
+            let left = match entry {
+                Some(Entry::Heading(_)) => label_x - HEADING_OUTDENT,
+                _ => label_x,
+            };
+            let shade = if index == self.selection {
+                SELECTED_SHADE
+            } else {
+                ScreenShade::Plain
+            };
+            let label_position = self.ui_position([left, row_y(row)]);
+            let value_position = self.ui_position([value_x, row_y(row)]);
+            let ui = &mut self.ui;
+            ui.set_position(label, label_position);
+            ui.set_position(value, value_position);
+            ui.set_text_shade(label, shade);
+            ui.set_text_shade(value, shade);
+            ui.set_visible(label, entry.is_some());
+            ui.set_text(label, entry.map_or("", Entry::label));
+            ui.set_visible(value, !text.is_empty());
+            ui.set_text(value, &text);
+        }
+    }
+
+    /// Shows what the selected setting does, or the Keybindings notice.
+    fn show_description(&mut self) {
+        let lines = if self.category.label() == keybindings::LABEL {
+            self.keybindings_notice.as_slice()
+        } else {
+            described(&self.descriptions, self.selected_entry())
+        };
+        let top =
+            DESCRIPTION_BOTTOM - lines.len() as f32 * DESCRIPTION_LINE_STEP;
+        for (row, &id) in self.description_ids.iter().enumerate() {
+            let text = lines.get(row).map_or("", String::as_str);
+            let y = top + row as f32 * DESCRIPTION_LINE_STEP;
+            let position = self.ui_position([160.0, y]);
+            self.ui.set_text(id, text);
+            self.ui.set_position(id, position);
+            self.ui.set_visible(id, !text.is_empty());
+        }
+    }
+
+    fn show_pointer(&mut self) {
+        let [label_x, _] = self.columns();
+        let row = self.selection - self.first_visible;
+        let position = self.ui_position([label_x - POINTER_GAP, row_y(row)]);
+        self.ui.set_visible(self.pointer_id, !self.entries().is_empty());
+        self.ui.set_position(self.pointer_id, position);
+    }
+
+    /// The left edge of the labels and the right edge of the values.
+    fn columns(&self) -> [f32; 2] {
+        if self.wide() {
+            [WIDE_LABEL_LEFT, WIDE_VALUE_RIGHT]
+        } else {
+            [LIST_LEFT, VALUE_RIGHT]
+        }
+    }
+
+    /// A page position in the units of the scaled text.
+    fn ui_position(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+        [x / self.text_scale, y / self.text_scale]
+    }
+}
+
 impl DoomMenu {
     pub(super) fn open_options(&mut self) {
         self.options.category = OPTIONS;
@@ -689,9 +773,13 @@ impl DoomMenu {
     }
 
     pub(super) fn option_at(&self, point: [f32; 2]) -> Option<usize> {
-        let wide = self.options.wide();
-        let left = if wide { WIDE_LABEL_LEFT - 12.0 } else { LIST_LEFT - 12.0 };
-        let right = if wide { WIDE_VALUE_RIGHT + 12.0 } else { LIST_RIGHT };
+        let [label_x, _] = self.options.columns();
+        let left = label_x - POINTER_GAP;
+        let right = if self.options.wide() {
+            WIDE_VALUE_RIGHT + 12.0
+        } else {
+            LIST_RIGHT
+        };
         if !(left..right).contains(&point[0]) {
             return None;
         }
@@ -768,86 +856,10 @@ impl DoomMenu {
     ) {
         self.append_options_background(output);
         let options = &mut self.options;
-        let title_picture = options.parent_selection.is_none()
-            && options.title.is_some_and(|picture| {
-                append_picture(
-                    Some(picture),
-                    [
-                        TITLE_CENTER[0] - f32::from(picture.width) * 0.5
-                            + f32::from(picture.offset[0]),
-                        TITLE_CENTER[1] + f32::from(picture.offset[1]),
-                    ],
-                    output,
-                )
-            });
-        let _ = options.ui.set_text(options.title_id, options.category.label());
-        let _ = options.ui.set_visible(options.title_id, !title_picture);
-        let entries = options.entries();
-        let visible_rows = options.visible_rows();
-        let wide = options.wide();
-        let label_x = if wide { WIDE_LABEL_LEFT } else { LIST_LEFT };
-        let value_x = if wide { WIDE_VALUE_RIGHT } else { VALUE_RIGHT };
-        for (row, (label, value)) in options.row_ids.into_iter().enumerate() {
-            let entry = entries
-                .get(options.first_visible + row)
-                .copied()
-                .filter(|_| row < visible_rows);
-            let text = match entry {
-                Some(Entry::Setting(_, setting)) => options.value(setting),
-                Some(entry) => keybindings::value(entry),
-                None => String::new(),
-            };
-            let left = match entry {
-                Some(Entry::Heading(_)) => label_x - HEADING_OUTDENT,
-                _ => label_x,
-            };
-            let position = |x: f32, y: f32| {
-                [x / options.text_scale, y / options.text_scale]
-            };
-            let _ = options.ui.set_position(label, position(left, row_y(row)));
-            let _ =
-                options.ui.set_position(value, position(value_x, row_y(row)));
-            let shade = if options.first_visible + row == options.selection {
-                SELECTED_SHADE
-            } else {
-                ScreenShade::Plain
-            };
-            options.ui.set_text_shade(label, shade);
-            options.ui.set_text_shade(value, shade);
-            let _ = options.ui.set_visible(label, entry.is_some());
-            let _ = options.ui.set_text(label, entry.map_or("", Entry::label));
-            let _ = options.ui.set_visible(value, !text.is_empty());
-            let _ = options.ui.set_text(value, &text);
-        }
-        let lines = if options.category.label() == keybindings::LABEL {
-            options.keybindings_notice.as_slice()
-        } else {
-            described(&options.descriptions, options.selected_entry())
-        };
-        let description_height = lines.len() as f32 * DESCRIPTION_LINE_STEP;
-        let description_top = DESCRIPTION_BOTTOM - description_height;
-        for (line, id) in options.description_ids.iter().copied().enumerate() {
-            let text = lines.get(line).map_or("", String::as_str);
-            let _ = options.ui.set_text(id, text);
-            let _ = options.ui.set_position(
-                id,
-                [
-                    160.0 / options.text_scale,
-                    (description_top + line as f32 * DESCRIPTION_LINE_STEP)
-                        / options.text_scale,
-                ],
-            );
-            let _ = options.ui.set_visible(id, !text.is_empty());
-        }
-        let _ = options.ui.set_visible(options.pointer_id, !entries.is_empty());
-        let _ = options.ui.set_position(
-            options.pointer_id,
-            [
-                (label_x - 12.0) / options.text_scale,
-                row_y(options.selection - options.first_visible)
-                    / options.text_scale,
-            ],
-        );
+        options.show_title(output);
+        options.show_rows();
+        options.show_description();
+        options.show_pointer();
         options.ui.append_sprites(output);
         options.append_scrollbar(self.viewport_width, output);
     }
@@ -890,6 +902,21 @@ fn drawable(text: &str) -> String {
 
 fn on_off(enabled: bool) -> String {
     if enabled { "ON" } else { "OFF" }.to_owned()
+}
+
+fn setting_descriptions(font: &ScreenFont) -> Vec<(Setting, Vec<String>)> {
+    CATEGORIES
+        .iter()
+        .flat_map(|category| match category {
+            Entry::Category(_, entries) => *entries,
+            _ => &[],
+        })
+        .filter_map(|entry| {
+            let Entry::Setting(_, setting) = *entry else { return None };
+            let text = description(setting)?;
+            Some((setting, font.wrap(text, DESCRIPTION_WIDTH)))
+        })
+        .collect()
 }
 
 /// The wrapped description of `entry`'s setting, or nothing.
