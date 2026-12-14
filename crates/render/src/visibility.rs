@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use crate::RenderError;
+use crate::gpu;
 
 /// The cleared ID value; must match `visibility.wgsl`.
 pub(super) const NO_SURFACE: u32 = u32::MAX;
@@ -107,18 +108,11 @@ impl VisibilityPass {
                         },
                         count: None,
                     },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: wgpu::ShaderStages::COMPUTE,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Storage {
-                                read_only: false,
-                            },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
+                    gpu::buffer_entry(
+                        1,
+                        wgpu::ShaderStages::COMPUTE,
+                        wgpu::BufferBindingType::Storage { read_only: false },
+                    ),
                 ],
             });
         let shader =
@@ -176,21 +170,13 @@ impl VisibilityPass {
         (width, height): (u32, u32),
     ) -> Option<VisibilityState> {
         let layout = self.layout.as_ref()?;
-        let ids = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("Redlink surface IDs"),
-            size: wgpu::Extent3d {
-                width: width.max(1),
-                height: height.max(1),
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: ID_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+        let ids = device.create_texture(&gpu::texture_descriptor(
+            "Redlink surface IDs",
+            [width.max(1), height.max(1)],
+            ID_FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        });
+        ));
         let ids_view = ids.create_view(&wgpu::TextureViewDescriptor::default());
         let bytes = u64::from(words) * 4;
         let bits = device.create_buffer(&wgpu::BufferDescriptor {

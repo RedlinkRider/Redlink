@@ -1,6 +1,7 @@
 use std::ops::ControlFlow;
 
 use crate::fuzz::SceneCopy;
+use crate::gpu;
 use crate::timing::{FramePasses, GpuTimer, TimedPass};
 use crate::visibility::NO_SURFACE;
 use crate::wipe::Wipe;
@@ -74,17 +75,13 @@ impl Renderer<'_> {
             (self.configuration.width, self.configuration.height);
         let format = self.configuration.format;
         let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
-        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("Redlink screenshot"),
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+        let texture = self.device.create_texture(&gpu::texture_descriptor(
+            "Redlink screenshot",
+            [width, height],
             format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
+        ));
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let bytes_per_row =
             (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);

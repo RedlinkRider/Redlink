@@ -1,5 +1,6 @@
 use super::GpuVertex;
 use crate::backend::RendererBackend;
+use crate::gpu;
 use crate::visibility::ID_FORMAT;
 
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
@@ -11,50 +12,19 @@ pub(crate) fn create_camera_layout(
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Redlink scene camera layout"),
         entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                // The fragment stage reads the sky scale.
-                visibility: wgpu::ShaderStages::VERTEX
-                    .union(wgpu::ShaderStages::FRAGMENT),
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: scene_table_binding(backend),
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: scene_table_binding(backend),
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float {
-                        filterable: true,
-                    },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
+            // The fragment stage reads the sky scale.
+            gpu::uniform_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
+            gpu::buffer_entry(
+                1,
+                wgpu::ShaderStages::VERTEX,
+                scene_table_binding(backend),
+            ),
+            gpu::buffer_entry(
+                2,
+                wgpu::ShaderStages::VERTEX,
+                scene_table_binding(backend),
+            ),
+            gpu::filterable_texture_entry(3),
         ],
     })
 }
@@ -75,26 +45,8 @@ pub(crate) fn create_material_layout(
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Redlink wall material layout"),
         entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float {
-                        filterable: true,
-                    },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(
-                    wgpu::SamplerBindingType::Filtering,
-                ),
-                count: None,
-            },
+            gpu::filterable_texture_entry(0),
+            gpu::sampler_entry(1),
             wgpu::BindGroupLayoutEntry {
                 binding: 2,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -319,20 +271,12 @@ pub(crate) fn create_depth_target(
     width: u32,
     height: u32,
 ) -> DepthTarget {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("Redlink scene depth"),
-        size: wgpu::Extent3d {
-            width: width.max(1),
-            height: height.max(1),
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: DEPTH_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-    });
+    let texture = device.create_texture(&gpu::texture_descriptor(
+        "Redlink scene depth",
+        [width.max(1), height.max(1)],
+        DEPTH_FORMAT,
+        wgpu::TextureUsages::RENDER_ATTACHMENT,
+    ));
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     DepthTarget { _texture: texture, view }
 }

@@ -4,6 +4,8 @@
 
 use bytemuck::{Pod, Zeroable};
 
+use crate::gpu;
+
 /// The darkening of the copy: colormap 6 of 32, as a factor of encoded
 /// colour. Source: `colormaps[6*256]` in `R_DrawFuzzColumn`.
 const FUZZ_SHADE: f32 = 26.0 / 32.0;
@@ -36,36 +38,15 @@ impl SceneCopy {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("Redlink fuzz layout"),
                 entries: &[
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float {
-                                filterable: false,
-                            },
-                            view_dimension: wgpu::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
+                    gpu::texture_entry(0),
+                    gpu::uniform_entry(1, wgpu::ShaderStages::FRAGMENT),
                 ],
             });
-        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Redlink fuzz parameters"),
-            size: std::mem::size_of::<FuzzUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let uniform = gpu::uniform_buffer(
+            device,
+            "Redlink fuzz parameters",
+            std::mem::size_of::<FuzzUniform>(),
+        );
         Self {
             layout,
             uniform,
@@ -110,17 +91,13 @@ impl SceneCopy {
             self.copy = None;
         }
         let (copy, _) = self.copy.get_or_insert_with(|| {
-            let copy = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("Redlink fuzz scene copy"),
-                size,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: frame.format(),
-                usage: wgpu::TextureUsages::TEXTURE_BINDING
+            let copy = device.create_texture(&gpu::texture_descriptor(
+                "Redlink fuzz scene copy",
+                [size.width, size.height],
+                frame.format(),
+                wgpu::TextureUsages::TEXTURE_BINDING
                     | wgpu::TextureUsages::COPY_DST,
-                view_formats: &[],
-            });
+            ));
             let view =
                 copy.create_view(&wgpu::TextureViewDescriptor::default());
             let bind_group =

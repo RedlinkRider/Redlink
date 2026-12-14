@@ -1,6 +1,5 @@
-use wgpu::util::DeviceExt;
-
 use super::ScreenRenderer;
+use crate::gpu;
 use crate::{PALETTE_SIZE, RenderError, ScreenImage};
 
 /// Width of atlas shelves when no image is wider.
@@ -61,7 +60,7 @@ impl ScreenRenderer {
                 }
             }
         }
-        let texture = upload(
+        let texture = gpu::upload_texture(
             device,
             queue,
             "Redlink screen atlas",
@@ -69,7 +68,7 @@ impl ScreenRenderer {
             wgpu::TextureFormat::Rg8Unorm,
             &texels,
         );
-        let palette_texture = upload(
+        let palette_texture = gpu::upload_texture(
             device,
             queue,
             "Redlink screen palette",
@@ -173,30 +172,4 @@ fn pack_at_width(
     }
     let height = y.checked_add(shelf)?.max(1);
     (height <= maximum).then_some((rects, [width, height]))
-}
-
-fn upload(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    label: &str,
-    [width, height]: [u32; 2],
-    format: wgpu::TextureFormat,
-    data: &[u8],
-) -> wgpu::Texture {
-    device.create_texture_with_data(
-        queue,
-        &wgpu::TextureDescriptor {
-            label: Some(label),
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING
-                | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        },
-        wgpu::util::TextureDataOrder::LayerMajor,
-        data,
-    )
 }

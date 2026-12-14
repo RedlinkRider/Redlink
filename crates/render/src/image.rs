@@ -1,3 +1,4 @@
+use crate::gpu;
 use crate::{RenderError, SurfaceSize};
 
 pub(super) struct UploadedImage {
@@ -49,28 +50,7 @@ pub(super) fn create_bind_group_layout(
 ) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Redlink image bind group layout"),
-        entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float {
-                        filterable: true,
-                    },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(
-                    wgpu::SamplerBindingType::Filtering,
-                ),
-                count: None,
-            },
-        ],
+        entries: &[gpu::filterable_texture_entry(0), gpu::sampler_entry(1)],
     })
 }
 

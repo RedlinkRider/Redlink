@@ -89,6 +89,7 @@ mod color_blind;
 mod error;
 mod frame;
 mod fuzz;
+mod gpu;
 mod hall_of_mirrors;
 mod image;
 mod map;
@@ -787,36 +788,14 @@ impl<'window> Renderer<'window> {
         pixels: &[u8],
     ) -> Result<(), RenderError> {
         validate_image_data(width, height, pixels.len())?;
-        let maximum = self.device.limits().max_texture_dimension_2d;
-        if width > maximum || height > maximum {
-            return Err(RenderError::ImageExceedsDeviceLimit {
-                width,
-                height,
-                maximum,
-            });
-        }
-
-        let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
-        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("Redlink presented image"),
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8UnormSrgb,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING
-                | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
-        self.queue.write_texture(
-            texture.as_image_copy(),
+        gpu::check_texture_size(&self.device, width, height)?;
+        let texture = gpu::upload_texture(
+            &self.device,
+            &self.queue,
+            "Redlink presented image",
+            [width, height],
+            wgpu::TextureFormat::Rgba8UnormSrgb,
             pixels,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(width * 4),
-                rows_per_image: Some(height),
-            },
-            size,
         );
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let sampler = self.device.create_sampler(&wgpu::SamplerDescriptor {

@@ -1,5 +1,6 @@
 use wgpu::util::DeviceExt;
 
+use crate::gpu;
 use crate::{
     LIGHT_ROWS, PALETTE_SIZE, RenderError, SceneColormap, SceneMaterial,
 };
@@ -41,39 +42,14 @@ pub(super) fn upload_material(
             }),
             usage: wgpu::BufferUsages::UNIFORM,
         });
-    let maximum = device.limits().max_texture_dimension_2d;
-    if material.width > maximum || material.height > maximum {
-        return Err(RenderError::ImageExceedsDeviceLimit {
-            width: material.width,
-            height: material.height,
-            maximum,
-        });
-    }
-    let size = wgpu::Extent3d {
-        width: material.width,
-        height: material.height,
-        depth_or_array_layers: 1,
-    };
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("Redlink wall material"),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rg8Unorm,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-    queue.write_texture(
-        texture.as_image_copy(),
+    gpu::check_texture_size(device, material.width, material.height)?;
+    let texture = gpu::upload_texture(
+        device,
+        queue,
+        "Redlink wall material",
+        [material.width, material.height],
+        wgpu::TextureFormat::Rg8Unorm,
         material.texels,
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(material.width * 2),
-            rows_per_image: Some(material.height),
-        },
-        size,
     );
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -134,41 +110,15 @@ pub(super) fn upload_colormap(
         colormap.rows,
         colormap.pixels.len(),
     )?;
-    let maximum = device.limits().max_texture_dimension_2d;
-    if colormap.rows > maximum {
-        return Err(RenderError::ImageExceedsDeviceLimit {
-            width: PALETTE_SIZE,
-            height: colormap.rows,
-            maximum,
-        });
-    }
-    let size = wgpu::Extent3d {
-        width: PALETTE_SIZE,
-        height: colormap.rows,
-        depth_or_array_layers: 1,
-    };
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("Redlink scene colormap"),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-    queue.write_texture(
-        texture.as_image_copy(),
+    gpu::check_texture_size(device, PALETTE_SIZE, colormap.rows)?;
+    Ok(gpu::upload_texture(
+        device,
+        queue,
+        "Redlink scene colormap",
+        [PALETTE_SIZE, colormap.rows],
+        wgpu::TextureFormat::Rgba8UnormSrgb,
         colormap.pixels,
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(PALETTE_SIZE * 4),
-            rows_per_image: Some(colormap.rows),
-        },
-        size,
-    );
-    Ok(texture)
+    ))
 }
 
 /// The sky's edges in its texture: the first row with any covered texel

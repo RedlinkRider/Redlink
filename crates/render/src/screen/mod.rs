@@ -8,6 +8,7 @@
 
 use bytemuck::{Pod, Zeroable};
 
+use crate::gpu;
 use crate::{RenderError, ScreenFlash, ScreenShade, ScreenSprite};
 
 pub(crate) mod atlas;
@@ -102,85 +103,43 @@ impl ScreenRenderer {
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
     ) -> Self {
-        let texture = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float {
-                    filterable: false,
-                },
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        };
         let layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("Redlink screen layout"),
                 entries: &[
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::VERTEX,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    texture(1),
-                    texture(2),
+                    gpu::uniform_entry(0, wgpu::ShaderStages::VERTEX),
+                    gpu::texture_entry(1),
+                    gpu::texture_entry(2),
                 ],
             });
-        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Redlink screen transform"),
-            size: std::mem::size_of::<ScreenUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let uniform = gpu::uniform_buffer(
+            device,
+            "Redlink screen transform",
+            std::mem::size_of::<ScreenUniform>(),
+        );
         let pipeline = create_pipeline(device, &layout, format);
         let border_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("Redlink screen-border layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
+                entries: &[gpu::uniform_entry(0, wgpu::ShaderStages::FRAGMENT)],
             });
-        let border_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Redlink screen-border transform"),
-            size: std::mem::size_of::<BorderUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let border_buffer = gpu::uniform_buffer(
+            device,
+            "Redlink screen-border transform",
+            std::mem::size_of::<BorderUniform>(),
+        );
         let border_pipeline =
             create_border_pipeline(device, &layout, &border_layout, format);
         let flash_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("Redlink screen-flash layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
+                entries: &[gpu::uniform_entry(0, wgpu::ShaderStages::FRAGMENT)],
             });
-        let flash_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Redlink screen-flash colour"),
-            size: std::mem::size_of::<FlashUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let flash_buffer = gpu::uniform_buffer(
+            device,
+            "Redlink screen-flash colour",
+            std::mem::size_of::<FlashUniform>(),
+        );
         let flash_bind_group =
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("Redlink screen-flash bindings"),

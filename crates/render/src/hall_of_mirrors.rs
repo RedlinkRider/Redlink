@@ -3,6 +3,8 @@
 //! lasts between frames and then copied to each frame, since a presented
 //! surface is not preserved.
 
+use crate::gpu;
+
 /// The world view kept between frames while the hall of mirrors is on.
 pub(super) struct HallOfMirrors {
     layout: wgpu::BindGroupLayout,
@@ -34,18 +36,7 @@ impl HallOfMirrors {
         let layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("Redlink hall of mirrors layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float {
-                            filterable: false,
-                        },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                }],
+                entries: &[gpu::texture_entry(0)],
             });
         Self {
             pipeline: create_pipeline(device, &layout, format),
@@ -95,18 +86,14 @@ impl HallOfMirrors {
             self.kept = None;
         }
         let kept = self.kept.get_or_insert_with(|| {
-            let texture = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("Redlink kept world view"),
-                size,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
+            let texture = device.create_texture(&gpu::texture_descriptor(
+                "Redlink kept world view",
+                [width, height],
                 format,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                wgpu::TextureUsages::RENDER_ATTACHMENT
                     | wgpu::TextureUsages::TEXTURE_BINDING
                     | wgpu::TextureUsages::COPY_SRC,
-                view_formats: &[],
-            });
+            ));
             let view =
                 texture.create_view(&wgpu::TextureViewDescriptor::default());
             let bind_group =

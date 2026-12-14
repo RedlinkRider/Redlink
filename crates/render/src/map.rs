@@ -8,6 +8,7 @@ use bytemuck::{Pod, Zeroable};
 
 #[cfg(test)]
 use crate::MapGrid;
+use crate::gpu;
 use crate::{MapLine, MapLineSet, MapView, RenderError};
 
 #[repr(C)]
@@ -67,23 +68,16 @@ impl MapRenderer {
         let layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("Redlink map view layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
+                entries: &[gpu::uniform_entry(
+                    0,
+                    wgpu::ShaderStages::VERTEX_FRAGMENT,
+                )],
             });
-        let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Redlink map view"),
-            size: (std::mem::size_of::<MapUniform>() + 256 * 4) as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let uniform_buffer = gpu::uniform_buffer(
+            device,
+            "Redlink map view",
+            std::mem::size_of::<MapUniform>() + 256 * 4,
+        );
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Redlink map view bindings"),
             layout: &layout,

@@ -4,6 +4,8 @@
 
 use bytemuck::{Pod, Zeroable};
 
+use crate::gpu;
+
 /// Classic screen rows the surface height spans.
 const CLASSIC_ROWS: f32 = 200.0;
 
@@ -31,42 +33,20 @@ impl Wipe {
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
     ) -> Self {
-        let texture_entry = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float {
-                    filterable: false,
-                },
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        };
         let layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("Redlink wipe layout"),
                 entries: &[
-                    texture_entry(0),
-                    texture_entry(1),
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
+                    gpu::texture_entry(0),
+                    gpu::texture_entry(1),
+                    gpu::uniform_entry(2, wgpu::ShaderStages::FRAGMENT),
                 ],
             });
-        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Redlink wipe parameters"),
-            size: std::mem::size_of::<MeltUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let uniform = gpu::uniform_buffer(
+            device,
+            "Redlink wipe parameters",
+            std::mem::size_of::<MeltUniform>(),
+        );
         Self {
             pipeline: create_pipeline(device, &layout, format),
             layout,
@@ -93,18 +73,14 @@ impl Wipe {
         format: wgpu::TextureFormat,
         (width, height): (u32, u32),
     ) -> wgpu::Texture {
-        device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("Redlink wipe start screen"),
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+        device.create_texture(&gpu::texture_descriptor(
+            "Redlink wipe start screen",
+            [width, height],
             format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        })
+        ))
     }
 
     /// Keeps `start` as the screen the next melt shows.
@@ -149,21 +125,13 @@ impl Wipe {
             self.columns = None;
         }
         let (columns, _) = self.columns.get_or_insert_with(|| {
-            let columns = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("Redlink wipe columns"),
-                size: wgpu::Extent3d {
-                    width: count,
-                    height: 1,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::R32Float,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING
+            let columns = device.create_texture(&gpu::texture_descriptor(
+                "Redlink wipe columns",
+                [count, 1],
+                wgpu::TextureFormat::R32Float,
+                wgpu::TextureUsages::TEXTURE_BINDING
                     | wgpu::TextureUsages::COPY_DST,
-                view_formats: &[],
-            });
+            ));
             let start_view =
                 start.create_view(&wgpu::TextureViewDescriptor::default());
             let columns_view =
