@@ -190,6 +190,8 @@ ID represents.
   repair](../../crates/render/src/scene/mesh/partitions.rs), [leaf planes](../../crates/render/src/scene/mesh/leaves.rs),
   [walls](../../crates/render/src/scene/mesh/walls.rs) and [floors and
   ceilings](../../crates/render/src/scene/mesh/planes/mod.rs).
+- Resources separates [mounting and lookup](../../crates/resources/src/store.rs) from [map
+  decoding](../../crates/resources/src/map/decode.rs) and [map titles](../../crates/resources/src/map_titles.rs).
 - Resource graphics separates [picture decoding](../../crates/resources/src/graphics/picture.rs), [palettes and
   colormaps](../../crates/resources/src/graphics/palette.rs), [flats](../../crates/resources/src/graphics/flats.rs), and
   [wall textures](../../crates/resources/src/graphics/walls.rs).

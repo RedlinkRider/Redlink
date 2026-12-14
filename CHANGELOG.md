@@ -38,6 +38,9 @@
 - Make the renderer easier to read. Building a map's geometry, uploading it,
   drawing a frame and starting up run in named steps, and repeated GPU setup is
   written once. Code can no longer switch off a lint without giving a reason.
+- Make resource loading easier to read. Wall textures, tall pictures, PNG files
+  and `MAPINFO` titles are decoded in named steps, and map decoding has a file
+  of its own.
 
 ### Fixed bugs
 
