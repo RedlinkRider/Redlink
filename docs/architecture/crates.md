@@ -183,7 +183,13 @@ ID represents.
   [keys](../../crates/engine/src/player/keys.rs) and [contacts](../../crates/engine/src/player/interactions.rs) with
   pickups and crossed lines.
 - The renderer separates [surface lifecycle](../../crates/render/src/surface.rs) from [frame drawing and
-  presentation](../../crates/render/src/frame.rs).
+  presentation](../../crates/render/src/frame.rs), [graphics API capabilities](../../crates/render/src/backend.rs),
+  [view size and field of view](../../crates/render/src/view.rs) and the [uploaded
+  scene](../../crates/render/src/scene/mod.rs).
+- Scene building separates [polygons](../../crates/render/src/scene/mesh/polygon.rs), [BSP
+  repair](../../crates/render/src/scene/mesh/partitions.rs), [leaf planes](../../crates/render/src/scene/mesh/leaves.rs),
+  [walls](../../crates/render/src/scene/mesh/walls.rs) and [floors and
+  ceilings](../../crates/render/src/scene/mesh/planes/mod.rs).
 - Resource graphics separates [picture decoding](../../crates/resources/src/graphics/picture.rs), [palettes and
   colormaps](../../crates/resources/src/graphics/palette.rs), [flats](../../crates/resources/src/graphics/flats.rs), and
   [wall textures](../../crates/resources/src/graphics/walls.rs).

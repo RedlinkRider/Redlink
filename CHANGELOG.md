@@ -35,6 +35,9 @@
   decoding run in named steps. Game messages, cheats, sprite decoding and the
   original Options page have files of their own. `redlink-ui` places pictures
   and wraps text for every screen.
+- Make the renderer easier to read. Building a map's geometry, uploading it,
+  drawing a frame and starting up run in named steps, and repeated GPU setup is
+  written once. Code can no longer switch off a lint without giving a reason.
 
 ### Fixed bugs
 

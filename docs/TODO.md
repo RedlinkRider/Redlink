@@ -185,8 +185,8 @@ parity plan unless a step is needed sooner.
 
 ## Later: app modules and crate boundaries
 
-- [ ] Review the responsibility of each non-test Rust module. `redlink` is done;
-  `redlink-render` is in progress, then come `redlink-resources` and
+- [ ] Review the responsibility of each non-test Rust module. `redlink` and
+  `redlink-render` are done; `redlink-resources` comes next, then
   `redlink-engine`. Describe each module's job in one sentence and use
   responsibilities that change independently as candidates for splits. Add short
   `//!` docs where the module's purpose, ownership, or caller obligations are
