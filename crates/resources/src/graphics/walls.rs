@@ -1,7 +1,5 @@
 use crustywad::ParseOptions;
-use std::collections::HashMap;
-use std::collections::HashSet;
-use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 use tracing::warn;
 
@@ -10,8 +8,9 @@ use crustywad::gfx::{Pnames, TextureDef, TextureX};
 use super::picture::decode_pictures;
 
 use super::{
-    IndexedImage, Palette, diagnostic_palette_colors, diagnostic_picture,
-    picture_dimensions, sequence,
+    IndexedImage, Palette, checked_picture_dimensions,
+    diagnostic_palette_colors, diagnostic_picture, picture_dimensions,
+    sequence,
 };
 use crate::{LumpName, Namespace, ResourceError, ResourceId, ResourceStore};
 
@@ -61,30 +60,53 @@ impl WallTexture {
             return diagnostic_picture(self.width, self.height, colors);
         }
         let pixel_count = usize::from(self.width) * usize::from(self.height);
-        let mut pixels = vec![0; pixel_count];
-        let mut coverage = vec![0; pixel_count];
-        for placement in &self.placements {
-            if let Some(Some(patch)) = patches.get(placement.patch) {
-                composite_patch(
-                    &mut pixels,
-                    &mut coverage,
-                    self.width,
-                    self.height,
-                    patch,
-                    placement.x,
-                    placement.y,
-                );
-            }
-        }
-        IndexedImage {
+        let mut image = IndexedImage {
             width: self.width,
             height: self.height,
             left_offset: 0,
             top_offset: 0,
-            pixels,
-            coverage,
+            pixels: vec![0; pixel_count],
+            coverage: vec![0; pixel_count],
+        };
+        for placement in &self.placements {
+            if let Some(Some(patch)) = patches.get(placement.patch) {
+                composite_patch(&mut image, patch, *placement);
+            }
         }
+        image
     }
+}
+
+/// Patch pictures in the order they are first needed, each listed once.
+#[derive(Default)]
+struct PatchSlots {
+    ids: Vec<ResourceId>,
+    slots: HashMap<ResourceId, usize>,
+}
+
+impl PatchSlots {
+    /// Position of this patch in `ids`, appending it on first use.
+    fn slot(&mut self, id: ResourceId) -> usize {
+        *self.slots.entry(id).or_insert_with(|| {
+            self.ids.push(id);
+            self.ids.len() - 1
+        })
+    }
+}
+
+/// Validated `TEXTUREx` definitions whose patches are not decoded yet.
+#[derive(Default)]
+struct Definitions {
+    textures: HashMap<LumpName, WallTexture>,
+    order: Vec<LumpName>,
+    patches: PatchSlots,
+}
+
+/// A patch that a map names directly as a wall texture.
+struct DirectPatch {
+    name: LumpName,
+    id: ResourceId,
+    slot: usize,
 }
 
 impl WallTextureCatalog {
@@ -164,46 +186,52 @@ impl ResourceStore {
         palette: Option<&Palette>,
         map: Option<&crate::DecodedMap>,
     ) -> Result<WallTextureCatalog, ResourceError> {
-        let options = ParseOptions::default();
-        let mut active_pnames: Option<Vec<LumpName>> = None;
-        let mut textures = HashMap::new();
-        let mut order = Vec::new();
-        // Patches are shared between textures; decode each once, after
-        // every definition is validated.
-        let mut patch_ids = Vec::new();
-        let mut patch_slots = HashMap::new();
-        let mut direct_patch_textures = Vec::new();
-        let mut direct_patch_names = HashSet::new();
+        let mut definitions = self.wall_texture_definitions()?;
+        let direct_patches = map.map_or_else(Vec::new, |map| {
+            self.direct_patches(map, &mut definitions)
+        });
+        let Definitions { mut textures, mut order, patches } = definitions;
 
+        let patches = decode_patches(self, &patches.ids, palette);
+        let diagnostic_colors = diagnostic_palette_colors(palette);
+        for texture in textures.values_mut() {
+            if texture.placements.iter().any(|placement| {
+                patches.get(placement.patch).is_some_and(Option::is_none)
+            }) {
+                texture.diagnostic = Some(diagnostic_colors);
+            }
+        }
+        for direct in direct_patches {
+            let Some(patch) = patches.get(direct.slot) else {
+                return Err(ResourceError::InvalidResourceId(direct.id));
+            };
+            let texture = self.direct_wall_texture(
+                direct.id,
+                patch.as_ref(),
+                diagnostic_colors,
+            )?;
+            textures.insert(direct.name, texture);
+            order.push(direct.name);
+        }
+        Ok(WallTextureCatalog { textures, patches, order })
+    }
+
+    /// Reads the texture definitions of every mount, in mount order.
+    fn wall_texture_definitions(&self) -> Result<Definitions, ResourceError> {
+        let mut definitions = Definitions::default();
+        let mut active_pnames: Option<Vec<LumpName>> = None;
         for mount in self.mount_ids() {
             let Some(entries) = self.mount_entries(mount) else {
                 continue;
             };
             let entries: Vec<_> = entries.collect();
-            if let Some(id) = entries.iter().copied().rev().find(|id| {
-                self.info(*id).is_some_and(|info| {
-                    info.namespace == Namespace::Global
-                        && info.name.as_str() == "PNAMES"
-                })
-            }) {
-                let parsed = Pnames::parse(self.bytes(id)?, &options).map_err(
-                    |error| self.graphics_error(id, "PNAMES", error),
-                )?;
-                let names = parsed
-                    .names()
-                    .iter()
-                    .map(|name| LumpName::parse(name))
-                    .collect::<Result<Vec<_>, _>>()
-                    .map_err(|error| {
-                        self.graphics_error(id, "PNAMES", error)
-                    })?;
+            if let Some(names) = self.patch_names(&entries)? {
                 active_pnames = Some(names);
             }
-
             for id in entries {
-                let Some(info) = self.info(id) else {
-                    return Err(ResourceError::InvalidResourceId(id));
-                };
+                let info = self
+                    .info(id)
+                    .ok_or(ResourceError::InvalidResourceId(id))?;
                 if info.namespace != Namespace::Global
                     || !matches!(info.name.as_str(), "TEXTURE1" | "TEXTURE2")
                 {
@@ -216,195 +244,171 @@ impl ResourceStore {
                         "TEXTUREx is present without PNAMES",
                     )
                 })?;
-                let parsed = TextureX::parse(self.bytes(id)?, &options)
-                    .map_err(|error| {
-                        self.graphics_error(id, "TEXTUREx", error)
-                    })?;
-                for definition in parsed.textures() {
-                    let name =
-                        LumpName::parse(&definition.name).map_err(|error| {
-                            self.graphics_error(id, "texture name", error)
-                        })?;
-                    let texture = wall_texture(
-                        self,
-                        id,
-                        definition,
-                        pnames,
-                        (&mut patch_ids, &mut patch_slots),
-                        options.limits.max_composite_pixels,
-                    )?;
-                    if textures.insert(name, texture).is_none() {
-                        order.push(name);
-                    }
-                }
+                self.read_texture_lump(id, pnames, &mut definitions)?;
             }
         }
+        Ok(definitions)
+    }
 
-        if let Some(map) = map {
-            for name in map.sidedefs().flat_map(|side| {
-                [side.upper, side.lower, side.middle].into_iter().flatten()
-            }) {
-                if textures.contains_key(&name)
-                    || !direct_patch_names.insert(name)
-                {
-                    continue;
-                }
-                let Some(id) = self.find_latest_patch(name) else {
-                    continue;
-                };
-                let patch = match patch_slots.entry(id) {
-                    Entry::Occupied(entry) => *entry.get(),
-                    Entry::Vacant(entry) => {
-                        patch_ids.push(id);
-                        *entry.insert(patch_ids.len() - 1)
-                    }
-                };
-                direct_patch_textures.push((name, patch, id));
-            }
-        }
-
-        let patches = decode_pictures(self, &patch_ids, palette)
-            .into_iter()
-            .map(|decoded| match decoded {
-                Ok(image) => Some(image),
-                Err(error) => {
-                    warn!(%error, "wall texture picture could not be decoded; using a diagnostic texture");
-                    None
-                }
+    /// Reads the last `PNAMES` among one mount's entries.
+    fn patch_names(
+        &self,
+        entries: &[ResourceId],
+    ) -> Result<Option<Vec<LumpName>>, ResourceError> {
+        let Some(id) = entries.iter().copied().rev().find(|id| {
+            self.info(*id).is_some_and(|info| {
+                info.namespace == Namespace::Global
+                    && info.name.as_str() == "PNAMES"
             })
-            .collect::<Vec<_>>();
-        let diagnostic_colors = diagnostic_palette_colors(palette);
-        for texture in textures.values_mut() {
-            if texture.placements.iter().any(|placement| {
-                patches.get(placement.patch).is_some_and(Option::is_none)
-            }) {
-                texture.diagnostic = Some(diagnostic_colors);
+        }) else {
+            return Ok(None);
+        };
+        Pnames::parse(self.bytes(id)?, &ParseOptions::default())
+            .map_err(|error| self.graphics_error(id, "PNAMES", error))?
+            .names()
+            .iter()
+            .map(|name| LumpName::parse(name))
+            .collect::<Result<_, _>>()
+            .map(Some)
+            .map_err(|error| self.graphics_error(id, "PNAMES", error))
+    }
+
+    /// Adds the definitions of one `TEXTURE1` or `TEXTURE2` lump.
+    fn read_texture_lump(
+        &self,
+        id: ResourceId,
+        pnames: &[LumpName],
+        definitions: &mut Definitions,
+    ) -> Result<(), ResourceError> {
+        let parsed = TextureX::parse(self.bytes(id)?, &ParseOptions::default())
+            .map_err(|error| self.graphics_error(id, "TEXTUREx", error))?;
+        for definition in parsed.textures() {
+            let name = LumpName::parse(&definition.name).map_err(|error| {
+                self.graphics_error(id, "texture name", error)
+            })?;
+            let texture = wall_texture(
+                self,
+                definition,
+                pnames,
+                &mut definitions.patches,
+            )
+            .map_err(|error| self.graphics_error(id, "wall texture", error))?;
+            if definitions.textures.insert(name, texture).is_none() {
+                definitions.order.push(name);
             }
         }
-        for (name, patch, id) in direct_patch_textures {
-            let Some(decoded) = patches.get(patch) else {
-                return Err(ResourceError::InvalidResourceId(id));
-            };
-            let image = match decoded {
-                Some(image) => image.clone(),
-                None => {
-                    let size =
-                        picture_dimensions(self.bytes(id)?).unwrap_or((64, 64));
-                    diagnostic_picture(size.0, size.1, diagnostic_colors)
-                }
-            };
-            let pixel_count =
-                usize::from(image.width).checked_mul(usize::from(image.height));
-            if pixel_count.is_none_or(|count| {
-                count == 0 || count > options.limits.max_composite_pixels
-            }) {
-                return Err(self.graphics_error(
-                    id,
-                    "direct wall texture",
-                    "picture dimensions exceed composite limits",
-                ));
+        Ok(())
+    }
+
+    /// Finds the patches for this map's texture names without a definition.
+    fn direct_patches(
+        &self,
+        map: &crate::DecodedMap,
+        definitions: &mut Definitions,
+    ) -> Vec<DirectPatch> {
+        let mut seen = HashSet::new();
+        map.sidedefs()
+            .flat_map(|side| [side.upper, side.lower, side.middle])
+            .flatten()
+            .filter(|name| !definitions.textures.contains_key(name))
+            .filter(|name| seen.insert(*name))
+            .filter_map(|name| {
+                let id = self.find_latest_patch(name)?;
+                let slot = definitions.patches.slot(id);
+                Some(DirectPatch { name, id, slot })
+            })
+            .collect()
+    }
+
+    /// Makes a texture of one patch, or of the diagnostic checker when the
+    /// patch could not be decoded.
+    fn direct_wall_texture(
+        &self,
+        id: ResourceId,
+        patch: Option<&IndexedImage>,
+        diagnostic_colors: (u8, u8),
+    ) -> Result<WallTexture, ResourceError> {
+        let image = match patch {
+            Some(image) => image.clone(),
+            None => {
+                let (width, height) =
+                    picture_dimensions(self.bytes(id)?).unwrap_or((64, 64));
+                diagnostic_picture(width, height, diagnostic_colors)
             }
-            let texture = WallTexture {
-                width: image.width,
-                height: image.height,
-                placements: Vec::new(),
-                diagnostic: None,
-                image: OnceLock::new(),
-            };
-            let _ = texture.image.set(image.clone());
-            textures.insert(name, texture);
-            order.push(name);
+        };
+        if checked_picture_dimensions(image.width, image.height).is_none() {
+            return Err(self.graphics_error(
+                id,
+                "direct wall texture",
+                "picture dimensions exceed composite limits",
+            ));
         }
-        Ok(WallTextureCatalog { textures, patches, order })
+        Ok(WallTexture {
+            width: image.width,
+            height: image.height,
+            placements: Vec::new(),
+            diagnostic: None,
+            image: OnceLock::from(image),
+        })
     }
 }
 
+/// Decodes the patches in slot order, leaving `None` for those that fail.
+fn decode_patches(
+    store: &ResourceStore,
+    ids: &[ResourceId],
+    palette: Option<&Palette>,
+) -> Vec<Option<IndexedImage>> {
+    decode_pictures(store, ids, palette)
+        .into_iter()
+        .map(|decoded| {
+            decoded
+                .inspect_err(|error| {
+                    warn!(%error, "wall texture picture could not be decoded; using a diagnostic texture");
+                })
+                .ok()
+        })
+        .collect()
+}
+
+/// Validates a texture definition and gives every patch it places a slot.
 fn wall_texture(
     store: &ResourceStore,
-    definition_id: ResourceId,
     definition: &TextureDef,
     pnames: &[LumpName],
-    (ids, slots): (&mut Vec<ResourceId>, &mut HashMap<ResourceId, usize>),
-    max_pixels: usize,
-) -> Result<WallTexture, ResourceError> {
+    patches: &mut PatchSlots,
+) -> Result<WallTexture, String> {
+    let name = &definition.name;
     let width = u16::try_from(definition.width).map_err(|_| {
-        store.graphics_error(
-            definition_id,
-            "wall texture",
-            format!(
-                "{} has invalid width {}",
-                definition.name, definition.width
-            ),
-        )
+        format!("{name} has invalid width {}", definition.width)
     })?;
     let height = u16::try_from(definition.height).map_err(|_| {
-        store.graphics_error(
-            definition_id,
-            "wall texture",
-            format!(
-                "{} has invalid height {}",
-                definition.name, definition.height
-            ),
-        )
+        format!("{name} has invalid height {}", definition.height)
     })?;
-    usize::from(width)
-        .checked_mul(usize::from(height))
-        .filter(|count| *count > 0 && *count <= max_pixels)
-        .ok_or_else(|| {
-            store.graphics_error(
-                definition_id,
-                "wall texture",
-                format!(
-                    "{} dimensions {width}x{height} exceed limits",
-                    definition.name
-                ),
-            )
-        })?;
+    checked_picture_dimensions(width, height).ok_or_else(|| {
+        format!("{name} dimensions {width}x{height} exceed limits")
+    })?;
+
     let mut placements = Vec::with_capacity(definition.patches.len());
     for placement in &definition.patches {
-        let patch_index = usize::try_from(placement.patch).map_err(|_| {
-            store.graphics_error(
-                definition_id,
-                "wall texture",
-                format!(
-                    "{} has negative PNAMES index {}",
-                    definition.name, placement.patch
-                ),
-            )
+        let index = usize::try_from(placement.patch).map_err(|_| {
+            format!("{name} has negative PNAMES index {}", placement.patch)
         })?;
-        let patch_name = pnames.get(patch_index).copied().ok_or_else(|| {
-            store.graphics_error(
-                definition_id,
-                "wall texture",
-                format!(
-                    "{} references PNAMES index {}, but only {} names exist",
-                    definition.name,
-                    placement.patch,
-                    pnames.len()
-                ),
+        let patch_name = *pnames.get(index).ok_or_else(|| {
+            format!(
+                "{name} references PNAMES index {index}, but only {} names exist",
+                pnames.len()
             )
         })?;
         let patch_id =
             store.find_latest_patch(patch_name).ok_or_else(|| {
-                store.graphics_error(
-                    definition_id,
-                    "wall texture",
-                    format!(
-                        "{} references missing patch {}",
-                        definition.name,
-                        patch_name.as_str()
-                    ),
+                format!(
+                    "{name} references missing patch {}",
+                    patch_name.as_str()
                 )
             })?;
-        let patch = match slots.entry(patch_id) {
-            Entry::Occupied(entry) => *entry.get(),
-            Entry::Vacant(entry) => {
-                ids.push(patch_id);
-                *entry.insert(ids.len() - 1)
-            }
-        };
         placements.push(PatchPlacement {
-            patch,
+            patch: patches.slot(patch_id),
             x: i32::from(placement.origin_x),
             y: i32::from(placement.origin_y),
         });
@@ -419,49 +423,39 @@ fn wall_texture(
     })
 }
 
+/// Draws the covered pixels of a patch that lie inside the target.
 fn composite_patch(
-    target_pixels: &mut [u8],
-    target_coverage: &mut [u8],
-    target_width: u16,
-    target_height: u16,
+    target: &mut IndexedImage,
     patch: &IndexedImage,
-    origin_x: i32,
-    origin_y: i32,
+    placement: PatchPlacement,
 ) {
-    let target_width_usize = usize::from(target_width);
-    for patch_y in 0..usize::from(patch.height) {
-        for patch_x in 0..usize::from(patch.width) {
-            let patch_at = patch_y * usize::from(patch.width) + patch_x;
-            if patch.coverage.get(patch_at).copied().unwrap_or(0) == 0 {
+    let target_width = usize::from(target.width);
+    let inside = |origin: i32, offset: u16, size: u16| {
+        usize::try_from(origin + i32::from(offset))
+            .ok()
+            .filter(|at| *at < usize::from(size))
+    };
+    for patch_y in 0..patch.height {
+        let Some(y) = inside(placement.y, patch_y, target.height) else {
+            continue;
+        };
+        for patch_x in 0..patch.width {
+            let patch_at = usize::from(patch_y) * usize::from(patch.width)
+                + usize::from(patch_x);
+            if patch.coverage.get(patch_at).is_none_or(|alpha| *alpha == 0) {
                 continue;
             }
-            let Ok(patch_x_i32) = i32::try_from(patch_x) else {
+            let Some(x) = inside(placement.x, patch_x, target.width) else {
                 continue;
             };
-            let Ok(patch_y_i32) = i32::try_from(patch_y) else {
-                continue;
-            };
-            let x = origin_x + patch_x_i32;
-            let y = origin_y + patch_y_i32;
-            if x < 0
-                || y < 0
-                || x >= i32::from(target_width)
-                || y >= i32::from(target_height)
-            {
-                continue;
-            }
-            let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y))
-            else {
-                continue;
-            };
-            let target_at = y * target_width_usize + x;
-            if let (Some(target_pixel), Some(target_alpha), Some(patch_pixel)) = (
-                target_pixels.get_mut(target_at),
-                target_coverage.get_mut(target_at),
+            let target_at = y * target_width + x;
+            if let (Some(pixel), Some(alpha), Some(patch_pixel)) = (
+                target.pixels.get_mut(target_at),
+                target.coverage.get_mut(target_at),
                 patch.pixels.get(patch_at),
             ) {
-                *target_pixel = *patch_pixel;
-                *target_alpha = 255;
+                *pixel = *patch_pixel;
+                *alpha = 255;
             }
         }
     }
