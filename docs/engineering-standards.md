@@ -146,6 +146,11 @@ migrating a dependency update.
   `intermission.rs` beside `intermission/`. Do not name the main file after its folder
   (`intermission/intermission.rs`). A module whose only child is its tests stays a single file, with
   the tests in `name/tests.rs`.
+* Split a file when its parts are separate concerns: they hold different state, change for different
+  reasons, or make sense without each other. Length alone is no reason to split. Parts that share
+  private types and helpers stay together, since a Rust module is also a privacy boundary and
+  splitting them would open those items to other modules. Shorten a long function where it is
+  instead.
 * Name values whose meaning is unclear at the call site, including ignored results or callback
   arguments when their role matters. Prefer named fields when positional arguments are easy to mix up.
 * Error messages should identify the operation that failed and preserve the underlying cause.
