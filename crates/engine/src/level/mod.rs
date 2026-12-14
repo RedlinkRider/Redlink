@@ -1,7 +1,5 @@
 //! Runtime interpretation of decoded map geometry.
 
-#[expect(dead_code, reason = "nothing uses the BSP ordering yet")]
-mod bsp;
 mod exit;
 pub(crate) mod line_trace;
 mod load;
