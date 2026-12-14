@@ -2,6 +2,8 @@
 
 use std::borrow::Cow;
 
+use bytemuck::Pod;
+
 pub(crate) const MAX_TABLE_VALUES: usize = 4096;
 
 #[cfg(target_arch = "wasm32")]
@@ -16,40 +18,17 @@ pub(crate) fn scene_shader() -> Cow<'static, str> {
     ))
 }
 
-pub(crate) fn pack_f32(values: &[f32]) -> Vec<[f32; 4]> {
-    let mut packed = vec![[0.0; 4]; MAX_TABLE_VALUES / 4];
-    update_f32(&mut packed, values);
+/// Lays `values` out four to a uniform vector, zero where there are none.
+pub(crate) fn pack<T: Pod>(values: &[T]) -> Vec<[T; 4]> {
+    let mut packed = vec![[T::zeroed(); 4]; MAX_TABLE_VALUES / 4];
+    update(&mut packed, values);
     packed
 }
 
-pub(crate) fn update_f32(packed: &mut [[f32; 4]], values: &[f32]) {
-    for row in packed.iter_mut() {
-        *row = [0.0; 4];
-    }
-    for (index, value) in values.iter().copied().enumerate() {
-        if let Some(slot) = packed.get_mut(index / 4)
-            && let Some(component) = slot.get_mut(index % 4)
-        {
-            *component = value;
-        }
-    }
-}
-
-pub(crate) fn pack_i32(values: &[i32]) -> Vec<[i32; 4]> {
-    let mut packed = vec![[0; 4]; MAX_TABLE_VALUES / 4];
-    update_i32(&mut packed, values);
-    packed
-}
-
-pub(crate) fn update_i32(packed: &mut [[i32; 4]], values: &[i32]) {
-    for row in packed.iter_mut() {
-        *row = [0; 4];
-    }
-    for (index, value) in values.iter().copied().enumerate() {
-        if let Some(slot) = packed.get_mut(index / 4)
-            && let Some(component) = slot.get_mut(index % 4)
-        {
-            *component = value;
-        }
+/// Replaces all of `packed` with `values`.
+pub(crate) fn update<T: Pod>(packed: &mut [[T; 4]], values: &[T]) {
+    packed.fill([T::zeroed(); 4]);
+    for (slot, value) in packed.as_flattened_mut().iter_mut().zip(values) {
+        *slot = *value;
     }
 }

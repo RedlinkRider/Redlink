@@ -1,5 +1,3 @@
-use wgpu::util::DeviceExt;
-
 use crate::gpu;
 use crate::{
     LIGHT_ROWS, PALETTE_SIZE, RenderError, SceneColormap, SceneMaterial,
@@ -33,15 +31,15 @@ pub(super) fn upload_material(
         2,
         material.texels.len(),
     )?;
-    let sky_cap =
-        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Redlink sky cap colours"),
-            contents: bytemuck::bytes_of(&SkyUniform {
-                caps: sky_cap_indices(material, lit_row),
-                projection: [u32::from(material.sky_projection), 0, 0, 0],
-            }),
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
+    let sky_cap = gpu::filled_buffer(
+        device,
+        "Redlink sky cap colours",
+        bytemuck::bytes_of(&SkyUniform {
+            caps: sky_cap_indices(material, lit_row),
+            projection: [u32::from(material.sky_projection), 0, 0, 0],
+        }),
+        wgpu::BufferUsages::UNIFORM,
+    );
     gpu::check_texture_size(device, material.width, material.height)?;
     let texture = gpu::upload_texture(
         device,

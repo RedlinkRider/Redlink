@@ -278,20 +278,20 @@ fn webgl2_scene_shader_uses_uniform_tables() {
 
 #[test]
 fn webgl2_tables_pack_four_values_per_uniform_vector() {
-    let floats = webgl2::pack_f32(&[1.0, 2.0, 3.0, 4.0, 5.0]);
+    let floats = webgl2::pack(&[1.0_f32, 2.0, 3.0, 4.0, 5.0]);
     assert_eq!(floats.len(), webgl2::MAX_TABLE_VALUES / 4);
     assert_eq!(floats.first(), Some(&[1.0, 2.0, 3.0, 4.0]));
     assert_eq!(floats.get(1), Some(&[5.0, 0.0, 0.0, 0.0]));
 
-    let ints = webgl2::pack_i32(&[6, 7, 8, 9, 10]);
+    let ints = webgl2::pack(&[6_i32, 7, 8, 9, 10]);
     assert_eq!(ints.first(), Some(&[6, 7, 8, 9]));
     assert_eq!(ints.get(1), Some(&[10, 0, 0, 0]));
 }
 
 #[test]
 fn webgl2_table_updates_clear_old_values() {
-    let mut packed = webgl2::pack_f32(&[1.0, 2.0, 3.0, 4.0, 5.0]);
-    webgl2::update_f32(&mut packed, &[9.0]);
+    let mut packed = webgl2::pack(&[1.0_f32, 2.0, 3.0, 4.0, 5.0]);
+    webgl2::update(&mut packed, &[9.0]);
     assert_eq!(packed.first(), Some(&[9.0, 0.0, 0.0, 0.0]));
     assert_eq!(packed.get(1), Some(&[0.0, 0.0, 0.0, 0.0]));
 }

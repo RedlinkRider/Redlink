@@ -1,7 +1,6 @@
 pub mod mesh;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, camera::rh};
-use wgpu::util::DeviceExt;
 
 pub(super) fn native_scene_shader() -> std::borrow::Cow<'static, str> {
     std::borrow::Cow::Borrowed(concat!(
@@ -10,7 +9,7 @@ pub(super) fn native_scene_shader() -> std::borrow::Cow<'static, str> {
     ))
 }
 
-use crate::backend::{self, RendererBackend};
+use crate::backend::{RendererBackend, webgl2};
 pub use culling::CullingStats;
 use culling::SceneCulling;
 use gpu_culling::GpuCulling;
@@ -27,8 +26,10 @@ pub use shading::{
     SKY_CAP_FADE_ROWS, classic_colormap_row, classic_sky_texel, sky_cap_weight,
     sky_texture_row, stretched_sky_fade_rows, stretched_sky_row,
 };
+use table::SceneTable;
 use web_time::Instant;
 
+use crate::gpu;
 use crate::visibility::{NO_SURFACE, surface_words};
 use crate::{
     HeightLimit, MaskedEdge, PALETTE_SIZE, RenderError, SceneBatch,
@@ -37,6 +38,7 @@ use crate::{
 use vertex::{
     GpuVertex, cluster_height_planes, cluster_height_reach, gpu_vertex,
     validate_batch_materials, validate_batches, validate_plane_heights,
+    validate_scene,
 };
 
 #[repr(C)]
@@ -54,6 +56,17 @@ struct CameraUniform {
     /// Light steps added to every sector light, the fixed colormap row or
     /// -1, whether the sky takes it too, and whether it is stretched.
     lighting: [i32; 4],
+}
+
+impl CameraUniform {
+    /// Bound until the first camera update.
+    const INITIAL: Self = Self {
+        view_projection: Mat4::IDENTITY.to_cols_array_2d(),
+        position: [0.0; 4],
+        forward: [1.0, 0.0, 0.0],
+        level_tics: 0,
+        lighting: [0; 4],
+    };
 }
 
 /// Display height of a world unit against its width, from the original's
@@ -87,25 +100,12 @@ pub(super) struct UploadedScene {
     /// Created on the first occlusion sample request.
     occlusion_probe: Option<OcclusionProbe>,
     camera_buffer: wgpu::Buffer,
-    plane_buffer: wgpu::Buffer,
-    plane_uniform_data: Option<Vec<[f32; 4]>>,
-    plane_count: usize,
-    light_buffer: wgpu::Buffer,
-    light_uniform_data: Option<Vec<[i32; 4]>>,
-    light_count: usize,
+    plane_heights: SceneTable<f32>,
+    sector_lights: SceneTable<i32>,
     colormap: wgpu::Texture,
     pub(super) camera_bind_group: wgpu::BindGroup,
     /// Bitset words covering the largest surface ID; zero without IDs.
     pub(super) surface_words: u32,
-}
-
-fn scene_table_usage(uniform: bool) -> wgpu::BufferUsages {
-    let binding = if uniform {
-        wgpu::BufferUsages::UNIFORM
-    } else {
-        wgpu::BufferUsages::STORAGE
-    };
-    binding | wgpu::BufferUsages::COPY_DST
 }
 
 impl UploadedScene {
@@ -256,6 +256,7 @@ impl UploadedScene {
         data: SceneUpload<'_>,
         backend: RendererBackend,
     ) -> Result<Self, RenderError> {
+        validate_scene(&data)?;
         let SceneUpload {
             vertices,
             indices,
@@ -266,36 +267,10 @@ impl UploadedScene {
             sector_lights,
             colormap,
         } = data;
-        if vertices.is_empty()
-            || indices.is_empty()
-            || !indices.len().is_multiple_of(3)
-            || materials.is_empty()
-            || batches.is_empty()
-        {
-            return Err(RenderError::EmptyScene);
-        }
-        if let Some(index) = indices.iter().copied().find(|index| {
-            usize::try_from(*index)
-                .map_or(true, |index| index >= vertices.len())
-        }) {
-            return Err(RenderError::InvalidSceneIndex {
-                index,
-                vertices: vertices.len(),
-            });
-        }
-        validate_plane_heights(plane_heights, plane_heights.len())?;
-        let surface_words =
-            surface_words(vertices.iter().map(|vertex| vertex.surface_id))?;
-        let max_bytes = device.limits().max_storage_buffer_binding_size;
-        if backend.supports_visibility()
-            && u64::from(surface_words) * 4 > max_bytes
-        {
-            return Err(RenderError::TooManySurfaces);
-        }
-        let uniform_tables = backend.uses_uniform_scene_tables();
-        if uniform_tables
-            && (plane_heights.len() > backend::webgl2::MAX_TABLE_VALUES
-                || sector_lights.len() > backend::webgl2::MAX_TABLE_VALUES)
+        let surface_words = checked_surface_words(device, backend, vertices)?;
+        if backend.uses_uniform_scene_tables()
+            && plane_heights.len().max(sector_lights.len())
+                > webgl2::MAX_TABLE_VALUES
         {
             return Err(RenderError::WebGl2SceneTooLarge);
         }
@@ -305,92 +280,50 @@ impl UploadedScene {
                 gpu_vertex(vertex, plane_heights.len(), sector_lights.len())
             })
             .collect::<Result<Vec<_>, _>>()?;
-        if sector_lights.is_empty() {
-            return Err(RenderError::SectorLightCount {
-                expected: plane_heights.len() / 2,
-                actual: 0,
-            });
-        }
-        let light_uniform_data =
-            uniform_tables.then(|| backend::webgl2::pack_i32(sector_lights));
-        let light_buffer =
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Redlink scene sector lights"),
-                contents: light_uniform_data.as_ref().map_or_else(
-                    || bytemuck::cast_slice(sector_lights),
-                    |packed| bytemuck::cast_slice(packed),
-                ),
-                usage: scene_table_usage(uniform_tables),
-            });
         // Validated by the colormap upload to hold at least one full row.
         let lit_row = colormap
             .pixels
             .get(..PALETTE_SIZE as usize * 4)
             .unwrap_or_default();
         let colormap = upload_colormap(device, queue, colormap)?;
-        let colormap_view =
-            colormap.create_view(&wgpu::TextureViewDescriptor::default());
-        let vertex_buffer =
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Redlink scene vertices"),
-                contents: bytemuck::cast_slice(&vertices),
-                usage: wgpu::BufferUsages::VERTEX,
-            });
-        let index_buffer =
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Redlink scene indices"),
-                contents: bytemuck::cast_slice(indices),
-                usage: wgpu::BufferUsages::INDEX,
-            });
-        let camera_buffer =
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Redlink scene camera"),
-                contents: bytemuck::bytes_of(&CameraUniform {
-                    view_projection: Mat4::IDENTITY.to_cols_array_2d(),
-                    position: [0.0; 4],
-                    forward: [1.0, 0.0, 0.0],
-                    level_tics: 0,
-                    lighting: [0; 4],
-                }),
-                usage: wgpu::BufferUsages::UNIFORM
-                    | wgpu::BufferUsages::COPY_DST,
-            });
-        let plane_uniform_data =
-            uniform_tables.then(|| backend::webgl2::pack_f32(plane_heights));
-        let plane_buffer =
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Redlink scene plane heights"),
-                contents: plane_uniform_data.as_ref().map_or_else(
-                    || bytemuck::cast_slice(plane_heights),
-                    |packed| bytemuck::cast_slice(packed),
-                ),
-                usage: scene_table_usage(uniform_tables),
-            });
-        let camera_bind_group =
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("Redlink scene camera bindings"),
-                layout: camera_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: camera_buffer.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: plane_buffer.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: light_buffer.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(
-                            &colormap_view,
-                        ),
-                    },
-                ],
-            });
+        let vertex_buffer = gpu::filled_buffer(
+            device,
+            "Redlink scene vertices",
+            bytemuck::cast_slice(&vertices),
+            wgpu::BufferUsages::VERTEX,
+        );
+        let index_buffer = gpu::filled_buffer(
+            device,
+            "Redlink scene indices",
+            bytemuck::cast_slice(indices),
+            wgpu::BufferUsages::INDEX,
+        );
+        let camera_buffer = gpu::filled_buffer(
+            device,
+            "Redlink scene camera",
+            bytemuck::bytes_of(&CameraUniform::INITIAL),
+            wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        );
+        let plane_table = SceneTable::new(
+            device,
+            backend,
+            "Redlink scene plane heights",
+            plane_heights,
+        );
+        let light_table = SceneTable::new(
+            device,
+            backend,
+            "Redlink scene sector lights",
+            sector_lights,
+        );
+        let camera_bind_group = create_camera_bind_group(
+            device,
+            camera_layout,
+            camera_buffer.as_entire_binding(),
+            plane_table.binding(),
+            light_table.binding(),
+            &colormap,
+        );
         let materials = materials
             .iter()
             .map(|material| {
@@ -426,12 +359,8 @@ impl UploadedScene {
             gpu_culling: None,
             occlusion_probe: None,
             camera_buffer,
-            plane_buffer,
-            plane_uniform_data,
-            plane_count: plane_heights.len(),
-            light_buffer,
-            light_uniform_data,
-            light_count: sector_lights.len(),
+            plane_heights: plane_table,
+            sector_lights: light_table,
             colormap,
             camera_bind_group,
             surface_words,
@@ -443,26 +372,13 @@ impl UploadedScene {
         queue: &wgpu::Queue,
         plane_heights: &[f32],
     ) -> Result<(), RenderError> {
-        validate_plane_heights(plane_heights, self.plane_count)?;
+        validate_plane_heights(plane_heights, self.plane_heights.len())?;
         if self.culling.set_plane_heights(plane_heights)
             && let Some(gpu) = &mut self.gpu_culling
         {
             gpu.invalidate_bounds();
         }
-        if let Some(packed) = &mut self.plane_uniform_data {
-            backend::webgl2::update_f32(packed, plane_heights);
-            queue.write_buffer(
-                &self.plane_buffer,
-                0,
-                bytemuck::cast_slice(packed),
-            );
-        } else {
-            queue.write_buffer(
-                &self.plane_buffer,
-                0,
-                bytemuck::cast_slice(plane_heights),
-            );
-        }
+        self.plane_heights.write(queue, plane_heights);
         Ok(())
     }
 
@@ -485,26 +401,13 @@ impl UploadedScene {
         queue: &wgpu::Queue,
         sector_lights: &[i32],
     ) -> Result<(), RenderError> {
-        if sector_lights.len() != self.light_count {
+        if sector_lights.len() != self.sector_lights.len() {
             return Err(RenderError::SectorLightCount {
-                expected: self.light_count,
+                expected: self.sector_lights.len(),
                 actual: sector_lights.len(),
             });
         }
-        if let Some(packed) = &mut self.light_uniform_data {
-            backend::webgl2::update_i32(packed, sector_lights);
-            queue.write_buffer(
-                &self.light_buffer,
-                0,
-                bytemuck::cast_slice(packed),
-            );
-        } else {
-            queue.write_buffer(
-                &self.light_buffer,
-                0,
-                bytemuck::cast_slice(sector_lights),
-            );
-        }
+        self.sector_lights.write(queue, sector_lights);
         Ok(())
     }
 
@@ -570,12 +473,53 @@ impl UploadedScene {
     }
 }
 
+/// The [`UploadedScene::surface_words`] of `vertices`, when the device can
+/// report that many surfaces.
+fn checked_surface_words(
+    device: &wgpu::Device,
+    backend: RendererBackend,
+    vertices: &[SceneVertex],
+) -> Result<u32, RenderError> {
+    let words = surface_words(vertices.iter().map(|vertex| vertex.surface_id))?;
+    let max_bytes = device.limits().max_storage_buffer_binding_size;
+    if backend.supports_visibility() && u64::from(words) * 4 > max_bytes {
+        return Err(RenderError::TooManySurfaces);
+    }
+    Ok(words)
+}
+
+fn create_camera_bind_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    camera: wgpu::BindingResource<'_>,
+    plane_heights: wgpu::BindingResource<'_>,
+    sector_lights: wgpu::BindingResource<'_>,
+    colormap: &wgpu::Texture,
+) -> wgpu::BindGroup {
+    let colormap =
+        colormap.create_view(&wgpu::TextureViewDescriptor::default());
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("Redlink scene camera bindings"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: camera },
+            wgpu::BindGroupEntry { binding: 1, resource: plane_heights },
+            wgpu::BindGroupEntry { binding: 2, resource: sector_lights },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(&colormap),
+            },
+        ],
+    })
+}
+
 mod culling;
 mod gpu_culling;
 mod material;
 mod occlusion_probe;
 mod pipeline;
 mod shading;
+mod table;
 mod vertex;
 
 #[cfg(test)]

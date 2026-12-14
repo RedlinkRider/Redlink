@@ -2,7 +2,7 @@ use bytemuck::{Pod, Zeroable};
 
 use super::{
     HeightLimit, MaskedEdge, NO_SURFACE, RenderError, SceneBatch, SceneCluster,
-    SceneVertex,
+    SceneUpload, SceneVertex,
 };
 use crate::SurfaceKind;
 
@@ -37,6 +37,31 @@ pub(super) struct GpuVertex {
     pub(super) surface_id: u32,
     /// Texels per classic tic and texture width (zero disables scrolling).
     pub(super) scroll: [u32; 2],
+}
+
+/// Checks that a scene has something to draw, and its indices and plane
+/// heights. Vertices and batches are checked as they are uploaded.
+pub(super) fn validate_scene(
+    scene: &SceneUpload<'_>,
+) -> Result<(), RenderError> {
+    let SceneUpload { vertices, indices, materials, batches, .. } = scene;
+    if vertices.is_empty()
+        || indices.is_empty()
+        || !indices.len().is_multiple_of(3)
+        || materials.is_empty()
+        || batches.is_empty()
+    {
+        return Err(RenderError::EmptyScene);
+    }
+    if let Some(index) = indices.iter().copied().find(|index| {
+        usize::try_from(*index).map_or(true, |index| index >= vertices.len())
+    }) {
+        return Err(RenderError::InvalidSceneIndex {
+            index,
+            vertices: vertices.len(),
+        });
+    }
+    validate_plane_heights(scene.plane_heights, scene.plane_heights.len())
 }
 
 pub(super) fn validate_plane_heights(

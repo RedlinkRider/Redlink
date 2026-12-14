@@ -82,6 +82,20 @@ pub(crate) fn uniform_buffer(
     })
 }
 
+/// A buffer that starts out holding `contents`.
+pub(crate) fn filled_buffer(
+    device: &wgpu::Device,
+    label: &str,
+    contents: &[u8],
+    usage: wgpu::BufferUsages,
+) -> wgpu::Buffer {
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some(label),
+        contents,
+        usage,
+    })
+}
+
 /// A 2D texture without mipmaps.
 pub(crate) const fn texture_descriptor(
     label: &str,
