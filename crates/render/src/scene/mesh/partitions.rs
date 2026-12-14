@@ -11,9 +11,15 @@ use super::polygon::{clip_polygon_to_line, side};
 /// their authored linedef carrier.
 const MAX_CARRIER_OFFSET: f64 = 1.42;
 
-/// Maps one rounded SEG endpoint and its canonical direction to the authored
-/// linedef that generated it. Conflicting carriers are deliberately ambiguous.
-type CarrierKey = (i64, i64, i64, i64);
+/// Smallest cosine of the angle between a partition and its carrier.
+const MIN_CARRIER_ALIGNMENT: f64 = 0.98;
+
+type IntegerPoint = (i64, i64);
+type Direction = (i64, i64);
+
+/// The authored linedef behind each rounded SEG endpoint and canonical
+/// direction. Conflicting carriers are deliberately ambiguous: `None`.
+type Carriers = HashMap<(IntegerPoint, Direction), Option<usize>>;
 
 /// Replaces a rounded partition with an authored linedef only when a SEG
 /// endpoint and direction identify one unambiguous carrier.
@@ -23,20 +29,31 @@ pub(super) fn repair_bsp_partitions(
     lines: &[MapLinedef],
     vertices: &[MapVertex],
 ) {
-    let mut support = HashMap::<CarrierKey, Option<usize>>::new();
+    let carriers = collect_carriers(segs, lines, vertices);
+    for node in nodes {
+        let repaired = find_carrier(node, &carriers)
+            .and_then(|index| lines.get(index))
+            .and_then(|line| integer_ends(line.start, line.end, vertices))
+            .and_then(|carrier| place_on_carrier(node, carrier));
+        if let Some(repaired) = repaired {
+            *node = repaired;
+        }
+    }
+}
+
+fn collect_carriers(
+    segs: &[MapSeg],
+    lines: &[MapLinedef],
+    vertices: &[MapVertex],
+) -> Carriers {
+    let mut carriers = Carriers::new();
     for seg in segs {
         let Some(line_index) = seg.linedef.filter(|index| *index < lines.len())
         else {
             // Minisegs have no authored carrier.
             continue;
         };
-        let (Some(start), Some(end)) =
-            (vertices.get(seg.start), vertices.get(seg.end))
-        else {
-            continue;
-        };
-        let (Some(start), Some(end)) =
-            (integer_point(*start), integer_point(*end))
+        let Some((start, end)) = integer_ends(seg.start, seg.end, vertices)
         else {
             // Preserve fractional vertices for formats with different node
             // semantics; the exact carrier index is for classic Doom data.
@@ -48,9 +65,8 @@ pub(super) fn repair_bsp_partitions(
             continue;
         };
         for point in [start, end] {
-            let key = (point.0, point.1, direction.0, direction.1);
-            support
-                .entry(key)
+            carriers
+                .entry((point, direction))
                 .and_modify(|carrier| {
                     if carrier.is_some_and(|existing| existing != line_index) {
                         *carrier = None;
@@ -59,108 +75,96 @@ pub(super) fn repair_bsp_partitions(
                 .or_insert(Some(line_index));
         }
     }
+    carriers
+}
 
-    for node in nodes {
-        let Some(direction) =
-            canonical_direction(i64::from(node.dx), i64::from(node.dy))
-        else {
-            continue;
-        };
-        let start = (i64::from(node.x), i64::from(node.y));
-        let end = (start.0 + i64::from(node.dx), start.1 + i64::from(node.dy));
-        let keys = [
-            (start.0, start.1, direction.0, direction.1),
-            (end.0, end.1, direction.0, direction.1),
-        ];
-        let mut carrier = None;
-        let mut ambiguous = false;
-        for key in keys {
-            match support.get(&key) {
-                Some(Some(line_index)) => {
-                    if carrier.is_some_and(|existing| existing != *line_index) {
-                        ambiguous = true;
-                    }
-                    carrier = Some(*line_index);
-                }
-                Some(None) => ambiguous = true,
-                None => {}
+/// The one linedef a partition's ends and direction identify.
+fn find_carrier(node: &MapNode, carriers: &Carriers) -> Option<usize> {
+    let direction =
+        canonical_direction(i64::from(node.dx), i64::from(node.dy))?;
+    let (start, end) = partition_ends(node);
+    let mut carrier = None;
+    for point in [start, end] {
+        match carriers.get(&(point, direction)) {
+            Some(Some(index))
+                if carrier.is_none_or(|existing| existing == *index) =>
+            {
+                carrier = Some(*index);
             }
+            Some(_) => return None,
+            None => {}
         }
-        let Some(line_index) = carrier.filter(|_| !ambiguous) else {
-            continue;
-        };
-        let Some(line) = lines.get(line_index).copied() else {
-            continue;
-        };
-        let (Some(carrier_start), Some(carrier_end)) = (
-            vertices.get(line.start).copied(),
-            vertices.get(line.end).copied(),
-        ) else {
-            continue;
-        };
-        let (Some(carrier_start_i), Some(carrier_end_i)) =
-            (integer_point(carrier_start), integer_point(carrier_end))
-        else {
-            continue;
-        };
-        let carrier_dx = carrier_end_i.0 - carrier_start_i.0;
-        let carrier_dy = carrier_end_i.1 - carrier_start_i.1;
-        let carrier_length = (carrier_dx as f64).hypot(carrier_dy as f64);
-        let node_length = f64::from(node.dx).hypot(f64::from(node.dy));
-        if carrier_length == 0.0 || node_length == 0.0 {
-            continue;
-        }
-        let dot = f64::from(node.dx) * carrier_dx as f64
-            + f64::from(node.dy) * carrier_dy as f64;
-        let alignment = dot.abs() / (node_length * carrier_length);
-        if alignment < 0.98 {
-            continue;
-        }
-        let carrier_origin = MapVertex {
-            x: carrier_start_i.0 as f64,
-            y: carrier_start_i.1 as f64,
-        };
-        let distance = |point: (i64, i64)| {
-            side(
-                MapVertex { x: point.0 as f64, y: point.1 as f64 },
-                carrier_origin,
-                carrier_dx as f64,
-                carrier_dy as f64,
-            )
-            .abs()
-                / carrier_length
-        };
-        let start_distance = distance(start);
-        let end_distance = distance(end);
-        if start_distance > MAX_CARRIER_OFFSET
-            || end_distance > MAX_CARRIER_OFFSET
-            || (start_distance == 0.0 && end_distance == 0.0)
-        {
-            continue;
-        }
-
-        let sign = if dot >= 0.0 { 1 } else { -1 };
-        let Some(x) = i32::try_from(carrier_start_i.0).ok() else {
-            continue;
-        };
-        let Some(y) = i32::try_from(carrier_start_i.1).ok() else {
-            continue;
-        };
-        let Some(dx) = i32::try_from(carrier_dx * sign).ok() else {
-            continue;
-        };
-        let Some(dy) = i32::try_from(carrier_dy * sign).ok() else {
-            continue;
-        };
-        node.x = x;
-        node.y = y;
-        node.dx = dx;
-        node.dy = dy;
     }
+    carrier
+}
+
+/// Moves a partition onto its carrier, in its own direction. `None` when it
+/// already lies there or is too far off to have come from it.
+fn place_on_carrier(
+    node: &MapNode,
+    (carrier_start, carrier_end): (IntegerPoint, IntegerPoint),
+) -> Option<MapNode> {
+    let carrier_dx = carrier_end.0 - carrier_start.0;
+    let carrier_dy = carrier_end.1 - carrier_start.1;
+    let carrier_length = (carrier_dx as f64).hypot(carrier_dy as f64);
+    let node_length = f64::from(node.dx).hypot(f64::from(node.dy));
+    if carrier_length == 0.0 || node_length == 0.0 {
+        return None;
+    }
+    let dot = f64::from(node.dx) * carrier_dx as f64
+        + f64::from(node.dy) * carrier_dy as f64;
+    if dot.abs() / (node_length * carrier_length) < MIN_CARRIER_ALIGNMENT {
+        return None;
+    }
+
+    let point = |(x, y): IntegerPoint| MapVertex { x: x as f64, y: y as f64 };
+    let offset = |end: IntegerPoint| {
+        side(
+            point(end),
+            point(carrier_start),
+            carrier_dx as f64,
+            carrier_dy as f64,
+        )
+        .abs()
+            / carrier_length
+    };
+    let (start, end) = partition_ends(node);
+    let offsets = [offset(start), offset(end)];
+    if offsets.iter().any(|offset| *offset > MAX_CARRIER_OFFSET)
+        || offsets == [0.0, 0.0]
+    {
+        return None;
+    }
+
+    let sign = if dot >= 0.0 { 1 } else { -1 };
+    Some(MapNode {
+        x: i32::try_from(carrier_start.0).ok()?,
+        y: i32::try_from(carrier_start.1).ok()?,
+        dx: i32::try_from(carrier_dx * sign).ok()?,
+        dy: i32::try_from(carrier_dy * sign).ok()?,
+        ..*node
+    })
+}
+
+fn partition_ends(node: &MapNode) -> (IntegerPoint, IntegerPoint) {
+    let start = (i64::from(node.x), i64::from(node.y));
+    (start, (start.0 + i64::from(node.dx), start.1 + i64::from(node.dy)))
+}
+
+/// Two vertices' coordinates, only when both are exactly integral.
+fn integer_ends(
+    start: usize,
+    end: usize,
+    vertices: &[MapVertex],
+) -> Option<(IntegerPoint, IntegerPoint)> {
+    Some((
+        integer_point(*vertices.get(start)?)?,
+        integer_point(*vertices.get(end)?)?,
+    ))
 }
 
 /// Returns integer map coordinates only when a point is exactly integral.
-fn integer_point(point: MapVertex) -> Option<(i64, i64)> {
+fn integer_point(point: MapVertex) -> Option<IntegerPoint> {
     fn integer(value: f64) -> Option<i64> {
         (value.is_finite()
             && value.fract() == 0.0
@@ -173,7 +177,7 @@ fn integer_point(point: MapVertex) -> Option<(i64, i64)> {
 }
 
 /// Returns an undirected, GCD-reduced direction for integer map coordinates.
-fn canonical_direction(dx: i64, dy: i64) -> Option<(i64, i64)> {
+fn canonical_direction(dx: i64, dy: i64) -> Option<Direction> {
     if dx == 0 && dy == 0 {
         return None;
     }

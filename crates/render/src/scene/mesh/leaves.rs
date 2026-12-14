@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use redlink_resources::{
-    DecodedMap, MapLinedef, MapNodeChild, MapSeg, MapVertex,
-    resolve_base_subsector_sector,
+    DecodedMap, MapLinedef, MapNode, MapNodeChild, MapSeg, MapSubsector,
+    MapVertex, resolve_base_subsector_sector,
 };
 
 use super::partitions::{repair_bsp_partitions, split_bsp_cells};
@@ -56,6 +56,26 @@ pub(crate) struct LeafPlanes {
     pub(crate) handed: Vec<(usize, Vec<MapVertex>)>,
 }
 
+impl LeafPlanes {
+    fn outside_void(self, sector_lines: &SectorLines) -> Self {
+        let own = self
+            .own
+            .into_iter()
+            .flat_map(|piece| outside_void(piece, sector_lines))
+            .collect();
+        let handed = self
+            .handed
+            .into_iter()
+            .flat_map(|(sector, piece)| {
+                outside_void(piece, sector_lines)
+                    .into_iter()
+                    .map(move |part| (sector, part))
+            })
+            .collect();
+        Self { own, handed }
+    }
+}
+
 /// Reconstructs bounded leaves from BSP partitions and explicit seg boundaries,
 /// as convex pieces; a rejected leaf has none.
 pub(crate) fn bsp_cell_polygons(
@@ -65,163 +85,241 @@ pub(crate) fn bsp_cell_polygons(
 ) -> Vec<LeafPlanes> {
     let segs: Vec<_> = map.segs().collect();
     let subsectors: Vec<_> = map.subsectors().collect();
-    let mut polygons = vec![LeafPlanes::default(); subsectors.len()];
-    let mut cells = vec![None; subsectors.len()];
-    let (map_min_x, map_max_x, map_min_y, map_max_y) = vertices.iter().fold(
-        (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY),
-        |(min_x, max_x, min_y, max_y), vertex| {
-            (
-                min_x.min(vertex.x),
-                max_x.max(vertex.x),
-                min_y.min(vertex.y),
-                max_y.max(vertex.y),
-            )
-        },
-    );
-    if !map_min_x.is_finite() {
-        return polygons;
-    }
-    let margin = (map_max_x - map_min_x).max(map_max_y - map_min_y).max(1.0);
-    let seed_min_x = map_min_x - margin;
-    let seed_max_x = map_max_x + margin;
-    let seed_min_y = map_min_y - margin;
-    let seed_max_y = map_max_y + margin;
-    let seed = vec![
-        MapVertex { x: seed_min_x, y: seed_min_y },
-        MapVertex { x: seed_max_x, y: seed_min_y },
-        MapVertex { x: seed_max_x, y: seed_max_y },
-        MapVertex { x: seed_min_x, y: seed_max_y },
-    ];
+    let mut planes = vec![LeafPlanes::default(); subsectors.len()];
+    let Some(seed) = SeedCell::around(vertices) else {
+        return planes;
+    };
     let lines: Vec<_> = map.linedefs().collect();
+    let sidedefs: Vec<_> = map.sidedefs().collect();
     let mut nodes: Vec<_> = map.nodes().collect();
     repair_bsp_partitions(&mut nodes, &segs, &lines, vertices);
+    let cells = leaf_cells(&nodes, &seed, subsectors.len());
+    let builder = LeafBuilder {
+        lines: &lines,
+        vertices,
+        walls: one_sided_walls(&lines, vertices),
+        seed,
+        sector_lines,
+    };
+
+    for ((subsector, planes), cell) in
+        subsectors.iter().zip(&mut planes).zip(cells)
+    {
+        let Some((segs, cell)) = leaf_segs(subsector, &segs).zip(cell) else {
+            continue;
+        };
+        let sector = resolve_base_subsector_sector(segs, &lines, &sidedefs)
+            .map(|(sector, _)| sector);
+        if let Some(built) = builder.planes(segs, sector, cell) {
+            *planes = built;
+        }
+    }
+    planes
+}
+
+fn leaf_segs<'a>(
+    subsector: &MapSubsector,
+    segs: &'a [MapSeg],
+) -> Option<&'a [MapSeg]> {
+    let end = subsector.first_seg.checked_add(subsector.seg_count)?;
+    segs.get(subsector.first_seg..end)
+}
+
+/// The cell the partitions leave each leaf; none for an unreachable leaf.
+fn leaf_cells(
+    nodes: &[MapNode],
+    seed: &SeedCell,
+    leaves: usize,
+) -> Vec<Option<Vec<MapVertex>>> {
     // Without nodes, classic Doom draws subsector 0 as the whole map.
     let root = nodes
         .len()
         .checked_sub(1)
         .map_or(MapNodeChild::Subsector(0), MapNodeChild::Node);
-    split_bsp_cells(&nodes, root, seed, &mut cells);
-    let walls = one_sided_walls(&lines, vertices);
-    let sidedefs: Vec<_> = map.sidedefs().collect();
-    let leaf_segs = |subsector: &redlink_resources::MapSubsector| {
-        segs.get(
-            subsector.first_seg
-                ..subsector.first_seg.checked_add(subsector.seg_count)?,
-        )
-    };
-    let sectors: Vec<_> = subsectors
-        .iter()
-        .map(|subsector| {
-            let (sector, _) = resolve_base_subsector_sector(
-                leaf_segs(subsector)?,
-                &lines,
-                &sidedefs,
-            )?;
-            Some(sector)
-        })
-        .collect();
+    let mut cells = vec![None; leaves];
+    split_bsp_cells(nodes, root, seed.polygon(), &mut cells);
+    cells
+}
 
-    for (leaf, ((subsector, polygon), cell)) in
-        subsectors.iter().zip(&mut polygons).zip(cells).enumerate()
-    {
-        let Some(leaf_segs) = leaf_segs(subsector) else {
-            continue;
-        };
-        let Some(cell) = cell else {
-            continue;
-        };
-        let boundaries: Option<Vec<_>> = leaf_segs
-            .iter()
+/// The rectangle the partitions cut into cells: the map's bounds and a wide
+/// margin. A piece that still touches its edge is open to the outside.
+struct SeedCell {
+    min: MapVertex,
+    max: MapVertex,
+}
+
+impl SeedCell {
+    fn around(vertices: &[MapVertex]) -> Option<Self> {
+        let (min_x, max_x, min_y, max_y) = vertices.iter().fold(
+            (
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+            ),
+            |(min_x, max_x, min_y, max_y), vertex| {
+                (
+                    min_x.min(vertex.x),
+                    max_x.max(vertex.x),
+                    min_y.min(vertex.y),
+                    max_y.max(vertex.y),
+                )
+            },
+        );
+        if !min_x.is_finite() {
+            return None;
+        }
+        let margin = (max_x - min_x).max(max_y - min_y).max(1.0);
+        Some(Self {
+            min: MapVertex { x: min_x - margin, y: min_y - margin },
+            max: MapVertex { x: max_x + margin, y: max_y + margin },
+        })
+    }
+
+    fn polygon(&self) -> Vec<MapVertex> {
+        let Self { min, max } = self;
+        vec![
+            MapVertex { x: min.x, y: min.y },
+            MapVertex { x: max.x, y: min.y },
+            MapVertex { x: max.x, y: max.y },
+            MapVertex { x: min.x, y: max.y },
+        ]
+    }
+
+    fn edge_touches(&self, piece: &[MapVertex]) -> bool {
+        piece.iter().any(|point| {
+            point.x == self.min.x
+                || point.x == self.max.x
+                || point.y == self.min.y
+                || point.y == self.max.y
+        })
+    }
+}
+
+/// What every leaf of a map is built from.
+struct LeafBuilder<'a> {
+    lines: &'a [MapLinedef],
+    vertices: &'a [MapVertex],
+    walls: Walls,
+    seed: SeedCell,
+    sector_lines: &'a SectorLines,
+}
+
+impl LeafBuilder<'_> {
+    /// Planes of the leaf that `segs` bound within `cell`, or `None` when a
+    /// SEG names a missing vertex. `sector` is the leaf's own.
+    fn planes(
+        &self,
+        segs: &[MapSeg],
+        sector: Option<usize>,
+        cell: Vec<MapVertex>,
+    ) -> Option<LeafPlanes> {
+        let boundaries = self.boundaries(segs)?;
+        let ends = self.seg_ends(segs)?;
+        let (mut pieces, cut_away) =
+            self.cut_cell(cell, segs, &boundaries, &ends);
+        pieces
+            .retain(|piece| has_area(piece) && !self.seed.edge_touches(piece));
+
+        let mut planes = LeafPlanes::default();
+        planes.handed.extend(
+            cut_away
+                .into_iter()
+                .filter(|part| {
+                    polygon_is_strictly_convex(part)
+                        && !self.seed.edge_touches(part)
+                })
+                .filter_map(|part| Some((self.surrounding(&part)?, part))),
+        );
+        let strips: Vec<_> =
+            boundaries.iter().zip(&ends).filter_map(facing_strip).collect();
+        for piece in pieces {
+            let mut part = self.hand_over(piece, &strips, sector);
+            for piece in &mut part.own {
+                reach_seg_ends(piece, &ends);
+            }
+            planes.own.extend(part.own);
+            planes.handed.extend(part.handed);
+        }
+        Some(planes.outside_void(self.sector_lines))
+    }
+
+    /// The line each SEG lies on, facing as the SEG does.
+    fn boundaries(&self, segs: &[MapSeg]) -> Option<Vec<Boundary>> {
+        segs.iter()
             .map(|seg| {
                 let (start, end) = seg
                     .linedef
-                    .and_then(|line_index| lines.get(line_index))
+                    .and_then(|line_index| self.lines.get(line_index))
                     .and_then(|line| match seg.direction {
                         0 => Some((line.start, line.end)),
                         1 => Some((line.end, line.start)),
                         _ => None,
                     })
                     .unwrap_or((seg.start, seg.end));
-                Some((*vertices.get(start)?, *vertices.get(end)?))
+                self.points(start, end)
             })
-            .collect();
-        let Some(boundaries) = boundaries else { continue };
-        let ends: Option<Vec<_>> = leaf_segs
-            .iter()
-            .map(|seg| {
-                Some((*vertices.get(seg.start)?, *vertices.get(seg.end)?))
-            })
-            .collect();
-        let Some(ends) = ends else { continue };
+            .collect()
+    }
+
+    fn seg_ends(&self, segs: &[MapSeg]) -> Option<Vec<Boundary>> {
+        segs.iter().map(|seg| self.points(seg.start, seg.end)).collect()
+    }
+
+    fn points(&self, start: usize, end: usize) -> Option<Boundary> {
+        Some((*self.vertices.get(start)?, *self.vertices.get(end)?))
+    }
+
+    /// The sector around a part that isn't drawn with its leaf's own.
+    fn surrounding(&self, part: &[MapVertex]) -> Option<usize> {
+        self.sector_lines.surrounding(centroid(part))
+    }
+
+    /// Cuts the cell along the leaf's SEGs: the parts in front of them, and
+    /// those behind.
+    fn cut_cell(
+        &self,
+        cell: Vec<MapVertex>,
+        segs: &[MapSeg],
+        boundaries: &[Boundary],
+        ends: &[Boundary],
+    ) -> (Vec<Vec<MapVertex>>, Vec<Vec<MapVertex>>) {
         let mut pieces = vec![cell];
         let mut cut_away = Vec::new();
-        for group in reflex_groups(leaf_segs, &boundaries) {
-            let lines =
-                cut_lines(&group, leaf_segs, &boundaries, &ends, &walls);
+        for group in reflex_groups(segs, boundaries) {
+            let lines = cut_lines(&group, segs, boundaries, ends, &self.walls);
             let mut behind = parts_behind(&pieces, &lines);
             behind.extend(parts_behind(&cut_away, &lines));
             behind.extend(parts_in_front(&cut_away, &lines));
             cut_away = behind;
             pieces = parts_in_front(&pieces, &lines);
         }
-        let touches_seed = |piece: &Vec<MapVertex>| {
-            piece.iter().any(|point| {
-                point.x == seed_min_x
-                    || point.x == seed_max_x
-                    || point.y == seed_min_y
-                    || point.y == seed_max_y
-            })
-        };
-        pieces.retain(|piece| has_area(piece) && !touches_seed(piece));
-        polygon.handed.extend(
-            cut_away
-                .into_iter()
-                .filter(|part| {
-                    polygon_is_strictly_convex(part) && !touches_seed(part)
-                })
-                .filter_map(|part| {
-                    Some((sector_lines.surrounding(centroid(&part))?, part))
-                }),
-        );
-        let strips: Vec<_> =
-            boundaries.iter().zip(&ends).filter_map(facing_strip).collect();
-        let across = |part: &[MapVertex]| {
-            let other = sector_lines.surrounding(centroid(part))?;
-            (sectors.get(leaf).copied().flatten() != Some(other))
-                .then_some(other)
-        };
-        for piece in pieces {
-            let (mut own, unfaced) = split_by_strips(&piece, &strips);
-            let mut handed = Vec::new();
-            for part in unfaced {
-                match across(&part) {
-                    Some(sector) => handed.push((sector, part)),
-                    None => own.push(part),
-                }
-            }
-            if handed.is_empty() {
-                own = vec![piece];
-            }
-            for piece in &mut own {
-                reach_seg_ends(piece, &ends);
-            }
-            polygon.own.extend(own);
-            polygon.handed.extend(handed);
-        }
-        polygon.own = std::mem::take(&mut polygon.own)
-            .into_iter()
-            .flat_map(|piece| outside_void(piece, sector_lines))
-            .collect();
-        polygon.handed = std::mem::take(&mut polygon.handed)
-            .into_iter()
-            .flat_map(|(sector, piece)| {
-                outside_void(piece, sector_lines)
-                    .into_iter()
-                    .map(move |part| (sector, part))
-            })
-            .collect();
+        (pieces, cut_away)
     }
-    polygons
+
+    /// Splits a piece into the parts that stay with the leaf and those that
+    /// none of its SEGs face and another sector surrounds.
+    fn hand_over(
+        &self,
+        piece: Vec<MapVertex>,
+        strips: &[[Boundary; 3]],
+        sector: Option<usize>,
+    ) -> LeafPlanes {
+        let (mut own, unfaced) = split_by_strips(&piece, strips);
+        let mut handed = Vec::new();
+        for part in unfaced {
+            match self.surrounding(&part) {
+                Some(other) if sector != Some(other) => {
+                    handed.push((other, part));
+                }
+                _ => own.push(part),
+            }
+        }
+        if handed.is_empty() {
+            own = vec![piece];
+        }
+        LeafPlanes { own, handed }
+    }
 }
 
 /// Widest part behind a wall that stays, in units. It can't be seen past the
