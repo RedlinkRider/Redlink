@@ -148,24 +148,13 @@ impl DevicePipelines {
             create_pipeline(device, &image_bind_group_layout, format);
         let camera_layout = create_camera_layout(device, backend);
         let material_layout = create_material_layout(device);
-        let scene_pipeline = create_scene_pipelines(
+        let (scene_pipeline, scene_surface_pipeline) = create_scene_pipelines(
             device,
             &camera_layout,
             &material_layout,
             format,
-            false,
             backend,
         );
-        let scene_surface_pipeline = backend.supports_visibility().then(|| {
-            create_scene_pipelines(
-                device,
-                &camera_layout,
-                &material_layout,
-                format,
-                true,
-                backend,
-            )
-        });
         Self {
             image_bind_group_layout,
             image_pipeline,

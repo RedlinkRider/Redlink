@@ -119,7 +119,29 @@ fn scene_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     }
 }
 
+/// The scene's pipelines, and those that also write surface IDs on a backend
+/// that can report visible surfaces.
 pub(crate) fn create_scene_pipelines(
+    device: &wgpu::Device,
+    camera_layout: &wgpu::BindGroupLayout,
+    material_layout: &wgpu::BindGroupLayout,
+    surface_format: wgpu::TextureFormat,
+    backend: RendererBackend,
+) -> (ScenePipelines, Option<ScenePipelines>) {
+    let create = |surface_ids| {
+        create_pipelines(
+            device,
+            camera_layout,
+            material_layout,
+            surface_format,
+            surface_ids,
+            backend,
+        )
+    };
+    (create(false), backend.supports_visibility().then(|| create(true)))
+}
+
+fn create_pipelines(
     device: &wgpu::Device,
     camera_layout: &wgpu::BindGroupLayout,
     material_layout: &wgpu::BindGroupLayout,

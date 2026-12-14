@@ -18,6 +18,7 @@ pub enum RendererSelection {
     Metal,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl RendererSelection {
     pub(super) fn backends(self) -> Option<wgpu::Backends> {
         match self {
