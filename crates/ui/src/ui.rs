@@ -221,7 +221,6 @@ impl ScreenUi {
         true
     }
 
-    #[allow(dead_code, reason = "HUD and menu callers reposition UI text")]
     pub fn set_position(&mut self, id: ScreenUiId, position: [f32; 2]) -> bool {
         let Some(Some(UiElement::Text(element))) = self.elements.get_mut(id.0)
         else {
@@ -258,7 +257,6 @@ impl ScreenUi {
         true
     }
 
-    #[allow(dead_code, reason = "HUD and menu callers remove finished UI")]
     pub fn remove(&mut self, id: ScreenUiId) -> bool {
         let Some(element) = self.elements.get_mut(id.0) else {
             return false;

@@ -137,7 +137,6 @@ pub(crate) fn write_report(
     if let Some(at) = at {
         let position = MapPoint { x: at.x, y: at.y };
         let angle = at.angle_degrees.unwrap_or(0.0).rem_euclid(360.0);
-        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         if !player.teleport_to(level, position, angle as u16) {
             return Err(DevToolError::PlayerDoesNotFit(at.x, at.y));
         }

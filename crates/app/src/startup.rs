@@ -445,7 +445,10 @@ pub(super) struct StartupScene {
 /// What startup prepares: a map to play, or the title screen.
 pub(super) enum Startup {
     Level(Box<StartupScene>),
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(dead_code, reason = "the browser always starts in a level")
+    )]
     Title(Box<TitleStartup>),
 }
 

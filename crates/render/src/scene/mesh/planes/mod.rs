@@ -29,7 +29,7 @@ use super::{
     SceneFloorBatch, SceneMaterial, SceneMaterialKind, ScenePlane, SceneVertex,
     Sky, SurfaceKind, SurfaceOwner, VertexHeight, VertexLight, finite_f32,
 };
-#[allow(
+#[expect(
     clippy::too_many_arguments,
     reason = "scene buffers form one explicit conversion boundary"
 )]
@@ -288,7 +288,7 @@ pub(super) fn plane_surface(
     Ok(Some((material, SurfaceKind::Plane)))
 }
 
-#[allow(
+#[expect(
     clippy::too_many_arguments,
     reason = "one plane appends to all scene buffers"
 )]

@@ -1,9 +1,6 @@
 //! Runtime interpretation of decoded map geometry.
 
-#[allow(
-    dead_code,
-    reason = "BSP ordering is introduced before camera visibility consumes it"
-)]
+#[expect(dead_code, reason = "nothing uses the BSP ordering yet")]
 mod bsp;
 mod exit;
 pub(crate) mod line_trace;

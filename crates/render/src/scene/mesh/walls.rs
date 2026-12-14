@@ -17,7 +17,7 @@ use super::{
     WallScroll, finite_f32, unlimited,
 };
 
-#[allow(
+#[expect(
     clippy::too_many_arguments,
     reason = "map graph inputs and scene outputs are kept explicit at this conversion boundary"
 )]

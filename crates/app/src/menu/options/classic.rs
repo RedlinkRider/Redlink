@@ -37,7 +37,7 @@ const DETAIL_VALUE_X: f32 = LEFT + 175.0;
 
 /// One selectable row, with its picture or fallback label.
 struct OptionRow {
-    #[allow(dead_code, reason = "used by the retained original Options page")]
+    #[expect(dead_code, reason = "used by the retained original Options page")]
     hotkey: KeyCode,
     picture: Option<ScreenPicture>,
     label: &'static str,
@@ -94,7 +94,7 @@ impl ClassicOptions {
 
     /// The next selectable row after the selection, wrapping, that passes
     /// `accept`.
-    #[allow(dead_code, reason = "used by the retained original Options page")]
+    #[expect(dead_code, reason = "used by the retained original Options page")]
     fn next_row(
         &self,
         forward: bool,
@@ -143,7 +143,7 @@ impl OptionsMenu {
 }
 
 impl DoomMenu {
-    #[allow(dead_code, reason = "retained original Doom Options page")]
+    #[expect(dead_code, reason = "retained original Doom Options page")]
     pub(in crate::menu) fn append_classic_options_sprites(
         &mut self,
         output: &mut Vec<ScreenSprite>,

@@ -12,7 +12,7 @@ pub struct Palette {
 impl Palette {
     /// Returns the RGB color assigned to a palette index.
     #[must_use]
-    #[allow(
+    #[expect(
         clippy::indexing_slicing,
         reason = "every u8 value is a valid index into a 256-entry palette"
     )]

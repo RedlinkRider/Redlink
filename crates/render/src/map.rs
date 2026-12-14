@@ -180,7 +180,7 @@ impl MapRenderer {
             0,
             bytemuck::bytes_of(&map_uniform(view, format, width, height)),
         );
-        #[allow(
+        #[expect(
             clippy::indexing_slicing,
             reason = "every u8 value is a valid index into a 256-entry palette"
         )]

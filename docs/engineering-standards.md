@@ -163,6 +163,8 @@ The workspace SHOULD enforce at least:
 unsafe_code = "forbid"
 
 [workspace.lints.clippy]
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
 cognitive_complexity = "deny"
 dbg_macro = "warn"
 expect_used = "deny"
@@ -176,7 +178,13 @@ wildcard_imports = "deny"
 ```
 
 * Code SHOULD be corrected when a lint reports a defect or maintainability problem.
-* A lint exception MUST be narrow and accompanied by a comment explaining why it is necessary.
+* Fix the code a lint reports; do not switch the lint off. An exception is for a case where the lint is wrong or the
+  code is kept on purpose. It uses `#[expect]` with a `reason`, covers the smallest item possible, and is named in the
+  handover. Loosening a lint setting needs the owner's approval.
+* A function takes at most seven arguments, Clippy's default. Group values that belong together in a named type, or
+  make the function a method of the type that holds them. Do not bundle unrelated values in a tuple or array to get
+  under the limit. An exception needs a very strong reason, written in the lint's `reason`; that passing the values
+  separately keeps them explicit is not one.
 * Production code SHOULD avoid `unwrap`, `expect`, unchecked indexing, and deliberate panics when failure can result from runtime state or external input.
 * Tests MAY use these operations when failure unambiguously indicates a test failure.
 * Code SHOULD prefer explicit ownership and borrowing over unnecessary shared ownership and interior mutability.
