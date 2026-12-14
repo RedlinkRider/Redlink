@@ -1,5 +1,8 @@
 //! Resolution of text titles for mounted maps.
 
+use std::iter::Peekable;
+use std::str::Chars;
+
 use redlink_definitions::{GameMission, classic_map_title};
 
 use crate::{LumpName, Namespace, ResourceStore};
@@ -9,11 +12,11 @@ impl ResourceStore {
     /// Returns `None` if the caller should display the map marker alone.
     #[must_use]
     pub fn map_title(&self, marker: &str) -> Option<String> {
-        let (direct_title, lookup_key) = lump_text(self, "MAPINFO")
+        let source = lump_text(self, "MAPINFO")
             .and_then(|mapinfo| mapinfo_title_source(mapinfo, marker))
             .unwrap_or_default();
-        if let Some(title) = direct_title {
-            return Some(title);
+        if source.title.is_some() {
+            return source.title;
         }
         let profile = self.base_iwad_profile();
         let prefix =
@@ -29,7 +32,7 @@ impl ResourceStore {
             |profile| profile.mission,
         );
         let default_key = default_map_title_key(marker, prefix);
-        let key = lookup_key.as_deref().or(default_key.as_deref())?;
+        let key = source.lookup_key.as_deref().or(default_key.as_deref())?;
         let language = lump_text(self, "LANGUAGE");
         language
             .and_then(|source| language_value(source, key))
@@ -66,106 +69,99 @@ fn default_map_title_key(marker: &str, prefix: &str) -> Option<String> {
     }
 }
 
-fn mapinfo_title_source(
-    source: &str,
-    marker: &str,
-) -> Option<(Option<String>, Option<String>)> {
+/// What a `MAPINFO` map entry says about its title.
+#[derive(Default)]
+struct TitleSource {
+    title: Option<String>,
+    /// Name of the `LANGUAGE` text holding the title.
+    lookup_key: Option<String>,
+}
+
+/// Reads the last entry for this map. A `name` inside its block wins over the
+/// title in its header, but a header `lookup` wins over one in the block.
+fn mapinfo_title_source(source: &str, marker: &str) -> Option<TitleSource> {
     let tokens = mapinfo_tokens(source);
-    let marker_index = tokens
-        .windows(2)
-        .enumerate()
-        .filter_map(|(index, pair)| {
-            let [keyword, candidate] = pair else { return None };
-            (keyword.eq_ignore_ascii_case("map")
-                && candidate.eq_ignore_ascii_case(marker))
-            .then_some(index + 1)
-        })
-        .next_back()?;
-    let open = tokens
-        .iter()
-        .enumerate()
-        .skip(marker_index + 1)
-        .find(|(_, token)| token.as_str() == "{")?
-        .0;
-    let header = tokens.get(marker_index + 1..open)?;
-    let (header_title, mut lookup) = if header
-        .first()
-        .is_some_and(|token| token.eq_ignore_ascii_case("lookup"))
-    {
-        (None, header.get(1).cloned())
-    } else {
-        (header.first().cloned(), None)
+    let keyword = tokens.windows(2).rposition(|pair| {
+        matches!(pair, [keyword, name]
+            if keyword.eq_ignore_ascii_case("map")
+                && name.eq_ignore_ascii_case(marker))
+    })?;
+    let (header, rest) = split_at_token(tokens.get(keyword + 2..)?, "{")?;
+    let (block, _) = split_at_token(rest, "}")?;
+
+    let mut found = match header {
+        [keyword, rest @ ..] if keyword.eq_ignore_ascii_case("lookup") => {
+            TitleSource { title: None, lookup_key: rest.first().cloned() }
+        }
+        _ => TitleSource { title: header.first().cloned(), lookup_key: None },
     };
-    let close = tokens
-        .iter()
-        .enumerate()
-        .skip(open + 1)
-        .find(|(_, token)| token.as_str() == "}")?
-        .0;
-    let block = tokens.get(open + 1..close)?;
     for pair in block.windows(2) {
         let [keyword, value] = pair else { continue };
         if keyword.eq_ignore_ascii_case("name") {
-            return Some((Some(value.clone()), lookup));
+            found.title = Some(value.clone());
+            break;
         }
         if keyword.eq_ignore_ascii_case("lookup") {
-            lookup.get_or_insert_with(|| value.clone());
+            found.lookup_key.get_or_insert_with(|| value.clone());
         }
     }
-    Some((header_title, lookup))
+    Some(found)
+}
+
+/// Splits around the first `token`, leaving it out of both parts.
+fn split_at_token<'a>(
+    tokens: &'a [String],
+    token: &str,
+) -> Option<(&'a [String], &'a [String])> {
+    let at = tokens.iter().position(|candidate| candidate == token)?;
+    Some((tokens.get(..at)?, tokens.get(at + 1..)?))
 }
 
 fn mapinfo_tokens(source: &str) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut chars = source.chars().peekable();
     while let Some(character) = chars.next() {
-        if character.is_whitespace() || character == '=' {
-            continue;
+        match character {
+            '=' => {}
+            _ if character.is_whitespace() => {}
+            '/' if chars.peek() == Some(&'/') => skip_line(&mut chars),
+            '{' | '}' => tokens.push(character.to_string()),
+            '"' => tokens.push(quoted_text(&mut chars)),
+            _ => tokens.push(bare_word(character, &mut chars)),
         }
-        if character == '/' && chars.peek() == Some(&'/') {
-            chars.next();
-            for character in chars.by_ref() {
-                if character == '\n' {
-                    break;
-                }
-            }
-            continue;
-        }
-        if character == '{' || character == '}' {
-            tokens.push(character.to_string());
-            continue;
-        }
-        if character == '"' {
-            let mut value = String::new();
-            let mut escaped = false;
-            for character in chars.by_ref() {
-                if escaped {
-                    value.push(character);
-                    escaped = false;
-                } else if character == '\\' {
-                    escaped = true;
-                } else if character == '"' {
-                    break;
-                } else {
-                    value.push(character);
-                }
-            }
-            tokens.push(value);
-            continue;
-        }
-        let mut token = String::from(character);
-        while chars.peek().is_some_and(|next| {
-            !next.is_whitespace()
-                && *next != '='
-                && *next != '{'
-                && *next != '}'
-        }) {
-            let Some(next) = chars.next() else { break };
-            token.push(next);
-        }
-        tokens.push(token);
     }
     tokens
+}
+
+fn skip_line(chars: &mut Peekable<Chars<'_>>) {
+    for character in chars {
+        if character == '\n' {
+            break;
+        }
+    }
+}
+
+/// Reads up to the closing quote; a backslash keeps the next character.
+fn quoted_text(chars: &mut Peekable<Chars<'_>>) -> String {
+    let mut text = String::new();
+    while let Some(character) = chars.next() {
+        match character {
+            '"' => break,
+            '\\' => text.extend(chars.next()),
+            _ => text.push(character),
+        }
+    }
+    text
+}
+
+fn bare_word(first: char, chars: &mut Peekable<Chars<'_>>) -> String {
+    let mut word = String::from(first);
+    while let Some(character) = chars.next_if(|next| {
+        !next.is_whitespace() && !matches!(next, '=' | '{' | '}')
+    }) {
+        word.push(character);
+    }
+    word
 }
 
 fn language_value(source: &str, key: &str) -> Option<String> {
