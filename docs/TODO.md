@@ -290,7 +290,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 
 - [ ] Lock simulation and user input of opened map when another would be opened.
   - [ ] maybe not a setting and enforce loading screen on IDCLEV too?
-- [ ] Mini HUD requires fine-tuning.
+- [ ] Fullscreen HUD requires fine-tuning.
 - [ ] For invisible monster fuzz, the algorithm should use the original solution primarily. Keep the current one, presumably from Helion, as an adjustable option for fuzz rendering with a config/setting param.
 - [ ] May worth trying to support this: <https://github.com/lizzieshinkicker/Cacoco>
 - [ ] Adjustable background flat for settings.

@@ -770,7 +770,7 @@ impl Session {
         {
             match screen_blocks {
                 2..=10 => {
-                    hud.append(
+                    hud.append_status_bar(
                         screen_sprites,
                         top_right[0],
                         inventory,
@@ -780,10 +780,12 @@ impl Session {
                     hud_top = STATUS_BAR_TOP;
                 }
                 11 => {
-                    hud_top = hud.append_mini(
+                    hud_top = hud.append_fullscreen(
                         screen_sprites,
                         top_right[0],
-                        &crate::hud::MiniHudValues::new(inventory, &player),
+                        &crate::hud::FullscreenHudValues::new(
+                            inventory, &player,
+                        ),
                     );
                 }
                 _ => {}

@@ -308,8 +308,8 @@ pub struct Renderer<'window> {
     backend: backend::RendererBackend,
     depth_target: DepthTarget,
     configured: bool,
-    /// View size: 2..=10 reserves a border and status area, 11 shows a mini
-    /// HUD over a full view, and 12 hides the HUD.
+    /// View size: 2..=10 reserves a border and status area, 11 shows the
+    /// fullscreen HUD over a full view, and 12 hides the HUD.
     screen_blocks: u8,
     field_of_view_degrees: f32,
     light: ViewLight,

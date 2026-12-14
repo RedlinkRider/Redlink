@@ -118,11 +118,12 @@ ammunition in the large counter, blank for the fist and chainsaw, health and arm
 panel, keycards/skulls, all four carried ammo counts, and all four ammo capacities. The complete 320-unit bar scales
 uniformly to fit narrower logical screens. The panel shows the weapons owned, and the
 [face](../glossary.md#monster-behavior) follows the player's health, damage, pickups and attacks. Step 11 fills the
-surface with a compact HUD using health, armor, and ammo pickup icons; red digits show health and armor, while small
-yellow digits show carried ammo. The mini HUD omits ammo capacities and uses the IWAD font to label an ammo type when
-its pickup sprite is absent. Held key icons remain visible. It sits in the bottom-left corner, ammo above health, armor
-and keys, so game messages keep the top. Step 12 fills the surface with gameplay HUD elements hidden. The `SCREEN SIZE`
-value stays visible in the upper-right corner. Screen UI remains in full-surface logical space.
+surface with the [fullscreen HUD](../glossary.md#monster-behavior), using health, armor, and ammo pickup icons; red
+digits show health and armor, while small yellow digits show carried ammo. The fullscreen HUD omits ammo capacities and
+uses the IWAD font to label an ammo type when its pickup sprite is absent. Held key icons remain visible. It sits in the
+bottom-left corner, ammo above health, armor and keys, so game messages keep the top. Step 12 fills the surface with
+gameplay HUD elements hidden. The `SCREEN SIZE` value stays visible in the upper-right corner. Screen UI remains in
+full-surface logical space.
 
 ### Custom HUD and screen UI layout
 

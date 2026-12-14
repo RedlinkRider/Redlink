@@ -16,8 +16,8 @@ use face::{DEAD_PICTURE, Face, GOD_PICTURE, expression_picture_names};
 pub(crate) const STATUS_BAR_TOP: f32 = 168.0;
 const STATUS_BAR_WIDTH: f32 = 320.0;
 pub(crate) const SCREEN_HEIGHT: f32 = 200.0;
-/// Gap between the mini HUD and the bottom edge; twice this to the left.
-const MINI_HUD_MARGIN: f32 = 4.0;
+/// Gap between the fullscreen HUD and the bottom edge; twice this to the left.
+const FULLSCREEN_HUD_MARGIN: f32 = 4.0;
 /// The weapons the arms panel's numbers 2 to 7 light up for. Classic Doom
 /// lights 3 for the shotgun only, not the super shotgun.
 const ARMS: [WeaponType; 6] = [
@@ -56,12 +56,12 @@ pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
 }
 
 /// IWAD artwork used by the status-bar composition.
-/// The key colours of the mini HUD, left to right.
-const MINI_KEY_COLORS: [KeyColor; 3] =
+/// The key colours of the fullscreen HUD, left to right.
+const FULLSCREEN_KEY_COLORS: [KeyColor; 3] =
     [KeyColor::Blue, KeyColor::Yellow, KeyColor::Red];
 
-/// What the mini HUD shows: the numbers and the key held of each colour.
-pub(crate) struct MiniHudValues {
+/// What the fullscreen HUD shows: the numbers and the key held of each colour.
+pub(crate) struct FullscreenHudValues {
     health: u16,
     armor: u16,
     /// Bullets, shells, cells and rockets.
@@ -69,15 +69,15 @@ pub(crate) struct MiniHudValues {
     keys: [Option<KeyItem>; 3],
 }
 
-impl MiniHudValues {
+impl FullscreenHudValues {
     pub(crate) fn new(inventory: PlayerInventory, player: &PlayerBody) -> Self {
         let held =
             |color, item| player.has_keys_for(KeyLock::Color { color, item });
         Self {
             health: inventory.health(),
             armor: inventory.armor(),
-            ammo: MINI_AMMO.map(|kind| inventory.ammo(kind)),
-            keys: MINI_KEY_COLORS.map(|color| {
+            ammo: FULLSCREEN_AMMO.map(|kind| inventory.ammo(kind)),
+            keys: FULLSCREEN_KEY_COLORS.map(|color| {
                 [KeyItem::Skull, KeyItem::Card]
                     .into_iter()
                     .find(|&item| held(color, item))
@@ -86,8 +86,8 @@ impl MiniHudValues {
     }
 }
 
-/// The ammo types of the mini HUD, left to right.
-const MINI_AMMO: [AmmoType; 4] =
+/// The ammo types of the fullscreen HUD, left to right.
+const FULLSCREEN_AMMO: [AmmoType; 4] =
     [AmmoType::Bullets, AmmoType::Shells, AmmoType::Cells, AmmoType::Rockets];
 
 #[derive(Clone, Debug)]
@@ -107,7 +107,7 @@ pub(crate) struct HudArt {
     health_icon: Option<ScreenPicture>,
     armor_icon: Option<ScreenPicture>,
     ammo_icons: [Option<ScreenPicture>; 4],
-    mini_font: ScreenFont,
+    font: ScreenFont,
 }
 
 impl HudArt {
@@ -134,12 +134,12 @@ impl HudArt {
             armor_icon: picture(pictures, "ARM1A0"),
             ammo_icons: ["CLIPA0", "SHELA0", "CELLA0", "ROCKA0"]
                 .map(|name| picture(pictures, name)),
-            mini_font: pictures.font(),
+            font: pictures.font(),
         }
     }
 
     /// Appends the classic status-bar field arrangement to the screen pass.
-    pub(crate) fn append(
+    pub(crate) fn append_status_bar(
         &self,
         output: &mut Vec<ScreenSprite>,
         screen_width: f32,
@@ -276,20 +276,20 @@ impl HudArt {
 
     /// Appends a compact, icon-labeled block in the bottom-left corner,
     /// used by view-size step 11, and returns its top.
-    pub(crate) fn append_mini(
+    pub(crate) fn append_fullscreen(
         &self,
         output: &mut Vec<ScreenSprite>,
         screen_width: f32,
-        values: &MiniHudValues,
+        values: &FullscreenHudValues,
     ) -> f32 {
-        // Labels for ammo without an icon, in `MINI_AMMO` order.
+        // Labels for ammo without an icon, in `FULLSCREEN_AMMO` order.
         let ammo = ["B", "S", "C", "R"];
         let short_digit_width = digit_width(&self.short_digits);
         let ammo_widths: [f32; 4] = std::array::from_fn(|index| {
             let icon_width =
                 self.ammo_icons.get(index).copied().flatten().map_or_else(
                     || {
-                        self.mini_font.measure_width(
+                        self.font.measure_width(
                             ammo.get(index).copied().unwrap_or("?"),
                         )
                     },
@@ -303,11 +303,11 @@ impl HudArt {
         let red_scale = 0.65;
         let red_digit_width = digit_width(&self.tall_digits) * red_scale;
         let health_mark_width = self.health_icon.map_or_else(
-            || self.mini_font.measure_width("HP"),
+            || self.font.measure_width("HP"),
             |icon| f32::from(icon.width),
         );
         let armor_mark_width = self.armor_icon.map_or_else(
-            || self.mini_font.measure_width("AR"),
+            || self.font.measure_width("AR"),
             |icon| f32::from(icon.width),
         );
         let health_width = health_mark_width + 5.0 + 3.0 * red_digit_width;
@@ -329,11 +329,11 @@ impl HudArt {
 
         let red_digit_height = digit_height(&self.tall_digits) * red_scale;
         let health_mark_height = self.health_icon.map_or_else(
-            || f32::from(self.mini_font.line_height()),
+            || f32::from(self.font.line_height()),
             |icon| f32::from(icon.height),
         );
         let armor_mark_height = self.armor_icon.map_or_else(
-            || f32::from(self.mini_font.line_height()),
+            || f32::from(self.font.line_height()),
             |icon| f32::from(icon.height),
         );
         let status_height =
@@ -344,7 +344,7 @@ impl HudArt {
             .enumerate()
             .map(|(index, _)| {
                 self.ammo_icons.get(index).copied().flatten().map_or_else(
-                    || f32::from(self.mini_font.line_height()),
+                    || f32::from(self.font.line_height()),
                     |icon| f32::from(icon.height),
                 )
             })
@@ -354,14 +354,14 @@ impl HudArt {
         let ammo_top = 0.0;
         let status_top = ammo_row_height + 8.0;
         let bottom = status_top + status_height;
-        let origin = SCREEN_HEIGHT - MINI_HUD_MARGIN - bottom * scale;
-        let x = |value: f32| MINI_HUD_MARGIN * 2.0 + value * scale;
+        let origin = SCREEN_HEIGHT - FULLSCREEN_HUD_MARGIN - bottom * scale;
+        let x = |value: f32| FULLSCREEN_HUD_MARGIN * 2.0 + value * scale;
         let y = |value: f32| origin + value * scale;
 
         if let Some(icon) = self.health_icon {
             self.push_icon(output, Some(icon), [x(0.0), y(status_top)], scale);
         } else {
-            self.push_mini_label(output, "HP", [x(0.0), y(status_top)], scale);
+            self.push_label(output, "HP", [x(0.0), y(status_top)], scale);
         }
         append_number(
             output,
@@ -382,7 +382,7 @@ impl HudArt {
                 scale,
             );
         } else {
-            self.push_mini_label(
+            self.push_label(
                 output,
                 "AR",
                 [x(armor_left), y(status_top)],
@@ -400,7 +400,8 @@ impl HudArt {
         );
 
         let mut key_x = armor_left + armor_width + 14.0;
-        for (color, item) in MINI_KEY_COLORS.into_iter().zip(values.keys) {
+        for (color, item) in FULLSCREEN_KEY_COLORS.into_iter().zip(values.keys)
+        {
             let Some(item) = item else { continue };
             let picture =
                 self.keys.get(key_patch_index(color, item)).copied().flatten();
@@ -421,11 +422,11 @@ impl HudArt {
         for (index, label) in ammo.into_iter().enumerate() {
             let icon = self.ammo_icons.get(index).copied().flatten();
             let marker_width = icon.map_or_else(
-                || self.mini_font.measure_width(label),
+                || self.font.measure_width(label),
                 |picture| f32::from(picture.width),
             );
             let marker_height = icon.map_or_else(
-                || f32::from(self.mini_font.line_height()),
+                || f32::from(self.font.line_height()),
                 |picture| f32::from(picture.height),
             );
             if let Some(icon) = icon {
@@ -439,7 +440,7 @@ impl HudArt {
                     scale,
                 );
             } else {
-                self.push_mini_label(
+                self.push_label(
                     output,
                     label,
                     [
@@ -465,14 +466,14 @@ impl HudArt {
         origin
     }
 
-    fn push_mini_label(
+    fn push_label(
         &self,
         output: &mut Vec<ScreenSprite>,
         label: &str,
         top_left: [f32; 2],
         scale: f32,
     ) {
-        output.extend(self.mini_font.layout(label, top_left).into_iter().map(
+        output.extend(self.font.layout(label, top_left).into_iter().map(
             |mut sprite| {
                 sprite.position = [
                     top_left[0] + (sprite.position[0] - top_left[0]) * scale,
@@ -606,11 +607,11 @@ mod tests {
     use redlink_engine::KeyItem;
     use redlink_resources::LumpName;
 
-    use super::{HudArt, MiniHudValues, status_bar_left};
+    use super::{FullscreenHudValues, HudArt, status_bar_left};
     use crate::screen::{ScreenPicture, ScreenPictures};
 
     #[test]
-    fn the_mini_hud_sits_in_the_bottom_left_corner_clear_of_messages() {
+    fn the_fullscreen_hud_sits_in_the_bottom_left_corner_clear_of_messages() {
         let picture = |image, width, height| ScreenPicture {
             image,
             width,
@@ -636,7 +637,7 @@ mod tests {
                 .collect(),
             None,
         );
-        let values = MiniHudValues {
+        let values = FullscreenHudValues {
             health: 100,
             armor: 0,
             ammo: [50, 0, 0, 0],
@@ -644,7 +645,7 @@ mod tests {
         };
         for width in [320.0, 427.0] {
             let mut sprites = Vec::new();
-            let hud_top = HudArt::new(&pictures).append_mini(
+            let hud_top = HudArt::new(&pictures).append_fullscreen(
                 &mut sprites,
                 width,
                 &values,

@@ -204,6 +204,8 @@ for a classic or community concept.
   health drops, looking toward the attacker, grinning at a new weapon and
   raging while attack is held. Source: `ST_updateFaceWidget`; community:
   Doomguy's face, mugshot.
+* **Fullscreen HUD.** The health, armor, ammo and keys drawn over a view that
+  fills the screen, in place of the status bar. Community: fullscreen HUD.
 * **Splash damage.** Damage an explosion deals to every shootable body in
   sight around it, less with distance. Source: `P_RadiusAttack`; community:
   splash damage.
