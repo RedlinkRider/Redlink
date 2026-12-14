@@ -1,6 +1,7 @@
 //! CPU construction of a renderable mesh from decoded map geometry.
 
 mod animation;
+mod buffers;
 mod faced_sides;
 mod grouping;
 mod leaves;
@@ -17,13 +18,14 @@ mod switches;
 mod walls;
 
 pub use animation::{AnimatedRange, SceneAnimation};
+use buffers::{MeshBuffers, QUAD_INDICES};
 use faced_sides::faced_sides;
 pub use owner::SurfaceOwner;
 use planes::append_planes;
 use sky::{SKY_FLAT, Sky, sky_group_tops};
 pub use switches::SceneSwitch;
 use switches::isolate_batches;
-use walls::{QUAD_INDICES, append_line_walls};
+use walls::{WallLine, WallSide, append_line_walls};
 
 /// Which textures animate and which are switches in a scene.
 #[derive(Clone, Debug, PartialEq)]
@@ -77,7 +79,7 @@ impl TextureRules {
 use glam::Vec3;
 use redlink_resources::{
     AnimatedDefinition, DecodedMap, FlatCatalog, LumpName, MapFormat,
-    SwitchDefinition, WallTextureCatalog,
+    MapSector, MapSidedef, MapVertex, SwitchDefinition, WallTextureCatalog,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use thiserror::Error;
@@ -505,6 +507,21 @@ pub enum SceneError {
     TooManyColormaps,
 }
 
+/// What the walls and planes of a map are built from.
+#[derive(Clone, Copy)]
+struct SceneInputs<'a> {
+    vertices: &'a [MapVertex],
+    sidedefs: &'a [MapSidedef],
+    sectors: &'a [MapSector],
+    textures: &'a WallTextureCatalog,
+    flats: &'a FlatCatalog,
+    sky: Option<Sky<'a>>,
+    /// Sectors whose planes can move; their spans exist even when empty.
+    moving: &'a BTreeSet<usize>,
+    /// Sectors whose floor flat can change.
+    changing_floors: &'a BTreeSet<usize>,
+}
+
 /// Builds textured vertical wall spans and a provisional starting camera.
 ///
 /// `moving` lists sectors whose planes can move (see
@@ -533,10 +550,6 @@ pub fn build_map_scene(
     let vertices: Vec<_> = map.vertices().collect();
     let sidedefs: Vec<_> = map.sidedefs().collect();
     let sectors: Vec<_> = map.sectors().collect();
-    let mut scene_vertices = Vec::new();
-    let mut indices = Vec::new();
-    let mut materials = Vec::new();
-    let mut batches = Vec::new();
     let sky_tops = sky_group_tops(
         &sectors,
         map.linedefs().filter_map(|line| {
@@ -546,48 +559,51 @@ pub fn build_map_scene(
         }),
     );
     let sky = Sky::for_map(map.name(), textures, &sky_tops);
+    let inputs = SceneInputs {
+        vertices: &vertices,
+        sidedefs: &sidedefs,
+        sectors: &sectors,
+        textures,
+        flats,
+        sky,
+        moving,
+        changing_floors,
+    };
+    let mut mesh = MeshBuffers::default();
 
-    let mut floor_batches = Vec::new();
     let mut pending_switches = Vec::new();
     let masked_steps = masked_order::masked_steps(map, &vertices);
     let lines: Vec<_> = map.linedefs().collect();
     let faced = faced_sides(&lines, &sidedefs, &vertices);
-    for ((line_index, line), faced) in lines.into_iter().enumerate().zip(faced)
+    for ((index, linedef), [front_faced, back_faced]) in
+        lines.into_iter().enumerate().zip(faced)
     {
-        let Some(start) = vertices.get(line.start).copied() else {
+        let (Some(start), Some(end)) =
+            (vertices.get(linedef.start), vertices.get(linedef.end))
+        else {
             continue;
         };
-        let Some(end) = vertices.get(line.end).copied() else {
-            continue;
-        };
-        let scroll_rate = |side: Option<usize>| {
-            side.and_then(|index| scrolling_sides.get(&index).copied())
-                .unwrap_or(0)
-        };
-        let switch = append_line_walls(
-            (line_index, line),
-            [scroll_rate(line.front), scroll_rate(line.back)],
-            [0, 1].map(|side| {
-                masked_steps.get(&(line_index, side)).copied().unwrap_or(0)
-            }),
+        let side = |sidedef: Option<usize>, side, faced| WallSide {
+            scroll_rate: sidedef
+                .and_then(|sidedef| scrolling_sides.get(&sidedef).copied())
+                .unwrap_or(0),
+            masked_steps: masked_steps
+                .get(&(index, side))
+                .copied()
+                .unwrap_or(0),
             faced,
-            start,
-            end,
-            &sidedefs,
-            &sectors,
-            moving,
-            changing_floors,
-            sky,
-            &rules.switches,
-            flats,
-            &mut scene_vertices,
-            &mut indices,
-            &mut materials,
-            &mut batches,
-            &mut floor_batches,
-            textures,
-        )?;
-        pending_switches.extend(switch.map(|switch| (line_index, switch)));
+        };
+        let line = WallLine {
+            index,
+            linedef,
+            start: *start,
+            end: *end,
+            front: side(linedef.front, 0, front_faced),
+            back: side(linedef.back, 1, back_faced),
+        };
+        let switch =
+            append_line_walls(&line, &rules.switches, &inputs, &mut mesh)?;
+        pending_switches.extend(switch.map(|switch| (index, switch)));
     }
 
     let ranges: Vec<_> = pending_switches
@@ -596,14 +612,15 @@ pub fn build_map_scene(
         .collect();
     // Isolating switches can split an earlier wall batch. Flood quads each
     // have a dedicated batch; their first indices survive the splits.
-    let flood_ranges: Vec<_> = floor_batches
+    let flood_ranges: Vec<_> = mesh
+        .floor_batches
         .iter()
         .filter_map(|floor| {
-            let batch = batches.get(floor.batch)?;
+            let batch = mesh.batches.get(floor.batch)?;
             Some(batch.first_index)
         })
         .collect();
-    let mut switches: Vec<_> = isolate_batches(&mut batches, &ranges)
+    let mut switches: Vec<_> = isolate_batches(&mut mesh.batches, &ranges)
         .into_iter()
         .zip(&pending_switches)
         .filter_map(|(batch, (line, switch))| {
@@ -614,72 +631,62 @@ pub fn build_map_scene(
             })
         })
         .collect();
-    for (floor, first_index) in floor_batches.iter_mut().zip(flood_ranges) {
-        if let Ok(batch) = batches
+    for (floor, first_index) in mesh.floor_batches.iter_mut().zip(flood_ranges)
+    {
+        if let Ok(batch) = mesh
+            .batches
             .binary_search_by_key(&first_index, |batch| batch.first_index)
         {
             floor.batch = batch;
         }
     }
-    let diagnostics = append_planes(
-        map,
-        &vertices,
-        &sidedefs,
-        &sectors,
-        flats,
-        sky,
-        &mut scene_vertices,
-        &mut indices,
-        &mut materials,
-        &mut batches,
-        moving,
-        changing_floors,
-        &mut floor_batches,
-    )?;
+    let diagnostics = append_planes(map, &inputs, &mut mesh)?;
 
     // Transfers copy original floor names, even through a chain of sectors.
     // Register the candidate materials before resolving animation ranges.
     let mut floor_materials = HashMap::new();
-    if !floor_batches.is_empty() {
+    if !mesh.floor_batches.is_empty() {
         for name in sectors.iter().filter_map(|sector| sector.floor_flat) {
             let Some(key) = planes::floor_material(name, sky, flats) else {
                 continue;
             };
-            floor_materials.entry(name).or_insert_with(|| {
-                materials.iter().position(|item| *item == key).unwrap_or_else(
-                    || {
-                        materials.push(key);
-                        materials.len() - 1
-                    },
-                )
-            });
+            floor_materials
+                .entry(name)
+                .or_insert_with(|| mesh.material_index(key));
         }
     }
     let animations = animation::add_animations(
-        &mut materials,
+        &mut mesh.materials,
         textures,
         flats,
         &rules.animations,
     );
-    seams::join_seams(&mut scene_vertices, &mut indices, &mut batches)?;
+    seams::join_seams(
+        &mut mesh.vertices,
+        &mut mesh.indices,
+        &mut mesh.batches,
+    )?;
     grouping::group_by_material(
-        &mut indices,
-        &mut batches,
+        &mut mesh.indices,
+        &mut mesh.batches,
         &mut switches,
-        &mut floor_batches,
+        &mut mesh.floor_batches,
     );
-    let clusters =
-        grouping::cluster_by_cell(&mut indices, &batches, &scene_vertices);
+    let clusters = grouping::cluster_by_cell(
+        &mut mesh.indices,
+        &mesh.batches,
+        &mesh.vertices,
+    );
 
     Ok(MapScene {
-        vertices: scene_vertices,
-        indices,
-        materials,
-        batches,
+        vertices: mesh.vertices,
+        indices: mesh.indices,
+        materials: mesh.materials,
+        batches: mesh.batches,
         clusters,
         animations,
         switches,
-        floor_batches,
+        floor_batches: mesh.floor_batches,
         floor_materials,
         diagnostics,
     })

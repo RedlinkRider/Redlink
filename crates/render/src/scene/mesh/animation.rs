@@ -5,6 +5,7 @@
 
 use redlink_resources::{FlatCatalog, LumpName, WallTextureCatalog};
 
+use super::buffers::material_index;
 use super::{SceneMaterial, SceneMaterialKind};
 
 /// Every classic animation shows a frame for 8 tics.
@@ -163,14 +164,10 @@ pub(super) fn add_animations(
             let frames = names
                 .iter()
                 .map(|name| {
-                    let key = SceneMaterial { name: *name, kind };
-                    materials
-                        .iter()
-                        .position(|material| *material == key)
-                        .unwrap_or_else(|| {
-                            materials.push(key);
-                            materials.len() - 1
-                        })
+                    material_index(
+                        materials,
+                        SceneMaterial { name: *name, kind },
+                    )
                 })
                 .collect();
             animations.push(SceneAnimation {

@@ -11,10 +11,7 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
         redlink_resources::MapVertex { x: 64.0, y: 64.0 },
         redlink_resources::MapVertex { x: 0.0, y: 64.0 },
     ];
-    let mut vertices = Vec::new();
-    let mut indices = Vec::new();
-    let mut materials = Vec::new();
-    let mut batches = Vec::new();
+    let mut mesh = MeshBuffers::default();
     append_plane(
         &polygon,
         7,
@@ -22,10 +19,7 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
         unlimited(ScenePlane::floor(0)),
         SceneMaterial { name: flat_name, kind: SceneMaterialKind::Flat },
         SurfaceKind::Plane,
-        &mut vertices,
-        &mut indices,
-        &mut materials,
-        &mut batches,
+        &mut mesh,
     )
     .unwrap();
     append_plane(
@@ -35,13 +29,11 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
         unlimited(ScenePlane::ceiling(0)),
         SceneMaterial { name: flat_name, kind: SceneMaterialKind::Flat },
         SurfaceKind::Plane,
-        &mut vertices,
-        &mut indices,
-        &mut materials,
-        &mut batches,
+        &mut mesh,
     )
     .unwrap();
 
+    let MeshBuffers { vertices, indices, materials, .. } = mesh;
     let floor_normal = (vertices[1].position - vertices[0].position)
         .cross(vertices[2].position - vertices[0].position);
     let ceiling_normal = (vertices[6].position - vertices[4].position)

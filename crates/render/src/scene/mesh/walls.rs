@@ -1,103 +1,89 @@
 //! Wall quads: the upper, middle and lower spans of every line side.
 
-use std::collections::BTreeSet;
-
 use glam::Vec3;
-use redlink_resources::{
-    FlatCatalog, LumpName, MapLinedef, MapSector, MapSidedef,
-    WallTextureCatalog,
-};
+use redlink_resources::{LumpName, MapLinedef, MapSidedef, MapVertex};
 
+use super::buffers::MeshBuffers;
 use super::masked_order::MASKED_NUDGE;
 use super::switches::{WallPart, switch_part};
 use super::{
-    HeightLimit, MaskedEdge, PlaneKind, SceneBatch, SceneError,
-    SceneFloorBatch, SceneMaterial, SceneMaterialKind, ScenePlane, SceneVertex,
-    Sky, SurfaceKind, SurfaceOwner, TextureAnchor, VertexHeight, VertexLight,
+    HeightLimit, MaskedEdge, PlaneKind, SceneError, SceneFloorBatch,
+    SceneInputs, SceneMaterial, SceneMaterialKind, ScenePlane, SceneVertex,
+    SurfaceKind, SurfaceOwner, TextureAnchor, VertexHeight, VertexLight,
     WallScroll, finite_f32, unlimited,
 };
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "map graph inputs and scene outputs are kept explicit at this conversion boundary"
-)]
-pub(super) fn append_line_walls(
-    (line_index, line): (usize, MapLinedef),
-    [front_rate, back_rate]: [u32; 2],
-    [front_steps, back_steps]: [u32; 2],
-    [front_faced, back_faced]: [bool; 2],
-    start: redlink_resources::MapVertex,
-    end: redlink_resources::MapVertex,
-    sidedefs: &[MapSidedef],
-    sectors: &[MapSector],
-    moving: &BTreeSet<usize>,
-    changing_floors: &BTreeSet<usize>,
-    sky: Option<Sky<'_>>,
-    switches: &[[LumpName; 2]],
-    flats: &FlatCatalog,
-    vertices: &mut Vec<SceneVertex>,
-    indices: &mut Vec<u32>,
-    materials: &mut Vec<SceneMaterial>,
-    batches: &mut Vec<SceneBatch>,
-    floor_batches: &mut Vec<SceneFloorBatch>,
-    textures: &WallTextureCatalog,
-) -> Result<Option<PendingSwitch>, SceneError> {
-    let mut builder = WallBuilder {
-        vertices,
-        indices,
-        materials,
-        batches,
-        floor_batches,
-        textures,
-        flats,
-        sectors,
-        moving,
-        changing_floors,
-        sky,
-        line: line_index,
-        switch_part: None,
-        pending_switch: None,
-        scroll_rate: front_rate,
-        masked_steps: front_steps,
-        faced: front_faced,
-    };
-    let front = line
-        .front
-        .and_then(|index| sidedefs.get(index))
-        .filter(|side| side.sector < sectors.len());
-    let back = line
-        .back
-        .and_then(|index| sidedefs.get(index))
-        .filter(|side| side.sector < sectors.len());
+/// A linedef and what decides how its walls are drawn.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct WallLine {
+    pub(super) index: usize,
+    pub(super) linedef: MapLinedef,
+    pub(super) start: MapVertex,
+    pub(super) end: MapVertex,
+    pub(super) front: WallSide,
+    pub(super) back: WallSide,
+}
 
-    // A press changes a texture of the line's front side only.
-    builder.switch_part = front.and_then(|side| {
-        switch_part(side.upper, side.middle, side.lower, switches)
-            .filter(|(_, other)| textures.get(*other).is_some())
-    });
+/// How one side of a linedef is drawn, beyond its sidedef.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct WallSide {
+    /// Texels its texture scrolls every tic.
+    pub(super) scroll_rate: u32,
+    /// Overlapping middles in the plane of this side's masked middle that
+    /// the original draws before it.
+    pub(super) masked_steps: u32,
+    /// Whether the opposite sector has an edge facing this side.
+    pub(super) faced: bool,
+}
+
+/// Appends the walls of both sides of a linedef. `switches` are the texture
+/// pairs a press exchanges.
+pub(super) fn append_line_walls(
+    line: &WallLine,
+    switches: &[[LumpName; 2]],
+    inputs: &SceneInputs<'_>,
+    mesh: &mut MeshBuffers,
+) -> Result<Option<PendingSwitch>, SceneError> {
+    let sidedef = |index: Option<usize>| {
+        inputs
+            .sidedefs
+            .get(index?)
+            .filter(|side| side.sector < inputs.sectors.len())
+    };
+    let front = sidedef(line.linedef.front);
+    let back = sidedef(line.linedef.back);
+    let (start, end) = (line.start, line.end);
+    let flags = line.linedef.flags;
+    let mut builder = WallBuilder {
+        mesh,
+        inputs,
+        line: line.index,
+        // A press changes a texture of the line's front side only.
+        switch_part: front.and_then(|side| {
+            switch_part(side.upper, side.middle, side.lower, switches)
+                .filter(|(_, other)| inputs.textures.get(*other).is_some())
+        }),
+        pending_switch: None,
+        side: line.front,
+    };
     match (front, back) {
         (Some(front), Some(back)) => {
-            builder.append_side(start, end, front, back.sector, line.flags)?;
+            builder.append_side(start, end, front, back.sector, flags)?;
             builder.switch_part = None;
-            builder.scroll_rate = back_rate;
-            builder.masked_steps = back_steps;
-            builder.faced = back_faced;
-            builder.append_side(end, start, back, front.sector, line.flags)?;
+            builder.side = line.back;
+            builder.append_side(end, start, back, front.sector, flags)?;
         }
         (Some(side), None) => {
-            builder.append_middle(start, end, side, line.flags)?;
+            builder.append_middle(start, end, side, flags)?;
         }
         (None, Some(side)) => {
-            builder.scroll_rate = back_rate;
-            builder.append_middle(end, start, side, line.flags)?;
+            builder.side = line.back;
+            builder.append_middle(end, start, side, flags)?;
         }
         (None, None) => {}
     }
     Ok(builder.pending_switch)
 }
-
-/// Indices of one wall quad.
-pub(super) const QUAD_INDICES: u32 = 6;
 
 /// A switch surface found while its line's walls were appended.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -124,37 +110,23 @@ pub(super) struct WallSpan {
 }
 
 pub(super) struct WallBuilder<'a> {
-    pub(super) vertices: &'a mut Vec<SceneVertex>,
-    pub(super) indices: &'a mut Vec<u32>,
-    pub(super) materials: &'a mut Vec<SceneMaterial>,
-    pub(super) batches: &'a mut Vec<SceneBatch>,
-    pub(super) textures: &'a WallTextureCatalog,
-    pub(super) flats: &'a FlatCatalog,
-    pub(super) floor_batches: &'a mut Vec<SceneFloorBatch>,
-    pub(super) sectors: &'a [MapSector],
-    /// Sectors whose planes can move; their spans exist even when empty.
-    pub(super) moving: &'a BTreeSet<usize>,
-    pub(super) changing_floors: &'a BTreeSet<usize>,
-    pub(super) sky: Option<Sky<'a>>,
+    pub(super) mesh: &'a mut MeshBuffers,
+    pub(super) inputs: &'a SceneInputs<'a>,
     /// Linedef whose walls are being appended.
     pub(super) line: usize,
+    /// Side being appended.
+    pub(super) side: WallSide,
     /// Part of the side being appended that a switch press changes, with
     /// its replacement texture.
     pub(super) switch_part: Option<(WallPart, LumpName)>,
     pub(super) pending_switch: Option<PendingSwitch>,
-    pub(super) scroll_rate: u32,
-    /// Overlapping middles in the plane of this side's masked middle that
-    /// the original draws before it.
-    pub(super) masked_steps: u32,
-    /// Whether the opposite sector has an edge facing this side.
-    pub(super) faced: bool,
 }
 
 impl WallBuilder<'_> {
     fn append_middle(
         &mut self,
-        start: redlink_resources::MapVertex,
-        end: redlink_resources::MapVertex,
+        start: MapVertex,
+        end: MapVertex,
         side: &MapSidedef,
         flags: u32,
     ) -> Result<(), SceneError> {
@@ -196,18 +168,19 @@ impl WallBuilder<'_> {
     /// compared as the map starts.
     fn append_sky_above(
         &mut self,
-        start: redlink_resources::MapVertex,
-        end: redlink_resources::MapVertex,
+        start: MapVertex,
+        end: MapVertex,
         side: &MapSidedef,
         opposite: Option<usize>,
     ) -> Result<(), SceneError> {
-        let Some(sky) = self.sky else { return Ok(()) };
+        let Some(sky) = self.inputs.sky else { return Ok(()) };
         let Some(top) = sky.top(side.sector) else { return Ok(()) };
         let from = match opposite.filter(|other| sky.top(*other).is_some()) {
             Some(other) => {
-                let (Some(here), Some(there)) =
-                    (self.sectors.get(side.sector), self.sectors.get(other))
-                else {
+                let (Some(here), Some(there)) = (
+                    self.inputs.sectors.get(side.sector),
+                    self.inputs.sectors.get(other),
+                ) else {
                     return Ok(());
                 };
                 let closed = there.floor_height >= here.ceiling_height
@@ -241,8 +214,8 @@ impl WallBuilder<'_> {
     /// opposite plane passes this one.
     fn append_side(
         &mut self,
-        start: redlink_resources::MapVertex,
-        end: redlink_resources::MapVertex,
+        start: MapVertex,
+        end: MapVertex,
         side: &MapSidedef,
         opposite: usize,
         flags: u32,
@@ -269,7 +242,7 @@ impl WallBuilder<'_> {
         } else {
             self.append_flood(start, end, lower, opposite, PlaneKind::Floor)?;
         }
-        let both_sky = self.sky.is_some_and(|sky| {
+        let both_sky = self.inputs.sky.is_some_and(|sky| {
             sky.top(sector).is_some() && sky.top(opposite).is_some()
         });
         self.append_sky_above(start, end, side, Some(opposite))?;
@@ -314,7 +287,10 @@ impl WallBuilder<'_> {
         &self,
         name: LumpName,
     ) -> Result<&redlink_resources::IndexedImage, SceneError> {
-        self.textures.get(name).ok_or(SceneError::MissingWallTexture(name))
+        self.inputs
+            .textures
+            .get(name)
+            .ok_or(SceneError::MissingWallTexture(name))
     }
 
     /// Projects the opposite sector's plane through a missing step span.
@@ -323,14 +299,14 @@ impl WallBuilder<'_> {
     /// plane's visible side.
     fn append_flood(
         &mut self,
-        start: redlink_resources::MapVertex,
-        end: redlink_resources::MapVertex,
+        start: MapVertex,
+        end: MapVertex,
         span: WallSpan,
         source_sector: usize,
         kind: PlaneKind,
     ) -> Result<(), SceneError> {
         let Some(sector) =
-            self.sectors.get(source_sector).filter(|_| self.faced)
+            self.inputs.sectors.get(source_sector).filter(|_| self.side.faced)
         else {
             return Ok(());
         };
@@ -374,28 +350,27 @@ impl WallBuilder<'_> {
             owner: SurfaceOwner::Line(self.line),
             wall_scroll: WallScroll::default(),
         };
-        let Some(material) =
-            super::planes::floor_material(flat, self.sky, self.flats)
-        else {
+        let Some(material) = super::planes::floor_material(
+            flat,
+            self.inputs.sky,
+            self.inputs.flats,
+        ) else {
             return Ok(());
         };
-        let first_index = self.append_quad_vertices([
+        let first_index = self.mesh.push_quad([
             vertex(x1, z1, bottom as f32, span.bottom),
             vertex(x2, z2, bottom as f32, span.bottom),
             vertex(x2, z2, top as f32, span.top),
             vertex(x1, z1, top as f32, span.top),
         ])?;
-        let batch = self.batches.len();
-        let material = self.material_index(material);
-        self.batches.push(SceneBatch {
-            material,
-            first_index,
-            index_count: QUAD_INDICES,
-        });
+        let batch = self.mesh.batches.len();
+        let material = self.mesh.material_index(material);
+        self.mesh.push_batch(material, first_index)?;
         if kind == PlaneKind::Floor
-            && self.changing_floors.contains(&source_sector)
+            && self.inputs.changing_floors.contains(&source_sector)
         {
-            self.floor_batches
+            self.mesh
+                .floor_batches
                 .push(SceneFloorBatch { sector: source_sector, batch });
         }
         Ok(())
@@ -403,9 +378,11 @@ impl WallBuilder<'_> {
 
     /// Initial map height of a plane.
     fn plane_height(&self, plane: ScenePlane) -> i32 {
-        self.sectors.get(plane.sector).map_or(0, |sector| match plane.kind {
-            PlaneKind::Floor => sector.floor_height,
-            PlaneKind::Ceiling => sector.ceiling_height,
+        self.inputs.sectors.get(plane.sector).map_or(0, |sector| {
+            match plane.kind {
+                PlaneKind::Floor => sector.floor_height,
+                PlaneKind::Ceiling => sector.ceiling_height,
+            }
         })
     }
 
@@ -426,8 +403,9 @@ impl WallBuilder<'_> {
                 | HeightLimit::AtLeast(plane)
                 | HeightLimit::Past(plane) => Some(plane.sector),
             };
-            self.moving.contains(&height.plane.sector)
-                || limit.is_some_and(|sector| self.moving.contains(&sector))
+            self.inputs.moving.contains(&height.plane.sector)
+                || limit
+                    .is_some_and(|sector| self.inputs.moving.contains(&sector))
         })
     }
 
@@ -442,8 +420,8 @@ impl WallBuilder<'_> {
     /// sector can move; the renderer resolves its live height.
     pub(super) fn append_span(
         &mut self,
-        start: redlink_resources::MapVertex,
-        end: redlink_resources::MapVertex,
+        start: MapVertex,
+        end: MapVertex,
         span: WallSpan,
         side: &MapSidedef,
         material_name: LumpName,
@@ -498,11 +476,11 @@ impl WallBuilder<'_> {
             light,
             owner: SurfaceOwner::Line(self.line),
             wall_scroll: WallScroll {
-                texels_per_tic: self.scroll_rate,
+                texels_per_tic: self.side.scroll_rate,
                 texture_width: texture_width as u16,
             },
         };
-        self.push_quad(
+        self.push_wall(
             [
                 vertex(x1, z1, bottom_f32, u0, v_bottom, span.bottom),
                 vertex(x2, z2, bottom_f32, u1, v_bottom, span.bottom),
@@ -526,8 +504,8 @@ impl WallBuilder<'_> {
     /// texture unless one of the sectors can move.
     fn append_masked(
         &mut self,
-        start: redlink_resources::MapVertex,
-        end: redlink_resources::MapVertex,
+        start: MapVertex,
+        end: MapVertex,
         side: &MapSidedef,
         opposite: usize,
         flags: u32,
@@ -540,23 +518,26 @@ impl WallBuilder<'_> {
         let texture_width = f32::from(texture.width);
         let texture_height = f32::from(texture.height);
         let on_floor = flags & 0x10 != 0;
-        let (same_floor, same_ceiling) =
-            match (self.sectors.get(side.sector), self.sectors.get(opposite)) {
-                (Some(a), Some(b)) => {
-                    let light = a.light_level == b.light_level;
-                    (
-                        light && a.floor_flat == b.floor_flat,
-                        light && a.ceiling_flat == b.ceiling_flat,
-                    )
-                }
-                _ => (false, false),
-            };
+        let (same_floor, same_ceiling) = match (
+            self.inputs.sectors.get(side.sector),
+            self.inputs.sectors.get(opposite),
+        ) {
+            (Some(a), Some(b)) => {
+                let light = a.light_level == b.light_level;
+                (
+                    light && a.floor_flat == b.floor_flat,
+                    light && a.ceiling_flat == b.ceiling_flat,
+                )
+            }
+            _ => (false, false),
+        };
         let edge = |bottom| MaskedEdge {
             same_floor,
             same_ceiling,
             lower_texture: side.lower.is_some(),
             upper_texture: side.upper.is_some(),
             sky_ceiling: self
+                .inputs
                 .sky
                 .is_some_and(|sky| sky.top(side.sector).is_some()),
             sectors: [side.sector, opposite],
@@ -567,7 +548,7 @@ impl WallBuilder<'_> {
             bottom,
         };
         let initial = |sector: usize, kind| {
-            let sector = self.sectors.get(sector)?;
+            let sector = self.inputs.sectors.get(sector)?;
             Some(match kind {
                 PlaneKind::Floor => sector.floor_height,
                 PlaneKind::Ceiling => sector.ceiling_height,
@@ -581,7 +562,7 @@ impl WallBuilder<'_> {
         };
         let may_move = [side.sector, opposite]
             .iter()
-            .any(|sector| self.moving.contains(sector));
+            .any(|sector| self.inputs.moving.contains(sector));
         if bottom >= top && !may_move {
             return Ok(());
         }
@@ -591,7 +572,7 @@ impl WallBuilder<'_> {
         let z2 = -finite_f32("vertex Y", end.y)?;
         let length = ((x2 - x1).powi(2) + (z2 - z1).powi(2)).sqrt();
         // Toward the viewer, so the middle the original draws last wins.
-        let nudge = self.masked_steps as f32 * MASKED_NUDGE / length;
+        let nudge = self.side.masked_steps as f32 * MASKED_NUDGE / length;
         let (nx, nz) = ((z1 - z2) * nudge, (x2 - x1) * nudge);
         let (x1, z1, x2, z2) = (x1 + nx, z1 + nz, x2 + nx, z2 + nz);
         let u0 = side.x_offset as f32 / texture_width;
@@ -610,11 +591,11 @@ impl WallBuilder<'_> {
             light,
             owner: SurfaceOwner::Line(self.line),
             wall_scroll: WallScroll {
-                texels_per_tic: self.scroll_rate,
+                texels_per_tic: self.side.scroll_rate,
                 texture_width: texture_width as u16,
             },
         };
-        self.push_quad(
+        self.push_wall(
             [
                 vertex(x1, z1, bottom, u0, true),
                 vertex(x2, z2, bottom, u1, true),
@@ -631,91 +612,34 @@ impl WallBuilder<'_> {
     /// top-left corners. `part` is the side texture it shows, if any; the
     /// quad of the side's switch part becomes the line's switch surface.
     /// `kind` says whether transparent texels are cut out.
-    fn push_quad(
+    fn push_wall(
         &mut self,
         corners: [SceneVertex; 4],
         material_name: LumpName,
         part: Option<WallPart>,
         kind: SceneMaterialKind,
     ) -> Result<(), SceneError> {
-        let first_index = self.append_quad_vertices(corners)?;
+        let first_index = self.mesh.push_quad(corners)?;
         if let Some((switch_part, other)) = self.switch_part
             && part == Some(switch_part)
         {
             self.pending_switch = Some(PendingSwitch {
                 first_index,
                 toggled_material: self
+                    .mesh
                     .material_index(SceneMaterial { name: other, kind }),
             });
         }
-        let material =
-            self.material_index(SceneMaterial { name: material_name, kind });
-        self.push_batch(material, QUAD_INDICES)
-    }
-
-    fn append_quad_vertices(
-        &mut self,
-        corners: [SceneVertex; 4],
-    ) -> Result<u32, SceneError> {
-        let first_index = u32::try_from(self.indices.len())
-            .map_err(|_| SceneError::TooManyVertices)?;
-        let base = u32::try_from(self.vertices.len())
-            .map_err(|_| SceneError::TooManyVertices)?;
-        base.checked_add(3).ok_or(SceneError::TooManyVertices)?;
-        self.vertices.extend(corners);
-        self.indices.extend([
-            base,
-            base + 1,
-            base + 2,
-            base,
-            base + 2,
-            base + 3,
-        ]);
-        Ok(first_index)
-    }
-
-    fn material_index(&mut self, key: SceneMaterial) -> usize {
-        self.materials
-            .iter()
-            .position(|material| *material == key)
-            .unwrap_or_else(|| {
-                self.materials.push(key);
-                self.materials.len() - 1
-            })
-    }
-
-    fn push_batch(
-        &mut self,
-        material: usize,
-        count: u32,
-    ) -> Result<(), SceneError> {
-        if let Some(last) = self.batches.last_mut()
-            && last.material == material
-        {
-            last.index_count = last
-                .index_count
-                .checked_add(count)
-                .ok_or(SceneError::TooManyVertices)?;
-            return Ok(());
-        }
-        let first_index = u32::try_from(self.indices.len())
-            .map_err(|_| SceneError::TooManyVertices)?
-            - count;
-        self.batches.push(SceneBatch {
-            material,
-            first_index,
-            index_count: count,
-        });
-        Ok(())
+        let material = self
+            .mesh
+            .material_index(SceneMaterial { name: material_name, kind });
+        self.mesh.extend_batch(material, first_index)
     }
 }
 
 /// Classic wall contrast: walls along the map X axis are one light step
 /// darker and walls along the Y axis one step brighter.
-fn wall_surface(
-    start: redlink_resources::MapVertex,
-    end: redlink_resources::MapVertex,
-) -> SurfaceKind {
+fn wall_surface(start: MapVertex, end: MapVertex) -> SurfaceKind {
     if start.y == end.y {
         SurfaceKind::DarkWall
     } else if start.x == end.x {

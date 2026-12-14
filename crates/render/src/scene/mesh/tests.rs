@@ -145,6 +145,70 @@ fn flat_catalog(names: &[&str]) -> FlatCatalog {
     resources.decode_flats().unwrap()
 }
 
+/// The surroundings of a line whose walls a test builds.
+struct WallFixture {
+    sidedefs: Vec<MapSidedef>,
+    sectors: Vec<MapSector>,
+    textures: WallTextureCatalog,
+    flats: FlatCatalog,
+    sky_tops: Option<Vec<Option<usize>>>,
+    moving: BTreeSet<usize>,
+    changing_floors: BTreeSet<usize>,
+}
+
+impl WallFixture {
+    fn new(sidedefs: &[MapSidedef], sectors: &[MapSector]) -> Self {
+        Self {
+            sidedefs: sidedefs.to_vec(),
+            sectors: sectors.to_vec(),
+            textures: texture_catalog(),
+            flats: FlatCatalog::default(),
+            sky_tops: None,
+            moving: BTreeSet::new(),
+            changing_floors: BTreeSet::new(),
+        }
+    }
+
+    fn inputs(&self) -> SceneInputs<'_> {
+        SceneInputs {
+            vertices: &[],
+            sidedefs: &self.sidedefs,
+            sectors: &self.sectors,
+            textures: &self.textures,
+            flats: &self.flats,
+            sky: self.sky_tops.as_deref().map(sky::fixture_sky),
+            moving: &self.moving,
+            changing_floors: &self.changing_floors,
+        }
+    }
+
+    /// Walls of `linedef` from (0, 0) to `end`.
+    fn walls(&self, linedef: MapLinedef, end: (f64, f64)) -> MeshBuffers {
+        let mut mesh = MeshBuffers::default();
+        self.append_walls((0, linedef), end, &mut mesh);
+        mesh
+    }
+
+    fn append_walls(
+        &self,
+        (index, linedef): (usize, MapLinedef),
+        end: (f64, f64),
+        mesh: &mut MeshBuffers,
+    ) -> Option<PendingSwitch> {
+        let side = WallSide { scroll_rate: 0, masked_steps: 0, faced: true };
+        let line = WallLine {
+            index,
+            linedef,
+            start: MapVertex { x: 0.0, y: 0.0 },
+            end: MapVertex { x: end.0, y: end.1 },
+            front: side,
+            back: side,
+        };
+        let switches = TextureRules::classic().switches;
+        append_line_walls(&line, &switches, &self.inputs(), mesh).unwrap()
+    }
+}
+
 #[test]
 fn builds_one_sided_wall_with_its_sidedef_scroll_rate() {
     let mut resources = ResourceStore::new();

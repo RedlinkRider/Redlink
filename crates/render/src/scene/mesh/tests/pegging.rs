@@ -43,30 +43,9 @@ fn front_corners(flags: u32, two_sided: bool) -> Vec<Corner> {
         special: 0,
         tag: 0,
     };
-    let mut vertices = Vec::new();
-    append_line_walls(
-        (0, line),
-        [0, 0],
-        [0, 0],
-        [true; 2],
-        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
-        redlink_resources::MapVertex { x: 64.0, y: 0.0 },
-        &[side(0), side(1)],
-        &[sector(0, 128), sector(32, 96)],
-        &BTreeSet::new(),
-        &BTreeSet::new(),
-        None,
-        &TextureRules::classic().switches,
-        &FlatCatalog::default(),
-        &mut vertices,
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &texture_catalog(),
-    )
-    .unwrap();
-    vertices
+    WallFixture::new(&[side(0), side(1)], &[sector(0, 128), sector(32, 96)])
+        .walls(line, (64.0, 0.0))
+        .vertices
         .iter()
         .map(|vertex| (vertex.position.y, vertex.uv, vertex.texture_anchor))
         .collect()

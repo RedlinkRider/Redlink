@@ -217,7 +217,6 @@ fn isolated_batches_hold_exactly_their_range() {
 
 #[test]
 fn a_switch_wall_becomes_a_switch_surface_that_shows_the_other_texture() {
-    let textures = texture_catalog_with(&["WALLA", "SW1BRCOM", "SW2BRCOM"]);
     let name = |name| LumpName::parse(name).unwrap();
     let side = MapSidedef {
         sector: 0,
@@ -236,63 +235,30 @@ fn a_switch_wall_becomes_a_switch_surface_that_shows_the_other_texture() {
         special: 103,
         tag: 1,
     };
-    let mut materials = Vec::new();
-    let mut indices = vec![0; 12];
-    let pending = append_line_walls(
-        (0, line),
-        [0, 0],
-        [0, 0],
-        [true; 2],
-        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
-        redlink_resources::MapVertex { x: 64.0, y: 0.0 },
-        &[side],
-        &[bounds(0, 128)],
-        &BTreeSet::new(),
-        &BTreeSet::new(),
-        None,
-        &TextureRules::classic().switches,
-        &FlatCatalog::default(),
-        &mut Vec::new(),
-        &mut indices,
-        &mut materials,
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &textures,
-    )
-    .unwrap();
+    let mut fixture = WallFixture::new(&[side], &[bounds(0, 128)]);
+    fixture.textures = texture_catalog_with(&["WALLA", "SW1BRCOM", "SW2BRCOM"]);
+    let mut mesh =
+        MeshBuffers { indices: vec![0; 12], ..MeshBuffers::default() };
+    let pending = fixture.append_walls((0, line), (64.0, 0.0), &mut mesh);
 
     // The pressed look is a material of the scene although no wall uses it.
     let wall = |name| SceneMaterial { name, kind: SceneMaterialKind::Wall };
-    assert_eq!(materials, [wall(name("SW2BRCOM")), wall(name("SW1BRCOM"))]);
+    assert_eq!(
+        mesh.materials,
+        [wall(name("SW2BRCOM")), wall(name("SW1BRCOM"))]
+    );
     assert_eq!(
         pending,
         Some(PendingSwitch { first_index: 12, toggled_material: 0 })
     );
 
     // A line whose pressed texture is not mounted has no switch surface.
-    let lonely = texture_catalog_with(&["WALLA", "SW1BRCOM"]);
-    let pending = append_line_walls(
+    fixture.textures = texture_catalog_with(&["WALLA", "SW1BRCOM"]);
+    let pending = fixture.append_walls(
         (0, line),
-        [0, 0],
-        [0, 0],
-        [true; 2],
-        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
-        redlink_resources::MapVertex { x: 64.0, y: 0.0 },
-        &[side],
-        &[bounds(0, 128)],
-        &BTreeSet::new(),
-        &BTreeSet::new(),
-        None,
-        &TextureRules::classic().switches,
-        &FlatCatalog::default(),
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &lonely,
-    )
-    .unwrap();
+        (64.0, 0.0),
+        &mut MeshBuffers::default(),
+    );
     assert_eq!(pending, None);
 }
 

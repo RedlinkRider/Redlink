@@ -14,8 +14,6 @@ fn two_sided_line_emits_only_height_differences() {
         special: 0,
         tag: 0,
     };
-    let start = redlink_resources::MapVertex { x: 0.0, y: 0.0 };
-    let end = redlink_resources::MapVertex { x: 64.0, y: 0.0 };
     let sides = [
         MapSidedef {
             sector: 0,
@@ -54,34 +52,8 @@ fn two_sided_line_emits_only_height_differences() {
             tag: 0,
         },
     ];
-    let mut vertices = Vec::new();
-    let mut indices = Vec::new();
-    let mut materials = Vec::new();
-    let mut batches = Vec::new();
-    let textures = texture_catalog();
-
-    append_line_walls(
-        (0, line),
-        [0, 0],
-        [0, 0],
-        [true; 2],
-        start,
-        end,
-        &sides,
-        &sectors,
-        &BTreeSet::new(),
-        &BTreeSet::new(),
-        None,
-        &TextureRules::classic().switches,
-        &FlatCatalog::default(),
-        &mut vertices,
-        &mut indices,
-        &mut materials,
-        &mut batches,
-        &mut Vec::new(),
-        &textures,
-    )
-    .unwrap();
+    let MeshBuffers { vertices, indices, .. } =
+        WallFixture::new(&sides, &sectors).walls(line, (64.0, 0.0));
 
     assert_eq!(vertices.len(), 8);
     assert_eq!(indices.len(), 12);
@@ -149,33 +121,13 @@ fn missing_step_textures_project_adjacent_planes_and_keep_transfer_owner() {
         special: 0,
         tag: 0,
     };
-    let mut vertices = Vec::new();
-    let mut indices = Vec::new();
-    let mut materials = Vec::new();
-    let mut batches = Vec::new();
-    let mut floor_batches = Vec::new();
-    append_line_walls(
-        (0, line),
-        [0, 0],
-        [0, 0],
-        [true; 2],
-        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
-        redlink_resources::MapVertex { x: 64.0, y: 0.0 },
-        &sides,
-        &sectors,
-        &BTreeSet::new(),
-        &BTreeSet::from([1]),
-        None,
-        &TextureRules::classic().switches,
-        &flat_catalog(&["BACKFLR", "BACKCEL"]),
-        &mut vertices,
-        &mut indices,
-        &mut materials,
-        &mut batches,
-        &mut floor_batches,
-        &texture_catalog(),
-    )
-    .unwrap();
+    let MeshBuffers { vertices, indices, materials, floor_batches, .. } =
+        WallFixture {
+            flats: flat_catalog(&["BACKFLR", "BACKCEL"]),
+            changing_floors: BTreeSet::from([1]),
+            ..WallFixture::new(&sides, &sectors)
+        }
+        .walls(line, (64.0, 0.0));
 
     assert_eq!(vertices.len(), 8);
     assert_eq!(indices.len(), 12);
@@ -217,8 +169,6 @@ fn back_side_texture_offset_starts_at_the_line_end_vertex() {
         special: 0,
         tag: 0,
     };
-    let start = redlink_resources::MapVertex { x: 0.0, y: 0.0 };
-    let end = redlink_resources::MapVertex { x: 32.0, y: 0.0 };
     let side = |sector, x_offset| MapSidedef {
         sector,
         x_offset,
@@ -237,29 +187,12 @@ fn back_side_texture_offset_starts_at_the_line_end_vertex() {
         tag: 0,
     };
     let lower_wall_u = |front_floor, back_floor| {
-        let mut vertices = Vec::new();
-        append_line_walls(
-            (0, line),
-            [0, 0],
-            [0, 0],
-            [true; 2],
-            start,
-            end,
+        let vertices = WallFixture::new(
             &[side(0, 16), side(1, 16)],
             &[sector(front_floor), sector(back_floor)],
-            &BTreeSet::new(),
-            &BTreeSet::new(),
-            None,
-            &TextureRules::classic().switches,
-            &FlatCatalog::default(),
-            &mut vertices,
-            &mut Vec::new(),
-            &mut Vec::new(),
-            &mut Vec::new(),
-            &mut Vec::new(),
-            &texture_catalog(),
         )
-        .unwrap();
+        .walls(line, (32.0, 0.0))
+        .vertices;
         (
             [vertices[0].position.x, vertices[1].position.x],
             [vertices[0].uv[0], vertices[1].uv[0]],
@@ -273,12 +206,7 @@ fn back_side_texture_offset_starts_at_the_line_end_vertex() {
 
 #[test]
 fn degenerate_spans_do_not_create_triangles() {
-    let point = redlink_resources::MapVertex { x: 5.0, y: 5.0 };
-    let mut vertices = Vec::new();
-    let mut indices = Vec::new();
-    let mut materials = Vec::new();
-    let mut batches = Vec::new();
-    let textures = texture_catalog();
+    let point = MapVertex { x: 5.0, y: 5.0 };
     let side = MapSidedef {
         sector: 0,
         x_offset: 0,
@@ -297,27 +225,15 @@ fn degenerate_spans_do_not_create_triangles() {
         special: 0,
         tag: 0,
     }];
-    let moving = BTreeSet::new();
-    let changing_floors = BTreeSet::new();
-    let mut flat_batches = Vec::new();
+    let fixture = WallFixture::new(&[side], &sectors);
+    let mut mesh = MeshBuffers::default();
     let mut builder = WallBuilder {
-        vertices: &mut vertices,
-        indices: &mut indices,
-        materials: &mut materials,
-        batches: &mut batches,
-        textures: &textures,
-        flats: &FlatCatalog::default(),
-        floor_batches: &mut flat_batches,
-        sectors: &sectors,
-        moving: &moving,
-        changing_floors: &changing_floors,
-        sky: None,
+        mesh: &mut mesh,
+        inputs: &fixture.inputs(),
         line: 0,
+        side: WallSide { faced: true, ..WallSide::default() },
         switch_part: None,
         pending_switch: None,
-        scroll_rate: 0,
-        masked_steps: 0,
-        faced: true,
     };
     let span = WallSpan {
         bottom: unlimited(ScenePlane::floor(0)),
@@ -331,15 +247,15 @@ fn degenerate_spans_do_not_create_triangles() {
     builder.append_span(point, point, span, &side, wall).unwrap();
     builder
         .append_span(
-            redlink_resources::MapVertex { x: 0.0, y: 0.0 },
-            redlink_resources::MapVertex { x: 1.0, y: 0.0 },
+            MapVertex { x: 0.0, y: 0.0 },
+            MapVertex { x: 1.0, y: 0.0 },
             span,
             &side,
             wall,
         )
         .unwrap();
-    assert!(vertices.is_empty());
-    assert!(indices.is_empty());
+    assert!(mesh.vertices.is_empty());
+    assert!(mesh.indices.is_empty());
 }
 
 #[test]
@@ -354,8 +270,10 @@ fn walls_are_lit_by_their_own_sector_with_classic_axis_contrast() {
         middle: Some(wall),
     };
     // Each side has one visible span: the front a lower, the back an upper.
-    let sectors = [bounds(0, 96), bounds(32, 128)];
-    let textures = texture_catalog();
+    let fixture = WallFixture::new(
+        &[side(0), side(1)],
+        &[bounds(0, 96), bounds(32, 128)],
+    );
     let lights = |end: (f64, f64), back: Option<usize>| {
         let line = MapLinedef {
             start: 0,
@@ -366,29 +284,7 @@ fn walls_are_lit_by_their_own_sector_with_classic_axis_contrast() {
             special: 0,
             tag: 0,
         };
-        let mut vertices = Vec::new();
-        append_line_walls(
-            (0, line),
-            [0, 0],
-            [0, 0],
-            [true; 2],
-            redlink_resources::MapVertex { x: 0.0, y: 0.0 },
-            redlink_resources::MapVertex { x: end.0, y: end.1 },
-            &[side(0), side(1)],
-            &sectors,
-            &BTreeSet::new(),
-            &BTreeSet::new(),
-            None,
-            &TextureRules::classic().switches,
-            &FlatCatalog::default(),
-            &mut vertices,
-            &mut Vec::new(),
-            &mut Vec::new(),
-            &mut Vec::new(),
-            &mut Vec::new(),
-            &textures,
-        )
-        .unwrap();
+        let vertices = fixture.walls(line, end).vertices;
         let mut lights: Vec<_> =
             vertices.iter().map(|vertex| vertex.light).collect();
         lights.dedup();
@@ -422,8 +318,6 @@ fn door_side(sector: usize, upper: bool, middle: bool) -> MapSidedef {
 /// (sector 1, 0..0): the room's upper wall over the door line, and one
 /// lower-unpegged door track inside the door sector.
 fn closed_door_walls(moving: &BTreeSet<usize>) -> Vec<SceneVertex> {
-    let start = redlink_resources::MapVertex { x: 0.0, y: 0.0 };
-    let end = redlink_resources::MapVertex { x: 64.0, y: 0.0 };
     let door_line = MapLinedef {
         start: 0,
         end: 1,
@@ -448,32 +342,15 @@ fn closed_door_walls(moving: &BTreeSet<usize>) -> Vec<SceneVertex> {
         door_side(1, false, true),
     ];
     let sectors = [bounds(0, 128), bounds(0, 0)];
-    let mut vertices = Vec::new();
-    for (index, line) in [door_line, track].into_iter().enumerate() {
-        append_line_walls(
-            (index, line),
-            [0, 0],
-            [0, 0],
-            [true; 2],
-            start,
-            end,
-            &sides,
-            &sectors,
-            moving,
-            &BTreeSet::new(),
-            None,
-            &TextureRules::classic().switches,
-            &FlatCatalog::default(),
-            &mut vertices,
-            &mut Vec::new(),
-            &mut Vec::new(),
-            &mut Vec::new(),
-            &mut Vec::new(),
-            &texture_catalog(),
-        )
-        .unwrap();
+    let fixture = WallFixture {
+        moving: moving.clone(),
+        ..WallFixture::new(&sides, &sectors)
+    };
+    let mut mesh = MeshBuffers::default();
+    for line in [door_line, track].into_iter().enumerate() {
+        fixture.append_walls(line, (64.0, 0.0), &mut mesh);
     }
-    vertices
+    mesh.vertices
 }
 
 #[test]
@@ -583,30 +460,12 @@ fn masked_line_with(
         special: 0,
         tag: 0,
     };
-    let mut vertices = Vec::new();
-    append_line_walls(
-        (0, line),
-        [0, 0],
-        [0, 0],
-        [true; 2],
-        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
-        redlink_resources::MapVertex { x: 128.0, y: 64.0 },
-        &[side(0, Some(wall)), side(1, None)],
-        sectors,
-        moving,
-        &BTreeSet::new(),
-        None,
-        &TextureRules::classic().switches,
-        &FlatCatalog::default(),
-        &mut vertices,
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &texture_catalog(),
-    )
-    .unwrap();
-    vertices
+    WallFixture {
+        moving: moving.clone(),
+        ..WallFixture::new(&[side(0, Some(wall)), side(1, None)], sectors)
+    }
+    .walls(line, (128.0, 64.0))
+    .vertices
 }
 
 /// Bottom and top `(height, v)` of a masked quad at its initial heights.
@@ -795,31 +654,13 @@ fn only_a_two_sided_middle_texture_cuts_out_transparent_texels() {
         special: 0,
         tag: 0,
     };
-    let mut materials = Vec::new();
-    append_line_walls(
-        (0, line),
-        [0, 0],
-        [0, 0],
-        [true; 2],
-        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
-        redlink_resources::MapVertex { x: 128.0, y: 0.0 },
+    let mesh = WallFixture::new(
         &[side(0, Some(wall), Some(wall)), side(1, None, None)],
         &[bounds(0, 128), bounds(32, 128)],
-        &BTreeSet::new(),
-        &BTreeSet::new(),
-        None,
-        &TextureRules::classic().switches,
-        &FlatCatalog::default(),
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &mut materials,
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &texture_catalog(),
     )
-    .unwrap();
+    .walls(line, (128.0, 0.0));
     assert_eq!(
-        materials,
+        mesh.materials,
         [
             SceneMaterial { name: wall, kind: SceneMaterialKind::Wall },
             SceneMaterial { name: wall, kind: SceneMaterialKind::MaskedWall },

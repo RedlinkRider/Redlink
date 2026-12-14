@@ -1,11 +1,8 @@
 //! Floor and ceiling polygons: one per subsector and plane.
 
-use std::collections::BTreeSet;
-
 use glam::Vec3;
 use redlink_resources::{
-    DecodedMap, FlatCatalog, LumpName, MapSector, MapSidedef,
-    resolve_base_subsector_sector,
+    DecodedMap, FlatCatalog, LumpName, MapVertex, resolve_base_subsector_sector,
 };
 
 mod ceiling_openings;
@@ -19,33 +16,33 @@ pub(super) use free_standing::joined_lines;
 use free_standing::{FreeStandingLines, ShownPlanes};
 use open_steps::OpenSteps;
 
+use super::buffers::{MeshBuffers, to_index};
 use super::leaves::{bsp_cell_polygons, subsector_polygon};
 use super::polygon::{centroid, polygon_area, polygon_is_strictly_convex};
 use super::sector_lines::SectorLines;
 use super::{
-    HeightLimit, PlaneKind, SKY_FLAT, SceneBatch, SceneDiagnostics, SceneError,
-    SceneFloorBatch, SceneMaterial, SceneMaterialKind, ScenePlane, SceneVertex,
-    Sky, SurfaceKind, SurfaceOwner, VertexHeight, VertexLight, finite_f32,
+    HeightLimit, PlaneKind, SKY_FLAT, SceneDiagnostics, SceneError,
+    SceneFloorBatch, SceneInputs, SceneMaterial, SceneMaterialKind, ScenePlane,
+    SceneVertex, Sky, SurfaceKind, SurfaceOwner, VertexHeight, VertexLight,
+    finite_f32,
 };
-#[expect(
-    clippy::too_many_arguments,
-    reason = "scene buffers form one explicit conversion boundary"
-)]
+
+/// Appends the floor and ceiling of every BSP leaf.
 pub(super) fn append_planes(
     map: &DecodedMap,
-    vertices: &[redlink_resources::MapVertex],
-    sidedefs: &[MapSidedef],
-    sectors: &[MapSector],
-    flats: &FlatCatalog,
-    sky: Option<Sky<'_>>,
-    scene_vertices: &mut Vec<SceneVertex>,
-    indices: &mut Vec<u32>,
-    materials: &mut Vec<SceneMaterial>,
-    batches: &mut Vec<SceneBatch>,
-    moving: &BTreeSet<usize>,
-    changing_floors: &BTreeSet<usize>,
-    floor_batches: &mut Vec<SceneFloorBatch>,
+    inputs: &SceneInputs<'_>,
+    mesh: &mut MeshBuffers,
 ) -> Result<SceneDiagnostics, SceneError> {
+    let &SceneInputs {
+        vertices,
+        sidedefs,
+        sectors,
+        flats,
+        sky,
+        moving,
+        changing_floors,
+        ..
+    } = inputs;
     let segs: Vec<_> = map.segs().collect();
     let lines: Vec<_> = map.linedefs().collect();
     let boundaries = render_sector::Boundaries::new(&lines, sidedefs, vertices);
@@ -225,9 +222,9 @@ pub(super) fn append_planes(
                 };
                 for piece in &pieces {
                     if mutable_floor {
-                        floor_batches.push(SceneFloorBatch {
+                        mesh.floor_batches.push(SceneFloorBatch {
                             sector: plane.sector,
-                            batch: batches.len(),
+                            batch: mesh.batches.len(),
                         });
                     }
                     append_plane(
@@ -237,10 +234,7 @@ pub(super) fn append_planes(
                         VertexHeight { plane, limit },
                         material,
                         surface,
-                        scene_vertices,
-                        indices,
-                        materials,
-                        batches,
+                        mesh,
                     )?;
                 }
             }
@@ -286,29 +280,21 @@ pub(super) fn plane_surface(
     Ok(Some((material, SurfaceKind::Plane)))
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one plane appends to all scene buffers"
-)]
 pub(super) fn append_plane(
-    polygon: &[redlink_resources::MapVertex],
+    polygon: &[MapVertex],
     subsector: usize,
     initial: i32,
     height: VertexHeight,
-    key: SceneMaterial,
+    material: SceneMaterial,
     surface: SurfaceKind,
-    vertices: &mut Vec<SceneVertex>,
-    indices: &mut Vec<u32>,
-    materials: &mut Vec<SceneMaterial>,
-    batches: &mut Vec<SceneBatch>,
+    mesh: &mut MeshBuffers,
 ) -> Result<(), SceneError> {
     let plane = height.plane;
-    let base = u32::try_from(vertices.len())
-        .map_err(|_| SceneError::TooManyVertices)?;
+    let base = to_index(mesh.vertices.len())?;
     for point in polygon {
         let x = finite_f32("subsector X", point.x)?;
         let map_y = finite_f32("subsector Y", point.y)?;
-        vertices.push(SceneVertex {
+        mesh.vertices.push(SceneVertex {
             position: Vec3::new(x, initial as f32, -map_y),
             uv: [x / 64.0, -map_y / 64.0],
             height,
@@ -319,29 +305,16 @@ pub(super) fn append_plane(
             wall_scroll: super::WallScroll::default(),
         });
     }
-    let before = indices.len();
+    let first_index = to_index(mesh.indices.len())?;
     for index in 1..polygon.len().saturating_sub(1) {
-        let middle = base
-            + u32::try_from(index).map_err(|_| SceneError::TooManyVertices)?;
+        let middle = base + to_index(index)?;
         let last = middle + 1;
         if plane.kind == PlaneKind::Ceiling {
-            indices.extend([base, last, middle]);
+            mesh.indices.extend([base, last, middle]);
         } else {
-            indices.extend([base, middle, last]);
+            mesh.indices.extend([base, middle, last]);
         }
     }
-    let count = u32::try_from(indices.len() - before)
-        .map_err(|_| SceneError::TooManyVertices)?;
-    let material =
-        materials.iter().position(|item| *item == key).unwrap_or_else(|| {
-            materials.push(key);
-            materials.len() - 1
-        });
-    batches.push(SceneBatch {
-        material,
-        first_index: u32::try_from(before)
-            .map_err(|_| SceneError::TooManyVertices)?,
-        index_count: count,
-    });
-    Ok(())
+    let material = mesh.material_index(material);
+    mesh.push_batch(material, first_index)
 }

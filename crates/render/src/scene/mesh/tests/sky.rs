@@ -25,7 +25,7 @@ fn classic_sky_texture_follows_episode_and_map_number() {
 }
 
 /// A sky whose texture is the fixture catalog's only wall texture.
-fn fixture_sky(tops: &[Option<usize>]) -> Sky<'_> {
+pub(super) fn fixture_sky(tops: &[Option<usize>]) -> Sky<'_> {
     Sky {
         flat: LumpName::parse(SKY_FLAT).unwrap(),
         texture: LumpName::parse("WALLA").unwrap(),
@@ -106,29 +106,12 @@ fn sky_quads(
         special: 0,
         tag: 0,
     };
-    let mut vertices = Vec::new();
-    append_line_walls(
-        (0, line),
-        [0, 0],
-        [0, 0],
-        [true; 2],
-        redlink_resources::MapVertex { x: 0.0, y: 0.0 },
-        redlink_resources::MapVertex { x: 64.0, y: 0.0 },
-        &[side(0), side(back.unwrap_or(0))],
-        sectors,
-        &BTreeSet::new(),
-        &BTreeSet::new(),
-        Some(fixture_sky(tops)),
-        &TextureRules::classic().switches,
-        &FlatCatalog::default(),
-        &mut vertices,
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &texture_catalog(),
-    )
-    .unwrap();
+    let vertices = WallFixture {
+        sky_tops: Some(tops.to_vec()),
+        ..WallFixture::new(&[side(0), side(back.unwrap_or(0))], sectors)
+    }
+    .walls(line, (64.0, 0.0))
+    .vertices;
     assert!(
         vertices.iter().all(|vertex| vertex.light.surface == SurfaceKind::Sky)
     );
