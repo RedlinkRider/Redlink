@@ -185,13 +185,18 @@ parity plan unless a step is needed sooner.
 
 ## Later: app modules and crate boundaries
 
-- [ ] Review the responsibility of each non-test Rust module. Start with the
-  longest files: `crates/render/src/scene/mesh/geometry.rs`,
-  `crates/app/src/session/mod.rs`, and `crates/app/src/menu/mod.rs`. Describe
-  each module's job in one sentence and use responsibilities that change
-  independently as candidates for splits. Add short `//!` docs where the
-  module's purpose, ownership, or caller obligations are unclear from the code.
-  Record boundaries that span crates or subsystems in the architecture docs.
+- [ ] Review the responsibility of each non-test Rust module. `redlink` is done;
+  `redlink-render` comes next, starting with
+  `crates/render/src/scene/mesh/geometry.rs`, then `redlink-resources` and
+  `redlink-engine`. Describe each module's job in one sentence and use
+  responsibilities that change independently as candidates for splits. Add short
+  `//!` docs where the module's purpose, ownership, or caller obligations are
+  unclear from the code. Record boundaries that span crates or subsystems in the architecture docs.
+- [ ] Move the drawing of the main menu, the Options list and the HUD to `redlink-ui`, as
+  [planned](architecture/presentation-ui.md#scope-and-migration). Each reads engine or app types
+  today, so give it a snapshot of plain values first.
+- [ ] Drop the `let _ =` in front of `ScreenUi` setters in `crates/app/src`, most of them in
+  `menu/layout.rs` and `window/loading.rs`. The setters return a plain `bool` that may be ignored.
 - [ ] Make `PlayerSpawnError` usable with `?` in ordinary Rust clients. Give each variant a
   readable message, implement `std::error::Error`, and remove debug-string conversion from
   the offscreen example. Review other public spawn errors for the same issue.
