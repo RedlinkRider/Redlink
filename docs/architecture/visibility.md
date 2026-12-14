@@ -11,9 +11,9 @@ drawn, is covered in [Line mapping](automap.md#line-mapping).
   (`crates/render/src/scene/gpu_culling.rs`) where the device supports indirect multi-draw counts, otherwise on the CPU
   (`crates/render/src/scene/culling/mod.rs`), which merges visible neighbours into one draw. A cluster's vertical bounds
   follow the live heights of the planes its vertices use (`crates/render/src/scene/culling/heights.rs`).
-* World sprites are tested on the CPU (`crates/app/src/things.rs`). Things that never move are first tested by 256-unit
-  map cell and monsters by position, both against the view as seen from above. Only the rest get their picture, light
-  and an exact test.
+* World sprites are tested on the CPU (`crates/app/src/things/mod.rs`). Things that never move are first tested by
+  256-unit map cell and monsters by position, both against the view as seen from above. Only the rest get their picture,
+  light and an exact test.
 * Nothing yet skips geometry or sprites hidden behind walls.
 
 ## Requirements

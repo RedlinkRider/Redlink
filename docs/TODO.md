@@ -212,10 +212,6 @@ parity plan unless a step is needed sooner.
 - [ ] Rename the app's internal `noclip` names (`LaunchFlags::noclip`, `toggle_noclip`, `noclip_active`) to
   free flight, in a mechanical commit. The launch switch is already `--dev-free-flight`. The
   on-screen `NOCLIP` label is the owner's call.
-- [ ] Move startup sprite decoding into `crates/app/src/things/decode.rs`.
-  Group sprite lump lookup, frames, rotations, mirroring, and image caching
-  there. Keep the `WorldThingSprites` API and its upload and per-frame work
-  together, including interpolation, lighting, and visibility checks.
 - [ ] Reassess extracting CPU scene construction from `redlink-render` if a
   standalone geometry tool or CI job needs to compile without `wgpu`.
   `build_map_scene` already accepts decoded map and texture data and returns a

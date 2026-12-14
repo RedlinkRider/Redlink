@@ -1,7 +1,10 @@
+use super::decode::{
+    actor_sprite_frames, mirror_sprite_image, resolve_monster_images,
+    thing_sprite_frame,
+};
 use super::{
-    OverheadView, SpriteFrame, SpriteImage, ThingFrame, actor_sprite_frames,
-    direction_index, frame_for_tick, mirror_sprite_image, object_base_height,
-    resolve_monster_images, sprite_in_view, thing_sprite_frame, world_position,
+    OverheadView, SpriteFrame, SpriteImage, ThingFrame, direction_index,
+    frame_for_tick, object_base_height, sprite_in_view, world_position,
 };
 use redlink_engine::{DoomThingSpawnHeight, MapPoint, doom_thing_appearance};
 use redlink_render::MaterialTexels;
