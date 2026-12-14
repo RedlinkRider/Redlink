@@ -11,27 +11,20 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
         redlink_resources::MapVertex { x: 64.0, y: 64.0 },
         redlink_resources::MapVertex { x: 0.0, y: 64.0 },
     ];
+    let drawn = |initial_height, plane| DrawnPlane {
+        subsector: 7,
+        initial_height,
+        height: unlimited(plane),
+        material: SceneMaterial {
+            name: flat_name,
+            kind: SceneMaterialKind::Flat,
+        },
+        surface: SurfaceKind::Plane,
+    };
     let mut mesh = MeshBuffers::default();
-    append_plane(
-        &polygon,
-        7,
-        0,
-        unlimited(ScenePlane::floor(0)),
-        SceneMaterial { name: flat_name, kind: SceneMaterialKind::Flat },
-        SurfaceKind::Plane,
-        &mut mesh,
-    )
-    .unwrap();
-    append_plane(
-        &polygon,
-        7,
-        128,
-        unlimited(ScenePlane::ceiling(0)),
-        SceneMaterial { name: flat_name, kind: SceneMaterialKind::Flat },
-        SurfaceKind::Plane,
-        &mut mesh,
-    )
-    .unwrap();
+    append_plane(&polygon, &drawn(0, ScenePlane::floor(0)), &mut mesh).unwrap();
+    append_plane(&polygon, &drawn(128, ScenePlane::ceiling(0)), &mut mesh)
+        .unwrap();
 
     let MeshBuffers { vertices, indices, materials, .. } = mesh;
     let floor_normal = (vertices[1].position - vertices[0].position)

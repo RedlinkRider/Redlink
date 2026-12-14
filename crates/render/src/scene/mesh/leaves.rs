@@ -117,7 +117,8 @@ pub(crate) fn bsp_cell_polygons(
     planes
 }
 
-fn leaf_segs<'a>(
+/// The SEGs of a leaf, or `None` when its range is invalid.
+pub(super) fn leaf_segs<'a>(
     subsector: &MapSubsector,
     segs: &'a [MapSeg],
 ) -> Option<&'a [MapSeg]> {

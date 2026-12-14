@@ -32,6 +32,13 @@ pub(super) struct ShownPlanes {
     pub(super) step: Option<usize>,
 }
 
+impl ShownPlanes {
+    /// Both planes of `sector`.
+    pub(super) const fn whole(sector: usize) -> Self {
+        Self { sector, floor: true, ceiling: true, step: None }
+    }
+}
+
 /// A convex part of a leaf and what shows past its own planes there.
 pub(super) type SurroundedPart = (Vec<MapVertex>, Option<ShownPlanes>);
 

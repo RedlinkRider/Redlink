@@ -2,7 +2,8 @@
 
 use glam::Vec3;
 use redlink_resources::{
-    DecodedMap, FlatCatalog, LumpName, MapVertex, resolve_base_subsector_sector,
+    DecodedMap, FlatCatalog, LumpName, MapLinedef, MapSeg, MapVertex,
+    resolve_base_subsector_sector,
 };
 
 mod ceiling_openings;
@@ -13,11 +14,13 @@ mod render_sector;
 
 use ceiling_openings::CeilingOpenings;
 pub(super) use free_standing::joined_lines;
-use free_standing::{FreeStandingLines, ShownPlanes};
+use free_standing::{FreeStandingLines, ShownPlanes, SurroundedPart};
 use open_steps::OpenSteps;
 
 use super::buffers::{MeshBuffers, to_index};
-use super::leaves::{bsp_cell_polygons, subsector_polygon};
+use super::leaves::{
+    LeafPlanes, bsp_cell_polygons, leaf_segs, subsector_polygon,
+};
 use super::polygon::{centroid, polygon_area, polygon_is_strictly_convex};
 use super::sector_lines::SectorLines;
 use super::{
@@ -33,214 +36,274 @@ pub(super) fn append_planes(
     inputs: &SceneInputs<'_>,
     mesh: &mut MeshBuffers,
 ) -> Result<SceneDiagnostics, SceneError> {
-    let &SceneInputs {
-        vertices,
-        sidedefs,
-        sectors,
-        flats,
-        sky,
-        moving,
-        changing_floors,
-        ..
-    } = inputs;
     let segs: Vec<_> = map.segs().collect();
     let lines: Vec<_> = map.linedefs().collect();
-    let boundaries = render_sector::Boundaries::new(&lines, sidedefs, vertices);
-    let sector_lines = SectorLines::new(&lines, sidedefs, vertices);
-    let free_standing =
-        FreeStandingLines::new(&lines, sidedefs, vertices, &sector_lines);
-    let ceiling_openings =
-        CeilingOpenings::new(&lines, sidedefs, sectors, vertices, moving);
-    let open_steps = OpenSteps::new(
-        &lines,
-        sidedefs,
-        sectors,
-        vertices,
-        moving,
-        &ceiling_openings,
-    );
-    let mut bsp_polygons =
-        bsp_cell_polygons(map, vertices, &sector_lines).into_iter();
+    let sector_lines =
+        SectorLines::new(&lines, inputs.sidedefs, inputs.vertices);
+    let builder = PlaneBuilder::new(inputs, &lines, &sector_lines);
+    let leaves = bsp_cell_polygons(map, inputs.vertices, &sector_lines);
     let mut diagnostics = SceneDiagnostics {
         subsectors_total: map.subsectors().len(),
         ..SceneDiagnostics::default()
     };
-    for (subsector_index, subsector) in map.subsectors().enumerate() {
-        let leaf = bsp_polygons.next().unwrap_or_default();
-        let pieces = leaf.own;
-        let Some(end) = subsector.first_seg.checked_add(subsector.seg_count)
-        else {
-            return Err(SceneError::InvalidSubsector(subsector_index));
-        };
-        let Some(run) = segs.get(subsector.first_seg..end) else {
-            return Err(SceneError::InvalidSubsector(subsector_index));
-        };
-        if subsector_polygon(run, vertices).is_some() {
+    for (index, (subsector, leaf)) in map.subsectors().zip(&leaves).enumerate()
+    {
+        let segs = leaf_segs(&subsector, &segs)
+            .ok_or(SceneError::InvalidSubsector(index))?;
+        if subsector_polygon(segs, inputs.vertices).is_some() {
             diagnostics.closed_seg_chains += 1;
         }
-        // The largest piece stands for the leaf where one polygon is needed.
-        let largest = pieces
-            .iter()
-            .max_by(|first, second| {
-                polygon_area(first).total_cmp(&polygon_area(second))
-            })
-            .or_else(|| leaf.handed.first().map(|(_, piece)| piece));
-        let Some(polygon) = largest else {
-            diagnostics.rejected_bsp_cells += 1;
-            diagnostics.rejected_bsp_cell_indices.push(subsector_index);
+        let Some(polygon) = check_leaf(leaf, index, &mut diagnostics) else {
             continue;
         };
-        diagnostics.bounded_bsp_cells += 1;
-        if !pieces.iter().all(|piece| polygon_is_strictly_convex(piece)) {
-            diagnostics.invalid_plane_polygons += 1;
-            diagnostics.invalid_plane_polygon_indices.push(subsector_index);
-            continue;
-        }
-        diagnostics.valid_plane_polygons += 1;
-        let (sector_index, mixed) =
-            resolve_base_subsector_sector(run, &lines, sidedefs)
-                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
+        let (sector, mixed) =
+            resolve_base_subsector_sector(segs, &lines, inputs.sidedefs)
+                .ok_or(SceneError::InvalidSubsector(index))?;
         if mixed {
             diagnostics.mixed_sector_subsectors += 1;
-            diagnostics.mixed_sector_subsector_indices.push(subsector_index);
+            diagnostics.mixed_sector_subsector_indices.push(index);
         }
-        let plane_sector = boundaries
-            .for_self_referencing_leaf(run, polygon)
-            .unwrap_or(sector_index);
-        let surrounded =
-            run.iter().find_map(|seg| seg.linedef).and_then(|line| {
-                free_standing.surrounded_parts(
-                    line,
-                    plane_sector,
-                    &pieces,
-                    sectors,
-                    moving,
-                )
-            });
-        // Split alike and drawn last, so that planes at one height agree.
-        let own: Vec<_> = match &surrounded {
-            Some(parts) => parts.iter().map(|(piece, _)| piece).collect(),
-            None => pieces.iter().collect(),
-        };
-        let around = surrounded
+        let sector = builder
+            .boundaries
+            .for_self_referencing_leaf(segs, polygon)
+            .unwrap_or(sector);
+        let surrounded = builder.surrounded_parts(segs, sector, &leaf.own);
+        for part in builder.shown_parts(sector, leaf, surrounded.as_deref()) {
+            builder.append_part(index, &part, mesh)?;
+        }
+    }
+    Ok(diagnostics)
+}
+
+/// Counts the leaf in `diagnostics` and returns the polygon that stands for
+/// it where one is needed, its largest. `None` when it can't be drawn.
+fn check_leaf<'a>(
+    leaf: &'a LeafPlanes,
+    index: usize,
+    diagnostics: &mut SceneDiagnostics,
+) -> Option<&'a [MapVertex]> {
+    let largest = leaf
+        .own
+        .iter()
+        .max_by(|first, second| {
+            polygon_area(first).total_cmp(&polygon_area(second))
+        })
+        .or_else(|| leaf.handed.first().map(|(_, piece)| piece));
+    let Some(polygon) = largest else {
+        diagnostics.rejected_bsp_cells += 1;
+        diagnostics.rejected_bsp_cell_indices.push(index);
+        return None;
+    };
+    diagnostics.bounded_bsp_cells += 1;
+    if !leaf.own.iter().all(|piece| polygon_is_strictly_convex(piece)) {
+        diagnostics.invalid_plane_polygons += 1;
+        diagnostics.invalid_plane_polygon_indices.push(index);
+        return None;
+    }
+    diagnostics.valid_plane_polygons += 1;
+    Some(polygon)
+}
+
+/// Pieces of a leaf and the planes drawn in them.
+struct ShownPart<'a> {
+    shown: ShownPlanes,
+    pieces: Vec<&'a Vec<MapVertex>>,
+}
+
+/// Decides which sectors' planes show in each leaf, and draws them.
+struct PlaneBuilder<'a> {
+    inputs: &'a SceneInputs<'a>,
+    boundaries: render_sector::Boundaries,
+    free_standing: FreeStandingLines<'a>,
+    ceiling_openings: CeilingOpenings,
+    open_steps: OpenSteps,
+}
+
+impl<'a> PlaneBuilder<'a> {
+    fn new(
+        inputs: &'a SceneInputs<'a>,
+        lines: &[MapLinedef],
+        sector_lines: &'a SectorLines,
+    ) -> Self {
+        let &SceneInputs { vertices, sidedefs, sectors, moving, .. } = inputs;
+        let ceiling_openings =
+            CeilingOpenings::new(lines, sidedefs, sectors, vertices, moving);
+        Self {
+            inputs,
+            boundaries: render_sector::Boundaries::new(
+                lines, sidedefs, vertices,
+            ),
+            free_standing: FreeStandingLines::new(
+                lines,
+                sidedefs,
+                vertices,
+                sector_lines,
+            ),
+            open_steps: OpenSteps::new(
+                lines,
+                sidedefs,
+                sectors,
+                vertices,
+                moving,
+                &ceiling_openings,
+            ),
+            ceiling_openings,
+        }
+    }
+
+    /// The leaf's pieces split where the sector around its line changes.
+    fn surrounded_parts(
+        &self,
+        segs: &[MapSeg],
+        sector: usize,
+        pieces: &[Vec<MapVertex>],
+    ) -> Option<Vec<SurroundedPart>> {
+        self.free_standing.surrounded_parts(
+            segs.iter().find_map(|seg| seg.linedef)?,
+            sector,
+            pieces,
+            self.inputs.sectors,
+            self.inputs.moving,
+        )
+    }
+
+    /// Every set of planes shown somewhere in a leaf of `sector`, with the
+    /// pieces it shows in.
+    fn shown_parts<'p>(
+        &self,
+        sector: usize,
+        leaf: &'p LeafPlanes,
+        surrounded: Option<&'p [SurroundedPart]>,
+    ) -> Vec<ShownPart<'p>> {
+        let handed = leaf
+            .handed
             .iter()
+            .map(|(sector, piece)| (ShownPlanes::whole(*sector), piece));
+        let around = surrounded
+            .into_iter()
             .flatten()
             .filter_map(|(piece, shown)| Some(((*shown)?, piece)));
-        let whole = |sector| ShownPlanes {
-            sector,
-            floor: true,
-            ceiling: true,
-            step: None,
-        };
-        let handed =
-            leaf.handed.iter().map(|(sector, piece)| (whole(*sector), piece));
-        let mut parts: Vec<(ShownPlanes, Vec<_>)> = Vec::new();
+        let mut parts: Vec<ShownPart<'_>> = Vec::new();
         for (shown, piece) in handed.chain(around) {
-            match parts.iter_mut().find(|(other, _)| *other == shown) {
-                Some((_, pieces)) => pieces.push(piece),
-                None => parts.push((shown, vec![piece])),
+            match parts.iter_mut().find(|part| part.shown == shown) {
+                Some(part) => part.pieces.push(piece),
+                None => parts.push(ShownPart { shown, pieces: vec![piece] }),
             }
         }
-        parts.push((whole(plane_sector), own));
+        // Split alike and drawn last, so that planes at one height agree.
+        parts.push(ShownPart {
+            shown: ShownPlanes::whole(sector),
+            pieces: match surrounded {
+                Some(parts) => parts.iter().map(|(piece, _)| piece).collect(),
+                None => leaf.own.iter().collect(),
+            },
+        });
         let past_steps: Vec<_> = parts
             .iter()
-            .filter(|(shown, _)| *shown == whole(shown.sector))
-            .flat_map(|(shown, pieces)| {
-                pieces.iter().flat_map(|piece| {
-                    open_steps
-                        .shown_past(shown.sector, centroid(piece))
-                        .map(|past| (past, vec![*piece]))
+            .filter(|part| part.shown == ShownPlanes::whole(part.shown.sector))
+            .flat_map(|part| {
+                part.pieces.iter().flat_map(|piece| {
+                    self.open_steps
+                        .shown_past(part.shown.sector, centroid(piece))
+                        .map(|shown| ShownPart { shown, pieces: vec![*piece] })
                 })
             })
             .collect();
         parts.extend(past_steps);
-        for (shown, pieces) in parts {
-            let plane_sector = shown.sector;
-            let rendered = sectors
-                .get(plane_sector)
-                .ok_or(SceneError::InvalidSubsector(subsector_index))?;
-            let (above, ceiling) = pieces
+        parts
+    }
+
+    fn append_part(
+        &self,
+        subsector: usize,
+        part: &ShownPart<'_>,
+        mesh: &mut MeshBuffers,
+    ) -> Result<(), SceneError> {
+        let shown = part.shown;
+        let sector = self
+            .inputs
+            .sectors
+            .get(shown.sector)
+            .ok_or(SceneError::InvalidSubsector(subsector))?;
+        if shown.floor {
+            let floor = ScenePlane::floor(shown.sector);
+            self.append_shown(floor, subsector, part, mesh)?;
+        }
+        if shown.ceiling {
+            let above = part
+                .pieces
                 .first()
                 .and_then(|piece| {
-                    ceiling_openings.ceiling_across(
-                        centroid(piece),
-                        rendered.ceiling_height,
-                    )
+                    self.ceiling_openings
+                        .ceiling_across(centroid(piece), sector.ceiling_height)
                 })
-                .and_then(|sector| Some((sector, sectors.get(sector)?)))
-                .unwrap_or((plane_sector, rendered));
-            for (plane, height, flat) in [
-                (
-                    ScenePlane::floor(plane_sector),
-                    rendered.floor_height,
-                    rendered.floor_flat,
-                ),
-                (
-                    ScenePlane::ceiling(above),
-                    ceiling.ceiling_height,
-                    ceiling.ceiling_flat,
-                ),
-            ] {
-                let Some(flat) = flat else { continue };
-                let limit = shown.step.map_or(HeightLimit::None, |sector| {
-                    HeightLimit::Past(ScenePlane { sector, kind: plane.kind })
-                });
-                let drawn = match plane.kind {
-                    PlaneKind::Floor => shown.floor,
-                    PlaneKind::Ceiling => shown.ceiling,
-                };
-                if !drawn {
-                    continue;
-                }
-                let mutable_floor = plane.kind == PlaneKind::Floor
-                    && changing_floors.contains(&plane.sector);
-                let resolved = if mutable_floor {
-                    floor_material(flat, sky, flats)
-                        .map(|material| (material, SurfaceKind::Plane))
-                } else {
-                    plane_surface(flat, plane.kind, sky, flats)?
-                };
-                let Some((material, surface)) = resolved else {
-                    if mutable_floor {
-                        return Err(SceneError::MissingFlat(flat));
-                    }
-                    continue;
-                };
-                // A sky ceiling is drawn at its group's highest ceiling.
-                let group_top = sky
-                    .filter(|_| {
-                        surface == SurfaceKind::Sky
-                            && plane.kind == PlaneKind::Ceiling
-                    })
-                    .and_then(|sky| sky.top(plane.sector))
-                    .and_then(|top| {
-                        Some((top, sectors.get(top)?.ceiling_height))
-                    });
-                let (plane, height) = match group_top {
-                    Some((top, height)) => (ScenePlane::ceiling(top), height),
-                    None => (plane, height),
-                };
-                for piece in &pieces {
-                    if mutable_floor {
-                        mesh.floor_batches.push(SceneFloorBatch {
-                            sector: plane.sector,
-                            batch: mesh.batches.len(),
-                        });
-                    }
-                    append_plane(
-                        piece,
-                        subsector_index,
-                        height,
-                        VertexHeight { plane, limit },
-                        material,
-                        surface,
-                        mesh,
-                    )?;
-                }
-            }
+                .filter(|above| *above < self.inputs.sectors.len())
+                .unwrap_or(shown.sector);
+            let ceiling = ScenePlane::ceiling(above);
+            self.append_shown(ceiling, subsector, part, mesh)?;
         }
+        Ok(())
     }
-    Ok(diagnostics)
+
+    /// Draws `plane` in all pieces of `part`, unless it has no flat or is
+    /// open sky.
+    fn append_shown(
+        &self,
+        plane: ScenePlane,
+        subsector: usize,
+        part: &ShownPart<'_>,
+        mesh: &mut MeshBuffers,
+    ) -> Result<(), SceneError> {
+        let &SceneInputs { sectors, flats, sky, changing_floors, .. } =
+            self.inputs;
+        let Some(sector) = sectors.get(plane.sector) else { return Ok(()) };
+        let (height, flat) = match plane.kind {
+            PlaneKind::Floor => (sector.floor_height, sector.floor_flat),
+            PlaneKind::Ceiling => (sector.ceiling_height, sector.ceiling_flat),
+        };
+        let Some(flat) = flat else { return Ok(()) };
+        let changing = plane.kind == PlaneKind::Floor
+            && changing_floors.contains(&plane.sector);
+        let drawn = if changing {
+            let material = floor_material(flat, sky, flats)
+                .ok_or(SceneError::MissingFlat(flat))?;
+            Some((material, SurfaceKind::Plane))
+        } else {
+            plane_surface(flat, plane.kind, sky, flats)?
+        };
+        let Some((material, surface)) = drawn else { return Ok(()) };
+        let limit = part.shown.step.map_or(HeightLimit::None, |sector| {
+            HeightLimit::Past(ScenePlane { sector, kind: plane.kind })
+        });
+        // A sky ceiling is drawn at its group's highest ceiling.
+        let group_top = sky
+            .filter(|_| {
+                surface == SurfaceKind::Sky && plane.kind == PlaneKind::Ceiling
+            })
+            .and_then(|sky| sky.top(plane.sector))
+            .and_then(|top| Some((top, sectors.get(top)?.ceiling_height)));
+        let (plane, initial_height) = match group_top {
+            Some((top, height)) => (ScenePlane::ceiling(top), height),
+            None => (plane, height),
+        };
+        let drawn = DrawnPlane {
+            subsector,
+            initial_height,
+            height: VertexHeight { plane, limit },
+            material,
+            surface,
+        };
+        for piece in &part.pieces {
+            if changing {
+                mesh.floor_batches.push(SceneFloorBatch {
+                    sector: plane.sector,
+                    batch: mesh.batches.len(),
+                });
+            }
+            append_plane(piece, &drawn, mesh)?;
+        }
+        Ok(())
+    }
 }
 
 /// Material for a floor whose projection can change with its flat.
@@ -280,28 +343,34 @@ pub(super) fn plane_surface(
     Ok(Some((material, SurfaceKind::Plane)))
 }
 
+/// A floor or ceiling as drawn in one subsector.
+pub(super) struct DrawnPlane {
+    pub(super) subsector: usize,
+    pub(super) initial_height: i32,
+    pub(super) height: VertexHeight,
+    pub(super) material: SceneMaterial,
+    pub(super) surface: SurfaceKind,
+}
+
+/// Appends one convex polygon of a plane.
 pub(super) fn append_plane(
     polygon: &[MapVertex],
-    subsector: usize,
-    initial: i32,
-    height: VertexHeight,
-    material: SceneMaterial,
-    surface: SurfaceKind,
+    drawn: &DrawnPlane,
     mesh: &mut MeshBuffers,
 ) -> Result<(), SceneError> {
-    let plane = height.plane;
+    let plane = drawn.height.plane;
     let base = to_index(mesh.vertices.len())?;
     for point in polygon {
         let x = finite_f32("subsector X", point.x)?;
         let map_y = finite_f32("subsector Y", point.y)?;
         mesh.vertices.push(SceneVertex {
-            position: Vec3::new(x, initial as f32, -map_y),
+            position: Vec3::new(x, drawn.initial_height as f32, -map_y),
             uv: [x / 64.0, -map_y / 64.0],
-            height,
+            height: drawn.height,
             texture_anchor: None,
             masked: None,
-            light: VertexLight { sector: plane.sector, surface },
-            owner: SurfaceOwner::Subsector(subsector),
+            light: VertexLight { sector: plane.sector, surface: drawn.surface },
+            owner: SurfaceOwner::Subsector(drawn.subsector),
             wall_scroll: super::WallScroll::default(),
         });
     }
@@ -315,6 +384,6 @@ pub(super) fn append_plane(
             mesh.indices.extend([base, middle, last]);
         }
     }
-    let material = mesh.material_index(material);
+    let material = mesh.material_index(drawn.material);
     mesh.push_batch(material, first_index)
 }
