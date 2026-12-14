@@ -17,8 +17,8 @@ pub(super) struct OverlayText {
     fps: ScreenUiId,
     /// The level's time, monsters, items and secrets.
     stats: [ScreenUiId; 4],
-    /// The graphics backend, clusters and draw calls.
-    renderer: ScreenUiId,
+    /// The graphics backend, clusters, GPU culling and draw calls.
+    renderer: [ScreenUiId; 4],
     /// The level tic the stats were last counted on.
     counted_tic: Option<u32>,
     shown: ShownText,
@@ -35,7 +35,9 @@ impl OverlayText {
             stats: std::array::from_fn(|_| {
                 text.add_right_aligned("", [0.0; 2])
             }),
-            renderer: text.add_right_aligned("", [0.0; 2]),
+            renderer: std::array::from_fn(|_| {
+                text.add_right_aligned("", [0.0; 2])
+            }),
             counted_tic: None,
             shown: ShownText::default(),
             renderer_shown: false,
@@ -51,8 +53,11 @@ impl OverlayText {
     }
 
     #[cfg(feature = "devtools")]
-    pub(super) fn set_renderer(&self, text: &mut ScreenUi, line: &str) {
-        text.set_text(self.renderer, line);
+    pub(super) fn set_renderer(&self, text: &mut ScreenUi, info: &str) {
+        let lines = info.lines().chain(std::iter::repeat(""));
+        for (id, line) in self.renderer.into_iter().zip(lines) {
+            text.set_text(id, line);
+        }
     }
 
     pub(super) const fn show(&mut self, shown: ShownText, renderer: bool) {
@@ -123,8 +128,12 @@ impl OverlayText {
                 y += self.line_height;
             }
         }
-        text.set_position(self.renderer, [right, y.max(left_bottom)]);
-        text.set_visible(self.renderer, self.renderer_shown);
+        y = y.max(left_bottom);
+        for id in self.renderer {
+            text.set_position(id, [right, y]);
+            text.set_visible(id, self.renderer_shown);
+            y += self.line_height;
+        }
     }
 }
 

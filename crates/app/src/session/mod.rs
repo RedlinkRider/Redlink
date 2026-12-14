@@ -609,11 +609,11 @@ impl Session {
     }
 
     #[cfg(feature = "devtools")]
-    pub(super) fn set_renderer_line(&mut self, line: &str) {
+    pub(super) fn set_renderer_info(&mut self, info: &str) {
         if let (Some(text), Some(overlay)) =
             (&mut self.screen_text, &self.overlay_text)
         {
-            overlay.set_renderer(text, line);
+            overlay.set_renderer(text, info);
         }
     }
 

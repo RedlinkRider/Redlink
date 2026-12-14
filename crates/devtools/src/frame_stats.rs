@@ -171,9 +171,9 @@ pub fn culling_report(stats: CullingStats) -> String {
     )
 }
 
-/// The mean scene work per frame in one short line for the screen; empty when
-/// no frame drew a scene.
-pub fn renderer_line(backend: &str, stats: CullingStats) -> String {
+/// The mean scene work per frame for the screen, one fact a line; empty when no
+/// frame drew a scene.
+pub fn renderer_info(backend: &str, stats: CullingStats) -> String {
     if stats.frames == 0 {
         return String::new();
     }
@@ -182,11 +182,11 @@ pub fn renderer_line(backend: &str, stats: CullingStats) -> String {
     let draws = per_frame(stats.draws);
     if stats.gpu_frames > 0 {
         return format!(
-            "{backend}: {tested:.0} clusters, GPU culled, {draws:.0} draws"
+            "{backend}\n{tested:.0} clusters\nGPU culled\n{draws:.0} draws"
         );
     }
     let drawn = per_frame(stats.clusters_drawn);
-    format!("{backend}: {drawn:.0}/{tested:.0} clusters, {draws:.0} draws")
+    format!("{backend}\n{drawn:.0}/{tested:.0} clusters\n{draws:.0} draws")
 }
 
 /// Describes one occlusion probe of the interval's view.

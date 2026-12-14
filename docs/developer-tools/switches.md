@@ -8,10 +8,10 @@ the `devtools` feature leave the category out and ignore the saved values.
 Show Position shows the line described below while playing too. Hide Weapon draws the view without
 the weapon in hand, which still works and fires.
 
-Show Renderer Info adds a line at the top right, updated with the frame rate: the graphics backend,
+Show Renderer Info adds lines at the top right, updated with the frame rate: the graphics backend,
 the [clusters](../architecture/visibility.md) drawn of those tested, and the draw calls,
-all per frame. When the GPU culls, the CPU never learns how many clusters were drawn, so the line
-says so and gives the number tested. The line stays empty while `redlink dev frame-stats` measures,
+all per frame. When the GPU culls, the CPU never learns how many clusters were drawn, so the lines
+say so and give the number tested. They stay empty while `redlink dev frame-stats` measures,
 because both read the same counters.
 
 The `--dev-free-flight` switch starts with the free-flight camera instead of player collision.

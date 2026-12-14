@@ -89,7 +89,7 @@ fn renderer_info_stays_below_the_text_at_the_top_left() {
         let mut overlay = OverlayText::new(&mut text, &font());
         overlay.show(ShownText { fps, ..NOTHING }, true);
         overlay.set_fps(&mut text, 60);
-        overlay.set_renderer(&mut text, "VULKAN");
+        overlay.set_renderer(&mut text, "VULKAN\n9 DRAWS");
         overlay.place(
             &mut text,
             false,
@@ -100,8 +100,10 @@ fn renderer_info_stays_below_the_text_at_the_top_left() {
         );
         let mut sprites = Vec::new();
         text.append_sprites(&mut sprites);
-        let line = &sprites[sprites.len() - "VULKAN".len()..];
-        assert!(line.iter().all(|sprite| sprite.position[1] == top));
+        let info = &sprites[sprites.len() - "VULKAN9DRAWS".len()..];
+        let (backend, draws) = info.split_at("VULKAN".len());
+        assert!(backend.iter().all(|sprite| sprite.position[1] == top));
+        assert!(draws.iter().all(|sprite| sprite.position[1] == top + GLYPH));
     }
 }
 

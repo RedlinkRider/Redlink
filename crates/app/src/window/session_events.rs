@@ -187,8 +187,8 @@ impl WindowSession {
             self.session.set_fps(fps);
             #[cfg(feature = "devtools")]
             if self.frame_report.is_none() {
-                self.session.set_renderer_line(
-                    &redlink_devtools::frame_stats::renderer_line(
+                self.session.set_renderer_info(
+                    &redlink_devtools::frame_stats::renderer_info(
                         &self.renderer.adapter().backend,
                         self.renderer.take_culling_stats(),
                     ),
