@@ -1,5 +1,6 @@
 use super::ScreenRenderer;
 use crate::gpu;
+use crate::image::validate_texel_data;
 use crate::{PALETTE_SIZE, RenderError, ScreenImage};
 
 /// Width of atlas shelves when no image is wider.
@@ -30,36 +31,23 @@ impl ScreenRenderer {
             return Err(RenderError::InvalidScreenPalette);
         }
         for image in images {
-            let expected = (image.width as usize)
-                .checked_mul(image.height as usize)
-                .and_then(|texels| texels.checked_mul(2));
-            if image.width == 0
-                || image.height == 0
-                || expected != Some(image.texels.len())
-            {
-                return Err(RenderError::InvalidScreenImage);
-            }
+            validate_texel_data(
+                image.width,
+                image.height,
+                2,
+                image.texels.len(),
+            )
+            .map_err(|_| RenderError::InvalidScreenImage)?;
         }
         let maximum = device.limits().max_texture_dimension_2d;
         let sizes: Vec<_> =
             images.iter().map(|image| [image.width, image.height]).collect();
         let (rects, atlas_size) =
             pack(&sizes, maximum).ok_or(RenderError::ScreenAtlasTooLarge)?;
-        let mut texels =
-            vec![0; atlas_size[0] as usize * atlas_size[1] as usize * 2];
-        for (image, rect) in images.iter().zip(&rects) {
-            let row_bytes = image.width as usize * 2;
-            for (row, source) in
-                image.texels.chunks_exact(row_bytes).enumerate()
-            {
-                let start = ((rect[1] as usize + row) * atlas_size[0] as usize
-                    + rect[0] as usize)
-                    * 2;
-                if let Some(target) = texels.get_mut(start..start + row_bytes) {
-                    target.copy_from_slice(source);
-                }
-            }
-        }
+        let texels = fill(
+            atlas_size,
+            rects.iter().zip(images.iter().map(|image| image.texels)),
+        );
         let texture = gpu::upload_texture(
             device,
             queue,
@@ -118,7 +106,7 @@ impl ScreenRenderer {
                     resource: self.border_buffer.as_entire_binding(),
                 }],
             }));
-        self.sprite_count = 0;
+        self.sprites.empty();
         Ok(())
     }
 }
@@ -144,6 +132,27 @@ pub(crate) fn pack(
         }
         width = width.saturating_mul(2).min(maximum);
     }
+}
+
+/// The texels of an atlas of `size`, with each image's two-byte texels
+/// copied into its rectangle.
+pub(crate) fn fill<'a>(
+    size: [u32; 2],
+    images: impl Iterator<Item = (&'a [u32; 4], &'a [u8])>,
+) -> Vec<u8> {
+    let [atlas_width, atlas_height] = size.map(|side| side as usize);
+    let mut texels = vec![0; atlas_width * atlas_height * 2];
+    for (rect, image) in images {
+        let [x, y, width, _] = rect.map(|value| value as usize);
+        let row_bytes = width * 2;
+        for (row, source) in image.chunks_exact(row_bytes).enumerate() {
+            let start = ((y + row) * atlas_width + x) * 2;
+            if let Some(target) = texels.get_mut(start..start + row_bytes) {
+                target.copy_from_slice(source);
+            }
+        }
+    }
+    texels
 }
 
 fn pack_at_width(

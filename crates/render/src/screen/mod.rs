@@ -8,7 +8,7 @@
 
 use bytemuck::{Pod, Zeroable};
 
-use crate::gpu;
+use crate::gpu::{self, InstanceBuffer};
 use crate::{RenderError, ScreenFlash, ScreenShade, ScreenSprite};
 
 pub(crate) mod atlas;
@@ -89,9 +89,7 @@ pub(super) struct ScreenRenderer {
     flash_active: bool,
     uniform: wgpu::Buffer,
     atlas: Option<Atlas>,
-    sprites: Option<wgpu::Buffer>,
-    sprite_capacity: usize,
-    sprite_count: u32,
+    sprites: InstanceBuffer,
     /// Runs of sprites in draw order.
     runs: Vec<SpriteRun>,
     /// The fuzz pipeline, when the surface can be copied.
@@ -166,9 +164,7 @@ impl ScreenRenderer {
             flash_active: false,
             uniform,
             atlas: None,
-            sprites: None,
-            sprite_capacity: 0,
-            sprite_count: 0,
+            sprites: InstanceBuffer::new("Redlink screen sprites"),
             runs: Vec::new(),
             fuzz: None,
         }
@@ -279,28 +275,11 @@ impl ScreenRenderer {
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let count = u32::try_from(instances.len())
+        self.sprites
+            .write(device, queue, &instances)
             .map_err(|_| RenderError::InvalidScreenSprite)?;
-        if instances.len() > self.sprite_capacity {
-            let capacity = instances.len().next_power_of_two();
-            self.sprites =
-                Some(device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("Redlink screen sprites"),
-                    size: (capacity * std::mem::size_of::<GpuSprite>()) as u64,
-                    usage: wgpu::BufferUsages::VERTEX
-                        | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                }));
-            self.sprite_capacity = capacity;
-        }
-        if let Some(buffer) = &self.sprites
-            && !instances.is_empty()
-        {
-            queue.write_buffer(buffer, 0, bytemuck::cast_slice(&instances));
-        }
-        self.sprite_count = count;
         self.runs.clear();
-        for (index, sprite) in (0..count).zip(sprites) {
+        for (index, sprite) in (0..self.sprites.count()).zip(sprites) {
             let fuzz = sprite.shade == ScreenShade::Fuzz;
             let in_view =
                 fuzz || matches!(sprite.shade, ScreenShade::Colormap(_));
@@ -387,7 +366,7 @@ impl ScreenRenderer {
     }
 
     pub(super) fn has_sprites(&self) -> bool {
-        self.sprite_count > 0 && self.atlas.is_some()
+        self.sprites.count() > 0 && self.atlas.is_some()
     }
 
     pub(super) fn has_draw_work(&self) -> bool {
@@ -432,7 +411,8 @@ impl ScreenRenderer {
             pass.set_bind_group(1, bindings, &[]);
             pass.draw(0..3, 0..1);
         }
-        let (Some(atlas), Some(sprites)) = (&self.atlas, &self.sprites) else {
+        let (Some(atlas), Some(sprites)) = (&self.atlas, self.sprites.buffer())
+        else {
             return;
         };
         queue.write_buffer(

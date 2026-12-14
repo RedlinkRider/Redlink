@@ -8,7 +8,7 @@ use bytemuck::{Pod, Zeroable};
 
 #[cfg(test)]
 use crate::MapGrid;
-use crate::gpu;
+use crate::gpu::{self, InstanceBuffer};
 use crate::{MapLine, MapLineSet, MapView, RenderError};
 
 #[repr(C)]
@@ -34,14 +34,6 @@ struct MapUniform {
     grid_padding: [u32; 2],
 }
 
-/// A growable instance buffer for one line set.
-#[derive(Default)]
-struct LineBuffer {
-    buffer: Option<wgpu::Buffer>,
-    capacity: usize,
-    count: u32,
-}
-
 pub(super) struct MapRenderer {
     layout: wgpu::BindGroupLayout,
     pipeline: wgpu::RenderPipeline,
@@ -50,14 +42,14 @@ pub(super) struct MapRenderer {
     uniform_buffer: wgpu::Buffer,
     palette: [[u8; 4]; 256],
     bind_group: wgpu::BindGroup,
-    level: LineBuffer,
-    markers: LineBuffer,
+    level: InstanceBuffer,
+    markers: InstanceBuffer,
 }
 
 impl MapRenderer {
     pub(super) fn clear(&mut self) {
-        self.level = LineBuffer::default();
-        self.markers = LineBuffer::default();
+        self.level = line_buffer();
+        self.markers = line_buffer();
         self.grid_visible = false;
     }
 
@@ -96,8 +88,8 @@ impl MapRenderer {
             uniform_buffer,
             palette: [[0; 4]; 256],
             bind_group,
-            level: LineBuffer::default(),
-            markers: LineBuffer::default(),
+            level: line_buffer(),
+            markers: line_buffer(),
         }
     }
 
@@ -119,31 +111,13 @@ impl MapRenderer {
         lines: &[MapLine],
     ) -> Result<(), RenderError> {
         let lines = gpu_lines(lines)?;
-        let count = u32::try_from(lines.len())
-            .map_err(|_| RenderError::TooManyMapLines)?;
         let target = match set {
             MapLineSet::Level => &mut self.level,
             MapLineSet::Markers => &mut self.markers,
         };
-        if lines.len() > target.capacity {
-            let capacity = lines.len().next_power_of_two();
-            target.buffer =
-                Some(device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("Redlink map lines"),
-                    size: (capacity * std::mem::size_of::<GpuMapLine>()) as u64,
-                    usage: wgpu::BufferUsages::VERTEX
-                        | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                }));
-            target.capacity = capacity;
-        }
-        if let Some(buffer) = &target.buffer
-            && !lines.is_empty()
-        {
-            queue.write_buffer(buffer, 0, bytemuck::cast_slice(&lines));
-        }
-        target.count = count;
-        Ok(())
+        target
+            .write(device, queue, &lines)
+            .map_err(|_| RenderError::TooManyMapLines)
     }
 
     pub(super) fn set_palette(
@@ -190,14 +164,18 @@ impl MapRenderer {
         }
         pass.set_pipeline(&self.pipeline);
         for lines in [&self.level, &self.markers] {
-            if let Some(buffer) = &lines.buffer
-                && lines.count > 0
+            if let Some(buffer) = lines.buffer()
+                && lines.count() > 0
             {
                 pass.set_vertex_buffer(0, buffer.slice(..));
-                pass.draw(0..6, 0..lines.count);
+                pass.draw(0..6, 0..lines.count());
             }
         }
     }
+}
+
+const fn line_buffer() -> InstanceBuffer {
+    InstanceBuffer::new("Redlink map lines")
 }
 
 fn gpu_lines(lines: &[MapLine]) -> Result<Vec<GpuMapLine>, RenderError> {

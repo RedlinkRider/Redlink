@@ -3,7 +3,9 @@
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, camera::rh};
 
-use crate::gpu;
+use crate::gpu::{self, InstanceBuffer};
+use crate::image::validate_texel_data;
+use crate::screen::atlas;
 use crate::{RenderError, WorldSprite, WorldSpriteImage};
 
 /// The world-sprite shader with the shared fuzz functions.
@@ -44,11 +46,9 @@ pub(super) struct WorldSprites {
     pipeline: wgpu::RenderPipeline,
     pipeline_with_ids: Option<wgpu::RenderPipeline>,
     material: Option<WorldMaterial>,
-    sprite_buffer: Option<wgpu::Buffer>,
-    sprite_count: u32,
+    sprites: InstanceBuffer,
     /// Sprites drawn lit, before the fuzz sprites in the instance buffer.
     opaque_count: u32,
-    sprite_capacity: usize,
     gpu_sprites: Vec<GpuSprite>,
     /// The fuzz pipeline, when the surface can be copied.
     fuzz: Option<wgpu::RenderPipeline>,
@@ -58,18 +58,21 @@ struct WorldMaterial {
     _atlas: wgpu::Texture,
     palette: wgpu::Texture,
     bind_group: wgpu::BindGroup,
-    rects: Vec<[u32; 4]>,
-    sizes: Vec<[u32; 2]>,
-    offsets: Vec<[i32; 2]>,
+    images: Vec<AtlasImage>,
+}
+
+/// Where an image lies in the atlas and how it is placed.
+struct AtlasImage {
+    rect: [u32; 4],
+    size: [u32; 2],
+    offset: [i32; 2],
 }
 
 impl WorldSprites {
     pub(super) fn clear(&mut self) {
         self.material = None;
-        self.sprite_buffer = None;
-        self.sprite_count = 0;
+        self.sprites = sprite_buffer();
         self.opaque_count = 0;
-        self.sprite_capacity = 0;
         self.gpu_sprites.clear();
     }
 
@@ -98,7 +101,7 @@ impl WorldSprites {
     }
 
     pub(super) const fn has_fuzz(&self) -> bool {
-        self.fuzz.is_some() && self.opaque_count < self.sprite_count
+        self.fuzz.is_some() && self.opaque_count < self.sprites.count()
     }
 
     /// Draws the fuzz sprites over the scene copy bound by `copy`, tested
@@ -111,7 +114,7 @@ impl WorldSprites {
         copy: &wgpu::BindGroup,
     ) {
         let (Some(material), Some(buffer), Some(pipeline)) =
-            (&self.material, &self.sprite_buffer, &self.fuzz)
+            (&self.material, self.sprites.buffer(), &self.fuzz)
         else {
             return;
         };
@@ -155,7 +158,7 @@ impl WorldSprites {
         pass.set_bind_group(1, &material.bind_group, &[]);
         pass.set_bind_group(2, copy, &[]);
         pass.set_vertex_buffer(0, buffer.slice(..));
-        pass.draw(0..6, self.opaque_count..self.sprite_count);
+        pass.draw(0..6, self.opaque_count..self.sprites.count());
     }
 
     pub(super) fn new(
@@ -214,10 +217,8 @@ impl WorldSprites {
             pipeline,
             pipeline_with_ids,
             material: None,
-            sprite_buffer: None,
-            sprite_count: 0,
+            sprites: sprite_buffer(),
             opaque_count: 0,
-            sprite_capacity: 0,
             gpu_sprites: Vec::new(),
             fuzz: None,
         }
@@ -271,7 +272,7 @@ impl WorldSprites {
     ) -> Result<(), RenderError> {
         if images.is_empty() {
             self.material = None;
-            self.sprite_count = 0;
+            self.sprites.empty();
             return Ok(());
         }
         if colormap_rows < 32
@@ -280,40 +281,25 @@ impl WorldSprites {
             return Err(RenderError::InvalidWorldSpriteImage);
         }
         for image in images {
-            let expected = (image.width as usize)
-                .checked_mul(image.height as usize)
-                .and_then(|pixels| pixels.checked_mul(2));
-            if image.width == 0
-                || image.height == 0
-                || expected != Some(image.texels.len())
-            {
-                return Err(RenderError::InvalidWorldSpriteImage);
-            }
+            validate_texel_data(
+                image.width,
+                image.height,
+                2,
+                image.texels.len(),
+            )
+            .map_err(|_| RenderError::InvalidWorldSpriteImage)?;
         }
         let maximum = device.limits().max_texture_dimension_2d;
         let sizes: Vec<_> =
             images.iter().map(|image| [image.width, image.height]).collect();
-        let Some((rects, atlas_size)) =
-            crate::screen::atlas::pack(&sizes, maximum)
-        else {
+        let Some((rects, atlas_size)) = atlas::pack(&sizes, maximum) else {
             return Err(RenderError::WorldSpriteAtlasTooLarge);
         };
-        let mut texels =
-            vec![0; atlas_size[0] as usize * atlas_size[1] as usize * 2];
-        for (image, rect) in images.iter().zip(&rects) {
-            let row_bytes = image.width as usize * 2;
-            for (row, source) in
-                image.texels.chunks_exact(row_bytes).enumerate()
-            {
-                let start = ((rect[1] as usize + row) * atlas_size[0] as usize
-                    + rect[0] as usize)
-                    * 2;
-                if let Some(target) = texels.get_mut(start..start + row_bytes) {
-                    target.copy_from_slice(source);
-                }
-            }
-        }
-        let atlas = gpu::upload_texture(
+        let texels = atlas::fill(
+            atlas_size,
+            rects.iter().zip(images.iter().map(|image| image.texels)),
+        );
+        let texture = gpu::upload_texture(
             device,
             queue,
             "Redlink world-sprite atlas",
@@ -330,7 +316,7 @@ impl WorldSprites {
             colormap,
         );
         let atlas_view =
-            atlas.create_view(&wgpu::TextureViewDescriptor::default());
+            texture.create_view(&wgpu::TextureViewDescriptor::default());
         let palette_view = palette_texture
             .create_view(&wgpu::TextureViewDescriptor::default());
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -348,17 +334,20 @@ impl WorldSprites {
             ],
         });
         self.material = Some(WorldMaterial {
-            _atlas: atlas,
+            _atlas: texture,
             palette: palette_texture,
             bind_group,
-            rects,
-            sizes: images
-                .iter()
-                .map(|image| [image.width, image.height])
+            images: rects
+                .into_iter()
+                .zip(images)
+                .map(|(rect, image)| AtlasImage {
+                    rect,
+                    size: [image.width, image.height],
+                    offset: image.offset,
+                })
                 .collect(),
-            offsets: images.iter().map(|image| image.offset).collect(),
         });
-        self.sprite_count = 0;
+        self.sprites.empty();
         Ok(())
     }
 
@@ -370,7 +359,7 @@ impl WorldSprites {
     ) -> Result<(), RenderError> {
         let Some(material) = &self.material else {
             if sprites.is_empty() {
-                self.sprite_count = 0;
+                self.sprites.empty();
                 return Ok(());
             }
             return Err(RenderError::InvalidWorldSprite);
@@ -384,56 +373,21 @@ impl WorldSprites {
         for sprite in lit.chain(fuzzy) {
             let image = usize::try_from(sprite.image)
                 .ok()
-                .filter(|image| *image < material.rects.len())
+                .and_then(|image| material.images.get(image))
                 .ok_or(RenderError::InvalidWorldSprite)?;
             if !sprite.position.iter().all(|value| value.is_finite()) {
                 return Err(RenderError::InvalidWorldSprite);
             }
-            let rect = material
-                .rects
-                .get(image)
-                .copied()
-                .ok_or(RenderError::InvalidWorldSprite)?;
-            let size = material
-                .sizes
-                .get(image)
-                .copied()
-                .ok_or(RenderError::InvalidWorldSprite)?;
-            let offset = material
-                .offsets
-                .get(image)
-                .copied()
-                .ok_or(RenderError::InvalidWorldSprite)?;
             self.gpu_sprites.push(GpuSprite {
                 position: sprite.position,
-                rect,
-                size,
-                offset,
+                rect: image.rect,
+                size: image.size,
+                offset: image.offset,
                 light_level: sprite.light_level,
             });
         }
-        if self.gpu_sprites.len() > self.sprite_capacity {
-            let capacity = self.gpu_sprites.len().next_power_of_two();
-            self.sprite_buffer =
-                Some(device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("Redlink world-sprite instances"),
-                    size: (capacity * std::mem::size_of::<GpuSprite>()) as u64,
-                    usage: wgpu::BufferUsages::VERTEX
-                        | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                }));
-            self.sprite_capacity = capacity;
-        }
-        if let Some(buffer) = &self.sprite_buffer
-            && !self.gpu_sprites.is_empty()
-        {
-            queue.write_buffer(
-                buffer,
-                0,
-                bytemuck::cast_slice(&self.gpu_sprites),
-            );
-        }
-        self.sprite_count = u32::try_from(self.gpu_sprites.len())
+        self.sprites
+            .write(device, queue, &self.gpu_sprites)
             .map_err(|_| RenderError::InvalidWorldSprite)?;
         self.opaque_count = u32::try_from(opaque_count)
             .map_err(|_| RenderError::InvalidWorldSprite)?;
@@ -481,7 +435,7 @@ impl WorldSprites {
         surface_ids: bool,
     ) {
         let (Some(material), Some(buffer)) =
-            (&self.material, &self.sprite_buffer)
+            (&self.material, self.sprites.buffer())
         else {
             return;
         };
@@ -499,6 +453,10 @@ impl WorldSprites {
         pass.set_vertex_buffer(0, buffer.slice(..));
         pass.draw(0..6, 0..self.opaque_count);
     }
+}
+
+const fn sprite_buffer() -> InstanceBuffer {
+    InstanceBuffer::new("Redlink world-sprite instances")
 }
 
 /// The fuzz pipeline: tested against the scene's depth without writing it,

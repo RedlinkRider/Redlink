@@ -1,5 +1,7 @@
 //! Shorthand for the GPU objects that several passes create alike.
 
+use std::num::TryFromIntError;
+
 use wgpu::util::DeviceExt;
 
 use crate::RenderError;
@@ -137,4 +139,63 @@ pub(crate) fn check_texture_size(
         });
     }
     Ok(())
+}
+
+/// A vertex buffer with one instance per drawn thing, which grows when more
+/// are written than it holds.
+pub(crate) struct InstanceBuffer {
+    label: &'static str,
+    buffer: Option<wgpu::Buffer>,
+    count: u32,
+}
+
+impl InstanceBuffer {
+    pub(crate) const fn new(label: &'static str) -> Self {
+        Self { label, buffer: None, count: 0 }
+    }
+
+    /// The instances to draw; the buffer may hold older ones after them.
+    pub(crate) const fn count(&self) -> u32 {
+        self.count
+    }
+
+    /// The buffer, once anything has been written.
+    pub(crate) const fn buffer(&self) -> Option<&wgpu::Buffer> {
+        self.buffer.as_ref()
+    }
+
+    /// Leaves nothing to draw but keeps the buffer.
+    pub(crate) const fn empty(&mut self) {
+        self.count = 0;
+    }
+
+    /// Replaces the instances. Fails when there are more than a draw can
+    /// count.
+    pub(crate) fn write<T: bytemuck::Pod>(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        instances: &[T],
+    ) -> Result<(), TryFromIntError> {
+        self.count = u32::try_from(instances.len())?;
+        if instances.is_empty() {
+            return Ok(());
+        }
+        let bytes: &[u8] = bytemuck::cast_slice(instances);
+        let buffer = match &mut self.buffer {
+            Some(buffer) if bytes.len() as u64 <= buffer.size() => buffer,
+            slot => {
+                let capacity = instances.len().next_power_of_two();
+                slot.insert(device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some(self.label),
+                    size: (capacity * std::mem::size_of::<T>()) as u64,
+                    usage: wgpu::BufferUsages::VERTEX
+                        | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                }))
+            }
+        };
+        queue.write_buffer(buffer, 0, bytes);
+        Ok(())
+    }
 }
