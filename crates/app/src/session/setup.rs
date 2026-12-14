@@ -1,5 +1,4 @@
 use redlink_render::{SceneAssets, ViewPalette};
-use std::collections::VecDeque;
 use std::io::{self, Write};
 use std::sync::Arc;
 
@@ -10,10 +9,9 @@ use redlink_render::{Renderer, ScreenSprite};
 use redlink_resources::{LumpName, ResourceStore};
 use web_time::Instant;
 
+use super::messages::GameMessages;
 use super::overlay_text::OverlayText;
-use super::{
-    GAME_MESSAGE_CAPACITY, GAME_MESSAGE_POSITION, Session, SessionState,
-};
+use super::{Session, SessionState};
 use crate::AppError;
 use crate::automap::{AutomapController, MARK_DIGITS};
 use crate::controls::RuntimeController;
@@ -257,7 +255,7 @@ impl SessionSetup {
             mut screen_text,
             menu,
             loading_message_text,
-            game_message_text,
+            message_rows,
             position_text,
             mut overlay_text,
             hud_art,
@@ -286,9 +284,7 @@ impl SessionSetup {
             screen_text,
             menu,
             loading_message_text,
-            game_message_text,
-            game_messages: VecDeque::new(),
-            show_messages: true,
+            messages: GameMessages::new(message_rows),
             accessibility: crate::accessibility::Accessibility::default(),
             dev: crate::settings::DevSettings::default(),
             screen_covered: false,
@@ -333,7 +329,7 @@ struct SessionUiSetup {
     screen_text: Option<ScreenUi>,
     menu: Option<MenuController>,
     loading_message_text: Option<ScreenUiId>,
-    game_message_text: Vec<ScreenUiId>,
+    message_rows: Vec<ScreenUiId>,
     position_text: Option<ScreenUiId>,
     overlay_text: Option<OverlayText>,
     hud_art: Option<HudArt>,
@@ -365,20 +361,14 @@ impl SessionUiSetup {
         let overlay_text = OverlayText::new(&mut screen_text, &pictures.font());
         let loading_id = screen_text.add_centered("", [0.0, 0.0]);
         screen_text.set_visible(loading_id, false);
-        let game_message_text = (0..GAME_MESSAGE_CAPACITY)
-            .map(|_| {
-                let id = screen_text.add("", GAME_MESSAGE_POSITION);
-                screen_text.set_visible(id, false);
-                id
-            })
-            .collect();
-        let position_id = screen_text.add("", GAME_MESSAGE_POSITION);
+        let message_rows = GameMessages::add_rows(&mut screen_text);
+        let position_id = screen_text.add("", [0.0, 0.0]);
         screen_text.set_visible(position_id, false);
         Ok(Self {
             screen_text: Some(screen_text),
             menu: Some(menu),
             loading_message_text: Some(loading_id),
-            game_message_text,
+            message_rows,
             position_text: Some(position_id),
             overlay_text: Some(overlay_text),
             hud_art,

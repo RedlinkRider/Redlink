@@ -158,7 +158,8 @@ ID represents.
   events](../../crates/app/src/window/session_events.rs) handle per-window input and drawing.
 - The [session frame loop](../../crates/app/src/session/mod.rs) coordinates simulation and presentation. The
   [intermission adapter](../../crates/app/src/session/intermission.rs) advances the engine's intermission and loads the
-  map it names, and [intermission UI](../../crates/app/src/session/intermission_ui.rs) builds its pages.
+  map it names, and [intermission UI](../../crates/app/src/session/intermission_ui.rs) builds its pages. [Game
+  messages](../../crates/app/src/session/messages.rs) keeps the messages at the top of the view.
 - The [runtime level](../../crates/engine/src/level/runtime/mod.rs) owns gameplay map state. Its child modules handle
   [map construction](../../crates/engine/src/level/runtime/decoded.rs), [starting
   state](../../crates/engine/src/level/runtime/parts.rs), [spatial

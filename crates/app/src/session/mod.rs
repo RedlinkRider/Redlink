@@ -4,13 +4,13 @@
 
 mod intermission;
 mod intermission_ui;
+mod messages;
 mod overlay_text;
 mod setup;
 mod title;
 
 #[cfg(feature = "devtools")]
 use glam::Vec3;
-use std::collections::VecDeque;
 use std::sync::Arc;
 
 use redlink_definitions::{GameMessage, MapNamingScheme};
@@ -27,6 +27,7 @@ use redlink_render::{
 use redlink_resources::{LumpName, ResourceStore};
 
 use intermission::SessionState;
+use messages::GameMessages;
 use overlay_text::OverlayText;
 
 /// CPU time spent running game tics and building world sprites.
@@ -54,10 +55,6 @@ use crate::ui::{ScreenUi, ScreenUiId};
 use crate::weapon_sprite::WeaponLight;
 use redlink_render::ViewPalette;
 
-const GAME_MESSAGE_CAPACITY: usize = 4;
-const GAME_MESSAGE_DURATION_SECONDS: f32 = 4.0;
-const GAME_MESSAGE_POSITION: [f32; 2] = [0.0, 0.0];
-const GAME_MESSAGE_LINE_SPACING: f32 = 10.0;
 pub(super) struct Session {
     scene: Option<MapScene>,
     runtime: Option<RuntimeController>,
@@ -83,10 +80,7 @@ pub(super) struct Session {
     /// Doom-font main menu, drawn after the world and automap.
     menu: Option<MenuController>,
     loading_message_text: Option<ScreenUiId>,
-    game_message_text: Vec<ScreenUiId>,
-    game_messages: VecDeque<(GameMessage, f32)>,
-    /// Whether game messages are shown. Source: `showMessages`.
-    show_messages: bool,
+    messages: GameMessages,
     accessibility: Accessibility,
     /// The developer switches in force.
     dev: DevSettings,
@@ -312,11 +306,7 @@ impl Session {
             CheatAction::LevelWarp { .. } => None,
         };
         if let Some(message) = message {
-            push_game_message(
-                &mut self.game_messages,
-                message,
-                self.show_messages,
-            );
+            self.messages.push(message);
         }
         if !matches!(action, CheatAction::LevelWarp { .. }) {
             return;
@@ -497,7 +487,7 @@ impl Session {
         } else {
             GameMessage::MessagesOff
         };
-        push_game_message(&mut self.game_messages, message, true);
+        self.messages.push_always(message);
     }
 
     /// Applies the player's preferences to the running session.
@@ -510,7 +500,7 @@ impl Session {
             overlay
                 .show(redlink.shown_text, redlink.dev.active().renderer_info);
         }
-        self.show_messages = settings.show_messages;
+        self.messages.set_enabled(settings.show_messages);
         self.accessibility = redlink.accessibility;
         self.dev = redlink.dev.active();
         if let Some(runtime) = &mut self.runtime {
@@ -547,7 +537,7 @@ impl Session {
     pub(super) fn announce_detail(&mut self, high: bool) {
         let message =
             if high { GameMessage::DetailHigh } else { GameMessage::DetailLow };
-        push_game_message(&mut self.game_messages, message, self.show_messages);
+        self.messages.push(message);
     }
 
     pub(super) fn change_view_size(
@@ -586,11 +576,7 @@ impl Session {
     /// Steps to the next gamma correction level and says which, as F11 does.
     pub(super) fn cycle_gamma(&mut self, renderer: &mut Renderer<'_>) {
         self.change_gamma(renderer, true);
-        push_game_message(
-            &mut self.game_messages,
-            GameMessage::Gamma(renderer.gamma()),
-            self.show_messages,
-        );
+        self.messages.push(GameMessage::Gamma(renderer.gamma()));
     }
 
     /// Steps the view size up, wrapping from the largest to the smallest.
@@ -677,8 +663,7 @@ impl Session {
         self.batch_materials.clear();
         self.screen_sprites.clear();
         self.screen_text = None;
-        self.game_message_text.clear();
-        self.game_messages.clear();
+        self.messages.release();
         self.hud_art = None;
         self.status_face = StatusFace::default();
         // The original returns to the plain palette on leaving the level.
@@ -704,11 +689,7 @@ impl Session {
         if let Some(message) =
             self.automap.as_mut().and_then(AutomapController::take_message)
         {
-            push_game_message(
-                &mut self.game_messages,
-                message,
-                self.show_messages,
-            );
+            self.messages.push(message);
         }
         let player_hud = self.runtime.as_ref().and_then(|runtime| {
             runtime.player().map(|(_, player)| (player.inventory(), *player))
@@ -804,10 +785,8 @@ impl Session {
                 .runtime
                 .as_ref()
                 .is_some_and(RuntimeController::noclip_active);
-            let left_lines = self.game_messages.len()
-                + usize::from(noclip || self.dev.show_position);
-            let left_bottom = GAME_MESSAGE_POSITION[1]
-                + left_lines as f32 * GAME_MESSAGE_LINE_SPACING;
+            let position_lines = usize::from(noclip || self.dev.show_position);
+            let [_, left_bottom] = self.messages.position_below(position_lines);
             overlay.place(
                 text,
                 map_open,
@@ -822,32 +801,9 @@ impl Session {
                 let center = screen_space_size(window_size.0, window_size.1);
                 text.set_position(id, [center[0] * 0.5, center[1] * 0.5]);
             }
-            for (index, id) in self.game_message_text.iter().enumerate() {
-                if let Some((message, _)) = self.game_messages.get(index) {
-                    text.set_text(*id, &message.text());
-                    text.set_position(
-                        *id,
-                        [
-                            GAME_MESSAGE_POSITION[0],
-                            GAME_MESSAGE_POSITION[1]
-                                + index as f32 * GAME_MESSAGE_LINE_SPACING,
-                        ],
-                    );
-                    text.set_visible(*id, true);
-                } else {
-                    text.set_visible(*id, false);
-                }
-            }
+            self.messages.place(text);
             if let Some(id) = self.position_text {
-                let line = self.game_messages.len() as f32;
-                text.set_position(
-                    id,
-                    [
-                        GAME_MESSAGE_POSITION[0],
-                        GAME_MESSAGE_POSITION[1]
-                            + line * GAME_MESSAGE_LINE_SPACING,
-                    ],
-                );
+                text.set_position(id, self.messages.position_below(0));
             }
             text.append_sprites(screen_sprites);
         }
@@ -903,11 +859,7 @@ impl Session {
             simulate_gameplay,
         );
         for message in message {
-            push_game_message(
-                &mut self.game_messages,
-                message,
-                self.show_messages,
-            );
+            self.messages.push(message);
         }
         self.level_restarted |= restarted;
         // Rebirth clears the player, the secret exit with it.
@@ -1106,10 +1058,7 @@ impl Session {
     ) -> Result<(), AppError> {
         self.apply_view_palette(renderer)?;
         let elapsed = if elapsed.is_finite() { elapsed.max(0.0) } else { 0.0 };
-        for (_, remaining) in &mut self.game_messages {
-            *remaining = (*remaining - elapsed).max(0.0);
-        }
-        self.game_messages.retain(|(_, remaining)| *remaining > 0.0);
+        self.messages.advance(elapsed);
 
         let covers =
             self.menu.as_ref().is_some_and(MenuController::covers_screen);
@@ -1196,20 +1145,6 @@ fn camera_position_line(camera: Camera) -> String {
         position.y,
         yaw.rem_euclid(360.0)
     )
-}
-
-/// Queues `message` when messages are `shown`.
-fn push_game_message(
-    messages: &mut VecDeque<(GameMessage, f32)>,
-    message: GameMessage,
-    shown: bool,
-) {
-    if shown && GAME_MESSAGE_CAPACITY > 0 {
-        if messages.len() == GAME_MESSAGE_CAPACITY {
-            messages.pop_front();
-        }
-        messages.push_back((message, GAME_MESSAGE_DURATION_SECONDS));
-    }
 }
 
 /// Moves a page laid out in the 320 by 200 frame, shrunk by `fit`, to the
