@@ -452,6 +452,31 @@ fn listed_episodes(available: &[u8]) -> Vec<u8> {
     }
 }
 
+/// The main menu's items; only Doom has Read This.
+fn main_items(scheme: MapNamingScheme) -> Vec<usize> {
+    (0..MAIN_ITEM_NAMES.len())
+        .filter(|&item| {
+            item != READ_THIS_ITEM || scheme == MapNamingScheme::Episodes
+        })
+        .collect()
+}
+
+fn help_pages(
+    scheme: MapNamingScheme,
+    picture: impl Fn(&str) -> Option<ScreenPicture>,
+) -> Vec<HelpPage> {
+    let pages: &[_] = match scheme {
+        MapNamingScheme::Episodes => &DOOM_HELP_PAGES,
+        MapNamingScheme::Numbered => &DOOM_II_HELP_PAGES,
+    };
+    pages
+        .iter()
+        .filter_map(|&(name, skull)| {
+            Some(HelpPage { picture: picture(name)?, skull })
+        })
+        .collect()
+}
+
 impl DoomMenu {
     fn new(
         pictures: &ScreenPictures,
@@ -462,103 +487,41 @@ impl DoomMenu {
         let picture = |name: &str| {
             LumpName::parse(name).ok().and_then(|name| pictures.get(name))
         };
-        let logo = picture("M_DOOM");
-        let labels = MAIN_ITEM_NAMES.map(picture);
-        let skulls = [picture("M_SKULL1"), picture("M_SKULL2")];
-        let new_game_picture = picture("M_NEWG");
-        let skill_picture = picture("M_SKILL");
-        let episode_picture = picture("M_EPISOD");
-        let skill_pictures = SKILL_PICTURES.map(picture);
-        let episode_pictures =
-            ["M_EPI1", "M_EPI2", "M_EPI3", "M_EPI4"].map(picture);
         let mut fallback = ScreenUi::new(font.clone());
-        let title_id = fallback.add("DOOM", [94.0, 2.0]);
+        let mut text =
+            |text: &str, position| add_hidden(&mut fallback, text, position);
+        let centered = |text: &str| (320.0 - font.measure_width(text)) * 0.5;
+        let title_id = text("DOOM", [94.0, 2.0]);
         let label_ids = MAIN_ITEM_LABELS
-            .map(|label| fallback.add(label, [MAIN_ITEM_X, MAIN_ITEM_Y]));
-        let cursor_id = fallback.add(">", [SKULL_X, MAIN_ITEM_Y]);
-        let new_game_title_id = fallback.add("NEW GAME", [96.0, 14.0]);
-        let skill_title = "CHOOSE SKILL LEVEL";
-        let skill_title_id = fallback.add(
-            skill_title,
-            [(320.0 - font.measure_width(skill_title)) * 0.5, 38.0],
-        );
-        let skill_labels: [String; 5] =
-            std::array::from_fn(|index| format!("Skill {}", index + 1));
-        let skill_label_ids = skill_labels
-            .each_ref()
-            .map(|label| fallback.add(label, [48.0, 63.0]));
-        let skill_cursor_id = fallback.add(">", [SKULL_X, MAIN_ITEM_Y]);
-        let episode_title = "CHOOSE EPISODE";
-        let episode_title_id = fallback.add(
-            episode_title,
-            [(320.0 - font.measure_width(episode_title)) * 0.5, 38.0],
-        );
-        let episode_labels: [String; 4] =
-            std::array::from_fn(|index| format!("Episode {}", index + 1));
-        let episode_label_ids = episode_labels
-            .each_ref()
-            .map(|label| fallback.add(label, [48.0, 63.0]));
-        let episode_cursor_id = fallback.add(">", [SKULL_X, MAIN_ITEM_Y]);
-        let confirm_label_ids =
-            add_centered_message(&mut fallback, &font, nightmare_message());
-        let end_game_label_ids =
-            add_centered_message(&mut fallback, &font, end_game_message());
-        let unavailable_label_ids = add_centered_message(
-            &mut fallback,
-            &font,
-            unavailable_episode_message(),
-        );
+            .map(|label| text(label, [MAIN_ITEM_X, MAIN_ITEM_Y]));
+        let cursor_id = text(">", [SKULL_X, MAIN_ITEM_Y]);
+        let new_game_title_id = text("NEW GAME", [96.0, 14.0]);
+        let skill_title_id =
+            text("CHOOSE SKILL LEVEL", [centered("CHOOSE SKILL LEVEL"), 38.0]);
+        let skill_label_ids = std::array::from_fn(|index| {
+            text(&format!("Skill {}", index + 1), [48.0, 63.0])
+        });
+        let skill_cursor_id = text(">", [SKULL_X, MAIN_ITEM_Y]);
+        let episode_title_id =
+            text("CHOOSE EPISODE", [centered("CHOOSE EPISODE"), 38.0]);
+        let episode_label_ids = std::array::from_fn(|index| {
+            text(&format!("Episode {}", index + 1), [48.0, 63.0])
+        });
+        let episode_cursor_id = text(">", [SKULL_X, MAIN_ITEM_Y]);
+        let mut message =
+            |text: &str| add_centered_message(&mut fallback, &font, text);
+        let confirm_label_ids = message(nightmare_message());
+        let end_game_label_ids = message(end_game_message());
+        let unavailable_label_ids = message(unavailable_episode_message());
         let quit_label_ids = quit_messages(GameMission::for_scheme(scheme))
             .iter()
-            .map(|message| add_centered_message(&mut fallback, &font, message))
+            .map(|text| message(text))
             .collect();
-        let _ = fallback.set_visible(title_id, false);
-        for id in label_ids {
-            let _ = fallback.set_visible(id, false);
-        }
-        let _ = fallback.set_visible(cursor_id, false);
-        let _ = fallback.set_visible(new_game_title_id, false);
-        let _ = fallback.set_visible(skill_title_id, false);
-        for id in skill_label_ids {
-            let _ = fallback.set_visible(id, false);
-        }
-        let _ = fallback.set_visible(skill_cursor_id, false);
-        let _ = fallback.set_visible(episode_title_id, false);
-        for id in episode_label_ids {
-            let _ = fallback.set_visible(id, false);
-        }
-        let _ = fallback.set_visible(episode_cursor_id, false);
-        for id in confirm_label_ids.iter().copied() {
-            let _ = fallback.set_visible(id, false);
-        }
-        for id in unavailable_label_ids.iter().copied() {
-            let _ = fallback.set_visible(id, false);
-        }
-        let (help_names, main_top): (&[_], _) = match scheme {
-            MapNamingScheme::Episodes => (&DOOM_HELP_PAGES, MAIN_ITEM_Y),
-            MapNamingScheme::Numbered => {
-                (&DOOM_II_HELP_PAGES, MAIN_ITEM_Y_WITHOUT_READ_THIS)
-            }
-        };
-        let help_pages = help_names
-            .iter()
-            .filter_map(|&(name, skull)| {
-                Some(HelpPage { picture: picture(name)?, skull })
-            })
-            .collect();
-        let main_items = (0..MAIN_ITEM_NAMES.len())
-            .filter(|&item| {
-                item != READ_THIS_ITEM || scheme == MapNamingScheme::Episodes
-            })
-            .collect();
-        let options = OptionsMenu::new(pictures, &mut fallback, font);
-        let options_background = pictures.border_picture();
-        let available_episodes = episodes;
-        let episodes = listed_episodes(&available_episodes);
         Self {
-            logo,
-            labels,
-            skulls,
+            logo: picture("M_DOOM"),
+            labels: MAIN_ITEM_NAMES.map(picture),
+            skulls: ["M_SKULL1", "M_SKULL2"].map(picture),
+            options: OptionsMenu::new(pictures, &mut fallback, font),
             fallback,
             title_id,
             label_ids,
@@ -576,20 +539,23 @@ impl DoomMenu {
             quit_label_ids,
             quit_message: 0,
             quit_clock: 0.0,
-            main_items,
-            main_top,
-            help_pages,
+            main_items: main_items(scheme),
+            main_top: match scheme {
+                MapNamingScheme::Episodes => MAIN_ITEM_Y,
+                MapNamingScheme::Numbered => MAIN_ITEM_Y_WITHOUT_READ_THIS,
+            },
+            help_pages: help_pages(scheme, picture),
             help_page: 0,
             viewport_width: 320.0,
-            options,
-            options_background,
-            skill_pictures,
-            episode_pictures,
-            new_game_picture,
-            skill_picture,
-            episode_picture,
-            episodes,
-            available_episodes,
+            options_background: pictures.border_picture(),
+            skill_pictures: SKILL_PICTURES.map(picture),
+            episode_pictures: ["M_EPI1", "M_EPI2", "M_EPI3", "M_EPI4"]
+                .map(picture),
+            new_game_picture: picture("M_NEWG"),
+            skill_picture: picture("M_SKILL"),
+            episode_picture: picture("M_EPISOD"),
+            episodes: listed_episodes(&episodes),
+            available_episodes: episodes,
             chosen_episode: None,
             episode_selected: 0,
             selected: 0,
@@ -994,6 +960,16 @@ impl DoomMenu {
     }
 }
 
+fn add_hidden(
+    layer: &mut ScreenUi,
+    text: &str,
+    position: [f32; 2],
+) -> ScreenUiId {
+    let id = layer.add(text, position);
+    layer.set_visible(id, false);
+    id
+}
+
 fn add_centered_message(
     layer: &mut ScreenUi,
     font: &ScreenFont,
@@ -1010,9 +986,8 @@ fn add_centered_message(
                 return None;
             }
             let x = (320.0 - font.measure_width(line)) * 0.5;
-            let id = layer.add(line, [x, top + index as f32 * line_height]);
-            let _ = layer.set_visible(id, false);
-            Some(id)
+            let y = top + index as f32 * line_height;
+            Some(add_hidden(layer, line, [x, y]))
         })
         .collect()
 }
