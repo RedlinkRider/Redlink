@@ -1,6 +1,7 @@
-//! Redlink’s Options menu and the retained classic Options layout.
+//! Redlink’s Options menu.
 
 mod accessibility;
+mod classic;
 #[cfg(feature = "devtools")]
 mod dev;
 mod keybindings;
@@ -8,14 +9,15 @@ mod keybindings;
 #[cfg(test)]
 pub(crate) use keybindings::listed_keys;
 
-use redlink_definitions::menu_text::OPTION_ITEM_LABELS;
 use redlink_input::Action;
 use redlink_render::{GAMMA_LEVELS, ScreenShade, ScreenSprite};
 use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
 
+use classic::ClassicOptions;
+
 use super::layout::append_picture;
-use super::{DoomMenu, DoomMenuPage, ITEM_STEP, MenuAction};
+use super::{DoomMenu, DoomMenuPage, MenuAction};
 use crate::accessibility::{Accessibility, AccessibilityOption};
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
 #[cfg(feature = "devtools")]
@@ -26,21 +28,6 @@ use crate::settings::{
 };
 use crate::ui::{ScreenUi, ScreenUiId};
 
-/// Each row's picture and hotkey; the empty rows hold the classic sliders.
-const ROWS: [Option<(&str, KeyCode)>; 8] = [
-    Some(("M_ENDGAM", KeyCode::KeyE)),
-    Some(("M_MESSG", KeyCode::KeyM)),
-    Some(("M_DETAIL", KeyCode::KeyG)),
-    Some(("M_SCRNSZ", KeyCode::KeyS)),
-    None,
-    Some(("M_MSENS", KeyCode::KeyM)),
-    None,
-    Some(("M_SVOL", KeyCode::KeyS)),
-];
-const MESSAGES: usize = 1;
-const DETAIL: usize = 2;
-const SCREEN_SIZE: usize = 3;
-const MOUSE_SENSITIVITY: usize = 5;
 const LIST_LEFT: f32 = 68.0;
 const VALUE_RIGHT: f32 = 249.0;
 const WIDE_LABEL_LEFT: f32 = 32.0;
@@ -249,15 +236,6 @@ const OPTIONS: Entry = Entry::Category("Options", CATEGORIES);
 
 /// The screen sizes the slider spans, as view blocks.
 const SCREEN_BLOCKS: std::ops::RangeInclusive<u8> = 3..=11;
-const MOUSE_STEPS: u8 = 10;
-const THERMOMETER_NAMES: [&str; 4] =
-    ["M_THERML", "M_THERMM", "M_THERMR", SCROLLBAR_THUMB];
-const LEFT: f32 = 60.0;
-const TOP: f32 = 37.0;
-const TITLE: [f32; 2] = [108.0, 15.0];
-const MESSAGES_VALUE_X: f32 = LEFT + 120.0;
-const DETAIL_VALUE_X: f32 = LEFT + 175.0;
-
 pub(super) const PICTURE_NAMES: [&str; 16] = [
     "M_OPTTTL",
     "M_ENDGAM",
@@ -277,27 +255,12 @@ pub(super) const PICTURE_NAMES: [&str; 16] = [
     SCROLLBAR_TRACK,
 ];
 
-/// One selectable row, with its picture or fallback label.
-struct OptionRow {
-    #[allow(dead_code, reason = "used by the retained original Options page")]
-    hotkey: KeyCode,
-    picture: Option<ScreenPicture>,
-    label: &'static str,
-    label_id: ScreenUiId,
-}
-
 pub(super) struct OptionsMenu {
     title: Option<ScreenPicture>,
-    rows: [Option<OptionRow>; 8],
-    messages_values: [Option<ScreenPicture>; 2],
-    detail_values: [Option<ScreenPicture>; 2],
-    /// The left end, middle, right end and dot.
-    thermometer: Option<[ScreenPicture; 4]>,
+    classic: ClassicOptions,
     scrollbar_track: Option<ScreenPicture>,
     scrollbar_thumb: Option<ScreenPicture>,
-    selected: usize,
     pub(super) messages_on: bool,
-    high_detail: bool,
     pub(super) screen_blocks: u8,
     pub(super) mouse_sensitivity: u8,
     pub(super) field_of_view_degrees: f32,
@@ -342,14 +305,6 @@ impl OptionsMenu {
         let picture = |name: &str| {
             LumpName::parse(name).ok().and_then(|name| pictures.get(name))
         };
-        let mut labels = OPTION_ITEM_LABELS.into_iter();
-        let rows = ROWS.map(|row| {
-            let (name, hotkey) = row?;
-            let label = labels.next().unwrap_or_default();
-            let label_id = fallback.add(label, [LEFT, TOP]);
-            let _ = fallback.set_visible(label_id, false);
-            Some(OptionRow { hotkey, picture: picture(name), label, label_id })
-        });
         let settings = RedlinkSettings::default();
         let text_scale = ROW_STEP / (font.cap_height().max(1.0) + 1.0);
         let mut ui = ScreenUi::new(font.clone());
@@ -397,19 +352,10 @@ impl OptionsMenu {
             .collect();
         Self {
             title: picture("M_OPTTTL"),
-            rows,
-            messages_values: [picture("M_MSGOFF"), picture("M_MSGON")],
-            detail_values: [picture("M_GDLOW"), picture("M_GDHIGH")],
-            thermometer: THERMOMETER_NAMES
-                .map(picture)
-                .into_iter()
-                .collect::<Option<Vec<_>>>()
-                .and_then(|pictures| pictures.try_into().ok()),
+            classic: ClassicOptions::new(pictures, fallback),
             scrollbar_track: picture(SCROLLBAR_TRACK),
             scrollbar_thumb: picture(SCROLLBAR_THUMB),
-            selected: 0,
             messages_on: true,
-            high_detail: true,
             screen_blocks: 10,
             mouse_sensitivity: 5,
             field_of_view_degrees:
@@ -443,38 +389,6 @@ impl OptionsMenu {
             keybindings_notice,
             description_ids,
         }
-    }
-
-    fn rows(&self) -> impl Iterator<Item = (usize, &OptionRow)> {
-        self.rows
-            .iter()
-            .enumerate()
-            .filter_map(|(index, row)| Some((index, row.as_ref()?)))
-    }
-
-    /// The next selectable row after the selection, wrapping, that passes
-    /// `accept`.
-    #[allow(dead_code, reason = "used by the retained original Options page")]
-    fn next_row(
-        &self,
-        forward: bool,
-        accept: impl Fn(&OptionRow) -> bool,
-    ) -> Option<usize> {
-        let count = self.rows.len();
-        (1..=count)
-            .map(|step| {
-                if forward {
-                    (self.selected + step) % count
-                } else {
-                    (self.selected + count * 2 - step) % count
-                }
-            })
-            .find(|&index| {
-                self.rows
-                    .get(index)
-                    .and_then(Option::as_ref)
-                    .is_some_and(&accept)
-            })
     }
 }
 
@@ -938,84 +852,6 @@ impl DoomMenu {
         options.append_scrollbar(self.viewport_width, output);
     }
 
-    #[allow(dead_code, reason = "retained original Doom Options page")]
-    pub(super) fn append_classic_options_sprites(
-        &mut self,
-        output: &mut Vec<ScreenSprite>,
-    ) {
-        self.hide_main_fallback();
-        let options = &self.options;
-        append_picture(options.title, TITLE, output);
-        for (index, row) in options.rows() {
-            let origin = [LEFT, option_y(index)];
-            let drawn = append_picture(row.picture, origin, output);
-            let label = match index {
-                MESSAGES => {
-                    fallback_value(row.label, options.messages_on, "ON", "OFF")
-                }
-                DETAIL => fallback_value(
-                    row.label,
-                    options.high_detail,
-                    "HIGH",
-                    "LOW",
-                ),
-                SCREEN_SIZE | MOUSE_SENSITIVITY
-                    if options.thermometer.is_none() =>
-                {
-                    let (value, _) = options.slider(index);
-                    format!("{}: {value}", row.label)
-                }
-                _ => row.label.to_owned(),
-            };
-            let _ = self.fallback.set_text(row.label_id, &label);
-            let _ = self.fallback.set_position(row.label_id, origin);
-            let _ = self.fallback.set_visible(row.label_id, !drawn);
-        }
-        let messages = options
-            .messages_values
-            .get(usize::from(options.messages_on))
-            .copied()
-            .flatten();
-        append_picture(
-            messages,
-            [MESSAGES_VALUE_X, option_y(MESSAGES)],
-            output,
-        );
-        let detail = options
-            .detail_values
-            .get(usize::from(options.high_detail))
-            .copied()
-            .flatten();
-        append_picture(detail, [DETAIL_VALUE_X, option_y(DETAIL)], output);
-        if let Some(pictures) = options.thermometer {
-            for row in [SCREEN_SIZE, MOUSE_SENSITIVITY] {
-                let (dot, steps) = options.slider(row);
-                append_thermometer(
-                    pictures,
-                    option_y(row + 1),
-                    dot,
-                    steps,
-                    output,
-                );
-            }
-        }
-        let selected = options.selected;
-        self.append_selection_cursor(
-            LEFT,
-            TOP,
-            selected,
-            self.cursor_id,
-            output,
-        );
-        self.fallback.append_sprites(output);
-        let _ = self.fallback.set_visible(self.cursor_id, false);
-        let ids: Vec<_> =
-            self.options.rows().map(|(_, row)| row.label_id).collect();
-        for id in ids {
-            let _ = self.fallback.set_visible(id, false);
-        }
-    }
-
     fn append_options_background(&mut self, output: &mut Vec<ScreenSprite>) {
         let Some(flat) = self.options_background else { return };
         let width = f32::from(flat.width.max(1));
@@ -1115,30 +951,6 @@ fn compatibility_description(option: CompatibilityOption) -> &'static str {
     }
 }
 
-impl OptionsMenu {
-    /// Switches between high and low detail and returns whether it is now
-    /// high. Source: `M_ChangeDetail`.
-    pub(super) const fn toggle_detail(&mut self) -> bool {
-        self.high_detail = !self.high_detail;
-        self.high_detail
-    }
-
-    /// The slider's dot position and its number of steps.
-    fn slider(&self, row: usize) -> (u8, u8) {
-        if row == SCREEN_SIZE {
-            let blocks = self
-                .screen_blocks
-                .clamp(*SCREEN_BLOCKS.start(), *SCREEN_BLOCKS.end());
-            (
-                blocks - SCREEN_BLOCKS.start(),
-                SCREEN_BLOCKS.end() - SCREEN_BLOCKS.start() + 1,
-            )
-        } else {
-            (self.mouse_sensitivity.min(MOUSE_STEPS - 1), MOUSE_STEPS)
-        }
-    }
-}
-
 /// The view size one slider step from `blocks`, kept within the slider.
 pub(crate) fn next_screen_blocks(blocks: u8, larger: bool) -> u8 {
     let step = if larger {
@@ -1155,34 +967,8 @@ pub(crate) const fn next_gamma(level: u8, brighter: bool) -> u8 {
     (level + step) % GAMMA_LEVELS
 }
 
-/// A slider: its ends, a middle piece per step, and the dot over the step.
-/// Source: `M_DrawThermo`.
-fn append_thermometer(
-    [left, middle, right, dot]: [ScreenPicture; 4],
-    y: f32,
-    position: u8,
-    steps: u8,
-    output: &mut Vec<ScreenSprite>,
-) {
-    let step_x = |step: u8| LEFT + 8.0 + f32::from(step) * 8.0;
-    append_picture(Some(left), [LEFT, y], output);
-    for step in 0..steps {
-        append_picture(Some(middle), [step_x(step), y], output);
-    }
-    append_picture(Some(right), [step_x(steps), y], output);
-    append_picture(Some(dot), [step_x(position), y], output);
-}
-
-fn option_y(row: usize) -> f32 {
-    TOP + row as f32 * ITEM_STEP
-}
-
 fn row_y(row: usize) -> f32 {
     LIST_TOP + row as f32 * ROW_STEP
-}
-
-fn fallback_value(label: &str, on: bool, yes: &str, no: &str) -> String {
-    format!("{label}: {}", if on { yes } else { no })
 }
 
 #[cfg(test)]

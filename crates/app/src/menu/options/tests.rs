@@ -1,4 +1,5 @@
 use super::super::MapNamingScheme;
+use super::classic::{MOUSE_SENSITIVITY, SCREEN_SIZE};
 use super::*;
 
 const LAST_VISIBLE_ROW: usize = VISIBLE_ROWS - 1;
