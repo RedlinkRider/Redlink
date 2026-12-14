@@ -30,8 +30,9 @@
 - Move the map exit routes, the intermission and finale flow, and the restart
   after death from the app into the engine. They now run by tics and have
   tests that need no window; the app only draws them.
-- Place screen pictures and wrap text in `redlink-ui`, replacing copies in the
-  HUD, the menus, the automap and the weapon view.
+- Make the app easier to read. The HUD is drawn one widget at a time, a frame
+  of the session runs in named steps, and game messages and cheats have files
+  of their own. `redlink-ui` places pictures and wraps text for every screen.
 
 ### Fixed bugs
 

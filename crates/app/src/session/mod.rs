@@ -802,6 +802,7 @@ impl Session {
         text.set_visible(id, shown);
     }
 
+    /// Sends the level as it looks now to the renderer.
     fn sync_world_frame(
         &mut self,
         camera: Camera,
@@ -809,8 +810,33 @@ impl Session {
         elapsed: f32,
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
-        let Some(runtime) = self.runtime.as_ref() else { return Ok(()) };
+        self.sync_view(camera, renderer)?;
+        let Some(runtime) = &self.runtime else { return Ok(()) };
+        runtime.plane_heights(self.plane_heights.next());
+        runtime.sector_lights(self.sector_lights.next());
+        self.sync_things(camera, renderer)?;
+        if let Some(heights) = self.plane_heights.changed_nonempty() {
+            renderer.set_plane_heights(heights)?;
+            if let Some(automap) = &mut self.automap {
+                automap.mark_dirty();
+            }
+        }
+        self.sync_automap(window_size, elapsed, renderer)?;
+        self.sync_materials(renderer)?;
+        if let Some(lights) = self.sector_lights.changed_nonempty() {
+            renderer.set_sector_lights(lights)?;
+        }
+        Ok(())
+    }
+
+    fn sync_view(
+        &mut self,
+        camera: Camera,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), AppError> {
+        let Some(runtime) = &self.runtime else { return Ok(()) };
         if let Some((level, player)) = runtime.player() {
+            let flags = level.profile().flags;
             renderer.set_view_light(ViewLight {
                 extra_light: self.accessibility.light_steps(
                     player.weapon().map_or(0, PlayerWeapon::extra_light),
@@ -819,12 +845,9 @@ impl Session {
                     .accessibility
                     .fixed_colormap(player)
                     .map(u32::from),
-                fixed_sky: !level
-                    .profile()
-                    .flags
-                    .sky_unaffected_by_invulnerability,
+                fixed_sky: !flags.sky_unaffected_by_invulnerability,
             });
-            renderer.set_hall_of_mirrors(level.profile().flags.hall_of_mirrors);
+            renderer.set_hall_of_mirrors(flags.hall_of_mirrors);
         }
         renderer.set_camera(
             camera.position.to_array(),
@@ -835,68 +858,84 @@ impl Session {
         {
             self.view_forward = Some(camera.forward);
         }
-        let view_tangents = renderer.scene_view_tangents();
-        runtime.plane_heights(self.plane_heights.next());
-        let plane_heights = self.plane_heights.next().as_slice();
-        runtime.sector_lights(self.sector_lights.next());
-        let sector_lights = self.sector_lights.next().as_slice();
-        if let (Some(world_things), Some((level, _))) =
-            (&mut self.world_things, runtime.player())
+        Ok(())
+    }
+
+    fn sync_things(
+        &mut self,
+        camera: Camera,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), AppError> {
+        let (Some(world_things), Some(runtime)) =
+            (&mut self.world_things, &self.runtime)
+        else {
+            return Ok(());
+        };
+        let Some((level, _)) = runtime.player() else { return Ok(()) };
+        #[cfg(feature = "devtools")]
+        let started = web_time::Instant::now();
+        world_things.sync(
+            level,
+            runtime.level_tics(),
+            ThingFrame {
+                camera_position: camera.position.to_array(),
+                camera_forward: camera.forward.to_array(),
+                view_tangents: renderer.scene_view_tangents(),
+                plane_heights: self.plane_heights.next().as_slice(),
+                sector_lights: self.sector_lights.next().as_slice(),
+                interpolation_alpha: runtime.interpolation_alpha(),
+            },
+            renderer,
+        )?;
+        #[cfg(feature = "devtools")]
         {
-            #[cfg(feature = "devtools")]
-            let started = web_time::Instant::now();
-            world_things.sync(
-                level,
-                runtime.level_tics(),
-                ThingFrame {
-                    camera_position: camera.position.to_array(),
-                    camera_forward: camera.forward.to_array(),
-                    view_tangents,
-                    plane_heights,
-                    sector_lights,
-                    interpolation_alpha: runtime.interpolation_alpha(),
-                },
-                renderer,
-            )?;
-            #[cfg(feature = "devtools")]
-            {
-                self.phase_times.sprites += started.elapsed();
-            }
+            self.phase_times.sprites += started.elapsed();
         }
-        if let Some(heights) = self.plane_heights.changed_nonempty() {
-            renderer.set_plane_heights(heights)?;
-            if let Some(automap) = &mut self.automap {
-                automap.mark_dirty();
-            }
-        }
-        if let (Some(automap), Some((level, body))) =
-            (&mut self.automap, runtime.player())
-        {
-            automap.update(
-                level,
-                body,
-                window_size,
-                f64::from(elapsed),
-                renderer,
-                self.screen_sprites.next(),
-            )?;
-        }
-        if let Some(scene) = &self.scene {
-            scene.batch_materials(
-                runtime.level_seconds(),
-                |line| runtime.switch_toggled(line),
-                |sector| {
-                    let (level, _) = runtime.player()?;
-                    level.floor_flat(sector)
-                },
-                self.batch_materials.next(),
-            );
-            if let Some(materials) = self.batch_materials.changed() {
-                renderer.set_batch_materials(materials)?;
-            }
-        }
-        if let Some(lights) = self.sector_lights.changed_nonempty() {
-            renderer.set_sector_lights(lights)?;
+        Ok(())
+    }
+
+    fn sync_automap(
+        &mut self,
+        window_size: (u32, u32),
+        elapsed: f32,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), AppError> {
+        let (Some(automap), Some((level, body))) = (
+            &mut self.automap,
+            self.runtime.as_ref().and_then(RuntimeController::player),
+        ) else {
+            return Ok(());
+        };
+        automap.update(
+            level,
+            body,
+            window_size,
+            f64::from(elapsed),
+            renderer,
+            self.screen_sprites.next(),
+        )?;
+        Ok(())
+    }
+
+    /// Switches animated textures, pressed switches and changed floors.
+    fn sync_materials(
+        &mut self,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), AppError> {
+        let (Some(scene), Some(runtime)) = (&self.scene, &self.runtime) else {
+            return Ok(());
+        };
+        scene.batch_materials(
+            runtime.level_seconds(),
+            |line| runtime.switch_toggled(line),
+            |sector| {
+                let (level, _) = runtime.player()?;
+                level.floor_flat(sector)
+            },
+            self.batch_materials.next(),
+        );
+        if let Some(materials) = self.batch_materials.changed() {
+            renderer.set_batch_materials(materials)?;
         }
         Ok(())
     }
