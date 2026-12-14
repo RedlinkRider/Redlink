@@ -1,4 +1,5 @@
 use super::{GpuSprite, SCREEN_SHADER};
+use crate::gpu;
 
 pub(super) fn create_pipeline(
     device: &wgpu::Device,
@@ -77,39 +78,14 @@ pub(super) fn create_border_pipeline(
     border_layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
-    let shader = device
-        .create_shader_module(wgpu::include_wgsl!("../screen_border.wgsl"));
-    let layout =
-        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Redlink screen-border pipeline layout"),
-            bind_group_layouts: &[Some(atlas_layout), Some(border_layout)],
-            immediate_size: 0,
-        });
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("Redlink screen-border pipeline"),
-        layout: Some(&layout),
-        vertex: wgpu::VertexState {
-            module: &shader,
-            entry_point: Some("vertex_main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: &[],
-        },
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        fragment: Some(wgpu::FragmentState {
-            module: &shader,
-            entry_point: Some("fragment_main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets: &[Some(wgpu::ColorTargetState {
-                format,
-                blend: None,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-        }),
-        multiview_mask: None,
-        cache: None,
-    })
+    gpu::fullscreen_pipeline(
+        device,
+        "Redlink screen-border pipeline",
+        wgpu::include_wgsl!("../screen_border.wgsl"),
+        &[Some(atlas_layout), Some(border_layout)],
+        format,
+        None,
+    )
 }
 
 pub(super) fn create_flash_pipeline(
@@ -117,37 +93,12 @@ pub(super) fn create_flash_pipeline(
     layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
-    let shader = device
-        .create_shader_module(wgpu::include_wgsl!("../screen_flash.wgsl"));
-    let pipeline_layout =
-        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Redlink screen-flash pipeline layout"),
-            bind_group_layouts: &[Some(layout)],
-            immediate_size: 0,
-        });
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("Redlink screen-flash pipeline"),
-        layout: Some(&pipeline_layout),
-        vertex: wgpu::VertexState {
-            module: &shader,
-            entry_point: Some("vertex_main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: &[],
-        },
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        fragment: Some(wgpu::FragmentState {
-            module: &shader,
-            entry_point: Some("fragment_main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets: &[Some(wgpu::ColorTargetState {
-                format,
-                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-        }),
-        multiview_mask: None,
-        cache: None,
-    })
+    gpu::fullscreen_pipeline(
+        device,
+        "Redlink screen-flash pipeline",
+        wgpu::include_wgsl!("../screen_flash.wgsl"),
+        &[Some(layout)],
+        format,
+        Some(wgpu::BlendState::ALPHA_BLENDING),
+    )
 }

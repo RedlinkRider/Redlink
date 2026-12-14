@@ -13,25 +13,9 @@ var palette: texture_2d<f32>;
 @group(1) @binding(0)
 var<uniform> border: Border;
 
-struct VertexOutput {
-    @builtin(position) position: vec4<f32>,
-};
-
-@vertex
-fn vertex_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
-    let points = array(
-        vec2(-1.0, -1.0),
-        vec2(3.0, -1.0),
-        vec2(-1.0, 3.0),
-    );
-    var output: VertexOutput;
-    output.position = vec4(points[vertex_index], 0.0, 1.0);
-    return output;
-}
-
 @fragment
-fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
-    let pixel = vec2<u32>(input.position.xy);
+fn fragment_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let pixel = vec2<u32>(position.xy);
     if pixel.x >= border.viewport.x
         && pixel.y >= border.viewport.y
         && pixel.x < border.viewport.x + border.viewport.z
@@ -39,7 +23,7 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
     let size = vec2<i32>(max(border.flat.zw, vec2<u32>(1u)));
-    let texel = vec2<i32>(floor((input.position.xy - border.page.zw) / border.page.xy));
+    let texel = vec2<i32>(floor((position.xy - border.page.zw) / border.page.xy));
     let local = vec2<u32>(((texel % size) + size) % size);
     let sample = textureLoad(atlas, border.flat.xy + local, 0);
     if sample.g < 0.5 {

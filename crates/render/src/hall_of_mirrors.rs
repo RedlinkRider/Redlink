@@ -13,18 +13,13 @@ pub(super) struct HallOfMirrors {
     kept: Option<KeptView>,
 }
 
-struct KeptView {
-    texture: wgpu::Texture,
-    bind_group: wgpu::BindGroup,
-    /// Whether it holds an earlier frame of the same world view.
-    drawn: bool,
-}
-
-/// Where the world is drawn while the hall of mirrors is on.
-pub(super) struct ViewTarget {
+/// The texture the world is drawn into while the hall of mirrors is on.
+#[derive(Clone)]
+pub(super) struct KeptView {
     pub(super) texture: wgpu::Texture,
     pub(super) view: wgpu::TextureView,
-    /// Whether an earlier frame is there to draw over.
+    bind_group: wgpu::BindGroup,
+    /// Whether it holds an earlier frame of the same world view.
     pub(super) drawn: bool,
 }
 
@@ -77,7 +72,7 @@ impl HallOfMirrors {
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
         (width, height): (u32, u32),
-    ) -> Option<ViewTarget> {
+    ) -> Option<KeptView> {
         if !self.enabled {
             return None;
         }
@@ -105,15 +100,11 @@ impl HallOfMirrors {
                         resource: wgpu::BindingResource::TextureView(&view),
                     }],
                 });
-            KeptView { texture, bind_group, drawn: false }
+            KeptView { texture, view, bind_group, drawn: false }
         });
-        Some(ViewTarget {
-            texture: kept.texture.clone(),
-            view: kept
-                .texture
-                .create_view(&wgpu::TextureViewDescriptor::default()),
-            drawn: std::mem::replace(&mut kept.drawn, true),
-        })
+        let target = kept.clone();
+        kept.drawn = true;
+        Some(target)
     }
 
     /// Copies the kept world view to the whole of `frame`.
@@ -147,37 +138,12 @@ fn create_pipeline(
     layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
-    let shader = device
-        .create_shader_module(wgpu::include_wgsl!("hall_of_mirrors.wgsl"));
-    let pipeline_layout =
-        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Redlink hall of mirrors pipeline layout"),
-            bind_group_layouts: &[Some(layout)],
-            immediate_size: 0,
-        });
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("Redlink hall of mirrors pipeline"),
-        layout: Some(&pipeline_layout),
-        vertex: wgpu::VertexState {
-            module: &shader,
-            entry_point: Some("vertex_main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: &[],
-        },
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        fragment: Some(wgpu::FragmentState {
-            module: &shader,
-            entry_point: Some("fragment_main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets: &[Some(wgpu::ColorTargetState {
-                format,
-                blend: None,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-        }),
-        multiview_mask: None,
-        cache: None,
-    })
+    gpu::fullscreen_pipeline(
+        device,
+        "Redlink hall of mirrors pipeline",
+        wgpu::include_wgsl!("hall_of_mirrors.wgsl"),
+        &[Some(layout)],
+        format,
+        None,
+    )
 }

@@ -2,7 +2,7 @@ use std::ops::ControlFlow;
 
 use crate::fuzz::SceneCopy;
 use crate::gpu;
-use crate::hall_of_mirrors::ViewTarget;
+use crate::hall_of_mirrors::KeptView;
 use crate::screen::ScreenTarget;
 use crate::timing::{FramePasses, GpuTimer, TimedPass};
 use crate::visibility::NO_SURFACE;
@@ -248,7 +248,7 @@ impl Renderer<'_> {
 
     /// The hall of mirrors' texture, when the scene is drawn into it instead
     /// of the frame.
-    fn kept_view(&mut self) -> Option<ViewTarget> {
+    fn kept_view(&mut self) -> Option<KeptView> {
         if !self.shows_scene() || self.transparent_background {
             self.hall_of_mirrors.forget();
             return None;
