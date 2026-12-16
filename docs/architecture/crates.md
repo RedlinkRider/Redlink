@@ -91,8 +91,8 @@ Import count alone says little about these costs. The following are candidates f
 * **Errors.** Public fallible operations should preserve typed causes through Rust's
   `std::error::Error` and provide useful `Display` messages. Start with `PlayerBody::spawn`,
   whose example currently converts a debug-formatted error into a string.
-* **Simulation.** Use `step_player` as a reference when reviewing new public operations: one call
-  preserves the ordering of movement, line activation and sector movers, and its result exposes
+* **Simulation.** Use `World::advance` as a reference when reviewing new public operations: one
+  call preserves the ordering of movement, line activation and sector movers, and its result exposes
   messages and exit requests to the caller. Document time units, which world owns an actor ID,
   and what lookup returns after removal wherever clients can retain an ID. Keep reusable buffers
   on paths that run every frame.

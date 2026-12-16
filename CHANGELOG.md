@@ -68,6 +68,8 @@
   level no longer keeps the decoded map: `RuntimeLevel::source_map()` is gone,
   and the level keeps the map format (`map_format()`), each sector's ceiling
   flat and each line's front sidedef itself.
+- Add `World` to `redlink-engine`: one running level with its sector movers and
+  player, advanced with `World::advance` and paused with `World::set_paused`.
 
 ### Fixed bugs
 

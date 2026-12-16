@@ -1,7 +1,7 @@
-use super::step_player;
+use super::World;
 use crate::{
     BeholdPower, ExitKind, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel,
-    SectorMovers, SimulationRate,
+    SimulationRate,
 };
 
 const IMP: u16 = 3001;
@@ -17,7 +17,7 @@ fn point(x: f64, y: f64) -> MapPoint {
 }
 
 /// A room with monsters of several kinds around the player.
-fn world() -> (RuntimeLevel, SectorMovers, PlayerBody) {
+fn world() -> World {
     let lines = [
         (point(-512., -512.), point(512., -512.), Some(0), None, 0),
         (point(512., -512.), point(512., 512.), Some(0), None, 0),
@@ -35,9 +35,8 @@ fn world() -> (RuntimeLevel, SectorMovers, PlayerBody) {
     ] {
         level.add_test_monster(position, type_id);
     }
-    let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     let body = PlayerBody::spawn(&level).unwrap();
-    (level, movers, body)
+    World::new(level, body)
 }
 
 /// The scripted player: firing throughout, walking half of each 4
@@ -50,7 +49,7 @@ fn command(tic: u32) -> PlayerCommand {
     }
 }
 
-fn state(world: &(RuntimeLevel, SectorMovers, PlayerBody)) -> String {
+fn state(world: &World) -> String {
     format!("{world:#?}")
 }
 
@@ -90,9 +89,9 @@ fn two_runs_of_the_same_world_stay_identical() {
     let mut second = world();
     let step = SimulationRate::DEFAULT.step_seconds();
     for tic in 0..TICS {
-        for (level, movers, body) in [&mut first, &mut second] {
-            body.hold_attack(true);
-            step_player(level, movers, body, command(tic), false, step);
+        for world in [&mut first, &mut second] {
+            world.body_mut().hold_attack(true);
+            world.advance(command(tic), false, step);
         }
         if (tic + 1) % COMPARE_TICS == 0
             && let Some(difference) =
@@ -101,7 +100,10 @@ fn two_runs_of_the_same_world_stay_identical() {
             panic!("by tic {tic}: {difference}");
         }
     }
-    assert!(first.0.kill_totals().0 > 0, "the run should see some combat");
+    assert!(
+        first.level().kill_totals().0 > 0,
+        "the run should see some combat"
+    );
 }
 
 #[test]
@@ -129,27 +131,21 @@ fn blinking_room(prepare: impl Fn(&mut PlayerBody)) -> Vec<String> {
     level.set_test_sector_light(1, 96, 0);
     // It faces east, away from the player.
     let sleeper = level.add_test_monster(point(300., 0.), ZOMBIEMAN);
-    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     let mut body = PlayerBody::spawn(&level).unwrap();
     prepare(&mut body);
+    let mut world = World::new(level, body);
     (0..80)
         .map(|_| {
-            let command = PlayerCommand::default();
-            step_player(
-                &mut level,
-                &mut movers,
-                &mut body,
-                command,
-                false,
-                SimulationRate::DEFAULT.step_seconds(),
-            );
+            let step = SimulationRate::DEFAULT.step_seconds();
+            world.advance(PlayerCommand::default(), false, step);
+            let level = world.level();
             let state = level.actor(sleeper).unwrap().state().unwrap();
             format!(
                 "{} {:?} {} {}",
                 level.sectors().next().unwrap().light_level,
                 state.sprite_frame(),
                 state.tics(),
-                movers.level_tics()
+                world.movers().level_tics()
             )
         })
         .collect()
@@ -184,25 +180,20 @@ fn no_power_cheat_or_death_stops_animation() {
 #[test]
 fn use_restarts_the_level_for_a_dead_player_only() {
     let step = SimulationRate::DEFAULT.step_seconds();
-    let use_once = |(level, movers, body): &mut _| {
-        step_player(level, movers, body, command(0), true, step)
-    };
     let mut world = world();
-    assert_eq!(use_once(&mut world).restart, None);
-    world.2.apply_damage(1000);
-    let (level, movers, body) = &mut world;
-    let outcome = step_player(level, movers, body, command(0), false, step);
+    assert_eq!(world.advance(command(0), true, step).restart, None);
+    world.body_mut().apply_damage(1000);
+    let outcome = world.advance(command(0), false, step);
     assert_eq!(outcome.restart, None);
-    assert!(!body.is_alive());
+    assert!(!world.body().is_alive());
 
-    let outcome = use_once(&mut world);
+    let outcome = world.advance(command(0), true, step);
     assert_eq!(outcome.restart, Some(Ok(())));
     assert_eq!(outcome.use_outcome, None);
-    let (level, movers, body) = &world;
-    assert!(body.is_alive());
-    assert_eq!(body.position(), point(-300., 0.));
-    assert_eq!(movers.level_tics(), 0);
-    assert_eq!(level.kill_totals().0, 0);
+    assert!(world.body().is_alive());
+    assert_eq!(world.body().position(), point(-300., 0.));
+    assert_eq!(world.movers().level_tics(), 0);
+    assert_eq!(world.level().kill_totals().0, 0);
 }
 
 #[test]
@@ -215,31 +206,44 @@ fn a_body_sliding_over_an_exit_starts_the_next_level_fresh() {
         point(-40., 0.),
     );
     level.set_test_line_special(0, WALK_OVER_EXIT);
-    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     let mut body = PlayerBody::spawn(&level).unwrap();
     let fresh = body.inventory();
     body.give_all_weapons(true);
     body.apply_damage(1000);
     body.thrust([12., 0.]);
+    let mut world = World::new(level, body);
 
+    let step = SimulationRate::DEFAULT.step_seconds();
     let exit = (0..35).find_map(|_| {
-        step_player(
-            &mut level,
-            &mut movers,
-            &mut body,
-            PlayerCommand::default(),
-            false,
-            SimulationRate::DEFAULT.step_seconds(),
-        )
-        .exit_request
+        world.advance(PlayerCommand::default(), false, step).exit_request
     });
 
     assert_eq!(exit, Some(ExitKind::Normal));
-    assert!(!body.is_alive());
+    assert!(!world.body().is_alive());
     let next = PlayerBody::spawn_with_inventory(
-        &level,
-        body.inventory_for_next_level(),
+        world.level(),
+        world.body().inventory_for_next_level(),
     )
     .unwrap();
     assert_eq!(next.inventory(), fresh);
+}
+
+#[test]
+fn a_paused_world_stands_still() {
+    let step = SimulationRate::DEFAULT.step_seconds();
+    let mut world = world();
+    world.advance(command(0), false, step);
+    world.set_paused(true);
+    let before = state(&world);
+    for tic in 0..35 {
+        assert_eq!(
+            world.advance(command(tic), true, step),
+            crate::PlayerStepOutcome::default()
+        );
+    }
+    assert!(world.is_paused());
+    assert_eq!(first_difference(&before, &state(&world)), None);
+    world.set_paused(false);
+    world.advance(command(0), false, step);
+    assert_eq!(world.movers().level_tics(), 2);
 }

@@ -420,6 +420,9 @@ for a classic or community concept.
   mistake but is kept because maps and players rely on it. Community usage,
   as in "compatibility quirks"; the Doom Wiki lists many as engine bugs.
   Code: `// QUIRK:` comments.
+* **World.** One running level with its thinkers and its player, advanced
+  together tic by tic, and paused as a whole. Helion: `World`; the original
+  keeps this state in globals that `P_Ticker` advances. Code: `World`.
 * **Mover.** A thinker that moves a sector's floor or ceiling: a door,
   lift (platform), moving floor, moving ceiling or crusher. Source:
   `vldoor_t`, `plat_t`, `floormove_t`, `ceiling_t`; ZDoom: `DMover`.

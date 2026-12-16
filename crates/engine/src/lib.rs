@@ -14,6 +14,7 @@ mod simulation;
 mod specials;
 mod things;
 mod tic_command;
+mod world;
 
 pub use automap::{
     AUTOMAP_MARK_SLOTS, AutomapCheat, AutomapLine, AutomapLineStyle,
@@ -65,3 +66,4 @@ pub use things::{
     doom_pickup_kind, doom_thing_appearance,
 };
 pub use tic_command::{TicCommand, TicCommandBuilder, TicInput};
+pub use world::World;
