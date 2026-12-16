@@ -145,19 +145,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 Findings from the engine-as-a-library review. Do these after Phase B of the
 parity plan unless a step is needed sooner.
 
-- [ ] Before the next `engine` project, turn the readability probe (kept in
-  `~/.cache/redlink-parked/readability-probe/eng`) into a documented developer
-  tool. It plays scripted games on many maps, uses and shoots every line
-  special, and checks positions, pickups, intermissions and damaged maps,
-  recording a fingerprint of every tic, so a change that must not change play
-  can be compared against the last commit.
-  - [ ] A `redlink dev probe` command in `redlink-devtools` that runs it on the
-    current build and writes the fingerprint.
-  - [ ] A page in `docs/developer-tools/`.
-  - [ ] A deliberate hook that counts gameplay random draws, in place of the
-    patched copy of `GameplayRandom::byte`.
-  - [ ] A skill that exports a commit, runs the command and compares the
-    result with a baseline.
+- [ ] Finish `redlink dev probe`: add the special lines and the scripted games, the two subjects of the
+  readability probe in `~/.cache/redlink-parked/readability-probe/eng` it does not run yet.
 - [ ] Implement `hitscan_thing_diagonal`: the flag can be set in the
   configuration file and Options, but no code reads it. See [compatibility
   flags](compatibility-flags.md#hitscan_thing_diagonal).
