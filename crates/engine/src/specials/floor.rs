@@ -351,48 +351,9 @@ impl FloorMover {
             return PlaneStepResult::Arrived;
         };
         let previous = sector.floor_height;
-        let distance = self.speed * rate.step_seconds();
-        let (next, past_destination) = if self.rising {
-            let proposed = previous + distance;
-            (proposed.min(self.destination), proposed > self.destination)
-        } else {
-            let proposed = previous - distance;
-            (proposed.max(self.destination), proposed < self.destination)
-        };
-        let before =
-            occupant.as_deref().and_then(|occupant| occupant.opening(level));
-        let riders = actors_on_floor(level, id);
-        if let Some(sector) = level.sector_mut(id) {
-            sector.floor_height = next;
-        }
-        if self.rising {
-            level.crush_corpses(id);
-        }
-        let mut blocked = !actors_fit_sector(level, id) && !self.crushing;
-        if blocked && let Some(sector) = level.sector_mut(id) {
-            sector.floor_height = previous;
-        }
-        if !blocked
-            && let (Some(occupant), Some(before)) =
-                (occupant.as_deref_mut(), before)
-            && let Some(after) = occupant.opening(level)
-            && after.floor_z != before.floor_z
-        {
-            if occupant.is_alive()
-                && after.ceiling_z - after.floor_z < occupant.standing_height()
-                && !self.crushing
-            {
-                blocked = true;
-                if let Some(sector) = level.sector_mut(id) {
-                    sector.floor_height = previous;
-                }
-            } else {
-                occupant.follow_floor(before.floor_z, after);
-            }
-        }
-        if !blocked {
-            carry_actors(level, id, &riders);
-        }
+        let (next, past_destination) = self.next_height(previous, rate);
+        let blocked =
+            self.move_floor(level, id, previous, next, occupant.as_deref_mut());
         if self.crushing
             && has_crushed_occupants(level, id, occupant.as_deref())
             && crusher_damage_due(&mut self.damage_tic_remainder, rate)
@@ -413,6 +374,66 @@ impl FloorMover {
         } else {
             PlaneStepResult::Moving
         }
+    }
+
+    /// The height one step on from `previous`, held at the destination, and
+    /// whether the step would pass it.
+    fn next_height(&self, previous: f64, rate: SimulationRate) -> (f64, bool) {
+        let distance = self.speed * rate.step_seconds();
+        if self.rising {
+            let proposed = previous + distance;
+            (proposed.min(self.destination), proposed > self.destination)
+        } else {
+            let proposed = previous - distance;
+            (proposed.max(self.destination), proposed < self.destination)
+        }
+    }
+
+    /// Moves the floor from `previous` to `next` and carries what stands on
+    /// it. Returns whether something without room blocked the move, which
+    /// puts the floor back; a crushing floor is never blocked.
+    fn move_floor(
+        &self,
+        level: &mut RuntimeLevel,
+        id: RuntimeSectorId,
+        previous: f64,
+        next: f64,
+        occupant: Option<&mut impl MoverOccupant>,
+    ) -> bool {
+        let before =
+            occupant.as_deref().and_then(|occupant| occupant.opening(level));
+        let riders = actors_on_floor(level, id);
+        if let Some(sector) = level.sector_mut(id) {
+            sector.floor_height = next;
+        }
+        if self.rising {
+            level.crush_corpses(id);
+        }
+        let mut blocked = !actors_fit_sector(level, id) && !self.crushing;
+        if blocked && let Some(sector) = level.sector_mut(id) {
+            sector.floor_height = previous;
+        }
+        if !blocked
+            && let (Some(occupant), Some(before)) = (occupant, before)
+            && let Some(after) = occupant.opening(level)
+            && after.floor_z != before.floor_z
+        {
+            if occupant.is_alive()
+                && after.ceiling_z - after.floor_z < occupant.standing_height()
+                && !self.crushing
+            {
+                blocked = true;
+                if let Some(sector) = level.sector_mut(id) {
+                    sector.floor_height = previous;
+                }
+            } else {
+                occupant.follow_floor(before.floor_z, after);
+            }
+        }
+        if !blocked {
+            carry_actors(level, id, &riders);
+        }
+        blocked
     }
 }
 

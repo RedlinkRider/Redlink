@@ -135,22 +135,10 @@ impl CeilingMover {
         let Some(sector) = level.sector(id) else { return false };
         let current = sector.ceiling_height;
         let crusher = self.action.is_crusher();
-        let rising = self.going_up;
         let step = self.speed * rate.step_seconds();
-        let attempted = if rising { current + step } else { current - step };
-        let arrived = if rising {
-            if crusher {
-                attempted >= self.destination
-            } else {
-                attempted > self.destination
-            }
-        } else {
-            if crusher {
-                attempted <= self.destination
-            } else {
-                attempted < self.destination
-            }
-        };
+        let attempted =
+            if self.going_up { current + step } else { current - step };
+        let arrived = self.reaches_destination(attempted);
         let next = if arrived { self.destination } else { attempted };
         set_ceiling(level, id, next);
         let does_not_fit =
@@ -173,9 +161,23 @@ impl CeilingMover {
         {
             damage_crushed_occupants(level, id, occupant);
         }
-        if !arrived {
-            return true;
+        !arrived || self.arrive()
+    }
+
+    /// Whether a move to `attempted` reaches the destination. A crusher also
+    /// arrives when it lands on it exactly.
+    fn reaches_destination(&self, attempted: f64) -> bool {
+        match (self.going_up, self.action.is_crusher()) {
+            (true, true) => attempted >= self.destination,
+            (true, false) => attempted > self.destination,
+            (false, true) => attempted <= self.destination,
+            (false, false) => attempted < self.destination,
         }
+    }
+
+    /// Turns a crusher around at the end of its move. Returns whether the
+    /// ceiling keeps its mover, which only a crusher does.
+    fn arrive(&mut self) -> bool {
         match self.action {
             CeilingAction::CrushAndRaise | CeilingAction::FastCrushAndRaise => {
                 if self.action == CeilingAction::CrushAndRaise {
