@@ -173,6 +173,19 @@ pub(super) fn line_special(
     let platform = |class, action, monsters| {
         special(raw, trigger(class, monsters), LineAction::Platform(action))
     };
+    let ceiling = |class, action| {
+        special(raw, trigger(class, false), LineAction::Ceiling(action))
+    };
+    let stairs = |class, action| {
+        special(raw, trigger(class, false), LineAction::Stairs(action))
+    };
+    let exit = |class, kind| {
+        special(raw, trigger(class, false), LineAction::Exit(kind))
+    };
+    let teleport = |class, players| {
+        let trigger = Trigger { players, ..trigger(class, true) };
+        special(raw, trigger, LineAction::Teleport)
+    };
     match raw {
         // Manual doors act on the line's back sector.
         1 => door(raw, DR, Door::Raise, false, None),
@@ -278,116 +291,35 @@ pub(super) fn line_special(
         65 => floor(SR, FloorAction::RaiseToLowestCeilingCrush),
         94 => floor(WR, FloorAction::RaiseToLowestCeilingCrush),
         // Classic down-wait-up, perpetual, and stop platform actions.
-        10 | 88 => platform(
-            if raw == 10 { W1 } else { WR },
-            PlatformAction::DownWaitUpStay,
-            true,
-        ),
-        21 | 62 => platform(
-            if raw == 21 { S1 } else { SR },
-            PlatformAction::DownWaitUpStay,
-            false,
-        ),
-        53 | 87 => platform(
-            if raw == 53 { W1 } else { WR },
-            PlatformAction::PerpetualRaise,
-            false,
-        ),
-        54 | 89 => platform(
-            if raw == 54 { W1 } else { WR },
-            PlatformAction::Stop,
-            false,
-        ),
-        120 | 121 => platform(
-            if raw == 120 { WR } else { W1 },
-            PlatformAction::BlazingDownWaitUpStay,
-            false,
-        ),
-        122 | 123 => platform(
-            if raw == 122 { S1 } else { SR },
-            PlatformAction::BlazingDownWaitUpStay,
-            false,
-        ),
-        40 => special(
-            raw,
-            trigger(W1, false),
-            LineAction::Ceiling(CeilingAction::RaiseToHighestAndLowerFloor),
-        ),
-        41 => special(
-            raw,
-            trigger(S1, false),
-            LineAction::Ceiling(CeilingAction::LowerToFloor),
-        ),
-        43 => special(
-            raw,
-            trigger(SR, false),
-            LineAction::Ceiling(CeilingAction::LowerToFloor),
-        ),
-        44 => special(
-            raw,
-            trigger(W1, false),
-            LineAction::Ceiling(CeilingAction::LowerToFloorWithClearance),
-        ),
-        72 => special(
-            raw,
-            trigger(WR, false),
-            LineAction::Ceiling(CeilingAction::LowerToFloorWithClearance),
-        ),
-        57 => special(
-            raw,
-            trigger(W1, false),
-            LineAction::Ceiling(CeilingAction::Stop),
-        ),
-        74 => special(
-            raw,
-            trigger(WR, false),
-            LineAction::Ceiling(CeilingAction::Stop),
-        ),
-        6 => special(
-            raw,
-            trigger(W1, false),
-            LineAction::Ceiling(CeilingAction::FastCrushAndRaise),
-        ),
-        25 | 141 => special(
-            raw,
-            trigger(W1, false),
-            LineAction::Ceiling(CeilingAction::CrushAndRaise),
-        ),
-        49 => special(
-            raw,
-            trigger(S1, false),
-            LineAction::Ceiling(CeilingAction::CrushAndRaise),
-        ),
-        73 => special(
-            raw,
-            trigger(WR, false),
-            LineAction::Ceiling(CeilingAction::CrushAndRaise),
-        ),
-        77 => special(
-            raw,
-            trigger(WR, false),
-            LineAction::Ceiling(CeilingAction::FastCrushAndRaise),
-        ),
-        7 => special(
-            raw,
-            trigger(S1, false),
-            LineAction::Stairs(StairAction::Slow8),
-        ),
-        8 => special(
-            raw,
-            trigger(W1, false),
-            LineAction::Stairs(StairAction::Slow8),
-        ),
-        100 => special(
-            raw,
-            trigger(W1, false),
-            LineAction::Stairs(StairAction::Turbo16),
-        ),
-        127 => special(
-            raw,
-            trigger(S1, false),
-            LineAction::Stairs(StairAction::Turbo16),
-        ),
+        10 => platform(W1, PlatformAction::DownWaitUpStay, true),
+        88 => platform(WR, PlatformAction::DownWaitUpStay, true),
+        21 => platform(S1, PlatformAction::DownWaitUpStay, false),
+        62 => platform(SR, PlatformAction::DownWaitUpStay, false),
+        53 => platform(W1, PlatformAction::PerpetualRaise, false),
+        87 => platform(WR, PlatformAction::PerpetualRaise, false),
+        54 => platform(W1, PlatformAction::Stop, false),
+        89 => platform(WR, PlatformAction::Stop, false),
+        120 => platform(WR, PlatformAction::BlazingDownWaitUpStay, false),
+        121 => platform(W1, PlatformAction::BlazingDownWaitUpStay, false),
+        122 => platform(S1, PlatformAction::BlazingDownWaitUpStay, false),
+        123 => platform(SR, PlatformAction::BlazingDownWaitUpStay, false),
+        40 => ceiling(W1, CeilingAction::RaiseToHighestAndLowerFloor),
+        41 => ceiling(S1, CeilingAction::LowerToFloor),
+        43 => ceiling(SR, CeilingAction::LowerToFloor),
+        44 => ceiling(W1, CeilingAction::LowerToFloorWithClearance),
+        72 => ceiling(WR, CeilingAction::LowerToFloorWithClearance),
+        57 => ceiling(W1, CeilingAction::Stop),
+        74 => ceiling(WR, CeilingAction::Stop),
+        6 => ceiling(W1, CeilingAction::FastCrushAndRaise),
+        25 => ceiling(W1, CeilingAction::CrushAndRaise),
+        141 => ceiling(W1, CeilingAction::CrushAndRaise),
+        49 => ceiling(S1, CeilingAction::CrushAndRaise),
+        73 => ceiling(WR, CeilingAction::CrushAndRaise),
+        77 => ceiling(WR, CeilingAction::FastCrushAndRaise),
+        7 => stairs(S1, StairAction::Slow8),
+        8 => stairs(W1, StairAction::Slow8),
+        100 => stairs(W1, StairAction::Turbo16),
+        127 => stairs(S1, StairAction::Turbo16),
         9 => special(raw, trigger(S1, false), LineAction::Donut),
         12 => light(W1, BrightestNeighbour),
         13 => light(W1, Set(255)),
@@ -399,29 +331,15 @@ pub(super) fn line_special(
         104 => light(W1, DarkestNeighbour),
         138 => light(SR, Set(255)),
         139 => light(SR, Set(35)),
-        11 => {
-            special(raw, trigger(S1, false), LineAction::Exit(ExitKind::Normal))
-        }
-        51 => {
-            special(raw, trigger(S1, false), LineAction::Exit(ExitKind::Secret))
-        }
+        11 => exit(S1, ExitKind::Normal),
+        51 => exit(S1, ExitKind::Secret),
         // Walk-over exits never clear their special.
-        52 => {
-            special(raw, trigger(WR, false), LineAction::Exit(ExitKind::Normal))
-        }
-        124 => {
-            special(raw, trigger(WR, false), LineAction::Exit(ExitKind::Secret))
-        }
-        39 => special(raw, trigger(W1, true), LineAction::Teleport),
-        97 => special(raw, trigger(WR, true), LineAction::Teleport),
-        125 | 126 => special(
-            raw,
-            Trigger {
-                players: false,
-                ..trigger(if raw == 125 { W1 } else { WR }, true)
-            },
-            LineAction::Teleport,
-        ),
+        52 => exit(WR, ExitKind::Normal),
+        124 => exit(WR, ExitKind::Secret),
+        39 => teleport(W1, true),
+        97 => teleport(WR, true),
+        125 => teleport(W1, false),
+        126 => teleport(WR, false),
         48 => LineSpecial {
             raw,
             trigger: None,
