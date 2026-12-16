@@ -28,6 +28,56 @@ fn wall(x: f64) -> Line {
     (p(x, -100.), p(x, 100.), Some(0), None, 0)
 }
 
+impl PlayerBody {
+    /// Runs `tics` tics of `command` on a lone body, as a world runs them:
+    /// the frame's turn and aim once, then each tic's move.
+    pub(crate) fn run_tics(
+        &mut self,
+        mut level: &RuntimeLevel,
+        command: PlayerCommand,
+        tics: u32,
+    ) {
+        let Some(command) = self.frame_input(command) else { return };
+        for _ in 0..tics {
+            let mut moved = |_: &mut &RuntimeLevel, _: &mut Self, _| {
+                std::ops::ControlFlow::Continue(())
+            };
+            if self.tic_move(&mut level, command, &mut moved).is_break() {
+                break;
+            }
+        }
+        self.blocked_moves = super::slide::BlockedMoves::default();
+    }
+
+    /// [`Self::run_tics`] with the items each tic collects and the special
+    /// lines it crosses, as a world runs them.
+    pub(crate) fn run_tics_with_crossings(
+        &mut self,
+        level: &mut RuntimeLevel,
+        command: PlayerCommand,
+        tics: u32,
+        mut on_crossing: impl FnMut(
+            &mut RuntimeLevel,
+            &mut Self,
+            crate::LineCrossing,
+        ) -> std::ops::ControlFlow<()>,
+    ) -> Vec<redlink_definitions::GameMessage> {
+        let command = self.frame_input(command);
+        if tics == 0 {
+            return self.tic_with_items(level, None, &mut on_crossing);
+        }
+        let mut messages = Vec::new();
+        for _ in 0..tics {
+            messages.extend(self.tic_with_items(
+                level,
+                command,
+                &mut on_crossing,
+            ));
+        }
+        messages
+    }
+}
+
 #[test]
 fn spawn_rejects_insufficient_opening() {
     let line = (p(0., -100.), p(0., 100.), Some(0), Some(1), 0);

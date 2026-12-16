@@ -40,7 +40,7 @@ fn player_contacts_are_separate_from_the_motion_only_update() {
     let mut body = PlayerBody::spawn(&map).unwrap();
     let inventory = body.inventory();
 
-    body.update(&map, PlayerCommand::default(), 0.05);
+    body.run_tics(&map, PlayerCommand::default(), 1);
     assert_eq!(body.inventory(), inventory);
     assert!(!map.thing_collected(item));
 
@@ -77,10 +77,10 @@ fn health_armor_and_ammo_pickups_update_inventory_and_collect_once() {
     let unsupported_thing = map.add_test_thing(p(20.0, 0.0), 0.0, 3001, 0);
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.inventory.health = 90;
-    body.update_with_crossings(
+    body.run_tics_with_crossings(
         &mut map,
         PlayerCommand::default(),
-        0.0,
+        0,
         |_, _, _| std::ops::ControlFlow::Continue(()),
     );
 
@@ -96,10 +96,10 @@ fn health_armor_and_ammo_pickups_update_inventory_and_collect_once() {
     assert_eq!(map.thing_pickup_revision(), 3);
     assert_eq!(body.bonus_count, 18, "each pickup adds to the gold flash");
 
-    body.update_with_crossings(
+    body.run_tics_with_crossings(
         &mut map,
         PlayerCommand::default(),
-        0.0,
+        0,
         |_, _, _| std::ops::ControlFlow::Continue(()),
     );
     assert_eq!(body.inventory(), inventory);
@@ -117,10 +117,10 @@ fn powerup_pickups_set_doom_power_state_and_persistent_map_access() {
     let light_amplification = map.add_test_thing(p(8.0, 0.0), 0.0, 2045, 0);
     let mut body = PlayerBody::spawn(&map).unwrap();
 
-    body.update_with_crossings(
+    body.run_tics_with_crossings(
         &mut map,
         PlayerCommand::default(),
-        0.0,
+        0,
         |_, _, _| ControlFlow::Continue(()),
     );
 
@@ -145,10 +145,10 @@ fn berserk_heals_to_one_hundred_and_remains_active() {
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.inventory.health = 30;
 
-    body.update_with_crossings(
+    body.run_tics_with_crossings(
         &mut map,
         PlayerCommand::default(),
-        0.0,
+        0,
         |_, _, _| ControlFlow::Continue(()),
     );
 
@@ -162,17 +162,15 @@ fn timed_powerups_advance_on_classic_tics_and_expire() {
     let mut map = level(&[]);
     let invulnerability = map.add_test_thing(p(8.0, 0.0), 0.0, 2022, 0);
     let mut body = PlayerBody::spawn(&map).unwrap();
-    body.update_with_crossings(
+    body.run_tics_with_crossings(
         &mut map,
         PlayerCommand::default(),
-        0.0,
+        0,
         |_, _, _| ControlFlow::Continue(()),
     );
     assert!(map.thing_collected(invulnerability));
 
-    for _ in 0..120 {
-        body.update(&map, PlayerCommand::default(), 0.25);
-    }
+    body.run_tics(&map, PlayerCommand::default(), 1050);
 
     assert_eq!(body.inventory().powers().invulnerability_tics(), 0);
 }
@@ -184,10 +182,10 @@ fn mega_sphere_sets_health_and_blue_armor_values() {
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.inventory.health = 25;
 
-    body.update_with_crossings(
+    body.run_tics_with_crossings(
         &mut map,
         PlayerCommand::default(),
-        0.0,
+        0,
         |_, _, _| ControlFlow::Continue(()),
     );
 
@@ -206,10 +204,10 @@ fn pickups_use_dooms_vertical_reach_from_the_players_feet() {
     let too_high = map.add_test_thing(p(8.0, 0.0), 57.0, 2046, 0);
     let mut body = PlayerBody::spawn(&map).unwrap();
 
-    body.update_with_crossings(
+    body.run_tics_with_crossings(
         &mut map,
         PlayerCommand::default(),
-        0.0,
+        0,
         |_, _, _| std::ops::ControlFlow::Continue(()),
     );
 
@@ -224,10 +222,10 @@ fn full_inventory_does_not_consume_a_pickup_without_an_effect() {
     let mut map = level(&[]);
     let stimpack = map.add_test_thing(p(8.0, 0.0), 0.0, 2011, 0);
     let mut body = PlayerBody::spawn(&map).unwrap();
-    body.update_with_crossings(
+    body.run_tics_with_crossings(
         &mut map,
         PlayerCommand::default(),
-        0.0,
+        0,
         |_, _, _| std::ops::ControlFlow::Continue(()),
     );
     assert!(!map.thing_collected(stimpack));
@@ -242,10 +240,10 @@ fn a_dropped_clip_gives_half_the_ammo_and_disappears() {
     map.damage_actor(zombieman, 20, None);
     let revision = map.thing_pickup_revision();
 
-    body.update_with_crossings(
+    body.run_tics_with_crossings(
         &mut map,
         PlayerCommand::default(),
-        0.0,
+        0,
         |_, _, _| std::ops::ControlFlow::Continue(()),
     );
 

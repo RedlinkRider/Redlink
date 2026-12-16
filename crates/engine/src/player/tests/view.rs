@@ -18,19 +18,18 @@ fn the_view_pose_lies_between_the_last_two_tics_and_leaves_the_mouse_alone() {
     let map = level(&[]);
     let mut b = PlayerBody::spawn(&map).unwrap();
     let forward = PlayerCommand { forward: 1., ..Default::default() };
-    b.update(&map, forward, 3.0 / 35.0);
+    b.run_tics(&map, forward, 3);
     let end = b.position;
-    b.tic_remainder = 0.0;
-    assert_eq!(b.view_pose(b.tic_remainder).0, b.tic_start_position);
-    b.update(&map, forward, 0.5 / 35.0);
-    let (half, _, _) = b.view_pose(b.tic_remainder);
+    assert_eq!(b.view_pose(0.0).0, b.tic_start_position);
+    b.run_tics(&map, forward, 0);
+    let (half, _, _) = b.view_pose(0.5);
     let start = b.tic_start_position;
     assert!((half.x - (start.x + end.x) * 0.5).abs() < 1e-9);
     assert_eq!(b.position, end);
     let mouse = PlayerCommand { yaw_delta_radians: 0.25, ..Default::default() };
-    let yaw = b.view_pose(b.tic_remainder).2;
-    b.update(&map, mouse, 0.0);
-    assert!((b.view_pose(b.tic_remainder).2 - yaw - 0.25).abs() < 1e-9);
+    let yaw = b.view_pose(0.5).2;
+    b.run_tics(&map, mouse, 0);
+    assert!((b.view_pose(0.5).2 - yaw - 0.25).abs() < 1e-9);
 }
 
 #[test]
@@ -38,20 +37,18 @@ fn a_teleport_is_not_interpolated_and_a_keyboard_turn_is() {
     let map = level(&[]);
     let mut b = PlayerBody::spawn(&map).unwrap();
     let forward = PlayerCommand { forward: 1., ..Default::default() };
-    b.update(&map, forward, 5.0 / 35.0);
+    b.run_tics(&map, forward, 5);
     assert!(b.teleport_to(&map, p(50., 0.), 90));
-    b.tic_remainder = 0.5;
-    assert_eq!(b.view_pose(b.tic_remainder).0, p(50., 0.));
+    assert_eq!(b.view_pose(0.5).0, p(50., 0.));
     for _ in 0..18 {
-        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        b.run_tics(&map, PlayerCommand::default(), 1);
     }
     let turning = PlayerCommand {
         input: TicInput { turn_left: true, ..TicInput::default() },
         ..Default::default()
     };
-    b.update(&map, turning, 1.0 / 35.0);
-    b.tic_remainder = 0.5;
-    let (_, _, yaw) = b.view_pose(b.tic_remainder);
+    b.run_tics(&map, turning, 1);
+    let (_, _, yaw) = b.view_pose(0.5);
     assert!((b.yaw_radians - yaw - b.tic_turn_radians * 0.5).abs() < 1e-9);
     assert!(b.tic_turn_radians > 0.0);
 }
@@ -64,7 +61,7 @@ fn a_hard_landing_squats_the_view_and_it_recovers_to_standing_height() {
     b.grounded = false;
     let mut lowest = f64::MAX;
     for _ in 0..80 {
-        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        b.run_tics(&map, PlayerCommand::default(), 1);
         lowest = lowest.min(b.view_height);
     }
     assert!(lowest < PLAYER_EYE_HEIGHT - 4.0, "{lowest}");
@@ -76,7 +73,7 @@ fn a_hard_landing_squats_the_view_and_it_recovers_to_standing_height() {
     soft.feet_z = 10.0;
     soft.grounded = false;
     for _ in 0..10 {
-        soft.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        soft.run_tics(&map, PlayerCommand::default(), 1);
         assert_eq!(soft.view_height, PLAYER_EYE_HEIGHT);
     }
 }
@@ -91,7 +88,7 @@ fn stepping_up_keeps_the_eye_steady_and_lets_it_rise_back() {
     let mut eye = b.eye_position().1;
     let mut stepped = false;
     for _ in 0..60 {
-        b.update(&map, forward, 1.0 / 35.0);
+        b.run_tics(&map, forward, 1);
         let next = b.eye_position().1;
         assert!((next - eye).abs() < 4.0, "eye jumped from {eye} to {next}");
         stepped |= b.view_height < PLAYER_EYE_HEIGHT;
@@ -109,10 +106,9 @@ fn the_view_height_is_drawn_between_tics() {
     b.feet_z = 100.0;
     b.grounded = false;
     for _ in 0..3 {
-        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        b.run_tics(&map, PlayerCommand::default(), 1);
     }
-    b.tic_remainder = 0.5;
-    let (_, z, _) = b.view_pose(b.tic_remainder);
+    let (_, z, _) = b.view_pose(0.5);
     let expected = (b.tic_start_view_z + b.feet_z + b.view_height) / 2.0;
     assert!((z - expected).abs() < 1e-9);
     assert!(b.tic_start_view_z > b.feet_z + b.view_height);
@@ -123,7 +119,7 @@ fn view_z_range(map: &mut RuntimeLevel, command: PlayerCommand) -> (f64, f64) {
     let (mut low, mut high) = (f64::MAX, f64::MIN);
     for tic in 0..60 {
         map.set_level_tics(tic);
-        b.update(map, command, 1.0 / 35.0);
+        b.run_tics(map, command, 1);
         if tic >= 20 {
             low = low.min(b.view_z - b.feet_z);
             high = high.max(b.view_z - b.feet_z);
@@ -152,17 +148,14 @@ fn the_view_bob_can_be_scaled_down_without_changing_the_player() {
     let mut bobbed = false;
     for tic in 0..60 {
         map.set_level_tics(tic);
-        b.update(&map, run, 1.25 / 35.0);
+        b.run_tics(&map, run, 1);
         let steady = b.feet_z + b.view_height;
-        let (_, full, _) = b.view_pose(b.tic_remainder);
-        let (_, half, _) = b.view_pose_with_bob(0.5, b.tic_remainder);
-        let (_, none, _) = b.view_pose_with_bob(0.0, b.tic_remainder);
+        let (_, full, _) = b.view_pose(0.5);
+        let (_, half, _) = b.view_pose_with_bob(0.5, 0.5);
+        let (_, none, _) = b.view_pose_with_bob(0.0, 0.5);
         assert!((none - steady).abs() < 1e-9, "{none}");
         assert!((half - (full + steady) / 2.0).abs() < 1e-9, "{half}");
-        assert_eq!(
-            b.view_pose_with_bob(1.0, b.tic_remainder),
-            b.view_pose(b.tic_remainder)
-        );
+        assert_eq!(b.view_pose_with_bob(1.0, 0.5), b.view_pose(0.5));
         bobbed |= (full - steady).abs() > 4.0;
     }
     assert!(bobbed);
@@ -216,22 +209,22 @@ fn a_dead_player_sinks_and_turns_to_face_the_killer() {
     b.apply_damage_from(200, Some(p(0., 100.)));
     assert!(!b.is_alive());
     let flash = b.damage_count();
-    b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    b.run_tics(&map, PlayerCommand::default(), 1);
     assert_eq!(b.view_height, PLAYER_EYE_HEIGHT - 1.0);
     assert!((b.yaw_radians - 5f64.to_radians()).abs() < 1e-9);
     assert_eq!(b.damage_count(), flash);
     for _ in 0..17 {
-        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        b.run_tics(&map, PlayerCommand::default(), 1);
     }
     assert!((b.yaw_radians - 90f64.to_radians()).abs() < 1e-9);
     assert_eq!(b.damage_count(), flash);
-    b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    b.run_tics(&map, PlayerCommand::default(), 1);
     assert_eq!(b.damage_count(), flash - 1);
     for _ in 0..40 {
-        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        b.run_tics(&map, PlayerCommand::default(), 1);
     }
     assert_eq!(b.view_height, 6.0);
-    assert!((b.view_pose(b.tic_remainder).1 - (b.feet_z + 6.0)).abs() < 1e-9);
+    assert!((b.view_pose(1.0).1 - (b.feet_z + 6.0)).abs() < 1e-9);
 }
 
 #[test]
@@ -246,7 +239,7 @@ fn a_crushed_player_stays_on_the_floor_with_the_eye_above_it() {
         for ceiling in (0..=128).rev() {
             let ceiling = f64::from(ceiling);
             map.sector_mut(sector).unwrap().ceiling_height = ceiling;
-            b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+            b.run_tics(&map, PlayerCommand::default(), 1);
             assert_eq!(b.feet_z, 0.0, "ceiling {ceiling}");
             assert!(b.grounded);
             let limit = (ceiling - 4.0).max(1.0);

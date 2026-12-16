@@ -2,11 +2,9 @@
 
 use std::ops::ControlFlow;
 
-use super::super::movement::{
-    FRICTION, MAX_ELAPSED_SECONDS, STOP_SPEED, THRUST_PER_MOVE,
-};
+use super::super::movement::{FRICTION, STOP_SPEED, THRUST_PER_MOVE};
 use super::*;
-use crate::LineCrossing;
+use crate::{LineCrossing, World};
 
 #[test]
 fn ledge_clears_grounded_and_friction_on_release_is_airborne() {
@@ -18,7 +16,7 @@ fn ledge_clears_grounded_and_friction_on_release_is_airborne() {
     b.advance(&map, 0.01);
     assert!(!b.grounded());
     let before = b.velocity.length();
-    b.update(&map, PlayerCommand::default(), 0.01);
+    b.run_tics(&map, PlayerCommand::default(), 1);
     assert!(b.velocity.length() > before * 0.9);
 }
 
@@ -30,12 +28,13 @@ fn active_commands_handle_ledge_departures_and_landings_across_partitions() {
     let ledge_run = |partitions: &[f64], repeats: usize| {
         let mut body = PlayerBody::spawn(&ledge_map).unwrap();
         body.feet_z = 64.0;
+        let mut world = World::new(ledge_map.clone(), body);
         for _ in 0..repeats {
             for &elapsed in partitions {
-                body.update(&ledge_map, command, elapsed);
+                world.advance(command, false, elapsed);
             }
         }
-        body
+        *world.body()
     };
     let mut at_144_partitions = [1.0 / 144.0; 15];
     at_144_partitions[14] = 1.0 / 360.0;
@@ -55,12 +54,13 @@ fn active_commands_handle_ledge_departures_and_landings_across_partitions() {
         let mut body = PlayerBody::spawn(&landing_map).unwrap();
         body.feet_z = 1.0;
         body.grounded = false;
+        let mut world = World::new(landing_map.clone(), body);
         for _ in 0..repeats {
             for &elapsed in partitions {
-                body.update(&landing_map, command, elapsed);
+                world.advance(command, false, elapsed);
             }
         }
-        body
+        *world.body()
     };
     let landed_30 = landing_run(&[1.0 / 30.0; 30], 1);
     let landed_60 = landing_run(&[1.0 / 60.0; 60], 1);
@@ -86,15 +86,13 @@ fn update_thrusts_once_per_tic_and_settles_at_the_classic_top_speed() {
     let map = level(&[]);
     let mut b = PlayerBody::spawn(&map).unwrap();
     let full = PlayerCommand { forward: 1., ..Default::default() };
-    b.update(&map, full, 1.0 / 35.0);
+    b.run_tics(&map, full, 1);
     assert!((b.velocity.x - 50.0 / 32.0 * FRICTION * 35.0).abs() < 1e-9);
-    for _ in 0..20 {
-        b.update(&map, full, 0.25);
-    }
+    b.run_tics(&map, full, 175);
     let settled = settled_momentum(50.0 / 32.0) * 35.0;
     assert!((b.velocity.x - settled).abs() < 0.01, "{}", b.velocity.x);
     let speed = b.velocity.length();
-    b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    b.run_tics(&map, PlayerCommand::default(), 1);
     assert!((b.velocity.length() - speed * FRICTION).abs() < 1e-9);
 }
 
@@ -105,7 +103,7 @@ fn a_released_player_stops_once_momentum_falls_below_the_stop_speed() {
     b.velocity = PlayerVector { x: 8.0 * 35.0, y: 0.0 };
     let mut tics = 0;
     while b.velocity.length() > 0.0 {
-        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        b.run_tics(&map, PlayerCommand::default(), 1);
         tics += 1;
         assert!(tics < 200);
     }
@@ -118,9 +116,9 @@ fn the_stop_test_sees_the_momentum_before_friction() {
     let mut b = PlayerBody::spawn(&map).unwrap();
     let speed = STOP_SPEED * 1.05;
     b.velocity = PlayerVector { x: speed * 35.0, y: 0.0 };
-    b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    b.run_tics(&map, PlayerCommand::default(), 1);
     assert!((b.velocity.x - speed * FRICTION * 35.0).abs() < 1e-9);
-    b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    b.run_tics(&map, PlayerCommand::default(), 1);
     assert_eq!(b.velocity, PlayerVector::ZERO);
 }
 
@@ -133,11 +131,11 @@ fn a_chainsaw_hit_lunges_straight_forward_on_the_next_tic() {
         ..Default::default()
     };
     b.lunge();
-    b.update(&map, turning, 1.0 / 35.0);
+    b.run_tics(&map, turning, 1);
     let lunge = 100.0 * THRUST_PER_MOVE * FRICTION * 35.0;
     assert!((b.velocity.x - lunge).abs() < 1e-9, "{}", b.velocity.x);
     assert_eq!(b.yaw_radians, 0.0);
-    b.update(&map, turning, 1.0 / 35.0);
+    b.run_tics(&map, turning, 1);
     assert!(b.yaw_radians > 0.0);
 }
 
@@ -155,7 +153,7 @@ fn the_teleport_pause_holds_the_command_but_not_a_push() {
         ..Default::default()
     };
     b.thrust([4.0, 0.0]);
-    b.update(&map, held, 1.0 / 35.0);
+    b.run_tics(&map, held, 1);
     assert!((b.position.x - 54.0).abs() < 1e-9, "{}", b.position.x);
     assert_eq!(b.yaw_radians, 0.0);
 }
@@ -164,43 +162,31 @@ fn the_teleport_pause_holds_the_command_but_not_a_push() {
 fn an_elapsed_time_is_clamped_and_split_into_whole_tics() {
     let map = level(&[]);
     let full = PlayerCommand { forward: 1., ..Default::default() };
-    let mut long = PlayerBody::spawn(&map).unwrap();
-    let mut clamped = long;
-    long.update(&map, full, 10.);
-    clamped.update(&map, full, MAX_ELAPSED_SECONDS);
-    assert_eq!(long, clamped);
-    let mut whole = PlayerBody::spawn(&map).unwrap();
-    let mut parts = whole;
-    whole.update(&map, full, 7.0 / 35.0);
-    for _ in 0..7 {
-        parts.update(&map, full, 1.0 / 35.0);
-    }
-    assert_eq!(whole, parts);
-    let mut slow = PlayerBody::spawn(&map).unwrap();
-    for _ in 0..20 {
-        slow.update(&map, full, 0.01);
-    }
-    let mut tics = PlayerBody::spawn(&map).unwrap();
-    tics.update(&map, full, 7.0 / 35.0);
-    assert_eq!(slow.position, tics.position);
+    let world = World::new(map.clone(), PlayerBody::spawn(&map).unwrap());
+    let run = |frames: &[f64]| {
+        let mut world = world.clone();
+        for &elapsed in frames {
+            world.advance(full, false, elapsed);
+        }
+        *world.body()
+    };
+    assert_eq!(run(&[10.]), run(&[0.25]));
+    assert_eq!(run(&[7.0 / 35.0]), run(&[1.0 / 35.0; 7]));
+    assert_eq!(run(&[0.01; 20]).position, run(&[7.0 / 35.0]).position);
 }
 
 #[test]
 fn strafing_thrusts_sideways_and_diagonals_combine_both_moves() {
     let map = level(&[]);
     let mut right = PlayerBody::spawn(&map).unwrap();
-    right.update(
-        &map,
-        PlayerCommand { strafe: 1., ..Default::default() },
-        1.0 / 35.0,
-    );
+    right.run_tics(&map, PlayerCommand { strafe: 1., ..Default::default() }, 1);
     assert!((right.velocity.y + 40.0 / 32.0 * FRICTION * 35.0).abs() < 1e-9);
     assert_eq!(right.velocity.x, 0.0);
     let mut diagonal = PlayerBody::spawn(&map).unwrap();
-    diagonal.update(
+    diagonal.run_tics(
         &map,
         PlayerCommand { forward: 1., strafe: -1., ..Default::default() },
-        1.0 / 35.0,
+        1,
     );
     assert!(diagonal.velocity.x > 0.0 && diagonal.velocity.y > 0.0);
 }
@@ -210,19 +196,19 @@ fn held_keys_build_classic_tic_commands_for_movement_and_turning() {
     let map = level(&[]);
     let mut walking = PlayerBody::spawn(&map).unwrap();
     let keys = TicInput { forward: true, ..TicInput::default() };
-    walking.update(
+    walking.run_tics(
         &map,
         PlayerCommand { input: keys, ..Default::default() },
-        1.0 / 35.0,
+        1,
     );
     assert!((walking.velocity.x - 25.0 / 32.0 * FRICTION * 35.0).abs() < 1e-9);
     let mut turning = PlayerBody::spawn(&map).unwrap();
     let yaw = turning.yaw_radians;
     let left = TicInput { turn_left: true, ..TicInput::default() };
-    turning.update(
+    turning.run_tics(
         &map,
         PlayerCommand { input: left, ..Default::default() },
-        1.0 / 35.0,
+        1,
     );
     let slow_turn = 320.0 / 65536.0 * std::f64::consts::TAU;
     assert!((turning.yaw_radians - yaw - slow_turn).abs() < 1e-12);
@@ -234,18 +220,18 @@ fn strafe_moves_toward_the_body_right_hand_side() {
     // Facing east, the right-hand side is south (negative Y).
     let mut east = PlayerBody::spawn(&map).unwrap();
     let right = PlayerCommand { strafe: 1.0, ..Default::default() };
-    east.update(&map, right, 0.25);
+    east.run_tics(&map, right, 8);
     assert!(east.position.y < -1.0);
     assert!(east.position.x.abs() < 1e-9);
     // Facing north, the right-hand side is east (positive X).
     let mut north = PlayerBody::spawn(&map).unwrap();
     north.yaw_radians = std::f64::consts::FRAC_PI_2;
-    north.update(&map, right, 0.25);
+    north.run_tics(&map, right, 8);
     assert!(north.position.x > 1.0);
     let left = PlayerCommand { strafe: -1.0, ..Default::default() };
     let mut west = PlayerBody::spawn(&map).unwrap();
     west.yaw_radians = std::f64::consts::FRAC_PI_2;
-    west.update(&map, left, 0.25);
+    west.run_tics(&map, left, 8);
     assert!(west.position.x < -1.0);
 }
 
@@ -253,20 +239,20 @@ fn strafe_moves_toward_the_body_right_hand_side() {
 fn pending_mouse_strafe_survives_zero_tics_and_is_consumed_once() {
     let map = level(&[]);
     let mut actual = PlayerBody::spawn(&map).unwrap();
-    actual.update(
+    actual.run_tics(
         &map,
         PlayerCommand { mouse_strafe: 10.0, ..Default::default() },
-        0.0,
+        0,
     );
-    actual.update(&map, PlayerCommand::default(), 2.0 / 35.0);
+    actual.run_tics(&map, PlayerCommand::default(), 2);
 
     let mut expected = PlayerBody::spawn(&map).unwrap();
-    expected.update(
+    expected.run_tics(
         &map,
         PlayerCommand { mouse_strafe: 10.0, ..Default::default() },
-        1.0 / 35.0,
+        1,
     );
-    expected.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    expected.run_tics(&map, PlayerCommand::default(), 1);
     assert_eq!(actual.position, expected.position);
     assert!(actual.position.y < 0.0);
 }
@@ -275,23 +261,23 @@ fn pending_mouse_strafe_survives_zero_tics_and_is_consumed_once() {
 fn mouse_strafe_deltas_accumulate_before_a_tic() {
     let map = level(&[]);
     let mut actual = PlayerBody::spawn(&map).unwrap();
-    actual.update(
+    actual.run_tics(
         &map,
         PlayerCommand { mouse_strafe: 4.0, ..Default::default() },
-        0.0,
+        0,
     );
-    actual.update(
+    actual.run_tics(
         &map,
         PlayerCommand { mouse_strafe: 6.0, ..Default::default() },
-        0.0,
+        0,
     );
-    actual.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    actual.run_tics(&map, PlayerCommand::default(), 1);
 
     let mut expected = PlayerBody::spawn(&map).unwrap();
-    expected.update(
+    expected.run_tics(
         &map,
         PlayerCommand { mouse_strafe: 10.0, ..Default::default() },
-        1.0 / 35.0,
+        1,
     );
     assert_eq!(actual.position, expected.position);
 }
@@ -300,10 +286,10 @@ fn mouse_strafe_deltas_accumulate_before_a_tic() {
 fn huge_mouse_strafe_is_clamped_without_overflow() {
     let map = level(&[]);
     let mut body = PlayerBody::spawn(&map).unwrap();
-    body.update(
+    body.run_tics(
         &map,
         PlayerCommand { mouse_strafe: f64::MAX, ..Default::default() },
-        1.0 / 35.0,
+        1,
     );
     assert!(body.position.y < 0.0);
     assert!(body.position.y.is_finite());
@@ -314,13 +300,15 @@ fn nonfinite_command_and_body_updates_are_unchanged() {
     let map = level(&[]);
     let mut b = PlayerBody::spawn(&map).unwrap();
     let before = b;
-    b.update(
+    b.run_tics(
         &map,
         PlayerCommand { forward: f64::NAN, ..Default::default() },
-        0.1,
+        3,
     );
-    b.update(&map, PlayerCommand::default(), f64::INFINITY);
     assert_eq!(b, before);
+    let mut world = World::new(map, b);
+    world.advance(PlayerCommand::default(), false, f64::INFINITY);
+    assert_eq!(*world.body(), before);
 }
 
 #[test]
@@ -333,7 +321,7 @@ fn crossings_follow_accepted_movement_in_travel_order() {
     let mut body = PlayerBody::spawn(&map).unwrap();
     let mut events = Vec::new();
     let command = PlayerCommand { forward: 1.0, ..Default::default() };
-    body.update_with_crossings(&mut map, command, 0.1, |_, _, event| {
+    body.run_tics_with_crossings(&mut map, command, 3, |_, _, event| {
         events.push(event);
         ControlFlow::Continue(())
     });
@@ -355,7 +343,7 @@ fn crossings_follow_a_slide_instead_of_the_rejected_move() {
     let mut events = Vec::new();
     let command =
         PlayerCommand { forward: 1.0, strafe: -1.0, ..Default::default() };
-    body.update_with_crossings(&mut map, command, 0.2, |_, _, event| {
+    body.run_tics_with_crossings(&mut map, command, 7, |_, _, event| {
         events.push(event);
         ControlFlow::Continue(())
     });
@@ -370,14 +358,14 @@ fn crossings_follow_a_slide_instead_of_the_rejected_move() {
 #[test]
 fn crossing_callback_can_abort_the_remaining_motion() {
     let portal = |x| (p(x, -100.), p(x, 100.), Some(0), Some(0), 0);
-    let mut map = level(&[portal(1.), portal(2.)]);
+    let mut map = level(&[portal(0.5), portal(1.)]);
     for line in 0..2 {
         map.set_test_line_special(line, 2);
     }
     let mut body = PlayerBody::spawn(&map).unwrap();
     let mut events = Vec::new();
     let command = PlayerCommand { forward: 1.0, ..Default::default() };
-    body.update_with_crossings(&mut map, command, 0.1, |_, _, event| {
+    body.run_tics_with_crossings(&mut map, command, 1, |_, _, event| {
         events.push(event.line);
         ControlFlow::Break(())
     });
@@ -414,7 +402,7 @@ fn a_fall_starts_at_two_units_and_gains_one_per_tic() {
     b.grounded = false;
     let mut heights = Vec::new();
     for _ in 0..4 {
-        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        b.run_tics(&map, PlayerCommand::default(), 1);
         heights.push(b.feet_z);
     }
     assert_eq!(heights, [60.0, 58.0, 55.0, 51.0]);
@@ -426,10 +414,10 @@ fn a_dead_body_slides_to_a_stop_with_its_momentum() {
     let mut b = PlayerBody::spawn(&map).unwrap();
     b.apply_damage(200);
     b.thrust([10.0, 0.0]);
-    b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    b.run_tics(&map, PlayerCommand::default(), 1);
     assert!((b.position.x - 10.0).abs() < 1e-9);
     for _ in 0..200 {
-        b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        b.run_tics(&map, PlayerCommand::default(), 1);
     }
     assert_eq!(b.velocity, PlayerVector::ZERO);
     assert!(b.position.x > 50.0);
@@ -443,10 +431,10 @@ fn no_clipping_passes_walls_and_touches_nothing() {
     assert!(body.toggle_no_clipping());
     body.inventory.health = 50;
     body.velocity = PlayerVector { x: 10.0 * TIC_RATE, y: 0.0 };
-    body.update_with_crossings(
+    body.run_tics_with_crossings(
         &mut map,
         PlayerCommand::default(),
-        4.0 / TIC_RATE,
+        4,
         |_, _, _| ControlFlow::Continue(()),
     );
     assert!(body.position.x > 30.0, "{:?}", body.position);
@@ -468,7 +456,7 @@ fn a_dead_player_half_off_a_step_slides_on_only_with_the_vanilla_flag() {
         body.position = p(10., 0.);
         body.feet_z = 24.;
         body.velocity = PlayerVector { x: -2. * TIC_RATE, y: 0. };
-        body.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+        body.run_tics(&map, PlayerCommand::default(), 1);
         body.velocity.x
     };
     assert_eq!(slide(true), -2. * TIC_RATE);

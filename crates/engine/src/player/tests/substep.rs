@@ -182,8 +182,8 @@ fn body_slides_around_a_wall_end_instead_of_along_the_wall() {
     body.position = p(0., -20.);
     body.yaw_radians = 60.0_f64.to_radians();
     let command = PlayerCommand { forward: 1.0, ..Default::default() };
-    for _ in 0..60 {
-        body.update(&map, command, 1.0 / 60.0);
+    for _ in 0..35 {
+        body.run_tics(&map, command, 1);
     }
     assert!(body.position.y > 40., "stopped at {:?}", body.position);
     assert!(check_position(&map, body.position).unwrap().fits());
@@ -200,8 +200,8 @@ fn doorway_exactly_as_wide_as_the_body_admits_only_a_centred_box() {
         body.position = p(start_x, -40.);
         body.yaw_radians = std::f64::consts::FRAC_PI_2;
         let command = PlayerCommand { forward: 1.0, ..Default::default() };
-        for _ in 0..600 {
-            body.update(&map, command, 1.0 / 60.0);
+        for _ in 0..350 {
+            body.run_tics(&map, command, 1);
         }
         assert_eq!(
             body.position.y > 40.,
@@ -240,8 +240,8 @@ fn unreachable_step_is_the_constraint_even_under_a_passable_low_ceiling() {
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.yaw_radians = 76.0_f64.to_radians();
     let command = PlayerCommand { forward: 1.0, ..Default::default() };
-    for _ in 0..30 {
-        body.update(&map, command, 1.0 / 60.0);
+    for _ in 0..17 {
+        body.run_tics(&map, command, 1);
     }
     assert!(body.position.y > 480., "stopped at {:?}", body.position);
     assert_eq!(body.feet_z, -128.);
@@ -255,8 +255,8 @@ fn concave_corner_stops_the_body_without_entering_either_wall() {
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.yaw_radians = std::f64::consts::FRAC_PI_4;
     let command = PlayerCommand { forward: 1.0, ..Default::default() };
-    for _ in 0..600 {
-        body.update(&map, command, 1.0 / 60.0);
+    for _ in 0..350 {
+        body.run_tics(&map, command, 1);
         assert!(check_position(&map, body.position).unwrap().fits());
     }
     let reach = 20. - (PLAYER_RADIUS - CONTACT_TOLERANCE);
@@ -330,7 +330,7 @@ fn hugging_a_wall_does_not_squeeze_the_body_into_a_passage_as_wide_as_it() {
         body.yaw_radians = f64::from(degrees).to_radians();
         let command = PlayerCommand { forward: 1.0, ..Default::default() };
         for _ in 0..240 {
-            body.update(&map, command, 1.0 / 35.0);
+            body.run_tics(&map, command, 1);
         }
         assert!(body.position.y < 0., "{degrees}: in to {:?}", body.position);
     }

@@ -10,7 +10,7 @@ fn classic_sliding_keeps_only_the_rest_of_the_move_along_a_wall() {
         map.set_classic_wall_sliding(classic);
         let mut body = PlayerBody::spawn(&map).unwrap();
         body.velocity = PlayerVector { x: 10.0 * TIC_RATE, y: 10.0 * TIC_RATE };
-        body.update(&map, PlayerCommand::default(), 1.0 / TIC_RATE);
+        body.run_tics(&map, PlayerCommand::default(), 1);
         (body.position, body.velocity.scale(1.0 / (TIC_RATE * FRICTION)))
     };
     let (position, momentum) = slide(true);
@@ -32,7 +32,7 @@ fn classic_sliding_steps_along_one_axis_past_a_thing() {
     map.add_test_thing(p(40.0, 0.0), 0.0, 2028, 0);
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.velocity = PlayerVector { x: 10.0 * TIC_RATE, y: 10.0 * TIC_RATE };
-    body.update(&map, PlayerCommand::default(), 1.0 / TIC_RATE);
+    body.run_tics(&map, PlayerCommand::default(), 1);
     assert_eq!(body.position, p(0.0, 10.0));
     let momentum = body.velocity.scale(1.0 / (TIC_RATE * FRICTION));
     assert!(
@@ -47,7 +47,7 @@ fn classic_sliding_turns_the_rest_along_a_diagonal_wall_by_cheap_length() {
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.position = p(30.0, 30.0);
     body.velocity = PlayerVector { x: 3.0 * TIC_RATE, y: 9.0 * TIC_RATE };
-    body.update(&map, PlayerCommand::default(), 1.0 / TIC_RATE);
+    body.run_tics(&map, PlayerCommand::default(), 1);
     // A third of the move is left; the cheap length of (3, 9) is 10.5.
     let along = 10.5 / 90.0_f64.sqrt();
     let momentum = body.velocity.scale(1.0 / (TIC_RATE * FRICTION));
