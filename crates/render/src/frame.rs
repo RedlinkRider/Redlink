@@ -248,6 +248,9 @@ impl Renderer<'_> {
 
     /// The hall of mirrors' texture, when the scene is drawn into it instead
     /// of the frame.
+    // QUIRK: the world view is never cleared, so what a frame leaves undrawn
+    // shows the previous one, as in `R_RenderPlayerView`. Switched by
+    // `hall_of_mirrors`.
     fn kept_view(&mut self) -> Option<KeptView> {
         if !self.shows_scene() || self.transparent_background {
             self.hall_of_mirrors.forget();

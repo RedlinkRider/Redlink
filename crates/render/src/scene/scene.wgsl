@@ -233,6 +233,8 @@ fn sky_depth(direction: vec3<f32>) -> f32 {
 // Sky column along a world-space direction. With `sky_row`, mirrors
 // `classic_sky_texel` in shading.rs, which documents the derivation.
 fn sky_column(direction: vec3<f32>) -> f32 {
+    // QUIRK: columns count counterclockwise, so the sky appears mirrored, as
+    // in `R_DrawPlanes`.
     return atan2(-direction.z, direction.x) * (1024.0 / 6.2831853);
 }
 

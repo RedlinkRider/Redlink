@@ -62,6 +62,8 @@ pub fn classic_colormap_row(
 #[must_use]
 pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
     let [x, _, z] = direction;
+    // QUIRK: columns count counterclockwise, so the sky appears mirrored, as
+    // in `R_DrawPlanes`.
     let column = (-z).atan2(x) * (1024.0 / std::f32::consts::TAU);
     [column, sky_row(direction, forward)]
 }

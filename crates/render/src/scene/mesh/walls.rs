@@ -266,10 +266,13 @@ impl WallBuilder<'_> {
         if let Some(material) = side.lower {
             self.append_span(ends, span, side, material)?;
         } else {
+            // QUIRK: a missing texture shows the neighbouring flat, as in
+            // `R_RenderSegLoop`.
             self.append_flood(ends, span, ScenePlane::floor(opposite))?;
         }
         self.append_sky_above(ends, side, Some(opposite))?;
-        // Between two sky ceilings classic Doom draws no upper texture.
+        // QUIRK: between two sky ceilings no upper texture is drawn, as in
+        // `R_StoreWallRange`.
         let both_sky = self.inputs.sky.is_some_and(|sky| {
             sky.top(side.sector).is_some() && sky.top(opposite).is_some()
         });
@@ -278,6 +281,8 @@ impl WallBuilder<'_> {
             if let Some(material) = side.upper {
                 self.append_span(ends, span, side, material)?;
             } else {
+                // QUIRK: a missing texture shows the neighbouring flat, as in
+                // `R_RenderSegLoop`.
                 self.append_flood(ends, span, ScenePlane::ceiling(opposite))?;
             }
         }
