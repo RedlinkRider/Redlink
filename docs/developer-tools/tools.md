@@ -156,6 +156,11 @@ digests per subject to the folder OUT, the WAD's subjects once per WAD:
   the intermission, the episode map and the finale, with a key pressed every 3, 37 and 400 tics.
 * `damaged.txt`: Freedoom 2's MAP01 with one lump broken at a time, and how far each copy gets
   through mounting, decoding, building the level and spawning the player.
+* `games-WAD.txt`: on every map, four scripted games of 30 seconds, a third as long on maps with
+  more than 5,000 monsters: ultra-violence; every compatibility switch flipped, in god mode;
+  nightmare, fast and respawning, armed; and, for half as long, the easiest skill with ghost
+  monsters. A seeded player walks, turns, uses, fires, hunts the nearest monster in sight and, in
+  god mode, hops next to a monster now and then. Every tic is digested.
 * `raster-WAD.txt`: on a grid of points over each of the first two maps, after two seconds of play:
   the sector found, the position check, whether five bodies fit, shots, sight and line crossings
   to the point before and to a far point.

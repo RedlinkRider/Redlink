@@ -194,6 +194,16 @@ impl Digest {
         }
     }
 
+    /// The sectors, the actors and the level's tallies.
+    pub(super) fn level(&mut self, level: &RuntimeLevel) {
+        self.sectors(level);
+        self.actors(level);
+        self.debug(&level.kill_totals());
+        self.debug(&level.item_totals());
+        self.debug(&level.secret_totals());
+        self.number(level.thing_pickup_revision());
+    }
+
     pub(super) fn movers(
         &mut self,
         level: &RuntimeLevel,
