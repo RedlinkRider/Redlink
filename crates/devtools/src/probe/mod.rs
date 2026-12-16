@@ -4,6 +4,7 @@
 
 mod damaged;
 mod digest;
+mod lines;
 mod numbers;
 mod pickups;
 mod raster;
@@ -53,6 +54,7 @@ enum Subject {
     Damaged,
     Raster(String),
     Pickups(String),
+    Lines(String),
 }
 
 impl Subject {
@@ -68,6 +70,7 @@ impl Subject {
             Self::Damaged => "damaged.txt".to_owned(),
             Self::Raster(wad) => per_wad("raster", wad),
             Self::Pickups(wad) => per_wad("pickups", wad),
+            Self::Lines(wad) => per_wad("lines", wad),
         }
     }
 
@@ -82,6 +85,9 @@ impl Subject {
             }
             Self::Pickups(wad) => {
                 Ok(pickups::pickups(probe, &Game::mount(probe, wad)?))
+            }
+            Self::Lines(wad) => {
+                Ok(lines::lines(probe, &Game::mount(probe, wad)?))
             }
         }
     }
@@ -104,6 +110,7 @@ fn subjects(run: &ProbeRun) -> Result<Vec<Subject>, DevToolError> {
     ];
     for wad in wads {
         subjects.push(Subject::Raster(wad.clone()));
+        subjects.push(Subject::Lines(wad.clone()));
         subjects.push(Subject::Pickups(wad));
     }
     Ok(subjects)

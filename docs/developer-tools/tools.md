@@ -53,10 +53,10 @@ info level.
 opening a window and exits. It draws the world only, with no HUD, weapon or things. Without Z the
 eye stands 41 units above the floor under the point. `--at` also accepts the `IDMYPOS` message
 or the free-flight camera's `x,y,z=(X,Y,Z) ang=DEGREES` line pasted whole, which give the angle
-too; the free-flight line also gives the height. `--angle` faces counterclockwise from east in degrees,
-`--pitch` looks up (negative looks down), `--size` defaults to `1280x720` and `--fov` sets the field
-of view of a 4:3 view, as the options menu does. Without a hardware adapter, it draws with a
-software one.
+too; the free-flight line also gives the height. `--angle` faces counterclockwise from east in
+degrees, `--pitch` looks up (negative looks down), `--size` defaults to `1280x720` and `--fov` sets
+the field of view of a 4:3 view, as the options menu does. Without a hardware adapter, it draws with
+a software one.
 
 `--tics N`, `--cross LINE` and `--use LINE` run first, in the order given, and may repeat. The
 player stands at the map's start. `--tics` advances the level clock by N tics, `--cross LINE`
@@ -161,9 +161,13 @@ digests per subject to the folder OUT, the WAD's subjects once per WAD:
   to the point before and to a far point.
 * `pickups-WAD.txt`: on each of the first four maps, the player steps onto every kind of item, and
   then a fifth of the rest, in five states from fresh to armed, hurt and powered up.
+* `lines-WAD.txt`: on every map without monsters, one line of each special and an even spread of
+  the others, each used, shot, crossed by anything and walked over by the player, then seven
+  seconds of play.
 
 With `--against BASE` it compares each file with an earlier run's folder, prints `DIFF` and the name
-of each that differs, and fails; or prints `SAME` and the number of files. Record the base from the commit before a change, then compare:
+of each that differs, and fails; or prints `SAME` and the number of files. Record the base from the
+commit before a change, then compare:
 
 ```sh
 cargo run --release -p redlink -- dev probe probe-base

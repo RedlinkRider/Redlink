@@ -3,7 +3,10 @@
 
 use std::fmt::Debug;
 
-use redlink_engine::{ActorState, AmmoType, MapPoint, PlayerBody, WeaponType};
+use redlink_engine::{
+    ActorState, ActorTarget, AmmoType, MapPoint, PlayerBody, RuntimeLevel,
+    SectorMovers, WeaponType,
+};
 
 const OFFSET: u64 = 14_695_981_039_346_656_037;
 const PRIME: u64 = 1_099_511_628_211;
@@ -140,4 +143,102 @@ impl Digest {
         self.number(u64::from(state.index()));
         self.signed(i64::from(state.tics()));
     }
+
+    fn target(&mut self, target: Option<ActorTarget>) {
+        match target {
+            None => self.number(1),
+            Some(ActorTarget::Player) => self.number(2),
+            Some(ActorTarget::Actor(id)) => {
+                self.number(3);
+                self.count(id.index());
+            }
+        }
+    }
+
+    pub(super) fn actors(&mut self, level: &RuntimeLevel) {
+        for actor in level.actors() {
+            self.count(actor.id().index());
+            self.point(actor.position());
+            self.real(actor.feet_z());
+            self.real(actor.radius());
+            self.real(actor.height());
+            self.signed(i64::from(actor.health()));
+            self.flag(actor.is_solid());
+            self.flag(actor.is_shootable());
+            self.flag(actor.is_alive());
+            self.flag(actor.grounded());
+            self.number(actor.map_thing().map_or(u64::MAX, |thing| {
+                u64::try_from(thing.index()).unwrap_or(u64::MAX)
+            }));
+            self.number(actor.type_id().map_or(u64::MAX, u64::from));
+            self.number(u64::from(actor.angle_degrees()));
+            if let Some(state) = actor.state() {
+                self.state(state);
+            }
+            self.target(actor.target());
+            self.flag(actor.is_dropped());
+            let (position, feet_z) = actor.interpolated_pose(0.5);
+            self.point(position);
+            self.real(feet_z);
+        }
+    }
+
+    pub(super) fn sectors(&mut self, level: &RuntimeLevel) {
+        for sector in level.sectors() {
+            self.real(sector.floor_height);
+            self.real(sector.ceiling_height);
+            self.signed(i64::from(sector.light_level));
+            self.text(
+                sector.floor_flat.as_ref().map_or("-", |flat| flat.as_str()),
+            );
+        }
+    }
+
+    pub(super) fn movers(
+        &mut self,
+        level: &RuntimeLevel,
+        movers: &SectorMovers,
+    ) {
+        self.count(movers.active_count());
+        self.number(u64::from(movers.level_tics()));
+        self.real(movers.level_seconds());
+        for line in 0..level.lines().len() {
+            if movers.switch_toggled(line) {
+                self.count(line);
+            }
+        }
+    }
+}
+
+/// Digests of everything `Debug` shows of the level, the movers and the
+/// player, private fields included.
+pub(super) fn deep(
+    level: &RuntimeLevel,
+    movers: &SectorMovers,
+    body: &PlayerBody,
+) -> String {
+    let mut world = Digest::new();
+    for actor in level.actors() {
+        world.debug(actor);
+    }
+    for sector in level.sectors() {
+        world.debug(sector);
+    }
+    for line in level.lines() {
+        world.debug(line);
+    }
+    for thing in level.things() {
+        world.flag(level.thing_collected(thing.id));
+        world.flag(level.thing_spawned(thing.id));
+    }
+    let mut mover_digest = Digest::new();
+    mover_digest.debug(movers);
+    let mut body_digest = Digest::new();
+    body_digest.debug(body);
+    format!(
+        "deep {:016x} movers {:016x} body {:016x}",
+        world.value(),
+        mover_digest.value(),
+        body_digest.value()
+    )
 }
