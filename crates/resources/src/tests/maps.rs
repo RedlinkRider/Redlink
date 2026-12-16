@@ -365,3 +365,34 @@ fn map_data_lists_the_records_in_decoded_order() {
     assert_eq!(data.reject, [0x5A]);
     assert_eq!(data.blockmap_origin, Some((-8, -16)));
 }
+
+#[test]
+fn load_map_decodes_the_map_its_data_and_textures_in_stages() {
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "map.wad",
+            classic_map_with_things("E1M1", &[1, 0, 2, 0], &[]),
+        )
+        .unwrap();
+    store
+        .mount_wad_bytes("palette.wad", wad(&[("PLAYPAL", &[9; 768])]))
+        .unwrap();
+    let (_, palette) = store.decode_game_palettes().unwrap();
+    let mut stages = Vec::new();
+
+    let loaded = store
+        .load_map(LumpName::parse("E1M1").unwrap(), &palette, &mut |stage| {
+            stages.push(stage);
+        })
+        .unwrap();
+    assert_eq!(stages, ["Parsing map", "Decoding map textures"]);
+    assert_eq!(loaded.map.name(), "E1M1");
+    assert_eq!(loaded.data, loaded.map.map_data());
+
+    let missing = LumpName::parse("MAP01").unwrap();
+    assert!(matches!(
+        store.load_map(missing, &palette, &mut |_| {}),
+        Err(ResourceError::MissingMap(name)) if name == missing
+    ));
+}

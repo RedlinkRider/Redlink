@@ -21,7 +21,7 @@ pub use graphics::{
 };
 pub use iwad::IwadProfile;
 pub use launch::TextureDefinitions;
-pub use map::{DecodedMap, RawMapLump};
+pub use map::{DecodedMap, LoadedMap, RawMapLump};
 pub use redlink_definitions::{
     LumpName, LumpNameError, MapData, MapFormat, MapLinedef, MapNode,
     MapNodeChild, MapSector, MapSeg, MapSidedef, MapSubsector, MapThing,

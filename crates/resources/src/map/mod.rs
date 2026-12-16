@@ -10,6 +10,8 @@ use redlink_definitions::{
 mod bsp;
 mod decode;
 
+pub use decode::LoadedMap;
+
 /// A validated, assembled map graph independent of GPU state and gameplay.
 ///
 /// The parser representation remains private so Redlink can expose consumers

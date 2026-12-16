@@ -1,11 +1,44 @@
+use std::sync::Arc;
+
 use crustywad::map::{Map, MapAssembleError, MapGroup, MapWarning};
 use crustywad::{ParseOptions, Wad};
 use tracing::warn;
 
 use super::{DecodedMap, RawMapLump};
-use crate::{ResourceError, ResourceId, ResourceStore};
+use crate::{
+    LumpName, MapData, Palette, ResourceError, ResourceId, ResourceStore,
+    WallTextureCatalog,
+};
+
+/// A decoded map with what building and drawing its level needs.
+pub struct LoadedMap {
+    pub map: Arc<DecodedMap>,
+    /// The map's records, which the engine builds the level from.
+    pub data: MapData,
+    /// The wall textures the map names.
+    pub textures: WallTextureCatalog,
+}
 
 impl ResourceStore {
+    /// Finds and decodes the map `name` with the wall textures it names,
+    /// decoding them with `palette`. `on_status` hears each stage as it
+    /// begins.
+    pub fn load_map(
+        &self,
+        name: LumpName,
+        palette: &Palette,
+        on_status: &mut dyn FnMut(&'static str),
+    ) -> Result<LoadedMap, ResourceError> {
+        let marker =
+            self.find_map(name).ok_or(ResourceError::MissingMap(name))?;
+        on_status("Parsing map");
+        let map = Arc::new(self.decode_map(marker)?);
+        let data = map.map_data();
+        on_status("Decoding map textures");
+        let textures = self.decode_wall_textures_for_map(&map, palette)?;
+        Ok(LoadedMap { map, data, textures })
+    }
+
     /// Strictly assembles one discovered map into renderer-neutral data,
     /// discarding only a malformed optional BLOCKMAP when necessary.
     pub fn decode_map(

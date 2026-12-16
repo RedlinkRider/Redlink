@@ -115,6 +115,9 @@ pub enum ResourceError {
         #[source]
         error: LumpNameError,
     },
+    /// No mounted WAD holds the map.
+    #[error("the selected map {0} is not present in the mounted WADs")]
+    MissingMap(LumpName),
     /// A resource ID does not identify an entry in this store.
     #[error("invalid resource ID {mount}:{entry}", mount = .0.mount.0, entry = .0.entry)]
     InvalidResourceId(ResourceId),

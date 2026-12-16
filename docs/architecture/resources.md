@@ -223,11 +223,11 @@ The implemented WAD loading flow is:
 4. `DecodedMap` owns the normalized parser graph, Redlink's shared classic BSP view, and copies of the original marker
    and map-group lump bytes. The raw bytes preserve format fields that a normalized parser projection or a current
    Redlink adapter does not expose yet.
-5. `RuntimeLevel::load` in the engine selects a compatibility profile from map evidence, decodes the map wall
-   textures with the game palette, then constructs `RuntimeLevel` from the map's `MapData` and starts the new game. The
-   app decodes the palettes and flats it draws with. The level derives mutable gameplay geometry and things, and copies
-   the few original facts it reads later (the map format, each sector's ceiling flat, each line's front sidedef) onto
-   its own state instead of keeping the `DecodedMap`.
+5. `RuntimeLevel::load` in the engine calls `ResourceStore::load_map`, which decodes the map, its `MapData` and its wall
+   textures with the game palette. It then selects a compatibility profile from map evidence, constructs `RuntimeLevel`
+   from the map's `MapData` and starts the new game. The app decodes the palettes and flats it draws with. The level
+   derives mutable gameplay geometry and things, and copies the few original facts it reads later (the map format, each
+   sector's ceiling flat, each line's front sidedef) onto its own state instead of keeping the `DecodedMap`.
 6. The app builds renderer-neutral `MapScene` geometry from the same decoded map and the runtime level's moving-sector
    state. It then resolves materials, colormaps, HUD/menu pictures and world-thing sprites into owned scene assets.
 7. `StartupScene` packages the scene, render assets, `RuntimeLevel`, player body, palette, pictures, episode data and

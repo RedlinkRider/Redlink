@@ -4,7 +4,9 @@ use super::parts::{LevelParts, RuntimeSubsectors};
 use super::*;
 use crate::{LevelLoadError, LevelOptions};
 use redlink_definitions::MapData;
-use redlink_resources::{LumpName, ResourceStore, WallTextureCatalog};
+use redlink_resources::{
+    LumpName, ResourceError, ResourceStore, WallTextureCatalog,
+};
 
 const PLAYER_RADIUS: f64 = 16.0;
 const BLOCKING_LINE: u32 = 0x0001;
@@ -666,7 +668,7 @@ fn a_level_loads_from_mounted_resources_and_reports_its_stages() {
             options,
             &mut |_| {},
         ),
-        Err(LevelLoadError::MissingMap(_))
+        Err(LevelLoadError::Resource(ResourceError::MissingMap(_)))
     ));
 }
 
