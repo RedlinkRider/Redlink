@@ -89,6 +89,26 @@ pub enum DevCommand {
         #[arg(long, value_name = "WxH", default_value = "640x360")]
         size: SnapshotSize,
     },
+    /// Play scripted games and use every special line on each WAD in a
+    /// folder, and record digests of how the engine played to OUT, then
+    /// exit. Two builds that play the same write the same files.
+    Probe {
+        /// The folder to write the files to.
+        #[arg(value_name = "OUT")]
+        output: PathBuf,
+        /// The folder of WADs to play.
+        #[arg(long, value_name = "DIR", default_value = ".")]
+        wads: PathBuf,
+        /// An earlier run's folder; report each file that differs from it.
+        #[arg(long, value_name = "BASE")]
+        against: Option<PathBuf>,
+        /// Fewer maps and tics, for a first look.
+        #[arg(long)]
+        quick: bool,
+        /// Only the WADs whose file name contains NAME.
+        #[arg(long, value_name = "NAME")]
+        only: Option<String>,
+    },
     /// Play with frame-time statistics every five seconds and vsync off.
     FrameStats {
         /// Turn the view 45 degrees after each summary.

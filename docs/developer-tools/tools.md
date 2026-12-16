@@ -142,6 +142,17 @@ lifts the cap. Results are measurements of one system and scene, not benchmarks:
 cargo run --release -p redlink -- dev frame-stats -iwad DOOM1.WAD
 ```
 
+`redlink dev probe OUT` records how the engine plays, so a change that must not change play can be
+checked. It needs no IWAD option and runs on every processor thread. It writes one text file of
+digests per subject to the folder OUT: `cheats.txt`, what typed cheats and near misses do. With `--against BASE` it compares each file with
+an earlier run's folder, prints `DIFF` and the name of each that differs, and fails; or prints
+`SAME` and the number of files. Record the base from the commit before a change, then compare:
+
+```sh
+cargo run --release -p redlink -- dev probe probe-base
+cargo run --release -p redlink -- dev probe probe-new --against probe-base
+```
+
 The `dev map-geometry` report is an integrity report, not a visual-correctness score. It records
 closed seg chains, bounded and rejected BSP cells, and convex polygons accepted for fan
 triangulation. It deliberately does not report a “rendered subsector” total: emitting triangles does
