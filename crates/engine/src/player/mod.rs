@@ -11,13 +11,14 @@ mod inventory;
 mod keys;
 mod movement;
 mod position;
+mod powers;
 mod slide;
 mod substep;
 mod trace;
 mod view;
 mod weapon;
 
-pub use inventory::{AmmoType, PlayerInventory, PlayerPowers, WeaponType};
+pub use inventory::{AmmoType, PlayerInventory, WeaponType};
 use keys::PlayerKeys;
 pub(crate) use movement::CORPSE_SLIDE_SPEED;
 pub(crate) use position::overlapping_solid_thing;
@@ -26,6 +27,7 @@ pub use position::{
     PositionQueryResult, check_position, query_position,
 };
 use position::{blocking_actor_normal, blocking_thing_normal};
+pub use powers::PlayerPowers;
 pub use trace::{ActorTraceHit, ActorTracePoint, trace_actors};
 pub(crate) use trace::{segment_box_fractions, segment_cylinder_fraction};
 pub use view::TintStrength;

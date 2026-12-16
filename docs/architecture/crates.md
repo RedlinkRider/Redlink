@@ -180,8 +180,8 @@ ID represents.
   sliding](../../crates/engine/src/player/slide.rs), [position queries](../../crates/engine/src/player/position.rs),
   [actor traces](../../crates/engine/src/player/trace.rs), the [view](../../crates/engine/src/player/view.rs),
   [damage](../../crates/engine/src/player/damage.rs), [inventory](../../crates/engine/src/player/inventory.rs),
-  [keys](../../crates/engine/src/player/keys.rs) and [contacts](../../crates/engine/src/player/interactions.rs) with
-  pickups and crossed lines.
+  [powers](../../crates/engine/src/player/powers.rs), [keys](../../crates/engine/src/player/keys.rs) and
+  [contacts](../../crates/engine/src/player/interactions.rs) with pickups and crossed lines.
 - The renderer separates [surface lifecycle](../../crates/render/src/surface.rs) from [frame drawing and
   presentation](../../crates/render/src/frame.rs), [graphics API capabilities](../../crates/render/src/backend.rs),
   [view size and field of view](../../crates/render/src/view.rs) and the [uploaded
