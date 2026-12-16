@@ -145,7 +145,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Default ghost monsters from the compatibility level (off from Boom on).
 - [ ] Hit only the player, not a monster's target, with a monster missile
   that explodes as it spawns.
-- [ ] Batch identical messages. Time "countdown" is then reset.
 
 ## Next: engine crate shape
 

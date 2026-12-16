@@ -48,6 +48,7 @@ impl GameMessages {
     }
 
     pub(super) fn push_always(&mut self, message: GameMessage) {
+        self.queue.retain(|(queued, _)| *queued != message);
         if self.queue.len() == ROWS {
             self.queue.pop_front();
         }

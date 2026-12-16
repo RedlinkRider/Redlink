@@ -4,6 +4,8 @@
 
 ### Features
 
+- Show a repeated message once, moving it to the newest row and giving it
+  another four seconds on screen.
 - List the keys and mouse controls under Options > Keybindings. Changing them
   is not possible yet.
 - Attack with the left mouse button. The click that captures the mouse does not
