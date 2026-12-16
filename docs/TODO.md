@@ -151,7 +151,7 @@ parity plan unless a step is needed sooner.
   special, and checks positions, pickups, intermissions and damaged maps,
   recording a fingerprint of every tic, so a change that must not change play
   can be compared against the last commit.
-  - [ ] A `redlink dev` command in `redlink-devtools` that runs it on the
+  - [ ] A `redlink dev probe` command in `redlink-devtools` that runs it on the
     current build and writes the fingerprint.
   - [ ] A page in `docs/developer-tools/`.
   - [ ] A deliberate hook that counts gameplay random draws, in place of the
