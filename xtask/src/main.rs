@@ -41,6 +41,9 @@ const REQUIRED_CHECKS: &[(&str, &[&str])] = &[
 const INDEPENDENT_CRATES: &[&str] = &["redlink-devtools", "redlink-samples"];
 const APP_ONLY_CRATES: &[&str] =
     &["redlink", "winit", "redlink-input", "redlink-ui"];
+/// Crates that only the listed crates may depend on.
+const RESTRICTED_CRATES: &[(&str, &[&str])] =
+    &[("redlink-devtools", &["redlink"]), ("redlink-samples", &[])];
 
 fn main() -> ExitCode {
     if Subscriber::builder()
@@ -126,6 +129,16 @@ fn run_required_checks() -> ExitCode {
         }
     }
 
+    for (package, allowed) in RESTRICTED_CRATES {
+        info!(package, "checking which crates depend on the crate");
+        if let Err(message) =
+            check_dependents(&workspace_root, package, allowed)
+        {
+            error!(package, %message, "dependent crate check failed");
+            return ExitCode::FAILURE;
+        }
+    }
+
     info!("all required checks passed");
     ExitCode::SUCCESS
 }
@@ -151,6 +164,48 @@ fn check_independent_crate(
     } else {
         Err(format!("depends on {}", found.join(", ")))
     }
+}
+
+fn check_dependents(
+    workspace_root: &Path,
+    package: &str,
+    allowed: &[&str],
+) -> Result<(), String> {
+    let output = Command::new("cargo")
+        .args(["--locked", "tree", "--quiet", "--workspace"])
+        .args(["--invert", package])
+        .args(["--edges", "normal,build,dev", "--prefix", "none"])
+        .args(["--format", "{p}"])
+        .current_dir(workspace_root)
+        .output()
+        .map_err(|error| format!("could not run cargo tree: {error}"))?;
+    if !output.status.success() {
+        return Err(format!("cargo tree failed: {}", output.status));
+    }
+    let tree = String::from_utf8_lossy(&output.stdout);
+    let found = unexpected_dependents(&tree, package, allowed);
+    if found.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{} depend on it", found.join(", ")))
+    }
+}
+
+/// The crates in inverted `cargo tree` output, one package per line, that
+/// are neither `package` nor `allowed`.
+fn unexpected_dependents<'a>(
+    tree: &'a str,
+    package: &str,
+    allowed: &[&str],
+) -> Vec<&'a str> {
+    let mut found: Vec<&str> = tree
+        .lines()
+        .filter_map(|line| line.split_whitespace().next())
+        .filter(|name| *name != package && !allowed.contains(name))
+        .collect();
+    found.sort_unstable();
+    found.dedup();
+    found
 }
 
 /// The app-only crates named in `cargo tree` output, one package per line.
@@ -318,6 +373,7 @@ fn print_stats(groups: &[StatsGroup]) {
 mod tests {
     use super::{
         XtaskCommand, app_only_dependencies, count_lines, parse_command,
+        unexpected_dependents,
     };
     use std::ffi::OsString;
 
@@ -346,5 +402,24 @@ mod tests {
                     redlink-ui v0.7.0 (/x)\nredlink-uix v1.0.0\n";
 
         assert_eq!(app_only_dependencies(tree), ["redlink-ui", "winit"]);
+    }
+
+    #[test]
+    fn the_dependents_check_names_each_crate_not_allowed_once() {
+        let tree = "redlink-devtools v0.8.0 (/x)\nredlink v0.8.0 (/x)\n\
+                    redlink-render v0.8.0 (/x)\nredlink-render v0.8.0 (*)\n";
+
+        assert_eq!(
+            unexpected_dependents(tree, "redlink-devtools", &["redlink"]),
+            ["redlink-render"]
+        );
+        assert!(
+            unexpected_dependents(
+                tree,
+                "redlink-devtools",
+                &["redlink", "redlink-render"]
+            )
+            .is_empty()
+        );
     }
 }

@@ -40,6 +40,8 @@ These requirements apply to all Redlink-owned code.
 * `redlink-devtools` and `redlink-samples` MUST NOT depend on the `redlink` app, winit, `redlink-input` or
   `redlink-ui`. They use the libraries' public APIs only; an API too awkward for them is a defect to fix in the
   library, not to work around. See [Crate modularity](architecture/crates.md#crate-modularity).
+* Only the `redlink` app MAY depend on `redlink-devtools`, and crates MUST NOT depend on `redlink-samples`, so
+  developer tools and teaching code never become part of a library. `cargo xtask check` enforces both.
 * The classic player options MUST live in the `redlink` app: `-iwad`, `-file`, `-warp`, `-skill`, `-nomonsters`,
   `-respawn`, `-fast`, `-deh`, `-playdemo`, `-record`, `-loadgame`, `-config`, `-savedir`, `-nosound`, `-nomusic` and
   response files. Moving, renaming or gating one needs a very serious justification and the owner's approval first.
@@ -264,7 +266,8 @@ cargo --locked test --package redlink --no-default-features
 
 Last, it reads `cargo tree` to check that `redlink-devtools` and
 `redlink-samples` do not depend on the app, winit, `redlink-input` or
-`redlink-ui`.
+`redlink-ui`, that only the app depends on `redlink-devtools`, and that no
+crate depends on `redlink-samples`.
 
 Every dependency addition or update MUST pass the dependency policy in
 `deny.toml` before commit. The check uses the committed dependency resolution
