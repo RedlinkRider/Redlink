@@ -6,7 +6,7 @@ use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::chase::FLOAT_SPEED;
 use super::{ActorId, PlayerHit, RuntimeActor};
-use crate::player::{PositionQueryInput, query_position};
+use crate::player::query_position;
 
 /// Fall per tic gravity adds. Source: `GRAVITY`.
 const GRAVITY: f64 = 1.0;
@@ -169,17 +169,8 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let Some(actor) = self.actors.get(id) else { return };
-        let Some(query) = query_position(
-            self,
-            PositionQueryInput {
-                position: actor.position,
-                feet_z: actor.feet_z,
-                radius: actor.radius,
-                height: actor.height,
-                ignore_actor: Some(id),
-                missile: false,
-            },
-        ) else {
+        let Some(query) = query_position(self, actor.body_at(actor.position))
+        else {
             return;
         };
         let Some(flags) = actor.state.map(|state| state.definition().flags)

@@ -237,9 +237,8 @@ impl RuntimeLevel {
             let (position, z) =
                 (actor.position, actor.feet_z + actor.height / 4.0);
             self.spawn_rising(ActorClass::BfgExtra, position, z, 0, 0.0, 0);
-            let damage = (0..BFG_SPRAY_ROLLS)
-                .map(|_| u16::from(self.random.byte() & 7) + 1)
-                .sum();
+            let damage =
+                (0..BFG_SPRAY_ROLLS).map(|_| self.random.one_to_eight()).sum();
             self.damage_actor(target, damage, Some(player));
         }
     }

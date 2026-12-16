@@ -163,14 +163,7 @@ impl RuntimeLevel {
         let definition = class.definition();
         let mut state =
             ActorState::enter(definition, StateLabel::Spawn, index)?;
-        let spawn = RuntimeActorSpawn {
-            position,
-            feet_z,
-            radius: f64::from(definition.radius),
-            height: f64::from(definition.height),
-            health: definition.health,
-            solid: false,
-        };
+        let spawn = RuntimeActorSpawn::of(definition, position, feet_z, false);
         let id = self.actors.spawn(spawn, false, None, None, 0).ok()?;
         if shorten != 0 {
             state.shorten_tics(self.random.byte() & shorten);

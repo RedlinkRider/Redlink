@@ -67,14 +67,7 @@ impl RuntimeLevel {
                 }) && chosen(actor)
             })
             .filter_map(move |actor| {
-                let body = PositionQueryInput {
-                    position: actor.position,
-                    feet_z: actor.feet_z,
-                    radius: actor.radius,
-                    height: actor.height,
-                    ignore_actor: Some(actor.id),
-                    missile: false,
-                };
+                let body = actor.body_at(actor.position);
                 Some((actor, self.opening_in(sector, body)?))
             })
     }

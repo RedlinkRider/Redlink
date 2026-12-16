@@ -137,14 +137,12 @@ impl RuntimeLevel {
         else {
             return;
         };
-        let spawn = RuntimeActorSpawn {
-            position: target.position,
-            feet_z: target.feet_z,
-            radius: f64::from(definition.radius),
-            height: f64::from(definition.height),
-            health: definition.health,
-            solid: false,
-        };
+        let spawn = RuntimeActorSpawn::of(
+            definition,
+            target.position,
+            target.feet_z,
+            false,
+        );
         let Ok(fire) = self.actors.spawn(spawn, false, None, None, 0) else {
             return;
         };

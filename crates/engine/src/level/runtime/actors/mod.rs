@@ -1,6 +1,6 @@
 use super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
 use crate::level::LineCrossing;
-use redlink_definitions::actors::{StateLabel, doom_actor};
+use redlink_definitions::actors::{ActorDefinition, StateLabel, doom_actor};
 use thiserror::Error;
 
 mod actions;
@@ -71,6 +71,26 @@ pub struct RuntimeActorSpawn {
     pub solid: bool,
 }
 
+impl RuntimeActorSpawn {
+    /// The body `definition` gives an actor at `position`, standing at
+    /// `feet_z`.
+    pub(super) fn of(
+        definition: &ActorDefinition,
+        position: MapPoint,
+        feet_z: f64,
+        solid: bool,
+    ) -> Self {
+        Self {
+            position,
+            feet_z,
+            radius: f64::from(definition.radius),
+            height: f64::from(definition.height),
+            health: definition.health,
+            solid,
+        }
+    }
+}
+
 /// Engine-owned dynamic actor collision body and lifecycle identity.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RuntimeActor {
@@ -126,6 +146,22 @@ pub struct RuntimeActor {
 }
 
 impl RuntimeActor {
+    /// This actor's body moved to `position`, for a position query that
+    /// ignores the actor itself.
+    pub(super) const fn body_at(
+        &self,
+        position: MapPoint,
+    ) -> crate::player::PositionQueryInput {
+        crate::player::PositionQueryInput {
+            position,
+            feet_z: self.feet_z,
+            radius: self.radius,
+            height: self.height,
+            ignore_actor: Some(self.id),
+            missile: false,
+        }
+    }
+
     /// Stable identity until this actor is removed.
     #[must_use]
     pub const fn id(&self) -> ActorId {
@@ -439,6 +475,22 @@ impl RuntimeLevel {
     /// Sets whether the player is invisible.
     pub(crate) const fn set_player_shadow(&mut self, shadow: bool) {
         self.player_shadow = shadow;
+    }
+
+    /// Queues `damage` to the player from `inflictor`, sent by a monster
+    /// standing at `attacker`.
+    fn queue_player_hit(
+        &mut self,
+        damage: u16,
+        inflictor: SightBody,
+        attacker: MapPoint,
+    ) {
+        self.events.player_hits.push(PlayerHit {
+            damage,
+            rise: None,
+            inflictor,
+            attacker,
+        });
     }
 
     /// Takes the monster hits on the player since the last call, in attack

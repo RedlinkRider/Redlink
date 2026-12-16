@@ -126,14 +126,7 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let definition = class.definition();
-        let spawn = RuntimeActorSpawn {
-            position,
-            feet_z,
-            radius: f64::from(definition.radius),
-            height: f64::from(definition.height),
-            health: definition.health,
-            solid: true,
-        };
+        let spawn = RuntimeActorSpawn::of(definition, position, feet_z, true);
         let Ok(id) = self.spawn_actor(spawn) else { return };
         self.monster_stomps(id, position, spawn.radius, player);
         let state = ActorState::enter(definition, StateLabel::Spawn, 0)

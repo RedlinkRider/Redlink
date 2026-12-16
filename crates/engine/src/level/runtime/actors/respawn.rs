@@ -56,14 +56,7 @@ impl RuntimeLevel {
     ) -> bool {
         let Some(query) = query_position(
             self,
-            PositionQueryInput {
-                position,
-                feet_z,
-                radius: body.radius,
-                height: body.height,
-                ignore_actor: Some(body.id),
-                missile: false,
-            },
+            PositionQueryInput { feet_z, ..body.body_at(position) },
         ) else {
             return false;
         };

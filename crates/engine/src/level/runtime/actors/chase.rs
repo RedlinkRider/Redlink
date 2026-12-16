@@ -3,8 +3,7 @@
 use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::{ActorId, RuntimeActor};
 use crate::player::{
-    MAX_STEP_HEIGHT, PLAYER_RADIUS, PositionQueryInput,
-    overlapping_solid_thing, query_position,
+    MAX_STEP_HEIGHT, PLAYER_RADIUS, overlapping_solid_thing, query_position,
 };
 use crate::specials::{Activation, LineAction, Trigger};
 use redlink_definitions::actors::{ActorFlags, StateLabel};
@@ -338,17 +337,8 @@ impl RuntimeLevel {
         flags: ActorFlags,
         player: Option<SightBody>,
     ) -> Result<f64, MoveBlocked> {
-        let Some(query) = query_position(
-            self,
-            PositionQueryInput {
-                position: destination,
-                feet_z: actor.feet_z,
-                radius: actor.radius,
-                height: actor.height,
-                ignore_actor: Some(actor.id),
-                missile: false,
-            },
-        ) else {
+        let Some(query) = query_position(self, actor.body_at(destination))
+        else {
             return Err(MoveBlocked { lines: Vec::new(), float_floor: None });
         };
         let floor = query.geometry.floor_z;

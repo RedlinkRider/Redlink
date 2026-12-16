@@ -65,14 +65,12 @@ impl RuntimeLevel {
                 * f64::from(u16::from(spitter_radius) + u16::from(soul.radius))
                 / 2.0;
         let position = spitter.position.ahead(angle, prestep);
-        let spawn = RuntimeActorSpawn {
+        let spawn = RuntimeActorSpawn::of(
+            soul,
             position,
-            feet_z: spitter.feet_z + SPIT_HEIGHT,
-            radius: f64::from(soul.radius),
-            height: f64::from(soul.height),
-            health: soul.health,
-            solid: soul.flags.solid,
-        };
+            spitter.feet_z + SPIT_HEIGHT,
+            soul.flags.solid,
+        );
         let target = spitter.target;
         let angle_degrees = whole_degrees(angle);
         let Ok(soul_id) = self.actors.spawn(

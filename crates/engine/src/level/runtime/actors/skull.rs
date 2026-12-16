@@ -4,7 +4,7 @@ use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::ActorId;
 use super::actions::approx_distance;
 use super::momentum::next_move_step;
-use crate::player::{PositionQueryInput, query_position};
+use crate::player::query_position;
 use redlink_definitions::actors::StateLabel;
 
 /// Charge speed in map units per tic. Source: `SKULLSPEED`.
@@ -86,18 +86,8 @@ impl RuntimeLevel {
         let Some(actor) = self.actors.get(id) else { return Contact::Wall };
         let destination =
             MapPoint { x: actor.position.x + dx, y: actor.position.y + dy };
-        let blocking_actor = query_position(
-            self,
-            PositionQueryInput {
-                position: destination,
-                feet_z: actor.feet_z,
-                radius: actor.radius,
-                height: actor.height,
-                ignore_actor: Some(id),
-                missile: false,
-            },
-        )
-        .and_then(|query| query.blocking_actor);
+        let blocking_actor = query_position(self, actor.body_at(destination))
+            .and_then(|query| query.blocking_actor);
         if let Some(victim) = blocking_actor {
             return Contact::Actor(victim);
         }
@@ -133,7 +123,7 @@ impl RuntimeLevel {
             .get(id)
             .and_then(|actor| actor.state)
             .map_or(0, |state| u16::from(state.definition().damage));
-        let damage = (u16::from(self.random.byte() % 8) + 1) * multiplier;
+        let damage = self.random.one_to_eight() * multiplier;
         match victim {
             Some(victim) => self.damage_by_actor(victim, damage, id, player),
             None => self.hit_player(id, damage),
@@ -153,17 +143,8 @@ impl RuntimeLevel {
     /// and the ceiling stops its rise.
     fn skull_fall(&mut self, id: ActorId) {
         let Some(actor) = self.actors.get(id) else { return };
-        let Some(query) = query_position(
-            self,
-            PositionQueryInput {
-                position: actor.position,
-                feet_z: actor.feet_z,
-                radius: actor.radius,
-                height: actor.height,
-                ignore_actor: Some(id),
-                missile: false,
-            },
-        ) else {
+        let Some(query) = query_position(self, actor.body_at(actor.position))
+        else {
             return;
         };
         let (floor, ceiling) =

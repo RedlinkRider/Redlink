@@ -16,6 +16,11 @@ impl GameplayRandom {
         self.0.u8(..)
     }
 
+    /// A damage factor from 1 to 8, as in `(P_Random() % 8) + 1`.
+    pub(crate) fn one_to_eight(&mut self) -> u16 {
+        u16::from(self.byte() % 8) + 1
+    }
+
     /// The first of two bytes minus the second, as in `P_Random() - P_Random()`.
     pub(crate) fn difference(&mut self) -> f64 {
         let first = f64::from(self.byte());

@@ -1,8 +1,8 @@
 //! Splash damage around explosions.
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::ActorId;
 use super::damage::DamageSource;
-use super::{ActorId, PlayerHit};
 use crate::player::PLAYER_RADIUS;
 use redlink_definitions::actors::ActorClass;
 
@@ -67,12 +67,7 @@ impl RuntimeLevel {
             let attacker = self
                 .shooter_position(shooter, Some(player))
                 .unwrap_or(spot.position);
-            self.events.player_hits.push(PlayerHit {
-                damage,
-                rise: None,
-                inflictor: spot,
-                attacker,
-            });
+            self.queue_player_hit(damage, spot, attacker);
         }
     }
 }

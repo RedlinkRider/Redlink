@@ -3,7 +3,7 @@
 use super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
 use super::actions::{MELEE_RANGE, approx_distance};
 use super::damage::DamageSource;
-use super::{ActorId, ActorTarget, PlayerHit, RuntimeActor, whole_degrees};
+use super::{ActorId, ActorTarget, RuntimeActor, whole_degrees};
 use crate::level::line_trace;
 use crate::player::{
     ActorTracePoint, PLAYER_RADIUS, segment_cylinder_fraction, trace_actors,
@@ -285,12 +285,7 @@ impl RuntimeLevel {
         if let Some(actor) = self.actors.get(id) {
             let inflictor = actor.sight_body();
             let attacker = actor.position;
-            self.events.player_hits.push(PlayerHit {
-                damage,
-                rise: None,
-                inflictor,
-                attacker,
-            });
+            self.queue_player_hit(damage, inflictor, attacker);
         }
     }
 

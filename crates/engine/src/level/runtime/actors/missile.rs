@@ -7,11 +7,11 @@ use super::damage::DamageSource;
 use super::momentum::next_move_step;
 use super::player_attack::player_shot_start;
 use super::{
-    ActorId, ActorState, ActorTarget, PlayerHit, RuntimeActor,
-    RuntimeActorSpawn, whole_degrees,
+    ActorId, ActorState, ActorTarget, RuntimeActor, RuntimeActorSpawn,
+    whole_degrees,
 };
 use crate::player::{
-    PLAYER_RADIUS, PositionQueryInput, overlapping_solid_thing, query_position,
+    PositionQueryInput, overlapping_solid_thing, query_position,
 };
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
@@ -127,14 +127,12 @@ impl RuntimeLevel {
             x: launch.position.x + momentum[0] / 2.0,
             y: launch.position.y + momentum[1] / 2.0,
         };
-        let spawn = RuntimeActorSpawn {
+        let spawn = RuntimeActorSpawn::of(
+            definition,
             position,
-            feet_z: launch.feet_z + SPAWN_HEIGHT + momentum[2] / 2.0,
-            radius: f64::from(definition.radius),
-            height: f64::from(definition.height),
-            health: definition.health,
-            solid: false,
-        };
+            launch.feet_z + SPAWN_HEIGHT + momentum[2] / 2.0,
+            false,
+        );
         let angle_degrees = whole_degrees(launch.angle);
         let id =
             self.actors.spawn(spawn, false, None, None, angle_degrees).ok()?;
@@ -210,22 +208,17 @@ impl RuntimeLevel {
         }
         if let Some(player) = player
             && missile.shooter != Some(ActorTarget::Player)
-            && hits_player(missile, destination, player)
+            && super::chase::overlaps_player(missile, destination, player)
         {
             let multiplier = missile
                 .state
                 .map_or(0, |state| u16::from(state.definition().damage));
-            let damage = (u16::from(self.random.byte() % 8) + 1) * multiplier;
+            let damage = self.random.one_to_eight() * multiplier;
             let inflictor = missile.sight_body();
             let attacker = self
                 .shooter_position(missile.shooter, Some(player))
                 .unwrap_or(missile.position);
-            self.events.player_hits.push(PlayerHit {
-                damage,
-                rise: None,
-                inflictor,
-                attacker,
-            });
+            self.queue_player_hit(damage, inflictor, attacker);
             return Impact::Explode;
         }
         let Some(opening) = self.missile_opening(missile, destination) else {
@@ -295,7 +288,7 @@ impl RuntimeLevel {
             .state
             .map_or(0, |state| u16::from(state.definition().damage));
         let inflictor = missile.sight_body();
-        let damage = (u16::from(self.random.byte() % 8) + 1) * multiplier;
+        let damage = self.random.one_to_eight() * multiplier;
         let source = shooter.map(|attacker| DamageSource {
             attacker: Some(attacker),
             inflictor,
@@ -390,12 +383,8 @@ impl RuntimeLevel {
         let query = query_position(
             self,
             PositionQueryInput {
-                position: destination,
-                feet_z: missile.feet_z,
-                radius: missile.radius,
-                height: missile.height,
-                ignore_actor: Some(missile.id),
                 missile: true,
+                ..missile.body_at(destination)
             },
         )?;
         let base = self.sector(query.geometry.sector)?;
@@ -466,18 +455,6 @@ struct MissileOpening {
     /// Whether the line setting the lowest ceiling has a sky ceiling behind.
     sky_ceiling_line: bool,
     blocking_actor: Option<ActorId>,
-}
-
-fn hits_player(
-    missile: &RuntimeActor,
-    destination: MapPoint,
-    player: SightBody,
-) -> bool {
-    let reach = missile.radius + PLAYER_RADIUS;
-    missile.feet_z < player.feet_z + player.height
-        && player.feet_z < missile.feet_z + missile.height
-        && (destination.x - player.position.x).abs() < reach
-        && (destination.y - player.position.y).abs() < reach
 }
 
 #[cfg(test)]
