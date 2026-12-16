@@ -509,7 +509,7 @@ impl ResourceStore {
     }
 
     fn entry_name(&self, id: ResourceId) -> LumpName {
-        self.entry(id).map_or_else(LumpName::empty, |entry| entry.name)
+        self.entry(id).map_or_else(LumpName::default, |entry| entry.name)
     }
 }
 

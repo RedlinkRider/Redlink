@@ -9,7 +9,6 @@ mod definitions;
 mod graphics;
 mod iwad;
 mod launch;
-mod lump_name;
 mod map;
 mod map_titles;
 mod png;
@@ -22,12 +21,12 @@ pub use graphics::{
 };
 pub use iwad::IwadProfile;
 pub use launch::TextureDefinitions;
-pub use lump_name::{LumpName, LumpNameError};
 pub use map::{
     DecodedMap, MapFormat, MapLinedef, MapNode, MapNodeChild, MapSector,
     MapSeg, MapSidedef, MapSubsector, MapThing, MapVertex, RawMapLump,
     resolve_base_subsector_sector,
 };
+pub use redlink_definitions::{LumpName, LumpNameError};
 pub use store::{
     MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore,
     WadKind,

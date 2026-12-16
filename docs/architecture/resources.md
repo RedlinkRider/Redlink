@@ -191,9 +191,10 @@ Presentation and platform crates must not mutate resource policy or gameplay sta
 
 ## Core data rules
 
-Classic lump names use the `LumpName` domain type: at most eight ASCII bytes, normalized to uppercase for
-case-insensitive lookup. The normalized name is intentionally distinct from the original parser-provided spelling;
-`ResourceStore::original_name` and `ResourceId::entry` preserve the latter for diagnostics and compatibility behavior.
+Classic lump names use the `LumpName` domain type, defined in `redlink-definitions` and re-exported here: at most eight
+ASCII bytes, normalized to uppercase for case-insensitive lookup. The normalized name is intentionally distinct from the
+original parser-provided spelling; `ResourceStore::original_name` and `ResourceId::entry` preserve the latter for
+diagnostics and compatibility behavior.
 
 Raw resources remain checked views into `crustywad`'s owned backing buffer. Redlink does not enable memory mapping or
 copy every resource lump. Map decoding is an intentional exception: `DecodedMap` copies the selected map marker and its

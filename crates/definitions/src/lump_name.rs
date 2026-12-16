@@ -1,19 +1,14 @@
 use std::fmt;
 
-use thiserror::Error;
-
 /// A normalized classic WAD lump name.
 ///
 /// Names are limited to the eight ASCII bytes available in a WAD directory
 /// entry. ASCII letters are normalized to uppercase for Doom-style lookup.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+/// The default is the empty name.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct LumpName([u8; 8]);
 
 impl LumpName {
-    pub(crate) const fn empty() -> Self {
-        Self([0; 8])
-    }
-
     /// Parses an ASCII WAD lump name of at most eight bytes.
     pub fn parse(name: &str) -> Result<Self, LumpNameError> {
         if !name.is_ascii() {
@@ -50,15 +45,26 @@ impl fmt::Display for LumpName {
 }
 
 /// An invalid classic lump name.
-#[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LumpNameError {
     /// WAD lump names are ASCII.
-    #[error("lump names must be ASCII")]
     NonAscii,
     /// A WAD directory name cannot exceed eight bytes.
-    #[error("lump name is {length} bytes; maximum is 8")]
     TooLong {
         /// Input length in bytes.
         length: usize,
     },
 }
+
+impl fmt::Display for LumpNameError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NonAscii => formatter.write_str("lump names must be ASCII"),
+            Self::TooLong { length } => {
+                write!(formatter, "lump name is {length} bytes; maximum is 8")
+            }
+        }
+    }
+}
+
+impl std::error::Error for LumpNameError {}

@@ -9,6 +9,7 @@ mod finales;
 mod game_messages;
 mod intermission_maps;
 mod language;
+mod lump_name;
 mod map_titles;
 pub mod menu_text;
 mod par_times;
@@ -26,6 +27,7 @@ pub use intermission_maps::{
     episode_animation_lump, episode_map,
 };
 pub use language::{GameMission, common_string};
+pub use lump_name::{LumpName, LumpNameError};
 
 pub use map_titles::classic_map_title;
 pub use par_times::par_seconds;
