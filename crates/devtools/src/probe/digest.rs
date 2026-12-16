@@ -28,6 +28,10 @@ impl Digest {
         }
     }
 
+    pub(super) fn flag(&mut self, value: bool) {
+        self.number(u64::from(value));
+    }
+
     pub(super) fn text(&mut self, text: &str) {
         for byte in text.bytes() {
             self.byte(byte);

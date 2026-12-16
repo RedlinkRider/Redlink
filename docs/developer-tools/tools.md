@@ -143,12 +143,18 @@ cargo run --release -p redlink -- dev frame-stats -iwad DOOM1.WAD
 ```
 
 `redlink dev probe OUT` records how the engine plays, so a change that must not change play can be
-checked. It needs no IWAD option and runs on every processor thread. It writes one text file of
-digests per subject to the folder OUT:
+checked. It needs no IWAD option and runs on every processor thread. It plays every WAD in the
+folder `--wads` names, the current folder by default. A PWAD runs on `freedoom2.wad`, or on
+`freedoom1.wad` when it has episode maps, from the same folder. `--only NAME` keeps the WADs whose
+file name contains NAME, and `--quick` covers fewer maps and points. It writes one text file of
+digests per subject to the folder OUT, the WAD's subjects once per WAD:
 
 * `numbers.txt`: what every line and sector special number means under each compatibility profile
   and map format, and which pickup and thing each type number is.
 * `cheats.txt`: what typed cheats and near misses do.
+* `raster-WAD.txt`: on a grid of points over each of the first two maps, after two seconds of play:
+  the sector found, the position check, whether five bodies fit, shots, sight and line crossings
+  to the point before and to a far point.
 
 With `--against BASE` it compares each file with an earlier run's folder, prints `DIFF` and the name
 of each that differs, and fails; or prints `SAME` and the number of files. Record the base from the commit before a change, then compare:
