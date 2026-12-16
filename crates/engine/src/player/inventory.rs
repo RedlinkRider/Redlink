@@ -388,8 +388,7 @@ impl PlayerInventory {
                 self.armor < 100 && self.wear_armor(100, 1)
             }
             DoomPickupKind::BlueArmor => {
-                !(self.armor >= 200 && self.armor_class == 2)
-                    && self.wear_armor(200, 2)
+                self.armor < 200 && self.wear_armor(200, 2)
             }
             DoomPickupKind::BulletClip => {
                 let clip = clip_ammo(AmmoType::Bullets);

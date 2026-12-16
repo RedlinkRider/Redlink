@@ -158,8 +158,6 @@ parity plan unless a step is needed sooner.
     patched copy of `GameplayRandom::byte`.
   - [ ] A skill that exports a commit, runs the command and compares the
     result with a baseline.
-- [ ] The original refuses blue armor at 200 armor points. Redlink gives it
-  when those points came from armor bonuses, raising the armor class.
 - [ ] Mark the kept quirks of the other crates with `// QUIRK:` comments, as
   `redlink-engine` does. See [Reproducing original
   behavior](engineering-standards.md#reproducing-original-behavior).

@@ -58,6 +58,25 @@ fn player_contacts_are_separate_from_the_motion_only_update() {
 }
 
 #[test]
+fn blue_armor_is_refused_at_200_points_from_armor_bonuses() {
+    let mut inventory = PlayerInventory::new();
+    for _ in 0..200 {
+        inventory.apply_pickup(
+            DoomPickupKind::ArmorBonus,
+            SkillLevel::Medium,
+            false,
+        );
+    }
+    assert_eq!((inventory.armor(), inventory.armor_class()), (200, 1));
+    assert!(!inventory.apply_pickup(
+        DoomPickupKind::BlueArmor,
+        SkillLevel::Medium,
+        false
+    ));
+    assert_eq!(inventory.armor_class(), 1);
+}
+
+#[test]
 fn health_armor_and_ammo_pickups_update_inventory_and_collect_once() {
     let mut map = level(&[]);
     let stimpack = map.add_test_thing(p(8.0, 0.0), 0.0, 2011, 0);

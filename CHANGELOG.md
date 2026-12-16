@@ -51,6 +51,9 @@
 
 ### Fixed bugs
 
+- Leave blue armor on the floor when the player already has 200 armor points,
+  also when they came from armor bonuses, as in the original and Helion. It
+  used to be picked up and raise the armor class.
 - Let raising a ceiling to the highest neighbouring ceiling find neighbours
   across lines without the two-sided flag, as every other search for
   neighbouring sectors already does and as in Helion.
