@@ -26,11 +26,9 @@ pub fn trace_actors(
     end: ActorTracePoint,
     ignore_actor: Option<ActorId>,
 ) -> Vec<ActorTraceHit> {
-    if !start.position.x.is_finite()
-        || !start.position.y.is_finite()
+    if !start.position.is_finite()
         || !start.z.is_finite()
-        || !end.position.x.is_finite()
-        || !end.position.y.is_finite()
+        || !end.position.is_finite()
         || !end.z.is_finite()
     {
         return Vec::new();

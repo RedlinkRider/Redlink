@@ -47,6 +47,27 @@ pub struct MapPoint {
     pub y: f64,
 }
 
+impl MapPoint {
+    pub(crate) const fn is_finite(self) -> bool {
+        self.x.is_finite() && self.y.is_finite()
+    }
+
+    /// The point `distance` units away in the direction `angle_degrees`.
+    pub(crate) fn ahead(self, angle_degrees: f64, distance: f64) -> Self {
+        let (sin, cos) = angle_degrees.to_radians().sin_cos();
+        Self { x: self.x + distance * cos, y: self.y + distance * sin }
+    }
+
+    /// The lower and upper corners of the square that reaches `reach` units
+    /// from this point on each side.
+    pub(crate) fn box_around(self, reach: f64) -> (Self, Self) {
+        (
+            Self { x: self.x - reach, y: self.y - reach },
+            Self { x: self.x + reach, y: self.y + reach },
+        )
+    }
+}
+
 /// An index into [`RuntimeLevel`]'s mutable sector state.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub struct RuntimeSectorId(usize);

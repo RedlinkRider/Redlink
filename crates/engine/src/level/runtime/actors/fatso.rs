@@ -1,7 +1,7 @@
 //! The mancubus's volleys of two fat shots.
 
 use super::super::{RuntimeLevel, SightBody};
-use super::ActorId;
+use super::{ActorId, whole_degrees};
 use redlink_definitions::actors::ActorClass;
 
 /// Turn between the shots of a volley. Source: `FATSPREAD`.
@@ -54,7 +54,7 @@ impl RuntimeLevel {
 }
 
 fn turned(angle_degrees: u16, turn: f64) -> u16 {
-    (f64::from(angle_degrees) + turn).rem_euclid(360.0).round() as u16 % 360
+    whole_degrees(f64::from(angle_degrees) + turn)
 }
 
 #[cfg(test)]

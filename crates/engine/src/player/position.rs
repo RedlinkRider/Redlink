@@ -89,8 +89,7 @@ pub fn query_position(
     level: &RuntimeLevel,
     input: PositionQueryInput,
 ) -> Option<PositionQueryResult> {
-    if !input.position.x.is_finite()
-        || !input.position.y.is_finite()
+    if !input.position.is_finite()
         || !input.feet_z.is_finite()
         || !input.radius.is_finite()
         || input.radius < 0.0
@@ -99,16 +98,8 @@ pub fn query_position(
     {
         return None;
     }
-    let candidates = level.line_candidates(
-        MapPoint {
-            x: input.position.x - input.radius,
-            y: input.position.y - input.radius,
-        },
-        MapPoint {
-            x: input.position.x + input.radius,
-            y: input.position.y + input.radius,
-        },
-    );
+    let (min, max) = input.position.box_around(input.radius);
+    let candidates = level.line_candidates(min, max);
     let sector = level.point_sector(input.position).ok()?;
     let base = level.sector(sector)?;
     let mut geometry = PositionCheck {
@@ -201,19 +192,11 @@ pub fn check_position(
     level: &RuntimeLevel,
     position: MapPoint,
 ) -> Option<PositionCheck> {
-    if !position.x.is_finite() || !position.y.is_finite() {
+    if !position.is_finite() {
         return None;
     }
-    let candidates = level.line_candidates(
-        MapPoint {
-            x: position.x - PLAYER_RADIUS,
-            y: position.y - PLAYER_RADIUS,
-        },
-        MapPoint {
-            x: position.x + PLAYER_RADIUS,
-            y: position.y + PLAYER_RADIUS,
-        },
-    );
+    let (min, max) = position.box_around(PLAYER_RADIUS);
+    let candidates = level.line_candidates(min, max);
     check_position_with_lines(level, position, candidates.into_iter())
 }
 
@@ -224,7 +207,7 @@ pub(super) fn sector_position(
     level: &RuntimeLevel,
     position: MapPoint,
 ) -> Option<PositionCheck> {
-    if !position.x.is_finite() || !position.y.is_finite() {
+    if !position.is_finite() {
         return None;
     }
     check_position_with_lines(level, position, std::iter::empty())
@@ -338,10 +321,8 @@ pub(crate) fn overlapping_solid_thing(
     missile: bool,
 ) -> Option<MapPoint> {
     let any_height = infinitely_tall(level, missile);
-    let candidates = level.thing_candidates(
-        MapPoint { x: position.x - radius, y: position.y - radius },
-        MapPoint { x: position.x + radius, y: position.y + radius },
-    );
+    let (min, max) = position.box_around(radius);
+    let candidates = level.thing_candidates(min, max);
     let top = feet_z + height;
     for thing in candidates {
         let Some(appearance) =

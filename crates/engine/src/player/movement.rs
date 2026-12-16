@@ -358,8 +358,7 @@ impl PlayerBody {
     }
 
     pub(super) fn is_finite(self) -> bool {
-        self.position.x.is_finite()
-            && self.position.y.is_finite()
+        self.position.is_finite()
             && self.feet_z.is_finite()
             && self.velocity.finite()
             && self.vertical_momentum.is_finite()

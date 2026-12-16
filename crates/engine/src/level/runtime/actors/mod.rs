@@ -325,6 +325,16 @@ fn spawn_angle_degrees(map_angle: u16) -> u16 {
     (angle / 45).rem_euclid(8).unsigned_abs() * 45
 }
 
+/// An angle in degrees as the whole degree `0..360` an actor faces.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the angle is in 0..=360 after rem_euclid"
+)]
+pub(super) fn whole_degrees(angle_degrees: f64) -> u16 {
+    angle_degrees.rem_euclid(360.0).round() as u16 % 360
+}
+
 impl ActorArena {
     /// Actors linked to blocks counted from `origin`, over a grid of
     /// `extent` blocks along x and y.
@@ -346,10 +356,8 @@ impl ActorArena {
 
     fn actor_blocks(&self, position: MapPoint, radius: f64) -> BlockRange {
         let radius = radius.max(0.0);
-        self.box_blocks(
-            MapPoint { x: position.x - radius, y: position.y - radius },
-            MapPoint { x: position.x + radius, y: position.y + radius },
-        )
+        let (min, max) = position.box_around(radius);
+        self.box_blocks(min, max)
     }
 
     fn link(&mut self, slot: usize, links: BlockRange) {
@@ -480,8 +488,7 @@ impl ActorArena {
     ) -> impl Iterator<Item = &RuntimeActor> {
         let reach =
             radius.max(0.0) + if classic { CLASSIC_MAX_RADIUS } else { 0.0 };
-        let min = MapPoint { x: position.x - reach, y: position.y - reach };
-        let max = MapPoint { x: position.x + reach, y: position.y + reach };
+        let (min, max) = position.box_around(reach);
         let centered =
             classic.then(|| self.centered_in(self.box_blocks(min, max)));
         let touching = (!classic).then(|| self.in_box(min, max));
@@ -587,8 +594,7 @@ impl RuntimeLevel {
         &mut self,
         spawn: RuntimeActorSpawn,
     ) -> Result<ActorId, ActorSpawnError> {
-        if !spawn.position.x.is_finite()
-            || !spawn.position.y.is_finite()
+        if !spawn.position.is_finite()
             || !spawn.feet_z.is_finite()
             || !spawn.radius.is_finite()
             || spawn.radius <= 0.0
@@ -801,10 +807,7 @@ impl RuntimeLevel {
         position: MapPoint,
         feet_z: f64,
     ) -> bool {
-        if !position.x.is_finite()
-            || !position.y.is_finite()
-            || !feet_z.is_finite()
-        {
+        if !position.is_finite() || !feet_z.is_finite() {
             return false;
         }
         let Some(sector_id) = self.point_sector(position).ok() else {

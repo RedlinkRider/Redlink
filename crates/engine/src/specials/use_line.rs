@@ -33,7 +33,7 @@ pub(crate) fn find_use_target(
         x: origin.x + USE_RANGE * yaw.cos(),
         y: origin.y + USE_RANGE * yaw.sin(),
     };
-    if !end.x.is_finite() || !end.y.is_finite() {
+    if !end.is_finite() {
         return UseTarget::Nothing;
     }
     let mut hits: Vec<(f64, usize)> = level

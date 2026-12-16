@@ -48,9 +48,7 @@ impl RuntimeLevel {
         else {
             return;
         };
-        let first = f64::from(self.random.byte());
-        let second = f64::from(self.random.byte());
-        let x = position.x + (first - second) / EXPLOSION_SPREAD;
+        let x = position.x + self.random.difference() / EXPLOSION_SPREAD;
         self.spawn_brain_explosion(MapPoint { x, y: position.y });
     }
 

@@ -466,14 +466,7 @@ pub(super) fn build_thing_grid(
         } else {
             20.0
         };
-        let min = MapPoint {
-            x: thing.position.x - radius,
-            y: thing.position.y - radius,
-        };
-        let max = MapPoint {
-            x: thing.position.x + radius,
-            y: thing.position.y + radius,
-        };
+        let (min, max) = thing.position.box_around(radius);
         let Some(cells) = grid_cells(min, max) else {
             overflow.push(index);
             continue;
@@ -587,7 +580,7 @@ pub(super) fn point_subsector(
     subsector_count: usize,
     point: MapPoint,
 ) -> Result<usize, RuntimeLookupError> {
-    if !point.x.is_finite() || !point.y.is_finite() {
+    if !point.is_finite() {
         return Err(RuntimeLookupError::NonFinitePoint);
     }
     if nodes.is_empty() {

@@ -181,16 +181,8 @@ impl PlayerBody {
         level: &RuntimeLevel,
         position: MapPoint,
     ) -> Vec<(PickupSource, DoomPickupKind)> {
-        let candidates = level.thing_candidates(
-            MapPoint {
-                x: position.x - PLAYER_RADIUS,
-                y: position.y - PLAYER_RADIUS,
-            },
-            MapPoint {
-                x: position.x + PLAYER_RADIUS,
-                y: position.y + PLAYER_RADIUS,
-            },
-        );
+        let (min, max) = position.box_around(PLAYER_RADIUS);
+        let candidates = level.thing_candidates(min, max);
         let touched = |thing: &RuntimeThing| {
             if level.thing_collected(thing.id) {
                 return None;

@@ -179,11 +179,7 @@ impl RuntimeLevel {
                 .map_or(0.0, |other| f64::from(other.angle_degrees)),
             _ => self.player_angle_degrees,
         };
-        let (sin, cos) = facing.to_radians().sin_cos();
-        let ahead = MapPoint {
-            x: victim.position.x + FIRE_DISTANCE * cos,
-            y: victim.position.y + FIRE_DISTANCE * sin,
-        };
+        let ahead = victim.position.ahead(facing, FIRE_DISTANCE);
         self.set_actor_pose(id, ahead, victim.feet_z);
     }
 
@@ -225,11 +221,7 @@ impl RuntimeLevel {
         else {
             return;
         };
-        let (sin, cos) = angle.to_radians().sin_cos();
-        let between = MapPoint {
-            x: target.position.x - FIRE_DISTANCE * cos,
-            y: target.position.y - FIRE_DISTANCE * sin,
-        };
+        let between = target.position.ahead(angle, -FIRE_DISTANCE);
         self.set_actor_pose(fire, between, feet_z);
         self.radius_attack(fire, FIRE_DAMAGE, player);
     }

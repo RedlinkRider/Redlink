@@ -15,6 +15,13 @@ impl GameplayRandom {
     pub(crate) fn byte(&mut self) -> u8 {
         self.0.u8(..)
     }
+
+    /// The first of two bytes minus the second, as in `P_Random() - P_Random()`.
+    pub(crate) fn difference(&mut self) -> f64 {
+        let first = f64::from(self.byte());
+        let second = f64::from(self.byte());
+        first - second
+    }
 }
 
 #[cfg(test)]
