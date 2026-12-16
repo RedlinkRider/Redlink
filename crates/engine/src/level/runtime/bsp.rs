@@ -13,6 +13,8 @@ pub(super) fn runtime_node(node: MapNode) -> RuntimeNode {
     }
 }
 
+/// Checks the node tree before any lookup walks it: the errors of
+/// [`check_nodes`] first, then those of [`check_for_loops`].
 pub(super) fn validate_bsp(
     nodes: &[RuntimeNode],
     subsector_count: usize,
@@ -24,6 +26,16 @@ pub(super) fn validate_bsp(
             Err(RuntimeMapError::MissingBspRoot { subsectors: subsector_count })
         };
     }
+    check_nodes(nodes, subsector_count)?;
+    check_for_loops(nodes)
+}
+
+/// Every partition has a direction and every child exists, checked node by
+/// node, right child before left.
+fn check_nodes(
+    nodes: &[RuntimeNode],
+    subsector_count: usize,
+) -> Result<(), RuntimeMapError> {
     for (index, node) in nodes.iter().enumerate() {
         if node.direction.x == 0.0 && node.direction.y == 0.0 {
             return Err(RuntimeMapError::ZeroLengthBspPartition {
@@ -50,42 +62,42 @@ pub(super) fn validate_bsp(
             }
         }
     }
-    let mut states = vec![0_u8; nodes.len()];
+    Ok(())
+}
+
+/// Where a depth-first walk of the tree is with a node.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Visit {
+    NotYet,
+    Below,
+    Done,
+}
+
+/// No node is reached again from below itself, walking depth-first from the
+/// root, the last node.
+fn check_for_loops(nodes: &[RuntimeNode]) -> Result<(), RuntimeMapError> {
+    let missing = |index| RuntimeMapError::MissingBspChild {
+        node: index,
+        kind: "node",
+        index,
+    };
+    let mut visits = vec![Visit::NotYet; nodes.len()];
     let mut stack = vec![(nodes.len() - 1, false)];
     while let Some((index, leaving)) = stack.pop() {
-        let state =
-            *states.get(index).ok_or(RuntimeMapError::MissingBspChild {
-                node: index,
-                kind: "node",
-                index,
-            })?;
+        let visit = visits.get_mut(index).ok_or_else(|| missing(index))?;
         if leaving {
-            *states.get_mut(index).ok_or(
-                RuntimeMapError::MissingBspChild {
-                    node: index,
-                    kind: "node",
-                    index,
-                },
-            )? = 2;
+            *visit = Visit::Done;
             continue;
         }
-        match state {
-            1 => return Err(RuntimeMapError::BspCycle { node: index }),
-            2 => continue,
-            _ => {}
+        match *visit {
+            Visit::Below => {
+                return Err(RuntimeMapError::BspCycle { node: index });
+            }
+            Visit::Done => continue,
+            Visit::NotYet => *visit = Visit::Below,
         }
-        *states.get_mut(index).ok_or(RuntimeMapError::MissingBspChild {
-            node: index,
-            kind: "node",
-            index,
-        })? = 1;
         stack.push((index, true));
-        let node =
-            nodes.get(index).ok_or(RuntimeMapError::MissingBspChild {
-                node: index,
-                kind: "node",
-                index,
-            })?;
+        let node = nodes.get(index).ok_or_else(|| missing(index))?;
         for child in [node.right, node.left] {
             if let MapNodeChild::Node(child) = child {
                 stack.push((child, false));
