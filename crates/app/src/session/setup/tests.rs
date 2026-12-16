@@ -1,0 +1,127 @@
+use super::*;
+use redlink_definitions::{
+    MapData, MapFormat, MapLinedef, MapSector, MapSeg, MapSidedef,
+    MapSubsector, MapThing, MapVertex,
+};
+use redlink_engine::{LevelOptions, PlayerBody, RuntimeLevel};
+use redlink_input::{Action, InputState};
+use winit::keyboard::KeyCode;
+
+fn square_map() -> MapData {
+    let vertices = [
+        MapVertex { x: -128.0, y: -128.0 },
+        MapVertex { x: 128.0, y: -128.0 },
+        MapVertex { x: 128.0, y: 128.0 },
+        MapVertex { x: -128.0, y: 128.0 },
+    ];
+    MapData {
+        name: "MAP01".into(),
+        format: MapFormat::Doom,
+        strife: false,
+        vertices: vertices.into_iter().rev().collect(),
+        linedefs: (0..4)
+            .map(|index| MapLinedef {
+                start: index,
+                end: (index + 1) % 4,
+                front: Some(index),
+                back: None,
+                flags: 0,
+                special: 0,
+                tag: 0,
+            })
+            .collect(),
+        sidedefs: (0..4)
+            .map(|_| MapSidedef {
+                sector: 0,
+                x_offset: 0,
+                y_offset: 0,
+                upper: None,
+                lower: None,
+                middle: None,
+            })
+            .collect(),
+        sectors: vec![MapSector {
+            floor_height: 0,
+            ceiling_height: 128,
+            floor_flat: None,
+            ceiling_flat: None,
+            light_level: 160,
+            special: 5,
+            tag: 0,
+        }],
+        segs: (0..4)
+            .map(|index| MapSeg {
+                start: index,
+                end: (index + 1) % 4,
+                linedef: Some(index),
+                direction: 0,
+            })
+            .collect(),
+        subsectors: vec![MapSubsector { first_seg: 0, seg_count: 4 }],
+        nodes: Vec::new(),
+        things: vec![MapThing {
+            x: 0.0,
+            y: 0.0,
+            height: 0.0,
+            angle: 0,
+            type_id: 1,
+            flags: 7,
+        }],
+        reject: Vec::new(),
+        blockmap_origin: None,
+    }
+}
+
+#[test]
+fn automap_closes_on_death_and_can_reopen_until_level_restart() {
+    for aspect in [4.0 / 3.0, 16.0 / 9.0] {
+        let level = RuntimeLevel::start(
+            &square_map(),
+            &|_| None,
+            LevelOptions::default(),
+            None,
+        )
+        .unwrap();
+        let mut body = PlayerBody::spawn(&level).unwrap();
+        assert_eq!(body.apply_damage(99), 99);
+        let runtime = RuntimeController::new(level, body, false).unwrap();
+        let automap = {
+            let (level, body) = runtime.player().unwrap();
+            AutomapController::new(
+                level,
+                body,
+                aspect,
+                [None; MARK_DIGITS.len()],
+            )
+            .unwrap()
+        };
+        let mut setup = SessionSetup::empty();
+        setup.runtime = Some(runtime);
+        setup.automap = Some(automap);
+        let mut session = setup.into_session();
+        let mut input = InputState::default();
+        let automap = session.automap.as_mut().unwrap();
+        automap.set_key(KeyCode::Tab, true);
+        assert!(automap.is_open());
+
+        session.advance_level(&mut input, 0.0, true);
+        assert!(session.map_open());
+        session.advance_level(&mut input, 1.0 / 35.0, true);
+        assert!(
+            !session.runtime.as_ref().unwrap().player().unwrap().1.is_alive()
+        );
+        assert!(!session.map_open());
+
+        session.automap.as_mut().unwrap().set_key(KeyCode::Tab, true);
+        assert!(session.map_open());
+        session.advance_level(&mut input, 1.0 / 35.0, true);
+        assert!(session.map_open());
+
+        input.set_action(Action::Use, true);
+        session.advance_level(&mut input, 1.0 / 35.0, true);
+        assert!(
+            session.runtime.as_ref().unwrap().player().unwrap().1.is_alive()
+        );
+        assert!(!session.map_open());
+    }
+}

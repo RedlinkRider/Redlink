@@ -275,7 +275,6 @@ Expand these into smaller tasks only as their prerequisites become active.
     small actor definition. See [actor architecture](architecture/actors.md#preparing-for-mod-defined-behavior).
   - [ ] Prepare map metadata handling for UMAPINFO.
 - [ ] Editable seed.
-- [ ] Turn off automap on dying.
 - [ ] Be able to jump to the end when intermission texts are rendered.
 - [ ] Node handling overall seems to be buggy, regressions included.
 

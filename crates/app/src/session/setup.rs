@@ -55,6 +55,9 @@ struct SessionSetup {
     ui: SessionUiSetup,
 }
 
+#[cfg(test)]
+mod tests;
+
 impl SessionSetup {
     fn new(
         startup: Option<Startup>,

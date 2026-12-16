@@ -152,6 +152,11 @@ impl AutomapController {
         self.keys = PanKeys::default();
     }
 
+    pub(super) fn close_on_death(&mut self) {
+        self.open = false;
+        self.keys = PanKeys::default();
+    }
+
     /// Restores per-level map knowledge and view when restarting a level.
     pub(super) fn reset_for_new_game(
         &mut self,

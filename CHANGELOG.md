@@ -4,6 +4,7 @@
 
 ### Features
 
+- Close the automap when the player dies. Tab can open it again.
 - Show a repeated message once, moving it to the newest row and giving it
   another four seconds on screen.
 - List the keys and mouse controls under Options > Keybindings. Changing them

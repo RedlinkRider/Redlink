@@ -527,6 +527,8 @@ impl Session {
         }
         // HUD state is sampled before simulation. World and pickup feedback
         // use the state produced by this update.
+        self.advance_status_face();
+        let map_open = self.map_open();
         self.prepare_screen_overlays(window_size, renderer.screen_blocks());
         let was_intermission = self.intermission_active();
         let screen = self.game_screen();
@@ -536,6 +538,10 @@ impl Session {
         #[cfg(feature = "devtools")]
         {
             self.phase_times.simulation += started.elapsed();
+        }
+        if map_open && !self.map_open() {
+            self.screen_sprites.next().clear();
+            self.prepare_screen_overlays(window_size, renderer.screen_blocks());
         }
         if self.game_screen() != screen
             || std::mem::take(&mut self.level_restarted)
@@ -586,7 +592,6 @@ impl Session {
         {
             self.messages.push(message);
         }
-        self.advance_status_face();
         let top_right = screen_position(
             [window_size.0 as f32, 0.0],
             window_size.0,
@@ -755,6 +760,8 @@ impl Session {
         simulate_gameplay: bool,
     ) -> Option<Camera> {
         let runtime = self.runtime.as_mut()?;
+        let was_alive =
+            runtime.player().is_some_and(|(_, body)| body.is_alive());
         if let Some(slot) = input.take_weapon_slot() {
             runtime.select_weapon_slot(slot);
         }
@@ -770,6 +777,12 @@ impl Session {
             elapsed,
             simulate_gameplay,
         );
+        if was_alive
+            && runtime.player().is_some_and(|(_, body)| !body.is_alive())
+            && let Some(automap) = &mut self.automap
+        {
+            automap.close_on_death();
+        }
         for message in messages {
             self.messages.push(message);
         }

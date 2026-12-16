@@ -95,6 +95,9 @@ The game keeps running while the map is open, as in classic Doom. Level lines ar
 opens and whenever sector plane heights change; only the player arrow is uploaded every frame. The automap also works
 while the free-flight camera is selected.
 
+The map closes on the alive-to-dead transition, clearing held pan and zoom keys. This leaves mapping knowledge and marks
+intact, and the player can open the map again after death. Level restart continues to reset the map as before.
+
 ### Marks
 
 `AutomapMarks` keeps the classic ten slots: each mark takes the next slot in turn, overwriting the oldest, and is drawn
