@@ -768,7 +768,11 @@ impl Session {
         let use_requested = input.take_use_request();
         let attack = input.take_attack_request() | input.attack_held();
         let held = input.held_movement();
-        let camera_input = input.take_camera_input();
+        let camera_input = if runtime.noclip_active() {
+            input.take_camera_input()
+        } else {
+            input.take_player_input()
+        };
         let (camera, restarted, exit_request, messages) = runtime.update(
             camera_input,
             held,

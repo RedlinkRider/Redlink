@@ -250,6 +250,66 @@ fn strafe_moves_toward_the_body_right_hand_side() {
 }
 
 #[test]
+fn pending_mouse_strafe_survives_zero_tics_and_is_consumed_once() {
+    let map = level(&[]);
+    let mut actual = PlayerBody::spawn(&map).unwrap();
+    actual.update(
+        &map,
+        PlayerCommand { mouse_strafe: 10.0, ..Default::default() },
+        0.0,
+    );
+    actual.update(&map, PlayerCommand::default(), 2.0 / 35.0);
+
+    let mut expected = PlayerBody::spawn(&map).unwrap();
+    expected.update(
+        &map,
+        PlayerCommand { mouse_strafe: 10.0, ..Default::default() },
+        1.0 / 35.0,
+    );
+    expected.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+    assert_eq!(actual.position, expected.position);
+    assert!(actual.position.y < 0.0);
+}
+
+#[test]
+fn mouse_strafe_deltas_accumulate_before_a_tic() {
+    let map = level(&[]);
+    let mut actual = PlayerBody::spawn(&map).unwrap();
+    actual.update(
+        &map,
+        PlayerCommand { mouse_strafe: 4.0, ..Default::default() },
+        0.0,
+    );
+    actual.update(
+        &map,
+        PlayerCommand { mouse_strafe: 6.0, ..Default::default() },
+        0.0,
+    );
+    actual.update(&map, PlayerCommand::default(), 1.0 / 35.0);
+
+    let mut expected = PlayerBody::spawn(&map).unwrap();
+    expected.update(
+        &map,
+        PlayerCommand { mouse_strafe: 10.0, ..Default::default() },
+        1.0 / 35.0,
+    );
+    assert_eq!(actual.position, expected.position);
+}
+
+#[test]
+fn huge_mouse_strafe_is_clamped_without_overflow() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.update(
+        &map,
+        PlayerCommand { mouse_strafe: f64::MAX, ..Default::default() },
+        1.0 / 35.0,
+    );
+    assert!(body.position.y < 0.0);
+    assert!(body.position.y.is_finite());
+}
+
+#[test]
 fn nonfinite_command_and_body_updates_are_unchanged() {
     let map = level(&[]);
     let mut b = PlayerBody::spawn(&map).unwrap();

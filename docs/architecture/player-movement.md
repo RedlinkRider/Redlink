@@ -20,6 +20,9 @@ not renderer mesh construction or window event handling.
   autoaim finds no target, as Helion does; level, as in the original, when the view is centred. Turning Options > Mouse
   Controls > Mouselook off levels the view and ignores vertical motion, giving the classic view. The free-flight camera still
   pitches.
+* While the strafe key is held in the player view, horizontal mouse motion adds side movement at the classic mouse
+  scale. The engine retains it across updates with no elapsed tic and consumes it on the first tic, even if the strafe
+  key is released before then. Additional tics in the same update do not repeat it. Free-flight keeps mouse yaw.
 * The engine owns gameplay state and `PlayerCommand`. The dependency-free `redlink-input` crate represents
   device-independent actions, held state, and per-update camera input. The app maps winit events to actions and builds
   player commands from the sampled input. The renderer consumes a view derived from the player state.

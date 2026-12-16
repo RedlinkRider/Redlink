@@ -266,6 +266,8 @@ impl RuntimeController {
             let command = if player_active && alive_before_step {
                 PlayerCommand {
                     yaw_delta_radians: f64::from(input.yaw),
+                    // G_BuildTiccmd adds twice the horizontal mouse motion.
+                    mouse_strafe: 2.0 * f64::from(input.mouse_strafe),
                     pitch_radians: f64::from(*pitch),
                     input: tic_input(held, self.always_run),
                     ..PlayerCommand::default()

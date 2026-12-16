@@ -35,6 +35,8 @@ pub struct CameraInput {
     pub vertical: f32,
     /// Horizontal look delta in radians.
     pub yaw: f32,
+    /// Horizontal mouse motion diverted from turning while strafing.
+    pub mouse_strafe: f32,
     /// Vertical look delta in radians.
     pub pitch: f32,
 }
@@ -70,6 +72,7 @@ pub struct InputState {
     attack_requested: bool,
     noclip_toggle_requested: bool,
     weapon_slot: Option<u8>,
+    requested_yaw: f32,
     look_x: f32,
     look_y: f32,
 }
@@ -110,11 +113,12 @@ impl InputState {
     /// Turns the view by `radians` on the next update, counterclockwise
     /// seen from above, as relative mouse motion would.
     pub fn add_yaw(&mut self, radians: f32) {
-        self.look_x -= radians / LOOK_RADIANS_PER_UNIT;
+        self.requested_yaw += radians;
     }
 
     /// Discards pending look motion when the frontend changes capture.
     pub fn clear_look(&mut self) {
+        self.requested_yaw = 0.0;
         self.look_x = 0.0;
         self.look_y = 0.0;
     }
@@ -168,13 +172,21 @@ impl InputState {
         self.weapon_slot.take()
     }
 
+    /// Samples the player controls, reserving mouse strafing for the player view.
+    pub fn take_player_input(&mut self) -> CameraInput {
+        let mouse_strafe =
+            if self.strafe { std::mem::take(&mut self.look_x) } else { 0.0 };
+        CameraInput { mouse_strafe, ..self.take_camera_input() }
+    }
+
     /// Samples held movement and consumes the look delta for one update.
     pub fn take_camera_input(&mut self) -> CameraInput {
         let input = CameraInput {
             forward: axis(self.forward, self.backward),
             strafe: axis(self.right, self.left),
             vertical: axis(self.up, self.down),
-            yaw: -self.look_x * LOOK_RADIANS_PER_UNIT,
+            yaw: self.requested_yaw - self.look_x * LOOK_RADIANS_PER_UNIT,
+            mouse_strafe: 0.0,
             pitch: -self.look_y * LOOK_RADIANS_PER_UNIT,
         };
         self.clear_look();

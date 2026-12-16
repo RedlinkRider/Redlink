@@ -83,6 +83,8 @@ pub struct PlayerCommand {
     pub forward: f64,
     /// Analog side move in `-1..=1`, positive to the right.
     pub strafe: f64,
+    /// Mouse side move in classic tic-command units, positive to the right.
+    pub mouse_strafe: f64,
     pub yaw_delta_radians: f64,
     /// The view's pitch, up positive, which shots follow when autoaim
     /// finds nothing, as Helion aims with free look.
@@ -118,6 +120,7 @@ pub struct PlayerBody {
     grounded: bool,
     teleport_hold_tics: u8,
     tic_remainder: f64,
+    pending_mouse_strafe: f64,
     /// Where the last tic began and how far it turned the player, so a view
     /// between tics can be drawn.
     tic_start_position: MapPoint,
@@ -220,6 +223,7 @@ impl PlayerBody {
             grounded: true,
             teleport_hold_tics: 0,
             tic_remainder: 0.0,
+            pending_mouse_strafe: 0.0,
             tic_start_position: start.position,
             blocked_moves: slide::BlockedMoves::default(),
             tic_start_view_z: feet_z + PLAYER_EYE_HEIGHT,

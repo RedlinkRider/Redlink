@@ -4,6 +4,7 @@
 
 ### Features
 
+- Hold either Alt key and move the mouse sideways to strafe.
 - Close the automap when the player dies. Tab can open it again.
 - Show a repeated message once, moving it to the newest row and giving it
   another four seconds on screen.

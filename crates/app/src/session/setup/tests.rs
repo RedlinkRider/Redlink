@@ -125,3 +125,30 @@ fn automap_closes_on_death_and_can_reopen_until_level_restart() {
         assert!(!session.map_open());
     }
 }
+
+#[test]
+fn either_alt_key_strafes_with_the_mouse_without_turning() {
+    for key in [KeyCode::AltLeft, KeyCode::AltRight] {
+        let level = RuntimeLevel::start(
+            &square_map(),
+            &|_| None,
+            LevelOptions::default(),
+            None,
+        )
+        .unwrap();
+        let body = PlayerBody::spawn(&level).unwrap();
+        let mut setup = SessionSetup::empty();
+        setup.runtime =
+            Some(RuntimeController::new(level, body, false).unwrap());
+        let mut session = setup.into_session();
+        let mut input = crate::window::input::WindowInput::default();
+        input.set_key(key, true);
+        input.gameplay.add_look_delta(8.0, 0.0);
+        session.advance_level(&mut input.gameplay, 0.0, true);
+        input.set_key(key, false);
+        session.advance_level(&mut input.gameplay, 1.0 / 35.0, true);
+        let (_, player) = session.runtime.as_ref().unwrap().player().unwrap();
+        assert_eq!(player.yaw_radians(), body.yaw_radians());
+        assert_eq!(player.position().y, -0.5);
+    }
+}

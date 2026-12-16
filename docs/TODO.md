@@ -131,8 +131,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] With Boom and MBF support: scrolling and animated sky textures, the
   fire sky and MBF's sky-transfer lines (271 and 272), as Helion supports
   them.
-- [ ] Strafe with the mouse while the strafe key is held, as
-  `G_BuildTiccmd` does (see `docs/vanilla-feel-audit.md`).
 - [ ] Use on a double click of the forward mouse button, as the original
   does, behind a setting.
 - [ ] Make the sky cheaper to shade: use a representative scene to isolate

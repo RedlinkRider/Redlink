@@ -67,3 +67,23 @@ fn discarding_requests_keeps_held_keys_weapon_slot_and_noclip() {
     assert_eq!(input.take_weapon_slot(), Some(3));
     assert!(input.take_noclip_toggle());
 }
+
+#[test]
+fn mouse_strafe_preserves_pitch_and_requested_turns() {
+    let mut input = InputState::default();
+    input.set_action(Action::Strafe, true);
+    input.add_yaw(0.5);
+    input.add_look_delta(-7.0, 3.0);
+    let player = input.take_player_input();
+    assert_eq!(player.mouse_strafe, -7.0);
+    assert_eq!(player.yaw, 0.5);
+    assert!(player.pitch < 0.0);
+    assert_eq!(input.take_player_input(), CameraInput::default());
+    input.add_look_delta(-7.0, 3.0);
+    let camera = input.take_camera_input();
+    assert!(camera.yaw > 0.0);
+    assert_eq!(camera.mouse_strafe, 0.0);
+    input.set_action(Action::Strafe, false);
+    input.add_look_delta(-7.0, 3.0);
+    assert_eq!(input.take_player_input(), camera);
+}

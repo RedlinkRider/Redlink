@@ -75,6 +75,7 @@ impl PlayerBody {
         if !elapsed_seconds.is_finite()
             || !command.forward.is_finite()
             || !command.strafe.is_finite()
+            || !command.mouse_strafe.is_finite()
             || !command.yaw_delta_radians.is_finite()
             || !self.is_finite()
         {
@@ -83,6 +84,7 @@ impl PlayerBody {
         let command =
             if self.is_alive() { command } else { PlayerCommand::default() };
         self.yaw_radians += command.yaw_delta_radians;
+        self.pending_mouse_strafe += command.mouse_strafe;
         self.aim_slope = aim_slope(command.pitch_radians);
         let elapsed = elapsed_seconds.clamp(0.0, MAX_ELAPSED_SECONDS);
         let accrued = self.tic_remainder + elapsed * TIC_RATE;
@@ -259,9 +261,11 @@ impl PlayerBody {
             i16::from(tic.forward_move)
                 + analog(command.forward, FULL_FORWARD_MOVE),
         );
-        tic.side_move = clamp_move(
-            i16::from(tic.side_move) + analog(command.strafe, FULL_SIDE_MOVE),
-        );
+        let side =
+            i16::from(tic.side_move) + analog(command.strafe, FULL_SIDE_MOVE);
+        let mouse =
+            std::mem::take(&mut self.pending_mouse_strafe).round() as i16;
+        tic.side_move = clamp_move(side.saturating_add(mouse));
         if std::mem::take(&mut self.just_attacked) {
             tic.forward_move = LUNGE_MOVE;
             tic.side_move = 0;
