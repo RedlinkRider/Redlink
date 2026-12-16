@@ -166,50 +166,60 @@ impl Intermission {
     fn tic(&mut self, button: bool) -> bool {
         self.stage_tics += 1;
         match &mut self.stage {
-            Stage::Stats => {
-                let map_changed = self.tic_episode_map();
-                if !self.stats.done() {
-                    if button {
-                        self.stats.finish();
-                        return true;
-                    }
-                    return self.stats.tic() | map_changed;
-                }
-                if button {
-                    if let Some(map) = &mut self.episode_map {
-                        map.restart(false);
-                    }
-                    self.enter(Stage::NextLocation);
-                }
-                button | map_changed
-            }
-            Stage::NextLocation => {
-                let map_changed = self.tic_episode_map();
-                if button || self.stage_tics >= NEXT_LOCATION_TICS {
-                    self.enter(Stage::NoState);
-                    return true;
-                }
-                map_changed
-                    || self.pointer_on() != pointer_shows(self.stage_tics - 1)
-            }
-            Stage::NoState => {
-                let map_changed = self.tic_episode_map();
-                if self.stage_tics < NO_STATE_TICS {
-                    return map_changed;
-                }
-                if let Some(finale) = self.pending_finale.take() {
-                    self.enter(Stage::Finale(finale));
-                    return true;
-                }
-                self.over = true;
-                map_changed
-            }
+            Stage::Stats => self.tic_stats(button),
+            Stage::NextLocation => self.tic_next_location(button),
+            Stage::NoState => self.tic_no_state(),
             Stage::Finale(finale) => {
                 let changed = finale.tic(button);
                 self.over = finale.over();
                 changed
             }
         }
+    }
+
+    /// Counts the statistics up; the button shows them all at once, then
+    /// moves on to the next location.
+    fn tic_stats(&mut self, button: bool) -> bool {
+        let map_changed = self.tic_episode_map();
+        if !self.stats.done() {
+            if button {
+                self.stats.finish();
+                return true;
+            }
+            return self.stats.tic() | map_changed;
+        }
+        if button {
+            if let Some(map) = &mut self.episode_map {
+                map.restart(false);
+            }
+            self.enter(Stage::NextLocation);
+        }
+        button | map_changed
+    }
+
+    /// Blinks the pointer at the next location until the button or the
+    /// stage's time ends it.
+    fn tic_next_location(&mut self, button: bool) -> bool {
+        let map_changed = self.tic_episode_map();
+        if button || self.stage_tics >= NEXT_LOCATION_TICS {
+            self.enter(Stage::NoState);
+            return true;
+        }
+        map_changed || self.pointer_on() != pointer_shows(self.stage_tics - 1)
+    }
+
+    /// Waits out the last pause, then starts the finale or ends.
+    fn tic_no_state(&mut self) -> bool {
+        let map_changed = self.tic_episode_map();
+        if self.stage_tics < NO_STATE_TICS {
+            return map_changed;
+        }
+        if let Some(finale) = self.pending_finale.take() {
+            self.enter(Stage::Finale(finale));
+            return true;
+        }
+        self.over = true;
+        map_changed
     }
 
     fn enter(&mut self, stage: Stage) {

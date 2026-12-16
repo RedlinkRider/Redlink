@@ -100,18 +100,7 @@ impl CastCall {
         }
         let definition = self.state.definition();
         if !stop && self.frames == ATTACK_FRAMES {
-            self.attacking = true;
-            let [first, other] = if self.on_melee {
-                [StateLabel::Melee, StateLabel::Missile]
-            } else {
-                [StateLabel::Missile, StateLabel::Melee]
-            };
-            self.on_melee = !self.on_melee;
-            if let Some(attack) = ActorState::enter(definition, first, 0)
-                .or_else(|| ActorState::enter(definition, other, 0))
-            {
-                self.state = attack;
-            }
+            self.start_attack(definition);
         }
         let walking = self.state.is_entry(StateLabel::See);
         if stop || (self.attacking && (self.frames == STOP_FRAMES || walking)) {
@@ -125,6 +114,23 @@ impl CastCall {
             -1 => FOREVER_TICS,
             tics => tics,
         };
+    }
+
+    /// Shows an attack, melee and missile in turn, or whichever the actor
+    /// has.
+    fn start_attack(&mut self, definition: &'static ActorDefinition) {
+        self.attacking = true;
+        let [first, other] = if self.on_melee {
+            [StateLabel::Melee, StateLabel::Missile]
+        } else {
+            [StateLabel::Missile, StateLabel::Melee]
+        };
+        self.on_melee = !self.on_melee;
+        if let Some(attack) = ActorState::enter(definition, first, 0)
+            .or_else(|| ActorState::enter(definition, other, 0))
+        {
+            self.state = attack;
+        }
     }
 
     fn walk_on_next(&mut self) {
