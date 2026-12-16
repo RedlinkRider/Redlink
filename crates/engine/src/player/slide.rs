@@ -158,6 +158,16 @@ impl PlayerBody {
                 return ControlFlow::Continue(());
             }
         }
+        self.move_along_one_axis(level, after_step)
+    }
+
+    /// Tries the move along y alone, then along x alone. Source: the
+    /// `stairstep` fallback in `P_SlideMove`.
+    fn move_along_one_axis<L: Borrow<RuntimeLevel>>(
+        &mut self,
+        level: &mut L,
+        after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
         let momentum = self.momentum();
         let MapPoint { x, y } = self.position;
         let along_y = MapPoint { x, y: y + momentum.y };
@@ -175,6 +185,26 @@ impl PlayerBody {
         level: &RuntimeLevel,
         momentum: PlayerVector,
     ) -> Option<(f64, usize)> {
+        // QUIRK: a short trace meets whole lines, as in
+        // `PIT_AddLineIntercepts`. Switched by `slide_traces_whole_lines`.
+        let whole_lines = level.profile().flags.slide_traces_whole_lines
+            && momentum.x.abs() <= SHORT_TRACE
+            && momentum.y.abs() <= SHORT_TRACE;
+        let mut nearest: Option<(f64, usize)> = None;
+        for corner in self.leading_corners(momentum) {
+            let hit = self.corner_hit(level, corner, momentum, whole_lines);
+            if let Some(hit) = hit
+                && nearest.is_none_or(|(best, _)| hit.0 < best)
+            {
+                nearest = Some(hit);
+            }
+        }
+        nearest
+    }
+
+    /// The three corners of the box that lead a move by `momentum`: the
+    /// front corner, then the two beside it.
+    fn leading_corners(&self, momentum: PlayerVector) -> [MapPoint; 3] {
         let lead = |position: f64, speed: f64| {
             if speed > 0.0 {
                 (position + PLAYER_RADIUS, position - PLAYER_RADIUS)
@@ -184,47 +214,42 @@ impl PlayerBody {
         };
         let (lead_x, trail_x) = lead(self.position.x, momentum.x);
         let (lead_y, trail_y) = lead(self.position.y, momentum.y);
-        // QUIRK: a short trace meets whole lines, as in
-        // `PIT_AddLineIntercepts`. Switched by `slide_traces_whole_lines`.
-        let whole_lines = level.profile().flags.slide_traces_whole_lines
-            && momentum.x.abs() <= SHORT_TRACE
-            && momentum.y.abs() <= SHORT_TRACE;
-        let mut nearest: Option<(f64, usize)> = None;
-        for (x, y) in [(lead_x, lead_y), (trail_x, lead_y), (lead_x, trail_y)] {
-            let corner = MapPoint { x, y };
-            let end = add_point(corner, momentum);
-            let candidates = if whole_lines {
-                level.lines_in_crossed_blocks(corner, end)
-            } else {
-                level.line_candidates(
-                    MapPoint { x: x.min(end.x), y: y.min(end.y) },
-                    MapPoint { x: x.max(end.x), y: y.max(end.y) },
-                )
-            };
-            let hit = candidates
-                .into_iter()
-                .filter_map(|index| {
-                    let line = level.line(index)?;
-                    if !self.blocks_slide(level, line) {
-                        return None;
-                    }
-                    corner_crossing(
-                        self.position,
-                        corner,
-                        end,
-                        line,
-                        whole_lines,
-                    )
+        [
+            MapPoint { x: lead_x, y: lead_y },
+            MapPoint { x: trail_x, y: lead_y },
+            MapPoint { x: lead_x, y: trail_y },
+        ]
+    }
+
+    /// The nearest blocking line the trace from `corner` by `momentum`
+    /// crosses, as a fraction of the move.
+    fn corner_hit(
+        &self,
+        level: &RuntimeLevel,
+        corner: MapPoint,
+        momentum: PlayerVector,
+        whole_lines: bool,
+    ) -> Option<(f64, usize)> {
+        let end = add_point(corner, momentum);
+        let candidates = if whole_lines {
+            level.lines_in_crossed_blocks(corner, end)
+        } else {
+            level.line_candidates(
+                MapPoint { x: corner.x.min(end.x), y: corner.y.min(end.y) },
+                MapPoint { x: corner.x.max(end.x), y: corner.y.max(end.y) },
+            )
+        };
+        candidates
+            .into_iter()
+            .filter_map(|index| {
+                let line = level.line(index)?;
+                if !self.blocks_slide(level, line) {
+                    return None;
+                }
+                corner_crossing(self.position, corner, end, line, whole_lines)
                     .map(|fraction| (fraction, index))
-                })
-                .min_by(|a, b| a.0.total_cmp(&b.0));
-            if let Some(hit) = hit
-                && nearest.is_none_or(|(best, _)| hit.0 < best)
-            {
-                nearest = Some(hit);
-            }
-        }
-        nearest
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
     }
 
     /// Whether a line stops the body's slide. A one-sided line blocks only
