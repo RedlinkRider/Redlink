@@ -11,7 +11,7 @@ use super::{
     FloorAction, SectorMovers, SectorSpecial, SimulationRate, StairAction,
 };
 use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
-use redlink_resources::LumpName;
+use redlink_definitions::LumpName;
 
 /// Classic floors move one map unit per tic.
 pub(super) const FLOOR_SPEED: f64 = 35.0;

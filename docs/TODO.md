@@ -169,28 +169,6 @@ parity plan unless a step is needed sooner.
     actions and missile movement share the actor arena and runtime collision
     queries. Keep related behavior in the same crate while moving modules to
     reflect the resulting owners.
-- [ ] Remove the engine's dependency on `redlink-resources`: build the level
-  from a plain map description defined in the engine or `redlink-definitions`,
-  and keep the `DecodedMap` conversion in an adapter (app or resources).
-  - [x] Inventory the reads from `RuntimeLevel::source_map` and the retained
-    `DecodedMap` before defining the input. Preserve the format checks for
-    spawn and reset, the sky-ceiling information for missiles, and the shared
-    map indices used by the app and renderer. Keep parsing and original lump
-    bytes in resources. The reads:
-    - Building the level (`level/runtime/decoded.rs`): format, vertices,
-      linedefs, sidedefs, sectors, segs, subsectors, nodes and things; the
-      `REJECT` lump bytes; the `BLOCKMAP` header bytes for the block origin
-      (`blockmap.rs`).
-    - `compatibility_for_map` (`compat.rs`): whether the map is Strife's.
-    - `RuntimeLevel::is_classic_doom`: the format, for thing skill and
-      single-player flags.
-    - `has_sky_ceiling` (`actors/missile.rs`): the sector's original ceiling
-      flat, for missiles and bullet puffs under a sky.
-    - `scrolling_sides` (`specials/surfaces.rs`): each linedef's front
-      sidedef index, for the renderer.
-    - The app's `things/decode.rs`: the format, before it reads thing types.
-    - `RuntimeLevel::source_map` itself is public, and the engine's tests
-      compare it with the loaded map.
 - [ ] Check links, heading anchors and named files of the documents in
   `cargo xtask check`.
 - [ ] Count the test lines separately in `cargo xtask stats` so the crate

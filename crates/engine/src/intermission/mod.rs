@@ -4,8 +4,8 @@
 mod episode_map;
 mod stats;
 
+use redlink_definitions::LumpName;
 use redlink_definitions::{GameMission, MapNamingScheme};
-use redlink_resources::LumpName;
 
 use crate::finale::{Finale, FinalePage};
 use crate::specials::{FixedStepClock, SimulationRate};

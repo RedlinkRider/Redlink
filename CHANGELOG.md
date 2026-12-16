@@ -48,14 +48,15 @@
   the actor storage and the cell grids, line lists and node tree have files of
   their own. Every kept quirk of the original is marked with a `QUIRK:`
   comment.
-- Keep lump names and the decoded map records in `redlink-definitions`;
-  `redlink-resources` still re-exports them. Load a map with
-  `ResourceStore::load_map`, then start it with `RuntimeLevel::start`, which
-  builds the level from the map's plain `MapData`; `RuntimeLevel::load`,
-  `LoadedLevel` and `LevelLoadError` are gone. A runtime level no longer keeps
-  the decoded map: `RuntimeLevel::source_map()` is gone, and the level keeps
-  the map format (`map_format()`), each sector's ceiling flat and each line's
-  front sidedef itself.
+- Let `redlink-engine` build and run levels without `redlink-resources`, so it
+  depends on `redlink-definitions` only. Lump names and the decoded map records
+  live in `redlink-definitions`; `redlink-resources` still re-exports them. Load
+  a map with `ResourceStore::load_map`, then start it with
+  `RuntimeLevel::start`, which builds the level from the map's plain `MapData`;
+  `RuntimeLevel::load`, `LoadedLevel` and `LevelLoadError` are gone. A runtime
+  level no longer keeps the decoded map: `RuntimeLevel::source_map()` is gone,
+  and the level keeps the map format (`map_format()`), each sector's ceiling
+  flat and each line's front sidedef itself.
 
 ### Fixed bugs
 

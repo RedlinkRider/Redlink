@@ -9,7 +9,7 @@ use crate::things::{DoomThingKind, doom_thing_appearance};
 use redlink_definitions::actors::{
     ActorClass, BossDeathEffect, BossDeathSpecial, WeaponType, doom_actor,
 };
-use redlink_resources::{LumpName, MapFormat, MapNodeChild};
+use redlink_definitions::{LumpName, MapFormat, MapNodeChild};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use thiserror::Error;
@@ -469,7 +469,7 @@ struct BossBrain {
 #[derive(Debug, Error, PartialEq)]
 pub enum RuntimeMapError {
     #[error("map {map} uses unsupported map encoding {format:?}")]
-    UnsupportedMapFormat { map: String, format: redlink_resources::MapFormat },
+    UnsupportedMapFormat { map: String, format: redlink_definitions::MapFormat },
     #[error("map {map} has unsupported action game family {game:?}")]
     UnsupportedActionGame { map: String, game: crate::compat::GameFamily },
     #[error(

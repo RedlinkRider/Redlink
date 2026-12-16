@@ -1,6 +1,6 @@
 //! Choosing the catalog that translates a line or sector special.
 
-use redlink_resources::MapFormat;
+use redlink_definitions::MapFormat;
 
 use super::{LineSpecial, SectorSpecial, boom, doom};
 use crate::compat::{CompatibilityProfile, GameFamily};

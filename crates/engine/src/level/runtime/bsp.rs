@@ -1,6 +1,6 @@
 //! The map's node tree: checking it and finding the subsector at a point.
 
-use redlink_resources::{MapNode, MapNodeChild};
+use redlink_definitions::{MapNode, MapNodeChild};
 
 use super::{MapPoint, RuntimeLookupError, RuntimeMapError, RuntimeNode};
 

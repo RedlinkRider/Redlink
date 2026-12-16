@@ -1,8 +1,8 @@
 //! Where an exit leads: the next map, and whether a finale comes first.
 //! Source: `G_DoCompleted`, `G_WorldDone`.
 
+use redlink_definitions::LumpName;
 use redlink_definitions::{MapNamingScheme, parse_episode_map};
-use redlink_resources::LumpName;
 
 use crate::ExitKind;
 
