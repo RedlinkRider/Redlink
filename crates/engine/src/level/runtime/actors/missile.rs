@@ -210,30 +210,14 @@ impl RuntimeLevel {
             && missile.shooter != Some(ActorTarget::Player)
             && super::chase::overlaps_player(missile, destination, player)
         {
-            let multiplier = missile
-                .state
-                .map_or(0, |state| u16::from(state.definition().damage));
-            let damage = self.random.one_to_eight() * multiplier;
-            let inflictor = missile.sight_body();
-            let attacker = self
-                .shooter_position(missile.shooter, Some(player))
-                .unwrap_or(missile.position);
-            self.queue_player_hit(damage, inflictor, attacker);
+            self.missile_hits_player(id, player);
             return Impact::Explode;
         }
         let Some(opening) = self.missile_opening(missile, destination) else {
             return Impact::Explode;
         };
-        let blocked_by_lines = opening.one_sided
-            || opening.ceiling - opening.floor < missile.height
-            || opening.ceiling - feet_z < missile.height
-            || opening.floor > feet_z;
-        if blocked_by_lines {
-            return if opening.sky_ceiling_line {
-                Impact::Sky
-            } else {
-                Impact::Explode
-            };
+        if let Some(impact) = opening.line_impact(missile.height, feet_z) {
+            return impact;
         }
         if let Some(victim) = opening
             .blocking_actor
@@ -256,6 +240,21 @@ impl RuntimeLevel {
         }
         self.set_actor_pose(id, destination, feet_z);
         Impact::Nothing
+    }
+
+    /// Queues the hit of missile `id` on the player: 1 to 8 times its
+    /// damage.
+    fn missile_hits_player(&mut self, id: ActorId, player: SightBody) {
+        let Some(missile) = self.actors.get(id) else { return };
+        let multiplier = missile
+            .state
+            .map_or(0, |state| u16::from(state.definition().damage));
+        let damage = self.random.one_to_eight() * multiplier;
+        let inflictor = missile.sight_body();
+        let attacker = self
+            .shooter_position(missile.shooter, Some(player))
+            .unwrap_or(missile.position);
+        self.queue_player_hit(damage, inflictor, attacker);
     }
 
     /// Classic `PIT_CheckThing` for a missile that hit actor `victim`: a
@@ -455,6 +454,23 @@ struct MissileOpening {
     /// Whether the line setting the lowest ceiling has a sky ceiling behind.
     sky_ceiling_line: bool,
     blocking_actor: Option<ActorId>,
+}
+
+impl MissileOpening {
+    /// What the lines stop a missile `height` tall at `feet_z` with: it
+    /// vanishes under a sky ceiling and explodes elsewhere. `None` when it
+    /// fits.
+    fn line_impact(&self, height: f64, feet_z: f64) -> Option<Impact> {
+        let blocked = self.one_sided
+            || self.ceiling - self.floor < height
+            || self.ceiling - feet_z < height
+            || self.floor > feet_z;
+        blocked.then_some(if self.sky_ceiling_line {
+            Impact::Sky
+        } else {
+            Impact::Explode
+        })
+    }
 }
 
 #[cfg(test)]

@@ -160,12 +160,7 @@ impl RuntimeLevel {
         let mut along_x = (dx.abs() > AXIS_DEAD_ZONE).then_some(east_west);
         let mut along_y = (dy.abs() > AXIS_DEAD_ZONE).then_some(north_south);
         if along_x.is_some() && along_y.is_some() {
-            let diagonal = match (dy < 0.0, dx > 0.0) {
-                (false, false) => MoveDirection::NorthWest,
-                (false, true) => MoveDirection::NorthEast,
-                (true, false) => MoveDirection::SouthWest,
-                (true, true) => MoveDirection::SouthEast,
-            };
+            let diagonal = diagonal_toward(dx, dy);
             if Some(diagonal) != turnaround
                 && self.try_walk(id, diagonal, player)
             {
@@ -187,18 +182,8 @@ impl RuntimeLevel {
         {
             return;
         }
-        let clockwise = self.random.byte() & 1 == 0;
-        for index in 0..8 {
-            let direction = MoveDirection::from_index(if clockwise {
-                7 - index
-            } else {
-                index
-            });
-            if Some(direction) != turnaround
-                && self.try_walk(id, direction, player)
-            {
-                return;
-            }
+        if self.try_every_direction(id, turnaround, player) {
+            return;
         }
         if let Some(turnaround) = turnaround
             && self.try_walk(id, turnaround, player)
@@ -208,6 +193,26 @@ impl RuntimeLevel {
         if let Some(actor) = self.actors.get_mut(id) {
             actor.move_direction = None;
         }
+    }
+
+    /// Tries all eight directions but `turnaround`, from a random end of the
+    /// compass. Returns whether one led somewhere.
+    fn try_every_direction(
+        &mut self,
+        id: ActorId,
+        turnaround: Option<MoveDirection>,
+        player: Option<SightBody>,
+    ) -> bool {
+        let clockwise = self.random.byte() & 1 == 0;
+        (0..8).any(|index| {
+            let direction = MoveDirection::from_index(if clockwise {
+                7 - index
+            } else {
+                index
+            });
+            Some(direction) != turnaround
+                && self.try_walk(id, direction, player)
+        })
     }
 
     /// Classic `P_TryWalk`: walks one step in `direction` and, on success,
@@ -252,28 +257,49 @@ impl RuntimeLevel {
             y: actor.position.y + speed * step_y,
         };
         let from = actor.position;
-        let blocked =
-            match self.try_move(actor, destination, definition.flags, player) {
-                Ok(floor_z) => {
-                    let feet_z = if definition.flags.float {
-                        actor.feet_z
-                    } else {
-                        floor_z
-                    };
-                    let moved = self.set_actor_pose(id, destination, feet_z);
-                    if moved {
-                        if let Some(actor) = self.actors.get_mut(id) {
-                            actor.in_float = false;
-                        }
-                        self.cross_special_lines(id, from, player);
-                    }
-                    return moved;
-                }
-                Err(blocked) => blocked,
-            };
-        if definition.flags.float
-            && let Some(floor_z) = blocked.float_floor
-        {
+        match self.try_move(actor, destination, definition.flags, player) {
+            Ok(floor_z) => {
+                let feet_z =
+                    if definition.flags.float { actor.feet_z } else { floor_z };
+                self.step_to(id, (from, destination), feet_z, player)
+            }
+            Err(blocked) => {
+                self.blocked_step(id, blocked, definition.flags.float)
+            }
+        }
+    }
+
+    /// Moves actor `id` along `from -> to`, standing at `feet_z`, and
+    /// crosses the special lines on the way. Returns whether it moved.
+    fn step_to(
+        &mut self,
+        id: ActorId,
+        (from, to): (MapPoint, MapPoint),
+        feet_z: f64,
+        player: Option<SightBody>,
+    ) -> bool {
+        let moved = self.set_actor_pose(id, to, feet_z);
+        if moved {
+            if let Some(actor) = self.actors.get_mut(id) {
+                actor.in_float = false;
+            }
+            self.cross_special_lines(id, from, player);
+        }
+        moved
+    }
+
+    /// What a blocked step does instead: a floating actor rises or sinks
+    /// toward the floor it lacks the height for; an actor blocked by lines it
+    /// uses stops and opens their doors. Returns whether this counts as a
+    /// move.
+    fn blocked_step(
+        &mut self,
+        id: ActorId,
+        blocked: MoveBlocked,
+        floats: bool,
+    ) -> bool {
+        if floats && let Some(floor_z) = blocked.float_floor {
+            let Some(actor) = self.actors.get(id) else { return false };
             let (position, feet_z) = (actor.position, actor.feet_z);
             let feet_z = if feet_z < floor_z {
                 feet_z + FLOAT_SPEED
@@ -397,6 +423,16 @@ fn turn_toward(angle_degrees: u16, direction: MoveDirection) -> u16 {
         0 => snapped,
         1..180 => (snapped + 315) % 360,
         _ => (snapped + 45) % 360,
+    }
+}
+
+/// The diagonal toward a point `dx`, `dy` away.
+const fn diagonal_toward(dx: f64, dy: f64) -> MoveDirection {
+    match (dy < 0.0, dx > 0.0) {
+        (false, false) => MoveDirection::NorthWest,
+        (false, true) => MoveDirection::NorthEast,
+        (true, false) => MoveDirection::SouthWest,
+        (true, true) => MoveDirection::SouthEast,
     }
 }
 
