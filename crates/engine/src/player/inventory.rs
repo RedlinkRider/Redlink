@@ -1,3 +1,6 @@
+//! What the player carries: health, armor, ammunition and weapons, and
+//! the pickups that give them.
+
 use crate::cheats::BeholdPower;
 use crate::level::SkillLevel;
 use crate::things::DoomPickupKind;

@@ -1,3 +1,5 @@
+//! Building a runtime level from a decoded map.
+
 use std::sync::Arc;
 
 use redlink_definitions::actors::boss_death_specials;

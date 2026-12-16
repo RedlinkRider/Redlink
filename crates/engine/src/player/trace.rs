@@ -1,3 +1,6 @@
+//! Traces through actor bodies: where a straight path enters each box or
+//! cylinder it crosses.
+
 use crate::level::{ActorId, MapPoint, RuntimeLevel};
 
 /// A point on a three-dimensional actor trace, in map units.

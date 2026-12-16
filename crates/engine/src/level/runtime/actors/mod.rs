@@ -1,3 +1,6 @@
+//! Actors: the live monsters, missiles and effects of a level, and the
+//! tic that moves them and runs their states.
+
 use super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
 use crate::level::LineCrossing;
 use redlink_definitions::actors::{ActorDefinition, StateLabel, doom_actor};

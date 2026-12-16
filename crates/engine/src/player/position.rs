@@ -1,3 +1,6 @@
+//! Body and line checks at a position: the floor and ceiling a body would
+//! have there, what blocks it, and the things and actors it overlaps.
+
 use super::{PLAYER_HEIGHT, PLAYER_RADIUS, PlayerVector, offset_between};
 use crate::level::{
     ActorId, MapPoint, Opening, RuntimeLevel, RuntimeLine, RuntimeSectorId,
