@@ -6,7 +6,8 @@ use super::damage::DamageSource;
 use super::{ActorId, ActorTarget, RuntimeActor, whole_degrees};
 use crate::level::line_trace;
 use crate::player::{
-    ActorTracePoint, PLAYER_RADIUS, segment_cylinder_fraction, trace_actors,
+    ActorTraceHit, ActorTracePoint, PLAYER_RADIUS, segment_cylinder_fraction,
+    trace_actors,
 };
 use redlink_definitions::actors::{ActorClass, ActorDefinition, StateLabel};
 
@@ -363,11 +364,9 @@ impl RuntimeLevel {
         let Some(actor) = self.actors.get(id) else { return };
         let start =
             ActorTracePoint { position: actor.position, z: actor.shot_z() };
-        let end = ActorTracePoint {
-            position: start.position.ahead(angle_degrees, MISSILE_RANGE),
-            z: start.z + MISSILE_RANGE * slope,
-        };
-        let wall = self.bullet_wall_hit(start, end);
+        let path = ShotPath::new(start, angle_degrees, slope, MISSILE_RANGE);
+        let ShotPath { start, end } = path;
+        let wall = self.bullet_wall_hit(path);
         let reach = wall.map_or(1.0, |wall| wall.fraction);
         let player_body = player;
         let blocks = self.shot_blocks(start.position, end.position);
@@ -384,54 +383,63 @@ impl RuntimeLevel {
                 )
             })
             .filter(|&player| player <= reach);
-        let body = trace_actors(self, start, end, Some(id))
-            .into_iter()
-            .find(|hit| {
-                hit.fraction <= reach
-                    && self
-                        .actor(hit.actor)
-                        .is_some_and(RuntimeActor::is_shootable)
-            })
+        let body = self
+            .first_shootable(path, Some(id), reach)
             .map(|hit| (hit.fraction, hit.actor));
         let stop = [body.map(|(fraction, _)| fraction), player]
             .into_iter()
             .flatten()
             .fold(reach, f64::min);
-        let lines = self.shot_special_lines(start, end, stop);
+        let lines = self.shot_special_lines(path, stop);
         self.events.monster_shot_lines.extend(lines);
         match (body, player) {
             (Some((body, victim)), player)
                 if player.is_none_or(|player| body < player) =>
             {
-                self.spawn_hit_effect(victim, start, end, body, damage, 0);
+                self.spawn_hit_effect(victim, path, body, damage, 0);
                 self.damage_by_actor(victim, damage, id, player_body);
             }
             (_, Some(player)) => {
-                self.spawn_blood(start, end, player, damage);
+                self.spawn_blood(path, player, damage);
                 self.hit_player(id, damage);
             }
             _ => {
                 if let Some(wall) = wall {
-                    self.spawn_wall_puff(start, end, wall, 0);
+                    self.spawn_wall_puff(path, wall, 0);
                 }
             }
         }
     }
 
+    /// The first shootable actor along `path`, up to `reach`, apart from
+    /// `ignore`.
+    pub(super) fn first_shootable(
+        &self,
+        path: ShotPath,
+        ignore: Option<ActorId>,
+        reach: f64,
+    ) -> Option<ActorTraceHit> {
+        trace_actors(self, path.start, path.end, ignore).into_iter().find(
+            |hit| {
+                hit.fraction <= reach
+                    && self
+                        .actor(hit.actor)
+                        .is_some_and(RuntimeActor::is_shootable)
+            },
+        )
+    }
+
     /// Where a bullet's path stops: at a one-sided line, an opening it
     /// passes above or below, or, unless `shots_pass_through_planes`, the
     /// floor or ceiling it crosses first.
-    pub(super) fn bullet_wall_hit(
-        &self,
-        start: ActorTracePoint,
-        end: ActorTracePoint,
-    ) -> Option<WallHit> {
+    pub(super) fn bullet_wall_hit(&self, path: ShotPath) -> Option<WallHit> {
+        let ShotPath { start, end } = path;
         // QUIRK: with the flag on, a bullet passes floors and ceilings, as in
         // `PTR_ShootTraverse`. Switched by `shots_pass_through_planes`.
         let stops_at_planes = !self.profile.flags.shots_pass_through_planes;
         let plane_hit = |sector: Option<RuntimeSectorId>, fraction| {
             let sector = sector.filter(|_| stops_at_planes)?;
-            self.plane_hit(start, end, sector, fraction)
+            self.plane_hit(path, sector, fraction)
         };
         let mut sector = self.point_sector(start.position).ok();
         for crossing in
@@ -456,7 +464,7 @@ impl RuntimeLevel {
             else {
                 return Some(wall);
             };
-            let z = start.z + (end.z - start.z) * fraction;
+            let z = path.z_at(fraction);
             let opening = front.opening_with(back);
             let below =
                 front.floor_height != back.floor_height && z < opening.floor;
@@ -478,14 +486,14 @@ impl RuntimeLevel {
     /// `fraction`, the fraction where it leaves the sector.
     fn plane_hit(
         &self,
-        start: ActorTracePoint,
-        end: ActorTracePoint,
+        path: ShotPath,
         sector: RuntimeSectorId,
         fraction: f64,
     ) -> Option<WallHit> {
         let heights = self.sector(sector)?;
+        let ShotPath { start, end } = path;
         let rise = end.z - start.z;
-        let z = start.z + rise * fraction;
+        let z = path.z_at(fraction);
         let (height, stop) = if z < heights.floor_height && rise < 0.0 {
             (heights.floor_height, ShotStop::Floor)
         } else if z > heights.ceiling_height && rise > 0.0 {
@@ -496,6 +504,56 @@ impl RuntimeLevel {
         };
         let fraction = ((height - start.z) / rise).clamp(0.0, fraction);
         Some(WallHit { fraction, stop, sector: Some(sector) })
+    }
+}
+
+/// A bullet's path, from where it is fired to the end of its range.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ShotPath {
+    pub(super) start: ActorTracePoint,
+    pub(super) end: ActorTracePoint,
+}
+
+impl ShotPath {
+    /// The path from `start` along `angle_degrees` and `slope`, `range`
+    /// long.
+    pub(super) fn new(
+        start: ActorTracePoint,
+        angle_degrees: f64,
+        slope: f64,
+        range: f64,
+    ) -> Self {
+        let end = ActorTracePoint {
+            position: start.position.ahead(angle_degrees, range),
+            z: start.z + range * slope,
+        };
+        Self { start, end }
+    }
+
+    /// The height of the path at `fraction` along it.
+    pub(super) fn z_at(self, fraction: f64) -> f64 {
+        self.start.z + (self.end.z - self.start.z) * fraction
+    }
+
+    /// The point `distance` units short of `fraction` along the path, and
+    /// its height.
+    pub(super) fn point_before(
+        self,
+        fraction: f64,
+        distance: f64,
+    ) -> (MapPoint, f64) {
+        let (start, end) = (self.start, self.end);
+        let length = (end.position.x - start.position.x)
+            .hypot(end.position.y - start.position.y);
+        let fraction = fraction - distance / length;
+        let lerp = |from: f64, to: f64| from + (to - from) * fraction;
+        (
+            MapPoint {
+                x: lerp(start.position.x, end.position.x),
+                y: lerp(start.position.y, end.position.y),
+            },
+            lerp(start.z, end.z),
+        )
     }
 }
 

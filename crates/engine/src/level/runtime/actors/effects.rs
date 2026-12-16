@@ -1,9 +1,8 @@
 //! Bullet puffs and blood.
 
 use super::super::{MapPoint, RuntimeLevel};
-use super::attack::{ShotStop, WallHit};
+use super::attack::{ShotPath, ShotStop, WallHit};
 use super::{ActorId, ActorState, RuntimeActor, RuntimeActorSpawn};
-use crate::player::ActorTracePoint;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// How far before the wall a bullet puff appears. Source: `4*FRACUNIT` in
@@ -25,16 +24,11 @@ impl RuntimeLevel {
     /// sky, or hits a wall between two sky ceilings, leaves none.
     pub(super) fn spawn_wall_puff(
         &mut self,
-        start: ActorTracePoint,
-        end: ActorTracePoint,
+        path: ShotPath,
         wall: WallHit,
         index: u8,
     ) {
-        let (position, z) = trace_point(
-            start,
-            end,
-            wall.fraction - PUFF_BEFORE_WALL / trace_length(start, end),
-        );
+        let (position, z) = path.point_before(wall.fraction, PUFF_BEFORE_WALL);
         match wall.stop {
             ShotStop::Ceiling { sky: true } => return,
             ShotStop::Wall(line) => {
@@ -68,18 +62,16 @@ impl RuntimeLevel {
     pub(super) fn spawn_hit_effect(
         &mut self,
         victim: ActorId,
-        start: ActorTracePoint,
-        end: ActorTracePoint,
+        path: ShotPath,
         fraction: f64,
         damage: u16,
         puff_index: u8,
     ) {
         if self.actor(victim).is_none_or(RuntimeActor::bleeds) {
-            self.spawn_blood(start, end, fraction, damage);
+            self.spawn_blood(path, fraction, damage);
             return;
         }
-        let before = fraction - BLOOD_BEFORE_BODY / trace_length(start, end);
-        let (position, z) = trace_point(start, end, before);
+        let (position, z) = path.point_before(fraction, BLOOD_BEFORE_BODY);
         let puff = ActorClass::BulletPuff;
         self.spawn_effect(puff, position, z, puff_index, PUFF_RISE);
     }
@@ -89,16 +81,11 @@ impl RuntimeLevel {
     /// to 12 damage and at the third below 9.
     pub(super) fn spawn_blood(
         &mut self,
-        start: ActorTracePoint,
-        end: ActorTracePoint,
+        path: ShotPath,
         fraction: f64,
         damage: u16,
     ) {
-        let (position, z) = trace_point(
-            start,
-            end,
-            fraction - BLOOD_BEFORE_BODY / trace_length(start, end),
-        );
+        let (position, z) = path.point_before(fraction, BLOOD_BEFORE_BODY);
         let index = match damage {
             9..=12 => 1,
             0..9 => 2,
@@ -174,27 +161,6 @@ impl RuntimeLevel {
         }
         Some(id)
     }
-}
-
-/// Horizontal length of a bullet's path.
-fn trace_length(start: ActorTracePoint, end: ActorTracePoint) -> f64 {
-    (end.position.x - start.position.x).hypot(end.position.y - start.position.y)
-}
-
-/// The point at `fraction` along a bullet's path, and its height.
-fn trace_point(
-    start: ActorTracePoint,
-    end: ActorTracePoint,
-    fraction: f64,
-) -> (MapPoint, f64) {
-    let lerp = |from: f64, to: f64| from + (to - from) * fraction;
-    (
-        MapPoint {
-            x: lerp(start.position.x, end.position.x),
-            y: lerp(start.position.y, end.position.y),
-        },
-        lerp(start.z, end.z),
-    )
 }
 
 #[cfg(test)]

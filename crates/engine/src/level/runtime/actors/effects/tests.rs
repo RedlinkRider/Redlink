@@ -1,4 +1,5 @@
 use super::super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
+use super::super::attack::ShotPath;
 use super::super::{ActorId, RuntimeActor};
 use redlink_definitions::actors::ActorClass;
 
@@ -155,7 +156,9 @@ fn a_wall_puff_keeps_the_floor_of_the_sector_its_shot_came_through() {
     let shot =
         |x| crate::player::ActorTracePoint { position: point(x, 0.), z: 8. };
     let mut level = stepped_room();
-    let wall = level.bullet_wall_hit(shot(0.), shot(100.)).unwrap();
+    let wall = level
+        .bullet_wall_hit(ShotPath { start: shot(0.), end: shot(100.) })
+        .unwrap();
     assert_eq!(wall.sector, Some(RuntimeSectorId(0)));
 
     // Lookups in a test level always find sector 0, so raise its floor and
@@ -164,7 +167,11 @@ fn a_wall_puff_keeps_the_floor_of_the_sector_its_shot_came_through() {
     level.sectors[0].floor_height = 24.;
     level.sectors[1].floor_height = 0.;
     let wall = super::WallHit { sector: Some(RuntimeSectorId(1)), ..wall };
-    level.spawn_wall_puff(shot(0.), shot(100.), wall, 0);
+    level.spawn_wall_puff(
+        ShotPath { start: shot(0.), end: shot(100.) },
+        wall,
+        0,
+    );
     level.step_actors(None);
     let puffs = effects(&level, ActorClass::BulletPuff);
     assert!((puffs.first().unwrap().feet_z() - 9.).abs() <= 4.);
@@ -192,7 +199,7 @@ fn a_shot_up_into_the_ceiling_stops_there() {
     // The ceiling at 256 is 220 units up: 110 units ahead at slope 2.
     let end =
         crate::player::ActorTracePoint { position: point(1000., 0.), z: 2036. };
-    let hit = level.bullet_wall_hit(start, end).unwrap();
+    let hit = level.bullet_wall_hit(ShotPath { start, end }).unwrap();
     assert_eq!(
         hit.stop,
         super::super::attack::ShotStop::Ceiling { sky: false }

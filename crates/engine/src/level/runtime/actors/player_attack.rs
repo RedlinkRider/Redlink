@@ -3,11 +3,11 @@
 use super::super::{RuntimeLevel, SightBody};
 use super::actions::MELEE_RANGE;
 use super::attack::{
-    MAX_AIM_SLOPE, MISSILE_RANGE, SHOT_ABOVE_MIDDLE, angle_between,
+    MAX_AIM_SLOPE, MISSILE_RANGE, SHOT_ABOVE_MIDDLE, ShotPath, angle_between,
 };
 use super::{ActorId, ActorTarget, RuntimeActor};
 use crate::level::line_trace;
-use crate::player::{ActorTracePoint, segment_box_fractions, trace_actors};
+use crate::player::{ActorTracePoint, segment_box_fractions};
 use crate::random::GameplayRandom;
 use redlink_definitions::actors::ActorClass;
 
@@ -66,8 +66,8 @@ impl RuntimeLevel {
             if !accurate {
                 angle += self.random.difference() * SPREAD_STEP_DEGREES;
             }
-            let end = shot_end(start, angle, slope, MISSILE_RANGE);
-            self.player_line_attack(player, start, end, damage, 0, true);
+            let path = ShotPath::new(start, angle, slope, MISSILE_RANGE);
+            self.player_line_attack(player, path, damage, 0, true);
         }
     }
 
@@ -84,13 +84,13 @@ impl RuntimeLevel {
             let damage = 5 * (u16::from(self.random.byte() % 3) + 1);
             let turn = self.random.difference() * 2.0 * SPREAD_STEP_DEGREES;
             let tilt = self.random.difference() * SUPER_SHOTGUN_TILT_STEP;
-            let end = shot_end(
+            let path = ShotPath::new(
                 start,
                 angle_degrees + turn,
                 slope + tilt,
                 MISSILE_RANGE,
             );
-            self.player_line_attack(player, start, end, damage, 0, true);
+            self.player_line_attack(player, path, damage, 0, true);
         }
     }
 
@@ -113,15 +113,8 @@ impl RuntimeLevel {
         let start = player_shot_start(player);
         let aim = self.aim_line(start, angle, MELEE_RANGE);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
-        let end = shot_end(start, angle, slope, MELEE_RANGE);
-        self.player_line_attack(
-            player,
-            start,
-            end,
-            damage,
-            PUNCH_PUFF_INDEX,
-            true,
-        );
+        let path = ShotPath::new(start, angle, slope, MELEE_RANGE);
+        self.player_line_attack(player, path, damage, PUNCH_PUFF_INDEX, true);
         let target = self.actors.get(aim?.0)?.position;
         Some(angle_between(player.position, target))
     }
@@ -140,8 +133,8 @@ impl RuntimeLevel {
         let start = player_shot_start(player);
         let aim = self.aim_line(start, angle, SAW_RANGE);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
-        let end = shot_end(start, angle, slope, SAW_RANGE);
-        self.player_line_attack(player, start, end, damage, 0, false);
+        let path = ShotPath::new(start, angle, slope, SAW_RANGE);
+        self.player_line_attack(player, path, damage, 0, false);
         let target = self.actors.get(aim?.0)?.position;
         let toward = angle_between(player.position, target);
         Some(saw_turn(angle_degrees, toward))
@@ -168,10 +161,10 @@ impl RuntimeLevel {
     /// of the path where the bullet stops, in crossing order.
     pub(super) fn shot_special_lines(
         &self,
-        start: ActorTracePoint,
-        end: ActorTracePoint,
+        path: ShotPath,
         reach: f64,
     ) -> Vec<usize> {
+        let ShotPath { start, end } = path;
         line_trace::line_crossings(self, start.position, end.position)
             .filter_map(|crossing| {
                 let line = self.line(crossing.line)?;
@@ -301,29 +294,21 @@ impl RuntimeLevel {
     fn player_line_attack(
         &mut self,
         player: SightBody,
-        start: ActorTracePoint,
-        end: ActorTracePoint,
+        path: ShotPath,
         damage: u16,
         puff_index: u8,
         thrusts: bool,
     ) {
-        let wall_hit = self.bullet_wall_hit(start, end);
+        let wall_hit = self.bullet_wall_hit(path);
         let wall = wall_hit.map_or(1.0, |wall| wall.fraction);
-        let hit =
-            trace_actors(self, start, end, None).into_iter().find(|hit| {
-                hit.fraction <= wall
-                    && self
-                        .actor(hit.actor)
-                        .is_some_and(RuntimeActor::is_shootable)
-            });
+        let hit = self.first_shootable(path, None, wall);
         let reach = hit.map_or(wall, |hit| hit.fraction);
-        let lines = self.shot_special_lines(start, end, reach);
+        let lines = self.shot_special_lines(path, reach);
         self.events.shot_lines.extend(lines);
         if let Some(hit) = hit {
             self.spawn_hit_effect(
                 hit.actor,
-                start,
-                end,
+                path,
                 hit.fraction,
                 damage,
                 puff_index,
@@ -334,7 +319,7 @@ impl RuntimeLevel {
                 self.damage_actor_unpushed(hit.actor, damage, player);
             }
         } else if let Some(wall) = wall_hit {
-            self.spawn_wall_puff(start, end, wall, puff_index);
+            self.spawn_wall_puff(path, wall, puff_index);
         }
     }
 }
@@ -344,20 +329,6 @@ pub(super) fn player_shot_start(player: SightBody) -> ActorTracePoint {
     ActorTracePoint {
         position: player.position,
         z: player.feet_z + player.height / 2.0 + SHOT_ABOVE_MIDDLE,
-    }
-}
-
-/// Where a shot from `start` along `angle_degrees` and `slope` ends after
-/// `range`.
-fn shot_end(
-    start: ActorTracePoint,
-    angle_degrees: f64,
-    slope: f64,
-    range: f64,
-) -> ActorTracePoint {
-    ActorTracePoint {
-        position: start.position.ahead(angle_degrees, range),
-        z: start.z + range * slope,
     }
 }
 
