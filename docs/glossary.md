@@ -464,6 +464,11 @@ for a classic or community concept.
 Redlink's own concepts, with no classic or community name. Each entry names
 where it lives.
 
+* **Actor arena.** The storage of a level's live actors: slots that a
+  removed actor frees for a later one, with ids that carry a generation so an
+  old id never names the new actor, and the blockmap blocks each actor is
+  linked to. "Arena" is the usual Rust name for such storage. Code:
+  `ActorArena`.
 * **Compatibility profile.** The rules a map runs under: its game family,
   compatibility level and compatibility flags. Code: `CompatibilityProfile`.
 * **Compatibility flag.** One switchable classic quirk, named for the quirk

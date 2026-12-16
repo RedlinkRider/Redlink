@@ -165,9 +165,11 @@ ID represents.
   [map construction](../../crates/engine/src/level/runtime/decoded.rs), [starting
   state](../../crates/engine/src/level/runtime/parts.rs), [spatial
   queries](../../crates/engine/src/level/runtime/spatial.rs) over [cell
-  grids](../../crates/engine/src/level/runtime/grid.rs) that return [line candidates](../../crates/engine/src/level/runtime/line_candidates.rs), the [node
-  tree](../../crates/engine/src/level/runtime/bsp.rs), and [actor
-  storage](../../crates/engine/src/level/runtime/actors/mod.rs).
+  grids](../../crates/engine/src/level/runtime/grid.rs) that return [line
+  candidates](../../crates/engine/src/level/runtime/line_candidates.rs), the [node
+  tree](../../crates/engine/src/level/runtime/bsp.rs), and
+  [actors](../../crates/engine/src/level/runtime/actors/mod.rs) with their
+  [storage](../../crates/engine/src/level/runtime/actors/arena.rs).
 - The [specials](../../crates/engine/src/specials/mod.rs) own the sector movers. [One world
   tic](../../crates/engine/src/specials/world_tic.rs) lists everything that happens in a tic, in order, and
   [activation](../../crates/engine/src/specials/activation.rs) runs what a line does. The other files are in [Source
