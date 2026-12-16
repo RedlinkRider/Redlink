@@ -2,6 +2,7 @@
 //! digests, so two builds can be compared file by file. A change that must
 //! not change play leaves every file the same.
 
+mod damaged;
 mod digest;
 mod numbers;
 mod raster;
@@ -14,6 +15,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
+use redlink_definitions::{GameMission, MapNamingScheme};
 use redlink_engine::{LevelOptions, LoadedLevel, RuntimeLevel};
 use redlink_resources::{LumpName, Palette, ResourceStore};
 
@@ -36,7 +38,7 @@ pub struct ProbeRun {
 
 /// The settings every subject reads.
 pub(super) struct Probe {
-    wads: PathBuf,
+    pub(super) wads: PathBuf,
     pub(super) quick: bool,
 }
 
@@ -45,6 +47,8 @@ pub(super) struct Probe {
 enum Subject {
     Numbers,
     Cheats,
+    Intermissions,
+    Damaged,
     Raster(String),
 }
 
@@ -57,6 +61,8 @@ impl Subject {
         match self {
             Self::Numbers => "numbers.txt".to_owned(),
             Self::Cheats => "cheats.txt".to_owned(),
+            Self::Intermissions => "intermissions.txt".to_owned(),
+            Self::Damaged => "damaged.txt".to_owned(),
             Self::Raster(wad) => per_wad("raster", wad),
         }
     }
@@ -65,6 +71,8 @@ impl Subject {
         match self {
             Self::Numbers => Ok(numbers::numbers()),
             Self::Cheats => Ok(screens::cheats()),
+            Self::Intermissions => screens::intermissions(probe),
+            Self::Damaged => damaged::damaged(probe),
             Self::Raster(wad) => {
                 Ok(raster::raster(probe, &Game::mount(probe, wad)?))
             }
@@ -81,7 +89,12 @@ fn subjects(run: &ProbeRun) -> Result<Vec<Subject>, DevToolError> {
         .filter(|name| run.only.as_ref().is_none_or(|only| name.contains(only)))
         .collect();
     wads.sort();
-    let mut subjects = vec![Subject::Numbers, Subject::Cheats];
+    let mut subjects = vec![
+        Subject::Numbers,
+        Subject::Cheats,
+        Subject::Intermissions,
+        Subject::Damaged,
+    ];
     for wad in wads {
         subjects.push(Subject::Raster(wad));
     }
@@ -178,10 +191,12 @@ fn file_names(folder: &Path) -> Result<Vec<String>, DevToolError> {
 
 /// One WAD mounted to play its own maps.
 pub(super) struct Game {
-    store: ResourceStore,
+    pub(super) store: ResourceStore,
     palette: Palette,
     /// The maps the WAD itself holds, in directory order.
     pub(super) maps: Vec<LumpName>,
+    pub(super) scheme: MapNamingScheme,
+    pub(super) mission: GameMission,
 }
 
 impl Game {
@@ -212,7 +227,14 @@ impl Game {
             })
             .collect();
         let (_, palette) = store.decode_game_palettes()?;
-        Ok(Self { store, palette, maps })
+        let episodes =
+            maps.first().is_some_and(|name| name.as_str().starts_with('E'));
+        let (scheme, mission) = if episodes {
+            (MapNamingScheme::Episodes, GameMission::Doom)
+        } else {
+            (MapNamingScheme::Numbered, GameMission::DoomII)
+        };
+        Ok(Self { store, palette, maps, scheme, mission })
     }
 
     /// Loads `map` as a new game. The error keeps its message and its

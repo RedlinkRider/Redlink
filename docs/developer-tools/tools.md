@@ -152,6 +152,10 @@ digests per subject to the folder OUT, the WAD's subjects once per WAD:
 * `numbers.txt`: what every line and sector special number means under each compatibility profile
   and map format, and which pickup and thing each type number is.
 * `cheats.txt`: what typed cheats and near misses do.
+* `intermissions.txt`: the normal and secret exits of chosen Freedoom maps, through every tic of
+  the intermission, the episode map and the finale, with a key pressed every 3, 37 and 400 tics.
+* `damaged.txt`: Freedoom 2's MAP01 with one lump broken at a time, and how far each copy gets
+  through mounting, decoding, building the level and spawning the player.
 * `raster-WAD.txt`: on a grid of points over each of the first two maps, after two seconds of play:
   the sector found, the position check, whether five bodies fit, shots, sight and line crossings
   to the point before and to a far point.
