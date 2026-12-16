@@ -100,51 +100,36 @@ pub fn query_position(
     }
     let (min, max) = input.position.box_around(input.radius);
     let candidates = level.line_candidates(min, max);
-    let sector = level.point_sector(input.position).ok()?;
-    let base = level.sector(sector)?;
-    let mut geometry = PositionCheck {
-        sector,
-        floor_z: base.floor_height,
-        ceiling_z: base.ceiling_height,
-        blocking_line: None,
-        blocking_reason: None,
-        floor_constraint_line: None,
-        ceiling_constraint_line: None,
-    };
-    let mut nearest_blocking_line = f64::INFINITY;
-    let mut dropoff_z = base.floor_height;
-    let mut dropoff_line = None;
     let mut contacted_lines = crate::level::LineCandidates::default();
-    for index in candidates {
+    let geometry = check_lines(
+        level,
+        input.position,
+        Body { radius: input.radius, height: input.height },
+        candidates.into_iter(),
+        |index| contacted_lines.push(index),
+    )?;
+    let (dropoff_z, dropoff_line) =
+        dropoff(level, geometry.sector, &contacted_lines)?;
+    Some(PositionQueryResult {
+        geometry,
+        dropoff_z,
+        dropoff_line,
+        blocking_actor: blocking_actor(level, input),
+        contacted_lines,
+    })
+}
+
+/// The lowest floor beside any of `lines`, and the line that has it, or the
+/// floor of `sector` and no line when none is lower.
+fn dropoff(
+    level: &RuntimeLevel,
+    sector: RuntimeSectorId,
+    lines: &[usize],
+) -> Option<(f64, Option<usize>)> {
+    let mut dropoff_z = level.sector(sector)?.floor_height;
+    let mut dropoff_line = None;
+    for &index in lines {
         let line = level.line(index)?;
-        let (distance, _) =
-            box_segment_contact(input.position, line.start, line.end);
-        if distance >= input.radius - CONTACT_TOLERANCE {
-            continue;
-        }
-        contacted_lines.push(index);
-        let reason = match line_opening(level, line) {
-            Err(reason) => Some(reason),
-            Ok((floor, ceiling)) => {
-                if floor > geometry.floor_z {
-                    geometry.floor_z = floor;
-                    geometry.floor_constraint_line = Some(index);
-                }
-                if ceiling < geometry.ceiling_z {
-                    geometry.ceiling_z = ceiling;
-                    geometry.ceiling_constraint_line = Some(index);
-                }
-                (ceiling - floor < input.height)
-                    .then_some(PositionBlockReason::ClosedOpening)
-            }
-        };
-        if let Some(reason) = reason
-            && distance < nearest_blocking_line
-        {
-            nearest_blocking_line = distance;
-            geometry.blocking_line = Some(index);
-            geometry.blocking_reason = Some(reason);
-        }
         if let (Some(front), Some(back)) = (line.front, line.back) {
             let front_floor = level.sector(front)?.floor_height;
             let back_floor = level.sector(back)?.floor_height;
@@ -155,9 +140,18 @@ pub fn query_position(
             }
         }
     }
+    Some((dropoff_z, dropoff_line))
+}
+
+/// The nearest solid actor whose body overlaps the queried body; equally
+/// near ones resolve to the lowest id.
+fn blocking_actor(
+    level: &RuntimeLevel,
+    input: PositionQueryInput,
+) -> Option<ActorId> {
     let vertical_top = input.feet_z + input.height;
     let any_height = infinitely_tall(level, input.missile);
-    let blocking_actor = level
+    level
         .actors_near(input.position, input.radius)
         .filter(|actor| {
             actor.is_solid() && Some(actor.id()) != input.ignore_actor
@@ -176,14 +170,7 @@ pub fn query_position(
                 .then_some((dx * dx + dy * dy, actor.id()))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
-        .map(|(_, id)| id);
-    Some(PositionQueryResult {
-        geometry,
-        dropoff_z,
-        dropoff_line,
-        blocking_actor,
-        contacted_lines,
-    })
+        .map(|(_, id)| id)
 }
 
 /// Checks collision without changing the level or player. `None` means the destination is outside topology.
@@ -197,7 +184,7 @@ pub fn check_position(
     }
     let (min, max) = position.box_around(PLAYER_RADIUS);
     let candidates = level.line_candidates(min, max);
-    check_position_with_lines(level, position, candidates.into_iter())
+    check_lines(level, position, PLAYER_BODY, candidates.into_iter(), |_| {})
 }
 
 /// The floor and ceiling of the sector at `position` alone, as a body
@@ -210,13 +197,26 @@ pub(super) fn sector_position(
     if !position.is_finite() {
         return None;
     }
-    check_position_with_lines(level, position, std::iter::empty())
+    check_lines(level, position, PLAYER_BODY, std::iter::empty(), |_| {})
 }
 
-fn check_position_with_lines(
+/// The size of a body whose position is checked.
+#[derive(Clone, Copy)]
+struct Body {
+    radius: f64,
+    height: f64,
+}
+
+const PLAYER_BODY: Body = Body { radius: PLAYER_RADIUS, height: PLAYER_HEIGHT };
+
+/// Combines the sector at `position` with each of `lines` that `body`
+/// touches there. `touched` sees every touched line, in order.
+fn check_lines(
     level: &RuntimeLevel,
     position: MapPoint,
+    body: Body,
     lines: impl Iterator<Item = usize>,
+    mut touched: impl FnMut(usize),
 ) -> Option<PositionCheck> {
     let sector = level.point_sector(position).ok()?;
     let base = level.sector(sector)?;
@@ -233,9 +233,10 @@ fn check_position_with_lines(
     for index in lines {
         let line = level.line(index)?;
         let (distance, _) = box_segment_contact(position, line.start, line.end);
-        if distance >= PLAYER_RADIUS - CONTACT_TOLERANCE {
+        if distance >= body.radius - CONTACT_TOLERANCE {
             continue;
         }
+        touched(index);
         let reason = match line_opening(level, line) {
             Err(reason) => Some(reason),
             Ok((floor, ceiling)) => {
@@ -247,7 +248,7 @@ fn check_position_with_lines(
                     result.ceiling_z = ceiling;
                     result.ceiling_constraint_line = Some(index);
                 }
-                (ceiling - floor < PLAYER_HEIGHT)
+                (ceiling - floor < body.height)
                     .then_some(PositionBlockReason::ClosedOpening)
             }
         };
