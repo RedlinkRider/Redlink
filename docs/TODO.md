@@ -145,6 +145,30 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 Findings from the engine-as-a-library review. Do these after Phase B of the
 parity plan unless a step is needed sooner.
 
+- [ ] Before the next `engine` project, turn the readability probe (kept in
+  `~/.cache/redlink-parked/readability-probe/eng`) into a documented developer
+  tool. It plays scripted games on many maps, uses and shoots every line
+  special, and checks positions, pickups, intermissions and damaged maps,
+  recording a fingerprint of every tic, so a change that must not change play
+  can be compared against the last commit.
+  - [ ] A `redlink dev` command in `redlink-devtools` that runs it on the
+    current build and writes the fingerprint.
+  - [ ] A page in `docs/developer-tools/`.
+  - [ ] A deliberate hook that counts gameplay random draws, in place of the
+    patched copy of `GameplayRandom::byte`.
+  - [ ] A skill that exports a commit, runs the command and compares the
+    result with a baseline.
+- [ ] Check two differences from the original found in the engine readability
+  pass; neither is a kept quirk:
+  - [ ] The original's neighbour searches (`getNextSector`) skip lines
+    without the two-sided flag. Redlink checks the flag only for
+    `CeilingAction::RaiseToHighestAndLowerFloor`; the floor, platform, door
+    and light searches accept any line with a back sector.
+  - [ ] The original refuses blue armor at 200 armor points. Redlink gives it
+    when those points came from armor bonuses, raising the armor class.
+- [ ] Mark the kept quirks of the other crates with `// QUIRK:` comments, as
+  `redlink-engine` does. See [Reproducing original
+  behavior](engineering-standards.md#reproducing-original-behavior).
 - [ ] Add one `World` (or `Simulation`) type in `redlink-engine` that owns the
   level, sector movers, player and the single tic clock. Its entry point is
   `tick(commands)`, so a caller no longer keeps three objects in step.
@@ -167,11 +191,25 @@ parity plan unless a step is needed sooner.
 - [ ] Remove the engine's dependency on `redlink-resources`: build the level
   from a plain map description defined in the engine or `redlink-definitions`,
   and keep the `DecodedMap` conversion in an adapter (app or resources).
-  - [ ] Inventory the reads from `RuntimeLevel::source_map` and the retained
+  - [x] Inventory the reads from `RuntimeLevel::source_map` and the retained
     `DecodedMap` before defining the input. Preserve the format checks for
     spawn and reset, the sky-ceiling information for missiles, and the shared
     map indices used by the app and renderer. Keep parsing and original lump
-    bytes in resources.
+    bytes in resources. The reads:
+    - Building the level (`level/runtime/decoded.rs`): format, vertices,
+      linedefs, sidedefs, sectors, segs, subsectors, nodes and things; the
+      `REJECT` lump bytes; the `BLOCKMAP` header bytes for the block origin
+      (`blockmap.rs`).
+    - `compatibility_for_map` (`compat.rs`): whether the map is Strife's.
+    - `RuntimeLevel::is_classic_doom`: the format, for thing skill and
+      single-player flags.
+    - `has_sky_ceiling` (`actors/missile.rs`): the sector's original ceiling
+      flat, for missiles and bullet puffs under a sky.
+    - `scrolling_sides` (`specials/surfaces.rs`): each linedef's front
+      sidedef index, for the renderer.
+    - The app's `things/decode.rs`: the format, before it reads thing types.
+    - `RuntimeLevel::source_map` itself is public, and the engine's tests
+      compare it with the loaded map.
 - [ ] Check links, heading anchors and named files of the documents in
   `cargo xtask check`.
 - [ ] Count the test lines separately in `cargo xtask stats` so the crate
@@ -186,8 +224,8 @@ parity plan unless a step is needed sooner.
 ## Later: app modules and crate boundaries
 
 - [ ] Review the responsibility of each non-test Rust module. `redlink`,
-  `redlink-render` and `redlink-resources` are done; `redlink-engine` comes
-  next. Describe each module's job in one sentence and use
+  `redlink-render`, `redlink-resources` and `redlink-engine` are done.
+  Describe each module's job in one sentence and use
   responsibilities that change independently as candidates for splits. Add short
   `//!` docs where the module's purpose, ownership, or caller obligations are
   unclear from the code. Record boundaries that span crates or subsystems in the architecture docs.
@@ -418,6 +456,10 @@ concrete need and its prerequisites justify design work.
   - [ ] Maybe, just *maybe*, still consider being able to play back demos.
   - [ ] Maybe don't introduce a custom demo format either, nobody would use it.
   - [ ] This would require original Doom random generator though...
+    `GameplayRandom::byte` in `crates/engine/src/random.rs` is the only
+    source of gameplay random numbers, so a sequence can be swapped in there.
+    The original's table must not be copied from its source; demos would
+    also need the original's fixed-point maths.
 - [ ] Support press release versions.
 - [ ] Implement Doom-focused UMAPINFO support in stages. Start with map
   titles, labels and normal/secret route overrides; add intermission, finale,

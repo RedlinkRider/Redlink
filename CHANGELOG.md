@@ -41,6 +41,13 @@
 - Make resource loading easier to read. Wall textures, tall pictures, PNG files
   and `MAPINFO` titles are decoded in named steps, and map decoding has a file
   of its own.
+- Make the engine easier to read without changing how the game plays. Sector
+  movers, lights, pickups, position checks, wall sliding, actor movement, shots
+  and the intermission run in named steps; the lookups around a line, the line
+  special table and the setup of actors are written once. The player's powers,
+  the actor storage and the cell grids, line lists and node tree have files of
+  their own. Every kept quirk of the original is marked with a `QUIRK:`
+  comment.
 
 ### Fixed bugs
 
