@@ -179,6 +179,10 @@ cargo run --release -p redlink -- dev probe probe-base
 cargo run --release -p redlink -- dev probe probe-new --against probe-base
 ```
 
+The `games` and `lines` files also digest the `Debug` text of every actor, sector, line, the movers
+and the player. A change that adds, renames or reorders a field of those types changes these files
+even when play stays the same; compare such a change with the field left out of the digested text.
+
 The `dev map-geometry` report is an integrity report, not a visual-correctness score. It records
 closed seg chains, bounded and rejected BSP cells, and convex polygons accepted for fan
 triangulation. It deliberately does not report a “rendered subsector” total: emitting triangles does
