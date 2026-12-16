@@ -30,7 +30,7 @@ pub use intermission_maps::{
 pub use language::{GameMission, common_string};
 pub use lump_name::{LumpName, LumpNameError};
 pub use map::{
-    MapFormat, MapLinedef, MapNode, MapNodeChild, MapSector, MapSeg,
+    MapData, MapFormat, MapLinedef, MapNode, MapNodeChild, MapSector, MapSeg,
     MapSidedef, MapSubsector, MapThing, MapVertex,
     resolve_base_subsector_sector,
 };

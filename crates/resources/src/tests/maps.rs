@@ -322,3 +322,46 @@ fn thin_bsp_strip_stops_at_its_authored_end_walls() {
         }
     }
 }
+
+#[test]
+fn map_data_lists_the_records_in_decoded_order() {
+    let vertices = [0, 0, 0, 0, 64, 0, 0, 0];
+    let linedefs = [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF];
+    let things = [12, 0, 0xF9, 0xFF, 90, 0, 1, 0, 7, 0];
+    let mut blockmap = Vec::new();
+    for word in [-8_i16, -16, 1, 1, 5, 0, 0, -1] {
+        blockmap.extend_from_slice(&word.to_le_bytes());
+    }
+    let bytes = wad(&[
+        ("MAP01", b""),
+        ("THINGS", &things),
+        ("LINEDEFS", &linedefs),
+        ("SIDEDEFS", &[0; 30]),
+        ("VERTEXES", &vertices),
+        ("SEGS", b""),
+        ("SSECTORS", b""),
+        ("NODES", b""),
+        ("SECTORS", &[0; 26]),
+        ("REJECT", &[0x5A]),
+        ("BLOCKMAP", &blockmap),
+    ]);
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("map.wad", bytes).unwrap();
+    let id = store.find_map(LumpName::parse("MAP01").unwrap()).unwrap();
+    let map = store.decode_map(id).unwrap();
+
+    let data = map.map_data();
+    assert_eq!(data.name, "MAP01");
+    assert_eq!((data.format, data.strife), (map.format(), map.is_strife()));
+    assert_eq!(data.vertices, map.vertices().collect::<Vec<_>>());
+    assert_eq!(data.linedefs, map.linedefs().collect::<Vec<_>>());
+    assert_eq!(data.sidedefs, map.sidedefs().collect::<Vec<_>>());
+    assert_eq!(data.sectors, map.sectors().collect::<Vec<_>>());
+    assert_eq!(data.segs, map.segs().collect::<Vec<_>>());
+    assert_eq!(data.subsectors, map.subsectors().collect::<Vec<_>>());
+    assert_eq!(data.nodes, map.nodes().collect::<Vec<_>>());
+    assert_eq!(data.things, map.things().collect::<Vec<_>>());
+    assert_eq!(data.things.len(), 1);
+    assert_eq!(data.reject, [0x5A]);
+    assert_eq!(data.blockmap_origin, Some((-8, -16)));
+}

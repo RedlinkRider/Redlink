@@ -254,10 +254,11 @@ individual map data lumps are never merged across mounts. The public decoded-map
 while exposing stable metadata, wall texture names and offsets, linedef flags, and normalized geometry records needed
 for incremental engine conversion. It is validated content, not gameplay state or render geometry. The record types
 (`MapVertex`, `MapLinedef` and the others) and the shared `resolve_base_subsector_sector` rule live in
-`redlink-definitions`; resources re-exports them. Classic binary line and sector tags are both exposed as the unsigned
-16-bit field value, so a tag above 32767 selects the sectors that store the same bits, as it does in classic engines.
-Original map-lump bytes remain alongside those normalized records so the runtime can retain fields that do not yet have
-a structured Redlink API.
+`redlink-definitions`; resources re-exports them. `DecodedMap::map_data` lists them as one `MapData`, in the same order,
+with the `REJECT` bytes and the `BLOCKMAP` origin: what the engine builds a level from. Classic binary line and sector
+tags are both exposed as the unsigned 16-bit field value, so a tag above 32767 selects the sectors that store the same
+bits, as it does in classic engines. Original map-lump bytes remain alongside those normalized records so the runtime
+can retain fields that do not yet have a structured Redlink API.
 
 Loading should produce structured diagnostics suitable for a CLI, log or future launcher UI. An error must contain
 enough context to identify the source and resource without requiring the parser to know about presentation.

@@ -147,6 +147,31 @@ pub enum MapFormat {
     Unknown,
 }
 
+/// A map's lumps as plain records, in the order the lumps list them: what a
+/// level is built from. Indices into each list are the map's own, so the
+/// renderer and the engine agree on them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MapData {
+    /// Map marker name, such as `E1M1` or `MAP01`.
+    pub name: String,
+    pub format: MapFormat,
+    /// Whether the map comes from Strife.
+    pub strife: bool,
+    pub vertices: Vec<MapVertex>,
+    pub linedefs: Vec<MapLinedef>,
+    pub sidedefs: Vec<MapSidedef>,
+    pub sectors: Vec<MapSector>,
+    pub segs: Vec<MapSeg>,
+    pub subsectors: Vec<MapSubsector>,
+    /// BSP nodes; the root is last.
+    pub nodes: Vec<MapNode>,
+    pub things: Vec<MapThing>,
+    /// The `REJECT` lump's bytes, empty when the map has none.
+    pub reject: Vec<u8>,
+    /// The grid origin in the `BLOCKMAP` header, when the map has one.
+    pub blockmap_origin: Option<(i16, i16)>,
+}
+
 /// Resolves the base sector represented by an ordered seg run and whether
 /// later resolvable segs disagree with it.
 ///

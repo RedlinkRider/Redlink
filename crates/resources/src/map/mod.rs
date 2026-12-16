@@ -3,8 +3,8 @@
 use crustywad::map::{Map, TextureRef};
 
 use redlink_definitions::{
-    LumpName, MapFormat, MapLinedef, MapNode, MapNodeChild, MapSector, MapSeg,
-    MapSidedef, MapSubsector, MapThing, MapVertex,
+    LumpName, MapData, MapFormat, MapLinedef, MapNode, MapNodeChild, MapSector,
+    MapSeg, MapSidedef, MapSubsector, MapThing, MapVertex,
 };
 
 mod bsp;
@@ -199,6 +199,37 @@ impl DecodedMap {
             type_id: thing.type_id,
             flags: thing.flags,
         })
+    }
+    /// The map as plain records, listed in the order of the iterators above.
+    #[must_use]
+    pub fn map_data(&self) -> MapData {
+        let lump = |name: &str| {
+            self.source_lumps()
+                .find(|lump| lump.name() == name)
+                .map(RawMapLump::bytes)
+        };
+        MapData {
+            name: self.name().to_owned(),
+            format: self.format(),
+            strife: self.is_strife(),
+            vertices: self.vertices().collect(),
+            linedefs: self.linedefs().collect(),
+            sidedefs: self.sidedefs().collect(),
+            sectors: self.sectors().collect(),
+            segs: self.segs().collect(),
+            subsectors: self.subsectors().collect(),
+            nodes: self.nodes().collect(),
+            things: self.things().collect(),
+            reject: lump("REJECT").map(<[u8]>::to_vec).unwrap_or_default(),
+            blockmap_origin: lump("BLOCKMAP")
+                .and_then(<[u8]>::first_chunk::<4>)
+                .map(|&[x_low, x_high, y_low, y_high]| {
+                    (
+                        i16::from_le_bytes([x_low, x_high]),
+                        i16::from_le_bytes([y_low, y_high]),
+                    )
+                }),
+        }
     }
 }
 

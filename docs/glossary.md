@@ -494,6 +494,9 @@ where it lives.
 * **Language data.** The original strings by source name: one common file
   and one per game mission. A game finds only its mission's strings and the
   common ones.
+* **Map data.** A map's lumps decoded into plain records, listed in the
+  order the lumps list them: what the engine builds a level from. Code:
+  `MapData` in `redlink-definitions`.
 * **Scene cluster.** A run of one material's scene triangles within one map
   cell, culled as a whole. Code: `SceneCluster`.
 * **View coverage.** Whether surfaces of the map cover every pixel of a world
