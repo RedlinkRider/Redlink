@@ -70,6 +70,8 @@
   flat and each line's front sidedef itself.
 - Add `World` to `redlink-engine`: one running level with its sector movers and
   player, advanced with `World::advance` and paused with `World::set_paused`.
+  The app, the developer tools and the samples run levels through it, and
+  `step_player` is no longer public.
 
 ### Fixed bugs
 

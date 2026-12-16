@@ -23,7 +23,7 @@ pub struct PlayerStepOutcome {
 /// world or interrupt movement before the next collision substep.
 ///
 /// Use restarts the level for a dead player, in place of the step.
-pub fn step_player(
+pub(crate) fn step_player(
     level: &mut RuntimeLevel,
     movers: &mut SectorMovers,
     body: &mut PlayerBody,

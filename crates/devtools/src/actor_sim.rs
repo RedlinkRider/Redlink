@@ -4,7 +4,7 @@ use crate::{DevToolError, ViewPoint};
 use redlink_definitions::actors::StateLabel;
 use redlink_engine::{
     ActorId, MapPoint, PlayerBody, PlayerCommand, RuntimeActor, RuntimeLevel,
-    SectorMovers, SimulationRate, step_player,
+    SimulationRate, World,
 };
 use std::io::Write;
 
@@ -122,39 +122,41 @@ pub fn missiles_in_flight(level: &RuntimeLevel) -> usize {
 }
 
 pub(crate) fn write_report(
-    level: &mut RuntimeLevel,
+    level: RuntimeLevel,
     map: &str,
     run: &ActorSimRun,
     mut output: impl Write,
 ) -> Result<(), DevToolError> {
     let ActorSimRun { tics, fire, god, at } = *run;
-    let rate = SimulationRate::DEFAULT;
     let mut player =
-        PlayerBody::spawn(level).map_err(DevToolError::PlayerSpawn)?;
+        PlayerBody::spawn(&level).map_err(DevToolError::PlayerSpawn)?;
     if god {
         player.toggle_god_mode();
     }
     if let Some(at) = at {
         let position = MapPoint { x: at.x, y: at.y };
         let angle = at.angle_degrees.unwrap_or(0.0).rem_euclid(360.0);
-        if !player.teleport_to(level, position, angle as u16) {
+        if !player.teleport_to(&level, position, angle as u16) {
             return Err(DevToolError::PlayerDoesNotFit(at.x, at.y));
         }
     }
-    let mut movers = SectorMovers::new(level, rate);
-    let mut records: Vec<_> = level.actors().map(ActorRecord::new).collect();
+    let mut world = World::new(level, player);
+    let mut records: Vec<_> =
+        world.level().actors().map(ActorRecord::new).collect();
     let mut player_death_tic = None;
     let mut missiles_peak = 0;
     let mut missile_tics = 0;
+    let step = SimulationRate::DEFAULT.step_seconds();
     for tic in 1..=tics {
         if fire {
-            player.hold_attack(true);
-            let command = PlayerCommand::default();
-            let step = rate.step_seconds();
-            step_player(level, &mut movers, &mut player, command, false, step);
+            world.body_mut().hold_attack(true);
+            world.advance(PlayerCommand::default(), false, step);
         } else {
-            movers.advance(level, Some(&mut player), rate.step_seconds());
+            // The world tic alone: the player stands without thinking.
+            let (level, movers, player) = world.parts_mut();
+            movers.advance(level, Some(player), step);
         }
+        let (level, player) = (world.level(), world.body());
         if !player.is_alive() {
             player_death_tic.get_or_insert(tic);
         }
@@ -165,6 +167,7 @@ pub(crate) fn write_report(
             record.observe(level.actor(record.id), tic);
         }
     }
+    let (level, player) = (world.level(), world.body());
     writeln!(output, "Redlink actor simulation report")?;
     writeln!(output, "map\t{map}")?;
     writeln!(output, "skill\t{:?}", level.skill())?;

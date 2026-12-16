@@ -138,6 +138,6 @@ pub fn write_actor_sim_report(
     run: &crate::ActorSimRun,
     output: impl Write,
 ) -> Result<(), DevToolError> {
-    let mut loaded = load_level(resources, map, options)?;
-    crate::actor_sim::write_report(&mut loaded.level, map.as_str(), run, output)
+    let loaded = load_level(resources, map, options)?;
+    crate::actor_sim::write_report(loaded.level, map.as_str(), run, output)
 }

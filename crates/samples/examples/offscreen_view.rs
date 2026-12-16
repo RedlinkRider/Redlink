@@ -9,8 +9,8 @@ use std::io::Write;
 
 // The engine loads the playable level, tracks sector heights and supplies the player viewpoint.
 use redlink_engine::{
-    LevelOptions, PlayerBody, RuntimeLevel, SectorMovers, SimulationRate,
-    SkillLevel, changing_floor_surfaces, movable_sectors, scrolling_sides,
+    LevelOptions, PlayerBody, RuntimeLevel, SkillLevel, World,
+    changing_floor_surfaces, movable_sectors, scrolling_sides,
 };
 // The mesh builder turns map geometry and texture rules into a scene the renderer can draw.
 use redlink_render::mesh::{TextureRules, build_map_scene};
@@ -52,7 +52,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         no_monsters: true,
         ..LevelOptions::default()
     };
-    let mut level = RuntimeLevel::start(
+    let level = RuntimeLevel::start(
         &loaded.data,
         &|name| loaded.textures.side_height(name),
         options,
@@ -85,18 +85,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let assets = SceneAssets::decode(&scene, sources)?;
 
-    // SectorMovers supplies floor and ceiling heights at the default simulation rate.
-    // The renderer also needs the light level of each sector.
-    let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
-    let mut plane_heights = Vec::new();
-    movers.interpolated_plane_heights(&level, &mut plane_heights);
-    let light_levels: Vec<_> =
-        level.sectors().map(|sector| sector.light_level).collect();
-
-    // Spawn player one to obtain the starting position, eye height and facing angle (yaw).
+    // Spawn player one, then start the world: the level with its sector movers and player.
     let player = PlayerBody::spawn(&level)
         .map_err(|error| format!("Could not spawn player one: {error:?}"))?;
-    let (position, eye_height, yaw) = player.view_pose();
+    let world = World::new(level, player);
+    // The sector movers supply floor and ceiling heights.
+    // The renderer also needs the light level of each sector.
+    let mut plane_heights = Vec::new();
+    world
+        .movers()
+        .interpolated_plane_heights(world.level(), &mut plane_heights);
+    let light_levels: Vec<_> =
+        world.level().sectors().map(|sector| sector.light_level).collect();
+
+    // The player gives the starting position, eye height and facing angle (yaw).
+    let (position, eye_height, yaw) = world.body().view_pose();
     // Convert the player's viewpoint to a renderer camera. Zero pitch looks straight ahead.
     let camera =
         CameraPose::from_map(position.x, position.y, eye_height, yaw, 0.0)?;

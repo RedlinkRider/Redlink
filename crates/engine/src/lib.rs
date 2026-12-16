@@ -47,7 +47,8 @@ pub use player::{
     PositionQueryResult, TintStrength, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack,
     WeaponType, check_position, query_position, trace_actors,
 };
-pub use simulation::{PlayerStepOutcome, step_player};
+pub use simulation::PlayerStepOutcome;
+pub(crate) use simulation::step_player;
 pub use specials::{
     ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,
     DoorKind, ExitKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,

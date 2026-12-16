@@ -5,9 +5,9 @@ use std::fmt::Write as _;
 
 use redlink_engine::{
     ActorId, ActorTracePoint, LevelOptions, MapPoint, PlayerBody,
-    PlayerCommand, PositionQueryInput, RuntimeLevel, SectorMovers, SightBody,
-    SimulationRate, SkillLevel, check_position, line_crossings, query_position,
-    step_player, trace_actors,
+    PlayerCommand, PositionQueryInput, RuntimeLevel, SightBody, SimulationRate,
+    SkillLevel, World, check_position, line_crossings, query_position,
+    trace_actors,
 };
 
 use super::digest::Digest;
@@ -86,21 +86,14 @@ pub(super) fn raster(probe: &Probe, game: &Game) -> String {
             ..LevelOptions::default()
         };
         let Ok(loaded) = game.load(map, options) else { continue };
-        let mut level = loaded.level;
-        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
-        let Ok(mut body) = PlayerBody::spawn(&level) else { continue };
+        let Ok(body) = PlayerBody::spawn(&loaded.level) else { continue };
+        let mut world = World::new(loaded.level, body);
+        let step = SimulationRate::DEFAULT.step_seconds();
         for _ in 0..70 {
-            step_player(
-                &mut level,
-                &mut movers,
-                &mut body,
-                PlayerCommand::default(),
-                false,
-                SimulationRate::DEFAULT.step_seconds(),
-            );
+            world.advance(PlayerCommand::default(), false, step);
         }
         let rows = if probe.quick { 40.0 } else { 140.0 };
-        let (points, digests) = ask_everywhere(&level, rows);
+        let (points, digests) = ask_everywhere(world.level(), rows);
         let _ = writeln!(
             text,
             "{} {points} points sector {:016x} check {:016x} query {:016x} \

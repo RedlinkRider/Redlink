@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use redlink_engine::{
     LevelOptions, LineActivator, LineCrossing, MapPoint, PlayerBody,
     PlayerCommand, PlayerStepOutcome, RuntimeLevel, RuntimeLine, SectorMovers,
-    SimulationRate, SkillLevel, step_player,
+    SimulationRate, SkillLevel, World,
 };
 
 use super::digest::{Digest, deep};
@@ -39,34 +39,33 @@ pub(super) fn lines(probe: &Probe, game: &Game) -> String {
             ..LevelOptions::default()
         };
         let Ok(loaded) = game.load(map, options) else { continue };
-        let mut base = loaded.level;
-        let base_movers = SectorMovers::new(&mut base, SimulationRate::DEFAULT);
-        let specials = chosen_lines(&base);
+        let level = loaded.level;
+        let specials: Vec<(usize, RuntimeLine)> = chosen_lines(&level)
+            .into_iter()
+            .filter_map(|index| Some((index, level.line(index)?.clone())))
+            .collect();
+        // A map with no player start still lists its lines, undigested.
+        let base =
+            PlayerBody::spawn(&level).ok().map(|body| World::new(level, body));
         let mut map_digest = Digest::new();
-        for &index in &specials {
-            let Some(line) = base.line(index).cloned() else { continue };
+        for (index, line) in &specials {
             let mut digest = Digest::new();
             for (mode, meeting) in MEETINGS.into_iter().enumerate() {
-                let mut level = base.clone();
-                let mut movers = base_movers.clone();
-                let Ok(mut body) = PlayerBody::spawn(&level) else { continue };
+                let Some(mut world) = base.clone() else { break };
                 if (index + mode) % 2 == 0 {
-                    body.give_all_weapons(true);
+                    world.body_mut().give_all_weapons(true);
                 }
-                let first_draw = level.random_draws();
-                let events = meet(
-                    &mut level,
-                    &mut movers,
-                    &mut body,
-                    (index, &line),
-                    meeting,
-                );
+                let first_draw = world.level().random_draws();
+                let (level, movers, body) = world.parts_mut();
+                let events = meet(level, movers, body, (*index, line), meeting);
                 digest.text(&events);
-                run_on(&mut level, &mut movers, &mut body, tics, &mut digest);
+                run_on(&mut world, tics, &mut digest);
+                let (level, movers, body) =
+                    (world.level(), world.movers(), world.body());
                 digest.number(level.random_draws() - first_draw);
-                digest.player(&body);
-                digest.actors(&level);
-                digest.text(&deep(&level, &movers, &body));
+                digest.player(body);
+                digest.actors(level);
+                digest.text(&deep(level, movers, body));
             }
             let _ = writeln!(
                 text,
@@ -170,30 +169,17 @@ fn meet(
 /// Runs the level for `tics` with the player standing still, digesting
 /// each outcome that is not empty and the sectors and movers every fifth
 /// tic and the last.
-fn run_on(
-    level: &mut RuntimeLevel,
-    movers: &mut SectorMovers,
-    body: &mut PlayerBody,
-    tics: u64,
-    digest: &mut Digest,
-) {
+fn run_on(world: &mut World, tics: u64, digest: &mut Digest) {
     let step = SimulationRate::DEFAULT.step_seconds();
     for tic in 0..tics {
-        let outcome = step_player(
-            level,
-            movers,
-            body,
-            PlayerCommand::default(),
-            false,
-            step,
-        );
+        let outcome = world.advance(PlayerCommand::default(), false, step);
         if outcome != PlayerStepOutcome::default() {
             digest.debug(&outcome);
             digest.number(tic);
         }
         if tic % 5 == 0 || tic + 1 == tics {
-            digest.sectors(level);
-            digest.movers(level, movers);
+            digest.sectors(world.level());
+            digest.movers(world.level(), world.movers());
         }
     }
 }

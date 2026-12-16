@@ -6,7 +6,7 @@ use std::alloc::System;
 
 use redlink_engine::{
     CompatibilityProfile, PlayerBody, PlayerCommand, RuntimeLevel,
-    SectorMovers, SimulationRate, SkillLevel, step_player,
+    SimulationRate, SkillLevel, World,
 };
 use redlink_resources::{LumpName, ResourceStore};
 use stats_alloc::{INSTRUMENTED_SYSTEM, Region, StatsAlloc};
@@ -99,8 +99,6 @@ fn room_wad() -> Vec<u8> {
     bytes
 }
 
-type World = (RuntimeLevel, SectorMovers, PlayerBody);
-
 fn world() -> Result<World, Box<dyn std::error::Error>> {
     let mut resources = ResourceStore::new();
     resources.mount_wad_bytes("room.wad", room_wad())?;
@@ -115,29 +113,29 @@ fn world() -> Result<World, Box<dyn std::error::Error>> {
         &|name| textures.side_height(name),
     )?;
     level.start_new_game(SkillLevel::from_number(3));
-    let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     let body = PlayerBody::spawn(&level)
         .map_err(|error| format!("no player start: {error:?}"))?;
-    Ok((level, movers, body))
+    Ok(World::new(level, body))
 }
 
 #[test]
 fn a_warmed_up_world_tic_allocates_no_more_than_before() {
-    let (mut level, mut movers, mut body) = world().unwrap();
+    let mut world = world().unwrap();
     let step = SimulationRate::DEFAULT.step_seconds();
-    let tic = |level: &mut RuntimeLevel,
-               movers: &mut SectorMovers,
-               body: &mut PlayerBody| {
-        body.hold_attack(true);
-        step_player(level, movers, body, PlayerCommand::default(), false, step);
+    let tic = |world: &mut World| {
+        world.body_mut().hold_attack(true);
+        world.advance(PlayerCommand::default(), false, step);
     };
     for _ in 0..WARM_UP_TICS {
-        tic(&mut level, &mut movers, &mut body);
+        tic(&mut world);
     }
     let per_tic: Vec<usize> = (0..MEASURED_TICS)
-        .map(|_| allocations_in(|| tic(&mut level, &mut movers, &mut body)))
+        .map(|_| allocations_in(|| tic(&mut world)))
         .collect();
     let most = per_tic.iter().copied().max().unwrap_or_default();
     assert!(most <= MAX_TIC_ALLOCATIONS, "allocations per tic: {per_tic:?}");
-    assert!(level.kill_totals().0 > 0, "the run should see some combat");
+    assert!(
+        world.level().kill_totals().0 > 0,
+        "the run should see some combat"
+    );
 }

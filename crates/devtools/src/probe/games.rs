@@ -5,8 +5,8 @@ use std::f64::consts::{PI, TAU};
 
 use redlink_definitions::CompatibilityFlags;
 use redlink_engine::{
-    LevelOptions, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel,
-    SectorMovers, SightBody, SimulationRate, SkillLevel, step_player,
+    LevelOptions, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel, SightBody,
+    SimulationRate, SkillLevel, World,
 };
 
 use super::digest::{Digest, deep};
@@ -181,10 +181,8 @@ impl Session {
     /// Plays `level` and returns its summary: random draws, digests of
     /// every tic and of the outcomes, exits, kills, a short digest every
     /// 100 tics and a deep one every 350.
-    fn play(self, name: &str, mut level: RuntimeLevel, seed: u64) -> String {
-        let rate = SimulationRate::DEFAULT;
-        let step = rate.step_seconds();
-        let mut movers = SectorMovers::new(&mut level, rate);
+    fn play(self, name: &str, level: RuntimeLevel, seed: u64) -> String {
+        let step = SimulationRate::DEFAULT.step_seconds();
         let mut body = match PlayerBody::spawn(&level) {
             Ok(body) => body,
             Err(error) => return format!("{name}: no spawn {error:?}\n"),
@@ -195,24 +193,26 @@ impl Session {
         if self.armed {
             body.give_all_weapons(true);
         }
+        let mut world = World::new(level, body);
+        let first_draw = world.level().random_draws();
         let mut script = Script::new(seed);
         let mut command = PlayerCommand::default();
         let mut total = Digest::new();
         let mut outcomes = Digest::new();
         let mut marks = Vec::new();
         let mut exits = Vec::new();
-        let first_draw = level.random_draws();
         for tic in 0..self.tics {
+            let (level, _, body) = world.parts_mut();
             script.change_movement(&mut command);
             if script.below(40) == 0 {
                 body.hold_attack(!body.attack_held());
             }
             if self.god && tic % 140 == 70 {
-                hop_to_a_monster(&level, &mut body, &mut script);
+                hop_to_a_monster(level, body, &mut script);
             }
             if (tic / 140) % 2 == 1
                 && body.is_alive()
-                && hunt(&level, &body, &mut command)
+                && hunt(level, body, &mut command)
             {
                 body.hold_attack(true);
             }
@@ -221,31 +221,28 @@ impl Session {
                 body.select_weapon_slot(1 + slot);
             }
             let use_line = script.below(25) == 0;
-            let outcome = step_player(
-                &mut level,
-                &mut movers,
-                &mut body,
-                command,
-                use_line,
-                step,
-            );
+            let outcome = world.advance(command, use_line, step);
             outcomes.debug(&outcome);
             if let Some(exit) = outcome.exit_request {
                 exits.push(format!("{tic}:{exit:?}"));
             }
+            let (level, movers, body) =
+                (world.level(), world.movers(), world.body());
             let mut digest = Digest::new();
             digest.number(level.random_draws() - first_draw);
-            digest.player(&body);
-            digest.level(&level);
-            digest.movers(&level, &movers);
+            digest.player(body);
+            digest.level(level);
+            digest.movers(level, movers);
             total.number(digest.value());
             if tic % 100 == 99 {
                 marks.push(format!("{:04x}", total.value() & 0xffff));
             }
             if tic % 350 == 349 {
-                marks.push(deep(&level, &movers, &body));
+                marks.push(deep(level, movers, body));
             }
         }
+        let (level, movers, body) =
+            (world.level(), world.movers(), world.body());
         format!(
             "{name}: draws {} total {:016x} outcomes {:016x} exits [{}] \
              kills {:?}\n    {}\n    {}\n",
@@ -255,7 +252,7 @@ impl Session {
             exits.join(" "),
             level.kill_totals(),
             marks.join(" "),
-            deep(&level, &movers, &body)
+            deep(level, movers, body)
         )
     }
 }

@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 
 use redlink_engine::{
     BeholdPower, LevelOptions, PlayerBody, PlayerCommand, RuntimeThing,
-    SectorMovers, SimulationRate, SkillLevel, doom_pickup_kind, step_player,
+    SimulationRate, SkillLevel, World, doom_pickup_kind,
 };
 
 use super::digest::Digest;
@@ -29,9 +29,10 @@ pub(super) fn pickups(probe: &Probe, game: &Game) -> String {
             ..LevelOptions::default()
         };
         let Ok(loaded) = game.load(map, options) else { continue };
-        let mut base = loaded.level;
-        let base_movers = SectorMovers::new(&mut base, SimulationRate::DEFAULT);
+        let Ok(body) = PlayerBody::spawn(&loaded.level) else { continue };
+        let base = World::new(loaded.level, body);
         let items: Vec<RuntimeThing> = base
+            .level()
             .things()
             .filter(|thing| doom_pickup_kind(thing.type_id).is_some())
             .cloned()
@@ -46,23 +47,16 @@ pub(super) fn pickups(probe: &Probe, game: &Game) -> String {
                 continue;
             }
             for state in 0..STATES {
-                let mut level = base.clone();
-                let mut movers = base_movers.clone();
-                let Ok(mut body) = PlayerBody::spawn(&level) else { continue };
-                prepare(&mut body, state);
-                let arrived = body.teleport_to(&level, item.position, 0);
+                let mut world = base.clone();
+                let (level, _, body) = world.parts_mut();
+                prepare(body, state);
+                let arrived = body.teleport_to(level, item.position, 0);
                 let mut digest = Digest::new();
                 for _ in 0..3 {
-                    digest.debug(&step_player(
-                        &mut level,
-                        &mut movers,
-                        &mut body,
-                        PlayerCommand::default(),
-                        false,
-                        step,
-                    ));
+                    let command = PlayerCommand::default();
+                    digest.debug(&world.advance(command, false, step));
                 }
-                digest.player(&body);
+                digest.player(world.body());
                 let _ = writeln!(
                     text,
                     "{} item {} type {} state {state} tp {arrived} collected {} \
@@ -70,7 +64,7 @@ pub(super) fn pickups(probe: &Probe, game: &Game) -> String {
                     map.as_str(),
                     item.id.index(),
                     item.type_id,
-                    level.thing_collected(item.id),
+                    world.level().thing_collected(item.id),
                     digest.value()
                 );
             }

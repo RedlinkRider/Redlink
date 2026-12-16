@@ -443,8 +443,8 @@ first three episodes, the episode map animates behind both pages from the defini
 next-location page splats the finished levels, and the secret level once a secret exit was taken, and blinks the "you
 are here" pointer at the level entered.
 
-Use restarts the level for a dead player inside the engine's `step_player`, which tells the app to reset its view. Dying
-clears the secret exit, as the original's player rebirth does.
+Use restarts the level for a dead player inside `World::advance`, which tells the app to reset its view. Dying clears
+the secret exit, as the original's player rebirth does.
 
 The finale types its story text over a tiled flat at three tics a character, from the definitions crate's `finale_text`
 data and the original strings. In Doom the text stands 250 tics once typed, then wipes to the end picture, or after

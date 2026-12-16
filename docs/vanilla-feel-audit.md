@@ -49,7 +49,7 @@ owner decision to differ).
 | Turn 5° per tic toward the killer, the red fades once facing it | `death_think` | match |
 | Tracks the killer's live position | the position where it last hurt the player | deviation, kept until actors can be referenced |
 | The body keeps sliding and the view keeps bobbing | `tic_move` | match |
-| Use restarts the level at once | `step_player` | match |
+| Use restarts the level at once | `World::advance` | match |
 
 ## `P_XYMovement`
 
