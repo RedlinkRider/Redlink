@@ -62,8 +62,6 @@ pub(crate) struct SectorLights {
 impl SectorLights {
     /// Starts the effect of every sector whose special defines one.
     pub(crate) fn new(level: &mut RuntimeLevel, rate: SimulationRate) -> Self {
-        let steps = |tics: u32| rate.steps_for(f64::from(tics) * TIC).max(1);
-        let mut lights = Vec::new();
         let lit: Vec<_> = level
             .sectors()
             .enumerate()
@@ -72,56 +70,12 @@ impl SectorLights {
                 Some((level.sector_id(index)?, effect, sector.light_level))
             })
             .collect();
-        for (id, effect, max_light) in lit {
-            let darkest = darkest_neighbour(level, id, max_light);
-            let (behavior, min_light, remaining_steps) = match effect {
-                LightEffect::Flicker => (
-                    Behavior::Flicker,
-                    darkest,
-                    steps(random_tics(level, FLICKER_BRIGHT_MASK)),
-                ),
-                LightEffect::StrobeFast => strobe(
-                    FAST_STROBE_DARK_TICS,
-                    random_tics(level, STROBE_START_MASK),
-                    darkest,
-                    max_light,
-                    steps,
-                ),
-                LightEffect::StrobeSlow => strobe(
-                    SLOW_STROBE_DARK_TICS,
-                    random_tics(level, STROBE_START_MASK),
-                    darkest,
-                    max_light,
-                    steps,
-                ),
-                LightEffect::SyncStrobeFast => {
-                    strobe(FAST_STROBE_DARK_TICS, 1, darkest, max_light, steps)
-                }
-                LightEffect::SyncStrobeSlow => {
-                    strobe(SLOW_STROBE_DARK_TICS, 1, darkest, max_light, steps)
-                }
-                LightEffect::Glow => (
-                    Behavior::Glow {
-                        rising: false,
-                        level: f64::from(max_light),
-                    },
-                    darkest,
-                    0,
-                ),
-                LightEffect::FireFlicker => (
-                    Behavior::Fire,
-                    darkest.saturating_add(FIRE_STEP),
-                    steps(FIRE_INTERVAL_TICS),
-                ),
-            };
-            lights.push(SectorLight {
-                sector: id,
-                behavior,
-                max_light,
-                min_light,
-                remaining_steps,
-            });
-        }
+        let lights = lit
+            .into_iter()
+            .map(|(id, effect, max_light)| {
+                SectorLight::start(level, id, effect, max_light, rate)
+            })
+            .collect();
         Self { lights }
     }
 
@@ -148,22 +102,13 @@ impl SectorLights {
         else {
             return;
         };
-        let darkest = darkest_neighbour(level, sector, max_light);
-        let steps = |tics: u32| rate.steps_for(f64::from(tics) * TIC).max(1);
-        let (behavior, min_light, remaining_steps) = strobe(
-            SLOW_STROBE_DARK_TICS,
-            random_tics(level, STROBE_START_MASK),
-            darkest,
-            max_light,
-            steps,
-        );
-        self.lights.push(SectorLight {
+        self.lights.push(SectorLight::start(
+            level,
             sector,
-            behavior,
+            LightEffect::StrobeSlow,
             max_light,
-            min_light,
-            remaining_steps,
-        });
+            rate,
+        ));
         if let Some(sector) = level.sector_mut(sector) {
             sector.special = SectorSpecial::NONE;
         }
@@ -175,75 +120,146 @@ impl SectorLights {
         level: &mut RuntimeLevel,
         rate: SimulationRate,
     ) {
-        let steps = |tics: u32| rate.steps_for(f64::from(tics) * TIC).max(1);
         for light in &mut self.lights {
             let Some(current) =
                 level.sector(light.sector).map(|sector| sector.light_level)
             else {
                 continue;
             };
-            if let Behavior::Glow { rising, level: value } = &mut light.behavior
-            {
-                if value.round() as i32 != current {
-                    *value = f64::from(current);
-                }
-                let change = GLOW_PER_SECOND * rate.step_seconds();
-                let (low, high) =
-                    (f64::from(light.min_light), f64::from(light.max_light));
-                // QUIRK: a step that would pass a bound is not taken; the
-                // ramp turns around instead, as in `T_Glow`.
-                if *rising {
-                    if *value + change >= high {
-                        *rising = false;
-                    } else {
-                        *value += change;
-                    }
-                } else if *value - change <= low {
-                    *rising = true;
-                } else {
-                    *value -= change;
-                }
-                set_light(level, light.sector, value.round() as i32);
-                continue;
+            if matches!(light.behavior, Behavior::Glow { .. }) {
+                light.glow(level, current, rate);
+            } else {
+                light.blink(level, current, rate);
             }
-            light.remaining_steps = light.remaining_steps.saturating_sub(1);
-            if light.remaining_steps > 0 {
-                continue;
-            }
-            let (next, next_steps) = match light.behavior {
-                Behavior::Flicker if current == light.max_light => (
-                    light.min_light,
-                    steps(random_tics(level, FLICKER_DARK_MASK)),
-                ),
-                Behavior::Flicker => (
-                    light.max_light,
-                    steps(random_tics(level, FLICKER_BRIGHT_MASK)),
-                ),
-                Behavior::Strobe { bright_steps, .. }
-                    if current == light.min_light =>
-                {
-                    (light.max_light, bright_steps)
-                }
-                Behavior::Strobe { dark_steps, .. } => {
-                    (light.min_light, dark_steps)
-                }
-                Behavior::Fire => {
-                    let amount =
-                        i32::from(level.random_mut().byte() & 3) * FIRE_STEP;
-                    // QUIRK: the floor test uses the current light and the
-                    // result the full light, as in `T_FireFlicker`.
-                    let next = if current - amount < light.min_light {
-                        light.min_light
-                    } else {
-                        light.max_light - amount
-                    };
-                    (next, steps(FIRE_INTERVAL_TICS))
-                }
-                Behavior::Glow { .. } => continue,
-            };
-            set_light(level, light.sector, next);
-            light.remaining_steps = next_steps;
         }
+    }
+}
+
+impl SectorLight {
+    /// Starts `effect` in `sector`, whose light is `max_light`.
+    fn start(
+        level: &mut RuntimeLevel,
+        sector: RuntimeSectorId,
+        effect: LightEffect,
+        max_light: i32,
+        rate: SimulationRate,
+    ) -> Self {
+        let darkest = darkest_neighbour(level, sector, max_light);
+        let (behavior, min_light, remaining_steps) = match effect {
+            LightEffect::Flicker => (
+                Behavior::Flicker,
+                darkest,
+                tic_steps(rate, random_tics(level, FLICKER_BRIGHT_MASK)),
+            ),
+            LightEffect::StrobeFast => strobe(
+                FAST_STROBE_DARK_TICS,
+                random_tics(level, STROBE_START_MASK),
+                darkest,
+                max_light,
+                rate,
+            ),
+            LightEffect::StrobeSlow => strobe(
+                SLOW_STROBE_DARK_TICS,
+                random_tics(level, STROBE_START_MASK),
+                darkest,
+                max_light,
+                rate,
+            ),
+            LightEffect::SyncStrobeFast => {
+                strobe(FAST_STROBE_DARK_TICS, 1, darkest, max_light, rate)
+            }
+            LightEffect::SyncStrobeSlow => {
+                strobe(SLOW_STROBE_DARK_TICS, 1, darkest, max_light, rate)
+            }
+            LightEffect::Glow => (
+                Behavior::Glow { rising: false, level: f64::from(max_light) },
+                darkest,
+                0,
+            ),
+            LightEffect::FireFlicker => (
+                Behavior::Fire,
+                darkest.saturating_add(FIRE_STEP),
+                tic_steps(rate, FIRE_INTERVAL_TICS),
+            ),
+        };
+        Self { sector, behavior, max_light, min_light, remaining_steps }
+    }
+
+    /// Ramps a glow one step from the sector's `current` light.
+    fn glow(
+        &mut self,
+        level: &mut RuntimeLevel,
+        current: i32,
+        rate: SimulationRate,
+    ) {
+        let Behavior::Glow { rising, level: value } = &mut self.behavior else {
+            return;
+        };
+        if value.round() as i32 != current {
+            *value = f64::from(current);
+        }
+        let change = GLOW_PER_SECOND * rate.step_seconds();
+        let (low, high) =
+            (f64::from(self.min_light), f64::from(self.max_light));
+        // QUIRK: a step that would pass a bound is not taken; the ramp turns
+        // around instead, as in `T_Glow`.
+        if *rising {
+            if *value + change >= high {
+                *rising = false;
+            } else {
+                *value += change;
+            }
+        } else if *value - change <= low {
+            *rising = true;
+        } else {
+            *value -= change;
+        }
+        set_light(level, self.sector, value.round() as i32);
+    }
+
+    /// Counts down a flicker, strobe or fire and, when the count runs out,
+    /// changes the light from `current` and draws the next count.
+    fn blink(
+        &mut self,
+        level: &mut RuntimeLevel,
+        current: i32,
+        rate: SimulationRate,
+    ) {
+        self.remaining_steps = self.remaining_steps.saturating_sub(1);
+        if self.remaining_steps > 0 {
+            return;
+        }
+        let (next, next_steps) = match self.behavior {
+            Behavior::Flicker if current == self.max_light => (
+                self.min_light,
+                tic_steps(rate, random_tics(level, FLICKER_DARK_MASK)),
+            ),
+            Behavior::Flicker => (
+                self.max_light,
+                tic_steps(rate, random_tics(level, FLICKER_BRIGHT_MASK)),
+            ),
+            Behavior::Strobe { bright_steps, .. }
+                if current == self.min_light =>
+            {
+                (self.max_light, bright_steps)
+            }
+            Behavior::Strobe { dark_steps, .. } => (self.min_light, dark_steps),
+            Behavior::Fire => {
+                let amount =
+                    i32::from(level.random_mut().byte() & 3) * FIRE_STEP;
+                // QUIRK: the floor test uses the current light and the result
+                // the full light, as in `T_FireFlicker`.
+                let next = if current - amount < self.min_light {
+                    self.min_light
+                } else {
+                    self.max_light - amount
+                };
+                (next, tic_steps(rate, FIRE_INTERVAL_TICS))
+            }
+            Behavior::Glow { .. } => return,
+        };
+        set_light(level, self.sector, next);
+        self.remaining_steps = next_steps;
     }
 }
 
@@ -312,16 +328,21 @@ fn strobe(
     start_tics: u32,
     darkest: i32,
     max_light: i32,
-    steps: impl Fn(u32) -> u32,
+    rate: SimulationRate,
 ) -> (Behavior, i32, u32) {
     (
         Behavior::Strobe {
-            dark_steps: steps(dark_tics),
-            bright_steps: steps(STROBE_BRIGHT_TICS),
+            dark_steps: tic_steps(rate, dark_tics),
+            bright_steps: tic_steps(rate, STROBE_BRIGHT_TICS),
         },
         if darkest == max_light { 0 } else { darkest },
-        steps(start_tics),
+        tic_steps(rate, start_tics),
     )
+}
+
+/// `tics` classic tics as whole fixed steps, at least one.
+fn tic_steps(rate: SimulationRate, tics: u32) -> u32 {
+    rate.steps_for(f64::from(tics) * TIC).max(1)
 }
 
 /// Lowest light among sectors sharing a two-sided line with `sector`, or
