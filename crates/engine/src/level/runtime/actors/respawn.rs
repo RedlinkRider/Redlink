@@ -104,9 +104,7 @@ impl RuntimeLevel {
             return;
         }
         let corpse_floor = self
-            .point_sector(corpse.position)
-            .ok()
-            .and_then(|sector| self.sector(sector))
+            .sector_at(corpse.position)
             .map_or(corpse.feet_z, |sector| sector.floor_height);
         self.spawn_teleport_fog(corpse.position, corpse_floor);
         self.spawn_teleport_fog(thing.position, floor_height);

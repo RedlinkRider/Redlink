@@ -408,20 +408,17 @@ impl RuntimeLevel {
         };
         for index in query.contacted_lines {
             let Some(line) = self.line(index) else { continue };
-            let (Some(front), Some(back)) = (line.front, line.back) else {
+            let (Some(_), Some(back)) = (line.front, line.back) else {
                 opening.one_sided = true;
                 continue;
             };
-            let (Some(front_sector), Some(back_sector)) =
-                (self.sector(front), self.sector(back))
+            let Some((front_sector, back_sector)) = self.line_sectors(line)
             else {
                 continue;
             };
-            opening.floor = opening
-                .floor
-                .max(front_sector.floor_height.max(back_sector.floor_height));
-            let ceiling =
-                front_sector.ceiling_height.min(back_sector.ceiling_height);
+            let line_opening = front_sector.opening_with(back_sector);
+            opening.floor = opening.floor.max(line_opening.floor);
+            let ceiling = line_opening.ceiling;
             if ceiling < opening.ceiling {
                 opening.ceiling = ceiling;
                 opening.sky_ceiling_line = self.has_sky_ceiling(back);

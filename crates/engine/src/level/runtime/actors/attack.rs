@@ -463,20 +463,17 @@ impl RuntimeLevel {
             }
             let stop = ShotStop::Wall(crossing.line);
             let wall = WallHit { fraction, stop, sector };
-            let sectors = line
-                .front
-                .and_then(|id| self.sector(id))
-                .zip(line.back.and_then(|id| self.sector(id)));
             let Some((front, back)) =
-                sectors.filter(|_| line.has_two_sided_flag())
+                self.line_sectors(line).filter(|_| line.has_two_sided_flag())
             else {
                 return Some(wall);
             };
             let z = start.z + (end.z - start.z) * fraction;
-            let below = front.floor_height != back.floor_height
-                && z < front.floor_height.max(back.floor_height);
+            let opening = front.opening_with(back);
+            let below =
+                front.floor_height != back.floor_height && z < opening.floor;
             let above = front.ceiling_height != back.ceiling_height
-                && z > front.ceiling_height.min(back.ceiling_height);
+                && z > opening.ceiling;
             if below || above {
                 return Some(wall);
             }

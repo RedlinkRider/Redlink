@@ -598,9 +598,7 @@ impl RuntimeLevel {
             return Err(ActorSpawnError::InvalidBounds);
         }
         let sector = self
-            .point_sector(spawn.position)
-            .ok()
-            .and_then(|id| self.sector(id))
+            .sector_at(spawn.position)
             .ok_or(ActorSpawnError::OutsideLevel)?;
         let grounded = spawn.feet_z == sector.floor_height;
         self.actors.spawn(spawn, grounded, None, None, 0)
@@ -631,9 +629,7 @@ impl RuntimeLevel {
             return Err(ActorSpawnError::InvalidBounds);
         }
         let sector = self
-            .point_sector(spawn.position)
-            .ok()
-            .and_then(|id| self.sector(id))
+            .sector_at(spawn.position)
             .ok_or(ActorSpawnError::OutsideLevel)?;
         let id = self.actors.spawn(
             spawn,

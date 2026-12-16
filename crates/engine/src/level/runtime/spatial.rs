@@ -4,7 +4,7 @@ use redlink_resources::{MapNode, MapNodeChild};
 
 use super::{
     MapPoint, RuntimeLevel, RuntimeLine, RuntimeLookupError, RuntimeMapError,
-    RuntimeNode, RuntimeSectorId, RuntimeThing,
+    RuntimeNode, RuntimeSector, RuntimeSectorId, RuntimeThing,
 };
 use crate::things::{DoomThingKind, doom_thing_appearance};
 
@@ -349,6 +349,11 @@ impl RuntimeLevel {
             .get(subsector)
             .copied()
             .ok_or(RuntimeLookupError::InvalidBspTraversal)
+    }
+
+    /// The sector containing `point`, if the lookup succeeds.
+    pub(crate) fn sector_at(&self, point: MapPoint) -> Option<&RuntimeSector> {
+        self.point_sector(point).ok().and_then(|sector| self.sector(sector))
     }
 }
 

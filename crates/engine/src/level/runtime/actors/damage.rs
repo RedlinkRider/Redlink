@@ -202,11 +202,8 @@ impl RuntimeLevel {
         else {
             return;
         };
-        let Some(floor_height) = self
-            .point_sector(position)
-            .ok()
-            .and_then(|sector| self.sector(sector))
-            .map(|sector| sector.floor_height)
+        let Some(floor_height) =
+            self.sector_at(position).map(|sector| sector.floor_height)
         else {
             return;
         };

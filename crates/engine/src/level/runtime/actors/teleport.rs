@@ -82,11 +82,8 @@ impl RuntimeLevel {
             || player.is_some_and(|player| {
                 overlaps(player.position, PLAYER_RADIUS + radius, position)
             });
-        let Some(floor) = self
-            .point_sector(position)
-            .ok()
-            .and_then(|sector| self.sector(sector))
-            .map(|sector| sector.floor_height)
+        let Some(floor) =
+            self.sector_at(position).map(|sector| sector.floor_height)
         else {
             return false;
         };

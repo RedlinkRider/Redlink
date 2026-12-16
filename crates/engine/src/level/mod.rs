@@ -8,7 +8,6 @@ mod runtime;
 pub use exit::MapExitRoute;
 pub use line_trace::{LineCrossing, line_crossings};
 pub use load::{LevelLoadError, LevelOptions, LoadedLevel};
-pub(crate) use runtime::StateTic;
 pub use runtime::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
     LineCandidates, LineCandidatesIter, MapPoint, PlayerStart, RuntimeActor,
@@ -16,3 +15,4 @@ pub use runtime::{
     RuntimeMapError, RuntimeSector, RuntimeSectorId, RuntimeThing,
     RuntimeThingId, SightBody, SkillLevel,
 };
+pub(crate) use runtime::{Opening, StateTic};

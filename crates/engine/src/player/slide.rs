@@ -13,7 +13,7 @@ use super::{
     TIC_RATE, add_point, check_position, offset_between,
 };
 use crate::level::line_trace::point_on_front_side;
-use crate::level::{MapPoint, RuntimeLevel, RuntimeLine};
+use crate::level::{MapPoint, Opening, RuntimeLevel, RuntimeLine};
 
 /// A move longer than this along either axis is tried in halves; in the
 /// original only toward positive x or y. Source: `MAXMOVE/2` in
@@ -231,15 +231,11 @@ impl PlayerBody {
     /// from its front; the blocking flag is not tested. Source:
     /// `PTR_SlideTraverse`.
     fn blocks_slide(&self, level: &RuntimeLevel, line: &RuntimeLine) -> bool {
-        let sectors = line.front.zip(line.back).and_then(|(front, back)| {
-            level.sector(front).zip(level.sector(back))
-        });
-        let Some((front, back)) = sectors else {
+        let Some((front, back)) = level.line_sectors(line) else {
             return line.back.is_some()
                 || point_on_front_side(self.position, line.start, line.end);
         };
-        let floor = front.floor_height.max(back.floor_height);
-        let ceiling = front.ceiling_height.min(back.ceiling_height);
+        let Opening { floor, ceiling } = front.opening_with(back);
         ceiling - floor < PLAYER_HEIGHT
             || ceiling - self.feet_z < PLAYER_HEIGHT
             || floor - self.feet_z > MAX_STEP_HEIGHT

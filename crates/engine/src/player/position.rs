@@ -1,6 +1,6 @@
 use super::{PLAYER_HEIGHT, PLAYER_RADIUS, PlayerVector, offset_between};
 use crate::level::{
-    ActorId, MapPoint, RuntimeLevel, RuntimeLine, RuntimeSectorId,
+    ActorId, MapPoint, Opening, RuntimeLevel, RuntimeLine, RuntimeSectorId,
 };
 use crate::things::{DoomThingSpawnHeight, doom_thing_appearance};
 
@@ -294,10 +294,8 @@ fn line_opening(
     else {
         return Err(PositionBlockReason::ClosedOpening);
     };
-    Ok((
-        front.floor_height.max(back.floor_height),
-        front.ceiling_height.min(back.ceiling_height),
-    ))
+    let Opening { floor, ceiling } = front.opening_with(back);
+    Ok((floor, ceiling))
 }
 
 /// Unit direction from an overlapping solid map Thing toward the attempted

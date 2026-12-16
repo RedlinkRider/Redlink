@@ -15,14 +15,11 @@ impl RuntimeLevel {
             let (Some(front), Some(back)) = (line.front, line.back) else {
                 continue;
             };
-            let (Some(front_sector), Some(back_sector)) =
-                (self.sector(front), self.sector(back))
+            let Some((front_sector, back_sector)) = self.line_sectors(line)
             else {
                 continue;
             };
-            let open =
-                front_sector.ceiling_height.min(back_sector.ceiling_height)
-                    > front_sector.floor_height.max(back_sector.floor_height);
+            let open = front_sector.opening_with(back_sector).is_open();
             if !line.has_two_sided_flag() || !open {
                 continue;
             }
@@ -69,13 +66,9 @@ impl RuntimeLevel {
         let (Some(player), Some(actor)) = (player, self.actors.get(id)) else {
             return false;
         };
-        let heard = self
-            .point_sector(actor.position)
-            .ok()
-            .and_then(|sector| self.sector(sector))
-            .is_some_and(|sector| {
-                sector.sound_target == Some(ActorTarget::Player)
-            });
+        let heard = self.sector_at(actor.position).is_some_and(|sector| {
+            sector.sound_target == Some(ActorTarget::Player)
+        });
         if !heard
             || actor.ambush && !self.check_sight(actor.sight_body(), player)
         {

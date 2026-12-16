@@ -1,6 +1,6 @@
 //! Classic line of sight between actors and players.
 
-use super::{MapPoint, RuntimeLevel};
+use super::{MapPoint, Opening, RuntimeLevel};
 use crate::level::line_trace;
 
 /// A body that looks or is looked at: feet position and height.
@@ -46,12 +46,7 @@ impl RuntimeLevel {
         for (index, fraction) in line_trace::unordered_crossings(self, from, to)
         {
             let Some(line) = self.line(index) else { continue };
-            let (Some(front), Some(back)) = (
-                line.front.and_then(|id| self.sector(id)),
-                line.back.and_then(|id| self.sector(id)),
-            ) else {
-                return None;
-            };
+            let (front, back) = self.line_sectors(line)?;
             if !line.has_two_sided_flag() {
                 return None;
             }
@@ -60,8 +55,8 @@ impl RuntimeLevel {
             if same_floor && same_ceiling {
                 continue;
             }
-            let open_top = front.ceiling_height.min(back.ceiling_height);
-            let open_bottom = front.floor_height.max(back.floor_height);
+            let Opening { floor: open_bottom, ceiling: open_top } =
+                front.opening_with(back);
             if open_bottom >= open_top {
                 return None;
             }

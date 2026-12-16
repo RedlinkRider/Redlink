@@ -143,9 +143,7 @@ impl RuntimeLevel {
             && (x.abs() > crate::player::CORPSE_SLIDE_SPEED
                 || y.abs() > crate::player::CORPSE_SLIDE_SPEED)
             && self
-                .point_sector(actor.position)
-                .ok()
-                .and_then(|sector| self.sector(sector))
+                .sector_at(actor.position)
                 .is_some_and(|sector| sector.floor_height != floor);
         if sliding_off_step {
             return;

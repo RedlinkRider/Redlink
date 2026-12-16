@@ -193,11 +193,8 @@ impl PlayerBody {
         {
             return false;
         }
-        let sector_floor = level
-            .point_sector(self.position)
-            .ok()
-            .and_then(|sector| level.sector(sector))
-            .map(|sector| sector.floor_height);
+        let sector_floor =
+            level.sector_at(self.position).map(|sector| sector.floor_height);
         check_position(level, self.position).is_some_and(|check| {
             sector_floor.is_some_and(|floor| floor != check.floor_z)
         })
