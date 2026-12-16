@@ -102,9 +102,8 @@ fn run_steps(
     mut body: Option<&mut PlayerBody>,
     steps: u32,
 ) {
-    let step = movers.rate().step_seconds();
     for _ in 0..steps {
-        movers.advance(level, body.as_deref_mut(), step);
+        movers.tic(level, body.as_deref_mut());
     }
 }
 

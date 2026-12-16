@@ -154,7 +154,7 @@ pub(crate) fn write_report(
         } else {
             // The world tic alone: the player stands without thinking.
             let (level, movers, player) = world.parts_mut();
-            movers.advance(level, Some(player), step);
+            movers.tic(level, Some(player));
         }
         let (level, player) = (world.level(), world.body());
         if !player.is_alive() {

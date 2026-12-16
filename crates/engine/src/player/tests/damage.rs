@@ -149,7 +149,7 @@ fn monster_hits_on_world_tics_push_the_player_away() {
     let mut movers =
         crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
     for _ in 0..350 {
-        movers.advance(&mut map, Some(&mut body), 1.0 / 35.0);
+        movers.tic(&mut map, Some(&mut body));
         if body.inventory().health() < 100 {
             break;
         }

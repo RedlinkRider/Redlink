@@ -372,7 +372,9 @@ fn spawned_monsters_advance_their_states_on_the_world_tic() {
 
     let mut movers =
         crate::SectorMovers::new(&mut level, crate::SimulationRate::DEFAULT);
-    movers.advance(&mut level, None, f64::from(spawned.tics()) / 35.0);
+    for _ in 0..spawned.tics() {
+        movers.tic(&mut level, None);
+    }
     assert_eq!(state(&level).sprite_frame(), Some(("TROO", 'B')));
     assert_eq!(state(&level).tics(), 10);
 }

@@ -35,7 +35,7 @@ fn trace(level: &mut RuntimeLevel, hz: f64, tics: u32) -> Vec<i32> {
     (0..tics)
         .map(|_| {
             for _ in 0..steps_per_tic {
-                movers.advance(level, None, rate.step_seconds());
+                movers.tic(level, None);
             }
             light(level)
         })
@@ -151,7 +151,7 @@ fn steady_lights_stay_bright_while_the_effect_keeps_running() {
         for _ in 0..200 {
             let steady: Vec<_> = movers.steady_lights().collect();
             assert_eq!(steady, [(level.sector_id(0).unwrap(), 160)]);
-            movers.advance(&mut level, None, 1.0 / 35.0);
+            movers.tic(&mut level, None);
             darkest = darkest.min(light(&level));
         }
         assert!(darkest < 160, "{special}");
@@ -219,7 +219,7 @@ fn walk_strobe_starts_a_slow_effect_and_clears_the_sector_special() {
     assert_eq!(level.sectors().next().unwrap().special, SectorSpecial::NONE);
     let values: Vec<_> = (0..60)
         .map(|_| {
-            movers.advance(&mut level, None, TIC);
+            movers.tic(&mut level, None);
             light(&level)
         })
         .skip_while(|&value| value == 160)

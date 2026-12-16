@@ -42,16 +42,16 @@ fn walk_once_lift_carries_the_player_down_waits_then_returns() {
     let mut movers = SectorMovers::new(&mut level, rate);
     cross(&mut movers, &mut level, 0);
     assert!(!level.line(0).unwrap().special.is_special());
-    movers.advance(&mut level, Some(&mut player), rate.step_seconds());
+    movers.tic(&mut level, Some(&mut player));
     assert_eq!(floor(&level), 60.);
     assert_eq!(player.feet_z(), 60.);
     for _ in 0..120 {
-        movers.advance(&mut level, Some(&mut player), rate.step_seconds());
+        movers.tic(&mut level, Some(&mut player));
     }
     assert_eq!(floor(&level), 0.);
     assert_eq!(player.feet_z(), 0.);
     for _ in 0..30 {
-        movers.advance(&mut level, Some(&mut player), rate.step_seconds());
+        movers.tic(&mut level, Some(&mut player));
     }
     assert_eq!(floor(&level), 64.);
     assert_eq!(player.feet_z(), 64.);
@@ -66,18 +66,18 @@ fn stopped_platform_retains_ownership_then_resumes_for_its_tag() {
     let rate = SimulationRate::new(35.).unwrap();
     let mut movers = SectorMovers::new(&mut level, rate);
     cross(&mut movers, &mut level, 0);
-    movers.advance(&mut level, None, rate.step_seconds());
+    movers.tic(&mut level, None);
     let before = floor(&level);
     assert_ne!(before, 64.);
     cross(&mut movers, &mut level, 1);
     assert!(!level.line(1).unwrap().special.is_special());
     for _ in 0..8 {
-        movers.advance(&mut level, None, rate.step_seconds());
+        movers.tic(&mut level, None);
     }
     assert_eq!(floor(&level), before);
     assert_eq!(movers.active_count(), 1);
     cross(&mut movers, &mut level, 0);
-    movers.advance(&mut level, None, rate.step_seconds());
+    movers.tic(&mut level, None);
     assert_ne!(floor(&level), before);
     assert_eq!(movers.active_count(), 1);
 }
@@ -93,7 +93,7 @@ fn resumed_platform_finishes_the_wait_it_was_in() {
     let mut movers = SectorMovers::new(&mut level, rate);
     cross(&mut movers, &mut level, 0);
     for _ in 0..68 {
-        movers.advance(&mut level, None, rate.step_seconds());
+        movers.tic(&mut level, None);
     }
     let waiting = movers.platform_phase(sector);
     assert!(matches!(waiting, Some(PlatformPhase::Waiting { .. })));
@@ -103,7 +103,7 @@ fn resumed_platform_finishes_the_wait_it_was_in() {
     cross(&mut movers, &mut level, 0);
     assert_eq!(movers.platform_phase(sector), waiting);
     for _ in 0..110 {
-        movers.advance(&mut level, None, rate.step_seconds());
+        movers.tic(&mut level, None);
     }
     assert_ne!(floor(&level), before);
 }
@@ -137,10 +137,10 @@ fn next_floor_platform_copies_the_front_flat_and_clears_the_special_at_start() {
     assert_eq!(sector.floor_flat, Some(flat));
     assert_eq!(sector.special, SectorSpecial::NONE);
     assert_eq!(sector.floor_height, 64.);
-    movers.advance(&mut level, None, rate.step_seconds());
+    movers.tic(&mut level, None);
     assert_eq!(floor(&level), 64.5);
     for _ in 0..128 {
-        movers.advance(&mut level, None, rate.step_seconds());
+        movers.tic(&mut level, None);
     }
     assert_eq!(floor(&level), 128.);
     assert_eq!(movers.active_count(), 0);

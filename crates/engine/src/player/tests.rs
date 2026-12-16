@@ -97,7 +97,7 @@ fn held_attack_fires_the_pistol_on_world_tics() {
         crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
     let mut run_tics = |body: &mut PlayerBody, tics: u32| {
         for _ in 0..tics {
-            movers.advance(&mut map, Some(body), 1.0 / 35.0);
+            movers.tic(&mut map, Some(body));
         }
     };
     body.hold_attack(true);
@@ -118,7 +118,7 @@ fn pistol_bullets_fired_on_world_tics_damage_the_monster_ahead() {
         crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
     body.hold_attack(true);
     for _ in 0..21 {
-        movers.advance(&mut map, Some(&mut body), 1.0 / 35.0);
+        movers.tic(&mut map, Some(&mut body));
     }
     let health = map.actor(zombieman).unwrap().health();
     assert!([5, 10, 15].contains(&(20 - health)), "{health}");
@@ -135,12 +135,12 @@ fn firing_wakes_a_monster_that_faces_away_from_the_player() {
         map.actor(zombieman).unwrap().state().unwrap().label()
     };
     for _ in 0..35 {
-        movers.advance(&mut map, Some(&mut body), 1.0 / 35.0);
+        movers.tic(&mut map, Some(&mut body));
     }
     assert_eq!(label(&map), StateLabel::Spawn);
     body.hold_attack(true);
     for _ in 0..35 {
-        movers.advance(&mut map, Some(&mut body), 1.0 / 35.0);
+        movers.tic(&mut map, Some(&mut body));
     }
     assert_ne!(label(&map), StateLabel::Spawn);
 }

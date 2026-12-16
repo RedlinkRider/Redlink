@@ -22,11 +22,13 @@ impl SectorMovers {
         elapsed_seconds: f64,
     ) {
         for _ in 0..self.clock.advance(elapsed_seconds) {
-            self.world_tic(level, body.as_deref_mut());
+            self.tic(level, body.as_deref_mut());
         }
     }
 
-    fn world_tic(
+    /// Runs one world tic: the player's weapon and sector, the monsters,
+    /// the movers, the lights and the switches.
+    pub fn tic(
         &mut self,
         level: &mut RuntimeLevel,
         mut player: Option<&mut PlayerBody>,

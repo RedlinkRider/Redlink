@@ -122,12 +122,11 @@ fn run_steps(
 ) -> Result<(), DevToolError> {
     let mut player =
         PlayerBody::spawn(level).map_err(DevToolError::PlayerSpawn)?;
-    let tic = SimulationRate::DEFAULT.step_seconds();
     for &step in steps {
         match step {
             SnapshotStep::Tics(tics) => {
                 for _ in 0..tics {
-                    movers.advance(level, Some(&mut player), tic);
+                    movers.tic(level, Some(&mut player));
                 }
             }
             SnapshotStep::Cross(line) => {
