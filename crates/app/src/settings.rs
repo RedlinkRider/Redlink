@@ -14,6 +14,7 @@ pub(crate) struct Settings {
     pub mouse_sensitivity: u8,
     /// Whether vertical mouse motion looks up and down.
     pub mouselook: bool,
+    pub lookstrafe: bool,
     /// Whether moving the mouse forward looks down instead of up.
     pub invert_mouse: bool,
 }
@@ -26,6 +27,7 @@ impl Default for Settings {
             show_messages: true,
             mouse_sensitivity: 5,
             mouselook: true,
+            lookstrafe: false,
             invert_mouse: false,
         }
     }

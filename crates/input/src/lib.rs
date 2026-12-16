@@ -173,9 +173,12 @@ impl InputState {
     }
 
     /// Samples the player controls, reserving mouse strafing for the player view.
-    pub fn take_player_input(&mut self) -> CameraInput {
-        let mouse_strafe =
-            if self.strafe { std::mem::take(&mut self.look_x) } else { 0.0 };
+    pub fn take_player_input(&mut self, lookstrafe: bool) -> CameraInput {
+        let mouse_strafe = if self.strafe || lookstrafe {
+            std::mem::take(&mut self.look_x)
+        } else {
+            0.0
+        };
         CameraInput { mouse_strafe, ..self.take_camera_input() }
     }
 

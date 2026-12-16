@@ -373,6 +373,9 @@ impl WindowSession {
             MenuAction::ToggleAlwaysRun => self.change_settings(|settings| {
                 settings.always_run = !settings.always_run;
             }),
+            MenuAction::ToggleLookstrafe => self.change_settings(|settings| {
+                settings.lookstrafe = !settings.lookstrafe;
+            }),
             MenuAction::ToggleMouselook => self.change_settings(|settings| {
                 settings.mouselook = !settings.mouselook;
             }),

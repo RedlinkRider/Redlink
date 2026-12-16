@@ -23,6 +23,8 @@ not renderer mesh construction or window event handling.
 * While the strafe key is held in the player view, horizontal mouse motion adds side movement at the classic mouse
   scale. The engine retains it across updates with no elapsed tic and consumes it on the first tic, even if the strafe
   key is released before then. Additional tics in the same update do not repeat it. Free-flight keeps mouse yaw.
+* Options > Mouse Controls > Lookstrafe sends horizontal mouse motion to side movement even when the strafe key
+  is released, as in UZDoom. It is off by default and works with either Mouselook setting.
 * The engine owns gameplay state and `PlayerCommand`. The dependency-free `redlink-input` crate represents
   device-independent actions, held state, and per-update camera input. The app maps winit events to actions and builds
   player commands from the sampled input. The renderer consumes a view derived from the player state.

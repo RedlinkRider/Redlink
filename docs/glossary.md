@@ -157,6 +157,9 @@ for a classic or community concept.
 * **Fixed colormap.** One COLORMAP row the whole view takes whatever its
   light: the inverse greys of invulnerability, or the near full brightness
   of light amplification. Source: `fixedcolormap`.
+* **Lookstrafe.** A source port option that sends horizontal mouse motion
+  to side movement even when the strafe key is released. Source: UZDoom
+  `lookstrafe`.
 * **Show messages.** Whether game messages appear, switched with F8; the
   switch's own report shows either way. Source: `showMessages`,
   `M_ChangeMessages`.

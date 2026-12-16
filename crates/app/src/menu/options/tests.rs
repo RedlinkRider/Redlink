@@ -116,6 +116,7 @@ fn settings_appear_once_in_each_of_their_categories() {
         ("General Settings", Setting::Messages),
         ("Mouse Controls", Setting::MouseSensitivity),
         ("Mouse Controls", Setting::Mouselook),
+        ("Mouse Controls", Setting::Lookstrafe),
         ("Mouse Controls", Setting::InvertMouse),
         ("Gameplay", Setting::AlwaysRun),
         ("Display Options", Setting::FieldOfView),

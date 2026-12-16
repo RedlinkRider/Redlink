@@ -100,6 +100,7 @@ pub(super) enum MenuAction {
     ToggleCompatibility(CompatibilityOption),
     ToggleAlwaysRun,
     ToggleMouselook,
+    ToggleLookstrafe,
     ToggleInvertMouse,
     ToggleScreenMelt,
     ToggleVsync,
@@ -208,6 +209,10 @@ impl MenuController {
 
     pub(super) fn show_mouse_sensitivity(&mut self, sensitivity: u8) {
         self.doom.options.mouse_sensitivity = sensitivity;
+    }
+
+    pub(super) fn show_lookstrafe(&mut self, enabled: bool) {
+        self.doom.options.lookstrafe = enabled;
     }
 
     pub(super) fn show_mouselook(&mut self, enabled: bool) {

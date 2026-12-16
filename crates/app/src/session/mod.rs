@@ -407,6 +407,7 @@ impl Session {
         if let Some(runtime) = &mut self.runtime {
             runtime.set_always_run(settings.always_run);
             runtime.set_mouselook(settings.mouselook);
+            runtime.set_lookstrafe(settings.lookstrafe);
             runtime.set_view_bob(redlink.accessibility.view_bob_scale());
             runtime
                 .set_flickering_lights(redlink.accessibility.flickering_lights);
@@ -418,6 +419,7 @@ impl Session {
             menu.show_always_run(settings.always_run);
             menu.show_screen_melt(settings.screen_melt);
             menu.show_mouselook(settings.mouselook);
+            menu.show_lookstrafe(settings.lookstrafe);
             menu.show_invert_mouse(settings.invert_mouse);
             menu.show_vsync(redlink.vsync);
             menu.show_field_of_view(redlink.field_of_view_degrees);
@@ -768,11 +770,7 @@ impl Session {
         let use_requested = input.take_use_request();
         let attack = input.take_attack_request() | input.attack_held();
         let held = input.held_movement();
-        let camera_input = if runtime.noclip_active() {
-            input.take_camera_input()
-        } else {
-            input.take_player_input()
-        };
+        let camera_input = runtime.sample_mouse(input);
         let (camera, restarted, exit_request, messages) = runtime.update(
             camera_input,
             held,

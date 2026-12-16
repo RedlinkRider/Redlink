@@ -4,6 +4,7 @@
 
 ### Features
 
+- Add Lookstrafe under Options > Mouse Controls to strafe with horizontal mouse motion.
 - Hold either Alt key and move the mouse sideways to strafe.
 - Close the automap when the player dies. Tab can open it again.
 - Show repeated messages in one row with a count such as `(x2)`. Each repeat

@@ -102,6 +102,7 @@ impl Config {
         let set = match name {
             "mouse_sensitivity" => number(0..=9)
                 .map(|value| self.settings.mouse_sensitivity = value),
+            "lookstrafe" => set_flag(&mut self.settings.lookstrafe),
             "mouselook" => set_flag(&mut self.settings.mouselook),
             "invertmouse" => set_flag(&mut self.settings.invert_mouse),
             "show_messages" => set_flag(&mut self.settings.show_messages),
@@ -188,6 +189,7 @@ impl Config {
         let mut lines = vec![
             ("mouse_sensitivity", self.settings.mouse_sensitivity.to_string()),
             ("mouselook", flag(self.settings.mouselook)),
+            ("lookstrafe", flag(self.settings.lookstrafe)),
             ("invertmouse", flag(self.settings.invert_mouse)),
             ("show_messages", flag(self.settings.show_messages)),
             ("screenblocks", self.screen_blocks.to_string()),
@@ -322,6 +324,7 @@ mod tests {
         let mut config = Config::default();
         config.settings.mouse_sensitivity = 8;
         config.settings.mouselook = false;
+        config.settings.lookstrafe = true;
         config.settings.invert_mouse = true;
         config.settings.always_run = true;
         config.settings.screen_melt = false;

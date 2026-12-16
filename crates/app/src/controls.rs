@@ -6,7 +6,7 @@ use redlink_engine::{
     PlayerBody, PlayerCommand, RuntimeLevel, RuntimeSectorId, SectorMovers,
     SimulationRate, TicInput, UseOutcome, step_player,
 };
-use redlink_input::{CameraInput, HeldMovement};
+use redlink_input::{CameraInput, HeldMovement, InputState};
 use redlink_render::{CameraPose, RenderError};
 use tracing::warn;
 
@@ -71,6 +71,7 @@ pub(super) struct RuntimeController {
     views: CameraViews,
     always_run: bool,
     mouselook: bool,
+    lookstrafe: bool,
     /// How much the view bobs, from 0 to 1.
     view_bob: f64,
     /// Whether flickering sectors are drawn in their changing light.
@@ -159,6 +160,7 @@ impl RuntimeController {
             views: CameraViews::new(initial_view, noclip),
             always_run: false,
             mouselook: true,
+            lookstrafe: false,
             view_bob: 1.0,
             flickering_lights: true,
         })
@@ -219,6 +221,18 @@ impl RuntimeController {
         if !enabled {
             self.player.pitch = 0.0;
             self.refresh_player_view();
+        }
+    }
+
+    pub(super) fn set_lookstrafe(&mut self, enabled: bool) {
+        self.lookstrafe = enabled;
+    }
+
+    pub(super) fn sample_mouse(&self, input: &mut InputState) -> CameraInput {
+        if self.views.player_active() {
+            input.take_player_input(self.lookstrafe)
+        } else {
+            input.take_camera_input()
         }
     }
 

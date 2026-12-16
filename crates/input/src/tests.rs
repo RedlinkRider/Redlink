@@ -74,16 +74,27 @@ fn mouse_strafe_preserves_pitch_and_requested_turns() {
     input.set_action(Action::Strafe, true);
     input.add_yaw(0.5);
     input.add_look_delta(-7.0, 3.0);
-    let player = input.take_player_input();
+    let player = input.take_player_input(false);
     assert_eq!(player.mouse_strafe, -7.0);
     assert_eq!(player.yaw, 0.5);
     assert!(player.pitch < 0.0);
-    assert_eq!(input.take_player_input(), CameraInput::default());
+    assert_eq!(input.take_player_input(false), CameraInput::default());
     input.add_look_delta(-7.0, 3.0);
     let camera = input.take_camera_input();
     assert!(camera.yaw > 0.0);
     assert_eq!(camera.mouse_strafe, 0.0);
     input.set_action(Action::Strafe, false);
     input.add_look_delta(-7.0, 3.0);
-    assert_eq!(input.take_player_input(), camera);
+    assert_eq!(input.take_player_input(false), camera);
+}
+
+#[test]
+fn lookstrafe_redirects_mouse_motion_without_the_strafe_key() {
+    let mut input = InputState::default();
+    input.add_look_delta(8.0, 3.0);
+    let player = input.take_player_input(true);
+    assert_eq!(player.mouse_strafe, 8.0);
+    assert_eq!(player.yaw, 0.0);
+    assert!(player.pitch < 0.0);
+    assert!(!input.held_movement().strafe);
 }

@@ -10,6 +10,8 @@
 mouse_sensitivity 5
 # Look up and down with the mouse. When off, the view stays level.
 mouselook 1
+# Strafe with horizontal mouse motion without holding the strafe key.
+lookstrafe 0
 # Look down when the mouse moves forward, and up when it moves back.
 invertmouse 0
 # Show the messages at the top of the screen.

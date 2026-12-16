@@ -92,6 +92,7 @@ enum Setting {
     FieldOfView,
     AlwaysRun,
     Mouselook,
+    Lookstrafe,
     InvertMouse,
     Messages,
     ScreenMelt,
@@ -204,6 +205,7 @@ const GAMMA: Entry = Entry::Setting("Gamma Correction", Setting::Gamma);
 const HUD_SIZE: Entry = Entry::Setting("HUD Size", Setting::HudSize);
 const MOUSE_SPEED: Entry =
     Entry::Setting("Mouse Sensitivity", Setting::MouseSensitivity);
+const LOOKSTRAFE: Entry = Entry::Setting("Lookstrafe", Setting::Lookstrafe);
 const MOUSELOOK: Entry = Entry::Setting("Mouselook", Setting::Mouselook);
 const INVERT_MOUSE: Entry =
     Entry::Setting("Invert Mouse", Setting::InvertMouse);
@@ -217,7 +219,10 @@ const PLAYER_NAME: Entry = Entry::Setting("Player Name", Setting::PlayerName);
 const CATEGORIES: &[Entry] = &[
     Entry::Category("General Settings", &[SHOW_MESSAGES]),
     Entry::Category(keybindings::LABEL, keybindings::ROWS),
-    Entry::Category("Mouse Controls", &[MOUSE_SPEED, MOUSELOOK, INVERT_MOUSE]),
+    Entry::Category(
+        "Mouse Controls",
+        &[MOUSE_SPEED, MOUSELOOK, LOOKSTRAFE, INVERT_MOUSE],
+    ),
     Entry::Category("Controller Setup", &[Entry::ComingSoon]),
     Entry::Category("Gameplay", &[ALWAYS_RUN]),
     Entry::Category(COMPATIBILITY_LABEL, COMPATIBILITY),
@@ -268,6 +273,7 @@ pub(super) struct OptionsMenu {
     pub(super) field_of_view_degrees: f32,
     pub(super) always_run: bool,
     pub(super) mouselook: bool,
+    pub(super) lookstrafe: bool,
     pub(super) invert_mouse: bool,
     pub(super) screen_melt: bool,
     pub(super) vsync: bool,
@@ -352,6 +358,7 @@ impl OptionsMenu {
                 redlink_render::DEFAULT_FIELD_OF_VIEW_DEGREES,
             always_run: false,
             mouselook: true,
+            lookstrafe: false,
             invert_mouse: false,
             screen_melt: true,
             vsync: true,
@@ -450,6 +457,9 @@ impl OptionsMenu {
         Some(match setting {
             Setting::AlwaysRun => {
                 (self.always_run, MenuAction::ToggleAlwaysRun)
+            }
+            Setting::Lookstrafe => {
+                (self.lookstrafe, MenuAction::ToggleLookstrafe)
             }
             Setting::Mouselook => (self.mouselook, MenuAction::ToggleMouselook),
             Setting::InvertMouse => {
