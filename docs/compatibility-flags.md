@@ -50,6 +50,8 @@ monster state.
 - **Vanilla:** a hitscan or autoaim line tests a thing along the diagonal of
   its square box, corner to corner (`PTR_ShootTraverse`, `PTR_AimTraverse`).
 - **Modern ports:** test the whole box.
+- **Redlink:** not implemented yet. Shots always test the whole box, and the
+  switch has no effect.
 - **Default:** off, the whole box.
 - **Boom:** no `comp_*` equivalent.
 

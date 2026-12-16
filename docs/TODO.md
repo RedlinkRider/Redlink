@@ -158,6 +158,9 @@ parity plan unless a step is needed sooner.
     patched copy of `GameplayRandom::byte`.
   - [ ] A skill that exports a commit, runs the command and compares the
     result with a baseline.
+- [ ] Implement `hitscan_thing_diagonal`: the flag can be set in the
+  configuration file and Options, but no code reads it. See [compatibility
+  flags](compatibility-flags.md#hitscan_thing_diagonal).
 - [ ] Add one `World` (or `Simulation`) type in `redlink-engine` that owns the
   level, sector movers, player and the single tic clock. Its entry point is
   `tick(commands)`, so a caller no longer keeps three objects in step.
