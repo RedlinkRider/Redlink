@@ -163,7 +163,7 @@ fn a_rising_lift_carries_the_player_with_the_eye_above_its_floor() {
             world.advance(PlayerCommand::default(), false, 1. / 70.);
             let (level, movers) = (world.level(), world.movers());
             movers.interpolated_plane_heights(level, &mut planes);
-            let eye = world.body().view_pose().1 - f64::from(planes[0]);
+            let eye = world.view_pose(1.0).1 - f64::from(planes[0]);
             assert!(eye >= 1., "{special} {dead} {frame}: {eye}");
         }
         assert_eq!(floor(world.level()), 64.);
@@ -188,4 +188,27 @@ fn perpetual_platforms_start_up_or_down_by_the_levels_random_numbers() {
     let ups = (0..64).filter(|&draws| starts_up(draws)).count();
     assert!((16..48).contains(&ups), "{ups}");
     assert_eq!(starts_up(5), starts_up(5));
+}
+
+/// A rider's drawn eye must stay at its height above the drawn floor in
+/// every frame, whatever the frame rate or load: the view and the floor are
+/// drawn on one clock.
+#[test]
+fn a_lift_rider_sees_its_floor_steady_at_any_frame_rate_and_load() {
+    for (name, frames) in crate::world::tests::frame_patterns() {
+        let mut level = fixture();
+        level.set_test_line_special(0, 10);
+        let player = PlayerBody::spawn(&level).unwrap();
+        let mut world = crate::World::new(level, player);
+        let (level, movers, _) = world.parts_mut();
+        cross(movers, level, 0);
+        let mut planes = Vec::new();
+        for (frame, &elapsed) in frames.iter().enumerate() {
+            world.advance(PlayerCommand::default(), false, elapsed);
+            let (level, movers) = (world.level(), world.movers());
+            movers.interpolated_plane_heights(level, &mut planes);
+            let eye = world.view_pose(1.0).1 - f64::from(planes[0]);
+            assert!((eye - 41.).abs() < 1e-3, "{name} frame {frame}: {eye}");
+        }
+    }
 }

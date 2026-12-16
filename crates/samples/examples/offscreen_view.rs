@@ -99,7 +99,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         world.level().sectors().map(|sector| sector.light_level).collect();
 
     // The player gives the starting position, eye height and facing angle (yaw).
-    let (position, eye_height, yaw) = world.body().view_pose();
+    let (position, eye_height, yaw) = world.view_pose(1.0);
     // Convert the player's viewpoint to a renderer camera. Zero pitch looks straight ahead.
     let camera =
         CameraPose::from_map(position.x, position.y, eye_height, yaw, 0.0)?;

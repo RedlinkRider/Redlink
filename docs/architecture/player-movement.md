@@ -61,8 +61,9 @@ not renderer mesh construction or window event handling.
 The world advances on one fixed 35 Hz tic, Doom's original rate. Sector movers, actor state machines, actor and
 projectile movement and weapon states all step on it in one order per tic. The renderer draws positions and plane
 heights interpolated between the last two tics. Classic values stay in tics, in data and in behavior code, so timing can
-be checked directly against the reference behavior. Player movement steps at the same rate with its own remainder of
-elapsed time, just before the world's tics of the frame; see [Decisions](#decisions).
+be checked directly against the reference behavior. The player moves inside the same tics, before the rest of the
+world, and its camera is drawn between tics by the same fraction as the planes and things, so the view never steps
+against the world; see [Decisions](#decisions).
 
 Gameplay randomness comes from a seeded `fastrand` generator: one stream per level, reset on a new game, yielding bytes
 0–255 like Doom's `P_Random`. Chances and ranges documented in classic terms, such as a pain chance out of 256, keep

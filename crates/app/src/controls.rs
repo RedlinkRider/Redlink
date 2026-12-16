@@ -141,13 +141,10 @@ impl RuntimeController {
         body: PlayerBody,
         noclip: bool,
     ) -> Result<Self, RenderError> {
-        let initial_view = camera_from_player(body, 0.0, 1.0)
+        let world = Box::new(World::new(level, body));
+        let initial_view = camera_from_player(&world, 0.0, 1.0)
             .ok_or(RenderError::InvalidCamera)?;
-        let player = PlayerController {
-            world: Box::new(World::new(level, body)),
-            view: initial_view,
-            pitch: 0.0,
-        };
+        let player = PlayerController { world, view: initial_view, pitch: 0.0 };
         Ok(Self {
             player,
             views: CameraViews::new(initial_view, noclip),
@@ -241,9 +238,9 @@ impl RuntimeController {
     /// Shows a changed setting in the player's view at once, even while a
     /// menu stops the world.
     fn refresh_player_view(&mut self) {
-        let body = *self.player.world.body();
         let pitch = self.player.pitch;
-        if let Some(camera) = camera_from_player(body, pitch, self.view_bob) {
+        let world = &self.player.world;
+        if let Some(camera) = camera_from_player(world, pitch, self.view_bob) {
             self.player.view = camera;
         }
     }
@@ -292,7 +289,7 @@ impl RuntimeController {
                 Some(Ok(())) => {
                     *pitch = 0.0;
                     if let Some(camera) =
-                        camera_from_player(*world.body(), 0.0, self.view_bob)
+                        camera_from_player(world, 0.0, self.view_bob)
                     {
                         *view = camera;
                         self.views = CameraViews::new(camera, false);
@@ -323,7 +320,7 @@ impl RuntimeController {
                 view_input = CameraInput::default();
             }
             if let Some(camera) =
-                camera_from_player(*world.body(), *pitch, self.view_bob)
+                camera_from_player(world, *pitch, self.view_bob)
             {
                 *view = camera;
             }
@@ -464,11 +461,11 @@ fn report_use(outcome: UseOutcome) {
 }
 
 fn camera_from_player(
-    body: PlayerBody,
+    world: &World,
     pitch: f32,
     view_bob: f64,
 ) -> Option<Camera> {
-    let (position, eye_height, yaw_radians) = body.view_pose_with_bob(view_bob);
+    let (position, eye_height, yaw_radians) = world.view_pose(view_bob);
     let pose = CameraPose::from_map(
         position.x,
         position.y,

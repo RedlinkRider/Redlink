@@ -1,8 +1,9 @@
 use super::World;
 use crate::{
     BeholdPower, ExitKind, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel,
-    SimulationRate,
+    SimulationRate, TicInput,
 };
+use std::f64::consts::{PI, TAU};
 
 const IMP: u16 = 3001;
 const DEMON: u16 = 3002;
@@ -265,4 +266,153 @@ fn play_is_the_same_whatever_the_frame_rate() {
     let half_tic_frames = play(tic / 2.0, 280);
     assert_eq!(first_difference(&one_tic_frames, &two_tic_frames), None);
     assert_eq!(first_difference(&one_tic_frames, &half_tic_frames), None);
+}
+
+#[test]
+fn the_view_moves_between_tics_on_the_world_clock() {
+    let tic = SimulationRate::DEFAULT.step_seconds();
+    let mut world = world();
+    let command = PlayerCommand { forward: 1.0, ..Default::default() };
+    for _ in 0..10 {
+        world.advance(command, false, tic);
+    }
+    let at_tic = world.view_pose(1.0).0;
+    world.advance(command, false, tic / 2.0);
+    let halfway = world.view_pose(1.0).0;
+    world.advance(command, false, tic / 2.0);
+    let next_tic = world.view_pose(1.0).0;
+    let mid =
+        point((at_tic.x + next_tic.x) / 2.0, (at_tic.y + next_tic.y) / 2.0);
+    assert_ne!(at_tic, next_tic);
+    assert!((halfway.x - mid.x).abs() < 1e-6, "{halfway:?} {mid:?}");
+    assert!((halfway.y - mid.y).abs() < 1e-6, "{halfway:?} {mid:?}");
+}
+
+/// An empty hall, long enough to run east for several seconds.
+fn hall() -> World {
+    let (west, east, side) = (-8000., 8000., 256.);
+    let lines = [
+        (point(west, -side), point(east, -side), Some(0), None, 0),
+        (point(east, -side), point(east, side), Some(0), None, 0),
+        (point(east, side), point(west, side), Some(0), None, 0),
+        (point(west, side), point(west, -side), Some(0), None, 0),
+    ];
+    let level =
+        RuntimeLevel::test_level(&[(0., 128.)], &lines, point(-7800., 0.));
+    let body = PlayerBody::spawn(&level).unwrap();
+    World::new(level, body)
+}
+
+/// Frame times to draw with: steady rates above, at and below the tic
+/// rate, and loaded machines whose frames vary or stall for up to a quarter
+/// of a second, or longer.
+pub(crate) fn frame_patterns() -> Vec<(&'static str, Vec<f64>)> {
+    let mut seed = 0x2545_f491_u32;
+    let mut random = move || {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        f64::from(seed >> 8) / f64::from(1_u32 << 24)
+    };
+    let steady = |hz: f64| vec![1.0 / hz; 3 * hz as usize];
+    vec![
+        ("240 Hz", steady(240.)),
+        ("144 Hz", steady(144.)),
+        ("60 Hz", steady(60.)),
+        ("50 Hz", steady(50.)),
+        ("35 Hz", steady(35.)),
+        ("24 Hz", steady(24.)),
+        ("10 Hz", steady(10.)),
+        ("jitter", (0..300).map(|_| 0.002 + 0.04 * random()).collect()),
+        (
+            "stalls",
+            (0..200)
+                .map(|frame| {
+                    if frame % 9 == 8 {
+                        0.1 + 0.15 * random()
+                    } else {
+                        1. / 60. + 0.004 * random()
+                    }
+                })
+                .collect(),
+        ),
+        ("frozen", [1. / 60.; 20].into_iter().chain([1.5]).collect()),
+    ]
+}
+
+/// The time a frame of `elapsed` seconds gives the world: long frames are
+/// cut short.
+fn counted(elapsed: f64) -> f64 {
+    elapsed.min(0.25)
+}
+
+/// At a steady speed, the drawn view must move in step with the time each
+/// frame took, whatever the frame rate or load: no frame may stand still,
+/// jump ahead or step back.
+#[test]
+fn the_view_moves_smoothly_at_any_frame_rate_and_load() {
+    let tic = SimulationRate::DEFAULT.step_seconds();
+    let run = PlayerCommand {
+        input: TicInput { forward: true, run: true, ..TicInput::default() },
+        ..Default::default()
+    };
+    for (name, frames) in frame_patterns() {
+        let mut world = hall();
+        let mut last = world.body().position();
+        let mut tic_distance = 0.0;
+        for _ in 0..105 {
+            world.advance(run, false, tic);
+            tic_distance = world.body().position().x - last.x;
+            last = world.body().position();
+        }
+        let speed = tic_distance / tic;
+        assert!(speed > 400., "{name}: {speed}");
+        let mut drawn = world.view_pose(1.0).0;
+        for (frame, &elapsed) in frames.iter().enumerate() {
+            world.advance(run, false, elapsed);
+            let now = world.view_pose(1.0).0;
+            let expected = speed * counted(elapsed);
+            let moved = now.x - drawn.x;
+            assert!(
+                (moved - expected).abs() <= 0.01 * expected,
+                "{name} frame {frame} of {elapsed} s: moved {moved}, expected {expected}"
+            );
+            assert!(now.y.abs() < 1e-9, "{name} frame {frame}: {now:?}");
+            drawn = now;
+        }
+    }
+}
+
+/// A held turn key must turn the drawn view in step with the time each
+/// frame took, whatever the frame rate or load.
+#[test]
+fn the_view_turns_smoothly_at_any_frame_rate_and_load() {
+    let tic = SimulationRate::DEFAULT.step_seconds();
+    let turn = PlayerCommand {
+        input: TicInput { turn_left: true, ..TicInput::default() },
+        ..Default::default()
+    };
+    let turned = |from: f64, to: f64| (to - from + PI).rem_euclid(TAU) - PI;
+    for (name, frames) in frame_patterns() {
+        let mut world = hall();
+        let mut last = world.body().yaw_radians();
+        let mut tic_turn = 0.0;
+        for _ in 0..35 {
+            world.advance(turn, false, tic);
+            tic_turn = turned(last, world.body().yaw_radians());
+            last = world.body().yaw_radians();
+        }
+        let rate = tic_turn / tic;
+        assert!(rate > 1., "{name}: {rate}");
+        let mut drawn = world.view_pose(1.0).2;
+        for (frame, &elapsed) in frames.iter().enumerate() {
+            world.advance(turn, false, elapsed);
+            let now = world.view_pose(1.0).2;
+            let expected = rate * counted(elapsed);
+            let moved = turned(drawn, now);
+            assert!(
+                (moved - expected).abs() <= 0.01 * expected,
+                "{name} frame {frame} of {elapsed} s: turned {moved}, expected {expected}"
+            );
+            drawn = now;
+        }
+    }
 }

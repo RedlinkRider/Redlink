@@ -6,7 +6,8 @@ mod tic;
 pub use tic::TicOutcome;
 
 use crate::{
-    PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers, SimulationRate,
+    MapPoint, PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers,
+    SimulationRate,
 };
 
 /// A running level with its sector movers and player, as Helion's `World`.
@@ -113,6 +114,14 @@ impl World {
         &mut self.body
     }
 
+    /// The player's position, eye height and yaw to draw now, between the
+    /// last two tics of the world's clock, with the view's bob scaled by
+    /// `bob`.
+    #[must_use]
+    pub fn view_pose(&self, bob: f64) -> (MapPoint, f64, f64) {
+        self.body.view_pose_with_bob(bob, self.movers.interpolation_alpha())
+    }
+
     /// All three parts at once, for tools that meet lines or move the player
     /// themselves.
     pub const fn parts_mut(
@@ -123,4 +132,4 @@ impl World {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

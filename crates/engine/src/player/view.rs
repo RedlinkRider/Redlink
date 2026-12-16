@@ -150,22 +150,27 @@ impl PlayerBody {
     }
 
     /// Position, eye height and yaw to draw between tics: the last tic's
-    /// movement and keyboard turn, shown in part as far as the next tic has
-    /// elapsed. Mouse turning is already in the yaw, so it is never delayed.
+    /// movement and keyboard turn, shown in part as far as `alpha` of the
+    /// next tic has elapsed. Mouse turning is already in the yaw, so it is
+    /// never delayed.
     #[must_use]
-    pub fn view_pose(self) -> (MapPoint, f64, f64) {
-        self.view_pose_with_bob(1.0)
+    pub fn view_pose(self, alpha: f64) -> (MapPoint, f64, f64) {
+        self.view_pose_with_bob(1.0, alpha)
     }
 
     /// [`Self::view_pose`] with the view's bob scaled by `bob`, which only
     /// changes what is drawn.
     #[must_use]
-    pub fn view_pose_with_bob(self, bob: f64) -> (MapPoint, f64, f64) {
+    pub fn view_pose_with_bob(
+        self,
+        bob: f64,
+        alpha: f64,
+    ) -> (MapPoint, f64, f64) {
         let position = self.position;
         let removed = 1.0 - bob;
         let start_z = self.tic_start_view_z - self.tic_start_view_bob * removed;
         let eye_z = self.view_z - self.view_bob * removed;
-        let alpha = self.tic_remainder.clamp(0.0, 1.0);
+        let alpha = alpha.clamp(0.0, 1.0);
         let start = self.tic_start_position;
         (
             MapPoint {

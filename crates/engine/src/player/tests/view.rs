@@ -21,16 +21,16 @@ fn the_view_pose_lies_between_the_last_two_tics_and_leaves_the_mouse_alone() {
     b.update(&map, forward, 3.0 / 35.0);
     let end = b.position;
     b.tic_remainder = 0.0;
-    assert_eq!(b.view_pose().0, b.tic_start_position);
+    assert_eq!(b.view_pose(b.tic_remainder).0, b.tic_start_position);
     b.update(&map, forward, 0.5 / 35.0);
-    let (half, _, _) = b.view_pose();
+    let (half, _, _) = b.view_pose(b.tic_remainder);
     let start = b.tic_start_position;
     assert!((half.x - (start.x + end.x) * 0.5).abs() < 1e-9);
     assert_eq!(b.position, end);
     let mouse = PlayerCommand { yaw_delta_radians: 0.25, ..Default::default() };
-    let yaw = b.view_pose().2;
+    let yaw = b.view_pose(b.tic_remainder).2;
     b.update(&map, mouse, 0.0);
-    assert!((b.view_pose().2 - yaw - 0.25).abs() < 1e-9);
+    assert!((b.view_pose(b.tic_remainder).2 - yaw - 0.25).abs() < 1e-9);
 }
 
 #[test]
@@ -41,7 +41,7 @@ fn a_teleport_is_not_interpolated_and_a_keyboard_turn_is() {
     b.update(&map, forward, 5.0 / 35.0);
     assert!(b.teleport_to(&map, p(50., 0.), 90));
     b.tic_remainder = 0.5;
-    assert_eq!(b.view_pose().0, p(50., 0.));
+    assert_eq!(b.view_pose(b.tic_remainder).0, p(50., 0.));
     for _ in 0..18 {
         b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
     }
@@ -51,7 +51,7 @@ fn a_teleport_is_not_interpolated_and_a_keyboard_turn_is() {
     };
     b.update(&map, turning, 1.0 / 35.0);
     b.tic_remainder = 0.5;
-    let (_, _, yaw) = b.view_pose();
+    let (_, _, yaw) = b.view_pose(b.tic_remainder);
     assert!((b.yaw_radians - yaw - b.tic_turn_radians * 0.5).abs() < 1e-9);
     assert!(b.tic_turn_radians > 0.0);
 }
@@ -112,7 +112,7 @@ fn the_view_height_is_drawn_between_tics() {
         b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
     }
     b.tic_remainder = 0.5;
-    let (_, z, _) = b.view_pose();
+    let (_, z, _) = b.view_pose(b.tic_remainder);
     let expected = (b.tic_start_view_z + b.feet_z + b.view_height) / 2.0;
     assert!((z - expected).abs() < 1e-9);
     assert!(b.tic_start_view_z > b.feet_z + b.view_height);
@@ -154,12 +154,15 @@ fn the_view_bob_can_be_scaled_down_without_changing_the_player() {
         map.set_level_tics(tic);
         b.update(&map, run, 1.25 / 35.0);
         let steady = b.feet_z + b.view_height;
-        let (_, full, _) = b.view_pose();
-        let (_, half, _) = b.view_pose_with_bob(0.5);
-        let (_, none, _) = b.view_pose_with_bob(0.0);
+        let (_, full, _) = b.view_pose(b.tic_remainder);
+        let (_, half, _) = b.view_pose_with_bob(0.5, b.tic_remainder);
+        let (_, none, _) = b.view_pose_with_bob(0.0, b.tic_remainder);
         assert!((none - steady).abs() < 1e-9, "{none}");
         assert!((half - (full + steady) / 2.0).abs() < 1e-9, "{half}");
-        assert_eq!(b.view_pose_with_bob(1.0), b.view_pose());
+        assert_eq!(
+            b.view_pose_with_bob(1.0, b.tic_remainder),
+            b.view_pose(b.tic_remainder)
+        );
         bobbed |= (full - steady).abs() > 4.0;
     }
     assert!(bobbed);
@@ -228,7 +231,7 @@ fn a_dead_player_sinks_and_turns_to_face_the_killer() {
         b.update(&map, PlayerCommand::default(), 1.0 / 35.0);
     }
     assert_eq!(b.view_height, 6.0);
-    assert!((b.view_pose().1 - (b.feet_z + 6.0)).abs() < 1e-9);
+    assert!((b.view_pose(b.tic_remainder).1 - (b.feet_z + 6.0)).abs() < 1e-9);
 }
 
 #[test]

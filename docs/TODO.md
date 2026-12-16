@@ -160,7 +160,8 @@ parity plan unless a step is needed sooner.
 - [ ] Move the engine tests that step a lone body or lone movers
   (`PlayerBody::update`, `update_with_crossings`, `SectorMovers::advance`)
   onto `World`, then drop those stepping functions and the body's own
-  `tic_remainder`. `World` no longer uses them.
+  `tic_remainder`. `World` no longer uses them, and the view is drawn by
+  the world's clock.
 - [ ] Only the 35 Hz `SimulationRate` is used. Drop the configurable rate, or
   let `World` run at it, since the player's tic is always 35 Hz.
 - [ ] Narrow the engine's public API. `lib.rs` re-exports about 100 items.

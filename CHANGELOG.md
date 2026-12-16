@@ -72,7 +72,9 @@
   player, advanced with `World::advance` and paused with `World::set_paused`.
   The app, the developer tools and the samples run levels through it, and
   `step_player` is no longer public. `World::tick` runs exactly one tic, and
-  `PlayerStepOutcome` is now `TicOutcome`.
+  `PlayerStepOutcome` is now `TicOutcome`. `World::view_pose` gives the
+  player's view between tics on the world's clock; `PlayerBody::view_pose`
+  takes that fraction.
 
 ### Fixed bugs
 
