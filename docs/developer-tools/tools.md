@@ -159,6 +159,8 @@ digests per subject to the folder OUT, the WAD's subjects once per WAD:
 * `raster-WAD.txt`: on a grid of points over each of the first two maps, after two seconds of play:
   the sector found, the position check, whether five bodies fit, shots, sight and line crossings
   to the point before and to a far point.
+* `pickups-WAD.txt`: on each of the first four maps, the player steps onto every kind of item, and
+  then a fifth of the rest, in five states from fresh to armed, hurt and powered up.
 
 With `--against BASE` it compares each file with an earlier run's folder, prints `DIFF` and the name
 of each that differs, and fails; or prints `SAME` and the number of files. Record the base from the commit before a change, then compare:

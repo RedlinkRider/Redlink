@@ -3,8 +3,25 @@
 
 use std::fmt::Debug;
 
+use redlink_engine::{ActorState, AmmoType, MapPoint, PlayerBody, WeaponType};
+
 const OFFSET: u64 = 14_695_981_039_346_656_037;
 const PRIME: u64 = 1_099_511_628_211;
+
+const AMMO_TYPES: [AmmoType; 4] =
+    [AmmoType::Bullets, AmmoType::Shells, AmmoType::Rockets, AmmoType::Cells];
+
+const WEAPONS: [WeaponType; 9] = [
+    WeaponType::Fist,
+    WeaponType::Pistol,
+    WeaponType::Shotgun,
+    WeaponType::Chaingun,
+    WeaponType::RocketLauncher,
+    WeaponType::PlasmaRifle,
+    WeaponType::Bfg9000,
+    WeaponType::Chainsaw,
+    WeaponType::SuperShotgun,
+];
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Digest(u64);
@@ -28,8 +45,26 @@ impl Digest {
         }
     }
 
+    /// A signed value, sign-extended to 64 bits.
+    pub(super) fn signed(&mut self, value: i64) {
+        self.number(u64::from_le_bytes(value.to_le_bytes()));
+    }
+
+    pub(super) fn count(&mut self, value: usize) {
+        self.number(u64::try_from(value).unwrap_or(u64::MAX));
+    }
+
     pub(super) fn flag(&mut self, value: bool) {
         self.number(u64::from(value));
+    }
+
+    pub(super) fn real(&mut self, value: f64) {
+        self.number(value.to_bits());
+    }
+
+    pub(super) fn point(&mut self, point: MapPoint) {
+        self.real(point.x);
+        self.real(point.y);
     }
 
     pub(super) fn text(&mut self, text: &str) {
@@ -42,5 +77,67 @@ impl Digest {
     /// Everything `Debug` shows, private fields included.
     pub(super) fn debug(&mut self, value: &dyn Debug) {
         self.text(&format!("{value:?}"));
+    }
+
+    pub(super) fn player(&mut self, body: &PlayerBody) {
+        self.point(body.position());
+        self.real(body.feet_z());
+        self.real(body.yaw_radians());
+        self.real(body.aim_slope());
+        self.flag(body.grounded());
+        self.flag(body.is_alive());
+        self.number(u64::from(body.damage_count()));
+        self.debug(&body.attacker());
+        self.flag(body.attack_held());
+        let inventory = body.inventory();
+        self.signed(i64::from(inventory.health()));
+        self.number(u64::from(inventory.armor()));
+        self.number(u64::from(inventory.armor_class()));
+        self.flag(inventory.has_backpack());
+        self.flag(inventory.god_mode());
+        self.debug(&inventory.ready_weapon());
+        self.debug(&inventory.pending_weapon());
+        for kind in AMMO_TYPES {
+            self.number(u64::from(inventory.ammo(kind)));
+            self.number(u64::from(inventory.max_ammo(kind)));
+        }
+        for weapon in WEAPONS {
+            self.flag(inventory.owns_weapon(weapon));
+        }
+        let powers = inventory.powers();
+        for tics in [
+            powers.invulnerability_tics(),
+            powers.invisibility_tics(),
+            powers.radiation_suit_tics(),
+            powers.light_amplification_tics(),
+            powers.berserk_tics(),
+        ] {
+            self.number(u64::from(tics));
+        }
+        self.flag(powers.berserk());
+        self.flag(powers.computer_map());
+        if let Some(weapon) = body.weapon() {
+            self.state(&weapon.state());
+            self.debug(
+                &weapon
+                    .flash()
+                    .map(|flash| (flash.label(), flash.index(), flash.tics())),
+            );
+            self.real(weapon.offset_y());
+            self.signed(i64::from(weapon.extra_light()));
+        }
+        self.debug(&body.fixed_colormap());
+        self.number(u64::from(body.view_palette()));
+        self.flag(body.weapon_fuzz());
+        let (eye, eye_z) = body.eye_position();
+        self.point(eye);
+        self.real(eye_z);
+    }
+
+    pub(super) fn state(&mut self, state: &ActorState) {
+        self.count(state.definition().class as usize);
+        self.count(state.label() as usize);
+        self.number(u64::from(state.index()));
+        self.signed(i64::from(state.tics()));
     }
 }
