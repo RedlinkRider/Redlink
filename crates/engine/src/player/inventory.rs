@@ -42,6 +42,21 @@ fn weapon_bits(weapons: &[WeaponType]) -> u16 {
     weapons.iter().fold(0, |bits, &weapon| bits | weapon_bit(weapon))
 }
 
+/// `amount` of ammunition, doubled on the easiest and hardest skills.
+const fn skill_ammo(skill: SkillLevel, amount: u16) -> u16 {
+    if matches!(skill, SkillLevel::Baby | SkillLevel::Nightmare) {
+        amount.saturating_mul(2)
+    } else {
+        amount
+    }
+}
+
+/// Sets a power's timer to its full `tics`.
+const fn start_power(timer: &mut u16, tics: u16) -> bool {
+    *timer = tics;
+    true
+}
+
 /// Ammunition in one clip, the unit pickups give. Source: `clipammo`.
 const fn clip_ammo(kind: AmmoType) -> u16 {
     match kind {
@@ -358,140 +373,141 @@ impl PlayerInventory {
         skill: SkillLevel,
         dropped: bool,
     ) -> bool {
-        let ammo_amount = |amount: u16| {
-            if matches!(skill, SkillLevel::Baby | SkillLevel::Nightmare) {
-                amount.saturating_mul(2)
-            } else {
-                amount
-            }
-        };
+        let ammo = |amount| skill_ammo(skill, amount);
+        let clip = |kind| ammo(clip_ammo(kind));
         match pickup {
             DoomPickupKind::HealthBonus => self.heal(1, 200),
             DoomPickupKind::Stimpack => self.heal(10, 100),
             DoomPickupKind::Medikit => self.heal(25, 100),
             DoomPickupKind::SoulSphere => self.heal(100, 200),
-            DoomPickupKind::ArmorBonus => {
-                if self.armor == 200 {
-                    return false;
-                }
-                self.armor = (self.armor + 1).min(200);
-                if self.armor_class == 0 {
-                    self.armor_class = 1;
-                }
-                true
-            }
+            DoomPickupKind::ArmorBonus => self.add_armor_bonus(),
             DoomPickupKind::GreenArmor => {
-                if self.armor >= 100 {
-                    return false;
-                }
-                self.armor = 100;
-                self.armor_class = 1;
-                true
+                self.armor < 100 && self.wear_armor(100, 1)
             }
             DoomPickupKind::BlueArmor => {
-                if self.armor >= 200 && self.armor_class == 2 {
-                    return false;
-                }
-                self.armor = 200;
-                self.armor_class = 2;
-                true
+                !(self.armor >= 200 && self.armor_class == 2)
+                    && self.wear_armor(200, 2)
             }
             DoomPickupKind::BulletClip => {
                 let clip = clip_ammo(AmmoType::Bullets);
                 let amount = if dropped { clip / 2 } else { clip };
-                self.add_ammo(AmmoType::Bullets, ammo_amount(amount))
+                self.add_ammo(AmmoType::Bullets, ammo(amount))
             }
             DoomPickupKind::BulletBox => {
-                self.add_ammo(AmmoType::Bullets, ammo_amount(50))
+                self.add_ammo(AmmoType::Bullets, ammo(50))
             }
-            DoomPickupKind::Shells => self.add_ammo(
-                AmmoType::Shells,
-                ammo_amount(clip_ammo(AmmoType::Shells)),
-            ),
+            DoomPickupKind::Shells => {
+                self.add_ammo(AmmoType::Shells, clip(AmmoType::Shells))
+            }
             DoomPickupKind::ShellBox => {
-                self.add_ammo(AmmoType::Shells, ammo_amount(20))
+                self.add_ammo(AmmoType::Shells, ammo(20))
             }
-            DoomPickupKind::Rocket => self.add_ammo(
-                AmmoType::Rockets,
-                ammo_amount(clip_ammo(AmmoType::Rockets)),
-            ),
+            DoomPickupKind::Rocket => {
+                self.add_ammo(AmmoType::Rockets, clip(AmmoType::Rockets))
+            }
             DoomPickupKind::RocketBox => {
-                self.add_ammo(AmmoType::Rockets, ammo_amount(5))
+                self.add_ammo(AmmoType::Rockets, ammo(5))
             }
-            DoomPickupKind::EnergyCell => self.add_ammo(
-                AmmoType::Cells,
-                ammo_amount(clip_ammo(AmmoType::Cells)),
-            ),
+            DoomPickupKind::EnergyCell => {
+                self.add_ammo(AmmoType::Cells, clip(AmmoType::Cells))
+            }
             DoomPickupKind::EnergyCellPack => {
-                self.add_ammo(AmmoType::Cells, ammo_amount(100))
+                self.add_ammo(AmmoType::Cells, ammo(100))
             }
-            DoomPickupKind::Backpack => {
-                let newly_acquired = !self.backpack;
-                self.backpack = true;
-                let mut changed = newly_acquired;
-                for kind in [
-                    AmmoType::Bullets,
-                    AmmoType::Shells,
-                    AmmoType::Rockets,
-                    AmmoType::Cells,
-                ] {
-                    changed |=
-                        self.add_ammo(kind, ammo_amount(clip_ammo(kind)));
-                }
-                changed
-            }
-            DoomPickupKind::Invulnerability => {
-                self.powers.invulnerability_tics = INVULNERABILITY_TICS;
-                true
-            }
-            DoomPickupKind::Berserk => {
-                self.powers.berserk_tics = 1;
-                self.heal(100, 100);
-                if self.ready_weapon != WeaponType::Fist {
-                    self.change_weapon(WeaponType::Fist);
-                }
-                true
-            }
-            DoomPickupKind::Invisibility => {
-                self.powers.invisibility_tics = INVISIBILITY_TICS;
-                true
-            }
-            DoomPickupKind::RadiationSuit => {
-                self.powers.radiation_suit_tics = RADIATION_SUIT_TICS;
-                true
-            }
+            DoomPickupKind::Backpack => self.take_backpack(clip),
+            DoomPickupKind::Invulnerability => start_power(
+                &mut self.powers.invulnerability_tics,
+                INVULNERABILITY_TICS,
+            ),
+            DoomPickupKind::Berserk => self.take_berserk(),
+            DoomPickupKind::Invisibility => start_power(
+                &mut self.powers.invisibility_tics,
+                INVISIBILITY_TICS,
+            ),
+            DoomPickupKind::RadiationSuit => start_power(
+                &mut self.powers.radiation_suit_tics,
+                RADIATION_SUIT_TICS,
+            ),
             DoomPickupKind::ComputerMap => {
-                if self.powers.computer_map {
-                    return false;
-                }
-                self.powers.computer_map = true;
-                true
+                !std::mem::replace(&mut self.powers.computer_map, true)
             }
-            DoomPickupKind::LightAmplification => {
-                self.powers.light_amplification_tics = LIGHT_AMPLIFICATION_TICS;
-                true
-            }
+            DoomPickupKind::LightAmplification => start_power(
+                &mut self.powers.light_amplification_tics,
+                LIGHT_AMPLIFICATION_TICS,
+            ),
             DoomPickupKind::MegaSphere => {
                 // TODO: Only expose editor number 83 in commercial mode once
                 // the runtime receives the active game mode.
                 self.health = 200;
-                self.armor = 200;
-                self.armor_class = 2;
-                true
+                self.wear_armor(200, 2)
             }
             DoomPickupKind::Weapon(weapon) => {
                 let clips = if dropped { 1 } else { 2 };
-                let gave_ammo = weapon.ammo_type().is_some_and(|kind| {
-                    self.add_ammo(kind, ammo_amount(clips * clip_ammo(kind)))
-                });
-                let gave_weapon = !self.owns_weapon(weapon);
-                self.weapons |= weapon_bit(weapon);
-                if gave_weapon {
-                    self.change_weapon(weapon);
-                }
-                gave_ammo || gave_weapon
+                self.take_weapon(weapon, |kind| ammo(clips * clip_ammo(kind)))
             }
         }
+    }
+
+    /// Adds one point of armor, up to 200, and makes it count as green
+    /// armor if the player wore none.
+    fn add_armor_bonus(&mut self) -> bool {
+        if self.armor == 200 {
+            return false;
+        }
+        self.armor = (self.armor + 1).min(200);
+        if self.armor_class == 0 {
+            self.armor_class = 1;
+        }
+        true
+    }
+
+    fn wear_armor(&mut self, armor: u16, class: u8) -> bool {
+        self.armor = armor;
+        self.armor_class = class;
+        true
+    }
+
+    /// Gives the backpack and one `clip` of every kind of ammunition.
+    fn take_backpack(&mut self, clip: impl Fn(AmmoType) -> u16) -> bool {
+        let mut changed = !self.backpack;
+        self.backpack = true;
+        for kind in [
+            AmmoType::Bullets,
+            AmmoType::Shells,
+            AmmoType::Rockets,
+            AmmoType::Cells,
+        ] {
+            changed |= self.add_ammo(kind, clip(kind));
+        }
+        changed
+    }
+
+    /// Gives berserk, full health and the fist in hand.
+    fn take_berserk(&mut self) -> bool {
+        self.powers.berserk_tics = 1;
+        self.heal(100, 100);
+        if self.ready_weapon != WeaponType::Fist {
+            self.change_weapon(WeaponType::Fist);
+        }
+        true
+    }
+
+    /// Gives `weapon` with the ammunition `ammo` says, and changes to it if
+    /// it is new.
+    fn take_weapon(
+        &mut self,
+        weapon: WeaponType,
+        ammo: impl Fn(AmmoType) -> u16,
+    ) -> bool {
+        let gave_ammo = weapon
+            .ammo_type()
+            .is_some_and(|kind| self.add_ammo(kind, ammo(kind)));
+        let gave_weapon = !self.owns_weapon(weapon);
+        self.weapons |= weapon_bit(weapon);
+        if gave_weapon {
+            self.change_weapon(weapon);
+        }
+        gave_ammo || gave_weapon
     }
 
     /// Uses `amount` of `kind`, as far as there is any.
