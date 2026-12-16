@@ -51,6 +51,8 @@ impl RuntimeLevel {
         else {
             return;
         };
+        // QUIRK: no lost soul while the map holds more than the limit, as in
+        // `A_PainShootSkull`.
         if lost_souls > MAX_LOST_SOULS {
             return;
         }

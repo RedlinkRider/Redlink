@@ -96,6 +96,8 @@ impl RuntimeLevel {
     /// no size, rises as a ghost monster; Boom restores the class's size.
     fn raised_size(&self, corpse: &RuntimeActor) -> Option<(f64, f64)> {
         let definition = corpse.state?.definition();
+        // QUIRK: as in `A_VileChase`. Switched by the level's ghost monsters
+        // setting.
         Some(if self.ghost_monsters {
             (corpse.radius, corpse.height * 4.0)
         } else {

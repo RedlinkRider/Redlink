@@ -158,9 +158,6 @@ parity plan unless a step is needed sooner.
     patched copy of `GameplayRandom::byte`.
   - [ ] A skill that exports a commit, runs the command and compares the
     result with a baseline.
-- [ ] Mark the kept quirks of the other crates with `// QUIRK:` comments, as
-  `redlink-engine` does. See [Reproducing original
-  behavior](engineering-standards.md#reproducing-original-behavior).
 - [ ] Add one `World` (or `Simulation`) type in `redlink-engine` that owns the
   level, sector movers, player and the single tic clock. Its entry point is
   `tick(commands)`, so a caller no longer keeps three objects in step.
