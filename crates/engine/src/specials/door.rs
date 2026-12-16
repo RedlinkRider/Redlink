@@ -55,20 +55,16 @@ impl Door {
         action: DoorAction,
     ) -> Option<Self> {
         let current = level.sector(sector)?.ceiling_height;
-        let (open_height, phase) = match action.kind {
-            DoorKind::OpenWaitClose | DoorKind::OpenStay => (
-                lowest_surrounding_ceiling(level, sector)? - DOOR_LIP,
-                DoorPhase::Opening,
-            ),
+        let open_height = match action.kind {
+            DoorKind::OpenWaitClose | DoorKind::OpenStay => {
+                lowest_surrounding_ceiling(level, sector)? - DOOR_LIP
+            }
             // A close-wait-open door reopens to where it started.
-            DoorKind::CloseWaitOpen => (current, DoorPhase::Closing),
-            DoorKind::CloseStay => (
-                lowest_surrounding_ceiling(level, sector)
-                    .map_or(current, |height| height - DOOR_LIP),
-                DoorPhase::Closing,
-            ),
+            DoorKind::CloseWaitOpen => current,
+            DoorKind::CloseStay => lowest_surrounding_ceiling(level, sector)
+                .map_or(current, |height| height - DOOR_LIP),
         };
-        Some(Self { action, open_height, phase })
+        Some(Self { action, open_height, phase: first_phase(action.kind) })
     }
 
     /// Schedules the door a sector special starts at level start, an
@@ -109,30 +105,9 @@ impl Door {
             return DoorStatus::Finished;
         };
         let (floor, ceiling) = (state.floor_height, state.ceiling_height);
-        let travel = self.action.speed * rate.step_seconds();
         match self.phase {
             DoorPhase::Opening => {
-                // Like the classic mover, reaching past the destination
-                // snaps to it, even when that is below the current height.
-                let reached = ceiling + travel >= self.open_height;
-                let next =
-                    if reached { self.open_height } else { ceiling + travel };
-                set_ceiling(level, sector, next);
-                // QUIRK: a snap downwards is undone when it leaves an
-                // occupant no room, but the door still counts as arrived, as
-                // in `T_MovePlane`.
-                if next < ceiling && !occupant_fits(level, sector, occupant) {
-                    set_ceiling(level, sector, ceiling);
-                }
-                if !reached {
-                    return DoorStatus::Active;
-                }
-                if self.action.kind == DoorKind::OpenWaitClose {
-                    self.wait(rate);
-                    DoorStatus::Active
-                } else {
-                    DoorStatus::Finished
-                }
+                self.open(level, sector, ceiling, occupant, rate)
             }
             DoorPhase::Waiting { remaining_steps } => {
                 let remaining_steps = remaining_steps.saturating_sub(1);
@@ -153,28 +128,73 @@ impl Door {
                 DoorStatus::Active
             }
             DoorPhase::Closing => {
-                let reached = ceiling - travel <= floor;
-                let next = if reached { floor } else { ceiling - travel };
-                set_ceiling(level, sector, next);
-                if !occupant_fits(level, sector, occupant) {
-                    // Doors never crush. A closing-only door holds; any
-                    // other door goes back up.
-                    set_ceiling(level, sector, ceiling);
-                    if self.action.kind != DoorKind::CloseStay {
-                        self.phase = DoorPhase::Opening;
-                    }
-                    return DoorStatus::Active;
-                }
-                if !reached {
-                    return DoorStatus::Active;
-                }
-                if self.action.kind == DoorKind::CloseWaitOpen {
-                    self.wait(rate);
-                    DoorStatus::Active
-                } else {
-                    DoorStatus::Finished
-                }
+                self.close(level, sector, floor, ceiling, occupant, rate)
             }
+        }
+    }
+
+    /// Raises the ceiling from `ceiling` toward the open height.
+    fn open(
+        &mut self,
+        level: &mut RuntimeLevel,
+        sector: RuntimeSectorId,
+        ceiling: f64,
+        occupant: Option<&impl MoverOccupant>,
+        rate: SimulationRate,
+    ) -> DoorStatus {
+        let travel = self.action.speed * rate.step_seconds();
+        // Like the classic mover, reaching past the destination snaps to it,
+        // even when that is below the current height.
+        let reached = ceiling + travel >= self.open_height;
+        let next = if reached { self.open_height } else { ceiling + travel };
+        set_ceiling(level, sector, next);
+        // QUIRK: a snap downwards is undone when it leaves an occupant no
+        // room, but the door still counts as arrived, as in `T_MovePlane`.
+        if next < ceiling && !occupant_fits(level, sector, occupant) {
+            set_ceiling(level, sector, ceiling);
+        }
+        if !reached {
+            return DoorStatus::Active;
+        }
+        self.arrive(DoorKind::OpenWaitClose, rate)
+    }
+
+    /// Lowers the ceiling from `ceiling` toward `floor`. Doors never crush:
+    /// when an occupant has no room, a closing-only door holds and any other
+    /// door goes back up.
+    fn close(
+        &mut self,
+        level: &mut RuntimeLevel,
+        sector: RuntimeSectorId,
+        floor: f64,
+        ceiling: f64,
+        occupant: Option<&impl MoverOccupant>,
+        rate: SimulationRate,
+    ) -> DoorStatus {
+        let travel = self.action.speed * rate.step_seconds();
+        let reached = ceiling - travel <= floor;
+        let next = if reached { floor } else { ceiling - travel };
+        set_ceiling(level, sector, next);
+        if !occupant_fits(level, sector, occupant) {
+            set_ceiling(level, sector, ceiling);
+            if self.action.kind != DoorKind::CloseStay {
+                self.phase = DoorPhase::Opening;
+            }
+            return DoorStatus::Active;
+        }
+        if !reached {
+            return DoorStatus::Active;
+        }
+        self.arrive(DoorKind::CloseWaitOpen, rate)
+    }
+
+    /// Ends a move: a door of kind `waits` waits, any other finishes.
+    fn arrive(&mut self, waits: DoorKind, rate: SimulationRate) -> DoorStatus {
+        if self.action.kind == waits {
+            self.wait(rate);
+            DoorStatus::Active
+        } else {
+            DoorStatus::Finished
         }
     }
 
@@ -192,6 +212,14 @@ impl Door {
             | DoorPhase::Waiting { .. }
             | DoorPhase::Delayed { .. } => DoorPhase::Closing,
         };
+    }
+}
+
+/// The phase a door of `kind` starts in.
+const fn first_phase(kind: DoorKind) -> DoorPhase {
+    match kind {
+        DoorKind::OpenWaitClose | DoorKind::OpenStay => DoorPhase::Opening,
+        DoorKind::CloseWaitOpen | DoorKind::CloseStay => DoorPhase::Closing,
     }
 }
 
@@ -230,14 +258,7 @@ impl SectorMovers {
                 ActiveDoorUse::Reverse => door.reverse(),
                 ActiveDoorUse::Restart => {
                     door.action = action;
-                    door.phase = match action.kind {
-                        DoorKind::OpenWaitClose | DoorKind::OpenStay => {
-                            DoorPhase::Opening
-                        }
-                        DoorKind::CloseWaitOpen | DoorKind::CloseStay => {
-                            DoorPhase::Closing
-                        }
-                    };
+                    door.phase = first_phase(action.kind);
                 }
                 ActiveDoorUse::Ignore => return UseOutcome::NoEffect { line },
             }

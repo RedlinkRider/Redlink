@@ -1,6 +1,8 @@
 //! Fixed-step classic platform movers for tagged sectors.
 
-use super::floor::{FLOOR_SPEED, FloorMover, PlaneStepResult};
+use super::floor::{
+    FLOOR_SPEED, FloorMover, PlaneStepResult, next_higher_floor,
+};
 use super::occupants::MoverOccupant;
 use super::{PlatformAction, SectorMovers, SectorSpecial, SimulationRate};
 use crate::level::{RuntimeLevel, RuntimeSectorId};
@@ -119,6 +121,73 @@ impl SectorMovers {
     }
 }
 
+/// Where and how a platform travels, as its action sets it.
+struct Travel {
+    low: f64,
+    high: f64,
+    speed: f64,
+    cycle: Cycle,
+    phase: PlatformPhase,
+}
+
+impl Travel {
+    fn new(
+        level: &RuntimeLevel,
+        id: RuntimeSectorId,
+        action: PlatformAction,
+        starts_up: bool,
+    ) -> Option<Self> {
+        let current = level.sector(id)?.floor_height;
+        let lowest = || surrounding_floor_height(level, id, current, f64::min);
+        let travel = match action {
+            PlatformAction::DownWaitUpStay => Self {
+                low: lowest(),
+                high: current,
+                speed: FLOOR_SPEED * 4.0,
+                cycle: Cycle::DownWaitUpStay,
+                phase: PlatformPhase::Down,
+            },
+            PlatformAction::BlazingDownWaitUpStay => Self {
+                low: lowest(),
+                high: current,
+                speed: FLOOR_SPEED * 8.0,
+                cycle: Cycle::DownWaitUpStay,
+                phase: PlatformPhase::Down,
+            },
+            PlatformAction::PerpetualRaise => Self {
+                low: lowest(),
+                high: surrounding_floor_height(level, id, current, f64::max),
+                speed: FLOOR_SPEED,
+                cycle: Cycle::Perpetual,
+                phase: if starts_up {
+                    PlatformPhase::Up
+                } else {
+                    PlatformPhase::Down
+                },
+            },
+            PlatformAction::RaiseByAndChange { units } => {
+                Self::raise_and_change(current, current + f64::from(units))
+            }
+            PlatformAction::RaiseToNextAndChange => Self::raise_and_change(
+                current,
+                next_higher_floor(level, id, current),
+            ),
+            PlatformAction::Stop => return None,
+        };
+        Some(travel)
+    }
+
+    const fn raise_and_change(low: f64, high: f64) -> Self {
+        Self {
+            low,
+            high,
+            speed: FLOOR_SPEED / 2.,
+            cycle: Cycle::RaiseAndChange,
+            phase: PlatformPhase::Up,
+        }
+    }
+}
+
 impl PlatformMover {
     fn start(
         level: &RuntimeLevel,
@@ -128,56 +197,8 @@ impl PlatformMover {
         starts_up: bool,
         rate: SimulationRate,
     ) -> Option<Self> {
-        let current = level.sector(id)?.floor_height;
-        let (low, high, speed, cycle, phase) = match action {
-            PlatformAction::DownWaitUpStay
-            | PlatformAction::BlazingDownWaitUpStay => {
-                let low =
-                    surrounding_floor_height(level, id, current, f64::min);
-                let speed = if action == PlatformAction::BlazingDownWaitUpStay {
-                    FLOOR_SPEED * 8.0
-                } else {
-                    FLOOR_SPEED * 4.0
-                };
-                (
-                    low,
-                    current,
-                    speed,
-                    Cycle::DownWaitUpStay,
-                    PlatformPhase::Down,
-                )
-            }
-            PlatformAction::PerpetualRaise => (
-                surrounding_floor_height(level, id, current, f64::min),
-                surrounding_floor_height(level, id, current, f64::max),
-                FLOOR_SPEED,
-                Cycle::Perpetual,
-                if starts_up { PlatformPhase::Up } else { PlatformPhase::Down },
-            ),
-            PlatformAction::RaiseByAndChange { units } => (
-                current,
-                current + f64::from(units),
-                FLOOR_SPEED / 2.,
-                Cycle::RaiseAndChange,
-                PlatformPhase::Up,
-            ),
-            PlatformAction::RaiseToNextAndChange => {
-                let high = level
-                    .neighbours(id)
-                    .map(|sector| sector.floor_height)
-                    .filter(|&floor| floor > current)
-                    .reduce(f64::min)
-                    .unwrap_or(current);
-                (
-                    current,
-                    high,
-                    FLOOR_SPEED / 2.,
-                    Cycle::RaiseAndChange,
-                    PlatformPhase::Up,
-                )
-            }
-            PlatformAction::Stop => return None,
-        };
+        let Travel { low, high, speed, cycle, phase } =
+            Travel::new(level, id, action, starts_up)?;
         let wait_steps = if cycle == Cycle::RaiseAndChange {
             1
         } else {

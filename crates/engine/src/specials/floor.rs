@@ -302,12 +302,7 @@ impl FloorMover {
                 (ceiling - clearance, true, false)
             }
             FloorAction::RaiseToNextFloor { turbo } => {
-                let destination = neighbours()
-                    .map(|other| other.floor_height)
-                    .filter(|&floor| floor > current)
-                    .reduce(f64::min)
-                    .unwrap_or(current);
-                (destination, true, turbo)
+                (next_higher_floor(level, id, current), true, turbo)
             }
             FloorAction::LowerToLowest
             | FloorAction::LowerToLowestAndCopyNeighbour => {
@@ -419,4 +414,19 @@ impl FloorMover {
             PlaneStepResult::Moving
         }
     }
+}
+
+/// The lowest neighbouring floor above `current`, or `current` when there is
+/// none. Source: `P_FindNextHighestFloor`.
+pub(super) fn next_higher_floor(
+    level: &RuntimeLevel,
+    id: RuntimeSectorId,
+    current: f64,
+) -> f64 {
+    level
+        .neighbours(id)
+        .map(|other| other.floor_height)
+        .filter(|&floor| floor > current)
+        .reduce(f64::min)
+        .unwrap_or(current)
 }
