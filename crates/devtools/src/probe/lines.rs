@@ -6,8 +6,8 @@ use std::fmt::Write as _;
 
 use redlink_engine::{
     LevelOptions, LineActivator, LineCrossing, MapPoint, PlayerBody,
-    PlayerCommand, PlayerStepOutcome, RuntimeLevel, RuntimeLine, SectorMovers,
-    SimulationRate, SkillLevel, World,
+    PlayerCommand, RuntimeLevel, RuntimeLine, SectorMovers, SimulationRate,
+    SkillLevel, TicOutcome, World,
 };
 
 use super::digest::{Digest, deep};
@@ -173,7 +173,7 @@ fn run_on(world: &mut World, tics: u64, digest: &mut Digest) {
     let step = SimulationRate::DEFAULT.step_seconds();
     for tic in 0..tics {
         let outcome = world.advance(PlayerCommand::default(), false, step);
-        if outcome != PlayerStepOutcome::default() {
+        if outcome != TicOutcome::default() {
             digest.debug(&outcome);
             digest.number(tic);
         }

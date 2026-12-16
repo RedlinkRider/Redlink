@@ -238,7 +238,7 @@ fn a_paused_world_stands_still() {
     for tic in 0..35 {
         assert_eq!(
             world.advance(command(tic), true, step),
-            crate::PlayerStepOutcome::default()
+            crate::TicOutcome::default()
         );
     }
     assert!(world.is_paused());

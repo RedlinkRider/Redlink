@@ -10,7 +10,7 @@ use redlink_definitions::GameMessage;
 
 /// Requests a world's tics produced for the caller to handle.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct PlayerStepOutcome {
+pub struct TicOutcome {
     /// Set when a dead player asked to play the level again: whether the
     /// player could spawn.
     pub restart: Option<Result<(), PlayerSpawnError>>,
@@ -27,15 +27,12 @@ impl World {
     pub(super) fn run_tic(
         &mut self,
         command: Option<PlayerCommand>,
-    ) -> PlayerStepOutcome {
+    ) -> TicOutcome {
         let use_requested = std::mem::take(&mut self.pending_use);
         let alive = self.body.is_alive();
         let restart = (use_requested && !alive).then(|| self.restart());
         if restart == Some(Ok(())) {
-            return PlayerStepOutcome {
-                restart,
-                ..PlayerStepOutcome::default()
-            };
+            return TicOutcome { restart, ..TicOutcome::default() };
         }
         let Self { level, movers, body, .. } = self;
         let mut messages =
@@ -49,7 +46,7 @@ impl World {
         }
         movers.tic(level, Some(body));
         let exit_request = movers.take_exit_request();
-        PlayerStepOutcome { restart, use_outcome, exit_request, messages }
+        TicOutcome { restart, use_outcome, exit_request, messages }
     }
 
     /// Starts the level again with a fresh player. Source: `PST_REBORN`,

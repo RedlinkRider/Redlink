@@ -3,7 +3,7 @@
 
 mod tic;
 
-pub use tic::PlayerStepOutcome;
+pub use tic::TicOutcome;
 
 use crate::{
     PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers, SimulationRate,
@@ -41,9 +41,9 @@ impl World {
         command: PlayerCommand,
         use_requested: bool,
         elapsed_seconds: f64,
-    ) -> PlayerStepOutcome {
+    ) -> TicOutcome {
         if self.paused {
-            return PlayerStepOutcome::default();
+            return TicOutcome::default();
         }
         self.pending_use |= use_requested;
         let command = if elapsed_seconds.is_finite() {
@@ -51,7 +51,7 @@ impl World {
         } else {
             None
         };
-        let mut outcome = PlayerStepOutcome::default();
+        let mut outcome = TicOutcome::default();
         for _ in 0..self.movers.due_tics(elapsed_seconds) {
             let tic = self.run_tic(command);
             outcome.restart = outcome.restart.or(tic.restart);
@@ -71,9 +71,9 @@ impl World {
         &mut self,
         command: PlayerCommand,
         use_requested: bool,
-    ) -> PlayerStepOutcome {
+    ) -> TicOutcome {
         if self.paused {
-            return PlayerStepOutcome::default();
+            return TicOutcome::default();
         }
         self.pending_use |= use_requested;
         let command = self.body.frame_input(command);

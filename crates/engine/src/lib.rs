@@ -64,4 +64,4 @@ pub use things::{
     doom_pickup_kind, doom_thing_appearance,
 };
 pub use tic_command::{TicCommand, TicCommandBuilder, TicInput};
-pub use world::{PlayerStepOutcome, World};
+pub use world::{TicOutcome, World};
