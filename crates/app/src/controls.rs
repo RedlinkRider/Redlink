@@ -3,8 +3,8 @@
 use glam::Vec3;
 use redlink_definitions::GameMessage;
 use redlink_engine::{
-    PlayerBody, PlayerCommand, RuntimeLevel, RuntimeSectorId, SectorMovers,
-    SimulationRate, TicInput, UseOutcome, step_player,
+    PlayerBody, PlayerCommand, RuntimeLevel, RuntimeSectorId, TicInput,
+    UseOutcome, World,
 };
 use redlink_input::{CameraInput, HeldMovement, InputState};
 use redlink_render::{CameraPose, RenderError};
@@ -130,28 +130,21 @@ impl CameraViews {
 }
 
 struct PlayerController {
-    level: Box<RuntimeLevel>,
-    movers: Box<SectorMovers>,
-    body: PlayerBody,
+    world: Box<World>,
     view: Camera,
     pitch: f32,
 }
 
 impl RuntimeController {
     pub(super) fn new(
-        mut level: RuntimeLevel,
+        level: RuntimeLevel,
         body: PlayerBody,
         noclip: bool,
     ) -> Result<Self, RenderError> {
         let initial_view = camera_from_player(body, 0.0, 1.0)
             .ok_or(RenderError::InvalidCamera)?;
         let player = PlayerController {
-            movers: Box::new(SectorMovers::new(
-                &mut level,
-                SimulationRate::DEFAULT,
-            )),
-            level: Box::new(level),
-            body,
+            world: Box::new(World::new(level, body)),
             view: initial_view,
             pitch: 0.0,
         };
@@ -168,47 +161,47 @@ impl RuntimeController {
 
     /// Selects the other camera without changing gameplay simulation policy.
     pub(super) fn toggle_noclip(&mut self) {
-        if self.player.body.is_alive() {
+        if self.player.world.body().is_alive() {
             self.views.toggle();
         }
     }
 
     /// Toggles the god mode cheat and returns whether it is now on.
     pub(super) fn toggle_god_mode(&mut self) -> bool {
-        self.player.body.toggle_god_mode()
+        self.player.world.body_mut().toggle_god_mode()
     }
 
     pub(super) fn toggle_power(&mut self, power: redlink_engine::BeholdPower) {
-        self.player.body.toggle_power(power);
+        self.player.world.body_mut().toggle_power(power);
     }
 
     pub(super) fn give_choppers(&mut self) {
-        self.player.body.give_choppers();
+        self.player.world.body_mut().give_choppers();
     }
 
     pub(super) fn toggle_no_clipping(&mut self) -> bool {
-        self.player.body.toggle_no_clipping()
+        self.player.world.body_mut().toggle_no_clipping()
     }
 
     /// Gives every weapon, full ammunition, blue armor and, with `keys`,
     /// every key.
     pub(super) fn give_all_weapons(&mut self, keys: bool) {
-        self.player.body.give_all_weapons(keys);
+        self.player.world.body_mut().give_all_weapons(keys);
     }
 
     pub(super) fn select_weapon_slot(&mut self, slot: u8) {
-        self.player.body.select_weapon_slot(slot);
+        self.player.world.body_mut().select_weapon_slot(slot);
     }
 
     pub(super) fn set_ghost_monsters(&mut self, enabled: bool) {
-        self.player.level.set_ghost_monsters(enabled);
+        self.player.world.level_mut().set_ghost_monsters(enabled);
     }
 
     pub(super) fn set_compatibility_flags(
         &mut self,
         flags: redlink_definitions::CompatibilityFlags,
     ) {
-        self.player.level.set_compatibility_flags(flags);
+        self.player.world.level_mut().set_compatibility_flags(flags);
     }
 
     pub(super) fn set_always_run(&mut self, enabled: bool) {
@@ -248,7 +241,8 @@ impl RuntimeController {
     /// Shows a changed setting in the player's view at once, even while a
     /// menu stops the world.
     fn refresh_player_view(&mut self) {
-        let PlayerController { body, pitch, .. } = self.player;
+        let body = *self.player.world.body();
+        let pitch = self.player.pitch;
         if let Some(camera) = camera_from_player(body, pitch, self.view_bob) {
             self.player.view = camera;
         }
@@ -268,15 +262,15 @@ impl RuntimeController {
         simulate_gameplay: bool,
     ) -> (Camera, bool, Option<redlink_engine::ExitKind>, Vec<GameMessage>)
     {
-        let PlayerController { level, movers, body, view, pitch } =
-            &mut self.player;
+        let PlayerController { world, view, pitch } = &mut self.player;
         let mut view_input = input;
         let mut exit_request = None;
         let mut messages = Vec::new();
-        if simulate_gameplay {
+        world.set_paused(!simulate_gameplay);
+        if !world.is_paused() {
             let elapsed = f64::from(elapsed_seconds);
             let player_active = self.views.player_active();
-            let alive_before_step = body.is_alive();
+            let alive_before_step = world.body().is_alive();
             let command = if player_active && alive_before_step {
                 PlayerCommand {
                     yaw_delta_radians: f64::from(input.yaw),
@@ -289,20 +283,16 @@ impl RuntimeController {
             } else {
                 PlayerCommand::default()
             };
-            body.hold_attack(player_active && alive_before_step && attack);
-            let outcome = step_player(
-                level,
-                movers,
-                body,
-                command,
-                player_active && use_requested,
-                elapsed,
-            );
+            world
+                .body_mut()
+                .hold_attack(player_active && alive_before_step && attack);
+            let outcome =
+                world.advance(command, player_active && use_requested, elapsed);
             match outcome.restart {
                 Some(Ok(())) => {
                     *pitch = 0.0;
                     if let Some(camera) =
-                        camera_from_player(*body, 0.0, self.view_bob)
+                        camera_from_player(*world.body(), 0.0, self.view_bob)
                     {
                         *view = camera;
                         self.views = CameraViews::new(camera, false);
@@ -322,10 +312,10 @@ impl RuntimeController {
             if let Some(kind) = exit_request {
                 tracing::info!(?kind, "level exit requested");
             }
-            if body.is_alive() && player_active {
+            if world.body().is_alive() && player_active {
                 *pitch = next_pitch(*pitch, input.pitch, self.mouselook);
             }
-            if !body.is_alive() {
+            if !world.body().is_alive() {
                 if alive_before_step {
                     self.views.active = ActiveView::Player;
                 }
@@ -333,14 +323,14 @@ impl RuntimeController {
                 view_input = CameraInput::default();
             }
             if let Some(camera) =
-                camera_from_player(*body, *pitch, self.view_bob)
+                camera_from_player(*world.body(), *pitch, self.view_bob)
             {
                 *view = camera;
             }
-        } else if !body.is_alive() {
+        } else if !world.body().is_alive() {
             view_input = CameraInput::default();
         }
-        if !body.is_alive() {
+        if !world.body().is_alive() {
             view_input = CameraInput::default();
         }
         (
@@ -356,39 +346,40 @@ impl RuntimeController {
     ) -> (redlink_engine::SkillLevel, redlink_engine::PlayerInventory, u32)
     {
         (
-            self.player.level.skill(),
-            self.player.body.inventory_for_next_level(),
-            self.player.movers.level_tics(),
+            self.player.world.level().skill(),
+            self.player.world.body().inventory_for_next_level(),
+            self.player.world.movers().level_tics(),
         )
     }
 
     /// The gameplay level and body, independent of the selected camera.
     pub(super) fn player(&self) -> Option<(&RuntimeLevel, &PlayerBody)> {
-        Some((&self.player.level, &self.player.body))
+        Some((self.player.world.level(), self.player.world.body()))
     }
 
     /// Writes current render plane heights.
     pub(super) fn plane_heights(&self, out: &mut Vec<f32>) {
-        self.player.movers.interpolated_plane_heights(&self.player.level, out);
+        let world = &self.player.world;
+        world.movers().interpolated_plane_heights(world.level(), out);
     }
 
     /// Fraction of the next world tic elapsed, for drawing moving actors.
     pub(super) fn interpolation_alpha(&self) -> f64 {
-        self.player.movers.interpolation_alpha()
+        self.player.world.movers().interpolation_alpha()
     }
 
     /// Simulated level time, unchanged while gameplay simulation is stopped.
     pub(super) fn level_tics(&self) -> u32 {
-        self.player.movers.level_tics()
+        self.player.world.movers().level_tics()
     }
 
     pub(super) fn level_seconds(&self) -> f64 {
-        self.player.movers.level_seconds()
+        self.player.world.movers().level_seconds()
     }
 
     /// Whether a press has exchanged the switch texture of a linedef.
     pub(super) fn switch_toggled(&self, line: usize) -> bool {
-        self.player.movers.switch_toggled(line)
+        self.player.world.movers().switch_toggled(line)
     }
 
     /// Writes the light each sector is drawn in: its own, or the steady one
@@ -396,7 +387,11 @@ impl RuntimeController {
     pub(super) fn sector_lights(&self, out: &mut Vec<i32>) {
         out.clear();
         out.extend(
-            self.player.level.sectors().map(|sector| sector.light_level),
+            self.player
+                .world
+                .level()
+                .sectors()
+                .map(|sector| sector.light_level),
         );
         for (sector, light) in self.steady_lights() {
             if let Some(drawn) = out.get_mut(sector.index()) {
@@ -411,13 +406,19 @@ impl RuntimeController {
             .filter(|(lit, _)| *lit == sector)
             .last()
             .map(|(_, light)| light)
-            .or_else(|| Some(self.player.level.sector(sector)?.light_level))
+            .or_else(|| {
+                Some(self.player.world.level().sector(sector)?.light_level)
+            })
     }
 
     fn steady_lights(
         &self,
     ) -> impl Iterator<Item = (RuntimeSectorId, i32)> + '_ {
-        self.player.movers.steady_lights().filter(|_| !self.flickering_lights)
+        self.player
+            .world
+            .movers()
+            .steady_lights()
+            .filter(|_| !self.flickering_lights)
     }
 }
 

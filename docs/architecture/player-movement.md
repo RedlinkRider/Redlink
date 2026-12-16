@@ -18,8 +18,8 @@ not renderer mesh construction or window event handling.
   interpolate between tics.
 * With mouselook, the default, vertical mouse motion changes pitch. Pitch only aims the player's shots and missiles when
   autoaim finds no target, as Helion does; level, as in the original, when the view is centred. Turning Options > Mouse
-  Controls > Mouselook off levels the view and ignores vertical motion, giving the classic view. The free-flight camera still
-  pitches.
+  Controls > Mouselook off levels the view and ignores vertical motion, giving the classic view. The free-flight camera
+  still pitches.
 * While the strafe key is held in the player view, horizontal mouse motion adds side movement at the classic mouse
   scale. The engine retains it across updates with no elapsed tic and consumes it on the first tic, even if the strafe
   key is released before then. Additional tics in the same update do not repeat it. Free-flight keeps mouse yaw.
@@ -168,10 +168,11 @@ fading by one per tic, picks a gold palette, and a radiation suit with more than
 the few original facts the level reads later (the map format, each sector's ceiling flat, each line's front sidedef) are
 copied onto its own state. A future feature that needs another original value copies it the same way.
 
-The application owns the active `RuntimeLevel` and `PlayerBody`, but gameplay state changes through the engine player's
-update operation. The app maps physical input to `redlink-input` actions and state, then translates routed movement axes
-and yaw into engine-owned `PlayerCommand` values before calling the engine's `step_player` operation. It processes
-movement and crossings, then the use action, then runs the [world
+The application owns the active `World`, which holds the `RuntimeLevel`, its sector movers and the `PlayerBody`;
+gameplay state changes through the world's operations. The app maps physical input to `redlink-input` actions and
+state, then translates routed movement axes and yaw into engine-owned `PlayerCommand` values before calling
+`World::advance`. While a menu is open, the screen melts or the world is frozen, the app pauses the world with
+`World::set_paused`. Each advance processes movement and crossings, then the use action, then runs the [world
 tic](sector-movers.md#fixed-step-movers-on-the-world-tic) with the player's weapon, the actors, the movers and the
 lights, and last reports an exit request. The body stores its feet position, horizontal and vertical velocity, yaw and
 grounded state. The application derives a renderer camera from the body's eye position. Camera pitch does not affect
