@@ -17,6 +17,9 @@ impl Session {
             return;
         };
         let player = self.runtime.as_ref().and_then(RuntimeController::player);
+        // QUIRK: Nightmare refuses most cheats, as the released executables
+        // do; linuxdoom-1.10 has the check in `ST_Responder` commented out.
+        // Switched by `nightmare_refuses_cheats`.
         if action.refused_on_nightmare()
             && player.is_some_and(|(level, _)| {
                 level.skill() == SkillLevel::Nightmare

@@ -845,6 +845,9 @@ impl Session {
                     .accessibility
                     .fixed_colormap(player)
                     .map(u32::from),
+                // QUIRK: the sky keeps its colours under invulnerability, as
+                // in `R_DrawPlanes`. Switched by
+                // `sky_unaffected_by_invulnerability`.
                 fixed_sky: !flags.sky_unaffected_by_invulnerability,
             });
             renderer.set_hall_of_mirrors(flags.hall_of_mirrors);
