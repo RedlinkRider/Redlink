@@ -7,6 +7,7 @@ use super::attack::angle_between;
 use super::chase::FLOAT_SPEED;
 use super::{ActorId, PlayerHit, RuntimeActor};
 use crate::player::query_position;
+use redlink_definitions::actors::ActorFlags;
 
 /// Fall per tic gravity adds. Source: `GRAVITY`.
 const GRAVITY: f64 = 1.0;
@@ -102,37 +103,15 @@ impl RuntimeLevel {
         let [x, y, _] = &mut actor.momentum;
         *x = x.clamp(-MAX_MOVE, MAX_MOVE);
         *y = y.clamp(-MAX_MOVE, MAX_MOVE);
-        let (mut dx, mut dy) = (*x, *y);
         let corpse = actor.health == 0;
         let mut flags = state.definition().flags;
         flags.dropoff |= corpse;
-        let mut floor = None;
-        let positive_only = self.profile.flags.positive_moves_split_only;
-        while dx != 0.0 || dy != 0.0 {
-            let (step_x, step_y) =
-                next_move_step(&mut dx, &mut dy, positive_only);
-            let Some(actor) = self.actors.get(id) else { return };
-            let destination = super::super::MapPoint {
-                x: actor.position.x + step_x,
-                y: actor.position.y + step_y,
-            };
-            let (from, feet_z) = (actor.position, actor.feet_z);
-            let Ok(floor_z) = self.try_move(actor, destination, flags, player)
-            else {
-                if let Some(actor) = self.actors.get_mut(id) {
-                    actor.momentum[0] = 0.0;
-                    actor.momentum[1] = 0.0;
-                }
-                return;
-            };
-            self.set_actor_pose(id, destination, feet_z);
-            if self.cross_special_lines(id, from, player) {
-                return;
-            }
-            floor = Some(floor_z);
-        }
-        let Some(actor) = self.actors.get(id) else { return };
-        let Some(floor) = floor.filter(|&floor| actor.feet_z <= floor) else {
+        let Some(floor) = self.step_by_momentum(id, flags, player) else {
+            return;
+        };
+        let Some(actor) =
+            self.actors.get(id).filter(|actor| actor.feet_z <= floor)
+        else {
             return;
         };
         let [x, y, _] = actor.momentum;
@@ -158,6 +137,45 @@ impl RuntimeLevel {
         }
     }
 
+    /// Moves actor `id` by its horizontal momentum in the original's steps.
+    /// Returns the floor at the end, or `None` when a step was blocked, which
+    /// stops the actor, when a crossed line ended its move, or when there
+    /// was no move.
+    fn step_by_momentum(
+        &mut self,
+        id: ActorId,
+        flags: ActorFlags,
+        player: Option<SightBody>,
+    ) -> Option<f64> {
+        let [mut dx, mut dy, _] = self.actors.get(id)?.momentum;
+        let mut floor = None;
+        let positive_only = self.profile.flags.positive_moves_split_only;
+        while dx != 0.0 || dy != 0.0 {
+            let (step_x, step_y) =
+                next_move_step(&mut dx, &mut dy, positive_only);
+            let actor = self.actors.get(id)?;
+            let destination = super::super::MapPoint {
+                x: actor.position.x + step_x,
+                y: actor.position.y + step_y,
+            };
+            let (from, feet_z) = (actor.position, actor.feet_z);
+            let Ok(floor_z) = self.try_move(actor, destination, flags, player)
+            else {
+                if let Some(actor) = self.actors.get_mut(id) {
+                    actor.momentum[0] = 0.0;
+                    actor.momentum[1] = 0.0;
+                }
+                return None;
+            };
+            self.set_actor_pose(id, destination, feet_z);
+            if self.cross_special_lines(id, from, player) {
+                return None;
+            }
+            floor = Some(floor_z);
+        }
+        floor
+    }
+
     /// Classic `P_ZMovement` for an actor that is not a missile: it moves by
     /// its vertical momentum and stops at the highest floor and the lowest
     /// ceiling its radius reaches. Above that floor, gravity pulls it down
@@ -177,21 +195,9 @@ impl RuntimeLevel {
         else {
             return;
         };
-        // Effects use the floor and ceiling under their middle, as
-        // `P_SpawnMobj` sets them. A lookup where a shot grazed a wall may
-        // find the far side.
-        let own_sector = flags
-            .no_blockmap
-            .then(|| {
-                let lookup = || self.point_sector(actor.position).ok();
-                actor.shot_sector.or_else(lookup)
-            })
-            .flatten()
-            .and_then(|sector| self.sector(sector));
-        let (floor, ceiling) = own_sector.map_or(
-            (query.geometry.floor_z, query.geometry.ceiling_z),
-            |sector| (sector.floor_height, sector.ceiling_height),
-        );
+        let (floor, ceiling) = self
+            .vertical_bounds(actor, flags)
+            .unwrap_or((query.geometry.floor_z, query.geometry.ceiling_z));
         let mut rise = actor.momentum[2];
         let mut feet_z = actor.feet_z + rise;
         if flags.float && !actor.skull_fly && !actor.in_float {
@@ -213,6 +219,24 @@ impl RuntimeLevel {
             actor.momentum[2] = rise;
             actor.grounded |= feet_z == floor && rise == 0.0;
         }
+    }
+
+    /// The floor and ceiling of an effect, which uses those under its middle
+    /// as `P_SpawnMobj` sets them; `None` for any other actor, which uses
+    /// those its radius reaches. A lookup where a shot grazed a wall may find
+    /// the far side.
+    fn vertical_bounds(
+        &self,
+        actor: &RuntimeActor,
+        flags: ActorFlags,
+    ) -> Option<(f64, f64)> {
+        let lookup = || self.point_sector(actor.position).ok();
+        let sector = flags
+            .no_blockmap
+            .then(|| actor.shot_sector.or_else(lookup))
+            .flatten()
+            .and_then(|sector| self.sector(sector))?;
+        Some((sector.floor_height, sector.ceiling_height))
     }
 
     /// The rise of classic `P_ZMovement` for a floating monster at `feet_z`:

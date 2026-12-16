@@ -1,7 +1,9 @@
 //! The pain elemental, which spits lost souls.
 
 use super::super::{RuntimeLevel, SightBody, SkillLevel};
-use super::{ActorId, ActorState, RuntimeActorSpawn, whole_degrees};
+use super::{
+    ActorId, ActorState, ActorTarget, RuntimeActorSpawn, whole_degrees,
+};
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// Lost souls on the map beyond which no more are spat.
@@ -42,15 +44,7 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let soul = ActorClass::LostSoul.definition();
-        let lost_souls = self
-            .actors
-            .iter()
-            .filter(|actor| {
-                actor.state.is_some_and(|state| {
-                    state.definition().class == ActorClass::LostSoul
-                })
-            })
-            .count();
+        let lost_souls = self.lost_soul_count();
         let Some(spitter) = self.actors.get(id) else { return };
         let Some(spitter_radius) =
             spitter.state.map(|state| state.definition().radius)
@@ -82,15 +76,7 @@ impl RuntimeLevel {
         ) else {
             return;
         };
-        let nightmare = self.skill == SkillLevel::Nightmare;
-        let fast = self.fast_monsters();
-        if let Some(actor) = self.actors.get_mut(soul_id) {
-            actor.state = ActorState::enter(soul, StateLabel::Spawn, 0)
-                .map(|state| state.with_fast_monsters(fast));
-            actor.reaction_time =
-                if nightmare { 0 } else { soul.reaction_time };
-            actor.target = target;
-        }
+        self.wake_lost_soul(soul_id, target);
         let blocked = self.actors.get(soul_id).is_none_or(|actor| {
             self.try_move(actor, position, soul.flags, player).is_err()
         });
@@ -98,6 +84,34 @@ impl RuntimeLevel {
             self.damage_by_actor(soul_id, 10_000, id, player);
         } else {
             self.skull_attack(soul_id, player);
+        }
+    }
+
+    /// The lost souls in the level, which a pain elemental counts before it
+    /// spits another.
+    fn lost_soul_count(&self) -> usize {
+        self.actors
+            .iter()
+            .filter(|actor| {
+                actor.state.is_some_and(|state| {
+                    state.definition().class == ActorClass::LostSoul
+                })
+            })
+            .count()
+    }
+
+    /// Starts a spat lost soul `id` in its spawn state, ready to attack
+    /// `target` at once on Nightmare.
+    fn wake_lost_soul(&mut self, id: ActorId, target: Option<ActorTarget>) {
+        let soul = ActorClass::LostSoul.definition();
+        let nightmare = self.skill == SkillLevel::Nightmare;
+        let fast = self.fast_monsters();
+        if let Some(actor) = self.actors.get_mut(id) {
+            actor.state = ActorState::enter(soul, StateLabel::Spawn, 0)
+                .map(|state| state.with_fast_monsters(fast));
+            actor.reaction_time =
+                if nightmare { 0 } else { soul.reaction_time };
+            actor.target = target;
         }
     }
 }
