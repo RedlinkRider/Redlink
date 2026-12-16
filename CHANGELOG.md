@@ -4,7 +4,8 @@
 
 ### Features
 
-- Add Lookstrafe under Options > Mouse Controls to strafe with horizontal mouse motion.
+- Add Lookstrafe under Options > Mouse Controls to strafe with horizontal mouse
+  motion.
 - Hold either Alt key and move the mouse sideways to strafe.
 - Close the automap when the player dies. Tab can open it again.
 - Show repeated messages in one row with a count such as `(x2)`. Each repeat
@@ -19,8 +20,9 @@
 - Add Stretch Sky under Options > Display Options. It makes the sky as tall as
   the view, so rooms with a sky floor show it down to the bottom. It is off by
   default.
-- Give the Options categories fuller names, and split Video into Display Options,
-  for how the view looks, and Video Settings, for gamma and vertical sync.
+- Give the Options categories fuller names, and split Video into Display
+  Options, for how the view looks, and Video Settings, for gamma and vertical
+  sync.
 - Fill Options > Accessibility. Set how much the view and the weapon bob and how
   strong the red and gold tints are. Draw flickering rooms in a steady light,
   turn off the light or the picture of the muzzle flash, and brighten dark
@@ -29,6 +31,10 @@
 - Fill Options > Dev Settings in builds with developer tools: fly the camera
   freely, freeze the world, show the position, show the graphics backend and
   draw calls, hide the weapon and quit with a second Escape.
+- Add `redlink dev probe`, which plays scripted games, special lines, pickups
+  and position checks on every WAD in a folder and writes digests of how the
+  engine plays. With `--against` it compares two runs, so a change that must
+  not change play can be checked.
 
 ### Architecture
 

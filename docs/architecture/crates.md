@@ -25,7 +25,7 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
 | [`redlink-engine`](../../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, Doom thing appearance/blocking definitions, specials, and automap. Builds a level from a map's `MapData`; it does not read WADs. |
 | [`redlink-render`](../../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
 | [`redlink-ui`](../../crates/ui/src/lib.rs) | Owns reusable WAD-backed screen presentation: bitmap-font layout, screen composition helpers and the developer menu. It emits renderer sprite batches and UI actions, not gameplay mutations. |
-| [`redlink-devtools`](../../crates/devtools/src/lib.rs) | Owns the developer tools: the IWAD, GPU, map geometry and actor simulation reports, the frame statistics, the view snapshot, and the view coverage report. Uses the libraries' public APIs only. |
+| [`redlink-devtools`](../../crates/devtools/src/lib.rs) | Owns the developer tools: the IWAD, GPU, map geometry and actor simulation reports, the frame statistics, the view snapshot, the view coverage report, and the play probe. Uses the libraries' public APIs only. |
 | [`redlink-samples`](../../crates/samples/src/lib.rs) | Holds the demo snippets as examples. Uses the libraries' public APIs only. |
 | [`xtask`](../../xtask/src/main.rs) | Runs workspace checks, including the devtools dependency check, and counts Rust source lines. |
 
@@ -43,7 +43,7 @@ Document shared indices, units, and timing wherever they cross a crate boundary.
 The library crates must be usable without the app. Two crates prove it:
 
 * `redlink-devtools` gathers every developer tool: the IWAD, GPU, map geometry and actor simulation reports, the frame
-  statistics, the view snapshot and the view coverage report. The app reaches it only through its optional `devtools`
+  statistics, the view snapshot, the view coverage report and the play probe. The app reaches it only through its optional `devtools`
   feature.
 * `redlink-samples` holds short, standalone examples such as
   [loading a map](../../crates/samples/examples/read_map.rs) and

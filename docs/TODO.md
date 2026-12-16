@@ -154,8 +154,6 @@ parity plan unless a step is needed sooner.
   - [ ] Try to take most important of it into an .md file.
   - [ ] Integrate what's possible from it into other docs.
   - [ ] Actually enforce these across every crate expected to be programmable!
-- [ ] Finish `redlink dev probe`: add the special lines and the scripted games, the two subjects of the
-  readability probe in `~/.cache/redlink-parked/readability-probe/eng` it does not run yet.
 - [ ] Implement `hitscan_thing_diagonal`: the flag can be set in the
   configuration file and Options, but no code reads it. See [compatibility
   flags](compatibility-flags.md#hitscan_thing_diagonal).
