@@ -115,7 +115,7 @@ Agents MUST follow the commit-size rules in
       following the impact-prefix and mechanical-operation rules in
       [Shape of a commit](docs/engineering-standards.md#shape-of-a-commit). The
       version-step subject remains the exact target version. Include the
-      reason when production staged LOC exceeds 400.
+      reason when production staged LOC exceeds 300.
    5. Wait for the owner to confirm the commit before staging or
       implementing the next one.
 6. **Never split after the fact as a substitute for planning.** If a change

@@ -441,14 +441,16 @@ a mechanical commit (below).
 
 | Bucket | Limit per commit |
 |---|---|
-| Production staged LOC | at most 400; 401–800 only with a stated reason; never more than 800 |
+| Production staged LOC | at most 300; 301–800 only with a stated reason; never more than 800 |
 | Test staged LOC | at most 800 |
 | All buckets together | at most 1,200 |
-| Files touched | at most 15 |
+| Files touched | at most 15, not counting the documentation and changelog of the change |
 
-* A commit over 400 production staged LOC MUST say why it cannot be split,
+* A commit over 300 production staged LOC MUST say why it cannot be split,
   in the commit body or in the hand-over to the committer. "A new module
   that cannot exist partially" is a reason. "It was written together" is not.
+* When a new shared helper would need more callers changed than the file limit allows, one commit adds the helper with
+  its first callers, and further commits move the remaining callers in groups.
 * **Mechanical commits** are exempt from the size limits: pure moves or
   renames, formatting-only changes, generated code, and imported tables or
   fixtures with recorded provenance. They MUST contain nothing else, and
