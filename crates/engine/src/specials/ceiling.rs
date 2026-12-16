@@ -94,15 +94,8 @@ impl CeilingMover {
             CeilingAction::RaiseToHighestAndLowerFloor => level
                 .lines()
                 .filter(|line| line.has_two_sided_flag())
-                .filter_map(|line| match (line.front, line.back) {
-                    (Some(front), Some(back)) if front == id => {
-                        level.sector(back)
-                    }
-                    (Some(front), Some(back)) if back == id => {
-                        level.sector(front)
-                    }
-                    _ => None,
-                })
+                .filter_map(|line| line.other_side(id))
+                .filter_map(|other| level.sector(other))
                 .map(|other| other.ceiling_height)
                 .reduce(f64::max)
                 .unwrap_or(ceiling_height),

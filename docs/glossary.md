@@ -301,6 +301,9 @@ for a classic or community concept.
 * **One-sided and two-sided lines.** A one-sided line has only a front
   sidedef and blocks; a two-sided line joins two sectors. Source:
   `ML_TWOSIDED`.
+* **Opening.** The vertical gap through a two-sided line, from the higher of
+  its two floors to the lower of its two ceilings. Source: `openbottom`,
+  `opentop`, `P_LineOpening`.
 * **Line flags.** Linedef flags such as blocking (blocks everything),
   block monsters and secret (drawn one-sided on the automap; monsters do not
   open its door). Source: `ML_BLOCKING`, `ML_BLOCKMONSTERS`, `ML_SECRET`.

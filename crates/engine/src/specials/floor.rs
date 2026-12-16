@@ -279,13 +279,7 @@ impl FloorMover {
     ) -> Option<Self> {
         let sector = level.sector(id)?;
         let current = sector.floor_height;
-        let neighbours = || {
-            level.lines().filter_map(|line| match (line.front, line.back) {
-                (Some(front), Some(back)) if front == id => level.sector(back),
-                (Some(front), Some(back)) if back == id => level.sector(front),
-                _ => None,
-            })
-        };
+        let neighbours = || level.neighbours(id);
         let (destination, rising, turbo) = match action {
             FloorAction::RaiseBy { units }
             | FloorAction::RaiseByAndCopyFront { units } => {

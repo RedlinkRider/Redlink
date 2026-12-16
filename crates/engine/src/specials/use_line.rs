@@ -57,16 +57,9 @@ pub(crate) fn find_use_target(
                 front_side: point_on_front_side(origin, line.start, line.end),
             };
         }
-        let open = match (line.front, line.back) {
-            (Some(front), Some(back)) => level
-                .sector(front)
-                .zip(level.sector(back))
-                .is_some_and(|(front, back)| {
-                    front.ceiling_height.min(back.ceiling_height)
-                        > front.floor_height.max(back.floor_height)
-                }),
-            _ => false,
-        };
+        let open = level
+            .line_sectors(line)
+            .is_some_and(|(front, back)| front.opening_with(back).is_open());
         if !open {
             return UseTarget::Blocked { line: index };
         }

@@ -289,15 +289,7 @@ pub(super) fn neighbour_lights(
     level: &RuntimeLevel,
     sector: RuntimeSectorId,
 ) -> impl Iterator<Item = i32> + '_ {
-    level
-        .lines()
-        .filter_map(move |line| match (line.front, line.back) {
-            (Some(front), Some(back)) if front == sector => Some(back),
-            (Some(front), Some(back)) if back == sector => Some(front),
-            _ => None,
-        })
-        .filter_map(|neighbour| level.sector(neighbour))
-        .map(|neighbour| neighbour.light_level)
+    level.neighbours(sector).map(|neighbour| neighbour.light_level)
 }
 
 #[cfg(test)]

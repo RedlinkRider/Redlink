@@ -354,13 +354,7 @@ pub(crate) fn lowest_surrounding_ceiling(
     sector: RuntimeSectorId,
 ) -> Option<f64> {
     level
-        .lines()
-        .filter_map(|line| match (line.front, line.back) {
-            (Some(front), Some(back)) if front == sector => Some(back),
-            (Some(front), Some(back)) if back == sector => Some(front),
-            _ => None,
-        })
-        .filter_map(|neighbour| level.sector(neighbour))
+        .neighbours(sector)
         .map(|neighbour| neighbour.ceiling_height)
         .reduce(f64::min)
 }

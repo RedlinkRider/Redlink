@@ -163,16 +163,7 @@ impl PlatformMover {
             ),
             PlatformAction::RaiseToNextAndChange => {
                 let high = level
-                    .lines()
-                    .filter_map(|line| match (line.front, line.back) {
-                        (Some(front), Some(back)) if front == id => {
-                            level.sector(back)
-                        }
-                        (Some(front), Some(back)) if back == id => {
-                            level.sector(front)
-                        }
-                        _ => None,
-                    })
+                    .neighbours(id)
                     .map(|sector| sector.floor_height)
                     .filter(|&floor| floor > current)
                     .reduce(f64::min)
@@ -271,16 +262,9 @@ fn surrounding_floor_height(
     current: f64,
     choose: fn(f64, f64) -> f64,
 ) -> f64 {
-    level.lines().fold(current, |height, line| {
-        let neighbour = match (line.front, line.back) {
-            (Some(front), Some(back)) if front == id => Some(back),
-            (Some(front), Some(back)) if back == id => Some(front),
-            _ => None,
-        };
-        neighbour
-            .and_then(|sector| level.sector(sector))
-            .map_or(height, |sector| choose(height, sector.floor_height))
-    })
+    level
+        .neighbours(id)
+        .fold(current, |height, sector| choose(height, sector.floor_height))
 }
 
 #[cfg(test)]

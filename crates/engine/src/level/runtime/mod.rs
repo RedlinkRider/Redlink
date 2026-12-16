@@ -167,6 +167,30 @@ impl RuntimeSector {
             sound_target: None,
         }
     }
+
+    /// The opening between this sector and `back`, across a line. Source:
+    /// `P_LineOpening`.
+    pub(crate) fn opening_with(&self, back: &Self) -> Opening {
+        Opening {
+            floor: self.floor_height.max(back.floor_height),
+            ceiling: self.ceiling_height.min(back.ceiling_height),
+        }
+    }
+}
+
+/// The vertical gap through a two-sided line: from the higher floor to the
+/// lower ceiling. Source: `openbottom`, `opentop`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Opening {
+    pub(crate) floor: f64,
+    pub(crate) ceiling: f64,
+}
+
+impl Opening {
+    /// Whether anything can pass: the ceiling is above the floor.
+    pub(crate) fn is_open(self) -> bool {
+        self.ceiling > self.floor
+    }
 }
 
 /// A collision-relevant map boundary.
@@ -201,6 +225,20 @@ impl RuntimeLine {
     #[must_use]
     pub const fn is_one_sided(&self) -> bool {
         self.front.is_none() || self.back.is_none()
+    }
+
+    /// The sector across this line from `sector`, if the line has two sides
+    /// and one of them is `sector`. A line with `sector` on both sides gives
+    /// `sector` itself. Source: `getNextSector`.
+    pub(crate) fn other_side(
+        &self,
+        sector: RuntimeSectorId,
+    ) -> Option<RuntimeSectorId> {
+        match (self.front, self.back) {
+            (Some(front), Some(back)) if front == sector => Some(back),
+            (Some(front), Some(back)) if back == sector => Some(front),
+            _ => None,
+        }
     }
 }
 
@@ -746,6 +784,26 @@ impl RuntimeLevel {
     /// Iterates mutable sector state in sector index order.
     pub fn sectors(&self) -> impl ExactSizeIterator<Item = &RuntimeSector> {
         self.sectors.iter()
+    }
+
+    /// The sector across each two-sided line of `sector`, once per line, in
+    /// line order.
+    pub(crate) fn neighbours(
+        &self,
+        sector: RuntimeSectorId,
+    ) -> impl Iterator<Item = &RuntimeSector> + '_ {
+        self.lines
+            .iter()
+            .filter_map(move |line| line.other_side(sector))
+            .filter_map(|neighbour| self.sector(neighbour))
+    }
+
+    /// The front and back sectors of `line`, if it has both.
+    pub(crate) fn line_sectors(
+        &self,
+        line: &RuntimeLine,
+    ) -> Option<(&RuntimeSector, &RuntimeSector)> {
+        self.sector(line.front?).zip(self.sector(line.back?))
     }
 
     pub(crate) fn sector_mut(
