@@ -9,10 +9,9 @@ use crate::things::{DoomThingKind, doom_thing_appearance};
 use redlink_definitions::actors::{
     ActorClass, BossDeathEffect, BossDeathSpecial, WeaponType, doom_actor,
 };
-use redlink_resources::{DecodedMap, LumpName, MapNodeChild};
+use redlink_resources::{LumpName, MapFormat, MapNodeChild};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
-use std::sync::Arc;
 use thiserror::Error;
 
 mod actors;
@@ -167,6 +166,8 @@ pub struct RuntimeSector {
     pub floor_flat: Option<LumpName>,
     pub(crate) lower_texture_height: Option<u16>,
     pub ceiling_height: f64,
+    /// Flat on the sector ceiling, as the map sets it.
+    pub ceiling_flat: Option<LumpName>,
     /// Light level; classic shading uses `0..=255` and clamps the rest.
     pub light_level: i32,
     /// Special translated under the level's compatibility profile.
@@ -186,6 +187,7 @@ impl RuntimeSector {
             floor_flat: None,
             lower_texture_height: None,
             ceiling_height,
+            ceiling_flat: None,
             light_level: 255,
             special: SectorSpecial::NONE,
             tag: 0,
@@ -233,6 +235,8 @@ pub struct RuntimeLine {
     pub special: LineSpecial,
     /// Sector tag that tagged actions on this line select.
     pub tag: i32,
+    /// The map's index of the linedef's front sidedef.
+    pub front_sidedef: Option<usize>,
 }
 
 impl RuntimeLine {
@@ -377,9 +381,8 @@ pub struct RuntimeLevel {
     pub(super) respawn: bool,
     collected_things: BTreeSet<RuntimeThingId>,
     thing_pickup_revision: u64,
-    /// Full parser-owned map snapshot, including original map-lump bytes, so
-    /// engine adapters can expose format-specific fields incrementally.
-    source_map: Option<Arc<DecodedMap>>,
+    /// The map's record encoding; a level built in a test has none.
+    map_format: Option<MapFormat>,
     teleport_destinations: BTreeMap<RuntimeSectorId, Vec<TeleportDestination>>,
     pub(crate) keys: Vec<KeyPickup>,
     initial_keys: Vec<KeyPickup>,
@@ -704,9 +707,7 @@ impl RuntimeLevel {
     /// Whether the level comes from a Doom-format map; a level built in a
     /// test has no map.
     fn is_classic_doom(&self) -> bool {
-        self.source_map.as_deref().is_some_and(|map| {
-            map.format() == redlink_resources::MapFormat::Doom
-        })
+        self.map_format == Some(MapFormat::Doom)
     }
 
     /// Whether this map thing exists in a single-player game at the selected
@@ -725,10 +726,11 @@ impl RuntimeLevel {
                     != 0)
     }
 
-    /// The complete decoded source map retained for this level's lifetime.
+    /// The record encoding of the map this level was built from; a level
+    /// built in a test has none.
     #[must_use]
-    pub fn source_map(&self) -> Option<&DecodedMap> {
-        self.source_map.as_deref()
+    pub const fn map_format(&self) -> Option<MapFormat> {
+        self.map_format
     }
 
     /// Returns a map thing by its stable decoded-order identity.

@@ -225,16 +225,17 @@ The implemented WAD loading flow is:
    Redlink adapter does not expose yet.
 5. `RuntimeLevel::load` in the engine selects a compatibility profile from map evidence, decodes the map wall
    textures with the game palette, then constructs `RuntimeLevel` from the `DecodedMap` and starts the new game. The
-   app decodes the palettes and flats it draws with. The level derives mutable gameplay geometry and things while
-   retaining the complete `DecodedMap` snapshot for its lifetime.
+   app decodes the palettes and flats it draws with. The level derives mutable gameplay geometry and things, and copies
+   the few original facts it reads later (the map format, each sector's ceiling flat, each line's front sidedef) onto
+   its own state instead of keeping the `DecodedMap`.
 6. The app builds renderer-neutral `MapScene` geometry from the same decoded map and the runtime level's moving-sector
    state. It then resolves materials, colormaps, HUD/menu pictures and world-thing sprites into owned scene assets.
 7. `StartupScene` packages the scene, render assets, `RuntimeLevel`, player body, palette, pictures, episode data and
    world sprites. `Session::new` moves those values into app-owned session state, constructs the runtime controller, and
    uploads scene/material data to `redlink-render`.
 8. The window session owns presentation and the live runtime controller; engine state changes remain in
-   `redlink-engine`, and the renderer owns GPU copies only. The decoded map and original map-lump bytes remain reachable
-   through `RuntimeLevel::source_map()` for the full level lifetime.
+   `redlink-engine`, and the renderer owns GPU copies only. Nothing keeps the decoded map once startup has built the
+   scene and the level; a later feature that needs original map data keeps it where it needs it.
 
 On native startup, the app creates the window and renderer before starting resource selection and map decoding on a
 worker thread. The event loop presents the loading screen while the worker reports its current stage and eventually

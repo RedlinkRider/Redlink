@@ -78,7 +78,7 @@ impl RuntimeLevel {
             respawn: false,
             collected_things: BTreeSet::new(),
             thing_pickup_revision: 0,
-            source_map: None,
+            map_format: None,
             initial_keys: keys.clone(),
             keys,
             profile,

@@ -159,9 +159,9 @@ rounded up, so the first red palette is never shown, as in the original. Otherwi
 fading by one per tic, picks a gold palette, and a radiation suit with more than 128 tics left, or blinking in its last
 128, picks the green one. Both counts fade only while the player lives.
 
-`RuntimeLevel` also retains a shared `DecodedMap` snapshot for the full level lifetime. Runtime geometry and actors are
-derived views; normalized parser arenas and the original map marker/data-lump bytes remain available through
-`source_map()` for future features instead of being discarded during startup.
+`RuntimeLevel` does not keep the `DecodedMap` it was built from. Runtime geometry and actors are derived from it, and
+the few original facts the level reads later (the map format, each sector's ceiling flat, each line's front sidedef) are
+copied onto its own state. A future feature that needs another original value copies it the same way.
 
 The application owns the active `RuntimeLevel` and `PlayerBody`, but gameplay state changes through the engine player's
 update operation. The app maps physical input to `redlink-input` actions and state, then translates routed movement axes
@@ -179,8 +179,8 @@ the view pitch. The engine lowers the eye and turns the body, one tic at a time;
 Pressing Use while dead starts a fresh attempt of the same map from the in-memory runtime data. The level restores its
 original lines, sector planes, key pickups and uncollected map things, removes dynamic actors, and resets its mover
 clock. A newly spawned `PlayerBody` restores default health, armor, ammunition, powers and keys; the automap's explored
-lines, marks, and view are reset too. The resource store and decoded map are retained, so this path does not read the
-WAD again.
+lines, marks, and view are reset too. The level restores itself from its own state, so this path does not read the WAD
+or decode the map again.
 
 The crossing-aware player update checks for keys and pickups at the starting position and again before dispatching
 crossings for each accepted substep. The motion-only update leaves those interactions to its caller. Gameplay can

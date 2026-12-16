@@ -35,6 +35,7 @@ impl RuntimeLevel {
                 flags,
                 special: LineSpecial::NONE,
                 tag: 0,
+                front_sidedef: None,
             })
             .collect();
         let blockmap_origin = super::super::blockmap::lowest_corner(

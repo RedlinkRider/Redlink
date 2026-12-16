@@ -61,7 +61,7 @@ impl RuntimeLevel {
             .unwrap_or_default();
         level.map30 = map.name().eq_ignore_ascii_case("MAP30");
         level.boss_deaths = boss_death_specials(map.name());
-        level.source_map = Some(source_map);
+        level.map_format = Some(map.format());
         Ok(level)
     }
 }
@@ -102,6 +102,7 @@ fn runtime_sectors(
             floor_flat: sector.floor_flat,
             lower_texture_height: None,
             ceiling_height: f64::from(sector.ceiling_height),
+            ceiling_flat: sector.ceiling_flat,
             light_level: sector.light_level,
             special: decode_sector_special(
                 sector.special,
@@ -146,6 +147,7 @@ fn runtime_lines(
             flags: line.flags,
             special: decode_line_special(line.special, map.format(), profile),
             tag: line.tag,
+            front_sidedef: line.front,
         });
     }
     Ok(lines)

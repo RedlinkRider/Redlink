@@ -48,6 +48,11 @@
   the actor storage and the cell grids, line lists and node tree have files of
   their own. Every kept quirk of the original is marked with a `QUIRK:`
   comment.
+- Keep lump names and the decoded map records in `redlink-definitions`;
+  `redlink-resources` still re-exports them. A runtime level no longer keeps
+  the decoded map: `RuntimeLevel::source_map()` is gone, and the level keeps
+  the map format (`map_format()`), each sector's ceiling flat and each line's
+  front sidedef itself.
 
 ### Fixed bugs
 

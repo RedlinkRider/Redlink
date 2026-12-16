@@ -1,5 +1,7 @@
 mod support;
 
+use std::sync::Arc;
+
 use super::parts::{LevelParts, RuntimeSubsectors};
 use super::*;
 use crate::{LevelLoadError, LevelOptions};
@@ -130,7 +132,9 @@ fn one_sector_level(things: &[TestThing]) -> RuntimeLevel {
     .unwrap()
 }
 
-fn decode_e1m1(wad: Vec<u8>) -> (Arc<DecodedMap>, WallTextureCatalog) {
+fn decode_e1m1(
+    wad: Vec<u8>,
+) -> (Arc<redlink_resources::DecodedMap>, WallTextureCatalog) {
     let mut resources = ResourceStore::new();
     resources.mount_wad_bytes("runtime-map.wad", wad).unwrap();
     let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
@@ -227,7 +231,7 @@ fn runtime_things_keep_stable_decoded_order_identity() {
 }
 
 #[test]
-fn runtime_retains_the_complete_decoded_map_snapshot() {
+fn runtime_keeps_the_map_facts_it_uses() {
     let (source_map, textures) = decode_e1m1(one_sector_map_wad());
     let level = RuntimeLevel::from_decoded(
         Arc::clone(&source_map),
@@ -236,17 +240,18 @@ fn runtime_retains_the_complete_decoded_map_snapshot() {
     )
     .unwrap();
 
-    let retained = level.source_map().unwrap();
-    assert!(std::ptr::eq(retained, source_map.as_ref()));
-    assert_eq!(retained.thing_count(), 2);
+    assert_eq!(level.map_format(), Some(MapFormat::Doom));
     assert_eq!(
-        retained
+        level
             .things()
             .map(|thing| (thing.type_id, thing.flags))
             .collect::<Vec<_>>(),
         [(1, 7), (0xFEDC, 0xA55A)]
     );
-    assert_eq!(level.things().count(), 2);
+    let sectors = source_map.sectors().map(|sector| sector.ceiling_flat);
+    assert!(level.sectors().map(|sector| sector.ceiling_flat).eq(sectors));
+    let fronts = source_map.linedefs().map(|line| line.front);
+    assert!(level.lines().map(|line| line.front_sidedef).eq(fronts));
 }
 
 #[test]
@@ -661,7 +666,7 @@ fn a_level_loads_from_mounted_resources_and_reports_its_stages() {
         level.options(),
         LevelOptions { skill: SkillLevel::Easy, ..options }
     );
-    assert!(std::ptr::eq(level.source_map().unwrap(), loaded.map.as_ref()));
+    assert_eq!(level.map_format(), Some(loaded.map.format()));
     assert!(matches!(
         RuntimeLevel::load(
             &resources,

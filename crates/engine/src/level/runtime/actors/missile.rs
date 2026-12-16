@@ -430,8 +430,7 @@ impl RuntimeLevel {
 
     /// Whether the sector's ceiling shows the sky.
     pub(super) fn has_sky_ceiling(&self, sector: RuntimeSectorId) -> bool {
-        self.source_map()
-            .and_then(|map| map.sectors().nth(sector.index()))
+        self.sector(sector)
             .and_then(|sector| sector.ceiling_flat)
             .is_some_and(|flat| flat.as_str() == SKY_FLAT)
     }

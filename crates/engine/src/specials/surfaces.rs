@@ -80,10 +80,9 @@ fn tagged_indices(
 #[must_use]
 pub fn scrolling_sides(level: &RuntimeLevel) -> BTreeMap<usize, u32> {
     let mut sides = BTreeMap::<usize, u32>::new();
-    let Some(map) = level.source_map() else { return sides };
-    for (decoded, line) in map.linedefs().zip(level.lines()) {
+    for line in level.lines() {
         if let (Some(side), LineAction::ScrollWall { texels_per_tic }) =
-            (decoded.front, line.special.action)
+            (line.front_sidedef, line.special.action)
         {
             let rate = sides.entry(side).or_default();
             *rate = rate.saturating_add(u32::from(texels_per_tic));

@@ -37,10 +37,7 @@ impl WorldThingSprites {
             cells: Vec::new(),
             reach: 0.0,
         };
-        if !level
-            .source_map()
-            .is_some_and(|map| map.format() == MapFormat::Doom)
-        {
+        if level.map_format() != Some(MapFormat::Doom) {
             // TODO: Add format-specific thing appearance tables before
             // interpreting Hexen, UDMF, Doom 64, or unknown map type IDs.
             return result;
