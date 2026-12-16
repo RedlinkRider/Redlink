@@ -63,10 +63,37 @@ impl PlayerBody {
         messages
     }
 
+    /// One tic of a world: collects items where the body stands, moves it
+    /// with `command` if there is one, then collects where it was blocked
+    /// and where it ends.
+    pub(crate) fn tic_with_items(
+        &mut self,
+        level: &mut RuntimeLevel,
+        command: Option<PlayerCommand>,
+        mut on_crossing: impl FnMut(
+            &mut RuntimeLevel,
+            &mut Self,
+            LineCrossing,
+        ) -> ControlFlow<()>,
+    ) -> Vec<GameMessage> {
+        let mut messages = self.collect_touching_items(level);
+        if let Some(command) = command {
+            let _ = self.tic_with_crossings(
+                level,
+                command,
+                &mut messages,
+                &mut on_crossing,
+            );
+        }
+        messages.extend(self.collect_at_blocked_moves(level));
+        messages.extend(self.collect_touching_items(level));
+        messages
+    }
+
     /// One tic of movement with `command`, as `frame_input` returned it:
     /// collects items after each accepted substep into `messages`, then
     /// reports that substep's special crossings. `Break` stops the tic.
-    pub(crate) fn tic_with_crossings(
+    fn tic_with_crossings(
         &mut self,
         level: &mut RuntimeLevel,
         command: PlayerCommand,

@@ -102,19 +102,12 @@ fn exit_sector_requests_an_exit_when_health_reaches_ten() {
     map.set_test_sector_light(0, 255, 11);
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.apply_damage(90);
-    let mut movers =
-        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
+    let mut world = crate::World::new(map, body);
 
-    let outcome = crate::step_player(
-        &mut map,
-        &mut movers,
-        &mut body,
-        PlayerCommand::default(),
-        false,
-        1.0 / TIC_RATE,
-    );
+    let outcome = world.tick(PlayerCommand::default(), false);
 
     assert_eq!(outcome.exit_request, Some(crate::ExitKind::Normal));
+    let body = world.body_mut();
     assert_eq!(body.inventory().health(), 1);
     assert_eq!(body.apply_damage(50), 0);
     assert!(body.is_alive());
@@ -126,19 +119,11 @@ fn the_exit_sector_turns_god_mode_off() {
     map.set_test_sector_light(0, 255, 11);
     let mut body = PlayerBody::spawn(&map).unwrap();
     assert!(body.toggle_god_mode());
-    let mut movers =
-        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
+    let mut world = crate::World::new(map, body);
 
-    crate::step_player(
-        &mut map,
-        &mut movers,
-        &mut body,
-        PlayerCommand::default(),
-        false,
-        1.0 / TIC_RATE,
-    );
+    world.tick(PlayerCommand::default(), false);
 
-    assert!(!body.inventory().god_mode());
+    assert!(!world.body().inventory().god_mode());
 }
 
 #[test]
@@ -165,7 +150,7 @@ fn monster_hits_on_world_tics_push_the_player_away() {
 
 #[test]
 fn damage_adds_to_the_pain_flash_up_to_100_and_fades_once_a_tic() {
-    let mut map = level(&[]);
+    let map = level(&[]);
     let mut body = PlayerBody::spawn(&map).unwrap();
     body.inventory.health = 200;
     body.apply_damage(30);
@@ -175,18 +160,11 @@ fn damage_adds_to_the_pain_flash_up_to_100_and_fades_once_a_tic() {
     assert_eq!(body.damage_count(), 30);
     body.inventory.powers.invulnerability_tics = 0;
 
-    let mut movers =
-        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
+    let mut world = crate::World::new(map, body);
     for _ in 0..10 {
-        crate::step_player(
-            &mut map,
-            &mut movers,
-            &mut body,
-            PlayerCommand::default(),
-            false,
-            1.0 / TIC_RATE,
-        );
+        world.tick(PlayerCommand::default(), false);
     }
+    let body = world.body_mut();
     assert_eq!(body.damage_count(), 20);
     body.apply_damage(150);
     assert_eq!(body.damage_count(), 100);
@@ -195,25 +173,18 @@ fn damage_adds_to_the_pain_flash_up_to_100_and_fades_once_a_tic() {
 #[test]
 fn the_player_remembers_where_the_monster_that_hurt_them_stood() {
     let mut map = level(&[]);
-    let mut body = PlayerBody::spawn(&map).unwrap();
     let zombieman = map.add_test_monster(p(-200.0, 0.0), 3004);
-    let mut movers =
-        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
+    let body = PlayerBody::spawn(&map).unwrap();
+    let mut world = crate::World::new(map, body);
     for _ in 0..35 * 30 {
-        crate::step_player(
-            &mut map,
-            &mut movers,
-            &mut body,
-            PlayerCommand::default(),
-            false,
-            1.0 / TIC_RATE,
-        );
-        if body.inventory().health() < 100 {
+        world.tick(PlayerCommand::default(), false);
+        if world.body().inventory().health() < 100 {
             break;
         }
     }
+    let position = world.level().actor(zombieman).unwrap().position();
+    let body = world.body_mut();
     assert!(body.inventory().health() < 100);
-    let position = map.actor(zombieman).unwrap().position();
     assert_eq!(body.attacker(), Some(position));
 
     body.apply_damage(1);

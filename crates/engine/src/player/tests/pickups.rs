@@ -44,17 +44,9 @@ fn player_contacts_are_separate_from_the_motion_only_update() {
     assert_eq!(body.inventory(), inventory);
     assert!(!map.thing_collected(item));
 
-    let mut movers =
-        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
-    crate::step_player(
-        &mut map,
-        &mut movers,
-        &mut body,
-        PlayerCommand::default(),
-        false,
-        0.0,
-    );
-    assert!(map.thing_collected(item));
+    let mut world = crate::World::new(map, body);
+    world.tick(PlayerCommand::default(), false);
+    assert!(world.level().thing_collected(item));
 }
 
 #[test]

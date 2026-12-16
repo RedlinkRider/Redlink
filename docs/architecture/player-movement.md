@@ -172,11 +172,13 @@ The application owns the active `World`, which holds the `RuntimeLevel`, its sec
 gameplay state changes through the world's operations. The app maps physical input to `redlink-input` actions and
 state, then translates routed movement axes and yaw into engine-owned `PlayerCommand` values before calling
 `World::advance`. While a menu is open, the screen melts or the world is frozen, the app pauses the world with
-`World::set_paused`. Each advance processes movement and crossings, then the use action, then runs the [world
-tic](sector-movers.md#fixed-step-movers-on-the-world-tic) with the player's weapon, the actors, the movers and the
-lights, and last reports an exit request. The body stores its feet position, horizontal and vertical velocity, yaw and
-grounded state. The application derives a renderer camera from the body's eye position. Camera pitch does not affect
-movement or collision, only the aim of shots that autoaim finds no target for; body yaw drives movement.
+`World::set_paused`. Each advance turns and aims the player at once, then runs every tic that is due: movement and
+crossings, then the use action, then the [world tic](sector-movers.md#fixed-step-movers-on-the-world-tic) with the
+player's weapon, the actors, the movers and the lights; last it reports an exit request. A use waits for the next tic.
+Since the player and the world take turns on every tic, frames of any length play the same. The body stores its feet
+position, horizontal and vertical velocity, yaw and grounded state. The application derives a renderer camera from the
+body's eye position. Camera pitch does not affect movement or collision, only the aim of shots that autoaim finds no
+target for; body yaw drives movement.
 
 When player health reaches zero, the app returns to the player's view, discards gameplay and camera input, and levels
 the view pitch. The engine lowers the eye and turns the body, one tic at a time; see

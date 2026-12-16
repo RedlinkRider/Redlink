@@ -35,8 +35,9 @@ For a given rate, results do not depend on frame timing. Elapsed frame time ente
 most 0.25 s per frame (the app passes at most 0.1 s); frame times summing to a step boundary within rounding error reach
 it. The renderer receives plane heights interpolated between the last two steps by the accumulator's remainder.
 
-`SectorMovers::tic` runs one whole world tic, not only the movers, and `SectorMovers::advance` runs the tics that fit in
-the elapsed time. Each tic runs, in this order: the player's damage and weapon, the monsters and other actors, what the
+`SectorMovers::tic` runs one whole world tic, not only the movers. A `World` counts the tics due on the movers' clock
+and runs each after the player's move; `SectorMovers::advance` runs them alone, for movers stepped without a world. Each
+tic runs, in this order: the player's damage and weapon, the monsters and other actors, what the
 monsters activated, their hits on the player, the moving planes, the lights, and the switch textures. The order decides
 which random number each part draws, so it must not change by accident.
 

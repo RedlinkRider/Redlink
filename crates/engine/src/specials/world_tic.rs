@@ -26,6 +26,12 @@ impl SectorMovers {
         }
     }
 
+    /// Advances the clock by `elapsed_seconds` and returns the whole tics now
+    /// due, for a caller that runs them itself.
+    pub(crate) fn due_tics(&mut self, elapsed_seconds: f64) -> u32 {
+        self.clock.advance(elapsed_seconds)
+    }
+
     /// Runs one world tic: the player's weapon and sector, the monsters,
     /// the movers, the lights and the switches.
     pub fn tic(

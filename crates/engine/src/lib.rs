@@ -10,7 +10,6 @@ mod intermission;
 pub(crate) mod level;
 mod player;
 mod random;
-mod simulation;
 mod specials;
 mod things;
 mod tic_command;
@@ -47,8 +46,6 @@ pub use player::{
     PositionQueryResult, TintStrength, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack,
     WeaponType, check_position, query_position, trace_actors,
 };
-pub use simulation::PlayerStepOutcome;
-pub(crate) use simulation::step_player;
 pub use specials::{
     ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,
     DoorKind, ExitKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,
@@ -67,4 +64,4 @@ pub use things::{
     doom_pickup_kind, doom_thing_appearance,
 };
 pub use tic_command::{TicCommand, TicCommandBuilder, TicInput};
-pub use world::World;
+pub use world::{PlayerStepOutcome, World};

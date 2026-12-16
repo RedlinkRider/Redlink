@@ -157,14 +157,12 @@ parity plan unless a step is needed sooner.
 - [ ] Implement `hitscan_thing_diagonal`: the flag can be set in the
   configuration file and Options, but no code reads it. See [compatibility
   flags](compatibility-flags.md#hitscan_thing_diagonal).
-- [ ] Add one `World` (or `Simulation`) type in `redlink-engine` that owns the
-  level, sector movers, player and the single tic clock. Its entry point is
-  `tick(commands)`, so a caller no longer keeps three objects in step.
-  - [ ] Run the player tic from that clock instead of the body's own
-    `tic_remainder`, so the player and the movers cannot differ by a tic.
-  - [ ] Move the per-frame orchestration of `step_player` and the app's
-    exit and message handling behind it.
-  - [ ] Move the existing determinism and allocation checks onto it.
+- [ ] Move the engine tests that step a lone body or lone movers
+  (`PlayerBody::update`, `update_with_crossings`, `SectorMovers::advance`)
+  onto `World`, then drop those stepping functions and the body's own
+  `tic_remainder`. `World` no longer uses them.
+- [ ] Only the 35 Hz `SimulationRate` is used. Drop the configurable rate, or
+  let `World` run at it, since the player's tic is always 35 Hz.
 - [ ] Narrow the engine's public API. `lib.rs` re-exports about 100 items.
   Make internals such as `PositionBlockReason`, `LineCrossing` and the
   per-special action enums crate-private, and give the app one small query

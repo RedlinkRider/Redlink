@@ -247,3 +247,22 @@ fn a_paused_world_stands_still() {
     world.advance(command(0), false, step);
     assert_eq!(world.movers().level_tics(), 2);
 }
+
+#[test]
+fn play_is_the_same_whatever_the_frame_rate() {
+    let tic = SimulationRate::DEFAULT.step_seconds();
+    let play = |frame: f64, frames: u32| {
+        let mut world = world();
+        world.body_mut().hold_attack(true);
+        let command = PlayerCommand { forward: 1.0, ..Default::default() };
+        for _ in 0..frames {
+            world.advance(command, false, frame);
+        }
+        format!("{:#?}\n{:#?}", world.level(), world.body())
+    };
+    let one_tic_frames = play(tic, 140);
+    let two_tic_frames = play(2.0 * tic, 70);
+    let half_tic_frames = play(tic / 2.0, 280);
+    assert_eq!(first_difference(&one_tic_frames, &two_tic_frames), None);
+    assert_eq!(first_difference(&one_tic_frames, &half_tic_frames), None);
+}

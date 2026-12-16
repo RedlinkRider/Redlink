@@ -71,10 +71,14 @@
 - Add `World` to `redlink-engine`: one running level with its sector movers and
   player, advanced with `World::advance` and paused with `World::set_paused`.
   The app, the developer tools and the samples run levels through it, and
-  `step_player` is no longer public.
+  `step_player` is no longer public. `World::tick` runs exactly one tic.
 
 ### Fixed bugs
 
+- Play no longer depends on the frame rate. When one frame covers several
+  tics, the player and the world take turns on every tic, as in the original,
+  instead of the player making all its moves first. A use now waits for the
+  next tic.
 - Leave blue armor on the floor when the player already has 200 armor points,
   also when they came from armor bonuses, as in the original and Helion. It
   used to be picked up and raise the armor class.

@@ -23,15 +23,12 @@ fn use_opens_a_door_to_the_lowest_neighbour_ceiling_less_its_lip() {
 #[test]
 fn gameplay_step_uses_the_updated_yaw_then_advances_the_door() {
     let start = p(-40., 0.);
-    let mut level = corridor(0., start, &[]);
-    let mut body = body_at(0., start, 90.);
-    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
-    let elapsed = movers.rate().step_seconds();
+    let level = corridor(0., start, &[]);
+    let body = body_at(0., start, 90.);
+    let mut world = crate::World::new(level, body);
+    let elapsed = SimulationRate::DEFAULT.step_seconds();
 
-    let outcome = crate::step_player(
-        &mut level,
-        &mut movers,
-        &mut body,
+    let outcome = world.advance(
         PlayerCommand {
             yaw_delta_radians: -std::f64::consts::FRAC_PI_2,
             ..Default::default()
@@ -40,15 +37,16 @@ fn gameplay_step_uses_the_updated_yaw_then_advances_the_door() {
         elapsed,
     );
 
+    let level = world.level();
     assert_eq!(
         outcome.use_outcome,
         Some(UseOutcome::DoorStarted {
             line: WEST_DOOR_LINE,
-            sector: door_sector(&level),
+            sector: door_sector(level),
         }),
     );
     assert_eq!(outcome.exit_request, None);
-    assert!(door_ceiling(&level) > 0.0);
+    assert!(door_ceiling(level) > 0.0);
 }
 
 #[test]

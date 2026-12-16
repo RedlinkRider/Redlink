@@ -1,19 +1,25 @@
 //! One running level: the level, its sector movers and its player, advanced
 //! together.
 
+mod tic;
+
+pub use tic::PlayerStepOutcome;
+
 use crate::{
-    PlayerBody, PlayerCommand, PlayerStepOutcome, RuntimeLevel, SectorMovers,
-    SimulationRate, step_player,
+    PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers, SimulationRate,
 };
 
 /// A running level with its sector movers and player, as Helion's `World`.
-/// Running it takes one call per frame; while paused it stands still.
+/// Each tic moves the player and then runs the world tic, as the original's
+/// `P_Ticker`; while paused it stands still.
 #[derive(Clone, Debug)]
 pub struct World {
     level: RuntimeLevel,
     movers: SectorMovers,
     body: PlayerBody,
     paused: bool,
+    /// A use asked for since the last tic, kept for the next one.
+    pending_use: bool,
 }
 
 impl World {
@@ -22,12 +28,14 @@ impl World {
     #[must_use]
     pub fn new(mut level: RuntimeLevel, body: PlayerBody) -> Self {
         let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
-        Self { level, movers, body, paused: false }
+        Self { level, movers, body, paused: false, pending_use: false }
     }
 
-    /// Advances the world by `elapsed_seconds` of play with the player's
-    /// `command`. Use restarts the level for a dead player. A paused world
-    /// does nothing.
+    /// Advances the world by the whole tics that fit in `elapsed_seconds`
+    /// and the time left over from earlier frames. The player turns and aims
+    /// at once; each tic then moves the player with `command` and runs the
+    /// world tic. A use waits for the next tic and restarts the level for a
+    /// dead player. A paused world does nothing.
     pub fn advance(
         &mut self,
         command: PlayerCommand,
@@ -37,14 +45,39 @@ impl World {
         if self.paused {
             return PlayerStepOutcome::default();
         }
-        step_player(
-            &mut self.level,
-            &mut self.movers,
-            &mut self.body,
-            command,
-            use_requested,
-            elapsed_seconds,
-        )
+        self.pending_use |= use_requested;
+        let command = if elapsed_seconds.is_finite() {
+            self.body.frame_input(command)
+        } else {
+            None
+        };
+        let mut outcome = PlayerStepOutcome::default();
+        for _ in 0..self.movers.due_tics(elapsed_seconds) {
+            let tic = self.run_tic(command);
+            outcome.restart = outcome.restart.or(tic.restart);
+            outcome.use_outcome = outcome.use_outcome.or(tic.use_outcome);
+            outcome.exit_request = outcome.exit_request.or(tic.exit_request);
+            outcome.messages.extend(tic.messages);
+            if outcome.restart == Some(Ok(())) {
+                break;
+            }
+        }
+        outcome
+    }
+
+    /// Runs exactly one tic with the player's `command`, as [`Self::advance`]
+    /// runs each. A paused world does nothing.
+    pub fn tick(
+        &mut self,
+        command: PlayerCommand,
+        use_requested: bool,
+    ) -> PlayerStepOutcome {
+        if self.paused {
+            return PlayerStepOutcome::default();
+        }
+        self.pending_use |= use_requested;
+        let command = self.body.frame_input(command);
+        self.run_tic(command)
     }
 
     /// Stops or resumes play, as the original's `paused`.

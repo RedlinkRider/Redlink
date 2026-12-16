@@ -87,7 +87,7 @@ impl PlayerBody {
     /// mouse strafe kept for the next tic. Returns the command the tics run
     /// with, a still one for a dead player; none for input that is not
     /// finite.
-    pub(super) fn frame_input(
+    pub(crate) fn frame_input(
         &mut self,
         command: PlayerCommand,
     ) -> Option<PlayerCommand> {
