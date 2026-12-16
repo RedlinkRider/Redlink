@@ -36,7 +36,7 @@ use web_time::Instant;
 use clap::Parser;
 #[cfg(not(target_arch = "wasm32"))]
 use cli::{Cli, LaunchRequest, normalize_legacy_args};
-use redlink_engine::{LevelLoadError, PlayerSpawnError, RuntimeMapError};
+use redlink_engine::{PlayerSpawnError, RuntimeMapError};
 use redlink_render::RenderError;
 use redlink_render::mesh::SceneError;
 #[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
@@ -84,8 +84,6 @@ enum AppError {
     Scene(#[from] SceneError),
     #[error(transparent)]
     RuntimeMap(#[from] RuntimeMapError),
-    #[error(transparent)]
-    LevelLoad(#[from] LevelLoadError),
     #[error("player-one start is not usable: {0:?}")]
     PlayerSpawn(PlayerSpawnError),
     #[cfg(feature = "devtools")]

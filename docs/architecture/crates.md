@@ -102,11 +102,11 @@ Import count alone says little about these costs. The following are candidates f
 1. The application turns arguments into a launch request. The startup loader asks `redlink-resources` to mount the WADs,
    resolve the selected map, and decode the content. [Launch request](command-line.md#decision) · [Resource loading
    sequence](resources.md#loading-sequence) · [Startup loader](../../crates/app/src/startup.rs)
-2. The decoded map feeds the engine and renderer. `RuntimeLevel::load` resolves the compatibility profile from decoded
-   map evidence and builds `RuntimeLevel` for gameplay; the renderer builds `MapScene` for drawing. The renderer turns
-   the scene and decoded resources into its upload format (`SceneAssets::decode`), and the app uploads them with
-   `Renderer::upload_map_scene` when it opens a session. [Runtime
-   ownership](player-movement.md#runtime-ownership-and-data-flow) · [CPU scene
+2. The decoded map feeds the engine and renderer. `ResourceStore::load_map` decodes the map, its `MapData` and its wall
+   textures; `RuntimeLevel::start` resolves the compatibility profile from the map's evidence and builds `RuntimeLevel`
+   for gameplay from the `MapData`; the renderer builds `MapScene` for drawing. The renderer turns the scene and decoded
+   resources into its upload format (`SceneAssets::decode`), and the app uploads them with `Renderer::upload_map_scene`
+   when it opens a session. [Runtime ownership](player-movement.md#runtime-ownership-and-data-flow) · [CPU scene
    builder](../../crates/render/src/scene/mesh/mod.rs) · [Scene assets and
    upload](../../crates/render/src/scene_assets.rs)
 3. The app's event loop maps winit events through its binding and routing adapter into `redlink-input` semantic actions

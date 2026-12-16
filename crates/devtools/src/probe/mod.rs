@@ -17,10 +17,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use redlink_definitions::{GameMission, MapNamingScheme};
-use redlink_engine::{LevelOptions, LoadedLevel, RuntimeLevel};
+use redlink_engine::LevelOptions;
 use redlink_resources::{LumpName, Palette, ResourceStore};
 
 use crate::DevToolError;
+use crate::level::{LoadedLevel, start_level};
 
 /// What `redlink dev probe` records and where.
 #[derive(Clone, Debug)]
@@ -251,13 +252,7 @@ impl Game {
         map: LumpName,
         options: LevelOptions,
     ) -> Result<LoadedLevel, String> {
-        RuntimeLevel::load(
-            &self.store,
-            map,
-            &self.palette,
-            options,
-            &mut |_| {},
-        )
-        .map_err(|error| format!("{error} | {error:?}"))
+        start_level(&self.store, map, &self.palette, options)
+            .map_err(|error| format!("{error} | {error:?}"))
     }
 }

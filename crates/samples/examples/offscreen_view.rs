@@ -39,22 +39,28 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (palettes, palette) = resources.decode_game_palettes()?;
     let colormaps = resources.decode_game_colormaps()?;
     let flats = resources.decode_flats()?;
-    // Load the named map at the default skill without monsters. The empty callback ignores loading messages.
+    // Decode the named map and the wall textures it uses. The empty callback ignores loading messages.
+    let loaded = resources.load_map(
+        LumpName::parse(&map_name)?,
+        &palette,
+        &mut |_loading_status| {},
+    )?;
+    // Start the map as a new game at the default skill without monsters.
+    // The engine reads wall texture heights through the callback; the IWAD profile is not needed here.
     let options = LevelOptions {
         skill: SkillLevel::default(),
         no_monsters: true,
         ..LevelOptions::default()
     };
-    let mut loaded = RuntimeLevel::load(
-        &resources,
-        LumpName::parse(&map_name)?,
-        &palette,
+    let mut level = RuntimeLevel::start(
+        &loaded.data,
+        &|name| loaded.textures.side_height(name),
         options,
-        &mut |_loading_status| {},
+        None,
     )?;
     // Read animation and switch definitions for this game. Either set of definitions may be absent.
     let (animated, switches) =
-        resources.decode_texture_definitions(loaded.profile)?;
+        resources.decode_texture_definitions(level.profile())?;
     let texture_rules = TextureRules::with_definitions(
         animated.as_deref(),
         switches.as_deref(),
@@ -64,10 +70,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         &loaded.map,
         &loaded.textures,
         &flats,
-        &movable_sectors(&loaded.level),
+        &movable_sectors(&level),
         &texture_rules,
-        &scrolling_sides(&loaded.level),
-        &changing_floor_surfaces(&loaded.level),
+        &scrolling_sides(&level),
+        &changing_floor_surfaces(&level),
     )?;
     // Collect the source artwork, then decode the assets the scene uses.
     let sources = SceneSources {
@@ -81,14 +87,14 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // SectorMovers supplies floor and ceiling heights at the default simulation rate.
     // The renderer also needs the light level of each sector.
-    let movers = SectorMovers::new(&mut loaded.level, SimulationRate::DEFAULT);
+    let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     let mut plane_heights = Vec::new();
-    movers.interpolated_plane_heights(&loaded.level, &mut plane_heights);
+    movers.interpolated_plane_heights(&level, &mut plane_heights);
     let light_levels: Vec<_> =
-        loaded.level.sectors().map(|sector| sector.light_level).collect();
+        level.sectors().map(|sector| sector.light_level).collect();
 
     // Spawn player one to obtain the starting position, eye height and facing angle (yaw).
-    let player = PlayerBody::spawn(&loaded.level)
+    let player = PlayerBody::spawn(&level)
         .map_err(|error| format!("Could not spawn player one: {error:?}"))?;
     let (position, eye_height, yaw) = player.view_pose();
     // Convert the player's viewpoint to a renderer camera. Zero pitch looks straight ahead.

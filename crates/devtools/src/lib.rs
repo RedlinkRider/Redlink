@@ -19,7 +19,7 @@ mod viewpoint;
 
 use std::io;
 
-use redlink_engine::{LevelLoadError, PlayerSpawnError};
+use redlink_engine::{PlayerSpawnError, RuntimeMapError};
 use redlink_render::RenderError;
 use redlink_render::mesh::SceneError;
 use redlink_resources::ResourceError;
@@ -45,7 +45,7 @@ pub enum DevToolError {
     #[error(transparent)]
     Resource(#[from] ResourceError),
     #[error(transparent)]
-    LevelLoad(#[from] LevelLoadError),
+    RuntimeMap(#[from] RuntimeMapError),
     #[error(transparent)]
     Scene(#[from] SceneError),
     #[error(transparent)]

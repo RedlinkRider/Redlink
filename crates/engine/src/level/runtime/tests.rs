@@ -2,11 +2,9 @@ mod support;
 
 use super::parts::{LevelParts, RuntimeSubsectors};
 use super::*;
-use crate::{LevelLoadError, LevelOptions};
+use crate::LevelOptions;
 use redlink_definitions::MapData;
-use redlink_resources::{
-    LumpName, ResourceError, ResourceStore, WallTextureCatalog,
-};
+use redlink_resources::{LumpName, ResourceStore, WallTextureCatalog};
 
 const PLAYER_RADIUS: f64 = 16.0;
 const BLOCKING_LINE: u32 = 0x0001;
@@ -612,64 +610,31 @@ fn line_candidates_sort_and_dedup_inline_and_past_the_inline_room() {
     }
 }
 
-fn playpal_wad() -> Vec<u8> {
-    let palette = [9_u8; 768];
-    let mut bytes = b"PWAD".to_vec();
-    bytes.extend_from_slice(&1_i32.to_le_bytes());
-    bytes.extend_from_slice(&(12 + 768_i32).to_le_bytes());
-    bytes.extend_from_slice(&palette);
-    bytes.extend_from_slice(&12_i32.to_le_bytes());
-    bytes.extend_from_slice(&768_i32.to_le_bytes());
-    bytes.extend_from_slice(b"PLAYPAL\0");
-    bytes
-}
-
 #[test]
-fn a_level_loads_from_mounted_resources_and_reports_its_stages() {
-    let mut resources = ResourceStore::new();
-    resources.mount_wad_bytes("runtime-map.wad", one_sector_map_wad()).unwrap();
-    resources.mount_wad_bytes("palette.wad", playpal_wad()).unwrap();
-    let (_, palette) = resources.decode_game_palettes().unwrap();
+fn a_level_starts_as_a_new_game_with_its_options() {
+    let (map, textures) = decode_e1m1(one_sector_map_wad());
     let options = LevelOptions {
         skill: SkillLevel::Hard,
         no_monsters: true,
         fast: true,
         respawn: true,
     };
-    let mut stages = Vec::new();
 
-    let loaded = RuntimeLevel::load(
-        &resources,
-        LumpName::parse("E1M1").unwrap(),
-        &palette,
+    let mut level = RuntimeLevel::start(
+        &map,
+        &|name| textures.side_height(name),
         options,
-        &mut |stage| stages.push(stage),
+        None,
     )
     .unwrap();
 
-    assert_eq!(
-        stages,
-        ["Parsing map", "Decoding map textures", "Building runtime level"]
-    );
-    assert_eq!(loaded.map.name(), "E1M1");
-    let mut level = loaded.level;
     assert_eq!(level.options(), options);
+    assert_eq!(level.profile(), CompatibilityProfile::DEFAULT);
     level.start_new_game(SkillLevel::Easy);
     assert_eq!(
         level.options(),
         LevelOptions { skill: SkillLevel::Easy, ..options }
     );
-    assert_eq!(level.map_format(), Some(loaded.map.format()));
-    assert!(matches!(
-        RuntimeLevel::load(
-            &resources,
-            LumpName::parse("MAP01").unwrap(),
-            &palette,
-            options,
-            &mut |_| {},
-        ),
-        Err(LevelLoadError::Resource(ResourceError::MissingMap(_)))
-    ));
 }
 
 #[test]

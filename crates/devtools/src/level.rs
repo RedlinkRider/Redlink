@@ -1,17 +1,45 @@
 //! Reports that load one map of the mounted WADs.
 
 use std::io::Write;
+use std::sync::Arc;
 
 use redlink_engine::{
-    LevelOptions, LoadedLevel, RuntimeLevel, changing_floor_surfaces,
-    movable_sectors, scrolling_sides,
+    LevelOptions, RuntimeLevel, changing_floor_surfaces, movable_sectors,
+    scrolling_sides,
 };
 use redlink_render::mesh::{MapScene, TextureRules, build_map_scene};
 use redlink_resources::{
-    FlatCatalog, LumpName, Palette, PaletteSet, ResourceStore,
+    DecodedMap, FlatCatalog, LoadedMap, LumpName, Palette, PaletteSet,
+    ResourceStore, WallTextureCatalog,
 };
 
 use crate::DevToolError;
+
+/// A map of the mounted WADs started as a new game.
+pub(crate) struct LoadedLevel {
+    pub(crate) map: Arc<DecodedMap>,
+    /// The wall textures the map names.
+    pub(crate) textures: WallTextureCatalog,
+    pub(crate) level: RuntimeLevel,
+}
+
+/// Loads `map` with `palette` and starts it as a new game.
+pub(crate) fn start_level(
+    resources: &ResourceStore,
+    map: LumpName,
+    palette: &Palette,
+    options: LevelOptions,
+) -> Result<LoadedLevel, DevToolError> {
+    let LoadedMap { map, data, textures } =
+        resources.load_map(map, palette, &mut |_| {})?;
+    let level = RuntimeLevel::start(
+        &data,
+        &|name| textures.side_height(name),
+        options,
+        resources.base_iwad_profile().as_ref(),
+    )?;
+    Ok(LoadedLevel { map, textures, level })
+}
 
 fn load_level(
     resources: &ResourceStore,
@@ -19,7 +47,7 @@ fn load_level(
     options: LevelOptions,
 ) -> Result<LoadedLevel, DevToolError> {
     let (_, palette) = resources.decode_game_palettes()?;
-    Ok(RuntimeLevel::load(resources, map, &palette, options, &mut |_| {})?)
+    start_level(resources, map, &palette, options)
 }
 
 /// A loaded level, its CPU scene and the resources the scene draws with.
@@ -37,11 +65,10 @@ pub(crate) fn load_level_scene(
     options: LevelOptions,
 ) -> Result<LevelScene, DevToolError> {
     let (palettes, palette) = resources.decode_game_palettes()?;
-    let loaded =
-        RuntimeLevel::load(resources, map, &palette, options, &mut |_| {})?;
+    let loaded = start_level(resources, map, &palette, options)?;
     let flats = resources.decode_flats()?;
     let (animated, switches) =
-        resources.decode_texture_definitions(loaded.profile)?;
+        resources.decode_texture_definitions(loaded.level.profile())?;
     let scene = build_map_scene(
         &loaded.map,
         &loaded.textures,

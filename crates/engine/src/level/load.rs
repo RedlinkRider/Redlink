@@ -1,12 +1,6 @@
-//! Loading a level from mounted resources, as a new game starts it.
+//! Starting a level built from map data as a new game.
 
-use std::sync::Arc;
-
-use redlink_resources::{
-    DecodedMap, LoadedMap, LumpName, Palette, ResourceError, ResourceStore,
-    WallTextureCatalog,
-};
-use thiserror::Error;
+use redlink_definitions::{IwadProfile, LumpName, MapData};
 
 use super::{RuntimeLevel, RuntimeMapError, SkillLevel};
 use crate::compat::{CompatibilityProfile, compatibility_for_map};
@@ -21,55 +15,30 @@ pub struct LevelOptions {
     pub respawn: bool,
 }
 
-/// A level loaded from mounted resources and started as a new game.
-pub struct LoadedLevel {
-    pub map: Arc<DecodedMap>,
-    /// The rules the map runs under, chosen from its own evidence.
-    pub profile: CompatibilityProfile,
-    /// The wall textures the map names.
-    pub textures: WallTextureCatalog,
-    pub level: RuntimeLevel,
-}
-
-/// Why a level could not load.
-#[derive(Debug, Error)]
-pub enum LevelLoadError {
-    #[error(transparent)]
-    Resource(#[from] ResourceError),
-    #[error(transparent)]
-    RuntimeMap(#[from] RuntimeMapError),
-}
-
 impl RuntimeLevel {
-    /// Decodes `map_name` from `resources`, chooses its compatibility profile
-    /// and starts it as a new game. `palette` decodes the map's wall
-    /// textures; `on_status` hears each stage as it begins.
-    pub fn load(
-        resources: &ResourceStore,
-        map_name: LumpName,
-        palette: &Palette,
+    /// Builds the level from `map`, chooses its compatibility profile and
+    /// starts it as a new game. `texture_height` gives a wall texture's
+    /// height by name, as for [`RuntimeLevel::from_map_data`]; `iwad` names
+    /// the weapons and things the base game lacks.
+    pub fn start(
+        map: &MapData,
+        texture_height: &dyn Fn(Option<LumpName>) -> Option<u16>,
         options: LevelOptions,
-        on_status: &mut dyn FnMut(&'static str),
-    ) -> Result<LoadedLevel, LevelLoadError> {
-        let LoadedMap { map, data, textures } =
-            resources.load_map(map_name, palette, on_status)?;
+        iwad: Option<&IwadProfile>,
+    ) -> Result<Self, RuntimeMapError> {
         // Compatibility selection (complevel and per-map metadata) is future
         // work. Until then, use vanilla Doom 1.9 action rules for classic
         // maps. Map-size limits are not part of this compatibility profile.
-        let profile =
-            compatibility_for_map(CompatibilityProfile::DEFAULT, &data);
-        on_status("Building runtime level");
-        let mut level = Self::from_map_data(&data, profile, &|name| {
-            textures.side_height(name)
-        })?;
+        let profile = compatibility_for_map(CompatibilityProfile::DEFAULT, map);
+        let mut level = Self::from_map_data(map, profile, texture_height)?;
         level.set_monsters_enabled(!options.no_monsters);
         level.fast = options.fast;
         level.respawn = options.respawn;
-        if let Some(iwad) = resources.base_iwad_profile() {
+        if let Some(iwad) = iwad {
             level.set_missing_weapons(iwad.missing_weapons);
             level.missing_things = iwad.missing_things;
         }
         level.start_new_game(options.skill);
-        Ok(LoadedLevel { map, profile, textures, level })
+        Ok(level)
     }
 }

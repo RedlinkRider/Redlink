@@ -7,7 +7,7 @@ mod runtime;
 
 pub use exit::MapExitRoute;
 pub use line_trace::{LineCrossing, line_crossings};
-pub use load::{LevelLoadError, LevelOptions, LoadedLevel};
+pub use load::LevelOptions;
 pub use runtime::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
     LineCandidates, LineCandidatesIter, MapPoint, PlayerStart, RuntimeActor,

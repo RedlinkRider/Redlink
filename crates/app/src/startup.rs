@@ -4,7 +4,7 @@ use redlink_definitions::{CompatibilityProfile, IwadProfile};
 #[cfg(target_arch = "wasm32")]
 use redlink_engine::SkillLevel;
 use redlink_engine::{
-    DoomPlayerNumber, LevelOptions, LoadedLevel, PlayerBody, RuntimeLevel,
+    DoomPlayerNumber, LevelOptions, PlayerBody, RuntimeLevel,
     changing_floor_surfaces, movable_sectors, scrolling_sides,
 };
 use redlink_render::mesh::{MapScene, TextureRules, build_map_scene};
@@ -14,8 +14,8 @@ use redlink_render::{SceneAssets, SceneSources, ViewPalette, lit_palette};
 use web_time::Instant;
 
 use redlink_resources::{
-    DecodedMap, FlatCatalog, LumpName, Palette, PaletteSet, ResourceStore,
-    WallTextureCatalog,
+    DecodedMap, FlatCatalog, LoadedMap, LumpName, Palette, PaletteSet,
+    ResourceStore, WallTextureCatalog,
 };
 use tracing::warn;
 
@@ -373,8 +373,16 @@ fn prepare_scene_inputs(
     on_status: &mut dyn FnMut(&'static str),
 ) -> Result<SceneInputs, AppError> {
     let (palettes, palette) = resources.decode_game_palettes()?;
-    let LoadedLevel { map, profile, textures, level } =
-        RuntimeLevel::load(resources, map_name, &palette, options, on_status)?;
+    let LoadedMap { map, data, textures } =
+        resources.load_map(map_name, &palette, on_status)?;
+    on_status("Building runtime level");
+    let level = RuntimeLevel::start(
+        &data,
+        &|name| textures.side_height(name),
+        options,
+        resources.base_iwad_profile().as_ref(),
+    )?;
+    let profile = level.profile();
     let flats = resources.decode_flats()?;
     phases.mark("level", Instant::now());
     Ok(SceneInputs { map, profile, palette, palettes, textures, flats, level })
