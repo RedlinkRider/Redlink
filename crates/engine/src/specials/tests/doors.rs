@@ -102,7 +102,7 @@ fn results_do_not_depend_on_frame_partition() {
         let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
         movers.use_line(&mut level, &body);
         for &frame in frames {
-            movers.advance(&mut level, Some(&mut body), frame);
+            advance(&mut movers, &mut level, Some(&mut body), frame);
         }
         (door_ceiling(&level), movers.door_phase(door_sector(&level)))
     };
@@ -172,9 +172,9 @@ fn player_walks_through_an_opened_door_but_not_a_closed_one() {
             run_seconds(&mut movers, &mut level, Some(&mut body), 1.5);
         }
         let forward = PlayerCommand { forward: 1.0, ..Default::default() };
-        for _ in 0..120 {
-            body.update(&level, forward, 1.0 / 60.0);
-            movers.advance(&mut level, Some(&mut body), 1.0 / 60.0);
+        for _ in 0..70 {
+            body.run_tics(&level, forward, 1);
+            movers.tic(&mut level, Some(&mut body));
         }
         body.position().x
     };
@@ -314,7 +314,7 @@ fn render_heights_interpolate_between_fixed_steps() {
     let body = PlayerBody::spawn(&level).unwrap();
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     movers.use_line(&mut level, &body);
-    movers.advance(&mut level, None, 1.5 / 35.0);
+    advance(&mut movers, &mut level, None, 1.5 / 35.0);
     assert_eq!(door_ceiling(&level), 2.0);
     let mut heights = Vec::new();
     movers.interpolated_plane_heights(&level, &mut heights);
@@ -504,13 +504,13 @@ fn open_door_with_low_neighbour(
     level.set_test_line_tag(2, 5);
     level.set_test_line_special(2, 103);
     let mut body = PlayerBody::spawn(&level).unwrap();
-    body.update(
+    body.run_tics(
         &level,
         PlayerCommand {
             yaw_delta_radians: (-90.0_f64).to_radians(),
             ..Default::default()
         },
-        0.0,
+        0,
     );
     (level, body)
 }
@@ -559,10 +559,10 @@ fn player_crossing_opens_a_tagged_door_from_either_side() {
         level.set_test_line_special(line, 2);
         let mut body = PlayerBody::spawn(&level).unwrap();
         let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
-        body.update_with_crossings(
+        body.run_tics_with_crossings(
             &mut level,
             PlayerCommand { forward, ..Default::default() },
-            0.2,
+            7,
             |level, _, crossing| {
                 movers.cross_line(level, crossing);
                 std::ops::ControlFlow::Continue(())

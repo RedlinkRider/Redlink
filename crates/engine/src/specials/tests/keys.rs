@@ -22,10 +22,10 @@ fn classic_blue_doors_accept_a_blue_skull_collected_during_movement() {
         let mut body = PlayerBody::spawn(&level).unwrap();
         let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
         let command = PlayerCommand { forward: 1., ..Default::default() };
-        body.update_with_crossings(
+        body.run_tics_with_crossings(
             &mut level,
             command,
-            0.05,
+            1,
             |level, body, crossing| {
                 movers.cross_player_line(level, body, crossing)
             },
@@ -45,10 +45,10 @@ fn classic_blue_doors_accept_a_blue_skull_collected_during_movement() {
             item: KeyItem::Card
         }));
         assert!(!movers.switch_toggled(WEST_DOOR_LINE));
-        body.update_with_crossings(
+        body.run_tics_with_crossings(
             &mut level,
             command,
-            0.25,
+            8,
             |level, body, crossing| {
                 movers.cross_player_line(level, body, crossing)
             },
@@ -90,10 +90,10 @@ fn all_classic_card_and_skull_keys_open_their_matching_locked_doors() {
         let mut body = PlayerBody::spawn(&level).unwrap();
         let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
 
-        body.update_with_crossings(
+        body.run_tics_with_crossings(
             &mut level,
             PlayerCommand::default(),
-            0.0,
+            0,
             |_, _, _| std::ops::ControlFlow::Continue(()),
         );
 
@@ -136,10 +136,10 @@ fn key_pickup_reach_and_inventory_feedback_survive_a_player_teleport() {
     let mut body = PlayerBody::spawn(&level).unwrap();
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
 
-    body.update_with_crossings(
+    body.run_tics_with_crossings(
         &mut level,
         PlayerCommand::default(),
-        0.0,
+        0,
         |level, body, crossing| movers.cross_player_line(level, body, crossing),
     );
     assert!(body.has_keys_for(KeyLock::Color {
@@ -153,10 +153,10 @@ fn key_pickup_reach_and_inventory_feedback_survive_a_player_teleport() {
     assert_eq!(level.thing_pickup_revision(), 1);
 
     let command = PlayerCommand { forward: 1., ..Default::default() };
-    body.update_with_crossings(
+    body.run_tics_with_crossings(
         &mut level,
         command,
-        0.25,
+        8,
         |level, body, crossing| movers.cross_player_line(level, body, crossing),
     );
     assert_eq!(body.position(), p(90., 0.));
@@ -174,10 +174,10 @@ fn key_pickup_uses_the_classic_horizontal_reach_boundary() {
     level.set_test_key(p(-24., 0.), 6);
     let mut body = PlayerBody::spawn(&level).unwrap();
 
-    body.update_with_crossings(
+    body.run_tics_with_crossings(
         &mut level,
         PlayerCommand::default(),
-        0.0,
+        0,
         |_, _, _| std::ops::ControlFlow::Continue(()),
     );
 
@@ -205,12 +205,9 @@ fn a_key_beyond_a_step_too_high_is_picked_up_by_walking_into_it() {
     let mut body = PlayerBody::spawn(&level).unwrap();
     let forward = PlayerCommand { forward: 1.0, ..PlayerCommand::default() };
     for _ in 0..35 {
-        body.update_with_crossings(
-            &mut level,
-            forward,
-            1.0 / 35.0,
-            |_, _, _| std::ops::ControlFlow::Continue(()),
-        );
+        body.run_tics_with_crossings(&mut level, forward, 1, |_, _, _| {
+            std::ops::ControlFlow::Continue(())
+        });
     }
     assert!(body.position().x < -15.0, "the step should stop the body");
     let blue = KeyLock::Color { color: KeyColor::Blue, item: KeyItem::Card };
@@ -225,10 +222,10 @@ fn a_key_on_a_low_ledge_is_picked_up_from_beside_it() {
         level.sector_mut(door).unwrap().floor_height = ledge;
         level.set_test_key(p(8., 0.), 5);
         let mut body = PlayerBody::spawn(&level).unwrap();
-        body.update_with_crossings(
+        body.run_tics_with_crossings(
             &mut level,
             PlayerCommand::default(),
-            0.0,
+            0,
             |_, _, _| std::ops::ControlFlow::Continue(()),
         );
         let blue =

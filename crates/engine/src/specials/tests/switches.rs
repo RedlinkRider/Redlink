@@ -153,15 +153,24 @@ fn crossing_exit_retains_the_special_and_stops_the_movement_update() {
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     let mut body = PlayerBody::spawn(&level).unwrap();
     level.set_test_line_special(WEST_DOOR_LINE, 124);
-    body.update_with_crossings(
-        &mut level,
-        PlayerCommand { forward: 1., ..Default::default() },
-        0.25,
-        |level, body, crossing| movers.cross_player_line(level, body, crossing),
-    );
+    let mut exit = None;
+    for _ in 0..8 {
+        body.run_tics_with_crossings(
+            &mut level,
+            PlayerCommand { forward: 1., ..Default::default() },
+            1,
+            |level, body, crossing| {
+                movers.cross_player_line(level, body, crossing)
+            },
+        );
+        exit = movers.take_exit_request();
+        if exit.is_some() {
+            break;
+        }
+    }
     assert!(body.position().x >= 0. && body.position().x < 8.);
     assert!(level.line(WEST_DOOR_LINE).unwrap().special.is_special());
-    assert_eq!(movers.take_exit_request(), Some(ExitKind::Secret));
+    assert_eq!(exit, Some(ExitKind::Secret));
 }
 
 #[test]

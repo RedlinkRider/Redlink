@@ -13,12 +13,19 @@ fn player_teleport_uses_the_accepted_crossing_and_cancels_remaining_motion() {
     let mut movers =
         SectorMovers::new(&mut level, SimulationRate::new(35.).unwrap());
     let command = PlayerCommand { forward: 1., ..Default::default() };
-    body.update_with_crossings(
-        &mut level,
-        command,
-        0.25,
-        |level, body, crossing| movers.cross_player_line(level, body, crossing),
-    );
+    for _ in 0..8 {
+        if body.position() == destination {
+            break;
+        }
+        body.run_tics_with_crossings(
+            &mut level,
+            command,
+            1,
+            |level, body, crossing| {
+                movers.cross_player_line(level, body, crossing)
+            },
+        );
+    }
     assert_eq!(body.position(), destination);
     assert_eq!(body.yaw_radians(), 90_f64.to_radians());
     assert!(!level.line(WEST_DOOR_LINE).unwrap().special.is_special());
@@ -34,11 +41,9 @@ fn player_teleport_uses_the_accepted_crossing_and_cancels_remaining_motion() {
     assert!(behind.x > 0. && behind.x < 16. && behind.y == 0.);
     assert!((ahead.x - destination.x).abs() < 1e-9);
     assert!((ahead.y - (destination.y + 20.)).abs() < 1e-9);
-    for _ in 0..5 {
-        body.update(&level, command, 0.1);
-    }
+    body.run_tics(&level, command, 18);
     assert_eq!(body.position(), destination);
-    body.update(&level, command, 0.1);
+    body.run_tics(&level, command, 1);
     assert!(body.position().y > destination.y);
 }
 
@@ -98,7 +103,7 @@ fn player_teleports_choose_the_first_tagged_sector_and_repeat_when_requested() {
 
     // A repeatable line can be crossed again after the movement hold.
     for _ in 0..19 {
-        body.update(&level, PlayerCommand::default(), 1.0 / 35.0);
+        body.run_tics(&level, PlayerCommand::default(), 1);
     }
     assert!(
         movers.cross_player_line(&mut level, &mut body, crossing).is_break()
@@ -190,11 +195,11 @@ fn teleport_movement_hold_last_exactly_eighteen_tics() {
 
     let command = PlayerCommand { forward: 1., ..Default::default() };
     for _ in 0..18 {
-        body.update(&level, command, 1.0 / 35.0);
+        body.run_tics(&level, command, 1);
         let position = body.position();
         assert!((position.x - destination.x).abs() < 1e-9);
         assert!((position.y - destination.y).abs() < 1e-9);
     }
-    body.update(&level, command, 1.0 / 35.0);
+    body.run_tics(&level, command, 1);
     assert!(body.position().y > destination.y);
 }

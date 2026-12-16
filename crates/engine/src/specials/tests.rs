@@ -77,13 +77,13 @@ fn corridor(
 fn body_at(door_ceiling: f64, position: MapPoint, angle: f64) -> PlayerBody {
     let level = corridor(door_ceiling, position, &[]);
     let mut body = PlayerBody::spawn(&level).unwrap();
-    body.update(
+    body.run_tics(
         &level,
         PlayerCommand {
             yaw_delta_radians: angle.to_radians(),
             ..Default::default()
         },
-        0.0,
+        0,
     );
     body
 }
@@ -107,6 +107,17 @@ fn run_steps(
     }
 }
 
+/// Runs the tics due in a frame of `elapsed_seconds` on the movers' clock.
+pub(crate) fn advance(
+    movers: &mut SectorMovers,
+    level: &mut RuntimeLevel,
+    body: Option<&mut PlayerBody>,
+    elapsed_seconds: f64,
+) {
+    let tics = movers.due_tics(elapsed_seconds);
+    run_steps(movers, level, body, tics);
+}
+
 fn run_seconds(
     movers: &mut SectorMovers,
     level: &mut RuntimeLevel,
@@ -116,7 +127,7 @@ fn run_seconds(
     let mut remaining = seconds;
     while remaining > 0.0 {
         let slice = remaining.min(0.25);
-        movers.advance(level, body.as_deref_mut(), slice);
+        advance(movers, level, body.as_deref_mut(), slice);
         remaining -= slice;
     }
 }

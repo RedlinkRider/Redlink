@@ -1,6 +1,7 @@
 use super::*;
 use crate::level::MapPoint;
 use crate::specials::SectorMovers;
+use crate::specials::tests::advance;
 
 const LIT: usize = 0;
 const NEIGHBOUR: usize = 1;
@@ -172,9 +173,9 @@ fn light_effects_do_not_depend_on_frame_partition() {
     let mut whole_movers = SectorMovers::new(&mut whole, rate);
     let mut split_movers = SectorMovers::new(&mut split, rate);
     for _ in 0..40 {
-        whole_movers.advance(&mut whole, None, 0.2);
+        advance(&mut whole_movers, &mut whole, None, 0.2);
         for part in [0.013, 0.087, 0.04, 0.06] {
-            split_movers.advance(&mut split, None, part);
+            advance(&mut split_movers, &mut split, None, part);
         }
         assert_eq!(light(&whole), light(&split));
     }
