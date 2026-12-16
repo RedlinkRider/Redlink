@@ -4,8 +4,8 @@ use std::ops::ControlFlow;
 
 use super::use_line::{UseTarget, find_use_target};
 use super::{
-    Activation, ExitKind, KeyLock, LightAction, LineAction, LineActivator,
-    LineSpecial, PlatformAction, SectorMovers, SectorTarget, Trigger,
+    Activation, ExitKind, KeyLock, LineAction, LineActivator, LineSpecial,
+    PlatformAction, SectorMovers, SectorTarget, Trigger,
 };
 use crate::level::{LineCrossing, RuntimeLevel, RuntimeSectorId};
 use crate::player::PlayerBody;
@@ -272,54 +272,6 @@ impl SectorMovers {
                 _ => UseOutcome::Unsupported { line, special: special.raw },
             },
             _ => UseOutcome::Unsupported { line, special: special.raw },
-        }
-    }
-
-    fn apply_light(
-        &mut self,
-        level: &mut RuntimeLevel,
-        line: usize,
-        action: LightAction,
-    ) {
-        let Some(tag) = level.line(line).map(|line| line.tag) else {
-            return;
-        };
-        let targets: Vec<_> = level.tagged_sectors(tag).collect();
-        let mut brightest = 0;
-        for id in targets {
-            let Some(sector) = level.sector(id) else { continue };
-            let current = sector.light_level;
-            let value = match action {
-                LightAction::Set(value) => i32::from(value),
-                LightAction::BrightestNeighbour => {
-                    // The original reuses the first positive result for
-                    // the remaining tagged sectors.
-                    if brightest == 0 {
-                        brightest = super::light::neighbour_lights(level, id)
-                            .fold(0, i32::max);
-                    }
-                    brightest
-                }
-                LightAction::DarkestNeighbour => {
-                    super::light::neighbour_lights(level, id)
-                        .fold(current, i32::min)
-                }
-                LightAction::StartSlowStrobe => {
-                    if !self.doors.contains_key(&id)
-                        && !self.floors.contains_key(&id)
-                    {
-                        self.lights.start_slow_strobe(
-                            level,
-                            id,
-                            self.clock.rate(),
-                        );
-                    }
-                    continue;
-                }
-            };
-            if let Some(sector) = level.sector_mut(id) {
-                sector.light_level = value;
-            }
         }
     }
 

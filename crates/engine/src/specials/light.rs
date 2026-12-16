@@ -6,7 +6,7 @@
 //! (`p_lights.c`, GPL-2.0); only the facts are used.
 
 use super::clock::SimulationRate;
-use super::{LightEffect, SectorSpecial};
+use super::{LightAction, LightEffect, SectorMovers, SectorSpecial};
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 
 const TIC: f64 = 1.0 / 35.0;
@@ -247,6 +247,55 @@ impl SectorLights {
     }
 }
 
+impl SectorMovers {
+    /// Changes the light of the sectors a line's tag selects. Source:
+    /// `EV_LightTurnOn`, `EV_TurnTagLightsOff`, `EV_StartLightStrobing`.
+    pub(super) fn apply_light(
+        &mut self,
+        level: &mut RuntimeLevel,
+        line: usize,
+        action: LightAction,
+    ) {
+        let Some(tag) = level.line(line).map(|line| line.tag) else {
+            return;
+        };
+        let targets: Vec<_> = level.tagged_sectors(tag).collect();
+        let mut brightest = 0;
+        for id in targets {
+            let Some(sector) = level.sector(id) else { continue };
+            let current = sector.light_level;
+            let value = match action {
+                LightAction::Set(value) => i32::from(value),
+                LightAction::BrightestNeighbour => {
+                    // QUIRK: the first positive result is reused for the
+                    // remaining tagged sectors, as in `EV_LightTurnOn`.
+                    if brightest == 0 {
+                        brightest =
+                            neighbour_lights(level, id).fold(0, i32::max);
+                    }
+                    brightest
+                }
+                LightAction::DarkestNeighbour => {
+                    darkest_neighbour(level, id, current)
+                }
+                LightAction::StartSlowStrobe => {
+                    if !self.doors.contains_key(&id)
+                        && !self.floors.contains_key(&id)
+                    {
+                        self.lights.start_slow_strobe(
+                            level,
+                            id,
+                            self.clock.rate(),
+                        );
+                    }
+                    continue;
+                }
+            };
+            set_light(level, id, value);
+        }
+    }
+}
+
 fn set_light(level: &mut RuntimeLevel, sector: RuntimeSectorId, light: i32) {
     if let Some(sector) = level.sector_mut(sector) {
         sector.light_level = light;
@@ -285,7 +334,7 @@ fn darkest_neighbour(
     neighbour_lights(level, sector).fold(light, i32::min)
 }
 
-pub(super) fn neighbour_lights(
+fn neighbour_lights(
     level: &RuntimeLevel,
     sector: RuntimeSectorId,
 ) -> impl Iterator<Item = i32> + '_ {
