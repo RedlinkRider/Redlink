@@ -21,12 +21,12 @@ pub use graphics::{
 };
 pub use iwad::IwadProfile;
 pub use launch::TextureDefinitions;
-pub use map::{
-    DecodedMap, MapFormat, MapLinedef, MapNode, MapNodeChild, MapSector,
-    MapSeg, MapSidedef, MapSubsector, MapThing, MapVertex, RawMapLump,
+pub use map::{DecodedMap, RawMapLump};
+pub use redlink_definitions::{
+    LumpName, LumpNameError, MapFormat, MapLinedef, MapNode, MapNodeChild,
+    MapSector, MapSeg, MapSidedef, MapSubsector, MapThing, MapVertex,
     resolve_base_subsector_sector,
 };
-pub use redlink_definitions::{LumpName, LumpNameError};
 pub use store::{
     MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore,
     WadKind,

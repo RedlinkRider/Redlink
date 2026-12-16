@@ -19,7 +19,7 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
 | Crate | Ownership |
 | --- | --- |
 | [`redlink`](../../crates/app/src/main.rs) | Owns process and window lifetime, winit bindings and input routing, camera/session policy, and coordination between the libraries. |
-| [`redlink-definitions`](../../crates/definitions/src/lib.rs) | Defines shared IWAD identity, lump names, compatibility profiles, the original game strings, map titles and finale texts, par times, intermission maps, the cast call, and actor definitions. Has no dependencies. |
+| [`redlink-definitions`](../../crates/definitions/src/lib.rs) | Defines shared IWAD identity, lump names, the decoded map records, compatibility profiles, the original game strings, map titles and finale texts, par times, intermission maps, the cast call, and actor definitions. Has no dependencies. |
 | [`redlink-input`](../../crates/input/src/lib.rs) | Owns device-independent actions, held state, one-shot requests, and relative look. Has no dependencies. |
 | [`redlink-resources`](../../crates/resources/src/lib.rs) | Owns WAD mounts, lookup, and decoded content. Keeps parser types behind its public API. |
 | [`redlink-engine`](../../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, Doom thing appearance/blocking definitions, specials, and automap. |
@@ -139,7 +139,7 @@ ID represents.
 | Shared IWAD identity types and compatibility profiles | `redlink-definitions` | [Game content model](game-content.md) |
 | Compatibility selection from decoded map evidence | `redlink-engine::compatibility_for_map` | [Compatibility profiles](sector-movers.md#compatibility-profiles) |
 | Device-independent actions and camera input values | `redlink-input` | [Platform and rendering architecture](platform-rendering.md#current-scope) |
-| Per-map encoding and action interpretation | `redlink-resources::MapFormat` and `redlink-engine::specials` | [Map encoding and action dialect](sector-movers.md#map-encoding-action-dialect-and-compatibility-profile) |
+| Per-map encoding and action interpretation | `redlink-definitions::MapFormat` and `redlink-engine::specials` | [Map encoding and action dialect](sector-movers.md#map-encoding-action-dialect-and-compatibility-profile) |
 | CPU geometry and surface ownership | `redlink-render::mesh` | [Scene source](../../crates/render/src/scene/mesh/mod.rs) · [Height-dependent wall geometry](classic-rendering.md#decision-an-opening-relative-vertex-form) |
 | GPU uploads, culling, shading, or presentation | `redlink-render` | [Renderer responsibilities](platform-rendering.md#responsibilities) · [Visibility and culling](visibility.md#decision) · [Palette and colormap shading](classic-rendering.md#decision-palette-indices-and-the-colormap-on-the-gpu) |
 | Screen fonts, layout helpers and the developer menu | `redlink-ui` | [Presentation UI ownership](presentation-ui.md) |

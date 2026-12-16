@@ -44,7 +44,7 @@ different binary format from an `E1M1` campaign.
 * `GameEdition` means the campaign/release concept in architecture discussion. The current `IwadProfile` is the
   recognized edition record; it is not yet a general campaign definition and does not encode every edition's gameplay
   rules.
-* `MapFormat` in `redlink-resources` means map record encoding. It is detected per decoded map. `DecodedMap::namespace`
+* `MapFormat` in `redlink-definitions` means map record encoding. It is detected per decoded map. `DecodedMap::namespace`
   retains a UDMF namespace when one exists.
 * `GameFamily` and `CompatibilityProfile` in `redlink-definitions` describe the game action family and compatibility
   level used by existing action translation. `CompatibilityStandard` groups the historical vanilla release variants

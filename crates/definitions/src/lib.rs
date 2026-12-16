@@ -10,6 +10,7 @@ mod game_messages;
 mod intermission_maps;
 mod language;
 mod lump_name;
+mod map;
 mod map_titles;
 pub mod menu_text;
 mod par_times;
@@ -28,6 +29,11 @@ pub use intermission_maps::{
 };
 pub use language::{GameMission, common_string};
 pub use lump_name::{LumpName, LumpNameError};
+pub use map::{
+    MapFormat, MapLinedef, MapNode, MapNodeChild, MapSector, MapSeg,
+    MapSidedef, MapSubsector, MapThing, MapVertex,
+    resolve_base_subsector_sector,
+};
 
 pub use map_titles::classic_map_title;
 pub use par_times::par_seconds;
