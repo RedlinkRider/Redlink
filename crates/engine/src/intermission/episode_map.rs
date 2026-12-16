@@ -93,8 +93,8 @@ impl IntermissionMap {
                     *next_tic = self.tic + u32::from(animation.period_tics);
                     changed = true;
                 }
-                // The original holds the secret level's tower still while
-                // the stats count.
+                // QUIRK: the secret level's tower stands still while the
+                // stats count, as in `WI_updateAnimatedBack`.
                 IntermissionAnimationKind::Entering(level)
                     if self.entering == Some(level)
                         && !(self.counting_stats && index == 7) =>

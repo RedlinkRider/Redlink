@@ -11,8 +11,9 @@ use crate::level::{RuntimeLevel, RuntimeSectorId};
 
 const TIC: f64 = 1.0 / 35.0;
 /// Bright and dark times of a random flicker are drawn from these masks,
-/// in tics. Masking with 64 yields 0 or 64, so a flicker stays bright for
-/// either 1 or 65 tics, as in the original.
+/// in tics.
+// QUIRK: masking with 64 yields 0 or 64, so a flicker stays bright for
+// either 1 or 65 tics, as in `T_LightFlash`.
 const FLICKER_BRIGHT_MASK: u8 = 64;
 const FLICKER_DARK_MASK: u8 = 7;
 const STROBE_BRIGHT_TICS: u32 = 5;
@@ -189,8 +190,8 @@ impl SectorLights {
                 let change = GLOW_PER_SECOND * rate.step_seconds();
                 let (low, high) =
                     (f64::from(light.min_light), f64::from(light.max_light));
-                // Like the original, a step that would pass a bound is not
-                // taken; the ramp turns around instead.
+                // QUIRK: a step that would pass a bound is not taken; the
+                // ramp turns around instead, as in `T_Glow`.
                 if *rising {
                     if *value + change >= high {
                         *rising = false;
@@ -229,8 +230,8 @@ impl SectorLights {
                 Behavior::Fire => {
                     let amount =
                         i32::from(level.random_mut().byte() & 3) * FIRE_STEP;
-                    // The floor test uses the current light and the result
-                    // the full light, as in the original.
+                    // QUIRK: the floor test uses the current light and the
+                    // result the full light, as in `T_FireFlicker`.
                     let next = if current - amount < light.min_light {
                         light.min_light
                     } else {

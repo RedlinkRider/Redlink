@@ -136,6 +136,8 @@ impl RuntimeLevel {
             return;
         };
         let [x, y, _] = actor.momentum;
+        // QUIRK: a corpse half off a step slides on without friction, as in
+        // `P_XYMovement`. Switched by `corpses_slide_off_steps`.
         let sliding_off_step = corpse
             && self.profile.flags.corpses_slide_off_steps
             && (x.abs() > crate::player::CORPSE_SLIDE_SPEED
@@ -260,6 +262,8 @@ pub(super) fn next_move_step(
     dy: &mut f64,
     positive_only: bool,
 ) -> (f64, f64) {
+    // QUIRK: only positive moves are split, as in `P_XYMovement`. Switched
+    // by `positive_moves_split_only`.
     let split = |delta: f64| {
         let delta = if positive_only { delta } else { delta.abs() };
         delta > MAX_MOVE / 2.0

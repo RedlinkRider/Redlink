@@ -74,6 +74,8 @@ impl PlayerBody {
             .profile()
             .flags
             .positive_moves_split_only;
+        // QUIRK: only positive moves are split, as in `P_XYMovement`.
+        // Switched by `positive_moves_split_only`.
         let split = |delta: f64| {
             (if positive_only { delta } else { delta.abs() }) > HALF_MOVE
         };
@@ -182,8 +184,8 @@ impl PlayerBody {
         };
         let (lead_x, trail_x) = lead(self.position.x, momentum.x);
         let (lead_y, trail_y) = lead(self.position.y, momentum.y);
-        // The original tests a short trace against whole lines. Source:
-        // `PIT_AddLineIntercepts`.
+        // QUIRK: a short trace meets whole lines, as in
+        // `PIT_AddLineIntercepts`. Switched by `slide_traces_whole_lines`.
         let whole_lines = level.profile().flags.slide_traces_whole_lines
             && momentum.x.abs() <= SHORT_TRACE
             && momentum.y.abs() <= SHORT_TRACE;

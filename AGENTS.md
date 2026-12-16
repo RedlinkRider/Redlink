@@ -17,6 +17,8 @@ Full-on compatibility with every IWAD is in order of preference as the order of 
 - Do not add comments unless the changed code requires an explanation. If an explanation is required, add the shortest complete explanation. The contributor is expected to rewrite it.
 - Do not write large explanatory comment blocks.
 - Do not use emoji.
+- Mark each kept quirk of the original with a `// QUIRK:` comment. See
+  [Reproducing original behavior](docs/engineering-standards.md#reproducing-original-behavior).
 
 For Rust code quality and conventions, follow [Lints and code quality](docs/engineering-standards.md#lints-and-code-quality).
 

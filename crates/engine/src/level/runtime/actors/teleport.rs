@@ -117,6 +117,8 @@ impl RuntimeLevel {
         radius: f64,
         player: Option<SightBody>,
     ) -> bool {
+        // QUIRK: monsters telefrag only on MAP30, as in `PIT_StompThing`.
+        // Switched by `monsters_telefrag_on_map30`.
         if !(self.map30 && self.profile.flags.monsters_telefrag_on_map30) {
             return false;
         }

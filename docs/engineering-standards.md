@@ -586,6 +586,14 @@ Redlink is (and is strictly expected to be) an independently architected Rust im
 5. Record every deviation: a quirk gets a compatibility flag with vanilla as
    the default; anything not reproduced is noted in the relevant
    architecture document.
-6. Turn vague goals, such as "feels wrong", "looks off" or "behaves
+6. Mark every quirk the code keeps with a comment line that starts with
+   `QUIRK:`, on the line above the code that makes it, in the form of
+   Rust's `// SAFETY:` comments. It names the original routine and, if one
+   switches the quirk, the compatibility flag:
+   `// QUIRK: only positive moves are split, as in P_XYMovement. Switched by
+   positive_moves_split_only.` A bare routine name means id Software's
+   released source; a quirk taken from a source port names the port, such
+   as "as in Boom's ...". The name is a reference only; nothing is copied.
+7. Turn vague goals, such as "feels wrong", "looks off" or "behaves
    oddly", into a comparison against named routines before planning, as
    `docs/vanilla-feel-audit.md` does.

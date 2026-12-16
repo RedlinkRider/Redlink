@@ -118,9 +118,9 @@ impl Door {
                 let next =
                     if reached { self.open_height } else { ceiling + travel };
                 set_ceiling(level, sector, next);
-                // A snap downwards is undone when it leaves an occupant no
-                // room; the door still counts as arrived, as in the
-                // classic mover.
+                // QUIRK: a snap downwards is undone when it leaves an
+                // occupant no room, but the door still counts as arrived, as
+                // in `T_MovePlane`.
                 if next < ceiling && !occupant_fits(level, sector, occupant) {
                     set_ceiling(level, sector, ceiling);
                 }

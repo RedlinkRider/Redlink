@@ -791,6 +791,7 @@ impl RuntimeLevel {
         position: MapPoint,
         radius: f64,
     ) -> impl Iterator<Item = &RuntimeActor> {
+        // QUIRK: as in `P_CheckPosition`. Switched by `blocklink_misses`.
         let classic = self.profile.flags.blocklink_misses;
         self.actors.near(position, radius, classic)
     }

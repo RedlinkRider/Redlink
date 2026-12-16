@@ -406,6 +406,10 @@ for a classic or community concept.
   held, so a tap turns a small angle. Source: `SLOWTURNTICS`.
 * **Always run.** A preference that inverts the run key, so the player runs
   unless it is held. Source: `G_BuildTiccmd` (`speed = alwaysrun ^ run key`).
+* **Quirk.** A behaviour of the original, or of a port, that looks like a
+  mistake but is kept because maps and players rely on it. Community usage,
+  as in "compatibility quirks"; the Doom Wiki lists many as engine bugs.
+  Code: `// QUIRK:` comments.
 * **Mover.** A thinker that moves a sector's floor or ceiling: a door,
   lift (platform), moving floor, moving ceiling or crusher. Source:
   `vldoor_t`, `plat_t`, `floormove_t`, `ceiling_t`; ZDoom: `DMover`.

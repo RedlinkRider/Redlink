@@ -127,6 +127,8 @@ impl PlayerBody {
             self.move_without_clipping((*level).borrow());
             ControlFlow::Continue(())
         } else if (*level).borrow().profile().flags.classic_wall_sliding {
+            // QUIRK: the original's corner traces, as in `P_SlideMove`.
+            // Switched by `classic_wall_sliding`.
             self.classic_xy_move(level, after_step)
         } else {
             self.advance_displacement(level, self.momentum(), after_step)
@@ -183,6 +185,7 @@ impl PlayerBody {
     /// on with no friction. Source: `MF_CORPSE` in `P_XYMovement`.
     fn corpse_sliding_off_step(&self, level: &RuntimeLevel) -> bool {
         let speed = CORPSE_SLIDE_SPEED * TIC_RATE;
+        // QUIRK: as in `P_XYMovement`. Switched by `corpses_slide_off_steps`.
         if self.is_alive()
             || !level.profile().flags.corpses_slide_off_steps
             || (self.velocity.x.abs() <= speed

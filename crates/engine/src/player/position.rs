@@ -379,6 +379,7 @@ pub(crate) fn overlapping_solid_thing(
 /// Whether bodies block one another whatever their heights. Source:
 /// `PIT_CheckThing`, which compares heights only for missiles.
 fn infinitely_tall(level: &RuntimeLevel, missile: bool) -> bool {
+    // QUIRK: as in `PIT_CheckThing`. Switched by `infinitely_tall_things`.
     !missile && level.profile().flags.infinitely_tall_things
 }
 

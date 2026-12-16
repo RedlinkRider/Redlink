@@ -159,6 +159,8 @@ impl RuntimeLevel {
         end: MapPoint,
     ) -> ShotBlocks {
         let origin = self.blockmap_origin;
+        // QUIRK: a shot misses things outside the blocks it crosses, as in
+        // `P_PathTraverse`. Switched by `blockmap_hitscan_miss`.
         let blocks = self
             .profile
             .flags

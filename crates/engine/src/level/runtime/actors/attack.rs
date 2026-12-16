@@ -438,6 +438,8 @@ impl RuntimeLevel {
         start: ActorTracePoint,
         end: ActorTracePoint,
     ) -> Option<WallHit> {
+        // QUIRK: with the flag on, a bullet passes floors and ceilings, as in
+        // `PTR_ShootTraverse`. Switched by `shots_pass_through_planes`.
         let stops_at_planes = !self.profile.flags.shots_pass_through_planes;
         let plane_hit = |sector: Option<RuntimeSectorId>, fraction| {
             let sector = sector.filter(|_| stops_at_planes)?;
