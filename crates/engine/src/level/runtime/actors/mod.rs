@@ -740,7 +740,7 @@ impl RuntimeLevel {
     /// Takes the monster hits on the player since the last call, in attack
     /// order, halved on the easiest skill. Source: `P_DamageMobj`.
     pub(crate) fn take_player_hits(&mut self) -> Vec<PlayerHit> {
-        let mut hits = std::mem::take(&mut self.player_hits);
+        let mut hits = std::mem::take(&mut self.events.player_hits);
         for hit in &mut hits {
             hit.damage = self.player_damage(hit.damage);
         }
@@ -758,13 +758,13 @@ impl RuntimeLevel {
 
     /// Takes the lines monsters used since the last call, in use order.
     pub(crate) fn take_monster_line_uses(&mut self) -> Vec<usize> {
-        std::mem::take(&mut self.monster_line_uses)
+        std::mem::take(&mut self.events.monster_line_uses)
     }
 
     /// Takes the walk-over lines actors crossed since the last call, in
     /// crossing order.
     pub(crate) fn take_monster_line_crossings(&mut self) -> Vec<LineCrossing> {
-        std::mem::take(&mut self.monster_line_crossings)
+        std::mem::take(&mut self.events.monster_line_crossings)
     }
 
     /// Removes an actor. A later actor may reuse its slot with a new

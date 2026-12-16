@@ -55,29 +55,28 @@ impl RuntimeLevel {
     /// `BrainAwake`: collects the boss targets, in actor order, for the spit
     /// cycle.
     pub(super) fn brain_awake(&mut self) {
-        self.brain_targets = self
+        self.brain.targets = self
             .actors
             .iter()
             .filter(|actor| is_class(actor, ActorClass::BossTarget))
             .map(RuntimeActor::id)
             .collect();
-        self.brain_target_next = 0;
+        self.brain.next = 0;
     }
 
     /// `BrainSpit`: fires a spawn shot from the eye `id` at the next boss
     /// target. On Easy and Baby skill only every other spit fires.
     pub(super) fn brain_spit(&mut self, id: ActorId) {
-        self.brain_spit_toggle = !self.brain_spit_toggle;
+        self.brain.spit_toggle = !self.brain.spit_toggle;
         let easy = matches!(self.skill, SkillLevel::Baby | SkillLevel::Easy);
-        let count = self.brain_targets.len();
-        if count == 0 || easy && !self.brain_spit_toggle {
+        let count = self.brain.targets.len();
+        if count == 0 || easy && !self.brain.spit_toggle {
             return;
         }
-        let Some(&target_id) = self.brain_targets.get(self.brain_target_next)
-        else {
+        let Some(&target_id) = self.brain.targets.get(self.brain.next) else {
             return;
         };
-        self.brain_target_next = (self.brain_target_next + 1) % count;
+        self.brain.next = (self.brain.next + 1) % count;
         let (Some(eye), Some(target)) = (
             self.actors.get(id).map(RuntimeActor::position),
             self.actors.get(target_id).map(RuntimeActor::sight_body),
@@ -150,7 +149,7 @@ impl RuntimeLevel {
 
     /// `BrainDie`: ends the level.
     pub(super) fn brain_die(&mut self) {
-        self.boss_death_effects.push(BossDeathEffect::ExitLevel);
+        self.events.boss_death_effects.push(BossDeathEffect::ExitLevel);
     }
 
     fn spawn_brain_explosion(&mut self, position: MapPoint) {

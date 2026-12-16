@@ -298,7 +298,7 @@ impl RuntimeLevel {
             .into_iter()
             .filter(|&line| self.monster_opens_door(line))
             .collect();
-        self.monster_line_uses.extend(doors);
+        self.events.monster_line_uses.extend(doors);
         true
     }
 

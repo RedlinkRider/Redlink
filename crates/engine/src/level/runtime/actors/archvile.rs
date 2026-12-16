@@ -208,7 +208,7 @@ impl RuntimeLevel {
                 actor.momentum[2] = VILE_LAUNCH / f64::from(mass.max(1));
             }
         } else {
-            self.player_hits.push(PlayerHit {
+            self.events.player_hits.push(PlayerHit {
                 damage: VILE_DAMAGE,
                 rise: Some(VILE_LAUNCH / f64::from(PLAYER_MASS)),
                 inflictor: vile.sight_body(),

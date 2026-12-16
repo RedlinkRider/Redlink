@@ -220,7 +220,7 @@ impl RuntimeLevel {
             let attacker = self
                 .shooter_position(missile.shooter, Some(player))
                 .unwrap_or(missile.position);
-            self.player_hits.push(PlayerHit {
+            self.events.player_hits.push(PlayerHit {
                 damage,
                 rise: None,
                 inflictor,

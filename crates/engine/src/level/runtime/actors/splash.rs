@@ -67,7 +67,7 @@ impl RuntimeLevel {
             let attacker = self
                 .shooter_position(shooter, Some(player))
                 .unwrap_or(spot.position);
-            self.player_hits.push(PlayerHit {
+            self.events.player_hits.push(PlayerHit {
                 damage,
                 rise: None,
                 inflictor: spot,

@@ -6,9 +6,9 @@ use std::ops::Range;
 use super::grid::{build_line_grid, build_thing_grid};
 use super::spatial::sector_boxes;
 use super::{
-    ActorArena, DoomPlayerNumber, KeyPickup, MapPoint, PlayerStart,
+    ActorArena, BossBrain, DoomPlayerNumber, KeyPickup, MapPoint, PlayerStart,
     RuntimeLevel, RuntimeLine, RuntimeNode, RuntimeSector, RuntimeSectorId,
-    RuntimeThing, SkillLevel, TeleportDestination,
+    RuntimeThing, SkillLevel, TeleportDestination, TicEvents,
 };
 use crate::compat::CompatibilityProfile;
 use crate::random::GameplayRandom;
@@ -84,11 +84,6 @@ impl RuntimeLevel {
             profile,
             random: GameplayRandom::new_game(),
             reject: Vec::new(),
-            monster_line_uses: Vec::new(),
-            monster_line_crossings: Vec::new(),
-            player_hits: Vec::new(),
-            shot_lines: Vec::new(),
-            monster_shot_lines: Vec::new(),
             kills: 0,
             blockmap_origin,
             map30: false,
@@ -100,11 +95,9 @@ impl RuntimeLevel {
             missing_weapons: &[],
             missing_things: &[],
             boss_deaths: &[],
-            boss_death_effects: Vec::new(),
             step_ids: Vec::new(),
-            brain_targets: Vec::new(),
-            brain_target_next: 0,
-            brain_spit_toggle: false,
+            events: TicEvents::default(),
+            brain: BossBrain::default(),
         }
     }
 }

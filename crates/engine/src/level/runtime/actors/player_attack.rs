@@ -155,13 +155,13 @@ impl RuntimeLevel {
     /// Takes the lines the player's attacks hit since the last call, for gun
     /// activation, in hit order.
     pub(crate) fn take_shot_lines(&mut self) -> Vec<usize> {
-        std::mem::take(&mut self.shot_lines)
+        std::mem::take(&mut self.events.shot_lines)
     }
 
     /// Takes the lines monsters' attacks hit since the last call, for gun
     /// activation, in hit order.
     pub(crate) fn take_monster_shot_lines(&mut self) -> Vec<usize> {
-        std::mem::take(&mut self.monster_shot_lines)
+        std::mem::take(&mut self.events.monster_shot_lines)
     }
 
     /// The special lines a bullet's path crosses up to `reach`, the fraction
@@ -319,7 +319,7 @@ impl RuntimeLevel {
             });
         let reach = hit.map_or(wall, |hit| hit.fraction);
         let lines = self.shot_special_lines(start, end, reach);
-        self.shot_lines.extend(lines);
+        self.events.shot_lines.extend(lines);
         if let Some(hit) = hit {
             self.spawn_hit_effect(
                 hit.actor,

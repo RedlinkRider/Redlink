@@ -21,7 +21,9 @@ impl RuntimeLevel {
         let Some(boss) = self.last_of_class(id) else { return };
         let effects =
             self.boss_deaths.iter().filter(|special| special.class == boss);
-        self.boss_death_effects.extend(effects.map(|special| special.effect));
+        self.events
+            .boss_death_effects
+            .extend(effects.map(|special| special.effect));
     }
 
     /// `KeenDie`: drops the corpse and, once no other Commander Keen lives,
@@ -31,7 +33,7 @@ impl RuntimeLevel {
             actor.solid = false;
         }
         if self.last_of_class(id).is_some() {
-            self.boss_death_effects.push(KEEN_DEATH_EFFECT);
+            self.events.boss_death_effects.push(KEEN_DEATH_EFFECT);
         }
     }
 
@@ -65,7 +67,7 @@ impl RuntimeLevel {
 
     /// Takes the boss death effects due since the last call.
     pub(crate) fn take_boss_death_effects(&mut self) -> Vec<BossDeathEffect> {
-        std::mem::take(&mut self.boss_death_effects)
+        std::mem::take(&mut self.events.boss_death_effects)
     }
 }
 

@@ -387,16 +387,8 @@ pub struct RuntimeLevel {
     random: GameplayRandom,
     /// Original REJECT bits: whether one sector can never see another.
     reject: Vec<u8>,
-    /// Lines monsters used this world tic, for the sector movers to act on.
-    monster_line_uses: Vec<usize>,
-    /// Walk-over lines actors crossed this world tic, for the sector movers.
-    monster_line_crossings: Vec<LineCrossing>,
-    /// Monster hits on the player this world tic, in attack order.
-    player_hits: Vec<actors::PlayerHit>,
-    /// Lines the player's attacks hit this world tic, for gun activation.
-    shot_lines: Vec<usize>,
-    /// Lines monsters' attacks hit this world tic, for gun activation.
-    monster_shot_lines: Vec<usize>,
+    /// What happened this world tic that others act on.
+    events: TicEvents,
     /// Counted monsters killed this level. Source: `killcount`.
     kills: u32,
     /// The original blockmap grid's corner. Source: `bmaporgx`, `bmaporgy`.
@@ -422,20 +414,52 @@ pub struct RuntimeLevel {
     pub(super) missing_things: &'static [u16],
     /// This map's boss death specials.
     boss_deaths: &'static [BossDeathSpecial],
-    /// Boss death effects due this world tic, for the sector movers.
-    boss_death_effects: Vec<BossDeathEffect>,
     /// The actors a tic steps, kept between tics so stepping allocates
     /// nothing.
     step_ids: Vec<ActorId>,
-    /// The boss targets the boss brain's spit cycles through. Source:
-    /// `braintargets`.
-    brain_targets: Vec<ActorId>,
+    brain: BossBrain,
+}
+
+/// What happened during one world tic that others act on: the sector movers,
+/// the player and gun activation. Each list is taken once a tic.
+#[derive(Clone, Debug, Default)]
+struct TicEvents {
+    /// Lines monsters used, for the sector movers to act on.
+    monster_line_uses: Vec<usize>,
+    /// Walk-over lines actors crossed, for the sector movers.
+    monster_line_crossings: Vec<LineCrossing>,
+    /// Monster hits on the player, in attack order.
+    player_hits: Vec<actors::PlayerHit>,
+    /// Lines the player's attacks hit, for gun activation.
+    shot_lines: Vec<usize>,
+    /// Lines monsters' attacks hit, for gun activation.
+    monster_shot_lines: Vec<usize>,
+    /// Boss death effects due, for the sector movers.
+    boss_death_effects: Vec<BossDeathEffect>,
+}
+
+impl TicEvents {
+    fn clear(&mut self) {
+        self.monster_line_uses.clear();
+        self.monster_line_crossings.clear();
+        self.player_hits.clear();
+        self.shot_lines.clear();
+        self.monster_shot_lines.clear();
+        self.boss_death_effects.clear();
+    }
+}
+
+/// The boss brain's spit cycle.
+#[derive(Clone, Debug, Default)]
+struct BossBrain {
+    /// The boss targets the spits cycle through. Source: `braintargets`.
+    targets: Vec<ActorId>,
     /// Index of the boss target the next spit aims at. Source:
     /// `braintargeton`.
-    brain_target_next: usize,
+    next: usize,
     /// Toggled by each spit; on Easy skill only every other spit fires.
     /// Source: `easy`.
-    brain_spit_toggle: bool,
+    spit_toggle: bool,
 }
 
 /// Failure while converting validated resource data into gameplay topology.
@@ -637,12 +661,7 @@ impl RuntimeLevel {
         self.lines.clone_from(&self.initial_lines);
         self.sectors.clone_from(&self.initial_sectors);
         self.keys.clone_from(&self.initial_keys);
-        self.monster_line_uses.clear();
-        self.monster_line_crossings.clear();
-        self.player_hits.clear();
-        self.shot_lines.clear();
-        self.monster_shot_lines.clear();
-        self.boss_death_effects.clear();
+        self.events.clear();
         self.kills = 0;
         self.found_secrets = 0;
         self.level_tics = 0;

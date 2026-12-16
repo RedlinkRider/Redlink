@@ -39,7 +39,7 @@ impl RuntimeLevel {
                 continue;
             };
             if line.special.action != LineAction::Teleport {
-                self.monster_line_crossings.push(crossing);
+                self.events.monster_line_crossings.push(crossing);
                 continue;
             }
             let tag = line.tag;

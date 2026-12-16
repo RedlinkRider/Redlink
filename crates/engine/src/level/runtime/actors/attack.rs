@@ -285,7 +285,7 @@ impl RuntimeLevel {
         if let Some(actor) = self.actors.get(id) {
             let inflictor = actor.sight_body();
             let attacker = actor.position;
-            self.player_hits.push(PlayerHit {
+            self.events.player_hits.push(PlayerHit {
                 damage,
                 rise: None,
                 inflictor,
@@ -403,7 +403,7 @@ impl RuntimeLevel {
             .flatten()
             .fold(reach, f64::min);
         let lines = self.shot_special_lines(start, end, stop);
-        self.monster_shot_lines.extend(lines);
+        self.events.monster_shot_lines.extend(lines);
         match (body, player) {
             (Some((body, victim)), player)
                 if player.is_none_or(|player| body < player) =>
