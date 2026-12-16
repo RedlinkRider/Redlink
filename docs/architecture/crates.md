@@ -164,7 +164,9 @@ ID represents.
 - The [runtime level](../../crates/engine/src/level/runtime/mod.rs) owns gameplay map state. Its child modules handle
   [map construction](../../crates/engine/src/level/runtime/decoded.rs), [starting
   state](../../crates/engine/src/level/runtime/parts.rs), [spatial
-  queries](../../crates/engine/src/level/runtime/spatial.rs), and [actor
+  queries](../../crates/engine/src/level/runtime/spatial.rs) over [cell
+  grids](../../crates/engine/src/level/runtime/grid.rs) that return [line candidates](../../crates/engine/src/level/runtime/line_candidates.rs), the [node
+  tree](../../crates/engine/src/level/runtime/bsp.rs), and [actor
   storage](../../crates/engine/src/level/runtime/actors/mod.rs).
 - The [specials](../../crates/engine/src/specials/mod.rs) own the sector movers. [One world
   tic](../../crates/engine/src/specials/world_tic.rs) lists everything that happens in a tic, in order, and

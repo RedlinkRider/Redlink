@@ -1,7 +1,7 @@
 use redlink_resources::MapNodeChild;
 
+use super::super::grid::build_thing_grid;
 use super::super::parts::{LevelParts, RuntimeSubsectors};
-use super::super::spatial::build_thing_grid;
 use super::super::{
     CompatibilityProfile, KeyPickup, LineSpecial, MapPoint, PlayerStart,
     RuntimeLevel, RuntimeLine, RuntimeNode, RuntimeSector, RuntimeSectorId,

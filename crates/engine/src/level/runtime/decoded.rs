@@ -7,8 +7,8 @@ use redlink_resources::{
 };
 
 use super::blockmap::{block_extent, blockmap_origin};
+use super::bsp::{point_subsector, runtime_node, validate_bsp};
 use super::parts::{LevelParts, RuntimeSubsectors};
-use super::spatial::{point_subsector, runtime_node, validate_bsp};
 use super::{
     MapPoint, RuntimeLevel, RuntimeLine, RuntimeMapError, RuntimeNode,
     RuntimeSector, RuntimeSectorId, RuntimeThing, RuntimeThingId,

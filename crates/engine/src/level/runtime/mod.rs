@@ -17,15 +17,19 @@ use thiserror::Error;
 
 mod actors;
 mod blockmap;
+mod bsp;
 mod decoded;
+mod grid;
+mod line_candidates;
 mod parts;
 mod sight;
 mod spatial;
-pub use spatial::{LineCandidates, LineCandidatesIter};
+pub use line_candidates::{LineCandidates, LineCandidatesIter};
 
 #[cfg(test)]
-use spatial::validate_bsp;
-use spatial::{LineGrid, SectorBox, ThingGrid};
+use bsp::validate_bsp;
+use grid::{LineGrid, ThingGrid};
+use spatial::SectorBox;
 
 use actors::ActorArena;
 pub(crate) use actors::StateTic;

@@ -603,7 +603,7 @@ fn only_the_easiest_skill_halves_the_damage_the_player_takes() {
 
 #[test]
 fn line_candidates_sort_and_dedup_inline_and_past_the_inline_room() {
-    use super::spatial::LineCandidates;
+    use super::line_candidates::LineCandidates;
     for count in [10_usize, 200] {
         let mut candidates: LineCandidates =
             (0..count).rev().chain(0..count).collect();

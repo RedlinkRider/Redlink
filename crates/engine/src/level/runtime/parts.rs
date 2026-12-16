@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use super::spatial::{build_line_grid, build_thing_grid, sector_boxes};
+use super::grid::{build_line_grid, build_thing_grid};
+use super::spatial::sector_boxes;
 use super::{
     ActorArena, DoomPlayerNumber, KeyPickup, MapPoint, PlayerStart,
     RuntimeLevel, RuntimeLine, RuntimeNode, RuntimeSector, RuntimeSectorId,
