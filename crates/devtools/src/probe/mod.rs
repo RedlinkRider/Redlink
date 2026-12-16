@@ -2,6 +2,8 @@
 //! digests, so two builds can be compared file by file. A change that must
 //! not change play leaves every file the same.
 
+mod digest;
+mod numbers;
 mod screens;
 
 use std::fs;
@@ -31,18 +33,21 @@ pub struct ProbeRun {
 /// One output file and how to make it.
 #[derive(Clone, Debug)]
 enum Subject {
+    Numbers,
     Cheats,
 }
 
 impl Subject {
     fn file_name(&self) -> String {
         match self {
+            Self::Numbers => "numbers.txt".to_owned(),
             Self::Cheats => "cheats.txt".to_owned(),
         }
     }
 
     fn record(&self) -> Result<String, DevToolError> {
         match self {
+            Self::Numbers => Ok(numbers::numbers()),
             Self::Cheats => Ok(screens::cheats()),
         }
     }
@@ -55,7 +60,7 @@ pub fn run_probe(
     mut report: impl Write,
 ) -> Result<(), DevToolError> {
     fs::create_dir_all(&run.output)?;
-    let subjects = [Subject::Cheats];
+    let subjects = [Subject::Numbers, Subject::Cheats];
     let next = AtomicUsize::new(0);
     let failures = Mutex::new(Vec::new());
     let threads = thread::available_parallelism().map_or(1, usize::from);

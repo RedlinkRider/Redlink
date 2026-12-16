@@ -144,9 +144,14 @@ cargo run --release -p redlink -- dev frame-stats -iwad DOOM1.WAD
 
 `redlink dev probe OUT` records how the engine plays, so a change that must not change play can be
 checked. It needs no IWAD option and runs on every processor thread. It writes one text file of
-digests per subject to the folder OUT: `cheats.txt`, what typed cheats and near misses do. With `--against BASE` it compares each file with
-an earlier run's folder, prints `DIFF` and the name of each that differs, and fails; or prints
-`SAME` and the number of files. Record the base from the commit before a change, then compare:
+digests per subject to the folder OUT:
+
+* `numbers.txt`: what every line and sector special number means under each compatibility profile
+  and map format, and which pickup and thing each type number is.
+* `cheats.txt`: what typed cheats and near misses do.
+
+With `--against BASE` it compares each file with an earlier run's folder, prints `DIFF` and the name
+of each that differs, and fails; or prints `SAME` and the number of files. Record the base from the commit before a change, then compare:
 
 ```sh
 cargo run --release -p redlink -- dev probe probe-base
