@@ -657,7 +657,7 @@ impl RuntimeLevel {
     /// Starts a fresh level attempt at `skill`, restoring every map thing.
     pub fn start_new_game(&mut self, skill: SkillLevel) {
         self.skill = skill;
-        self.random = GameplayRandom::new_game();
+        self.random.restart();
         self.lines.clone_from(&self.initial_lines);
         self.sectors.clone_from(&self.initial_sectors);
         self.keys.clone_from(&self.initial_keys);

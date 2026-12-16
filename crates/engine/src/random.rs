@@ -5,15 +5,29 @@ const NEW_GAME_SEED: u64 = 0x5245_444C_494E_4B00;
 
 /// Gameplay random bytes `0..=255`, drawn where classic `P_Random` is.
 #[derive(Clone, Debug)]
-pub(crate) struct GameplayRandom(fastrand::Rng);
+pub(crate) struct GameplayRandom {
+    rng: fastrand::Rng,
+    /// Bytes drawn so far, kept across [`Self::restart`].
+    draws: u64,
+}
 
 impl GameplayRandom {
     pub(crate) const fn new_game() -> Self {
-        Self(fastrand::Rng::with_seed(NEW_GAME_SEED))
+        Self { rng: fastrand::Rng::with_seed(NEW_GAME_SEED), draws: 0 }
+    }
+
+    /// Starts the sequence of a new game again, keeping the draw count.
+    pub(crate) const fn restart(&mut self) {
+        self.rng = fastrand::Rng::with_seed(NEW_GAME_SEED);
     }
 
     pub(crate) fn byte(&mut self) -> u8 {
-        self.0.u8(..)
+        self.draws += 1;
+        self.rng.u8(..)
+    }
+
+    pub(crate) const fn draws(&self) -> u64 {
+        self.draws
     }
 
     /// A damage factor from 1 to 8, as in `(P_Random() % 8) + 1`.
@@ -44,5 +58,14 @@ mod tests {
             seen[usize::from(byte)] = true;
         }
         assert!(seen.iter().all(|&seen| seen));
+    }
+
+    #[test]
+    fn a_restart_repeats_the_sequence_and_keeps_counting() {
+        let mut random = GameplayRandom::new_game();
+        let first = random.byte();
+        random.restart();
+        assert_eq!(random.byte(), first);
+        assert_eq!(random.draws(), 2);
     }
 }

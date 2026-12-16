@@ -140,6 +140,14 @@ impl RuntimeLevel {
         Some(saw_turn(angle_degrees, toward))
     }
 
+    /// How many gameplay random numbers the level has drawn, across new
+    /// games. Developer tools compare it to see that a change draws the
+    /// same numbers.
+    #[must_use]
+    pub const fn random_draws(&self) -> u64 {
+        self.random.draws()
+    }
+
     /// The level's gameplay random stream.
     pub(crate) const fn random_mut(&mut self) -> &mut GameplayRandom {
         &mut self.random

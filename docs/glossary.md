@@ -409,6 +409,10 @@ for a classic or community concept.
   held, so a tap turns a small angle. Source: `SLOWTURNTICS`.
 * **Always run.** A preference that inverts the run key, so the player runs
   unless it is held. Source: `G_BuildTiccmd` (`speed = alwaysrun ^ run key`).
+* **Random number.** A gameplay byte from 0 to 255, drawn from one fixed
+  sequence for each new game. Redlink counts the numbers drawn, as the
+  original keeps the position of the next one. Source: `P_Random`,
+  `prndindex`.
 * **Quirk.** A behaviour of the original, or of a port, that looks like a
   mistake but is kept because maps and players rely on it. Community usage,
   as in "compatibility quirks"; the Doom Wiki lists many as engine bugs.
