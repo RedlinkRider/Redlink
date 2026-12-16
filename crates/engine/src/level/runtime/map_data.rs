@@ -1,11 +1,8 @@
-//! Building a runtime level from a decoded map.
-
-use std::sync::Arc;
+//! Building a runtime level from map data.
 
 use redlink_definitions::actors::boss_death_specials;
-use redlink_resources::{
-    DecodedMap, MapFormat, MapSidedef, WallTextureCatalog,
-    resolve_base_subsector_sector,
+use redlink_definitions::{
+    LumpName, MapData, MapFormat, MapSidedef, resolve_base_subsector_sector,
 };
 
 use super::blockmap::{block_extent, blockmap_origin};
@@ -19,27 +16,28 @@ use crate::compat::{CompatibilityProfile, GameFamily};
 use crate::specials::{decode_line_special, decode_sector_special};
 
 impl RuntimeLevel {
-    /// Converts resource-owned decoded map records into gameplay state,
-    /// interpreting specials under `profile`.
-    pub fn from_decoded(
-        source_map: Arc<DecodedMap>,
+    /// Builds the level from `map`, interpreting specials under `profile`.
+    /// `texture_height` gives a wall texture's height by name; no name means
+    /// the first texture, the original's texture 0.
+    pub fn from_map_data(
+        map: &MapData,
         profile: CompatibilityProfile,
-        textures: &WallTextureCatalog,
+        texture_height: &dyn Fn(Option<LumpName>) -> Option<u16>,
     ) -> Result<Self, RuntimeMapError> {
-        let map = source_map.as_ref();
         check_supported(map, profile)?;
-        let sidedefs: Vec<_> = map.sidedefs().collect();
+        let sidedefs = &map.sidedefs;
         let mut sectors = runtime_sectors(map, profile);
-        let lines = runtime_lines(map, &sidedefs, sectors.len(), profile)?;
+        let lines = runtime_lines(map, sidedefs, sectors.len(), profile)?;
         set_lower_texture_heights(
             &mut sectors,
             &lines,
             map,
-            &sidedefs,
-            textures,
+            sidedefs,
+            texture_height,
         );
-        let subsectors = runtime_subsectors(map, &sidedefs)?;
-        let nodes: Vec<_> = map.nodes().map(runtime_node).collect();
+        let subsectors = runtime_subsectors(map, sidedefs)?;
+        let nodes: Vec<_> =
+            map.nodes.iter().copied().map(runtime_node).collect();
         validate_bsp(&nodes, subsectors.sectors.len())?;
         let things = runtime_things(map, &nodes, &subsectors.sectors)?;
 
@@ -54,27 +52,23 @@ impl RuntimeLevel {
             blockmap_size: block_extent(blockmap_origin, map),
             profile,
         });
-        level.reject = map
-            .source_lumps()
-            .find(|lump| lump.name() == "REJECT")
-            .map(|lump| lump.bytes().to_vec())
-            .unwrap_or_default();
-        level.map30 = map.name().eq_ignore_ascii_case("MAP30");
-        level.boss_deaths = boss_death_specials(map.name());
-        level.map_format = Some(map.format());
+        level.reject.clone_from(&map.reject);
+        level.map30 = map.name.eq_ignore_ascii_case("MAP30");
+        level.boss_deaths = boss_death_specials(&map.name);
+        level.map_format = Some(map.format);
         Ok(level)
     }
 }
 
 fn check_supported(
-    map: &DecodedMap,
+    map: &MapData,
     profile: CompatibilityProfile,
 ) -> Result<(), RuntimeMapError> {
-    let name = || map.name().to_owned();
-    if map.format() != MapFormat::Doom {
+    let name = || map.name.clone();
+    if map.format != MapFormat::Doom {
         return Err(RuntimeMapError::UnsupportedMapFormat {
             map: name(),
-            format: map.format(),
+            format: map.format,
         });
     }
     if profile.game != GameFamily::Doom {
@@ -93,10 +87,11 @@ fn check_supported(
 }
 
 fn runtime_sectors(
-    map: &DecodedMap,
+    map: &MapData,
     profile: CompatibilityProfile,
 ) -> Vec<RuntimeSector> {
-    map.sectors()
+    map.sectors
+        .iter()
         .map(|sector| RuntimeSector {
             floor_height: f64::from(sector.floor_height),
             floor_flat: sector.floor_flat,
@@ -104,11 +99,7 @@ fn runtime_sectors(
             ceiling_height: f64::from(sector.ceiling_height),
             ceiling_flat: sector.ceiling_flat,
             light_level: sector.light_level,
-            special: decode_sector_special(
-                sector.special,
-                map.format(),
-                profile,
-            ),
+            special: decode_sector_special(sector.special, map.format, profile),
             tag: sector.tag,
             sound_target: None,
         })
@@ -116,21 +107,21 @@ fn runtime_sectors(
 }
 
 fn runtime_lines(
-    map: &DecodedMap,
+    map: &MapData,
     sidedefs: &[MapSidedef],
     sector_count: usize,
     profile: CompatibilityProfile,
 ) -> Result<Vec<RuntimeLine>, RuntimeMapError> {
     let vertices: Vec<_> =
-        map.vertices().map(|v| MapPoint { x: v.x, y: v.y }).collect();
+        map.vertices.iter().map(|v| MapPoint { x: v.x, y: v.y }).collect();
     let vertex = |line, role, vertex| {
         vertices
             .get(vertex)
             .copied()
             .ok_or(RuntimeMapError::MissingLineVertex { line, role, vertex })
     };
-    let mut lines = Vec::with_capacity(map.linedef_count());
-    for (index, line) in map.linedefs().enumerate() {
+    let mut lines = Vec::with_capacity(map.linedefs.len());
+    for (index, line) in map.linedefs.iter().enumerate() {
         let start = vertex(index, "start", line.start)?;
         let end = vertex(index, "end", line.end)?;
         if start == end {
@@ -145,7 +136,7 @@ fn runtime_lines(
             front: sector("front", line.front)?,
             back: sector("back", line.back)?,
             flags: line.flags,
-            special: decode_line_special(line.special, map.format(), profile),
+            special: decode_line_special(line.special, map.format, profile),
             tag: line.tag,
             front_sidedef: line.front,
         });
@@ -182,11 +173,11 @@ fn sector_for_side(
 fn set_lower_texture_heights(
     sectors: &mut [RuntimeSector],
     lines: &[RuntimeLine],
-    map: &DecodedMap,
+    map: &MapData,
     sidedefs: &[MapSidedef],
-    textures: &WallTextureCatalog,
+    texture_height: &dyn Fn(Option<LumpName>) -> Option<u16>,
 ) {
-    for (line, linedef) in lines.iter().zip(map.linedefs()) {
+    for (line, linedef) in lines.iter().zip(&map.linedefs) {
         let (Some(front), Some(back)) = (line.front, line.back) else {
             continue;
         };
@@ -197,10 +188,7 @@ fn set_lower_texture_heights(
             .into_iter()
             .flatten()
             .filter_map(|side| sidedefs.get(side))
-            .filter_map(|side| match side.lower {
-                Some(name) => textures.height(name),
-                None => textures.first_height(),
-            })
+            .filter_map(|side| texture_height(side.lower))
             .min();
         let Some(shortest) = shortest else { continue };
         for id in [front, back] {
@@ -214,16 +202,16 @@ fn set_lower_texture_heights(
 }
 
 fn runtime_subsectors(
-    map: &DecodedMap,
+    map: &MapData,
     sidedefs: &[MapSidedef],
 ) -> Result<RuntimeSubsectors, RuntimeMapError> {
-    let linedefs: Vec<_> = map.linedefs().collect();
-    let segs: Vec<_> = map.segs().collect();
+    let linedefs = &map.linedefs;
+    let segs = &map.segs;
     let mut subsectors = RuntimeSubsectors {
         seg_lines: segs.iter().map(|seg| seg.linedef).collect(),
         ..RuntimeSubsectors::default()
     };
-    for (index, subsector) in map.subsectors().enumerate() {
+    for (index, subsector) in map.subsectors.iter().enumerate() {
         let first = subsector.first_seg;
         if subsector.seg_count == 0 {
             return Err(RuntimeMapError::EmptySubsector { subsector: index });
@@ -238,12 +226,13 @@ fn runtime_subsectors(
         let own_segs = segs
             .get(first..end)
             .ok_or_else(|| missing_seg(first.max(segs.len())))?;
-        let (sector, _) =
-            resolve_base_subsector_sector(own_segs, &linedefs, sidedefs)
-                .ok_or(RuntimeMapError::MissingSubsectorSector {
-                    subsector: index,
-                    seg: first,
-                })?;
+        let (sector, _) = resolve_base_subsector_sector(
+            own_segs, linedefs, sidedefs,
+        )
+        .ok_or(RuntimeMapError::MissingSubsectorSector {
+            subsector: index,
+            seg: first,
+        })?;
         subsectors.sectors.push(RuntimeSectorId(sector));
         subsectors.segs.push(first..end);
     }
@@ -251,12 +240,12 @@ fn runtime_subsectors(
 }
 
 fn runtime_things(
-    map: &DecodedMap,
+    map: &MapData,
     nodes: &[RuntimeNode],
     subsector_sectors: &[RuntimeSectorId],
 ) -> Result<Vec<RuntimeThing>, RuntimeMapError> {
-    let mut things = Vec::with_capacity(map.thing_count());
-    for (index, thing) in map.things().enumerate() {
+    let mut things = Vec::with_capacity(map.things.len());
+    for (index, thing) in map.things.iter().enumerate() {
         let invalid = RuntimeMapError::InvalidThing { thing: index };
         let position = MapPoint { x: thing.x, y: thing.y };
         if ![thing.x, thing.y, thing.height].into_iter().all(f64::is_finite) {

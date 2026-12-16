@@ -58,16 +58,18 @@ impl RuntimeLevel {
             .ok_or(LevelLoadError::MissingMap(map_name))?;
         on_status("Parsing map");
         let map = Arc::new(resources.decode_map(marker)?);
+        let data = map.map_data();
         // Compatibility selection (complevel and per-map metadata) is future
         // work. Until then, use vanilla Doom 1.9 action rules for classic
         // maps. Map-size limits are not part of this compatibility profile.
         let profile =
-            compatibility_for_map(CompatibilityProfile::DEFAULT, &map);
+            compatibility_for_map(CompatibilityProfile::DEFAULT, &data);
         on_status("Decoding map textures");
         let textures = resources.decode_wall_textures_for_map(&map, palette)?;
         on_status("Building runtime level");
-        let mut level =
-            Self::from_decoded(Arc::clone(&map), profile, &textures)?;
+        let mut level = Self::from_map_data(&data, profile, &|name| {
+            textures.side_height(name)
+        })?;
         level.set_monsters_enabled(!options.no_monsters);
         level.fast = options.fast;
         level.respawn = options.respawn;

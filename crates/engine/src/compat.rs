@@ -1,19 +1,19 @@
-//! Selects compatibility rules using evidence from the decoded map.
+//! Selects compatibility rules using evidence from the map.
 
-use redlink_resources::DecodedMap;
+use redlink_definitions::MapData;
 
 pub use redlink_definitions::{
     CompatLevel, CompatibilityFlags, CompatibilityProfile,
     CompatibilityStandard, GameFamily,
 };
 
-/// Adjusts the selected profile when the decoded map identifies Strife.
+/// Adjusts the selected profile when the map comes from Strife.
 #[must_use]
 pub fn compatibility_for_map(
     profile: CompatibilityProfile,
-    map: &DecodedMap,
+    map: &MapData,
 ) -> CompatibilityProfile {
-    if map.is_strife() {
+    if map.strife {
         CompatibilityProfile { game: GameFamily::Strife, ..profile }
     } else {
         profile

@@ -1,7 +1,7 @@
 //! The original blockmap's grid, which decides which things a hitscan can
 //! hit. Source: `P_PathTraverse`.
 
-use redlink_resources::DecodedMap;
+use redlink_definitions::MapData;
 
 use super::{MapPoint, RuntimeActor, RuntimeLevel};
 
@@ -14,23 +14,18 @@ const MAX_BLOCK_STEPS: usize = 64;
 
 /// The grid origin from `BLOCKMAP`'s header, or the node builders' usual
 /// one below and left of its vertices.
-pub(super) fn blockmap_origin(map: &DecodedMap) -> MapPoint {
+pub(super) fn blockmap_origin(map: &MapData) -> MapPoint {
     let header = map
-        .source_lumps()
-        .find(|lump| lump.name() == "BLOCKMAP")
-        .and_then(|lump| lump.bytes().first_chunk::<4>())
-        .map(|&[x_low, x_high, y_low, y_high]| MapPoint {
-            x: f64::from(i16::from_le_bytes([x_low, x_high])),
-            y: f64::from(i16::from_le_bytes([y_low, y_high])),
-        });
+        .blockmap_origin
+        .map(|(x, y)| MapPoint { x: f64::from(x), y: f64::from(y) });
     header.unwrap_or_else(|| {
-        lowest_corner(map.vertices().map(|v| MapPoint { x: v.x, y: v.y }))
+        lowest_corner(map.vertices.iter().map(|v| MapPoint { x: v.x, y: v.y }))
     })
 }
 
 /// The blocks along x and y from `origin` to the farthest vertex.
-pub(super) fn block_extent(origin: MapPoint, map: &DecodedMap) -> (i64, i64) {
-    map.vertices().fold((0, 0), |(columns, rows), vertex| {
+pub(super) fn block_extent(origin: MapPoint, map: &MapData) -> (i64, i64) {
+    map.vertices.iter().fold((0, 0), |(columns, rows), vertex| {
         let (x, y) = block_of(origin, MapPoint { x: vertex.x, y: vertex.y });
         (columns.max(x + 1), rows.max(y + 1))
     })

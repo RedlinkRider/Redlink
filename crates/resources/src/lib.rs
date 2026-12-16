@@ -23,9 +23,9 @@ pub use iwad::IwadProfile;
 pub use launch::TextureDefinitions;
 pub use map::{DecodedMap, RawMapLump};
 pub use redlink_definitions::{
-    LumpName, LumpNameError, MapFormat, MapLinedef, MapNode, MapNodeChild,
-    MapSector, MapSeg, MapSidedef, MapSubsector, MapThing, MapVertex,
-    resolve_base_subsector_sector,
+    LumpName, LumpNameError, MapData, MapFormat, MapLinedef, MapNode,
+    MapNodeChild, MapSector, MapSeg, MapSidedef, MapSubsector, MapThing,
+    MapVertex, resolve_base_subsector_sector,
 };
 pub use store::{
     MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore,

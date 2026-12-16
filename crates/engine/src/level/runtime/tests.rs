@@ -1,10 +1,9 @@
 mod support;
 
-use std::sync::Arc;
-
 use super::parts::{LevelParts, RuntimeSubsectors};
 use super::*;
 use crate::{LevelLoadError, LevelOptions};
+use redlink_definitions::MapData;
 use redlink_resources::{LumpName, ResourceStore, WallTextureCatalog};
 
 const PLAYER_RADIUS: f64 = 16.0;
@@ -122,24 +121,26 @@ const ONE_SECTOR_THINGS: [TestThing; 2] =
 
 /// The level of [`one_sector_map_wad_with_things`].
 fn one_sector_level(things: &[TestThing]) -> RuntimeLevel {
-    let (source_map, textures) =
-        decode_e1m1(one_sector_map_wad_with_things(things));
-    RuntimeLevel::from_decoded(
-        source_map,
-        CompatibilityProfile::DEFAULT,
-        &textures,
-    )
-    .unwrap()
+    let (map, textures) = decode_e1m1(one_sector_map_wad_with_things(things));
+    build(&map, CompatibilityProfile::DEFAULT, &textures).unwrap()
 }
 
-fn decode_e1m1(
-    wad: Vec<u8>,
-) -> (Arc<redlink_resources::DecodedMap>, WallTextureCatalog) {
+fn decode_e1m1(wad: Vec<u8>) -> (MapData, WallTextureCatalog) {
     let mut resources = ResourceStore::new();
     resources.mount_wad_bytes("runtime-map.wad", wad).unwrap();
     let marker = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
-    let source_map = Arc::new(resources.decode_map(marker).unwrap());
-    (source_map, resources.decode_wall_textures().unwrap())
+    let map = resources.decode_map(marker).unwrap().map_data();
+    (map, resources.decode_wall_textures().unwrap())
+}
+
+fn build(
+    map: &MapData,
+    profile: CompatibilityProfile,
+    textures: &WallTextureCatalog,
+) -> Result<RuntimeLevel, RuntimeMapError> {
+    RuntimeLevel::from_map_data(map, profile, &|name| {
+        textures.side_height(name)
+    })
 }
 
 fn one_sector_map_wad() -> Vec<u8> {
@@ -232,13 +233,8 @@ fn runtime_things_keep_stable_decoded_order_identity() {
 
 #[test]
 fn runtime_keeps_the_map_facts_it_uses() {
-    let (source_map, textures) = decode_e1m1(one_sector_map_wad());
-    let level = RuntimeLevel::from_decoded(
-        Arc::clone(&source_map),
-        CompatibilityProfile::DEFAULT,
-        &textures,
-    )
-    .unwrap();
+    let (map, textures) = decode_e1m1(one_sector_map_wad());
+    let level = build(&map, CompatibilityProfile::DEFAULT, &textures).unwrap();
 
     assert_eq!(level.map_format(), Some(MapFormat::Doom));
     assert_eq!(
@@ -248,9 +244,9 @@ fn runtime_keeps_the_map_facts_it_uses() {
             .collect::<Vec<_>>(),
         [(1, 7), (0xFEDC, 0xA55A)]
     );
-    let sectors = source_map.sectors().map(|sector| sector.ceiling_flat);
+    let sectors = map.sectors.iter().map(|sector| sector.ceiling_flat);
     assert!(level.sectors().map(|sector| sector.ceiling_flat).eq(sectors));
-    let fronts = source_map.linedefs().map(|line| line.front);
+    let fronts = map.linedefs.iter().map(|line| line.front);
     assert!(level.lines().map(|line| line.front_sidedef).eq(fronts));
 }
 
@@ -277,14 +273,14 @@ fn player_spawns_select_the_requested_slot_and_last_duplicate() {
 
 #[test]
 fn runtime_rejects_maps_without_action_game_parameters() {
-    let (source_map, textures) = decode_e1m1(one_sector_map_wad());
+    let (map, textures) = decode_e1m1(one_sector_map_wad());
     let profile = CompatibilityProfile::new(
         crate::compat::GameFamily::Hexen,
         crate::compat::CompatLevel::Doom19,
     );
 
     assert_eq!(
-        RuntimeLevel::from_decoded(source_map, profile, &textures).unwrap_err(),
+        build(&map, profile, &textures).unwrap_err(),
         RuntimeMapError::UnsupportedActionGame {
             map: "E1M1".to_owned(),
             game: crate::compat::GameFamily::Hexen,
@@ -294,7 +290,7 @@ fn runtime_rejects_maps_without_action_game_parameters() {
 
 #[test]
 fn runtime_rejects_unconfigured_compatibility_standards() {
-    let (source_map, textures) = decode_e1m1(one_sector_map_wad());
+    let (map, textures) = decode_e1m1(one_sector_map_wad());
     for level in [
         crate::compat::CompatLevel::Mbf,
         crate::compat::CompatLevel::Mbf21,
@@ -303,12 +299,7 @@ fn runtime_rejects_unconfigured_compatibility_standards() {
         let profile =
             CompatibilityProfile::new(crate::compat::GameFamily::Doom, level);
         assert_eq!(
-            RuntimeLevel::from_decoded(
-                Arc::clone(&source_map),
-                profile,
-                &textures,
-            )
-            .unwrap_err(),
+            build(&map, profile, &textures).unwrap_err(),
             RuntimeMapError::UnsupportedCompatibilityStandard {
                 map: "E1M1".to_owned(),
                 standard: level.standard(),

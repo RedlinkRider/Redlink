@@ -3,7 +3,6 @@
 //! the global allocator.
 
 use std::alloc::System;
-use std::sync::Arc;
 
 use redlink_engine::{
     CompatibilityProfile, PlayerBody, PlayerCommand, RuntimeLevel,
@@ -108,12 +107,12 @@ fn world() -> Result<World, Box<dyn std::error::Error>> {
     let marker = resources
         .find_map(LumpName::parse("E1M1")?)
         .ok_or("the room WAD has no E1M1")?;
-    let map = Arc::new(resources.decode_map(marker)?);
+    let map = resources.decode_map(marker)?.map_data();
     let textures = resources.decode_wall_textures()?;
-    let mut level = RuntimeLevel::from_decoded(
-        map,
+    let mut level = RuntimeLevel::from_map_data(
+        &map,
         CompatibilityProfile::DEFAULT,
-        &textures,
+        &|name| textures.side_height(name),
     )?;
     level.start_new_game(SkillLevel::from_number(3));
     let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);

@@ -57,9 +57,9 @@ different binary format from an `E1M1` campaign.
 ## Current support and failure behavior
 
 Runtime conversion currently implements Doom binary map encoding and Doom action game rules. Other map encodings and
-non-Doom action families have no action parameters configured. `RuntimeLevel::from_decoded` returns a map-specific error
-for those inputs. Resource decoding may still inspect or retain such map data, but the runtime must not open it as a
-playable level.
+non-Doom action families have no action parameters configured. `RuntimeLevel::from_map_data` returns a map-specific
+error for those inputs. Resource decoding may still inspect or retain such map data, but the runtime must not open it as
+a playable level.
 
 The existing line and sector action translators keep raw values and decode known Doom and Boom definitions into
 Redlink's typed semantic model. An action number not defined by the selected profile remains unknown; adding a map

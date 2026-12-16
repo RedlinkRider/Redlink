@@ -7,7 +7,6 @@ use redlink_engine::{
     CompatibilityProfile, PlayerBody, RuntimeLevel, SkillLevel,
 };
 use redlink_resources::{DecodedMap, LumpName, ResourceStore};
-use std::sync::Arc;
 
 use super::Probe;
 use crate::DevToolError;
@@ -118,10 +117,10 @@ fn build(store: &ResourceStore, map: LumpName) -> String {
         Ok(textures) => textures,
         Err(error) => return format!("textures {error}"),
     };
-    match RuntimeLevel::from_decoded(
-        Arc::new(decoded),
+    match RuntimeLevel::from_map_data(
+        &decoded.map_data(),
         CompatibilityProfile::DEFAULT,
-        &textures,
+        &|name| textures.side_height(name),
     ) {
         Err(error) => format!("runtime {error} | {error:?}"),
         Ok(mut level) => {

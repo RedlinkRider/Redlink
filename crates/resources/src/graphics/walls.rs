@@ -130,6 +130,13 @@ impl WallTextureCatalog {
         self.order.first().and_then(|&name| self.height(name))
     }
 
+    /// Height of the texture a side names, or of the texture at index zero
+    /// when it names none, as the original reads texture 0.
+    #[must_use]
+    pub fn side_height(&self, name: Option<LumpName>) -> Option<u16> {
+        name.map_or_else(|| self.first_height(), |name| self.height(name))
+    }
+
     /// Textures from `first` to `last` inclusive in definition order, with
     /// the position of `first`. Classic animations name such a range by
     /// its ends. `None` when either is absent or `last` precedes `first`.

@@ -162,7 +162,7 @@ ID represents.
   messages](../../crates/app/src/session/messages.rs) keeps the messages at the top of the view, and
   [cheats](../../crates/app/src/session/cheats.rs) applies the typed ones.
 - The [runtime level](../../crates/engine/src/level/runtime/mod.rs) owns gameplay map state. Its child modules handle
-  [map construction](../../crates/engine/src/level/runtime/decoded.rs), [starting
+  [map construction](../../crates/engine/src/level/runtime/map_data.rs), [starting
   state](../../crates/engine/src/level/runtime/parts.rs), [spatial
   queries](../../crates/engine/src/level/runtime/spatial.rs) over [cell
   grids](../../crates/engine/src/level/runtime/grid.rs) that return [line

@@ -224,7 +224,7 @@ The implemented WAD loading flow is:
    and map-group lump bytes. The raw bytes preserve format fields that a normalized parser projection or a current
    Redlink adapter does not expose yet.
 5. `RuntimeLevel::load` in the engine selects a compatibility profile from map evidence, decodes the map wall
-   textures with the game palette, then constructs `RuntimeLevel` from the `DecodedMap` and starts the new game. The
+   textures with the game palette, then constructs `RuntimeLevel` from the map's `MapData` and starts the new game. The
    app decodes the palettes and flats it draws with. The level derives mutable gameplay geometry and things, and copies
    the few original facts it reads later (the map format, each sector's ceiling flat, each line's front sidedef) onto
    its own state instead of keeping the `DecodedMap`.
