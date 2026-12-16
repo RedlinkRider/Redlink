@@ -23,10 +23,11 @@ summarized in the [changelog](../CHANGELOG.md) according to its
     open point on the "or any later version" grant.
   - [ ] [Provenance review](licensing/2026-12-09-gpl3-provenance-review.md),
     which still cites a no-code-copied sentence the README no longer has.
+- [ ] `cargo update`.
 
 ## Bugs
 
-- [ ] Node handling overall seems to be buggy, regressions included.
+(none known yet)
 
 ## Now: dependable map rendering
 
@@ -110,6 +111,12 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   - [ ] E.g. can Redlink add fuzz effect on any monster? Or any **thing**?
 - [ ] Have a threshold in loading time under which loading screen isn't used.
   - [ ] Is it even feasible?
+- [ ] Have a soft attempt at demo playback.
+  - [ ] Make the cli flag actually initiate with demo playing.
+  - [ ] Add the randomizer table thing from the original source code.
+  - [ ] When the engine detects a demo playback is initiated, switch randomizer 
+        "mode" to that table.
+  - [ ] Do whatever else is required for functional demo playback.
 
 ## Next: movement and visual polish
 
@@ -145,6 +152,11 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 Findings from the engine-as-a-library review. Do these after Phase B of the
 parity plan unless a step is needed sooner.
 
+- [ ] Before continuation of anything: official Rust API guidelines!
+  - [ ] <https://rust-lang.github.io/api-guidelines/>
+  - [ ] Try to take most important of it into an .md file.
+  - [ ] Integrate what's possible from it into other docs.
+  - [ ] Actually enforce these across every crate expected to be programmable!
 - [ ] Finish `redlink dev probe`: add the special lines and the scripted games, the two subjects of the
   readability probe in `~/.cache/redlink-parked/readability-probe/eng` it does not run yet.
 - [ ] Implement `hitscan_thing_diagonal`: the flag can be set in the
@@ -223,11 +235,12 @@ parity plan unless a step is needed sooner.
   - [ ] having the "crosshair" on a sector or linedef outlines it
   - [ ] selected sector/linedef has properties on screen
   - [ ] When cheat codes are about to enter, display the buffer somewhere
-- [ ] Headless frame checks for screen switches. The renderer needs a window surface and `Session` needs the renderer,
-  so neither an agent nor a test can see which frames a switch presents (level exit, loading, intermission, finale,
-  menus). Add whatever that needs: an offscreen renderer target, a session harness without a window, or a frame log of
-  what each presented frame held (screen, scene, wipe). First case: the exit switch must show flipped before the
-  intermission melts in.
+- [ ] Headless frame checks for screen switches. The renderer needs a window surface and `Session` 
+      needs the renderer, so neither an agent nor a test can see which frames a switch presents 
+      (level exit, loading, intermission, finale, menus). Add whatever that needs: an offscreen 
+      renderer target, a session harness without a window, or a frame log of what each presented 
+      frame held (screen, scene, wipe). First case: the exit switch must show flipped before the
+      intermission melts in.
 - [ ] Fine tune debug menu for multiple resolutions.
 - [ ] UI builder documentation for Redlink-specific menus.
 
@@ -265,6 +278,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Editable seed.
 - [ ] Turn off automap on dying.
 - [ ] Be able to jump to the end when intermission texts are rendered.
+- [ ] Node handling overall seems to be buggy, regressions included.
 
 ## Later: settings
 
@@ -283,6 +297,11 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Separate menu for mod settings; store them appropriately flagged in the CFG.
 - [ ] Establish, handle and document  common system path defaults for file configs.
 - [ ] Evaluate whether CFG is the best format here?
+
+## Later: Redlink features
+
+- [ ] Examine the idea of a preferably localized PWAD database.
+  - [ ] Naturally it involves IWAD/PWAD detection via md5 hash. is this the best approach?
 
 ## Later: distribution
 

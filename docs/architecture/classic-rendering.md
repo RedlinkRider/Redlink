@@ -377,10 +377,6 @@ also draw the surrounding sector's floor where it lies below their own, and its 
 same height when either sector can move. The depth buffer then picks the plane the eye sees. A surrounding plane that
 starts in front of a leaf's own is left out, so it never covers a pit.
 
-In Eternal Doom MAP28, line 5742 (dummy floor at 103 over a floor at 8), lines 4010 to 4013 (112 over -16) and line 6106
-(a ceiling that line 6223 raises from 48 to 512) left such holes. Among 112 views beside force fields and other
-free-standing lines in Eternal Doom and dv2.wad, only MAP28's changed, and slightly one of dv2.wad MAP13.
-
 Limitation: from the side a dummy SEG faces, the original shows a moved dummy ceiling; Redlink shows the room's.
 
 ## Masked middle textures
