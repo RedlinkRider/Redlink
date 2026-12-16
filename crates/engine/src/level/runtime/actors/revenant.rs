@@ -1,9 +1,9 @@
 //! The revenant's homing missile.
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::ActorId;
 use super::actions::approx_distance;
 use super::attack::angle_between;
+use super::{ActorId, whole_degrees};
 use redlink_definitions::actors::ActorClass;
 
 /// Extra height the revenant fires its missile from. Source: `16*FRACUNIT`
@@ -74,8 +74,7 @@ impl RuntimeLevel {
         let climb = if slope < dz { -TRACER_CLIMB } else { TRACER_CLIMB };
         if let Some(tracer) = self.actors.get_mut(id) {
             tracer.momentum = [speed * cos, speed * sin, dz + climb];
-            tracer.angle_degrees =
-                heading.rem_euclid(360.0).round() as u16 % 360;
+            tracer.angle_degrees = whole_degrees(heading);
         }
     }
 }

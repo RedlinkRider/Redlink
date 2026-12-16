@@ -167,11 +167,7 @@ impl RuntimeLevel {
         to: (MapPoint, f64),
         angle_degrees: f64,
     ) {
-        let (sin, cos) = angle_degrees.to_radians().sin_cos();
-        let ahead = MapPoint {
-            x: to.0.x + FOG_AHEAD * cos,
-            y: to.0.y + FOG_AHEAD * sin,
-        };
+        let ahead = to.0.ahead(angle_degrees, FOG_AHEAD);
         self.spawn_teleport_fog(from.0, from.1);
         self.spawn_teleport_fog(ahead, to.1);
     }

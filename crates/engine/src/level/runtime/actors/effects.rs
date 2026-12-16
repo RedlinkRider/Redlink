@@ -112,11 +112,7 @@ impl RuntimeLevel {
     pub(crate) fn spawn_crush_blood(&mut self, position: MapPoint, z: f64) {
         let blood =
             self.spawn_rising(ActorClass::Blood, position, z, 0, 0.0, 0);
-        let mut speed = || {
-            let first = f64::from(self.random.byte());
-            let second = f64::from(self.random.byte());
-            (first - second) / 16.0
-        };
+        let mut speed = || self.random.difference() / 16.0;
         let momentum = [speed(), speed(), 0.0];
         if let Some(blood) = blood.and_then(|id| self.actors.get_mut(id)) {
             blood.momentum = momentum;
@@ -148,9 +144,7 @@ impl RuntimeLevel {
         index: u8,
         rise: f64,
     ) -> Option<ActorId> {
-        let first = f64::from(self.random.byte());
-        let second = f64::from(self.random.byte());
-        let feet_z = z + (first - second) / 64.0;
+        let feet_z = z + self.random.difference() / 64.0;
         self.spawn_rising(class, position, feet_z, index, rise, 3)
     }
 

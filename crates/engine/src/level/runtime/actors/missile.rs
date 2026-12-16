@@ -8,7 +8,7 @@ use super::momentum::next_move_step;
 use super::player_attack::player_shot_start;
 use super::{
     ActorId, ActorState, ActorTarget, PlayerHit, RuntimeActor,
-    RuntimeActorSpawn,
+    RuntimeActorSpawn, whole_degrees,
 };
 use crate::player::{
     PLAYER_RADIUS, PositionQueryInput, overlapping_solid_thing, query_position,
@@ -135,7 +135,7 @@ impl RuntimeLevel {
             health: definition.health,
             solid: false,
         };
-        let angle_degrees = launch.angle.rem_euclid(360.0).round() as u16 % 360;
+        let angle_degrees = whole_degrees(launch.angle);
         let id =
             self.actors.spawn(spawn, false, None, None, angle_degrees).ok()?;
         state.shorten_tics(self.random.byte() & 3);

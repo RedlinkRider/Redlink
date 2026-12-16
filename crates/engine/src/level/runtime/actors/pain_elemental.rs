@@ -1,7 +1,7 @@
 //! The pain elemental, which spits lost souls.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
-use super::{ActorId, ActorState, RuntimeActorSpawn};
+use super::super::{RuntimeLevel, SightBody, SkillLevel};
+use super::{ActorId, ActorState, RuntimeActorSpawn, whole_degrees};
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// Lost souls on the map beyond which no more are spat.
@@ -64,11 +64,7 @@ impl RuntimeLevel {
             + 3.0
                 * f64::from(u16::from(spitter_radius) + u16::from(soul.radius))
                 / 2.0;
-        let (sin, cos) = angle.to_radians().sin_cos();
-        let position = MapPoint {
-            x: spitter.position.x + prestep * cos,
-            y: spitter.position.y + prestep * sin,
-        };
+        let position = spitter.position.ahead(angle, prestep);
         let spawn = RuntimeActorSpawn {
             position,
             feet_z: spitter.feet_z + SPIT_HEIGHT,
@@ -78,7 +74,7 @@ impl RuntimeLevel {
             solid: soul.flags.solid,
         };
         let target = spitter.target;
-        let angle_degrees = angle.rem_euclid(360.0).round() as u16 % 360;
+        let angle_degrees = whole_degrees(angle);
         let Ok(soul_id) = self.actors.spawn(
             spawn,
             false,

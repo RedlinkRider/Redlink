@@ -1,6 +1,6 @@
 //! The player's hitscan attacks, autoaim and BFG spray.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::super::{RuntimeLevel, SightBody};
 use super::actions::MELEE_RANGE;
 use super::attack::{
     MAX_AIM_SLOPE, MISSILE_RANGE, SHOT_ABOVE_MIDDLE, angle_between,
@@ -64,7 +64,7 @@ impl RuntimeLevel {
             let damage = 5 * (u16::from(self.random.byte() % 3) + 1);
             let mut angle = angle_degrees;
             if !accurate {
-                angle += self.random_difference() * SPREAD_STEP_DEGREES;
+                angle += self.random.difference() * SPREAD_STEP_DEGREES;
             }
             let end = shot_end(start, angle, slope, MISSILE_RANGE);
             self.player_line_attack(player, start, end, damage, 0, true);
@@ -82,8 +82,8 @@ impl RuntimeLevel {
         let slope = self.bullet_slope(start, angle_degrees, view_slope);
         for _ in 0..SUPER_SHOTGUN_PELLETS {
             let damage = 5 * (u16::from(self.random.byte() % 3) + 1);
-            let turn = self.random_difference() * 2.0 * SPREAD_STEP_DEGREES;
-            let tilt = self.random_difference() * SUPER_SHOTGUN_TILT_STEP;
+            let turn = self.random.difference() * 2.0 * SPREAD_STEP_DEGREES;
+            let tilt = self.random.difference() * SUPER_SHOTGUN_TILT_STEP;
             let end = shot_end(
                 start,
                 angle_degrees + turn,
@@ -109,7 +109,7 @@ impl RuntimeLevel {
             damage *= BERSERK_MULTIPLIER;
         }
         let angle =
-            angle_degrees + self.random_difference() * SPREAD_STEP_DEGREES;
+            angle_degrees + self.random.difference() * SPREAD_STEP_DEGREES;
         let start = player_shot_start(player);
         let aim = self.aim_line(start, angle, MELEE_RANGE);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
@@ -136,7 +136,7 @@ impl RuntimeLevel {
     ) -> Option<f64> {
         let damage = 2 * (u16::from(self.random.byte() % 10) + 1);
         let angle =
-            angle_degrees + self.random_difference() * SPREAD_STEP_DEGREES;
+            angle_degrees + self.random.difference() * SPREAD_STEP_DEGREES;
         let start = player_shot_start(player);
         let aim = self.aim_line(start, angle, SAW_RANGE);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
@@ -145,13 +145,6 @@ impl RuntimeLevel {
         let target = self.actors.get(aim?.0)?.position;
         let toward = angle_between(player.position, target);
         Some(saw_turn(angle_degrees, toward))
-    }
-
-    /// The difference of two random bytes, as classic spread uses.
-    fn random_difference(&mut self) -> f64 {
-        let first = f64::from(self.random.byte());
-        let second = f64::from(self.random.byte());
-        first - second
     }
 
     /// The level's gameplay random stream.
@@ -260,7 +253,7 @@ impl RuntimeLevel {
         angle_degrees: f64,
         range: f64,
     ) -> Option<(ActorId, f64)> {
-        let end = point_at(start.position, angle_degrees, range);
+        let end = start.position.ahead(angle_degrees, range);
         let blocks = self.shot_blocks(start.position, end);
         let mut candidates: Vec<(f64, &RuntimeActor)> = self
             .shot_actors(&blocks, start.position, end)
@@ -281,7 +274,7 @@ impl RuntimeLevel {
         for (fraction, actor) in candidates {
             let distance = fraction * range;
             let limit = MAX_AIM_SLOPE * distance;
-            let hit_point = point_at(start.position, angle_degrees, distance);
+            let hit_point = start.position.ahead(angle_degrees, distance);
             let (bottom, top) = self.slope_window(
                 start.position,
                 start.z,
@@ -364,7 +357,7 @@ fn shot_end(
     range: f64,
 ) -> ActorTracePoint {
     ActorTracePoint {
-        position: point_at(start.position, angle_degrees, range),
+        position: start.position.ahead(angle_degrees, range),
         z: start.z + range * slope,
     }
 }
@@ -385,11 +378,6 @@ fn saw_turn(facing: f64, toward: f64) -> f64 {
         facing + SAW_TURN_DEGREES
     };
     turned.rem_euclid(360.0)
-}
-
-fn point_at(origin: MapPoint, angle_degrees: f64, distance: f64) -> MapPoint {
-    let (sin, cos) = angle_degrees.to_radians().sin_cos();
-    MapPoint { x: origin.x + distance * cos, y: origin.y + distance * sin }
 }
 
 #[cfg(test)]

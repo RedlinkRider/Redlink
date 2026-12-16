@@ -3,7 +3,7 @@
 use super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
 use super::actions::{MELEE_RANGE, approx_distance};
 use super::damage::DamageSource;
-use super::{ActorId, ActorTarget, PlayerHit, RuntimeActor};
+use super::{ActorId, ActorTarget, PlayerHit, RuntimeActor, whole_degrees};
 use crate::level::line_trace;
 use crate::player::{
     ActorTracePoint, PLAYER_RADIUS, segment_cylinder_fraction, trace_actors,
@@ -138,13 +138,12 @@ impl RuntimeLevel {
         let actor = self.actors.get(id)?;
         let mut angle = angle_between(actor.position, target.position);
         if self.target_is_shadow(actor) {
-            let first = f64::from(self.random.byte());
-            let second = f64::from(self.random.byte());
-            angle = (angle + (first - second) * SHADOW_AIM_STEP_DEGREES)
+            angle = (angle
+                + self.random.difference() * SHADOW_AIM_STEP_DEGREES)
                 .rem_euclid(360.0);
         }
         let actor = self.actors.get_mut(id)?;
-        actor.angle_degrees = angle.round() as u16 % 360;
+        actor.angle_degrees = whole_degrees(angle);
         Some((target, angle))
     }
 
@@ -328,9 +327,7 @@ impl RuntimeLevel {
     }
 
     fn bullet_spread(&mut self) -> f64 {
-        let first = f64::from(self.random.byte());
-        let second = f64::from(self.random.byte());
-        (first - second) * SPREAD_STEP_DEGREES
+        self.random.difference() * SPREAD_STEP_DEGREES
     }
 
     fn bullet_damage(&mut self) -> u16 {
@@ -369,14 +366,10 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let Some(actor) = self.actors.get(id) else { return };
-        let (sin, cos) = angle_degrees.to_radians().sin_cos();
         let start =
             ActorTracePoint { position: actor.position, z: actor.shot_z() };
         let end = ActorTracePoint {
-            position: MapPoint {
-                x: start.position.x + MISSILE_RANGE * cos,
-                y: start.position.y + MISSILE_RANGE * sin,
-            },
+            position: start.position.ahead(angle_degrees, MISSILE_RANGE),
             z: start.z + MISSILE_RANGE * slope,
         };
         let wall = self.bullet_wall_hit(start, end);
