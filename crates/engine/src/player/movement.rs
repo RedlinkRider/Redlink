@@ -65,43 +65,63 @@ impl PlayerBody {
         self.blocked_moves = slide::BlockedMoves::default();
     }
 
-    pub(super) fn update_observed<L: Borrow<RuntimeLevel>>(
+    fn update_observed<L: Borrow<RuntimeLevel>>(
         &mut self,
         level: &mut L,
         command: PlayerCommand,
         elapsed_seconds: f64,
         after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
     ) {
-        if !elapsed_seconds.is_finite()
-            || !command.forward.is_finite()
-            || !command.strafe.is_finite()
-            || !command.mouse_strafe.is_finite()
-            || !command.yaw_delta_radians.is_finite()
-            || !self.is_finite()
-        {
+        if !elapsed_seconds.is_finite() {
             return;
         }
-        let command =
-            if self.is_alive() { command } else { PlayerCommand::default() };
-        self.yaw_radians += command.yaw_delta_radians;
-        self.pending_mouse_strafe += command.mouse_strafe;
-        self.aim_slope = aim_slope(command.pitch_radians);
-        let elapsed = elapsed_seconds.clamp(0.0, MAX_ELAPSED_SECONDS);
-        let accrued = self.tic_remainder + elapsed * TIC_RATE;
-        let tics = (accrued + TIC_EPSILON).floor();
-        self.tic_remainder = (accrued - tics).max(0.0);
-        for _ in 0..tics as u32 {
+        let Some(command) = self.frame_input(command) else { return };
+        for _ in 0..self.due_tics(elapsed_seconds) {
             if self.tic_move(level, command, after_step).is_break() {
                 break;
             }
         }
     }
 
+    /// Applies what a command changes every frame: the turn, the aim and the
+    /// mouse strafe kept for the next tic. Returns the command the tics run
+    /// with, a still one for a dead player; none for input that is not
+    /// finite.
+    pub(super) fn frame_input(
+        &mut self,
+        command: PlayerCommand,
+    ) -> Option<PlayerCommand> {
+        if !command.forward.is_finite()
+            || !command.strafe.is_finite()
+            || !command.mouse_strafe.is_finite()
+            || !command.yaw_delta_radians.is_finite()
+            || !self.is_finite()
+        {
+            return None;
+        }
+        let command =
+            if self.is_alive() { command } else { PlayerCommand::default() };
+        self.yaw_radians += command.yaw_delta_radians;
+        self.pending_mouse_strafe += command.mouse_strafe;
+        self.aim_slope = aim_slope(command.pitch_radians);
+        Some(command)
+    }
+
+    /// The whole tics in `elapsed_seconds` and the part left over from
+    /// earlier frames.
+    pub(super) fn due_tics(&mut self, elapsed_seconds: f64) -> u32 {
+        let elapsed = elapsed_seconds.clamp(0.0, MAX_ELAPSED_SECONDS);
+        let accrued = self.tic_remainder + elapsed * TIC_RATE;
+        let tics = (accrued + TIC_EPSILON).floor();
+        self.tic_remainder = (accrued - tics).max(0.0);
+        tics as u32
+    }
+
     /// One tic of player movement: turn, thrust on the ground, settle the view
     /// height, move by the momentum, apply friction, then fall or land.
     /// Source: `P_PlayerThink`, `P_MovePlayer`, `P_CalcHeight`,
     /// `P_XYMovement` and `P_ZMovement`.
-    fn tic_move<L: Borrow<RuntimeLevel>>(
+    pub(super) fn tic_move<L: Borrow<RuntimeLevel>>(
         &mut self,
         level: &mut L,
         command: PlayerCommand,

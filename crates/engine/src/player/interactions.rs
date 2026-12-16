@@ -43,28 +43,54 @@ impl PlayerBody {
         ) -> ControlFlow<()>,
     ) -> Vec<GameMessage> {
         let mut messages = self.collect_touching_items(level);
-        self.update_observed(
-            level,
-            command,
-            elapsed_seconds,
-            &mut |level, body, from| {
-                messages.extend(body.collect_touching_items(level));
-                messages.extend(body.collect_at_blocked_moves(level));
-                for crossing in crossings(level, from, body.position) {
-                    // Earlier callbacks can have consumed a line.
-                    if level
-                        .line(crossing.line)
-                        .is_some_and(|line| line.special.is_special())
-                    {
-                        on_crossing(level, body, crossing)?;
-                    }
+        if elapsed_seconds.is_finite()
+            && let Some(command) = self.frame_input(command)
+        {
+            for _ in 0..self.due_tics(elapsed_seconds) {
+                let flow = self.tic_with_crossings(
+                    level,
+                    command,
+                    &mut messages,
+                    &mut on_crossing,
+                );
+                if flow.is_break() {
+                    break;
                 }
-                ControlFlow::Continue(())
-            },
-        );
+            }
+        }
         messages.extend(self.collect_at_blocked_moves(level));
         messages.extend(self.collect_touching_items(level));
         messages
+    }
+
+    /// One tic of movement with `command`, as `frame_input` returned it:
+    /// collects items after each accepted substep into `messages`, then
+    /// reports that substep's special crossings. `Break` stops the tic.
+    pub(crate) fn tic_with_crossings(
+        &mut self,
+        level: &mut RuntimeLevel,
+        command: PlayerCommand,
+        messages: &mut Vec<GameMessage>,
+        on_crossing: &mut impl FnMut(
+            &mut RuntimeLevel,
+            &mut Self,
+            LineCrossing,
+        ) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
+        self.tic_move(level, command, &mut |level, body, from| {
+            messages.extend(body.collect_touching_items(level));
+            messages.extend(body.collect_at_blocked_moves(level));
+            for crossing in crossings(level, from, body.position) {
+                // Earlier callbacks can have consumed a line.
+                if level
+                    .line(crossing.line)
+                    .is_some_and(|line| line.special.is_special())
+                {
+                    on_crossing(level, body, crossing)?;
+                }
+            }
+            ControlFlow::Continue(())
+        })
     }
 
     fn collect_touching_items(
