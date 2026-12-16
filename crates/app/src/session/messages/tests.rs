@@ -3,7 +3,7 @@ use redlink_definitions::GameMessage;
 use super::{DURATION_SECONDS, GameMessages, ROWS};
 
 fn shown(messages: &GameMessages) -> Vec<GameMessage> {
-    messages.queue.iter().map(|&(message, _)| message).collect()
+    messages.queue.iter().map(|queued| queued.message).collect()
 }
 
 #[test]
@@ -52,6 +52,26 @@ fn repeating_a_message_in_a_full_queue_keeps_it_newest() {
     }
     messages.push(GameMessage::Gamma(2));
     assert_eq!(shown(&messages), [0, 1, 3, 2].map(GameMessage::Gamma));
+}
+
+#[test]
+fn repeated_shotgun_messages_show_the_repeat_count_and_expire() {
+    let mut messages = GameMessages::new(Vec::new());
+    let pickup = GameMessage::Shotgun;
+    let original = pickup.text();
+    messages.push(pickup);
+    assert_eq!(messages.queue.front().unwrap().text, original);
+    for count in 2..=3 {
+        messages.push(pickup);
+        assert_eq!(messages.queue.len(), 1);
+        assert_eq!(
+            messages.queue.front().unwrap().text,
+            format!("{original} (x{count})")
+        );
+    }
+    messages.advance(DURATION_SECONDS);
+    messages.push(pickup);
+    assert_eq!(messages.queue.front().unwrap().text, original);
 }
 
 #[test]

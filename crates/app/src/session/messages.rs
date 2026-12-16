@@ -1,6 +1,7 @@
 //! The game messages at the top left of the view: which ones show, for how
 //! long, and their text rows.
 
+use std::borrow::Cow;
 use std::collections::VecDeque;
 
 use redlink_definitions::GameMessage;
@@ -11,10 +12,17 @@ const ROWS: usize = 4;
 const DURATION_SECONDS: f32 = 4.0;
 const ROW_HEIGHT: f32 = 10.0;
 
+struct QueuedMessage {
+    message: GameMessage,
+    remaining: f32,
+    count: usize,
+    text: Cow<'static, str>,
+}
+
 pub(super) struct GameMessages {
     rows: Vec<ScreenUiId>,
     /// The messages showing and the seconds each has left, oldest first.
-    queue: VecDeque<(GameMessage, f32)>,
+    queue: VecDeque<QueuedMessage>,
     /// Source: `showMessages`.
     enabled: bool,
 }
@@ -48,26 +56,41 @@ impl GameMessages {
     }
 
     pub(super) fn push_always(&mut self, message: GameMessage) {
-        self.queue.retain(|(queued, _)| *queued != message);
+        if let Some(position) =
+            self.queue.iter().position(|queued| queued.message == message)
+            && let Some(mut queued) = self.queue.remove(position)
+        {
+            queued.count = queued.count.saturating_add(1);
+            queued.remaining = DURATION_SECONDS;
+            queued.text =
+                Cow::Owned(format!("{} (x{})", message.text(), queued.count));
+            self.queue.push_back(queued);
+            return;
+        }
         if self.queue.len() == ROWS {
             self.queue.pop_front();
         }
-        self.queue.push_back((message, DURATION_SECONDS));
+        self.queue.push_back(QueuedMessage {
+            message,
+            remaining: DURATION_SECONDS,
+            count: 1,
+            text: message.text(),
+        });
     }
 
     /// Takes `elapsed` seconds off every message and drops those out of time.
     pub(super) fn advance(&mut self, elapsed: f32) {
-        self.queue.retain_mut(|(_, remaining)| {
-            *remaining -= elapsed;
-            *remaining > 0.0
+        self.queue.retain_mut(|queued| {
+            queued.remaining -= elapsed;
+            queued.remaining > 0.0
         });
     }
 
     pub(super) fn place(&self, text: &mut ScreenUi) {
         for (row, &id) in self.rows.iter().enumerate() {
             let message = self.queue.get(row);
-            if let Some((message, _)) = message {
-                text.set_text(id, &message.text());
+            if let Some(message) = message {
+                text.set_text(id, &message.text);
                 text.set_position(id, row_position(row));
             }
             text.set_visible(id, message.is_some());
