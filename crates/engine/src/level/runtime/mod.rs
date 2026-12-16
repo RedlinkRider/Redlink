@@ -830,8 +830,9 @@ impl RuntimeLevel {
         self.sectors.iter()
     }
 
-    /// The sector across each two-sided line of `sector`, once per line, in
-    /// line order.
+    /// The sector across each line of `sector` that has a back side, once
+    /// per line, in line order. The two-sided flag is not checked, as in
+    /// Helion.
     pub(crate) fn neighbours(
         &self,
         sector: RuntimeSectorId,

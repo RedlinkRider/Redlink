@@ -345,7 +345,7 @@ fn tic_steps(rate: SimulationRate, tics: u32) -> u32 {
     rate.steps_for(f64::from(tics) * TIC).max(1)
 }
 
-/// Lowest light among sectors sharing a two-sided line with `sector`, or
+/// Lowest light among the neighbours of `sector`, or
 /// `light` when none is darker.
 fn darkest_neighbour(
     level: &RuntimeLevel,

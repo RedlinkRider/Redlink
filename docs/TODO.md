@@ -158,14 +158,8 @@ parity plan unless a step is needed sooner.
     patched copy of `GameplayRandom::byte`.
   - [ ] A skill that exports a commit, runs the command and compares the
     result with a baseline.
-- [ ] Check two differences from the original found in the engine readability
-  pass; neither is a kept quirk:
-  - [ ] The original's neighbour searches (`getNextSector`) skip lines
-    without the two-sided flag. Redlink checks the flag only for
-    `CeilingAction::RaiseToHighestAndLowerFloor`; the floor, platform, door
-    and light searches accept any line with a back sector.
-  - [ ] The original refuses blue armor at 200 armor points. Redlink gives it
-    when those points came from armor bonuses, raising the armor class.
+- [ ] The original refuses blue armor at 200 armor points. Redlink gives it
+  when those points came from armor bonuses, raising the armor class.
 - [ ] Mark the kept quirks of the other crates with `// QUIRK:` comments, as
   `redlink-engine` does. See [Reproducing original
   behavior](engineering-standards.md#reproducing-original-behavior).

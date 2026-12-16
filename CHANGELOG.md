@@ -51,6 +51,9 @@
 
 ### Fixed bugs
 
+- Let raising a ceiling to the highest neighbouring ceiling find neighbours
+  across lines without the two-sided flag, as every other search for
+  neighbouring sectors already does and as in Helion.
 - Take the key cards and skulls away when the player leaves a level. They used
   to open locked doors on the next map.
 - Start the next level with a fresh player after leaving one dead, as when the

@@ -34,6 +34,27 @@ fn compound_ceiling_action_reserves_the_classic_slot_before_trying_the_floor() {
 }
 
 #[test]
+fn ceiling_raise_counts_a_neighbour_across_a_line_without_the_two_sided_flag() {
+    let boundaries = [(p(64., -64.), p(64., 64.), Some(0), Some(1), 0)];
+    let mut level = RuntimeLevel::test_level(
+        &[(32., 128.), (0., 160.)],
+        &boundaries,
+        p(0., 0.),
+    );
+    level.set_test_sector_tag(0, 5);
+    level.set_test_line_tag(0, 5);
+    level.set_test_line_special(0, 40);
+    let rate = SimulationRate::new(35.).unwrap();
+    let mut movers = SectorMovers::new(&mut level, rate);
+    movers.cross_line(
+        &mut level,
+        crate::LineCrossing { line: 0, from_front: true },
+    );
+    run_steps(&mut movers, &mut level, None, 1);
+    assert_eq!(level.sectors().next().unwrap().ceiling_height, 129.);
+}
+
+#[test]
 fn classic_clearance_ceiling_slows_when_blocked_and_can_be_stopped_by_tag() {
     let boundaries = [
         (p(64., -64.), p(64., 64.), Some(0), Some(1), 4),

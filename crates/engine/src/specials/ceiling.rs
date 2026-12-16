@@ -92,10 +92,7 @@ impl CeilingMover {
                 floor_height + CRUSHER_CLEARANCE
             }
             CeilingAction::RaiseToHighestAndLowerFloor => level
-                .lines()
-                .filter(|line| line.has_two_sided_flag())
-                .filter_map(|line| line.other_side(id))
-                .filter_map(|other| level.sector(other))
+                .neighbours(id)
                 .map(|other| other.ceiling_height)
                 .reduce(f64::max)
                 .unwrap_or(ceiling_height),

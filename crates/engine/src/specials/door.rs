@@ -366,7 +366,7 @@ pub(super) fn occupant_fits(
         })
 }
 
-/// Lowest ceiling among sectors sharing a two-sided line with `sector`.
+/// Lowest ceiling among the neighbours of `sector`.
 ///
 /// A line with both sides in `sector` counts the sector itself, as in the
 /// classic lookup.
