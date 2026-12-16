@@ -384,13 +384,7 @@ impl RuntimeLevel {
             Some(definition.type_id),
             spawn_angle_degrees(thing.angle_degrees),
         )?;
-        let state = actor
-            .and_then(|actor| ActorState::enter(actor, StateLabel::Spawn, 0))
-            .map(|state| {
-                let mut state = state.with_fast_monsters(self.fast_monsters());
-                state.randomize_tics(self.random.byte());
-                state
-            });
+        let state = actor.and_then(|actor| self.map_monster_state(actor));
         let reaction_time = match (self.skill, state) {
             (SkillLevel::Nightmare, _) | (_, None) => 0,
             (_, Some(state)) => state.definition().reaction_time,
@@ -401,6 +395,18 @@ impl RuntimeLevel {
             actor.ambush = thing.flags & super::DOOM_THING_AMBUSH != 0;
         }
         Ok(id)
+    }
+
+    /// The spawn state a map monster starts in, a random part of the way
+    /// through. Source: `P_SpawnMobj`.
+    fn map_monster_state(
+        &mut self,
+        definition: &'static ActorDefinition,
+    ) -> Option<ActorState> {
+        let mut state = ActorState::enter(definition, StateLabel::Spawn, 0)?
+            .with_fast_monsters(self.fast_monsters());
+        state.randomize_tics(self.random.byte());
+        Some(state)
     }
 
     /// Advances every actor's state by one tic, runs the action functions of
@@ -417,54 +423,69 @@ impl RuntimeLevel {
             }
         }
         for &id in &ids {
-            let Some(actor) = self.actors.get(id) else { continue };
-            let missile = actor
-                .state
-                .is_some_and(|state| state.definition().flags.missile);
-            if actor.skull_fly {
-                self.fly_skull(id, player);
-            } else if missile {
-                if actor.momentum != [0.0; 3] && !self.fly_missile(id, player) {
-                    continue;
-                }
-            } else if actor.state.is_some() {
-                if actor.momentum[0] != 0.0 || actor.momentum[1] != 0.0 {
-                    self.move_horizontally(id, player);
-                }
-                let falls = self.actors.get(id).is_some_and(|actor| {
-                    actor.momentum[2] != 0.0 || !actor.grounded
-                });
-                if falls {
-                    self.move_vertically(id, player);
-                }
-            }
-            let lasts_forever = self
-                .actors
-                .get(id)
-                .and_then(|actor| actor.state)
-                .is_some_and(|state| state.tics() == -1);
-            if lasts_forever {
-                self.count_down_respawn(id, player);
-                continue;
-            }
-            let Some(state) =
-                self.actors.get_mut(id).and_then(|actor| actor.state.as_mut())
-            else {
-                continue;
-            };
-            match state.tic() {
-                StateTic::Continue => {}
-                StateTic::Entered => {
-                    let entered = *state;
-                    self.run_entered_state(id, entered, player);
-                }
-                StateTic::Remove => {
-                    self.actors.remove(id);
-                }
+            if self.move_for_tic(id, player) {
+                self.advance_state(id, player);
             }
         }
         self.step_ids = ids;
         self.level_tics = self.level_tics.wrapping_add(1);
+    }
+
+    /// Moves actor `id` by its momentum for one tic: a charging lost soul
+    /// flies, a missile flies, anything else with a state slides and falls.
+    /// Returns whether the actor is still there to count down its state;
+    /// a missile that hit something is not.
+    fn move_for_tic(&mut self, id: ActorId, player: Option<SightBody>) -> bool {
+        let Some(actor) = self.actors.get(id) else { return false };
+        let missile =
+            actor.state.is_some_and(|state| state.definition().flags.missile);
+        if actor.skull_fly {
+            self.fly_skull(id, player);
+        } else if missile {
+            if actor.momentum != [0.0; 3] && !self.fly_missile(id, player) {
+                return false;
+            }
+        } else if actor.state.is_some() {
+            if actor.momentum[0] != 0.0 || actor.momentum[1] != 0.0 {
+                self.move_horizontally(id, player);
+            }
+            let falls = self.actors.get(id).is_some_and(|actor| {
+                actor.momentum[2] != 0.0 || !actor.grounded
+            });
+            if falls {
+                self.move_vertically(id, player);
+            }
+        }
+        true
+    }
+
+    /// Counts down the state of actor `id` and enters the next one when it
+    /// runs out. A state that lasts forever counts toward a respawn instead.
+    fn advance_state(&mut self, id: ActorId, player: Option<SightBody>) {
+        let lasts_forever = self
+            .actors
+            .get(id)
+            .and_then(|actor| actor.state)
+            .is_some_and(|state| state.tics() == -1);
+        if lasts_forever {
+            self.count_down_respawn(id, player);
+            return;
+        }
+        let Some(state) =
+            self.actors.get_mut(id).and_then(|actor| actor.state.as_mut())
+        else {
+            return;
+        };
+        match state.tic() {
+            StateTic::Continue => {}
+            StateTic::Entered => {
+                let entered = *state;
+                self.run_entered_state(id, entered, player);
+            }
+            StateTic::Remove => {
+                self.actors.remove(id);
+            }
+        }
     }
 
     /// Sets where the player faces, in degrees.
