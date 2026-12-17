@@ -4,6 +4,8 @@
 
 ### Features
 
+- Show the current level's 35 Hz world tic count in Dev Settings.
+
 - Add a compatibility switch for the classic Lost Soul limit.
 
 - Draw map things and actors in `redlink dev snapshot` and compare captured

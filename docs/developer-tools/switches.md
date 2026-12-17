@@ -2,11 +2,14 @@
 
 Options > Dev Settings has most of these switches too. Free-Flight Camera and Freeze World last
 until the next level, which starts as the command line says, and are never saved. Show Position,
-Show Renderer Info, Hide Weapon and Double Escape Quits are saved in `redlink.cfg`. Builds without
+Show Renderer Info, Show World Tics, Hide Weapon and Double Escape Quits are saved in `redlink.cfg`. Builds without
 the `devtools` feature leave the category out and ignore the saved values.
 
 Show Position shows the line described below while playing too. Hide Weapon draws the view without
 the weapon in hand, which still works and fires.
+
+Show World Tics shows the current level's 35 Hz simulation count below messages and position
+text. The count resets on a new level or restart and stays still whenever the world is paused.
 
 Show Renderer Info adds lines at the top right, updated with the frame rate: the graphics backend,
 the [clusters](../architecture/visibility.md) drawn of those tested, and the draw calls,

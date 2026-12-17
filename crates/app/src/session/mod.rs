@@ -700,6 +700,11 @@ impl Session {
     fn place_overlay_text(&mut self, top_right: [f32; 2], hud_top: f32) {
         let map_open = self.map_open();
         let noclip = self.noclip_active();
+        let world_tics = self
+            .runtime
+            .as_ref()
+            .filter(|_| self.dev.show_world_tics && !self.showing_page())
+            .map(RuntimeController::level_tics);
         let (Some(text), Some(overlay)) =
             (&mut self.screen_text, &mut self.overlay_text)
         else {
@@ -712,7 +717,14 @@ impl Session {
             overlay.count(text, level, runtime.level_tics());
         }
         let position_lines = usize::from(noclip || self.dev.show_position);
-        let [_, left_bottom] = self.messages.position_below(position_lines);
+        overlay.place_world_tics(
+            text,
+            world_tics,
+            self.messages.position_below(position_lines),
+        );
+        let [_, left_bottom] = self
+            .messages
+            .position_below(position_lines + usize::from(world_tics.is_some()));
         overlay.place(text, map_open, noclip, top_right, hud_top, left_bottom);
     }
 

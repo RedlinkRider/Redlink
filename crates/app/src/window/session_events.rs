@@ -526,6 +526,9 @@ impl WindowSession {
             }
             DevOption::ShowPosition => dev.show_position = !dev.show_position,
             DevOption::RendererInfo => dev.renderer_info = !dev.renderer_info,
+            DevOption::ShowWorldTics => {
+                dev.show_world_tics = !dev.show_world_tics
+            }
             DevOption::HideWeapon => dev.hide_weapon = !dev.hide_weapon,
             DevOption::DoubleEscapeQuits => {
                 dev.double_escape_quits = !dev.double_escape_quits;

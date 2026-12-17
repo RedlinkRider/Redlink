@@ -15,6 +15,8 @@ pub(super) struct OverlayText {
     title: ScreenUiId,
     noclip: ScreenUiId,
     fps: ScreenUiId,
+    world_tics: ScreenUiId,
+    shown_tic: Option<u32>,
     /// The level's time, monsters, items and secrets.
     stats: [ScreenUiId; 4],
     /// The graphics backend, clusters, GPU culling and draw calls.
@@ -32,6 +34,8 @@ impl OverlayText {
             title: text.add("", [0.0; 2]),
             noclip: text.add_right_aligned("NOCLIP", [0.0; 2]),
             fps: text.add_right_aligned("FPS: 0", [0.0; 2]),
+            world_tics: text.add("", [0.0; 2]),
+            shown_tic: None,
             stats: std::array::from_fn(|_| {
                 text.add_right_aligned("", [0.0; 2])
             }),
@@ -50,6 +54,22 @@ impl OverlayText {
 
     pub(super) fn set_fps(&self, text: &mut ScreenUi, fps: u32) {
         text.set_text(self.fps, &format!("FPS: {fps}"));
+    }
+
+    pub(super) fn place_world_tics(
+        &mut self,
+        text: &mut ScreenUi,
+        tic: Option<u32>,
+        position: [f32; 2],
+    ) {
+        text.set_visible(self.world_tics, tic.is_some());
+        if let Some(tic) = tic {
+            text.set_position(self.world_tics, position);
+            if self.shown_tic != Some(tic) {
+                text.set_text(self.world_tics, &format!("Redlink Tics: {tic}"));
+                self.shown_tic = Some(tic);
+            }
+        }
     }
 
     #[cfg(feature = "devtools")]

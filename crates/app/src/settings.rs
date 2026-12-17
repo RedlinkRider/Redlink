@@ -206,6 +206,7 @@ pub(crate) enum DevOption {
     HideWeapon,
     DoubleEscapeQuits,
     RendererInfo,
+    ShowWorldTics,
 }
 
 /// The developer switches the configuration file keeps.
@@ -218,6 +219,7 @@ pub(crate) struct DevSettings {
     pub double_escape_quits: bool,
     /// Whether the graphics backend, clusters and draw calls show.
     pub renderer_info: bool,
+    pub show_world_tics: bool,
 }
 
 impl DevSettings {
@@ -232,6 +234,7 @@ impl DevSettings {
                 hide_weapon: false,
                 double_escape_quits: false,
                 renderer_info: false,
+                show_world_tics: false,
             }
         }
     }

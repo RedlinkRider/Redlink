@@ -13,6 +13,7 @@ pub(super) const ROWS: &[Entry] = &[
     Entry::Heading("Always"),
     row("Show Position", DevOption::ShowPosition),
     row("Show Renderer Info", DevOption::RendererInfo),
+    row("Show World Tics", DevOption::ShowWorldTics),
     row("Hide Weapon", DevOption::HideWeapon),
     row("Double Escape Quits", DevOption::DoubleEscapeQuits),
 ];
@@ -34,6 +35,9 @@ pub(super) const fn description(option: DevOption) -> &'static str {
         }
         DevOption::RendererInfo => {
             "Shows the graphics backend, clusters and draw calls per frame."
+        }
+        DevOption::ShowWorldTics => {
+            "Shows the level's 35 Hz simulation tic count."
         }
         DevOption::HideWeapon => "Draws the view without the weapon in hand.",
         DevOption::DoubleEscapeQuits => {
