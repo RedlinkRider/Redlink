@@ -117,6 +117,13 @@ impl Bindings {
     }
 
     pub(crate) fn rebind_key(&mut self, action: Action, key: KeyCode) {
+        self.keys.retain(|&(bound, owner)| {
+            bound != key
+                || owner == action
+                || !CONFIGURABLE_ACTIONS
+                    .iter()
+                    .any(|&(_, candidate)| candidate == owner)
+        });
         if self.keys.contains(&(key, action)) {
             return;
         }
@@ -135,6 +142,8 @@ impl Bindings {
         action: Action,
         button: MouseButton,
     ) {
+        self.mouse_buttons
+            .retain(|&(bound, owner)| bound != button || owner == action);
         if self.mouse_buttons.contains(&(button, action)) {
             return;
         }

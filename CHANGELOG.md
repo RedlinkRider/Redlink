@@ -82,6 +82,9 @@
 
 ### Fixed bugs
 
+- Apply resolution presets to the open window and move an existing player
+  binding when its key or mouse button is assigned to another action.
+
 - Clip world-sprite texels at their sector's floor, including while it moves.
 - Play no longer depends on the frame rate. When one frame covers several
   tics, the player and the world take turns on every tic, as in the original,

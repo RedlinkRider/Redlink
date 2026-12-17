@@ -530,12 +530,10 @@ impl WindowSession {
                 Window::default_attributes()
                     .with_title("Redlink")
                     .with_inner_size(PhysicalSize::new(width, height))
-                    .with_resizable(false)
                     .with_enabled_buttons(WindowButtons::all())
             }
             WindowSize::Maximized => Window::default_attributes()
                 .with_title("Redlink")
-                .with_resizable(false)
                 .with_enabled_buttons(WindowButtons::all())
                 .with_maximized(true),
         };
@@ -661,15 +659,24 @@ impl WindowSession {
             }
             WindowSize::Preset { width, height } => {
                 let requested = PhysicalSize::new(width, height);
-                if !self.window.is_maximized()
-                    && self.window.inner_size() == requested
-                {
+                if self.window.is_maximized() {
+                    self.requested_window_size = Some(size);
+                    self.window.set_maximized(false);
+                    return;
+                }
+                if self.window.inner_size() == requested {
                     self.requested_window_size = None;
                     return;
                 }
-                self.requested_window_size = Some(size);
-                self.window.set_maximized(false);
-                let _requested_size = self.window.request_inner_size(requested);
+                self.requested_window_size = None;
+                if let Some(actual) = self.window.request_inner_size(requested)
+                {
+                    self.renderer
+                        .resize(SurfaceSize::new(actual.width, actual.height));
+                    self.requested_window_size = None;
+                    self.retry_at = None;
+                    self.window.request_redraw();
+                }
             }
         }
     }
@@ -677,15 +684,14 @@ impl WindowSession {
     #[cfg(not(target_arch = "wasm32"))]
     fn observe_window_size(&mut self, actual: PhysicalSize<u32>) {
         if let Some(requested) = self.requested_window_size {
-            let reached = match requested {
-                WindowSize::Maximized => self.window.is_maximized(),
-                WindowSize::Preset { width, height } => {
-                    !self.window.is_maximized()
-                        && actual == PhysicalSize::new(width, height)
+            match requested {
+                WindowSize::Maximized if self.window.is_maximized() => {
+                    self.requested_window_size = None;
                 }
-            };
-            if reached {
-                self.requested_window_size = None;
+                WindowSize::Preset { .. } if !self.window.is_maximized() => {
+                    self.apply_window_size(requested);
+                }
+                _ => {}
             }
             return;
         }
