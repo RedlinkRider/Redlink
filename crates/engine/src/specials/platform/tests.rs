@@ -212,3 +212,42 @@ fn a_lift_rider_sees_its_floor_steady_at_any_frame_rate_and_load() {
         }
     }
 }
+
+#[test]
+fn a_lift_rider_stays_steady_through_descent_wait_and_return() {
+    let mut level = fixture();
+    level.set_test_line_special(0, 10);
+    let player = PlayerBody::spawn(&level).unwrap();
+    let mut world = crate::World::new(level, player);
+    {
+        let (level, movers, _) = world.parts_mut();
+        cross(movers, level, 0);
+    }
+    let mut planes = Vec::new();
+    let mut previous = floor(world.level());
+    let mut bottom = false;
+    for frame in 0..320 {
+        world.advance(PlayerCommand::default(), false, 1. / 70.);
+        let (level, movers) = (world.level(), world.movers());
+        movers.interpolated_plane_heights(level, &mut planes);
+        let height = f64::from(planes[0]);
+        let eye = world.view_pose(1.0).1 - height;
+        assert!((eye - 41.).abs() < 1e-3, "frame {frame}: {eye}");
+        let movement = height - previous;
+        if bottom {
+            assert!(
+                (0.0..=2.0).contains(&movement),
+                "frame {frame}: {movement}"
+            );
+        } else {
+            assert!(
+                (-2.0..=0.0).contains(&movement),
+                "frame {frame}: {movement}"
+            );
+            bottom = height == 0.0;
+        }
+        previous = height;
+    }
+    assert!(bottom);
+    assert_eq!(previous, 64.);
+}
