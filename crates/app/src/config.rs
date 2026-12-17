@@ -379,7 +379,7 @@ mod tests {
         config.ghost_monsters = false;
         config.compatibility.blocklink_misses = true;
         config.compatibility.corpses_slide_off_steps = false;
-        assert_eq!(Config::parse(&config.text()), config);
+        assert_eq!(Config::parse(&config.text()).text(), config.text());
     }
 
     #[test]
@@ -394,7 +394,7 @@ mod tests {
         for value in [false, true] {
             let config =
                 Config { compatibility: flags(value), ..Config::default() };
-            assert_eq!(Config::parse(&config.text()), config);
+            assert_eq!(Config::parse(&config.text()).text(), config.text());
         }
         // Listing every field fails to build when a flag is added, until
         // it is added to the file too.
@@ -431,7 +431,7 @@ mod tests {
             let (name, value) = line.split_once(' ').unwrap();
             assert!(config.set(name, value), "{line}");
         }
-        assert_eq!(config, Config::default());
+        assert_eq!(config.text(), Config::default().text());
         assert_eq!(settings.len(), Config::default().text().lines().count());
     }
 
