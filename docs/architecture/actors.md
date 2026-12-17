@@ -29,6 +29,23 @@ and behavior stay exact. Parameterized MBF21 action functions can later be added
 
 States belong to the actor class that plays them; there is no global numbered state table.
 
+## Actor identity and removal
+
+An `ActorId` identifies one actor within the `RuntimeLevel` that created it. It pairs an arena
+slot with a generation. Keep the whole ID when storing a target. Two actors can have the same
+`ActorId::index()` at different times. Drop stored IDs when replacing the level, since another
+level can issue the same slot and generation.
+
+Removal takes effect immediately, even in the middle of an action. After removal, both
+`RuntimeLevel::actor(id)` and `RuntimeLevel::remove_actor(id)` return `None`. Mutable lookup
+also fails. The arena increments the generation before making the slot available again.
+If the generation would overflow, the arena retires the slot.
+
+For example, when a spawn shot arrives, `SpawnFly` removes the shot before spawning the
+teleport fog and monster. The fog can occupy the shot's slot during that same call. A later
+action in the same tic must look up its saved ID again and handle a missing actor. The old
+shot ID cannot be used to change or remove the fog.
+
 ## Preparing for mod-defined behavior
 
 These are design questions for future compatibility work. Definitions describe properties, states
@@ -41,10 +58,9 @@ and transitions. The engine executes actions and owns the lifetime of runtime ac
   Exercise inheritance with a derived actor that overrides a property and redirects a state.
   Report an unresolved label with its source location. Execute resolved actions through the same
   engine routines as built-in actors.
-* **Future ZScript:** first specify the engine behavior a binding could expose. For example, if
-  one action removes its target, define what a later action in that tic observes when it looks up
-  the target ID. Cover removal and slot reuse before exposing persistent actor references.
-  This work can proceed when gameplay needs it, independently of a scripting runtime.
+* **Future ZScript:** any binding that stores an actor reference must respect
+  [actor identity and removal](#actor-identity-and-removal). Resolve references on each use
+  and invalidate them when the owning level ends.
 
 ## Provenance
 

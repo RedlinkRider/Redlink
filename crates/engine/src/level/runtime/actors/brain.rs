@@ -94,8 +94,8 @@ impl RuntimeLevel {
         actor.reaction_time = tics.clamp(0.0, f64::from(u8::MAX)) as u8;
     }
 
-    /// `SpawnFly`: counts a spawn shot down to its target, then sets a
-    /// teleport fog and a random monster there and removes the shot.
+    /// `SpawnFly`: when the countdown ends, remove the shot before
+    /// spawning teleport fog and a random monster at its target.
     pub(super) fn spawn_fly(&mut self, id: ActorId, player: Option<SightBody>) {
         let Some(shot) = self.actors.get_mut(id) else { return };
         shot.reaction_time = shot.reaction_time.saturating_sub(1);

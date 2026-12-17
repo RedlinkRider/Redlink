@@ -750,3 +750,32 @@ fn actor_block_links_follow_spawns_moves_and_removals() {
     assert!(level.remove_actor(small).is_some());
     assert!(near(&level, 5000.0).is_empty());
 }
+
+#[test]
+fn stale_actor_ids_cannot_access_or_remove_reused_slots() {
+    let at = MapPoint { x: 0.0, y: 0.0 };
+    let mut level = RuntimeLevel::test_level(&[(0.0, 128.0)], &[], at);
+    let spawn = |health| RuntimeActorSpawn {
+        position: at,
+        feet_z: 0.0,
+        radius: 16.0,
+        height: 56.0,
+        health,
+        solid: true,
+    };
+
+    let removed = level.spawn_actor(spawn(10)).unwrap();
+    assert!(level.remove_actor(removed).is_some());
+    assert!(level.actor(removed).is_none());
+
+    let replacement = level.spawn_actor(spawn(20)).unwrap();
+    assert_eq!(removed.index(), replacement.index());
+    assert_ne!(replacement, removed);
+    assert!(level.actor(removed).is_none());
+    assert_eq!(level.actor(replacement).unwrap().health(), 20);
+    assert!(!level.set_actor_pose(removed, MapPoint { x: 32.0, y: 0.0 }, 0.0));
+    assert!(level.remove_actor(removed).is_none());
+    let actor = level.actor(replacement).unwrap();
+    assert_eq!(actor.health(), 20);
+    assert_eq!(actor.position(), at);
+}

@@ -249,7 +249,6 @@ Expand these into smaller tasks only as their prerequisites become active.
   contributor-supplied IWADs.
 - [ ] Prepare early on into the architecture/basics phase for exposing engine
   features for a potential future ZScript implementation.
-  - [ ] Test actor lookup after removal and slot reuse, including removal during an action.
   - [ ] Exercise DECORATE inheritance, property overrides and state-label resolution with one
     small actor definition. See [actor architecture](architecture/actors.md#preparing-for-mod-defined-behavior).
   - [ ] Prepare map metadata handling for UMAPINFO.

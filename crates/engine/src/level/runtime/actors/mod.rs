@@ -40,6 +40,10 @@ pub(crate) use states::StateTic;
 /// Unlike [`RuntimeThingId`], this identity does not encode map order and is
 /// invalidated when its actor is removed. Reused arena slots receive a new
 /// generation, so stale handles cannot target a later actor.
+///
+/// Keep the full ID and resolve it with [`RuntimeLevel::actor`] after any
+/// action that may remove the actor, even within the same tic. Discard IDs
+/// when replacing the level. Different levels can issue identical IDs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub struct ActorId {
     slot: usize,
@@ -547,8 +551,8 @@ impl RuntimeLevel {
         std::mem::take(&mut self.events.monster_line_crossings)
     }
 
-    /// Removes an actor. A later actor may reuse its slot with a new
-    /// generation; the removed identity will remain invalid.
+    /// Removes an actor immediately. Returns `None` for a stale ID and
+    /// leaves any new occupant of the slot untouched.
     pub fn remove_actor(&mut self, id: ActorId) -> Option<RuntimeActor> {
         self.actors.remove(id)
     }

@@ -1,6 +1,8 @@
 use super::super::super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
 use super::super::{ActorId, ActorTarget};
-use redlink_definitions::actors::{ActorClass, BossDeathEffect, StateLabel};
+use redlink_definitions::actors::{
+    ActionFunction, ActorClass, BossDeathEffect, StateLabel,
+};
 
 const BOSS_SPIT: u16 = 89;
 const BOSS_TARGET: u16 = 87;
@@ -148,6 +150,30 @@ fn easy_skill_fires_every_other_spit() {
     level.brain_spit(eye);
     level.brain_spit(eye);
     assert_eq!(shots(&level).len(), 1);
+}
+
+#[test]
+fn spawn_fly_invalidates_the_shot_before_its_slot_is_reused() {
+    let (mut level, eye, _) = spit_room();
+    level.brain_awake();
+    level.brain_spit(eye);
+    let shot = shots(&level)[0];
+    level.actors.get_mut(shot).unwrap().reaction_time = 1;
+    level.call_action(shot, ActionFunction::SpawnFly, None);
+
+    assert!(level.actor(shot).is_none());
+    let fog = level
+        .actors()
+        .find(|actor| actor.id().index() == shot.index())
+        .unwrap();
+    assert_eq!(fog.state().unwrap().definition().class, ActorClass::SpawnFire);
+    let fog_id = fog.id();
+    assert_ne!(fog_id, shot);
+
+    // A second call would decrement the fog's countdown if lookup used only the slot.
+    level.actors.get_mut(fog_id).unwrap().reaction_time = 2;
+    level.call_action(shot, ActionFunction::SpawnFly, None);
+    assert_eq!(level.actor(fog_id).unwrap().reaction_time, 2);
 }
 
 #[test]
