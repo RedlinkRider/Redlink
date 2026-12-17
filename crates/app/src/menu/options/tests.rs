@@ -120,6 +120,8 @@ fn settings_appear_once_in_each_of_their_categories() {
         ("Mouse Controls", Setting::InvertMouse),
         ("Gameplay", Setting::AlwaysRun),
         ("Display Options", Setting::FieldOfView),
+        #[cfg(not(target_arch = "wasm32"))]
+        ("Display Options", Setting::WindowSize),
         ("Video Settings", Setting::Gamma),
         ("Display Options", Setting::ScreenMelt),
         ("Video Settings", Setting::Vsync),
@@ -590,7 +592,8 @@ fn bound_actions_are_listed_except_the_free_flight_camera() {
 fn keybinding_rows_name_their_keys() {
     let value = |label| {
         let mut rows = keybindings::ROWS.iter().copied();
-        keybindings::value(rows.find(|row| row.label() == label).unwrap())
+        let row = rows.find(|row| row.label() == label).unwrap();
+        keybindings::value(row, &crate::bindings::Bindings::default(), None)
     };
     assert_eq!(value("Move Forward"), "W, Up Arrow");
     assert_eq!(value("Use"), "Space, E");
@@ -602,7 +605,7 @@ fn keybinding_rows_name_their_keys() {
 }
 
 #[test]
-fn keybindings_change_nothing_and_the_selection_skips_headings() {
+fn only_action_rows_start_rebinding_and_selection_skips_headings() {
     let mut menu = menu();
     open_category(&mut menu, "Keybindings");
     let selectable =
@@ -610,7 +613,14 @@ fn keybindings_change_nothing_and_the_selection_skips_headings() {
     assert_eq!(menu.options.selection, 1);
     assert_eq!(menu.option_at([WIDE_LABEL_LEFT, row_y(0)]), None);
     for _ in 0..selectable {
-        for key in [KeyCode::Enter, KeyCode::ArrowLeft, KeyCode::ArrowRight] {
+        let expected = match keybindings::ROWS[menu.options.selection] {
+            super::Entry::Action(_, action) => {
+                Some(MenuAction::BeginRebind(action))
+            }
+            _ => None,
+        };
+        assert_eq!(menu.key(KeyCode::Enter), expected);
+        for key in [KeyCode::ArrowLeft, KeyCode::ArrowRight] {
             assert_eq!(menu.key(key), None);
         }
         assert_eq!(menu.options.category.label(), "Keybindings");
