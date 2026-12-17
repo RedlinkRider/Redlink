@@ -4,6 +4,7 @@
 
 ### Features
 
+- Keep Doom II-only monsters and things out of Doom games.
 - Add Lookstrafe under Options > Mouse Controls to strafe with horizontal mouse
   motion.
 - Hold either Alt key and move the mouse sideways to strafe.

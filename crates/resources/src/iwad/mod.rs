@@ -12,9 +12,9 @@ mod plutonia;
 mod tnt;
 mod ultimate_doom;
 
-/// The MegaSphere, which only Doom II has. Source: the `gamemode` check for
-/// `SPR_MEGA` in `P_TouchSpecialThing`.
-const DOOM_MISSING_THINGS: &[u16] = &[83];
+/// Things that are absent from the Doom games. Source: `P_LoadThings` and
+/// `P_TouchSpecialThing`.
+const DOOM_MISSING_THINGS: &[u16] = &[64, 65, 66, 67, 68, 69, 71, 72, 83, 84, 88, 89];
 
 struct Adapter {
     profile: IwadProfile,

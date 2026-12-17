@@ -82,8 +82,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
   lump top offsets and floor clipping; fix the general placement or clipping
   path without per-item Z nudges or changing source sprite coordinates.
-- [ ] Leave Doom II's monsters out of Doom's games, as `P_LoadThings` does. An
-  IWAD's `missing_things` can list them.
 - [ ] Optionally show the acquired amount with the pickup messages.
 - [ ] Add sounds once an audio system exists:
   - [ ] positional sound effects for weapons, pickups, doors and lifts;
