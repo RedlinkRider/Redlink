@@ -6,6 +6,28 @@ use clap::Subcommand;
 
 use crate::{SnapshotSize, SnapshotSteps, ViewPoint};
 
+fn movement_value(value: &str) -> Result<f64, String> {
+    let value: f64 = value
+        .parse()
+        .map_err(|_| "expected a finite number from -1 to 1".to_owned())?;
+    if value.is_finite() && (-1.0..=1.0).contains(&value) {
+        Ok(value)
+    } else {
+        Err("expected a finite number from -1 to 1".to_owned())
+    }
+}
+
+fn turn_value(value: &str) -> Result<f64, String> {
+    let value: f64 = value
+        .parse()
+        .map_err(|_| "expected finite degrees per tic".to_owned())?;
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err("expected finite degrees per tic".to_owned())
+    }
+}
+
 /// One developer tool and its own options. The game options select what it
 /// works on.
 #[derive(Clone, Debug, PartialEq, Subcommand)]
@@ -30,6 +52,32 @@ pub enum DevCommand {
         god: bool,
         /// Where player one starts instead: X,Y, or the IDMYPOS message or
         /// the free-flight camera's x,y,z line pasted whole.
+        #[arg(long, value_name = "X,Y", allow_hyphen_values = true)]
+        at: Option<ViewPoint>,
+    },
+    /// Run the selected map and player for TICS tics, then report the result.
+    WorldSim {
+        #[arg(value_name = "TICS")]
+        tics: u32,
+        /// Forward movement per tic, from -1 to 1.
+        #[arg(long, default_value_t = 0.0, value_parser = movement_value, allow_negative_numbers = true)]
+        forward: f64,
+        /// Strafe movement per tic, from -1 to 1.
+        #[arg(long, default_value_t = 0.0, value_parser = movement_value, allow_negative_numbers = true)]
+        strafe: f64,
+        /// Turn in degrees per tic.
+        #[arg(long, default_value_t = 0.0, value_parser = turn_value, allow_negative_numbers = true)]
+        turn: f64,
+        /// Use once on the first tic.
+        #[arg(long = "use")]
+        use_line: bool,
+        /// Hold fire throughout.
+        #[arg(long)]
+        fire: bool,
+        /// Play in god mode.
+        #[arg(long)]
+        god: bool,
+        /// Where player one starts.
         #[arg(long, value_name = "X,Y", allow_hyphen_values = true)]
         at: Option<ViewPoint>,
     },

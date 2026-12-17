@@ -37,6 +37,23 @@ attacking. The report counts the missiles in flight: the peak, and summed over t
 mean. Time a run to measure the simulation's cost; use a map with at least 200 monsters, as
 smaller ones hide it.
 
+`redlink dev world-sim TICS` runs one selected map through the same world tic as the game.
+It advances player movement and combat, line specials, sector movers, lights, and actors.
+It requires `--iwad` and accepts the usual map, add-on, and skill options. The command
+loads the runtime level without building a render scene or opening a window.
+
+```sh
+cargo run -p redlink -- dev world-sim 140 -iwad DOOM1.WAD -warp 1 1 --forward 1 --fire
+```
+
+`--forward` and `--strafe` hold movement at a value from −1 to 1. Positive values move
+forward or right. `--turn` applies a yaw change in degrees each tic. `--use` presses use
+on the first tic, and `--fire` holds attack throughout. `--at X,Y` uses the same starting
+position format as `actor-sim`. `--god` enables god mode.
+
+The tab-separated report summarizes the player, sector changes, and actors. If the
+player reaches an exit, the tool reports it and stops on that tic.
+
 `redlink dev gpu` needs no IWAD. It lists the graphics adapters wgpu finds for the compiled backends
 (honoring `WGPU_BACKEND`) with their backend, device type, driver and PCI identifiers, names the
 adapter automatic selection picks, and exits without opening a window:

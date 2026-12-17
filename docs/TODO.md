@@ -61,8 +61,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   earlier 2.7 times was GL waiting for the display refresh.
 ## Next: playable vertical slice
 
-- [ ] Extend headless running beyond `redlink dev actor-sim`: run the whole
-  engine (player, sector movers and actors) without a rendering window.
 - [ ] Add a generated or freely licensed end-to-end traversal map covering
   equal-height portals, 24/25-unit steps, low openings, ledges, diagonal walls,
   corners and narrow corridors.

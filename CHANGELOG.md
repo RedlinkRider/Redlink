@@ -4,6 +4,9 @@
 
 ### Features
 
+- Run a map's player, sector movers, and actors without a window with
+  `redlink dev world-sim`.
+
 - Choose a preset window resolution in Display Options; maximize or restore
   from the title bar while keeping the taskbar visible.
 - Keep Doom II-only monsters and things out of Doom games.

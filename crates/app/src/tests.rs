@@ -81,6 +81,40 @@ fn developer_tools_run_only_under_dev() {
         })
     );
     assert_eq!(
+        request(&[
+            "redlink",
+            "dev",
+            "world-sim",
+            "7",
+            "--forward",
+            "0.5",
+            "--strafe",
+            "-1",
+            "--turn",
+            "12",
+            "--use",
+            "--fire",
+            "--god",
+            "--at",
+            "-64,32"
+        ])
+        .dev_command,
+        Some(DevCommand::WorldSim {
+            tics: 7,
+            forward: 0.5,
+            strafe: -1.0,
+            turn: 12.0,
+            use_line: true,
+            fire: true,
+            god: true,
+            at: Some("-64,32".parse().unwrap()),
+        })
+    );
+    assert!(
+        parse(&["redlink", "dev", "world-sim", "1", "--forward", "1.1"])
+            .is_err()
+    );
+    assert_eq!(
         request(&["redlink", "dev", "actor-sim", "1", "--at", "-64,32"])
             .dev_command,
         Some(DevCommand::ActorSim {

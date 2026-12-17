@@ -132,6 +132,24 @@ pub(super) fn inspect_actor_sim(
     Ok(())
 }
 
+/// Runs the selected map and player headlessly and prints their report.
+#[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
+pub(super) fn inspect_world_sim(
+    request: &LaunchRequest,
+    run: &redlink_devtools::WorldSimRun,
+) -> Result<(), AppError> {
+    let (resources, _) = mount_request_resources(request)?;
+    let map_name = select_map_name(&resources, &request.warp)?;
+    redlink_devtools::write_world_sim_report(
+        &resources,
+        map_name,
+        request.level_options(),
+        run,
+        std::io::stdout().lock(),
+    )?;
+    Ok(())
+}
+
 /// Reports the view coverage of the selected map, or of every map without
 /// `-warp`.
 #[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]

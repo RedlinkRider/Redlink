@@ -16,6 +16,7 @@ mod steps;
 #[cfg(not(target_arch = "wasm32"))]
 mod view_coverage;
 mod viewpoint;
+mod world_sim;
 
 use std::io;
 
@@ -27,6 +28,7 @@ use thiserror::Error;
 
 pub use crate::actor_sim::{ActorSimRun, missiles_in_flight};
 pub use crate::command::DevCommand;
+pub use crate::level::write_world_sim_report;
 pub use crate::level::{write_actor_sim_report, write_map_geometry_report};
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::probe::{ProbeRun, run_probe};
@@ -37,6 +39,7 @@ pub use crate::steps::{SnapshotStep, SnapshotSteps};
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::view_coverage::{ViewCoverageRun, write_view_coverage_report};
 pub use crate::viewpoint::{SnapshotSize, ViewPoint, ViewPointError};
+pub use crate::world_sim::WorldSimRun;
 
 #[derive(Debug, Error)]
 pub enum DevToolError {

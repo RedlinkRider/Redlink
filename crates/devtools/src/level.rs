@@ -141,3 +141,14 @@ pub fn write_actor_sim_report(
     let loaded = load_level(resources, map, options)?;
     crate::actor_sim::write_report(loaded.level, map.as_str(), run, output)
 }
+
+pub fn write_world_sim_report(
+    resources: &ResourceStore,
+    map: LumpName,
+    options: LevelOptions,
+    run: &crate::world_sim::WorldSimRun,
+    output: impl Write,
+) -> Result<(), DevToolError> {
+    let loaded = load_level(resources, map, options)?;
+    crate::world_sim::write_report(loaded.level, map.as_str(), run, output)
+}

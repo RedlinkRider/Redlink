@@ -46,7 +46,7 @@ use redlink_resources::{LumpNameError, ResourceError};
 #[cfg(not(target_arch = "wasm32"))]
 use startup::load_startup_scene;
 #[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
-use startup::{inspect_actor_sim, inspect_map_geometry};
+use startup::{inspect_actor_sim, inspect_map_geometry, inspect_world_sim};
 use thiserror::Error;
 #[cfg(not(target_arch = "wasm32"))]
 use timing::FrameMeasurement;
@@ -189,6 +189,28 @@ fn run_dev_command(
         DevCommand::ActorSim { tics, fire, god, at } => inspect_actor_sim(
             request,
             &redlink_devtools::ActorSimRun { tics, fire, god, at },
+        )?,
+        DevCommand::WorldSim {
+            tics,
+            forward,
+            strafe,
+            turn,
+            use_line,
+            fire,
+            god,
+            at,
+        } => inspect_world_sim(
+            request,
+            &redlink_devtools::WorldSimRun {
+                tics,
+                forward,
+                strafe,
+                turn,
+                use_line,
+                fire,
+                god,
+                at,
+            },
         )?,
         DevCommand::Snapshot { output, at, angle, pitch, size, fov, steps } => {
             let view = redlink_devtools::SnapshotView {
