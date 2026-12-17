@@ -29,9 +29,13 @@ impl RuntimeLevel {
         let Some((target, _)) = self.face_target(id, player) else { return };
         let seeks = self.actors.get(id).and_then(|actor| actor.target);
         let class = ActorClass::RevenantTracer;
-        let Some(missile) =
-            self.spawn_raised_missile(id, class, target, SKEL_MISSILE_RAISE)
-        else {
+        let Some(missile) = self.spawn_raised_missile(
+            id,
+            class,
+            target,
+            player,
+            SKEL_MISSILE_RAISE,
+        ) else {
             return;
         };
         let Some(tracer) = self.actors.get_mut(missile) else { return };

@@ -233,7 +233,7 @@ fn fireballs_spare_monsters_of_the_shooters_species() {
         let victim = level.add_test_monster(point(150., 100.), victim_type);
         let health = level.actor(victim).unwrap().health();
         let player = SightBody { position: point(300., 100.), ..player() };
-        level.spawn_missile(shooter, ball, player);
+        level.spawn_missile(shooter, ball, player, Some(player));
         let mut exploded_at = None;
         for _ in 0..70 {
             level.step_actors(None);

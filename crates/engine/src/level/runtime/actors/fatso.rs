@@ -39,7 +39,8 @@ impl RuntimeLevel {
                 turned(actor.angle_degrees, turn * FAT_SPREAD_DEGREES);
         }
         for spread in spreads {
-            let shot = self.spawn_missile(id, ActorClass::FatShot, target);
+            let shot =
+                self.spawn_missile(id, ActorClass::FatShot, target, player);
             if let Some(shot) = shot.and_then(|shot| self.actors.get_mut(shot))
             {
                 let turn = spread * FAT_SPREAD_DEGREES;

@@ -121,8 +121,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   Extend the glossary with further topics (weapons, status bar, menus,
   sound, WAD lumps) as they are implemented.
 - [ ] Default ghost monsters from the compatibility level (off from Boom on).
-- [ ] Hit only the player, not a monster's target, with a monster missile
-  that explodes as it spawns.
 
 ## Next: engine crate shape
 

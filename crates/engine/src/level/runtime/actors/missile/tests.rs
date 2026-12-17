@@ -82,6 +82,43 @@ fn fireball_hits_name_the_fireball_as_the_inflictor() {
     assert!(hits.iter().all(|hit| hit.inflictor.position.x > 200.));
 }
 
+#[test]
+fn a_monster_missile_does_not_hit_its_target_as_a_player_at_spawn() {
+    let (mut level, imp) = room(false);
+    let target = SightBody { position: point(12., 0.), ..player_at(0.) };
+    let missile = level
+        .spawn_missile(
+            imp,
+            ActorClass::DoomImpBall,
+            target,
+            Some(player_at(300.)),
+        )
+        .unwrap();
+    assert_eq!(
+        level.actor(missile).unwrap().state().unwrap().label(),
+        StateLabel::Spawn
+    );
+    assert!(level.take_player_hits().is_empty());
+}
+
+#[test]
+fn a_monster_missile_can_hit_the_player_at_spawn_while_aiming_elsewhere() {
+    let (mut level, imp) = room(false);
+    let missile = level
+        .spawn_missile(
+            imp,
+            ActorClass::DoomImpBall,
+            player_at(300.),
+            Some(player_at(12.)),
+        )
+        .unwrap();
+    assert_eq!(
+        level.actor(missile).unwrap().state().unwrap().label(),
+        StateLabel::Death
+    );
+    assert_eq!(level.take_player_hits().len(), 1);
+}
+
 /// Fires a fireball from the imp at `target`, then flies it with no player
 /// until it is gone, returning its labels on the way.
 fn fly(
@@ -89,7 +126,7 @@ fn fly(
     imp: ActorId,
     target: SightBody,
 ) -> Vec<StateLabel> {
-    level.spawn_missile(imp, ActorClass::DoomImpBall, target);
+    level.spawn_missile(imp, ActorClass::DoomImpBall, target, None);
     let fireball = missiles(level)[0];
     let mut labels = Vec::new();
     for _ in 0..200 {
@@ -128,7 +165,12 @@ fn fireballs_use_fast_speed_on_nightmare_or_with_fast_monsters() {
         level.skill = skill;
         level.fast = fast;
         level.respawn = respawn;
-        level.spawn_missile(imp, ActorClass::DoomImpBall, player_at(300.));
+        level.spawn_missile(
+            imp,
+            ActorClass::DoomImpBall,
+            player_at(300.),
+            Some(player_at(300.)),
+        );
         let fireball = missiles(&level)[0];
         let momentum = level.actor(fireball).unwrap().momentum;
         assert_eq!(momentum[0], speed);
@@ -140,7 +182,12 @@ fn fireballs_use_fast_speed_on_nightmare_or_with_fast_monsters() {
 fn crosses_wall(x: f64, speed: f64, positive_only: bool) -> bool {
     let (mut level, imp) = room(true);
     level.profile.flags.positive_moves_split_only = positive_only;
-    level.spawn_missile(imp, ActorClass::DoomImpBall, player_at(300.));
+    level.spawn_missile(
+        imp,
+        ActorClass::DoomImpBall,
+        player_at(300.),
+        Some(player_at(300.)),
+    );
     let fireball = missiles(&level)[0];
     let feet_z = level.actor(fireball).unwrap().feet_z;
     assert!(level.set_actor_pose(fireball, point(x, 0.), feet_z));

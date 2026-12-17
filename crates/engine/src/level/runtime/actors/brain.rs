@@ -66,7 +66,11 @@ impl RuntimeLevel {
 
     /// `BrainSpit`: fires a spawn shot from the eye `id` at the next boss
     /// target. On Easy and Baby skill only every other spit fires.
-    pub(super) fn brain_spit(&mut self, id: ActorId) {
+    pub(super) fn brain_spit(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) {
         self.brain.spit_toggle = !self.brain.spit_toggle;
         let easy = matches!(self.skill, SkillLevel::Baby | SkillLevel::Easy);
         let count = self.brain.targets.len();
@@ -83,7 +87,8 @@ impl RuntimeLevel {
         ) else {
             return;
         };
-        let Some(shot) = self.spawn_missile(id, ActorClass::SpawnShot, target)
+        let Some(shot) =
+            self.spawn_missile(id, ActorClass::SpawnShot, target, player)
         else {
             return;
         };

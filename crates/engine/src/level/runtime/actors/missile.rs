@@ -38,8 +38,9 @@ impl RuntimeLevel {
         shooter: ActorId,
         class: ActorClass,
         target: SightBody,
+        player: Option<SightBody>,
     ) -> Option<ActorId> {
-        self.spawn_raised_missile(shooter, class, target, 0.0)
+        self.spawn_raised_missile(shooter, class, target, player, 0.0)
     }
 
     /// [`Self::spawn_missile`] from `raise` units higher.
@@ -48,6 +49,7 @@ impl RuntimeLevel {
         shooter: ActorId,
         class: ActorClass,
         target: SightBody,
+        player: Option<SightBody>,
         raise: f64,
     ) -> Option<ActorId> {
         let source = self.actors.get(shooter)?;
@@ -72,7 +74,7 @@ impl RuntimeLevel {
             angle,
             momentum,
         };
-        self.launch_missile(class, launch, target)
+        self.launch_missile(class, launch, player)
     }
 
     /// Classic `P_SpawnPlayerMissile`: fires a missile of `class` from 32
@@ -97,7 +99,7 @@ impl RuntimeLevel {
             angle,
             momentum: [speed * cos, speed * sin, speed * slope],
         };
-        self.launch_missile(class, launch, player)
+        self.launch_missile(class, launch, Some(player))
     }
 
     /// Classic missile speed, faster for some with fast monsters.
@@ -111,12 +113,11 @@ impl RuntimeLevel {
 
     /// Spawns a missile 32 units above `launch.feet_z`, half a move ahead,
     /// and checks that first move as classic `P_CheckMissileSpawn` does.
-    /// `body` is the player it may hit at once, or a monster's target.
     fn launch_missile(
         &mut self,
         class: ActorClass,
         launch: MissileLaunch,
-        body: SightBody,
+        player: Option<SightBody>,
     ) -> Option<ActorId> {
         let definition = class.definition();
         let mut state = ActorState::enter(definition, StateLabel::Spawn, 0)?;
@@ -142,11 +143,9 @@ impl RuntimeLevel {
             missile.momentum = momentum;
             missile.shooter = Some(launch.shooter);
         }
-        match self.missile_move(id, [0.0; 2], Some(body)) {
+        match self.missile_move(id, [0.0; 2], player) {
             Impact::Nothing => {}
             Impact::Explode => {
-                let player =
-                    (launch.shooter == ActorTarget::Player).then_some(body);
                 self.explode_missile(id, player);
             }
             Impact::Sky => {

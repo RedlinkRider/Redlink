@@ -243,7 +243,8 @@ dropped, so a clip or weapon holds half its ammo.
 
 A missile spawns 32 units above its shooter's feet, flying at its speed toward the target with the vertical momentum
 that reaches the target's feet in the whole tics the flight takes. It starts half a move ahead, even into a wall, with
-its first state shortened by up to 3 tics; one blocked there explodes in front of its shooter. Each world tic a missile
+its first state shortened by up to 3 tics; one blocked there explodes in front of its shooter. The spawn check uses
+the actual player body for player hits even when the shooter aims at a monster. Each world tic a missile
 moves horizontally, split as other actors' moves are, then vertically, before its state counts down. It passes its
 shooter and lines flagged as blocking, and stops at one-sided lines, openings it does not fit, any step up, solid
 bodies, the floor and the ceiling. The original lets a missile climb a step of up to 24 units and explode on its upper

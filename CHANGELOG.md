@@ -91,6 +91,8 @@
 
 ### Fixed bugs
 
+- Check the real player body when monster missiles collide at spawn.
+
 - Make `compat_hitscan_thing_diagonal` apply the classic diagonal intercept
   to autoaim and bullets.
 

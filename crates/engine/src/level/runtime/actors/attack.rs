@@ -222,7 +222,7 @@ impl RuntimeLevel {
         class: ActorClass,
     ) {
         let Some((target, _)) = self.face_target(id, player) else { return };
-        self.spawn_missile(id, class, target);
+        self.spawn_missile(id, class, target, player);
     }
 
     /// `SkelFist`: a punch of 6 to 60 damage in melee range.
@@ -255,7 +255,7 @@ impl RuntimeLevel {
                 _ => self.hit_player(id, damage),
             }
         } else if let Some(missile) = missile {
-            self.spawn_missile(id, missile, target);
+            self.spawn_missile(id, missile, target, player);
         }
     }
 

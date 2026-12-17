@@ -133,8 +133,8 @@ fn shots(level: &RuntimeLevel) -> Vec<ActorId> {
 fn each_spit_aims_a_spawn_shot_at_the_next_boss_target() {
     let (mut level, eye, [first, second]) = spit_room();
     level.brain_awake();
-    level.brain_spit(eye);
-    level.brain_spit(eye);
+    level.brain_spit(eye, None);
+    level.brain_spit(eye, None);
     let aims: Vec<_> = shots(&level)
         .into_iter()
         .filter_map(|shot| level.actor(shot)?.target)
@@ -147,8 +147,8 @@ fn easy_skill_fires_every_other_spit() {
     let (mut level, eye, _) = spit_room();
     level.skill = SkillLevel::Easy;
     level.brain_awake();
-    level.brain_spit(eye);
-    level.brain_spit(eye);
+    level.brain_spit(eye, None);
+    level.brain_spit(eye, None);
     assert_eq!(shots(&level).len(), 1);
 }
 
@@ -156,7 +156,7 @@ fn easy_skill_fires_every_other_spit() {
 fn spawn_fly_invalidates_the_shot_before_its_slot_is_reused() {
     let (mut level, eye, _) = spit_room();
     level.brain_awake();
-    level.brain_spit(eye);
+    level.brain_spit(eye, None);
     let shot = shots(&level)[0];
     level.actors.get_mut(shot).unwrap().reaction_time = 1;
     level.call_action(shot, ActionFunction::SpawnFly, None);
@@ -187,7 +187,7 @@ fn a_spawn_shot_brings_one_monster_to_its_target() {
 fn a_spawn_shot_brings_one_monster_under(ceiling: f64) {
     let (mut level, eye, _) = spit_room_under(ceiling);
     level.brain_awake();
-    level.brain_spit(eye);
+    level.brain_spit(eye, None);
     for _ in 0..200 {
         level.step_actors(None);
     }
