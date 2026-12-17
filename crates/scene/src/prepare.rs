@@ -1,0 +1,69 @@
+use redlink_engine::{
+    RuntimeLevel, changing_floor_surfaces, movable_sectors, scrolling_sides,
+};
+use redlink_render::mesh::{
+    MapScene, SceneError, TextureRules, build_map_scene,
+};
+use redlink_render::{RenderError, SceneAssets, SceneSources};
+use redlink_resources::{
+    DecodedMap, FlatCatalog, Palette, PaletteSet, ResourceError, ResourceStore,
+    WallTextureCatalog,
+};
+use thiserror::Error;
+
+/// A map or its artwork could not be prepared for rendering.
+#[derive(Debug, Error)]
+pub enum ScenePreparationError {
+    #[error(transparent)]
+    Resource(#[from] ResourceError),
+    #[error(transparent)]
+    Mesh(#[from] SceneError),
+    #[error(transparent)]
+    Artwork(#[from] RenderError),
+}
+
+/// Builds a CPU mesh from the decoded map and the level's compatibility rules.
+pub fn build_level_mesh(
+    resources: &ResourceStore,
+    map: &DecodedMap,
+    level: &RuntimeLevel,
+    textures: &WallTextureCatalog,
+    flats: &FlatCatalog,
+) -> Result<MapScene, ScenePreparationError> {
+    let (animated, switches) =
+        resources.decode_texture_definitions(level.profile())?;
+    Ok(build_map_scene(
+        map,
+        textures,
+        flats,
+        &movable_sectors(level),
+        &TextureRules::with_definitions(
+            animated.as_deref(),
+            switches.as_deref(),
+        ),
+        &scrolling_sides(level),
+        &changing_floor_surfaces(level),
+    )?)
+}
+
+/// Decodes the indexed materials, palettes and colormap for a prepared mesh.
+pub fn decode_level_assets(
+    resources: &ResourceStore,
+    scene: &MapScene,
+    textures: &WallTextureCatalog,
+    flats: &FlatCatalog,
+    palette: &Palette,
+    palettes: &PaletteSet,
+) -> Result<SceneAssets, ScenePreparationError> {
+    let colormaps = resources.decode_game_colormaps()?;
+    Ok(SceneAssets::decode(
+        scene,
+        SceneSources {
+            textures,
+            flats,
+            palette,
+            palettes,
+            colormaps: &colormaps,
+        },
+    )?)
+}

@@ -52,6 +52,8 @@ pub enum DevToolError {
     #[error(transparent)]
     Scene(#[from] SceneError),
     #[error(transparent)]
+    ScenePreparation(#[from] redlink_scene::ScenePreparationError),
+    #[error(transparent)]
     Render(#[from] RenderError),
     #[error(transparent)]
     Png(#[from] png::EncodingError),

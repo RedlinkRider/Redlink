@@ -20,9 +20,9 @@ use crate::hud::HudArt;
 use crate::menu::{MenuController, MenuGame};
 use crate::screen::{ScreenArt, ScreenPictures};
 use crate::startup::{Startup, StartupScene, TitleStartup};
-use crate::things::WorldThingSprites;
 use crate::timing::StartupPhases;
 use crate::ui::{ScreenUi, ScreenUiId};
+use redlink_scene::WorldThingSprites;
 
 pub(super) fn new(
     startup: Option<Startup>,

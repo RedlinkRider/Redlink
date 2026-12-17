@@ -1630,6 +1630,7 @@ dependencies = [
  "redlink-input",
  "redlink-render",
  "redlink-resources",
+ "redlink-scene",
  "redlink-ui",
  "thiserror 2.0.21",
  "tracing",
@@ -1656,6 +1657,7 @@ dependencies = [
  "redlink-engine",
  "redlink-render",
  "redlink-resources",
+ "redlink-scene",
  "thiserror 2.0.21",
  "web-time",
 ]
@@ -1710,6 +1712,19 @@ dependencies = [
  "redlink-engine",
  "redlink-render",
  "redlink-resources",
+]
+
+[[package]]
+name = "redlink-scene"
+version = "0.8.0"
+dependencies = [
+ "glam",
+ "redlink-definitions",
+ "redlink-engine",
+ "redlink-render",
+ "redlink-resources",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]

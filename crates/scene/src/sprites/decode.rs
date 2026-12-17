@@ -17,13 +17,13 @@ use super::{
     THING_CELL_SIZE, ThingCell, ThingPlacement, WorldThingSprites,
     object_base_height, world_position,
 };
-use crate::weapon_sprite::WEAPONS;
+use redlink_definitions::actors::WEAPONS;
 
 impl WorldThingSprites {
     /// Resolves Doom spawn-state pictures without removing any map
     /// records from `RuntimeLevel` or its retained source snapshot, and the
     /// pictures of the level's actors and the missiles they fire.
-    pub(crate) fn decode(
+    pub fn decode(
         resources: &ResourceStore,
         level: &RuntimeLevel,
         palette: &Palette,

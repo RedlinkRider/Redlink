@@ -97,16 +97,16 @@ struct ActorFrameImages {
     images: [u32; 8],
 }
 
-pub(crate) struct ThingFrame<'a> {
-    pub(crate) camera_position: [f32; 3],
-    pub(crate) camera_forward: [f32; 3],
+pub struct ThingFrame<'a> {
+    pub camera_position: [f32; 3],
+    pub camera_forward: [f32; 3],
     /// Tangents of the scene's horizontal and vertical half view angles.
-    pub(crate) view_tangents: [f32; 2],
-    pub(crate) plane_heights: &'a [f32],
+    pub view_tangents: [f32; 2],
+    pub plane_heights: &'a [f32],
     /// The light each sector is drawn in, by sector index.
-    pub(crate) sector_lights: &'a [i32],
+    pub sector_lights: &'a [i32],
     /// Fraction of the next world tic elapsed, for drawing moving actors.
-    pub(crate) interpolation_alpha: f64,
+    pub interpolation_alpha: f64,
 }
 
 impl ThingFrame<'_> {
@@ -190,7 +190,7 @@ fn direction_index(actor_angle: u16, toward_camera: f64) -> usize {
 
 /// Sprite images and placements decoded from recognized map things, and
 /// the images of every actor class the level can show.
-pub(crate) struct WorldThingSprites {
+pub struct WorldThingSprites {
     images: Vec<SpriteImage>,
     placements: Vec<ThingPlacement>,
     /// Rotations of every sprite frame an actor's states show, spawn first.
@@ -204,7 +204,7 @@ pub(crate) struct WorldThingSprites {
 
 impl WorldThingSprites {
     /// Uploads the indexed sprite atlas, using the same lit palette as walls.
-    pub(crate) fn upload(
+    pub fn upload(
         &mut self,
         renderer: &mut Renderer<'_>,
         assets: &SceneAssets,
@@ -241,7 +241,7 @@ impl WorldThingSprites {
 
     /// Advances spawn pictures, hides collected map pickups and draws every
     /// live actor, including those spawned during play.
-    pub(crate) fn sync(
+    pub fn sync(
         &mut self,
         level: &RuntimeLevel,
         level_tics: u32,

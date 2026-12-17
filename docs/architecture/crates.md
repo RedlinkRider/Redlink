@@ -6,11 +6,12 @@ direct workspace dependencies.
 
 ```text
 redlink           ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions, redlink-input, redlink-ui,
-                       redlink-devtools
-redlink-devtools  ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions
+                       redlink-devtools, redlink-scene
+redlink-devtools  ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions, redlink-scene
 redlink-samples   ───► Redlink library crates as needed (examples only)
 redlink-engine    ───► redlink-definitions
 redlink-render    ───► redlink-resources
+redlink-scene ─► redlink-engine, redlink-render, redlink-resources, redlink-definitions
 redlink-ui        ───► redlink-render, redlink-resources
 redlink-resources ───► redlink-definitions
 redlink-definitions, redlink-input and xtask have no workspace dependencies.
@@ -24,6 +25,7 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
 | [`redlink-resources`](../../crates/resources/src/lib.rs) | Owns WAD mounts, lookup, and decoded content. Keeps parser types behind its public API. |
 | [`redlink-engine`](../../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, Doom thing appearance/blocking definitions, specials, and automap. Builds a level from a map's `MapData`; it does not read WADs. |
 | [`redlink-render`](../../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
+| [`redlink-scene`](../../crates/scene/src/lib.rs) | Prepares map meshes, indexed artwork, and sprite placements from engine state and WAD resources. |
 | [`redlink-ui`](../../crates/ui/src/lib.rs) | Owns reusable WAD-backed screen presentation: bitmap-font layout, screen composition helpers and the developer menu. It emits renderer sprite batches and UI actions, not gameplay mutations. |
 | [`redlink-devtools`](../../crates/devtools/src/lib.rs) | Owns the developer tools: the IWAD, GPU, map geometry and actor simulation reports, the frame statistics, the view snapshot, the view coverage report, and the play probe. Uses the libraries' public APIs only. |
 | [`redlink-samples`](../../crates/samples/src/lib.rs) | Holds the demo snippets as examples. Uses the libraries' public APIs only. |
@@ -57,13 +59,12 @@ app, winit, `redlink-input` or `redlink-ui`; `cargo xtask check` enforces it. Th
 test is not the dependency graph alone: both use the libraries' public APIs only, so those APIs must be good enough for
 a short, readable snippet. An API that forces a workaround is a defect in the library.
 
-### Shared scene preparation proposal
+### Shared scene preparation
 
-App startup and the developer snapshot both derive mesh inputs from the loaded level and assemble
-the same textures, flats, palettes and colormaps for drawing. A small library depending on the
-engine, resources and renderer is the preferred home for those operations. This would preserve
-the renderer’s independence from gameplay and make the operations available to standalone clients.
-The proposed library is outside the current dependency graph.
+The app and developer tools call `redlink-scene` to derive mesh inputs from the loaded level
+and prepare drawing data from textures, flats, sprites, palettes, and colormaps. The engine
+owns gameplay state. The renderer consumes drawing data through its own types and stays
+independent of the engine.
 
 Keep CPU mesh construction and artwork decoding callable separately. The geometry report needs
 only the mesh, and app startup measures the stages separately. Callers own simulation time,

@@ -18,5 +18,6 @@ redlink-definitions = { path = "../definitions" }
 redlink-engine = { path = "../engine" }
 redlink-render = { path = "../render" }
 redlink-resources = { path = "../resources" }
+redlink-scene = { path = "../scene" }
 thiserror.workspace = true
 web-time.workspace = true

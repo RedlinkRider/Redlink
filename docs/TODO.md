@@ -186,12 +186,6 @@ parity plan unless a step is needed sooner.
   the offscreen example. Review other public spawn errors for the same issue.
 - [ ] Let callers pass a `CameraPose` and level time together to the renderer. Exercise both
   a player camera and a pitched snapshot; preserve callers that already supply renderer vectors.
-- [ ] Share loaded-map scene preparation between app startup and developer tools. Follow the
-  [proposed ownership](architecture/crates.md#shared-scene-preparation-proposal).
-  Expose CPU mesh construction separately from decoding the artwork required for upload.
-  Migrate both callers, preserving startup progress and timing boundaries. Verify the geometry
-  report still runs without a graphics adapter and compare its output before and after.
-  Compare decoded snapshot pixels on the same backend for a pitched view and an advanced mover.
 - [ ] Once both production callers use those operations, update the offscreen example to teach
   them. Walk through opening the IWAD, loading the level, preparing the scene and artwork,
   positioning the camera at player one’s start, rendering, and writing the PPM. Explain each

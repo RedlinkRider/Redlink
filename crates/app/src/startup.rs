@@ -1,16 +1,16 @@
 //! Loading the startup map: resources, scene, level and player.
 
-use redlink_definitions::{CompatibilityProfile, IwadProfile};
+use redlink_definitions::IwadProfile;
 #[cfg(target_arch = "wasm32")]
 use redlink_engine::SkillLevel;
 use redlink_engine::{
     DoomPlayerNumber, LevelOptions, PlayerBody, RuntimeLevel,
-    changing_floor_surfaces, movable_sectors, scrolling_sides,
 };
-use redlink_render::mesh::{MapScene, TextureRules, build_map_scene};
+use redlink_render::mesh::MapScene;
 use std::sync::Arc;
 
-use redlink_render::{SceneAssets, SceneSources, ViewPalette, lit_palette};
+use redlink_render::{SceneAssets, ViewPalette, lit_palette};
+use redlink_scene::{WorldThingSprites, build_level_mesh, decode_level_assets};
 use web_time::Instant;
 
 use redlink_resources::{
@@ -293,16 +293,8 @@ fn load_mounted_startup_scene(
     on_status("Preparing game assets");
     let episodes = available_episodes(resources);
     let SceneInputs { palette, palettes, textures, flats, level, .. } = inputs;
-    let colormaps = resources.decode_game_colormaps()?;
-    let assets = SceneAssets::decode(
-        &scene,
-        SceneSources {
-            textures: &textures,
-            flats: &flats,
-            palette: &palette,
-            palettes: &palettes,
-            colormaps: &colormaps,
-        },
+    let assets = decode_level_assets(
+        resources, &scene, &textures, &flats, &palette, &palettes,
     )?;
     let mut picture_names = screen_picture_names(resources, iwad_profile)?;
     picture_names.extend(crate::map_progression::picture_names(
@@ -313,8 +305,7 @@ fn load_mounted_startup_scene(
     ));
     let pictures =
         screen::DecodedPictures::load(resources, &picture_names, &palette);
-    let world_things =
-        crate::things::WorldThingSprites::decode(resources, &level, &palette);
+    let world_things = WorldThingSprites::decode(resources, &level, &palette);
     phases.mark("assets", Instant::now());
     Ok(Some(StartupScene {
         scene,
@@ -375,7 +366,6 @@ pub(super) fn load_campaign_scene(
 /// Resource and runtime inputs shared by startup and geometry inspection.
 struct SceneInputs {
     map: Arc<DecodedMap>,
-    profile: CompatibilityProfile,
     palette: Palette,
     palettes: PaletteSet,
     textures: WallTextureCatalog,
@@ -400,10 +390,9 @@ fn prepare_scene_inputs(
         options,
         resources.base_iwad_profile().as_ref(),
     )?;
-    let profile = level.profile();
     let flats = resources.decode_flats()?;
     phases.mark("level", Instant::now());
-    Ok(SceneInputs { map, profile, palette, palettes, textures, flats, level })
+    Ok(SceneInputs { map, palette, palettes, textures, flats, level })
 }
 
 fn build_cpu_scene(
@@ -411,14 +400,12 @@ fn build_cpu_scene(
     inputs: &SceneInputs,
     phases: &mut StartupPhases,
 ) -> Result<MapScene, AppError> {
-    let scene = build_map_scene(
+    let scene = build_level_mesh(
+        resources,
         &inputs.map,
+        &inputs.level,
         &inputs.textures,
         &inputs.flats,
-        &movable_sectors(&inputs.level),
-        &texture_rules(resources, inputs.profile)?,
-        &scrolling_sides(&inputs.level),
-        &changing_floor_surfaces(&inputs.level),
     )?;
     phases.mark("scene", Instant::now());
     Ok(scene)
@@ -440,17 +427,6 @@ fn report_scene(scene: &MapScene) {
     );
 }
 
-/// Animated ranges and switch pairs for `profile`: Boom's definition lumps
-/// where the profile reads them and they are mounted, else the classic
-/// lists.
-fn texture_rules(
-    resources: &ResourceStore,
-    profile: CompatibilityProfile,
-) -> Result<TextureRules, AppError> {
-    let (animated, switches) = resources.decode_texture_definitions(profile)?;
-    Ok(TextureRules::with_definitions(animated.as_deref(), switches.as_deref()))
-}
-
 pub(super) struct StartupScene {
     pub(super) scene: MapScene,
     pub(super) assets: SceneAssets,
@@ -462,7 +438,7 @@ pub(super) struct StartupScene {
     /// Virtual-screen pictures, uploaded once the renderer exists.
     pub(super) pictures: screen::DecodedPictures,
     /// Static Doom props and pickups decoded from map Things.
-    pub(super) world_things: crate::things::WorldThingSprites,
+    pub(super) world_things: WorldThingSprites,
     pub(super) resources: Option<Arc<ResourceStore>>,
     pub(super) map_name: LumpName,
     pub(super) iwad_profile: IwadProfile,

@@ -17,7 +17,6 @@ mod screen;
 mod session;
 mod settings;
 mod startup;
-mod things;
 mod timing;
 mod ui;
 mod weapon_sprite;
@@ -83,6 +82,8 @@ enum AppError {
     Render(#[from] RenderError),
     #[error(transparent)]
     Scene(#[from] SceneError),
+    #[error(transparent)]
+    ScenePreparation(#[from] redlink_scene::ScenePreparationError),
     #[error(transparent)]
     RuntimeMap(#[from] RuntimeMapError),
     #[error("player-one start is not usable: {0:?}")]

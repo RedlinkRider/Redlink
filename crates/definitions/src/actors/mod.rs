@@ -561,3 +561,16 @@ impl ActorDefinition {
 
 #[cfg(test)]
 mod tests;
+
+/// Weapon classes whose pictures are loaded.
+pub const WEAPONS: [ActorClass; 9] = [
+    ActorClass::Fist,
+    ActorClass::Pistol,
+    ActorClass::Shotgun,
+    ActorClass::Chaingun,
+    ActorClass::RocketLauncher,
+    ActorClass::PlasmaRifle,
+    ActorClass::Bfg9000,
+    ActorClass::Chainsaw,
+    ActorClass::SuperShotgun,
+];

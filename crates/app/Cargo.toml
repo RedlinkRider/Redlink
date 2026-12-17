@@ -15,6 +15,7 @@ default = ["devtools"]
 devtools = ["dep:redlink-devtools"]
 
 [dependencies]
+redlink-scene = { path = "../scene" }
 redlink-definitions = { path = "../definitions" }
 fastrand.workspace = true
 glam.workspace = true

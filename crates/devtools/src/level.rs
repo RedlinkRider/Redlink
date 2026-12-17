@@ -3,15 +3,13 @@
 use std::io::Write;
 use std::sync::Arc;
 
-use redlink_engine::{
-    LevelOptions, RuntimeLevel, changing_floor_surfaces, movable_sectors,
-    scrolling_sides,
-};
-use redlink_render::mesh::{MapScene, TextureRules, build_map_scene};
+use redlink_engine::{LevelOptions, RuntimeLevel};
+use redlink_render::mesh::MapScene;
 use redlink_resources::{
     DecodedMap, FlatCatalog, LoadedMap, LumpName, Palette, PaletteSet,
     ResourceStore, WallTextureCatalog,
 };
+use redlink_scene::build_level_mesh;
 
 use crate::DevToolError;
 
@@ -67,19 +65,12 @@ pub(crate) fn load_level_scene(
     let (palettes, palette) = resources.decode_game_palettes()?;
     let loaded = start_level(resources, map, &palette, options)?;
     let flats = resources.decode_flats()?;
-    let (animated, switches) =
-        resources.decode_texture_definitions(loaded.level.profile())?;
-    let scene = build_map_scene(
+    let scene = build_level_mesh(
+        resources,
         &loaded.map,
+        &loaded.level,
         &loaded.textures,
         &flats,
-        &movable_sectors(&loaded.level),
-        &TextureRules::with_definitions(
-            animated.as_deref(),
-            switches.as_deref(),
-        ),
-        &scrolling_sides(&loaded.level),
-        &changing_floor_surfaces(&loaded.level),
     )?;
     Ok(LevelScene { loaded, scene, flats, palette, palettes })
 }

@@ -4,6 +4,7 @@
 
 ### Features
 
+
 - Run a map's player, sector movers, and actors without a window with
   `redlink dev world-sim`.
 
@@ -44,6 +45,9 @@
   not change play can be checked.
 
 ### Architecture
+
+- Share map mesh, artwork, and sprite preparation between the app and developer
+  tools through `redlink-scene`.
 
 - Move the map exit routes, the intermission and finale flow, and the restart
   after death from the app into the engine. They now run by tics and have

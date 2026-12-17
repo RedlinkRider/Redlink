@@ -48,10 +48,10 @@ use crate::menu::{
 };
 use crate::screen::ScreenPictures;
 use crate::settings::{DevSettings, RedlinkSettings, Settings};
-use crate::things::{ThingFrame, WorldThingSprites};
 use crate::ui::{ScreenUi, ScreenUiId};
 use crate::weapon_sprite::WeaponLight;
 use redlink_render::ViewPalette;
+use redlink_scene::{ThingFrame, WorldThingSprites};
 
 pub(super) struct Session {
     scene: Option<MapScene>,

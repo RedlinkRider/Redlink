@@ -1,6 +1,6 @@
 //! The weapon sprite and its flash drawn in the player's view.
 
-use redlink_definitions::actors::ActorClass;
+use redlink_definitions::actors::WEAPONS;
 use redlink_engine::{ActorState, PlayerWeapon};
 use redlink_render::{
     ScreenShade, ScreenSprite, SurfaceKind, classic_colormap_row,
@@ -9,18 +9,6 @@ use redlink_resources::{LumpName, Namespace, ResourceStore};
 
 use crate::screen::ScreenPictures;
 
-/// Weapon classes whose pictures are loaded.
-pub(crate) const WEAPONS: [ActorClass; 9] = [
-    ActorClass::Fist,
-    ActorClass::Pistol,
-    ActorClass::Shotgun,
-    ActorClass::Chaingun,
-    ActorClass::RocketLauncher,
-    ActorClass::PlasmaRifle,
-    ActorClass::Bfg9000,
-    ActorClass::Chainsaw,
-    ActorClass::SuperShotgun,
-];
 /// Horizontal weapon position when centered. Source: `sx` of `FRACUNIT`.
 const WEAPON_X: f32 = 1.0;
 /// The middle of the classic view the weapon layout is written for.
