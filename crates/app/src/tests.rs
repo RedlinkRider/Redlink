@@ -515,19 +515,19 @@ fn use_keys_request_one_use_per_press() {
 #[test]
 fn the_left_mouse_button_attacks_only_while_the_mouse_is_captured() {
     let mut input = WindowInput::default();
-    input.set_mouse_button(MouseButton::Left, true);
+    input.set_mouse_button(MouseButton::Left, true, true);
     assert!(!input.gameplay.attack_held());
     assert!(!input.gameplay.take_attack_request());
 
     input.mouse_captured = true;
-    input.set_mouse_button(MouseButton::Right, true);
+    input.set_mouse_button(MouseButton::Right, true, true);
     assert!(!input.gameplay.attack_held());
-    input.set_mouse_button(MouseButton::Left, true);
+    input.set_mouse_button(MouseButton::Left, true, true);
     assert!(input.gameplay.attack_held());
     assert!(input.gameplay.take_attack_request());
 
     input.mouse_captured = false;
-    input.set_mouse_button(MouseButton::Left, false);
+    input.set_mouse_button(MouseButton::Left, false, true);
     assert!(!input.gameplay.attack_held());
 }
 

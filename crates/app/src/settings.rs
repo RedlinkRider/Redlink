@@ -1,4 +1,5 @@
 use crate::accessibility::Accessibility;
+use crate::bindings::Bindings;
 
 const FIELD_OF_VIEW_STEPS: [f32; 5] = [75.0, 90.0, 100.0, 110.0, 120.0];
 
@@ -245,6 +246,7 @@ pub(crate) struct RedlinkSettings {
     /// Horizontal field of view of a 4:3 view, in degrees.
     pub field_of_view_degrees: f32,
     pub window_size: WindowSize,
+    pub bindings: Bindings,
     /// Whether frames wait for the display's refresh.
     pub vsync: bool,
     /// Whether the sky is stretched to the height of the view.
@@ -261,6 +263,7 @@ impl Default for RedlinkSettings {
             field_of_view_degrees:
                 redlink_render::DEFAULT_FIELD_OF_VIEW_DEGREES,
             window_size: WindowSize::default(),
+            bindings: Bindings::default(),
             vsync: true,
             stretch_sky: false,
             shown_text: ShownText::default(),

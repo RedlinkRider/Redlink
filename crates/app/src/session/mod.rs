@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use redlink_definitions::{GameMessage, MapNamingScheme};
 use redlink_engine::{CheatInput, LevelOptions, PlayerInventory, PlayerWeapon};
-use redlink_input::InputState;
+use redlink_input::{Action, InputState};
 use redlink_render::mesh::MapScene;
 use redlink_render::{
     Renderer, ScreenFlash, ScreenSprite, ViewLight, screen_position,
@@ -424,6 +424,12 @@ impl Session {
             menu.show_vsync(redlink.vsync);
             menu.show_field_of_view(redlink.field_of_view_degrees);
             menu.show_redlink_settings(redlink);
+        }
+    }
+
+    pub(super) fn show_binding_capture(&mut self, action: Option<Action>) {
+        if let Some(menu) = &mut self.menu {
+            menu.show_binding_capture(action);
         }
     }
 

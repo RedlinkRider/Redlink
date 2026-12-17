@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use redlink_engine::SkillLevel;
+use redlink_input::Action;
 use redlink_render::{
     FrameStatus, Renderer, RendererSelection, ScreenFlash, SurfaceSize,
 };
@@ -486,6 +487,7 @@ struct WindowSession {
     freeze: bool,
     double_escape_quits: bool,
     input: WindowInput,
+    binding_capture: Option<Action>,
     cursor_position: [f32; 2],
     focused: bool,
     last_frame: Instant,
@@ -616,6 +618,7 @@ impl WindowSession {
             freeze: flags.freeze,
             double_escape_quits: flags.double_escape_quits,
             input,
+            binding_capture: None,
             cursor_position: [0.0; 2],
             focused,
             measures_frames: flags.measure_frames.enabled(),
@@ -706,6 +709,7 @@ impl WindowSession {
         let config = file.load();
         self.settings = config.settings;
         self.redlink_settings = config.redlink.clone();
+        self.input.bindings.clone_from(&self.redlink_settings.bindings);
         self.apply_window_size(config.redlink.window_size);
         set_vsync(&mut self.renderer, config.redlink.vsync);
         self.renderer.set_screen_blocks(config.screen_blocks);

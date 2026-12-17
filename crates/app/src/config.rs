@@ -174,11 +174,18 @@ impl Config {
                 .and_then(player_name)
                 .map(|name| self.redlink.player_name = name),
             "compat_ghost_monsters" => set_flag(&mut self.ghost_monsters),
-            _ => COMPATIBILITY_FLAGS
-                .iter()
-                .find(|(flag_name, _)| *flag_name == name)
-                .and_then(|(_, field)| {
-                    set_flag(field(&mut self.compatibility))
+            _ => self
+                .redlink
+                .bindings
+                .set_config_value(name, value)
+                .and_then(|valid| valid.then_some(()))
+                .or_else(|| {
+                    COMPATIBILITY_FLAGS
+                        .iter()
+                        .find(|(flag_name, _)| *flag_name == name)
+                        .and_then(|(_, field)| {
+                            set_flag(field(&mut self.compatibility))
+                        })
                 }),
         };
         set.is_some()
@@ -250,10 +257,12 @@ impl Config {
         for (name, field) in COMPATIBILITY_FLAGS {
             lines.push((name, flag(*field(&mut compatibility))));
         }
-        lines
+        let mut text: String = lines
             .into_iter()
             .map(|(name, value)| format!("{name} {value}\n"))
-            .collect()
+            .collect();
+        text.push_str(&self.redlink.bindings.config_text());
+        text
     }
 }
 

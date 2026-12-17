@@ -19,6 +19,7 @@ use redlink_definitions::menu_text::{
 };
 use redlink_definitions::{GameMission, IwadProfile, MapNamingScheme};
 use redlink_engine::SkillLevel;
+use redlink_input::Action;
 use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
@@ -118,6 +119,7 @@ pub(super) enum MenuAction {
     ChangeFieldOfView {
         wider: bool,
     },
+    BeginRebind(Action),
     #[cfg(not(target_arch = "wasm32"))]
     ChangeWindowSize {
         larger: bool,
@@ -243,10 +245,15 @@ impl MenuController {
         options.accessibility = settings.accessibility;
         options.dev = settings.dev;
         options.player_name.clone_from(&settings.player_name);
+        options.bindings = settings.bindings.clone();
         #[cfg(not(target_arch = "wasm32"))]
         {
             options.window_size = settings.window_size;
         }
+    }
+
+    pub(super) fn show_binding_capture(&mut self, action: Option<Action>) {
+        self.doom.options.binding_capture = action;
     }
 
     /// Shows the developer switches that last one level.

@@ -59,6 +59,42 @@ redlink_invulnerability_colors 1
 redlink_color_blind_filter 0
 # The player's name, in quotes and up to 20 characters long.
 redlink_player_name "Player"
+# Player action keys. Separate multiple keys with commas; use "none" to clear.
+redlink_bind_forward KeyW,ArrowUp
+redlink_bind_backward KeyS,ArrowDown
+redlink_bind_strafe_left KeyA
+redlink_bind_strafe_right KeyD
+redlink_bind_turn_left ArrowLeft
+redlink_bind_turn_right ArrowRight
+redlink_bind_run ShiftLeft,ShiftRight
+redlink_bind_strafe AltLeft,AltRight
+redlink_bind_use Space,KeyE
+redlink_bind_attack ControlLeft
+redlink_bind_weapon_1 Digit1
+redlink_bind_weapon_2 Digit2
+redlink_bind_weapon_3 Digit3
+redlink_bind_weapon_4 Digit4
+redlink_bind_weapon_5 Digit5
+redlink_bind_weapon_6 Digit6
+redlink_bind_weapon_7 Digit7
+# Player action mouse buttons. Use "none" to clear.
+redlink_mouse_forward none
+redlink_mouse_backward none
+redlink_mouse_strafe_left none
+redlink_mouse_strafe_right none
+redlink_mouse_turn_left none
+redlink_mouse_turn_right none
+redlink_mouse_run none
+redlink_mouse_strafe none
+redlink_mouse_use none
+redlink_mouse_attack Left
+redlink_mouse_weapon_1 none
+redlink_mouse_weapon_2 none
+redlink_mouse_weapon_3 none
+redlink_mouse_weapon_4 none
+redlink_mouse_weapon_5 none
+redlink_mouse_weapon_6 none
+redlink_mouse_weapon_7 none
 
 # Developer switches. They do nothing in a build without developer tools.
 # Show the view's position, eye height and angle.

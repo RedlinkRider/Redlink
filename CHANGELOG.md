@@ -13,8 +13,8 @@
 - Close the automap when the player dies. Tab can open it again.
 - Show repeated messages in one row with a count such as `(x2)`. Each repeat
   moves the message to the newest row and restarts its four-second timer.
-- List the keys and mouse controls under Options > Keybindings. Changing them
-  is not possible yet.
+- Rebind player actions to keys or mouse buttons under Options > Keybindings;
+  save bindings in `redlink.cfg`.
 - Attack with the left mouse button. The click that captures the mouse does not
   fire.
 - Add Mouselook under Options > Mouse Controls. When it is off, the view stays

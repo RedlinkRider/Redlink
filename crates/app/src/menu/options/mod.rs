@@ -19,6 +19,7 @@ use classic::ClassicOptions;
 use super::layout::append_picture;
 use super::{DoomMenu, DoomMenuPage, MenuAction};
 use crate::accessibility::{Accessibility, AccessibilityOption};
+use crate::bindings::Bindings;
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
 #[cfg(feature = "devtools")]
 use crate::settings::DevOption;
@@ -295,6 +296,8 @@ pub(super) struct OptionsMenu {
     pub(super) free_flight: bool,
     pub(super) freeze: bool,
     pub(super) player_name: String,
+    pub(super) bindings: Bindings,
+    pub(super) binding_capture: Option<Action>,
     /// The player name being typed.
     pub(super) name_edit: Option<String>,
     pub(super) compatibility: redlink_definitions::CompatibilityFlags,
@@ -382,6 +385,8 @@ impl OptionsMenu {
             free_flight: false,
             freeze: false,
             player_name: settings.player_name,
+            bindings: Bindings::default(),
+            binding_capture: None,
             name_edit: None,
             compatibility: redlink_definitions::CompatibilityFlags::DEFAULT,
             ghost_monsters: true,
@@ -690,7 +695,11 @@ impl OptionsMenu {
                 entries.get(index).copied().filter(|_| row < visible_rows);
             let text = match entry {
                 Some(Entry::Setting(_, setting)) => self.value(setting),
-                Some(entry) => keybindings::value(entry),
+                Some(entry) => keybindings::value(
+                    entry,
+                    &self.bindings,
+                    self.binding_capture,
+                ),
                 None => String::new(),
             };
             let left = match entry {
@@ -875,6 +884,7 @@ impl DoomMenu {
                 options.name_edit = Some(options.player_name.clone());
                 None
             }
+            Entry::Action(_, action) => Some(MenuAction::BeginRebind(action)),
             Entry::Setting(_, setting) => options.adjust(setting, true, true),
             _ => None,
         }

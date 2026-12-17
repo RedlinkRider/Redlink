@@ -170,8 +170,9 @@ A successful build does not establish that a layout is readable or free of colli
   say so. Accessibility settings change only what is drawn: the simulation bobs, tints and lights as ever, and each draw
   takes out what a setting removes (`Accessibility` in the app). Dev Settings exists only in builds with the `devtools`
   feature; see [Developer switches](../developer-tools/switches.md). Keybindings lists the keys and mouse controls under
-  headings and changes none of them; its gameplay rows read the binding table, the others repeat the keys the window,
-  automap and menus handle. It leaves out the free-flight camera, automap panning and menu hotkeys. Left, Right and
+  headings; select a player action and press Enter to bind a key or button, or Escape to cancel. Bindings are saved in
+  `redlink.cfg`. The other rows repeat the keys the window, automap and menus handle. It leaves out the free-flight
+  camera, automap panning and menu hotkeys. Left, Right and
   Enter change a setting, which is saved in [`redlink.cfg`](../redlink.cfg.example). Screen size spans view sizes 3 to
   11, and mouse sensitivity 0 to 9 scales mouse motion by `(sensitivity + 5) / 10`, so the default of 5 leaves it
   unchanged. The classic Options page (`OptionsDef`) is kept in the code but not shown. Its detail level only exists as

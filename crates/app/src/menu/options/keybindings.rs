@@ -5,11 +5,10 @@ use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
 use super::Entry;
-use crate::window::input::{bound_keys, bound_mouse_buttons};
+use crate::bindings::Bindings;
 
 pub(super) const LABEL: &str = "Keybindings";
-pub(super) const NOTICE: &str =
-    "Rebinding is coming soon. These keys cannot be changed yet.";
+pub(super) const NOTICE: &str = "Select an action and press Enter to bind a key or mouse button. Esc cancels.";
 
 /// Keys of the gameplay actions come from the binding table. The other keys
 /// repeat what the window, automap and menus handle. The free-flight camera,
@@ -79,13 +78,20 @@ pub(super) const ROWS: &[Entry] = &[
 ];
 
 /// What the right column shows for a binding row.
-pub(super) fn value(entry: Entry) -> String {
+pub(super) fn value(
+    entry: Entry,
+    bindings: &Bindings,
+    capturing: Option<Action>,
+) -> String {
     match entry {
-        Entry::Action(_, action) => join(
-            bound_keys(action)
-                .map(key_name)
-                .chain(bound_mouse_buttons(action).map(mouse_button_name)),
-        ),
+        Entry::Action(_, action) if capturing == Some(action) => {
+            "Press a key or button".to_owned()
+        }
+        Entry::Action(_, action) => {
+            join(bindings.keys_for(action).map(key_name).chain(
+                bindings.mouse_buttons_for(action).map(mouse_button_name),
+            ))
+        }
         Entry::Keys(_, keys) => join(keys.iter().copied().map(key_name)),
         Entry::Mouse(_, control) => control.to_owned(),
         _ => String::new(),
@@ -133,12 +139,13 @@ fn key_name(key: KeyCode) -> String {
 /// Every key listed under `heading`.
 #[cfg(test)]
 pub(crate) fn listed_keys(heading: &str) -> Vec<KeyCode> {
+    let bindings = Bindings::default();
     ROWS.iter()
         .skip_while(|entry| entry.label() != heading)
         .skip(1)
         .take_while(|entry| entry.selectable())
         .flat_map(|entry| match *entry {
-            Entry::Action(_, action) => bound_keys(action).collect(),
+            Entry::Action(_, action) => bindings.keys_for(action).collect(),
             Entry::Keys(_, keys) => keys.to_vec(),
             _ => Vec::new(),
         })

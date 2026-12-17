@@ -1,12 +1,17 @@
 //! Physical gameplay bindings and window capture state.
 
-use redlink_input::{Action, InputState};
+use redlink_input::InputState;
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
+
+use crate::bindings::Bindings;
+#[cfg(test)]
+pub(crate) use crate::bindings::DEFAULT_BINDINGS;
 
 #[derive(Debug, Default)]
 pub(crate) struct WindowInput {
     pub(crate) gameplay: InputState,
+    pub(crate) bindings: Bindings,
     pub(crate) mouse_captured: bool,
     /// Focus loss dropped a capture that should resume on focus gain.
     pub(crate) resume_capture: bool,
@@ -29,12 +34,8 @@ impl WindowInput {
     }
 
     pub(crate) fn set_key(&mut self, code: KeyCode, pressed: bool) {
-        for &(key, actions) in DEFAULT_BINDINGS {
-            if key == code {
-                for &action in actions {
-                    self.gameplay.set_action(action, pressed);
-                }
-            }
+        for action in self.bindings.actions_for_key(code) {
+            self.gameplay.set_action(action, pressed);
         }
     }
 
@@ -44,66 +45,15 @@ impl WindowInput {
         &mut self,
         button: MouseButton,
         pressed: bool,
+        require_capture: bool,
     ) {
-        if pressed && !self.mouse_captured {
+        if pressed && require_capture && !self.mouse_captured {
             return;
         }
-        for &(bound, action) in DEFAULT_MOUSE_BINDINGS {
-            if bound == button {
-                self.gameplay.set_action(action, pressed);
-            }
+        for action in self.bindings.actions_for_mouse_button(button) {
+            self.gameplay.set_action(action, pressed);
         }
     }
-}
-
-/// The default key for each gameplay action, the one place to change when
-/// rebinding arrives.
-pub(crate) const DEFAULT_BINDINGS: &[(KeyCode, &[Action])] = &[
-    (KeyCode::KeyW, &[Action::Forward]),
-    (KeyCode::ArrowUp, &[Action::Forward]),
-    (KeyCode::KeyS, &[Action::Backward]),
-    (KeyCode::ArrowDown, &[Action::Backward]),
-    (KeyCode::KeyA, &[Action::Left]),
-    (KeyCode::KeyD, &[Action::Right]),
-    (KeyCode::ArrowLeft, &[Action::TurnLeft]),
-    (KeyCode::ArrowRight, &[Action::TurnRight]),
-    (KeyCode::ShiftLeft, &[Action::Run]),
-    (KeyCode::ShiftRight, &[Action::Run]),
-    (KeyCode::AltLeft, &[Action::Strafe]),
-    (KeyCode::AltRight, &[Action::Strafe]),
-    (KeyCode::Space, &[Action::Use, Action::Up]),
-    (KeyCode::KeyE, &[Action::Use]),
-    (KeyCode::KeyN, &[Action::ToggleNoclip]),
-    (KeyCode::Digit1, &[Action::WeaponSlot(1)]),
-    (KeyCode::Digit2, &[Action::WeaponSlot(2)]),
-    (KeyCode::Digit3, &[Action::WeaponSlot(3)]),
-    (KeyCode::Digit4, &[Action::WeaponSlot(4)]),
-    (KeyCode::Digit5, &[Action::WeaponSlot(5)]),
-    (KeyCode::Digit6, &[Action::WeaponSlot(6)]),
-    (KeyCode::Digit7, &[Action::WeaponSlot(7)]),
-    (KeyCode::ControlLeft, &[Action::Attack, Action::Down]),
-];
-
-/// The default mouse button for each gameplay action.
-const DEFAULT_MOUSE_BINDINGS: &[(MouseButton, Action)] =
-    &[(MouseButton::Left, Action::Attack)];
-
-/// The mouse buttons bound to `action`.
-pub(crate) fn bound_mouse_buttons(
-    action: Action,
-) -> impl Iterator<Item = MouseButton> {
-    DEFAULT_MOUSE_BINDINGS
-        .iter()
-        .filter(move |(_, bound)| *bound == action)
-        .map(|&(button, _)| button)
-}
-
-/// The keys bound to `action`, in the order of the binding table.
-pub(crate) fn bound_keys(action: Action) -> impl Iterator<Item = KeyCode> {
-    DEFAULT_BINDINGS
-        .iter()
-        .filter(move |(_, actions)| actions.contains(&action))
-        .map(|&(key, _)| key)
 }
 
 pub(super) fn cheat_character(code: KeyCode) -> Option<char> {

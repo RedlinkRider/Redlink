@@ -80,6 +80,23 @@ impl WindowSession {
             PhysicalKey::Code(code) => Some(code),
             _ => None,
         };
+        if let Some(action) = self.binding_capture {
+            if !pressed || synthetic || event.repeat {
+                return Ok(false);
+            }
+            if let Some(code) = code {
+                if code == KeyCode::Escape {
+                    self.finish_binding_capture();
+                } else if !crate::bindings::is_reserved_key(code) {
+                    self.redlink_settings.bindings.rebind_key(action, code);
+                    self.input
+                        .bindings
+                        .clone_from(&self.redlink_settings.bindings);
+                    self.finish_binding_capture();
+                }
+            }
+            return Ok(false);
+        }
         if pressed && self.session.editing_name() {
             let repeats = code == Some(KeyCode::Backspace);
             if synthetic || (event.repeat && !repeats) {
@@ -180,6 +197,12 @@ impl WindowSession {
         button: MouseButton,
         pressed: bool,
     ) -> Result<bool, AppError> {
+        if pressed && let Some(action) = self.binding_capture {
+            self.redlink_settings.bindings.rebind_mouse_button(action, button);
+            self.input.bindings.clone_from(&self.redlink_settings.bindings);
+            self.finish_binding_capture();
+            return Ok(false);
+        }
         let left = button == MouseButton::Left;
         if pressed && left && self.session.menu_open() {
             let point = self.menu_cursor_position();
@@ -189,15 +212,21 @@ impl WindowSession {
         if pressed && self.session.title_active() {
             self.open_menu(MenuKind::Doom);
         } else if left && self.session.intermission_active() {
-            self.input.gameplay.set_action(Action::Attack, pressed);
+            self.input.set_mouse_button(button, pressed, false);
         } else if self.session.has_scene() {
             if pressed && !self.input.mouse_captured {
                 set_mouse_capture(&self.window, &mut self.input, true);
             } else {
-                self.input.set_mouse_button(button, pressed);
+                self.input.set_mouse_button(button, pressed, true);
             }
         }
         Ok(false)
+    }
+
+    fn finish_binding_capture(&mut self) {
+        self.binding_capture = None;
+        self.session.show_binding_capture(None);
+        self.apply_settings();
     }
 
     fn draw(&mut self) -> Result<(), AppError> {
@@ -344,6 +373,11 @@ impl WindowSession {
         action: Option<MenuAction>,
     ) -> Result<bool, AppError> {
         match action {
+            Some(MenuAction::BeginRebind(action)) => {
+                self.binding_capture = Some(action);
+                self.input.clear_gameplay();
+                self.session.show_binding_capture(Some(action));
+            }
             Some(MenuAction::Quit) => return Ok(true),
             Some(action) => self.run_menu_action(action)?,
             None => {}
@@ -353,6 +387,11 @@ impl WindowSession {
 
     fn run_menu_action(&mut self, action: MenuAction) -> Result<(), AppError> {
         match action {
+            MenuAction::BeginRebind(action) => {
+                self.binding_capture = Some(action);
+                self.input.clear_gameplay();
+                self.session.show_binding_capture(Some(action));
+            }
             MenuAction::Resume => self.close_menu_and_resume(),
             MenuAction::NewGame { episode, skill } => {
                 self.close_menu_and_release_mouse();
