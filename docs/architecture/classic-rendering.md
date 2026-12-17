@@ -67,6 +67,10 @@ samples the same copy in the screen pass, in its place among the screen sprites,
 in place of the original's offset table; `fuzz.wgsl` holds it for both shaders. The surface must allow copies; where it
 does not, shadow actors and the weapon are drawn as usual.
 
+World sprites keep their Doom origin and patch offsets. Their texels below the containing sector's current floor are
+clipped in the world-sprite shader, including on moving floors; placement does not shift sprites to compensate for
+picture offsets.
+
 Invulnerability and light amplification give the view a fixed colormap (`fixedcolormap`): the inverse greys of COLORMAP
 row 32, or row 1, which every wall, plane, world sprite and the weapon take whatever their light or brightness, blinking
 off in the power's last 128 tics. The sky keeps its colours, as in the original, unless the compatibility flag

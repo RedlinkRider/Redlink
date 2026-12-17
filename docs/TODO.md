@@ -79,9 +79,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   corners and narrow corridors.
 - [ ] Validate traversal manually and with recorded diagnostics across a broader
   contributor-supplied Doom/Doom II and freely licensed map corpus.
-- [ ] Verify apparent world-sprite ground sinking against Doom's spawn origin,
-  lump top offsets and floor clipping; fix the general placement or clipping
-  path without per-item Z nudges or changing source sprite coordinates.
 - [ ] Optionally show the acquired amount with the pickup messages.
 - [ ] Add sounds once an audio system exists:
   - [ ] positional sound effects for weapons, pickups, doors and lifts;

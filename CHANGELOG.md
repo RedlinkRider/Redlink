@@ -79,6 +79,7 @@
 
 ### Fixed bugs
 
+- Clip world-sprite texels at their sector's floor, including while it moves.
 - Play no longer depends on the frame rate. When one frame covers several
   tics, the player and the world take turns on every tic, as in the original,
   instead of the player making all its moves first. A use now waits for the

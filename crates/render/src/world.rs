@@ -37,6 +37,7 @@ struct GpuSprite {
     size: [u32; 2],
     offset: [i32; 2],
     light_level: i32,
+    floor_height: f32,
 }
 
 pub(super) struct WorldSprites {
@@ -357,7 +358,9 @@ impl WorldSprites {
                 .ok()
                 .and_then(|image| material.images.get(image))
                 .ok_or(RenderError::InvalidWorldSprite)?;
-            if !sprite.position.iter().all(|value| value.is_finite()) {
+            if !sprite.position.iter().all(|value| value.is_finite())
+                || !sprite.floor_height.is_finite()
+            {
                 return Err(RenderError::InvalidWorldSprite);
             }
             self.gpu_sprites.push(GpuSprite {
@@ -366,6 +369,7 @@ impl WorldSprites {
                 size: image.size,
                 offset: image.offset,
                 light_level: sprite.light_level,
+                floor_height: sprite.floor_height,
             });
         }
         self.sprites
@@ -534,6 +538,11 @@ fn sprite_pipeline(
                         format: wgpu::VertexFormat::Sint32,
                         offset: 44,
                         shader_location: 4,
+                    },
+                    wgpu::VertexAttribute {
+                        format: wgpu::VertexFormat::Float32,
+                        offset: 48,
+                        shader_location: 5,
                     },
                 ],
             })],

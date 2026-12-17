@@ -162,6 +162,7 @@ impl<'a> SpriteDecoder<'a> {
             sprite: WorldSprite {
                 image,
                 position,
+                floor_height: sector.floor_height as f32,
                 light_level: sector.light_level,
                 fuzz: false,
             },

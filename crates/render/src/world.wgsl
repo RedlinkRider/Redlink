@@ -28,6 +28,7 @@ struct SpriteInput {
     @location(2) size: vec2<u32>,
     @location(3) offset: vec2<i32>,
     @location(4) light_level: i32,
+    @location(5) floor_height: f32,
 };
 
 struct VertexOutput {
@@ -36,6 +37,8 @@ struct VertexOutput {
     @location(1) @interpolate(flat) rect: vec4<u32>,
     @location(2) depth: f32,
     @location(3) @interpolate(flat) light_level: i32,
+    @location(4) world_height: f32,
+    @location(5) @interpolate(flat) floor_height: f32,
 };
 
 struct SurfaceOutput {
@@ -64,10 +67,15 @@ fn vertex_main(
     output.rect = sprite.rect;
     output.depth = dot(world - camera.position.xyz, camera.forward.xyz);
     output.light_level = sprite.light_level;
+    output.world_height = world.y;
+    output.floor_height = sprite.floor_height;
     return output;
 }
 
 fn shade(input: VertexOutput) -> vec4<f32> {
+    if input.world_height < input.floor_height {
+        discard;
+    }
     let texel = input.rect.xy
         + min(vec2<u32>(max(input.local, vec2(0.0))), input.rect.zw - 1u);
     let sample = textureLoad(atlas, vec2<i32>(texel), 0);
@@ -102,6 +110,9 @@ fn fragment_with_surface(input: VertexOutput) -> SurfaceOutput {
 // Shadow sprites show the scene behind them, shifted and darkened.
 @fragment
 fn fragment_fuzz(input: VertexOutput) -> @location(0) vec4<f32> {
+    if input.world_height < input.floor_height {
+        discard;
+    }
     let texel = input.rect.xy
         + min(vec2<u32>(max(input.local, vec2(0.0))), input.rect.zw - 1u);
     if textureLoad(atlas, vec2<i32>(texel), 0).g < 0.5 {

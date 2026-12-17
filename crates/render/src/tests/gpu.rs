@@ -172,12 +172,14 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
                 WorldSprite {
                     image: 0,
                     position: [1.0, 2.0, 3.0],
+                    floor_height: 0.0,
                     light_level: 160,
                     fuzz: true,
                 },
                 WorldSprite {
                     image: 0,
                     position: [1.0, 2.0, 3.0],
+                    floor_height: 0.0,
                     light_level: 160,
                     fuzz: false,
                 },
@@ -464,6 +466,7 @@ fn world_sprite_row(light_level: i32, depth: f32) -> Option<u8> {
     let sprite = WorldSprite {
         image: 0,
         position: [depth, -127.0, 0.0],
+        floor_height: 0.0,
         light_level,
         fuzz: false,
     };

@@ -274,6 +274,8 @@ pub struct WorldSprite {
     pub image: u32,
     /// Map-space anchor `(x, height, -y)` at the sprite's Doom origin.
     pub position: [f32; 3],
+    /// Containing sector's floor; sprite texels below it are clipped.
+    pub floor_height: f32,
     /// Sector light level applied to the sprite.
     pub light_level: i32,
     /// Drawn as fuzz, a darkened, shifted copy of what is behind it, as the
