@@ -163,6 +163,7 @@ fn flipped_switches(level: &RuntimeLevel) -> RuntimeLevel {
         corpses_slide_off_steps: !flags.corpses_slide_off_steps,
         shots_pass_through_planes: !flags.shots_pass_through_planes,
         hall_of_mirrors: !flags.hall_of_mirrors,
+        lost_soul_limit: !flags.lost_soul_limit,
     });
     flipped.start_new_game(SkillLevel::from_number(2));
     flipped

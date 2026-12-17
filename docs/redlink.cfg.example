@@ -105,6 +105,8 @@ redlink_dev_hide_weapon 0
 redlink_dev_double_escape_quits 0
 # Show the graphics backend, clusters and draw calls per frame.
 redlink_dev_renderer_info 0
+# Show the current level's simulation tic count.
+redlink_dev_show_world_tics 0
 
 # Compatibility flags. docs/compatibility-flags.md describes each one.
 compat_ghost_monsters 1
@@ -121,3 +123,5 @@ compat_slide_traces_whole_lines 1
 compat_corpses_slide_off_steps 1
 compat_shots_pass_through_planes 0
 compat_hall_of_mirrors 1
+# Keep the classic cap on Lost Souls spawned by pain elementals.
+compat_lost_soul_limit 1

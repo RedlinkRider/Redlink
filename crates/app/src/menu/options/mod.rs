@@ -127,6 +127,7 @@ pub(crate) enum CompatibilityOption {
     HallOfMirrors,
     PositiveMovesSplitOnly,
     MonsterTelefragsMap30,
+    LostSoulLimit,
 }
 
 impl CompatibilityOption {
@@ -156,6 +157,7 @@ impl CompatibilityOption {
             Option::MonsterTelefragsMap30 => {
                 &mut flags.monsters_telefrag_on_map30
             }
+            Option::LostSoulLimit => &mut flags.lost_soul_limit,
             Option::GhostMonsters => return None,
         })
     }
@@ -196,6 +198,10 @@ const COMPATIBILITY: &[Entry] = &[
     Entry::Setting(
         "Monster Telefrags on MAP30",
         Setting::Compatibility(CompatibilityOption::MonsterTelefragsMap30),
+    ),
+    Entry::Setting(
+        "Lost Soul Limit",
+        Setting::Compatibility(CompatibilityOption::LostSoulLimit),
     ),
 ];
 
@@ -510,6 +516,7 @@ impl OptionsMenu {
                     DevOption::Freeze => self.freeze,
                     DevOption::ShowPosition => self.dev.show_position,
                     DevOption::RendererInfo => self.dev.renderer_info,
+                    DevOption::ShowWorldTics => self.dev.show_world_tics,
                     DevOption::HideWeapon => self.dev.hide_weapon,
                     DevOption::DoubleEscapeQuits => {
                         self.dev.double_escape_quits
@@ -1015,6 +1022,9 @@ fn compatibility_description(option: CompatibilityOption) -> &'static str {
         }
         Option::MonsterTelefragsMap30 => {
             "On MAP30, teleporting monsters and monsters spawned by boss cubes can kill whoever occupies their destination."
+        }
+        Option::LostSoulLimit => {
+            "Pain elementals stop spawning Lost Souls when the map already holds more than twenty."
         }
         Option::SlideAgainstExtendedLines
         | Option::CorpsesSlideOffSteps

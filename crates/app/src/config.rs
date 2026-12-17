@@ -44,7 +44,7 @@ impl Default for Config {
 type FlagField = fn(&mut CompatibilityFlags) -> &mut bool;
 
 /// Every compatibility flag by its file name.
-const COMPATIBILITY_FLAGS: [(&str, FlagField); 13] = [
+const COMPATIBILITY_FLAGS: [(&str, FlagField); 14] = [
     ("compat_hitscan_thing_diagonal", |f| &mut f.hitscan_thing_diagonal),
     ("compat_blockmap_hitscan_miss", |f| &mut f.blockmap_hitscan_miss),
     ("compat_blocklink_misses", |f| &mut f.blocklink_misses),
@@ -62,6 +62,7 @@ const COMPATIBILITY_FLAGS: [(&str, FlagField); 13] = [
     ("compat_corpses_slide_off_steps", |f| &mut f.corpses_slide_off_steps),
     ("compat_shots_pass_through_planes", |f| &mut f.shots_pass_through_planes),
     ("compat_hall_of_mirrors", |f| &mut f.hall_of_mirrors),
+    ("compat_lost_soul_limit", |f| &mut f.lost_soul_limit),
 ];
 
 impl Config {
@@ -168,6 +169,9 @@ impl Config {
             "redlink_dev_renderer_info" => {
                 set_flag(&mut self.redlink.dev.renderer_info)
             }
+            "redlink_dev_show_world_tics" => {
+                set_flag(&mut self.redlink.dev.show_world_tics)
+            }
             "redlink_player_name" => value
                 .strip_prefix('"')
                 .and_then(|value| value.strip_suffix('"'))
@@ -251,6 +255,10 @@ impl Config {
                 flag(self.redlink.dev.double_escape_quits),
             ),
             ("redlink_dev_renderer_info", flag(self.redlink.dev.renderer_info)),
+            (
+                "redlink_dev_show_world_tics",
+                flag(self.redlink.dev.show_world_tics),
+            ),
             ("compat_ghost_monsters", flag(self.ghost_monsters)),
         ];
         let mut compatibility = self.compatibility;
@@ -363,6 +371,7 @@ mod tests {
             hide_weapon: true,
             double_escape_quits: true,
             renderer_info: true,
+            show_world_tics: true,
         };
         config.redlink.player_name = "Doom \"guy\" # 1".to_owned();
         config.screen_blocks = 7;
@@ -405,6 +414,7 @@ mod tests {
                 corpses_slide_off_steps: true,
                 shots_pass_through_planes: true,
                 hall_of_mirrors: true,
+                lost_soul_limit: true,
             }
         );
     }

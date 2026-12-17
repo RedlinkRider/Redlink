@@ -220,7 +220,6 @@ Expand these into smaller tasks only as their prerequisites become active.
   settings.
 - [ ] Read per-map pixel stretch from MAPINFO's `pixelstretch`.
 - [ ] Implement compatibility with notable engine bugs (on/off):
-  - [ ] a switch for the lost soul limit, which is always on;
   - [ ] any other later proven to be matter of interest.
   - [ ] Also do a more thorough research for neede compatibility options.
 - [ ] Versioned, validated save and load support, with the Load and Save

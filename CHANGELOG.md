@@ -4,6 +4,8 @@
 
 ### Features
 
+- Add a compatibility switch for the classic Lost Soul limit.
+
 - Draw map things and actors in `redlink dev snapshot` and compare captured
   views against reference PNGs with `--against`.
 

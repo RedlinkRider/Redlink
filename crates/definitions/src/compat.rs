@@ -133,6 +133,8 @@ pub struct CompatibilityFlags {
     /// keeps the earlier frames' pixels, as the original does. Off, it
     /// shows a plain background colour.
     pub hall_of_mirrors: bool,
+    /// Pain elementals stop spawning Lost Souls while the map holds more than twenty.
+    pub lost_soul_limit: bool,
 }
 
 impl CompatibilityFlags {
@@ -150,6 +152,7 @@ impl CompatibilityFlags {
         corpses_slide_off_steps: true,
         shots_pass_through_planes: false,
         hall_of_mirrors: true,
+        lost_soul_limit: true,
     };
 }
 

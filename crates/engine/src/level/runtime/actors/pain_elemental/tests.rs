@@ -91,3 +91,19 @@ fn no_lost_soul_is_spat_beyond_twenty_on_the_map() {
     level.pain_attack(id, Some(player()));
     assert_eq!(lost_souls(&level).len(), 21);
 }
+
+#[test]
+fn lost_soul_limit_can_be_disabled() {
+    let (mut level, id) = room(false);
+    for index in 0..21 {
+        level.add_test_monster(
+            point(-400. + f64::from(index) * 36., 400.),
+            LOST_SOUL,
+        );
+    }
+    let mut flags = level.profile().flags;
+    flags.lost_soul_limit = false;
+    level.set_compatibility_flags(flags);
+    level.pain_attack(id, Some(player()));
+    assert_eq!(lost_souls(&level).len(), 22);
+}

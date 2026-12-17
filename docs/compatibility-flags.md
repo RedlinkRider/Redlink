@@ -43,7 +43,7 @@ monster state.
 | `corpses_slide_off_steps` | on | yes |
 | `shots_pass_through_planes` | off | yes |
 | `hall_of_mirrors` | on | yes |
-| lost soul limit | on | the limit, without a switch |
+| `lost_soul_limit` | on | yes |
 
 ## `hitscan_thing_diagonal`
 
@@ -202,10 +202,12 @@ monster state.
 - **Default:** on, as in the original and Helion.
 - **Boom:** no `comp_*` equivalent.
 
-## Lost soul limit
+## `lost_soul_limit`
 
 - **Vanilla:** a Pain Elemental spits no lost soul while the map holds more
   than 20 (`A_PainShootSkull`).
 - **Boom:** spits without a limit unless `comp_pain` is set.
-- **Redlink:** always keeps the limit. It has no switch yet.
+- **Redlink:** the Lost Soul Limit option keeps the classic limit by default.
+  Turning it off removes the count check. Actors still use the same storage
+  limits as other monsters.
 - **Boom equivalent:** `comp_pain`.

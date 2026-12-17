@@ -44,7 +44,6 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let soul = ActorClass::LostSoul.definition();
-        let lost_souls = self.lost_soul_count();
         let Some(spitter) = self.actors.get(id) else { return };
         let Some(spitter_radius) =
             spitter.state.map(|state| state.definition().radius)
@@ -53,7 +52,9 @@ impl RuntimeLevel {
         };
         // QUIRK: no lost soul while the map holds more than the limit, as in
         // `A_PainShootSkull`.
-        if lost_souls > MAX_LOST_SOULS {
+        if self.profile().flags.lost_soul_limit
+            && self.lost_soul_count() > MAX_LOST_SOULS
+        {
             return;
         }
         let prestep = 4.0
