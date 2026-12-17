@@ -11,7 +11,7 @@ use redlink_render::ColorBlindFilter;
 use tracing::warn;
 
 use crate::accessibility::MAX_EXTRA_LIGHT;
-use crate::settings::{RedlinkSettings, Settings, player_name};
+use crate::settings::{RedlinkSettings, Settings, WindowSize, player_name};
 
 const FILE_NAME: &str = "redlink.cfg";
 
@@ -119,6 +119,8 @@ impl Config {
                 .ok()
                 .filter(|degrees| degrees.is_finite())
                 .map(|degrees| self.redlink.field_of_view_degrees = degrees),
+            "redlink_window_size" => WindowSize::from_config(value)
+                .map(|size| self.redlink.window_size = size),
             "redlink_show_fps" => set_flag(&mut self.redlink.shown_text.fps),
             "redlink_show_map_title" => {
                 set_flag(&mut self.redlink.shown_text.map_title)
@@ -202,6 +204,7 @@ impl Config {
                 "redlink_field_of_view",
                 self.redlink.field_of_view_degrees.to_string(),
             ),
+            ("redlink_window_size", self.redlink.window_size.config_value()),
             ("redlink_show_fps", flag(self.redlink.shown_text.fps)),
             ("redlink_show_map_title", flag(self.redlink.shown_text.map_title)),
             ("redlink_show_map_stats", flag(self.redlink.shown_text.map_stats)),

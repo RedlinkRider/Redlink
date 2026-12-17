@@ -4,6 +4,8 @@
 
 ### Features
 
+- Choose a fixed window resolution or maximize the decorated window to the
+  available work area, keeping the taskbar visible.
 - Keep Doom II-only monsters and things out of Doom games.
 - Add Lookstrafe under Options > Mouse Controls to strafe with horizontal mouse
   motion.

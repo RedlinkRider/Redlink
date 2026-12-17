@@ -10,11 +10,16 @@ use redlink_render::{
 use tracing::{info, warn};
 use web_time::Instant;
 use winit::application::ApplicationHandler;
+#[cfg(target_arch = "wasm32")]
 use winit::dpi::LogicalSize;
+#[cfg(not(target_arch = "wasm32"))]
+use winit::dpi::PhysicalSize;
 use winit::event::{DeviceEvent, DeviceId, WindowEvent};
 use winit::event_loop::{
     ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy,
 };
+#[cfg(not(target_arch = "wasm32"))]
+use winit::window::WindowButtons;
 use winit::window::{Window, WindowId};
 
 use self::input::WindowInput;
@@ -23,7 +28,7 @@ use crate::AppError;
 use crate::loading::LoadingComposition;
 use crate::loading::LoadingScreen;
 use crate::session::Session;
-use crate::settings::{RedlinkSettings, Settings};
+use crate::settings::{RedlinkSettings, Settings, WindowSize};
 use crate::startup::Startup;
 #[cfg(target_arch = "wasm32")]
 use crate::startup::StartupScene;
@@ -185,11 +190,17 @@ impl ApplicationHandler for WindowLoop {
         #[cfg(not(target_arch = "wasm32"))]
         {
             if let Some((startup, mut phases)) = self.startup.take() {
+                let window_size = self
+                    .config
+                    .as_ref()
+                    .map(|file| file.load().redlink.window_size)
+                    .unwrap_or_default();
                 let result = if self.loader.is_some() {
                     WindowSession::new_loading(
                         _event_loop,
                         self.flags,
                         phases.clone(),
+                        window_size,
                     )
                 } else {
                     WindowSession::new(
@@ -197,6 +208,7 @@ impl ApplicationHandler for WindowLoop {
                         startup,
                         self.flags,
                         phases.clone(),
+                        window_size,
                     )
                 };
                 match result {
@@ -490,6 +502,8 @@ struct WindowSession {
     compatibility: redlink_definitions::CompatibilityFlags,
     settings: Settings,
     redlink_settings: RedlinkSettings,
+    #[cfg(not(target_arch = "wasm32"))]
+    requested_window_size: Option<WindowSize>,
     /// The configuration file and what it last held.
     #[cfg(not(target_arch = "wasm32"))]
     config: Option<(crate::config::ConfigFile, crate::config::Config)>,
@@ -507,20 +521,25 @@ impl WindowSession {
         startup: Option<Startup>,
         flags: LaunchFlags,
         phases: StartupPhases,
+        window_size: WindowSize,
     ) -> Result<Self, AppError> {
-        let window = Arc::new(
-            event_loop
-                .create_window(
-                    Window::default_attributes()
-                        .with_title("Redlink")
-                        .with_inner_size(LogicalSize::new(1280, 720))
-                        // A fixed size keeps measurements comparable.
-                        .with_resizable(!flags.measure_frames.enabled()),
-                )
-                .map_err(|error| {
-                    platform_error("create the Redlink window", error)
-                })?,
-        );
+        let attributes = match window_size {
+            WindowSize::Preset { width, height } => {
+                Window::default_attributes()
+                    .with_title("Redlink")
+                    .with_inner_size(PhysicalSize::new(width, height))
+                    .with_resizable(false)
+                    .with_enabled_buttons(WindowButtons::all())
+            }
+            WindowSize::Maximized => Window::default_attributes()
+                .with_title("Redlink")
+                .with_resizable(false)
+                .with_enabled_buttons(WindowButtons::all())
+                .with_maximized(true),
+        };
+        let window = Arc::new(event_loop.create_window(attributes).map_err(
+            |error| platform_error("create the Redlink window", error),
+        )?);
         let size = window.inner_size();
         let renderer = Renderer::new_with_selection(
             Arc::clone(&window),
@@ -536,8 +555,10 @@ impl WindowSession {
         event_loop: &ActiveEventLoop,
         flags: LaunchFlags,
         phases: StartupPhases,
+        window_size: WindowSize,
     ) -> Result<Self, AppError> {
-        let mut session = Self::new(event_loop, None, flags, phases)?;
+        let mut session =
+            Self::new(event_loop, None, flags, phases, window_size)?;
         session.window.set_title("Redlink — Loading");
         session.loading = Some(LoadingScreen::new());
         session.loading_started_at = Some(Instant::now());
@@ -614,6 +635,8 @@ impl WindowSession {
                 ..RedlinkSettings::default()
             },
             #[cfg(not(target_arch = "wasm32"))]
+            requested_window_size: None,
+            #[cfg(not(target_arch = "wasm32"))]
             config: None,
             melt: None,
             carried_did_secret: false,
@@ -625,6 +648,57 @@ impl WindowSession {
         set_vsync(&mut self.renderer, enabled);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    fn apply_window_size(&mut self, size: WindowSize) {
+        match size {
+            WindowSize::Maximized => {
+                self.requested_window_size =
+                    (!self.window.is_maximized()).then_some(size);
+                self.window.set_maximized(true);
+            }
+            WindowSize::Preset { width, height } => {
+                let requested = PhysicalSize::new(width, height);
+                if !self.window.is_maximized()
+                    && self.window.inner_size() == requested
+                {
+                    self.requested_window_size = None;
+                    return;
+                }
+                self.requested_window_size = Some(size);
+                self.window.set_maximized(false);
+                let _requested_size = self.window.request_inner_size(requested);
+            }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn observe_window_size(&mut self, actual: PhysicalSize<u32>) {
+        if let Some(requested) = self.requested_window_size {
+            let reached = match requested {
+                WindowSize::Maximized => self.window.is_maximized(),
+                WindowSize::Preset { width, height } => {
+                    !self.window.is_maximized()
+                        && actual == PhysicalSize::new(width, height)
+                }
+            };
+            if reached {
+                self.requested_window_size = None;
+            }
+            return;
+        }
+        let observed = if self.window.is_maximized() {
+            Some(WindowSize::Maximized)
+        } else {
+            WindowSize::for_resolution(actual.width, actual.height)
+        };
+        if let Some(observed) = observed
+            && self.redlink_settings.window_size != observed
+        {
+            self.redlink_settings.window_size = observed;
+            self.apply_settings();
+        }
+    }
+
     /// Loads the settings `file` holds, and saves them there from now on.
     #[cfg(not(target_arch = "wasm32"))]
     fn attach_config(&mut self, file: Option<crate::config::ConfigFile>) {
@@ -632,6 +706,7 @@ impl WindowSession {
         let config = file.load();
         self.settings = config.settings;
         self.redlink_settings = config.redlink.clone();
+        self.apply_window_size(config.redlink.window_size);
         set_vsync(&mut self.renderer, config.redlink.vsync);
         self.renderer.set_screen_blocks(config.screen_blocks);
         self.renderer.set_gamma(config.gamma);

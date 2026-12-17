@@ -118,6 +118,10 @@ pub(super) enum MenuAction {
     ChangeFieldOfView {
         wider: bool,
     },
+    #[cfg(not(target_arch = "wasm32"))]
+    ChangeWindowSize {
+        larger: bool,
+    },
     ChangeHudSize,
     ToggleMessages,
     ChangeScreenSize {
@@ -239,6 +243,10 @@ impl MenuController {
         options.accessibility = settings.accessibility;
         options.dev = settings.dev;
         options.player_name.clone_from(&settings.player_name);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            options.window_size = settings.window_size;
+        }
     }
 
     /// Shows the developer switches that last one level.

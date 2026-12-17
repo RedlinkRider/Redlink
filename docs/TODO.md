@@ -59,17 +59,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   (Freedoom 2 MAP01, Intel UHD Tiger Lake GT1, vsync forced off with
   `vblank_mode=0`), with a GPU profiler since GL has no pass timings. The
   earlier 2.7 times was GL waiting for the display refresh.
-- [ ] Prevent window resizing and support preset resolutions.
-  - [ ] OG: 320x200
-  - [ ] 4:3/16:10 native: 640x400, 960x600, 1280x800
-  - [ ] 16:9 widescreen parallels: 854x400, 1280x600
-  - [ ] 4:3 aspect-corrected: 640×480, 800×600, 1024×768, 1280×960, 1600×1200
-  - [ ] 16:9 high-dpi: 2560x1440, 3840x2160
-  - [ ] 16:10 modern: 1440x900, 1920x1200
-  - [ ] 21:9  ultrawide: 2560x1080, 3440x1440
-  - [ ] 5:4 classic: 1280x1024
-  - [ ] others: 1280x720, 1600x900, 1920x1080
-
 ## Next: playable vertical slice
 
 - [ ] Extend headless running beyond `redlink dev actor-sim`: run the whole

@@ -32,6 +32,8 @@ redlink_screen_melt 1
 redlink_vsync 1
 # The horizontal field of view in degrees. The menu steps through 75, 90, 100, 110 and 120.
 redlink_field_of_view 90
+# Window size: a preset resolution, or maximized to the available work area while windowed.
+redlink_window_size 1280x720
 # Show the frame rate in the top right corner.
 redlink_show_fps 1
 # Show the map's title on the automap.

@@ -36,6 +36,8 @@ impl WindowSession {
             WindowEvent::Resized(size) => {
                 self.renderer.resize(SurfaceSize::new(size.width, size.height));
                 self.retry_at = None;
+                #[cfg(not(target_arch = "wasm32"))]
+                self.observe_window_size(size);
             }
             WindowEvent::Focused(focused) => {
                 self.focused = focused;
@@ -424,6 +426,13 @@ impl WindowSession {
                 self.change_redlink_settings(|settings| {
                     settings.change_field_of_view(wider);
                 });
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            MenuAction::ChangeWindowSize { larger } => {
+                self.change_redlink_settings(|settings| {
+                    settings.window_size = settings.window_size.next(larger);
+                });
+                self.apply_window_size(self.redlink_settings.window_size);
             }
             MenuAction::ChangeGamma { brighter } => {
                 self.session.change_gamma(&mut self.renderer, brighter);

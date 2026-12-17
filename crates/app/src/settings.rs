@@ -2,6 +2,98 @@ use crate::accessibility::Accessibility;
 
 const FIELD_OF_VIEW_STEPS: [f32; 5] = [75.0, 90.0, 100.0, 110.0, 120.0];
 
+const WINDOW_RESOLUTIONS: [(u32, u32); 21] = [
+    (320, 200),
+    (640, 400),
+    (960, 600),
+    (1280, 800),
+    (854, 400),
+    (1280, 600),
+    (640, 480),
+    (800, 600),
+    (1024, 768),
+    (1280, 960),
+    (1600, 1200),
+    (2560, 1440),
+    (3840, 2160),
+    (1440, 900),
+    (1920, 1200),
+    (2560, 1080),
+    (3440, 1440),
+    (1280, 1024),
+    (1280, 720),
+    (1600, 900),
+    (1920, 1080),
+];
+
+/// A fixed window resolution or a normal window maximized to the work area.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum WindowSize {
+    Preset { width: u32, height: u32 },
+    Maximized,
+}
+
+impl Default for WindowSize {
+    fn default() -> Self {
+        Self::Preset { width: 1280, height: 720 }
+    }
+}
+
+impl WindowSize {
+    pub(crate) fn next(self, larger: bool) -> Self {
+        let current = match self {
+            Self::Preset { width, height } => WINDOW_RESOLUTIONS
+                .iter()
+                .position(|&(preset_width, preset_height)| {
+                    preset_width == width && preset_height == height
+                })
+                .unwrap_or(WINDOW_RESOLUTIONS.len()),
+            Self::Maximized => WINDOW_RESOLUTIONS.len(),
+        };
+        let next = if larger {
+            (current + 1) % (WINDOW_RESOLUTIONS.len() + 1)
+        } else {
+            (current + WINDOW_RESOLUTIONS.len())
+                % (WINDOW_RESOLUTIONS.len() + 1)
+        };
+        WINDOW_RESOLUTIONS.get(next).map_or(
+            Self::Maximized,
+            |&(width, height)| Self::Preset { width, height },
+        )
+    }
+
+    pub(crate) fn label(self) -> String {
+        match self {
+            Self::Preset { width, height } => format!("{width}x{height}"),
+            Self::Maximized => "Maximized".to_owned(),
+        }
+    }
+
+    pub(crate) fn from_config(value: &str) -> Option<Self> {
+        if value == "maximized" {
+            return Some(Self::Maximized);
+        }
+        let (width, height) = value.split_once('x')?;
+        let (width, height) = (width.parse().ok()?, height.parse().ok()?);
+        WINDOW_RESOLUTIONS
+            .contains(&(width, height))
+            .then_some(Self::Preset { width, height })
+    }
+
+    pub(crate) fn for_resolution(width: u32, height: u32) -> Option<Self> {
+        WINDOW_RESOLUTIONS
+            .contains(&(width, height))
+            .then_some(Self::Preset { width, height })
+    }
+
+    pub(crate) fn config_value(self) -> String {
+        match self {
+            Self::Preset { width, height } => format!("{width}x{height}"),
+            Self::Maximized => "maximized".to_owned(),
+        }
+    }
+}
+
 /// Player preferences. A later configuration file loads and saves them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Settings {
@@ -152,6 +244,7 @@ impl DevSettings {
 pub(crate) struct RedlinkSettings {
     /// Horizontal field of view of a 4:3 view, in degrees.
     pub field_of_view_degrees: f32,
+    pub window_size: WindowSize,
     /// Whether frames wait for the display's refresh.
     pub vsync: bool,
     /// Whether the sky is stretched to the height of the view.
@@ -167,6 +260,7 @@ impl Default for RedlinkSettings {
         Self {
             field_of_view_degrees:
                 redlink_render::DEFAULT_FIELD_OF_VIEW_DEGREES,
+            window_size: WindowSize::default(),
             vsync: true,
             stretch_sky: false,
             shown_text: ShownText::default(),

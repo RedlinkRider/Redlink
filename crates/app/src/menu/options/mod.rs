@@ -22,6 +22,8 @@ use crate::accessibility::{Accessibility, AccessibilityOption};
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
 #[cfg(feature = "devtools")]
 use crate::settings::DevOption;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::settings::WindowSize;
 use crate::settings::{
     DevSettings, PLAYER_NAME_LENGTH, RedlinkSettings, ShownText, TextOption,
     player_name,
@@ -98,6 +100,8 @@ enum Setting {
     ScreenMelt,
     Vsync,
     StretchSky,
+    #[cfg(not(target_arch = "wasm32"))]
+    WindowSize,
     Gamma,
     HudSize,
     ShowText(TextOption),
@@ -201,6 +205,8 @@ const SHOW_MESSAGES: Entry = Entry::Setting("Messages", Setting::Messages);
 const SCREEN_MELT: Entry = Entry::Setting("Screen Melt", Setting::ScreenMelt);
 const VSYNC: Entry = Entry::Setting("Vertical Sync", Setting::Vsync);
 const STRETCH_SKY: Entry = Entry::Setting("Stretch Sky", Setting::StretchSky);
+#[cfg(not(target_arch = "wasm32"))]
+const WINDOW_SIZE: Entry = Entry::Setting("Window Size", Setting::WindowSize);
 const GAMMA: Entry = Entry::Setting("Gamma Correction", Setting::Gamma);
 const HUD_SIZE: Entry = Entry::Setting("HUD Size", Setting::HudSize);
 const MOUSE_SPEED: Entry =
@@ -209,6 +215,11 @@ const LOOKSTRAFE: Entry = Entry::Setting("Lookstrafe", Setting::Lookstrafe);
 const MOUSELOOK: Entry = Entry::Setting("Mouselook", Setting::Mouselook);
 const INVERT_MOUSE: Entry =
     Entry::Setting("Invert Mouse", Setting::InvertMouse);
+#[cfg(not(target_arch = "wasm32"))]
+const DISPLAY_OPTIONS: &[Entry] =
+    &[FIELD_OF_VIEW, WINDOW_SIZE, SCREEN_MELT, STRETCH_SKY];
+#[cfg(target_arch = "wasm32")]
+const DISPLAY_OPTIONS: &[Entry] = &[FIELD_OF_VIEW, SCREEN_MELT, STRETCH_SKY];
 const SHOW_FPS: Entry =
     Entry::Setting("Show FPS", Setting::ShowText(TextOption::Fps));
 const SHOW_MAP_STATS: Entry =
@@ -226,10 +237,7 @@ const CATEGORIES: &[Entry] = &[
     Entry::Category("Controller Setup", &[Entry::ComingSoon]),
     Entry::Category("Gameplay", &[ALWAYS_RUN]),
     Entry::Category(COMPATIBILITY_LABEL, COMPATIBILITY),
-    Entry::Category(
-        "Display Options",
-        &[FIELD_OF_VIEW, SCREEN_MELT, STRETCH_SKY],
-    ),
+    Entry::Category("Display Options", DISPLAY_OPTIONS),
     Entry::Category("Video Settings", &[GAMMA, VSYNC]),
     Entry::Category("Audio Settings", &[Entry::ComingSoon]),
     Entry::Category("Automap Display", &[SHOW_MAP_STATS, SHOW_MAP_TITLE]),
@@ -271,6 +279,8 @@ pub(super) struct OptionsMenu {
     pub(super) screen_blocks: u8,
     pub(super) mouse_sensitivity: u8,
     pub(super) field_of_view_degrees: f32,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) window_size: WindowSize,
     pub(super) always_run: bool,
     pub(super) mouselook: bool,
     pub(super) lookstrafe: bool,
@@ -356,6 +366,8 @@ impl OptionsMenu {
             mouse_sensitivity: 5,
             field_of_view_degrees:
                 redlink_render::DEFAULT_FIELD_OF_VIEW_DEGREES,
+            #[cfg(not(target_arch = "wasm32"))]
+            window_size: WindowSize::default(),
             always_run: false,
             mouselook: true,
             lookstrafe: false,
@@ -473,6 +485,8 @@ impl OptionsMenu {
             Setting::StretchSky => {
                 (self.stretch_sky, MenuAction::ToggleStretchSky)
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            Setting::WindowSize => return None,
             Setting::ShowText(option) => {
                 (self.shown_text.shows(option), MenuAction::ToggleText(option))
             }
@@ -510,6 +524,8 @@ impl OptionsMenu {
             Setting::FieldOfView => {
                 format!("{:.0}", self.field_of_view_degrees)
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            Setting::WindowSize => self.window_size.label(),
             Setting::Gamma if self.gamma == 0 => on_off(false),
             Setting::Gamma => self.gamma.to_string(),
             Setting::HudSize => self.screen_blocks.to_string(),
@@ -549,6 +565,10 @@ impl OptionsMenu {
             }
             Setting::MouseSensitivity => {
                 Some(MenuAction::ChangeMouseSensitivity { faster: increase })
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            Setting::WindowSize => {
+                Some(MenuAction::ChangeWindowSize { larger: increase })
             }
             Setting::Accessibility(option) => {
                 Some(MenuAction::ChangeAccessibility { option, increase })
@@ -943,6 +963,10 @@ fn described(
 
 fn description(setting: Setting) -> Option<&'static str> {
     match setting {
+        #[cfg(not(target_arch = "wasm32"))]
+        Setting::WindowSize => Some(
+            "Choose a preset size or maximize the normal window to fill the available work area.",
+        ),
         Setting::Compatibility(option) => {
             Some(compatibility_description(option))
         }

@@ -58,12 +58,16 @@ covers the desktop window and input APIs Redlink currently uses. Future audio an
 dedicated libraries. `redlink-render` uses `wgpu` for GPU device access, command submission and presentation. The
 application supplies owning native handle providers to the renderer through the raw-window-handle traits.
 
+Native windows do not allow manual resizing. Options > Display Options > Window Size selects one of the fixed presets
+or maximizes the ordinary decorated window. The window manager sizes a maximized window to its work area, so system
+taskbars remain visible; Redlink does not enter fullscreen mode. The choice is saved as `redlink_window_size`.
+
 ## Responsibilities
 
 The application/platform layer owns:
 
 * platform initialization and shutdown;
-* window creation, resizing, fullscreen state and high-DPI information;
+* window creation, preset sizing, maximized windowed state and high-DPI information;
 * handling window events, mapping physical bindings and routing input;
 * cursor capture and delivery of relative mouse motion to `redlink-input`; and
 * coordinating surface recreation with the renderer.
