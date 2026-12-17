@@ -87,7 +87,7 @@ impl WindowSession {
             if let Some(code) = code {
                 if code == KeyCode::Escape {
                     self.finish_binding_capture();
-                } else if !crate::bindings::is_reserved_key(code) {
+                } else if crate::bindings::can_bind_key(code) {
                     self.redlink_settings.bindings.rebind_key(action, code);
                     self.input
                         .bindings

@@ -32,7 +32,7 @@ redlink_screen_melt 1
 redlink_vsync 1
 # The horizontal field of view in degrees. The menu steps through 75, 90, 100, 110 and 120.
 redlink_field_of_view 90
-# Window size: a preset resolution, or maximized to the available work area while windowed.
+# Initial size: a preset resolution or the window's title-bar maximize state.
 redlink_window_size 1280x720
 # Show the frame rate in the top right corner.
 redlink_show_fps 1
@@ -59,7 +59,7 @@ redlink_invulnerability_colors 1
 redlink_color_blind_filter 0
 # The player's name, in quotes and up to 20 characters long.
 redlink_player_name "Player"
-# Player action keys. Separate multiple keys with commas; use "none" to clear.
+# Player action keys. Separate up to four keys with commas; use "none" to clear.
 redlink_bind_forward KeyW,ArrowUp
 redlink_bind_backward KeyS,ArrowDown
 redlink_bind_strafe_left KeyA
@@ -77,7 +77,7 @@ redlink_bind_weapon_4 Digit4
 redlink_bind_weapon_5 Digit5
 redlink_bind_weapon_6 Digit6
 redlink_bind_weapon_7 Digit7
-# Player action mouse buttons. Use "none" to clear.
+# Player action mouse buttons. Separate up to four buttons with commas; use "none" to clear.
 redlink_mouse_forward none
 redlink_mouse_backward none
 redlink_mouse_strafe_left none

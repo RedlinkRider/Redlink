@@ -4,8 +4,8 @@
 
 ### Features
 
-- Choose a fixed window resolution or maximize the decorated window to the
-  available work area, keeping the taskbar visible.
+- Choose a preset window resolution in Display Options; maximize or restore
+  from the title bar while keeping the taskbar visible.
 - Keep Doom II-only monsters and things out of Doom games.
 - Add Lookstrafe under Options > Mouse Controls to strafe with horizontal mouse
   motion.
@@ -13,8 +13,9 @@
 - Close the automap when the player dies. Tab can open it again.
 - Show repeated messages in one row with a count such as `(x2)`. Each repeat
   moves the message to the newest row and restarts its four-second timer.
-- Rebind player actions to keys or mouse buttons under Options > Keybindings;
-  save bindings in `redlink.cfg`.
+- Add up to four keys or mouse buttons to player actions under Options >
+  Keybindings; the oldest is replaced when a fifth is added. Save bindings in
+  `redlink.cfg`.
 - Attack with the left mouse button. The click that captures the mouse does not
   fire.
 - Add Mouselook under Options > Mouse Controls. When it is off, the view stays

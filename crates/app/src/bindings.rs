@@ -117,7 +117,17 @@ impl Bindings {
     }
 
     pub(crate) fn rebind_key(&mut self, action: Action, key: KeyCode) {
-        self.set_keys(action, [key]);
+        if self.keys.contains(&(key, action)) {
+            return;
+        }
+        if self.keys.iter().filter(|(_, bound)| *bound == action).count()
+            == MAX_BINDINGS_PER_ACTION
+            && let Some(oldest) =
+                self.keys.iter().position(|(_, bound)| *bound == action)
+        {
+            self.keys.remove(oldest);
+        }
+        self.keys.push((key, action));
     }
 
     pub(crate) fn rebind_mouse_button(
@@ -125,7 +135,22 @@ impl Bindings {
         action: Action,
         button: MouseButton,
     ) {
-        self.mouse_buttons.retain(|(_, bound)| *bound != action);
+        if self.mouse_buttons.contains(&(button, action)) {
+            return;
+        }
+        if self
+            .mouse_buttons
+            .iter()
+            .filter(|(_, bound)| *bound == action)
+            .count()
+            == MAX_BINDINGS_PER_ACTION
+            && let Some(oldest) = self
+                .mouse_buttons
+                .iter()
+                .position(|(_, bound)| *bound == action)
+        {
+            self.mouse_buttons.remove(oldest);
+        }
         self.mouse_buttons.push((button, action));
     }
 
@@ -268,7 +293,11 @@ fn parse_mouse_button(name: &str) -> Option<MouseButton> {
     })
 }
 
-pub(crate) fn is_reserved_key(key: KeyCode) -> bool {
+pub(crate) fn can_bind_key(key: KeyCode) -> bool {
+    KEY_CODES.contains(&key) && !is_reserved_key(key)
+}
+
+fn is_reserved_key(key: KeyCode) -> bool {
     matches!(
         key,
         KeyCode::Escape

@@ -1,6 +1,6 @@
 //! Physical gameplay bindings and window capture state.
 
-use redlink_input::InputState;
+use redlink_input::{Action, InputState};
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
@@ -15,6 +15,8 @@ pub(crate) struct WindowInput {
     pub(crate) mouse_captured: bool,
     /// Focus loss dropped a capture that should resume on focus gain.
     pub(crate) resume_capture: bool,
+    pub(super) held_keys: Vec<KeyCode>,
+    pub(super) held_buttons: Vec<MouseButton>,
 }
 
 impl WindowInput {
@@ -31,11 +33,15 @@ impl WindowInput {
 
     pub(crate) fn clear_gameplay(&mut self) {
         self.gameplay = InputState::default();
+        self.held_keys.clear();
+        self.held_buttons.clear();
     }
 
     pub(crate) fn set_key(&mut self, code: KeyCode, pressed: bool) {
+        track_input(&mut self.held_keys, code, pressed);
         for action in self.bindings.actions_for_key(code) {
-            self.gameplay.set_action(action, pressed);
+            self.gameplay
+                .set_action(action, pressed || self.action_is_held(action));
         }
     }
 
@@ -50,9 +56,33 @@ impl WindowInput {
         if pressed && require_capture && !self.mouse_captured {
             return;
         }
+        track_input(&mut self.held_buttons, button, pressed);
         for action in self.bindings.actions_for_mouse_button(button) {
-            self.gameplay.set_action(action, pressed);
+            self.gameplay
+                .set_action(action, pressed || self.action_is_held(action));
         }
+    }
+
+    fn action_is_held(&self, action: Action) -> bool {
+        self.bindings.keys_for(action).any(|key| self.held_keys.contains(&key))
+            || self
+                .bindings
+                .mouse_buttons_for(action)
+                .any(|button| self.held_buttons.contains(&button))
+    }
+}
+
+fn track_input<T: Copy + PartialEq>(
+    held: &mut Vec<T>,
+    input: T,
+    pressed: bool,
+) {
+    if pressed {
+        if !held.contains(&input) {
+            held.push(input);
+        }
+    } else {
+        held.retain(|&item| item != input);
     }
 }
 

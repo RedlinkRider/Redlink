@@ -43,30 +43,27 @@ impl Default for WindowSize {
 impl WindowSize {
     pub(crate) fn next(self, larger: bool) -> Self {
         let current = match self {
+            Self::Maximized => return Self::default(),
             Self::Preset { width, height } => WINDOW_RESOLUTIONS
                 .iter()
                 .position(|&(preset_width, preset_height)| {
                     preset_width == width && preset_height == height
                 })
-                .unwrap_or(WINDOW_RESOLUTIONS.len()),
-            Self::Maximized => WINDOW_RESOLUTIONS.len(),
+                .unwrap_or(0),
         };
         let next = if larger {
-            (current + 1) % (WINDOW_RESOLUTIONS.len() + 1)
+            (current + 1) % WINDOW_RESOLUTIONS.len()
         } else {
-            (current + WINDOW_RESOLUTIONS.len())
-                % (WINDOW_RESOLUTIONS.len() + 1)
+            (current + WINDOW_RESOLUTIONS.len() - 1) % WINDOW_RESOLUTIONS.len()
         };
-        WINDOW_RESOLUTIONS.get(next).map_or(
-            Self::Maximized,
-            |&(width, height)| Self::Preset { width, height },
-        )
+        let (width, height) = WINDOW_RESOLUTIONS[next];
+        Self::Preset { width, height }
     }
 
     pub(crate) fn label(self) -> String {
         match self {
             Self::Preset { width, height } => format!("{width}x{height}"),
-            Self::Maximized => "Maximized".to_owned(),
+            Self::Maximized => "Window controls".to_owned(),
         }
     }
 

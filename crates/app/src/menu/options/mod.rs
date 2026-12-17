@@ -975,7 +975,7 @@ fn description(setting: Setting) -> Option<&'static str> {
     match setting {
         #[cfg(not(target_arch = "wasm32"))]
         Setting::WindowSize => Some(
-            "Choose a preset size or maximize the normal window to fill the available work area.",
+            "Choose a preset size. Use the title bar to maximize or restore.",
         ),
         Setting::Compatibility(option) => {
             Some(compatibility_description(option))

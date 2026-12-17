@@ -8,7 +8,8 @@ use super::Entry;
 use crate::bindings::Bindings;
 
 pub(super) const LABEL: &str = "Keybindings";
-pub(super) const NOTICE: &str = "Select an action and press Enter to bind a key or mouse button. Esc cancels.";
+pub(super) const NOTICE: &str =
+    "Enter adds a key or button (max 4). Fifth replaces oldest; Esc cancels.";
 
 /// Keys of the gameplay actions come from the binding table. The other keys
 /// repeat what the window, automap and menus handle. The free-flight camera,
