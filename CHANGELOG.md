@@ -91,6 +91,9 @@
 
 ### Fixed bugs
 
+- Make `compat_hitscan_thing_diagonal` apply the classic diagonal intercept
+  to autoaim and bullets.
+
 - Apply resolution presets to the open window and move an existing player
   binding when its key or mouse button is assigned to another action.
 

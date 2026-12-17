@@ -29,7 +29,10 @@ pub use position::{
 use position::{blocking_actor_normal, blocking_thing_normal};
 pub use powers::PlayerPowers;
 pub use trace::{ActorTraceHit, ActorTracePoint, trace_actors};
-pub(crate) use trace::{segment_box_fractions, segment_cylinder_fraction};
+pub(crate) use trace::{
+    hitscan_actors, hitscan_thing_fraction, segment_box_fractions,
+    segment_diagonal_fraction,
+};
 pub use view::TintStrength;
 use weapon::WeaponInput;
 pub use weapon::{PlayerWeapon, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack};

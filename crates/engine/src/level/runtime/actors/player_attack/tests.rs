@@ -50,6 +50,19 @@ fn walls_stop_the_players_bullets() {
 }
 
 #[test]
+fn a_wall_in_front_of_the_thing_diagonal_stops_hitscan_and_autoaim() {
+    let start =
+        crate::player::ActorTracePoint { position: point(0., 0.), z: 36. };
+    for diagonal in [false, true] {
+        let (mut level, id) = room(point(144., 0.), true);
+        level.profile.flags.hitscan_thing_diagonal = diagonal;
+        assert_eq!(level.autoaim(start, 0.).is_none(), diagonal);
+        level.fire_player_bullets(player(), (0., 0.0), 1, true);
+        assert_eq!(health_lost(&level, id) == 0, diagonal);
+    }
+}
+
+#[test]
 fn autoaim_raises_the_shot_to_a_monster_above_the_player() {
     let (mut level, id) = room(point(300., 0.), false);
     assert!(level.set_actor_pose(id, point(300., 0.), 100.));

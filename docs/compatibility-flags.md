@@ -29,7 +29,7 @@ monster state.
 
 | Flag | Default | Implemented |
 | --- | --- | --- |
-| `hitscan_thing_diagonal` | off | the whole-box default only |
+| `hitscan_thing_diagonal` | off | yes |
 | `blockmap_hitscan_miss` | on | yes |
 | `blocklink_misses` | off | yes |
 | `infinitely_tall_things` | on | yes |
@@ -50,8 +50,8 @@ monster state.
 - **Vanilla:** a hitscan or autoaim line tests a thing along the diagonal of
   its square box, corner to corner (`PTR_ShootTraverse`, `PTR_AimTraverse`).
 - **Modern ports:** test the whole box.
-- **Redlink:** not implemented yet. Shots always test the whole box, and the
-  switch has no effect.
+- **Redlink:** enabling the flag uses the classic diagonal intercept for
+  autoaim and bullets. Shots still respect actor height.
 - **Default:** off, the whole box.
 - **Boom:** no `comp_*` equivalent.
 

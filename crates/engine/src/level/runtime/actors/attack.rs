@@ -6,8 +6,8 @@ use super::damage::DamageSource;
 use super::{ActorId, ActorTarget, RuntimeActor, whole_degrees};
 use crate::level::line_trace;
 use crate::player::{
-    ActorTraceHit, ActorTracePoint, PLAYER_RADIUS, segment_cylinder_fraction,
-    trace_actors,
+    ActorTraceHit, ActorTracePoint, PLAYER_RADIUS, hitscan_actors,
+    hitscan_thing_fraction,
 };
 use redlink_definitions::actors::{ActorClass, ActorDefinition, StateLabel};
 
@@ -373,13 +373,16 @@ impl RuntimeLevel {
         let player = player
             .filter(|player| blocks.reaches(player.position))
             .and_then(|player| {
-                segment_cylinder_fraction(
+                hitscan_thing_fraction(
                     start,
                     end,
-                    player.position,
-                    player.feet_z,
+                    ActorTracePoint {
+                        position: player.position,
+                        z: player.feet_z,
+                    },
                     PLAYER_RADIUS,
                     player.height,
+                    self.profile.flags.hitscan_thing_diagonal,
                 )
             })
             .filter(|&player| player <= reach);
@@ -419,7 +422,7 @@ impl RuntimeLevel {
         ignore: Option<ActorId>,
         reach: f64,
     ) -> Option<ActorTraceHit> {
-        trace_actors(self, path.start, path.end, ignore).into_iter().find(
+        hitscan_actors(self, path.start, path.end, ignore).into_iter().find(
             |hit| {
                 hit.fraction <= reach
                     && self

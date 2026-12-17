@@ -29,6 +29,31 @@ pub fn trace_actors(
     end: ActorTracePoint,
     ignore_actor: Option<ActorId>,
 ) -> Vec<ActorTraceHit> {
+    trace_actor_intersections(level, start, end, ignore_actor, false)
+}
+
+pub(crate) fn hitscan_actors(
+    level: &RuntimeLevel,
+    start: ActorTracePoint,
+    end: ActorTracePoint,
+    ignore_actor: Option<ActorId>,
+) -> Vec<ActorTraceHit> {
+    trace_actor_intersections(
+        level,
+        start,
+        end,
+        ignore_actor,
+        level.profile().flags.hitscan_thing_diagonal,
+    )
+}
+
+fn trace_actor_intersections(
+    level: &RuntimeLevel,
+    start: ActorTracePoint,
+    end: ActorTracePoint,
+    ignore_actor: Option<ActorId>,
+    diagonal: bool,
+) -> Vec<ActorTraceHit> {
     if !start.position.is_finite()
         || !start.z.is_finite()
         || !end.position.is_finite()
@@ -41,13 +66,17 @@ pub fn trace_actors(
         .shot_actors(&blocks, start.position, end.position)
         .filter(|actor| Some(actor.id()) != ignore_actor)
         .filter_map(|actor| {
-            segment_cylinder_fraction(
+            let feet = ActorTracePoint {
+                position: actor.position(),
+                z: actor.feet_z(),
+            };
+            hitscan_thing_fraction(
                 start,
                 end,
-                actor.position(),
-                actor.feet_z(),
+                feet,
                 actor.radius(),
                 actor.height(),
+                diagonal,
             )
             .map(|fraction| ActorTraceHit { actor: actor.id(), fraction })
         })
@@ -56,6 +85,26 @@ pub fn trace_actors(
         a.fraction.total_cmp(&b.fraction).then(a.actor.cmp(&b.actor))
     });
     hits
+}
+
+/// The intercept of the same box diagonal Doom picks in PIT_AddThingIntercepts.
+pub(crate) fn segment_diagonal_fraction(
+    start: MapPoint,
+    end: MapPoint,
+    center: MapPoint,
+    radius: f64,
+) -> Option<f64> {
+    let fixed_delta = |delta: f64| (delta * 65536.0).round() as i32;
+    let dx = fixed_delta(end.x - start.x);
+    let dy = fixed_delta(end.y - start.y);
+    // QUIRK: the fixed-point XOR chooses the corners, including equal deltas.
+    let y = if dx ^ dy > 0 { radius } else { -radius };
+    crate::level::line_trace::trace_fraction(
+        start,
+        end,
+        MapPoint { x: center.x - radius, y: center.y + y },
+        MapPoint { x: center.x + radius, y: center.y - y },
+    )
 }
 
 /// Fractions along `start -> end`, unbounded, where the line through them
@@ -86,16 +135,31 @@ pub(crate) fn segment_box_fractions(
     (enter <= leave).then_some((enter, leave))
 }
 
-pub(crate) fn segment_cylinder_fraction(
+pub(crate) fn hitscan_thing_fraction(
     start: ActorTracePoint,
     end: ActorTracePoint,
-    center: MapPoint,
-    feet_z: f64,
+    feet: ActorTracePoint,
     radius: f64,
     height: f64,
+    diagonal: bool,
 ) -> Option<f64> {
-    let (horizontal_min, horizontal_max) =
-        segment_box_fractions(start.position, end.position, center, radius)?;
+    let (horizontal_min, horizontal_max) = if diagonal {
+        let fraction = segment_diagonal_fraction(
+            start.position,
+            end.position,
+            feet.position,
+            radius,
+        )?;
+        (fraction, fraction)
+    } else {
+        segment_box_fractions(
+            start.position,
+            end.position,
+            feet.position,
+            radius,
+        )?
+    };
+    let feet_z = feet.z;
     let dz = end.z - start.z;
     let (vertical_min, vertical_max) = if dz == 0.0 {
         if start.z < feet_z || start.z > feet_z + height {

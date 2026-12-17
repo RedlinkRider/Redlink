@@ -134,9 +134,6 @@ parity plan unless a step is needed sooner.
   - [ ] Try to take most important of it into an .md file.
   - [ ] Integrate what's possible from it into other docs.
   - [ ] Actually enforce these across every crate expected to be programmable!
-- [ ] Implement `hitscan_thing_diagonal`: the flag can be set in the
-  configuration file and Options, but no code reads it. See [compatibility
-  flags](compatibility-flags.md#hitscan_thing_diagonal).
 - [ ] Move the engine tests that step a lone body or lone movers
   (`PlayerBody::update`, `update_with_crossings`, `SectorMovers::advance`)
   onto `World`, then drop those stepping functions and the body's own
