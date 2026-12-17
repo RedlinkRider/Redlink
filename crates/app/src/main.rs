@@ -213,7 +213,16 @@ fn run_dev_command(
                 at,
             },
         )?,
-        DevCommand::Snapshot { output, at, angle, pitch, size, fov, steps } => {
+        DevCommand::Snapshot {
+            output,
+            against,
+            at,
+            angle,
+            pitch,
+            size,
+            fov,
+            steps,
+        } => {
             let view = redlink_devtools::SnapshotView {
                 at,
                 angle_degrees: angle.or(at.angle_degrees).unwrap_or(0.0),
@@ -226,7 +235,12 @@ fn run_dev_command(
                     .unwrap_or_default(),
                 steps: steps.0,
             };
-            startup::write_snapshot(request, &view, &output)?;
+            startup::write_snapshot(
+                request,
+                &view,
+                &output,
+                against.as_deref(),
+            )?;
         }
         DevCommand::ViewCoverage { views, min_pixels, size } => {
             startup::inspect_view_coverage(

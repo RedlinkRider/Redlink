@@ -67,7 +67,7 @@ A window surface can narrow the choice, so the running game also logs the adapte
 info level.
 
 `redlink dev snapshot OUT.png --at X,Y[,Z]` draws one view of the selected map to a PNG file without
-opening a window and exits. It draws the world only, with no HUD, weapon or things. Without Z the
+opening a window and exits. It draws map geometry, things, and actors. Without Z the
 eye stands 41 units above the floor under the point. `--at` also accepts the `IDMYPOS` message
 or the free-flight camera's `x,y,z=(X,Y,Z) ang=DEGREES` line pasted whole, which give the angle
 too; the free-flight line also gives the height. `--angle` faces counterclockwise from east in
@@ -78,7 +78,8 @@ a software one.
 `--tics N`, `--cross LINE` and `--use LINE` run first, in the order given, and may repeat. The
 player stands at the map's start. `--tics` advances the level clock by N tics, `--cross LINE`
 crosses the line from its front side, and `--use LINE` uses it from the front, both through the
-engine's own line activation. LINE is a linedef index. A value that starts with a minus needs the
+engine's own line activation. LINE is a linedef index. The snapshot shows sector heights and
+sprite positions at the final tic. A value that starts with a minus needs the
 `--at=-32,635` form:
 
 ```sh
@@ -87,6 +88,17 @@ cargo run -p redlink -- dev snapshot same.png -iwad DOOM1.WAD -warp 1 1 \
     --at 'ang=0x40000000;x,y=(0x4200000,0xf1e00000)'
 cargo run -p redlink -- dev snapshot after.png -iwad DOOM1.WAD -warp 1 1 \
     --at 1056,-3616 --use 12 --tics 70
+```
+
+For per-view regression images, save a reference PNG and record the WADs, map, viewpoint,
+steps, image size, field of view, and graphics backend. Repeat the same command with a
+new output path and `--against REFERENCE.png`. Redlink saves the new image and fails if
+the dimensions or any decoded RGBA pixels differ. Use the same backend and driver when
+checking exact pixels. Reference images shared with the project should use redistributable assets.
+
+```sh
+cargo run -p redlink -- dev snapshot actual.png -iwad freedoom2.wad -warp 1 \
+    --at 1440,256 --angle 90 --size 640x360 --renderer vulkan --against reference.png
 ```
 
 `redlink dev view-coverage` reports uncovered pixels: those of the world view that no wall, flat or

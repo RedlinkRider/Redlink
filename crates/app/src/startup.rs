@@ -179,6 +179,7 @@ pub(super) fn write_snapshot(
     request: &LaunchRequest,
     view: &redlink_devtools::SnapshotView,
     output: &std::path::Path,
+    against: Option<&std::path::Path>,
 ) -> Result<(), AppError> {
     let (resources, _) = mount_request_resources(request)?;
     let map_name = select_map_name(&resources, &request.warp)?;
@@ -188,12 +189,33 @@ pub(super) fn write_snapshot(
         request.level_options(),
         view,
     )?;
-    let file =
-        std::fs::File::create(output).map_err(|error| AppError::Platform {
-            operation: "create the snapshot file",
-            message: error.to_string(),
+    let comparison = if let Some(baseline) = against {
+        let file = std::fs::File::open(baseline).map_err(|error| {
+            AppError::Platform {
+                operation: "open the baseline snapshot",
+                message: error.to_string(),
+            }
         })?;
+        Some(redlink_devtools::compare_png(
+            &screenshot,
+            std::io::BufReader::new(file),
+        ))
+    } else {
+        None
+    };
+    let file = if against.is_some() {
+        std::fs::File::create_new(output)
+    } else {
+        std::fs::File::create(output)
+    }
+    .map_err(|error| AppError::Platform {
+        operation: "create the snapshot file",
+        message: error.to_string(),
+    })?;
     redlink_devtools::write_png(&screenshot, std::io::BufWriter::new(file))?;
+    if let Some(comparison) = comparison {
+        comparison?;
+    }
     Ok(())
 }
 

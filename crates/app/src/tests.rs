@@ -158,17 +158,40 @@ fn developer_tools_run_only_under_dev() {
     assert!(parse(&["redlink", "--inspect-gpu"]).is_err());
     assert!(parse(&["redlink", "dev"]).is_err());
     let snapshot = request(&[
-        "redlink", "dev", "snapshot", "out.png", "--at", "-32,635", "--tics",
-        "35", "--cross", "6007", "--tics", "70", "--use", "12", "--pitch",
+        "redlink",
+        "dev",
+        "snapshot",
+        "out.png",
+        "--at",
+        "-32,635",
+        "--tics",
+        "35",
+        "--cross",
+        "6007",
+        "--tics",
+        "70",
+        "--use",
+        "12",
+        "--pitch",
         "-10",
+        "--against",
+        "reference.png",
     ]);
     let Some(DevCommand::Snapshot {
-        output, at, pitch, size, fov, steps, ..
+        output,
+        against,
+        at,
+        pitch,
+        size,
+        fov,
+        steps,
+        ..
     }) = snapshot.dev_command
     else {
         panic!("expected a snapshot");
     };
     assert_eq!(output, PathBuf::from("out.png"));
+    assert_eq!(against, Some(PathBuf::from("reference.png")));
     assert_eq!((at.x, at.y), (-32.0, 635.0));
     assert_eq!(
         steps.0,

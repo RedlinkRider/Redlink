@@ -7,10 +7,12 @@ use redlink_engine::{
     RuntimeLevel, SectorMovers, SimulationRate,
 };
 use redlink_render::{
-    CameraPose, Renderer, RendererSelection, SceneAssets, SceneSources,
-    Screenshot, SurfaceSize,
+    CameraPose, Renderer, RendererSelection, SceneAssets, Screenshot,
+    SurfaceSize,
 };
 use redlink_resources::{LumpName, ResourceStore};
+use redlink_scene::decode_level_assets;
+use redlink_scene::{ThingFrame, WorldThingSprites};
 
 use crate::DevToolError;
 use crate::SnapshotStep;
@@ -33,7 +35,7 @@ pub struct SnapshotView {
     pub steps: Vec<SnapshotStep>,
 }
 
-/// Draws the world of `map` as seen from `view`, with no HUD and no things.
+/// Draws the world of `map` as seen from `view`, with no HUD.
 pub fn render_snapshot(
     resources: &ResourceStore,
     map: LumpName,
@@ -69,11 +71,28 @@ pub fn render_snapshot(
     )?;
     renderer.set_screen_blocks(12);
     renderer.set_field_of_view_degrees(view.field_of_view_degrees);
-    upload_level(&mut renderer, resources, &level, &movers)?;
+    let SceneFrame { assets, plane_heights, sector_lights } =
+        upload_scene(&mut renderer, resources, &level, None)?;
     renderer.set_camera(
         camera.position,
         camera.forward,
         movers.level_tics(),
+    )?;
+    let mut things =
+        WorldThingSprites::decode(resources, runtime, &level.palette);
+    things.upload(&mut renderer, &assets)?;
+    things.sync(
+        runtime,
+        movers.level_tics(),
+        ThingFrame {
+            camera_position: camera.position,
+            camera_forward: camera.forward,
+            view_tangents: renderer.scene_view_tangents(),
+            plane_heights: &plane_heights,
+            sector_lights: &sector_lights,
+            interpolation_alpha: 1.0,
+        },
+        &mut renderer,
     )?;
     Ok(renderer.screenshot()?)
 }
@@ -85,20 +104,38 @@ pub(crate) fn upload_level(
     level: &LevelScene,
     movers: &SectorMovers,
 ) -> Result<(), DevToolError> {
+    upload_scene(renderer, resources, level, Some(movers)).map(|_| ())
+}
+
+struct SceneFrame {
+    assets: SceneAssets,
+    plane_heights: Vec<f32>,
+    sector_lights: Vec<i32>,
+}
+
+fn upload_scene(
+    renderer: &mut Renderer<'_>,
+    resources: &ResourceStore,
+    level: &LevelScene,
+    movers: Option<&SectorMovers>,
+) -> Result<SceneFrame, DevToolError> {
     let runtime = &level.loaded.level;
-    let colormaps = resources.decode_game_colormaps()?;
-    let assets = SceneAssets::decode(
+    let assets = decode_level_assets(
+        resources,
         &level.scene,
-        SceneSources {
-            textures: &level.loaded.textures,
-            flats: &level.flats,
-            palette: &level.palette,
-            palettes: &level.palettes,
-            colormaps: &colormaps,
-        },
+        &level.loaded.textures,
+        &level.flats,
+        &level.palette,
+        &level.palettes,
     )?;
     let mut plane_heights = Vec::new();
-    movers.interpolated_plane_heights(runtime, &mut plane_heights);
+    if let Some(movers) = movers {
+        movers.interpolated_plane_heights(runtime, &mut plane_heights);
+    } else {
+        plane_heights.extend(runtime.sectors().flat_map(|sector| {
+            [sector.floor_height as f32, sector.ceiling_height as f32]
+        }));
+    }
     let sector_lights: Vec<_> =
         runtime.sectors().map(|sector| sector.light_level).collect();
     renderer.upload_map_scene(
@@ -110,7 +147,7 @@ pub(crate) fn upload_level(
     if let Some(palette) = assets.view_palettes.first() {
         renderer.set_palette(&palette.plain, &palette.lit)?;
     }
-    Ok(())
+    Ok(SceneFrame { assets, plane_heights, sector_lights })
 }
 
 /// Runs `steps` with player one standing at its start, as the game's own

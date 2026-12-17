@@ -81,12 +81,15 @@ pub enum DevCommand {
         #[arg(long, value_name = "X,Y", allow_hyphen_values = true)]
         at: Option<ViewPoint>,
     },
-    /// Draw one view of the selected map, without HUD or things, to a PNG
+    /// Draw one view of the selected map and its things, without HUD, to a PNG
     /// file without opening a window, then exit.
     Snapshot {
         /// The PNG file to write.
         #[arg(value_name = "OUT.png")]
         output: PathBuf,
+        /// Compare the rendered image with an earlier PNG.
+        #[arg(long, value_name = "BASE.png")]
+        against: Option<PathBuf>,
         /// Where to stand: X,Y[,Z], or the IDMYPOS message or the
         /// free-flight camera's x,y,z line pasted whole.
         /// Without Z, the eye is 41 units above the floor.

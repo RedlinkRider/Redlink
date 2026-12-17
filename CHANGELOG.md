@@ -4,6 +4,8 @@
 
 ### Features
 
+- Draw map things and actors in `redlink dev snapshot` and compare captured
+  views against reference PNGs with `--against`.
 
 - Run a map's player, sector movers, and actors without a window with
   `redlink dev world-sim`.

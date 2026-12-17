@@ -12,6 +12,8 @@ mod probe;
 mod reports;
 #[cfg(not(target_arch = "wasm32"))]
 mod snapshot;
+#[cfg(not(target_arch = "wasm32"))]
+mod snapshot_compare;
 mod steps;
 #[cfg(not(target_arch = "wasm32"))]
 mod view_coverage;
@@ -35,6 +37,8 @@ pub use crate::probe::{ProbeRun, run_probe};
 pub use crate::reports::{write_gpu_report, write_resource_report};
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::snapshot::{SnapshotView, render_snapshot, write_png};
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::snapshot_compare::compare_png;
 pub use crate::steps::{SnapshotStep, SnapshotSteps};
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::view_coverage::{ViewCoverageRun, write_view_coverage_report};
@@ -69,6 +73,14 @@ pub enum DevToolError {
     ResourceMetadataUnavailable(usize),
     #[error("{0} probe files differ from the earlier run")]
     ProbeDiffers(usize),
+    #[error("could not decode baseline PNG: {0}")]
+    PngDecode(#[from] png::DecodingError),
+    #[error("unsupported baseline PNG format")]
+    BaselineFormat,
+    #[error("snapshot dimensions {actual:?} differ from baseline {expected:?}")]
+    SnapshotDimensions { expected: (u32, u32), actual: (u32, u32) },
+    #[error("{0} pixels differ from the baseline snapshot")]
+    SnapshotPixels(usize),
 }
 
 #[cfg(test)]

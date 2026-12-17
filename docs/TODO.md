@@ -31,8 +31,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 ## Now: dependable map rendering
 
-- [ ] Draw map things and sprites in `redlink dev snapshot`, then use it as
-  the basis for per-view render regression images.
 - [ ] **Blocker before advanced features:** render original 1993–1997 Doom
   levels without wall or plane holes. Prioritize a broad variety of vanilla
   maps within Doom's seg limits. Find and fix the systemic causes in level
