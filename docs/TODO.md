@@ -75,11 +75,11 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 Findings from the engine-as-a-library review. Do these after Phase B of the
 parity plan unless a step is needed sooner.
 
-- [ ] Before continuation of anything: official Rust API guidelines!
-  - [ ] <https://rust-lang.github.io/api-guidelines/>
-  - [ ] Try to take most important of it into an .md file.
-  - [ ] Integrate what's possible from it into other docs.
-  - [ ] Actually enforce these across every crate expected to be programmable!
+- [ ] Before continuing, enforce the [Rust library API guidelines](rust-api-guidelines.md).
+  - [x] Compare the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/)
+    with current instructions and record the proposed changes and baseline.
+  - [x] Adopt the guidance and update agent instructions.
+  - [ ] Review and enforce it across definitions, resources, engine, render and scene.
 - [ ] Move the engine tests that step a lone body or lone movers
   (`PlayerBody::update`, `update_with_crossings`, `SectorMovers::advance`)
   onto `World`, then drop those stepping functions and the body's own

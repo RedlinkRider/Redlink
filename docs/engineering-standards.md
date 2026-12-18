@@ -200,6 +200,8 @@ wildcard_imports = "deny"
   mutation updates.
 * Code SHOULD prefer static dispatch where appropriate, without excluding justified dynamic dispatch.
 * Established Rust conventions SHOULD be followed unless there is a documented technical reason to deviate.
+* Public API changes in definitions, resources, engine, render and scene MUST follow the
+  [Rust library API guidelines](rust-api-guidelines.md).
 
 ## Testing
 

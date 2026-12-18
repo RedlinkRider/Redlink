@@ -33,6 +33,7 @@ Subsystem work must also follow the relevant architecture documents:
 * [Compatibility status](compatibility-status.md) for the evidence required to describe
   IWAD, map, gameplay, renderer, and mod-support behavior accurately.
 * [Research findings](research.md) for revision-specific investigations and measurements.
+* [Rust library API guidelines](rust-api-guidelines.md) for public interfaces in definitions, resources, engine, render and scene.
 * [Working TODO](TODO.md) for the mutable development queue.
 * [Versioning](versioning/README.md) for the version history register,
   changelog and milestone policy.

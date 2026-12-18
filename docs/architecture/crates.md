@@ -1,6 +1,6 @@
 # Rust crate architecture
 
-The [workspace](../../Cargo.toml) contains the `redlink` application, six runtime libraries, the `redlink-devtools`
+The [workspace](../../Cargo.toml) contains the `redlink` application, seven runtime libraries, the `redlink-devtools`
 developer tools, the `redlink-samples` snippets, and the `xtask` workspace tool. Arrows point from each crate to its
 direct workspace dependencies.
 

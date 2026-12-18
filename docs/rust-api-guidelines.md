@@ -1,0 +1,112 @@
+# Rust library API guidelines
+
+The intended callers are developers using Redlink without its app. Review the reachable
+Rust interfaces of `redlink-definitions`, `redlink-resources`, `redlink-engine`,
+`redlink-render` and `redlink-scene`. Include re-exports, public fields, variants,
+trait implementations and feature- or target-specific paths. The app, input, UI,
+developer tools, samples and xtask are outside this policy. Keep using
+[the two independent consumers](architecture/crates.md#crate-modularity) to test it.
+
+The [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/) give ecosystem
+advice. The C- identifiers below map the [upstream checklist](https://rust-lang.github.io/api-guidelines/checklist.html)
+to review decisions for Redlink. Start with a caller task. Can a developer find the
+operation, supply valid inputs, understand its cost and recover from failure using
+only the public documentation?
+
+## Scope of review
+
+Apply every relevant rule below to new and changed public contracts. Review existing
+interfaces as callers encounter them. Record the caller need and technical reason
+for each exception. A guideline never authorizes weakening workspace safety,
+dependency, performance or compatibility rules.
+
+* Identify the public import path and affected callers before changing an interface.
+  Check construction, exhaustive matches, trait bounds, lifetimes, feature defaults
+  and observable behavior as well as signatures. Treat public re-exports as part
+  of the interface. Use the narrowest visibility that serves actual callers.
+* Prefer an additive migration when callers still need the old path. Before a
+  breaking change, document the affected uses, replacement and migration order.
+  Keep mechanical renames separate. This policy makes no publication or stability
+  promise for the workspace.
+* Keep the [glossary](glossary.md) authoritative for terminology. Update affected
+  examples and documentation in the same commit, and record significant public
+  changes under Unreleased per the [changelog policy](versioning/changelog-policy.md)
+  (C-RELNOTES).
+
+## Review by caller task
+
+### Find and call an operation
+
+* Follow Rust casing, including acronyms (`LumpName`, `MountId`), and consistent
+  word order. Name features for the capability. Omit routine `get_` prefixes,
+  reserving `get` for lookups. Keep the glossary term when adapting case.
+  (C-CASE, C-WORD-ORDER, C-FEATURE, C-GETTER)
+* Put operations on their natural receiver and constructors on the resulting type.
+  Put ad hoc conversions on the more specific type. Use `as_` for cheap views,
+  `to_` for potentially costly conversions by borrow and `into_` for consumption.
+  Prefer standard traits such as `From`, `TryFrom`, `AsRef` and `AsMut` where the
+  contract fits. (C-METHOD, C-CTOR, C-CONV, C-CONV-SPECIFIC, C-CONV-TRAITS)
+* For collections support the meaningful borrowed, mutable and consuming modes
+  through `iter`, `iter_mut`, `IntoIterator` and matching iterator names. Support
+  `FromIterator` and `Extend` where collection preserves invariants.
+  (C-ITER, C-ITER-TY, C-COLLECT)
+* Keep operators conventional. Reserve dereferencing for smart pointers and avoid
+  inherent methods that shadow the target. For exported macros, match the syntax
+  of the expansion, accept general type fragments and test item positions,
+  attributes and visibility where relevant. (C-OVERLOAD, C-DEREF, C-SMART-PTR,
+  C-EVOCATIVE, C-MACRO-TY, C-ANYWHERE, C-MACRO-ATTR, C-MACRO-VIS)
+
+### Supply valid data and control costs
+
+* Distinguish interchangeable-looking IDs and units with newtypes. Prefer named
+  modes for ambiguous booleans or optional arguments, bitflags for independent
+  switches and builders for complex optional construction. Validate at entry and
+  preserve decoded map fields. (C-NEWTYPE, C-CUSTOM-TYPE, C-BITFLAG, C-BUILDER,
+  C-VALIDATE)
+* Keep invariant-bearing fields private. Expose a plain record field only when
+  callers may construct and change it freely and its representation can remain
+  public. Hide implementation types behind wrappers, constrain generics only
+  where needed and seal traits when only Redlink may implement them.
+  (C-STRUCT-PRIVATE, C-NEWTYPE-HIDE, C-STRUCT-BOUNDS, C-SEALED)
+* Borrow data the caller retains. Return values directly by default. For reusable
+  buffers describe allocation, append or overwrite behavior and contents on
+  failure. For example, review [take_visible_surfaces](../crates/render/src/lib.rs)
+  against frame allocation measurements and check what happens to the buffer
+  when no result is ready. Make useful intermediate results accessible when
+  recomputing them is costly. (C-CALLER-CONTROL, C-NO-OUT, C-INTERMEDIATE)
+* Choose the narrowest useful parameter contract. Take generic readers and writers
+  by value so callers can also pass mutable references. Keep traits dyn-compatible
+  when callers need heterogeneous implementations. (C-GENERIC, C-RW-VALUE, C-OBJECT)
+
+### Integrate, diagnose and recover
+
+* Review clone, copy, equality, ordering, hashing, default and display semantics
+  for each type. Preserve `Send` and `Sync` where possible and test promised bounds.
+  Offer radix formatting for binary numeric types. Consider Serde for a concrete
+  interchange need subject to dependency review. Deriving it can commit a private
+  representation to a file format. (C-COMMON-TRAITS, C-SEND-SYNC, C-NUM-FMT, C-SERDE)
+* Give public types useful `Debug` output. Summarize large buffers and omit secrets.
+  Provide actionable errors implementing `Display` and `std::error::Error`, preserve
+  relevant sources and prefer `Send + Sync + 'static` errors. Let callers use `?`
+  and distinguish recoverable cases without parsing text. (C-DEBUG, C-DEBUG-NONEMPTY,
+  C-GOOD-ERR)
+* Keep `Drop` infallible. Offer an explicit operation for reporting finalization
+  errors or controlling blocking cleanup. (C-DTOR-FAIL, C-DTOR-BLOCK)
+
+### Learn from rustdoc
+
+* Start each crate with its role and a minimal workflow. Give each public operation
+  a tested example or link to a shared example exercising it. Link related types,
+  modules and traits to that workflow. Show a useful result and propagate errors
+  with `?`. Use `no_run` when execution needs external assets or a GPU and exercise
+  behavior separately. (C-CRATE-DOC, C-EXAMPLE, C-QUESTION-MARK, C-LINK)
+* Explain obligations, units, state changes and invalidation. Describe failure
+  conditions under Errors and applicable panic conditions under Panics, including
+  on trait methods. Unsafe APIs remain forbidden. Keep internal helpers private.
+  Hiding an item in rustdoc leaves it callable. (C-FAILURE, C-HIDDEN)
+* Before publication, review descriptions, authorship, license, repository,
+  documentation, homepage and discovery metadata for relevance. Before promising
+  stability, inspect dependencies exposed through signatures and bounds for
+  stability. Keep Redlink's GPL-3.0-only license and existing dependency policy.
+  Decline the upstream permissive-license preference. (C-METADATA, C-STABLE,
+  C-PERMISSIVE)
