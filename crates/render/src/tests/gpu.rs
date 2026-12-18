@@ -406,6 +406,9 @@ fn a_wipe_shows_the_new_screen_above_each_melted_column() {
     wipe.set_start(start);
     // The right column has melted 100 of 200 rows: half the height.
     wipe.set_columns(&device, &queue, &[0.0, 100.0], (width, height));
+    let oversized =
+        vec![0.0; device.limits().max_texture_dimension_2d as usize + 1];
+    wipe.set_columns(&device, &queue, &oversized, (width, height));
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
     wipe.record(&mut encoder, &view);
     let row_bytes = 256;

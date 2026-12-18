@@ -4,6 +4,8 @@
 
 ### Fixed bugs
 
+- Ignore screen wipe updates that exceed the GPU column texture limit.
+
 - Keep turn speed stable if a Rust caller supplies an indefinitely held turn key.
 
 - Compare and resolve WAD lump names consistently when a zero byte terminates the name.

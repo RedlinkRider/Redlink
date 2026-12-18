@@ -656,6 +656,11 @@ impl<'window> Renderer<'window> {
     }
 
     /// Sets a blended colour wash drawn before the screen sprites.
+    ///
+    /// # Errors
+    ///
+    /// Non-finite or out-of-range color components or strength return
+    /// [`RenderError::InvalidScreenFlash`] without changing the flash.
     pub fn set_screen_flash(
         &mut self,
         flash: ScreenFlash,
@@ -667,6 +672,29 @@ impl<'window> Renderer<'window> {
     /// and gold pickup flashes, without re-uploading images. `plain` is the
     /// palette's 256 RGBA8 colours and `lit` its colours under every
     /// colormap row, sized as uploaded with the scene and screen images.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidScreenPalette`] if the plain palette
+    /// does not contain 256 colors or the sizes do not match an active
+    /// upload. A later upload can fail after an earlier palette has changed.
+    ///
+    /// ```no_run
+    /// use redlink_render::{RenderError, Renderer, ScreenFlash, ViewPalette};
+    ///
+    /// fn show_flash(renderer: &mut Renderer<'_>, palette: &ViewPalette) -> Result<(), RenderError> {
+    ///     renderer.set_palette(&palette.plain, &palette.lit)?;
+    ///     renderer.set_screen_flash(ScreenFlash {
+    ///         color: [1.0, 0.0, 0.0],
+    ///         strength: 0.45,
+    ///     })?;
+    ///     Ok(())
+    /// }
+    ///
+    /// fn clear_flash(renderer: &mut Renderer<'_>) -> Result<(), RenderError> {
+    ///     renderer.set_screen_flash(ScreenFlash::default())
+    /// }
+    /// ```
     pub fn set_palette(
         &mut self,
         plain: &[u8],

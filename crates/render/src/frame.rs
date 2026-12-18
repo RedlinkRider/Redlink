@@ -11,6 +11,14 @@ use crate::{FrameStatus, RenderError, Renderer};
 
 impl Renderer<'_> {
     /// Clears and presents one frame when the surface is drawable.
+    ///
+    /// Calls `before_present` only after a frame has been acquired and
+    /// submitted. Check [`FrameStatus`] for a skipped or lost surface.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::SurfaceValidation`] if the surface rejects
+    /// frame acquisition with a validation error.
     pub fn draw(
         &mut self,
         before_present: impl FnOnce(),
@@ -69,6 +77,12 @@ impl Renderer<'_> {
     /// Draws the current screen without presenting it and reads it back:
     /// the scene or map and the screen images, as the next presented frame
     /// would show them, without a wipe in progress. Waits for the GPU.
+    /// See the [headless example](crate).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::NothingToCapture`] for an unconfigured target
+    /// or [`RenderError::ScreenshotReadback`] if reading the pixels fails.
     pub fn screenshot(&mut self) -> Result<Screenshot, RenderError> {
         if !self.configured {
             return Err(RenderError::NothingToCapture);
@@ -133,7 +147,8 @@ impl Renderer<'_> {
         Ok(Screenshot { width, height, rgba })
     }
 
-    /// Draws the current screen into the start screen of the next wipe.
+    /// Captures the current screen for the next wipe.
+    /// An unconfigured target leaves the capture unchanged.
     pub fn capture_wipe_start(&mut self) {
         if !self.configured {
             return;
@@ -156,6 +171,25 @@ impl Renderer<'_> {
 
     /// Melts the captured start screen with each column `distances` classic
     /// rows down, or drops it when `None`.
+    ///
+    /// Columns divide the screen into equal widths. Empty slices, slices
+    /// larger than [`Self::max_texture_dimension_2d`] and updates without a
+    /// captured start image leave the wipe unchanged.
+    ///
+    /// ```no_run
+    /// use redlink_render::Renderer;
+    ///
+    /// fn begin(renderer: &mut Renderer<'_>) {
+    ///     renderer.capture_wipe_start();
+    ///     if renderer.has_wipe_start() {
+    ///         renderer.set_wipe(Some(&[0.0, -4.0, -8.0, -12.0]));
+    ///     }
+    /// }
+    ///
+    /// fn end(renderer: &mut Renderer<'_>) {
+    ///     renderer.set_wipe(None);
+    /// }
+    /// ```
     pub fn set_wipe(&mut self, distances: Option<&[f32]>) {
         match distances {
             Some(distances) => self.wipe.set_columns(

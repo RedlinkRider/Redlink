@@ -29,7 +29,7 @@ pub enum ScenePreparationError {
 ///
 /// Use the level built from this map and catalogs from the same mounted
 /// resources. The caller must ensure they correspond. This stage builds
-/// CPU data without submitting GPU work.
+/// CPU data without submitting GPU work. See the [crate example](crate).
 ///
 /// # Errors
 ///

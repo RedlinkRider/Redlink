@@ -114,7 +114,7 @@ impl Wipe {
         let Ok(count) = u32::try_from(distances.len()) else {
             return;
         };
-        if count == 0 {
+        if count == 0 || count > device.limits().max_texture_dimension_2d {
             return;
         }
         if self
