@@ -428,6 +428,23 @@ impl<'window> Renderer<'window> {
     /// visible surface ID. Returns `false` when no new result is ready;
     /// results lag the frames they describe. On success the new words
     /// replace the contents, reusing capacity. On `false`, `out` is unchanged.
+    ///
+    /// ```
+    /// use redlink_render::Renderer;
+    ///
+    /// fn poll(renderer: &mut Renderer<'_>, last: &mut Vec<u32>) {
+    ///     if renderer.take_visible_surfaces(last) {
+    ///         let visible: u64 = last.iter().map(|word| u64::from(word.count_ones())).sum();
+    ///         println!("{visible} visible surfaces");
+    ///     }
+    ///     if let Some(sample) = renderer.take_occlusion_sample() {
+    ///         println!("Occlusion {sample:?}");
+    ///     }
+    ///     if let Some(times) = renderer.take_gpu_timings() {
+    ///         println!("GPU timings {times:?}");
+    ///     }
+    /// }
+    /// ```
     pub fn take_visible_surfaces(&mut self, out: &mut Vec<u32>) -> bool {
         self.visibility.collect(&self.device, out)
     }
@@ -566,6 +583,23 @@ impl<'window> Renderer<'window> {
 
     /// Shows the map with `view` instead of the scene, or the scene again
     /// when `view` is `None`.
+    ///
+    /// ```
+    /// use redlink_render::{MapLine, MapLineSet, MapView, Renderer, RenderError};
+    ///
+    /// fn show_map(renderer: &mut Renderer<'_>, walls: &[MapLine]) -> Result<(), RenderError> {
+    ///     renderer.set_map_lines(MapLineSet::Level, walls)?;
+    ///     renderer.set_map_view(Some(MapView {
+    ///         center: [0.0, 0.0], scale: 1.0 / 1024.0, line_width: 1.0 / 720.0,
+    ///         background_index: 0, grid: None,
+    ///     }))
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Non-finite view values or nonpositive grid spacing return
+    /// [`RenderError::InvalidMapView`] before replacing the current view.
     pub fn set_map_view(
         &mut self,
         view: Option<MapView>,

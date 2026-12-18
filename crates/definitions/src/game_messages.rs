@@ -1,6 +1,15 @@
 use crate::language::common_string;
 
 /// Doom gameplay feedback shown to the player.
+///
+/// ```
+/// use redlink_definitions::{GameMessage, GameMission, classic_map_title, common_string};
+///
+/// assert_eq!(GameMessage::GreenArmor.text(), common_string("GOTARMOR").ok_or("missing text")?);
+/// let mission = GameMission::Tnt;
+/// assert_eq!(classic_map_title(mission, "thustr_1"), mission.string("THUSTR_1"));
+/// # Ok::<(), &'static str>(())
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GameMessage {
     /// Message for picking up green armor.

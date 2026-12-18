@@ -28,6 +28,26 @@ impl ResourceStore {
     ///
     /// Returns [`ResourceError::MissingMap`] for an absent marker and a
     /// decoding error for invalid map or texture data.
+    ///
+    /// ```
+    /// use redlink_resources::{LumpName, ResourceStore};
+    ///
+    /// fn inspect(store: &ResourceStore, name: LumpName) -> Result<(), Box<dyn std::error::Error>> {
+    ///     let (palettes, palette) = store.decode_game_palettes()?;
+    ///     let lighting = store.decode_game_colormaps()?;
+    ///     println!("{} palettes and {} light rows", palettes.palettes().len(), lighting.maps().len());
+    ///     let loaded = store.load_map_with_status(name, &palette, &mut |stage| println!("{stage}"))?;
+    ///     let map = &loaded.map;
+    ///     assert_eq!(map.vertex_count(), map.vertices().len());
+    ///     assert_eq!(map.sector_count(), map.sectors().len());
+    ///     assert_eq!(map.linedef_count(), map.linedefs().len());
+    ///     assert_eq!(map.thing_count(), map.things().len());
+    ///     for lump in map.source_lumps() {
+    ///         println!("{} has {} bytes", lump.name(), lump.bytes().len());
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
     pub fn load_map(
         &self,
         name: LumpName,

@@ -330,6 +330,23 @@ impl PlayerBody {
     }
 
     /// Current health, armor and ammunition state.
+    ///
+    /// ```
+    /// use redlink_engine::{AmmoType, PlayerBody};
+    ///
+    /// fn status(player: &PlayerBody) {
+    ///     let inventory = player.inventory();
+    ///     let ammo = AmmoType::Shells;
+    ///     println!("health {} armor {}", inventory.health(), inventory.armor());
+    ///     println!("shells {}/{}", inventory.ammo(ammo), inventory.max_ammo(ammo));
+    ///     if inventory.powers().invulnerability_tics() > 0 {
+    ///         println!("Invulnerable");
+    ///     }
+    ///     if let Some(weapon) = player.weapon() {
+    ///         println!("{:?} at {:?}", inventory.ready_weapon(), weapon.offset(1.0));
+    ///     }
+    /// }
+    /// ```
     #[must_use]
     pub const fn inventory(self) -> PlayerInventory {
         self.inventory

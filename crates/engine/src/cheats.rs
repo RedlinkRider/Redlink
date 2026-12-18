@@ -39,6 +39,14 @@ pub enum CheatAction {
 }
 
 /// Recognizes cheat sequences from individual ASCII key presses.
+///
+/// ```
+/// use redlink_engine::{CheatAction, CheatInput};
+///
+/// let mut input = CheatInput::default();
+/// let action = "iddqd".chars().find_map(|key| input.push(key));
+/// assert_eq!(action, Some(CheatAction::GodMode));
+/// ```
 #[derive(Clone, Debug, Default)]
 pub struct CheatInput {
     recent: [u8; 10],

@@ -142,6 +142,19 @@ const EPISODE_MAPS: [EpisodeMap; 3] = [
 ];
 
 /// The map of an episode counted from 1; the fourth episode has none.
+///
+/// ```
+/// use redlink_definitions::{episode_map, episode_animation_lump, par_seconds};
+///
+/// if let Some(map) = episode_map(1) {
+///     for (index, animation) in map.animations.iter().enumerate() {
+///         for frame in 0..animation.frames {
+///             println!("{}", episode_animation_lump(1, index, frame));
+///         }
+///     }
+/// }
+/// assert!(par_seconds("E1M1").is_some());
+/// ```
 #[must_use]
 pub fn episode_map(episode: u8) -> Option<&'static EpisodeMap> {
     EPISODE_MAPS.get(usize::from(episode.checked_sub(1)?))

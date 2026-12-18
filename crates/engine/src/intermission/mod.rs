@@ -40,6 +40,21 @@ pub struct IntermissionInput<'a> {
 }
 
 /// Runs the screens between two levels.
+///
+/// ```
+/// use redlink_engine::{Intermission, IntermissionInput, IntermissionPage};
+///
+/// fn first_tic(input: &IntermissionInput<'_>) {
+///     let mut screen = Intermission::new(input);
+///     let outcome = screen.advance(1.0 / 35.0, false);
+///     if let IntermissionPage::Stats(stats) = screen.page() {
+///         println!("Time shown so far {:?}", stats.seconds());
+///     }
+///     if let Some(next) = outcome.next_map {
+///         println!("Load {next}");
+///     }
+/// }
+/// ```
 pub struct Intermission {
     clock: FixedStepClock,
     /// A button press waiting for the next tic.

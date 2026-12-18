@@ -85,6 +85,25 @@ impl AutomapCheat {
 
 /// Per-level automap knowledge. This is gameplay state: it belongs with the
 /// level and its save data, not with a renderer.
+///
+/// ```
+/// use redlink_engine::{AutomapMarks, AutomapState, AutomapView, MapPoint, RuntimeLevel};
+///
+/// fn explore(level: &RuntimeLevel, focus: MapPoint, visible: &[usize]) {
+///     let mut map = AutomapState::new(level);
+///     map.mark_visible_lines(visible.iter().copied());
+///     let mut marks = AutomapMarks::default();
+///     marks.add(focus);
+///     if let Some(mut view) = AutomapView::new(level, focus, 16.0 / 9.0) {
+///         view.toggle_grid();
+///         view.update(Default::default(), focus, 1.0 / 60.0);
+///         for (slot, point) in marks.iter() {
+///             println!("Mark {slot} at {:?}", view.to_frame(point));
+///         }
+///         println!("{} visible lines", map.lines(level).count());
+///     }
+/// }
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AutomapState {
     mapped: Vec<u64>,

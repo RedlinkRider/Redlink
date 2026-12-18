@@ -171,6 +171,17 @@ impl Default for CompatibilityFlags {
 }
 
 /// Rules used to translate and execute one map's specials.
+///
+/// ```
+/// use redlink_definitions::{CompatLevel, CompatibilityProfile, GameFamily};
+///
+/// let classic = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Doom19);
+/// let boom = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Boom);
+/// assert!(classic.has_doom_1666_specials());
+/// assert!(classic.zero_tag_selects_untagged_sectors());
+/// assert!(!boom.zero_tag_selects_untagged_sectors());
+/// assert!(boom.has_generalized_specials());
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CompatibilityProfile {
     /// Game family whose action numbering and rules interpret the map.

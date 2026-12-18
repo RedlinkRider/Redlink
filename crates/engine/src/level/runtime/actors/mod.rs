@@ -346,6 +346,25 @@ impl RuntimeLevel {
     /// Dynamic actors are separate from immutable map things. The spawn
     /// position must resolve to a map sector; callers may then use the actor
     /// query APIs for movement, mover clearance and combat traces.
+    ///
+    /// ```
+    /// use redlink_engine::{ActorSpawnError, RuntimeActorSpawn, RuntimeLevel};
+    ///
+    /// fn temporary_body(level: &mut RuntimeLevel, spawn: RuntimeActorSpawn) -> Result<(), ActorSpawnError> {
+    ///     let before = level.actors().count();
+    ///     let id = level.spawn_actor(spawn)?;
+    ///     assert!(level.actor(id).is_some());
+    ///     assert!(level.remove_actor(id).is_some());
+    ///     assert!(level.actor(id).is_none());
+    ///     assert_eq!(level.actors().count(), before);
+    ///     Ok(())
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Rejects invalid dimensions or coordinates, positions outside the
+    /// level and exhaustion of the actor arena.
     pub fn spawn_actor(
         &mut self,
         spawn: RuntimeActorSpawn,

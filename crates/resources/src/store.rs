@@ -366,6 +366,20 @@ impl ResourceStore {
 
     /// The sprite lump showing `frame` of `sprite` from `rotation`, 1 for
     /// the front to 8, matched by lump name as the original does.
+    ///
+    /// ```
+    /// use redlink_resources::{Namespace, ResourceError, ResourceStore};
+    ///
+    /// fn sprite(store: &ResourceStore) -> Result<(), ResourceError> {
+    ///     if let Some(view) = store.sprite_rotation("TROO", 'A', 1)
+    ///         && let Some(id) = store.find(Namespace::Sprites, view.lump)
+    ///     {
+    ///         let picture = store.decode_picture(id)?;
+    ///         println!("{} pixels wide, mirrored={}", picture.width, view.flipped);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
     #[must_use]
     pub fn sprite_rotation(
         &self,
@@ -438,6 +452,23 @@ impl ResourceStore {
     ///
     /// The iterator includes marker entries, which do not participate in
     /// name resolution but can be significant to format-aware callers.
+    ///
+    /// ```
+    /// use redlink_resources::{ResourceError, ResourceStore};
+    ///
+    /// fn list(store: &mut ResourceStore, path: &str) -> Result<(), ResourceError> {
+    ///     let mount = store.mount_wad_path(path)?;
+    ///     if let Some(entries) = store.mount_entries(mount) {
+    ///         for id in entries {
+    ///             if let Some(info) = store.info(id) {
+    ///                 let current = store.find(info.namespace, info.name) == Some(id);
+    ///                 println!("{} ({} bytes) selected={current}", info.name, store.bytes(id)?.len());
+    ///             }
+    ///         }
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
     pub fn mount_entries(
         &self,
         mount: MountId,

@@ -201,6 +201,24 @@ pub struct MapData {
 /// supplies the base sector. Minisegs and segs without a usable side are
 /// skipped. The input order is significant and must be the seg order from the
 /// owning [`MapSubsector`]. Returns `None` when no seg resolves.
+///
+/// ```
+/// use redlink_definitions::{
+///     MapLinedef, MapSeg,
+///     MapSidedef, resolve_base_subsector_sector,
+/// };
+///
+/// let segs = [MapSeg { start: 0, end: 1, linedef: Some(0), direction: 0 }];
+/// let lines = [MapLinedef {
+///     start: 0, end: 1, front: Some(0), back: None, flags: 0,
+///     special: 0, tag: 0,
+/// }];
+/// let sides = [MapSidedef {
+///     sector: 0, x_offset: 0, y_offset: 0,
+///     upper: None, lower: None, middle: None,
+/// }];
+/// assert_eq!(resolve_base_subsector_sector(&segs, &lines, &sides), Some((0, false)));
+/// ```
 #[must_use]
 pub fn resolve_base_subsector_sector(
     segs: &[MapSeg],
