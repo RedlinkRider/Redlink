@@ -19,7 +19,7 @@ impl SectorMovers {
 
     /// Runs one world tic: the player's weapon and sector, the monsters,
     /// the movers, the lights and the switches.
-    pub fn tic(
+    pub(crate) fn tic(
         &mut self,
         level: &mut RuntimeLevel,
         mut player: Option<&mut PlayerBody>,

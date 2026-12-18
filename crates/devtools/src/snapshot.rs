@@ -4,7 +4,7 @@ use std::io::Write;
 
 use redlink_engine::{
     LevelOptions, LineCrossing, MapPoint, PLAYER_EYE_HEIGHT, PlayerBody,
-    RuntimeLevel, SectorMovers, SimulationRate,
+    SectorMovers, SimulationRate, World,
 };
 use redlink_render::{
     CameraPose, Renderer, RendererSelection, SceneAssets, Screenshot,
@@ -43,11 +43,18 @@ pub fn render_snapshot(
     view: &SnapshotView,
 ) -> Result<Screenshot, DevToolError> {
     let mut level = load_level_scene(resources, map, options)?;
-    let rate = SimulationRate::DEFAULT;
-    let mut movers = SectorMovers::new(&mut level.loaded.level, rate);
-    if !view.steps.is_empty() {
-        run_steps(&mut level.loaded.level, &mut movers, &view.steps)?;
-    }
+    let level_tics = if view.steps.is_empty() {
+        SectorMovers::new(&mut level.loaded.level, SimulationRate::DEFAULT)
+            .level_tics()
+    } else {
+        let player = PlayerBody::spawn(&level.loaded.level)
+            .map_err(DevToolError::PlayerSpawn)?;
+        let mut world = World::new(level.loaded.level, player);
+        run_steps(&mut world, &view.steps);
+        let tics = world.movers().level_tics();
+        level.loaded.level = world.into_level();
+        tics
+    };
     let runtime = &level.loaded.level;
     let eye = match view.at.z {
         Some(z) => z,
@@ -73,13 +80,13 @@ pub fn render_snapshot(
     renderer.set_field_of_view_degrees(view.field_of_view_degrees);
     let SceneFrame { assets, plane_heights, sector_lights } =
         upload_scene(&mut renderer, resources, &level, None)?;
-    renderer.set_camera_pose(camera, movers.level_tics())?;
+    renderer.set_camera_pose(camera, level_tics)?;
     let mut things =
         WorldThingSprites::decode(resources, runtime, &level.palette);
     things.upload(&mut renderer, &assets)?;
     things.sync(
         runtime,
-        movers.level_tics(),
+        level_tics,
         ThingFrame {
             camera,
             view_tangents: renderer.scene_view_tangents(),
@@ -147,30 +154,25 @@ fn upload_scene(
 
 /// Runs `steps` with player one standing at its start, as the game's own
 /// movers and line actions do.
-fn run_steps(
-    level: &mut RuntimeLevel,
-    movers: &mut SectorMovers,
-    steps: &[SnapshotStep],
-) -> Result<(), DevToolError> {
-    let mut player =
-        PlayerBody::spawn(level).map_err(DevToolError::PlayerSpawn)?;
+fn run_steps(world: &mut World, steps: &[SnapshotStep]) {
     for &step in steps {
         match step {
             SnapshotStep::Tics(tics) => {
                 for _ in 0..tics {
-                    movers.tic(level, Some(&mut player));
+                    world.tick_without_player_movement();
                 }
             }
             SnapshotStep::Cross(line) => {
+                let (level, movers, _) = world.parts_mut();
                 movers
                     .cross_line(level, LineCrossing { line, from_front: true });
             }
             SnapshotStep::Use(line) => {
-                movers.use_line_from_front(level, line, &player);
+                let (level, movers, player) = world.parts_mut();
+                movers.use_line_from_front(level, line, player);
             }
         }
     }
-    Ok(())
 }
 
 /// Writes `screenshot` as an RGBA PNG.

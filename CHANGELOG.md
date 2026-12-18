@@ -20,6 +20,9 @@
 
 ### Breaking changes
 
+- Use `World::tick_without_player_movement` for stationary-player diagnostics.
+  `SectorMovers::tic` is internal.
+
 - Advance gameplay with `World::advance` or `World::tick`. The standalone
   elapsed-time methods on `PlayerBody` and `SectorMovers` have been removed.
 

@@ -81,6 +81,23 @@ impl World {
         self.run_tic(command)
     }
 
+    /// Runs one diagnostic tic without player input, movement or pickup checks.
+    ///
+    /// Weapons, sector damage, actors and movers still run, and movers can
+    /// carry the player. A paused world does nothing. Use [`Self::tick`] for
+    /// gameplay and compatibility checks, including play with no input.
+    pub fn tick_without_player_movement(&mut self) {
+        if !self.paused {
+            self.movers.tic(&mut self.level, Some(&mut self.body));
+        }
+    }
+
+    /// Returns the runtime level with its current geometry and actors.
+    #[must_use]
+    pub fn into_level(self) -> RuntimeLevel {
+        self.level
+    }
+
     /// Stops or resumes play, as the original's `paused`.
     pub const fn set_paused(&mut self, paused: bool) {
         self.paused = paused;

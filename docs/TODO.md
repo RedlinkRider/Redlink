@@ -91,6 +91,7 @@ parity plan unless a step is needed sooner.
 - [ ] Only the 35 Hz `SimulationRate` is used. Drop the configurable rate, or
   let `World` run at it, since the player's tic is always 35 Hz.
 - [x] Hide collision buffers and blocking reasons behind the position query API.
+- [x] Route stationary-player diagnostics through `World` and hide the mover tic.
 - [ ] Reassess the remaining low-level exports when the simulation ownership
   changes. The probe and snapshot tools construct `LineCrossing` values and
   the decoded specials expose action enums. Preserve these caller workflows.
