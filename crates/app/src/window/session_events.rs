@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+#[cfg(feature = "devtools")]
 use redlink_input::Action;
 use redlink_render::{FrameStatus, SurfaceSize, screen_position};
 use web_time::Instant;

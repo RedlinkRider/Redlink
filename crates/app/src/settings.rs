@@ -56,8 +56,9 @@ impl WindowSize {
         } else {
             (current + WINDOW_RESOLUTIONS.len() - 1) % WINDOW_RESOLUTIONS.len()
         };
-        let (width, height) = WINDOW_RESOLUTIONS[next];
-        Self::Preset { width, height }
+        WINDOW_RESOLUTIONS
+            .get(next)
+            .map_or(self, |&(width, height)| Self::Preset { width, height })
     }
 
     pub(crate) fn label(self) -> String {

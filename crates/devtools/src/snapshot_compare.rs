@@ -34,7 +34,14 @@ pub fn compare_png(
         .get(..frame.buffer_size())
         .ok_or(DevToolError::BaselineFormat)?
         .chunks_exact(colors.samples())
-        .zip(current.rgba.chunks_exact(4))
+        .zip(
+            current
+                .rgba
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|pixel| pixel.as_slice()),
+        )
         .filter(|(expected, actual)| match (colors, *expected) {
             (png::ColorType::Rgba, rgba) => rgba != *actual,
             (png::ColorType::Rgb, [r, g, b]) => [*r, *g, *b, 255] != *actual,

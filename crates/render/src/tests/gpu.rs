@@ -475,7 +475,7 @@ fn world_sprite_row(light_level: i32, depth: f32) -> Option<u8> {
     sprites
         .update_camera(
             &queue,
-            [0.0, 1.0, 0.0],
+            [0.0, 128.0, 0.0],
             [1.0, 0.0, 0.0],
             0,
             None,
