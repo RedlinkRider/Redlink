@@ -124,3 +124,69 @@ fn clamps_the_sum_of_overlapping_channels() {
     mixer.render(&mut output);
     assert_eq!(output[0], [1.0; 2]);
 }
+
+#[test]
+fn gain_and_pitch_controls_change_active_voice_without_restarting_it() {
+    let mut mixer = Mixer::new(
+        NonZeroU32::new(8000).unwrap(),
+        NonZeroUsize::new(1).unwrap(),
+    );
+    let id = mixer
+        .play(
+            sound(
+                8000,
+                &[128, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            ),
+            [1.0; 2],
+        )
+        .unwrap();
+    let mut first = [[0.0; 2]; 1];
+    mixer.render(&mut first);
+    assert_eq!(first[0], [0.0; 2]);
+    assert_eq!(mixer.set_gain(id, [0.5; 2]), Ok(true));
+    let mut second = [[0.0; 2]; 1];
+    mixer.render(&mut second);
+    assert_eq!(second[0], [127.0 / 256.0; 2]);
+    assert_eq!(mixer.set_pitch(id, 2.0), Ok(true));
+    let mut remaining = [[0.0; 2]; 8];
+    mixer.render(&mut remaining);
+    assert!(mixer.play(sound(8000, &[128; 17]), [1.0; 2]).is_ok());
+}
+
+#[test]
+fn invalid_controls_leave_active_voice_unchanged() {
+    let mut mixer = Mixer::new(
+        NonZeroU32::new(8000).unwrap(),
+        NonZeroUsize::new(1).unwrap(),
+    );
+    let id = mixer.play(sound(8000, &[255; 17]), [1.0; 2]).unwrap();
+    assert_eq!(
+        mixer.set_gain(id, [f32::INFINITY, 0.0]),
+        Err(PlayError::InvalidGain)
+    );
+    assert_eq!(mixer.set_pitch(id, f64::NAN), Err(PlayError::InvalidPitch));
+    assert_eq!(mixer.set_pitch(id, 8.0), Err(PlayError::InvalidPitch));
+    assert_eq!(mixer.set_pitch(id, 0.25), Ok(true));
+    let mut frame = [[0.0; 2]; 1];
+    mixer.render(&mut frame);
+    assert_eq!(frame[0], [127.0 / 128.0; 2]);
+    assert_eq!(mixer.set_gain(id, [0.0; 2]), Ok(true));
+    mixer.render(&mut frame);
+    assert_eq!(frame[0], [0.0; 2]);
+}
+
+#[test]
+fn spatial_gains_pan_attenuate_and_reject_invalid_or_distant_sources() {
+    let center = spatial_gains([0.0, 0.0], 0.0, [0.0, 0.0]).unwrap();
+    assert!((center[0] - 0.70710677).abs() < 0.0001);
+    assert_eq!(center, spatial_gains([0.0, 0.0], 0.0, [160.0, 0.0]).unwrap());
+    assert_eq!(center, spatial_gains([0.0, 0.0], 1.5, [0.0, 0.0]).unwrap());
+    let left = spatial_gains([0.0, 0.0], 0.0, [0.0, 100.0]).unwrap();
+    let right = spatial_gains([0.0, 0.0], 0.0, [0.0, -100.0]).unwrap();
+    assert!(left[0] > left[1]);
+    assert!(right[1] > right[0]);
+    let attenuated = spatial_gains([0.0, 0.0], 0.0, [400.0, 0.0]).unwrap();
+    assert!(attenuated[0] < center[0]);
+    assert!(spatial_gains([0.0, 0.0], 0.0, [1200.0, 0.0]).is_none());
+    assert!(spatial_gains([f64::NAN, 0.0], 0.0, [0.0, 0.0]).is_none());
+}

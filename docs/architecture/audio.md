@@ -14,6 +14,14 @@ set of voice slots. Starting a sound can fail when the slots are occupied, witho
 voice storage. Rendering advances every active voice, including a voice whose gain is zero.
 No audio operation advances or pauses the world simulation.
 
+Channel gain and pitch can change during playback without restarting the sound. Pitch ratios
+from 0.25 through 4 are supported. Invalid controls leave the channel unchanged. Positional
+mixing uses Doom's approximate two-dimensional distance, full volume up to 160 map units,
+and attenuation to silence at 1200. Equal-power stereo panning follows the listener's facing.
+Coincident sources stay centered. These calculations do not implement gameplay noise alerts
+or audible wall occlusion. Distance thresholds follow the original's `S_AdjustSoundParams`.
+The original's map 8 distance exception is not applied by this map-independent helper.
+
 This implementation provides offline effect mixing. Device output, music synthesis, gameplay
 cues and persisted settings are separate integration steps. The app will coordinate their
 lifetimes. The engine owns which game actions produce sound, while the resource layer owns

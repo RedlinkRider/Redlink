@@ -436,6 +436,13 @@ for a classic or community concept.
 
 ## Sound
 
+* **Listener.** The viewpoint used to calculate audible distance and stereo
+  separation. Source: `S_AdjustSoundParams`.
+* **Sound origin.** The position or object from which a sound plays.
+  Source: `S_StartSound` and `S_StopSound`.
+* **Pitch.** The playback-rate adjustment of a sound effect. Source:
+  `S_StartSound` and its pitch argument to `I_StartSound`.
+
 * **Sound effect.** A sound triggered by a game or menu event. Doom uses
   the `DS` prefix for digital effects and `DP` for PC speaker effects.
   Source: `S_StartSound` and Chocolate Doom's `GetSfxLumpName`.

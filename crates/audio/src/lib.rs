@@ -34,6 +34,9 @@ pub enum PlayError {
     /// Either channel gain is non-finite or outside the inclusive `0..=1` range.
     #[error("channel gain must be finite and in 0..=1")]
     InvalidGain,
+    /// Playback ratio is non-finite or outside `0.25..=4.0`.
+    #[error("playback ratio must be finite and in 0.25..=4.0")]
+    InvalidPitch,
     /// Every configured channel slot is occupied.
     #[error("all mixer channels are occupied")]
     CapacityReached,
@@ -48,6 +51,7 @@ struct Voice {
     sound: Arc<DmxSound>,
     position: f64,
     gain: [f32; 2],
+    pitch: f64,
 }
 
 /// A bounded stereo PCM mixer with a fixed set of playback slots.
@@ -109,8 +113,52 @@ impl Mixer {
             .next_id
             .checked_add(1)
             .ok_or(PlayError::ChannelIdsExhausted)?;
-        *slot = Some(Voice { id, sound, position: 0.0, gain });
+        *slot = Some(Voice { id, sound, position: 0.0, gain, pitch: 1.0 });
         Ok(id)
+    }
+
+    /// Changes the stereo gain of an active channel.
+    ///
+    /// Each gain must be finite and in `0..=1`. Returns `Ok(false)` when the
+    /// channel is no longer active.
+    pub fn set_gain(
+        &mut self,
+        id: ChannelId,
+        gain: [f32; 2],
+    ) -> Result<bool, PlayError> {
+        if !gain
+            .into_iter()
+            .all(|value| value.is_finite() && (0.0..=1.0).contains(&value))
+        {
+            return Err(PlayError::InvalidGain);
+        }
+        let Some(voice) = self.active_voice_mut(id) else { return Ok(false) };
+        voice.gain = gain;
+        Ok(true)
+    }
+
+    /// Changes the playback-rate ratio of an active channel.
+    ///
+    /// `1.0` preserves the source rate. Values from `0.25` through `4.0` are
+    /// supported. Returns `Ok(false)` when the channel is no longer active.
+    pub fn set_pitch(
+        &mut self,
+        id: ChannelId,
+        ratio: f64,
+    ) -> Result<bool, PlayError> {
+        if !ratio.is_finite() || !(0.25..=4.0).contains(&ratio) {
+            return Err(PlayError::InvalidPitch);
+        }
+        let Some(voice) = self.active_voice_mut(id) else { return Ok(false) };
+        voice.pitch = ratio;
+        Ok(true)
+    }
+
+    fn active_voice_mut(&mut self, id: ChannelId) -> Option<&mut Voice> {
+        self.slots
+            .iter_mut()
+            .filter_map(Option::as_mut)
+            .find(|voice| voice.id == id)
     }
 
     /// Stops one channel, returning whether that ID was active.
@@ -167,6 +215,7 @@ impl Mixer {
                     *mix += sample * gain;
                 }
                 voice.position += f64::from(voice.sound.sample_rate())
+                    * voice.pitch
                     / f64::from(self.output_rate.get());
                 if voice.position >= samples.len() as f64 {
                     *slot = None;
@@ -178,6 +227,9 @@ impl Mixer {
         }
     }
 }
+
+mod spatial;
+pub use spatial::spatial_gains;
 
 #[cfg(test)]
 mod tests;
