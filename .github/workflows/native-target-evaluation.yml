@@ -1,0 +1,109 @@
+name: Native target evaluation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            host: x86_64-unknown-linux-gnu
+            target: x86_64-unknown-linux-gnu
+            tests: run
+          - runner: ubuntu-24.04-arm
+            host: aarch64-unknown-linux-gnu
+            target: aarch64-unknown-linux-gnu
+            tests: run
+          - runner: ubuntu-24.04
+            host: x86_64-unknown-linux-gnu
+            target: i686-unknown-linux-gnu
+            tests: run
+            setup: multilib
+          - runner: windows-2022
+            host: x86_64-pc-windows-msvc
+            target: x86_64-pc-windows-msvc
+            tests: run
+          - runner: windows-2022
+            host: x86_64-pc-windows-msvc
+            target: i686-pc-windows-msvc
+            tests: run
+          - runner: windows-11-arm
+            host: aarch64-pc-windows-msvc
+            target: aarch64-pc-windows-msvc
+            tests: run
+          - runner: ubuntu-24.04
+            host: x86_64-unknown-linux-gnu
+            target: x86_64-pc-windows-gnu
+            tests: compile
+            setup: mingw
+          - runner: macos-15
+            host: aarch64-apple-darwin
+            target: aarch64-apple-darwin
+            tests: run
+          - runner: macos-15-intel
+            host: x86_64-apple-darwin
+            target: x86_64-apple-darwin
+            tests: run
+    env:
+      RUST_HOST: ${{ matrix.host }}
+      RUST_TARGET: ${{ matrix.target }}
+      RUST_TEST_THREADS: "1"
+      TEST_MODE: ${{ matrix.tests }}
+      CARGO_TERM_COLOR: always
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Rust toolchain
+        id: toolchain
+        shell: bash
+        run: |
+          version=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+          test -n "$version"
+          toolchain="$version-$RUST_HOST"
+          rustup toolchain install "$toolchain" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+          rustc +"$toolchain" -vV
+          rustc +"$toolchain" -vV | grep -Fx "host: $RUST_HOST"
+          rustup target add --toolchain "$toolchain" "$RUST_TARGET"
+
+      - name: Install 32-bit Linux linker
+        if: matrix.setup == 'multilib'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-multilib
+
+      - name: Install Windows GNU linker
+        if: matrix.setup == 'mingw'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
+          echo CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc >> "$GITHUB_ENV"
+
+      - name: Check workspace
+        shell: bash
+        run: cargo check --locked --workspace --target "$RUST_TARGET"
+
+      - name: Test workspace
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        shell: bash
+        run: |
+          if [ "$TEST_MODE" = run ]; then
+            cargo test --locked --workspace --target "$RUST_TARGET"
+          else
+            cargo test --locked --workspace --target "$RUST_TARGET" --no-run
+          fi
+
+      - name: Build release executable
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        shell: bash
+        run: cargo build --locked --release --package redlink --target "$RUST_TARGET"

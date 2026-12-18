@@ -262,14 +262,10 @@ Expand these into smaller tasks only as their prerequisites become active.
 
 ## Later: distribution
 
-- [ ] Choose supported native targets and graphics backends.
-  - [ ] Evaluate Windows x86_64 with MSVC (`x86_64-pc-windows-msvc`).
-  - [ ] Evaluate macOS Apple Silicon and Intel
-    (`aarch64-apple-darwin` and `x86_64-apple-darwin`), potentially as a
-    universal app.
-  - [ ] Evaluate Linux ARM64 (`aarch64-unknown-linux-gnu`).
-  - [ ] Evaluate Android ARM64 (`aarch64-linux-android`), a Rust Tier 2 target
-    that would need mobile lifecycle, touch controls, and app packaging.
+- [ ] Run [Native target evaluation](../.github/workflows/native-target-evaluation.yml)
+  and record the results, including the Windows GNU test compilation limit.
+- [ ] Evaluate the lifecycle, touch controls and packaging needed for Android
+  ARM64 (`aarch64-linux-android`).
 - [ ] Add CI and reproducible release builds for the supported matrix.
 - [ ] Define platform paths for saves, logs and resources, beside the
   configuration folder settings already use.
