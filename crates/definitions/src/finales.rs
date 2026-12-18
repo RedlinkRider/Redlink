@@ -15,6 +15,18 @@ pub struct FinaleText {
 /// The finale text shown on leaving `map` in `mission`'s game. TNT and
 /// Plutonia have their own texts over Doom II's flats.
 #[must_use]
+///
+/// ```
+/// use redlink_definitions::{finale_text, GameMission, MapNamingScheme, COMMERCIAL_TITLE_PAGES};
+///
+/// let mission = GameMission::for_scheme(MapNamingScheme::Numbered);
+/// assert!(mission.string("HUSTR_1").is_some());
+/// assert!(COMMERCIAL_TITLE_PAGES.iter().all(|page| page.tics > 0));
+/// assert!(finale_text("MAP01", mission).is_none());
+/// let finale = finale_text("MAP06", mission).ok_or("missing finale")?;
+/// assert!(!finale.text.is_empty());
+/// # Ok::<(), &'static str>(())
+/// ```
 pub fn finale_text(map: &str, mission: GameMission) -> Option<FinaleText> {
     let map = map.to_ascii_uppercase();
     let (flat, text) = if let Some(number) = map.strip_prefix("MAP") {

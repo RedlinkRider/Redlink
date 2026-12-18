@@ -34,6 +34,28 @@ impl FlatCatalog {
     /// animations name such a range by its ends. `None` when either is
     /// absent or `last` precedes `first`.
     #[must_use]
+    ///
+    /// ```
+    /// use redlink_resources::{ResourceStore, LumpName};
+    ///
+    /// fn inspect(store: &ResourceStore) -> Result<(), Box<dyn std::error::Error>> {
+    ///     let flats = store.decode_flats()?;
+    ///     let first = LumpName::parse("NUKAGE1")?;
+    ///     let last = LumpName::parse("NUKAGE3")?;
+    ///     if let Some((number, names)) = flats.sequence(first, last) {
+    ///         for (offset, name) in names.iter().enumerate() {
+    ///             if let Some(image) = flats.get(*name) {
+    ///                 println!("{}: {name}, {}x{}", number + offset, image.width, image.height);
+    ///             }
+    ///         }
+    ///     }
+    ///     let walls = store.decode_wall_textures()?;
+    ///     if let Some(height) = walls.height(LumpName::parse("STARTAN3")?) {
+    ///         println!("Wall height: {height}");
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
     pub fn sequence(
         &self,
         first: LumpName,

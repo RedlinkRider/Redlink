@@ -99,6 +99,17 @@ impl ResourceStore {
     ///
     /// Returns a decode error for a malformed definition lump read by the profile.
     /// A profile that ignores these lumps returns `(None, None)`.
+    ///
+    /// ```
+    /// use redlink_resources::ResourceStore;
+    /// use redlink_definitions::{CompatLevel, CompatibilityProfile, GameFamily};
+    ///
+    /// let store = ResourceStore::new();
+    /// let profile = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Boom);
+    /// let (animations, switches) = store.decode_texture_definitions(profile)?;
+    /// assert!(animations.is_none() && switches.is_none());
+    /// # Ok::<(), redlink_resources::ResourceError>(())
+    /// ```
     pub fn decode_texture_definitions(
         &self,
         profile: CompatibilityProfile,
