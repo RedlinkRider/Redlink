@@ -481,10 +481,14 @@ a mechanical commit (below).
   tests, and documentation may all serve that concern. Put unrelated
   improvements in separate commits, even when they affect the same subsystem.
 * Every non-version-step commit subject MUST begin with a prefix identifying
-  the area it impacts, followed by a colon and a space (for example,
-  `input: Extract gameplay input state`). Choose a precise prefix for the
-  change. A commit whose purpose is performance may use `perf:` instead of
-  an area prefix. The prefix counts toward the
+  the specific subsystem it impacts within the crate, followed by a colon
+  and a space (for example, `resources/audio: Decode MUS music scores`).
+  A crate name alone is insufficient when the change affects a narrower
+  subsystem. Use `crate/subsystem` for work within one crate, or the shared
+  subsystem name for work across crates. For repository-wide concerns such
+  as build tooling or documentation policy, name that concern. Performance
+  commits follow the same specificity rule and may add `perf/` before the
+  impact prefix. The prefix counts toward the
   72-character maximum. Subjects MUST use the imperative mood. Mechanical
   commits still name the mechanical operation in the subject, such as a move,
   rename, or formatting pass.

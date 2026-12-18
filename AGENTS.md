@@ -115,8 +115,11 @@ Agents MUST follow the commit-size rules in
       `cargo xtask check` there with a separate `CARGO_TARGET_DIR`.
    4. Hand over a commit message with a subject at most 72 characters,
       following the impact-prefix and mechanical-operation rules in
-      [Shape of a commit](docs/engineering-standards.md#shape-of-a-commit). The
-      version-step subject remains the exact target version. Include the
+      [Shape of a commit](docs/engineering-standards.md#shape-of-a-commit).
+      The prefix identifies the affected subsystem within the crate, such as
+      `resources/audio`, rather than only naming the crate. Cross-crate work
+      uses the shared subsystem name.
+      The version-step subject remains the exact target version. Include the
       reason when production staged LOC exceeds 300.
    5. Wait for the owner to confirm the commit before staging or
       implementing the next one.
