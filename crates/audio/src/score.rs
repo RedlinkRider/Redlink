@@ -249,6 +249,10 @@ impl MusicScore {
         self.sample_rate.get()
     }
 
+    pub(crate) const fn nonzero_sample_rate(&self) -> NonZeroU32 {
+        self.sample_rate
+    }
+
     /// Returns the total score duration in output frames.
     /// See [`MusicScore::from_mus`] and [`MusicScore::from_midi`] for examples.
     #[must_use]

@@ -380,5 +380,8 @@ pub use score::{MusicScore, MusicScoreError, ScheduledEvent};
 mod opl;
 pub use opl::OplSynth;
 
+mod player;
+pub use player::MusicPlayer;
+
 #[cfg(test)]
 mod tests;

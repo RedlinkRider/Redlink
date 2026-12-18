@@ -69,6 +69,13 @@ Zero clocks or tempos and arithmetic overflow produce explicit errors.
 The timeline does not own an audio device or advance the game simulation. It will drive the
 music synthesizers independently of the world's 35 Hz tic.
 
+`MusicPlayer` consumes this frame-based timeline and sends events to the OPL synthesizer while
+rendering stereo frames. Looping restarts the score at its beginning. Non-looping playback keeps
+rendering after the final event until the synth's release tails finish, then produces silence.
+A score with no duration produces silence. Rendering in different buffer partitions must produce
+the same samples and playback state. Tests for these player behaviors are pending. The player
+currently renders offline and is not connected to device music playback.
+
 ## OPL synthesis
 
 The OPL synthesizer uses `opal_nrp` 0.3.0, a safe Rust OPL3 emulator licensed MIT with Rust 1.100
