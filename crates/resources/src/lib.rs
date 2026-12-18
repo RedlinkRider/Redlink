@@ -39,7 +39,7 @@ mod map_titles;
 mod png;
 mod store;
 
-pub use audio::DmxSound;
+pub use audio::{DmxSound, MusEvent, MusEventKind, MusScore};
 pub use definitions::{AnimatedDefinition, SwitchDefinition};
 pub use graphics::{
     ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet,

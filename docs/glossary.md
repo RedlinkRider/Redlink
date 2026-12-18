@@ -443,6 +443,8 @@ for a classic or community concept.
   sound library. Its header gives the sample rate and the length of the
   padded unsigned 8-bit mono data. Source: Chocolate Doom's
   [`CacheSFX`](https://github.com/chocolate-doom/chocolate-doom/blob/master/src/i_sdlsound.c).
+* **MUS score.** Music stored as a MUS header, instrument patch list, and
+  typed event stream. Source: [MUS Format](https://moddingwiki.shikadi.net/wiki/MUS_Format).
 
 ## Text
 

@@ -66,6 +66,15 @@ the declared body must exceed 48 bytes and fit in the lump. The sample slice exc
 and last 16 bytes of that body and any bytes beyond it. The decoded sound owns its data and
 exposes unsigned 8-bit mono samples at the recorded rate. Mixing and resampling belong to playback.
 
+For MUS music, resolve the selected lump by name in the global namespace and call
+[`ResourceStore::decode_mus_score`](../../crates/resources/src/audio.rs). The result owns the score
+header, instrument list and typed event stream, including channel and delay fields. Parsing is strict
+for malformed headers and events. The MUS header is 16 bytes: the count is followed by a reserved
+word, then the instrument list begins at byte 16. The adapter reads the list from that offset because
+the current `crustywad` projection starts it two bytes early; malformed or truncated tables produce
+an empty instrument list. Score-length overruns are accepted. MUS-to-MIDI conversion and playback
+belong to later audio layers.
+
 The resource crate also strictly decodes resolved classic graphics entries into Redlink-owned, renderer-neutral records.
 `PLAYPAL` becomes an ordered palette set, pictures and sprites become indexed images with signed draw offsets and
 coverage bytes, and flats become opaque 64×64 indexed images. Indexed images can be expanded to RGBA8 without depending

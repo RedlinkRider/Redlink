@@ -5,6 +5,7 @@ mod definitions;
 mod flats;
 mod maps;
 mod mounting;
+mod music;
 mod palettes;
 mod pictures;
 mod sprites;
