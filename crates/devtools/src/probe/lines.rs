@@ -117,12 +117,8 @@ fn meet(
     match meeting {
         Meeting::Use => {
             if let Some((spot, angle)) = in_front(line) {
-                let (level, _, body) = world.parts_mut();
-                let _ = write!(
-                    events,
-                    "tp{} ",
-                    body.teleport_to(level, spot, angle)
-                );
+                let _ =
+                    write!(events, "tp{} ", world.teleport_player(spot, angle));
             }
             let _ = write!(events, "{:?} ", world.use_line_from_front(index));
             let _ = write!(events, "{:?} ", world.use_line());
@@ -138,12 +134,8 @@ fn meet(
         }
         Meeting::WalkOver => {
             if let Some((spot, angle)) = in_front(line) {
-                let (level, _, body) = world.parts_mut();
-                let _ = write!(
-                    events,
-                    "tp{} ",
-                    body.teleport_to(level, spot, angle)
-                );
+                let _ =
+                    write!(events, "tp{} ", world.teleport_player(spot, angle));
                 let crossing = LineCrossing { line: index, from_front: true };
                 let outcome = world.cross_player_line(crossing);
                 let _ = write!(events, "{outcome:?} ");

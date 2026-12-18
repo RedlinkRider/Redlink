@@ -20,6 +20,9 @@
 
 ### Breaking changes
 
+- Use `World::teleport_player` to reposition the player in diagnostics.
+  `World::parts_mut` is internal to engine tests.
+
 - Use `World` for direct linedef activation in diagnostics. The corresponding
   `SectorMovers` methods are internal.
 

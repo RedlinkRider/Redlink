@@ -203,23 +203,23 @@ impl Session {
         let mut marks = Vec::new();
         let mut exits = Vec::new();
         for tic in 0..self.tics {
-            let (level, _, body) = world.parts_mut();
             script.change_movement(&mut command);
             if script.below(40) == 0 {
+                let body = world.body_mut();
                 body.hold_attack(!body.attack_held());
             }
             if self.god && tic % 140 == 70 {
-                hop_to_a_monster(level, body, &mut script);
+                hop_to_a_monster(&mut world, &mut script);
             }
             if (tic / 140) % 2 == 1
-                && body.is_alive()
-                && hunt(level, body, &mut command)
+                && world.body().is_alive()
+                && hunt(world.level(), world.body(), &mut command)
             {
-                body.hold_attack(true);
+                world.body_mut().hold_attack(true);
             }
             if script.below(90) == 0 {
                 let slot = u8::try_from(script.below(7)).unwrap_or(0);
-                body.select_weapon_slot(1 + slot);
+                world.body_mut().select_weapon_slot(1 + slot);
             }
             let use_line = script.below(25) == 0;
             let outcome = world.advance(command, use_line, step);
@@ -260,12 +260,9 @@ impl Session {
 
 /// Moves the player next to a random living monster, trying four sides
 /// and a diagonal.
-fn hop_to_a_monster(
-    level: &RuntimeLevel,
-    body: &mut PlayerBody,
-    script: &mut Script,
-) {
-    let alive: Vec<MapPoint> = level
+fn hop_to_a_monster(world: &mut World, script: &mut Script) {
+    let alive: Vec<MapPoint> = world
+        .level()
         .actors()
         .filter(|actor| actor.is_alive() && actor.is_shootable())
         .map(|actor| actor.position())
@@ -276,7 +273,7 @@ fn hop_to_a_monster(
     {
         let angle = u16::try_from(script.below(360)).unwrap_or(0);
         let spot = MapPoint { x: monster.x + dx, y: monster.y + dy };
-        if body.teleport_to(level, spot, angle) {
+        if world.teleport_player(spot, angle) {
             break;
         }
     }

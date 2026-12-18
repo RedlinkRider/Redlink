@@ -48,9 +48,8 @@ pub(super) fn pickups(probe: &Probe, game: &Game) -> String {
             }
             for state in 0..STATES {
                 let mut world = base.clone();
-                let (level, _, body) = world.parts_mut();
-                prepare(body, state);
-                let arrived = body.teleport_to(level, item.position, 0);
+                prepare(world.body_mut(), state);
+                let arrived = world.teleport_player(item.position, 0);
                 let mut digest = Digest::new();
                 for _ in 0..3 {
                     let command = PlayerCommand::default();

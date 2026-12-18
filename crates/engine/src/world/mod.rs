@@ -179,9 +179,19 @@ impl World {
         self.body.view_pose_with_bob(bob, self.movers.interpolation_alpha())
     }
 
-    /// All three parts at once, for tools that meet lines or move the player
-    /// themselves.
-    pub const fn parts_mut(
+    /// Repositions the player for a diagnostic if the body fits.
+    /// The angle is in map degrees and rounds down to a multiple of 45.
+    /// Returns false without moving the player when the position is blocked.
+    pub fn teleport_player(
+        &mut self,
+        position: MapPoint,
+        angle_degrees: u16,
+    ) -> bool {
+        self.body.teleport_to(&self.level, position, angle_degrees)
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn parts_mut(
         &mut self,
     ) -> (&mut RuntimeLevel, &mut SectorMovers, &mut PlayerBody) {
         (&mut self.level, &mut self.movers, &mut self.body)
