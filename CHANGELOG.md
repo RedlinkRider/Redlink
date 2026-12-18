@@ -19,6 +19,8 @@
 
 - Schedule MUS and MIDI channel events at the selected audio output rate.
 
+- Mix scheduled OPL music with sound effects through the native output callback.
+
 - Render scheduled music through an offline OPL `MusicPlayer` with looping and release-tail handling.
 
 - Render OPL3 music from mounted GENMIDI banks with offline stereo synthesis.

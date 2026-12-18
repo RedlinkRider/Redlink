@@ -172,6 +172,13 @@ impl MusicPlayer {
         self.position_frames
     }
 
+    /// Returns the output sample rate used to build the timeline and synthesizer.
+    /// See [`MusicPlayer::opl`] for an example.
+    #[must_use]
+    pub fn sample_rate(&self) -> u32 {
+        self.score.sample_rate()
+    }
+
     /// Enables or disables looping after the current score iteration.
     /// See [`MusicPlayer::opl`] for an example.
     pub fn set_looping(&mut self, looping: bool) {

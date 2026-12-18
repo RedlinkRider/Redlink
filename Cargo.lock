@@ -1804,6 +1804,7 @@ dependencies = [
  "opal_nrp",
  "redlink-resources",
  "rtrb",
+ "stats_alloc",
  "thiserror 2.0.21",
 ]
 

@@ -16,3 +16,6 @@ thiserror.workspace = true
 cpal.workspace = true
 rtrb.workspace = true
 opal_nrp.workspace = true
+
+[dev-dependencies]
+stats_alloc.workspace = true

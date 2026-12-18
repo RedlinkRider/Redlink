@@ -28,10 +28,10 @@ it. Lower numeric priorities are more important, as in Doom. At capacity, an ori
 can replace the oldest sound with the worst eligible priority. A rejected start changes nothing.
 Anonymous starts preserve their non-stealing capacity behavior.
 
-This implementation provides offline effect mixing and a standalone native output API. OPL music
-synthesis is available offline, while device music playback, gameplay cues and persisted settings
-remain separate integration steps. The app will coordinate their lifetimes. The engine owns which
-game actions produce sound, while the resource layer owns which mounted data those sounds use.
+This implementation provides offline effect mixing, offline OPL music synthesis, and a native
+output API that mixes effect and music buses. Callers coordinate their lifetimes. The engine owns
+which game actions produce sound, while the resource layer owns which mounted data those sounds
+use. Gameplay cues and persisted settings remain separate integration steps.
 
 Native device output uses CPAL 0.18.2 with default features disabled. CPAL is Apache-2.0 and
 requires Rust 1.85. Linux builds require ALSA development files even when runtime audio is
@@ -46,6 +46,15 @@ mixes into CPAL's supplied buffer and reports stream errors through an atomic fl
 outside the callback. The complete output module compiles for Linux x86_64 GNU and Windows
 x86_64 GNU. On 2026-12-18, the Linux default stream started and ran without a reported stream
 error outside the sandbox. Windows device startup and audible playback remain unverified.
+
+Music players are sent to the callback as boxed values through the bounded command queue. The
+callback renders music and effects into separate preallocated frames, applies independent bus
+gains and then master gain, and adds the buses for output. When a player is replaced or stopped,
+the callback transfers its box to a second bounded queue. The application drains that queue and
+drops retired players outside the callback, keeping synth destruction and deallocation off the
+real-time thread. On 2026-12-18, the Linux default device at 48000 Hz accepted and retired an OPL
+music player, rejected a mismatched-rate player, and reported no stream error. Master gain was
+zero for this smoke test. Audible output quality and callback latency remain unmeasured.
 
 ## Verification
 
@@ -72,9 +81,10 @@ music synthesizers independently of the world's 35 Hz tic.
 `MusicPlayer` consumes this frame-based timeline and sends events to the OPL synthesizer while
 rendering stereo frames. Looping restarts the score at its beginning. Non-looping playback keeps
 rendering after the final event until the synth's release tails finish, then produces silence.
-A score with no duration produces silence. Rendering in different buffer partitions must produce
-the same samples and playback state. Tests for these player behaviors are pending. The player
-currently renders offline and is not connected to device music playback.
+A score with no duration produces silence. Rendering in different buffer partitions produces
+the same samples and playback state. These player behaviors have unit coverage. A warmed-up
+allocation guard covers looping player and effect mixer rendering. Device integration wraps and
+retires players outside the callback. The native smoke test is described above.
 
 ## OPL synthesis
 
@@ -91,4 +101,4 @@ claimed to reproduce the original DMX frequency quantization or voice allocation
 waveform checks cover note lifecycle and controller behavior. On 2026-12-18, three-second renders
 of D_E1M1 in Doom shareware and Freedoom Phase 1, and D_RUNNIN in Doom II and Freedoom Phase 2,
 produced finite, nonzero stereo output. This does not establish perceptual fidelity. The OPL
-synthesizer is not yet connected to device music playback.
+synthesizer can now be sent through native device output.

@@ -4,9 +4,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample};
-use rtrb::{Consumer, Producer, RingBuffer};
+use rtrb::{Consumer, Producer, PushError, RingBuffer};
 
-use crate::{DmxSound, Mixer, PlayError, SoundOrigin};
+use crate::{DmxSound, Mixer, MusicPlayer, PlayError, SoundOrigin};
 
 const COMMAND_CAPACITY: usize = 256;
 
@@ -37,6 +37,16 @@ pub enum OutputError {
     /// A control value is invalid.
     #[error(transparent)]
     InvalidControl(#[from] PlayError),
+    /// A music player was built for a different output rate.
+    #[error(
+        "music player rate {player} Hz does not match output rate {output} Hz"
+    )]
+    SampleRateMismatch {
+        /// Sample rate of the output stream.
+        output: u32,
+        /// Sample rate requested by the music player.
+        player: u32,
+    },
 }
 
 enum Command {
@@ -58,13 +68,22 @@ enum Command {
     Stop(SoundOrigin),
     StopAll,
     MasterGain(f32),
+    StartMusic(Box<MusicPlayer>),
+    StopMusic,
+    MusicGain(f32),
+    EffectsGain(f32),
 }
 
 struct Runtime {
     mixer: Mixer,
     commands: Consumer<Command>,
+    retired: Producer<Box<MusicPlayer>>,
     channels: usize,
     master_gain: f32,
+    effects_gain: f32,
+    music_gain: f32,
+    music: Option<Box<MusicPlayer>>,
+    pending_retirement: Option<Box<MusicPlayer>>,
 }
 
 impl Runtime {
@@ -73,17 +92,35 @@ impl Runtime {
         channels: u16,
         max_channels: NonZeroUsize,
         commands: Consumer<Command>,
+        retired: Producer<Box<MusicPlayer>>,
     ) -> Self {
         Self {
             mixer: Mixer::new(sample_rate, max_channels),
             commands,
+            retired,
             channels: usize::from(channels).max(1),
             master_gain: 1.0,
+            effects_gain: 1.0,
+            music_gain: 1.0,
+            music: None,
+            pending_retirement: None,
         }
     }
 
     fn apply_commands(&mut self) {
+        self.flush_retirement();
         for _ in 0..COMMAND_CAPACITY {
+            let replaces_music = matches!(
+                self.commands.peek(),
+                Ok(Command::StartMusic(_) | Command::StopMusic)
+            );
+            if replaces_music
+                && self.music.is_some()
+                && (self.pending_retirement.is_some()
+                    || self.retired.slots() == 0)
+            {
+                break;
+            }
             let Ok(command) = self.commands.pop() else { break };
             match command {
                 Command::Play { sound, gain, origin, priority, pitch } => {
@@ -104,7 +141,26 @@ impl Runtime {
                 }
                 Command::StopAll => self.mixer.stop_all(),
                 Command::MasterGain(gain) => self.master_gain = gain,
+                Command::StartMusic(player) => self.replace_music(Some(player)),
+                Command::StopMusic => self.replace_music(None),
+                Command::MusicGain(gain) => self.music_gain = gain,
+                Command::EffectsGain(gain) => self.effects_gain = gain,
             }
+        }
+    }
+
+    fn replace_music(&mut self, player: Option<Box<MusicPlayer>>) {
+        if let Some(old) = std::mem::replace(&mut self.music, player)
+            && let Err(PushError::Full(old)) = self.retired.push(old)
+        {
+            self.pending_retirement = Some(old);
+        }
+    }
+
+    fn flush_retirement(&mut self) {
+        let Some(old) = self.pending_retirement.take() else { return };
+        if let Err(PushError::Full(old)) = self.retired.push(old) {
+            self.pending_retirement = Some(old);
         }
     }
 
@@ -113,12 +169,25 @@ impl Runtime {
         T: SizedSample + FromSample<f32>,
     {
         self.apply_commands();
-        let mut frame = [[0.0f32; 2]];
+        let mut effects = [[0.0f32; 2]];
+        let mut music = [[0.0f32; 2]];
         for output_frame in data.chunks_exact_mut(self.channels) {
-            self.mixer.render(&mut frame);
-            let [[left, right]] = frame;
-            let left = left * self.master_gain;
-            let right = right * self.master_gain;
+            self.mixer.render(&mut effects);
+            if let Some(player) = self.music.as_mut() {
+                player.render(&mut music);
+            } else {
+                music = [[0.0; 2]];
+            }
+            let [[effect_left, effect_right]] = effects;
+            let [[music_left, music_right]] = music;
+            let left = ((effect_left * self.effects_gain
+                + music_left * self.music_gain)
+                * self.master_gain)
+                .clamp(-1.0, 1.0);
+            let right = ((effect_right * self.effects_gain
+                + music_right * self.music_gain)
+                * self.master_gain)
+                .clamp(-1.0, 1.0);
             let mut outputs = output_frame.iter_mut();
             if self.channels == 1 {
                 if let Some(sample) = outputs.next() {
@@ -150,6 +219,8 @@ impl Runtime {
 pub struct AudioOutput {
     _stream: cpal::Stream,
     producer: Producer<Command>,
+    retired: Consumer<Box<MusicPlayer>>,
+    sample_rate: u32,
     sounds: Vec<Arc<DmxSound>>,
     stream_failed: Arc<AtomicBool>,
 }
@@ -196,13 +267,17 @@ impl AudioOutput {
             .map_err(OutputError::Configuration)?;
         let format = supported.sample_format();
         let config = supported.config();
+        let sample_rate = config.sample_rate;
         let (producer, consumer) = RingBuffer::new(COMMAND_CAPACITY);
+        let (retired_producer, retired_consumer) =
+            RingBuffer::new(COMMAND_CAPACITY + 1);
         let failed = Arc::new(AtomicBool::new(false));
         let stream = match format {
             SampleFormat::I8 => build::<i8>(
                 &device,
                 config,
                 consumer,
+                retired_producer,
                 max_channels,
                 failed.clone(),
             )?,
@@ -210,6 +285,7 @@ impl AudioOutput {
                 &device,
                 config,
                 consumer,
+                retired_producer,
                 max_channels,
                 failed.clone(),
             )?,
@@ -217,6 +293,7 @@ impl AudioOutput {
                 &device,
                 config,
                 consumer,
+                retired_producer,
                 max_channels,
                 failed.clone(),
             )?,
@@ -224,6 +301,7 @@ impl AudioOutput {
                 &device,
                 config,
                 consumer,
+                retired_producer,
                 max_channels,
                 failed.clone(),
             )?,
@@ -231,6 +309,7 @@ impl AudioOutput {
                 &device,
                 config,
                 consumer,
+                retired_producer,
                 max_channels,
                 failed.clone(),
             )?,
@@ -238,6 +317,7 @@ impl AudioOutput {
                 &device,
                 config,
                 consumer,
+                retired_producer,
                 max_channels,
                 failed.clone(),
             )?,
@@ -245,6 +325,7 @@ impl AudioOutput {
                 &device,
                 config,
                 consumer,
+                retired_producer,
                 max_channels,
                 failed.clone(),
             )?,
@@ -252,6 +333,7 @@ impl AudioOutput {
                 &device,
                 config,
                 consumer,
+                retired_producer,
                 max_channels,
                 failed.clone(),
             )?,
@@ -259,6 +341,7 @@ impl AudioOutput {
                 &device,
                 config,
                 consumer,
+                retired_producer,
                 max_channels,
                 failed.clone(),
             )?,
@@ -266,6 +349,7 @@ impl AudioOutput {
                 &device,
                 config,
                 consumer,
+                retired_producer,
                 max_channels,
                 failed.clone(),
             )?,
@@ -273,6 +357,7 @@ impl AudioOutput {
                 &device,
                 config,
                 consumer,
+                retired_producer,
                 max_channels,
                 failed.clone(),
             )?,
@@ -280,6 +365,7 @@ impl AudioOutput {
                 &device,
                 config,
                 consumer,
+                retired_producer,
                 max_channels,
                 failed.clone(),
             )?,
@@ -291,9 +377,77 @@ impl AudioOutput {
         Ok(Self {
             _stream: stream,
             producer,
+            retired: retired_consumer,
+            sample_rate,
             sounds: Vec::new(),
             stream_failed: failed,
         })
+    }
+
+    /// Returns the output device sample rate in hertz.
+    /// See [`AudioOutput::open_default`] for an example.
+    #[must_use]
+    pub const fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    /// Queues a music player whose sample rate matches this output device.
+    /// Replacing active music retires its player on the output owner thread.
+    /// See [`AudioOutput::open_default`] for an example.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OutputError::SampleRateMismatch`] for a different rate or
+    /// [`OutputError::QueueFull`] when the bounded command queue is full.
+    pub fn start_music(
+        &mut self,
+        player: MusicPlayer,
+    ) -> Result<(), OutputError> {
+        if player.sample_rate() != self.sample_rate {
+            return Err(OutputError::SampleRateMismatch {
+                output: self.sample_rate,
+                player: player.sample_rate(),
+            });
+        }
+        self.push(Command::StartMusic(Box::new(player)))
+    }
+
+    /// Queues stopping the active music player.
+    /// See [`AudioOutput::open_default`] for an example.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OutputError::QueueFull`] when the bounded command queue is full.
+    pub fn stop_music(&mut self) -> Result<(), OutputError> {
+        self.push(Command::StopMusic)
+    }
+
+    /// Queues a linear music-bus gain in `0..=1`.
+    /// See [`AudioOutput::open_default`] for an example.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OutputError::InvalidControl`] for non-finite or out-of-range
+    /// gains, or [`OutputError::QueueFull`] when the queue is full.
+    pub fn set_music_gain(&mut self, gain: f32) -> Result<(), OutputError> {
+        if !gain.is_finite() || !(0.0..=1.0).contains(&gain) {
+            return Err(OutputError::InvalidControl(PlayError::InvalidGain));
+        }
+        self.push(Command::MusicGain(gain))
+    }
+
+    /// Queues a linear effects-bus gain in `0..=1`.
+    /// See [`AudioOutput::open_default`] for an example.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OutputError::InvalidControl`] for non-finite or out-of-range
+    /// gains, or [`OutputError::QueueFull`] when the queue is full.
+    pub fn set_effects_gain(&mut self, gain: f32) -> Result<(), OutputError> {
+        if !gain.is_finite() || !(0.0..=1.0).contains(&gain) {
+            return Err(OutputError::InvalidControl(PlayError::InvalidGain));
+        }
+        self.push(Command::EffectsGain(gain))
     }
 
     /// Queues a sound for one origin with gain, priority and playback-rate ratio.
@@ -404,7 +558,14 @@ impl AudioOutput {
     }
 
     fn push(&mut self, command: Command) -> Result<(), OutputError> {
+        self.drain_retired();
         self.producer.push(command).map_err(|_| OutputError::QueueFull)
+    }
+
+    fn drain_retired(&mut self) {
+        while let Ok(player) = self.retired.pop() {
+            drop(player);
+        }
     }
 }
 
@@ -412,6 +573,7 @@ fn build<T>(
     device: &cpal::Device,
     config: cpal::StreamConfig,
     consumer: Consumer<Command>,
+    retired: Producer<Box<MusicPlayer>>,
     max_channels: NonZeroUsize,
     failed: Arc<AtomicBool>,
 ) -> Result<cpal::Stream, OutputError>
@@ -423,7 +585,8 @@ where
     let rate = std::num::NonZeroU32::new(rate).ok_or(
         OutputError::InvalidConfiguration("device reported a zero sample rate"),
     )?;
-    let mut runtime = Runtime::new(rate, channels, max_channels, consumer);
+    let mut runtime =
+        Runtime::new(rate, channels, max_channels, consumer, retired);
     let stream = device
         .build_output_stream::<T, _, _>(
             config,
