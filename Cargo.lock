@@ -1506,6 +1506,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
+name = "opal_nrp"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b9492e41e4392dd87c8b788a7e138370dd3ad9a5c21c7eb41f2a4dbff424150"
+
+[[package]]
 name = "orbclient"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1795,6 +1801,7 @@ name = "redlink-audio"
 version = "0.9.0"
 dependencies = [
  "cpal",
+ "opal_nrp",
  "redlink-resources",
  "rtrb",
  "thiserror 2.0.21",

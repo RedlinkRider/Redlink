@@ -377,5 +377,8 @@ pub use output::{AudioOutput, OutputError};
 mod score;
 pub use score::{MusicScore, MusicScoreError, ScheduledEvent};
 
+mod opl;
+pub use opl::OplSynth;
+
 #[cfg(test)]
 mod tests;

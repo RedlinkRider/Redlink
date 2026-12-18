@@ -19,6 +19,7 @@ cpal = { version = "0.18.2", default-features = false }
 fastrand = { version = "2.5.0", default-features = false }
 md-5 = { version = "0.11.0", default-features = false }
 midly = { version = "0.5.3", default-features = false, features = ["std", "strict"] }
+opal_nrp = { version = "0.3.0", default-features = false }
 js-sys = { version = "0.3.107", default-features = false }
 glam = { version = "0.34.3", default-features = false, features = ["std"] }
 pollster = { version = "1.0.1", default-features = false }

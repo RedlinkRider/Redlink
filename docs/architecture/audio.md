@@ -28,10 +28,10 @@ it. Lower numeric priorities are more important, as in Doom. At capacity, an ori
 can replace the oldest sound with the worst eligible priority. A rejected start changes nothing.
 Anonymous starts preserve their non-stealing capacity behavior.
 
-This implementation provides offline effect mixing and a standalone native output API. Music
-synthesis, app integration, gameplay cues and persisted settings remain separate integration steps.
-The app will coordinate their lifetimes. The engine owns which game actions produce sound, while the resource layer owns
-which mounted data those sounds use.
+This implementation provides offline effect mixing and a standalone native output API. OPL music
+synthesis is available offline, while device music playback, gameplay cues and persisted settings
+remain separate integration steps. The app will coordinate their lifetimes. The engine owns which
+game actions produce sound, while the resource layer owns which mounted data those sounds use.
 
 Native device output uses CPAL 0.18.2 with default features disabled. CPAL is Apache-2.0 and
 requires Rust 1.85. Linux builds require ALSA development files even when runtime audio is
@@ -68,3 +68,20 @@ Zero clocks or tempos and arithmetic overflow produce explicit errors.
 
 The timeline does not own an audio device or advance the game simulation. It will drive the
 music synthesizers independently of the world's 35 Hz tic.
+
+## OPL synthesis
+
+The OPL synthesizer uses `opal_nrp` 0.3.0, a safe Rust OPL3 emulator licensed MIT with Rust 1.100
+support. No optional crate features are enabled. The synthesizer accepts the decoded GENMIDI bank
+and scheduled channel events, then renders stereo samples offline. It uses OPL3's 18 channels and
+programs melodic and percussion GENMIDI patches as ordinary two-operator voices. Double-voice
+patches use both GENMIDI voices. Fixed-note patches use their fixed note without applying the
+voice base-note offset. The second voice applies the instrument's fractional fine-tuning value.
+
+Pitch and attenuation values are calculated mathematically. No external frequency or attenuation
+tables are embedded, and no GENMIDI or sound assets are bundled. These calculations are not yet
+claimed to reproduce the original DMX frequency quantization or voice allocation order. Synthetic
+waveform checks cover note lifecycle and controller behavior. On 2026-12-18, three-second renders
+of D_E1M1 in Doom shareware and Freedoom Phase 1, and D_RUNNIN in Doom II and Freedoom Phase 2,
+produced finite, nonzero stereo output. This does not establish perceptual fidelity. The OPL
+synthesizer is not yet connected to device music playback.

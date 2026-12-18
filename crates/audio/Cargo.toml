@@ -15,3 +15,4 @@ redlink-resources = { path = "../resources" }
 thiserror.workspace = true
 cpal.workspace = true
 rtrb.workspace = true
+opal_nrp.workspace = true

@@ -19,6 +19,8 @@
 
 - Schedule MUS and MIDI channel events at the selected audio output rate.
 
+- Render OPL3 music from mounted GENMIDI banks with offline stereo synthesis.
+
 - Connect the audio mixer to native output through a bounded callback command queue.
 
 - Mix decoded sound effects offline with `redlink-audio`, including positional stereo gains
