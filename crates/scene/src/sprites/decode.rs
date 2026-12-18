@@ -23,6 +23,10 @@ impl WorldThingSprites {
     /// Resolves Doom spawn-state pictures without removing any map
     /// records from `RuntimeLevel` or its retained source snapshot, and the
     /// pictures of the level's actors and the missiles they fire.
+    ///
+    /// Unsupported map formats produce an empty sprite set. Missing or
+    /// malformed images can leave the result incomplete, with warnings
+    /// emitted through tracing. Placements outside renderer range are omitted.
     pub fn decode(
         resources: &ResourceStore,
         level: &RuntimeLevel,

@@ -354,7 +354,10 @@ impl ResourceStore {
         Ok(mount)
     }
 
-    /// Returns the newest matching resource in a namespace.
+    /// Looks up a resource by namespace and normalized name.
+    ///
+    /// The last matching mounted WAD wins. Within that WAD, the last matching
+    /// directory entry wins. Marker entries do not participate in lookup.
     #[must_use]
     pub fn find(
         &self,

@@ -370,6 +370,12 @@ impl<'window> Renderer<'window> {
 
     /// Uploads an indexed, textured scene with its initial plane heights
     /// and sector lights.
+    ///
+    /// # Errors
+    ///
+    /// Reports invalid scene geometry, references, materials or colormap
+    /// data, or scene tables that exceed backend limits. The previous
+    /// scene remains active if the upload returns an error.
     pub fn set_scene(
         &mut self,
         scene: SceneUpload<'_>,

@@ -128,6 +128,9 @@ impl DecodedMap {
     }
 
     /// Iterates map lines in index order.
+    ///
+    /// For Hexen and UDMF, `tag` contains the first action argument. Consult
+    /// [`Self::source_lumps`] for other action arguments and original flags.
     pub fn linedefs(&self) -> impl ExactSizeIterator<Item = MapLinedef> + '_ {
         let classic = self.format() == MapFormat::Doom;
         // TODO: Expose all five Hexen/UDMF action arguments and activation
@@ -190,6 +193,9 @@ impl DecodedMap {
     }
 
     /// Iterates placed things in index order.
+    ///
+    /// [`MapThing`] omits Hexen and UDMF thing IDs, activation specials and
+    /// their arguments. The original data remains in [`Self::source_lumps`].
     pub fn things(&self) -> impl ExactSizeIterator<Item = MapThing> + '_ {
         // TODO: Expose Hexen/UDMF thing IDs and activation specials/arguments
         // when scripted and event-driven actors are implemented.

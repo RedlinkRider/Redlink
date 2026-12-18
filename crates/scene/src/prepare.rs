@@ -28,7 +28,8 @@ pub enum ScenePreparationError {
 /// Builds a CPU mesh from the decoded map and the level's compatibility rules.
 ///
 /// Use the level built from this map and catalogs from the same mounted
-/// resources. This stage does not upload data to the GPU.
+/// resources. The caller must ensure they correspond. This stage builds
+/// CPU data without submitting GPU work.
 ///
 /// # Errors
 ///
@@ -64,7 +65,8 @@ pub fn build_level_mesh(
 /// # Errors
 ///
 /// Returns an error if the colormap or a material required by the mesh
-/// cannot be decoded.
+/// cannot be decoded, or if the colormap row count exceeds the renderer's
+/// index range.
 pub fn decode_level_assets(
     resources: &ResourceStore,
     scene: &MapScene,

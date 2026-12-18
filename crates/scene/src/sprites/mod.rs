@@ -221,7 +221,9 @@ impl WorldThingSprites {
     ///
     /// # Errors
     ///
-    /// Reports invalid image or palette data, an oversized atlas or invalid placements.
+    /// Reports invalid image or palette data, an oversized atlas or invalid
+    /// placements. If placement validation fails, the renderer may already
+    /// have received the new atlas. Retrying uploads both again.
     pub fn upload(
         &mut self,
         renderer: &mut Renderer<'_>,
