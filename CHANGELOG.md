@@ -20,6 +20,9 @@
 
 ### Breaking changes
 
+- Use `SimulationRate::DEFAULT` for the classic 35 Hz simulation rate.
+  Custom rates are available only in engine tests.
+
 - Use `World::tick_without_player_movement` for stationary-player diagnostics.
   `SectorMovers::tic` is internal.
 

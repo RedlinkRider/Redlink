@@ -88,8 +88,7 @@ parity plan unless a step is needed sooner.
 - [x] Remove the unused standalone elapsed-time player and mover methods.
   `World` owns elapsed-time stepping. Collision tests retain a test-only
   helper for direct displacement.
-- [ ] Only the 35 Hz `SimulationRate` is used. Drop the configurable rate, or
-  let `World` run at it, since the player's tic is always 35 Hz.
+- [x] Limit runtime simulation to 35 Hz and keep alternate rates for tests.
 - [x] Hide collision buffers and blocking reasons behind the position query API.
 - [x] Route stationary-player diagnostics through `World` and hide the mover tic.
 - [ ] Reassess the remaining low-level exports when the simulation ownership

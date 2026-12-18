@@ -22,12 +22,15 @@ pub struct SimulationRate(f64);
 impl SimulationRate {
     /// Classic Doom's 35 Hz world tic, shared with actors.
     pub const DEFAULT: Self = Self(35.0);
+    #[cfg(test)]
     const MIN_HZ: f64 = 10.0;
+    #[cfg(test)]
     const MAX_HZ: f64 = 1_000.0;
 
     /// Accepts a finite rate in `10..=1000` steps per second.
     #[must_use]
-    pub fn new(hz: f64) -> Option<Self> {
+    #[cfg(test)]
+    pub(crate) fn new(hz: f64) -> Option<Self> {
         (hz.is_finite() && (Self::MIN_HZ..=Self::MAX_HZ).contains(&hz))
             .then_some(Self(hz))
     }
