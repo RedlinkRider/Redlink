@@ -19,6 +19,7 @@ pub struct FlatCatalog {
 }
 
 impl FlatCatalog {
+    /// Borrows the winning flat for this name, if present.
     #[must_use]
     pub fn get(&self, name: LumpName) -> Option<&IndexedImage> {
         self.flats.get(&name)

@@ -13,7 +13,7 @@ Redlink separates resource resolution from container and content parsing.
 The dependency direction is:
 
 ```text
-redlink-engine, redlink-render, redlink-ui
+redlink-scene, redlink-render, redlink-ui
                     |
                     v
             redlink-resources
@@ -223,8 +223,9 @@ The implemented WAD loading flow is:
 4. `DecodedMap` owns the normalized parser graph, Redlink's shared classic BSP view, and copies of the original marker
    and map-group lump bytes. The raw bytes preserve format fields that a normalized parser projection or a current
    Redlink adapter does not expose yet.
-5. The caller (the app's startup, a developer tool or a sample) calls `ResourceStore::load_map`, which decodes the map,
-   its `MapData` and its wall textures with the game palette, then `RuntimeLevel::start` in the engine. It selects a
+5. The app uses `ResourceStore::load_map_with_status` for progress reports. Tools and samples use
+   `ResourceStore::load_map`. Both decode the map,
+   its `MapData` and its wall textures with the game palette. The engine’s `RuntimeLevel::start` selects a
    compatibility profile from map evidence, constructs `RuntimeLevel` from the map's `MapData` and starts the new game.
    The app decodes the palettes and flats it draws with. The level derives mutable gameplay geometry and things, and
    copies the few original facts it reads later (the map format, each sector's ceiling flat, each line's front sidedef)

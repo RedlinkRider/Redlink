@@ -8,6 +8,7 @@ use crate::store::{MountId, Namespace, ResourceId, ResourceStore};
 /// The picture of a sprite frame seen from one rotation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SpriteRotation {
+    /// The resolved image name, shared by both rotations of a paired lump.
     pub lump: LumpName,
     /// Whether the lump is drawn mirrored, as the second half of a name such
     /// as `SKELA2D8` is for frame D, rotation 8.

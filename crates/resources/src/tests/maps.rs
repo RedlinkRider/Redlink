@@ -382,9 +382,13 @@ fn load_map_decodes_the_map_its_data_and_textures_in_stages() {
     let mut stages = Vec::new();
 
     let loaded = store
-        .load_map(LumpName::parse("E1M1").unwrap(), &palette, &mut |stage| {
-            stages.push(stage);
-        })
+        .load_map_with_status(
+            LumpName::parse("E1M1").unwrap(),
+            &palette,
+            &mut |stage| {
+                stages.push(stage);
+            },
+        )
         .unwrap();
     assert_eq!(stages, ["Parsing map", "Decoding map textures"]);
     assert_eq!(loaded.map.name(), "E1M1");
@@ -392,7 +396,7 @@ fn load_map_decodes_the_map_its_data_and_textures_in_stages() {
 
     let missing = LumpName::parse("MAP01").unwrap();
     assert!(matches!(
-        store.load_map(missing, &palette, &mut |_| {}),
+        store.load_map(missing, &palette),
         Err(ResourceError::MissingMap(name)) if name == missing
     ));
 }

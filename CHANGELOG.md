@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- Use `ResourceStore::load_map_with_status` for progress callbacks. The simpler
+  `load_map` takes just the marker and palette. Use `mount_iwad` for a base game
+  without add-ons.
+
 ## v0.9.0
 
 Released on 2026-12-18.

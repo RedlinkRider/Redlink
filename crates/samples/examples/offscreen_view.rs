@@ -30,21 +30,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let map_name = args.next().ok_or(usage)?;
     let output_path = args.next().ok_or(usage)?;
 
-    // Mount the base game (IWAD) with an empty list of add-on files.
-    // The second return value identifies the game edition; this example only needs the resources.
-    let add_ons: [&str; 0] = [];
-    let (resources, _iwad_profile) =
-        ResourceStore::mount_game(&iwad, &add_ons)?;
+    let (resources, _iwad_profile) = ResourceStore::mount_iwad(&iwad)?;
     // Palettes turn color indices into colors, colormaps provide shading, and flats cover floors and ceilings.
     let (palettes, palette) = resources.decode_game_palettes()?;
     let colormaps = resources.decode_game_colormaps()?;
     let flats = resources.decode_flats()?;
-    // Decode the named map and the wall textures it uses. The empty callback ignores loading messages.
-    let loaded = resources.load_map(
-        LumpName::parse(&map_name)?,
-        &palette,
-        &mut |_loading_status| {},
-    )?;
+    // Decode the named map and the wall textures it uses.
+    let loaded = resources.load_map(LumpName::parse(&map_name)?, &palette)?;
     // Start the map as a new game at the default skill without monsters.
     // The engine reads wall texture heights through the callback; the IWAD profile is not needed here.
     let options = LevelOptions {

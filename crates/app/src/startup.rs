@@ -404,7 +404,7 @@ fn prepare_scene_inputs(
 ) -> Result<SceneInputs, AppError> {
     let (palettes, palette) = resources.decode_game_palettes()?;
     let LoadedMap { map, data, textures } =
-        resources.load_map(map_name, &palette, on_status)?;
+        resources.load_map_with_status(map_name, &palette, on_status)?;
     on_status("Building runtime level");
     let level = RuntimeLevel::start(
         &data,

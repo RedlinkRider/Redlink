@@ -28,8 +28,7 @@ pub(crate) fn start_level(
     palette: &Palette,
     options: LevelOptions,
 ) -> Result<LoadedLevel, DevToolError> {
-    let LoadedMap { map, data, textures } =
-        resources.load_map(map, palette, &mut |_| {})?;
+    let LoadedMap { map, data, textures } = resources.load_map(map, palette)?;
     let level = RuntimeLevel::start(
         &data,
         &|name| textures.side_height(name),

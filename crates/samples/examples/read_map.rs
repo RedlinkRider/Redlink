@@ -15,11 +15,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let iwad = args.next().ok_or(usage)?;
     let map_name = args.next().ok_or(usage)?;
 
-    // Mount the base game (IWAD) with an empty list of add-on files.
-    // The second return value identifies the game edition; this example only needs the resources.
-    let add_ons: [&str; 0] = [];
-    let (resources, _iwad_profile) =
-        ResourceStore::mount_game(&iwad, &add_ons)?;
+    let (resources, _iwad_profile) = ResourceStore::mount_iwad(&iwad)?;
 
     // A map starts at a named marker in the WAD, such as E1M1.
     let marker = LumpName::parse(&map_name)?;

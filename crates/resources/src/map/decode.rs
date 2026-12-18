@@ -11,7 +11,9 @@ use crate::{
 };
 
 /// A decoded map with what building and drawing its level needs.
+#[derive(Debug)]
 pub struct LoadedMap {
+    /// Shared geometry and original map lumps for rendering and inspection.
     pub map: Arc<DecodedMap>,
     /// The map's records, which the engine builds the level from.
     pub data: MapData,
@@ -20,10 +22,28 @@ pub struct LoadedMap {
 }
 
 impl ResourceStore {
+    /// Loads a map and its wall textures without progress reporting.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResourceError::MissingMap`] for an absent marker and a
+    /// decoding error for invalid map or texture data.
+    pub fn load_map(
+        &self,
+        name: LumpName,
+        palette: &Palette,
+    ) -> Result<LoadedMap, ResourceError> {
+        self.load_map_with_status(name, palette, &mut |_| {})
+    }
+
     /// Finds and decodes the map `name` with the wall textures it names,
     /// decoding them with `palette`. `on_status` hears each stage as it
-    /// begins.
-    pub fn load_map(
+    /// begins. A stage notification does not imply success.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same errors as [`Self::load_map`].
+    pub fn load_map_with_status(
         &self,
         name: LumpName,
         palette: &Palette,

@@ -14,9 +14,22 @@ pub type TextureDefinitions =
     (Option<Vec<AnimatedDefinition>>, Option<Vec<SwitchDefinition>>);
 
 impl ResourceStore {
+    /// Opens a recognized base game without add-ons. See the [crate example](crate).
+    ///
+    /// # Errors
+    ///
+    /// Returns the same file, format and identification errors as [`Self::mount_game`].
+    pub fn mount_iwad(
+        iwad: impl AsRef<Path>,
+    ) -> Result<(Self, IwadProfile), ResourceError> {
+        Self::mount_game(iwad, &[] as &[&Path])
+    }
+
     /// Mounts a base IWAD, then the add-on WADs in the order given.
     ///
-    /// Fails when no IWAD adapter recognizes the base, and refuses add-ons
+    /// # Errors
+    ///
+    /// Fails on unreadable or malformed WADs, when no IWAD adapter recognizes the base, and refuses add-ons
     /// with a shareware IWAD as the original does. Source: `D_DoomMain`.
     pub fn mount_game(
         iwad: impl AsRef<Path>,

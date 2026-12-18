@@ -56,7 +56,9 @@ impl From<crustywad::WadKind> for WadKind {
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct MountId(u32);
 
-/// A stable reference to one directory entry in a mounted source.
+/// A directory entry in one store. Later mounts preserve existing IDs.
+/// Use this ID only with the store that issued it. Another store may reuse
+/// the same indices for unrelated entries.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ResourceId {
     mount: MountId,
@@ -206,6 +208,16 @@ pub struct ResourceStore {
     sprite_rotations: OnceLock<SpriteRotations>,
 }
 
+impl std::fmt::Debug for ResourceStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ResourceStore")
+            .field("mounts", &self.mounts.len())
+            .field("resolved", &self.resolved.len())
+            .field("maps", &self.maps.len())
+            .finish_non_exhaustive()
+    }
+}
+
 impl ResourceStore {
     pub(crate) fn mount_ids(
         &self,
@@ -255,6 +267,17 @@ impl ResourceStore {
     }
 
     /// Parses and mounts a WAD from owned bytes.
+    ///
+    /// # Errors
+    ///
+    /// Invalid WAD data fails before a mount is added.
+    ///
+    /// ```
+    /// use redlink_resources::ResourceStore;
+    /// let mut store = ResourceStore::new();
+    /// assert!(store.mount_wad_bytes("truncated", b"PWAD".to_vec()).is_err());
+    /// assert!(store.map_names().is_empty());
+    /// ```
     pub fn mount_wad_bytes(
         &mut self,
         source_label: impl Into<String>,

@@ -3,6 +3,24 @@
 //! This crate owns Redlink's resource-resolution policy. It deliberately does
 //! not turn WAD records into gameplay, rendering, or audio runtime objects.
 
+//!
+//! Look up a map before decoding it. A missing marker is distinct from a
+//! malformed map, which fails during decoding.
+//!
+//! ```no_run
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! use redlink_resources::{LumpName, ResourceStore};
+//!
+//! let (store, _) = ResourceStore::mount_iwad("DOOM1.WAD")?;
+//! let marker = LumpName::parse("E1M1")?;
+//! if let Some(id) = store.find_map(marker) {
+//!     let map = store.decode_map(id)?;
+//!     assert_eq!(map.name(), "E1M1");
+//! }
+//! # Ok(())
+//! # }
+//! ```
+
 #![forbid(unsafe_code)]
 
 mod definitions;

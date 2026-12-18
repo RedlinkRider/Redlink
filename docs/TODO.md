@@ -80,7 +80,7 @@ parity plan unless a step is needed sooner.
     with current instructions and record the proposed changes and baseline.
   - [x] Adopt the guidance and update agent instructions.
   - [x] Define review evidence and caller workflows for all five libraries.
-  - [ ] Check map loading and resource lookup.
+  - [x] Check map loading and resource lookup.
   - [ ] Document actor definitions and the remaining shared data.
   - [ ] Check engine errors, level queries, specials and world simulation.
   - [ ] Check renderer uploads, readback and scene preparation.
