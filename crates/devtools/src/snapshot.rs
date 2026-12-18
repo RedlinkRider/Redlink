@@ -163,13 +163,10 @@ fn run_steps(world: &mut World, steps: &[SnapshotStep]) {
                 }
             }
             SnapshotStep::Cross(line) => {
-                let (level, movers, _) = world.parts_mut();
-                movers
-                    .cross_line(level, LineCrossing { line, from_front: true });
+                world.cross_line(LineCrossing { line, from_front: true });
             }
             SnapshotStep::Use(line) => {
-                let (level, movers, player) = world.parts_mut();
-                movers.use_line_from_front(level, line, player);
+                world.use_line_from_front(line);
             }
         }
     }

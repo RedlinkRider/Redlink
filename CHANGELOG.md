@@ -20,6 +20,9 @@
 
 ### Breaking changes
 
+- Use `World` for direct linedef activation in diagnostics. The corresponding
+  `SectorMovers` methods are internal.
+
 - Use `SimulationRate::DEFAULT` for the classic 35 Hz simulation rate.
   Custom rates are available only in engine tests.
 

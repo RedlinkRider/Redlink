@@ -6,8 +6,8 @@ use std::fmt::Write as _;
 
 use redlink_engine::{
     LevelOptions, LineActivator, LineCrossing, MapPoint, PlayerBody,
-    PlayerCommand, RuntimeLevel, RuntimeLine, SectorMovers, SimulationRate,
-    SkillLevel, TicOutcome, World,
+    PlayerCommand, RuntimeLevel, RuntimeLine, SimulationRate, SkillLevel,
+    TicOutcome, World,
 };
 
 use super::digest::{Digest, deep};
@@ -56,8 +56,7 @@ pub(super) fn lines(probe: &Probe, game: &Game) -> String {
                     world.body_mut().give_all_weapons(true);
                 }
                 let first_draw = world.level().random_draws();
-                let (level, movers, body) = world.parts_mut();
-                let events = meet(level, movers, body, (*index, line), meeting);
+                let events = meet(&mut world, (*index, line), meeting);
                 digest.text(&events);
                 run_on(&mut world, tics, &mut digest);
                 let (level, movers, body) =
@@ -110,9 +109,7 @@ fn chosen_lines(level: &RuntimeLevel) -> Vec<usize> {
 
 /// Meets `line` as `meeting` says and returns what happened, as text.
 fn meet(
-    level: &mut RuntimeLevel,
-    movers: &mut SectorMovers,
-    body: &mut PlayerBody,
+    world: &mut World,
     (index, line): (usize, &RuntimeLine),
     meeting: Meeting,
 ) -> String {
@@ -120,45 +117,35 @@ fn meet(
     match meeting {
         Meeting::Use => {
             if let Some((spot, angle)) = in_front(line) {
+                let (level, _, body) = world.parts_mut();
                 let _ = write!(
                     events,
                     "tp{} ",
                     body.teleport_to(level, spot, angle)
                 );
             }
-            let _ = write!(
-                events,
-                "{:?} ",
-                movers.use_line_from_front(level, index, body)
-            );
-            let _ = write!(events, "{:?} ", movers.use_line(level, body));
+            let _ = write!(events, "{:?} ", world.use_line_from_front(index));
+            let _ = write!(events, "{:?} ", world.use_line());
         }
         Meeting::Shoot => {
-            let by_player =
-                movers.shoot_line(level, index, LineActivator::Player);
-            let by_monster =
-                movers.shoot_line(level, index, LineActivator::Monster);
+            let by_player = world.shoot_line(index, LineActivator::Player);
+            let by_monster = world.shoot_line(index, LineActivator::Monster);
             let _ = write!(events, "{by_player} {by_monster} ");
         }
         Meeting::Cross => {
-            movers.cross_line(
-                level,
-                LineCrossing { line: index, from_front: true },
-            );
-            movers.cross_line(
-                level,
-                LineCrossing { line: index, from_front: false },
-            );
+            world.cross_line(LineCrossing { line: index, from_front: true });
+            world.cross_line(LineCrossing { line: index, from_front: false });
         }
         Meeting::WalkOver => {
             if let Some((spot, angle)) = in_front(line) {
+                let (level, _, body) = world.parts_mut();
                 let _ = write!(
                     events,
                     "tp{} ",
                     body.teleport_to(level, spot, angle)
                 );
                 let crossing = LineCrossing { line: index, from_front: true };
-                let outcome = movers.cross_player_line(level, body, crossing);
+                let outcome = world.cross_player_line(crossing);
                 let _ = write!(events, "{outcome:?} ");
             }
         }

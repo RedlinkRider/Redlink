@@ -134,7 +134,7 @@ impl UseOutcome {
 
 impl SectorMovers {
     /// Performs the player's use action against the nearest line ahead.
-    pub fn use_line(
+    pub(crate) fn use_line(
         &mut self,
         level: &mut RuntimeLevel,
         body: &PlayerBody,
@@ -150,7 +150,7 @@ impl SectorMovers {
 
     /// Performs the player's use action on `line` from its front side,
     /// wherever the player stands.
-    pub fn use_line_from_front(
+    pub(crate) fn use_line_from_front(
         &mut self,
         level: &mut RuntimeLevel,
         line: usize,
@@ -197,7 +197,7 @@ impl SectorMovers {
 
     /// Runs a classic special struck by a hitscan attack. The caller
     /// resolves the trace and supplies the impacted linedef.
-    pub fn shoot_line(
+    pub(crate) fn shoot_line(
         &mut self,
         level: &mut RuntimeLevel,
         line: usize,
@@ -222,7 +222,7 @@ impl SectorMovers {
 
     /// Runs an accepted crossing with access to the moving player's body.
     /// Teleportation and a pending exit stop the current movement update.
-    pub fn cross_player_line(
+    pub(crate) fn cross_player_line(
         &mut self,
         level: &mut RuntimeLevel,
         body: &mut PlayerBody,
@@ -246,7 +246,7 @@ impl SectorMovers {
     }
 
     /// Runs a classic player walk-over action at an accepted crossing.
-    pub fn cross_line(
+    pub(crate) fn cross_line(
         &mut self,
         level: &mut RuntimeLevel,
         crossing: LineCrossing,

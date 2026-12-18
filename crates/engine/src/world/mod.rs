@@ -92,6 +92,40 @@ impl World {
         }
     }
 
+    /// Runs a diagnostic use trace from the player's current position.
+    pub fn use_line(&mut self) -> crate::UseOutcome {
+        self.movers.use_line(&mut self.level, &self.body)
+    }
+
+    /// Activates a line from the front without tracing from the player.
+    pub fn use_line_from_front(&mut self, line: usize) -> crate::UseOutcome {
+        self.movers.use_line_from_front(&mut self.level, line, &self.body)
+    }
+
+    /// Applies a diagnostic hitscan impact at the given linedef index.
+    /// Returns whether the special accepted the impact.
+    pub fn shoot_line(
+        &mut self,
+        line: usize,
+        shooter: crate::LineActivator,
+    ) -> bool {
+        self.movers.shoot_line(&mut self.level, line, shooter)
+    }
+
+    /// Applies a player crossing without moving or teleporting the body.
+    pub fn cross_line(&mut self, crossing: crate::LineCrossing) {
+        self.movers.cross_line(&mut self.level, crossing);
+    }
+
+    /// Applies an accepted crossing to the current player, including teleports.
+    /// Returns `Break` if a teleport or pending exit ends movement.
+    pub fn cross_player_line(
+        &mut self,
+        crossing: crate::LineCrossing,
+    ) -> std::ops::ControlFlow<()> {
+        self.movers.cross_player_line(&mut self.level, &mut self.body, crossing)
+    }
+
     /// Returns the runtime level with its current geometry and actors.
     #[must_use]
     pub fn into_level(self) -> RuntimeLevel {

@@ -91,9 +91,8 @@ parity plan unless a step is needed sooner.
 - [x] Limit runtime simulation to 35 Hz and keep alternate rates for tests.
 - [x] Hide collision buffers and blocking reasons behind the position query API.
 - [x] Route stationary-player diagnostics through `World` and hide the mover tic.
-- [ ] Reassess the remaining low-level exports when the simulation ownership
-  changes. The probe and snapshot tools construct `LineCrossing` values and
-  the decoded specials expose action enums. Preserve these caller workflows.
+- [x] Route diagnostic linedef activation through `World`. Keep decoded
+  action enums and `LineCrossing` public for inspection and probes.
 - [ ] Rename and split the `level` module, which holds about half of the crate:
   separate the level data from the actors, their AI and missiles, and the
   player's attacks (for example `level`, `actors`, `combat`).
