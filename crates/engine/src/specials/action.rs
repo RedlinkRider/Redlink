@@ -30,7 +30,9 @@ impl Activation {
 /// Who caused a linedef activation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LineActivator {
+    /// The line was activated by a player.
     Player,
+    /// The line was activated by a monster.
     Monster,
 }
 
@@ -45,6 +47,7 @@ pub(crate) enum TriggerRules {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Trigger {
     pub(crate) rules: TriggerRules,
+    /// Activation mode that controls when this trigger fires.
     pub activation: Activation,
     /// Whether the special survives activation.
     pub repeatable: bool,
@@ -108,15 +111,20 @@ pub enum DoorKind {
 /// Key colour of a lock.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum KeyColor {
+    /// The red key color.
     Red,
+    /// The blue key color.
     Blue,
+    /// The yellow key color.
     Yellow,
 }
 
 /// Which key items of a colour satisfy a lock.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum KeyItem {
+    /// The matching key card.
     Card,
+    /// The matching key skull.
     Skull,
     /// Either the card or the skull of the colour.
     Either,
@@ -125,14 +133,18 @@ pub enum KeyItem {
 /// Keys a locked action requires.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum KeyLock {
+    /// A lock requiring an item of one color.
     Color {
+        /// Color required by the lock.
         color: KeyColor,
+        /// Card, skull, or either accepted item.
         item: KeyItem,
     },
     /// Any one key.
     Any,
     /// Every key; with `by_color`, one item of each colour suffices.
     All {
+        /// Whether one key of every color satisfies the lock.
         by_color: bool,
     },
 }
@@ -151,13 +163,17 @@ pub enum ActiveDoorUse {
 /// A vertical door acting on sector ceilings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DoorAction {
+    /// Sector or sectors affected by the door.
     pub target: SectorTarget,
+    /// Door motion after activation.
     pub kind: DoorKind,
     /// Travel speed in map units per second.
     pub speed: f64,
     /// Pause at the top (or bottom for close-wait-open) in seconds.
     pub wait_seconds: f64,
+    /// Required key, or `None` for an unlocked door.
     pub lock: Option<KeyLock>,
+    /// Behavior when this door is already active.
     pub reuse: ActiveDoorUse,
 }
 
@@ -171,7 +187,10 @@ pub enum PlatformAction {
     /// Travel between surrounding floor bounds until stopped.
     PerpetualRaise,
     /// Raise by a fixed offset and copy the triggering front flat.
-    RaiseByAndChange { units: u16 },
+    RaiseByAndChange {
+        /// Height increase in map units.
+        units: u16,
+    },
     /// Raise to the next higher floor, copy the front flat, and clear the sector special.
     RaiseToNextAndChange,
     /// Stop active platforms selected by the line's tag.
@@ -183,6 +202,7 @@ pub enum PlatformAction {
 pub enum CeilingAction {
     /// Raise the ceiling first, then attempt to lower the floor.
     RaiseToHighestAndLowerFloor,
+    /// Lower the ceiling until it reaches the floor.
     LowerToFloor,
     /// Lower to floor plus 8 without damage. Source: `lowerAndCrush`.
     LowerToFloorWithClearance,
@@ -190,6 +210,7 @@ pub enum CeilingAction {
     CrushAndRaise,
     /// As [`Self::CrushAndRaise`] at twice its speed.
     FastCrushAndRaise,
+    /// Stop active crushers in tagged sectors.
     Stop,
 }
 
@@ -203,29 +224,43 @@ impl CeilingAction {
 /// A chain of floors raised in steps from a tagged sector.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StairAction {
+    /// Build slow stairs in 8-unit steps.
     Slow8,
+    /// Build fast stairs in 16-unit steps.
     Turbo16,
 }
 
 /// A floor movement applied to sectors selected by the linedef tag.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FloorAction {
+    /// Raise the floor by a fixed offset.
     RaiseBy {
+        /// Height increase in map units.
         units: u16,
     },
+    /// Raise and copy the front sector flat.
     RaiseByAndCopyFront {
+        /// Height increase in map units.
         units: u16,
     },
+    /// Raise to the sector ceiling.
     RaiseToCeiling,
     /// Raise toward the lowest neighboring ceiling and crush occupants.
     RaiseToLowestCeilingCrush,
+    /// Raise by the height of the shortest adjacent lower texture.
     RaiseByLowerTexture,
+    /// Raise to the next higher neighboring floor.
     RaiseToNextFloor {
+        /// Whether the movement uses turbo speed.
         turbo: bool,
     },
+    /// Lower to the lowest neighboring floor.
     LowerToLowest,
+    /// Lower and copy the lowest neighbor's flat.
     LowerToLowestAndCopyNeighbour,
+    /// Lower to the highest neighboring floor.
     LowerToHighest {
+        /// Whether the movement uses turbo speed.
         turbo: bool,
     },
 }
@@ -233,26 +268,37 @@ pub enum FloorAction {
 /// A light change applied to sectors selected by the linedef tag.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LightAction {
+    /// Set the sector light to this level.
     Set(u8),
+    /// Match the brightest neighboring sector.
     BrightestNeighbour,
+    /// Match the darkest neighboring sector.
     DarkestNeighbour,
+    /// Start a slow strobe.
     StartSlowStrobe,
 }
 
 /// The route requested by a classic level exit.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ExitKind {
+    /// Exit the current level normally.
     Normal,
+    /// Exit through the secret route.
     Secret,
 }
 
 /// Effect families recognized but not yet modelled in detail.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ActionFamily {
+    /// The action affects sector floors.
     Floor,
+    /// The action affects sector ceilings.
     Ceiling,
+    /// The action affects sector platforms.
     Lift,
+    /// The action builds stairs.
     Stairs,
+    /// The action crushes between floor and ceiling.
     Crusher,
     /// A door form not yet expressed as a [`DoorAction`].
     Door,
@@ -263,17 +309,27 @@ pub enum ActionFamily {
 pub enum LineAction {
     /// No special.
     None,
+    /// Start a door action.
     Door(DoorAction),
+    /// Start a ceiling action.
     Ceiling(CeilingAction),
+    /// Start a floor action.
     Floor(FloorAction),
+    /// Start a stair action.
     Stairs(StairAction),
+    /// Start the donut floor action.
     Donut,
+    /// Teleport the activating body.
     Teleport,
+    /// Request a normal or secret exit.
     Exit(ExitKind),
+    /// Start a platform action.
     Platform(PlatformAction),
+    /// Apply a sector light action.
     Light(LightAction),
     /// Advances the front sidedef offset at the given rate.
     ScrollWall {
+        /// Texture scroll speed in texels per tic.
         texels_per_tic: u8,
     },
     /// Defined by the active profile but not yet modelled.
@@ -289,10 +345,12 @@ pub struct LineSpecial {
     pub raw: i32,
     /// `None` for continuous effects and undefined specials.
     pub trigger: Option<Trigger>,
+    /// Typed effect performed when the line activates.
     pub action: LineAction,
 }
 
 impl LineSpecial {
+    /// An action with no effect.
     pub const NONE: Self =
         Self { raw: 0, trigger: None, action: LineAction::None };
 
@@ -313,21 +371,28 @@ impl LineSpecial {
 pub enum LightEffect {
     /// Random flicker.
     Flicker,
+    /// Strobe quickly.
     StrobeFast,
+    /// Strobe slowly.
     StrobeSlow,
     /// Strobes that start in phase across sectors.
     SyncStrobeFast,
+    /// Strobe slowly in sync with neighboring sectors.
     SyncStrobeSlow,
+    /// Fade between light levels.
     Glow,
+    /// Flicker like fire.
     FireFlicker,
 }
 
 /// Protection a radiation suit gives against sector damage.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SuitProtection {
+    /// Apply full suit protection against sector damage.
     Full,
     /// Damage occasionally leaks through the suit.
     Partial,
+    /// Apply no suit protection against sector damage.
     None,
 }
 
@@ -336,6 +401,7 @@ pub enum SuitProtection {
 pub struct SectorDamage {
     /// Hit points per damage interval.
     pub amount: u16,
+    /// How a radiation suit modifies this damage.
     pub suit: SuitProtection,
     /// Disables god mode and ends the level at low health (classic type 11).
     pub ends_level: bool,
@@ -353,10 +419,15 @@ pub enum TimedDoor {
 /// A translated sector special.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SectorSpecial {
+    /// Original sector special number.
     pub raw: i32,
+    /// Optional light effect encoded by the special.
     pub light: Option<LightEffect>,
+    /// Optional sector damage encoded by the special.
     pub damage: Option<SectorDamage>,
+    /// Whether the sector counts as secret.
     pub secret: bool,
+    /// Optional timed-door behavior encoded by the special.
     pub timed_door: Option<TimedDoor>,
     /// Boom friction from the sector's tagged transfer lines.
     pub friction: bool,
@@ -368,6 +439,7 @@ pub struct SectorSpecial {
 }
 
 impl SectorSpecial {
+    /// A special with no action or metadata.
     pub const NONE: Self = Self {
         raw: 0,
         light: None,

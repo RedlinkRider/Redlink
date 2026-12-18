@@ -33,11 +33,13 @@ impl SimulationRate {
     }
 
     #[must_use]
+    /// Number of fixed simulation steps per second.
     pub const fn hz(self) -> f64 {
         self.0
     }
 
     #[must_use]
+    /// Duration of one fixed simulation step in seconds.
     pub fn step_seconds(self) -> f64 {
         1.0 / self.0
     }

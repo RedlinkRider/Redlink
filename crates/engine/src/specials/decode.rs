@@ -10,6 +10,15 @@ fn doom_rules(format: MapFormat, profile: CompatibilityProfile) -> bool {
 }
 
 /// Decode a line-special number under the map format and compatibility profile.
+///
+/// ```
+/// use redlink_definitions::MapFormat;
+/// use redlink_engine::{CompatibilityProfile, LineAction, decode_line_special};
+///
+/// let special = decode_line_special(1, MapFormat::Doom, CompatibilityProfile::DEFAULT);
+/// assert!(matches!(special.action, LineAction::Door(_)));
+/// assert!(special.trigger.is_some_and(|trigger| trigger.activation.by_use()));
+/// ```
 #[must_use]
 pub fn decode_line_special(
     raw: i32,

@@ -16,16 +16,21 @@ const DOOR_LIP: f64 = 4.0;
 /// Current motion of an active door.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DoorPhase {
+    /// Move the ceiling upward toward the fully open height.
     Opening,
     /// Paused, with whole fixed steps remaining.
     Waiting {
+        /// Whole fixed steps left in the open pause before closing.
         remaining_steps: u32,
     },
+    /// Move the ceiling downward toward the floor.
     Closing,
     /// A sector's own door before its timer runs out, then opening or
     /// closing.
     Delayed {
+        /// Whole fixed steps left before this scheduled door starts moving.
         remaining_steps: u32,
+        /// Whether the scheduled motion begins by opening rather than closing.
         opens: bool,
     },
 }

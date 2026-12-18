@@ -16,37 +16,105 @@ pub enum UseOutcome {
     /// No line lies within reach.
     Nothing,
     /// A wall or closed opening is in the way.
-    Blocked { line: usize },
+    Blocked {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+    },
     /// A manual door started moving.
-    DoorStarted { line: usize, sector: RuntimeSectorId },
+    DoorStarted {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Sector containing the manual door.
+        sector: RuntimeSectorId,
+    },
     /// A manual door that was already moving changed course.
-    DoorReversed { line: usize, sector: RuntimeSectorId },
+    DoorReversed {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Sector containing the manual door.
+        sector: RuntimeSectorId,
+    },
     /// A switch started doors in `count` tagged sectors.
-    DoorsStarted { line: usize, count: usize },
+    DoorsStarted {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Number of sectors where movement started.
+        count: usize,
+    },
     /// An action started floors in `count` tagged sectors.
-    FloorsStarted { line: usize, count: usize },
+    FloorsStarted {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Number of sectors where movement started.
+        count: usize,
+    },
     /// An action started ceilings in `count` tagged sectors.
-    CeilingsStarted { line: usize, count: usize },
+    CeilingsStarted {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Number of sectors where movement started.
+        count: usize,
+    },
     /// A platform action started in `count` tagged sectors.
-    PlatformsStarted { line: usize, count: usize },
+    PlatformsStarted {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Number of sectors where movement started.
+        count: usize,
+    },
     /// An eligible light action ran, including a switch with no targets.
-    LightActionTriggered { line: usize },
+    LightActionTriggered {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+    },
     /// The level requested a normal or secret exit.
-    ExitRequested { line: usize, kind: ExitKind },
+    ExitRequested {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Exit route requested by this switch.
+        kind: ExitKind,
+    },
     /// The action applied but every target was busy, absent or unusable.
-    NoEffect { line: usize },
+    NoEffect {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+    },
     /// The special cannot be used from the back of its line.
-    WrongSide { line: usize },
+    WrongSide {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+    },
     /// The special fires on crossing or shooting, not on use.
-    NotUseActivated { line: usize },
+    NotUseActivated {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+    },
     /// The player lacks a key required by this door.
-    Locked { line: usize, lock: KeyLock },
+    Locked {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Key requirement the player did not meet.
+        lock: KeyLock,
+    },
     /// A manual door has no back sector or no neighbouring ceiling.
-    InvalidDoor { line: usize },
+    InvalidDoor {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+    },
     /// The special is defined but its action is not implemented.
-    Unsupported { line: usize, special: i32 },
+    Unsupported {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Original linedef special number.
+        special: i32,
+    },
     /// The active compatibility profile does not define the special.
-    Unknown { line: usize, special: i32 },
+    Unknown {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Original linedef special number.
+        special: i32,
+    },
 }
 
 impl UseOutcome {

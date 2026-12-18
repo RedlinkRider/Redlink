@@ -12,9 +12,16 @@ const PLATFORM_WAIT_SECONDS: f64 = 3.0;
 /// Motion phase of a classic platform.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PlatformPhase {
+    /// Move the platform floor toward its upper destination.
     Up,
+    /// Move the platform floor toward its lower destination.
     Down,
-    Waiting { remaining_steps: u32 },
+    /// Wait at an endpoint for the given number of fixed steps.
+    Waiting {
+        /// Whole simulation steps before reversing direction.
+        remaining_steps: u32,
+    },
+    /// Stopped in stasis until a line action resumes the platform.
     InStasis,
 }
 

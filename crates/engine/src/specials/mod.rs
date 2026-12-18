@@ -85,6 +85,7 @@ impl SectorMovers {
     }
 
     #[must_use]
+    /// Fixed-step rate used to advance movers and report tic timing.
     pub const fn rate(&self) -> SimulationRate {
         self.clock.rate()
     }
