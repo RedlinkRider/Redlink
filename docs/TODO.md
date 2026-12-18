@@ -93,13 +93,12 @@ parity plan unless a step is needed sooner.
 - [x] Route stationary-player diagnostics through `World` and hide the mover tic.
 - [x] Route diagnostic linedef activation through `World`. Keep decoded
   action enums and `LineCrossing` public for inspection and probes.
-- [ ] Rename and split the `level` module, which holds about half of the crate:
-  separate the level data from the actors, their AI and missiles, and the
-  player's attacks (for example `level`, `actors`, `combat`).
-  - [ ] Settle simulation ownership and narrow the engine API first. Actor
-    actions and missile movement share the actor arena and runtime collision
-    queries. Keep related behavior in the same crate while moving modules to
-    reflect the resulting owners.
+- [x] Keep actor behavior and player attacks under the runtime level. Revisit
+  ownership when DEHACKED or scripting work needs a concrete new boundary.
+  See [module ownership](architecture/actors.md#module-ownership).
+- [x] Hide raw mutable world parts from diagnostics. Use checked player
+  repositioning through `World`.
+
 - [ ] Check links, heading anchors and named files of the documents in
   `cargo xtask check`.
 - [ ] Count the test lines separately in `cargo xtask stats` so the crate

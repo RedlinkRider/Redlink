@@ -4,6 +4,17 @@ This document describes how Redlink defines actors and how they behave: the mons
 player's weapon. Terms follow the [glossary](../glossary.md). Sounds are missing everywhere, since Redlink has no audio
 yet.
 
+## Module ownership
+
+Keep actor behavior and player attacks under the runtime level. They share the
+actor arena, spatial queries and private combat helpers. Moving them to the
+crate root would require broader visibility for those internals.
+
+DEHACKED can supply definition and action changes at the point where a level
+gets its definitions. A future ZScript integration can resolve actors through
+level-scoped IDs and dispatch simulation hooks through the gameplay tic. Revisit
+ownership when either integration exposes a concrete need for a new boundary.
+
 ## Definitions
 
 Actor definitions live in [`redlink-definitions`](../../crates/definitions/src/actors/mod.rs); action function behavior
