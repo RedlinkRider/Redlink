@@ -54,10 +54,9 @@ pub fn classic_colormap_row(
 /// full turn, counted counterclockwise from map east, so a 256-wide
 /// texture repeats four times and appears mirrored, as in the original.
 /// Row 100 lies on the horizon and row 0 on the top edge of a level view
-/// at [`SKY_TOP_SLOPE`], as in the classic full-height view. A
+/// in the classic full-height view. A
 /// screen row of a level view is a constant slope against depth along
-/// `forward`, not against distance, so rows advance by
-/// [`sky_rows_per_slope`] per unit of that slope and are straight across
+/// `forward`, not against distance, so rows advance uniformly with slope and are straight across
 /// the screen.
 #[must_use]
 pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
@@ -99,7 +98,7 @@ pub fn stretched_sky_fade_rows(
 }
 
 /// Texture row shown at sky `row`, for a sky spanning texture rows
-/// `edges[0]` to just before `edges[1]` (see [`super::material::sky_edges`]). This is the
+/// `edges[0]` to just before `edges[1]`. This is the
 /// reference for `sky_texture_row` in the shader.
 ///
 /// The original could not look past the sky's edges. Beyond them the edge

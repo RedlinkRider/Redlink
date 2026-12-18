@@ -89,7 +89,9 @@ use thiserror::Error;
 /// A horizontal surface of a sector.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PlaneKind {
+    /// Floor plane of the sector.
     Floor,
+    /// Ceiling plane of the sector.
     Ceiling,
 }
 
@@ -98,13 +100,14 @@ pub enum PlaneKind {
 pub struct ScenePlane {
     /// Sector index in decoded map order.
     pub sector: usize,
+    /// Floor or ceiling represented by this plane.
     pub kind: PlaneKind,
 }
 
 impl ScenePlane {
     /// Index into a plane-height table holding `[floor, ceiling]` for every
     /// sector in sector order, as written by
-    /// [`crate::SectorMovers::interpolated_plane_heights`].
+    /// `redlink_engine::SectorMovers::interpolated_plane_heights`.
     #[must_use]
     pub const fn height_index(self) -> usize {
         self.sector * 2
@@ -127,8 +130,11 @@ impl ScenePlane {
 /// adjacent sectors move past each other.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum HeightLimit {
+    /// Do not clamp the vertex height.
     None,
+    /// Clamp the height to no more than the referenced plane.
     AtMost(ScenePlane),
+    /// Clamp the height to no less than the referenced plane.
     AtLeast(ScenePlane),
     /// Draws a floor only while it lies below this plane, or a ceiling above.
     Past(ScenePlane),
@@ -137,7 +143,9 @@ pub enum HeightLimit {
 /// How a vertex height follows sector planes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct VertexHeight {
+    /// Plane supplying the vertex height.
     pub plane: ScenePlane,
+    /// Additional bound applied to the height.
     pub limit: HeightLimit,
 }
 
@@ -147,6 +155,7 @@ pub struct VertexHeight {
 /// texture_height`, so a texture pegged to a moving plane moves with it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextureAnchor {
+    /// Plane used to anchor the wall texture.
     pub plane: ScenePlane,
     /// Constant map-unit offset added to the anchor plane height.
     pub offset: f32,
@@ -159,6 +168,7 @@ pub struct TextureAnchor {
 pub struct VertexLight {
     /// Sector index in decoded map order.
     pub sector: usize,
+    /// Surface type selecting the classic light falloff.
     pub surface: SurfaceKind,
 }
 
@@ -264,7 +274,9 @@ impl MaskedEdge {
 /// Horizontal texture motion of a wall. A zero rate leaves the UV static.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WallScroll {
+    /// Horizontal texture movement in texels per world tic.
     pub texels_per_tic: u32,
+    /// Texture width in texels, used to wrap the scroll.
     pub texture_width: u16,
 }
 
@@ -276,6 +288,7 @@ pub struct SceneVertex {
     pub position: Vec3,
     /// Repeating normalized texture coordinates at the initial heights.
     pub uv: [f32; 2],
+    /// Horizontal wall texture motion for this vertex.
     pub wall_scroll: WallScroll,
     /// Sector planes the live vertex height follows.
     pub height: VertexHeight,
@@ -330,6 +343,7 @@ pub struct SceneMaterial {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Resource kind and rendering role of a material.
 pub enum SceneMaterialKind {
     /// A wall texture drawn solid: transparent texels show palette index 0,
     /// as the original's composed textures do, so walls never leave holes.
@@ -337,6 +351,7 @@ pub enum SceneMaterialKind {
     /// A two-sided line's middle texture, whose transparent texels are cut
     /// out.
     MaskedWall,
+    /// A floor or ceiling flat.
     Flat,
     /// A wall texture rendered with sky projection on a mutable floor.
     Sky,
@@ -413,18 +428,26 @@ impl MapScene {
 /// Integrity report for plane reconstruction, not a rendering-correctness score.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SceneDiagnostics {
+    /// Number of subsectors in the decoded BSP.
     pub subsectors_total: usize,
+    /// Number of closed seg chains found while reconstructing planes.
     pub closed_seg_chains: usize,
+    /// Number of bounded BSP cells considered for plane reconstruction.
     pub bounded_bsp_cells: usize,
     /// Subsectors without planes, such as those wholly outside the map.
     pub rejected_bsp_cells: usize,
+    /// Number of valid plane polygons reconstructed.
     pub valid_plane_polygons: usize,
+    /// Number of invalid plane polygons rejected.
     pub invalid_plane_polygons: usize,
     /// Subsectors whose segs reference more than one sector; their planes
     /// use the first seg's sector.
     pub mixed_sector_subsectors: usize,
+    /// Indices of subsectors whose BSP cells were rejected.
     pub rejected_bsp_cell_indices: Vec<usize>,
+    /// Indices of subsectors with invalid plane polygons.
     pub invalid_plane_polygon_indices: Vec<usize>,
+    /// Indices of subsectors containing mixed-sector segs.
     pub mixed_sector_subsector_indices: Vec<usize>,
 }
 
@@ -479,7 +502,7 @@ struct SceneInputs<'a> {
 /// Builds the textured walls, floors, ceilings and sky of a map.
 ///
 /// `moving` lists sectors whose planes can move (see
-/// [`crate::movable_sectors`]); spans bounded by them are kept even when
+/// `redlink_engine::movable_sectors`); spans bounded by them are kept even when
 /// they have no height at load time. `rules` names the textures that
 /// animate and the switch pairs.
 ///

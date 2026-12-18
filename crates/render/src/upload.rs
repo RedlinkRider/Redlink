@@ -56,8 +56,11 @@ pub enum SurfaceKind {
 /// Bound applied to a vertex height from another plane-height entry.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum HeightLimit {
+    /// Do not clamp the height.
     None,
+    /// Upper bound from this plane index.
     AtMost(u32),
+    /// Lower bound from this plane index.
     AtLeast(u32),
     /// Draws a floor only while it lies below this plane, or a ceiling above.
     Past(u32),
@@ -144,9 +147,13 @@ pub struct SceneColormap<'a> {
 /// Borrowed CPU scene data for one upload.
 #[derive(Clone, Copy, Debug)]
 pub struct SceneUpload<'a> {
+    /// Geometry indexed by the triangle list.
     pub vertices: &'a [SceneVertex],
+    /// Three vertex indices per triangle.
     pub indices: &'a [u32],
+    /// Textures in batch material index order.
     pub materials: &'a [SceneMaterial<'a>],
+    /// Draw ranges referring to the index and material tables.
     pub batches: &'a [SceneBatch],
     /// Parts of batches culled by view, grouped by batch in batch order;
     /// the clusters of a batch tile it in index order. A batch without
@@ -156,6 +163,7 @@ pub struct SceneUpload<'a> {
     pub plane_heights: &'a [f32],
     /// Light level of every sector, in sector order.
     pub sector_lights: &'a [i32],
+    /// Light rows shared by the scene materials.
     pub colormap: SceneColormap<'a>,
 }
 
@@ -190,8 +198,11 @@ pub struct SceneCluster {
 /// One automap line in map coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MapLine {
+    /// Start position in map units.
     pub start: [f32; 2],
+    /// End position in map units.
     pub end: [f32; 2],
+    /// Color in the active palette.
     pub palette_index: u8,
 }
 
@@ -207,7 +218,9 @@ pub enum MapLineSet {
 /// A paletted image drawn on the viewport-sized screen.
 #[derive(Clone, Copy, Debug)]
 pub struct ScreenImage<'a> {
+    /// Width in texels.
     pub width: u32,
+    /// Height in texels.
     pub height: u32,
     /// Two bytes per texel, row-major: the palette index, then coverage
     /// (below 128 is transparent).
@@ -217,7 +230,7 @@ pub struct ScreenImage<'a> {
 /// One uploaded [`ScreenImage`] placed in viewport logical coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScreenSprite {
-    /// Index into the images passed to [`Renderer::set_screen_images`].
+    /// Index into the images passed to [`crate::Renderer::set_screen_images`].
     pub image: u32,
     /// Top-left corner in viewport logical units; may lie off screen.
     pub position: [f32; 2],
@@ -259,7 +272,9 @@ pub struct ScreenFlash {
 /// A palette-indexed picture uploaded for world-space sprite rendering.
 #[derive(Clone, Copy, Debug)]
 pub struct WorldSpriteImage<'a> {
+    /// Width in texels.
     pub width: u32,
+    /// Height in texels.
     pub height: u32,
     /// Doom origin offsets from the picture's top-left corner.
     pub offset: [i32; 2],

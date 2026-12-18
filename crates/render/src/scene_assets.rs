@@ -21,12 +21,30 @@ use crate::{
 /// byte per texel.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MaterialTexels {
+    /// Material width in texels.
     pub width: u16,
+    /// Material height in texels.
     pub height: u16,
+    /// Row-major palette index and coverage byte pairs.
     pub texels: Vec<u8>,
 }
 
 impl MaterialTexels {
+    /// Interleaves an indexed image's pixels and coverage into renderer texels.
+    /// Supply one index and one coverage byte per pixel. Only paired bytes
+    /// are copied. The renderer validates the resulting size on upload.
+    ///
+    /// ```
+    /// use redlink_render::MaterialTexels;
+    /// use redlink_resources::IndexedImage;
+    ///
+    /// let image = IndexedImage {
+    ///     width: 2, height: 1, left_offset: 0, top_offset: 0,
+    ///     pixels: vec![1, 2], coverage: vec![255, 0],
+    /// };
+    /// let material = MaterialTexels::from_image(&image);
+    /// assert_eq!(material.texels, [1, 255, 2, 0]);
+    /// ```
     #[must_use]
     pub fn from_image(image: &IndexedImage) -> Self {
         Self {
@@ -45,7 +63,9 @@ impl MaterialTexels {
 /// One PLAYPAL palette's colours, plain and under every colormap row.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ViewPalette {
+    /// Plain 256-colour RGBA8 palette.
     pub plain: Vec<u8>,
+    /// RGBA8 colours for each palette index under each colormap row.
     pub lit: Vec<u8>,
 }
 
@@ -96,19 +116,24 @@ pub struct SceneAssets {
     pub materials: Vec<MaterialTexels>,
     /// Row-major RGBA8 lit palette, 256 texels per colormap row.
     pub colormap: Vec<u8>,
+    /// Number of rows in the lit colormap.
     pub colormap_rows: u32,
     /// Every PLAYPAL palette, for the red, gold and green view palettes.
     pub view_palettes: Vec<ViewPalette>,
 }
 
 /// The decoded resources a scene's assets come from.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct SceneSources<'a> {
+    /// Wall textures used to resolve scene materials.
     pub textures: &'a WallTextureCatalog,
+    /// Flat images used to resolve scene materials.
     pub flats: &'a FlatCatalog,
     /// The palette the game draws with.
     pub palette: &'a Palette,
+    /// Available PLAYPAL palettes for view palette changes.
     pub palettes: &'a PaletteSet,
+    /// Colormap rows used to build the lit palettes.
     pub colormaps: &'a ColormapSet,
 }
 

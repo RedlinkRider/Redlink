@@ -17,8 +17,11 @@ const CLASSIC_FRAME_SECONDS: f64 = 8.0 / 35.0;
 pub struct AnimatedRange {
     /// Whether the members are wall textures or flats.
     pub kind: SceneMaterialKind,
+    /// First material name in the inclusive animated range.
     pub first: LumpName,
+    /// Last material name in the inclusive animated range.
     pub last: LumpName,
+    /// Seconds each range member remains visible before advancing.
     pub seconds_per_frame: f64,
 }
 
