@@ -79,7 +79,12 @@ parity plan unless a step is needed sooner.
   - [x] Compare the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/)
     with current instructions and record the proposed changes and baseline.
   - [x] Adopt the guidance and update agent instructions.
-  - [ ] Review and enforce it across definitions, resources, engine, render and scene.
+  - [x] Define review evidence and caller workflows for all five libraries.
+  - [ ] Check map loading and resource lookup.
+  - [ ] Document actor definitions and the remaining shared data.
+  - [ ] Check engine errors, level queries, specials and world simulation.
+  - [ ] Check renderer uploads, readback and scene preparation.
+  - [ ] Enforce rustdoc and Debug coverage for the five libraries in xtask.
 - [ ] Move the engine tests that step a lone body or lone movers
   (`PlayerBody::update`, `update_with_crossings`, `SectorMovers::advance`)
   onto `World`, then drop those stepping functions and the body's own

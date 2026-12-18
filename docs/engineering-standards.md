@@ -217,6 +217,11 @@ wildcard_imports = "deny"
 
 ## Required verification
 
+For public changes to the five libraries, follow the
+[API review procedure](rust-api-guidelines.md#verify-the-public-interface).
+Report the public paths, caller example, compatibility impact, checks and any
+justified exceptions in the handover.
+
 Install the reviewed cargo-deny release with
 `cargo install --locked cargo-deny --version 0.22.2`.
 

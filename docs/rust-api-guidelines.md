@@ -8,7 +8,7 @@ developer tools, samples and xtask are outside this policy. Keep using
 [the two independent consumers](architecture/crates.md#crate-modularity) to test it.
 
 The [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/) give ecosystem
-advice. The C- identifiers below map the [upstream checklist](https://rust-lang.github.io/api-guidelines/checklist.html)
+advice. The C- labels are Rust checklist identifiers. They map the [upstream checklist](https://rust-lang.github.io/api-guidelines/checklist.html)
 to review decisions for Redlink. Start with a caller task. Can a developer find the
 operation, supply valid inputs, understand its cost and recover from failure using
 only the public documentation?
@@ -110,3 +110,51 @@ dependency, performance or compatibility rules.
   stability. Keep Redlink's GPL-3.0-only license and existing dependency policy.
   Decline the upstream permissive-license preference. (C-METADATA, C-STABLE,
   C-PERMISSIVE)
+
+## Verify the public interface
+
+1. Trace the public path from the crate root and exercise it from an independent
+   caller. Record which caller depends on the change. Check failure and recovery
+   with malformed or absent input where applicable.
+2. Build the public docs and read the changed pages as a caller. Check navigation,
+   links, re-exports, examples and the default feature set. Inspect any affected
+   conditional exports on the relevant supported target.
+3. Run the package doctests and the relevant consumer or regression test. Compare
+   diagnostic locations before and after the change. A lower total can hide a
+   new warning elsewhere. Finish with `cargo xtask check`.
+4. Record the evidence in the handover. Explain how existing callers migrate,
+   which invalid inputs are rejected and what the compiler cannot check.
+   Keep the [verification methodology](verification.md) for behavioral claims.
+
+For example, check the resource library and a map reader with a local IWAD.
+
+```sh
+cargo doc --locked --no-deps -p redlink-resources
+cargo test --locked --doc -p redlink-resources
+cargo run --locked -p redlink-samples --example read_map -- DOOM1.WAD E1M1
+```
+
+### Caller workflows
+
+* **Definitions.** Trace [map records](../crates/definitions/src/map/mod.rs) from
+  decode to level construction. Keep every parsed field. A decoded record can
+  expose freely editable data, while [LumpName](../crates/definitions/src/lump_name.rs)
+  must protect its normalized representation. Exercise both normalization and
+  rejection. Keep the crate independent of the resource parser.
+* **Resources.** Follow [read_map](../crates/samples/examples/read_map.rs) through
+  mounting, lookup and decoding. Test a valid but absent marker separately from
+  malformed data. Check override order, IDs retained across later mounts and the
+  lifetime of borrowed bytes. Avoid exposing parser types.
+* **Engine.** Trace [level startup](../crates/samples/examples/offscreen_view.rs)
+  through player spawning into [World](../crates/engine/src/world/mod.rs).
+  Test one tic with `tick` and elapsed seconds with `advance`. Check pending use,
+  pause and the remainder between frames. Keep simulation ownership in the engine.
+* **Render.** Trace scene upload and camera setup through an offscreen frame.
+  Exercise invalid dimensions and palette sizes before GPU updates. For
+  [visibility](../crates/render/src/visibility.rs), distinguish a completed empty
+  result from a pending readback. Verify that polling preserves the caller's
+  last result on failure and that repeated reads reuse capacity.
+* **Scene.** Exercise [mesh construction and artwork decoding](../crates/scene/src/prepare.rs)
+  independently so a geometry report can run without decoding textures. Check
+  missing artwork and its error source. Trace [sprite upload and synchronization](../crates/scene/src/sprites/mod.rs)
+  separately so placement changes do not require new image uploads.
