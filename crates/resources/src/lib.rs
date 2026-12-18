@@ -29,6 +29,7 @@
     rustdoc::private_intra_doc_links
 )]
 
+mod audio;
 mod definitions;
 mod graphics;
 mod iwad;
@@ -38,6 +39,7 @@ mod map_titles;
 mod png;
 mod store;
 
+pub use audio::DmxSound;
 pub use definitions::{AnimatedDefinition, SwitchDefinition};
 pub use graphics::{
     ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet,

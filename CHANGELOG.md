@@ -17,12 +17,15 @@
 
 ### Features
 
+- Decode DMX digital sound effects from mounted WADs with `ResourceStore::decode_dmx_sound`.
 - Pass a camera pose and level tic count to `Renderer::set_camera_pose`.
 - Propagate `PlayerSpawnError` through standard Rust errors with `?`.
 - Parse a `LumpName` with Rust's `str::parse` and borrow its normalized name
   through `AsRef<str>`.
 
 ### Breaking changes
+
+- Handle `ResourceError::AudioDecode` in exhaustive matches on `ResourceError`.
 
 - Match `ResourceError::Read` for WAD file read failures. `ResourceError::Parse`
   keeps the parser failure as a standard error source.

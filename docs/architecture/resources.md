@@ -57,6 +57,15 @@ The store currently:
 * retains original directory spelling and exposes every entry, including markers, in original directory order; and
 * returns parser-validated bytes and source-labelled errors.
 
+For digital sound effects, resolve the `DS*` name in the global namespace and pass the selected
+`ResourceId` to [`ResourceStore::decode_dmx_sound`](../../crates/resources/src/audio.rs).
+An invalid override reports the selected WAD and entry. The caller can still decode an earlier
+entry by its own ID. The decoder uses `crustywad` in strict mode and rejects a zero sample rate.
+Following Chocolate Doom's [`CacheSFX`](https://github.com/chocolate-doom/chocolate-doom/blob/master/src/i_sdlsound.c),
+the declared body must exceed 48 bytes and fit in the lump. The sample slice excludes the first
+and last 16 bytes of that body and any bytes beyond it. The decoded sound owns its data and
+exposes unsigned 8-bit mono samples at the recorded rate. Mixing and resampling belong to playback.
+
 The resource crate also strictly decodes resolved classic graphics entries into Redlink-owned, renderer-neutral records.
 `PLAYPAL` becomes an ordered palette set, pictures and sprites become indexed images with signed draw offsets and
 coverage bytes, and flats become opaque 64×64 indexed images. Indexed images can be expanded to RGBA8 without depending
@@ -329,6 +338,7 @@ property-test input:
 | Input | Verified behavior |
 | --- | --- |
 | Arbitrary bytes, alone or behind a `PWAD`/`IWAD` header with any lump count and directory offset | Mounting succeeds or fails with an error naming the WAD, without panicking |
+| DMX sounds with independently varied body size, declared length and nonzero sample rate | The decoded rate and sample slice match the declared span, or an invalid length produces an error naming the WAD |
 | Arbitrary picture lumps, including dimensions up to 65,535 | Decoding fails with an error naming the WAD, or yields pixel and coverage buffers of exactly width × height |
 | Valid pictures up to 320 rows and 5 columns, posts up to 24 rows | Every post row is opaque with its palette index, every other row transparent, and offsets are kept; posts past row 254 use tall-patch relative tops |
 | Every truncation of those pictures | Decoding fails with an error naming the WAD |

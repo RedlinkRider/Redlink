@@ -1,5 +1,6 @@
 use super::*;
 
+mod audio;
 mod definitions;
 mod flats;
 mod maps;

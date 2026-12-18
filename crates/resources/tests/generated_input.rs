@@ -1,4 +1,4 @@
-//! Generated WAD, picture, flat and map input for the resource decoders.
+//! Generated WAD, picture, flat, map and audio input for the resource decoders.
 
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -251,6 +251,32 @@ proptest! {
         store.mount_wad_bytes(LABEL, wad(&lumps)).unwrap();
         let id = store.find_map(LumpName::parse("MAP01").unwrap()).unwrap();
         if let Err(error) = store.decode_map(id) {
+            prop_assert!(error.to_string().contains(LABEL), "{error}");
+        }
+    }
+
+    #[test]
+    fn generated_dmx_lengths_are_checked_and_padding_is_removed(
+        body in vec(any::<u8>(), 0..180),
+        declared in 0..200_u32,
+        rate in 1..=u16::MAX,
+    ) {
+        let mut bytes = 3_u16.to_le_bytes().to_vec();
+        bytes.extend_from_slice(&rate.to_le_bytes());
+        bytes.extend_from_slice(&declared.to_le_bytes());
+        bytes.extend_from_slice(&body);
+
+        let mut store = ResourceStore::new();
+        store.mount_wad_bytes(LABEL, wad(&[("DSOUND", &bytes)])).map_err(fail)?;
+        let name = LumpName::parse("DSOUND").map_err(fail)?;
+        let id = store.find(Namespace::Global, name).ok_or_else(|| fail("sound lump missing"))?;
+        let length = declared as usize;
+        if (49..=body.len()).contains(&length) {
+            let sound = store.decode_dmx_sound(id).map_err(fail)?;
+            prop_assert_eq!(sound.sample_rate(), rate);
+            prop_assert_eq!(sound.samples(), &body[16..length - 16]);
+        } else {
+            let error = store.decode_dmx_sound(id).err().ok_or_else(|| fail("invalid declared length decoded"))?;
             prop_assert!(error.to_string().contains(LABEL), "{error}");
         }
     }

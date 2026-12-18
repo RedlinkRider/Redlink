@@ -434,6 +434,16 @@ for a classic or community concept.
 * **IWAD identification.** Recognizing which edition an IWAD is: by the
   checksum of a known release, then its file name, then its contents.
 
+## Sound
+
+* **Sound effect.** A sound triggered by a game or menu event. Doom uses
+  the `DS` prefix for digital effects and `DP` for PC speaker effects.
+  Source: `S_StartSound` and Chocolate Doom's `GetSfxLumpName`.
+* **DMX sound.** A digital sound effect in the format used by the DMX
+  sound library. Its header gives the sample rate and the length of the
+  padded unsigned 8-bit mono data. Source: Chocolate Doom's
+  [`CacheSFX`](https://github.com/chocolate-doom/chocolate-doom/blob/master/src/i_sdlsound.c).
+
 ## Text
 
 * **Source name.** The original's identifier for a game string, such as

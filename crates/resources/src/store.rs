@@ -148,6 +148,23 @@ pub enum ResourceError {
         /// Parser diagnostic without exposing its concrete error type.
         detail: String,
     },
+    /// An audio entry could not be decoded.
+    #[error(
+        "could not decode {format} resource {name} at entry {entry} in WAD `{source_label}`: {error}"
+    )]
+    AudioDecode {
+        /// Mounted source containing the entry.
+        source_label: String,
+        /// Directory entry containing the malformed content.
+        entry: usize,
+        /// Normalized lump name.
+        name: LumpName,
+        /// Audio format expected by the caller.
+        format: &'static str,
+        /// Parser or policy failure.
+        #[source]
+        error: Box<dyn std::error::Error + Send + Sync>,
+    },
     /// A resource ID identifies an entry, but not a discovered map marker.
     #[error("resource {0:?} is not a map marker")]
     NotMap(ResourceId),
@@ -554,6 +571,21 @@ impl ResourceStore {
     #[must_use]
     pub fn mount_source(&self, mount: MountId) -> Option<&str> {
         self.mount(mount).map(|mount| mount.source_label.as_str())
+    }
+
+    pub(crate) fn audio_error(
+        &self,
+        id: ResourceId,
+        format: &'static str,
+        error: impl std::error::Error + Send + Sync + 'static,
+    ) -> ResourceError {
+        ResourceError::AudioDecode {
+            source_label: self.source_label(id),
+            entry: id.entry,
+            name: self.entry_name(id),
+            format,
+            error: Box::new(error),
+        }
     }
 
     pub(crate) fn graphics_error(
