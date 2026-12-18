@@ -6,8 +6,11 @@ use crate::level::line_trace;
 /// A body that looks or is looked at: feet position and height.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SightBody {
+    /// Horizontal position of the body tested for line of sight.
     pub position: MapPoint,
+    /// Absolute height of the feet in map units.
     pub feet_z: f64,
+    /// Body height in map units, used to determine its visible vertical interval.
     pub height: f64,
 }
 

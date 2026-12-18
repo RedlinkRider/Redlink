@@ -5,6 +5,7 @@ use super::{MapPoint, RuntimeLevel};
 /// A linedef crossed by a movement or trace segment.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LineCrossing {
+    /// Index of the crossed linedef in the runtime level.
     pub line: usize,
     /// Whether the actor started on the linedef's front side.
     pub from_front: bool,

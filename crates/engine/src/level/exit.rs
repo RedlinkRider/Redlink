@@ -11,7 +11,9 @@ use crate::ExitKind;
 pub struct MapExitRoute {
     /// The next map; `None` at the end of the game or when it is missing.
     pub destination: Option<LumpName>,
+    /// Whether the game shows a finale before loading the destination map.
     pub finale_before_destination: bool,
+    /// Whether the route was taken through the map's secret exit.
     pub secret_exit: bool,
 }
 

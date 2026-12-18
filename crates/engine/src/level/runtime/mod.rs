@@ -46,7 +46,9 @@ const DOOM_THING_NOT_SINGLE_PLAYER: u32 = 0x0010;
 /// A horizontal position in Doom map coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MapPoint {
+    /// Horizontal map coordinate in Doom units.
     pub x: f64,
+    /// Vertical map coordinate in Doom units.
     pub y: f64,
 }
 
@@ -143,7 +145,9 @@ impl SkillLevel {
 /// Engine-owned placement data for one map thing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RuntimeThing {
+    /// Identifier of the original map thing.
     pub id: RuntimeThingId,
+    /// Map position of this thing.
     pub position: MapPoint,
     /// Height above the containing floor supplied by the map format.
     pub height: f64,
@@ -155,16 +159,19 @@ pub struct RuntimeThing {
     /// TODO: Apply Boom deathmatch and cooperative exclusion flags when
     /// multiplayer is supported; `thing_spawned` assumes single player.
     pub flags: u32,
+    /// Sector containing the placed thing.
     pub sector: RuntimeSectorId,
 }
 
 /// Mutable state for one sector.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RuntimeSector {
+    /// Current floor height in map units.
     pub floor_height: f64,
     /// Flat currently painted on the sector floor.
     pub floor_flat: Option<LumpName>,
     pub(crate) lower_texture_height: Option<u16>,
+    /// Current ceiling height in map units.
     pub ceiling_height: f64,
     /// Flat on the sector ceiling, as the map sets it.
     pub ceiling_flat: Option<LumpName>,
@@ -223,7 +230,9 @@ impl Opening {
 /// A collision-relevant map boundary.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RuntimeLine {
+    /// Start point of the linedef.
     pub start: MapPoint,
+    /// End point of the linedef.
     pub end: MapPoint,
     /// Sector on the linedef's front/right side.
     pub front: Option<RuntimeSectorId>,
@@ -274,11 +283,13 @@ impl RuntimeLine {
 /// A player's initial map placement.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlayerStart {
+    /// Horizontal coordinates of the player start.
     pub position: MapPoint,
     /// Height above the containing floor supplied by the map format.
     pub height: f64,
     /// Doom editor angle in degrees.
     pub angle_degrees: u16,
+    /// Sector containing the player start.
     pub sector: RuntimeSectorId,
 }
 
@@ -469,48 +480,131 @@ struct BossBrain {
 #[derive(Debug, Error, PartialEq)]
 pub enum RuntimeMapError {
     #[error("map {map} uses unsupported map encoding {format:?}")]
-    UnsupportedMapFormat { map: String, format: redlink_definitions::MapFormat },
+    /// Map data uses an unsupported format for runtime levels.
+    UnsupportedMapFormat {
+        /// Map marker name.
+        map: String,
+        /// Encoding of the decoded records.
+        format: redlink_definitions::MapFormat,
+    },
     #[error("map {map} has unsupported action game family {game:?}")]
-    UnsupportedActionGame { map: String, game: crate::compat::GameFamily },
+    /// Map belongs to a game family without implemented actions.
+    UnsupportedActionGame {
+        /// Map marker name.
+        map: String,
+        /// Game whose action rules were requested.
+        game: crate::compat::GameFamily,
+    },
     #[error(
         "map {map} selects unsupported compatibility standard {standard:?} (no action parameters configured)"
     )]
+    /// Map requests an unsupported compatibility standard.
     UnsupportedCompatibilityStandard {
+        /// Name of the affected map.
         map: String,
+        /// Compatibility standard requested by the map.
         standard: crate::compat::CompatibilityStandard,
     },
     #[error("linedef {line} references missing {role} vertex {vertex}")]
-    MissingLineVertex { line: usize, role: &'static str, vertex: usize },
+    /// A linedef references a vertex index that does not exist.
+    MissingLineVertex {
+        /// Offending linedef index.
+        line: usize,
+        /// Endpoint of the linedef.
+        role: &'static str,
+        /// Referenced vertex index.
+        vertex: usize,
+    },
     #[error("linedef {line} has a zero-length boundary")]
-    ZeroLengthLine { line: usize },
+    /// A linedef has identical start and end points.
+    ZeroLengthLine {
+        /// Offending linedef index.
+        line: usize,
+    },
     #[error("linedef {line} references missing {side} sidedef {sidedef}")]
-    MissingSidedef { line: usize, side: &'static str, sidedef: usize },
+    /// A linedef references a sidedef index that does not exist.
+    MissingSidedef {
+        /// Offending linedef index.
+        line: usize,
+        /// Side of the linedef.
+        side: &'static str,
+        /// Sidedef index in the map.
+        sidedef: usize,
+    },
     #[error("sidedef {sidedef} references missing sector {sector}")]
-    MissingSector { sidedef: usize, sector: usize },
+    /// A sidedef references a sector index that does not exist.
+    MissingSector {
+        /// Sidedef index in the map.
+        sidedef: usize,
+        /// Referenced sector index.
+        sector: usize,
+    },
     #[error("subsector {subsector} has no segs")]
-    EmptySubsector { subsector: usize },
+    /// A subsector contains no segments.
+    EmptySubsector {
+        /// Index of the affected subsector.
+        subsector: usize,
+    },
     #[error("subsector {subsector} references missing seg {seg}")]
-    MissingSubsectorSeg { subsector: usize, seg: usize },
+    /// A subsector references a segment index that does not exist.
+    MissingSubsectorSeg {
+        /// Index of the affected subsector.
+        subsector: usize,
+        /// Referenced seg index.
+        seg: usize,
+    },
     #[error("subsector {subsector} cannot resolve a sector from seg {seg}")]
-    MissingSubsectorSector { subsector: usize, seg: usize },
+    /// A seg cannot establish the sector for its subsector.
+    MissingSubsectorSector {
+        /// Index of the affected subsector.
+        subsector: usize,
+        /// Referenced seg index.
+        seg: usize,
+    },
     #[error("BSP node {node} references missing {kind} {index}")]
-    MissingBspChild { node: usize, kind: &'static str, index: usize },
+    /// A BSP node references a child index that does not exist.
+    MissingBspChild {
+        /// Index of the affected BSP node.
+        node: usize,
+        /// Expected child type.
+        kind: &'static str,
+        /// Missing child index.
+        index: usize,
+    },
     #[error("BSP node {node} has a zero-length partition")]
-    ZeroLengthBspPartition { node: usize },
+    /// A BSP node has a zero-length partition line.
+    ZeroLengthBspPartition {
+        /// Index of the affected BSP node.
+        node: usize,
+    },
     #[error("BSP graph contains a cycle through node {node}")]
-    BspCycle { node: usize },
+    /// The BSP child graph contains a cycle.
+    BspCycle {
+        /// Index of the affected BSP node.
+        node: usize,
+    },
     #[error("map has {subsectors} subsectors but no BSP root")]
-    MissingBspRoot { subsectors: usize },
+    /// Several subsectors lack a BSP root.
+    MissingBspRoot {
+        /// Number of subsectors in the map.
+        subsectors: usize,
+    },
     #[error("thing {thing} has invalid coordinates or cannot be located")]
-    InvalidThing { thing: usize },
+    /// A map thing has invalid coordinates or cannot be placed.
+    InvalidThing {
+        /// Index in the map thing list.
+        thing: usize,
+    },
 }
 
 /// Failure while locating a point in runtime topology.
 #[derive(Debug, Error, PartialEq)]
 pub enum RuntimeLookupError {
     #[error("cannot locate a non-finite map point")]
+    /// The query point contains a non-finite coordinate.
     NonFinitePoint,
     #[error("BSP traversal reached an invalid child")]
+    /// BSP traversal reached an invalid child while locating a point.
     InvalidBspTraversal,
 }
 
@@ -539,6 +633,7 @@ impl RuntimeLevel {
         self.profile.flags.classic_wall_sliding = enabled;
     }
 
+    /// Iterates over linedefs in map order.
     pub fn lines(&self) -> impl ExactSizeIterator<Item = &RuntimeLine> {
         self.lines.iter()
     }
@@ -561,6 +656,7 @@ impl RuntimeLevel {
     }
 
     #[must_use]
+    /// Options used when this level started.
     pub const fn options(&self) -> LevelOptions {
         LevelOptions {
             skill: self.skill,
@@ -823,6 +919,7 @@ impl RuntimeLevel {
     }
 
     #[must_use]
+    /// Looks up a runtime sector by its identifier.
     pub fn sector(&self, id: RuntimeSectorId) -> Option<&RuntimeSector> {
         self.sectors.get(id.0)
     }

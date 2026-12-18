@@ -65,11 +65,13 @@ impl ActorState {
     }
 
     #[must_use]
+    /// Actor definition whose state sequences this state follows.
     pub const fn definition(&self) -> &'static ActorDefinition {
         self.definition
     }
 
     #[must_use]
+    /// State label whose sequence contains the current state.
     pub const fn label(&self) -> StateLabel {
         self.label
     }

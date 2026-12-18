@@ -4,8 +4,7 @@
 /// box meets in ordinary maps.
 const INLINE_LINE_CANDIDATES: usize = 64;
 
-/// Linedef indices found by a spatial query, kept inline up to
-/// [`INLINE_LINE_CANDIDATES`] so the common query allocates nothing.
+/// Linedef indices found by a spatial query. Small results stay inline.
 #[derive(Clone)]
 pub struct LineCandidates {
     inline: [usize; INLINE_LINE_CANDIDATES],
@@ -104,6 +103,7 @@ impl IntoIterator for LineCandidates {
 }
 
 /// The indices of [`LineCandidates`], in order.
+#[derive(Debug)]
 pub struct LineCandidatesIter {
     candidates: LineCandidates,
     next: usize,

@@ -8,10 +8,13 @@ use crate::compat::{CompatibilityProfile, compatibility_for_map};
 /// How a level starts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LevelOptions {
+    /// Difficulty used to filter things and apply skill-specific rules.
     pub skill: SkillLevel,
     /// Leave the monsters out. Source: `-nomonsters`.
     pub no_monsters: bool,
+    /// Whether fast-monster state timings and movement are enabled.
     pub fast: bool,
+    /// Whether killed monsters may respawn.
     pub respawn: bool,
 }
 

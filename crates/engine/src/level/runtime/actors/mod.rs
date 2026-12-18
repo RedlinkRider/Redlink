@@ -37,7 +37,7 @@ pub(crate) use states::StateTic;
 
 /// A generation-checked identity for one dynamic actor in a [`RuntimeLevel`].
 ///
-/// Unlike [`RuntimeThingId`], this identity does not encode map order and is
+/// Unlike [`crate::RuntimeThingId`], this identity does not encode map order and is
 /// invalidated when its actor is removed. Reused arena slots receive a new
 /// generation, so stale handles cannot target a later actor.
 ///
@@ -61,16 +61,22 @@ impl ActorId {
 /// What an actor is chasing or attacking.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ActorTarget {
+    /// The player body, which is stored separately from dynamic actors.
     Player,
+    /// Generation-checked identity of a dynamic actor in this runtime level.
     Actor(ActorId),
 }
 
 /// Initial collision body for a dynamic actor.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RuntimeActorSpawn {
+    /// Actor's horizontal position in map coordinates.
     pub position: MapPoint,
+    /// Absolute height of the actor’s feet in map units.
     pub feet_z: f64,
+    /// Actor collision radius in map units.
     pub radius: f64,
+    /// Actor collision height in map units.
     pub height: f64,
     /// Hit points. Zero-health actors spawn dead and do not block movement.
     pub health: u16,
@@ -307,10 +313,13 @@ pub(crate) struct PlayerHit {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Error)]
 pub enum ActorSpawnError {
     #[error("actor position or collision bounds are not finite and positive")]
+    /// The position is non-finite or the collision dimensions are invalid.
     InvalidBounds,
     #[error("actor position is outside the runtime map")]
+    /// Spawn position lies outside the runtime level's accepted bounds.
     OutsideLevel,
     #[error("actor arena has no representable slot")]
+    /// Runtime level has reached its limit for dynamic actors.
     TooManyActors,
 }
 

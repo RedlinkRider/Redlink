@@ -46,8 +46,7 @@ impl RuntimeLevel {
     /// Classic `P_DamageMobj` against an actor by the player's attack:
     /// takes `amount` from a living shootable actor's health and returns
     /// the health lost. With `attacker`, the player's body, the damage
-    /// thrusts the actor away and may make it target the player. See
-    /// [`Self::damage_by`].
+    /// thrusts the actor away and may make it target the player.
     pub fn damage_actor(
         &mut self,
         id: ActorId,
