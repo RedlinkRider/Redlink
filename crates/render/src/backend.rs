@@ -33,7 +33,7 @@ impl RendererSelection {
 
 /// Graphics API to try for one browser renderer initialization.
 #[cfg(target_arch = "wasm32")]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BrowserBackend {
     /// The browser's WebGPU implementation.
     WebGpu,

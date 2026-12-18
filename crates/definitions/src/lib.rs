@@ -18,6 +18,12 @@
 //! See [`actors`] for weapon and actor state lookup.
 
 #![forbid(unsafe_code)]
+#![deny(
+    missing_docs,
+    missing_debug_implementations,
+    rustdoc::broken_intra_doc_links,
+    rustdoc::private_intra_doc_links
+)]
 
 pub mod actors;
 mod cast_call;

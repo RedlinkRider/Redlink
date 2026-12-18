@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Architecture
+
+- Check public documentation, rustdoc links and `Debug` implementations in
+  definitions, resources, engine, render and scene during `cargo xtask check`.
+
 ### Features
 
 - Pass a camera pose and level tic count to `Renderer::set_camera_pose`.

@@ -75,16 +75,16 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 Findings from the engine-as-a-library review. Do these after Phase B of the
 parity plan unless a step is needed sooner.
 
-- [ ] Before continuing, enforce the [Rust library API guidelines](rust-api-guidelines.md).
+- [x] Enforce the [Rust library API guidelines](rust-api-guidelines.md).
   - [x] Compare the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/)
-    with current instructions and record the proposed changes and baseline.
+    with existing instructions and measure the documentation gaps.
   - [x] Adopt the guidance and update agent instructions.
   - [x] Define review evidence and caller workflows for all five libraries.
   - [x] Check map loading and resource lookup.
   - [x] Document actor definitions and the remaining shared data.
   - [x] Check engine errors, level queries, specials and world simulation.
   - [x] Check renderer uploads, readback and scene preparation.
-  - [ ] Enforce rustdoc and Debug coverage for the five libraries in xtask.
+  - [x] Enforce rustdoc and Debug coverage for the five libraries in xtask.
 - [ ] Move the engine tests that step a lone body or lone movers
   (`PlayerBody::update`, `update_with_crossings`, `SectorMovers::advance`)
   onto `World`, then drop those stepping functions and the body's own

@@ -259,11 +259,12 @@ lines made solely of `//` comments. Inline and block comments remain code lines,
 so the report is a transparent physical-LOC measure rather than a claim about
 semantic complexity.
 
-The command stops at the first failure and runs these checks in order:
+`cargo xtask check` stops at the first failure and runs these checks in order:
 
 ```sh
 cargo --locked deny --offline --locked check
 cargo --locked fmt --all --check
+cargo --locked doc --no-deps -p redlink-definitions -p redlink-resources -p redlink-engine -p redlink-render -p redlink-scene
 cargo --locked test --workspace
 cargo --locked clippy --workspace --all-targets -- -D warnings
 cargo --locked build --workspace

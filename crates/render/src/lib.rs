@@ -63,6 +63,12 @@
 //! Use `?` to preserve the concrete error for the calling application.
 
 #![forbid(unsafe_code)]
+#![deny(
+    missing_docs,
+    missing_debug_implementations,
+    rustdoc::broken_intra_doc_links,
+    rustdoc::private_intra_doc_links
+)]
 
 pub use crate::adapter::{AdapterProbe, AdapterReport, probe_adapters};
 #[cfg(target_arch = "wasm32")]

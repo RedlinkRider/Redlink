@@ -12,6 +12,23 @@ use tracing_subscriber::fmt::Subscriber;
 const REQUIRED_CHECKS: &[(&str, &[&str])] = &[
     ("dependency policy", &["deny", "--offline", "--locked", "check"]),
     ("formatting", &["fmt", "--all", "--check"]),
+    (
+        "public library documentation",
+        &[
+            "doc",
+            "--no-deps",
+            "-p",
+            "redlink-definitions",
+            "-p",
+            "redlink-resources",
+            "-p",
+            "redlink-engine",
+            "-p",
+            "redlink-render",
+            "-p",
+            "redlink-scene",
+        ],
+    ),
     ("tests", &["test", "--workspace"]),
     (
         "Clippy",
