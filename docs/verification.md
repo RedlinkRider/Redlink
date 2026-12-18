@@ -153,6 +153,35 @@ cd /path/to/scratch && CARGO_TARGET_DIR=/path/to/another/target cargo xtask chec
 
 This catches a file that was never added and a commit that builds only together with the next one.
 
+## Native target evaluation
+
+The [Native target evaluation](../.github/workflows/native-target-evaluation.yml)
+workflow checks the Rust Tier 1 targets and Intel macOS on GitHub-hosted
+runners. It runs only when manually dispatched. It does not publish releases
+or require a version tag.
+
+Once the workflow is on the default branch, open **Actions → Native target
+evaluation → Run workflow**, select the branch and start the run. With GitHub
+CLI, the equivalent commands are
+
+```sh
+gh workflow run native-target-evaluation.yml
+gh run list --workflow native-target-evaluation.yml
+gh run watch RUN_ID
+```
+
+Replace `RUN_ID` with the ID from the list. The jobs check the workspace, run
+tests and build the release executable for each target. Windows GNU is
+cross-compiled on Linux, so its tests are linked without being run. The
+32-bit Linux and Windows MSVC tests run on 64-bit hosts.
+
+The results establish build and test status for the selected revision.
+GPU tests can skip when no adapter is available. Verify a presented frame
+on each platform and backend separately, as described in
+[Graphics backend selection](architecture/platform-rendering.md#graphics-backend-selection).
+The workflow does not change the supported target set or produce universal
+macOS packages.
+
 ## Checking documents
 
 Documents make claims too, and they go stale in silence.
