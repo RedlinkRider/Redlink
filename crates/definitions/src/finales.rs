@@ -6,7 +6,9 @@ use crate::GameMission;
 /// The flat behind a finale text and the text's source name.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FinaleText {
+    /// Flat lump name displayed behind this finale text.
     pub flat: &'static str,
+    /// Finale text selected for this map and game mission.
     pub text: String,
 }
 

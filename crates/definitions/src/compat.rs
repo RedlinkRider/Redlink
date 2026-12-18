@@ -12,8 +12,11 @@ pub enum GameFamily {
     /// Doom, Doom II, Final Doom, Freedoom and Chex Quest, which share one
     /// special numbering.
     Doom,
+    /// Heretic game rules and special numbering.
     Heretic,
+    /// Hexen game rules and special numbering.
     Hexen,
+    /// Strife game rules and special numbering.
     Strife,
 }
 
@@ -29,11 +32,15 @@ pub enum CompatLevel {
     Doom1666,
     /// Doom and Doom II 1.9.
     Doom19,
+    /// Ultimate Doom release profile within the Doom family.
     UltimateDoom,
+    /// Final Doom release profile within the Doom family.
     FinalDoom,
     /// Boom 2.02: generalized line and sector specials.
     Boom,
+    /// Marine's Best Friend compatibility profile.
     Mbf,
+    /// MBF21 compatibility profile.
     Mbf21,
     /// The ID24 feature specification. It has no action parameters yet.
     Id24,
@@ -138,6 +145,7 @@ pub struct CompatibilityFlags {
 }
 
 impl CompatibilityFlags {
+    /// The default flags corresponding to original Doom 1.9 rules.
     pub const DEFAULT: Self = Self {
         hitscan_thing_diagonal: false,
         blockmap_hitscan_miss: true,
@@ -165,8 +173,11 @@ impl Default for CompatibilityFlags {
 /// Rules used to translate and execute one map's specials.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CompatibilityProfile {
+    /// Game family whose action numbering and rules interpret the map.
     pub game: GameFamily,
+    /// Engine generation or named feature standard used for this map.
     pub level: CompatLevel,
+    /// Independent switches that select individual compatibility behaviors.
     pub flags: CompatibilityFlags,
 }
 
@@ -180,6 +191,7 @@ impl CompatibilityProfile {
     };
 
     #[must_use]
+    /// Creates a profile with the specified game family and compatibility level, using default compatibility flags.
     pub const fn new(game: GameFamily, level: CompatLevel) -> Self {
         Self { game, level, flags: CompatibilityFlags::DEFAULT }
     }

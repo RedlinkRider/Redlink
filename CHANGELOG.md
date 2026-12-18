@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Features
+
+- Parse a `LumpName` with Rust's `str::parse` and borrow its normalized name
+  through `AsRef<str>`.
+
 ### Breaking changes
 
 - Use `ResourceStore::load_map_with_status` for progress callbacks. The simpler

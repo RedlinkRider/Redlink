@@ -3,6 +3,7 @@
 
 use crate::language::{GameMission, common_string};
 
+/// Labels for the six entries in the classic main menu, in display order.
 pub const MAIN_ITEM_LABELS: [&str; 6] =
     ["Start Game", "Settings", "Load Game", "Save Game", "Help", "Exit"];
 

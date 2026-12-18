@@ -15,9 +15,13 @@ pub enum IntermissionAnimationKind {
 /// One animation; [`episode_animation_lump`] names its frames.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct IntermissionAnimation {
+    /// Condition controlling when the animation runs: always or while entering a numbered level.
     pub kind: IntermissionAnimationKind,
+    /// Tics between animation frame advances.
     pub period_tics: u8,
+    /// Number of frames in the animation.
     pub frames: u8,
+    /// Animation origin as `[x, y]` in the intermission map's 320-by-200 coordinate space.
     pub position: [i16; 2],
 }
 
@@ -36,7 +40,9 @@ pub fn episode_animation_lump(
 /// animations.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EpisodeMap {
+    /// Nine level-marker positions, indexed by zero-based map number within the episode.
     pub level_spots: [[i16; 2]; 9],
+    /// Animations drawn over this episode's intermission map.
     pub animations: &'static [IntermissionAnimation],
 }
 

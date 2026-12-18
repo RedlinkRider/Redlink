@@ -6,6 +6,7 @@ use crate::actors::ActorClass;
 /// One actor in the cast call.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CastMember {
+    /// Actor class whose death and attack states are shown for this cast member.
     pub class: ActorClass,
     /// GameMission string of the name shown beneath it.
     pub name: &'static str,

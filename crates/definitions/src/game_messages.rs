@@ -3,93 +3,170 @@ use crate::language::common_string;
 /// Doom gameplay feedback shown to the player.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GameMessage {
+    /// Message for picking up green armor.
     GreenArmor,
+    /// Message for picking up blue armor.
     BlueArmor,
+    /// Message for picking up a health bonus.
     HealthBonus,
+    /// Message for picking up an armor bonus.
     ArmorBonus,
+    /// Message for picking up a stimpack.
     Stimpack,
+    /// Message for picking up a medikit.
     Medikit,
+    /// Medikit pickup when the player was badly hurt.
     NeededMedikit,
+    /// Message for picking up a soul sphere.
     SoulSphere,
+    /// Message for picking up a blue keycard.
     BlueCard,
+    /// Message for picking up a yellow keycard.
     YellowCard,
+    /// Message for picking up a red keycard.
     RedCard,
+    /// Message for picking up a blue skull key.
     BlueSkull,
+    /// Message for picking up a yellow skull key.
     YellowSkull,
+    /// Message for picking up a red skull key.
     RedSkull,
+    /// Message for picking up an invulnerability sphere.
     Invulnerability,
+    /// Message for picking up a berserk pack.
     Berserk,
+    /// Message for picking up an invisibility sphere.
     Invisibility,
+    /// Message for picking up a radiation suit.
     RadiationSuit,
+    /// Message for picking up a computer map.
     ComputerMap,
+    /// Message for picking up light amplification goggles.
     LightAmplification,
+    /// Message for picking up a megasphere.
     MegaSphere,
+    /// Message for picking up a clip.
     Clip,
+    /// Message for picking up a box of bullets.
     BulletBox,
+    /// Message for picking up a rocket.
     Rocket,
+    /// Message for picking up a box of rockets.
     RocketBox,
+    /// Message for picking up an energy cell.
     EnergyCell,
+    /// Message for picking up an energy cell pack.
     EnergyCellPack,
+    /// Message for picking up shells.
     Shells,
+    /// Message for picking up a box of shells.
     ShellBox,
+    /// Message for picking up a backpack.
     Backpack,
+    /// Message for picking up the BFG 9000.
     Bfg9000,
+    /// Message for picking up a chaingun.
     Chaingun,
+    /// Message for picking up a chainsaw.
     Chainsaw,
+    /// Message for picking up a rocket launcher.
     RocketLauncher,
+    /// Message for picking up a plasma gun.
     PlasmaGun,
+    /// Message for picking up a shotgun.
     Shotgun,
+    /// Message for picking up a super shotgun.
     SuperShotgun,
+    /// Message that a blue key is required.
     NeedBlueKey,
+    /// Message that a red key is required.
     NeedRedKey,
+    /// Message that a yellow key is required.
     NeedYellowKey,
+    /// Message that a blue keycard is required.
     NeedBlueCard,
+    /// Message that a red keycard is required.
     NeedRedCard,
+    /// Message that a yellow keycard is required.
     NeedYellowCard,
+    /// Message that a blue skull key is required.
     NeedBlueSkull,
+    /// Message that a red skull key is required.
     NeedRedSkull,
+    /// Message that a yellow skull key is required.
     NeedYellowSkull,
+    /// Message that a key is required.
     NeedAnyKey,
+    /// Message that all three keys are required.
     NeedThreeKeys,
+    /// Message that all six keys are required.
     NeedSixKeys,
+    /// Message that a blue key is required for an object.
     NeedBlueKeyForObject,
+    /// Message that a red key is required for an object.
     NeedRedKeyForObject,
+    /// Message that a yellow key is required for an object.
     NeedYellowKeyForObject,
+    /// Message shown when the music changes.
     MusicChanged,
+    /// Message shown when the requested music cannot be selected.
     MusicSelectionImpossible,
+    /// Message shown when degreelessness mode is enabled.
     DegreelessnessOn,
+    /// Message shown when degreelessness mode is disabled.
     DegreelessnessOff,
+    /// Message shown when all weapons and keys are granted.
     AllWeaponsAndKeys,
+    /// Message shown when all weapons are granted.
     AllWeapons,
+    /// Message shown when no-clipping is enabled.
     NoClippingOn,
+    /// Message shown when no-clipping is disabled.
     NoClippingOff,
+    /// Prompt to choose a power to toggle.
     BeholdPowers,
+    /// Message shown when a power is toggled.
     PowerToggled,
+    /// Message shown when the choppers cheat is activated.
     Choppers,
+    /// Message shown when changing level.
     ChangingLevel,
     /// The gamma correction level just chosen, 0 for off.
     Gamma(u8),
+    /// Message shown when automap follow mode is enabled.
     FollowOn,
+    /// Message shown when automap follow mode is disabled.
     FollowOff,
+    /// Message shown when the automap grid is enabled.
     GridOn,
+    /// Message shown when the automap grid is disabled.
     GridOff,
     /// The automap mark slot just placed.
     MarkedSpot(u8),
+    /// Message shown when automap marks are cleared.
     MarksCleared,
     /// The player's angle and position, as the original's binary angle
     /// and fixed-point coordinates.
     Position {
+        /// Binary angle reported by the position message.
         angle: u32,
+        /// Fixed-point east/west coordinate reported by the position message.
         x: i32,
+        /// Fixed-point north/south coordinate reported by the position message.
         y: i32,
     },
+    /// Message shown when player messages are enabled.
     MessagesOn,
+    /// Message shown when player messages are disabled.
     MessagesOff,
+    /// Message shown when high detail is enabled.
     DetailHigh,
+    /// Message shown when low detail is enabled.
     DetailLow,
 }
 
 impl GameMessage {
+    /// Built-in messages with sample values for parameterized variants.
     pub const ALL: &[Self] = &[
         Self::GreenArmor,
         Self::BlueArmor,

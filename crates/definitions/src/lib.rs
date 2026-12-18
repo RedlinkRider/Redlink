@@ -1,4 +1,21 @@
-//! Shared game identity and compatibility profile definitions.
+//! Shared game identity, actor definitions, map records and compatibility rules.
+//!
+//! Normalize directory names before interpreting them. Map naming alone does
+//! not establish a map's format or compatibility profile.
+//!
+//! ```
+//! # fn main() -> Result<(), redlink_definitions::LumpNameError> {
+//! use redlink_definitions::{LumpName, parse_episode_map};
+//!
+//! let name: LumpName = "e1m2".parse()?;
+//! assert_eq!(parse_episode_map(name.as_str()), Some((1, 2)));
+//! assert_eq!(name, LumpName::parse("E1M2")?);
+//! assert!(LumpName::parse("TOO-LONG!").is_err());
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! See [`actors`] for weapon and actor state lookup.
 
 #![forbid(unsafe_code)]
 

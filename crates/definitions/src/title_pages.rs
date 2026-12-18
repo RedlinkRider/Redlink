@@ -4,7 +4,9 @@
 /// A full-screen picture and how many tics it shows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TitlePage {
+    /// Picture lump name displayed for this title page.
     pub picture: &'static str,
+    /// Duration the page remains visible, in game tics.
     pub tics: u16,
 }
 

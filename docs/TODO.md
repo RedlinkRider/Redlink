@@ -81,7 +81,7 @@ parity plan unless a step is needed sooner.
   - [x] Adopt the guidance and update agent instructions.
   - [x] Define review evidence and caller workflows for all five libraries.
   - [x] Check map loading and resource lookup.
-  - [ ] Document actor definitions and the remaining shared data.
+  - [x] Document actor definitions and the remaining shared data.
   - [ ] Check engine errors, level queries, specials and world simulation.
   - [ ] Check renderer uploads, readback and scene preparation.
   - [ ] Enforce rustdoc and Debug coverage for the five libraries in xtask.

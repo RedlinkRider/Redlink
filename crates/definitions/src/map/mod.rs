@@ -80,9 +80,13 @@ pub struct MapSector {
 /// the back side.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MapSeg {
+    /// Index of the seg's start vertex in the owning map's `vertices` list.
     pub start: usize,
+    /// Index of the seg's end vertex in the owning map's `vertices` list.
     pub end: usize,
+    /// Linedef that produced this seg; `None` marks a BSP miniseg.
     pub linedef: Option<usize>,
+    /// Selected linedef side: 0 is front, 1 is back; other values do not resolve a side.
     pub direction: u16,
 }
 
@@ -91,25 +95,35 @@ pub struct MapSeg {
 /// synthetic leaves after them.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MapSubsector {
+    /// Index of the first seg in this subsector's contiguous range.
     pub first_seg: usize,
+    /// Number of segs in this subsector's range.
     pub seg_count: usize,
 }
 
 /// Child reference from a classic BSP node.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MapNodeChild {
+    /// Child reference to another BSP node by index.
     Node(usize),
+    /// Child reference to a subsector by index.
     Subsector(usize),
 }
 
 /// One classic BSP partition node.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MapNode {
+    /// Horizontal origin coordinate of the partition, in map units.
     pub x: i32,
+    /// Vertical origin coordinate of the partition, in map units.
     pub y: i32,
+    /// Horizontal direction component of the partition vector.
     pub dx: i32,
+    /// Vertical direction component of the partition vector.
     pub dy: i32,
+    /// Child on the right side of the partition.
     pub right: MapNodeChild,
+    /// Child on the left side of the partition.
     pub left: MapNodeChild,
 }
 
@@ -154,17 +168,25 @@ pub enum MapFormat {
 pub struct MapData {
     /// Map marker name, such as `E1M1` or `MAP01`.
     pub name: String,
+    /// Source encoding of this map's records; it does not select gameplay rules.
     pub format: MapFormat,
     /// Whether the map comes from Strife.
     pub strife: bool,
+    /// Map vertices in source lump order; indices are map-local.
     pub vertices: Vec<MapVertex>,
+    /// Map linedefs in source lump order; indices are map-local.
     pub linedefs: Vec<MapLinedef>,
+    /// Map sidedefs in source lump order; indices are map-local.
     pub sidedefs: Vec<MapSidedef>,
+    /// Map sectors in source lump order; indices are map-local.
     pub sectors: Vec<MapSector>,
+    /// BSP segs in decoded order, including any synthetic segs appended during normalization.
     pub segs: Vec<MapSeg>,
+    /// Subsector ranges in decoded order; source leaf indices are preserved.
     pub subsectors: Vec<MapSubsector>,
     /// BSP nodes; the root is last.
     pub nodes: Vec<MapNode>,
+    /// Placed map objects in decoded order, including player starts and other thing records.
     pub things: Vec<MapThing>,
     /// The `REJECT` lump's bytes, empty when the map has none.
     pub reject: Vec<u8>,

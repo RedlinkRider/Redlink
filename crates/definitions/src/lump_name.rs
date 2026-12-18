@@ -4,12 +4,17 @@ use std::fmt;
 ///
 /// Names are limited to the eight ASCII bytes available in a WAD directory
 /// entry. ASCII letters are normalized to uppercase for Doom-style lookup.
-/// The default is the empty name.
+/// The default is the empty name. String views end at the first zero byte.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct LumpName([u8; 8]);
 
 impl LumpName {
     /// Parses an ASCII WAD lump name of at most eight bytes.
+    ///
+    /// # Errors
+    ///
+    /// Rejects non-ASCII input and names longer than eight bytes.
+    /// See the [crate example](crate) for both parsing forms.
     pub fn parse(name: &str) -> Result<Self, LumpNameError> {
         if !name.is_ascii() {
             return Err(LumpNameError::NonAscii);
@@ -35,6 +40,20 @@ impl LumpName {
             .get(..end)
             .and_then(|bytes| std::str::from_utf8(bytes).ok())
             .unwrap_or("")
+    }
+}
+
+impl std::str::FromStr for LumpName {
+    type Err = LumpNameError;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        Self::parse(name)
+    }
+}
+
+impl AsRef<str> for LumpName {
+    fn as_ref(&self) -> &str {
+        self.as_str()
     }
 }
 
