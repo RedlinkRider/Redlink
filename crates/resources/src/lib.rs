@@ -31,6 +31,7 @@
 
 mod audio;
 mod definitions;
+mod genmidi;
 mod graphics;
 mod iwad;
 mod launch;
@@ -42,6 +43,9 @@ mod store;
 
 pub use audio::{DmxSound, MusEvent, MusEventKind, MusScore};
 pub use definitions::{AnimatedDefinition, SwitchDefinition};
+pub use genmidi::{
+    GenmidiBank, GenmidiInstrument, GenmidiOperator, GenmidiVoice,
+};
 pub use graphics::{
     ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet,
     SpriteRotation, WallTextureCatalog,

@@ -3,6 +3,7 @@ use super::*;
 mod audio;
 mod definitions;
 mod flats;
+mod genmidi;
 mod maps;
 mod midi;
 mod mounting;

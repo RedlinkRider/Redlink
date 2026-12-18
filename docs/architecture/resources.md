@@ -69,8 +69,8 @@ exposes unsigned 8-bit mono samples at the recorded rate. Mixing and resampling 
 For MUS music, resolve the selected lump by name in the global namespace and call
 [`ResourceStore::decode_mus_score`](../../crates/resources/src/audio.rs). The result owns the score
 header, instrument list and typed event stream, including channel and delay fields. Parsing is strict
-for malformed headers and events. The MUS header is 16 bytes: the count is followed by a reserved
-word, then the instrument list begins at byte 16. The adapter reads the list from that offset because
+for malformed headers and events. The 16-byte MUS header ends with a reserved
+word after the instrument count, and the instrument list begins at byte 16. The adapter reads the list from that offset because
 the current `crustywad` projection starts it two bytes early; malformed or truncated tables produce
 an empty instrument list. Score-length overruns are accepted. MUS-to-MIDI conversion and playback
 belong to later audio layers.
@@ -79,6 +79,11 @@ Standard MIDI lumps use [`ResourceStore::decode_midi_score`](../../crates/resour
 The decoder uses `midly` in strict mode and retains header timing (metrical or SMPTE), track
 boundaries, delta ticks, channel messages, tempo, end-of-track events and owned metadata or
 system-exclusive data. It does not synthesize or play the score.
+
+`GENMIDI` is decoded with [`ResourceStore::decode_genmidi`](../../crates/resources/src/genmidi.rs).
+Strict parsing requires the OPL signature and complete bank extent, then exposes Redlink-owned
+melodic and percussion records with raw operator register values and aligned names. OPL programming
+and synthesis belong to the playback layer.
 The parser is midly 0.5.3 with strict validation and optional parallel parsing disabled. Its
 Unlicense is GPL-compatible according to [GNU license guidance](https://www.gnu.org/licenses/license-list.html#Unlicense).
 The owner approved a version-specific cargo-deny exception. The crate adds no transitive dependencies
