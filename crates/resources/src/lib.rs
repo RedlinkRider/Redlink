@@ -54,8 +54,8 @@ pub use iwad::IwadProfile;
 pub use launch::TextureDefinitions;
 pub use map::{DecodedMap, LoadedMap, RawMapLump};
 pub use midi::{
-    MidiChannelMessage, MidiEvent, MidiEventKind, MidiFormat, MidiScore,
-    MidiTiming,
+    MidiChannelMessage, MidiEvent, MidiEventKind, MidiFormat,
+    MidiFramesPerSecond, MidiScore, MidiTiming,
 };
 pub use redlink_definitions::{
     LumpName, LumpNameError, MapData, MapFormat, MapLinedef, MapNode,

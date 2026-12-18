@@ -374,5 +374,8 @@ pub use spatial::spatial_gains;
 mod output;
 pub use output::{AudioOutput, OutputError};
 
+mod score;
+pub use score::{MusicScore, MusicScoreError, ScheduledEvent};
+
 #[cfg(test)]
 mod tests;

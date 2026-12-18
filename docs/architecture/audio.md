@@ -52,3 +52,19 @@ error outside the sandbox. Windows device startup and audible playback remain un
 Generated effects exercise PCM centering, stereo gains, resampling, channel exhaustion and
 sound completion. These tests establish mixed sample values and playback progression. They
 cannot establish device startup, audible quality or complete gameplay cue coverage.
+
+## Music scheduling
+
+MUS and MIDI decoding remains in the resource layer. Playback converts those records into an
+owned timeline measured in frames at the selected output sample rate. Scheduled events carry
+MIDI channel messages, and retain stable ordering when events share a frame.
+
+MUS uses 140 ticks per second. Its percussion channel maps to MIDI channel 9, and melodic
+channels skip that channel. An omitted note velocity uses the channel's previous velocity.
+MIDI tracks merge by absolute tick with track order breaking ties. Tempo events change future
+metrical tick durations. SMPTE timing uses its frame clock, including the 30000/1001 rate.
+Sequential MIDI files contain separate songs and are rejected by the single-song converter.
+Zero clocks or tempos and arithmetic overflow produce explicit errors.
+
+The timeline does not own an audio device or advance the game simulation. It will drive the
+music synthesizers independently of the world's 35 Hz tic.
