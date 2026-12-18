@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 
 mod accessibility;
+#[cfg(not(target_arch = "wasm32"))]
+mod audio;
 mod automap;
 mod bindings;
 #[cfg(not(target_arch = "wasm32"))]
@@ -115,6 +117,9 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
         .unwrap_or_default();
     let measure_frames = frame_measurement(&request);
     let double_escape_quits = dev.dev_double_escape_quits;
+    let no_sound = request.no_sound;
+    let no_sfx = request.no_sfx;
+    let no_music = request.no_music;
     let loading_screen_min_seconds = dev.dev_loading_screen_min_seconds;
     // Measurements run with the defaults, and change no saved setting.
     let config = (!measure_frames.enabled())
@@ -150,6 +155,9 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
             flags: window::LaunchFlags {
                 noclip,
                 freeze: dev.dev_freeze,
+                no_sound,
+                no_sfx,
+                no_music,
                 renderer,
                 measure_frames,
                 double_escape_quits,

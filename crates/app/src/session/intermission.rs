@@ -46,6 +46,15 @@ pub(super) struct IntermissionState {
     inventory: PlayerInventory,
 }
 
+impl IntermissionState {
+    pub(super) fn bunny_scroll(&self) -> bool {
+        matches!(
+            self.intermission.page(),
+            IntermissionPage::Finale(FinalePage::BunnyScroll(_))
+        )
+    }
+}
+
 #[derive(Clone, Copy)]
 struct IntermissionPictures {
     backdrop: Option<ScreenPicture>,

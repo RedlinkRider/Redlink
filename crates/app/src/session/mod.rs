@@ -6,6 +6,7 @@ mod cheats;
 mod intermission;
 mod intermission_ui;
 mod messages;
+mod music;
 mod overlay_text;
 mod setup;
 mod title;
@@ -93,6 +94,8 @@ pub(super) struct Session {
     map_name: Option<LumpName>,
     edition: Option<&'static str>,
     map_naming_scheme: Option<MapNamingScheme>,
+    /// Track selected with IDMUS until the level changes or restarts.
+    music_override: Option<LumpName>,
     level_options: LevelOptions,
     state: SessionState,
     pending_campaign: Option<CampaignTransition>,
@@ -809,6 +812,7 @@ impl Session {
         self.pending_exit = exit_request;
         if restarted {
             self.level_restarted = true;
+            self.music_override = None;
             // Rebirth clears the player, the secret exit with it.
             self.did_secret = false;
             if let Some((level, body)) = runtime.player() {

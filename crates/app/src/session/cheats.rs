@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
-use redlink_definitions::{GameMessage, MapNamingScheme};
+use redlink_definitions::GameMessage;
 use redlink_engine::{CheatAction, LevelOptions, SkillLevel};
 
+use super::music::cheat_track;
 use super::{CampaignTransition, Session, SessionState};
 use crate::controls::RuntimeController;
 
@@ -67,9 +68,22 @@ impl Session {
                     GameMessage::PowerToggled
                 })
             }
-            CheatAction::Music { first, second } => self
-                .map_naming_scheme
-                .map(|scheme| music_message(scheme, first, second)),
+            CheatAction::Music { first, second } => {
+                let track = self.map_naming_scheme.and_then(|scheme| {
+                    cheat_track(
+                        self.resources.as_deref()?,
+                        scheme,
+                        first,
+                        second,
+                    )
+                });
+                if let Some(track) = track {
+                    self.music_override = Some(track);
+                    Some(GameMessage::MusicChanged)
+                } else {
+                    Some(GameMessage::MusicSelectionImpossible)
+                }
+            }
             CheatAction::AutomapReveal => {
                 if let Some(automap) = &mut self.automap {
                     automap.cycle_cheat();
@@ -106,25 +120,6 @@ impl Session {
             show_loading_message: true,
             did_secret: false,
         });
-    }
-}
-
-/// The `IDMUS` message for the two digits typed: impossible past the last
-/// track of the game's music list. Source: `cheat_mus`.
-fn music_message(
-    scheme: MapNamingScheme,
-    first: u8,
-    second: u8,
-) -> GameMessage {
-    let (first, second) = (i32::from(first), i32::from(second));
-    let impossible = match scheme {
-        MapNamingScheme::Numbered => first * 10 + second > 35,
-        MapNamingScheme::Episodes => (first - 1) * 9 + second - 1 > 31,
-    };
-    if impossible {
-        GameMessage::MusicSelectionImpossible
-    } else {
-        GameMessage::MusicChanged
     }
 }
 

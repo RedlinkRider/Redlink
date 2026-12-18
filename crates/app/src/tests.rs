@@ -46,6 +46,22 @@ fn accepts_familiar_doom_spellings_and_preserves_file_order() {
 }
 
 #[test]
+fn audio_disable_options_accept_modern_and_doom_spellings() {
+    let cli =
+        parse(&["redlink", "--no-sound", "-nosfx", "--no-music"]).unwrap();
+    let request = LaunchRequest::from(cli);
+    assert!(request.no_sound);
+    assert!(request.no_sfx);
+    assert!(request.no_music);
+
+    let cli = parse(&["redlink", "-nosound", "--no-sfx", "-nomusic"]).unwrap();
+    let request = LaunchRequest::from(cli);
+    assert!(request.no_sound);
+    assert!(request.no_sfx);
+    assert!(request.no_music);
+}
+
+#[test]
 fn only_a_launch_without_map_or_skill_opens_at_the_title_screen() {
     let request =
         |arguments: &[&str]| LaunchRequest::from(parse(arguments).unwrap());

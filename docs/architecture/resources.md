@@ -99,7 +99,7 @@ original E4 music. A direct `D_E4M1` lump takes precedence when present, as in F
 namespace. When OPL music is selected and the requested name is `D_INTRO`, it prefers
 `D_INTROA`, falling back to `D_INTRO` if the alternate is absent. This is classic
 identifier and lump lookup only. It does not implement `MAPINFO` music metadata, and the lookup
-is not yet wired into application screen or level transitions.
+is used by application screen and level transitions.
 
 The `IDMUS` mapping follows the original numeric music identifiers while rejecting invalid
 selections safely. Commercial identifiers `01` through `35` select the corresponding Doom II

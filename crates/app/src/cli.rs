@@ -38,6 +38,10 @@ pub(super) struct Cli {
     #[arg(long, global = true)]
     pub(super) no_sound: bool,
 
+    /// Disable sound effects while retaining music.
+    #[arg(long, global = true)]
+    pub(super) no_sfx: bool,
+
     /// Disable music while retaining sound effects.
     #[arg(long, global = true)]
     pub(super) no_music: bool,
@@ -129,6 +133,7 @@ pub(super) struct LaunchRequest {
     pub(super) config: Option<PathBuf>,
     pub(super) save_dir: Option<PathBuf>,
     pub(super) no_sound: bool,
+    pub(super) no_sfx: bool,
     pub(super) no_music: bool,
     pub(super) deh: Vec<PathBuf>,
     pub(super) response: Option<PathBuf>,
@@ -176,6 +181,7 @@ impl From<Cli> for LaunchRequest {
             config: cli.config,
             save_dir: cli.save_dir,
             no_sound: cli.no_sound,
+            no_sfx: cli.no_sfx,
             no_music: cli.no_music,
             deh: cli.deh,
             response: cli.response,
@@ -228,8 +234,6 @@ impl LaunchRequest {
 
     pub(super) fn report_placeholders(&self) {
         report_option(self.save_dir.is_some(), "--save-dir");
-        report_option(self.no_sound, "--no-sound");
-        report_option(self.no_music, "--no-music");
         report_count(self.deh.len(), "--deh");
         report_option(self.response.is_some(), "--response");
         report_option(self.record.is_some(), "--record");
@@ -262,6 +266,7 @@ pub(super) fn normalize_legacy_args(
             Some("-config") => "--config",
             Some("-savedir") => "--save-dir",
             Some("-nosound") => "--no-sound",
+            Some("-nosfx") => "--no-sfx",
             Some("-nomusic") => "--no-music",
             Some("-deh") => "--deh",
             Some("-response") => "--response",

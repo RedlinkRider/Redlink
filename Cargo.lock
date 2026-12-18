@@ -1778,6 +1778,7 @@ dependencies = [
  "fastrand",
  "glam",
  "js-sys",
+ "redlink-audio",
  "redlink-definitions",
  "redlink-devtools",
  "redlink-engine",

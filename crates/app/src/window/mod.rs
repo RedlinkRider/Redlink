@@ -482,6 +482,8 @@ struct WindowSession {
     window: Arc<Window>,
     renderer: Renderer<'static>,
     session: Session,
+    #[cfg(not(target_arch = "wasm32"))]
+    audio: crate::audio::AudioManager,
     loading: Option<LoadingScreen>,
     /// Whether `--dev-freeze` or Dev Settings stops the world.
     freeze: bool,
@@ -612,6 +614,12 @@ impl WindowSession {
             window,
             renderer,
             session,
+            #[cfg(not(target_arch = "wasm32"))]
+            audio: crate::audio::AudioManager::new(
+                flags.no_sound,
+                flags.no_music,
+                flags.no_sfx,
+            ),
             loading: None,
             freeze: flags.freeze,
             double_escape_quits: flags.double_escape_quits,
@@ -874,6 +882,9 @@ impl WindowSession {
 pub(super) struct LaunchFlags {
     pub(super) noclip: bool,
     pub(super) freeze: bool,
+    pub(super) no_sound: bool,
+    pub(super) no_sfx: bool,
+    pub(super) no_music: bool,
     pub(super) renderer: RendererSelection,
     pub(super) measure_frames: FrameMeasurement,
     pub(super) double_escape_quits: bool,

@@ -167,8 +167,8 @@ parity plan unless a step is needed sooner.
 Expand these into smaller tasks only as their prerequisites become active.
 
 - [ ] Sound propagation, positional audio, music and volume controls,
-  including the Options menu's Sound Volume page and F4, which stay inert
-  until then, and the music change `IDMUS` only reports today.
+  including the Options menu's Sound Volume page and F4. Native music playback
+  and the music change `IDMUS` are implemented.
 - [ ] Implement compatibility with notable engine bugs (on/off):
   - [ ] any other later proven to be matter of interest.
   - [ ] Also do a more thorough research for neede compatibility options.

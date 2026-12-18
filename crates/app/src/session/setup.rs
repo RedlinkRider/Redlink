@@ -299,6 +299,7 @@ impl SessionSetup {
             map_name,
             edition,
             map_naming_scheme,
+            music_override: None,
             level_options,
             state: SessionState::Playing,
             pending_campaign: None,

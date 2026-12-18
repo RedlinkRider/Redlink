@@ -28,10 +28,13 @@ it. Lower numeric priorities are more important, as in Doom. At capacity, an ori
 can replace the oldest sound with the worst eligible priority. A rejected start changes nothing.
 Anonymous starts preserve their non-stealing capacity behavior.
 
-This implementation provides offline effect mixing, offline OPL music synthesis, and a native
-output API that mixes effect and music buses. Callers coordinate their lifetimes. The engine owns
-which game actions produce sound, while the resource layer owns which mounted data those sounds
-use. Gameplay cues and persisted settings remain separate integration steps.
+The native application owns an audio manager beside the window session. It selects music for
+levels, title screens, intermissions and finales, and applies valid mounted `IDMUS` selections.
+It decodes MUS or MIDI and constructs OPL players on the window thread, sharing the mounted
+GENMIDI bank. Matching resource and store identities avoid restarting the current track.
+Device failures report a warning and retry after five seconds without affecting simulation.
+`--no-sound` suppresses output, `--no-music` suppresses music, and `--no-sfx` mutes the effects
+bus. Gameplay effect cues and persisted settings remain separate integration steps.
 
 Native device output uses CPAL 0.18.2 with default features disabled. CPAL is Apache-2.0 and
 requires Rust 1.85. Linux builds require ALSA development files even when runtime audio is
@@ -75,13 +78,13 @@ metrical tick durations. SMPTE timing uses its frame clock, including the 30000/
 Sequential MIDI files contain separate songs and are rejected by the single-song converter.
 Zero clocks or tempos and arithmetic overflow produce explicit errors.
 
-The timeline does not own an audio device or advance the game simulation. It will drive the
+The timeline does not own an audio device or advance the game simulation. It drives the
 music synthesizers independently of the world's 35 Hz tic.
 
 Classic level and cheat music identifiers are defined separately from playback. Resource lookup
 checks the map's direct `D_<map>` lump before applying edition-specific classic fallback names.
 It also resolves `D_INTRO` to `D_INTROA` for OPL playback when that lump exists. These rules do not
-read `MAPINFO`, and application level and screen changes do not yet select music through them.
+read `MAPINFO`. Application level and screen changes use these lookups.
 
 `MusicPlayer` consumes this frame-based timeline and sends events to the OPL synthesizer while
 rendering stereo frames. Looping restarts the score at its beginning. Non-looping playback keeps

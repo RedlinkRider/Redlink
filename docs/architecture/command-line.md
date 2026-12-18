@@ -41,7 +41,7 @@ The initial parser reserves these launch concepts:
 * ordered add-on loading with `--file`;
 * initial map and skill selection with `--warp` and `--skill`;
 * configuration and save locations with `--config` and `--save-dir`;
-* audio controls with `--no-sound` and `--no-music`;
+* audio controls with `--no-sound`, `--no-sfx` and `--no-music`;
 * diagnostic verbosity with `--verbose`;
 * DeHackEd input with `--deh`;
 * response files with `--response`;
@@ -87,7 +87,9 @@ would reject it. It reports the detected profile on standard output and can be c
 `--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, `--fast`, `--respawn`, `--config` and
 `--renderer` are active. `--warp` accepts an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode
 and map numbers. With `--skill` alone, Redlink prefers `E1M1` when present and otherwise selects `MAP01`. The shareware
-IWAD refuses `--file`, as the original does. The other options (`--save-dir`, `--no-sound`, `--no-music`, `--deh`,
+IWAD refuses `--file`, as the original does. `--no-sound` suppresses audio device output, `--no-sfx` suppresses
+sound effects, and `--no-music` suppresses music. The Doom spellings `-nosound`, `-nosfx` and `-nomusic` are accepted.
+The other options (`--save-dir`, `--deh`,
 `--response`, `--record`, `--play-demo` and `--load-game`) are placeholders that only log a warning. Supplying one must
 produce an explicit diagnostic rather than silently pretending that its behavior exists. Each option should be activated
 only with the subsystem implementation and tests that establish its semantics.

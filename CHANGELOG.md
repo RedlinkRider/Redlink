@@ -17,6 +17,9 @@
 
 ### Features
 
+- Play mounted MUS and MIDI music through OPL synthesis during native gameplay, menus and finales,
+  with working `IDMUS` selection and audio launch switches.
+
 - Schedule MUS and MIDI channel events at the selected audio output rate.
 
 - Mix scheduled OPL music with sound effects through the native output callback.

@@ -247,6 +247,8 @@ impl WindowSession {
         } else {
             self.update_session(elapsed)?;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.audio.sync(self.session.selected_music(true));
         self.advance_wipe(elapsed);
         let status = self.renderer.draw(|| {
             // Wayland aligns future redraw requests with compositor frame callbacks.

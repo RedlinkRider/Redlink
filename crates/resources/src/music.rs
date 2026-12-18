@@ -23,12 +23,17 @@ impl ResourceStore {
     /// ```
     #[must_use]
     pub fn find_level_music(&self, map: LumpName) -> Option<ResourceId> {
-        let direct = format!("D_{}", map.as_str());
-        if let Some(id) = LumpName::parse(&direct)
-            .ok()
-            .and_then(|name| self.find(Namespace::Global, name))
-        {
-            return Some(id);
+        let mut direct = [0; 8];
+        direct[..2].copy_from_slice(b"D_");
+        if let Some(marker) = direct.get_mut(2..2 + map.as_str().len()) {
+            marker.copy_from_slice(map.as_str().as_bytes());
+            if let Some(id) = std::str::from_utf8(&direct)
+                .ok()
+                .and_then(|name| LumpName::parse(name).ok())
+                .and_then(|name| self.find(Namespace::Global, name))
+            {
+                return Some(id);
+            }
         }
         let fallback = LumpName::parse(classic_level_music(map)?).ok()?;
         self.find(Namespace::Global, fallback)
