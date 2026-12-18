@@ -2,11 +2,17 @@
 
 ## Unreleased
 
+## v0.9.0
+
+Released on 2026-12-18.
+
+A major internal refactor separates world simulation, resource loading and scene
+preparation while expanding controls, display options and developer diagnostics.
+
 ### Features
 
-- Show the current level's 35 Hz world tic count in Dev Settings.
-
 - Add a compatibility switch for the classic Lost Soul limit.
+- Show the current level's 35 Hz world tic count in Dev Settings.
 
 - Draw map things and actors in `redlink dev snapshot` and compare captured
   views against reference PNGs with `--against`.
@@ -52,53 +58,29 @@
 
 ### Architecture
 
-- Share map mesh, artwork, and sprite preparation between the app and developer
-  tools through `redlink-scene`.
-
-- Move the map exit routes, the intermission and finale flow, and the restart
-  after death from the app into the engine. They now run by tics and have
-  tests that need no window; the app only draws them.
-- Make the app easier to read. The HUD is drawn one widget at a time, and the
-  session's frame, window events, menu actions, the Options page and sprite
-  decoding run in named steps. Game messages, cheats, sprite decoding and the
-  original Options page have files of their own. `redlink-ui` places pictures
-  and wraps text for every screen.
-- Make the renderer easier to read. Building a map's geometry, uploading it,
-  drawing a frame and starting up run in named steps, and repeated GPU setup is
-  written once. Code can no longer switch off a lint without giving a reason.
-- Make resource loading easier to read. Wall textures, tall pictures, PNG files
-  and `MAPINFO` titles are decoded in named steps, and map decoding has a file
-  of its own.
-- Make the engine easier to read without changing how the game plays. Sector
-  movers, lights, pickups, position checks, wall sliding, actor movement, shots
-  and the intermission run in named steps; the lookups around a line, the line
-  special table and the setup of actors are written once. The player's powers,
-  the actor storage and the cell grids, line lists and node tree have files of
-  their own. Every kept quirk of the original is marked with a `QUIRK:`
-  comment.
-- Let `redlink-engine` build and run levels without `redlink-resources`, so it
-  depends on `redlink-definitions` only. Lump names and the decoded map records
-  live in `redlink-definitions`; `redlink-resources` still re-exports them. Load
-  a map with `ResourceStore::load_map`, then start it with
-  `RuntimeLevel::start`, which builds the level from the map's plain `MapData`;
-  `RuntimeLevel::load`, `LoadedLevel` and `LevelLoadError` are gone. A runtime
-  level no longer keeps the decoded map: `RuntimeLevel::source_map()` is gone,
-  and the level keeps the map format (`map_format()`), each sector's ceiling
-  flat and each line's front sidedef itself.
-- Add `World` to `redlink-engine`: one running level with its sector movers and
-  player, advanced with `World::advance` and paused with `World::set_paused`.
-  The app, the developer tools and the samples run levels through it, and
-  `step_player` is no longer public. `World::tick` runs exactly one tic, and
-  `PlayerStepOutcome` is now `TicOutcome`. `World::view_pose` gives the
-  player's view between tics on the world's clock; `PlayerBody::view_pose`
-  takes that fraction.
+- Reorganize the engine around a tic-driven `World` that owns the running
+  level, player and sector movers. Map exits, intermission, finale and restart
+  flow now run in the engine and can be tested without a window. Use
+  `World::tick` in place of the former public `step_player`.
+  `PlayerStepOutcome` is now `TicOutcome`.
+- Separate runtime levels from resource loading. Map records and lump names
+  live in `redlink-definitions`; load maps with `ResourceStore::load_map` and
+  start them with `RuntimeLevel::start`. The runtime no longer retains the
+  decoded map. `RuntimeLevel::load`, `LoadedLevel`, `LevelLoadError` and
+  `RuntimeLevel::source_map` have been removed.
+- Share map mesh, artwork and sprite preparation between the app and developer
+  tools through `redlink-scene`. Share picture placement and text wrapping
+  through `redlink-ui`.
+- Split the app, renderer, resources and engine into smaller, focused modules.
+  Consolidate repeated GPU setup, map lookups, special tables and actor setup.
+  Kept original behavior is marked with `QUIRK:` comments, and lint exceptions
+  require a reason.
 
 ### Fixed bugs
 
-- Check the real player body when monster missiles collide at spawn.
-
 - Make `compat_hitscan_thing_diagonal` apply the classic diagonal intercept
   to autoaim and bullets.
+- Check the real player body when monster missiles collide at spawn.
 
 - Apply resolution presets to the open window and move an existing player
   binding when its key or mouse button is assigned to another action.

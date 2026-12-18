@@ -27,44 +27,12 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 ## Bugs
 
-(none known yet)
+- [ ] Changing AV Ghosts Compatibility Flag doesn't erase existing ghosts.
+- [ ] Handle Lost Soul bouncing off from floor
+- [ ] Semi-epileptic sector lighting blinking when moving in freeflight.
 
-## Now: dependable map rendering
-
-- [ ] **Blocker before advanced features:** render original 1993–1997 Doom
-  levels without wall or plane holes. Prioritize a broad variety of vanilla
-  maps within Doom's seg limits. Find and fix the systemic causes in level
-  assembly and rendering, then verify the fixes across a representative
-  vanilla map corpus with durable coverage checks. Do not advance to modern
-  features while these original levels still have holes.
-- [ ] Add generated-input testing for untrusted WAD, map and graphics decoders.
-  Use property tests for invariants on structured inputs and coverage-guided
-  fuzz targets for byte-oriented parsers and decoders, including boundary,
-  malformed, truncated and oversized data. Seed fuzzers with generated or
-  freely licensed inputs; promote minimized failures to deterministic
-  regression tests. Assert bounded resource use and contextual errors as well
-  as absence of panics, and add fuzz smoke runs to the regular check workflow.
-  Done: property tests for WAD mounting, pictures, flats and map lumps. Left:
-  fuzz targets and their seeds, resource-use bounds, and the smoke runs.
-- [ ] Load maps whose BSP nodes have a zero-length partition, such as
-  REKKR.wad E1M5, E3M5 and E3M6, as the original does.
-- [ ] Find why culling clusters on the GPU takes longer than on the CPU, most
-  clearly on the Intel GPU (see
-  [Measurements](architecture/visibility.md#measurements)), and close the gap.
-- [ ] Re-evaluate the depth pre-pass after culling reduces the geometry
-  drawn, using the representative renderer workload suite.
-- [ ] Find where the GL backend's remaining 1.4–1.8 times longer frames go
-  (Freedoom 2 MAP01, Intel UHD Tiger Lake GT1, vsync forced off with
-  `vblank_mode=0`), with a GPU profiler since GL has no pass timings. The
-  earlier 2.7 times was GL waiting for the display refresh.
 ## Next: playable vertical slice
 
-- [ ] Add a generated or freely licensed end-to-end traversal map covering
-  equal-height portals, 24/25-unit steps, low openings, ledges, diagonal walls,
-  corners and narrow corridors.
-- [ ] Validate traversal manually and with recorded diagnostics across a broader
-  contributor-supplied Doom/Doom II and freely licensed map corpus.
-- [ ] Optionally show the acquired amount with the pickup messages.
 - [ ] Add sounds once an audio system exists:
   - [ ] positional sound effects for weapons, pickups, doors and lifts;
   - [ ] monster sight, active, attack, pain and death sounds, which the
@@ -73,22 +41,9 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   - [ ] the player's pain and death sounds.
 - [ ] Test gun-activated actions 24, 46 and 47 in a playable map, including
   switch feedback.
-- [ ] Run an end-to-end linedef action map that exercises floors, lifts,
-  stairs, donuts, ceilings, lights, scrolling, keys, teleports, shot actions,
-  crushers and exits through player controls. Compare observed behavior with
-  the [action reference](linedef-action-reference.md).
-- [ ] Tabulate Boom and MBF numbered extended specials (85, 142 onwards) and
-  MBF21 additions in the semantic special model.
-- [ ] Select the compatibility profile from a `-complevel` option, a
-  `COMPLVL` lump, UMAPINFO or IWAD identification, instead of the fixed
-  default.
 - [ ] Verify door motion and pegging visually against a rendered oracle.
 - [ ] More meaningful and live loading of maps.
 - [ ] More comment in codes.
-- [ ] Architectural thinking about potential cross-polinating of components.
-  - [ ] E.g. can Redlink add fuzz effect on any monster? Or any **thing**?
-- [ ] Have a threshold in loading time under which loading screen isn't used.
-  - [ ] Is it even feasible?
 - [ ] Have a soft attempt at demo playback.
   - [ ] Make the cli flag actually initiate with demo playing.
   - [ ] Add the randomizer table thing from the original source code.
@@ -98,17 +53,12 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 ## Next: movement and visual polish
 
-- [ ] Investigate ledges players cannot get over.
 - [ ] Compare walking and running speed against Helion on a real map: same
   thrust, friction and momentum cap; the walking top speed is about 292
   units per second and running about 583.
-- [ ] Stop moving platforms from vibrating while in motion.
 - [ ] Optionally fit skies taller than 128 rows vertically, as Helion's
   default "Dynamic" sky mode does. Its "Vanilla" mode places them as the
   original does, which Redlink does now.
-- [ ] With Boom and MBF support: scrolling and animated sky textures, the
-  fire sky and MBF's sky-transfer lines (271 and 272), as Helion supports
-  them.
 - [ ] Use on a double click of the forward mouse button, as the original
   does, behind a setting.
 - [ ] Make the sky cheaper to shade: use a representative scene to isolate
@@ -158,6 +108,8 @@ parity plan unless a step is needed sooner.
   interfaces can stay small. In particular, automap line classification
   reads live sector heights and line specials.
 - [ ] More logging, through the `tracing` crate already in use.
+- [ ] Architectural thinking about potential cross-polinating of components.
+  - [ ] E.g. can Redlink add fuzz effect on any monster? Or any **thing**?
 
 ## Later: app modules and crate boundaries
 
@@ -191,6 +143,12 @@ parity plan unless a step is needed sooner.
 
 ## Dev features
 
+- [ ] Use `redlink-scene` in a map editor or WAD browser to preview maps with
+  Redlink's textures and sprite placement.
+- [ ] Run batches of fixed views across a map corpus and compare their
+  snapshots against reference PNGs with `dev snapshot --against`.
+- [ ] Inspect or export the triangle mesh Redlink draws to help diagnose
+  missing walls, floors, and ceilings.
 - [ ] Have a developer view mode.
   - [ ] no-weapon, no headbob, no monster-reaction state
   - [ ] having the "crosshair" on a sector or linedef outlines it
@@ -212,11 +170,6 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Sound propagation, positional audio, music and volume controls,
   including the Options menu's Sound Volume page and F4, which stay inert
   until then, and the music change `IDMUS` only reports today.
-- [ ] Automap: a comparison of GPU line mapping with classic marking, per
-  [Automap architecture](architecture/automap.md).
-- [ ] Control rebinding, saved in the configuration file with the other
-  settings.
-- [ ] Read per-map pixel stretch from MAPINFO's `pixelstretch`.
 - [ ] Implement compatibility with notable engine bugs (on/off):
   - [ ] any other later proven to be matter of interest.
   - [ ] Also do a more thorough research for neede compatibility options.
@@ -225,18 +178,50 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Screenshots: Print Screen saves the finished frame as a numbered PNG,
   as the original's `M_ScreenShot` saves PCX files (Helion saves PNGs under
   its user-data folder). Parked by the owner as unimportant.
-- [ ] Activate reserved CLI options as their owning systems are implemented.
 - [ ] Maintain a licensed compatibility corpus with layer-specific results.
 - [ ] Complete documented Doom and Doom II campaign smoke checks using
   contributor-supplied IWADs.
+- [ ] Run an end-to-end linedef action map that exercises floors, lifts,
+  stairs, donuts, ceilings, lights, scrolling, keys, teleports, shot actions,
+  crushers and exits through player controls. Compare observed behavior with
+  the [action reference](linedef-action-reference.md).
 - [ ] Prepare early on into the architecture/basics phase for exposing engine
   features for a potential future ZScript implementation.
-  - [ ] Exercise DECORATE inheritance, property overrides and state-label resolution with one
-    small actor definition. See [actor architecture](architecture/actors.md#preparing-for-mod-defined-behavior).
-  - [ ] Prepare map metadata handling for UMAPINFO.
-- [ ] Editable seed.
+
+## Later: scripting and Boom
+
+- [ ] Exercise DECORATE inheritance, property overrides and state-label resolution with one
+  small actor definition. See [actor architecture](architecture/actors.md#preparing-for-mod-defined-behavior).
+- [ ] Prepare map metadata handling for UMAPINFO.
+- [ ] With Boom and MBF support: scrolling and animated sky textures, the
+  fire sky and MBF's sky-transfer lines (271 and 272), as Helion supports
+  them.
+- [ ] Tabulate Boom and MBF numbered extended specials (85, 142 onwards) and
+  MBF21 additions in the semantic special model.
+- [ ] Select the compatibility profile from a `-complevel` option, a
+  `COMPLVL` lump, UMAPINFO or IWAD identification, instead of the fixed
+  default.
+
+## Later: minor additions
+
 - [ ] Be able to jump to the end when intermission texts are rendered.
-- [ ] Node handling overall seems to be buggy, regressions included.
+- [ ] Activate reserved CLI options as their owning systems are implemented.
+- [ ] Automap: a comparison of GPU line mapping with classic marking, per
+  [Automap architecture](architecture/automap.md).
+- [ ] Add a generated or freely licensed end-to-end traversal map covering
+  equal-height portals, 24/25-unit steps, low openings, ledges, diagonal walls,
+  corners and narrow corridors.
+- [ ] Validate traversal manually and with recorded diagnostics across a broader
+  contributor-supplied Doom/Doom II and freely licensed map corpus.
+- [ ] Add generated-input testing for untrusted WAD, map and graphics decoders.
+  Use property tests for invariants on structured inputs and coverage-guided
+  fuzz targets for byte-oriented parsers and decoders, including boundary,
+  malformed, truncated and oversized data. Seed fuzzers with generated or
+  freely licensed inputs; promote minimized failures to deterministic
+  regression tests. Assert bounded resource use and contextual errors as well
+  as absence of panics, and add fuzz smoke runs to the regular check workflow.
+  Done: property tests for WAD mounting, pictures, flats and map lumps. Left:
+  fuzz targets and their seeds, resource-use bounds, and the smoke runs.
 
 ## Later: settings
 
@@ -255,11 +240,25 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Separate menu for mod settings; store them appropriately flagged in the CFG.
 - [ ] Establish, handle and document  common system path defaults for file configs.
 - [ ] Evaluate whether CFG is the best format here?
+- [ ] Editable seed.
+- [ ] Read per-map pixel stretch from MAPINFO's `pixelstretch`.
 
 ## Later: Redlink features
 
 - [ ] Examine the idea of a preferably localized PWAD database.
   - [ ] Naturally it involves IWAD/PWAD detection via md5 hash. is this the best approach?
+- [ ] Have an on-the-fly generated in-engine WAD browser.
+
+## Later: dangling fixes
+
+- [ ] Node handling overall seems to be buggy, regressions included.
+- [ ] Load maps whose BSP nodes have a zero-length partition, such as
+  REKKR.wad E1M5, E3M5 and E3M6, as the original does.
+- [ ] Find why culling clusters on the GPU takes longer than on the CPU, most
+  clearly on the Intel GPU (see
+  [Measurements](architecture/visibility.md#measurements)), and close the gap.
+- [ ] Have a threshold in loading time under which loading screen isn't used.
+  - [ ] Is it even feasible?
 
 ## Later: distribution
 
