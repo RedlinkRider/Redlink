@@ -5,14 +5,19 @@ use std::fmt;
 /// One graphics adapter as wgpu reports it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AdapterReport {
+    /// Adapter name reported by the graphics backend.
     pub name: String,
     /// Graphics API wgpu drives the adapter through.
     pub backend: String,
     /// Discrete, integrated, virtual, CPU or other.
     pub device_type: String,
+    /// Graphics driver name, or an empty string when unavailable.
     pub driver: String,
+    /// Additional driver version or diagnostic information.
     pub driver_info: String,
+    /// PCI vendor identifier.
     pub vendor_id: u32,
+    /// PCI device identifier.
     pub device_id: u32,
 }
 
@@ -61,6 +66,7 @@ fn or_unknown(value: &str) -> &str {
 /// picks among them.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AdapterProbe {
+    /// Adapters enumerated without a presentation surface.
     pub adapters: Vec<AdapterReport>,
     /// Index into `adapters` of the automatic choice, if any adapter works.
     pub selected: Option<usize>,

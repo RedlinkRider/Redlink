@@ -119,11 +119,7 @@ fn check_map(
             view.angle_degrees.to_radians(),
             view.pitch_degrees.to_radians(),
         )?;
-        renderer.set_camera(
-            camera.position,
-            camera.forward,
-            movers.level_tics(),
-        )?;
+        renderer.set_camera_pose(camera, movers.level_tics())?;
         let pixels = uncovered_pixels(&renderer.screenshot()?);
         result.views += 1;
         if pixels >= run.min_pixels {

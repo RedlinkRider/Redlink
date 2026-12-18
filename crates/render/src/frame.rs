@@ -412,7 +412,9 @@ impl Renderer<'_> {
 /// A drawn frame read back from the GPU.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Screenshot {
+    /// Screenshot width in pixels.
     pub width: u32,
+    /// Screenshot height in pixels.
     pub height: u32,
     /// Row-major RGBA8, as the screen shows it.
     pub rgba: Vec<u8>,

@@ -4,6 +4,7 @@
 
 ### Features
 
+- Pass a camera pose and level tic count to `Renderer::set_camera_pose`.
 - Propagate `PlayerSpawnError` through standard Rust errors with `?`.
 - Parse a `LumpName` with Rust's `str::parse` and borrow its normalized name
   through `AsRef<str>`.

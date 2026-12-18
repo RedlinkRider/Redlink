@@ -16,6 +16,7 @@ use glam::{Mat3, Vec3};
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum ColorBlindFilter {
     #[default]
+    /// Leave palette colours unchanged.
     Off,
     /// No red cones.
     Protanopia,
@@ -49,6 +50,7 @@ const RED_TO_OTHERS: Rows = [[0.0; 3], [0.7, 1.0, 0.0], [0.7, 0.0, 1.0]];
 const BLUE_TO_OTHERS: Rows = [[1.0, 0.0, 0.7], [0.0, 1.0, 0.7], [0.0; 3]];
 
 impl ColorBlindFilter {
+    /// All supported filter choices, including Off.
     pub const ALL: [Self; 4] =
         [Self::Off, Self::Protanopia, Self::Deuteranopia, Self::Tritanopia];
 

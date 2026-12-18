@@ -116,7 +116,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     renderer.set_palette(&view_palette.plain, &view_palette.lit)?;
     // Place the camera at the start of the level, before any game tics have elapsed.
     let level_tics = 0;
-    renderer.set_camera(camera.position, camera.forward, level_tics)?;
+    renderer.set_camera_pose(camera, level_tics)?;
     // Draw the view and read its pixels back into memory.
     let screenshot = renderer.screenshot()?;
 

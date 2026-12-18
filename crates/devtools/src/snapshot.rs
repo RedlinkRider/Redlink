@@ -73,11 +73,7 @@ pub fn render_snapshot(
     renderer.set_field_of_view_degrees(view.field_of_view_degrees);
     let SceneFrame { assets, plane_heights, sector_lights } =
         upload_scene(&mut renderer, resources, &level, None)?;
-    renderer.set_camera(
-        camera.position,
-        camera.forward,
-        movers.level_tics(),
-    )?;
+    renderer.set_camera_pose(camera, movers.level_tics())?;
     let mut things =
         WorldThingSprites::decode(resources, runtime, &level.palette);
     things.upload(&mut renderer, &assets)?;

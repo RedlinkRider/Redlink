@@ -1,4 +1,66 @@
-//! Rendering infrastructure for Redlink.
+//! GPU rendering and screenshot readback for Redlink.
+//!
+//! Build scene geometry and decode its resources with [`mesh::build_map_scene`]
+//! and [`SceneAssets::decode`], then upload both to a [`Renderer`].
+//!
+//! Convert Doom map coordinates into renderer coordinates with [`CameraPose`].
+//!
+//! ```
+//! use redlink_render::CameraPose;
+//! let camera = CameraPose::from_map(128.0, 64.0, 41.0, 0.0, 0.0)?;
+//! assert_eq!(camera.position, [128.0, 41.0, -64.0]);
+//! assert_eq!(camera.forward, [1.0, 0.0, 0.0]);
+//! # Ok::<(), redlink_render::RenderError>(())
+//! ```
+//!
+//! A headless renderer needs a GPU adapter. This example uses a GPU and
+//! reads the rendered frame synchronously. Supply a prepared mesh, its assets,
+//! plane heights and light levels in map order.
+//!
+//! ```no_run
+//! use redlink_render::{Renderer, RendererSelection, SurfaceSize};
+//! # #[cfg(not(target_arch = "wasm32"))]
+//! # fn render(mesh: &redlink_render::mesh::MapScene, assets: &redlink_render::SceneAssets,
+//! #           heights: &[f32], lights: &[i32]) -> Result<(), redlink_render::RenderError> {
+//! let mut renderer = Renderer::new_headless(
+//!     SurfaceSize::new(1280, 720),
+//!     RendererSelection::Auto,
+//! )?;
+//! renderer.upload_map_scene(mesh, assets, heights, lights)?;
+//! let pose = redlink_render::CameraPose::from_map(0.0, 0.0, 41.0, 0.0, 0.1)?;
+//! renderer.set_camera_pose(pose, 0)?;
+//! let image = renderer.screenshot()?;
+//! assert_eq!(image.width, 1280);
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! Screen images use palette-index and coverage byte pairs. Replace images
+//! and their palette together, then place an image in viewport logical units.
+//!
+//! ```no_run
+//! use redlink_render::{Renderer, ScreenImage, ScreenShade, ScreenSprite};
+//! # fn screen(renderer: &mut Renderer<'_>, palette: &[u8]) -> Result<(), redlink_render::RenderError> {
+//! let pixels = [12_u8, 255];
+//! renderer.set_screen_images(
+//!     &[ScreenImage { width: 1, height: 1, texels: &pixels }],
+//!     palette,
+//! )?;
+//! renderer.set_screen_sprites(&[ScreenSprite {
+//!     image: 0,
+//!     position: [0.0, 0.0],
+//!     scale: [1.0, 1.0],
+//!     shade: ScreenShade::Plain,
+//!     framed: false,
+//! }])?;
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! [`Renderer::screenshot`] waits for GPU readback and returns row-major RGBA8.
+//! Invalid screen palette data returns [`RenderError::InvalidScreenPalette`]. A
+//! renderer without a drawable frame returns [`RenderError::NothingToCapture`].
+//! Use `?` to preserve the concrete error for the calling application.
 
 #![forbid(unsafe_code)]
 
@@ -230,6 +292,17 @@ pub struct Renderer<'window> {
     transparent_background: bool,
 }
 
+impl std::fmt::Debug for Renderer<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Renderer")
+            .field("width", &self.configuration.width)
+            .field("height", &self.configuration.height)
+            .field("headless", &self.surface.is_none())
+            .field("has_scene", &self.scene.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'window> Renderer<'window> {
     /// Frames so far that recorded visible surfaces for a readback.
     #[must_use]
@@ -347,7 +420,8 @@ impl<'window> Renderer<'window> {
     /// Copies the newest completed visible-surface bitset into `out`
     /// without blocking: bit `id % 32` of word `id / 32` is set for each
     /// visible surface ID. Returns `false` when no new result is ready;
-    /// results lag the frames they describe.
+    /// results lag the frames they describe. On success the new words
+    /// replace the contents, reusing capacity. On `false`, `out` is unchanged.
     pub fn take_visible_surfaces(&mut self, out: &mut Vec<u32>) -> bool {
         self.visibility.collect(&self.device, out)
     }
@@ -402,7 +476,28 @@ impl<'window> Renderer<'window> {
         Ok(())
     }
 
+    /// Updates the active scene from a [`CameraPose`] and elapsed level tics.
+    /// See the [headless example](crate).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidCamera`] for unusable camera vectors
+    /// when a scene is active.
+    pub fn set_camera_pose(
+        &mut self,
+        pose: CameraPose,
+        level_tics: u32,
+    ) -> Result<(), RenderError> {
+        self.set_camera(pose.position, pose.forward, level_tics)
+    }
+
     /// Updates the active scene's camera and wall scroll clock.
+    /// Both vectors use renderer coordinates. For map coordinates, convert
+    /// with [`CameraPose::from_map`] and use [`Self::set_camera_pose`].
+    ///
+    /// # Errors
+    ///
+    /// An active scene rejects non-finite vectors and a zero direction.
     pub fn set_camera(
         &mut self,
         position: [f32; 3],

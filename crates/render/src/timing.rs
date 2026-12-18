@@ -27,7 +27,9 @@ const QUERIES: u32 = PASSES * 2;
 /// Accumulated GPU time of one pass.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PassTime {
+    /// Sum of measured GPU milliseconds across timed frames.
     pub total_ms: f64,
+    /// Number of frames included in the accumulated time.
     pub frames: u32,
 }
 

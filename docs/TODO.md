@@ -130,7 +130,7 @@ parity plan unless a step is needed sooner.
 - [ ] Drop the `let _ =` in front of `ScreenUi` setters in `crates/app/src`, most of them in
   `menu/layout.rs` and `window/loading.rs`. The setters return a plain `bool` that may be ignored.
 - [x] Support `?` for player and actor spawn errors and use it in the offscreen example.
-- [ ] Let callers pass a `CameraPose` and level time together to the renderer. Exercise both
+- [x] Let callers pass a `CameraPose` and level time together to the renderer. Exercise both
   a player camera and a pitched snapshot; preserve callers that already supply renderer vectors.
 - [ ] Once both production callers use those operations, update the offscreen example to teach
   them. Walk through opening the IWAD, loading the level, preparing the scene and artwork,

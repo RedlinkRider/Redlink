@@ -77,21 +77,18 @@ play. The renderer owns the conversion from map coordinates and viewing angles t
 Use a complete caller task to judge an API. Reading a map, rendering a view, advancing a player
 and activating a line exercise different parts of Redlink. For each, look for facts the caller
 has to reconstruct, ordering mistakes the types permit, and errors the caller cannot report.
-Import count alone says little about these costs. The following are candidates for improvement:
+Import count alone says little about these costs. Use these caller workflows in
+[API review](../rust-api-guidelines.md#caller-workflows).
 
-* **Resources and level loading.** Keep mounting, map lookup and decoding independently useful.
-  Check how a caller mounts a single IWAD without specifying the type of an empty add-on list,
-  and loads a level without providing a dummy progress callback. Preserve ordered overrides,
-  optional map lookup and progress reporting when improving these common calls.
-* **Scene and camera.** Use the two preparation stages above for repeated geometry and artwork
-  assembly. Keep current heights, light levels and simulation time explicit. Consider accepting
-  a `CameraPose` directly when setting the camera: its position and direction currently have the
-  same array type and can be swapped when passed separately. Document angles and coordinate space
-  at conversions. Keep headless target selection and screenshot readback available independently
-  of an encoder so clients can choose the image format.
-* **Errors.** Public fallible operations should preserve typed causes through Rust's
-  `std::error::Error` and provide useful `Display` messages. Start with `PlayerBody::spawn`,
-  whose example currently converts a debug-formatted error into a string.
+* **Resources and level loading.** Use `ResourceStore::mount_iwad` for one base game and
+  `mount_game` for ordered overrides. Use `load_map_with_status` for progress reports and
+  `load_map` when no callback is needed.
+* **Scene and camera.** Keep current heights, light levels and simulation time explicit.
+  Use `CameraPose::from_map` and `Renderer::set_camera_pose` for a map viewpoint. Callers
+  with renderer vectors can still use `set_camera`. Keep headless target selection and
+  screenshot readback independent of the image encoder.
+* **Errors.** Preserve typed causes through Rust's `std::error::Error` and provide useful
+  `Display` messages. The offscreen example propagates `PlayerBody::spawn` failures with `?`.
 * **Simulation.** Use `World::advance` as a reference when reviewing new public operations: one
   call preserves the ordering of movement, line activation and sector movers, and its result exposes
   messages and exit requests to the caller. Document time units, which world owns an actor ID,

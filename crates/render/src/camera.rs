@@ -5,13 +5,20 @@ use crate::RenderError;
 /// An eye position and unit viewing direction in renderer coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CameraPose {
+    /// Camera position in renderer world coordinates.
     pub position: [f32; 3],
+    /// Camera forward direction in renderer world coordinates.
     pub forward: [f32; 3],
 }
 
 impl CameraPose {
     /// Converts Doom map coordinates and absolute eye height to a renderer camera.
     /// Yaw turns counterclockwise from east and positive pitch looks up, both in radians.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidCamera`] if the converted coordinates
+    /// or direction cannot be represented as finite `f32` values.
     pub fn from_map(
         map_x: f64,
         map_y: f64,
