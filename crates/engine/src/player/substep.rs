@@ -4,14 +4,15 @@
 use std::borrow::Borrow;
 use std::ops::ControlFlow;
 
-use super::movement::MAX_ELAPSED_SECONDS;
+#[cfg(test)]
+use super::TIC_RATE;
 use super::position::{
     blocking_actor_normal, blocking_thing_normal, box_segment_contact,
     check_position, square_normal,
 };
 use super::{
     MAX_STEP_HEIGHT, PLAYER_HEIGHT, PlayerBody, PlayerVector, PositionCheck,
-    TIC_RATE, add_point, offset_between,
+    add_point, offset_between,
 };
 use crate::level::{MapPoint, RuntimeLevel};
 
@@ -31,14 +32,19 @@ impl PlayerBody {
     /// Advances the body by elapsed seconds of its velocity, with no thrust or
     /// friction, and falls for each tic begun. Long frames use bounded
     /// collision substeps.
-    pub fn advance(&mut self, mut level: &RuntimeLevel, elapsed_seconds: f64) {
+    #[cfg(test)]
+    pub(super) fn advance(
+        &mut self,
+        mut level: &RuntimeLevel,
+        elapsed_seconds: f64,
+    ) {
         if !elapsed_seconds.is_finite()
             || elapsed_seconds <= 0.0
             || !self.is_finite()
         {
             return;
         }
-        let elapsed = elapsed_seconds.min(MAX_ELAPSED_SECONDS);
+        let elapsed = elapsed_seconds.min(0.25);
         let _ = self.advance_displacement(
             &mut level,
             self.velocity.scale(elapsed),

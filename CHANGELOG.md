@@ -20,6 +20,9 @@
 
 ### Breaking changes
 
+- Advance gameplay with `World::advance` or `World::tick`. The standalone
+  elapsed-time methods on `PlayerBody` and `SectorMovers` have been removed.
+
 - Pass one `CameraPose` as `ThingFrame::camera` in place of separate
   `camera_position` and `camera_forward` arrays.
 - Use `PositionQueryResult::contacted_lines()` for a borrowed slice of line

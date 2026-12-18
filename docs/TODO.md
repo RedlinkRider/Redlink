@@ -85,11 +85,9 @@ parity plan unless a step is needed sooner.
   - [x] Check engine errors, level queries, specials and world simulation.
   - [x] Check renderer uploads, readback and scene preparation.
   - [x] Enforce rustdoc and Debug coverage for the five libraries in xtask.
-- [ ] Move the engine tests that step a lone body or lone movers
-  (`PlayerBody::update`, `update_with_crossings`, `SectorMovers::advance`)
-  onto `World`, then drop those stepping functions and the body's own
-  `tic_remainder`. `World` no longer uses them, and the view is drawn by
-  the world's clock.
+- [x] Remove the unused standalone elapsed-time player and mover methods.
+  `World` owns elapsed-time stepping. Collision tests retain a test-only
+  helper for direct displacement.
 - [ ] Only the 35 Hz `SimulationRate` is used. Drop the configurable rate, or
   let `World` run at it, since the player's tic is always 35 Hz.
 - [x] Hide collision buffers and blocking reasons behind the position query API.

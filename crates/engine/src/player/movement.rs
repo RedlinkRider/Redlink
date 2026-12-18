@@ -18,10 +18,6 @@ use crate::tic_command::{TicCommand, clamp_move};
 const GRAVITY: f64 = 1.0;
 /// Landing faster than this squats the view. Source: `P_ZMovement`.
 const SQUAT_SPEED: f64 = 8.0 * GRAVITY;
-/// Maximum event-response interval; this is numerical integration, not a simulation tick.
-pub(super) const MAX_ELAPSED_SECONDS: f64 = 0.25;
-/// Absorbs float error when counting whole tics in an elapsed time.
-const TIC_EPSILON: f64 = 1e-9;
 /// Momentum a tic command adds per unit of move, in map units per tic.
 /// Source: `forwardmove*2048` in `P_MovePlayer`.
 pub(super) const THRUST_PER_MOVE: f64 = 2048.0 / 65536.0;
@@ -49,40 +45,6 @@ const LUNGE_MOVE: i8 = 100;
 const MAX_AIM_PITCH: f64 = 89.0 * std::f64::consts::PI / 180.0;
 
 impl PlayerBody {
-    /// Applies player intent and advances collision simulation by elapsed seconds.
-    pub fn update(
-        &mut self,
-        mut level: &RuntimeLevel,
-        command: PlayerCommand,
-        elapsed_seconds: f64,
-    ) {
-        self.update_observed(
-            &mut level,
-            command,
-            elapsed_seconds,
-            &mut |_, _, _| ControlFlow::Continue(()),
-        );
-        self.blocked_moves = slide::BlockedMoves::default();
-    }
-
-    fn update_observed<L: Borrow<RuntimeLevel>>(
-        &mut self,
-        level: &mut L,
-        command: PlayerCommand,
-        elapsed_seconds: f64,
-        after_step: &mut impl FnMut(&mut L, &mut Self, MapPoint) -> ControlFlow<()>,
-    ) {
-        if !elapsed_seconds.is_finite() {
-            return;
-        }
-        let Some(command) = self.frame_input(command) else { return };
-        for _ in 0..self.due_tics(elapsed_seconds) {
-            if self.tic_move(level, command, after_step).is_break() {
-                break;
-            }
-        }
-    }
-
     /// Applies what a command changes every frame: the turn, the aim and the
     /// mouse strafe kept for the next tic. Returns the command the tics run
     /// with, a still one for a dead player; none for input that is not
@@ -105,16 +67,6 @@ impl PlayerBody {
         self.pending_mouse_strafe += command.mouse_strafe;
         self.aim_slope = aim_slope(command.pitch_radians);
         Some(command)
-    }
-
-    /// The whole tics in `elapsed_seconds` and the part left over from
-    /// earlier frames.
-    pub(super) fn due_tics(&mut self, elapsed_seconds: f64) -> u32 {
-        let elapsed = elapsed_seconds.clamp(0.0, MAX_ELAPSED_SECONDS);
-        let accrued = self.tic_remainder + elapsed * TIC_RATE;
-        let tics = (accrued + TIC_EPSILON).floor();
-        self.tic_remainder = (accrued - tics).max(0.0);
-        tics as u32
     }
 
     /// One tic of player movement: turn, thrust on the ground, settle the view

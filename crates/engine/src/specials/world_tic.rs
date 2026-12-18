@@ -11,21 +11,6 @@ use crate::level::RuntimeLevel;
 use crate::player::{PlayerBody, WeaponAttack};
 
 impl SectorMovers {
-    /// Advances movers and light effects by the fixed steps that fit in
-    /// `elapsed_seconds`.
-    ///
-    /// The player can stop a closing door or be carried by a moving floor.
-    pub fn advance(
-        &mut self,
-        level: &mut RuntimeLevel,
-        mut body: Option<&mut PlayerBody>,
-        elapsed_seconds: f64,
-    ) {
-        for _ in 0..self.clock.advance(elapsed_seconds) {
-            self.tic(level, body.as_deref_mut());
-        }
-    }
-
     /// Advances the clock by `elapsed_seconds` and returns the whole tics now
     /// due, for a caller that runs them itself.
     pub(crate) fn due_tics(&mut self, elapsed_seconds: f64) -> u32 {

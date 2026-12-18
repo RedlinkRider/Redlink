@@ -125,7 +125,6 @@ pub struct PlayerBody {
     aim_slope: f64,
     grounded: bool,
     teleport_hold_tics: u8,
-    tic_remainder: f64,
     pending_mouse_strafe: f64,
     /// Where the last tic began and how far it turned the player, so a view
     /// between tics can be drawn.
@@ -248,7 +247,6 @@ impl PlayerBody {
             aim_slope: 0.0,
             grounded: true,
             teleport_hold_tics: 0,
-            tic_remainder: 0.0,
             pending_mouse_strafe: 0.0,
             tic_start_position: start.position,
             blocked_moves: slide::BlockedMoves::default(),

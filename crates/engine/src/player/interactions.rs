@@ -27,42 +27,6 @@ const ITEM_REACH: f64 = PLAYER_RADIUS + 20.0;
 const ITEM_REACH_BELOW: f64 = 8.0;
 
 impl PlayerBody {
-    /// Collects items at the starting position and after each accepted
-    /// horizontal substep, before reporting that substep’s special crossings.
-    /// The callback can change the level or body before the next substep.
-    /// Return `Break` if an effect invalidates the remaining movement.
-    pub fn update_with_crossings(
-        &mut self,
-        level: &mut RuntimeLevel,
-        command: PlayerCommand,
-        elapsed_seconds: f64,
-        mut on_crossing: impl FnMut(
-            &mut RuntimeLevel,
-            &mut Self,
-            LineCrossing,
-        ) -> ControlFlow<()>,
-    ) -> Vec<GameMessage> {
-        let mut messages = self.collect_touching_items(level);
-        if elapsed_seconds.is_finite()
-            && let Some(command) = self.frame_input(command)
-        {
-            for _ in 0..self.due_tics(elapsed_seconds) {
-                let flow = self.tic_with_crossings(
-                    level,
-                    command,
-                    &mut messages,
-                    &mut on_crossing,
-                );
-                if flow.is_break() {
-                    break;
-                }
-            }
-        }
-        messages.extend(self.collect_at_blocked_moves(level));
-        messages.extend(self.collect_touching_items(level));
-        messages
-    }
-
     /// One tic of a world: collects items where the body stands, moves it
     /// with `command` if there is one, then collects where it was blocked
     /// and where it ends.
