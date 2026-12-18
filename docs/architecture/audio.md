@@ -78,6 +78,11 @@ Zero clocks or tempos and arithmetic overflow produce explicit errors.
 The timeline does not own an audio device or advance the game simulation. It will drive the
 music synthesizers independently of the world's 35 Hz tic.
 
+Classic level and cheat music identifiers are defined separately from playback. Resource lookup
+checks the map's direct `D_<map>` lump before applying edition-specific classic fallback names.
+It also resolves `D_INTRO` to `D_INTROA` for OPL playback when that lump exists. These rules do not
+read `MAPINFO`, and application level and screen changes do not yet select music through them.
+
 `MusicPlayer` consumes this frame-based timeline and sends events to the OPL synthesizer while
 rendering stereo frames. Looping restarts the score at its beginning. Non-looping playback keeps
 rendering after the final event until the synth's release tails finish, then produces silence.

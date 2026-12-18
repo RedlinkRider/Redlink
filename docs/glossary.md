@@ -194,8 +194,12 @@ for a classic or community concept.
   `A` or `L` then gives that power, or leaves a held one a tic to run out.
   Berserk is taken away at once and the computer map stays. Source:
   `cheat_powerup`; community: IDBEHOLD.
-* **Music cheat.** `IDMUS` and two digits change the music, or report an
-  impossible selection. Source: `cheat_mus`; community: IDMUS.
+* **Music cheat.** `IDMUS` and two digits select classic music by numeric
+  identifier, or report an invalid selection. Commercial values `01`–`35`
+  cover the Doom II tracks, while episodic values use the original episode/map
+  arithmetic and special values `41`–`45` alias `INTER`, `INTRO`, `BUNNY`,
+  `VICTOR` and `INTROA`. Redlink rejects invalid values safely. Source:
+  `cheat_mus`, `mus_*`; community: IDMUS.
 * **Map cheat.** `IDDT`, typed on the automap, shows every line and then
   every thing as a triangle. Source: `cheat_amap`, `cheating`; community:
   IDDT.

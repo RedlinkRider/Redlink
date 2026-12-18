@@ -38,6 +38,7 @@ mod launch;
 mod map;
 mod map_titles;
 mod midi;
+mod music;
 mod png;
 mod store;
 

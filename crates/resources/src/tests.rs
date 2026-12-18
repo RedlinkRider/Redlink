@@ -8,6 +8,7 @@ mod maps;
 mod midi;
 mod mounting;
 mod music;
+mod music_selection;
 mod palettes;
 mod pictures;
 mod sprites;

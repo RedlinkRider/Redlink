@@ -80,16 +80,35 @@ The decoder uses `midly` in strict mode and retains header timing (metrical or S
 boundaries, delta ticks, channel messages, tempo, end-of-track events and owned metadata or
 system-exclusive data. It does not synthesize or play the score.
 
-`GENMIDI` is decoded with [`ResourceStore::decode_genmidi`](../../crates/resources/src/genmidi.rs).
-Strict parsing requires the OPL signature and complete bank extent, then exposes Redlink-owned
-melodic and percussion records with raw operator register values and aligned names. OPL programming
-and synthesis belong to the playback layer.
 The parser is midly 0.5.3 with strict validation and optional parallel parsing disabled. Its
 Unlicense is GPL-compatible according to [GNU license guidance](https://www.gnu.org/licenses/license-list.html#Unlicense).
 The owner approved a version-specific cargo-deny exception. The crate adds no transitive dependencies
 with these features. Its manifest declares no minimum Rust version, and Redlink checks it on Rust 1.100.
 Decoded zero tempo or clock values remain available to callers, which must validate them before scheduling.
 
+`GENMIDI` is decoded with [`ResourceStore::decode_genmidi`](../../crates/resources/src/genmidi.rs).
+Strict parsing requires the OPL signature and complete bank extent, then exposes Redlink-owned
+melodic and percussion records with raw operator register values and aligned names. OPL programming
+and synthesis belong to the playback layer.
+
+Classic music identifiers are owned by `redlink-definitions`, separate from WAD lookup. Level
+selection prefers the map-specific `D_<map>` lump in the global namespace, then uses the classic
+identifier fallback for that game edition. The fallback can reuse an earlier episode's track for
+original E4 music. A direct `D_E4M1` lump takes precedence when present, as in Freedoom Phase 1.
+`ResourceStore::find_music(name, opl_intro)` resolves the supplied lump name in the global
+namespace. When OPL music is selected and the requested name is `D_INTRO`, it prefers
+`D_INTROA`, falling back to `D_INTRO` if the alternate is absent. This is classic
+identifier and lump lookup only. It does not implement `MAPINFO` music metadata, and the lookup
+is not yet wired into application screen or level transitions.
+
+The `IDMUS` mapping follows the original numeric music identifiers while rejecting invalid
+selections safely. Commercial identifiers `01` through `35` select the corresponding Doom II
+music, including `33` `READ_M`, `34` `DM2TTL` and `35` `DM2INT`; `00` is invalid. Episodic
+identifiers `11` through `39` use the original episode/map arithmetic. The original also maps
+`41` through `45` to `INTER`, `INTRO`, `BUNNY`, `VICTOR` and `INTROA`, respectively. `00`, `10`
+and other out-of-range values are rejected. Sources are Linux Doom 1.10 `sounds.c`, `s_sound.c`
+and `st_stuff.c`; only identifier metadata is represented, with no external instrument or music
+tables copied into Redlink.
 The resource crate also strictly decodes resolved classic graphics entries into Redlink-owned, renderer-neutral records.
 `PLAYPAL` becomes an ordered palette set, pictures and sprites become indexed images with signed draw offsets and
 coverage bytes, and flats become opaque 64×64 indexed images. Indexed images can be expanded to RGBA8 without depending

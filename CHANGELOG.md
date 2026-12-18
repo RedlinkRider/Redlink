@@ -21,6 +21,8 @@
 
 - Mix scheduled OPL music with sound effects through the native output callback.
 
+- Resolve classic level and `IDMUS` music identifiers to mounted music lumps.
+
 - Render scheduled music through an offline OPL `MusicPlayer` with looping and release-tail handling.
 
 - Render OPL3 music from mounted GENMIDI banks with offline stereo synthesis.
