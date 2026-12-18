@@ -52,3 +52,12 @@ fn buttons_pass_through() {
     });
     assert!(command.attack && command.use_action);
 }
+
+#[test]
+fn prolonged_turns_keep_full_speed() {
+    let mut builder =
+        TicCommandBuilder { turn_held_tics: super::SLOW_TURN_TICS };
+    let left = TicInput { turn_left: true, ..TicInput::default() };
+    assert_eq!(builder.build(left).turn, 640);
+    assert_eq!(builder.turn_held_tics, super::SLOW_TURN_TICS);
+}

@@ -37,6 +37,11 @@ impl World {
     /// at once; each tic then moves the player with `command` and runs the
     /// world tic. A use waits for the next tic and restarts the level for a
     /// dead player. A paused world does nothing.
+    ///
+    /// The clock accepts at most 0.25 seconds per call. Nonpositive or
+    /// non-finite times add no tics. Finite times still apply frame input,
+    /// and a use request can remain pending even when no tic runs.
+    /// See the [crate example](crate) for a frame loop.
     pub fn advance(
         &mut self,
         command: PlayerCommand,
@@ -68,6 +73,21 @@ impl World {
 
     /// Runs exactly one tic with the player's `command`, as [`Self::advance`]
     /// runs each. A paused world does nothing.
+    ///
+    /// ```
+    /// use redlink_engine::{PlayerCommand, PlayerSpawnError, World};
+    ///
+    /// fn step(world: &mut World, use_pressed: bool) -> Result<(), PlayerSpawnError> {
+    ///     let outcome = world.tick(PlayerCommand::default(), use_pressed);
+    ///     if let Some(restart) = outcome.restart {
+    ///         restart?;
+    ///     }
+    ///     for message in outcome.messages {
+    ///         println!("{}", message.text());
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
     pub fn tick(
         &mut self,
         command: PlayerCommand,
@@ -132,7 +152,7 @@ impl World {
         self.level
     }
 
-    /// Stops or resumes play, as the original's `paused`.
+    /// Stops or resumes play, retaining the fractional time and pending use.
     pub const fn set_paused(&mut self, paused: bool) {
         self.paused = paused;
     }

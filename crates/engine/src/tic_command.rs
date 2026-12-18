@@ -64,13 +64,32 @@ pub struct TicCommandBuilder {
 
 impl TicCommandBuilder {
     /// The command for one tic of `input`. Source: `G_BuildTiccmd`.
+    ///
+    /// Use one builder per player. Releasing both turn keys resets the
+    /// turn acceleration.
+    ///
+    /// ```
+    /// use redlink_engine::{TicCommandBuilder, TicInput};
+    ///
+    /// let mut builder = TicCommandBuilder::default();
+    /// let left = TicInput { turn_left: true, ..Default::default() };
+    /// let first = builder.build(left).turn;
+    /// for _ in 0..5 {
+    ///     builder.build(left);
+    /// }
+    /// assert!(builder.build(left).turn > first);
+    /// builder.build(TicInput::default());
+    /// assert_eq!(builder.build(left).turn, first);
+    /// ```
     pub fn build(&mut self, input: TicInput) -> TicCommand {
         let pick = |(walk, run)| if input.run { run } else { walk };
         let mut forward = 0_i16;
         let mut side = 0_i16;
         let mut turn = 0_i16;
         if input.turn_left || input.turn_right {
-            self.turn_held_tics += 1;
+            if self.turn_held_tics < SLOW_TURN_TICS {
+                self.turn_held_tics += 1;
+            }
         } else {
             self.turn_held_tics = 0;
         }
