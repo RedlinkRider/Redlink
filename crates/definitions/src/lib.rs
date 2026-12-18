@@ -10,6 +10,7 @@
 //! let name: LumpName = "e1m2".parse()?;
 //! assert_eq!(parse_episode_map(name.as_str()), Some((1, 2)));
 //! assert_eq!(name, LumpName::parse("E1M2")?);
+//! assert_eq!(name, LumpName::parse("E1M2\0X")?);
 //! assert!(LumpName::parse("TOO-LONG!").is_err());
 //! # Ok(())
 //! # }

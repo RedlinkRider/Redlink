@@ -4,12 +4,14 @@ use std::fmt;
 ///
 /// Names are limited to the eight ASCII bytes available in a WAD directory
 /// entry. ASCII letters are normalized to uppercase for Doom-style lookup.
-/// The default is the empty name. String views end at the first zero byte.
+/// The default is the empty name. The first zero byte terminates a name.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct LumpName([u8; 8]);
 
 impl LumpName {
     /// Parses an ASCII WAD lump name of at most eight bytes.
+    ///
+    /// Bytes after the first zero byte do not contribute to the name.
     ///
     /// # Errors
     ///
@@ -24,7 +26,9 @@ impl LumpName {
         }
 
         let mut bytes = [0; 8];
-        for (slot, byte) in bytes.iter_mut().zip(name.bytes()) {
+        for (slot, byte) in
+            bytes.iter_mut().zip(name.bytes().take_while(|byte| *byte != 0))
+        {
             *slot = byte.to_ascii_uppercase();
         }
         Ok(Self(bytes))

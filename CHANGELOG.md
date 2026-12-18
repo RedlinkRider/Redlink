@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed bugs
+
+- Compare and resolve WAD lump names consistently when a zero byte terminates the name.
+
 ### Architecture
 
 - Check public documentation, rustdoc links and `Debug` implementations in
