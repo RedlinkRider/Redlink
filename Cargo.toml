@@ -15,6 +15,7 @@ readme = "README.md"
 bytemuck = { version = "1.25.2", default-features = false, features = ["derive"] }
 clap = { version = "4.6.0", default-features = false, features = ["derive", "error-context", "help", "std", "suggestions", "usage"] }
 crustywad = { version = "0.9.6", default-features = false }
+cpal = { version = "0.18.2", default-features = false }
 fastrand = { version = "2.5.0", default-features = false }
 md-5 = { version = "0.11.0", default-features = false }
 midly = { version = "0.5.3", default-features = false, features = ["std", "strict"] }
@@ -24,6 +25,7 @@ pollster = { version = "1.0.1", default-features = false }
 png = { version = "0.18.1", default-features = false }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 raw-window-handle = { version = "0.6.2", default-features = false }
+rtrb = { version = "0.4.1", default-features = false, features = ["std"] }
 stats_alloc = { version = "0.1.10", default-features = false }
 thiserror = { version = "2.0.21", default-features = false }
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }

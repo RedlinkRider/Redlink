@@ -371,5 +371,8 @@ impl Mixer {
 mod spatial;
 pub use spatial::spatial_gains;
 
+mod output;
+pub use output::{AudioOutput, OutputError};
+
 #[cfg(test)]
 mod tests;

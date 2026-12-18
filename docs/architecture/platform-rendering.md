@@ -54,9 +54,10 @@ overhanging columns stay out of the black bars.
 
 Winit owns native window integration and delivers input and window events to the application. Winit types stay at the
 application boundary. Keeping SDL3 would have retained the system SDL library and the custom raw-handle bridge. Winit
-covers the desktop window and input APIs Redlink currently uses. Future audio and gamepad implementations can select
-dedicated libraries. `redlink-render` uses `wgpu` for GPU device access, command submission and presentation. The
-application supplies owning native handle providers to the renderer through the raw-window-handle traits.
+covers the desktop window and input APIs Redlink currently uses. Native audio output uses CPAL through `redlink-audio`,
+with playback commands delivered to its callback through a bounded SPSC queue. Audio output remains separate from
+window and rendering ownership. `redlink-render` uses `wgpu` for GPU device access, command submission and presentation.
+The application supplies owning native handle providers to the renderer through the raw-window-handle traits.
 
 Options > Display Options > Window Size applies a preset to the open window;
 the title bar maximizes or restores the ordinary decorated window. The window manager sizes a maximized window to its

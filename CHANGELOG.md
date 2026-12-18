@@ -17,6 +17,8 @@
 
 ### Features
 
+- Connect the audio mixer to native output through a bounded callback command queue.
+
 - Mix decoded sound effects offline with `redlink-audio`, including positional stereo gains
   active gain and pitch controls, sound origins and priority-based channel replacement.
 

@@ -28,10 +28,24 @@ it. Lower numeric priorities are more important, as in Doom. At capacity, an ori
 can replace the oldest sound with the worst eligible priority. A rejected start changes nothing.
 Anonymous starts preserve their non-stealing capacity behavior.
 
-This implementation provides offline effect mixing. Device output, music synthesis, gameplay
-cues and persisted settings are separate integration steps. The app will coordinate their
-lifetimes. The engine owns which game actions produce sound, while the resource layer owns
+This implementation provides offline effect mixing and a standalone native output API. Music
+synthesis, app integration, gameplay cues and persisted settings remain separate integration steps.
+The app will coordinate their lifetimes. The engine owns which game actions produce sound, while the resource layer owns
 which mounted data those sounds use.
+
+Native device output uses CPAL 0.18.2 with default features disabled. CPAL is Apache-2.0 and
+requires Rust 1.85. Linux builds require ALSA development files even when runtime audio is
+provided through the default ALSA route. The bounded command queue uses `rtrb` 0.4.1, licensed
+MIT OR Apache-2.0, with Rust 1.38 minimum. The application thread sends playback commands to
+the output callback through this single-producer, single-consumer queue.
+
+Playback commands carry shared decoded sound data. The output device retains a pinned cache of
+all sounds sent to its stream, so processing or retiring a command cannot release the final
+`Arc` on the real-time callback. Cache entries remain alive until the stream stops. The callback
+mixes into CPAL's supplied buffer and reports stream errors through an atomic flag for handling
+outside the callback. The complete output module compiles for Linux x86_64 GNU and Windows
+x86_64 GNU. On 2026-12-18, the Linux default stream started and ran without a reported stream
+error outside the sandbox. Windows device startup and audible playback remain unverified.
 
 ## Verification
 
