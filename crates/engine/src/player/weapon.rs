@@ -42,17 +42,28 @@ pub(super) struct WeaponInput<'a> {
 pub enum WeaponAttack {
     /// `count` bullets along the autoaimed line; spread unless `accurate`.
     /// Source: `P_GunShot`.
-    GunShots { count: u8, accurate: bool },
+    GunShots {
+        /// Number of bullets.
+        count: u8,
+        /// Whether to suppress horizontal spread.
+        accurate: bool,
+    },
     /// 20 pellets spread wide and up and down. Source: `A_FireShotgun2`.
     SuperShotgunBlast,
     /// A punch in front of the player, ten times as hard with berserk.
     /// Source: `A_Punch`.
-    Punch { berserk: bool },
+    Punch {
+        /// Whether to multiply punch damage by ten.
+        berserk: bool,
+    },
     /// A chainsaw cut in front of the player. Source: `A_Saw`.
     Saw,
     /// A missile of `class` along the autoaimed line. Source:
     /// `P_SpawnPlayerMissile`.
-    Missile { class: ActorClass },
+    Missile {
+        /// Projectile to spawn.
+        class: ActorClass,
+    },
 }
 
 /// The weapon in the player's view: its state, its flash and how far it is

@@ -31,26 +31,31 @@ impl PlayerPowers {
     }
 
     #[must_use]
+    /// Remaining invulnerability in tics.
     pub const fn invulnerability_tics(self) -> u16 {
         self.invulnerability_tics
     }
 
     #[must_use]
+    /// Remaining invisibility in tics.
     pub const fn invisibility_tics(self) -> u16 {
         self.invisibility_tics
     }
 
     #[must_use]
+    /// Remaining radiation suit protection in tics.
     pub const fn radiation_suit_tics(self) -> u16 {
         self.radiation_suit_tics
     }
 
     #[must_use]
+    /// Remaining light amplification in tics.
     pub const fn light_amplification_tics(self) -> u16 {
         self.light_amplification_tics
     }
 
     #[must_use]
+    /// Whether punches receive the berserk damage multiplier.
     pub const fn berserk(self) -> bool {
         self.berserk_tics > 0
     }
@@ -62,6 +67,7 @@ impl PlayerPowers {
     }
 
     #[must_use]
+    /// Whether the player has the computer area map.
     pub const fn computer_map(self) -> bool {
         self.computer_map
     }

@@ -139,21 +139,25 @@ impl PlayerInventory {
     }
 
     #[must_use]
+    /// Current player health.
     pub const fn health(self) -> u16 {
         self.health
     }
 
     #[must_use]
+    /// Current armor points.
     pub const fn armor(self) -> u16 {
         self.armor
     }
 
     #[must_use]
+    /// Armor type, or zero when unarmored.
     pub const fn armor_class(self) -> u8 {
         self.armor_class
     }
 
     #[must_use]
+    /// Ammunition held for this ammo type.
     pub const fn ammo(self, kind: AmmoType) -> u16 {
         self.ammo.get(kind)
     }
@@ -355,6 +359,7 @@ impl PlayerInventory {
     }
 
     #[must_use]
+    /// Whether the player owns a backpack.
     pub const fn has_backpack(self) -> bool {
         self.backpack
     }
@@ -364,6 +369,7 @@ impl PlayerInventory {
     }
 
     #[must_use]
+    /// Current timed and persistent powers.
     pub const fn powers(self) -> PlayerPowers {
         self.powers
     }

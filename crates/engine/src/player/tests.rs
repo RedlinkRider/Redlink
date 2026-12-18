@@ -11,6 +11,24 @@ mod slide;
 mod substep;
 mod view;
 
+#[test]
+fn spawn_errors_keep_their_type_when_propagated() {
+    fn propagate(
+        error: PlayerSpawnError,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        Err(error)?
+    }
+    for error in [
+        PlayerSpawnError::MissingStart,
+        PlayerSpawnError::OutsideLevel,
+        PlayerSpawnError::InsufficientClearance,
+    ] {
+        let reported = propagate(error).unwrap_err();
+        assert_eq!(reported.downcast_ref::<PlayerSpawnError>(), Some(&error));
+        assert_ne!(reported.to_string(), format!("{error:?}"));
+    }
+}
+
 type Line = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
 fn p(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }

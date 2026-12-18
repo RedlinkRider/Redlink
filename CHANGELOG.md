@@ -4,6 +4,7 @@
 
 ### Features
 
+- Propagate `PlayerSpawnError` through standard Rust errors with `?`.
 - Parse a `LumpName` with Rust's `str::parse` and borrow its normalized name
   through `AsRef<str>`.
 

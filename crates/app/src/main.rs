@@ -86,8 +86,8 @@ enum AppError {
     ScenePreparation(#[from] redlink_scene::ScenePreparationError),
     #[error(transparent)]
     RuntimeMap(#[from] RuntimeMapError),
-    #[error("player-one start is not usable: {0:?}")]
-    PlayerSpawn(PlayerSpawnError),
+    #[error("could not spawn player one: {0}")]
+    PlayerSpawn(#[source] PlayerSpawnError),
     #[cfg(feature = "devtools")]
     #[error(transparent)]
     DevTool(#[from] redlink_devtools::DevToolError),

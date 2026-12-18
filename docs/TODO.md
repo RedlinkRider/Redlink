@@ -129,9 +129,7 @@ parity plan unless a step is needed sooner.
   today, so give it a snapshot of plain values first.
 - [ ] Drop the `let _ =` in front of `ScreenUi` setters in `crates/app/src`, most of them in
   `menu/layout.rs` and `window/loading.rs`. The setters return a plain `bool` that may be ignored.
-- [ ] Make `PlayerSpawnError` usable with `?` in ordinary Rust clients. Give each variant a
-  readable message, implement `std::error::Error`, and remove debug-string conversion from
-  the offscreen example. Review other public spawn errors for the same issue.
+- [x] Support `?` for player and actor spawn errors and use it in the offscreen example.
 - [ ] Let callers pass a `CameraPose` and level time together to the renderer. Exercise both
   a player camera and a pitched snapshot; preserve callers that already supply renderer vectors.
 - [ ] Once both production callers use those operations, update the offscreen example to teach

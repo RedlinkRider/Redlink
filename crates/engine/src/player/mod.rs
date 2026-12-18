@@ -52,7 +52,9 @@ const TIC_RATE: f64 = 35.0;
 /// A two-dimensional simulation vector in Doom map coordinates.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerVector {
+    /// Eastward component.
     pub x: f64,
+    /// Northward component.
     pub y: f64,
 }
 
@@ -88,6 +90,7 @@ pub struct PlayerCommand {
     pub strafe: f64,
     /// Mouse side move in classic tic-command units, positive to the right.
     pub mouse_strafe: f64,
+    /// Change in facing angle in radians.
     pub yaw_delta_radians: f64,
     /// The view's pitch, up positive, which shots follow when autoaim
     /// finds nothing, as Helion aims with free look.
@@ -158,11 +161,21 @@ pub struct PlayerBody {
 
 impl PlayerBody {
     /// Builds player one at the level's player-one start.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlayerSpawnError`] if the start is missing, outside the
+    /// level or obstructed.
     pub fn spawn(level: &RuntimeLevel) -> Result<Self, PlayerSpawnError> {
         Self::spawn_for_player(level, DoomPlayerNumber::One)
     }
 
     /// Builds a player at the start matching the selected Doom player slot.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlayerSpawnError`] if the start is missing, outside the
+    /// level or obstructed.
     pub fn spawn_for_player(
         level: &RuntimeLevel,
         player_number: DoomPlayerNumber,
@@ -176,6 +189,11 @@ impl PlayerBody {
 
     /// Builds a player at the level start with inventory carried from the
     /// preceding map. Map-local keys and movement state start fresh.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlayerSpawnError`] if the start is missing, outside the
+    /// level or obstructed.
     pub fn spawn_with_inventory(
         level: &RuntimeLevel,
         inventory: PlayerInventory,
@@ -189,6 +207,11 @@ impl PlayerBody {
 
     /// Builds a selected Doom player with inventory carried from the previous
     /// map.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlayerSpawnError`] if the start is missing, outside the
+    /// level or obstructed.
     pub fn spawn_with_inventory_for_player(
         level: &RuntimeLevel,
         mut inventory: PlayerInventory,
@@ -260,6 +283,7 @@ impl PlayerBody {
     }
 
     #[must_use]
+    /// Horizontal position in map units.
     pub const fn position(self) -> MapPoint {
         self.position
     }
@@ -270,6 +294,7 @@ impl PlayerBody {
         self.player_number
     }
     #[must_use]
+    /// Height of the bottom of the player in map units.
     pub const fn feet_z(self) -> f64 {
         self.feet_z
     }
@@ -284,6 +309,7 @@ impl PlayerBody {
     }
 
     #[must_use]
+    /// Facing angle in radians from the positive x-axis.
     pub const fn yaw_radians(self) -> f64 {
         self.yaw_radians
     }
@@ -298,6 +324,7 @@ impl PlayerBody {
         self.yaw_radians = yaw_radians;
     }
     #[must_use]
+    /// Whether the player is standing on the floor.
     pub const fn grounded(self) -> bool {
         self.grounded
     }
@@ -445,10 +472,18 @@ fn add_point(point: MapPoint, vector: PlayerVector) -> MapPoint {
 fn offset_between(from: MapPoint, to: MapPoint) -> PlayerVector {
     PlayerVector { x: to.x - from.x, y: to.y - from.y }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+
+/// Why the selected player could not enter the level.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum PlayerSpawnError {
+    /// No start matches the selected player number.
+    #[error("the map has no start for this player")]
     MissingStart,
+    /// The start could not be located in the level geometry.
+    #[error("the player start is outside the level")]
     OutsideLevel,
+    /// A wall or insufficient vertical space obstructs the player.
+    #[error("the player does not fit at the start position")]
     InsufficientClearance,
 }
 

@@ -20,8 +20,11 @@ pub(super) const CONTACT_TOLERANCE: f64 = 1.0 / 65536.0;
 /// Why a [`PositionCheck`] cannot admit the player cylinder.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PositionBlockReason {
+    /// A one-sided linedef blocks the body.
     OneSided,
+    /// The linedef has the blocking flag set.
     ExplicitlyBlocking,
+    /// The opening between the adjoining sectors is closed.
     ClosedOpening,
 }
 
@@ -33,16 +36,24 @@ pub enum PositionBlockReason {
 /// lines resolve to the lowest [`RuntimeLevel`] line index.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PositionCheck {
+    /// Sector containing the queried position.
     pub sector: RuntimeSectorId,
+    /// Floor height available to the body, in map units.
     pub floor_z: f64,
+    /// Ceiling height available to the body, in map units.
     pub ceiling_z: f64,
+    /// Linedef that blocks the position, if any.
     pub blocking_line: Option<usize>,
+    /// Reason movement is blocked, if any.
     pub blocking_reason: Option<PositionBlockReason>,
+    /// Linedef that constrains the floor height, if any.
     pub floor_constraint_line: Option<usize>,
+    /// Linedef that constrains the ceiling height, if any.
     pub ceiling_constraint_line: Option<usize>,
 }
 impl PositionCheck {
     #[must_use]
+    /// Whether the body fits within the queried opening.
     pub const fn fits(self) -> bool {
         self.blocking_line.is_none()
     }
@@ -51,9 +62,13 @@ impl PositionCheck {
 /// A body's geometry for a read-only position query.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PositionQueryInput {
+    /// Horizontal position to check in map coordinates.
     pub position: MapPoint,
+    /// Feet height to check in map units.
     pub feet_z: f64,
+    /// Collision radius used for overlap and line checks.
     pub radius: f64,
+    /// Body height used to check vertical clearance.
     pub height: f64,
     /// Actor whose own collision body should be ignored, usually the mover.
     pub ignore_actor: Option<ActorId>,
@@ -65,6 +80,7 @@ pub struct PositionQueryInput {
 /// Geometry, actor overlap, drop-off and linedef contact at a body position.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PositionQueryResult {
+    /// Result of checking lines and openings at the position.
     pub geometry: PositionCheck,
     /// Lowest floor reached by the body radius, including the base sector.
     pub dropoff_z: f64,

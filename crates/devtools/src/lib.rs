@@ -63,8 +63,8 @@ pub enum DevToolError {
     Png(#[from] png::EncodingError),
     #[error("the view point is outside every sector; give its height as X,Y,Z")]
     OutsideMap,
-    #[error("player-one start is not usable: {0:?}")]
-    PlayerSpawn(PlayerSpawnError),
+    #[error("could not spawn player one: {0}")]
+    PlayerSpawn(#[source] PlayerSpawnError),
     #[error("player one does not fit at {0},{1}")]
     PlayerDoesNotFit(f64, f64),
     #[error("the mounted IWAD is unavailable in the resource store")]

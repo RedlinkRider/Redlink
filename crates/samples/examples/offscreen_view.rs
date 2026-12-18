@@ -78,8 +78,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let assets = SceneAssets::decode(&scene, sources)?;
 
     // Spawn player one, then start the world: the level with its sector movers and player.
-    let player = PlayerBody::spawn(&level)
-        .map_err(|error| format!("Could not spawn player one: {error:?}"))?;
+    let player = PlayerBody::spawn(&level)?;
     let world = World::new(level, player);
     // The sector movers supply floor and ceiling heights.
     // The renderer also needs the light level of each sector.

@@ -6,13 +6,16 @@ use crate::level::{ActorId, MapPoint, RuntimeLevel};
 /// A point on a three-dimensional actor trace, in map units.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ActorTracePoint {
+    /// Horizontal coordinates.
     pub position: MapPoint,
+    /// Height above the map origin.
     pub z: f64,
 }
 
 /// Dynamic actor touched by a 3D segment trace.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ActorTraceHit {
+    /// Identity of the intersected actor in this level.
     pub actor: ActorId,
     /// Distance along the trace, normalized to `0..=1`.
     pub fraction: f64,

@@ -56,6 +56,7 @@ pub struct TintStrength {
 }
 
 impl TintStrength {
+    /// Show damage and pickup tints at their original strength.
     pub const FULL: Self = Self { damage: 1.0, pickup: 1.0 };
 }
 
@@ -145,6 +146,7 @@ impl PlayerBody {
     }
 
     #[must_use]
+    /// Horizontal position and absolute eye height in map units.
     pub fn eye_position(self) -> (MapPoint, f64) {
         (self.position, self.feet_z + self.view_height)
     }
