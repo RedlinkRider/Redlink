@@ -1649,6 +1649,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "redlink-audio"
+version = "0.9.0"
+dependencies = [
+ "redlink-resources",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "redlink-definitions"
 version = "0.9.0"
 

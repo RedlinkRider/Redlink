@@ -17,6 +17,8 @@
 
 ### Features
 
+- Mix decoded sound effects offline with the new `redlink-audio` library.
+
 - Decode DMX digital sound effects from mounted WADs with `ResourceStore::decode_dmx_sound`.
 - Decode MUS score headers and typed events from mounted WADs with `ResourceStore::decode_mus_score`.
 - Decode Standard MIDI tracks and events from mounted WADs with `ResourceStore::decode_midi_score`.

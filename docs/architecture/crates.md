@@ -1,6 +1,6 @@
 # Rust crate architecture
 
-The [workspace](../../Cargo.toml) contains the `redlink` application, seven runtime libraries, the `redlink-devtools`
+The [workspace](../../Cargo.toml) contains the `redlink` application, eight runtime libraries, the `redlink-devtools`
 developer tools, the `redlink-samples` snippets, and the `xtask` workspace tool. Arrows point from each crate to its
 direct workspace dependencies.
 
@@ -10,6 +10,7 @@ redlink           ───► redlink-engine, redlink-render, redlink-resources
 redlink-devtools  ───► redlink-engine, redlink-render, redlink-resources, redlink-definitions, redlink-scene
 redlink-samples   ───► Redlink library crates as needed (examples only)
 redlink-engine    ───► redlink-definitions
+redlink-audio     ───► redlink-resources
 redlink-render    ───► redlink-resources
 redlink-scene ─► redlink-engine, redlink-render, redlink-resources, redlink-definitions
 redlink-ui        ───► redlink-render, redlink-resources
@@ -24,6 +25,7 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
 | [`redlink-input`](../../crates/input/src/lib.rs) | Owns device-independent actions, held state, one-shot requests, and relative look. Has no dependencies. |
 | [`redlink-resources`](../../crates/resources/src/lib.rs) | Owns WAD mounts, lookup, and decoded content. Keeps parser types behind its public API. |
 | [`redlink-engine`](../../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, Doom thing appearance/blocking definitions, specials, and automap. Builds a level from a map's `MapData`; it does not read WADs. |
+| [`redlink-audio`](../../crates/audio/src/lib.rs) | Owns stereo sound-effect mixing and playback calculations. See [Audio architecture](audio.md). |
 | [`redlink-render`](../../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
 | [`redlink-scene`](../../crates/scene/src/lib.rs) | Prepares map meshes, indexed artwork, and sprite placements from engine state and WAD resources. |
 | [`redlink-ui`](../../crates/ui/src/lib.rs) | Owns reusable WAD-backed screen presentation: bitmap-font layout, screen composition helpers and the developer menu. It emits renderer sprite batches and UI actions, not gameplay mutations. |

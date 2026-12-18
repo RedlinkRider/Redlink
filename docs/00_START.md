@@ -13,6 +13,7 @@ Subsystem work must also follow the relevant architecture documents:
 * [Command-line architecture](architecture/command-line.md) for launch options, legacy Doom argument compatibility and application boundaries.
 * [Platform and rendering architecture](architecture/platform-rendering.md) for windows, input, GPU access and presentation ownership.
 * [Presentation UI architecture](architecture/presentation-ui.md) for WAD-backed screen UI, presentation snapshots and UI action boundaries.
+* [Audio architecture](architecture/audio.md) for decoded effects, playback and stereo mixing.
 * [Resource and WAD architecture](architecture/resources.md) for WAD/PK3 loading, lump lookup, content decoding and resource ownership.
 * [IWAD identification](architecture/iwad-identification.md) for how the base game edition is recognized.
   Follow [source and asset provenance](engineering-standards.md#source-and-asset-provenance): resolve IWAD content as data and do not embed it in Redlink.
