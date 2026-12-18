@@ -164,3 +164,34 @@ cargo run --locked -p redlink-samples --example read_map -- DOOM1.WAD E1M1
   independently so a geometry report can run without decoding textures. Check
   missing artwork and its error source. Trace [sprite upload and synchronization](../crates/scene/src/sprites/mod.rs)
   separately so placement changes do not require new image uploads.
+
+## Public API audit
+
+The review covers the five library crates. Their doctests demonstrate common
+caller workflows. Some individual public operations still need a working example
+or a link to one.
+
+| Library | Contracts reviewed | Remaining review |
+| --- | --- | --- |
+| Definitions | Lump naming and comparison, fallible string conversion, map record ordering, game metadata and actor state lookup. | Add examples for less common definition lookups, including boss effects and menu metadata. |
+| Resources | Mount precedence, store-local IDs, borrowed bytes, map projections, catalog ranges and typed errors. | Add examples for individual picture and palette decode variants, and check error contracts for each decoder. |
+| Engine | World tic ownership, stationary-player diagnostics, collision results, actor ID validity and player spawn errors. | Review construction and invalidation for each editable runtime record. Link more accessors and line actions to caller examples. |
+| Render | Camera coordinates, scene replacement, palette writes, surface readback and screen wipes. | Review browser and native initialization contracts separately. Cover remaining upload, presentation and diagnostic paths. |
+| Scene | Separate mesh and artwork preparation, camera transport, best-effort sprite decoding and upload order. | Exercise missing artwork and renderer rejection through the public sprite workflow. |
+
+Keep representation deliberately public for decoded map records and renderer
+upload structures. They carry editable data across crate boundaries. The
+consuming operation owns validation. Keep resource and actor IDs opaque and
+document the store or level that issued them. Renderer visibility polling and
+plane-height interpolation accept caller-owned buffers so repeated frame work can
+reuse their allocation. These are intentional exceptions to returning owned
+output.
+
+The renderer still exposes GPU dependency types at its presentation boundary,
+including native surface input and backend error sources. Treat those types as
+part of its Rust interface during dependency upgrades. Resource mount failures
+expose standard error sources. The WAD parser type is no longer a named member
+of the resource API. The five libraries have no exported macros or public traits
+that downstream callers can implement, so macro syntax and trait
+sealing have no current review items. Apply Serde and publication guidance when
+a concrete serialization or distribution interface is designed.
