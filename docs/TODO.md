@@ -30,6 +30,9 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Changing AV Ghosts Compatibility Flag doesn't erase existing ghosts.
 - [ ] Handle Lost Soul bouncing off from floor
 - [ ] Semi-epileptic sector lighting blinking when moving in freeflight.
+- [ ] Gravity often applied on "flying" corpses when the player touches them.
+- [ ] It is possible to get stuck into walls on sharp edges when running.
+- [ ] After obtaining the chainsaw, it's impossible to switch back to hand.
 
 ## Next: playable vertical slice
 
@@ -85,6 +88,13 @@ parity plan unless a step is needed sooner.
   - [x] Check engine errors, level queries, specials and world simulation.
   - [x] Check renderer uploads, readback and scene preparation.
   - [x] Enforce rustdoc and Debug coverage for the five libraries in xtask.
+- [ ] Finish the [public API audit](rust-api-guidelines.md#public-api-audit) for
+  definitions, resources, engine, render and scene.
+  - [ ] Give each remaining public operation a tested example or a link to a
+    shared example that exercises it.
+  - [ ] Finish reviewing public contracts for naming, trait implementations,
+    invariants, failure behavior and ownership costs. Record intentional
+    exceptions and verify target-specific APIs where applicable.
 - [x] Remove the unused standalone elapsed-time player and mover methods.
   `World` owns elapsed-time stepping. Collision tests retain a test-only
   helper for direct displacement.
@@ -161,6 +171,7 @@ parity plan unless a step is needed sooner.
       intermission melts in.
 - [ ] Fine tune debug menu for multiple resolutions.
 - [ ] UI builder documentation for Redlink-specific menus.
+- [ ] Display NOCLIP under FPS and rename it from NOCLIP, but we may display NOCLIP when IDCLIP?
 
 ## Later: classic Doom completeness
 
@@ -221,6 +232,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   as absence of panics, and add fuzz smoke runs to the regular check workflow.
   Done: property tests for WAD mounting, pictures, flats and map lumps. Left:
   fuzz targets and their seeds, resource-use bounds, and the smoke runs.
+- [ ] Track full game time, not only current level, on automap stats.
 
 ## Later: settings
 
@@ -241,12 +253,20 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Evaluate whether CFG is the best format here?
 - [ ] Editable seed.
 - [ ] Read per-map pixel stretch from MAPINFO's `pixelstretch`.
+- [ ] Free flight mode: adjustable speed
+- [ ] Setting: should we preserve IDDT across maps? Setting for it?
+- [ ] Setting: display active cheats? is it important?
 
 ## Later: Redlink features
 
 - [ ] Examine the idea of a preferably localized PWAD database.
   - [ ] Naturally it involves IWAD/PWAD detection via md5 hash. is this the best approach?
 - [ ] Have an on-the-fly generated in-engine WAD browser.
+- [ ] When the "detected map name" is identical to that of the IWAD, or there's no other
+      specification, get the actual name from somewhere and display that. Not sure if
+      there's a vanilla/Boom non-UMAPINFO way to do that though.
+- [ ] Notify player about secrets being revealed.
+- [ ] Add music selection setting.
 
 ## Later: dangling fixes
 
