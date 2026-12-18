@@ -914,8 +914,10 @@ impl Session {
             level,
             runtime.level_tics(),
             ThingFrame {
-                camera_position: camera.position.to_array(),
-                camera_forward: camera.forward.to_array(),
+                camera: redlink_render::CameraPose {
+                    position: camera.position.to_array(),
+                    forward: camera.forward.to_array(),
+                },
                 view_tangents: renderer.scene_view_tangents(),
                 plane_heights: self.plane_heights.next().as_slice(),
                 sector_lights: self.sector_lights.next().as_slice(),

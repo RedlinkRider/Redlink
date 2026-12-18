@@ -186,8 +186,10 @@ fn dropped_items_draw_their_map_thing_picture() {
 fn overhead_view(degrees: f32) -> OverheadView {
     let (height, north) = degrees.to_radians().sin_cos();
     OverheadView::new(&ThingFrame {
-        camera_position: [0.0; 3],
-        camera_forward: [0.0, height, -north],
+        camera: redlink_render::CameraPose {
+            position: [0.0; 3],
+            forward: [0.0, height, -north],
+        },
         view_tangents: [1.0, 0.75],
         plane_heights: &[],
         sector_lights: &[],

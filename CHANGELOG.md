@@ -11,6 +11,8 @@
 
 ### Breaking changes
 
+- Pass one `CameraPose` as `ThingFrame::camera` in place of separate
+  `camera_position` and `camera_forward` arrays.
 - Use `PositionQueryResult::contacted_lines()` for a borrowed slice of line
   indices. The candidate buffer and iterator are internal. Use `fits()` and
   `blocking_line` to check clearance instead of matching `PositionBlockReason`.

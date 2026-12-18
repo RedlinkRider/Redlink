@@ -81,8 +81,7 @@ pub fn render_snapshot(
         runtime,
         movers.level_tics(),
         ThingFrame {
-            camera_position: camera.position,
-            camera_forward: camera.forward,
+            camera,
             view_tangents: renderer.scene_view_tangents(),
             plane_heights: &plane_heights,
             sector_lights: &sector_lights,

@@ -83,7 +83,7 @@ parity plan unless a step is needed sooner.
   - [x] Check map loading and resource lookup.
   - [x] Document actor definitions and the remaining shared data.
   - [x] Check engine errors, level queries, specials and world simulation.
-  - [ ] Check renderer uploads, readback and scene preparation.
+  - [x] Check renderer uploads, readback and scene preparation.
   - [ ] Enforce rustdoc and Debug coverage for the five libraries in xtask.
 - [ ] Move the engine tests that step a lone body or lone movers
   (`PlayerBody::update`, `update_with_crossings`, `SectorMovers::advance`)

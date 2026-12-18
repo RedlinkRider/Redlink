@@ -10,7 +10,7 @@ use redlink_engine::{
     DoomThingSpawnHeight, MapPoint, RuntimeActor, RuntimeLevel,
     RuntimeSectorId, RuntimeThingId,
 };
-use redlink_render::{MaterialTexels, SceneAssets};
+use redlink_render::{CameraPose, MaterialTexels, SceneAssets};
 use redlink_render::{RenderError, Renderer, WorldSprite, WorldSpriteImage};
 
 struct SpriteImage {
@@ -60,7 +60,7 @@ struct OverheadView {
 
 impl OverheadView {
     fn new(frame: &ThingFrame<'_>) -> Self {
-        let [x, height, z] = frame.camera_forward.map(f64::from);
+        let [x, height, z] = frame.camera.forward.map(f64::from);
         let [tangent_x, tangent_y] = frame.view_tangents.map(f64::from);
         let level = x.hypot(z);
         // A pitched view reaches farther round at its top or bottom edge.
@@ -97,11 +97,14 @@ struct ActorFrameImages {
     images: [u32; 8],
 }
 
+/// View and sector data for one [`WorldThingSprites::sync`] call.
+#[derive(Clone, Copy, Debug)]
 pub struct ThingFrame<'a> {
-    pub camera_position: [f32; 3],
-    pub camera_forward: [f32; 3],
+    /// The same renderer-space pose used for the scene.
+    pub camera: CameraPose,
     /// Tangents of the scene's horizontal and vertical half view angles.
     pub view_tangents: [f32; 2],
+    /// Interpolated floor and ceiling pairs in sector order.
     pub plane_heights: &'a [f32],
     /// The light each sector is drawn in, by sector index.
     pub sector_lights: &'a [i32],
@@ -112,8 +115,8 @@ pub struct ThingFrame<'a> {
 impl ThingFrame<'_> {
     fn eye(&self) -> MapPoint {
         MapPoint {
-            x: f64::from(self.camera_position[0]),
-            y: -f64::from(self.camera_position[2]),
+            x: f64::from(self.camera.position[0]),
+            y: -f64::from(self.camera.position[2]),
         }
     }
 }
@@ -202,8 +205,23 @@ pub struct WorldThingSprites {
     reach: f64,
 }
 
+impl std::fmt::Debug for WorldThingSprites {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WorldThingSprites")
+            .field("images", &self.images.len())
+            .field("placements", &self.placements.len())
+            .field("uploaded", &self.uploaded.len())
+            .finish_non_exhaustive()
+    }
+}
+
 impl WorldThingSprites {
     /// Uploads the indexed sprite atlas, using the same lit palette as walls.
+    /// Call once after decoding, before [`Self::sync`].
+    ///
+    /// # Errors
+    ///
+    /// Reports invalid image or palette data, an oversized atlas or invalid placements.
     pub fn upload(
         &mut self,
         renderer: &mut Renderer<'_>,
@@ -241,6 +259,12 @@ impl WorldThingSprites {
 
     /// Advances spawn pictures, hides collected map pickups and draws every
     /// live actor, including those spawned during play.
+    /// Reuses the uploaded atlas. Supply the current world tic and the
+    /// same interpolated heights and camera used for this frame's geometry.
+    ///
+    /// # Errors
+    ///
+    /// Returns the renderer error if it rejects a sprite placement.
     pub fn sync(
         &mut self,
         level: &RuntimeLevel,
@@ -363,8 +387,8 @@ impl WorldThingSprites {
             u32::from(image.texels.width),
             u32::from(image.texels.height),
             image.offset,
-            frame.camera_position,
-            frame.camera_forward,
+            frame.camera.position,
+            frame.camera.forward,
             frame.view_tangents,
         )
     }

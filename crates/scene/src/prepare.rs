@@ -15,14 +15,25 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 pub enum ScenePreparationError {
     #[error(transparent)]
+    /// Resource lookup or decoding failed.
     Resource(#[from] ResourceError),
     #[error(transparent)]
+    /// Map mesh construction failed.
     Mesh(#[from] SceneError),
     #[error(transparent)]
+    /// Artwork decoding or renderer asset validation failed.
     Artwork(#[from] RenderError),
 }
 
 /// Builds a CPU mesh from the decoded map and the level's compatibility rules.
+///
+/// Use the level built from this map and catalogs from the same mounted
+/// resources. This stage does not upload data to the GPU.
+///
+/// # Errors
+///
+/// Returns a resource error for malformed animation or switch definitions
+/// and a mesh error for unsupported geometry or missing materials.
 pub fn build_level_mesh(
     resources: &ResourceStore,
     map: &DecodedMap,
@@ -47,6 +58,13 @@ pub fn build_level_mesh(
 }
 
 /// Decodes the indexed materials, palettes and colormap for a prepared mesh.
+///
+/// Use the same catalogs as [`build_level_mesh`]. See the [crate example](crate).
+///
+/// # Errors
+///
+/// Returns an error if the colormap or a material required by the mesh
+/// cannot be decoded.
 pub fn decode_level_assets(
     resources: &ResourceStore,
     scene: &MapScene,
