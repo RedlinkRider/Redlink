@@ -1,6 +1,14 @@
 //! Actor definitions: properties, flags and labeled state sequences.
 //! Action function behavior lives in the engine. Terms follow
 //! `docs/glossary.md`.
+//!
+//! ```
+//! use redlink_definitions::actors::{ActorClass, AmmoType, WeaponType};
+//!
+//! let pistol = WeaponType::Pistol.class().definition();
+//! assert_eq!(pistol.weapon.and_then(|w| w.ammo_type), Some(AmmoType::Bullets));
+//! assert_eq!(ActorClass::HellKnight.species(), ActorClass::BaronOfHell);
+//! ```
 
 mod boss_death;
 mod doom;
@@ -13,55 +21,105 @@ pub use doom::doom_actor;
 /// Actor classes, named by their community class names.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum ActorClass {
+    /// Former human armed with a pistol.
     ZombieMan,
+    /// Former human armed with a shotgun.
     ShotgunGuy,
+    /// Imp demon.
     DoomImp,
+    /// Demon with a melee attack.
     Demon,
+    /// Partially invisible demon.
     Spectre,
+    /// Floating one-eyed demon.
     Cacodemon,
+    /// Baron of Hell.
     BaronOfHell,
+    /// Flying lost soul.
     LostSoul,
+    /// Spider Mastermind boss.
     SpiderMastermind,
+    /// Cyberdemon boss.
     Cyberdemon,
+    /// Former human armed with a chaingun.
     ChaingunGuy,
+    /// Hell knight. Counts as a Baron for species checks.
     HellKnight,
+    /// Wolfenstein SS soldier.
     WolfensteinSS,
+    /// Arachnotron.
     Arachnotron,
+    /// Mancubus, named Fatso in the original code.
     Fatso,
+    /// Pain elemental.
     PainElemental,
+    /// Revenant.
     Revenant,
+    /// Commander Keen.
     CommanderKeen,
+    /// Arch-vile.
     Archvile,
+    /// Icon of Sin brain.
     BossBrain,
+    /// Explosive barrel.
     ExplosiveBarrel,
+    /// Imp fireball.
     DoomImpBall,
+    /// Cacodemon fireball.
     CacodemonBall,
+    /// Baron fireball.
     BaronBall,
+    /// Rocket missile.
     Rocket,
+    /// Plasma projectile.
     PlasmaBall,
+    /// BFG projectile.
     BfgBall,
+    /// BFG spray effect.
     BfgExtra,
+    /// Arachnotron plasma projectile.
     ArachnotronPlasma,
+    /// Mancubus fireball.
     FatShot,
+    /// Revenant homing missile.
     RevenantTracer,
+    /// Revenant missile smoke.
     RevenantTracerSmoke,
+    /// Arch-vile fire effect.
     ArchvileFire,
+    /// Icon of Sin explosion.
     BrainExplosion,
+    /// Icon of Sin spawn projectile.
     BossSpit,
+    /// Icon of Sin spawn target.
     BossTarget,
+    /// Monster spawn projectile.
     SpawnShot,
+    /// Monster spawn effect.
     SpawnFire,
+    /// Teleport effect.
     TeleportFog,
+    /// Bullet impact effect.
     BulletPuff,
+    /// Blood effect.
     Blood,
+    /// Fist weapon.
     Fist,
+    /// Pistol weapon.
     Pistol,
+    /// Shotgun weapon.
     Shotgun,
+    /// Chaingun weapon.
     Chaingun,
+    /// Rocket launcher weapon.
     RocketLauncher,
+    /// Plasma rifle weapon.
     PlasmaRifle,
+    /// BFG 9000 weapon.
     Bfg9000,
+    /// Chainsaw weapon.
     Chainsaw,
+    /// Super shotgun weapon.
     SuperShotgun,
     /// The player's body. Redlink moves the player itself; the class gives
     /// its sprite states to the cast call.
@@ -70,6 +128,7 @@ pub enum ActorClass {
 
 impl ActorClass {
     #[must_use]
+    /// Borrows the shared properties and state sequences of this class.
     pub const fn definition(self) -> &'static ActorDefinition {
         doom::definition(self)
     }
@@ -88,10 +147,12 @@ impl ActorClass {
 /// Properties, flags and states of one actor class.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ActorDefinition {
+    /// Class that owns these properties.
     pub class: ActorClass,
     /// Editor number of the map things that spawn it; `None` for actors
     /// spawned only at runtime.
     pub editor_number: Option<u16>,
+    /// Hit points at spawn.
     pub health: u16,
     /// Map units.
     pub radius: u8,
@@ -99,6 +160,7 @@ pub struct ActorDefinition {
     pub height: u8,
     /// Map units per chase step for monsters, per tic for missiles.
     pub speed: u8,
+    /// Mass used to compute thrust from damage.
     pub mass: u16,
     /// Missile impact damage multiplier.
     pub damage: u8,
@@ -115,12 +177,14 @@ pub struct ActorDefinition {
     /// Distance beyond which a monster holds its missile attack; 0 for
     /// none. DECORATE: `MaxTargetRange`.
     pub max_target_range: u16,
+    /// Collision, movement and targeting behavior.
     pub flags: ActorFlags,
     /// Editor number of the item spawned where it dies.
     pub drop_item: Option<u16>,
     /// Speed with fast monsters, as on Nightmare, if it differs. DECORATE:
     /// `FastSpeed`.
     pub fast_speed: Option<u8>,
+    /// State sequences for this actor in the world.
     pub states: ActorStates,
     /// Present for weapon classes.
     pub weapon: Option<WeaponDefinition>,
@@ -135,15 +199,20 @@ pub struct WeaponDefinition {
     pub ammo_type: Option<AmmoType>,
     /// Ammunition used per attack.
     pub ammo_use: u8,
+    /// Weapon sequences shown in first-person view.
     pub states: WeaponStates,
 }
 
 /// Classic ammunition types. Source: `ammotype_t`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AmmoType {
+    /// Pistol and chaingun rounds.
     Bullets,
+    /// Shotgun shells.
     Shells,
+    /// Rocket launcher ammunition.
     Rockets,
+    /// Plasma rifle and BFG ammunition.
     Cells,
 }
 
@@ -151,14 +220,23 @@ pub enum AmmoType {
 /// class names.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum WeaponType {
+    /// Fist weapon.
     Fist,
+    /// Pistol weapon.
     Pistol,
+    /// Shotgun weapon.
     Shotgun,
+    /// Chaingun weapon.
     Chaingun,
+    /// Rocket launcher weapon.
     RocketLauncher,
+    /// Plasma rifle weapon.
     PlasmaRifle,
+    /// BFG 9000 weapon.
     Bfg9000,
+    /// Chainsaw weapon.
     Chainsaw,
+    /// Super shotgun weapon.
     SuperShotgun,
 }
 
@@ -208,9 +286,13 @@ impl WeaponType {
 /// State sequences of a weapon in the player's view.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct WeaponStates {
+    /// Raise the newly selected weapon.
     pub select: StateSequence,
+    /// Lower the outgoing weapon.
     pub deselect: StateSequence,
+    /// Wait for input between attacks.
     pub ready: StateSequence,
+    /// Run one attack.
     pub fire: StateSequence,
     /// The muzzle flash drawn over the weapon.
     pub flash: Option<StateSequence>,
@@ -234,14 +316,23 @@ impl WeaponStates {
 /// Classic actor flags used by these definitions, named as in DECORATE.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ActorFlags {
+    /// Blocks movement through this actor.
     pub solid: bool,
+    /// Can be targeted and damaged.
     pub shootable: bool,
+    /// Contributes to the level kill count.
     pub count_kill: bool,
+    /// Can adjust altitude to follow a target.
     pub float: bool,
+    /// Ignores gravity.
     pub no_gravity: bool,
+    /// Uses the partially invisible appearance.
     pub shadow: bool,
+    /// Moves and collides as a projectile.
     pub missile: bool,
+    /// Excluded from blockmap searches.
     pub no_blockmap: bool,
+    /// Can cross steep drops.
     pub dropoff: bool,
     /// Halves the distance that lowers missile attack chances.
     pub missile_more: bool,
@@ -260,12 +351,19 @@ pub struct ActorFlags {
 /// behavior, such as a monster without a melee attack or that never gibs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ActorStates {
+    /// Initial sequence.
     pub spawn: StateSequence,
+    /// Pursuit sequence.
     pub see: Option<StateSequence>,
+    /// Close-range attack.
     pub melee: Option<StateSequence>,
+    /// Ranged attack.
     pub missile: Option<StateSequence>,
+    /// Reaction to damage.
     pub pain: Option<StateSequence>,
+    /// Normal death.
     pub death: Option<StateSequence>,
+    /// Death from extreme damage.
     pub xdeath: Option<StateSequence>,
     /// Rising from a corpse the arch-vile can raise. Source: `raisestate`.
     pub raise: Option<StateSequence>,
@@ -303,19 +401,33 @@ impl ActorStates {
 /// State labels a sequence can jump to.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StateLabel {
+    /// Initial state.
     Spawn,
+    /// Pursue a target.
     See,
+    /// Attack at close range.
     Melee,
+    /// Attack at a distance.
     Missile,
+    /// React to damage.
     Pain,
+    /// Die normally.
     Death,
+    /// Die from extreme damage.
     XDeath,
+    /// Return from death.
     Raise,
+    /// Resurrect a corpse.
     Heal,
+    /// Raise the weapon.
     Select,
+    /// Lower the weapon.
     Deselect,
+    /// Wait for player input.
     Ready,
+    /// Fire the weapon.
     Fire,
+    /// Show a muzzle flash.
     Flash,
     /// The gibs a corpse becomes when a moving sector crushes it, shared by
     /// every actor with a `Death` sequence. Source: `S_GIBS`.
@@ -325,7 +437,9 @@ pub enum StateLabel {
 /// The states under one label and the flow control after the last one.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct StateSequence {
+    /// State lines in playback order.
     pub states: &'static [States],
+    /// Transition after the last line.
     pub flow: FlowControl,
 }
 
@@ -357,7 +471,12 @@ pub enum FlowControl {
     /// Restart the same sequence.
     Loop,
     /// Continue at `offset` states into the sequence under `label`.
-    Goto { label: StateLabel, offset: u8 },
+    Goto {
+        /// Destination sequence.
+        label: StateLabel,
+        /// Number of individual frames to skip in the sequence.
+        offset: u8,
+    },
     /// Remove the actor, unless its last state lasts forever.
     Stop,
 }
@@ -366,77 +485,149 @@ pub enum FlowControl {
 /// the `A_` prefix.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ActionFunction {
+    /// Search for a player and wake the actor when one is found.
     Look,
+    /// Face and move toward the current target, performing the actor's chase behavior.
     Chase,
+    /// Turn to face the current target without moving.
     FaceTarget,
+    /// Fire the former human's pistol hitscan attack.
     PosAttack,
+    /// Fire the former human sergeant's shotgun hitscan attack.
     SPosAttack,
+    /// Claw a nearby target or throw an imp fireball.
     TroopAttack,
+    /// Perform a demon's melee bite attack.
     SargAttack,
+    /// Bite a nearby target or launch a cacodemon fireball.
     HeadAttack,
+    /// Claw a nearby target or throw a Baron fireball.
     BruisAttack,
+    /// Launch a lost soul into its charge attack.
     SkullAttack,
+    /// Fire a cyberdemon rocket.
     CyberAttack,
+    /// Decide whether the spider mastermind continues firing.
     SpidRefire,
+    /// Fire the chaingun guy's hitscan attack.
     CPosAttack,
+    /// Decide whether the chaingun guy continues firing.
     CPosRefire,
+    /// Fire an arachnotron plasma projectile.
     BspiAttack,
+    /// Play the arachnotron's metal movement sound.
     BabyMetal,
+    /// Raise the mancubus weapon and prepare its attack.
     FatRaise,
+    /// Fire the mancubus's first volley.
     FatAttack1,
+    /// Fire the mancubus's second volley.
     FatAttack2,
+    /// Fire the mancubus's third volley.
     FatAttack3,
+    /// Spawn a lost soul from the pain elemental.
     PainAttack,
+    /// Spawn the pain elemental's death effect and lost souls.
     PainDie,
+    /// Play the revenant's melee swing sound.
     SkelWhoosh,
+    /// Perform the revenant's melee fist attack.
     SkelFist,
+    /// Fire a revenant homing missile.
     SkelMissile,
+    /// Steer a revenant homing missile toward its target.
     Tracer,
+    /// Trigger Commander Keen's death behavior.
     KeenDie,
+    /// Chase using the arch-vile's resurrection behavior.
     VileChase,
+    /// Start the arch-vile's fire attack sequence.
     VileStart,
+    /// Place arch-vile fire at the target.
     VileTarget,
+    /// Damage the target with the arch-vile's fire attack.
     VileAttack,
+    /// Start the fire effect's sound and animation.
     StartFire,
+    /// Advance the arch-vile fire effect.
     Fire,
+    /// Play the fire effect's crackling sound.
     FireCrackle,
+    /// Play the Icon of Sin brain's scream.
     BrainScream,
+    /// Explode the Icon of Sin brain.
     BrainExplode,
+    /// Complete the Icon of Sin brain's death sequence.
     BrainDie,
+    /// Start the Icon of Sin brain's awakening sequence.
     BrainAwake,
+    /// Launch a spawn cube toward a boss target.
     BrainSpit,
+    /// Play the monster-spawn sound.
     SpawnSound,
+    /// Spawn a monster at the boss target.
     SpawnFly,
+    /// Play a metal movement sound.
     Metal,
+    /// Play a hoof movement sound.
     Hoof,
+    /// Play the actor's pain sound.
     Pain,
+    /// Play the actor's death scream.
     Scream,
+    /// Play the actor's extreme-death scream.
     XScream,
+    /// Play the player's death scream.
     PlayerScream,
+    /// Fall after death, becoming a corpse.
     Fall,
+    /// Trigger the map's boss-death effect if no matching boss remains.
     BossDeath,
+    /// Explode and remove the actor.
     Explode,
+    /// Keep the weapon ready and process player weapon input.
     WeaponReady,
+    /// Lower the weapon from view.
     Lower,
+    /// Raise the weapon into view.
     Raise,
+    /// Check whether to continue firing or return to the ready state.
     ReFire,
+    /// Perform the player's fist attack.
     Punch,
+    /// Fire the player's pistol.
     FirePistol,
+    /// Fire the player's shotgun.
     FireShotgun,
+    /// Fire the player's chaingun.
     FireCGun,
+    /// Fire the player's super shotgun.
     FireShotgun2,
+    /// Check whether the super shotgun must reload.
     CheckReload,
+    /// Open the super shotgun barrels.
     OpenShotgun2,
+    /// Load the super shotgun.
     LoadShotgun2,
+    /// Close the super shotgun barrels.
     CloseShotgun2,
+    /// Perform the player's chainsaw attack.
     Saw,
+    /// Fire the player's rocket launcher.
     FireMissile,
+    /// Fire the player's plasma rifle.
     FirePlasma,
+    /// Fire the player's BFG 9000.
     FireBfg,
+    /// Play the BFG firing sound.
     BfgSound,
+    /// Apply the BFG projectile's spray attack.
     BfgSpray,
+    /// Set the weapon muzzle-flash state.
     GunFlash,
+    /// Set the first weapon light level.
     Light1,
+    /// Set the second weapon light level.
     Light2,
 }
 

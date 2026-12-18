@@ -13,20 +13,25 @@ const MAP07_ARACHNOTRON_TAG: u16 = 667;
 pub enum BossDeathEffect {
     /// Lowers floors to the lowest neighboring floor.
     LowerFloorToLowest {
+        /// Sector tag whose floors lower to the lowest neighboring floor.
         tag: u16,
     },
     /// Raises floors by the height of their shortest lower texture.
     RaiseFloorByLowerTexture {
+        /// Sector tag whose floors rise by the height of their shortest lower texture.
         tag: u16,
     },
     /// Opens doors to stay open.
     OpenDoor {
+        /// Sector tag whose doors open and remain open.
         tag: u16,
     },
     /// Opens doors at blazing speed to stay open.
     BlazeOpenDoor {
+        /// Sector tag whose doors open at blazing speed and remain open.
         tag: u16,
     },
+    /// Exit the current level when this boss-death effect triggers.
     ExitLevel,
 }
 
@@ -52,7 +57,9 @@ pub const KEEN_DEATH_EFFECT: BossDeathEffect =
 /// A boss death special: `effect` happens once no `class` actor lives.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BossDeathSpecial {
+    /// Actor class whose final living instance triggers the effect.
     pub class: ActorClass,
+    /// Effect applied when no actor of `class` remains alive.
     pub effect: BossDeathEffect,
 }
 
