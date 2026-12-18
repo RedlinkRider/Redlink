@@ -36,6 +36,7 @@ mod iwad;
 mod launch;
 mod map;
 mod map_titles;
+mod midi;
 mod png;
 mod store;
 
@@ -48,6 +49,10 @@ pub use graphics::{
 pub use iwad::IwadProfile;
 pub use launch::TextureDefinitions;
 pub use map::{DecodedMap, LoadedMap, RawMapLump};
+pub use midi::{
+    MidiChannelMessage, MidiEvent, MidiEventKind, MidiFormat, MidiScore,
+    MidiTiming,
+};
 pub use redlink_definitions::{
     LumpName, LumpNameError, MapData, MapFormat, MapLinedef, MapNode,
     MapNodeChild, MapSector, MapSeg, MapSidedef, MapSubsector, MapThing,

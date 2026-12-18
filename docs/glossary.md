@@ -446,6 +446,10 @@ for a classic or community concept.
 * **MUS score.** Music stored as a MUS header, instrument patch list, and
   typed event stream. Source: [MUS Format](https://moddingwiki.shikadi.net/wiki/MUS_Format).
 
+* **Standard MIDI File.** A MIDI score with a header and one or more tracks
+  containing delta-timed events. Source: MIDI Association Standard MIDI Files
+  specification. Code: `MidiScore`.
+
 ## Text
 
 * **Source name.** The original's identifier for a game string, such as

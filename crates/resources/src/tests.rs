@@ -4,6 +4,7 @@ mod audio;
 mod definitions;
 mod flats;
 mod maps;
+mod midi;
 mod mounting;
 mod music;
 mod palettes;

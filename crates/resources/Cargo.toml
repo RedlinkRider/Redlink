@@ -17,6 +17,7 @@ png.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 md-5.workspace = true
+midly.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

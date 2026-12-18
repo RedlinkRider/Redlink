@@ -75,6 +75,16 @@ the current `crustywad` projection starts it two bytes early; malformed or trunc
 an empty instrument list. Score-length overruns are accepted. MUS-to-MIDI conversion and playback
 belong to later audio layers.
 
+Standard MIDI lumps use [`ResourceStore::decode_midi_score`](../../crates/resources/src/midi.rs).
+The decoder uses `midly` in strict mode and retains header timing (metrical or SMPTE), track
+boundaries, delta ticks, channel messages, tempo, end-of-track events and owned metadata or
+system-exclusive data. It does not synthesize or play the score.
+The parser is midly 0.5.3 with strict validation and optional parallel parsing disabled. Its
+Unlicense is GPL-compatible according to [GNU license guidance](https://www.gnu.org/licenses/license-list.html#Unlicense).
+The owner approved a version-specific cargo-deny exception. The crate adds no transitive dependencies
+with these features. Its manifest declares no minimum Rust version, and Redlink checks it on Rust 1.100.
+Decoded zero tempo or clock values remain available to callers, which must validate them before scheduling.
+
 The resource crate also strictly decodes resolved classic graphics entries into Redlink-owned, renderer-neutral records.
 `PLAYPAL` becomes an ordered palette set, pictures and sprites become indexed images with signed draw offsets and
 coverage bytes, and flats become opaque 64×64 indexed images. Indexed images can be expanded to RGBA8 without depending

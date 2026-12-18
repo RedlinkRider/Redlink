@@ -48,7 +48,7 @@ impl ResourceStore {
 
         let picture = Picture::parse(bytes, &ParseOptions::default())
             .map_err(|error| self.graphics_error(id, "picture", error))?;
-        if picture.height <= u8::MAX.into() {
+        if picture.height <= u16::from(u8::MAX) {
             let image = picture.to_indexed();
             return Ok(IndexedImage {
                 width: image.width,
