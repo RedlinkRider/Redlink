@@ -22,6 +22,12 @@ Coincident sources stay centered. These calculations do not implement gameplay n
 or audible wall occlusion. Distance thresholds follow the original's `S_AdjustSoundParams`.
 The original's map 8 distance exception is not applied by this map-independent helper.
 
+A caller-owned sound origin identifies an emitting object. Each origin has one active sound,
+which a subsequent start replaces. Origin-based controls update that sound without restarting
+it. Lower numeric priorities are more important, as in Doom. At capacity, an originated start
+can replace the oldest sound with the worst eligible priority. A rejected start changes nothing.
+Anonymous starts preserve their non-stealing capacity behavior.
+
 This implementation provides offline effect mixing. Device output, music synthesis, gameplay
 cues and persisted settings are separate integration steps. The app will coordinate their
 lifetimes. The engine owns which game actions produce sound, while the resource layer owns

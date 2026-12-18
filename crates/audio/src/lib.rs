@@ -28,6 +28,26 @@ pub use redlink_resources::DmxSound;
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ChannelId(u64);
 
+/// Caller-owned identity for sounds that replace or update together.
+///
+/// IDs are scoped by the caller; the mixer only compares their numeric value.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct SoundOrigin(u64);
+
+impl SoundOrigin {
+    /// Creates an origin ID in the caller's namespace.
+    #[must_use]
+    pub const fn new(value: u64) -> Self {
+        Self(value)
+    }
+
+    /// Returns the caller-supplied value.
+    #[must_use]
+    pub const fn value(self) -> u64 {
+        self.0
+    }
+}
+
 /// Failure when adding a sound to a mixer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum PlayError {
@@ -52,6 +72,8 @@ struct Voice {
     position: f64,
     gain: [f32; 2],
     pitch: f64,
+    origin: Option<SoundOrigin>,
+    priority: u16,
 }
 
 /// A bounded stereo PCM mixer with a fixed set of playback slots.
@@ -97,24 +119,85 @@ impl Mixer {
         sound: Arc<DmxSound>,
         gain: [f32; 2],
     ) -> Result<ChannelId, PlayError> {
+        self.start(sound, gain, None, 64, false)
+    }
+
+    /// Starts a sound associated with a caller-owned origin and priority.
+    ///
+    /// An origin can own at most one active sound; a new sound from the same
+    /// origin replaces its previous sound. Lower priority numbers are more
+    /// important. When full, this can replace the oldest channel among those
+    /// with the worst numeric priority that is no more important than the new
+    /// sound. If no channel is eligible, all active sounds remain untouched.
+    pub fn play_from(
+        &mut self,
+        sound: Arc<DmxSound>,
+        gain: [f32; 2],
+        origin: SoundOrigin,
+        priority: u16,
+    ) -> Result<ChannelId, PlayError> {
+        self.start(sound, gain, Some(origin), priority, true)
+    }
+
+    fn start(
+        &mut self,
+        sound: Arc<DmxSound>,
+        gain: [f32; 2],
+        origin: Option<SoundOrigin>,
+        priority: u16,
+        allow_steal: bool,
+    ) -> Result<ChannelId, PlayError> {
         if !gain
             .into_iter()
             .all(|value| value.is_finite() && (0.0..=1.0).contains(&value))
         {
             return Err(PlayError::InvalidGain);
         }
-        let slot = self
-            .slots
-            .iter_mut()
-            .find(|slot| slot.is_none())
-            .ok_or(PlayError::CapacityReached)?;
-        let id = ChannelId(self.next_id);
-        self.next_id = self
+        let next = self
             .next_id
             .checked_add(1)
             .ok_or(PlayError::ChannelIdsExhausted)?;
-        *slot = Some(Voice { id, sound, position: 0.0, gain, pitch: 1.0 });
+        let index = origin
+            .and_then(|origin| {
+                self.slots.iter().position(|slot| {
+                    slot.as_ref()
+                        .is_some_and(|voice| voice.origin == Some(origin))
+                })
+            })
+            .or_else(|| self.slots.iter().position(Option::is_none))
+            .or_else(|| {
+                allow_steal.then(|| self.steal_candidate(priority)).flatten()
+            })
+            .ok_or(PlayError::CapacityReached)?;
+        let Some(slot) = self.slots.get_mut(index) else {
+            return Err(PlayError::CapacityReached);
+        };
+        let id = ChannelId(self.next_id);
+        self.next_id = next;
+        *slot = Some(Voice {
+            id,
+            sound,
+            position: 0.0,
+            gain,
+            pitch: 1.0,
+            origin,
+            priority,
+        });
         Ok(id)
+    }
+
+    fn steal_candidate(&self, incoming_priority: u16) -> Option<usize> {
+        self.slots
+            .iter()
+            .enumerate()
+            .filter_map(|(index, slot)| {
+                slot.as_ref().map(|voice| (index, voice))
+            })
+            .filter(|(_, voice)| voice.priority >= incoming_priority)
+            .max_by(|(_, a), (_, b)| {
+                a.priority.cmp(&b.priority).then_with(|| b.id.0.cmp(&a.id.0))
+            })
+            .map(|(index, _)| index)
     }
 
     /// Changes the stereo gain of an active channel.
@@ -150,6 +233,63 @@ impl Mixer {
             return Err(PlayError::InvalidPitch);
         }
         let Some(voice) = self.active_voice_mut(id) else { return Ok(false) };
+        voice.pitch = ratio;
+        Ok(true)
+    }
+
+    /// Stops the sound associated with an origin, if it is active.
+    pub fn stop_origin(&mut self, origin: SoundOrigin) -> bool {
+        if let Some(slot) = self.slots.iter_mut().find(|slot| {
+            slot.as_ref().is_some_and(|voice| voice.origin == Some(origin))
+        }) {
+            *slot = None;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Changes an active origin's stereo gain. Returns false if it has no sound.
+    pub fn set_origin_gain(
+        &mut self,
+        origin: SoundOrigin,
+        gain: [f32; 2],
+    ) -> Result<bool, PlayError> {
+        if !gain
+            .into_iter()
+            .all(|value| value.is_finite() && (0.0..=1.0).contains(&value))
+        {
+            return Err(PlayError::InvalidGain);
+        }
+        let Some(voice) = self
+            .slots
+            .iter_mut()
+            .filter_map(Option::as_mut)
+            .find(|voice| voice.origin == Some(origin))
+        else {
+            return Ok(false);
+        };
+        voice.gain = gain;
+        Ok(true)
+    }
+
+    /// Changes an active origin's playback-rate ratio. Returns false if inactive.
+    pub fn set_origin_pitch(
+        &mut self,
+        origin: SoundOrigin,
+        ratio: f64,
+    ) -> Result<bool, PlayError> {
+        if !ratio.is_finite() || !(0.25..=4.0).contains(&ratio) {
+            return Err(PlayError::InvalidPitch);
+        }
+        let Some(voice) = self
+            .slots
+            .iter_mut()
+            .filter_map(Option::as_mut)
+            .find(|voice| voice.origin == Some(origin))
+        else {
+            return Ok(false);
+        };
         voice.pitch = ratio;
         Ok(true)
     }

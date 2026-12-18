@@ -18,7 +18,7 @@
 ### Features
 
 - Mix decoded sound effects offline with `redlink-audio`, including positional stereo gains
-  and active gain and pitch controls.
+  active gain and pitch controls, sound origins and priority-based channel replacement.
 
 - Decode DMX digital sound effects from mounted WADs with `ResourceStore::decode_dmx_sound`.
 - Decode MUS score headers and typed events from mounted WADs with `ResourceStore::decode_mus_score`.
