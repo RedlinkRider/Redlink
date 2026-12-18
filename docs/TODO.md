@@ -92,10 +92,10 @@ parity plan unless a step is needed sooner.
   the world's clock.
 - [ ] Only the 35 Hz `SimulationRate` is used. Drop the configurable rate, or
   let `World` run at it, since the player's tic is always 35 Hz.
-- [ ] Narrow the engine's public API. `lib.rs` re-exports about 100 items.
-  Make internals such as `PositionBlockReason`, `LineCrossing` and the
-  per-special action enums crate-private, and give the app one small query
-  surface instead.
+- [x] Hide collision buffers and blocking reasons behind the position query API.
+- [ ] Reassess the remaining low-level exports when the simulation ownership
+  changes. The probe and snapshot tools construct `LineCrossing` values and
+  the decoded specials expose action enums. Preserve these caller workflows.
 - [ ] Rename and split the `level` module, which holds about half of the crate:
   separate the level data from the actors, their AI and missiles, and the
   player's attacks (for example `level`, `actors`, `combat`).

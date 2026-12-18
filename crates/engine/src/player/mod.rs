@@ -23,8 +23,8 @@ use keys::PlayerKeys;
 pub(crate) use movement::CORPSE_SLIDE_SPEED;
 pub(crate) use position::overlapping_solid_thing;
 pub use position::{
-    PositionBlockReason, PositionCheck, PositionQueryInput,
-    PositionQueryResult, check_position, query_position,
+    PositionCheck, PositionQueryInput, PositionQueryResult, check_position,
+    query_position,
 };
 use position::{blocking_actor_normal, blocking_thing_normal};
 pub use powers::PlayerPowers;

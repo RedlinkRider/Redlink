@@ -19,7 +19,7 @@ pub(super) const CONTACT_TOLERANCE: f64 = 1.0 / 65536.0;
 
 /// Why a [`PositionCheck`] cannot admit the player cylinder.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PositionBlockReason {
+pub(super) enum PositionBlockReason {
     /// A one-sided linedef blocks the body.
     OneSided,
     /// The linedef has the blocking flag set.
@@ -45,7 +45,7 @@ pub struct PositionCheck {
     /// Linedef that blocks the position, if any.
     pub blocking_line: Option<usize>,
     /// Reason movement is blocked, if any.
-    pub blocking_reason: Option<PositionBlockReason>,
+    pub(super) blocking_reason: Option<PositionBlockReason>,
     /// Linedef that constrains the floor height, if any.
     pub floor_constraint_line: Option<usize>,
     /// Linedef that constrains the ceiling height, if any.
@@ -77,6 +77,31 @@ pub struct PositionQueryInput {
     pub missile: bool,
 }
 
+impl PositionQueryInput {
+    /// Describes a standing player's collision cylinder at the supplied map position.
+    ///
+    /// ```
+    /// use redlink_engine::{PlayerBody, PositionQueryInput, RuntimeLevel, query_position};
+    ///
+    /// fn contacts(level: &RuntimeLevel, player: &PlayerBody) -> Option<usize> {
+    ///     let input = PositionQueryInput::player(player.position(), player.feet_z());
+    ///     let result = query_position(level, input)?;
+    ///     Some(result.contacted_lines().len())
+    /// }
+    /// ```
+    #[must_use]
+    pub const fn player(position: MapPoint, feet_z: f64) -> Self {
+        Self {
+            position,
+            feet_z,
+            radius: PLAYER_RADIUS,
+            height: PLAYER_HEIGHT,
+            ignore_actor: None,
+            missile: false,
+        }
+    }
+}
+
 /// Geometry, actor overlap, drop-off and linedef contact at a body position.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PositionQueryResult {
@@ -89,10 +114,16 @@ pub struct PositionQueryResult {
     /// Nearest overlapping solid dynamic actor, if any.
     pub blocking_actor: Option<ActorId>,
     /// Every linedef touched by the body's horizontal radius, in index order.
-    pub contacted_lines: crate::level::LineCandidates,
+    pub(crate) contacted_lines: crate::level::LineCandidates,
 }
 
 impl PositionQueryResult {
+    /// Borrows touched linedef indices in level order without allocating.
+    #[must_use]
+    pub fn contacted_lines(&self) -> &[usize] {
+        &self.contacted_lines
+    }
+
     /// Whether geometry and dynamic actors admit the body at this position.
     #[must_use]
     pub const fn fits(&self) -> bool {

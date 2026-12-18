@@ -10,6 +10,9 @@
 
 ### Breaking changes
 
+- Use `PositionQueryResult::contacted_lines()` for a borrowed slice of line
+  indices. The candidate buffer and iterator are internal. Use `fits()` and
+  `blocking_line` to check clearance instead of matching `PositionBlockReason`.
 - Use `ResourceStore::load_map_with_status` for progress callbacks. The simpler
   `load_map` takes just the marker and palette. Use `mount_iwad` for a base game
   without add-ons.

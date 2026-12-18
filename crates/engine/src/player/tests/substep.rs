@@ -1,8 +1,20 @@
 //! Positions that block the body, and moving in collision substeps.
 
-use super::super::position::{BLOCKING_LINE, CONTACT_TOLERANCE};
+use super::super::position::{
+    BLOCKING_LINE, CONTACT_TOLERANCE, PositionBlockReason,
+};
 use super::super::substep::MAX_SUBSTEP_DISTANCE;
 use super::*;
+
+#[test]
+fn player_query_borrows_the_blocking_line_indices() {
+    let level = level(&[wall(10.)]);
+    let input = PositionQueryInput::player(p(0., 0.), 0.);
+    let result = query_position(&level, input).unwrap();
+    assert!(!result.fits());
+    assert_eq!(result.contacted_lines(), &[0]);
+    assert_eq!(result.geometry.blocking_line, Some(0));
+}
 
 #[test]
 fn f64_large_coordinates_retain_collision_precision() {

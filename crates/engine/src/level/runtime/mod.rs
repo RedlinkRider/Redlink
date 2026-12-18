@@ -23,7 +23,7 @@ mod map_data;
 mod parts;
 mod sight;
 mod spatial;
-pub use line_candidates::{LineCandidates, LineCandidatesIter};
+pub(crate) use line_candidates::LineCandidates;
 
 #[cfg(test)]
 use bsp::validate_bsp;

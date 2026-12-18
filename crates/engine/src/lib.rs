@@ -32,19 +32,18 @@ pub use intermission::{
 };
 pub use level::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
-    LevelOptions, LineCandidates, LineCandidatesIter, LineCrossing,
-    MapExitRoute, MapPoint, PlayerStart, RuntimeActor, RuntimeActorSpawn,
-    RuntimeLevel, RuntimeLine, RuntimeLookupError, RuntimeMapError,
-    RuntimeSector, RuntimeSectorId, RuntimeThing, RuntimeThingId, SightBody,
-    SkillLevel, line_crossings,
+    LevelOptions, LineCrossing, MapExitRoute, MapPoint, PlayerStart,
+    RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
+    RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
+    RuntimeThing, RuntimeThingId, SightBody, SkillLevel, line_crossings,
 };
 pub use player::{
     ActorTraceHit, ActorTracePoint, AmmoType, MAX_STEP_HEIGHT,
     PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerCommand,
     PlayerInventory, PlayerPowers, PlayerSpawnError, PlayerVector,
-    PlayerWeapon, PositionBlockReason, PositionCheck, PositionQueryInput,
-    PositionQueryResult, TintStrength, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack,
-    WeaponType, check_position, query_position, trace_actors,
+    PlayerWeapon, PositionCheck, PositionQueryInput, PositionQueryResult,
+    TintStrength, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack, WeaponType,
+    check_position, query_position, trace_actors,
 };
 pub use specials::{
     ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,
