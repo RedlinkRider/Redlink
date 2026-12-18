@@ -41,6 +41,7 @@ enum Stage {
 }
 
 /// The finale page to show.
+#[derive(Debug)]
 pub enum FinalePage<'a> {
     /// The finale text typed so far.
     Text(&'a str),
@@ -48,6 +49,7 @@ pub enum FinalePage<'a> {
     Art,
     /// The bunny scroll, after running for this many tics.
     BunnyScroll(u32),
+    /// The cast call page, including its current member and sprite state.
     Cast(&'a CastCall),
     /// The end of a game whose next map is missing.
     TheEnd,

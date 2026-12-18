@@ -47,8 +47,11 @@ pub enum AutomapLineStyle {
 /// One automap line in map coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AutomapLine {
+    /// Map-space start point of the line.
     pub start: MapPoint,
+    /// Map-space end point of the line.
     pub end: MapPoint,
+    /// Semantic classification used to choose line appearance.
     pub style: AutomapLineStyle,
 }
 
@@ -56,6 +59,7 @@ pub struct AutomapLine {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum AutomapCheat {
     #[default]
+    /// Do not reveal unmapped lines.
     Off,
     /// Every line is drawn with its full classification.
     Lines,
@@ -87,6 +91,7 @@ pub struct AutomapState {
     line_count: usize,
     /// Whether the computer area map power-up is held.
     pub computer_map: bool,
+    /// Current automap reveal mode.
     pub cheat: AutomapCheat,
 }
 
@@ -142,6 +147,7 @@ impl AutomapState {
     }
 
     #[must_use]
+    /// Whether this level line has been discovered by the player.
     pub fn is_mapped(&self, line: usize) -> bool {
         self.mapped
             .get(line / 64)

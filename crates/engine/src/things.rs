@@ -5,36 +5,62 @@ use redlink_definitions::actors::{ActorDefinition, WeaponType, doom_actor};
 /// Whether a static map thing is scenery or an inventory item.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DoomThingKind {
+    /// Static scenery. Check the appearance separately for solidity.
     Decoration,
+    /// An inventory item that can be collected.
     Pickup,
 }
 
 /// A classic pickup with an implemented inventory effect.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DoomPickupKind {
+    /// A pickup that adds health up to the bonus limit.
     HealthBonus,
+    /// A pickup that adds armor up to the bonus limit.
     ArmorBonus,
+    /// A small health pickup.
     Stimpack,
+    /// A health kit pickup.
     Medikit,
+    /// A soul sphere that grants bonus health.
     SoulSphere,
+    /// Green armor pickup.
     GreenArmor,
+    /// Blue armor pickup.
     BlueArmor,
+    /// A small bullet ammunition pickup.
     BulletClip,
+    /// A box of bullet ammunition.
     BulletBox,
+    /// A shell ammunition pickup.
     Shells,
+    /// A box of shell ammunition.
     ShellBox,
+    /// A rocket ammunition pickup.
     Rocket,
+    /// A box of rocket ammunition.
     RocketBox,
+    /// An energy cell pickup.
     EnergyCell,
+    /// A pack of energy cells.
     EnergyCellPack,
+    /// A backpack that expands ammunition capacity.
     Backpack,
+    /// A pickup granting temporary invulnerability.
     Invulnerability,
+    /// A berserk pickup that restores health and grants the fist power.
     Berserk,
+    /// A pickup granting temporary partial invisibility.
     Invisibility,
+    /// A pickup granting temporary radiation protection.
     RadiationSuit,
+    /// A computer map pickup.
     ComputerMap,
+    /// A pickup granting temporary light amplification.
     LightAmplification,
+    /// A mega sphere pickup.
     MegaSphere,
+    /// A weapon pickup, identified by its weapon type.
     Weapon(WeaponType),
 }
 
@@ -58,6 +84,7 @@ pub struct DoomThingAppearance {
     pub sprite_frames: &'static [DoomThingFrame],
     /// Whether a static sprite is drawn at full brightness.
     pub bright: bool,
+    /// Whether the map thing is scenery or an inventory pickup.
     pub kind: DoomThingKind,
     /// Whether Doom's map-object definition has `MF_SOLID`.
     pub blocking: bool,
@@ -92,7 +119,10 @@ pub enum DoomThingSpawnHeight {
     /// On the containing sector's floor, plus the map thing's Z offset.
     Floor,
     /// Attached to the containing sector's ceiling by the object's height.
-    Ceiling { object_height: u8 },
+    Ceiling {
+        /// Height in map units subtracted from the ceiling.
+        object_height: u8,
+    },
 }
 
 const fn decoration(

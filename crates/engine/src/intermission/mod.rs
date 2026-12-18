@@ -21,12 +21,19 @@ const NEXT_LOCATION_TICS: u32 = 4 * 35;
 const NO_STATE_TICS: u32 = 10;
 
 /// The finished level an intermission reports on.
+#[derive(Debug)]
 pub struct IntermissionInput<'a> {
+    /// Lump name of the level that just ended.
     pub map: LumpName,
+    /// Map-name format used by the episode or mission.
     pub naming_scheme: MapNamingScheme,
+    /// Game mission supplying intermission text and names.
     pub mission: GameMission,
+    /// Exit route chosen from the completed level.
     pub route: MapExitRoute,
+    /// Completed runtime level used to calculate results.
     pub level: &'a RuntimeLevel,
+    /// Elapsed level time in 35 Hz world tics.
     pub level_tics: u32,
     /// Whether a secret exit was taken this episode, this one included.
     pub did_secret: bool,
@@ -48,6 +55,17 @@ pub struct Intermission {
     over: bool,
 }
 
+impl std::fmt::Debug for Intermission {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Intermission")
+            .field("page", &self.page())
+            .field("stage_tics", &self.stage_tics)
+            .field("destination", &self.destination)
+            .field("over", &self.over)
+            .finish_non_exhaustive()
+    }
+}
+
 enum Stage {
     Stats,
     NextLocation,
@@ -59,20 +77,31 @@ enum Stage {
 /// What an advance asks of the caller.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct IntermissionOutcome {
+    /// Whether the displayed page changed during this advance.
     pub page_changed: bool,
     /// The map to load, reported once.
     pub next_map: Option<LumpName>,
 }
 
 /// The page to show.
+#[derive(Debug)]
 pub enum IntermissionPage<'a> {
+    /// Show the completed-level statistics.
     Stats(&'a StatsCount),
-    NextLocation { destination: Option<LumpName>, pointer_on: bool },
+    /// Show the destination marker, if a map follows.
+    NextLocation {
+        /// Name of the next map, if available.
+        destination: Option<LumpName>,
+        /// Whether to draw the blinking destination pointer.
+        pointer_on: bool,
+    },
+    /// Show the finale page.
     Finale(FinalePage<'a>),
 }
 
 impl Intermission {
     #[must_use]
+    /// Creates an intermission from the completed-level context.
     pub fn new(input: &IntermissionInput<'_>) -> Self {
         let map = input.map.as_str();
         let destination = input.route.destination;
@@ -143,6 +172,7 @@ impl Intermission {
     }
 
     #[must_use]
+    /// Current page and the data it needs to render.
     pub fn page(&self) -> IntermissionPage<'_> {
         match &self.stage {
             Stage::Stats => IntermissionPage::Stats(&self.stats),

@@ -12,6 +12,8 @@ const STOP_FRAMES: u32 = 24;
 /// How long a state that lasts forever is shown.
 const FOREVER_TICS: i16 = 15;
 
+/// Current Doom II cast member, animation state and attack cycle.
+#[derive(Debug)]
 pub struct CastCall {
     member: usize,
     state: ActorState,
@@ -50,6 +52,7 @@ impl CastCall {
             .unwrap_or_default()
     }
 
+    /// Sprite family and frame letter currently shown, if defined.
     pub fn sprite_frame(&self) -> Option<(&'static str, char)> {
         self.state.sprite_frame()
     }

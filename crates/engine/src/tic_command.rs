@@ -19,16 +19,25 @@ const SLOW_TURN_TICS: u32 = 6;
 /// What the player holds down for one tic.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct TicInput {
+    /// Move forward for this tic.
     pub forward: bool,
+    /// Move backward for this tic.
     pub backward: bool,
+    /// Strafe left for this tic.
     pub strafe_left: bool,
+    /// Strafe right for this tic.
     pub strafe_right: bool,
+    /// Turn left, or strafe left when strafing.
     pub turn_left: bool,
+    /// Turn right, or strafe right when strafing.
     pub turn_right: bool,
+    /// Use running movement and turning speeds.
     pub run: bool,
     /// Turns the turn keys into side moves. Source: the strafe key.
     pub strafe: bool,
+    /// Hold the attack button for this tic.
     pub attack: bool,
+    /// Press the use action for this tic.
     pub use_action: bool,
 }
 
@@ -41,7 +50,9 @@ pub struct TicCommand {
     pub side_move: i8,
     /// Turn in 1/65536 of a turn, positive to the left.
     pub turn: i16,
+    /// Whether the command attacks this tic.
     pub attack: bool,
+    /// Whether the command activates use this tic.
     pub use_action: bool,
 }
 

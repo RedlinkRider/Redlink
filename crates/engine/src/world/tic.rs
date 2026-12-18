@@ -14,8 +14,11 @@ pub struct TicOutcome {
     /// Set when a dead player asked to play the level again: whether the
     /// player could spawn.
     pub restart: Option<Result<(), PlayerSpawnError>>,
+    /// Outcome of the use action attempted this tic, if any.
     pub use_outcome: Option<UseOutcome>,
+    /// Requested level exit, reported for the caller to handle.
     pub exit_request: Option<ExitKind>,
+    /// Messages produced by simulation during this tic.
     pub messages: Vec<GameMessage>,
 }
 

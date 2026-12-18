@@ -9,6 +9,7 @@ const SECONDS_STEP: i32 = 3;
 
 /// Kills, items and secrets as percentages, the level time and the par
 /// time, each shown once its count starts.
+#[derive(Debug)]
 pub struct StatsCount {
     targets: [i32; 3],
     seconds: i32,
@@ -94,6 +95,7 @@ impl StatsCount {
         shown(*self.counts.get(index)?)
     }
 
+    /// Elapsed whole seconds, when the count is available.
     pub fn seconds(&self) -> Option<u32> {
         shown(self.count_seconds)
     }

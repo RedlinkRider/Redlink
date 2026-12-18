@@ -87,29 +87,35 @@ impl World {
     }
 
     #[must_use]
+    /// Whether the caller has paused simulation.
     pub const fn is_paused(&self) -> bool {
         self.paused
     }
 
     #[must_use]
+    /// Level geometry, things and actors after the last simulation step.
     pub const fn level(&self) -> &RuntimeLevel {
         &self.level
     }
 
     #[must_use]
+    /// Sector movers and their current simulation state.
     pub const fn movers(&self) -> &SectorMovers {
         &self.movers
     }
 
     #[must_use]
+    /// The player body and its current movement state.
     pub const fn body(&self) -> &PlayerBody {
         &self.body
     }
 
+    /// Mutably borrows the runtime level for gameplay updates.
     pub const fn level_mut(&mut self) -> &mut RuntimeLevel {
         &mut self.level
     }
 
+    /// Mutably borrows the player body for gameplay updates.
     pub const fn body_mut(&mut self) -> &mut PlayerBody {
         &mut self.body
     }

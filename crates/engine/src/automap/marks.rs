@@ -10,6 +10,7 @@ use crate::level::MapPoint;
 pub const AUTOMAP_MARK_SLOTS: usize = 10;
 
 #[derive(Clone, Debug, Default, PartialEq)]
+/// Tracked player marks placed at map coordinates.
 pub struct AutomapMarks {
     slots: [Option<MapPoint>; AUTOMAP_MARK_SLOTS],
     next: usize,

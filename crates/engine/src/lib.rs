@@ -1,4 +1,43 @@
-//! Core game and simulation logic for Redlink.
+//! World simulation, player movement and level progression.
+//!
+//! Start with decoded map data. Keep a single [`World`] across frames so the
+//! fractional time and pending actions survive until the next tic.
+//!
+//! ```
+//! use redlink_definitions::{LumpName, MapData};
+//! use redlink_engine::{PlayerBody, PlayerCommand, PositionQueryInput, RuntimeLevel,
+//!                      World, query_position};
+//!
+//! fn start(map: &MapData, height: &dyn Fn(Option<LumpName>) -> Option<u16>)
+//!     -> Result<World, Box<dyn std::error::Error>>
+//! {
+//!     let level = RuntimeLevel::start(map, height, Default::default(), None)?;
+//!     let player = PlayerBody::spawn(&level)?;
+//!     Ok(World::new(level, player))
+//! }
+//!
+//! fn frame(world: &mut World, seconds: f64, command: PlayerCommand) {
+//!     let outcome = world.advance(command, false, seconds);
+//!     if let Some(exit) = outcome.exit_request {
+//!         println!("Requested exit {exit:?}");
+//!     }
+//!     let player = world.body();
+//!     let input = PositionQueryInput::player(player.position(), player.feet_z());
+//!     if let Some(result) = query_position(world.level(), input) {
+//!         println!("Contacted lines {:?}", result.contacted_lines());
+//!     }
+//! }
+//! ```
+//!
+//! For callers that already count tics, call [`World::tick`] once per tic.
+//! A [`TicCommandBuilder`] retains turn acceleration across successive inputs.
+//!
+//! ```
+//! use redlink_engine::{TicCommandBuilder, TicInput};
+//! let mut builder = TicCommandBuilder::default();
+//! let command = builder.build(TicInput { forward: true, ..Default::default() });
+//! assert!(command.forward_move > 0);
+//! ```
 
 #![forbid(unsafe_code)]
 

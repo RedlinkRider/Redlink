@@ -84,6 +84,7 @@ impl AutomapView {
     }
 
     #[must_use]
+    /// Current map-space point at the centre of the view.
     pub const fn center(&self) -> MapPoint {
         self.center
     }
@@ -95,6 +96,7 @@ impl AutomapView {
     }
 
     #[must_use]
+    /// Whether the view currently tracks the player.
     pub const fn follows_player(&self) -> bool {
         self.follow
     }
@@ -107,6 +109,7 @@ impl AutomapView {
         }
     }
 
+    /// Enables or disables the square map grid.
     pub fn toggle_grid(&mut self) {
         self.grid = !self.grid;
     }
@@ -125,6 +128,7 @@ impl AutomapView {
         self.center = self.clamp_center(focus);
     }
 
+    /// Toggles whether the view follows the player.
     pub fn toggle_follow(&mut self) {
         self.follow = !self.follow;
     }

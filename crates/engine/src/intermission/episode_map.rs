@@ -11,6 +11,7 @@ use redlink_definitions::{
 const SECRET_LEVEL: u8 = 8;
 
 /// An episode map's animation state.
+#[derive(Debug)]
 pub struct IntermissionMap {
     episode: u8,
     map: &'static EpisodeMap,

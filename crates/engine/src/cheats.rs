@@ -4,7 +4,12 @@
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CheatAction {
     /// Warp using the two digits following `IDCLEV`.
-    LevelWarp { first: u8, second: u8 },
+    LevelWarp {
+        /// First digit as a number from 0 to 9.
+        first: u8,
+        /// Second digit as a number from 0 to 9.
+        second: u8,
+    },
     /// Toggle god mode with `IDDQD`.
     GodMode,
     /// Every weapon, full ammunition and blue armor with `IDFA`.
@@ -23,7 +28,12 @@ pub enum CheatAction {
     Behold(Option<BeholdPower>),
     /// A music change with `IDMUS` and two digits; only its message exists
     /// until music does.
-    Music { first: u8, second: u8 },
+    Music {
+        /// First digit as a number from 0 to 9.
+        first: u8,
+        /// Second digit as a number from 0 to 9.
+        second: u8,
+    },
     /// The next automap stage with `IDDT`: every line, then things too.
     AutomapReveal,
 }
@@ -39,11 +49,17 @@ pub struct CheatInput {
 /// `cheat_powerup`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BeholdPower {
+    /// Toggle invulnerability.
     Invulnerability,
+    /// Grant the strength power.
     Strength,
+    /// Toggle partial invisibility.
     Invisibility,
+    /// Grant radiation protection.
     RadiationSuit,
+    /// Reveal the computer map.
     ComputerMap,
+    /// Grant light amplification.
     LightAmplification,
 }
 
