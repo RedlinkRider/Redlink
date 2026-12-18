@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::OnceLock;
 
+use crustywad::Wad;
 use crustywad::map::MapGroup;
-use crustywad::{ParseError, Wad};
 use thiserror::Error;
 use tracing::debug;
 
@@ -95,14 +95,23 @@ pub struct ResourceInfo {
 /// An error while mounting or accessing a resource.
 #[derive(Debug, Error)]
 pub enum ResourceError {
+    /// The WAD file could not be read.
+    #[error("could not read WAD `{source_label}`: {error}")]
+    Read {
+        /// Path used to open the WAD.
+        source_label: String,
+        /// File I/O failure.
+        #[source]
+        error: std::io::Error,
+    },
     /// The WAD parser rejected the source.
     #[error("could not parse WAD `{source_label}`: {error}")]
     Parse {
         /// User-facing source label supplied for the mount attempt.
         source_label: String,
-        /// The parser's detailed failure.
+        /// The parser failure, exposed through the standard error interface.
         #[source]
-        error: ParseError,
+        error: Box<dyn std::error::Error + Send + Sync>,
     },
     /// A parsed WAD contains a name that Redlink cannot represent.
     #[error(
@@ -260,14 +269,9 @@ impl ResourceStore {
     ) -> Result<MountId, ResourceError> {
         let path = path.as_ref();
         let source_label = path.display().to_string();
-        let bytes =
-            std::fs::read(path).map_err(|source| ResourceError::Parse {
-                source_label: source_label.clone(),
-                error: crustywad::ParseError::Io {
-                    path: source_label.clone(),
-                    source,
-                },
-            })?;
+        let bytes = std::fs::read(path).map_err(|error| {
+            ResourceError::Read { source_label: source_label.clone(), error }
+        })?;
         self.mount_wad_bytes(source_label, bytes)
     }
 
@@ -278,9 +282,12 @@ impl ResourceStore {
     /// Invalid WAD data fails before a mount is added.
     ///
     /// ```
-    /// use redlink_resources::ResourceStore;
+    /// use std::error::Error;
+    /// use redlink_resources::{ResourceError, ResourceStore};
     /// let mut store = ResourceStore::new();
-    /// assert!(store.mount_wad_bytes("truncated", b"PWAD".to_vec()).is_err());
+    /// let result = store.mount_wad_bytes("truncated", b"PWAD".to_vec());
+    /// assert!(matches!(&result, Err(ResourceError::Parse { .. })));
+    /// assert!(result.err().and_then(|error| error.source().map(ToString::to_string)).is_some());
     /// assert!(store.map_names().is_empty());
     /// ```
     pub fn mount_wad_bytes(
@@ -292,9 +299,11 @@ impl ResourceStore {
         let bytes = bytes.into();
         let checksum =
             bytes.starts_with(b"IWAD").then(|| iwad::checksum(&bytes));
-        let wad = Wad::from_bytes(bytes).map_err(|error| {
-            ResourceError::Parse { source_label: source_label.clone(), error }
-        })?;
+        let wad =
+            Wad::from_bytes(bytes).map_err(|error| ResourceError::Parse {
+                source_label: source_label.clone(),
+                error: Box::new(error),
+            })?;
         self.mount_wad(source_label, wad, checksum.as_deref())
     }
 

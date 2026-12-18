@@ -20,6 +20,9 @@
 
 ### Breaking changes
 
+- Match `ResourceError::Read` for WAD file read failures. `ResourceError::Parse`
+  keeps the parser failure as a standard error source.
+
 - Use `World::teleport_player` to reposition the player in diagnostics.
   `World::parts_mut` is internal to engine tests.
 
