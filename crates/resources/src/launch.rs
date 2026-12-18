@@ -49,6 +49,11 @@ impl ResourceStore {
 
     /// The identity of a mounted base IWAD, or an error naming the WAD no
     /// IWAD adapter recognizes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResourceError::UnknownMount`] for an unrecognized mount ID or
+    /// [`ResourceError::UnsupportedIwad`] for a mount without a recognized profile.
     pub fn require_iwad_profile(
         &self,
         base: MountId,
@@ -62,6 +67,10 @@ impl ResourceStore {
     }
 
     /// Every `PLAYPAL` palette, and the first, which draws the game.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the resolved `PLAYPAL` is missing, malformed or empty.
     pub fn decode_game_palettes(
         &self,
     ) -> Result<(PaletteSet, Palette), ResourceError> {
@@ -75,12 +84,21 @@ impl ResourceStore {
     }
 
     /// The `COLORMAP` light tables.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the resolved `COLORMAP` is missing or malformed.
     pub fn decode_game_colormaps(&self) -> Result<ColormapSet, ResourceError> {
         self.decode_colormaps(self.require("COLORMAP")?)
     }
 
     /// The `ANIMATED` and `SWITCHES` definitions, each when present and
     /// read by `profile`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a decode error for a malformed definition lump read by the profile.
+    /// A profile that ignores these lumps returns `(None, None)`.
     pub fn decode_texture_definitions(
         &self,
         profile: CompatibilityProfile,

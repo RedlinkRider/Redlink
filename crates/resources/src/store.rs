@@ -248,7 +248,12 @@ impl ResourceStore {
         Self::default()
     }
 
-    /// Parses and mounts a WAD from a path.
+    /// Reads the entire WAD and mounts it after parsing.
+    ///
+    /// # Errors
+    ///
+    /// Reports file read and parse errors with the source path. A failed
+    /// read or parse leaves the existing mounts and lookups intact.
     pub fn mount_wad_path(
         &mut self,
         path: impl AsRef<Path>,
@@ -480,7 +485,13 @@ impl ResourceStore {
         Some(entries.map(move |entry| ResourceId { mount, entry }))
     }
 
-    /// Returns raw, parser-validated bytes for one resource entry.
+    /// Borrows the raw bytes of an entry from this store.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResourceError::InvalidResourceId`] when the ID cannot be
+    /// resolved. Only pass IDs issued by this store. An identical ID issued
+    /// by another store can resolve to unrelated bytes.
     pub fn bytes(&self, id: ResourceId) -> Result<&[u8], ResourceError> {
         self.wad(id.mount)
             .and_then(|wad| wad.lump_bytes(id.entry))
