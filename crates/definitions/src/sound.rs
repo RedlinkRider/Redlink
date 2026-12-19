@@ -19,6 +19,12 @@ pub enum SoundEffect {
     SawMiss,
     /// Actor sight, pain, or death sound identified by its classic lump name.
     Monster(&'static str),
+    /// Regular item, key or dropped-item pickup cue.
+    ItemPickup,
+    /// Weapon pickup cue.
+    WeaponPickup,
+    /// Power-up pickup cue.
+    PowerPickup,
 }
 
 impl SoundEffect {
@@ -40,6 +46,9 @@ impl SoundEffect {
             Self::SawHit => "DSSAWHIT",
             Self::SawMiss => "DSSAWFUL",
             Self::Monster(lump) => lump,
+            Self::ItemPickup => "DSITEMUP",
+            Self::WeaponPickup => "DSWPNUP",
+            Self::PowerPickup => "DSGETPOW",
         }
     }
 }

@@ -107,6 +107,39 @@ fn health_armor_and_ammo_pickups_update_inventory_and_collect_once() {
 }
 
 #[test]
+fn successful_pickup_emits_one_matching_sound_event() {
+    let mut map = level(&[]);
+    map.add_test_thing(p(8.0, 0.0), 0.0, 2011, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.inventory.health = 90;
+    body.run_tics_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0,
+        |_, _, _| ControlFlow::Continue(()),
+    );
+
+    let events: Vec<_> = map.take_sound_events().collect();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].effect, redlink_definitions::SoundEffect::ItemPickup);
+}
+
+#[test]
+fn refused_full_inventory_pickup_emits_no_sound_event() {
+    let mut map = level(&[]);
+    map.add_test_thing(p(8.0, 0.0), 0.0, 2011, 0);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.run_tics_with_crossings(
+        &mut map,
+        PlayerCommand::default(),
+        0,
+        |_, _, _| ControlFlow::Continue(()),
+    );
+
+    assert_eq!(map.take_sound_events().count(), 0);
+}
+
+#[test]
 fn powerup_pickups_set_doom_power_state_and_persistent_map_access() {
     let mut map = level(&[]);
     let invulnerability = map.add_test_thing(p(8.0, 0.0), 0.0, 2022, 0);

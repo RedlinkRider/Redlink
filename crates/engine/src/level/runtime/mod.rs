@@ -995,7 +995,7 @@ impl RuntimeLevel {
         std::mem::take(&mut self.events.sounds).into_iter().flatten()
     }
 
-    pub(crate) fn emit_weapon_sound(
+    pub(crate) fn emit_player_sound(
         &mut self,
         sound: redlink_definitions::SoundEffect,
     ) {
@@ -1020,7 +1020,7 @@ impl RuntimeLevel {
 pub struct SoundEvent {
     /// Effect to resolve against the mounted game data.
     pub effect: redlink_definitions::SoundEffect,
-    /// Level-local actor identity, or no actor for player weapon sounds.
+    /// Level-local actor identity, or no actor for centered player cues.
     pub origin: Option<ActorId>,
     /// Source position at emission, or no position for a centered sound.
     pub position: Option<MapPoint>,

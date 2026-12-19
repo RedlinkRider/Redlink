@@ -261,15 +261,19 @@ impl WindowSession {
                     None => Some([1.0, 1.0]),
                 };
                 let Some(gain) = gain else { continue };
+                let centered_origin = match event.effect {
+                    redlink_definitions::SoundEffect::ItemPickup
+                    | redlink_definitions::SoundEffect::WeaponPickup
+                    | redlink_definitions::SoundEffect::PowerPickup => 2,
+                    _ => 1,
+                };
                 self.audio.play_game_effect(
                     Arc::clone(&store),
                     event.effect,
-                    redlink_audio::SoundOrigin::new(
-                        event.origin.map_or(
-                            1,
-                            redlink_engine::ActorId::sound_origin_key,
-                        ),
-                    ),
+                    redlink_audio::SoundOrigin::new(event.origin.map_or(
+                        centered_origin,
+                        redlink_engine::ActorId::sound_origin_key,
+                    )),
                     gain,
                 );
             }

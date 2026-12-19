@@ -81,18 +81,18 @@ impl SectorMovers {
                 } else {
                     SoundEffect::Pistol
                 };
-                level.emit_weapon_sound(sound);
+                level.emit_player_sound(sound);
                 level.fire_player_bullets(shooter, aim, count, accurate);
             }
             Some(WeaponAttack::SuperShotgunBlast) => {
-                level.emit_weapon_sound(SoundEffect::SuperShotgun);
+                level.emit_player_sound(SoundEffect::SuperShotgun);
                 level.fire_super_shotgun(shooter, aim);
             }
             Some(WeaponAttack::Punch { berserk }) => {
                 if let Some(facing) =
                     level.player_punch(shooter, angle, berserk)
                 {
-                    level.emit_weapon_sound(SoundEffect::Punch);
+                    level.emit_player_sound(SoundEffect::Punch);
                     player.set_yaw_radians(facing.to_radians());
                 }
             }
@@ -100,18 +100,18 @@ impl SectorMovers {
                 if let Some(facing) = level.player_saw(shooter, angle) {
                     player.set_yaw_radians(facing.to_radians());
                     player.lunge();
-                    level.emit_weapon_sound(SoundEffect::SawHit);
+                    level.emit_player_sound(SoundEffect::SawHit);
                 } else {
-                    level.emit_weapon_sound(SoundEffect::SawMiss);
+                    level.emit_player_sound(SoundEffect::SawMiss);
                 }
             }
             Some(WeaponAttack::Missile { class }) => {
                 match player.inventory().ready_weapon() {
                     WeaponType::RocketLauncher => {
-                        level.emit_weapon_sound(SoundEffect::Rocket)
+                        level.emit_player_sound(SoundEffect::Rocket)
                     }
                     WeaponType::PlasmaRifle => {
-                        level.emit_weapon_sound(SoundEffect::Plasma)
+                        level.emit_player_sound(SoundEffect::Plasma)
                     }
                     _ => {}
                 }

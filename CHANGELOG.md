@@ -17,7 +17,7 @@
 
 ### Features
 
-- Play weapon firing sounds and positional monster wake, pain, and death cues from mounted WADs.
+- Play weapon firing sounds, pickup cues, and positional monster sounds from mounted WADs.
 
 - Play mounted MUS and MIDI music through OPL synthesis during native gameplay, menus and finales,
   with working `IDMUS` selection and audio launch switches.

@@ -39,7 +39,9 @@ keeps those cues separate from monster hearing. The native app resolves digital
 effects from the mounted resources and sends them to the mixer. Monster wake,
 pain, and death cues use the actor position at emission and the current player
 pose. This first positional path keeps those gains for the lifetime of the cue.
-Other gameplay cues, menu cues, and persisted settings remain to be integrated.
+Successful item, key, weapon, and power-up pickups play centered cues on a
+separate origin from weapon fire. Other gameplay cues, menu cues, and
+persisted settings remain to be integrated.
 
 Native device output uses CPAL 0.18.2 with default features disabled. CPAL is Apache-2.0 and
 requires Rust 1.85. Linux builds require ALSA development files even when runtime audio is
