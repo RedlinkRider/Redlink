@@ -7,8 +7,10 @@ use super::occupants::{
 };
 use super::{
     CeilingAction, FloorAction, SectorMovers, SimulationRate, UseOutcome,
+    stone_move_tic,
 };
 use crate::level::{RuntimeLevel, RuntimeSectorId};
+use redlink_definitions::SoundEffect;
 
 const CEILING_SPEED: f64 = 35.0;
 /// How fast a ceiling goes on down once a body is in its way. Fast crushers
@@ -96,7 +98,9 @@ impl CeilingMover {
                 .map(|other| other.ceiling_height)
                 .reduce(f64::max)
                 .unwrap_or(ceiling_height),
-            CeilingAction::CrushAndRaise | CeilingAction::FastCrushAndRaise => {
+            CeilingAction::CrushAndRaise
+            | CeilingAction::FastCrushAndRaise
+            | CeilingAction::SilentCrushAndRaise => {
                 floor_height + CRUSHER_CLEARANCE
             }
             CeilingAction::Stop => return None,
@@ -151,12 +155,19 @@ impl CeilingMover {
         let squeezed = crusher
             && next < current
             && has_crushed_occupants(level, id, occupant.as_deref());
-        if squeezed && self.action == CeilingAction::CrushAndRaise {
+        if squeezed && self.action != CeilingAction::FastCrushAndRaise {
             self.speed = SQUEEZING_SPEED;
         }
         if squeezed && crusher_damage_due(&mut self.damage_tic_remainder, rate)
         {
             damage_crushed_occupants(level, id, occupant);
+        }
+        if self.action == CeilingAction::SilentCrushAndRaise {
+            if arrived {
+                level.emit_sector_sound(id, SoundEffect::PlatformStop);
+            }
+        } else if stone_move_tic(level) {
+            level.emit_sector_sound(id, SoundEffect::StoneMove);
         }
         !arrived || self.arrive()
     }
@@ -176,8 +187,10 @@ impl CeilingMover {
     /// ceiling keeps its mover, which only a crusher does.
     fn arrive(&mut self) -> bool {
         match self.action {
-            CeilingAction::CrushAndRaise | CeilingAction::FastCrushAndRaise => {
-                if self.action == CeilingAction::CrushAndRaise {
+            CeilingAction::CrushAndRaise
+            | CeilingAction::FastCrushAndRaise
+            | CeilingAction::SilentCrushAndRaise => {
+                if self.action != CeilingAction::FastCrushAndRaise {
                     self.speed = CEILING_SPEED;
                 }
                 self.going_up = !self.going_up;

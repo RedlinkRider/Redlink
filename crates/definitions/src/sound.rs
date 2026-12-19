@@ -37,6 +37,12 @@ pub enum SoundEffect {
     BlazingDoorOpen,
     /// Blazing door closing cue.
     BlazingDoorClose,
+    /// Stone floor or ceiling moving cue.
+    StoneMove,
+    /// Platform starting or reversing cue.
+    PlatformStart,
+    /// Floor, platform, or silent crusher reaching its destination.
+    PlatformStop,
 }
 
 impl SoundEffect {
@@ -64,6 +70,9 @@ impl SoundEffect {
             Self::DoorClose => "DSDORCLS",
             Self::BlazingDoorOpen => "DSBDOPN",
             Self::BlazingDoorClose => "DSBDCLS",
+            Self::StoneMove => "DSSTNMOV",
+            Self::PlatformStart => "DSPSTART",
+            Self::PlatformStop => "DSPSTOP",
             Self::ItemPickup => "DSITEMUP",
             Self::WeaponPickup => "DSWPNUP",
             Self::PowerPickup => "DSGETPOW",

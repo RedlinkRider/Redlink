@@ -1,10 +1,14 @@
 //! Fixed-step classic platform movers for tagged sectors.
 
+use redlink_definitions::SoundEffect;
+
 use super::floor::{
     FLOOR_SPEED, FloorMover, PlaneStepResult, next_higher_floor,
 };
 use super::occupants::MoverOccupant;
-use super::{PlatformAction, SectorMovers, SectorSpecial, SimulationRate};
+use super::{
+    PlatformAction, SectorMovers, SectorSpecial, SimulationRate, stone_move_tic,
+};
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 
 const PLATFORM_WAIT_SECONDS: f64 = 3.0;
@@ -94,6 +98,12 @@ impl SectorMovers {
                 }
             }
             self.platforms.insert(sector, platform);
+            let cue = if platform.cycle == Cycle::RaiseAndChange {
+                SoundEffect::StoneMove
+            } else {
+                SoundEffect::PlatformStart
+            };
+            level.emit_sector_sound(sector, cue);
             count += 1;
         }
         count
@@ -237,6 +247,7 @@ impl PlatformMover {
             PlatformPhase::Waiting { remaining_steps } => {
                 if remaining_steps <= 1 {
                     self.phase = self.after_wait;
+                    level.emit_sector_sound(id, SoundEffect::PlatformStart);
                 } else {
                     self.phase = PlatformPhase::Waiting {
                         remaining_steps: remaining_steps - 1,
@@ -245,12 +256,17 @@ impl PlatformMover {
                 true
             }
             PlatformPhase::Up => {
-                match FloorMover::plane(self.high, self.speed, true)
-                    .step(level, id, occupant, rate)
+                let result = FloorMover::plane(self.high, self.speed, true)
+                    .step(level, id, occupant, rate);
+                if self.cycle == Cycle::RaiseAndChange && stone_move_tic(level)
                 {
+                    level.emit_sector_sound(id, SoundEffect::StoneMove);
+                }
+                match result {
                     PlaneStepResult::Blocked => {
                         // A non-crushing rising platform turns downward at once.
                         self.phase = PlatformPhase::Down;
+                        level.emit_sector_sound(id, SoundEffect::PlatformStart);
                         true
                     }
                     PlaneStepResult::Moving => true,
@@ -258,9 +274,13 @@ impl PlatformMover {
                         if self.cycle == Cycle::Perpetual =>
                     {
                         self.wait(PlatformPhase::Down);
+                        level.emit_sector_sound(id, SoundEffect::PlatformStop);
                         true
                     }
-                    PlaneStepResult::Arrived => false,
+                    PlaneStepResult::Arrived => {
+                        level.emit_sector_sound(id, SoundEffect::PlatformStop);
+                        false
+                    }
                 }
             }
             PlatformPhase::Down => {
@@ -270,6 +290,7 @@ impl PlatformMover {
                     PlaneStepResult::Blocked | PlaneStepResult::Moving => true,
                     PlaneStepResult::Arrived => {
                         self.wait(PlatformPhase::Up);
+                        level.emit_sector_sound(id, SoundEffect::PlatformStop);
                         true
                     }
                 }

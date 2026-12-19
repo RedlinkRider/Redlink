@@ -17,7 +17,7 @@
 
 ### Features
 
-- Play weapon, pickup, monster, door, and switch sounds from mounted WADs.
+- Play weapon, pickup, monster, switch, and sector mover sounds from mounted WADs.
 
 - Play mounted MUS and MIDI music through OPL synthesis during native gameplay, menus and finales,
   with working `IDMUS` selection and audio launch switches.

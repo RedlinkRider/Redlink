@@ -42,8 +42,10 @@ pose. This first positional path keeps those gains for the lifetime of the cue.
 Successful item, key, weapon, and power-up pickups play centered cues on a
 separate origin from weapon fire. Switch presses and resets play at their
 linedef midpoint. Door motion cues play at the center of the sector bounds
-when opening or closing starts. Other gameplay and menu cues and persisted
-settings remain to be integrated.
+when opening or closing starts. Floor and ceiling movement, platform starts
+and stops, and silent crusher reversals also play at the sector bounds center.
+Moving stone cues use Doom's eight-tic cadence. Other gameplay and menu cues
+and persisted settings remain to be integrated.
 
 Native device output uses CPAL 0.18.2 with default features disabled. CPAL is Apache-2.0 and
 requires Rust 1.85. Linux builds require ALSA development files even when runtime audio is

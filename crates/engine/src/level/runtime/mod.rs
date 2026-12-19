@@ -1029,6 +1029,16 @@ impl RuntimeLevel {
         });
     }
 
+    pub(crate) fn emit_sector_sound(
+        &mut self,
+        sector: RuntimeSectorId,
+        effect: redlink_definitions::SoundEffect,
+    ) {
+        if let Some(position) = self.sector_sound_position(sector) {
+            self.emit_world_sound(effect, position);
+        }
+    }
+
     fn emit_sound(&mut self, event: SoundEvent) {
         if let Some(slot) =
             self.events.sounds.iter_mut().find(|slot| slot.is_none())

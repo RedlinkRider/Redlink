@@ -6,6 +6,7 @@ use super::door::DoorStatus;
 use super::floor::PlaneStepResult;
 use super::{
     ExitKind, FloorAction, LineActivator, SectorMovers, doom, plane_heights,
+    stone_move_tic,
 };
 use crate::level::RuntimeLevel;
 use crate::player::{PlayerBody, WeaponAttack};
@@ -192,8 +193,15 @@ impl SectorMovers {
             mover.step(level, sector, player.as_deref_mut(), rate)
         });
         self.floors.retain(|&sector, mover| {
-            mover.step(level, sector, player.as_deref_mut(), rate)
-                != PlaneStepResult::Arrived
+            let result = mover.step(level, sector, player.as_deref_mut(), rate);
+            if stone_move_tic(level) {
+                level.emit_sector_sound(sector, SoundEffect::StoneMove);
+            }
+            if result == PlaneStepResult::Arrived {
+                level.emit_sector_sound(sector, SoundEffect::PlatformStop);
+                return false;
+            }
+            true
         });
         self.platforms.retain(|&sector, mover| {
             mover.step(level, sector, player.as_deref_mut(), rate)

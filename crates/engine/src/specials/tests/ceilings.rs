@@ -292,6 +292,28 @@ fn a_fast_crusher_keeps_its_speed_while_it_squeezes() {
 }
 
 #[test]
+fn silent_crusher_emits_platform_stop_only_at_its_reversal() {
+    let (mut level, _, mut movers) = crusher_room(141);
+    walk_over(&mut movers, &mut level, CRUSHER_LINE);
+
+    run_steps(&mut movers, &mut level, None, 55);
+    assert_eq!(level.take_sound_events().count(), 0);
+
+    run_steps(&mut movers, &mut level, None, 1);
+    let sounds: Vec<_> = level.take_sound_events().collect();
+    assert_eq!(sounds.len(), 1);
+    let sound = sounds.first().unwrap();
+    assert_eq!(sound.effect, redlink_definitions::SoundEffect::PlatformStop);
+    assert_eq!(
+        sound.position,
+        level.sector_sound_position(level.sector_id(0).unwrap())
+    );
+
+    run_steps(&mut movers, &mut level, None, 1);
+    assert_eq!(level.take_sound_events().count(), 0);
+}
+
+#[test]
 fn a_crusher_line_restarts_a_stopped_crusher_the_way_it_went() {
     let (mut level, _, mut movers) = crusher_room(73);
     walk_over(&mut movers, &mut level, CRUSHER_LINE);

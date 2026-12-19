@@ -210,6 +210,8 @@ pub enum CeilingAction {
     CrushAndRaise,
     /// As [`Self::CrushAndRaise`] at twice its speed.
     FastCrushAndRaise,
+    /// As [`Self::CrushAndRaise`] with a cue only at each reversal.
+    SilentCrushAndRaise,
     /// Stop active crushers in tagged sectors.
     Stop,
 }
@@ -217,7 +219,12 @@ pub enum CeilingAction {
 impl CeilingAction {
     /// Whether the ceiling goes up and down and damages what it squeezes.
     pub(super) const fn is_crusher(self) -> bool {
-        matches!(self, Self::CrushAndRaise | Self::FastCrushAndRaise)
+        matches!(
+            self,
+            Self::CrushAndRaise
+                | Self::FastCrushAndRaise
+                | Self::SilentCrushAndRaise
+        )
     }
 }
 

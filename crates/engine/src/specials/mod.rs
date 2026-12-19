@@ -207,6 +207,12 @@ impl SectorMovers {
     }
 }
 
+fn stone_move_tic(level: &RuntimeLevel) -> bool {
+    // QUIRK: Doom plays moving stone on every eighth level tic.
+    // Actor processing has already advanced the level counter for this tic.
+    level.level_tics().wrapping_sub(1).is_multiple_of(8)
+}
+
 /// A sector's `[floor, ceiling]`.
 const fn plane_heights(sector: &RuntimeSector) -> [f64; 2] {
     [sector.floor_height, sector.ceiling_height]

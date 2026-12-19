@@ -25,6 +25,13 @@ fn classic_raise_floor_carries_grounded_body_at_each_rate() {
         assert_eq!(level.sector(sector).unwrap().floor_height, 32.);
         assert_eq!(body.feet_z(), 32.);
         assert_eq!(movers.active_count(), 0);
+        let sounds: Vec<_> = level.take_sound_events().collect();
+        assert!(sounds.iter().any(|event| {
+            event.effect == redlink_definitions::SoundEffect::StoneMove
+        }));
+        assert!(sounds.iter().any(|event| {
+            event.effect == redlink_definitions::SoundEffect::PlatformStop
+        }));
     }
 }
 

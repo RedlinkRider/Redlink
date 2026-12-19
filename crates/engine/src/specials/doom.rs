@@ -312,7 +312,7 @@ pub(super) fn line_special(
         74 => ceiling(WR, CeilingAction::Stop),
         6 => ceiling(W1, CeilingAction::FastCrushAndRaise),
         25 => ceiling(W1, CeilingAction::CrushAndRaise),
-        141 => ceiling(W1, CeilingAction::CrushAndRaise),
+        141 => ceiling(W1, CeilingAction::SilentCrushAndRaise),
         49 => ceiling(S1, CeilingAction::CrushAndRaise),
         73 => ceiling(WR, CeilingAction::CrushAndRaise),
         77 => ceiling(WR, CeilingAction::FastCrushAndRaise),
