@@ -248,7 +248,15 @@ impl WindowSession {
             self.update_session(elapsed)?;
         }
         #[cfg(not(target_arch = "wasm32"))]
-        self.audio.sync(self.session.selected_music(true));
+        {
+            let settings = &self.redlink_settings;
+            self.audio.set_volumes([
+                settings.master_volume,
+                settings.music_volume,
+                settings.effects_volume,
+            ]);
+            self.audio.sync(self.session.selected_music(true));
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(store) = self.session.resource_store() {
             for (event, listener, facing) in self.session.take_sound_events() {

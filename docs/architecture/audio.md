@@ -45,7 +45,7 @@ linedef midpoint. Door motion cues play at the center of the sector bounds
 when opening or closing starts. Floor and ceiling movement, platform starts
 and stops, and silent crusher reversals also play at the sector bounds center.
 Moving stone cues use Doom's eight-tic cadence. Other gameplay and menu cues
-and persisted settings remain to be integrated.
+remain to be integrated. Native playback uses saved master, music, and effects volumes.
 
 Native device output uses CPAL 0.18.2 with default features disabled. CPAL is Apache-2.0 and
 requires Rust 1.85. Linux builds require ALSA development files even when runtime audio is

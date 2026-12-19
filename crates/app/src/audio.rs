@@ -71,6 +71,8 @@ pub(crate) struct AudioManager {
     bank: Option<BankCache>,
     sounds: Option<SoundCache>,
     next_world_sound: u64,
+    volumes: [u8; 3],
+    applied_volumes: Option<[u8; 3]>,
 }
 
 impl AudioManager {
@@ -113,6 +115,27 @@ impl AudioManager {
             bank: None,
             sounds: None,
             next_world_sound: 3,
+            volumes: [100; 3],
+            applied_volumes: None,
+        }
+    }
+
+    pub(crate) fn set_volumes(&mut self, volumes: [u8; 3]) {
+        self.volumes = volumes;
+        if self.applied_volumes == Some(volumes) {
+            return;
+        }
+        let Some(output) = self.output.as_mut() else { return };
+        let [master, music, effects] =
+            volumes.map(|value| f32::from(value) / 100.0);
+        let result = output
+            .set_master_gain(master)
+            .and_then(|()| output.set_music_gain(music))
+            .and_then(|()| {
+                output.set_effects_gain(if self.no_sfx { 0.0 } else { effects })
+            });
+        if result.is_ok() {
+            self.applied_volumes = Some(volumes);
         }
     }
 
@@ -180,14 +203,11 @@ impl AudioManager {
         let channels =
             NonZeroUsize::new(MAX_EFFECT_CHANNELS).unwrap_or(NonZeroUsize::MIN);
         match AudioOutput::open_default(channels) {
-            Ok(mut output) => {
+            Ok(output) => {
                 let sample_rate = output.sample_rate();
-                if let Err(error) =
-                    output.set_effects_gain(if self.no_sfx { 0.0 } else { 1.0 })
-                {
-                    warn!(%error, "could not set the effects bus gain");
-                }
                 self.output = Some(output);
+                self.applied_volumes = None;
+                self.set_volumes(self.volumes);
                 self.retry_after = None;
                 info!(sample_rate, "native audio output opened");
                 true

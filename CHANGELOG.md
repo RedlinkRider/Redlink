@@ -17,6 +17,8 @@
 
 ### Features
 
+- Set persistent master, music, and sound effects volumes for native playback.
+
 - Play weapon, pickup, monster, player damage, switch, and sector mover sounds from mounted WADs.
 
 - Play mounted MUS and MIDI music through OPL synthesis during native gameplay, menus and finales,

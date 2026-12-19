@@ -244,6 +244,12 @@ impl DevSettings {
 /// Redlink-owned presentation preferences, separate from classic game settings.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RedlinkSettings {
+    /// Master output volume, from 0 to 100 percent.
+    pub master_volume: u8,
+    /// Music bus volume, from 0 to 100 percent.
+    pub music_volume: u8,
+    /// Sound effects bus volume, from 0 to 100 percent.
+    pub effects_volume: u8,
     /// Horizontal field of view of a 4:3 view, in degrees.
     pub field_of_view_degrees: f32,
     pub window_size: WindowSize,
@@ -261,6 +267,9 @@ pub(crate) struct RedlinkSettings {
 impl Default for RedlinkSettings {
     fn default() -> Self {
         Self {
+            master_volume: 100,
+            music_volume: 100,
+            effects_volume: 100,
             field_of_view_degrees:
                 redlink_render::DEFAULT_FIELD_OF_VIEW_DEGREES,
             window_size: WindowSize::default(),

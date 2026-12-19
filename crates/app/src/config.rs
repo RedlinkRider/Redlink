@@ -101,6 +101,15 @@ impl Config {
         };
         let accessibility = &mut self.redlink.accessibility;
         let set = match name {
+            "redlink_master_volume" => {
+                number(0..=100).map(|value| self.redlink.master_volume = value)
+            }
+            "redlink_music_volume" => {
+                number(0..=100).map(|value| self.redlink.music_volume = value)
+            }
+            "redlink_effects_volume" => {
+                number(0..=100).map(|value| self.redlink.effects_volume = value)
+            }
             "mouse_sensitivity" => number(0..=9)
                 .map(|value| self.settings.mouse_sensitivity = value),
             "lookstrafe" => set_flag(&mut self.settings.lookstrafe),
@@ -200,6 +209,9 @@ impl Config {
         let flag = |value: bool| u8::from(value).to_string();
         let accessibility = &self.redlink.accessibility;
         let mut lines = vec![
+            ("redlink_master_volume", self.redlink.master_volume.to_string()),
+            ("redlink_music_volume", self.redlink.music_volume.to_string()),
+            ("redlink_effects_volume", self.redlink.effects_volume.to_string()),
             ("mouse_sensitivity", self.settings.mouse_sensitivity.to_string()),
             ("mouselook", flag(self.settings.mouselook)),
             ("lookstrafe", flag(self.settings.lookstrafe)),

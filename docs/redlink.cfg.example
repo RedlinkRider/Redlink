@@ -26,6 +26,10 @@ autorun 0
 stretchsky 0
 
 # Redlink's own settings.
+# Audio volumes, from 0 (mute) to 100 (full volume).
+redlink_master_volume 100
+redlink_music_volume 100
+redlink_effects_volume 100
 # The screen melt between screens.
 redlink_screen_melt 1
 # Vertical sync.
