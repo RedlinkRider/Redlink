@@ -6,6 +6,7 @@ use crate::player::{
     MAX_STEP_HEIGHT, PLAYER_RADIUS, overlapping_solid_thing, query_position,
 };
 use crate::specials::{Activation, LineAction, Trigger};
+use redlink_definitions::actors::ActorClass;
 use redlink_definitions::actors::{ActorFlags, StateLabel};
 
 /// Line flag that blocks everything.
@@ -106,6 +107,20 @@ impl RuntimeLevel {
         actor.move_count = actor.move_count.saturating_sub(1);
         if actor.move_count < 0 || !self.move_actor(id, player) {
             self.new_chase_direction(id, target.position, player);
+        }
+        let sound = self
+            .actors
+            .get(id)
+            .and_then(|actor| actor.state)
+            .and_then(|state| state.definition().class.active_sound());
+        if sound.is_some()
+            && (self.level_tics as u64)
+                .wrapping_mul(0x9E37_79B9)
+                .wrapping_add(id.sound_origin_key())
+                .to_le_bytes()[3]
+                < 3
+        {
+            self.actor_sound(id, ActorClass::active_sound);
         }
     }
 

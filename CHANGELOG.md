@@ -17,6 +17,8 @@
 
 ### Features
 
+- Play occasional monster active sounds and teleport sounds at departure and arrival.
+
 - Play projectile launch and impact sounds at their positions, including immediate impacts.
 
 - Adjust persistent master, music, and sound effects volumes from Options or with F4.

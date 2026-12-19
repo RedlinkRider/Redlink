@@ -420,10 +420,15 @@ fn teleport_player(
     {
         return ControlFlow::Continue(());
     }
+    level.emit_world_sound(redlink_definitions::SoundEffect::Teleport, from.0);
     level.spawn_teleport_fogs(
         from,
         (body.position(), body.feet_z()),
         body.yaw_radians().to_degrees(),
+    );
+    level.emit_world_sound(
+        redlink_definitions::SoundEffect::Teleport,
+        body.position(),
     );
     ControlFlow::Break(())
 }

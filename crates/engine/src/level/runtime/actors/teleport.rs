@@ -96,10 +96,15 @@ impl RuntimeLevel {
             actor.angle_degrees = angle_degrees;
             actor.momentum = [0.0; 3];
         }
+        self.emit_world_sound(redlink_definitions::SoundEffect::Teleport, from);
         self.spawn_teleport_fogs(
             (from, from_z),
             (position, floor),
             f64::from(angle_degrees),
+        );
+        self.emit_world_sound(
+            redlink_definitions::SoundEffect::Teleport,
+            position,
         );
         true
     }

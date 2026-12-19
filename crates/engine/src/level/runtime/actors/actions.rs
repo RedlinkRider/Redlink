@@ -177,7 +177,7 @@ impl RuntimeLevel {
         }
     }
 
-    fn actor_sound(
+    pub(super) fn actor_sound(
         &mut self,
         id: ActorId,
         select: fn(ActorClass) -> Option<redlink_definitions::SoundEffect>,

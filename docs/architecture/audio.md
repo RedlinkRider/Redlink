@@ -44,7 +44,7 @@ separate origin from weapon fire. Switch presses and resets play at their
 linedef midpoint. Door motion cues play at the center of the sector bounds
 when opening or closing starts. Floor and ceiling movement, platform starts
 and stops, and silent crusher reversals also play at the sector bounds center.
-Moving stone cues use Doom's eight-tic cadence. Projectiles play their class's launch cue after spawn and their impact cue at explosion; sky removal stays silent. Menu navigation and intermission
+Moving stone cues use Doom's eight-tic cadence. Active monsters occasionally play their class sound, and successful teleports sound at both ends. Projectiles play their class's launch cue after spawn and their impact cue at explosion; sky removal stays silent. Menu navigation and intermission
 tallies play centered cues through the effects bus. Native playback uses saved master, music, and effects volumes.
 Open Sound Volume from Options or press F4 to adjust them.
 

@@ -25,6 +25,8 @@ pub enum SoundEffect {
     WeaponPickup,
     /// Power-up pickup cue.
     PowerPickup,
+    /// Teleporter activation.
+    Teleport,
     /// Switch press or reset cue.
     Switch,
     /// Exit switch press cue.
@@ -88,6 +90,7 @@ impl SoundEffect {
             Self::ItemPickup => "DSITEMUP",
             Self::WeaponPickup => "DSWPNUP",
             Self::PowerPickup => "DSGETPOW",
+            Self::Teleport => "DSTELEPT",
         }
     }
 }

@@ -233,6 +233,33 @@ impl ActorClass {
         death.map(crate::SoundEffect::Monster)
     }
 
+    /// Classic sound occasionally played while chasing.
+    #[must_use]
+    pub const fn active_sound(self) -> Option<crate::SoundEffect> {
+        let lump = match self {
+            Self::ZombieMan
+            | Self::ShotgunGuy
+            | Self::ChaingunGuy
+            | Self::WolfensteinSS
+            | Self::Fatso => "DSPOSACT",
+            Self::Archvile => "DSVILACT",
+            Self::Revenant => "DSSKEACT",
+            Self::DoomImp => "DSBGACT",
+            Self::Arachnotron => "DSBSPACT",
+            Self::Demon
+            | Self::Spectre
+            | Self::Cacodemon
+            | Self::BaronOfHell
+            | Self::HellKnight
+            | Self::LostSoul
+            | Self::SpiderMastermind
+            | Self::Cyberdemon
+            | Self::PainElemental => "DSDMACT",
+            _ => return None,
+        };
+        Some(crate::SoundEffect::Monster(lump))
+    }
+
     /// Classic attack cue for this actor, when its attack action has one.
     #[must_use]
     pub const fn attack_sound(self) -> Option<crate::SoundEffect> {
