@@ -690,6 +690,8 @@ pub enum ActionFunction {
     FireCrackle,
     /// Play the Icon of Sin brain's scream.
     BrainScream,
+    /// Play the Icon of Sin brain pain cue.
+    BrainPain,
     /// Explode the Icon of Sin brain.
     BrainExplode,
     /// Complete the Icon of Sin brain's death sequence.

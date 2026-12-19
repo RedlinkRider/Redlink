@@ -50,6 +50,11 @@ fn explosions(level: &RuntimeLevel) -> usize {
 fn a_hurt_brain_flinches_and_returns_to_its_idle_frame() {
     let (mut level, brain) = room();
     level.damage_actor(brain, 10, player());
+    assert!(
+        level
+            .take_sound_events()
+            .any(|event| { event.effect.digital_lump() == "DSBOSPN" })
+    );
     let label = |level: &RuntimeLevel| {
         level.actor(brain).and_then(|actor| actor.state()).map(|s| s.label())
     };
@@ -65,6 +70,11 @@ fn a_dying_brain_fills_its_room_with_explosions() {
     let (mut level, brain) = room();
     level.damage_actor(brain, 1000, player());
     assert_eq!(explosions(&level), SCREAM_EXPLOSIONS);
+    assert!(
+        level
+            .take_sound_events()
+            .any(|event| { event.effect.digital_lump() == "DSBOSDTH" })
+    );
 }
 
 #[test]
@@ -133,7 +143,17 @@ fn shots(level: &RuntimeLevel) -> Vec<ActorId> {
 fn each_spit_aims_a_spawn_shot_at_the_next_boss_target() {
     let (mut level, eye, [first, second]) = spit_room();
     level.brain_awake();
+    assert!(
+        level
+            .take_sound_events()
+            .any(|event| { event.effect.digital_lump() == "DSBOSSIT" })
+    );
     level.brain_spit(eye, None);
+    assert!(
+        level
+            .take_sound_events()
+            .any(|event| { event.effect.digital_lump() == "DSBOSPIT" })
+    );
     level.brain_spit(eye, None);
     let aims: Vec<_> = shots(&level)
         .into_iter()

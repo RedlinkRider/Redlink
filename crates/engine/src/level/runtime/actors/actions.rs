@@ -89,6 +89,9 @@ impl RuntimeLevel {
             ActionFunction::Tracer => self.tracer(id, player),
             ActionFunction::KeenDie => self.keen_die(id),
             ActionFunction::BrainScream => self.brain_scream(id),
+            ActionFunction::BrainPain => self.emit_player_sound(
+                redlink_definitions::SoundEffect::Monster("DSBOSPN"),
+            ),
             ActionFunction::BrainExplode => self.brain_explode(id),
             ActionFunction::BrainDie => self.brain_die(),
             ActionFunction::BrainAwake => self.brain_awake(),

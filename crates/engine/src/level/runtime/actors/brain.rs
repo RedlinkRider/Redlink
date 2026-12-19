@@ -33,6 +33,9 @@ impl RuntimeLevel {
         else {
             return;
         };
+        self.emit_player_sound(redlink_definitions::SoundEffect::Monster(
+            "DSBOSDTH",
+        ));
         let mut x = brain.x - SCREAM_BEHIND;
         while x < brain.x + SCREAM_AHEAD {
             let position = MapPoint { x, y: brain.y - SCREAM_DEPTH };
@@ -62,6 +65,9 @@ impl RuntimeLevel {
             .map(RuntimeActor::id)
             .collect();
         self.brain.next = 0;
+        self.emit_player_sound(redlink_definitions::SoundEffect::Monster(
+            "DSBOSSIT",
+        ));
     }
 
     /// `BrainSpit`: fires a spawn shot from the eye `id` at the next boss
@@ -92,6 +98,9 @@ impl RuntimeLevel {
         else {
             return;
         };
+        self.emit_player_sound(redlink_definitions::SoundEffect::Monster(
+            "DSBOSPIT",
+        ));
         let Some(actor) = self.actors.get_mut(shot) else { return };
         let frames = (target.position.y - eye.y) / actor.momentum[1];
         let tics = (frames.trunc() / SHOT_FRAME_TICS).trunc();
@@ -117,6 +126,10 @@ impl RuntimeLevel {
             return;
         };
         self.spawn_rising(ActorClass::SpawnFire, position, feet_z, 0, 0.0, 0);
+        self.emit_world_sound(
+            redlink_definitions::SoundEffect::Monster("DSBOSCUB"),
+            position,
+        );
         let class = spawned_monster(self.random.byte());
         self.spawn_monster_at(class, position, feet_z, player);
     }

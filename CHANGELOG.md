@@ -19,6 +19,8 @@
 
 ### Features
 
+- Play Boss Brain awake, pain, death, spit, and spawn-cube sounds.
+
 - Play occasional monster active sounds and teleport sounds at departure and arrival.
 
 - Play projectile launch and impact sounds at their positions, including immediate impacts.

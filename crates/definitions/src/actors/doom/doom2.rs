@@ -1,12 +1,12 @@
 //! Doom II monsters.
 
 use super::super::ActionFunction::{
-    BabyMetal, BossDeath, BrainAwake, BrainDie, BrainScream, BrainSpit,
-    BruisAttack, BspiAttack, CPosAttack, CPosRefire, Chase, FaceTarget, Fall,
-    FatAttack1, FatAttack2, FatAttack3, FatRaise, Fire, FireCrackle, KeenDie,
-    Look, Pain, PainAttack, PainDie, Scream, SkelFist, SkelMissile, SkelWhoosh,
-    SpawnFly, SpawnSound, SpidRefire, StartFire, Tracer, VileAttack, VileChase,
-    VileStart, VileTarget, XScream,
+    BabyMetal, BossDeath, BrainAwake, BrainDie, BrainPain, BrainScream,
+    BrainSpit, BruisAttack, BspiAttack, CPosAttack, CPosRefire, Chase,
+    FaceTarget, Fall, FatAttack1, FatAttack2, FatAttack3, FatRaise, Fire,
+    FireCrackle, KeenDie, Look, Pain, PainAttack, PainDie, Scream, SkelFist,
+    SkelMissile, SkelWhoosh, SpawnFly, SpawnSound, SpidRefire, StartFire,
+    Tracer, VileAttack, VileChase, VileStart, VileTarget, XScream,
 };
 use super::{
     ActorClass, ActorDefinition, ActorFlags, ActorStates, BARON_OF_HELL,
@@ -522,7 +522,7 @@ pub(super) const BOSS_BRAIN: ActorDefinition = ActorDefinition {
         melee: None,
         missile: None,
         pain: Some(seq(
-            &[s("BBRN", "B", 36, None)],
+            &[s("BBRN", "B", 36, a(BrainPain))],
             goto(StateLabel::Spawn, 0),
         )),
         death: Some(seq(
