@@ -43,6 +43,10 @@ pub enum SoundEffect {
     PlatformStart,
     /// Floor, platform, or silent crusher reaching its destination.
     PlatformStop,
+    /// Player pain cue.
+    PlayerPain,
+    /// Player death cue.
+    PlayerDeath,
 }
 
 impl SoundEffect {
@@ -73,6 +77,8 @@ impl SoundEffect {
             Self::StoneMove => "DSSTNMOV",
             Self::PlatformStart => "DSPSTART",
             Self::PlatformStop => "DSPSTOP",
+            Self::PlayerPain => "DSPLPAIN",
+            Self::PlayerDeath => "DSPLDETH",
             Self::ItemPickup => "DSITEMUP",
             Self::WeaponPickup => "DSWPNUP",
             Self::PowerPickup => "DSGETPOW",

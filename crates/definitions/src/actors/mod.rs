@@ -223,6 +223,24 @@ impl ActorClass {
         let [_, _, death] = self.sounds();
         death.map(crate::SoundEffect::Monster)
     }
+
+    /// Classic attack cue for this actor, when its attack action has one.
+    #[must_use]
+    pub const fn attack_sound(self) -> Option<crate::SoundEffect> {
+        let lump = match self {
+            Self::ZombieMan => "DSPISTOL",
+            Self::ShotgunGuy => "DSSHOTGN",
+            Self::Demon
+            | Self::Spectre
+            | Self::DoomImp
+            | Self::BaronOfHell
+            | Self::HellKnight => "DSCLAW",
+            Self::Revenant => "DSSKESWG",
+            Self::Archvile => "DSVILATK",
+            _ => return None,
+        };
+        Some(crate::SoundEffect::Monster(lump))
+    }
 }
 
 /// Properties, flags and states of one actor class.

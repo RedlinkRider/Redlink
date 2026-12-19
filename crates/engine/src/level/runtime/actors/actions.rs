@@ -15,6 +15,28 @@ impl RuntimeLevel {
         action: ActionFunction,
         player: Option<SightBody>,
     ) {
+        let attack = matches!(
+            action,
+            ActionFunction::PosAttack
+                | ActionFunction::SPosAttack
+                | ActionFunction::CPosAttack
+                | ActionFunction::TroopAttack
+                | ActionFunction::SargAttack
+                | ActionFunction::HeadAttack
+                | ActionFunction::BruisAttack
+                | ActionFunction::SkullAttack
+                | ActionFunction::CyberAttack
+                | ActionFunction::BspiAttack
+                | ActionFunction::FatAttack1
+                | ActionFunction::FatAttack2
+                | ActionFunction::FatAttack3
+                | ActionFunction::SkelMissile
+                | ActionFunction::SkelFist
+                | ActionFunction::VileAttack
+        );
+        if attack {
+            self.actor_sound(id, ActorClass::attack_sound);
+        }
         match action {
             ActionFunction::Pain => {
                 self.actor_sound(id, ActorClass::pain_sound)

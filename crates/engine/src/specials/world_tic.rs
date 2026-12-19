@@ -225,6 +225,13 @@ fn hit_player(level: &mut RuntimeLevel, player: Option<&mut PlayerBody>) {
                 player.launch(rise);
             }
         }
-        player.apply_damage_from(hit.damage, Some(hit.attacker));
+        let lost = player.apply_damage_from(hit.damage, Some(hit.attacker));
+        if lost > 0 {
+            level.emit_player_sound(if player.is_alive() {
+                SoundEffect::PlayerPain
+            } else {
+                SoundEffect::PlayerDeath
+            });
+        }
     }
 }
