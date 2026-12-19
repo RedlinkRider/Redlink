@@ -73,11 +73,12 @@ pub(crate) struct AudioManager {
 }
 
 impl AudioManager {
-    pub(crate) fn play_weapon_effect(
+    pub(crate) fn play_game_effect(
         &mut self,
         store: Arc<ResourceStore>,
         effect: SoundEffect,
         origin: SoundOrigin,
+        gain: [f32; 2],
     ) {
         if self.disabled || self.no_sfx {
             return;
@@ -88,7 +89,7 @@ impl AudioManager {
         let Some(id) = store.find(Namespace::Global, name) else {
             return;
         };
-        self.play_effect(store, id, origin, [1.0, 1.0]);
+        self.play_effect(store, id, origin, gain);
     }
 
     pub(crate) fn new(disabled: bool, no_music: bool, no_sfx: bool) -> Self {

@@ -142,6 +142,87 @@ impl ActorClass {
             class => class,
         }
     }
+
+    // Classic lump identifiers from mobjinfo and S_sfx.
+    fn sounds(self) -> [Option<&'static str>; 3] {
+        match self {
+            Self::ZombieMan => {
+                [Some("DSPOSIT1"), Some("DSPOPAIN"), Some("DSPODTH1")]
+            }
+            Self::ShotgunGuy => {
+                [Some("DSPOSIT2"), Some("DSPOPAIN"), Some("DSPODTH2")]
+            }
+            Self::ChaingunGuy => {
+                [Some("DSPOSIT2"), Some("DSPOPAIN"), Some("DSPODTH2")]
+            }
+            Self::DoomImp => {
+                [Some("DSBGSIT1"), Some("DSPOPAIN"), Some("DSBGDTH1")]
+            }
+            Self::Demon => {
+                [Some("DSSGTSIT"), Some("DSDMPAIN"), Some("DSSGTDTH")]
+            }
+            Self::Spectre => {
+                [Some("DSSGTSIT"), Some("DSDMPAIN"), Some("DSSGTDTH")]
+            }
+            Self::Cacodemon => {
+                [Some("DSCACSIT"), Some("DSDMPAIN"), Some("DSCACDTH")]
+            }
+            Self::BaronOfHell => {
+                [Some("DSBRSSIT"), Some("DSDMPAIN"), Some("DSBRSDTH")]
+            }
+            Self::HellKnight => {
+                [Some("DSKNTSIT"), Some("DSDMPAIN"), Some("DSKNTDTH")]
+            }
+            Self::LostSoul => [None, Some("DSDMPAIN"), Some("DSFIRXPL")],
+            Self::SpiderMastermind => {
+                [Some("DSSPISIT"), Some("DSDMPAIN"), Some("DSSPIDTH")]
+            }
+            Self::Cyberdemon => {
+                [Some("DSCYBSIT"), Some("DSDMPAIN"), Some("DSCYBDTH")]
+            }
+            Self::WolfensteinSS => {
+                [Some("DSSSSIT"), Some("DSPOPAIN"), Some("DSSSDTH")]
+            }
+            Self::Arachnotron => {
+                [Some("DSBSPSIT"), Some("DSDMPAIN"), Some("DSBSPDTH")]
+            }
+            Self::Fatso => {
+                [Some("DSMANSIT"), Some("DSMNPAIN"), Some("DSMANDTH")]
+            }
+            Self::PainElemental => {
+                [Some("DSPESIT"), Some("DSPEPAIN"), Some("DSPEDTH")]
+            }
+            Self::Revenant => {
+                [Some("DSSKESIT"), Some("DSPOPAIN"), Some("DSSKEDTH")]
+            }
+            Self::Archvile => {
+                [Some("DSVILSIT"), Some("DSVIPAIN"), Some("DSVILDTH")]
+            }
+            Self::CommanderKeen => [None, Some("DSKEENPN"), Some("DSKEENDT")],
+            _ => [None; 3],
+        }
+    }
+
+    /// Classic digital sight cue, if this actor has one.
+    #[must_use]
+    pub fn sight_sound(self) -> Option<crate::SoundEffect> {
+        let [sight, _, _] = self.sounds();
+        sight.map(crate::SoundEffect::Monster)
+    }
+
+    /// Classic digital pain cue, if this actor has one.
+    #[must_use]
+    pub fn pain_sound(self) -> Option<crate::SoundEffect> {
+        let [_, pain, _] = self.sounds();
+        pain.map(crate::SoundEffect::Monster)
+    }
+
+    /// Classic digital death cue, if this actor has one.
+    #[must_use]
+    pub fn death_sound(self) -> Option<crate::SoundEffect> {
+        let [_, _, death] = self.sounds();
+        death.map(crate::SoundEffect::Monster)
+    }
 }
 
 /// Properties, flags and states of one actor class.

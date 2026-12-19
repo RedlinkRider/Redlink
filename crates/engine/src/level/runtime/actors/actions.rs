@@ -1,9 +1,9 @@
 //! Classic action functions that actor states run on entry.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::super::{MapPoint, RuntimeLevel, SightBody, SoundEvent};
 use super::fatso::FatVolley;
 use super::{ActorId, ActorState, ActorTarget};
-use redlink_definitions::actors::{ActionFunction, StateLabel};
+use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
 
 /// Distance within which a monster notices a player behind it, in map units.
 pub(super) const MELEE_RANGE: f64 = 64.0;
@@ -16,6 +16,15 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         match action {
+            ActionFunction::Pain => {
+                self.actor_sound(id, ActorClass::pain_sound)
+            }
+            ActionFunction::Scream => {
+                self.actor_sound(id, ActorClass::death_sound)
+            }
+            ActionFunction::XScream => self.actor_sound(id, |_| {
+                Some(redlink_definitions::SoundEffect::Monster("DSSLOP"))
+            }),
             ActionFunction::Look => self.look(id, player),
             ActionFunction::Chase => self.chase(id, player),
             ActionFunction::FaceTarget => {
@@ -141,8 +150,28 @@ impl RuntimeLevel {
         if self.hears_player(id, player)
             || self.look_for_player(id, player, false)
         {
+            self.actor_sound(id, ActorClass::sight_sound);
             self.enter_label(id, StateLabel::See, player);
         }
+    }
+
+    fn actor_sound(
+        &mut self,
+        id: ActorId,
+        select: fn(ActorClass) -> Option<redlink_definitions::SoundEffect>,
+    ) {
+        let Some(actor) = self.actors.get(id) else { return };
+        let Some(effect) =
+            actor.state().and_then(|state| select(state.definition().class))
+        else {
+            return;
+        };
+        let position = actor.position();
+        self.emit_sound(SoundEvent {
+            effect,
+            origin: Some(id),
+            position: Some(position),
+        });
     }
 
     /// Classic `P_LookForPlayers`: targets a live player the actor sees.

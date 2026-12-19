@@ -251,11 +251,26 @@ impl WindowSession {
         self.audio.sync(self.session.selected_music(true));
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(store) = self.session.resource_store() {
-            for effect in self.session.take_sound_events() {
-                self.audio.play_weapon_effect(
+            for (event, listener, facing) in self.session.take_sound_events() {
+                let gain = match event.position {
+                    Some(point) => redlink_audio::spatial_gains(
+                        listener,
+                        facing,
+                        [point.x, point.y],
+                    ),
+                    None => Some([1.0, 1.0]),
+                };
+                let Some(gain) = gain else { continue };
+                self.audio.play_game_effect(
                     Arc::clone(&store),
-                    effect,
-                    redlink_audio::SoundOrigin::new(1),
+                    event.effect,
+                    redlink_audio::SoundOrigin::new(
+                        event.origin.map_or(
+                            1,
+                            redlink_engine::ActorId::sound_origin_key,
+                        ),
+                    ),
+                    gain,
                 );
             }
         }

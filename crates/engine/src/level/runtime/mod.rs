@@ -438,7 +438,7 @@ pub struct RuntimeLevel {
 /// the player and gun activation. Each list is taken once a tic.
 #[derive(Clone, Debug, Default)]
 struct TicEvents {
-    weapon_sounds: [Option<redlink_definitions::SoundEffect>; 16],
+    sounds: [Option<SoundEvent>; 32],
     /// Lines monsters used, for the sector movers to act on.
     monster_line_uses: Vec<usize>,
     /// Walk-over lines actors crossed, for the sector movers.
@@ -455,7 +455,7 @@ struct TicEvents {
 
 impl TicEvents {
     fn clear(&mut self) {
-        self.weapon_sounds.fill(None);
+        self.sounds.fill(None);
         self.monster_line_uses.clear();
         self.monster_line_crossings.clear();
         self.player_hits.clear();
@@ -987,22 +987,41 @@ impl RuntimeLevel {
 mod tests;
 
 impl RuntimeLevel {
-    /// Drains pending player weapon sounds in tic order. The queue retains up
-    /// to 16 cues between drains and drops further cues when full.
+    /// Drains pending sounds in tic order. The queue retains up
+    /// to 32 cues between drains and drops further cues when full.
     pub fn take_sound_events(
         &mut self,
-    ) -> impl Iterator<Item = redlink_definitions::SoundEffect> + use<> {
-        std::mem::take(&mut self.events.weapon_sounds).into_iter().flatten()
+    ) -> impl Iterator<Item = SoundEvent> + use<> {
+        std::mem::take(&mut self.events.sounds).into_iter().flatten()
     }
 
     pub(crate) fn emit_weapon_sound(
         &mut self,
         sound: redlink_definitions::SoundEffect,
     ) {
+        self.emit_sound(SoundEvent {
+            effect: sound,
+            origin: None,
+            position: None,
+        });
+    }
+
+    fn emit_sound(&mut self, event: SoundEvent) {
         if let Some(slot) =
-            self.events.weapon_sounds.iter_mut().find(|slot| slot.is_none())
+            self.events.sounds.iter_mut().find(|slot| slot.is_none())
         {
-            *slot = Some(sound);
+            *slot = Some(event);
         }
     }
+}
+
+/// A gameplay sound queued for presentation.
+#[derive(Clone, Copy, Debug)]
+pub struct SoundEvent {
+    /// Effect to resolve against the mounted game data.
+    pub effect: redlink_definitions::SoundEffect,
+    /// Level-local actor identity, or no actor for player weapon sounds.
+    pub origin: Option<ActorId>,
+    /// Source position at emission, or no position for a centered sound.
+    pub position: Option<MapPoint>,
 }

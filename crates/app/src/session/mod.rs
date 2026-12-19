@@ -129,12 +129,16 @@ pub(super) struct CampaignTransition {
 impl Session {
     pub(crate) fn take_sound_events(
         &mut self,
-    ) -> impl Iterator<Item = redlink_definitions::SoundEffect> + use<> {
+    ) -> impl Iterator<Item = (redlink_engine::SoundEvent, [f64; 2], f64)> + use<>
+    {
+        let listener =
+            self.runtime.as_ref().map(RuntimeController::sound_listener);
         self.runtime
             .as_mut()
             .map(RuntimeController::take_sound_events)
             .into_iter()
             .flatten()
+            .filter_map(move |event| Some((event, listener?.0, listener?.1)))
     }
 
     pub(crate) fn resource_store(&self) -> Option<Arc<ResourceStore>> {

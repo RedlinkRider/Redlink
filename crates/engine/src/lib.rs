@@ -80,7 +80,8 @@ pub use level::{
     LevelOptions, LineCrossing, MapExitRoute, MapPoint, PlayerStart,
     RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
     RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
-    RuntimeThing, RuntimeThingId, SightBody, SkillLevel, line_crossings,
+    RuntimeThing, RuntimeThingId, SightBody, SkillLevel, SoundEvent,
+    line_crossings,
 };
 pub use player::{
     ActorTraceHit, ActorTracePoint, AmmoType, MAX_STEP_HEIGHT,

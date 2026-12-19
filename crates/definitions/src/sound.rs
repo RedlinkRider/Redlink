@@ -17,6 +17,8 @@ pub enum SoundEffect {
     SawHit,
     /// SawMiss attack cue.
     SawMiss,
+    /// Actor sight, pain, or death sound identified by its classic lump name.
+    Monster(&'static str),
 }
 
 impl SoundEffect {
@@ -37,6 +39,7 @@ impl SoundEffect {
             Self::Punch => "DSPUNCH",
             Self::SawHit => "DSSAWHIT",
             Self::SawMiss => "DSSAWFUL",
+            Self::Monster(lump) => lump,
         }
     }
 }

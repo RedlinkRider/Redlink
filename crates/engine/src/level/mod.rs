@@ -13,5 +13,6 @@ pub use runtime::{
     MapPoint, PlayerStart, RuntimeActor, RuntimeActorSpawn, RuntimeLevel,
     RuntimeLine, RuntimeLookupError, RuntimeMapError, RuntimeSector,
     RuntimeSectorId, RuntimeThing, RuntimeThingId, SightBody, SkillLevel,
+    SoundEvent,
 };
 pub(crate) use runtime::{LineCandidates, Opening, StateTic};

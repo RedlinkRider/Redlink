@@ -51,6 +51,12 @@ pub struct ActorId {
 }
 
 impl ActorId {
+    /// Packed level-local sound origin, reserving the low half for other origins.
+    #[must_use]
+    pub fn sound_origin_key(self) -> u64 {
+        (1 << 63) | ((self.slot as u64) << 32) | u64::from(self.generation)
+    }
+
     /// Arena slot for diagnostics and stable ordering within one generation.
     #[must_use]
     pub const fn index(self) -> usize {
