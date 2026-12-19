@@ -1,5 +1,6 @@
 //! Eligibility, typed action dispatch, and feedback after activation.
 
+use redlink_definitions::SoundEffect;
 use std::ops::ControlFlow;
 
 use super::use_line::{UseTarget, find_use_target};
@@ -217,6 +218,7 @@ impl SectorMovers {
             level.clear_line_special(line);
         }
         self.switches.press(line, trigger.repeatable, self.clock.rate());
+        emit_switch_sound(level, line, SoundEffect::Switch);
         true
     }
 
@@ -366,7 +368,28 @@ impl SectorMovers {
         }
         if started && trigger.activation == Activation::Switch {
             self.switches.press(line, trigger.repeatable, self.clock.rate());
+            let effect = if matches!(outcome, UseOutcome::ExitRequested { .. })
+            {
+                SoundEffect::ExitSwitch
+            } else {
+                SoundEffect::Switch
+            };
+            emit_switch_sound(level, line, effect);
         }
+    }
+}
+
+pub(super) fn emit_switch_sound(
+    level: &mut RuntimeLevel,
+    line: usize,
+    effect: SoundEffect,
+) {
+    if let Some(line) = level.line(line) {
+        let point = crate::level::MapPoint {
+            x: line.start.x.midpoint(line.end.x),
+            y: line.start.y.midpoint(line.end.y),
+        };
+        level.emit_world_sound(effect, point);
     }
 }
 

@@ -21,7 +21,7 @@ use crate::compat::CompatibilityProfile;
 /// Classic door travel: 2 map units per tic.
 const DOOR_SPEED: f64 = 2.0 * 35.0;
 /// Classic blazing door travel: 8 map units per tic.
-const BLAZING_DOOR_SPEED: f64 = 8.0 * 35.0;
+pub(super) const BLAZING_DOOR_SPEED: f64 = 8.0 * 35.0;
 const DOOR_WAIT_TICS: u32 = 150;
 const CLOSE_THEN_OPEN_WAIT_TICS: u32 = 30 * 35;
 

@@ -2,7 +2,7 @@ use super::*;
 
 fn run(switches: &mut Switches, steps: u32) {
     for _ in 0..steps {
-        switches.step();
+        switches.step(|_| {});
     }
 }
 

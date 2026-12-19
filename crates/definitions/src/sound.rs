@@ -25,6 +25,18 @@ pub enum SoundEffect {
     WeaponPickup,
     /// Power-up pickup cue.
     PowerPickup,
+    /// Switch press or reset cue.
+    Switch,
+    /// Exit switch press cue.
+    ExitSwitch,
+    /// Door opening cue.
+    DoorOpen,
+    /// Door closing cue.
+    DoorClose,
+    /// Blazing door opening cue.
+    BlazingDoorOpen,
+    /// Blazing door closing cue.
+    BlazingDoorClose,
 }
 
 impl SoundEffect {
@@ -46,6 +58,12 @@ impl SoundEffect {
             Self::SawHit => "DSSAWHIT",
             Self::SawMiss => "DSSAWFUL",
             Self::Monster(lump) => lump,
+            Self::Switch => "DSSWTCHN",
+            Self::ExitSwitch => "DSSWTCHX",
+            Self::DoorOpen => "DSDOROPN",
+            Self::DoorClose => "DSDORCLS",
+            Self::BlazingDoorOpen => "DSBDOPN",
+            Self::BlazingDoorClose => "DSBDCLS",
             Self::ItemPickup => "DSITEMUP",
             Self::WeaponPickup => "DSWPNUP",
             Self::PowerPickup => "DSGETPOW",

@@ -70,6 +70,7 @@ pub(crate) struct AudioManager {
     failed: Option<MusicKey>,
     bank: Option<BankCache>,
     sounds: Option<SoundCache>,
+    next_world_sound: u64,
 }
 
 impl AudioManager {
@@ -77,7 +78,7 @@ impl AudioManager {
         &mut self,
         store: Arc<ResourceStore>,
         effect: SoundEffect,
-        origin: SoundOrigin,
+        origin: Option<SoundOrigin>,
         gain: [f32; 2],
     ) {
         if self.disabled || self.no_sfx {
@@ -89,6 +90,14 @@ impl AudioManager {
         let Some(id) = store.find(Namespace::Global, name) else {
             return;
         };
+        let origin = origin.unwrap_or_else(|| {
+            let origin = SoundOrigin::new(self.next_world_sound);
+            self.next_world_sound += 1;
+            if self.next_world_sound == 1 << 63 {
+                self.next_world_sound = 3;
+            }
+            origin
+        });
         self.play_effect(store, id, origin, gain);
     }
 
@@ -103,6 +112,7 @@ impl AudioManager {
             failed: None,
             bank: None,
             sounds: None,
+            next_world_sound: 3,
         }
     }
 

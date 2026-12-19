@@ -54,7 +54,7 @@ impl Switches {
     }
 
     /// Advances pending changes back by one fixed step.
-    pub(crate) fn step(&mut self) {
+    pub(crate) fn step(&mut self, mut on_reset: impl FnMut(usize)) {
         let mut expired = Vec::new();
         for (line, button) in &mut self.buttons {
             button.remaining_steps = button.remaining_steps.saturating_sub(1);
@@ -65,6 +65,7 @@ impl Switches {
         for (line, restore_toggled) in expired {
             self.buttons.remove(&line);
             self.set(line, restore_toggled);
+            on_reset(line);
         }
     }
 

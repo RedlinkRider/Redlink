@@ -36,7 +36,13 @@ impl SectorMovers {
         hit_player(level, player.as_deref_mut());
         self.move_planes(level, player);
         self.lights.step(level, self.clock.rate());
-        self.switches.step();
+        self.switches.step(|line| {
+            super::activation::emit_switch_sound(
+                level,
+                line,
+                SoundEffect::Switch,
+            );
+        });
         self.steps = self.steps.saturating_add(1);
     }
 

@@ -59,6 +59,12 @@ fn open_wait_close_cycle_takes_classic_durations_in_fixed_steps() {
 
     // Classic doors move two units per tic.
     run_steps(&mut movers, &mut level, None, 45);
+    let opening_sounds: Vec<_> = level.take_sound_events().collect();
+    assert_eq!(opening_sounds.len(), 1);
+    assert_eq!(
+        opening_sounds[0].effect,
+        redlink_definitions::SoundEffect::DoorOpen
+    );
     assert_eq!(door_ceiling(&level), 90.0);
     assert_eq!(movers.door_phase(sector), Some(DoorPhase::Opening));
     run_steps(&mut movers, &mut level, None, 1);
@@ -74,6 +80,12 @@ fn open_wait_close_cycle_takes_classic_durations_in_fixed_steps() {
     run_steps(&mut movers, &mut level, None, 1);
     assert_eq!(door_ceiling(&level), 0.0);
     assert_eq!(movers.active_count(), 0);
+    let closing_sounds: Vec<_> = level.take_sound_events().collect();
+    assert_eq!(closing_sounds.len(), 1);
+    assert_eq!(
+        closing_sounds[0].effect,
+        redlink_definitions::SoundEffect::DoorClose
+    );
 }
 
 #[test]

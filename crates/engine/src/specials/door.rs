@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use redlink_definitions::SoundEffect;
+
 use super::clock::SimulationRate;
 use super::occupants::{MoverOccupant, actors_fit_sector};
 use super::{
@@ -42,6 +44,7 @@ pub(crate) struct Door {
     /// Ceiling height at which the door is fully open.
     pub(crate) open_height: f64,
     pub(crate) phase: DoorPhase,
+    motion_announced: bool,
 }
 
 /// Whether a door remains active after a step.
@@ -69,7 +72,12 @@ impl Door {
             DoorKind::CloseStay => lowest_surrounding_ceiling(level, sector)
                 .map_or(current, |height| height - DOOR_LIP),
         };
-        Some(Self { action, open_height, phase: first_phase(action.kind) })
+        Some(Self {
+            action,
+            open_height,
+            phase: first_phase(action.kind),
+            motion_announced: false,
+        })
     }
 
     /// Schedules the door a sector special starts at level start, an
@@ -95,7 +103,7 @@ impl Door {
         };
         let remaining_steps = rate.steps_for(seconds).max(1);
         let phase = DoorPhase::Delayed { remaining_steps, opens };
-        Some(Self { action, open_height, phase })
+        Some(Self { action, open_height, phase, motion_announced: false })
     }
 
     /// Advances one fixed step. An occupant can stop a closing door.
@@ -110,7 +118,11 @@ impl Door {
             return DoorStatus::Finished;
         };
         let (floor, ceiling) = (state.floor_height, state.ceiling_height);
-        match self.phase {
+        let phase = self.phase;
+        if !self.motion_announced {
+            self.announce_motion(level, sector);
+        }
+        let status = match phase {
             DoorPhase::Opening => {
                 self.open(level, sector, ceiling, occupant, rate)
             }
@@ -135,6 +147,29 @@ impl Door {
             DoorPhase::Closing => {
                 self.close(level, sector, floor, ceiling, occupant, rate)
             }
+        };
+        if self.phase != phase {
+            self.motion_announced = false;
+        }
+        status
+    }
+
+    fn announce_motion(
+        &mut self,
+        level: &mut RuntimeLevel,
+        sector: RuntimeSectorId,
+    ) {
+        let blazing = self.action.speed >= doom::BLAZING_DOOR_SPEED;
+        let effect = match (self.phase, blazing) {
+            (DoorPhase::Opening, false) => SoundEffect::DoorOpen,
+            (DoorPhase::Opening, true) => SoundEffect::BlazingDoorOpen,
+            (DoorPhase::Closing, false) => SoundEffect::DoorClose,
+            (DoorPhase::Closing, true) => SoundEffect::BlazingDoorClose,
+            _ => return,
+        };
+        self.motion_announced = true;
+        if let Some(position) = level.sector_sound_position(sector) {
+            level.emit_world_sound(effect, position);
         }
     }
 
@@ -211,6 +246,7 @@ impl Door {
 
     /// Reverses the door, as a repeated manual use does.
     pub(crate) fn reverse(&mut self) {
+        self.motion_announced = false;
         self.phase = match self.phase {
             DoorPhase::Closing => DoorPhase::Opening,
             DoorPhase::Opening

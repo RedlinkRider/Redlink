@@ -267,13 +267,16 @@ impl WindowSession {
                     | redlink_definitions::SoundEffect::PowerPickup => 2,
                     _ => 1,
                 };
+                let origin = event
+                    .origin
+                    .map(redlink_engine::ActorId::sound_origin_key)
+                    .or_else(|| {
+                        event.position.is_none().then_some(centered_origin)
+                    });
                 self.audio.play_game_effect(
                     Arc::clone(&store),
                     event.effect,
-                    redlink_audio::SoundOrigin::new(event.origin.map_or(
-                        centered_origin,
-                        redlink_engine::ActorId::sound_origin_key,
-                    )),
+                    origin.map(redlink_audio::SoundOrigin::new),
                     gain,
                 );
             }

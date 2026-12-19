@@ -148,6 +148,13 @@ pub(super) struct SectorBox {
 }
 
 impl SectorBox {
+    pub(super) fn center(self) -> MapPoint {
+        MapPoint {
+            x: self.min.x.midpoint(self.max.x),
+            y: self.min.y.midpoint(self.max.y),
+        }
+    }
+
     const fn around(point: MapPoint) -> Self {
         Self { min: point, max: point }
     }

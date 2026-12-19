@@ -1006,6 +1006,29 @@ impl RuntimeLevel {
         });
     }
 
+    pub(crate) fn sector_sound_position(
+        &self,
+        sector: RuntimeSectorId,
+    ) -> Option<MapPoint> {
+        self.sector_boxes
+            .get(sector.index())
+            .copied()
+            .flatten()
+            .map(SectorBox::center)
+    }
+
+    pub(crate) fn emit_world_sound(
+        &mut self,
+        effect: redlink_definitions::SoundEffect,
+        position: MapPoint,
+    ) {
+        self.emit_sound(SoundEvent {
+            effect,
+            origin: None,
+            position: Some(position),
+        });
+    }
+
     fn emit_sound(&mut self, event: SoundEvent) {
         if let Some(slot) =
             self.events.sounds.iter_mut().find(|slot| slot.is_none())
@@ -1020,7 +1043,7 @@ impl RuntimeLevel {
 pub struct SoundEvent {
     /// Effect to resolve against the mounted game data.
     pub effect: redlink_definitions::SoundEffect,
-    /// Level-local actor identity, or no actor for centered player cues.
+    /// Level-local actor identity, when emitted by an actor.
     pub origin: Option<ActorId>,
     /// Source position at emission, or no position for a centered sound.
     pub position: Option<MapPoint>,

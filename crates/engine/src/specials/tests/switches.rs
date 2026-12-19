@@ -10,6 +10,10 @@ fn switches_start_doors_in_tagged_sectors_and_are_consumed() {
         movers.use_line(&mut level, &body),
         UseOutcome::DoorsStarted { line: WEST_WALL, count: 1 }
     );
+    assert_eq!(
+        level.take_sound_events().map(|event| event.effect).collect::<Vec<_>>(),
+        [redlink_definitions::SoundEffect::Switch],
+    );
     assert_eq!(level.line(WEST_WALL).unwrap().special.raw, 0);
     run_seconds(&mut movers, &mut level, Some(&mut body), 3.0);
     assert_eq!(door_ceiling(&level), DOOR_OPEN_HEIGHT);
@@ -29,6 +33,7 @@ fn a_switch_whose_targets_are_busy_keeps_its_special() {
         movers.use_line(&mut level, &body),
         UseOutcome::NoEffect { line: WEST_WALL }
     );
+    assert_eq!(level.take_sound_events().count(), 0);
     assert_eq!(level.line(WEST_WALL).unwrap().special.raw, SWITCH_OPEN_STAY);
 }
 
