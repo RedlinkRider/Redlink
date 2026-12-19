@@ -99,6 +99,9 @@ fn a_monster_missile_does_not_hit_its_target_as_a_player_at_spawn() {
         StateLabel::Spawn
     );
     assert!(level.take_player_hits().is_empty());
+    let sounds: Vec<_> = level.take_sound_events().collect();
+    assert_eq!(sounds.len(), 1);
+    assert_eq!(sounds[0].effect.digital_lump(), "DSFIRSHT");
 }
 
 #[test]
@@ -117,6 +120,14 @@ fn a_monster_missile_can_hit_the_player_at_spawn_while_aiming_elsewhere() {
         StateLabel::Death
     );
     assert_eq!(level.take_player_hits().len(), 1);
+    let sounds: Vec<_> = level.take_sound_events().collect();
+    assert_eq!(
+        sounds
+            .iter()
+            .map(|event| event.effect.digital_lump())
+            .collect::<Vec<_>>(),
+        ["DSFIRXPL", "DSFIRSHT"]
+    );
 }
 
 /// Fires a fireball from the imp at `target`, then flies it with no player
@@ -220,6 +231,14 @@ fn a_rocket_fired_into_a_wall_explodes_half_a_move_ahead() {
     assert_eq!(actor.state().unwrap().label(), StateLabel::Death);
     // Rockets fly 20 a tic.
     assert_eq!(actor.position(), point(127., 0.));
+    let sounds: Vec<_> = level.take_sound_events().collect();
+    assert_eq!(
+        sounds
+            .iter()
+            .map(|event| event.effect.digital_lump())
+            .collect::<Vec<_>>(),
+        ["DSBAREXP", "DSRLAUNC"]
+    );
 }
 
 #[test]

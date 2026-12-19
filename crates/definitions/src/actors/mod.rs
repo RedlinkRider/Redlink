@@ -199,6 +199,15 @@ impl ActorClass {
                 [Some("DSVILSIT"), Some("DSVIPAIN"), Some("DSVILDTH")]
             }
             Self::CommanderKeen => [None, Some("DSKEENPN"), Some("DSKEENDT")],
+            Self::DoomImpBall
+            | Self::CacodemonBall
+            | Self::BaronBall
+            | Self::FatShot => [Some("DSFIRSHT"), None, Some("DSFIRXPL")],
+            Self::Rocket => [Some("DSRLAUNC"), None, Some("DSBAREXP")],
+            Self::PlasmaBall | Self::ArachnotronPlasma => {
+                [Some("DSPLASMA"), None, Some("DSFIRXPL")]
+            }
+            Self::BfgBall => [None, None, Some("DSRXPLOD")],
             _ => [None; 3],
         }
     }

@@ -17,6 +17,8 @@
 
 ### Features
 
+- Play projectile launch and impact sounds at their positions, including immediate impacts.
+
 - Adjust persistent master, music, and sound effects volumes from Options or with F4.
 
 - Play sound effects for menu navigation and intermission tallies.

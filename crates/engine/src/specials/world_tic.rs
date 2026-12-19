@@ -113,15 +113,6 @@ impl SectorMovers {
                 }
             }
             Some(WeaponAttack::Missile { class }) => {
-                match player.inventory().ready_weapon() {
-                    WeaponType::RocketLauncher => {
-                        level.emit_player_sound(SoundEffect::Rocket)
-                    }
-                    WeaponType::PlasmaRifle => {
-                        level.emit_player_sound(SoundEffect::Plasma)
-                    }
-                    _ => {}
-                }
                 level.fire_player_missile(shooter, aim, class);
             }
             None => {}

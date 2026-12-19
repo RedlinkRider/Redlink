@@ -153,6 +153,12 @@ impl RuntimeLevel {
                 return None;
             }
         }
+        if let Some(effect) = class.sight_sound()
+            && let Some(position) =
+                self.actors.get(id).map(|actor| actor.position)
+        {
+            self.emit_world_sound(effect, position);
+        }
         Some(id)
     }
 
@@ -352,6 +358,15 @@ impl RuntimeLevel {
     /// state, shortened by up to 3 tics. `player` is the live player's
     /// body.
     fn explode_missile(&mut self, id: ActorId, player: Option<SightBody>) {
+        let sound = self.actors.get(id).and_then(|missile| {
+            Some((
+                missile.state?.definition().class.death_sound()?,
+                missile.position,
+            ))
+        });
+        if let Some((effect, position)) = sound {
+            self.emit_world_sound(effect, position);
+        }
         let Some(missile) = self.actors.get_mut(id) else { return };
         missile.momentum = [0.0; 3];
         let state = missile.state.and_then(|state| {
