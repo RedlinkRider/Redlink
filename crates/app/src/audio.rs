@@ -2,7 +2,10 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use redlink_audio::{AudioOutput, MusicPlayer, MusicScore};
+use redlink_audio::{
+    AudioOutput, DmxSound, MusicPlayer, MusicScore, SoundOrigin,
+};
+use redlink_definitions::SoundEffect;
 use redlink_resources::{
     GenmidiBank, LumpName, LumpNameError, Namespace, ResourceError, ResourceId,
     ResourceStore,
@@ -11,6 +14,7 @@ use tracing::{info, warn};
 
 const MAX_EFFECT_CHANNELS: usize = 32;
 const DEVICE_RETRY_DELAY: Duration = Duration::from_secs(5);
+const WEAPON_SOUND_PRIORITY: u16 = 64;
 
 #[derive(Clone, Debug)]
 struct MusicKey {
@@ -29,6 +33,12 @@ struct BankCache {
     store: Arc<ResourceStore>,
     id: ResourceId,
     bank: Arc<GenmidiBank>,
+}
+
+#[derive(Debug)]
+struct SoundCache {
+    store: Arc<ResourceStore>,
+    sounds: Vec<(ResourceId, Arc<DmxSound>)>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -59,9 +69,28 @@ pub(crate) struct AudioManager {
     current: Option<MusicKey>,
     failed: Option<MusicKey>,
     bank: Option<BankCache>,
+    sounds: Option<SoundCache>,
 }
 
 impl AudioManager {
+    pub(crate) fn play_weapon_effect(
+        &mut self,
+        store: Arc<ResourceStore>,
+        effect: SoundEffect,
+        origin: SoundOrigin,
+    ) {
+        if self.disabled || self.no_sfx {
+            return;
+        }
+        let Ok(name) = LumpName::parse(effect.digital_lump()) else {
+            return;
+        };
+        let Some(id) = store.find(Namespace::Global, name) else {
+            return;
+        };
+        self.play_effect(store, id, origin, [1.0, 1.0]);
+    }
+
     pub(crate) fn new(disabled: bool, no_music: bool, no_sfx: bool) -> Self {
         Self {
             disabled,
@@ -72,6 +101,7 @@ impl AudioManager {
             current: None,
             failed: None,
             bank: None,
+            sounds: None,
         }
     }
 
@@ -164,8 +194,64 @@ impl AudioManager {
             warn!("audio stream failed; music output will retry");
             self.output = None;
             self.current = None;
+            self.sounds = None;
             self.retry_after = Some(Instant::now() + DEVICE_RETRY_DELAY);
         }
+    }
+
+    /// Plays a decoded effect if sound effects are enabled and audible.
+    fn play_effect(
+        &mut self,
+        store: Arc<ResourceStore>,
+        id: ResourceId,
+        origin: SoundOrigin,
+        gain: [f32; 2],
+    ) {
+        if self.disabled || self.no_sfx {
+            return;
+        }
+        if self.output.is_none() && !self.open_output() {
+            return;
+        }
+        let sound = match self.load_sound(store, id) {
+            Ok(sound) => sound,
+            Err(error) => {
+                warn!(resource = ?id, %error, "could not load sound effect");
+                return;
+            }
+        };
+        if let Some(output) = self.output.as_mut()
+            && let Err(error) =
+                output.play(sound, gain, origin, WEAPON_SOUND_PRIORITY, 1.0)
+        {
+            warn!(%error, "could not queue sound effect");
+        }
+    }
+
+    fn load_sound(
+        &mut self,
+        store: Arc<ResourceStore>,
+        id: ResourceId,
+    ) -> Result<Arc<DmxSound>, ResourceError> {
+        if self
+            .sounds
+            .as_ref()
+            .is_none_or(|cache| !Arc::ptr_eq(&cache.store, &store))
+        {
+            self.sounds = None;
+        }
+        let cache = self.sounds.get_or_insert_with(|| SoundCache {
+            store: Arc::clone(&store),
+            sounds: Vec::new(),
+        });
+        if let Some((_, sound)) =
+            cache.sounds.iter().find(|(cached, _)| *cached == id)
+        {
+            return Ok(Arc::clone(sound));
+        }
+        let sound = Arc::new(store.decode_dmx_sound(id)?);
+        cache.sounds.push((id, Arc::clone(&sound)));
+        Ok(sound)
     }
 
     fn stop_current(&mut self) {

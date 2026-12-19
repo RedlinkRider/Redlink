@@ -9,6 +9,7 @@ use super::{
 };
 use crate::level::RuntimeLevel;
 use crate::player::{PlayerBody, WeaponAttack};
+use redlink_definitions::{SoundEffect, actors::WeaponType};
 
 impl SectorMovers {
     /// Advances the clock by `elapsed_seconds` and returns the whole tics now
@@ -73,15 +74,25 @@ impl SectorMovers {
         let aim = (angle, player.aim_slope());
         match attack {
             Some(WeaponAttack::GunShots { count, accurate }) => {
+                let sound = if player.inventory().ready_weapon()
+                    == WeaponType::Shotgun
+                {
+                    SoundEffect::Shotgun
+                } else {
+                    SoundEffect::Pistol
+                };
+                level.emit_weapon_sound(sound);
                 level.fire_player_bullets(shooter, aim, count, accurate);
             }
             Some(WeaponAttack::SuperShotgunBlast) => {
+                level.emit_weapon_sound(SoundEffect::SuperShotgun);
                 level.fire_super_shotgun(shooter, aim);
             }
             Some(WeaponAttack::Punch { berserk }) => {
                 if let Some(facing) =
                     level.player_punch(shooter, angle, berserk)
                 {
+                    level.emit_weapon_sound(SoundEffect::Punch);
                     player.set_yaw_radians(facing.to_radians());
                 }
             }
@@ -89,9 +100,21 @@ impl SectorMovers {
                 if let Some(facing) = level.player_saw(shooter, angle) {
                     player.set_yaw_radians(facing.to_radians());
                     player.lunge();
+                    level.emit_weapon_sound(SoundEffect::SawHit);
+                } else {
+                    level.emit_weapon_sound(SoundEffect::SawMiss);
                 }
             }
             Some(WeaponAttack::Missile { class }) => {
+                match player.inventory().ready_weapon() {
+                    WeaponType::RocketLauncher => {
+                        level.emit_weapon_sound(SoundEffect::Rocket)
+                    }
+                    WeaponType::PlasmaRifle => {
+                        level.emit_weapon_sound(SoundEffect::Plasma)
+                    }
+                    _ => {}
+                }
                 level.fire_player_missile(shooter, aim, class);
             }
             None => {}

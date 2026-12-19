@@ -34,7 +34,10 @@ It decodes MUS or MIDI and constructs OPL players on the window thread, sharing 
 GENMIDI bank. Matching resource and store identities avoid restarting the current track.
 Device failures report a warning and retry after five seconds without affecting simulation.
 `--no-sound` suppresses output, `--no-music` suppresses music, and `--no-sfx` mutes the effects
-bus. Gameplay effect cues and persisted settings remain separate integration steps.
+bus. The simulation emits weapon sound effects when it executes the attack and
+keeps those cues separate from monster hearing. The native app resolves digital
+effects from the mounted resources and sends them to the mixer. Other gameplay
+and menu cues and persisted settings remain to be integrated.
 
 Native device output uses CPAL 0.18.2 with default features disabled. CPAL is Apache-2.0 and
 requires Rust 1.85. Linux builds require ALSA development files even when runtime audio is

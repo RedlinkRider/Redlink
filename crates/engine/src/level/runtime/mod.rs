@@ -438,6 +438,7 @@ pub struct RuntimeLevel {
 /// the player and gun activation. Each list is taken once a tic.
 #[derive(Clone, Debug, Default)]
 struct TicEvents {
+    weapon_sounds: [Option<redlink_definitions::SoundEffect>; 16],
     /// Lines monsters used, for the sector movers to act on.
     monster_line_uses: Vec<usize>,
     /// Walk-over lines actors crossed, for the sector movers.
@@ -454,6 +455,7 @@ struct TicEvents {
 
 impl TicEvents {
     fn clear(&mut self) {
+        self.weapon_sounds.fill(None);
         self.monster_line_uses.clear();
         self.monster_line_crossings.clear();
         self.player_hits.clear();
@@ -983,3 +985,24 @@ impl RuntimeLevel {
 
 #[cfg(test)]
 mod tests;
+
+impl RuntimeLevel {
+    /// Drains pending player weapon sounds in tic order. The queue retains up
+    /// to 16 cues between drains and drops further cues when full.
+    pub fn take_sound_events(
+        &mut self,
+    ) -> impl Iterator<Item = redlink_definitions::SoundEffect> + use<> {
+        std::mem::take(&mut self.events.weapon_sounds).into_iter().flatten()
+    }
+
+    pub(crate) fn emit_weapon_sound(
+        &mut self,
+        sound: redlink_definitions::SoundEffect,
+    ) {
+        if let Some(slot) =
+            self.events.weapon_sounds.iter_mut().find(|slot| slot.is_none())
+        {
+            *slot = Some(sound);
+        }
+    }
+}

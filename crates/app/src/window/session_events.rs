@@ -249,6 +249,16 @@ impl WindowSession {
         }
         #[cfg(not(target_arch = "wasm32"))]
         self.audio.sync(self.session.selected_music(true));
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(store) = self.session.resource_store() {
+            for effect in self.session.take_sound_events() {
+                self.audio.play_weapon_effect(
+                    Arc::clone(&store),
+                    effect,
+                    redlink_audio::SoundOrigin::new(1),
+                );
+            }
+        }
         self.advance_wipe(elapsed);
         let status = self.renderer.draw(|| {
             // Wayland aligns future redraw requests with compositor frame callbacks.

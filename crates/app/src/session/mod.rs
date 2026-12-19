@@ -127,6 +127,20 @@ pub(super) struct CampaignTransition {
 }
 
 impl Session {
+    pub(crate) fn take_sound_events(
+        &mut self,
+    ) -> impl Iterator<Item = redlink_definitions::SoundEffect> + use<> {
+        self.runtime
+            .as_mut()
+            .map(RuntimeController::take_sound_events)
+            .into_iter()
+            .flatten()
+    }
+
+    pub(crate) fn resource_store(&self) -> Option<Arc<ResourceStore>> {
+        self.resources.as_ref().map(Arc::clone)
+    }
+
     /// Builds the initial session state and uploads its renderer data.
     pub(super) fn new(
         startup: Option<crate::startup::Startup>,

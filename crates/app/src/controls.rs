@@ -136,6 +136,12 @@ struct PlayerController {
 }
 
 impl RuntimeController {
+    pub(super) fn take_sound_events(
+        &mut self,
+    ) -> impl Iterator<Item = redlink_definitions::SoundEffect> + use<> {
+        self.player.world.level_mut().take_sound_events()
+    }
+
     pub(super) fn new(
         level: RuntimeLevel,
         body: PlayerBody,

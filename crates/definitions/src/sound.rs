@@ -1,0 +1,42 @@
+/// Semantic sound effects emitted by gameplay.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SoundEffect {
+    /// Pistol attack cue.
+    Pistol,
+    /// Shotgun attack cue.
+    Shotgun,
+    /// SuperShotgun attack cue.
+    SuperShotgun,
+    /// Rocket attack cue.
+    Rocket,
+    /// Plasma attack cue.
+    Plasma,
+    /// Punch attack cue.
+    Punch,
+    /// SawHit attack cue.
+    SawHit,
+    /// SawMiss attack cue.
+    SawMiss,
+}
+
+impl SoundEffect {
+    /// Classic global WAD lump for this digital effect.
+    ///
+    /// ```
+    /// use redlink_definitions::SoundEffect;
+    /// assert_eq!(SoundEffect::Pistol.digital_lump(), "DSPISTOL");
+    /// ```
+    #[must_use]
+    pub const fn digital_lump(self) -> &'static str {
+        match self {
+            Self::Pistol => "DSPISTOL",
+            Self::Shotgun => "DSSHOTGN",
+            Self::SuperShotgun => "DSDSHTGN",
+            Self::Rocket => "DSRLAUNC",
+            Self::Plasma => "DSPLASMA",
+            Self::Punch => "DSPUNCH",
+            Self::SawHit => "DSSAWHIT",
+            Self::SawMiss => "DSSAWFUL",
+        }
+    }
+}
