@@ -4,6 +4,8 @@
 
 ### Fixed bugs
 
+- Play the classic no-way sound when Use hits a closed ordinary line.
+
 - Ignore screen wipe updates that exceed the GPU column texture limit.
 
 - Keep turn speed stable if a Rust caller supplies an indefinitely held turn key.

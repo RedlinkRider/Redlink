@@ -40,7 +40,7 @@ effects from the mounted resources and sends them to the mixer. Monster wake,
 pain, and death cues use the actor position at emission and the current player
 pose. This first positional path keeps those gains for the lifetime of the cue.
 Successful item, key, weapon, and power-up pickups play centered cues on a
-separate origin from weapon fire. Switch presses and resets play at their
+separate origin from weapon fire. A blocked Use on an ordinary closed line plays the no-way cue. Switch presses and resets play at their
 linedef midpoint. Door motion cues play at the center of the sector bounds
 when opening or closing starts. Floor and ceiling movement, platform starts
 and stops, and silent crusher reversals also play at the sector bounds center.

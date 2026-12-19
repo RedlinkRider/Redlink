@@ -220,6 +220,9 @@ fn a_wall_in_front_blocks_the_use_trace() {
         UseOutcome::Blocked { line: 10 }
     );
     assert_eq!(movers.active_count(), 0);
+    let sounds: Vec<_> = level.take_sound_events().collect();
+    assert_eq!(sounds.len(), 1);
+    assert_eq!(sounds[0].effect, redlink_definitions::SoundEffect::NoWay);
 }
 
 #[test]

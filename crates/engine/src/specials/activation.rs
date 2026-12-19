@@ -142,7 +142,10 @@ impl SectorMovers {
     ) -> UseOutcome {
         match find_use_target(level, body) {
             UseTarget::Nothing => UseOutcome::Nothing,
-            UseTarget::Blocked { line } => UseOutcome::Blocked { line },
+            UseTarget::Blocked { line } => {
+                level.emit_player_sound(SoundEffect::NoWay);
+                UseOutcome::Blocked { line }
+            }
             UseTarget::Special { line, front_side } => {
                 self.activate_use(level, line, front_side, body)
             }

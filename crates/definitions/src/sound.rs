@@ -53,6 +53,8 @@ pub enum SoundEffect {
     Explosion,
     /// Shotgun cock and intermission advance cue.
     ShotgunCock,
+    /// Failed use against a solid wall.
+    NoWay,
 }
 
 impl SoundEffect {
@@ -87,6 +89,7 @@ impl SoundEffect {
             Self::PlayerDeath => "DSPLDETH",
             Self::Explosion => "DSBAREXP",
             Self::ShotgunCock => "DSSGCOCK",
+            Self::NoWay => "DSNOWAY",
             Self::ItemPickup => "DSITEMUP",
             Self::WeaponPickup => "DSWPNUP",
             Self::PowerPickup => "DSGETPOW",
