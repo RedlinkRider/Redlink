@@ -47,6 +47,10 @@ pub enum SoundEffect {
     PlayerPain,
     /// Player death cue.
     PlayerDeath,
+    /// Barrel explosion and intermission tally completion cue.
+    Explosion,
+    /// Shotgun cock and intermission advance cue.
+    ShotgunCock,
 }
 
 impl SoundEffect {
@@ -79,6 +83,8 @@ impl SoundEffect {
             Self::PlatformStop => "DSPSTOP",
             Self::PlayerPain => "DSPLPAIN",
             Self::PlayerDeath => "DSPLDETH",
+            Self::Explosion => "DSBAREXP",
+            Self::ShotgunCock => "DSSGCOCK",
             Self::ItemPickup => "DSITEMUP",
             Self::WeaponPickup => "DSWPNUP",
             Self::PowerPickup => "DSGETPOW",

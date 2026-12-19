@@ -344,6 +344,10 @@ pub(super) struct OptionsMenu {
 }
 
 impl OptionsMenu {
+    pub(super) fn sound_selection(&self) -> (&'static str, usize) {
+        (self.category.label(), self.selection)
+    }
+
     pub(super) fn new(
         pictures: &ScreenPictures,
         fallback: &mut ScreenUi,

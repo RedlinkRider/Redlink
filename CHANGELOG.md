@@ -19,6 +19,8 @@
 
 - Adjust persistent master, music, and sound effects volumes from Options or with F4.
 
+- Play sound effects for menu navigation and intermission tallies.
+
 - Play weapon, pickup, monster, player damage, switch, and sector mover sounds from mounted WADs.
 
 - Play mounted MUS and MIDI music through OPL synthesis during native gameplay, menus and finales,

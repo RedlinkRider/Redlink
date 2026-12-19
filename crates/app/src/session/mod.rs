@@ -78,6 +78,7 @@ pub(super) struct Session {
     screen_text: Option<ScreenUi>,
     /// Doom-font main menu, drawn after the world and automap.
     menu: Option<MenuController>,
+    presentation_sound: Option<redlink_definitions::SoundEffect>,
     loading_message_text: Option<ScreenUiId>,
     messages: GameMessages,
     accessibility: Accessibility,
@@ -280,6 +281,16 @@ impl Session {
         {
             text.set_visible(id, false);
         }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn take_presentation_sound(
+        &mut self,
+    ) -> Option<redlink_definitions::SoundEffect> {
+        self.menu
+            .as_mut()
+            .and_then(MenuController::take_sound)
+            .or_else(|| self.presentation_sound.take())
     }
 
     pub(super) fn open_menu(&mut self, kind: MenuKind) {

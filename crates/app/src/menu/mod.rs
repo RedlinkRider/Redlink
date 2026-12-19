@@ -151,6 +151,7 @@ pub(super) struct MenuGame {
 /// Owns the classic menu and the separately keyed developer menu.
 pub(super) struct MenuController {
     active: Option<MenuKind>,
+    sound: Option<redlink_definitions::SoundEffect>,
     doom: DoomMenu,
     debug: DebugMenu,
     horizontal_offset: f32,
@@ -166,6 +167,7 @@ impl MenuController {
         let font = pictures.font();
         Self {
             active: None,
+            sound: None,
             doom: DoomMenu::new(pictures, font.clone(), episodes, scheme),
             debug: DebugMenu::new(font, pictures, screen_width),
             horizontal_offset: 0.0,
@@ -299,6 +301,7 @@ impl MenuController {
     pub(super) fn open(&mut self, kind: MenuKind) {
         if kind == MenuKind::Doom {
             self.doom.reset_page();
+            self.sound = Some(redlink_definitions::SoundEffect::Switch);
         }
         self.active = Some(kind);
     }
@@ -339,9 +342,34 @@ impl MenuController {
         self.doom.options.toggle_detail()
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn take_sound(
+        &mut self,
+    ) -> Option<redlink_definitions::SoundEffect> {
+        self.sound.take()
+    }
+
     pub(super) fn key(&mut self, key: KeyCode) -> Option<MenuAction> {
         match self.active? {
-            MenuKind::Doom => self.doom.key(key),
+            MenuKind::Doom => {
+                use redlink_definitions::SoundEffect;
+                let before = self.doom.sound_selection();
+                let action = self.doom.key(key);
+                let changed = before != self.doom.sound_selection();
+                if changed || action.is_some() {
+                    self.sound = Some(match key {
+                        KeyCode::ArrowUp | KeyCode::ArrowDown => {
+                            SoundEffect::PlatformStop
+                        }
+                        KeyCode::ArrowLeft | KeyCode::ArrowRight => {
+                            SoundEffect::StoneMove
+                        }
+                        KeyCode::Escape => SoundEffect::ExitSwitch,
+                        _ => SoundEffect::Pistol,
+                    });
+                }
+                action
+            }
             MenuKind::Debug => self.debug.key(key),
         }
     }
@@ -380,7 +408,14 @@ impl MenuController {
     pub(super) fn click(&mut self, point: [f32; 2]) -> Option<MenuAction> {
         let point = [point[0] - self.offset(), point[1]];
         match self.active? {
-            MenuKind::Doom => self.doom.click(point),
+            MenuKind::Doom => {
+                let before = self.doom.sound_selection();
+                let action = self.doom.click(point);
+                if action.is_some() || before != self.doom.sound_selection() {
+                    self.sound = Some(redlink_definitions::SoundEffect::Pistol);
+                }
+                action
+            }
             MenuKind::Debug => self.debug.click(point),
         }
     }
@@ -597,6 +632,21 @@ impl DoomMenu {
             skull_frame: 0,
             skull_elapsed: 0.0,
         }
+    }
+
+    fn sound_selection(&self) -> (DoomMenuPage, [usize; 5], &'static str) {
+        let (category, option) = self.options.sound_selection();
+        (
+            self.page,
+            [
+                self.selected,
+                self.episode_selected,
+                self.skill_selected,
+                self.help_page,
+                option,
+            ],
+            category,
+        )
     }
 
     fn key(&mut self, key: KeyCode) -> Option<MenuAction> {

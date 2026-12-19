@@ -287,6 +287,7 @@ impl SessionSetup {
             screen_text,
             menu,
             loading_message_text,
+            presentation_sound: None,
             messages: GameMessages::new(message_rows),
             accessibility: crate::accessibility::Accessibility::default(),
             dev: crate::settings::DevSettings::default(),

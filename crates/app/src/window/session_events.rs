@@ -259,6 +259,14 @@ impl WindowSession {
         }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(store) = self.session.resource_store() {
+            if let Some(effect) = self.session.take_presentation_sound() {
+                self.audio.play_game_effect(
+                    Arc::clone(&store),
+                    effect,
+                    None,
+                    [1.0; 2],
+                );
+            }
             for (event, listener, facing) in self.session.take_sound_events() {
                 let gain = match event.position {
                     Some(point) => redlink_audio::spatial_gains(

@@ -41,6 +41,10 @@ impl StatsCount {
         }
     }
 
+    pub(super) const fn stage(&self) -> u8 {
+        self.stage
+    }
+
     pub(crate) fn done(&self) -> bool {
         self.stage == DONE
     }
