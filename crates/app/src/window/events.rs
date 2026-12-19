@@ -119,6 +119,9 @@ pub(super) fn classify_keyboard_route(
             Some(KeyCode::F1) => {
                 return KeyboardRoute::MenuShortcut(MenuShortcut::Help);
             }
+            Some(KeyCode::F4) => {
+                return KeyboardRoute::MenuShortcut(MenuShortcut::SoundVolume);
+            }
             Some(KeyCode::F5) => return KeyboardRoute::ToggleDetail,
             Some(KeyCode::F10) => {
                 return KeyboardRoute::MenuShortcut(MenuShortcut::Quit);

@@ -17,7 +17,7 @@
 
 ### Features
 
-- Set persistent master, music, and sound effects volumes for native playback.
+- Adjust persistent master, music, and sound effects volumes from Options or with F4.
 
 - Play weapon, pickup, monster, player damage, switch, and sector mover sounds from mounted WADs.
 

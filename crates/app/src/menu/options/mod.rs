@@ -92,6 +92,7 @@ impl Entry {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Setting {
+    Volume(crate::settings::Volume),
     FieldOfView,
     AlwaysRun,
     Mouselook,
@@ -234,6 +235,24 @@ const SHOW_MAP_STATS: Entry =
 const SHOW_MAP_TITLE: Entry =
     Entry::Setting("Show Map Title", Setting::ShowText(TextOption::MapTitle));
 const PLAYER_NAME: Entry = Entry::Setting("Player Name", Setting::PlayerName);
+const SOUND_VOLUME: Entry = Entry::Category(
+    "Sound Volume",
+    &[
+        Entry::Setting(
+            "Master Volume",
+            Setting::Volume(crate::settings::Volume::Master),
+        ),
+        Entry::Setting(
+            "Music Volume",
+            Setting::Volume(crate::settings::Volume::Music),
+        ),
+        Entry::Setting(
+            "Sound Effects Volume",
+            Setting::Volume(crate::settings::Volume::Effects),
+        ),
+    ],
+);
+
 const CATEGORIES: &[Entry] = &[
     Entry::Category("General Settings", &[SHOW_MESSAGES]),
     Entry::Category(keybindings::LABEL, keybindings::ROWS),
@@ -246,7 +265,7 @@ const CATEGORIES: &[Entry] = &[
     Entry::Category(COMPATIBILITY_LABEL, COMPATIBILITY),
     Entry::Category("Display Options", DISPLAY_OPTIONS),
     Entry::Category("Video Settings", &[GAMMA, VSYNC]),
-    Entry::Category("Audio Settings", &[Entry::ComingSoon]),
+    SOUND_VOLUME,
     Entry::Category("Automap Display", &[SHOW_MAP_STATS, SHOW_MAP_TITLE]),
     Entry::Category("HUD Settings", &[HUD_SIZE, SHOW_MESSAGES, SHOW_FPS]),
     Entry::Category(accessibility::LABEL, accessibility::ROWS),
@@ -285,6 +304,7 @@ pub(super) struct OptionsMenu {
     pub(super) messages_on: bool,
     pub(super) screen_blocks: u8,
     pub(super) mouse_sensitivity: u8,
+    pub(super) volumes: [u8; 3],
     pub(super) field_of_view_degrees: f32,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) window_size: WindowSize,
@@ -373,6 +393,7 @@ impl OptionsMenu {
             messages_on: true,
             screen_blocks: 10,
             mouse_sensitivity: 5,
+            volumes: [100; 3],
             field_of_view_degrees:
                 redlink_render::DEFAULT_FIELD_OF_VIEW_DEGREES,
             #[cfg(not(target_arch = "wasm32"))]
@@ -538,6 +559,12 @@ impl OptionsMenu {
             }
             #[cfg(not(target_arch = "wasm32"))]
             Setting::WindowSize => self.window_size.label(),
+            Setting::Volume(volume) => {
+                format!(
+                    "{}%",
+                    self.volumes.get(volume as usize).copied().unwrap_or(100)
+                )
+            }
             Setting::Gamma if self.gamma == 0 => on_off(false),
             Setting::Gamma => self.gamma.to_string(),
             Setting::HudSize => self.screen_blocks.to_string(),
@@ -566,6 +593,9 @@ impl OptionsMenu {
             return (activate || on != increase).then_some(toggle);
         }
         match setting {
+            Setting::Volume(volume) => {
+                Some(MenuAction::ChangeVolume { volume, increase })
+            }
             Setting::FieldOfView => {
                 Some(MenuAction::ChangeFieldOfView { wider: increase })
             }
@@ -775,6 +805,11 @@ impl OptionsMenu {
 }
 
 impl DoomMenu {
+    pub(super) fn open_sound_volume(&mut self) {
+        self.open_options();
+        self.options.category = SOUND_VOLUME;
+    }
+
     pub(super) fn open_options(&mut self) {
         self.options.category = OPTIONS;
         self.options.parent_selection = None;

@@ -113,6 +113,9 @@ fn scrollbar_is_hidden_when_all_visible_rows_fit() {
 #[test]
 fn settings_appear_once_in_each_of_their_categories() {
     let expected = [
+        ("Sound Volume", Setting::Volume(crate::settings::Volume::Master)),
+        ("Sound Volume", Setting::Volume(crate::settings::Volume::Music)),
+        ("Sound Volume", Setting::Volume(crate::settings::Volume::Effects)),
         ("General Settings", Setting::Messages),
         ("Mouse Controls", Setting::MouseSensitivity),
         ("Mouse Controls", Setting::Mouselook),
@@ -481,13 +484,13 @@ fn categories_without_settings_yet_say_coming_soon() {
         })
         .map(|entry| entry.label())
         .collect();
-    assert_eq!(coming_soon, ["Controller Setup", "Audio Settings"]);
+    assert_eq!(coming_soon, ["Controller Setup"]);
     let mut menu = menu();
-    open_category(&mut menu, "Audio Settings");
+    open_category(&mut menu, "Controller Setup");
     assert_eq!(menu.options.entries().len(), 1);
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.key(KeyCode::ArrowRight), None);
-    assert_eq!(menu.options.category.label(), "Audio Settings");
+    assert_eq!(menu.options.category.label(), "Controller Setup");
 }
 
 #[test]

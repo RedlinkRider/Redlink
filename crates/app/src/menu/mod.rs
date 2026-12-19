@@ -79,6 +79,7 @@ pub(super) enum MenuKind {
 /// `M_Responder`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum MenuShortcut {
+    SoundVolume,
     /// F1 shows the help screens.
     Help,
     /// F10 asks to quit; answering no returns to the game.
@@ -128,6 +129,10 @@ pub(super) enum MenuAction {
     ToggleMessages,
     ChangeScreenSize {
         larger: bool,
+    },
+    ChangeVolume {
+        volume: crate::settings::Volume,
+        increase: bool,
     },
     ChangeMouseSensitivity {
         faster: bool,
@@ -239,6 +244,11 @@ impl MenuController {
 
     /// Shows the settings only the Options menu has.
     pub(super) fn show_redlink_settings(&mut self, settings: &RedlinkSettings) {
+        self.doom.options.volumes = [
+            settings.master_volume,
+            settings.music_volume,
+            settings.effects_volume,
+        ];
         let options = &mut self.doom.options;
         options.shown_text = settings.shown_text;
         options.stretch_sky = settings.stretch_sky;
@@ -302,6 +312,7 @@ impl MenuController {
     pub(super) fn open_shortcut(&mut self, shortcut: MenuShortcut) {
         self.open(MenuKind::Doom);
         match shortcut {
+            MenuShortcut::SoundVolume => self.doom.open_sound_volume(),
             MenuShortcut::Help => self.doom.open_help(),
             MenuShortcut::Quit => {
                 self.doom.open_quit_confirm();

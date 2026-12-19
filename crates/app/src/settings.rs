@@ -284,7 +284,22 @@ impl Default for RedlinkSettings {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Volume {
+    Master,
+    Music,
+    Effects,
+}
+
 impl RedlinkSettings {
+    pub(crate) fn volume_mut(&mut self, volume: Volume) -> &mut u8 {
+        match volume {
+            Volume::Master => &mut self.master_volume,
+            Volume::Music => &mut self.music_volume,
+            Volume::Effects => &mut self.effects_volume,
+        }
+    }
+
     pub(crate) fn change_field_of_view(&mut self, wider: bool) {
         let current = FIELD_OF_VIEW_STEPS
             .iter()

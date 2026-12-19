@@ -469,6 +469,15 @@ impl WindowSession {
             MenuAction::ToggleScreenMelt => self.change_settings(|settings| {
                 settings.screen_melt = !settings.screen_melt;
             }),
+            MenuAction::ChangeVolume { volume, increase } => self
+                .change_redlink_settings(|settings| {
+                    let value = settings.volume_mut(volume);
+                    *value = if increase {
+                        value.saturating_add(5).min(100)
+                    } else {
+                        value.saturating_sub(5)
+                    };
+                }),
             MenuAction::ChangeMouseSensitivity { faster } => self
                 .change_settings(|settings| {
                     settings.change_mouse_sensitivity(faster);

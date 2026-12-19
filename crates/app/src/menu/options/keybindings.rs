@@ -45,6 +45,7 @@ pub(super) const ROWS: &[Entry] = &[
     Entry::Keys("Main Menu", &[KeyCode::Escape]),
     Entry::Keys("Quit While Loading", &[KeyCode::Escape]),
     Entry::Keys("Help", &[KeyCode::F1]),
+    Entry::Keys("Sound Volume", &[KeyCode::F4]),
     Entry::Keys("Toggle Detail", &[KeyCode::F5]),
     Entry::Keys("End Game", &[KeyCode::F7]),
     Entry::Keys("Toggle Messages", &[KeyCode::F8]),
