@@ -35,7 +35,10 @@ The native application owns an audio manager beside the window session. It selec
 levels, title screens, intermissions and finales, and applies valid mounted `IDMUS` selections.
 It decodes MUS or MIDI and constructs OPL players on the window thread, sharing the mounted
 GENMIDI bank. Matching resource and store identities avoid restarting the current track.
-Device failures report a warning and retry after five seconds without affecting simulation.
+Device failures report a warning and retry after five seconds without affecting simulation. Only an
+error that ends the stream counts as a failure: a lost device or host, or an invalidated stream.
+Underruns and the transient ALSA I/O error that PipeWire can report just after a stream opens
+leave the stream playing.
 `--no-sound` suppresses output, `--no-music` suppresses music, and `--no-sfx` mutes the effects
 bus. The simulation emits weapon sound effects when it executes the attack and
 keeps those cues separate from monster hearing. Weapon state changes also emit

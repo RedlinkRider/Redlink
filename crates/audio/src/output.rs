@@ -551,7 +551,8 @@ impl AudioOutput {
         self.push(Command::MasterGain(gain))
     }
 
-    /// Whether the device has reported a stream error.
+    /// Whether the device has reported an error that stopped the stream.
+    /// Underruns and other errors the backend recovers from do not count.
     #[must_use]
     pub fn stream_failed(&self) -> bool {
         self.stream_failed.load(Ordering::Relaxed)
@@ -591,11 +592,28 @@ where
         .build_output_stream::<T, _, _>(
             config,
             move |data, _| runtime.render(data),
-            move |_| failed.store(true, Ordering::Relaxed),
+            move |error: cpal::Error| {
+                if ends_stream(error.kind()) {
+                    failed.store(true, Ordering::Relaxed);
+                }
+            },
             None,
         )
         .map_err(OutputError::BuildStream)?;
     Ok(stream)
+}
+
+/// Whether a stream error stops the stream: the device or its host is gone,
+/// or the stream must be rebuilt. The backend keeps the stream running after
+/// any other error, such as an underrun or the transient ALSA I/O error that
+/// PipeWire's ALSA plugin can report just after a stream starts.
+const fn ends_stream(kind: cpal::ErrorKind) -> bool {
+    matches!(
+        kind,
+        cpal::ErrorKind::DeviceNotAvailable
+            | cpal::ErrorKind::HostUnavailable
+            | cpal::ErrorKind::StreamInvalidated
+    )
 }
 
 #[cfg(test)]

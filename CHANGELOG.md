@@ -4,6 +4,9 @@
 
 ### Fixed bugs
 
+- Start the music at once instead of five seconds late when the audio device reports a
+  transient error just after it opens.
+
 - Let sounds follow moving monsters and the player's movement, and stop them beyond hearing range.
 
 - Keep menu and player sounds when every channel is busy, giving way first with lift and

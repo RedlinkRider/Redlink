@@ -272,3 +272,13 @@ fn music_and_effects_are_audible_together_and_replacement_retires_old_player() {
     assert!(runtime.music.is_some());
     assert!(retired.pop().is_ok());
 }
+
+#[test]
+fn only_errors_that_stop_the_stream_mark_it_failed() {
+    assert!(!ends_stream(cpal::ErrorKind::Xrun));
+    assert!(!ends_stream(cpal::ErrorKind::DeviceChanged));
+    assert!(!ends_stream(cpal::ErrorKind::RealtimeDenied));
+    assert!(!ends_stream(cpal::ErrorKind::BackendError));
+    assert!(ends_stream(cpal::ErrorKind::DeviceNotAvailable));
+    assert!(ends_stream(cpal::ErrorKind::StreamInvalidated));
+}
