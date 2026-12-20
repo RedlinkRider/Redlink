@@ -4,6 +4,8 @@
 
 ### Fixed bugs
 
+- Play the player grunt when a locked door rejects Use.
+
 - Play heavy monster footsteps on their walk states.
 
 - Replay door motion sounds when an active door restarts or a monster reopens it.

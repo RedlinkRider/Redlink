@@ -67,6 +67,8 @@ pub enum SoundEffect {
     ShotgunCock,
     /// Failed use against a solid wall.
     NoWay,
+    /// Player grunt on locked use or a hard landing.
+    Grunt,
 }
 
 impl SoundEffect {
@@ -108,6 +110,7 @@ impl SoundEffect {
             Self::Explosion => "DSBAREXP",
             Self::ShotgunCock => "DSSGCOCK",
             Self::NoWay => "DSNOWAY",
+            Self::Grunt => "DSOOF",
             Self::ItemPickup => "DSITEMUP",
             Self::WeaponPickup => "DSWPNUP",
             Self::PowerPickup => "DSGETPOW",

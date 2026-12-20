@@ -192,6 +192,7 @@ impl SectorMovers {
             && let Some(lock) = door.lock
             && !body.has_keys_for(lock)
         {
+            level.emit_player_sound(SoundEffect::Grunt);
             return UseOutcome::Locked { line, lock };
         }
         let outcome = self.run_action(level, line, special, trigger.activation);
