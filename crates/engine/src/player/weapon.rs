@@ -405,6 +405,9 @@ impl PlayerWeapon {
         inventory: &mut PlayerInventory,
     ) -> Option<WeaponAttack> {
         if !self.has_ammo(*inventory) {
+            // QUIRK: A_FireCGun plays its pistol cue before its ammo check,
+            // so a refire frame with no ammo still sounds.
+            self.sound = Some(SoundEffect::Pistol);
             return None;
         }
         let accurate = self.refire == 0;

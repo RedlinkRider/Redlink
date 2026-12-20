@@ -35,7 +35,8 @@ impl SectorMovers {
         level.step_actors(target.map(PlayerBody::sight_body));
         self.run_monster_actions(level);
         hit_player(level, player.as_deref_mut());
-        self.move_planes(level, player);
+        self.move_planes(level, player.as_deref_mut());
+        emit_player_damage_sound(level, player);
         self.lights.step(level, self.clock.rate());
         self.switches.step(|line| {
             super::activation::emit_switch_sound(
@@ -219,13 +220,18 @@ fn hit_player(level: &mut RuntimeLevel, player: Option<&mut PlayerBody>) {
                 player.launch(rise);
             }
         }
-        let lost = player.apply_damage_from(hit.damage, Some(hit.attacker));
-        if lost > 0 {
-            level.emit_player_sound(if player.is_alive() {
-                SoundEffect::PlayerPain
-            } else {
-                SoundEffect::PlayerDeath
-            });
-        }
+        player.apply_damage_from(hit.damage, Some(hit.attacker));
+    }
+}
+
+/// Emits the player's damage cue due this tic, after every source of damage
+/// this tic has run.
+fn emit_player_damage_sound(
+    level: &mut RuntimeLevel,
+    player: Option<&mut PlayerBody>,
+) {
+    let sound = player.and_then(|player| player.take_damage_sound(level));
+    if let Some(sound) = sound {
+        level.emit_player_sound(sound);
     }
 }

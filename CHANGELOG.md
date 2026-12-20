@@ -13,6 +13,10 @@
 
 - Play Revenant swing, melee hit, and tracer launch sounds at their classic triggers.
 
+- Play the player pain and death cues for floor and crusher damage, delay the death cue to
+  the death animation, and add the Doom II overkill scream, the gib splat and the last
+  chaingun shot sound on an empty refire.
+
 - Play the player grunt when a locked door rejects Use.
 
 - Play heavy monster footsteps on their walk states.

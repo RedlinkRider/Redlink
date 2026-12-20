@@ -405,3 +405,31 @@ fn a_crusher_draws_blood_from_monsters_and_players_but_not_from_barrels() {
     assert!(body.inventory().health() < 100);
     assert!(blood(&level).is_some());
 }
+
+#[test]
+fn ceiling_crusher_damage_plays_the_pain_cue_on_each_hit() {
+    let mut level = RuntimeLevel::test_level(
+        &[(0., 64.)],
+        &[(p(100., -64.), p(100., 64.), Some(0), None, 0)],
+        p(0., 0.),
+    );
+    level.set_test_sector_tag(0, 9);
+    level.set_test_line_tag(0, 9);
+    level.set_test_line_special(0, 6);
+    let mut player = PlayerBody::spawn(&level).unwrap();
+    let mut movers =
+        SectorMovers::new(&mut level, SimulationRate::new(35.).unwrap());
+    movers.cross_line(
+        &mut level,
+        crate::LineCrossing { line: 0, from_front: true },
+    );
+    run_steps(&mut movers, &mut level, Some(&mut player), 12);
+    assert_eq!(player.inventory().health(), 80);
+    let pains = level
+        .take_sound_events()
+        .filter(|event| {
+            event.effect == redlink_definitions::SoundEffect::PlayerPain
+        })
+        .count();
+    assert_eq!(pains, 2);
+}

@@ -4,6 +4,7 @@ use crate::level::{DoomPlayerNumber, MapPoint, RuntimeLevel, SightBody};
 use crate::random::GameplayRandom;
 use crate::specials::KeyLock;
 use crate::tic_command::{TicCommandBuilder, TicInput};
+use redlink_definitions::SoundEffect;
 
 mod damage;
 mod interactions;
@@ -149,6 +150,10 @@ pub struct PlayerBody {
     /// Where the monster that last hurt the player stood. Source:
     /// `attacker`.
     attacker: Option<MapPoint>,
+    /// The pain cue queued by damage, drained once per world tic.
+    pending_sound: Option<SoundEffect>,
+    /// The death cue waiting for its death state to start.
+    death_cue: Option<damage::DeathCue>,
     weapon: Option<PlayerWeapon>,
     /// Whether attack is held now.
     attack_held: bool,
@@ -262,6 +267,8 @@ impl PlayerBody {
             damage_count: 0,
             bonus_count: 0,
             attacker: None,
+            pending_sound: None,
+            death_cue: None,
             weapon,
             attack_held: false,
             attack_pressed: false,
@@ -412,7 +419,7 @@ impl PlayerBody {
 
     pub(crate) fn take_weapon_sound(
         &mut self,
-    ) -> Option<redlink_definitions::SoundEffect> {
+    ) -> Option<SoundEffect> {
         self.weapon.as_mut()?.take_sound()
     }
 

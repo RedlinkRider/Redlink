@@ -481,3 +481,22 @@ fn a_ready_weapon_sways_with_the_bob_and_is_drawn_between_tics() {
     }
     assert_eq!(last, WEAPON_BOTTOM);
 }
+
+#[test]
+fn a_chaingun_refire_frame_without_bullets_still_plays_the_pistol_cue_once() {
+    let (mut weapon, mut inventory) = ready_with(WeaponType::Chaingun);
+    let bullets = inventory.ammo(AmmoType::Bullets);
+    inventory.use_ammo(AmmoType::Bullets, bullets - 1);
+    let mut shots = 0;
+    let mut cues = Vec::new();
+    for _ in 0..12 {
+        if let Some(WeaponAttack::GunShots { .. }) =
+            step(&mut weapon, true, true, &mut inventory)
+        {
+            shots += 1;
+        }
+        cues.extend(weapon.take_sound());
+    }
+    assert_eq!(shots, 1);
+    assert_eq!(cues, [SoundEffect::Pistol]);
+}

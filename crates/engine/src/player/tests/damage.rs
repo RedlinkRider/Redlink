@@ -1,6 +1,7 @@
 //! Damage, and the special of the sector underfoot.
 
 use super::*;
+use redlink_definitions::{GameMission, SoundEffect};
 
 #[test]
 fn player_damage_applies_armor_invulnerability_and_death() {
@@ -208,4 +209,127 @@ fn a_secret_sector_counts_once_when_stood_in() {
     sector_tics(&mut body, &mut map, 1, 40);
     assert_eq!(map.secret_totals().0, 1);
     assert_eq!(body.inventory().health(), 100);
+}
+
+/// Runs `tics` world tics with `body` and returns each player cue with the
+/// tic it played on, counted from 0.
+fn world_tics(
+    map: &mut RuntimeLevel,
+    body: &mut PlayerBody,
+    tics: u32,
+) -> Vec<(u32, SoundEffect)> {
+    let mut movers =
+        crate::SectorMovers::new(map, crate::SimulationRate::DEFAULT);
+    let mut cues = Vec::new();
+    for tic in 0..tics {
+        movers.tic(map, Some(body));
+        cues.extend(map.take_sound_events().map(|event| (tic, event.effect)));
+    }
+    cues
+}
+
+/// The cue drained on each of `tics` world tics after a blow, counted from 0
+/// on the blow's own tic.
+fn drained_cues(
+    body: &mut PlayerBody,
+    map: &RuntimeLevel,
+    tics: u32,
+) -> Vec<(u32, SoundEffect)> {
+    (0..tics)
+        .filter_map(|tic| body.take_damage_sound(map).map(|sound| (tic, sound)))
+        .collect()
+}
+
+#[test]
+fn a_damaging_floor_plays_the_pain_cue_on_each_hit() {
+    let mut map = level(&[]);
+    map.set_test_sector_light(0, 255, 5);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let cues = world_tics(&mut map, &mut body, 40);
+    assert_eq!(
+        cues,
+        [(0, SoundEffect::PlayerPain), (32, SoundEffect::PlayerPain)]
+    );
+}
+
+#[test]
+fn lethal_floor_damage_plays_the_death_cue_ten_tics_after_the_blow() {
+    let mut map = level(&[]);
+    map.set_test_sector_light(0, 255, 5);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.inventory.health = 5;
+    let cues = world_tics(&mut map, &mut body, 40);
+    assert!(!body.is_alive());
+    assert_eq!(cues, [(10, SoundEffect::PlayerDeath)]);
+}
+
+#[test]
+fn a_gib_death_plays_the_slop_cue_five_tics_after_the_blow_and_no_scream() {
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.apply_damage(250);
+    assert_eq!(
+        drained_cues(&mut body, &map, 20),
+        [(5, SoundEffect::Monster("DSSLOP"))]
+    );
+}
+
+#[test]
+fn commercial_overkill_below_minus_fifty_plays_the_high_death_cue() {
+    let mut map = level(&[]);
+    map.set_mission(GameMission::DoomII);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.apply_damage(160);
+    assert_eq!(
+        drained_cues(&mut body, &map, 20),
+        [(10, SoundEffect::PlayerDeathHigh)]
+    );
+
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.apply_damage(150);
+    assert_eq!(
+        drained_cues(&mut body, &map, 20),
+        [(10, SoundEffect::PlayerDeath)]
+    );
+
+    let map = level(&[]);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.apply_damage(160);
+    assert_eq!(
+        drained_cues(&mut body, &map, 20),
+        [(10, SoundEffect::PlayerDeath)]
+    );
+}
+
+#[test]
+fn god_mode_and_invulnerability_play_no_damage_cue() {
+    let mut map = level(&[]);
+    map.set_test_sector_light(0, 255, 5);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    assert!(body.toggle_god_mode());
+    assert!(world_tics(&mut map, &mut body, 40).is_empty());
+    body.apply_damage(50);
+    assert!(drained_cues(&mut body, &map, 20).is_empty());
+}
+
+#[test]
+fn a_monster_hit_plays_the_pain_cue_on_the_tic_it_lands() {
+    let mut map = level(&[]);
+    map.add_test_monster(p(60., 0.), 3001);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let mut movers =
+        crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
+    for _ in 0..350 {
+        movers.tic(&mut map, Some(&mut body));
+        let pains = map
+            .take_sound_events()
+            .filter(|event| event.effect == SoundEffect::PlayerPain)
+            .count();
+        if body.inventory().health() < 100 {
+            assert_eq!(pains, 1);
+            return;
+        }
+        assert_eq!(pains, 0);
+    }
+    panic!("the imp never hit the player");
 }

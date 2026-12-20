@@ -61,6 +61,9 @@ pub enum SoundEffect {
     PlayerPain,
     /// Player death cue.
     PlayerDeath,
+    /// Player death cue for a death below minus 50 health in a commercial
+    /// game, which Doom and its sequels play as `DSPDIEHI`.
+    PlayerDeathHigh,
     /// Barrel explosion and intermission tally completion cue.
     Explosion,
     /// Shotgun cock and intermission advance cue.
@@ -107,6 +110,7 @@ impl SoundEffect {
             Self::PlatformStop => "DSPSTOP",
             Self::PlayerPain => "DSPLPAIN",
             Self::PlayerDeath => "DSPLDETH",
+            Self::PlayerDeathHigh => "DSPDIEHI",
             Self::Explosion => "DSBAREXP",
             Self::ShotgunCock => "DSSGCOCK",
             Self::NoWay => "DSNOWAY",

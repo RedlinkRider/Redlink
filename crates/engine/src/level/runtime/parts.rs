@@ -3,6 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
+use redlink_definitions::GameMission;
+
 use super::grid::{build_line_grid, build_thing_grid};
 use super::spatial::sector_boxes;
 use super::{
@@ -93,6 +95,7 @@ impl RuntimeLevel {
             player_shadow: false,
             ghost_monsters: true,
             missing_weapons: &[],
+            mission: GameMission::Doom,
             missing_things: &[],
             boss_deaths: &[],
             step_ids: Vec::new(),

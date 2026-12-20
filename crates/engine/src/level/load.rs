@@ -39,6 +39,7 @@ impl RuntimeLevel {
         level.respawn = options.respawn;
         if let Some(iwad) = iwad {
             level.set_missing_weapons(iwad.missing_weapons);
+            level.set_mission(iwad.mission);
             level.missing_things = iwad.missing_things;
         }
         level.start_new_game(options.skill);

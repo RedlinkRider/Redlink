@@ -3,6 +3,7 @@
 use super::PlayerBody;
 use crate::level::{MapPoint, RuntimeLevel};
 use crate::specials::{SectorDamage, SuitProtection};
+use redlink_definitions::SoundEffect;
 
 /// Most damage the pain flash remembers. Source: `100` in `P_DamageMobj`.
 const MAX_DAMAGE_COUNT: u8 = 100;
@@ -13,6 +14,43 @@ const SUIT_LEAK_CHANCE: u8 = 5;
 /// Damage that god mode and invulnerability cannot stop. Source:
 /// `P_DamageMobj`.
 const UNBLOCKABLE_DAMAGE: u16 = 1000;
+/// Tics from a normal death blow to the death cue, which plays as the second
+/// death state starts. The first state's tics are not shortened by a random
+/// draw here. Source: `S_PLAY_DIE1` and `A_PlayerScream`.
+const DEATH_CUE_TICS: u8 = 10;
+/// Tics from a gib death blow to its cue, which plays as the second gib state
+/// starts. Source: `S_PLAY_XDIE1` and `A_XScream`.
+const GIB_CUE_TICS: u8 = 5;
+/// Health below which the player gibs: minus the spawn health of 100.
+/// Source: `P_KillMobj`.
+const GIB_HEALTH: i32 = -100;
+/// Health below which a commercial game plays the high death cue. Source:
+/// `A_PlayerScream`.
+const HIGH_DEATH_CUE_HEALTH: i32 = -50;
+
+/// A player death cue waiting for its death state to start.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct DeathCue {
+    /// Level tics left before the cue plays.
+    tics_left: u8,
+    /// Health after the death blow, which picks the high cue.
+    health: i32,
+    /// Whether the blow gibbed the player, which picks the gib cue.
+    gib: bool,
+}
+
+impl DeathCue {
+    /// The cue for this death in a game that is commercial or not.
+    fn sound(self, commercial: bool) -> SoundEffect {
+        if self.gib {
+            SoundEffect::Monster("DSSLOP")
+        } else if commercial && self.health < HIGH_DEATH_CUE_HEALTH {
+            SoundEffect::PlayerDeathHigh
+        } else {
+            SoundEffect::PlayerDeath
+        }
+    }
+}
 
 impl PlayerBody {
     /// Applies damage after invulnerability and armor. Returns health lost.
@@ -38,11 +76,48 @@ impl PlayerBody {
             return 0;
         }
         self.attacker = attacker;
+        let health = self.inventory.health;
         let (lost, taken) = self.inventory.apply_damage(amount);
+        if lost > 0 {
+            self.record_damage_cue(health, taken);
+        }
         let count = u16::from(self.damage_count).saturating_add(taken);
         self.damage_count =
             u8::try_from(count.min(MAX_DAMAGE_COUNT.into())).unwrap_or(0);
         lost
+    }
+
+    /// Queues the cue for damage that took health: pain while the player
+    /// lives, else the death cue. Source: `P_DamageMobj`.
+    fn record_damage_cue(&mut self, health: u16, taken: u16) {
+        // Pain is always queued: classic rolls P_Random against painchance
+        // 255, which fails only on a draw of 255, and that roll is not drawn.
+        let after = i32::from(health) - i32::from(taken);
+        if after > 0 {
+            self.pending_sound = Some(SoundEffect::PlayerPain);
+            return;
+        }
+        let gib = after < GIB_HEALTH;
+        let tics = if gib { GIB_CUE_TICS } else { DEATH_CUE_TICS };
+        self.death_cue = Some(DeathCue { tics_left: tics, health: after, gib });
+    }
+
+    /// Takes the player cue due this world tic: a pain queued by damage, or a
+    /// death cue whose second death state starts. Call once per world tic the
+    /// player is stepped.
+    pub(crate) fn take_damage_sound(
+        &mut self,
+        level: &RuntimeLevel,
+    ) -> Option<SoundEffect> {
+        if let Some(cue) = self.death_cue.as_mut() {
+            if cue.tics_left == 0 {
+                let sound = cue.sound(level.is_commercial());
+                self.death_cue = None;
+                return Some(sound);
+            }
+            cue.tics_left -= 1;
+        }
+        self.pending_sound.take()
     }
 
     /// Applies the special of the sector a live player stands on for one

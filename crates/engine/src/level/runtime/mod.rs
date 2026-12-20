@@ -9,7 +9,7 @@ use crate::things::{DoomThingKind, doom_thing_appearance};
 use redlink_definitions::actors::{
     ActorClass, BossDeathEffect, BossDeathSpecial, WeaponType, doom_actor,
 };
-use redlink_definitions::{LumpName, MapFormat, MapNodeChild};
+use redlink_definitions::{GameMission, LumpName, MapFormat, MapNodeChild};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use thiserror::Error;
@@ -424,6 +424,9 @@ pub struct RuntimeLevel {
     ghost_monsters: bool,
     /// Weapons the game lacks, which the player never selects.
     missing_weapons: &'static [WeaponType],
+    /// The game this map belongs to, which picks commercial rules such as
+    /// the high death cue.
+    mission: GameMission,
     /// Editor numbers of things the game lacks, which are not placed.
     pub(super) missing_things: &'static [u16],
     /// This map's boss death specials.
@@ -696,6 +699,18 @@ impl RuntimeLevel {
         weapons: &'static [WeaponType],
     ) {
         self.missing_weapons = weapons;
+    }
+
+    /// Whether the game is commercial, as Doom II, TNT and Plutonia are, and
+    /// not the retail Doom. Source: `gamemode == commercial`.
+    #[must_use]
+    pub(crate) const fn is_commercial(&self) -> bool {
+        !matches!(self.mission, GameMission::Doom)
+    }
+
+    /// Sets the game this map belongs to.
+    pub(crate) const fn set_mission(&mut self, mission: GameMission) {
+        self.mission = mission;
     }
 
     /// World tics since the level began. Source: `leveltime`.
