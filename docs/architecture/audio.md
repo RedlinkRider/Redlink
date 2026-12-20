@@ -118,7 +118,10 @@ music synthesizers independently of the world's 35 Hz tic.
 Classic level and cheat music identifiers are defined separately from playback. Resource lookup
 checks the map's direct `D_<map>` lump before applying edition-specific classic fallback names.
 It also resolves `D_INTRO` to `D_INTROA` for OPL playback when that lump exists. These rules do not
-read `MAPINFO`. Application level and screen changes use these lookups.
+read `MAPINFO`. Application level and screen changes use these lookups. Every track loops except
+the title music and `D_BUNNY`, which play once, as `S_StartMusic` plays them; the title music
+starts over each time the title picture comes round in the page cycle. The bunny scroll fires a
+pistol for each letter of "THE END" after the first.
 
 `MusicPlayer` consumes this frame-based timeline and sends events to the OPL synthesizer while
 rendering stereo frames. Looping restarts the score at its beginning. Non-looping playback keeps

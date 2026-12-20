@@ -4,6 +4,9 @@
 
 ### Fixed bugs
 
+- Play the title music and the bunny scroll music once instead of looping, start the title
+  music over each time the title picture returns, and fire a pistol as "THE END" spells out.
+
 - Start the music at once instead of five seconds late when the audio device reports a
   transient error just after it opens.
 

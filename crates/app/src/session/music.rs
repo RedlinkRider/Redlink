@@ -6,14 +6,28 @@ use redlink_resources::{LumpName, ResourceId, ResourceStore};
 use super::Session;
 use super::intermission::{GameScreen, SessionState};
 
+/// The music the current screen plays.
+pub(crate) struct MusicSelection {
+    /// The store that issued `id`, which keeps the ID tied to its mount.
+    pub(crate) store: Arc<ResourceStore>,
+    pub(crate) id: ResourceId,
+    /// Whether the track starts over when it ends. The title and bunny
+    /// tracks play once. Source: `S_StartMusic` in `D_DoAdvanceDemo` and
+    /// `F_Ticker`.
+    pub(crate) looping: bool,
+    /// Changes each time the screen starts the same track over.
+    pub(crate) start: u32,
+}
+
 impl Session {
-    /// Resolves the mounted music lump for the current screen. The returned
-    /// store keeps the resource ID tied to the mount that issued it.
+    /// Resolves the mounted music for the current screen.
     pub(crate) fn selected_music(
         &self,
         opl_intro: bool,
-    ) -> Option<(Arc<ResourceStore>, ResourceId)> {
+    ) -> Option<MusicSelection> {
         let resources = Arc::clone(self.resources.as_ref()?);
+        let mut looping = true;
+        let mut start = 0;
         let id = match self.game_screen() {
             GameScreen::Level => {
                 if let Some(track) = self.music_override {
@@ -25,8 +39,13 @@ impl Session {
             screen => {
                 let bunny_scroll = match &self.state {
                     SessionState::Intermission(state) => state.bunny_scroll(),
-                    _ => false,
+                    SessionState::Title(state) => {
+                        start = state.music_starts();
+                        false
+                    }
+                    SessionState::Playing => false,
                 };
+                looping = screen != GameScreen::Title && !bunny_scroll;
                 let track = screen_track(
                     screen,
                     self.map_naming_scheme?,
@@ -35,7 +54,7 @@ impl Session {
                 find_named_track(&resources, track, opl_intro)?
             }
         };
-        Some((resources, id))
+        Some(MusicSelection { store: resources, id, looping, start })
     }
 }
 

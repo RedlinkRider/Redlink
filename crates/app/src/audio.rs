@@ -12,6 +12,8 @@ use redlink_resources::{
 };
 use tracing::{debug, info, warn};
 
+use crate::session::MusicSelection;
+
 const MAX_EFFECT_CHANNELS: usize = 32;
 const DEVICE_RETRY_DELAY: Duration = Duration::from_secs(5);
 
@@ -19,11 +21,17 @@ const DEVICE_RETRY_DELAY: Duration = Duration::from_secs(5);
 struct MusicKey {
     store: Arc<ResourceStore>,
     id: ResourceId,
+    looping: bool,
+    /// A new value starts the same track over.
+    start: u32,
 }
 
 impl PartialEq for MusicKey {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.store, &other.store) && self.id == other.id
+        Arc::ptr_eq(&self.store, &other.store)
+            && self.id == other.id
+            && self.looping == other.looping
+            && self.start == other.start
     }
 }
 
@@ -335,11 +343,13 @@ impl AudioManager {
     }
 
     /// Synchronizes output with the session's current music selection.
-    pub(crate) fn sync(
-        &mut self,
-        selected: Option<(Arc<ResourceStore>, ResourceId)>,
-    ) {
-        let selected = selected.map(|(store, id)| MusicKey { store, id });
+    pub(crate) fn sync(&mut self, selected: Option<MusicSelection>) {
+        let selected = selected.map(|music| MusicKey {
+            store: music.store,
+            id: music.id,
+            looping: music.looping,
+            start: music.start,
+        });
         self.check_stream();
         if self.disabled || self.no_music {
             self.stop_current();
@@ -520,7 +530,7 @@ impl AudioManager {
             return Err(MusicLoadError::UnknownFormat);
         };
         let bank = self.load_bank(&key.store)?;
-        Ok(MusicPlayer::opl(Arc::new(score), bank, true))
+        Ok(MusicPlayer::opl(Arc::new(score), bank, key.looping))
     }
 
     fn load_bank(

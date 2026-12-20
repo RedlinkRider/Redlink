@@ -15,6 +15,14 @@ const TEXT_DELAY_TICS: u32 = 10;
 /// Tics before a press ends Doom II's text. Source: `F_Ticker`.
 const PRESS_DELAY_TICS: u32 = 50;
 
+/// Bunny scroll tic at which "THE END" starts spelling out, one letter
+/// every [`END_LETTER_TICS`], each with a pistol shot after the first.
+/// Source: `F_BunnyScroll`.
+const END_SPELL_TICS: u32 = 1180;
+const END_LETTER_TICS: u32 = 5;
+/// The last of the "THE END" pictures, `END6`.
+const END_LAST_LETTER: u32 = 6;
+
 /// The map whose finale goes on to the cast call. Source: `F_Ticker`.
 pub const CAST_MAP: &str = "MAP30";
 /// The map whose finale scrolls to the bunny. Source: `F_Drawer`.
@@ -110,7 +118,8 @@ impl Finale {
             return (self.leave_text(), None);
         }
         match &mut self.stage {
-            Stage::Text | Stage::BunnyScroll => (true, None),
+            Stage::Text => (true, None),
+            Stage::BunnyScroll => (true, self.end_letter_shot()),
             Stage::Cast(cast) => {
                 let death = button.then(|| cast.kill()).flatten();
                 let (changed, sound) = cast.tic();
@@ -118,6 +127,16 @@ impl Finale {
             }
             Stage::Art | Stage::TheEnd => (false, None),
         }
+    }
+
+    /// The pistol shot of each "THE END" letter after the first, as the
+    /// bunny scroll spells it out. Source: `F_BunnyScroll`.
+    fn end_letter_shot(&self) -> Option<redlink_definitions::SoundEffect> {
+        let since = self.stage_tics.checked_sub(END_SPELL_TICS)?;
+        let letter = since / END_LETTER_TICS;
+        (since % END_LETTER_TICS == 0
+            && (1..=END_LAST_LETTER).contains(&letter))
+        .then_some(redlink_definitions::SoundEffect::Pistol)
     }
 
     fn leave_text(&mut self) -> bool {
@@ -146,3 +165,6 @@ impl Finale {
             .unwrap_or(self.text)
     }
 }
+
+#[cfg(test)]
+mod tests;

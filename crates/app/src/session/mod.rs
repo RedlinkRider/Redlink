@@ -11,6 +11,8 @@ mod overlay_text;
 mod setup;
 mod title;
 
+pub(crate) use music::MusicSelection;
+
 #[cfg(feature = "devtools")]
 use glam::Vec3;
 use std::sync::Arc;
