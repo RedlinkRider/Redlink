@@ -139,6 +139,7 @@ impl RuntimeLevel {
             return false;
         };
         if states.melee.is_some() && self.in_melee_range(actor, target) {
+            self.actor_sound(id, ActorClass::attack_sound);
             self.enter_label(id, StateLabel::Melee, player);
             return true;
         }

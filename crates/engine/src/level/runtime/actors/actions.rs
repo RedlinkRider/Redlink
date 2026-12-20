@@ -15,25 +15,6 @@ impl RuntimeLevel {
         action: ActionFunction,
         player: Option<SightBody>,
     ) {
-        let attack = matches!(
-            action,
-            ActionFunction::PosAttack
-                | ActionFunction::SPosAttack
-                | ActionFunction::CPosAttack
-                | ActionFunction::TroopAttack
-                | ActionFunction::SargAttack
-                | ActionFunction::HeadAttack
-                | ActionFunction::BruisAttack
-                | ActionFunction::SkullAttack
-                | ActionFunction::CyberAttack
-                | ActionFunction::BspiAttack
-                | ActionFunction::FatAttack1
-                | ActionFunction::FatAttack2
-                | ActionFunction::FatAttack3
-        );
-        if attack {
-            self.actor_sound(id, ActorClass::attack_sound);
-        }
         match action {
             ActionFunction::Pain => {
                 self.actor_sound(id, ActorClass::pain_sound)
@@ -41,9 +22,7 @@ impl RuntimeLevel {
             ActionFunction::Scream => {
                 self.actor_sound(id, ActorClass::death_sound)
             }
-            ActionFunction::XScream => self.actor_sound(id, |_| {
-                Some(redlink_definitions::SoundEffect::Monster("DSSLOP"))
-            }),
+            ActionFunction::XScream => self.monster_sound(id, "DSSLOP"),
             ActionFunction::Look => self.look(id, player),
             ActionFunction::Chase => self.chase(id, player),
             ActionFunction::FaceTarget => {
@@ -61,11 +40,15 @@ impl RuntimeLevel {
                     self.missile_attack(id, player, class);
                 }
             }
-            ActionFunction::PosAttack | ActionFunction::CPosAttack => {
-                self.pos_attack(id, player);
+            ActionFunction::PosAttack => {
+                self.pos_attack(id, player, "DSPISTOL");
+            }
+            ActionFunction::CPosAttack => {
+                self.pos_attack(id, player, "DSSHOTGN");
             }
             ActionFunction::FatRaise => {
                 self.face_target(id, player);
+                self.monster_sound(id, "DSMANATK");
             }
             ActionFunction::FatAttack1 => {
                 self.fat_attack(id, player, FatVolley::First);
@@ -212,6 +195,13 @@ impl RuntimeLevel {
             self.actor_sound(id, ActorClass::sight_sound);
             self.enter_label(id, StateLabel::See, player);
         }
+    }
+
+    /// Plays the monster sound `lump` at the position of actor `id`.
+    pub(super) fn monster_sound(&mut self, id: ActorId, lump: &'static str) {
+        self.actor_sound(id, |_| {
+            Some(redlink_definitions::SoundEffect::Monster(lump))
+        });
     }
 
     pub(super) fn actor_sound(

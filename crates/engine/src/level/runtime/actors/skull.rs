@@ -29,6 +29,7 @@ impl RuntimeLevel {
         let Some((target, angle)) = self.face_target(id, player) else {
             return;
         };
+        self.monster_sound(id, "DSSKLATK");
         let Some(actor) = self.actors.get_mut(id) else { return };
         let (sin, cos) = angle.to_radians().sin_cos();
         let distance = approx_distance(

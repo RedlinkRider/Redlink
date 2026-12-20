@@ -161,7 +161,7 @@ impl RuntimeLevel {
             player,
             claw,
             Some(ActorClass::DoomImpBall),
-            None,
+            Some(redlink_definitions::SoundEffect::Monster("DSCLAW")),
         );
     }
 
@@ -200,7 +200,7 @@ impl RuntimeLevel {
             player,
             claw,
             Some(ActorClass::BaronBall),
-            None,
+            Some(redlink_definitions::SoundEffect::Monster("DSCLAW")),
         );
     }
 
@@ -312,15 +312,18 @@ impl RuntimeLevel {
         }
     }
 
-    /// `PosAttack`: one bullet of 3 to 15 damage.
+    /// `PosAttack` and `CPosAttack`: one bullet of 3 to 15 damage, with the
+    /// attack's `sound` once the target check passes.
     pub(super) fn pos_attack(
         &mut self,
         id: ActorId,
         player: Option<SightBody>,
+        sound: &'static str,
     ) {
         let Some((target, angle)) = self.face_target(id, player) else {
             return;
         };
+        self.monster_sound(id, sound);
         let slope = self.aim_slope(id, target);
         let spread = self.bullet_spread();
         let damage = self.bullet_damage();
@@ -336,6 +339,7 @@ impl RuntimeLevel {
         let Some((target, angle)) = self.face_target(id, player) else {
             return;
         };
+        self.monster_sound(id, "DSSHOTGN");
         let slope = self.aim_slope(id, target);
         for _ in 0..3 {
             let spread = self.bullet_spread();

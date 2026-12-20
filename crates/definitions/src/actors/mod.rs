@@ -205,6 +205,7 @@ impl ActorClass {
             | Self::FatShot => [Some("DSFIRSHT"), None, Some("DSFIRXPL")],
             Self::RevenantTracer => [Some("DSSKEATK"), None, Some("DSBAREXP")],
             Self::Rocket => [Some("DSRLAUNC"), None, Some("DSBAREXP")],
+            Self::ExplosiveBarrel => [None, None, Some("DSBAREXP")],
             Self::PlasmaBall | Self::ArachnotronPlasma => {
                 [Some("DSPLASMA"), None, Some("DSFIRXPL")]
             }
@@ -261,19 +262,12 @@ impl ActorClass {
         Some(crate::SoundEffect::Monster(lump))
     }
 
-    /// Classic attack cue for this actor, when its attack action has one.
+    /// Classic `attacksound` of a class that also has a melee state, which
+    /// `A_Chase` plays on entering melee range.
     #[must_use]
     pub const fn attack_sound(self) -> Option<crate::SoundEffect> {
         let lump = match self {
-            Self::ZombieMan => "DSPISTOL",
-            Self::ShotgunGuy => "DSSHOTGN",
-            Self::Demon
-            | Self::Spectre
-            | Self::DoomImp
-            | Self::BaronOfHell
-            | Self::HellKnight => "DSCLAW",
-            Self::Revenant => "DSSKESWG",
-            Self::Archvile => "DSVILATK",
+            Self::Demon | Self::Spectre => "DSSGTATK",
             _ => return None,
         };
         Some(crate::SoundEffect::Monster(lump))

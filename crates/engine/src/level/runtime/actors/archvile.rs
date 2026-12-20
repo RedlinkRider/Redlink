@@ -122,6 +122,7 @@ impl RuntimeLevel {
         actor.solid = true;
         actor.target = None;
         self.actors.relink(corpse);
+        self.monster_sound(corpse, "DSSLOP");
         self.enter_label(corpse, StateLabel::Raise, player);
     }
 

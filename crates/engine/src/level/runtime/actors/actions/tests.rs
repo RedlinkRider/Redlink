@@ -2,15 +2,24 @@ use super::approx_distance;
 use crate::level::runtime::{
     ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody,
 };
+use redlink_definitions::SoundEffect;
 use redlink_definitions::actors::ActionFunction;
 use redlink_definitions::actors::StateLabel;
 
 const ZOMBIEMAN: u16 = 3004;
+const IMP: u16 = 3001;
+const DEMON: u16 = 3002;
+const LOST_SOUL: u16 = 3006;
+const MANCUBUS: u16 = 67;
+const CHAINGUNNER: u16 = 65;
+const WOLF_SS: u16 = 84;
+const SPIDER: u16 = 7;
+const BARREL: u16 = 2035;
 
-/// One open room with a zombieman at the origin facing east.
-fn room_with_zombieman() -> (RuntimeLevel, ActorId) {
+/// One open room at the origin, with no monsters.
+fn open_room() -> RuntimeLevel {
     let point = |x, y| MapPoint { x, y };
-    let mut level = RuntimeLevel::test_level(
+    RuntimeLevel::test_level(
         &[(0.0, 128.0)],
         &[
             (point(-512.0, -512.0), point(512.0, -512.0), Some(0), None, 0),
@@ -19,7 +28,13 @@ fn room_with_zombieman() -> (RuntimeLevel, ActorId) {
             (point(-512.0, 512.0), point(-512.0, -512.0), Some(0), None, 0),
         ],
         point(0.0, 0.0),
-    );
+    )
+}
+
+/// One open room with a zombieman at the origin facing east.
+fn room_with_zombieman() -> (RuntimeLevel, ActorId) {
+    let point = |x, y| MapPoint { x, y };
+    let mut level = open_room();
     let thing = level.add_test_thing(point(0.0, 0.0), 0.0, ZOMBIEMAN, 0);
     let thing = *level.thing(thing).unwrap();
     let definition = crate::doom_monster_definition(ZOMBIEMAN).unwrap();
@@ -116,4 +131,91 @@ fn hoof_metal_and_spider_steps_emit_their_actor_position_cues() {
         );
         assert_eq!(sounds[0].position, Some(position));
     }
+}
+
+/// An open room with monster `type_id` at the origin targeting `target`.
+fn monster_room(
+    type_id: u16,
+    target: Option<ActorTarget>,
+) -> (RuntimeLevel, ActorId) {
+    let mut level = open_room();
+    let id = level.add_test_monster(MapPoint { x: 0.0, y: 0.0 }, type_id);
+    level.actors.get_mut(id).unwrap().target = target;
+    (level, id)
+}
+
+/// The monster sound lumps played since the last call.
+fn monster_cues(level: &mut RuntimeLevel) -> Vec<&'static str> {
+    level
+        .take_sound_events()
+        .filter_map(|event| match event.effect {
+            SoundEffect::Monster(lump) => Some(lump),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_demon_bites_silently_and_its_melee_entry_plays_the_attack_cue() {
+    let (mut level, demon) = monster_room(DEMON, Some(ActorTarget::Player));
+    let near = Some(player_at(40.0, 0.0));
+    level.call_action(demon, ActionFunction::SargAttack, near);
+    assert!(monster_cues(&mut level).is_empty());
+    level.call_action(demon, ActionFunction::Chase, near);
+    assert_eq!(label(&level, demon), StateLabel::Melee);
+    assert_eq!(monster_cues(&mut level), ["DSSGTATK"]);
+}
+
+#[test]
+fn an_imp_claws_with_its_cue_in_melee_range_and_throws_silently() {
+    let (mut level, imp) = monster_room(IMP, Some(ActorTarget::Player));
+    level.call_action(
+        imp,
+        ActionFunction::TroopAttack,
+        Some(player_at(300.0, 0.0)),
+    );
+    assert!(!monster_cues(&mut level).contains(&"DSCLAW"));
+    level.call_action(
+        imp,
+        ActionFunction::TroopAttack,
+        Some(player_at(40.0, 0.0)),
+    );
+    assert_eq!(monster_cues(&mut level), ["DSCLAW"]);
+}
+
+#[test]
+fn gunners_spiders_and_the_attacks_with_a_target_play_their_cues() {
+    for (type_id, action, lump) in [
+        (ZOMBIEMAN, ActionFunction::PosAttack, "DSPISTOL"),
+        (CHAINGUNNER, ActionFunction::CPosAttack, "DSSHOTGN"),
+        (WOLF_SS, ActionFunction::CPosAttack, "DSSHOTGN"),
+        (SPIDER, ActionFunction::SPosAttack, "DSSHOTGN"),
+        (LOST_SOUL, ActionFunction::SkullAttack, "DSSKLATK"),
+        (MANCUBUS, ActionFunction::FatRaise, "DSMANATK"),
+    ] {
+        let (mut level, id) = monster_room(type_id, Some(ActorTarget::Player));
+        level.call_action(id, action, Some(player_at(300.0, 0.0)));
+        assert_eq!(monster_cues(&mut level), [lump], "{action:?}");
+    }
+}
+
+#[test]
+fn attacks_without_a_target_play_no_cue() {
+    for (type_id, action) in [
+        (ZOMBIEMAN, ActionFunction::PosAttack),
+        (CHAINGUNNER, ActionFunction::CPosAttack),
+        (SPIDER, ActionFunction::SPosAttack),
+        (LOST_SOUL, ActionFunction::SkullAttack),
+    ] {
+        let (mut level, id) = monster_room(type_id, None);
+        level.call_action(id, action, Some(player_at(300.0, 0.0)));
+        assert!(monster_cues(&mut level).is_empty(), "{action:?}");
+    }
+}
+
+#[test]
+fn an_exploding_barrel_screams_its_death_cue() {
+    let (mut level, barrel) = monster_room(BARREL, None);
+    level.call_action(barrel, ActionFunction::Scream, None);
+    assert_eq!(monster_cues(&mut level), ["DSBAREXP"]);
 }

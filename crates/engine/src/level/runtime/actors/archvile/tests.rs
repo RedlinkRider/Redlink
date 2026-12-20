@@ -295,3 +295,20 @@ fn a_corpse_raised_whole_is_found_in_every_block_its_box_reaches() {
         level.actors_near(point(75., 0.), 8.).any(|actor| actor.id() == dead);
     assert!(beyond_edge);
 }
+
+#[test]
+fn a_raised_corpse_plays_the_resurrection_cue_at_its_position() {
+    let (mut level, vile) = room(ActorTarget::Player);
+    level.actors.get_mut(vile).unwrap().target = None;
+    let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
+    let _ = level.take_sound_events().count();
+    level.vile_chase(vile, None);
+    let sounds: Vec<_> = level.take_sound_events().collect();
+    assert_eq!(sounds.len(), 1);
+    assert_eq!(
+        sounds[0].effect,
+        redlink_definitions::SoundEffect::Monster("DSSLOP")
+    );
+    assert_eq!(sounds[0].origin, Some(dead));
+    assert_eq!(sounds[0].position, level.actor(dead).map(|a| a.position()));
+}

@@ -110,7 +110,7 @@ fn monster_bullets_bleed_the_player_or_puff_on_a_wall() {
     assert!(level.look_for_player(id, Some(player()), true));
     let mut hits = 0;
     for _ in 0..20 {
-        level.pos_attack(id, Some(player()));
+        level.pos_attack(id, Some(player()), "DSPISTOL");
         hits += level.take_player_damage().len();
     }
     let blood = effects(&level, ActorClass::Blood);

@@ -14,6 +14,9 @@
 
 - Play heavy monster footsteps on their walk states.
 
+- Play classic monster attack sounds: the demon lunge, melee-only claws, chaingunner, SS and Spider
+  Mastermind shots, the lost soul charge, the Mancubus windup, Arch-vile raises and barrel explosions.
+
 - Replay door motion sounds when an active door restarts or a monster reopens it.
 
 - Play teleport sounds at the fog positions, including on monster respawn.

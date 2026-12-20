@@ -277,7 +277,7 @@ fn monster_bullets_queue_the_special_lines_they_reach_for_gun_activation() {
     level.actors.get_mut(id).unwrap().target =
         Some(super::super::ActorTarget::Player);
     for _ in 0..10 {
-        level.pos_attack(id, Some(player_at(300.)));
+        level.pos_attack(id, Some(player_at(300.)), "DSPISTOL");
     }
     assert_eq!(level.take_monster_shot_lines(), [WALL; 10]);
     assert!(level.take_shot_lines().is_empty());

@@ -211,7 +211,7 @@ fn monster_bullets_hurt_the_monster_in_their_way() {
     let player = SightBody { position: point(300., 0.), ..player() };
     level.actors.get_mut(zombieman).unwrap().target = Some(ActorTarget::Player);
     for _ in 0..20 {
-        level.pos_attack(zombieman, Some(player));
+        level.pos_attack(zombieman, Some(player), "DSPISTOL");
     }
     assert!(level.actor(imp).unwrap().health() < 60);
     assert_eq!(target(&level, imp), Some(ActorTarget::Actor(zombieman)));
