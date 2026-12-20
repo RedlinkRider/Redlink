@@ -74,7 +74,73 @@ pub enum SoundEffect {
     Grunt,
 }
 
+/// Which sound keeps a channel when every channel is busy, most important
+/// first.
+///
+/// These groups are Redlink's own; the classic per-sound priority numbers
+/// are not used. A sound may take the channel of a sound in its own or a
+/// less important group, the oldest first.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum SoundPriority {
+    /// Menu, intermission and finale cues, which never give way to play.
+    Interface,
+    /// The player's own weapons, pain, death and feedback.
+    Player,
+    /// Monsters, missiles, explosions, teleports, doors and switches.
+    Event,
+    /// Moving floors, ceilings and lifts.
+    Ambient,
+}
+
 impl SoundEffect {
+    /// The priority group this effect plays at during play.
+    ///
+    /// ```
+    /// use redlink_definitions::{SoundEffect, SoundPriority};
+    /// assert_eq!(SoundEffect::Pistol.priority(), SoundPriority::Player);
+    /// assert!(SoundPriority::Player < SoundPriority::Ambient);
+    /// ```
+    #[must_use]
+    pub const fn priority(self) -> SoundPriority {
+        match self {
+            Self::Pistol
+            | Self::Shotgun
+            | Self::SuperShotgun
+            | Self::Rocket
+            | Self::Plasma
+            | Self::Punch
+            | Self::SawHit
+            | Self::SawMiss
+            | Self::BfgWindup
+            | Self::SuperShotgunOpen
+            | Self::SuperShotgunLoad
+            | Self::SuperShotgunClose
+            | Self::SawRaise
+            | Self::SawIdle
+            | Self::PlayerPain
+            | Self::PlayerDeath
+            | Self::PlayerDeathHigh
+            | Self::NoWay
+            | Self::Grunt
+            | Self::ItemPickup
+            | Self::WeaponPickup
+            | Self::PowerPickup => SoundPriority::Player,
+            Self::Monster(_)
+            | Self::Teleport
+            | Self::Switch
+            | Self::ExitSwitch
+            | Self::DoorOpen
+            | Self::DoorClose
+            | Self::BlazingDoorOpen
+            | Self::BlazingDoorClose
+            | Self::Explosion
+            | Self::ShotgunCock => SoundPriority::Event,
+            Self::StoneMove | Self::PlatformStart | Self::PlatformStop => {
+                SoundPriority::Ambient
+            }
+        }
+    }
+
     /// Classic global WAD lump for this digital effect.
     ///
     /// ```

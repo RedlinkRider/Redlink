@@ -41,7 +41,7 @@ mod music;
 mod par_times;
 mod sound;
 mod title_pages;
-pub use sound::SoundEffect;
+pub use sound::{SoundEffect, SoundPriority};
 
 pub use cast_call::{CAST_CALL, CastMember};
 pub use compat::{

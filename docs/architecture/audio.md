@@ -27,6 +27,9 @@ which a subsequent start replaces. Origin-based controls update that sound witho
 it. Lower numeric priorities are more important, as in Doom. At capacity, an originated start
 can replace the oldest sound with the worst eligible priority. A rejected start changes nothing.
 Anonymous starts preserve their non-stealing capacity behavior.
+The app plays each effect at the priority of its `SoundPriority` group in `redlink-definitions`:
+interface cues first, then the player's own sounds, then monster and world events, then moving
+floors, ceilings and lifts. These groups are Redlink's own, not the classic per-sound numbers.
 
 The native application owns an audio manager beside the window session. It selects music for
 levels, title screens, intermissions and finales, and applies valid mounted `IDMUS` selections.

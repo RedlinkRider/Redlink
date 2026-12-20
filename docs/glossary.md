@@ -444,6 +444,8 @@ for a classic or community concept.
   separation. Source: `S_AdjustSoundParams`.
 * **Sound origin.** The position or object from which a sound plays.
   Source: `S_StartSound` and `S_StopSound`.
+* **Sound priority.** Which sound keeps a channel when every channel is
+  busy. Source: the `priority` of `sfxinfo_t` and `S_getChannel`.
 * **Pitch.** The playback-rate adjustment of a sound effect. Source:
   `S_StartSound` and its pitch argument to `I_StartSound`.
 

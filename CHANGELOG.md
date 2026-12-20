@@ -6,6 +6,9 @@
 
 - Let sounds follow moving monsters and the player's movement, and stop them beyond hearing range.
 
+- Keep menu and player sounds when every channel is busy, giving way first with lift and
+  moving-floor sounds, then monster and world sounds.
+
 - Pick the classic random sight and death cues for gunners and imps, play the Spider Mastermind and
   Cyberdemon cues at full volume, and play the spawn cube and shot cues at their classic triggers.
 

@@ -266,6 +266,7 @@ impl WindowSession {
                     effect,
                     None,
                     [1.0; 2],
+                    redlink_definitions::SoundPriority::Interface,
                 );
             }
             for (event, listener, facing) in self.session.take_sound_events() {
@@ -282,6 +283,7 @@ impl WindowSession {
                     event.effect,
                     audio::mixer_origin(event.origin),
                     gain,
+                    event.effect.priority(),
                 );
                 if let Some(played) = played {
                     self.audio.track(played, event.origin, position, gain, now);

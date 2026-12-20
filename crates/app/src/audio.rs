@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use redlink_audio::{
     AudioOutput, DmxSound, MusicPlayer, MusicScore, SoundOrigin, spatial_gains,
 };
-use redlink_definitions::SoundEffect;
+use redlink_definitions::{SoundEffect, SoundPriority};
 use redlink_resources::{
     GenmidiBank, LumpName, LumpNameError, Namespace, ResourceError, ResourceId,
     ResourceStore,
@@ -14,7 +14,6 @@ use tracing::{debug, info, warn};
 
 const MAX_EFFECT_CHANNELS: usize = 32;
 const DEVICE_RETRY_DELAY: Duration = Duration::from_secs(5);
-const WEAPON_SOUND_PRIORITY: u16 = 64;
 
 #[derive(Clone, Debug)]
 struct MusicKey {
@@ -190,15 +189,26 @@ pub(crate) fn mixer_origin(
     Some(SoundOrigin::new(key))
 }
 
+/// Mixer priority of a priority group: lower numbers keep their channel.
+const fn mixer_priority(priority: SoundPriority) -> u16 {
+    match priority {
+        SoundPriority::Interface => 0,
+        SoundPriority::Player => 64,
+        SoundPriority::Event => 128,
+        SoundPriority::Ambient => 192,
+    }
+}
+
 impl AudioManager {
-    /// Starts a game effect and returns its mixer key with its length, or
-    /// `None` when it did not start.
+    /// Starts a game effect at `priority` and returns its mixer key with its
+    /// length, or `None` when it did not start.
     pub(crate) fn play_game_effect(
         &mut self,
         store: Arc<ResourceStore>,
         effect: SoundEffect,
         origin: Option<SoundOrigin>,
         gain: [f32; 2],
+        priority: SoundPriority,
     ) -> Option<(SoundOrigin, Duration)> {
         if self.disabled || self.no_sfx {
             return None;
@@ -215,7 +225,8 @@ impl AudioManager {
             }
             origin
         });
-        self.play_effect(store, id, origin, gain).map(|length| (origin, length))
+        self.play_effect(store, id, origin, gain, mixer_priority(priority))
+            .map(|length| (origin, length))
     }
 
     /// Records a started game effect so its gains follow its source.
@@ -418,6 +429,7 @@ impl AudioManager {
         id: ResourceId,
         origin: SoundOrigin,
         gain: [f32; 2],
+        priority: u16,
     ) -> Option<Duration> {
         if self.disabled || self.no_sfx {
             return None;
@@ -437,7 +449,7 @@ impl AudioManager {
             sound.samples().len() as f64 / f64::from(sound.sample_rate()),
         );
         let output = self.output.as_mut()?;
-        match output.play(sound, gain, origin, WEAPON_SOUND_PRIORITY, 1.0) {
+        match output.play(sound, gain, origin, priority, 1.0) {
             Ok(()) => Some(length),
             Err(error) => {
                 warn!(%error, "could not queue sound effect");
@@ -534,6 +546,21 @@ mod tests {
     use redlink_engine::SoundOrigin as EngineOrigin;
 
     use super::*;
+
+    #[test]
+    fn more_important_groups_get_lower_mixer_priorities() {
+        let groups = [
+            SoundPriority::Interface,
+            SoundPriority::Player,
+            SoundPriority::Event,
+            SoundPriority::Ambient,
+        ];
+        assert!(
+            groups.windows(2).all(|pair| {
+                mixer_priority(pair[0]) < mixer_priority(pair[1])
+            })
+        );
+    }
 
     #[test]
     fn player_and_anonymous_origins_map_to_their_keys() {
