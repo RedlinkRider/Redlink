@@ -417,9 +417,7 @@ impl PlayerBody {
         self.weapon.as_mut().is_some_and(PlayerWeapon::take_noise)
     }
 
-    pub(crate) fn take_weapon_sound(
-        &mut self,
-    ) -> Option<SoundEffect> {
+    pub(crate) fn take_weapon_sound(&mut self) -> Option<SoundEffect> {
         self.weapon.as_mut()?.take_sound()
     }
 

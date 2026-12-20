@@ -148,7 +148,12 @@ impl Door {
                 self.close(level, sector, floor, ceiling, occupant, rate)
             }
         };
-        if self.phase != phase {
+        // A closing door that turns back up has announced its reopening
+        // already, in `close`.
+        if self.phase != phase
+            && !(phase == DoorPhase::Closing
+                && self.phase == DoorPhase::Opening)
+        {
             self.motion_announced = false;
         }
         status
@@ -168,9 +173,7 @@ impl Door {
             _ => return,
         };
         self.motion_announced = true;
-        if let Some(position) = level.sector_sound_position(sector) {
-            level.emit_world_sound(effect, position);
-        }
+        emit_door_sound(level, sector, effect);
     }
 
     /// Raises the ceiling from `ceiling` toward the open height.
@@ -215,15 +218,25 @@ impl Door {
         let reached = ceiling - travel <= floor;
         let next = if reached { floor } else { ceiling - travel };
         set_ceiling(level, sector, next);
+        let blazing = self.action.speed >= doom::BLAZING_DOOR_SPEED;
         if !occupant_fits(level, sector, occupant) {
             set_ceiling(level, sector, ceiling);
             if self.action.kind != DoorKind::CloseStay {
                 self.phase = DoorPhase::Opening;
+                self.motion_announced = true;
+                // QUIRK: a blocked blazing door reopens with the normal door
+                // sound, as `T_VerticalDoor` plays it for every door kind.
+                emit_door_sound(level, sector, SoundEffect::DoorOpen);
             }
             return DoorStatus::Active;
         }
         if !reached {
             return DoorStatus::Active;
+        }
+        if blazing {
+            // A blazing door sounds again as it shuts. Source:
+            // `T_VerticalDoor`.
+            emit_door_sound(level, sector, SoundEffect::BlazingDoorClose);
         }
         self.arrive(DoorKind::CloseWaitOpen, rate)
     }
@@ -365,12 +378,29 @@ impl SectorMovers {
             if !self.ceiling_slot_available(level, sector) {
                 continue;
             }
-            if let Some(door) = Door::start(level, sector, action) {
+            if let Some(mut door) = Door::start(level, sector, action) {
+                // A tagged door that is already open opens without a sound.
+                // Source: `EV_DoDoor`.
+                door.motion_announced = door.phase == DoorPhase::Opening
+                    && level.sector(sector).is_some_and(|state| {
+                        state.ceiling_height == door.open_height
+                    });
                 self.doors.insert(sector, door);
                 count += 1;
             }
         }
         count
+    }
+}
+
+/// Plays a door cue at its sector's sound position.
+fn emit_door_sound(
+    level: &mut RuntimeLevel,
+    sector: RuntimeSectorId,
+    effect: SoundEffect,
+) {
+    if let Some(position) = level.sector_sound_position(sector) {
+        level.emit_world_sound(effect, position);
     }
 }
 

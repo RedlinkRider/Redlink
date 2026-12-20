@@ -17,6 +17,9 @@
   the death animation, and add the Doom II overkill scream, the gib splat and the last
   chaingun shot sound on an empty refire.
 
+- Play the blazing door's closing sound again as it shuts, the normal door sound when a
+  blocked blazing door reopens, and no sound for a tagged door that is already open.
+
 - Play the player grunt when a locked door rejects Use.
 
 - Play heavy monster footsteps on their walk states.

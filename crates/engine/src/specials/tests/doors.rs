@@ -298,6 +298,43 @@ fn open_stay_doors_remain_open_and_consume_their_special() {
 }
 
 #[test]
+fn a_blazing_door_sounds_as_it_opens_starts_closing_and_shuts() {
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_line_special(WEST_DOOR_LINE, 117);
+    let body = PlayerBody::spawn(&level).unwrap();
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+    movers.use_line(&mut level, &body);
+    run_seconds(&mut movers, &mut level, None, 10.0);
+    let effects: Vec<_> =
+        level.take_sound_events().map(|sound| sound.effect).collect();
+    use redlink_definitions::SoundEffect::{BlazingDoorClose, BlazingDoorOpen};
+    assert_eq!(effects, [BlazingDoorOpen, BlazingDoorClose, BlazingDoorClose]);
+    assert_eq!(door_ceiling(&level), 0.0);
+}
+
+#[test]
+fn a_blocked_blazing_door_reopens_with_the_normal_door_sound() {
+    let mut level = corridor(72., p(-40., 0.), &[]);
+    level.set_test_line_special(WEST_DOOR_LINE, 117);
+    let user = PlayerBody::spawn(&level).unwrap();
+    let mut occupant = body_at(72., p(8., 0.), 0.);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+    movers.use_line(&mut level, &user);
+    let mut effects = Vec::new();
+    for _ in 0..700 {
+        run_steps(&mut movers, &mut level, Some(&mut occupant), 1);
+        effects.extend(level.take_sound_events().map(|sound| sound.effect));
+        if effects.len() >= 3 {
+            break;
+        }
+    }
+    use redlink_definitions::SoundEffect::{
+        BlazingDoorClose, BlazingDoorOpen, DoorOpen,
+    };
+    assert_eq!(effects, [BlazingDoorOpen, BlazingDoorClose, DoorOpen]);
+}
+
+#[test]
 fn blazing_doors_open_four_times_faster() {
     let mut level = corridor(0., p(-40., 0.), &[]);
     level.set_test_line_special(WEST_DOOR_LINE, 117);
@@ -372,6 +409,19 @@ fn boss_deaths_blaze_open_doors_tagged_666_and_exit() {
 
     movers.start_boss_death(&mut level, BossDeathEffect::ExitLevel);
     assert_eq!(movers.take_exit_request(), Some(ExitKind::Normal));
+}
+
+#[test]
+fn a_tagged_door_that_is_already_open_opens_silently() {
+    let mut level = corridor(DOOR_OPEN_HEIGHT, p(-40., 0.), &[]);
+    level.set_test_sector_tag(DOOR, 666);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+    movers.start_boss_death(
+        &mut level,
+        BossDeathEffect::BlazeOpenDoor { tag: 666 },
+    );
+    run_seconds(&mut movers, &mut level, None, 1.0);
+    assert_eq!(level.take_sound_events().count(), 0);
 }
 
 #[test]
