@@ -3,7 +3,7 @@
 
 use crate::ActorState;
 use redlink_definitions::actors::{ActorClass, ActorDefinition, StateLabel};
-use redlink_definitions::{CAST_CALL, GameMission};
+use redlink_definitions::{CAST_CALL, GameMission, SoundEffect};
 
 /// State changes a member walks before it attacks, and before it stops
 /// attacking. Source: `castframes`.
@@ -71,6 +71,8 @@ impl CastCall {
             CAST_CALL.get(self.member).and_then(|member| {
                 member.class.definition().class.sight_sound()
             })
+        } else if before.1 != self.state {
+            attack_sound(self.state)
         } else {
             None
         };
@@ -156,6 +158,50 @@ impl CastCall {
         self.frames = 0;
         self.dying = false;
     }
+}
+
+// Doom's F_CastTicker cues mapped to each Redlink attack sequence.
+// Helion also plays the player's cue when entering the attack.
+fn attack_sound(state: ActorState) -> Option<SoundEffect> {
+    use StateLabel::{Melee, Missile};
+
+    let lump = match (state.definition().class, state.label(), state.index()) {
+        (ActorClass::DoomPlayer, Missile, 0) => {
+            return Some(SoundEffect::SuperShotgun);
+        }
+        (ActorClass::ZombieMan, Missile, 1) => {
+            return Some(SoundEffect::Pistol);
+        }
+        (ActorClass::ShotgunGuy, Missile, 1)
+        | (ActorClass::ChaingunGuy, Missile, 1..=3)
+        | (ActorClass::SpiderMastermind, Missile, 1 | 2) => {
+            return Some(SoundEffect::Shotgun);
+        }
+        (ActorClass::Archvile, Missile, 1) => "DSVILATK",
+        (ActorClass::Revenant, Melee, 1) => "DSSKESWG",
+        (ActorClass::Revenant, Melee, 3) => "DSSKEPCH",
+        (ActorClass::Revenant, Missile, 1) => "DSSKEATK",
+        (ActorClass::Fatso, Missile, 1 | 4 | 7)
+        | (
+            ActorClass::BaronOfHell
+            | ActorClass::HellKnight
+            | ActorClass::Cacodemon,
+            Melee | Missile,
+            1,
+        ) => "DSFIRSHT",
+        (ActorClass::DoomImp, Melee | Missile, 2) => "DSCLAW",
+        (ActorClass::Demon, Melee, 1) => "DSSGTATK",
+        (ActorClass::LostSoul, Missile, 1)
+        | (ActorClass::PainElemental, Missile, 2) => "DSSKLATK",
+        (ActorClass::Arachnotron, Missile, 1) => {
+            return Some(SoundEffect::Plasma);
+        }
+        (ActorClass::Cyberdemon, Missile, 1 | 3 | 5) => {
+            return Some(SoundEffect::Rocket);
+        }
+        _ => return None,
+    };
+    Some(SoundEffect::Monster(lump))
 }
 
 fn see_state(definition: &'static ActorDefinition) -> Option<ActorState> {

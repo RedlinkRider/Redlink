@@ -25,7 +25,11 @@ fn a_member_walks_twelve_states_then_attacks_and_walks_again() {
     run_tics(&mut cast, 1);
     assert_eq!(label(&cast), StateLabel::Missile);
     // Its attack lasts 10, 8 and 8 tics before it walks again.
-    run_tics(&mut cast, 26);
+    for _ in 0..9 {
+        assert_eq!(cast.tic().1, None);
+    }
+    assert_eq!(cast.tic().1, Some(redlink_definitions::SoundEffect::Pistol));
+    run_tics(&mut cast, 16);
     assert_eq!(label(&cast), StateLabel::See);
     assert!(!cast.attacking);
 }

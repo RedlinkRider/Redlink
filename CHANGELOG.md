@@ -19,7 +19,7 @@
 
 ### Features
 
-- Play cast-member sight and death sounds during the Doom II monster roster.
+- Play cast-member sight, attack, and death sounds during the Doom II monster roster.
 
 - Play Boss Brain awake, pain, death, spit, and spawn-cube sounds.
 
