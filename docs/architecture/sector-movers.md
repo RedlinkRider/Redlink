@@ -338,7 +338,7 @@ that cannot fit a player and skips destination things not spawned at the current
 
 The player telefrags whatever stands at the destination. Monsters teleport through the same lines and through 125 and
 126, but telefrag only on MAP30; elsewhere an occupied destination stops them. Teleport fog appears where the body left
-and 20 units in front of where it arrives. Teleports make no sound yet, since Redlink has no audio.
+and 20 units in front of where it arrives. Each fog plays the teleport sound from itself.
 
 ## Exits
 

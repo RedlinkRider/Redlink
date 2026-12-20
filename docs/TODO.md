@@ -36,12 +36,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 ## Next: playable vertical slice
 
-- [ ] Add sounds once an audio system exists:
-  - [ ] positional sound effects for weapons, pickups, doors and lifts;
-  - [ ] monster sight, active, attack, pain and death sounds, which the
-    `Pain`, `Scream`, `XScream`, `Metal` and `Hoof` action functions now
-    skip; and
-  - [ ] the player's pain and death sounds.
 - [ ] Test gun-activated actions 24, 46 and 47 in a playable map, including
   switch feedback.
 - [ ] Verify door motion and pegging visually against a rendered oracle.
@@ -177,9 +171,13 @@ parity plan unless a step is needed sooner.
 
 Expand these into smaller tasks only as their prerequisites become active.
 
-- [ ] Sound propagation, positional audio, music and volume controls,
-  including the Options menu's Sound Volume page and F4. Native music playback
-  and the music change `IDMUS` are implemented.
+- [ ] Audio left over from the audio parity series (see `docs/audio-parity.md`):
+  - [ ] DSITMBK when an item respawns, once a deathmatch mode respawns items.
+  - [ ] An option for random sound pitch, off by default as in Doom 1.9 and
+    Helion.
+  - [ ] The original's map 8 exception to the sound hearing range.
+  - [ ] Multiplayer chat cues.
+  - [ ] Save and load cues on F2, F3, F6 and F9, once saving exists.
 - [ ] Implement compatibility with notable engine bugs (on/off):
   - [ ] any other later proven to be matter of interest.
   - [ ] Also do a more thorough research for neede compatibility options.
