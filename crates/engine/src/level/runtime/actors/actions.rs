@@ -32,7 +32,6 @@ impl RuntimeLevel {
                 | ActionFunction::FatAttack3
                 | ActionFunction::SkelMissile
                 | ActionFunction::SkelFist
-                | ActionFunction::VileAttack
         );
         if attack {
             self.actor_sound(id, ActorClass::attack_sound);
@@ -117,12 +116,25 @@ impl RuntimeLevel {
             ActionFunction::SpawnSound | ActionFunction::SpawnFly => {
                 self.spawn_fly(id, player);
             }
+            ActionFunction::VileStart => self.actor_sound(id, |_| {
+                Some(redlink_definitions::SoundEffect::Monster("DSVILATK"))
+            }),
+            ActionFunction::StartFire => {
+                self.actor_sound(id, |_| {
+                    Some(redlink_definitions::SoundEffect::Monster("DSFLAMST"))
+                });
+                self.fire(id, player);
+            }
+            ActionFunction::FireCrackle => {
+                self.actor_sound(id, |_| {
+                    Some(redlink_definitions::SoundEffect::Monster("DSFLAME"))
+                });
+                self.fire(id, player);
+            }
             ActionFunction::VileChase => self.vile_chase(id, player),
             ActionFunction::VileTarget => self.vile_target(id, player),
             ActionFunction::VileAttack => self.vile_attack(id, player),
-            ActionFunction::StartFire
-            | ActionFunction::Fire
-            | ActionFunction::FireCrackle => self.fire(id, player),
+            ActionFunction::Fire => self.fire(id, player),
             ActionFunction::SpidRefire => self.refire(id, player, 10),
             ActionFunction::CPosRefire => self.refire(id, player, 40),
             ActionFunction::Explode => self.explode(id, player),

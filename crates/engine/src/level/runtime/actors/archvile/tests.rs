@@ -68,6 +68,45 @@ fn the_attack_hurts_and_launches_the_player_then_the_fire_explodes() {
         .collect();
     // The fire explodes 24 units before the player, 8 from its edge.
     assert_eq!(hits, [(20, Some(10.)), (62, None)]);
+    let sounds: Vec<_> = level.take_sound_events().collect();
+    assert!(sounds.iter().any(|sound| {
+        sound.effect == redlink_definitions::SoundEffect::Explosion
+            && sound.position == Some(point(0., 0.))
+    }));
+}
+
+#[test]
+fn vile_start_and_fire_actions_emit_their_positional_cues() {
+    use redlink_definitions::actors::ActionFunction;
+    let (mut level, vile) = room(ActorTarget::Player);
+    let position = level.actor(vile).unwrap().position();
+    level.call_action(vile, ActionFunction::VileStart, None);
+    let sounds: Vec<_> = level.take_sound_events().collect();
+    assert_eq!(sounds.len(), 1);
+    assert_eq!(
+        sounds[0].effect,
+        redlink_definitions::SoundEffect::Monster("DSVILATK")
+    );
+    assert_eq!(sounds[0].position, Some(position));
+
+    level.vile_target(vile, Some(player()));
+    let fire = fire(&level);
+    for (action, lump) in [
+        (ActionFunction::StartFire, "DSFLAMST"),
+        (ActionFunction::FireCrackle, "DSFLAME"),
+    ] {
+        level.call_action(fire, action, Some(player()));
+        let sounds: Vec<_> = level.take_sound_events().collect();
+        assert_eq!(sounds.len(), 1);
+        assert_eq!(
+            sounds[0].effect,
+            redlink_definitions::SoundEffect::Monster(lump)
+        );
+        assert_eq!(
+            sounds[0].position,
+            level.actor(fire).map(|actor| actor.position())
+        );
+    }
 }
 
 #[test]

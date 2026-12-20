@@ -198,7 +198,11 @@ impl RuntimeLevel {
         if !self.check_sight(vile.sight_body(), target) {
             return;
         }
-        let (victim, fire) = (vile.target, vile.fire);
+        let (victim, fire, inflictor, attacker) =
+            (vile.target, vile.fire, vile.sight_body(), vile.position);
+        self.actor_sound(id, |_| {
+            Some(redlink_definitions::SoundEffect::Explosion)
+        });
         if let Some(ActorTarget::Actor(victim)) = victim {
             self.damage_by_actor(victim, VILE_DAMAGE, id, player);
             if let Some(actor) = self.actors.get_mut(victim) {
@@ -211,8 +215,8 @@ impl RuntimeLevel {
             self.events.player_hits.push(PlayerHit {
                 damage: VILE_DAMAGE,
                 rise: Some(VILE_LAUNCH / f64::from(PLAYER_MASS)),
-                inflictor: vile.sight_body(),
-                attacker: vile.position,
+                inflictor,
+                attacker,
             });
         }
         let Some((fire, feet_z)) = fire
