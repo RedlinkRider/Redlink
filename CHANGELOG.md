@@ -6,6 +6,8 @@
 
 - Play Arch-vile windup, fire crackle, and blast sounds at their action triggers.
 
+- Play Revenant swing, melee hit, and tracer launch sounds at their classic triggers.
+
 - Play the player grunt when a locked door rejects Use.
 
 - Play heavy monster footsteps on their walk states.

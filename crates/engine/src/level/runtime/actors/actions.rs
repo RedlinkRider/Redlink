@@ -30,8 +30,6 @@ impl RuntimeLevel {
                 | ActionFunction::FatAttack1
                 | ActionFunction::FatAttack2
                 | ActionFunction::FatAttack3
-                | ActionFunction::SkelMissile
-                | ActionFunction::SkelFist
         );
         if attack {
             self.actor_sound(id, ActorClass::attack_sound);
@@ -81,7 +79,13 @@ impl RuntimeLevel {
             ActionFunction::PainAttack => self.pain_attack(id, player),
             ActionFunction::PainDie => self.pain_die(id, player),
             ActionFunction::SkelWhoosh => {
-                self.face_target(id, player);
+                if self.face_target(id, player).is_some() {
+                    self.actor_sound(id, |_| {
+                        Some(redlink_definitions::SoundEffect::Monster(
+                            "DSSKESWG",
+                        ))
+                    });
+                }
             }
             ActionFunction::SkelFist => self.skel_fist(id, player),
             ActionFunction::SkelMissile => self.skel_missile(id, player),
@@ -213,7 +217,7 @@ impl RuntimeLevel {
     pub(super) fn actor_sound(
         &mut self,
         id: ActorId,
-        select: fn(ActorClass) -> Option<redlink_definitions::SoundEffect>,
+        select: impl FnOnce(ActorClass) -> Option<redlink_definitions::SoundEffect>,
     ) {
         let Some(actor) = self.actors.get(id) else { return };
         let Some(effect) =

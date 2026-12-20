@@ -1,5 +1,7 @@
 use super::super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::super::{ActorId, ActorTarget};
+use redlink_definitions::SoundEffect;
+use redlink_definitions::actors::ActionFunction;
 use redlink_definitions::actors::ActorClass;
 
 const REVENANT: u16 = 66;
@@ -38,6 +40,59 @@ fn count(level: &RuntimeLevel, class: ActorClass) -> Vec<ActorId> {
         })
         .map(|actor| actor.id())
         .collect()
+}
+
+fn revenant_level() -> (RuntimeLevel, ActorId) {
+    let lines = [
+        (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+        (point(512., -512.), point(512., 512.), Some(0), None, 0),
+        (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+        (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+    ];
+    let mut level =
+        RuntimeLevel::test_level(&[(0., 128.)], &lines, point(0., 0.));
+    let revenant = level.add_test_monster(point(0., 0.), REVENANT);
+    (level, revenant)
+}
+
+#[test]
+fn revenant_swing_requires_target_and_punch_sound_requires_melee_range() {
+    let (mut level, revenant) = revenant_level();
+    level.call_action(revenant, ActionFunction::SkelWhoosh, None);
+    assert!(level.take_sound_events().next().is_none());
+
+    level.actors.get_mut(revenant).unwrap().target = Some(ActorTarget::Player);
+    level.call_action(
+        revenant,
+        ActionFunction::SkelWhoosh,
+        Some(player_at(100., 0.)),
+    );
+    let swing = level.take_sound_events().next().unwrap();
+    assert_eq!(swing.effect, SoundEffect::Monster("DSSKESWG"));
+    assert_eq!(swing.origin, Some(revenant));
+
+    level.call_action(
+        revenant,
+        ActionFunction::SkelFist,
+        Some(player_at(100., 0.)),
+    );
+    assert!(level.take_sound_events().next().is_none());
+
+    level.call_action(
+        revenant,
+        ActionFunction::SkelFist,
+        Some(player_at(30., 0.)),
+    );
+    let punch = level.take_sound_events().next().unwrap();
+    assert_eq!(punch.effect, SoundEffect::Monster("DSSKEPCH"));
+    assert_eq!(punch.origin, Some(revenant));
+}
+
+#[test]
+fn tracer_launch_uses_its_doom_missile_sight_sound() {
+    let (mut level, _) = fired_tracer();
+    let launch = level.take_sound_events().next().unwrap();
+    assert_eq!(launch.effect, SoundEffect::Monster("DSSKEATK"));
 }
 
 #[test]

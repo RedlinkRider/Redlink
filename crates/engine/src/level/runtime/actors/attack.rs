@@ -156,7 +156,13 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let claw = MeleeDamage { sides: 8, multiplier: 3 };
-        self.melee_or_missile(id, player, claw, Some(ActorClass::DoomImpBall));
+        self.melee_or_missile(
+            id,
+            player,
+            claw,
+            Some(ActorClass::DoomImpBall),
+            None,
+        );
     }
 
     /// `SargAttack`: a bite of 4 to 40 damage in melee range.
@@ -166,7 +172,7 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let bite = MeleeDamage { sides: 10, multiplier: 4 };
-        self.melee_or_missile(id, player, bite, None);
+        self.melee_or_missile(id, player, bite, None, None);
     }
 
     /// `HeadAttack`: a bite of 10 to 60 damage in melee range, otherwise a
@@ -178,7 +184,7 @@ impl RuntimeLevel {
     ) {
         let bite = MeleeDamage { sides: 6, multiplier: 10 };
         let ball = Some(ActorClass::CacodemonBall);
-        self.melee_or_missile(id, player, bite, ball);
+        self.melee_or_missile(id, player, bite, ball, None);
     }
 
     /// `BruisAttack`: a claw of 10 to 80 damage in melee range, otherwise a
@@ -189,7 +195,13 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let claw = MeleeDamage { sides: 8, multiplier: 10 };
-        self.melee_or_missile(id, player, claw, Some(ActorClass::BaronBall));
+        self.melee_or_missile(
+            id,
+            player,
+            claw,
+            Some(ActorClass::BaronBall),
+            None,
+        );
     }
 
     /// `SpidRefire` and `CPosRefire`: keeps firing, except that on all but
@@ -228,7 +240,13 @@ impl RuntimeLevel {
     /// `SkelFist`: a punch of 6 to 60 damage in melee range.
     pub(super) fn skel_fist(&mut self, id: ActorId, player: Option<SightBody>) {
         let punch = MeleeDamage { sides: 10, multiplier: 6 };
-        self.melee_or_missile(id, player, punch, None);
+        self.melee_or_missile(
+            id,
+            player,
+            punch,
+            None,
+            Some(redlink_definitions::SoundEffect::Monster("DSSKEPCH")),
+        );
     }
 
     /// Faces the target and hits it with `melee` in melee range, otherwise
@@ -239,6 +257,7 @@ impl RuntimeLevel {
         player: Option<SightBody>,
         melee: MeleeDamage,
         missile: Option<ActorClass>,
+        melee_sound: Option<redlink_definitions::SoundEffect>,
     ) {
         let Some((target, _)) = self.face_target(id, player) else { return };
         let in_melee_range = self
@@ -246,6 +265,9 @@ impl RuntimeLevel {
             .get(id)
             .is_some_and(|actor| self.in_melee_range(actor, target));
         if in_melee_range {
+            if let Some(effect) = melee_sound {
+                self.actor_sound(id, |_| Some(effect));
+            }
             let roll = u16::from(self.random.byte() % melee.sides);
             let damage = (roll + 1) * melee.multiplier;
             match self.actors.get(id).and_then(|actor| actor.target) {

@@ -203,6 +203,7 @@ impl ActorClass {
             | Self::CacodemonBall
             | Self::BaronBall
             | Self::FatShot => [Some("DSFIRSHT"), None, Some("DSFIRXPL")],
+            Self::RevenantTracer => [Some("DSSKEATK"), None, Some("DSBAREXP")],
             Self::Rocket => [Some("DSRLAUNC"), None, Some("DSBAREXP")],
             Self::PlasmaBall | Self::ArachnotronPlasma => {
                 [Some("DSPLASMA"), None, Some("DSFIRXPL")]
