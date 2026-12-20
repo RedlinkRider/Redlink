@@ -33,7 +33,13 @@ Redlink is developed with the help of AI tools; see [how they are used](#use-of-
 
 ## Get started
 
-Prerequisite: Rust 1.100+
+Prerequisites:
+
+- Rust 1.100+
+- On Linux, `pkg-config` and the ALSA development files, which the sound output needs to build:
+  `libasound2-dev` on Debian and Ubuntu, `alsa-lib-devel` on Fedora, `alsa-lib` on Arch and
+  Manjaro. Without them the build stops with `Package alsa was not found in the pkg-config
+  search path`.
 
 From the repository root:
 

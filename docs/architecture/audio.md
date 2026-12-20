@@ -67,8 +67,9 @@ Presentation sounds such as menu clicks carry no origin.
 Open Sound Volume from Options or press F4 to adjust them.
 
 Native device output uses CPAL 0.18.2 with default features disabled. CPAL is Apache-2.0 and
-requires Rust 1.85. Linux builds require ALSA development files even when runtime audio is
-provided through the default ALSA route. The bounded command queue uses `rtrb` 0.4.1, licensed
+requires Rust 1.85. Linux builds require `pkg-config` and the ALSA development files (the
+README lists the package names) even when runtime audio is provided through the default ALSA
+route, because CPAL's ALSA backend links against `libasound`. The bounded command queue uses `rtrb` 0.4.1, licensed
 MIT OR Apache-2.0, with Rust 1.38 minimum. The application thread sends playback commands to
 the output callback through this single-producer, single-consumer queue.
 
