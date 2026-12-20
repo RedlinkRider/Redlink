@@ -19,9 +19,11 @@ impl RuntimeLevel {
             ActionFunction::Pain => {
                 self.actor_sound(id, ActorClass::pain_sound)
             }
-            ActionFunction::Scream => {
-                self.actor_sound(id, ActorClass::death_sound)
-            }
+            ActionFunction::Scream => self.cue_sound(
+                id,
+                ActorClass::death_variants,
+                ActorClass::death_sound,
+            ),
             ActionFunction::XScream => self.monster_sound(id, "DSSLOP"),
             ActionFunction::Look => self.look(id, player),
             ActionFunction::Chase => self.chase(id, player),
@@ -100,9 +102,13 @@ impl RuntimeLevel {
                 });
                 self.chase(id, player);
             }
-            ActionFunction::SpawnSound | ActionFunction::SpawnFly => {
+            ActionFunction::SpawnSound => {
+                self.actor_sound(id, |_| {
+                    Some(redlink_definitions::SoundEffect::Monster("DSBOSCUB"))
+                });
                 self.spawn_fly(id, player);
             }
+            ActionFunction::SpawnFly => self.spawn_fly(id, player),
             ActionFunction::VileStart => self.actor_sound(id, |_| {
                 Some(redlink_definitions::SoundEffect::Monster("DSVILATK"))
             }),
@@ -192,7 +198,11 @@ impl RuntimeLevel {
         if self.hears_player(id, player)
             || self.look_for_player(id, player, false)
         {
-            self.actor_sound(id, ActorClass::sight_sound);
+            self.cue_sound(
+                id,
+                ActorClass::sight_variants,
+                ActorClass::sight_sound,
+            );
             self.enter_label(id, StateLabel::See, player);
         }
     }
@@ -202,6 +212,41 @@ impl RuntimeLevel {
         self.actor_sound(id, |_| {
             Some(redlink_definitions::SoundEffect::Monster(lump))
         });
+    }
+
+    /// Plays the sight or death cue of actor `id` as classic `A_Look` and
+    /// `A_Scream` do: a class with variants draws one at random, and the
+    /// Spider Mastermind and Cyberdemon play theirs centered at full volume.
+    fn cue_sound(
+        &mut self,
+        id: ActorId,
+        variants: fn(ActorClass) -> &'static [&'static str],
+        fixed: fn(ActorClass) -> Option<redlink_definitions::SoundEffect>,
+    ) {
+        let Some(class) = self
+            .actors
+            .get(id)
+            .and_then(|actor| actor.state())
+            .map(|state| state.definition().class)
+        else {
+            return;
+        };
+        let effect = match variants(class) {
+            [] => fixed(class),
+            lumps => {
+                let index = usize::from(self.random.byte()) % lumps.len();
+                lumps
+                    .get(index)
+                    .copied()
+                    .map(redlink_definitions::SoundEffect::Monster)
+            }
+        };
+        let Some(effect) = effect else { return };
+        if class.cues_at_full_volume() {
+            self.emit_player_sound(effect);
+        } else {
+            self.actor_sound(id, |_| Some(effect));
+        }
     }
 
     pub(super) fn actor_sound(

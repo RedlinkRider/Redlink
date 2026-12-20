@@ -210,6 +210,7 @@ impl ActorClass {
                 [Some("DSPLASMA"), None, Some("DSFIRXPL")]
             }
             Self::BfgBall => [None, None, Some("DSRXPLOD")],
+            Self::SpawnShot => [Some("DSBOSPIT"), None, Some("DSFIRXPL")],
             _ => [None; 3],
         }
     }
@@ -219,6 +220,39 @@ impl ActorClass {
     pub fn sight_sound(self) -> Option<crate::SoundEffect> {
         let [sight, _, _] = self.sounds();
         sight.map(crate::SoundEffect::Monster)
+    }
+
+    /// Lumps of the classic sight cue that `A_Look` picks from at random,
+    /// indexed by a gameplay random byte modulo the count. Empty when the cue is fixed.
+    #[must_use]
+    pub const fn sight_variants(self) -> &'static [&'static str] {
+        match self {
+            Self::ZombieMan | Self::ShotgunGuy | Self::ChaingunGuy => {
+                &["DSPOSIT1", "DSPOSIT2", "DSPOSIT3"]
+            }
+            Self::DoomImp => &["DSBGSIT1", "DSBGSIT2"],
+            _ => &[],
+        }
+    }
+
+    /// Lumps of the classic death cue that `A_Scream` picks from at random,
+    /// indexed by a gameplay random byte modulo the count. Empty when the cue is fixed.
+    #[must_use]
+    pub const fn death_variants(self) -> &'static [&'static str] {
+        match self {
+            Self::ZombieMan | Self::ShotgunGuy | Self::ChaingunGuy => {
+                &["DSPODTH1", "DSPODTH2", "DSPODTH3"]
+            }
+            Self::DoomImp => &["DSBGDTH1", "DSBGDTH2"],
+            _ => &[],
+        }
+    }
+
+    /// Whether the sight and death cues play centered at full volume, as
+    /// `A_Look` and `A_Scream` do for the Spider Mastermind and Cyberdemon.
+    #[must_use]
+    pub const fn cues_at_full_volume(self) -> bool {
+        matches!(self, Self::SpiderMastermind | Self::Cyberdemon)
     }
 
     /// Classic digital pain cue, if this actor has one.

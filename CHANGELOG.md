@@ -4,6 +4,9 @@
 
 ### Fixed bugs
 
+- Pick the classic random sight and death cues for gunners and imps, play the Spider Mastermind and
+  Cyberdemon cues at full volume, and play the spawn cube and shot cues at their classic triggers.
+
 - Play a grunt when the player lands hard after a fall.
 
 - Play Arch-vile windup, fire crackle, and blast sounds at their action triggers.

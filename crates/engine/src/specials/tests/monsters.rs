@@ -112,8 +112,13 @@ fn monsters_trigger_only_the_walk_over_lines_classic_doom_allows_them() {
         let mut body = PlayerBody::spawn(&level).unwrap();
         let id = level.add_test_monster(p(-64., 0.), ZOMBIEMAN);
         let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
-        run_steps(&mut movers, &mut level, Some(&mut body), 140);
-        assert!(monster_x(&level, id) > -32., "special {special}");
+        // The chase turns at random, so track the farthest east reached.
+        let mut eastmost = f64::MIN;
+        for _ in 0..140 {
+            run_steps(&mut movers, &mut level, Some(&mut body), 1);
+            eastmost = eastmost.max(monster_x(&level, id));
+        }
+        assert!(eastmost > -32., "special {special}");
         assert_eq!(door_ceiling(&level) > NARROW_DOOR, opens, "{special}");
     }
 }

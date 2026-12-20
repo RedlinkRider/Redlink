@@ -109,7 +109,8 @@ impl RuntimeLevel {
     }
 
     /// `SpawnFly`: when the countdown ends, remove the shot before
-    /// spawning teleport fog and a random monster at its target.
+    /// spawning teleport fog, with its cue, and a random monster at its
+    /// target.
     pub(super) fn spawn_fly(&mut self, id: ActorId, player: Option<SightBody>) {
         let Some(shot) = self.actors.get_mut(id) else { return };
         shot.reaction_time = shot.reaction_time.saturating_sub(1);
@@ -127,7 +128,7 @@ impl RuntimeLevel {
         };
         self.spawn_rising(ActorClass::SpawnFire, position, feet_z, 0, 0.0, 0);
         self.emit_world_sound(
-            redlink_definitions::SoundEffect::Monster("DSBOSCUB"),
+            redlink_definitions::SoundEffect::Teleport,
             position,
         );
         let class = spawned_monster(self.random.byte());

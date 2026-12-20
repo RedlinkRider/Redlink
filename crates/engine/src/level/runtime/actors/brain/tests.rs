@@ -286,3 +286,48 @@ fn every_monster_a_spawn_shot_brings_is_listed_for_its_pictures() {
         );
     }
 }
+
+#[test]
+fn a_spawn_cube_travels_with_its_own_cue_and_its_fog_plays_teleport() {
+    let (mut level, eye, [first, _]) = spit_room();
+    level.brain_awake();
+    level.brain_spit(eye, None);
+    let shot = shots(&level)[0];
+    let cube = level.actor(shot).unwrap().position();
+    let target = level.actor(first).unwrap().position();
+    level.actors.get_mut(shot).unwrap().reaction_time = 2;
+    _ = level.take_sound_events().count();
+
+    level.call_action(shot, ActionFunction::SpawnSound, None);
+    let travel: Vec<_> = level.take_sound_events().collect();
+    assert_eq!(travel.len(), 1);
+    assert_eq!(travel[0].effect.digital_lump(), "DSBOSCUB");
+    assert_eq!(travel[0].origin, Some(shot));
+    assert_eq!(travel[0].position, Some(cube));
+
+    level.actors.get_mut(shot).unwrap().reaction_time = 1;
+    level.call_action(shot, ActionFunction::SpawnFly, None);
+    let arrival: Vec<_> = level.take_sound_events().collect();
+    assert!(
+        arrival.iter().all(|event| event.effect.digital_lump() != "DSBOSCUB")
+    );
+    assert!(arrival.iter().any(|event| {
+        event.effect == redlink_definitions::SoundEffect::Teleport
+            && event.position == Some(target)
+    }));
+}
+
+#[test]
+fn a_spawn_shot_launch_plays_its_positional_spit_cue() {
+    let (mut level, eye, _) = spit_room();
+    level.brain_awake();
+    level.brain_spit(eye, None);
+    let shot = shots(&level)[0];
+    let position = level.actor(shot).unwrap().position();
+    let spits: Vec<_> = level
+        .take_sound_events()
+        .filter(|event| event.effect.digital_lump() == "DSBOSPIT")
+        .collect();
+    assert!(spits.iter().any(|event| event.position == Some(position)));
+    assert!(spits.iter().any(|event| event.position.is_none()));
+}

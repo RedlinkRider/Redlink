@@ -3,8 +3,8 @@ use crate::level::runtime::{
     ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody,
 };
 use redlink_definitions::SoundEffect;
-use redlink_definitions::actors::ActionFunction;
 use redlink_definitions::actors::StateLabel;
+use redlink_definitions::actors::{ActionFunction, ActorClass};
 
 const ZOMBIEMAN: u16 = 3004;
 const IMP: u16 = 3001;
@@ -14,6 +14,7 @@ const MANCUBUS: u16 = 67;
 const CHAINGUNNER: u16 = 65;
 const WOLF_SS: u16 = 84;
 const SPIDER: u16 = 7;
+const CYBERDEMON: u16 = 16;
 const BARREL: u16 = 2035;
 
 /// One open room at the origin, with no monsters.
@@ -218,4 +219,84 @@ fn an_exploding_barrel_screams_its_death_cue() {
     let (mut level, barrel) = monster_room(BARREL, None);
     level.call_action(barrel, ActionFunction::Scream, None);
     assert_eq!(monster_cues(&mut level), ["DSBAREXP"]);
+}
+
+#[test]
+fn a_gunner_wakes_with_one_of_its_three_sight_cues_drawn_from_the_rng() {
+    let (mut level, id) = monster_room(ZOMBIEMAN, None);
+    let mut lumps = Vec::new();
+    for _ in 0..30 {
+        level.cue_sound(
+            id,
+            ActorClass::sight_variants,
+            ActorClass::sight_sound,
+        );
+        lumps.extend(monster_cues(&mut level));
+    }
+    assert_eq!(lumps.len(), 30);
+    for lump in ["DSPOSIT1", "DSPOSIT2", "DSPOSIT3"] {
+        assert!(lumps.contains(&lump), "{lump} never chosen");
+    }
+}
+
+#[test]
+fn a_gunner_draws_one_random_number_for_its_sight_cue() {
+    let (mut level, id) = monster_room(ZOMBIEMAN, None);
+    let draws = level.random_draws();
+    level.cue_sound(id, ActorClass::sight_variants, ActorClass::sight_sound);
+    assert_eq!(level.random_draws(), draws + 1);
+}
+
+#[test]
+fn a_gunner_dies_with_one_of_its_three_death_cues() {
+    let (mut level, id) = monster_room(CHAINGUNNER, None);
+    let mut lumps = Vec::new();
+    for _ in 0..30 {
+        level.call_action(id, ActionFunction::Scream, None);
+        lumps.extend(monster_cues(&mut level));
+    }
+    assert_eq!(lumps.len(), 30);
+    for lump in ["DSPODTH1", "DSPODTH2", "DSPODTH3"] {
+        assert!(lumps.contains(&lump), "{lump} never chosen");
+    }
+}
+
+#[test]
+fn a_demon_wakes_with_its_fixed_sight_cue_and_draws_no_random_number() {
+    let (mut level, demon) = monster_room(DEMON, None);
+    let draws = level.random_draws();
+    level.cue_sound(demon, ActorClass::sight_variants, ActorClass::sight_sound);
+    assert_eq!(level.random_draws(), draws);
+    assert_eq!(monster_cues(&mut level), ["DSSGTSIT"]);
+}
+
+#[test]
+fn an_imp_dies_with_one_of_its_two_death_cues() {
+    for _ in 0..10 {
+        let (mut level, imp) = monster_room(IMP, None);
+        level.call_action(imp, ActionFunction::Scream, None);
+        let cues = monster_cues(&mut level);
+        assert!(matches!(cues.as_slice(), ["DSBGDTH1"] | ["DSBGDTH2"]));
+    }
+}
+
+#[test]
+fn the_cyberdemon_wakes_and_dies_at_full_volume() {
+    let (mut level, cyberdemon) = monster_room(CYBERDEMON, None);
+    level.call_action(
+        cyberdemon,
+        ActionFunction::Look,
+        Some(player_at(300.0, 0.0)),
+    );
+    level.call_action(cyberdemon, ActionFunction::Scream, None);
+    let cues: Vec<_> = level
+        .take_sound_events()
+        .filter(|event| event.effect.digital_lump().starts_with("DSCYB"))
+        .collect();
+    let lumps: Vec<_> = cues.iter().map(|event| event.effect).collect();
+    assert_eq!(
+        lumps,
+        [SoundEffect::Monster("DSCYBSIT"), SoundEffect::Monster("DSCYBDTH")]
+    );
+    assert!(cues.iter().all(|event| event.position.is_none()));
 }
