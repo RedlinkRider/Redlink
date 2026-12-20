@@ -4,6 +4,8 @@
 
 ### Fixed bugs
 
+- Play teleport sounds at the fog positions, including on monster respawn.
+
 - Play the classic no-way sound when Use hits a closed ordinary line.
 
 - Ignore screen wipe updates that exceed the GPU column texture limit.

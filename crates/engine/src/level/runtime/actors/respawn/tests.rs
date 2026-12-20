@@ -76,6 +76,14 @@ fn a_rising_corpse_leaves_teleport_fog_where_it_lay_and_where_it_rises() {
         teleport_fogs(&level),
         [(point(100., 0.), 0.), (point(0., 0.), 0.)]
     );
+    let sounds: Vec<_> = level
+        .take_sound_events()
+        .filter(|event| {
+            event.effect == redlink_definitions::SoundEffect::Teleport
+        })
+        .map(|event| event.position)
+        .collect();
+    assert_eq!(sounds, [Some(point(100., 0.)), Some(point(0., 0.))]);
 }
 
 #[test]

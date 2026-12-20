@@ -41,6 +41,14 @@ fn player_teleport_uses_the_accepted_crossing_and_cancels_remaining_motion() {
     assert!(behind.x > 0. && behind.x < 16. && behind.y == 0.);
     assert!((ahead.x - destination.x).abs() < 1e-9);
     assert!((ahead.y - (destination.y + 20.)).abs() < 1e-9);
+    let sounds: Vec<_> = level
+        .take_sound_events()
+        .filter(|event| {
+            event.effect == redlink_definitions::SoundEffect::Teleport
+        })
+        .map(|event| event.position)
+        .collect();
+    assert_eq!(sounds, [Some(behind), Some(ahead)]);
     body.run_tics(&level, command, 18);
     assert_eq!(body.position(), destination);
     body.run_tics(&level, command, 1);
