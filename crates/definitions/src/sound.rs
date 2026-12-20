@@ -17,6 +17,18 @@ pub enum SoundEffect {
     SawHit,
     /// SawMiss attack cue.
     SawMiss,
+    /// BFG charge cue.
+    BfgWindup,
+    /// Super shotgun opening cue.
+    SuperShotgunOpen,
+    /// Super shotgun loading cue.
+    SuperShotgunLoad,
+    /// Super shotgun closing cue.
+    SuperShotgunClose,
+    /// Chainsaw raise cue.
+    SawRaise,
+    /// Chainsaw ready cue.
+    SawIdle,
     /// Actor sight, pain, or death sound identified by its classic lump name.
     Monster(&'static str),
     /// Regular item, key or dropped-item pickup cue.
@@ -75,6 +87,12 @@ impl SoundEffect {
             Self::Punch => "DSPUNCH",
             Self::SawHit => "DSSAWHIT",
             Self::SawMiss => "DSSAWFUL",
+            Self::BfgWindup => "DSBFG",
+            Self::SuperShotgunOpen => "DSDBOPN",
+            Self::SuperShotgunLoad => "DSDBLOAD",
+            Self::SuperShotgunClose => "DSDBCLS",
+            Self::SawRaise => "DSSAWUP",
+            Self::SawIdle => "DSSAWIDL",
             Self::Monster(lump) => lump,
             Self::Switch => "DSSWTCHN",
             Self::ExitSwitch => "DSSWTCHX",

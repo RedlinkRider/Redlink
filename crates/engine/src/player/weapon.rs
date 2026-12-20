@@ -6,6 +6,8 @@ use redlink_definitions::actors::{
     ActionFunction, ActorClass, ActorDefinition, StateLabel, WeaponType,
 };
 
+use redlink_definitions::SoundEffect;
+
 use super::inventory::PlayerInventory;
 use crate::level::{ActorState, StateTic};
 use crate::random::GameplayRandom;
@@ -93,6 +95,7 @@ pub struct PlayerWeapon {
     extra_light: u8,
     /// Set when the weapon starts an attack, for the world's noise alert.
     noise: bool,
+    sound: Option<SoundEffect>,
 }
 
 /// The height `y` of a weapon swayed down by `sway_y`, with that sway scaled
@@ -127,6 +130,8 @@ impl PlayerWeapon {
             attack_down: false,
             extra_light: 0,
             noise: false,
+            sound: (class == ActorClass::Chainsaw)
+                .then_some(SoundEffect::SawRaise),
         })
     }
 
@@ -213,6 +218,10 @@ impl PlayerWeapon {
         std::mem::take(&mut self.noise)
     }
 
+    pub(super) fn take_sound(&mut self) -> Option<SoundEffect> {
+        self.sound.take()
+    }
+
     fn definition(&self) -> &'static ActorDefinition {
         self.weapon.definition()
     }
@@ -263,7 +272,22 @@ impl PlayerWeapon {
                 self.check_ammo(input);
                 None
             }
-            ActionFunction::CloseShotgun2 => self.refire(input),
+            ActionFunction::BfgSound => {
+                self.sound = Some(SoundEffect::BfgWindup);
+                None
+            }
+            ActionFunction::OpenShotgun2 => {
+                self.sound = Some(SoundEffect::SuperShotgunOpen);
+                None
+            }
+            ActionFunction::LoadShotgun2 => {
+                self.sound = Some(SoundEffect::SuperShotgunLoad);
+                None
+            }
+            ActionFunction::CloseShotgun2 => {
+                self.sound = Some(SoundEffect::SuperShotgunClose);
+                self.refire(input)
+            }
             ActionFunction::Punch => Some(WeaponAttack::Punch {
                 berserk: input.inventory.powers().berserk(),
             }),
@@ -314,6 +338,11 @@ impl PlayerWeapon {
             }
         } else {
             self.attack_down = false;
+        }
+        if input.inventory.ready_weapon() == WeaponType::Chainsaw
+            && self.weapon.is_entry(StateLabel::Ready)
+        {
+            self.sound = Some(SoundEffect::SawIdle);
         }
         let angle = f64::from(input.level_tics) / WEAPON_BOB_PERIOD_TICS * TAU;
         self.offset_x = input.bob * angle.cos();
@@ -453,6 +482,9 @@ impl PlayerWeapon {
         let class = input.inventory.bring_up_weapon().class();
         self.weapon =
             ActorState::enter(class.definition(), StateLabel::Select, 0)?;
+        if class == ActorClass::Chainsaw {
+            self.sound = Some(SoundEffect::SawRaise);
+        }
         self.run_entered(input)
     }
 }

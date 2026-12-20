@@ -1,3 +1,4 @@
+use redlink_definitions::SoundEffect;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 use super::super::inventory::PlayerInventory;
@@ -319,8 +320,10 @@ fn a_plasma_shot_shows_one_flash_frame_then_cools_down_for_20_tics() {
 fn the_bfg_fires_after_30_tics_using_40_cells() {
     let (mut weapon, mut inventory) = ready_with(WeaponType::Bfg9000);
     let cells = inventory.ammo(AmmoType::Cells);
-    let fired = missiles(&mut weapon, &mut inventory, 40);
-    assert_eq!(fired, [(31, ActorClass::BfgBall)]);
+    assert!(step(&mut weapon, true, true, &mut inventory).is_none());
+    assert_eq!(weapon.take_sound(), Some(SoundEffect::BfgWindup));
+    let fired = missiles(&mut weapon, &mut inventory, 39);
+    assert_eq!(fired, [(30, ActorClass::BfgBall)]);
     assert_eq!(inventory.ammo(AmmoType::Cells), cells - 40);
 }
 
@@ -357,6 +360,24 @@ fn the_super_shotgun_blasts_every_51_tics_using_two_shells() {
     assert_eq!(inventory.ammo(AmmoType::Shells), shells - 4);
     let flash = weapon.flash().map(|flash| flash.sprite_frame());
     assert_eq!(flash, Some(Some(("SHT2", 'I'))));
+}
+
+#[test]
+fn super_shotgun_reload_plays_open_load_and_close_in_order() {
+    let (mut weapon, mut inventory) = ready_with(WeaponType::SuperShotgun);
+    let mut cues = Vec::new();
+    for tic in 0..55 {
+        step(&mut weapon, tic == 0, true, &mut inventory);
+        cues.extend(weapon.take_sound());
+    }
+    assert_eq!(
+        cues,
+        [
+            SoundEffect::SuperShotgunOpen,
+            SoundEffect::SuperShotgunLoad,
+            SoundEffect::SuperShotgunClose,
+        ]
+    );
 }
 
 #[test]

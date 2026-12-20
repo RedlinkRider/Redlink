@@ -19,6 +19,8 @@
 
 ### Features
 
+- Play BFG charge, super shotgun reload, and chainsaw raise and idle sounds.
+
 - Play cast-member sight, attack, and death sounds during the Doom II monster roster.
 
 - Play Boss Brain awake, pain, death, spit, and spawn-cube sounds.

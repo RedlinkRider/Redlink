@@ -73,6 +73,9 @@ impl SectorMovers {
     ) {
         let level_tics = level.level_tics();
         let attack = player.step_weapon(level_tics, level.random_mut());
+        if let Some(sound) = player.take_weapon_sound() {
+            level.emit_player_sound(sound);
+        }
         if player.take_weapon_noise() {
             level.noise_alert(player.position());
         }

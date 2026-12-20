@@ -408,6 +408,12 @@ impl PlayerBody {
         self.weapon.as_mut().is_some_and(PlayerWeapon::take_noise)
     }
 
+    pub(crate) fn take_weapon_sound(
+        &mut self,
+    ) -> Option<redlink_definitions::SoundEffect> {
+        self.weapon.as_mut()?.take_sound()
+    }
+
     /// Whether this player still has health and can take part in simulation.
     #[must_use]
     pub const fn is_alive(self) -> bool {

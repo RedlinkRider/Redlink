@@ -35,7 +35,8 @@ GENMIDI bank. Matching resource and store identities avoid restarting the curren
 Device failures report a warning and retry after five seconds without affecting simulation.
 `--no-sound` suppresses output, `--no-music` suppresses music, and `--no-sfx` mutes the effects
 bus. The simulation emits weapon sound effects when it executes the attack and
-keeps those cues separate from monster hearing. The native app resolves digital
+keeps those cues separate from monster hearing. Weapon state changes also emit
+BFG charge, super shotgun reload, and chainsaw raise and idle cues. The native app resolves digital
 effects from the mounted resources and sends them to the mixer. Monster wake,
 pain, and death cues use the actor position at emission and the current player
 pose. This first positional path keeps those gains for the lifetime of the cue.
