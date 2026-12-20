@@ -1,6 +1,8 @@
 //! Missiles: spawning, flight and explosion.
 
-use super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
+use super::super::{
+    MapPoint, RuntimeLevel, RuntimeSectorId, SightBody, SoundOrigin,
+};
 use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::damage::DamageSource;
@@ -157,7 +159,11 @@ impl RuntimeLevel {
             && let Some(position) =
                 self.actors.get(id).map(|actor| actor.position)
         {
-            self.emit_world_sound(effect, position);
+            self.emit_positioned_sound(
+                SoundOrigin::Actor(id),
+                effect,
+                position,
+            );
         }
         Some(id)
     }
@@ -365,7 +371,11 @@ impl RuntimeLevel {
             ))
         });
         if let Some((effect, position)) = sound {
-            self.emit_world_sound(effect, position);
+            self.emit_positioned_sound(
+                SoundOrigin::Actor(id),
+                effect,
+                position,
+            );
         }
         let Some(missile) = self.actors.get_mut(id) else { return };
         missile.momentum = [0.0; 3];

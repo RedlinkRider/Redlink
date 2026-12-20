@@ -1,7 +1,9 @@
 //! The boss brain's death: the explosions that fill its room and the exit
 //! that ends the level.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
+use super::super::{
+    MapPoint, RuntimeLevel, SightBody, SkillLevel, SoundOrigin,
+};
 use super::{
     ActorId, ActorState, ActorTarget, RuntimeActor, RuntimeActorSpawn,
 };
@@ -126,8 +128,17 @@ impl RuntimeLevel {
         else {
             return;
         };
-        self.spawn_rising(ActorClass::SpawnFire, position, feet_z, 0, 0.0, 0);
-        self.emit_world_sound(
+        let fog = self.spawn_rising(
+            ActorClass::SpawnFire,
+            position,
+            feet_z,
+            0,
+            0.0,
+            0,
+        );
+        let origin = fog.map_or(SoundOrigin::Anonymous, SoundOrigin::Actor);
+        self.emit_positioned_sound(
+            origin,
             redlink_definitions::SoundEffect::Teleport,
             position,
         );

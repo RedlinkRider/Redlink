@@ -1,7 +1,7 @@
 //! Actors crossing special lines: teleporters, and the walk-over specials
 //! the sector movers start.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::super::{MapPoint, RuntimeLevel, SightBody, SoundOrigin};
 use super::{ActorId, RuntimeActor, spawn_angle_degrees};
 use crate::level::line_trace;
 use crate::player::PLAYER_RADIUS;
@@ -178,11 +178,16 @@ impl RuntimeLevel {
         position: MapPoint,
         feet_z: f64,
     ) {
-        if self
-            .spawn_rising(ActorClass::TeleportFog, position, feet_z, 0, 0.0, 0)
-            .is_some()
-        {
-            self.emit_world_sound(
+        if let Some(fog) = self.spawn_rising(
+            ActorClass::TeleportFog,
+            position,
+            feet_z,
+            0,
+            0.0,
+            0,
+        ) {
+            self.emit_positioned_sound(
+                SoundOrigin::Actor(fog),
                 redlink_definitions::SoundEffect::Teleport,
                 position,
             );
