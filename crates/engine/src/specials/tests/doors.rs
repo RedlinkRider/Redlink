@@ -157,6 +157,25 @@ fn closing_door_reopens_instead_of_crushing_the_player() {
 }
 
 #[test]
+fn a_blocked_closing_door_announces_its_reversal_as_opening() {
+    let mut level = corridor(72., p(-40., 0.), &[]);
+    let user = PlayerBody::spawn(&level).unwrap();
+    let mut occupant = body_at(72., p(8., 0.), 0.);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+    movers.use_line(&mut level, &user);
+    let mut effects = Vec::new();
+    for _ in 0..700 {
+        run_steps(&mut movers, &mut level, Some(&mut occupant), 1);
+        effects.extend(level.take_sound_events().map(|sound| sound.effect));
+        if effects.len() >= 3 {
+            break;
+        }
+    }
+    use redlink_definitions::SoundEffect::{DoorClose, DoorOpen};
+    assert_eq!(effects, [DoorOpen, DoorClose, DoorOpen]);
+}
+
+#[test]
 fn a_closing_door_crushes_a_corpse_under_it_into_gibs() {
     let mut level = corridor(72., p(-40., 0.), &[]);
     let user = PlayerBody::spawn(&level).unwrap();

@@ -300,6 +300,7 @@ impl SectorMovers {
                 ActiveDoorUse::Restart => {
                     door.action = action;
                     door.phase = first_phase(action.kind);
+                    door.motion_announced = false;
                 }
                 ActiveDoorUse::Ignore => return UseOutcome::NoEffect { line },
             }
@@ -328,7 +329,7 @@ impl SectorMovers {
         };
         if let Some(door) = self.doors.get_mut(&sector) {
             if door.phase == DoorPhase::Closing {
-                door.phase = DoorPhase::Opening;
+                door.reverse();
             }
             return;
         }
