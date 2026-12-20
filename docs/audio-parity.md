@@ -1,0 +1,35 @@
+# Doom audio parity checklist
+
+Use the local `../DOOM/linuxdoom-1.10` checkout as the classic reference.
+Compare overlapping behavior in `../Helion`. File names and line numbers below
+refer to those checkouts. This checklist tracks triggers separately from
+native playback. An implemented trigger needs evidence that its event reaches
+the mixer with the expected sound, position, and timing.
+
+| Trigger and reference | Redlink status | Reproduction |
+|---|---|---|
+| BFG windup and super shotgun reload, Doom `p_pspr.c` and `info.c:175` | Engine tests cover charge before launch and open, load, close order. | Fire with enough ammo to complete the sequence. |
+| Chainsaw raise, ready, hit and miss, Doom `p_pspr.c:146,299,520` | Implemented in `player/weapon.rs` and `specials/world_tic.rs`. Independent capture pending. | Equip the saw, wait, then hit and miss. |
+| Player landing, Doom `p_mobj.c:307` | Missing cue. Classic trigger is a sufficiently fast landing. | Compare short and tall drops. |
+| Player pain and death, Doom `info.c` player states and `p_enemy.c` player scream | Monster hits emit cues. Audit floor and crush damage, death variants, and repeats. | Compare a hit, floor damage, a crusher, and lethal damage. |
+| Pickups, Doom `p_inter.c:194,660` | Pickup events exist in `player/interactions.rs`. Verify ordinary, weapon, power, and key selection. | Collect each kind, then attempt a rejected pickup. |
+| Item respawn, Doom `p_mobj.c:610` | Check mode support before adding a cue. | Respawn an item in the deathmatch mode that permits it. |
+| Player spawn fog, Doom `g_game.c:886` | Audit rebirth separately from Redlink's level restart. | Compare initial spawn with a player rebirth that creates fog. |
+| Monster sight, pain, death and active, Doom `p_enemy.c` and `info.c` | Implemented in `actors/actions.rs` and `actors/chase.rs`. Audit variants, attenuation, and event replacement. | Wake, injure and kill each class, then observe an active chase. |
+| Heavy monster footsteps, Doom `p_enemy.c:1761–1774`, Helion `EntityActionFunctions.cs:493,1421,1638` | Missing handlers for Hoof, Metal and BabyMetal in `actors/actions.rs`. | Enter each walk action with a live chase target and verify its positional event. |
+| Revenant swing and hit, Doom `p_enemy.c:1098,1113` | Audit `SkelWhoosh` and `SkelFist` separately. | Swing at a target, then compare an in-range hit and a miss. |
+| Arch-vile fire start and crackle, Doom `p_enemy.c:1247,1253` | Fire animation advances, but these actions share a silent path. | Start an attack, watch the fire persist, then break sight. |
+| Mancubus raise, Doom `p_enemy.c:1354` | `FatRaise` faces the target without a cue. | Enter the windup before the first volley. |
+| Missile launch and collision, Doom `p_mobj.c:104,903,976` | Engine tests cover selected launches and immediate impacts. Audit all classes and sky removal. | Compare flight, immediate obstruction, actor hit, and sky disappearance. |
+| Boss Brain and spawn cube, Doom `p_enemy.c:1839–1951` | Awake, pain, death, spit and spawn cue paths exist. Verify the cube cue at the moving cube and the teleport cue at arrival separately. | Run a MAP30 encounter with a valid target and compare a completed cube trip with a failed spawn. |
+| Blocked Use and locked doors, Doom `p_map.c:1104`, `p_doors.c:228,379` | Blocked ordinary Use has a regression test. Locked key denial needs its separate grunt. | Use a wall, then a locked door with and without the key. |
+| Door and plane movement, Doom `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c` | Events and selected regressions exist. Audit direction changes, stop and start ordering, and same-origin replacement. | Block a closing door, reverse a platform and run a silent crusher cycle. |
+| Teleport and monster respawn, Doom `p_telept.c:112,118` and `p_mobj.c:379,386` | Engine tests check fog positions. | Compare both fogs on a valid teleport or respawn with a blocked attempt. |
+| Menu, intermission and finale, Doom `m_menu.c`, `wi_stuff.c`, `f_finale.c` | Menu, tally and cast paths exist. Verify mouse selection, tally skip, cast death and attacks, and the bunny scroll cue. | Navigate with mouse and keyboard, skip tally, then exercise the finales. |
+| Music and volume | Native E1M1 signal and zero master volume were measured. Live effects and F4 remain open. | Use a temporary config and capture samples at full and zero gain, with only one bus playing. |
+
+For each missing trigger, assert the event at the gameplay or presentation
+entry point. Check positive and suppressed cases, then check lump resolution
+and nonzero PCM with one bus enabled. Record whether tests exercise the engine,
+resource resolver, mixer, or running application. Use manual input for the
+live F4 and effects pass.
