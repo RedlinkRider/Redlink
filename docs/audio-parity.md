@@ -16,7 +16,7 @@ the mixer with the expected sound, position, and timing.
 | Item respawn, Doom `p_mobj.c:610` | Check mode support before adding a cue. | Respawn an item in the deathmatch mode that permits it. |
 | Player spawn fog, Doom `g_game.c:886` | Audit rebirth separately from Redlink's level restart. | Compare initial spawn with a player rebirth that creates fog. |
 | Monster sight, pain, death and active, Doom `p_enemy.c` and `info.c` | Implemented in `actors/actions.rs` and `actors/chase.rs`. Audit variants, attenuation, and event replacement. | Wake, injure and kill each class, then observe an active chase. |
-| Heavy monster footsteps, Doom `p_enemy.c:1761–1774`, Helion `EntityActionFunctions.cs:493,1421,1638` | Missing handlers for Hoof, Metal and BabyMetal in `actors/actions.rs`. | Enter each walk action with a live chase target and verify its positional event. |
+| Heavy monster footsteps, Doom `p_enemy.c:1761–1774`, Helion `EntityActionFunctions.cs:493,1421,1638` | Hoof, Metal and BabyMetal emit DSHOOF, DSMETAL and DSBSPWLK at actor position before chase. Focused engine test verifies all three. | Enter each walk action with a live chase target and verify its positional event. |
 | Revenant swing and hit, Doom `p_enemy.c:1098,1113` | Audit `SkelWhoosh` and `SkelFist` separately. | Swing at a target, then compare an in-range hit and a miss. |
 | Arch-vile fire start and crackle, Doom `p_enemy.c:1247,1253` | Fire animation advances, but these actions share a silent path. | Start an attack, watch the fire persist, then break sight. |
 | Mancubus raise, Doom `p_enemy.c:1354` | `FatRaise` faces the target without a cue. | Enter the windup before the first volley. |

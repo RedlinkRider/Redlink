@@ -179,7 +179,9 @@ fn a_spider_mastermind_keeps_firing_until_its_target_is_gone() {
     }
     let stopped = (0..100).any(|_| {
         level.refire(id, None, 10);
-        label(&level, id) == StateLabel::See
+        // The first walk frame runs Metal, which immediately checks for a
+        // target and returns the spider to Spawn when there is none.
+        label(&level, id) == StateLabel::Spawn
     });
     assert!(stopped);
 }

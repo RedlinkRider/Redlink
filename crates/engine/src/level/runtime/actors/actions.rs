@@ -96,6 +96,24 @@ impl RuntimeLevel {
             ActionFunction::BrainDie => self.brain_die(),
             ActionFunction::BrainAwake => self.brain_awake(),
             ActionFunction::BrainSpit => self.brain_spit(id, player),
+            ActionFunction::Hoof => {
+                self.actor_sound(id, |_| {
+                    Some(redlink_definitions::SoundEffect::Monster("DSHOOF"))
+                });
+                self.chase(id, player);
+            }
+            ActionFunction::Metal => {
+                self.actor_sound(id, |_| {
+                    Some(redlink_definitions::SoundEffect::Monster("DSMETAL"))
+                });
+                self.chase(id, player);
+            }
+            ActionFunction::BabyMetal => {
+                self.actor_sound(id, |_| {
+                    Some(redlink_definitions::SoundEffect::Monster("DSBSPWLK"))
+                });
+                self.chase(id, player);
+            }
             ActionFunction::SpawnSound | ActionFunction::SpawnFly => {
                 self.spawn_fly(id, player);
             }

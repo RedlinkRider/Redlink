@@ -4,6 +4,8 @@
 
 ### Fixed bugs
 
+- Play heavy monster footsteps on their walk states.
+
 - Replay door motion sounds when an active door restarts or a monster reopens it.
 
 - Play teleport sounds at the fog positions, including on monster respawn.

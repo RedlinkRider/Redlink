@@ -2,6 +2,7 @@ use super::approx_distance;
 use crate::level::runtime::{
     ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody,
 };
+use redlink_definitions::actors::ActionFunction;
 use redlink_definitions::actors::StateLabel;
 
 const ZOMBIEMAN: u16 = 3004;
@@ -95,4 +96,24 @@ fn map_monsters_face_their_angle_rounded_down_to_45_degrees() {
 fn approximate_distance_follows_the_classic_octagon() {
     assert!((approx_distance(3.0, -4.0) - 5.5).abs() < f64::EPSILON);
     assert!((approx_distance(-64.0, 0.0) - 64.0).abs() < f64::EPSILON);
+}
+
+#[test]
+fn hoof_metal_and_spider_steps_emit_their_actor_position_cues() {
+    let (mut level, id) = room_with_zombieman();
+    let position = level.actor(id).unwrap().position();
+    for (action, lump) in [
+        (ActionFunction::Hoof, "DSHOOF"),
+        (ActionFunction::Metal, "DSMETAL"),
+        (ActionFunction::BabyMetal, "DSBSPWLK"),
+    ] {
+        level.call_action(id, action, None);
+        let sounds: Vec<_> = level.take_sound_events().collect();
+        assert_eq!(sounds.len(), 1);
+        assert_eq!(
+            sounds[0].effect,
+            redlink_definitions::SoundEffect::Monster(lump)
+        );
+        assert_eq!(sounds[0].position, Some(position));
+    }
 }
