@@ -3,14 +3,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use redlink_audio::{
-    AudioOutput, DmxSound, MusicPlayer, MusicScore, SoundOrigin,
+    AudioOutput, DmxSound, MusicPlayer, MusicScore, SoundOrigin, spatial_gains,
 };
 use redlink_definitions::SoundEffect;
 use redlink_resources::{
     GenmidiBank, LumpName, LumpNameError, Namespace, ResourceError, ResourceId,
     ResourceStore,
 };
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 const MAX_EFFECT_CHANNELS: usize = 32;
 const DEVICE_RETRY_DELAY: Duration = Duration::from_secs(5);
@@ -39,6 +39,82 @@ struct BankCache {
 struct SoundCache {
     store: Arc<ResourceStore>,
     sounds: Vec<(ResourceId, Arc<DmxSound>)>,
+}
+
+/// A positional effect that may still be playing, kept so its gains follow
+/// its source.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct PositionalSound {
+    key: SoundOrigin,
+    origin: redlink_engine::SoundOrigin,
+    position: [f64; 2],
+    /// Gains last sent to the mixer, so an unchanged gain is not sent again.
+    gain: [f32; 2],
+    ends: Instant,
+}
+
+/// A mixer change for one tracked effect.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum PositionalUpdate {
+    Gain(SoundOrigin, [f32; 2]),
+    Stop(SoundOrigin),
+}
+
+/// Positional effects in start order, at most one per mixer key.
+#[derive(Debug, Default)]
+struct PositionalSounds {
+    sounds: Vec<PositionalSound>,
+}
+
+impl PositionalSounds {
+    /// Tracks a sound, replacing any tracked sound with the same key. The
+    /// oldest entry is dropped when the list is full.
+    fn track(&mut self, sound: PositionalSound) {
+        self.forget(sound.key);
+        if self.sounds.len() == MAX_EFFECT_CHANNELS {
+            self.sounds.remove(0);
+        }
+        self.sounds.push(sound);
+    }
+
+    fn forget(&mut self, key: SoundOrigin) {
+        self.sounds.retain(|sound| sound.key != key);
+    }
+
+    /// Recomputes each tracked gain for `listener` (position and facing).
+    ///
+    /// A sound past its end is dropped without a mixer change. An origin
+    /// without a position keeps its last one. A gain out of hearing range
+    /// stops the sound and drops it.
+    fn update(
+        &mut self,
+        now: Instant,
+        listener: ([f64; 2], f64),
+        position_of: impl Fn(redlink_engine::SoundOrigin) -> Option<[f64; 2]>,
+        mut apply: impl FnMut(PositionalUpdate),
+    ) {
+        self.sounds.retain_mut(|sound| {
+            if sound.ends <= now {
+                return false;
+            }
+            if let Some(position) = position_of(sound.origin) {
+                sound.position = position;
+            }
+            match spatial_gains(listener.0, listener.1, sound.position) {
+                Some(gain) => {
+                    if gain != sound.gain {
+                        sound.gain = gain;
+                        apply(PositionalUpdate::Gain(sound.key, gain));
+                    }
+                    true
+                }
+                None => {
+                    apply(PositionalUpdate::Stop(sound.key));
+                    false
+                }
+            }
+        });
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -70,6 +146,7 @@ pub(crate) struct AudioManager {
     failed: Option<MusicKey>,
     bank: Option<BankCache>,
     sounds: Option<SoundCache>,
+    positional: PositionalSounds,
     next_world_sound: u64,
     volumes: [u8; 3],
     applied_volumes: Option<[u8; 3]>,
@@ -105,22 +182,22 @@ pub(crate) fn mixer_origin(
 }
 
 impl AudioManager {
+    /// Starts a game effect and returns its mixer key with its length, or
+    /// `None` when it did not start.
     pub(crate) fn play_game_effect(
         &mut self,
         store: Arc<ResourceStore>,
         effect: SoundEffect,
         origin: Option<SoundOrigin>,
         gain: [f32; 2],
-    ) {
+    ) -> Option<(SoundOrigin, Duration)> {
         if self.disabled || self.no_sfx {
-            return;
+            return None;
         }
         let Ok(name) = LumpName::parse(effect.digital_lump()) else {
-            return;
+            return None;
         };
-        let Some(id) = store.find(Namespace::Global, name) else {
-            return;
-        };
+        let id = store.find(Namespace::Global, name)?;
         let origin = origin.unwrap_or_else(|| {
             let origin = SoundOrigin::new(self.next_world_sound);
             self.next_world_sound += 1;
@@ -129,7 +206,58 @@ impl AudioManager {
             }
             origin
         });
-        self.play_effect(store, id, origin, gain);
+        self.play_effect(store, id, origin, gain).map(|length| (origin, length))
+    }
+
+    /// Records a started game effect so its gains follow its source.
+    ///
+    /// A centered effect replaces its key in the mixer, so it also drops any
+    /// tracked sound with that key.
+    pub(crate) fn track(
+        &mut self,
+        (key, length): (SoundOrigin, Duration),
+        origin: redlink_engine::SoundOrigin,
+        position: Option<[f64; 2]>,
+        gain: [f32; 2],
+        now: Instant,
+    ) {
+        let Some(position) = position else {
+            self.positional.forget(key);
+            return;
+        };
+        self.positional.track(PositionalSound {
+            key,
+            origin,
+            position,
+            gain,
+            ends: now + length,
+        });
+    }
+
+    /// Recomputes the gains of tracked positional effects for the listener.
+    ///
+    /// `position_of` gives the current position of an origin, or `None` to
+    /// keep its last one. Call it once per frame while the world advances.
+    pub(crate) fn update_positional(
+        &mut self,
+        now: Instant,
+        listener: ([f64; 2], f64),
+        position_of: impl Fn(redlink_engine::SoundOrigin) -> Option<[f64; 2]>,
+    ) {
+        let Self { output, positional, .. } = self;
+        let Some(output) = output.as_mut() else {
+            positional.sounds.clear();
+            return;
+        };
+        positional.update(now, listener, position_of, |update| {
+            let result = match update {
+                PositionalUpdate::Gain(key, gain) => output.set_gain(key, gain),
+                PositionalUpdate::Stop(key) => output.stop(key),
+            };
+            if let Err(error) = result {
+                debug!(%error, "could not update positional sound");
+            }
+        });
     }
 
     pub(crate) fn new(disabled: bool, no_music: bool, no_sfx: bool) -> Self {
@@ -143,6 +271,7 @@ impl AudioManager {
             failed: None,
             bank: None,
             sounds: None,
+            positional: PositionalSounds::default(),
             next_world_sound: ANONYMOUS_ORIGIN_START,
             volumes: [100; 3],
             applied_volumes: None,
@@ -255,36 +384,45 @@ impl AudioManager {
             self.output = None;
             self.current = None;
             self.sounds = None;
+            self.positional.sounds.clear();
             self.retry_after = Some(Instant::now() + DEVICE_RETRY_DELAY);
         }
     }
 
     /// Plays a decoded effect if sound effects are enabled and audible.
+    ///
+    /// Returns the sound's length when it was queued.
     fn play_effect(
         &mut self,
         store: Arc<ResourceStore>,
         id: ResourceId,
         origin: SoundOrigin,
         gain: [f32; 2],
-    ) {
+    ) -> Option<Duration> {
         if self.disabled || self.no_sfx {
-            return;
+            return None;
         }
         if self.output.is_none() && !self.open_output() {
-            return;
+            return None;
         }
         let sound = match self.load_sound(store, id) {
             Ok(sound) => sound,
             Err(error) => {
                 warn!(resource = ?id, %error, "could not load sound effect");
-                return;
+                return None;
             }
         };
-        if let Some(output) = self.output.as_mut()
-            && let Err(error) =
-                output.play(sound, gain, origin, WEAPON_SOUND_PRIORITY, 1.0)
-        {
-            warn!(%error, "could not queue sound effect");
+        // DMX samples are one unsigned byte each, played at the source rate.
+        let length = Duration::from_secs_f64(
+            sound.samples().len() as f64 / f64::from(sound.sample_rate()),
+        );
+        let output = self.output.as_mut()?;
+        match output.play(sound, gain, origin, WEAPON_SOUND_PRIORITY, 1.0) {
+            Ok(()) => Some(length),
+            Err(error) => {
+                warn!(%error, "could not queue sound effect");
+                None
+            }
         }
     }
 
@@ -384,5 +522,106 @@ mod tests {
             Some(SoundOrigin::new(1))
         );
         assert_eq!(mixer_origin(EngineOrigin::Anonymous), None);
+    }
+
+    fn sound(
+        key: u64,
+        origin: EngineOrigin,
+        x: f64,
+        ends: Instant,
+    ) -> PositionalSound {
+        PositionalSound {
+            key: SoundOrigin::new(key),
+            origin,
+            position: [x, 0.0],
+            gain: [0.0; 2],
+            ends,
+        }
+    }
+
+    /// Runs one pass with a listener at the origin facing +X, collecting the
+    /// mixer changes.
+    fn pass(
+        sounds: &mut PositionalSounds,
+        now: Instant,
+        position_of: impl Fn(EngineOrigin) -> Option<[f64; 2]>,
+    ) -> Vec<PositionalUpdate> {
+        let mut updates = Vec::new();
+        sounds.update(now, ([0.0, 0.0], 0.0), position_of, |update| {
+            updates.push(update);
+        });
+        updates
+    }
+
+    #[test]
+    fn gain_follows_a_moved_source() {
+        let now = Instant::now();
+        let ends = now + Duration::from_secs(10);
+        let mut sounds = PositionalSounds::default();
+        sounds.track(sound(7, EngineOrigin::Anonymous, 100.0, ends));
+        let near = pass(&mut sounds, now, |_| Some([100.0, 0.0]));
+        let far = pass(&mut sounds, now, |_| Some([900.0, 0.0]));
+        let (PositionalUpdate::Gain(_, near), PositionalUpdate::Gain(_, far)) =
+            (near[0], far[0])
+        else {
+            panic!("expected gains for a tracked sound");
+        };
+        assert!(far[0] < near[0], "moving away lowers the gain");
+        assert_eq!(sounds.sounds.len(), 1);
+    }
+
+    #[test]
+    fn sound_past_hearing_range_is_stopped_and_dropped() {
+        let now = Instant::now();
+        let ends = now + Duration::from_secs(10);
+        let mut sounds = PositionalSounds::default();
+        sounds.track(sound(7, EngineOrigin::Anonymous, 0.0, ends));
+        let updates = pass(&mut sounds, now, |_| Some([2000.0, 0.0]));
+        assert_eq!(updates, [PositionalUpdate::Stop(SoundOrigin::new(7))]);
+        assert!(sounds.sounds.is_empty());
+    }
+
+    #[test]
+    fn removed_source_keeps_its_last_position() {
+        let now = Instant::now();
+        let ends = now + Duration::from_secs(10);
+        let mut sounds = PositionalSounds::default();
+        sounds.track(sound(7, EngineOrigin::Anonymous, 300.0, ends));
+        let moved = pass(&mut sounds, now, |_| Some([300.0, 0.0]));
+        let removed = pass(&mut sounds, now, |_| None);
+        assert_eq!(moved.len(), 1);
+        assert!(removed.is_empty(), "the gain stays at the last position");
+        assert_eq!(sounds.sounds[0].position, [300.0, 0.0]);
+    }
+
+    #[test]
+    fn expired_sound_is_dropped_without_a_mixer_change() {
+        let now = Instant::now();
+        let mut sounds = PositionalSounds::default();
+        sounds.track(sound(7, EngineOrigin::Anonymous, 0.0, now));
+        let updates = pass(&mut sounds, now, |_| Some([0.0, 0.0]));
+        assert!(updates.is_empty());
+        assert!(sounds.sounds.is_empty());
+    }
+
+    #[test]
+    fn same_key_replaces_the_tracked_sound() {
+        let now = Instant::now();
+        let ends = now + Duration::from_secs(10);
+        let mut sounds = PositionalSounds::default();
+        sounds.track(sound(7, EngineOrigin::Anonymous, 100.0, ends));
+        sounds.track(sound(7, EngineOrigin::Anonymous, 200.0, ends));
+        assert_eq!(sounds.sounds.len(), 1);
+        assert_eq!(sounds.sounds[0].position, [200.0, 0.0]);
+    }
+
+    #[test]
+    fn an_unchanged_gain_is_not_sent_again() {
+        let now = Instant::now();
+        let ends = now + Duration::from_secs(10);
+        let mut sounds = PositionalSounds::default();
+        sounds.track(sound(7, EngineOrigin::Anonymous, 100.0, ends));
+        assert_eq!(pass(&mut sounds, now, |_| None).len(), 1);
+        assert!(pass(&mut sounds, now, |_| None).is_empty());
     }
 }

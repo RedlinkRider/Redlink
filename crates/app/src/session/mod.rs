@@ -132,14 +132,29 @@ impl Session {
         &mut self,
     ) -> impl Iterator<Item = (redlink_engine::SoundEvent, [f64; 2], f64)> + use<>
     {
-        let listener =
-            self.runtime.as_ref().map(RuntimeController::sound_listener);
+        let listener = self.sound_listener();
         self.runtime
             .as_mut()
             .map(RuntimeController::take_sound_events)
             .into_iter()
             .flatten()
             .filter_map(move |event| Some((event, listener?.0, listener?.1)))
+    }
+
+    /// Current listener position and facing, or `None` without a level.
+    ///
+    /// Read every frame, so sounds keep following the player when no new
+    /// sound starts.
+    pub(crate) fn sound_listener(&self) -> Option<([f64; 2], f64)> {
+        self.runtime.as_ref().map(RuntimeController::sound_listener)
+    }
+
+    /// Current map position of a sound origin, or `None` when it has none.
+    pub(crate) fn sound_origin_position(
+        &self,
+        origin: redlink_engine::SoundOrigin,
+    ) -> Option<redlink_engine::MapPoint> {
+        self.runtime.as_ref()?.sound_origin_position(origin)
     }
 
     pub(crate) fn resource_store(&self) -> Option<Arc<ResourceStore>> {

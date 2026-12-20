@@ -39,7 +39,11 @@ keeps those cues separate from monster hearing. Weapon state changes also emit
 BFG charge, super shotgun reload, and chainsaw raise and idle cues. The native app resolves digital
 effects from the mounted resources and sends them to the mixer. Monster wake,
 pain, and death cues use the actor position at emission and the current player
-pose. This first positional path keeps those gains for the lifetime of the cue.
+pose. The native app recomputes each positional cue's gains once per frame while the world
+advances, from the source's current position (an actor, or a sector's bounds center) and the
+listener's pose. A cue whose actor is gone keeps the last position it had. A cue past 1200 map
+units is stopped and dropped, and a cue is dropped when its decoded length has elapsed. Menus and
+the screen melt leave the gains as they were.
 Successful item, key, weapon, and power-up pickups play centered cues with no origin. A blocked Use on an ordinary closed line plays the no-way cue. Switch presses and resets play at their
 linedef midpoint. Door motion cues play at the center of the sector bounds
 when opening or closing starts. Floor and ceiling movement, platform starts

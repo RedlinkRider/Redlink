@@ -779,3 +779,32 @@ fn stale_actor_ids_cannot_access_or_remove_reused_slots() {
     assert_eq!(actor.health(), 20);
     assert_eq!(actor.position(), at);
 }
+
+#[test]
+fn sound_origins_report_their_current_position() {
+    let at = |x| MapPoint { x, y: 0.0 };
+    let mut level = RuntimeLevel::test_level(&[(0.0, 128.0)], &[], at(0.0));
+    let spawn = RuntimeActorSpawn {
+        position: at(64.0),
+        feet_z: 0.0,
+        radius: 16.0,
+        height: 56.0,
+        health: 10,
+        solid: true,
+    };
+    let id = level.spawn_actor(spawn).unwrap();
+    let origin = SoundOrigin::Actor(id);
+    assert_eq!(level.sound_origin_position(origin), Some(at(64.0)));
+    assert!(level.set_actor_pose(id, at(96.0), 0.0));
+    assert_eq!(level.sound_origin_position(origin), Some(at(96.0)));
+    assert!(level.remove_actor(id).is_some());
+    assert_eq!(level.sound_origin_position(origin), None);
+
+    let sector = RuntimeSectorId(0);
+    assert_eq!(
+        level.sound_origin_position(SoundOrigin::Sector(sector)),
+        level.sector_sound_position(sector),
+    );
+    assert_eq!(level.sound_origin_position(SoundOrigin::Player), None);
+    assert_eq!(level.sound_origin_position(SoundOrigin::Anonymous), None);
+}

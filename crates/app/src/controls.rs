@@ -142,6 +142,14 @@ impl RuntimeController {
         self.player.world.level_mut().take_sound_events()
     }
 
+    /// Current position of a sound origin, for sounds that follow their source.
+    pub(super) fn sound_origin_position(
+        &self,
+        origin: redlink_engine::SoundOrigin,
+    ) -> Option<redlink_engine::MapPoint> {
+        self.player.world.level().sound_origin_position(origin)
+    }
+
     pub(super) fn sound_listener(&self) -> ([f64; 2], f64) {
         let body = self.player.world.body();
         let position = body.position();

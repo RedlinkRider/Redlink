@@ -269,22 +269,40 @@ impl WindowSession {
                 );
             }
             for (event, listener, facing) in self.session.take_sound_events() {
-                let gain = match event.position {
-                    Some(point) => redlink_audio::spatial_gains(
-                        listener,
-                        facing,
-                        [point.x, point.y],
-                    ),
+                let position = event.position.map(|point| [point.x, point.y]);
+                let gain = match position {
+                    Some(position) => {
+                        redlink_audio::spatial_gains(listener, facing, position)
+                    }
                     None => Some([1.0, 1.0]),
                 };
                 let Some(gain) = gain else { continue };
-                self.audio.play_game_effect(
+                let played = self.audio.play_game_effect(
                     Arc::clone(&store),
                     event.effect,
                     audio::mixer_origin(event.origin),
                     gain,
                 );
+                if let Some(played) = played {
+                    self.audio.track(played, event.origin, position, gain, now);
+                }
             }
+        }
+        // Gains follow sources only while the world advances; a menu or the
+        // melt keeps the gains they last had.
+        #[cfg(not(target_arch = "wasm32"))]
+        if super::simulation_runs(
+            self.freeze,
+            self.session.menu_open(),
+            self.melt.is_some(),
+        ) && let Some(listener) = self.session.sound_listener()
+        {
+            let session = &self.session;
+            self.audio.update_positional(now, listener, |origin| {
+                session
+                    .sound_origin_position(origin)
+                    .map(|point| [point.x, point.y])
+            });
         }
         self.advance_wipe(elapsed);
         let status = self.renderer.draw(|| {

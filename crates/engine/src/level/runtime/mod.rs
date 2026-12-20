@@ -1010,6 +1010,27 @@ impl RuntimeLevel {
         std::mem::take(&mut self.events.sounds).into_iter().flatten()
     }
 
+    /// Current map position of a sound origin, for sounds that follow their
+    /// source. Read-only.
+    ///
+    /// An actor gives its position while the actor exists; a stale ID gives
+    /// `None`. A sector gives the center of its bounds. The player and
+    /// anonymous sounds have no position here, so the caller keeps the last
+    /// position it knew.
+    #[must_use]
+    pub fn sound_origin_position(
+        &self,
+        origin: SoundOrigin,
+    ) -> Option<MapPoint> {
+        match origin {
+            SoundOrigin::Actor(id) => {
+                self.actor(id).map(|actor| actor.position())
+            }
+            SoundOrigin::Sector(sector) => self.sector_sound_position(sector),
+            SoundOrigin::Player | SoundOrigin::Anonymous => None,
+        }
+    }
+
     /// Plays a sound from the player, centered. Source: `S_StartSound`
     /// with `player->mo` as the origin.
     pub(crate) fn emit_player_sound(
