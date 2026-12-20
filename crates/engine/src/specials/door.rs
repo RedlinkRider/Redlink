@@ -399,9 +399,7 @@ fn emit_door_sound(
     sector: RuntimeSectorId,
     effect: SoundEffect,
 ) {
-    if let Some(position) = level.sector_sound_position(sector) {
-        level.emit_world_sound(effect, position);
-    }
+    level.emit_sector_sound(sector, effect);
 }
 
 /// Moves a ceiling, crushing the corpses it comes down on.

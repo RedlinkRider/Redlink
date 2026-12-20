@@ -1010,13 +1010,28 @@ impl RuntimeLevel {
         std::mem::take(&mut self.events.sounds).into_iter().flatten()
     }
 
+    /// Plays a sound from the player, centered. Source: `S_StartSound`
+    /// with `player->mo` as the origin.
     pub(crate) fn emit_player_sound(
         &mut self,
         sound: redlink_definitions::SoundEffect,
     ) {
         self.emit_sound(SoundEvent {
             effect: sound,
-            origin: None,
+            origin: SoundOrigin::Player,
+            position: None,
+        });
+    }
+
+    /// Plays a centered sound with no origin, which replaces nothing.
+    /// Source: `S_StartSound` with a NULL origin.
+    pub(crate) fn emit_centered_sound(
+        &mut self,
+        sound: redlink_definitions::SoundEffect,
+    ) {
+        self.emit_sound(SoundEvent {
+            effect: sound,
+            origin: SoundOrigin::Anonymous,
             position: None,
         });
     }
@@ -1032,25 +1047,41 @@ impl RuntimeLevel {
             .map(SectorBox::center)
     }
 
+    /// Plays a sound at `position` with no origin.
     pub(crate) fn emit_world_sound(
         &mut self,
         effect: redlink_definitions::SoundEffect,
         position: MapPoint,
     ) {
+        self.emit_positioned_sound(SoundOrigin::Anonymous, effect, position);
+    }
+
+    /// Plays a sound at `position` from `origin`.
+    pub(crate) fn emit_positioned_sound(
+        &mut self,
+        origin: SoundOrigin,
+        effect: redlink_definitions::SoundEffect,
+        position: MapPoint,
+    ) {
         self.emit_sound(SoundEvent {
             effect,
-            origin: None,
+            origin,
             position: Some(position),
         });
     }
 
+    /// Plays a sound at the sound position of `sector`, from that sector.
     pub(crate) fn emit_sector_sound(
         &mut self,
         sector: RuntimeSectorId,
         effect: redlink_definitions::SoundEffect,
     ) {
         if let Some(position) = self.sector_sound_position(sector) {
-            self.emit_world_sound(effect, position);
+            self.emit_positioned_sound(
+                SoundOrigin::Sector(sector),
+                effect,
+                position,
+            );
         }
     }
 
@@ -1063,13 +1094,30 @@ impl RuntimeLevel {
     }
 }
 
+/// The thing a sound comes from. A later sound from the same origin
+/// replaces the earlier one while it still plays.
+///
+/// Source: `S_StartSound`, which stops the sound of the same origin before
+/// it starts a new one. A NULL origin never replaces anything.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SoundOrigin {
+    /// An actor: its next sound replaces this one.
+    Actor(ActorId),
+    /// A sector, as moving floors, ceilings, doors and lifts are.
+    Sector(RuntimeSectorId),
+    /// The player.
+    Player,
+    /// No origin: the sound replaces nothing and nothing replaces it.
+    Anonymous,
+}
+
 /// A gameplay sound queued for presentation.
 #[derive(Clone, Copy, Debug)]
 pub struct SoundEvent {
     /// Effect to resolve against the mounted game data.
     pub effect: redlink_definitions::SoundEffect,
-    /// Level-local actor identity, when emitted by an actor.
-    pub origin: Option<ActorId>,
+    /// Which thing the sound comes from, for replacement by later sounds.
+    pub origin: SoundOrigin,
     /// Source position at emission, or no position for a centered sound.
     pub position: Option<MapPoint>,
 }

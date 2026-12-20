@@ -1,4 +1,6 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
+use super::super::super::{
+    MapPoint, RuntimeLevel, SightBody, SkillLevel, SoundOrigin,
+};
 use super::super::{ActorId, ActorTarget};
 use redlink_definitions::actors::{
     ActionFunction, ActorClass, BossDeathEffect, StateLabel,
@@ -302,7 +304,7 @@ fn a_spawn_cube_travels_with_its_own_cue_and_its_fog_plays_teleport() {
     let travel: Vec<_> = level.take_sound_events().collect();
     assert_eq!(travel.len(), 1);
     assert_eq!(travel[0].effect.digital_lump(), "DSBOSCUB");
-    assert_eq!(travel[0].origin, Some(shot));
+    assert_eq!(travel[0].origin, SoundOrigin::Actor(shot));
     assert_eq!(travel[0].position, Some(cube));
 
     level.actors.get_mut(shot).unwrap().reaction_time = 1;

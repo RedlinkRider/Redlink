@@ -9,6 +9,9 @@
 
 - Play a grunt when the player lands hard after a fall.
 
+- Let floor, ceiling, door and lift cues replace their sector's previous cue instead of stacking,
+  and let item, weapon and power pickup cues overlap, as in classic Doom.
+
 - Play Arch-vile windup, fire crackle, and blast sounds at their action triggers.
 
 - Play Revenant swing, melee hit, and tracer launch sounds at their classic triggers.

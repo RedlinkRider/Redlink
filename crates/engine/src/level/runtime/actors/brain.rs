@@ -33,7 +33,7 @@ impl RuntimeLevel {
         else {
             return;
         };
-        self.emit_player_sound(redlink_definitions::SoundEffect::Monster(
+        self.emit_centered_sound(redlink_definitions::SoundEffect::Monster(
             "DSBOSDTH",
         ));
         let mut x = brain.x - SCREAM_BEHIND;
@@ -65,7 +65,7 @@ impl RuntimeLevel {
             .map(RuntimeActor::id)
             .collect();
         self.brain.next = 0;
-        self.emit_player_sound(redlink_definitions::SoundEffect::Monster(
+        self.emit_centered_sound(redlink_definitions::SoundEffect::Monster(
             "DSBOSSIT",
         ));
     }
@@ -98,7 +98,7 @@ impl RuntimeLevel {
         else {
             return;
         };
-        self.emit_player_sound(redlink_definitions::SoundEffect::Monster(
+        self.emit_centered_sound(redlink_definitions::SoundEffect::Monster(
             "DSBOSPIT",
         ));
         let Some(actor) = self.actors.get_mut(shot) else { return };

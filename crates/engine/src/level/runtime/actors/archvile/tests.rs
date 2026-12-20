@@ -1,4 +1,4 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::super::super::{MapPoint, RuntimeLevel, SightBody, SoundOrigin};
 use super::super::{ActorId, ActorTarget};
 use crate::player::{ActorTracePoint, trace_actors};
 use redlink_definitions::actors::{ActorClass, StateLabel};
@@ -309,6 +309,6 @@ fn a_raised_corpse_plays_the_resurrection_cue_at_its_position() {
         sounds[0].effect,
         redlink_definitions::SoundEffect::Monster("DSSLOP")
     );
-    assert_eq!(sounds[0].origin, Some(dead));
+    assert_eq!(sounds[0].origin, SoundOrigin::Actor(dead));
     assert_eq!(sounds[0].position, level.actor(dead).map(|a| a.position()));
 }

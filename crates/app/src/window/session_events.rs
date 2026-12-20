@@ -17,6 +17,7 @@ use super::events::{
 use super::input::cheat_character;
 use super::{WindowSession, idle_frame_delay};
 use crate::AppError;
+use crate::audio;
 use crate::automap::AutomapController;
 use crate::menu::{
     CompatibilityOption, MenuAction, MenuKind, MenuShortcut, next_screen_blocks,
@@ -277,22 +278,10 @@ impl WindowSession {
                     None => Some([1.0, 1.0]),
                 };
                 let Some(gain) = gain else { continue };
-                let centered_origin = match event.effect {
-                    redlink_definitions::SoundEffect::ItemPickup
-                    | redlink_definitions::SoundEffect::WeaponPickup
-                    | redlink_definitions::SoundEffect::PowerPickup => 2,
-                    _ => 1,
-                };
-                let origin = event
-                    .origin
-                    .map(redlink_engine::ActorId::sound_origin_key)
-                    .or_else(|| {
-                        event.position.is_none().then_some(centered_origin)
-                    });
                 self.audio.play_game_effect(
                     Arc::clone(&store),
                     event.effect,
-                    origin.map(redlink_audio::SoundOrigin::new),
+                    audio::mixer_origin(event.origin),
                     gain,
                 );
             }

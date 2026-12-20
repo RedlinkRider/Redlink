@@ -1,6 +1,8 @@
 //! Classic action functions that actor states run on entry.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody, SoundEvent};
+use super::super::{
+    MapPoint, RuntimeLevel, SightBody, SoundEvent, SoundOrigin,
+};
 use super::fatso::FatVolley;
 use super::{ActorId, ActorState, ActorTarget};
 use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
@@ -77,7 +79,7 @@ impl RuntimeLevel {
             ActionFunction::Tracer => self.tracer(id, player),
             ActionFunction::KeenDie => self.keen_die(id),
             ActionFunction::BrainScream => self.brain_scream(id),
-            ActionFunction::BrainPain => self.emit_player_sound(
+            ActionFunction::BrainPain => self.emit_centered_sound(
                 redlink_definitions::SoundEffect::Monster("DSBOSPN"),
             ),
             ActionFunction::BrainExplode => self.brain_explode(id),
@@ -243,7 +245,7 @@ impl RuntimeLevel {
         };
         let Some(effect) = effect else { return };
         if class.cues_at_full_volume() {
-            self.emit_player_sound(effect);
+            self.emit_centered_sound(effect);
         } else {
             self.actor_sound(id, |_| Some(effect));
         }
@@ -263,7 +265,7 @@ impl RuntimeLevel {
         let position = actor.position();
         self.emit_sound(SoundEvent {
             effect,
-            origin: Some(id),
+            origin: SoundOrigin::Actor(id),
             position: Some(position),
         });
     }

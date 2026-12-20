@@ -40,13 +40,23 @@ BFG charge, super shotgun reload, and chainsaw raise and idle cues. The native a
 effects from the mounted resources and sends them to the mixer. Monster wake,
 pain, and death cues use the actor position at emission and the current player
 pose. This first positional path keeps those gains for the lifetime of the cue.
-Successful item, key, weapon, and power-up pickups play centered cues on a
-separate origin from weapon fire. A blocked Use on an ordinary closed line plays the no-way cue. Switch presses and resets play at their
+Successful item, key, weapon, and power-up pickups play centered cues with no origin. A blocked Use on an ordinary closed line plays the no-way cue. Switch presses and resets play at their
 linedef midpoint. Door motion cues play at the center of the sector bounds
 when opening or closing starts. Floor and ceiling movement, platform starts
-and stops, and silent crusher reversals also play at the sector bounds center.
+and stops, and silent crusher reversals also play at the sector bounds center,
+from that sector as their origin.
 Moving stone cues use Doom's eight-tic cadence. Boss Brain actions play their classic awake, pain, death, spit, and spawn-cube cues. Active monsters occasionally play their class sound, and teleport fogs emit sounds at both ends of a successful teleport or monster respawn. Projectiles play their class's launch cue after spawn and their impact cue at explosion; sky removal stays silent. Menu navigation, intermission tallies, and cast-member sight, attack, and death
 cues play centered through the effects bus. Native playback uses saved master, music, and effects volumes.
+
+Every queued sound has a sound origin, `SoundOrigin` in `redlink-engine`, following `S_StartSound`: a
+later sound from the same origin replaces the one still playing, and a sound with no origin replaces
+nothing. The four origins are an actor (its monster, missile, or fog cues), a sector (moving floors,
+ceilings, doors, and lifts), the player (grunt, no-way, weapon, punch, saw, and the player's pain and
+death cues), and anonymous (centered pickups, boss Brain cues, full-volume boss sight and death cues,
+and switch cues at the line midpoint). The app maps them to mixer keys in `crates/app/src/audio.rs`
+(`mixer_origin`): bit 63 marks an actor, bit 62 marks a sector (plus its index), key 1 is the player,
+and keys from 2 up to bit 62 are handed out to anonymous sounds, so they never replace each other.
+Presentation sounds such as menu clicks carry no origin.
 Open Sound Volume from Options or press F4 to adjust them.
 
 Native device output uses CPAL 0.18.2 with default features disabled. CPAL is Apache-2.0 and

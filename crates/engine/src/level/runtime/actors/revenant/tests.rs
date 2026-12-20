@@ -1,4 +1,4 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody};
+use super::super::super::{MapPoint, RuntimeLevel, SightBody, SoundOrigin};
 use super::super::{ActorId, ActorTarget};
 use redlink_definitions::SoundEffect;
 use redlink_definitions::actors::ActionFunction;
@@ -69,7 +69,7 @@ fn revenant_swing_requires_target_and_punch_sound_requires_melee_range() {
     );
     let swing = level.take_sound_events().next().unwrap();
     assert_eq!(swing.effect, SoundEffect::Monster("DSSKESWG"));
-    assert_eq!(swing.origin, Some(revenant));
+    assert_eq!(swing.origin, SoundOrigin::Actor(revenant));
 
     level.call_action(
         revenant,
@@ -85,7 +85,7 @@ fn revenant_swing_requires_target_and_punch_sound_requires_melee_range() {
     );
     let punch = level.take_sound_events().next().unwrap();
     assert_eq!(punch.effect, SoundEffect::Monster("DSSKEPCH"));
-    assert_eq!(punch.origin, Some(revenant));
+    assert_eq!(punch.origin, SoundOrigin::Actor(revenant));
 }
 
 #[test]

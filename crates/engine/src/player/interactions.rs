@@ -166,7 +166,7 @@ impl PlayerBody {
             level.keys.retain(|other| other.id != key.id);
             level.mark_thing_collected(key.id);
             self.keys.give(key.color, key.item);
-            level.emit_player_sound(SoundEffect::ItemPickup);
+            level.emit_centered_sound(SoundEffect::ItemPickup);
             self.flash_for_pickup();
             messages.push(message);
         }
@@ -192,7 +192,7 @@ impl PlayerBody {
                 PickupSource::Dropped(id) => level.collect_dropped_item(id),
             }
             self.flash_for_pickup();
-            level.emit_player_sound(match pickup {
+            level.emit_centered_sound(match pickup {
                 DoomPickupKind::Weapon(_) => SoundEffect::WeaponPickup,
                 DoomPickupKind::SoulSphere
                 | DoomPickupKind::MegaSphere

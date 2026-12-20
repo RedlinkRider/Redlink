@@ -3,7 +3,7 @@
 use std::ops::ControlFlow;
 
 use super::*;
-use crate::level::SkillLevel;
+use crate::level::{SkillLevel, SoundOrigin};
 use crate::things::DoomPickupKind;
 
 #[test]
@@ -122,6 +122,8 @@ fn successful_pickup_emits_one_matching_sound_event() {
     let events: Vec<_> = map.take_sound_events().collect();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].effect, redlink_definitions::SoundEffect::ItemPickup);
+    assert_eq!(events[0].origin, SoundOrigin::Anonymous);
+    assert_eq!(events[0].position, None);
 }
 
 #[test]

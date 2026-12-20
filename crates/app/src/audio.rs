@@ -75,6 +75,35 @@ pub(crate) struct AudioManager {
     applied_volumes: Option<[u8; 3]>,
 }
 
+/// Mixer origin key of the player.
+const PLAYER_ORIGIN: u64 = 1;
+/// First key the audio manager hands out to anonymous sounds.
+const ANONYMOUS_ORIGIN_START: u64 = 2;
+/// Anonymous keys wrap before this key, so they never reach a sector key.
+const ANONYMOUS_ORIGIN_END: u64 = 1 << 62;
+/// Bit that marks a sector key: `1 << 62` plus the sector index.
+const SECTOR_ORIGIN_BIT: u64 = 1 << 62;
+
+/// Maps an engine sound origin to a mixer origin key.
+///
+/// Key layout: bit 63 set for an actor (`ActorId::sound_origin_key`), bit 62
+/// set for a sector (plus its index), key 1 for the player, and keys from 2
+/// up to bit 62 for anonymous sounds. Anonymous sounds get `None`, so the
+/// audio manager gives each one a fresh key and nothing replaces it.
+pub(crate) fn mixer_origin(
+    origin: redlink_engine::SoundOrigin,
+) -> Option<SoundOrigin> {
+    let key = match origin {
+        redlink_engine::SoundOrigin::Actor(id) => id.sound_origin_key(),
+        redlink_engine::SoundOrigin::Sector(sector) => {
+            SECTOR_ORIGIN_BIT | sector.index() as u64
+        }
+        redlink_engine::SoundOrigin::Player => PLAYER_ORIGIN,
+        redlink_engine::SoundOrigin::Anonymous => return None,
+    };
+    Some(SoundOrigin::new(key))
+}
+
 impl AudioManager {
     pub(crate) fn play_game_effect(
         &mut self,
@@ -95,8 +124,8 @@ impl AudioManager {
         let origin = origin.unwrap_or_else(|| {
             let origin = SoundOrigin::new(self.next_world_sound);
             self.next_world_sound += 1;
-            if self.next_world_sound == 1 << 63 {
-                self.next_world_sound = 3;
+            if self.next_world_sound == ANONYMOUS_ORIGIN_END {
+                self.next_world_sound = ANONYMOUS_ORIGIN_START;
             }
             origin
         });
@@ -114,7 +143,7 @@ impl AudioManager {
             failed: None,
             bank: None,
             sounds: None,
-            next_world_sound: 3,
+            next_world_sound: ANONYMOUS_ORIGIN_START,
             volumes: [100; 3],
             applied_volumes: None,
         }
@@ -339,5 +368,21 @@ impl AudioManager {
             bank: Arc::clone(&bank),
         });
         Ok(bank)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use redlink_engine::SoundOrigin as EngineOrigin;
+
+    use super::*;
+
+    #[test]
+    fn player_and_anonymous_origins_map_to_their_keys() {
+        assert_eq!(
+            mixer_origin(EngineOrigin::Player),
+            Some(SoundOrigin::new(1))
+        );
+        assert_eq!(mixer_origin(EngineOrigin::Anonymous), None);
     }
 }

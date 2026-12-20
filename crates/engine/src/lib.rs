@@ -81,7 +81,7 @@ pub use level::{
     RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
     RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
     RuntimeThing, RuntimeThingId, SightBody, SkillLevel, SoundEvent,
-    line_crossings,
+    SoundOrigin, line_crossings,
 };
 pub use player::{
     ActorTraceHit, ActorTracePoint, AmmoType, MAX_STEP_HEIGHT,
