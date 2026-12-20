@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+## v0.10.0
+
+Released on 2026-12-21.
+
+Sound arrives: sound effects and OPL music from mounted WADs play in native builds, placed
+and prioritized as in classic Doom.
+
+### Features
+
+- Play sound effects and music from mounted WADs in native builds: weapon, pickup, monster,
+  player, switch, sector mover, menu, intermission and Doom II cast sounds, and MUS and MIDI
+  music through OPL synthesis from the WAD's `GENMIDI` bank during gameplay, menus and finales,
+  with working `IDMUS` selection.
+
+- Adjust persistent master, music, and sound effects volumes from Options or with F4, and turn
+  audio off at launch with `--no-sound`, `--no-sfx` and `--no-music`.
+
+- Add a compatibility switch that stops a removed actor's sound at once, as classic Doom does.
+
+- Mix sound effects and render OPL music, offline or to a native output device, with the new
+  `redlink-audio` crate: positional stereo gains, gain and pitch controls, sound origins,
+  priority-based channel replacement, MUS and MIDI scheduling at the output rate, and a looping
+  `MusicPlayer` with release tails.
+
+- Decode DMX digital sound effects from mounted WADs with `ResourceStore::decode_dmx_sound`.
+- Decode MUS score headers and typed events from mounted WADs with `ResourceStore::decode_mus_score`.
+- Decode Standard MIDI tracks and events from mounted WADs with `ResourceStore::decode_midi_score`.
+- Decode `GENMIDI` OPL instrument banks from mounted WADs with `ResourceStore::decode_genmidi`.
+- Pass a camera pose and level tic count to `Renderer::set_camera_pose`.
+- Propagate `PlayerSpawnError` through standard Rust errors with `?`.
+- Parse a `LumpName` with Rust's `str::parse` and borrow its normalized name
+  through `AsRef<str>`.
+
 ### Fixed bugs
 
 - Play the title music and the bunny scroll music once instead of looping, start the title
@@ -62,53 +95,6 @@
 - Check public documentation, rustdoc links and `Debug` implementations in
   definitions, resources, engine, render and scene during `cargo xtask check`.
 
-### Features
-
-- Add a compatibility switch that stops a removed actor's sound at once, as classic Doom does.
-
-- Play BFG charge, super shotgun reload, and chainsaw raise and idle sounds.
-
-- Play cast-member sight, attack, and death sounds during the Doom II monster roster.
-
-- Play Boss Brain awake, pain, death, spit, and spawn-cube sounds.
-
-- Play occasional monster active sounds and teleport sounds at departure and arrival.
-
-- Play projectile launch and impact sounds at their positions, including immediate impacts.
-
-- Adjust persistent master, music, and sound effects volumes from Options or with F4.
-
-- Play sound effects for menu navigation and intermission tallies.
-
-- Play weapon, pickup, monster, player damage, switch, and sector mover sounds from mounted WADs.
-
-- Play mounted MUS and MIDI music through OPL synthesis during native gameplay, menus and finales,
-  with working `IDMUS` selection and audio launch switches.
-
-- Schedule MUS and MIDI channel events at the selected audio output rate.
-
-- Mix scheduled OPL music with sound effects through the native output callback.
-
-- Resolve classic level and `IDMUS` music identifiers to mounted music lumps.
-
-- Render scheduled music through an offline OPL `MusicPlayer` with looping and release-tail handling.
-
-- Render OPL3 music from mounted GENMIDI banks with offline stereo synthesis.
-
-- Connect the audio mixer to native output through a bounded callback command queue.
-
-- Mix decoded sound effects offline with `redlink-audio`, including positional stereo gains
-  active gain and pitch controls, sound origins and priority-based channel replacement.
-
-- Decode DMX digital sound effects from mounted WADs with `ResourceStore::decode_dmx_sound`.
-- Decode MUS score headers and typed events from mounted WADs with `ResourceStore::decode_mus_score`.
-- Decode Standard MIDI tracks and events from mounted WADs with `ResourceStore::decode_midi_score`.
-- Decode `GENMIDI` OPL instrument banks from mounted WADs with `ResourceStore::decode_genmidi`.
-- Pass a camera pose and level tic count to `Renderer::set_camera_pose`.
-- Propagate `PlayerSpawnError` through standard Rust errors with `?`.
-- Parse a `LumpName` with Rust's `str::parse` and borrow its normalized name
-  through `AsRef<str>`.
-
 ### Breaking changes
 
 - Handle `ResourceError::AudioDecode` in exhaustive matches on `ResourceError`.
@@ -139,6 +125,12 @@
 - Use `ResourceStore::load_map_with_status` for progress callbacks. The simpler
   `load_map` takes just the marker and palette. Use `mount_iwad` for a base game
   without add-ons.
+
+### Known limitations
+
+- The browser build has no audio output.
+- Item respawn sounds, multiplayer chat sounds and the classic map 8 hearing-range exception
+  are not played yet.
 
 ## v0.9.0
 

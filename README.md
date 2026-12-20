@@ -20,8 +20,8 @@ Redlink is an independent, modern Doom engine written in Rust, built from first 
   - Renderer performance has been measured on large maps. (`nuts.wad` works!)
 - Custom options menu for an extended set of settings, persisted in a CFG file.
   - Compatibility flags for imitating engine quirks.
-- [Developer tools](docs/developer-tools/README.md) with `redlink dev` for things like profiling and automated screenshots.
-- **Important note**: load/save and audio is fully missing right now.
+- [Developer tools](docs/developer-tools/README.md) for things like profiling and automated screenshots. Available via `redlink dev`.
+- **Important note**: load/save is fully missing right now.
 
 Redlink has been playtested thoroughly but discrepancies may remain here and there. In addition, certain extra features (most notably settings and devtools) may be lackluster so far.
 
@@ -33,13 +33,14 @@ Redlink is developed with the help of AI tools; see [how they are used](#use-of-
 
 ## Get started
 
-Prerequisites:
+Prerequisite: Rust 1.100+
 
-- Rust 1.100+
-- On Linux, `pkg-config` and the ALSA development files, which the sound output needs to build:
-  `libasound2-dev` on Debian and Ubuntu, `alsa-lib-devel` on Fedora, `alsa-lib` on Arch and
-  Manjaro. Without them the build stops with `Package alsa was not found in the pkg-config
-  search path`.
+On Linux, have `pkg-config` and the ALSA development files installed.
+- `libasound2-dev` on Debian and Ubuntu
+- `alsa-lib-devel` on Fedora
+- `alsa-lib` on Arch
+
+Without them the build stops with `Package alsa was not found in the pkg-config search path`.
 
 From the repository root:
 

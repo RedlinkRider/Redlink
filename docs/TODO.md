@@ -33,20 +33,15 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Gravity often applied on "flying" corpses when the player touches them.
 - [ ] It is possible to get stuck into walls on sharp edges when running.
 - [ ] After obtaining the chainsaw, it's impossible to switch back to hand.
+- [ ] Gravity is applied on explosion effects coming from the IoS.
+- [ ] Sprite distance from ground still doesn't fit everywhere (berserk pack, invulnerability, etc)
 
 ## Next: playable vertical slice
 
 - [ ] Test gun-activated actions 24, 46 and 47 in a playable map, including
   switch feedback.
 - [ ] Verify door motion and pegging visually against a rendered oracle.
-- [ ] More meaningful and live loading of maps.
 - [ ] More comment in codes.
-- [ ] Have a soft attempt at demo playback.
-  - [ ] Make the cli flag actually initiate with demo playing.
-  - [ ] Add the randomizer table thing from the original source code.
-  - [ ] When the engine detects a demo playback is initiated, switch randomizer 
-        "mode" to that table.
-  - [ ] Do whatever else is required for functional demo playback.
 
 ## Next: movement and visual polish
 
@@ -72,16 +67,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 Findings from the engine-as-a-library review. Do these after Phase B of the
 parity plan unless a step is needed sooner.
 
-- [x] Enforce the [Rust library API guidelines](rust-api-guidelines.md).
-  - [x] Compare the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/)
-    with existing instructions and measure the documentation gaps.
-  - [x] Adopt the guidance and update agent instructions.
-  - [x] Define review evidence and caller workflows for all five libraries.
-  - [x] Check map loading and resource lookup.
-  - [x] Document actor definitions and the remaining shared data.
-  - [x] Check engine errors, level queries, specials and world simulation.
-  - [x] Check renderer uploads, readback and scene preparation.
-  - [x] Enforce rustdoc and Debug coverage for the five libraries in xtask.
 - [ ] Finish the [public API audit](rust-api-guidelines.md#public-api-audit) for
   definitions, resources, engine, render and scene.
   - [ ] Give each remaining public operation a tested example or a link to a
@@ -89,19 +74,6 @@ parity plan unless a step is needed sooner.
   - [ ] Finish reviewing public contracts for naming, trait implementations,
     invariants, failure behavior and ownership costs. Record intentional
     exceptions and verify target-specific APIs where applicable.
-- [x] Remove the unused standalone elapsed-time player and mover methods.
-  `World` owns elapsed-time stepping. Collision tests retain a test-only
-  helper for direct displacement.
-- [x] Limit runtime simulation to 35 Hz and keep alternate rates for tests.
-- [x] Hide collision buffers and blocking reasons behind the position query API.
-- [x] Route stationary-player diagnostics through `World` and hide the mover tic.
-- [x] Route diagnostic linedef activation through `World`. Keep decoded
-  action enums and `LineCrossing` public for inspection and probes.
-- [x] Keep actor behavior and player attacks under the runtime level. Revisit
-  ownership when DEHACKED or scripting work needs a concrete new boundary.
-  See [module ownership](architecture/actors.md#module-ownership).
-- [x] Hide raw mutable world parts from diagnostics. Use checked player
-  repositioning through `World`.
 
 - [ ] Check links, heading anchors and named files of the documents in
   `cargo xtask check`.
@@ -129,9 +101,6 @@ parity plan unless a step is needed sooner.
   today, so give it a snapshot of plain values first.
 - [ ] Drop the `let _ =` in front of `ScreenUi` setters in `crates/app/src`, most of them in
   `menu/layout.rs` and `window/loading.rs`. The setters return a plain `bool` that may be ignored.
-- [x] Support `?` for player and actor spawn errors and use it in the offscreen example.
-- [x] Let callers pass a `CameraPose` and level time together to the renderer. Exercise both
-  a player camera and a pitched snapshot; preserve callers that already supply renderer vectors.
 - [ ] Once both production callers use those operations, update the offscreen example to teach
   them. Walk through opening the IWAD, loading the level, preparing the scene and artwork,
   positioning the camera at player one’s start, rendering, and writing the PPM. Explain each
@@ -178,6 +147,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   - [ ] The original's map 8 exception to the sound hearing range.
   - [ ] Multiplayer chat cues.
   - [ ] Save and load cues on F2, F3, F6 and F9, once saving exists.
+  - [ ] Integrate FluidSynth or something like that with a SoundFont if feasible.
 - [ ] Implement compatibility with notable engine bugs (on/off):
   - [ ] any other later proven to be matter of interest.
   - [ ] Also do a more thorough research for neede compatibility options.
@@ -195,6 +165,12 @@ Expand these into smaller tasks only as their prerequisites become active.
   the [action reference](linedef-action-reference.md).
 - [ ] Prepare early on into the architecture/basics phase for exposing engine
   features for a potential future ZScript implementation.
+- [ ] Have a soft attempt at demo playback.
+  - [ ] Make the cli flag actually initiate with demo playing.
+  - [ ] Add the randomizer table thing from the original source code.
+  - [ ] When the engine detects a demo playback is initiated, switch randomizer 
+        "mode" to that table.
+  - [ ] Do whatever else is required for functional demo playback.
 
 ## Later: scripting and Boom
 
@@ -209,6 +185,8 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Select the compatibility profile from a `-complevel` option, a
   `COMPLVL` lump, UMAPINFO or IWAD identification, instead of the fixed
   default.
+- [ ] Translucency (not fuzz!!), in a way it will be applicable to everything
+      in the future, any sprite, not only walls.
 
 ## Later: minor additions
 
@@ -254,6 +232,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Free flight mode: adjustable speed
 - [ ] Setting: should we preserve IDDT across maps? Setting for it?
 - [ ] Setting: display active cheats? is it important?
+- [ ] Holding down arrow buttons should progress scale values.
 
 ## Later: Redlink features
 
@@ -265,6 +244,8 @@ Expand these into smaller tasks only as their prerequisites become active.
       there's a vanilla/Boom non-UMAPINFO way to do that though.
 - [ ] Notify player about secrets being revealed.
 - [ ] Add music selection setting.
+- [ ] More meaningful and live loading of maps.
+- [ ] In menu, apply a shader on selected items that "work on every menu shape or color"
 
 ## Later: dangling fixes
 
@@ -276,6 +257,8 @@ Expand these into smaller tasks only as their prerequisites become active.
   [Measurements](architecture/visibility.md#measurements)), and close the gap.
 - [ ] Have a threshold in loading time under which loading screen isn't used.
   - [ ] Is it even feasible?
+- [ ] Ad Mortem, Map18: there's a section with what supposed to be a spinning starry sky (for lack of a better description). It does this in DSDA, Nyan, and Nugget. In Helion, the starry sky texture is there, but it's not spinning/rotating.
+- [ ] HDoom 64 for Doom 2, Map01: Music just doesn't play. Console states "Cannot find music track: MAP01E". The lumpname is D_MAP01E. Again, works in DSDA, Nyan, and Nugget otherwise.
 
 ## Later: distribution
 
