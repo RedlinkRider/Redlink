@@ -124,6 +124,7 @@ pub struct PlayerBody {
     /// for.
     aim_slope: f64,
     grounded: bool,
+    hard_landing: bool,
     teleport_hold_tics: u8,
     pending_mouse_strafe: f64,
     /// Where the last tic began and how far it turned the player, so a view
@@ -246,6 +247,7 @@ impl PlayerBody {
             yaw_radians: f64::from(start.angle_degrees).to_radians(),
             aim_slope: 0.0,
             grounded: true,
+            hard_landing: false,
             teleport_hold_tics: 0,
             pending_mouse_strafe: 0.0,
             tic_start_position: start.position,

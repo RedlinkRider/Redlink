@@ -4,6 +4,8 @@
 
 ### Fixed bugs
 
+- Play a grunt when the player lands hard after a fall.
+
 - Play Arch-vile windup, fire crackle, and blast sounds at their action triggers.
 
 - Play Revenant swing, melee hit, and tracer launch sounds at their classic triggers.

@@ -204,6 +204,7 @@ impl PlayerBody {
             if self.vertical_momentum < 0.0 {
                 if self.vertical_momentum < -SQUAT_SPEED {
                     self.view_height_change = self.vertical_momentum / 8.0;
+                    self.hard_landing |= self.is_alive();
                 }
                 self.vertical_momentum = 0.0;
             }

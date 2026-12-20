@@ -55,25 +55,37 @@ fn a_teleport_is_not_interpolated_and_a_keyboard_turn_is() {
 
 #[test]
 fn a_hard_landing_squats_the_view_and_it_recovers_to_standing_height() {
-    let map = level(&[]);
+    let mut map = level(&[]);
+    let mut sounds = Vec::new();
     let mut b = PlayerBody::spawn(&map).unwrap();
     b.feet_z = 100.0;
     b.grounded = false;
     let mut lowest = f64::MAX;
     for _ in 0..80 {
-        b.run_tics(&map, PlayerCommand::default(), 1);
+        b.tic_with_items(
+            &mut map,
+            Some(PlayerCommand::default()),
+            |_, _, _| std::ops::ControlFlow::Continue(()),
+        );
+        sounds.extend(map.take_sound_events().map(|event| event.effect));
         lowest = lowest.min(b.view_height);
     }
     assert!(lowest < PLAYER_EYE_HEIGHT - 4.0, "{lowest}");
     assert!(lowest >= PLAYER_EYE_HEIGHT / 2.0);
     assert_eq!(b.view_height, PLAYER_EYE_HEIGHT);
     assert_eq!(b.feet_z, 0.0);
+    assert_eq!(sounds, [redlink_definitions::SoundEffect::Grunt]);
 
     let mut soft = PlayerBody::spawn(&map).unwrap();
     soft.feet_z = 10.0;
     soft.grounded = false;
     for _ in 0..10 {
-        soft.run_tics(&map, PlayerCommand::default(), 1);
+        soft.tic_with_items(
+            &mut map,
+            Some(PlayerCommand::default()),
+            |_, _, _| std::ops::ControlFlow::Continue(()),
+        );
+        assert!(map.take_sound_events().next().is_none());
         assert_eq!(soft.view_height, PLAYER_EYE_HEIGHT);
     }
 }

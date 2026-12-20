@@ -10,7 +10,7 @@ the mixer with the expected sound, position, and timing.
 |---|---|---|
 | BFG windup and super shotgun reload, Doom `p_pspr.c` and `info.c:175` | Engine tests cover charge before launch and open, load, close order. | Fire with enough ammo to complete the sequence. |
 | Chainsaw raise, ready, hit and miss, Doom `p_pspr.c:146,299,520` | Implemented in `player/weapon.rs` and `specials/world_tic.rs`. Independent capture pending. | Equip the saw, wait, then hit and miss. |
-| Player landing, Doom `p_mobj.c:307` | Missing cue. Classic trigger is a sufficiently fast landing. | Compare short and tall drops. |
+| Player landing, Doom `p_mobj.c:307` | Engine regression checks one grunt at a hard landing and silence at a soft landing. | Compare short and tall drops. |
 | Player pain and death, Doom `info.c` player states and `p_enemy.c` player scream | Monster hits emit cues. Audit floor and crush damage, death variants, and repeats. | Compare a hit, floor damage, a crusher, and lethal damage. |
 | Pickups, Doom `p_inter.c:194,660` | Pickup events exist in `player/interactions.rs`. Verify ordinary, weapon, power, and key selection. | Collect each kind, then attempt a rejected pickup. |
 | Item respawn, Doom `p_mobj.c:610` | Check mode support before adding a cue. | Respawn an item in the deathmatch mode that permits it. |
