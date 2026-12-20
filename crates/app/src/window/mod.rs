@@ -447,6 +447,20 @@ impl ApplicationHandler for WindowLoop {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if let Some(session) = &self.session
+            && let Some(deadline) = session.quit_at
+        {
+            let now = Instant::now();
+            if deadline <= now {
+                event_loop.exit();
+                return;
+            }
+            // Keep the menu drawing while the quit sound plays.
+            session.window.request_redraw();
+            let next = (now + Duration::from_millis(33)).min(deadline);
+            event_loop.set_control_flow(ControlFlow::WaitUntil(next));
+            return;
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some((deadline, _)) = &self.pending_load_result {
             let now = Instant::now();
@@ -494,6 +508,8 @@ struct WindowSession {
     focused: bool,
     last_frame: Instant,
     retry_at: Option<Instant>,
+    /// When the window closes after a confirmed quit and its sound.
+    quit_at: Option<Instant>,
     measures_frames: bool,
     #[cfg(feature = "devtools")]
     frame_report: Option<frame_report::FrameReport>,
@@ -633,6 +649,7 @@ impl WindowSession {
             fps_counter: FpsCounter::default(),
             last_frame: Instant::now(),
             retry_at: None,
+            quit_at: None,
             pending_new_game: None,
             loading_for_new_game: false,
             loading_started_at: None,

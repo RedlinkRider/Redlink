@@ -166,8 +166,8 @@ impl Session {
             return;
         };
         let outcome = state.intermission.advance(f64::from(elapsed), button);
-        if outcome.sound.is_some() {
-            self.presentation_sound = outcome.sound;
+        if let Some(sound) = outcome.sound {
+            self.presentation_sounds.push(sound);
         }
         if let Some(map) = outcome.next_map
             && let Some(resources) = &self.resources

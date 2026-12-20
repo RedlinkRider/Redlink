@@ -69,7 +69,7 @@ owner decision to differ).
 | Step-up smoothing: the view height drops by the rise | `move_vertically` | match |
 | Gravity 1 per tic, 2 in the first tic of a fall | `move_vertically` | match |
 | A landing faster than 8 squats the view by an eighth of the speed | `move_vertically` | match |
-| The `oof` sound on a hard landing | no sound yet | parked with sound |
+| The `oof` sound on a hard landing | `hard_landing` in `interactions` | match |
 | The body stops at the ceiling and loses upward momentum | `move_vertically` | match |
 
 ## `P_CheckPosition`, `PIT_CheckLine` and `PIT_CheckThing`

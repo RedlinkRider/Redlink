@@ -23,6 +23,8 @@ pub(super) enum KeyboardRoute {
     ToggleMessages,
     /// Opens the classic menu at a function key's page (F1, F10).
     MenuShortcut(MenuShortcut),
+    /// F7 outside a game, which only refuses: the switch and the oof sound.
+    EndGameRefused,
     /// Toggles the detail level (F5).
     ToggleDetail,
     ForwardGameplayKey {
@@ -130,7 +132,7 @@ pub(super) fn classify_keyboard_route(
             Some(KeyCode::F7) if in_game => {
                 return KeyboardRoute::MenuShortcut(MenuShortcut::EndGame);
             }
-            Some(KeyCode::F7) => return KeyboardRoute::Ignore,
+            Some(KeyCode::F7) => return KeyboardRoute::EndGameRefused,
             _ => {}
         }
     }

@@ -291,6 +291,12 @@ impl AudioManager {
         );
     }
 
+    /// Whether game effects play; with `-nosound` or `-nosfx` they do not.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) const fn effects_enabled(&self) -> bool {
+        !self.disabled && !self.no_sfx
+    }
+
     pub(crate) fn new(disabled: bool, no_music: bool, no_sfx: bool) -> Self {
         Self {
             disabled,

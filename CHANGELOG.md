@@ -7,6 +7,10 @@
 - Start the music at once instead of five seconds late when the audio device reports a
   transient error just after it opens.
 
+- Play the classic menu cues: the switch on backspace, message dismissal, and the detail and
+  message keys; the stone step on sliders; and the oof on F7 outside a game. Quitting plays one
+  of the mission's quit sounds and waits three seconds before closing.
+
 - Let sounds follow moving monsters and the player's movement, and stop them beyond hearing range.
 
 - Keep menu and player sounds when every channel is busy, giving way first with lift and

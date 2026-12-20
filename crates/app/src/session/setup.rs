@@ -9,6 +9,8 @@ use redlink_render::{Renderer, ScreenSprite};
 use redlink_resources::{LumpName, ResourceStore};
 use web_time::Instant;
 
+use crate::presentation_sounds::PresentationSounds;
+
 use super::messages::GameMessages;
 use super::overlay_text::OverlayText;
 use super::{Session, SessionState};
@@ -287,7 +289,7 @@ impl SessionSetup {
             screen_text,
             menu,
             loading_message_text,
-            presentation_sound: None,
+            presentation_sounds: PresentationSounds::default(),
             messages: GameMessages::new(message_rows),
             accessibility: crate::accessibility::Accessibility::default(),
             dev: crate::settings::DevSettings::default(),

@@ -66,7 +66,7 @@ death cues), and anonymous (centered pickups, boss Brain cues, full-volume boss 
 and switch cues at the line midpoint). The app maps them to mixer keys in `crates/app/src/audio.rs`
 (`mixer_origin`): bit 63 marks an actor, bit 62 marks a sector (plus its index), key 1 is the player,
 and keys from 2 up to bit 62 are handed out to anonymous sounds, so they never replace each other.
-Presentation sounds such as menu clicks carry no origin.
+Presentation sounds such as menu clicks carry no origin. Up to four queue per frame, so a menu cue and an intermission cue in one frame both play. Quitting plays a mission quit sound from `redlink-definitions` and keeps the window open for 105 tics (3 seconds) before it closes; without effects it closes at once.
 Open Sound Volume from Options or press F4 to adjust them.
 
 Native device output uses CPAL 0.18.2 with default features disabled. CPAL is Apache-2.0 and

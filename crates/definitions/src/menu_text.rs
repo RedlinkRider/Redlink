@@ -42,10 +42,27 @@ pub fn quit_messages(mission: GameMission) -> Vec<String> {
         .collect()
 }
 
+/// The sounds a quit plays, one of the eight picked by the menu's tic count.
+/// Doom and Doom II each keep their own list; TNT and Plutonia keep Doom II's.
+/// Source: `quitsounds`, `quitsounds2`.
+#[must_use]
+pub const fn quit_sounds(mission: GameMission) -> [&'static str; 8] {
+    match mission {
+        GameMission::Doom => [
+            "DSPLDETH", "DSDMPAIN", "DSPOPAIN", "DSSLOP", "DSTELEPT",
+            "DSPOSIT1", "DSPOSIT3", "DSSGTATK",
+        ],
+        GameMission::DoomII | GameMission::Tnt | GameMission::Plutonia => [
+            "DSVILACT", "DSGETPOW", "DSBOSCUB", "DSSLOP", "DSSKESWG",
+            "DSKNTDTH", "DSBSPACT", "DSSGTATK",
+        ],
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::quit_messages;
-    use crate::GameMission;
+    use super::{quit_messages, quit_sounds};
+    use crate::{GameMission, LumpName};
 
     #[test]
     fn each_game_picks_from_eight_quit_messages() {
@@ -56,5 +73,22 @@ mod tests {
         assert!(doom[7].starts_with("go ahead and leave."));
         assert!(doom_ii[1].starts_with("you want to quit?"));
         assert!(doom_ii[7].ends_with("\n\n(press y to quit)"));
+    }
+
+    #[test]
+    fn quit_sound_lists_hold_eight_valid_digital_lumps() {
+        for mission in [GameMission::Doom, GameMission::DoomII] {
+            let lumps = quit_sounds(mission);
+            assert_eq!(lumps.len(), 8);
+            for lump in lumps {
+                assert!(lump.starts_with("DS"), "{lump}");
+                assert!(LumpName::parse(lump).is_ok(), "{lump}");
+            }
+        }
+        assert_eq!(quit_sounds(GameMission::Doom)[0], "DSPLDETH");
+        assert_eq!(
+            quit_sounds(GameMission::Tnt),
+            quit_sounds(GameMission::DoomII)
+        );
     }
 }

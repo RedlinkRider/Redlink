@@ -354,6 +354,17 @@ impl OptionsMenu {
         (self.category.label(), self.selection)
     }
 
+    /// Whether the selected row is a slider that Left and Right step, rather
+    /// than a switch. Source: `M_Responder`, status 2 items.
+    pub(super) fn selected_is_slider(&self) -> bool {
+        matches!(
+            self.selected_entry(),
+            Some(Entry::Setting(_, setting))
+                if self.switch(setting).is_none()
+                    && self.adjust(setting, true, false).is_some()
+        )
+    }
+
     pub(super) fn new(
         pictures: &ScreenPictures,
         fallback: &mut ScreenUi,

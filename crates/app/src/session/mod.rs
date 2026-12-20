@@ -47,6 +47,7 @@ use crate::hud::{FullscreenHudValues, HudArt, SCREEN_HEIGHT, STATUS_BAR_TOP};
 use crate::menu::{
     MenuAction, MenuController, MenuKind, MenuShortcut, next_gamma,
 };
+use crate::presentation_sounds::PresentationSounds;
 use crate::screen::ScreenPictures;
 use crate::settings::{DevSettings, RedlinkSettings, Settings};
 use crate::ui::{ScreenUi, ScreenUiId};
@@ -78,7 +79,8 @@ pub(super) struct Session {
     screen_text: Option<ScreenUi>,
     /// Doom-font main menu, drawn after the world and automap.
     menu: Option<MenuController>,
-    presentation_sound: Option<redlink_definitions::SoundEffect>,
+    /// Interface cues for this frame, such as intermission and menu sounds.
+    presentation_sounds: PresentationSounds,
     loading_message_text: Option<ScreenUiId>,
     messages: GameMessages,
     accessibility: Accessibility,
@@ -298,14 +300,23 @@ impl Session {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(super) fn take_presentation_sound(
+    /// Queues an interface cue for the next frame.
+    pub(super) fn queue_presentation_sound(
         &mut self,
-    ) -> Option<redlink_definitions::SoundEffect> {
-        self.menu
-            .as_mut()
-            .and_then(MenuController::take_sound)
-            .or_else(|| self.presentation_sound.take())
+        effect: redlink_definitions::SoundEffect,
+    ) {
+        self.presentation_sounds.push(effect);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn take_presentation_sounds(
+        &mut self,
+    ) -> Vec<redlink_definitions::SoundEffect> {
+        let mut sounds = self.presentation_sounds.take();
+        if let Some(menu) = &mut self.menu {
+            sounds.extend(menu.take_sounds());
+        }
+        sounds
     }
 
     pub(super) fn open_menu(&mut self, kind: MenuKind) {
@@ -345,6 +356,7 @@ impl Session {
             let high = menu.toggle_detail();
             self.announce_detail(high);
         }
+        self.queue_presentation_sound(redlink_definitions::SoundEffect::Switch);
     }
 
     pub(super) fn close_menu(&mut self) {

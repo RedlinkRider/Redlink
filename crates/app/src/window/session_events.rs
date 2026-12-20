@@ -25,6 +25,11 @@ use crate::menu::{
 #[cfg(feature = "devtools")]
 use crate::settings::DevOption;
 use crate::settings::{RedlinkSettings, Settings};
+use redlink_definitions::SoundEffect;
+
+/// Pause before a confirmed quit closes the window, which is 105 tics at 35 a
+/// second so the quit sound can finish. Source: `M_QuitResponse`.
+const QUIT_PAUSE: Duration = Duration::from_millis(3000);
 
 impl WindowSession {
     /// Returns true if the window should close.
@@ -77,6 +82,9 @@ impl WindowSession {
         event: &KeyEvent,
         synthetic: bool,
     ) -> Result<bool, AppError> {
+        if self.quit_at.is_some() {
+            return Ok(false);
+        }
         let pressed = event.state == ElementState::Pressed;
         let code = match event.physical_key {
             PhysicalKey::Code(code) => Some(code),
@@ -148,7 +156,14 @@ impl WindowSession {
                 let action = self.session.menu_key(code);
                 return self.apply_menu_action(action);
             }
-            KeyboardRoute::ToggleMessages => self.toggle_messages(),
+            KeyboardRoute::ToggleMessages => {
+                self.toggle_messages();
+                self.session.queue_presentation_sound(SoundEffect::Switch);
+            }
+            KeyboardRoute::EndGameRefused => {
+                self.session.queue_presentation_sound(SoundEffect::Switch);
+                self.session.queue_presentation_sound(SoundEffect::Grunt);
+            }
             KeyboardRoute::MenuShortcut(shortcut) => {
                 self.open_menu_shortcut(shortcut);
             }
@@ -158,6 +173,7 @@ impl WindowSession {
                 self.window.request_redraw();
             }
             KeyboardRoute::ChangeHudSize(direction) => {
+                self.session.queue_presentation_sound(SoundEffect::StoneMove);
                 self.session.change_view_size(&mut self.renderer, direction);
                 self.window.request_redraw();
             }
@@ -260,7 +276,7 @@ impl WindowSession {
         }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(store) = self.session.resource_store() {
-            if let Some(effect) = self.session.take_presentation_sound() {
+            for effect in self.session.take_presentation_sounds() {
                 self.audio.play_game_effect(
                     Arc::clone(&store),
                     effect,
@@ -438,17 +454,32 @@ impl WindowSession {
         &mut self,
         action: Option<MenuAction>,
     ) -> Result<bool, AppError> {
+        if self.quit_at.is_some() {
+            return Ok(false);
+        }
         match action {
             Some(MenuAction::BeginRebind(action)) => {
                 self.binding_capture = Some(action);
                 self.input.clear_gameplay();
                 self.session.show_binding_capture(Some(action));
             }
-            Some(MenuAction::Quit) => return Ok(true),
+            Some(MenuAction::Quit) => return Ok(self.begin_quit()),
             Some(action) => self.run_menu_action(action)?,
             None => {}
         }
         Ok(false)
+    }
+
+    /// Starts the pause that lets the quit sound play, and returns true when
+    /// the window should close now, which it does without effects. Source:
+    /// `M_QuitResponse`, which waits 105 tics.
+    fn begin_quit(&mut self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.audio.effects_enabled() {
+            self.quit_at = Some(Instant::now() + QUIT_PAUSE);
+            return false;
+        }
+        true
     }
 
     fn run_menu_action(&mut self, action: MenuAction) -> Result<(), AppError> {

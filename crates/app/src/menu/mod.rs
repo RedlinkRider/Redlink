@@ -15,9 +15,11 @@ use options::OptionsMenu;
 pub(super) use options::listed_keys;
 use redlink_definitions::menu_text::{
     MAIN_ITEM_LABELS, end_game_message, nightmare_message, quit_messages,
-    unavailable_episode_message,
+    quit_sounds, unavailable_episode_message,
 };
-use redlink_definitions::{GameMission, IwadProfile, MapNamingScheme};
+use redlink_definitions::{
+    GameMission, IwadProfile, MapNamingScheme, SoundEffect,
+};
 use redlink_engine::SkillLevel;
 use redlink_input::Action;
 use redlink_render::ScreenSprite;
@@ -25,6 +27,7 @@ use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
 
 use crate::accessibility::AccessibilityOption;
+use crate::presentation_sounds::PresentationSounds;
 use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
 #[cfg(feature = "devtools")]
 use crate::settings::DevOption;
@@ -151,7 +154,8 @@ pub(super) struct MenuGame {
 /// Owns the classic menu and the separately keyed developer menu.
 pub(super) struct MenuController {
     active: Option<MenuKind>,
-    sound: Option<redlink_definitions::SoundEffect>,
+    /// Cues from the last keys and clicks, drained each frame.
+    sounds: PresentationSounds,
     doom: DoomMenu,
     debug: DebugMenu,
     horizontal_offset: f32,
@@ -167,7 +171,7 @@ impl MenuController {
         let font = pictures.font();
         Self {
             active: None,
-            sound: None,
+            sounds: PresentationSounds::default(),
             doom: DoomMenu::new(pictures, font.clone(), episodes, scheme),
             debug: DebugMenu::new(font, pictures, screen_width),
             horizontal_offset: 0.0,
@@ -301,7 +305,7 @@ impl MenuController {
     pub(super) fn open(&mut self, kind: MenuKind) {
         if kind == MenuKind::Doom {
             self.doom.reset_page();
-            self.sound = Some(redlink_definitions::SoundEffect::Switch);
+            self.sounds.push(SoundEffect::Switch);
         }
         self.active = Some(kind);
     }
@@ -343,30 +347,25 @@ impl MenuController {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub(super) fn take_sound(
-        &mut self,
-    ) -> Option<redlink_definitions::SoundEffect> {
-        self.sound.take()
+    pub(super) fn take_sounds(&mut self) -> Vec<SoundEffect> {
+        self.sounds.take()
     }
 
     pub(super) fn key(&mut self, key: KeyCode) -> Option<MenuAction> {
         match self.active? {
             MenuKind::Doom => {
-                use redlink_definitions::SoundEffect;
+                let page = self.doom.page;
+                let slider = self.doom.selected_slider();
                 let before = self.doom.sound_selection();
                 let action = self.doom.key(key);
-                let changed = before != self.doom.sound_selection();
-                if changed || action.is_some() {
-                    self.sound = Some(match key {
-                        KeyCode::ArrowUp | KeyCode::ArrowDown => {
-                            SoundEffect::PlatformStop
-                        }
-                        KeyCode::ArrowLeft | KeyCode::ArrowRight => {
-                            SoundEffect::StoneMove
-                        }
-                        KeyCode::Escape => SoundEffect::ExitSwitch,
-                        _ => SoundEffect::Pistol,
-                    });
+                let moved = before != self.doom.sound_selection();
+                let outcome =
+                    Outcome { page, slider, acted: action.is_some(), moved };
+                if let Some(sound) = key_sound(key, outcome) {
+                    self.sounds.push(sound);
+                }
+                if action == Some(MenuAction::Quit) {
+                    self.sounds.push(self.doom.quit_sound());
                 }
                 action
             }
@@ -409,10 +408,15 @@ impl MenuController {
         let point = [point[0] - self.offset(), point[1]];
         match self.active? {
             MenuKind::Doom => {
+                let page = self.doom.page;
+                let slider = self.doom.selected_slider();
                 let before = self.doom.sound_selection();
                 let action = self.doom.click(point);
-                if action.is_some() || before != self.doom.sound_selection() {
-                    self.sound = Some(redlink_definitions::SoundEffect::Pistol);
+                let moved = before != self.doom.sound_selection();
+                let outcome =
+                    Outcome { page, slider, acted: action.is_some(), moved };
+                if let Some(sound) = click_sound(outcome) {
+                    self.sounds.push(sound);
                 }
                 action
             }
@@ -457,6 +461,8 @@ struct DoomMenu {
     end_game_label_ids: Vec<ScreenUiId>,
     unavailable_label_ids: Vec<ScreenUiId>,
     quit_label_ids: Vec<Vec<ScreenUiId>>,
+    /// The sounds a quit picks from, by the menu's tic count.
+    quit_sounds: [&'static str; 8],
     quit_message: usize,
     quit_clock: f32,
     main_items: Vec<usize>,
@@ -486,6 +492,19 @@ struct DoomMenu {
     in_game: bool,
     skull_frame: usize,
     skull_elapsed: f32,
+}
+
+impl DoomMenuPage {
+    /// Pages that show a message the player answers or dismisses.
+    const fn is_message(self) -> bool {
+        matches!(
+            self,
+            Self::NightmareConfirm
+                | Self::EpisodeUnavailable
+                | Self::QuitConfirm
+                | Self::EndGameConfirm
+        )
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -603,6 +622,7 @@ impl DoomMenu {
             end_game_label_ids,
             unavailable_label_ids,
             quit_label_ids,
+            quit_sounds: quit_sounds(GameMission::for_scheme(scheme)),
             quit_message: 0,
             quit_clock: 0.0,
             main_items: main_items(scheme),
@@ -875,6 +895,21 @@ impl DoomMenu {
         None
     }
 
+    /// Whether the selected Options row is a slider that Enter and the
+    /// arrows step, rather than a toggle or an action.
+    fn selected_slider(&self) -> bool {
+        self.page == DoomMenuPage::Options && self.options.selected_is_slider()
+    }
+
+    /// Picks one of the quit sounds by the menu's tic count, which needs no
+    /// gameplay random source. Source: `M_QuitResponse`, `gametic >> 2`.
+    fn quit_sound(&self) -> SoundEffect {
+        let tic = (self.quit_clock * 35.0) as usize;
+        let lump =
+            self.quit_sounds.get((tic / 4) % 8).copied().unwrap_or_default();
+        SoundEffect::Monster(lump)
+    }
+
     /// Picks the message by the clock, as the original does by game tic.
     /// Source: `M_QuitDOOM`.
     fn open_quit_confirm(&mut self) {
@@ -1073,6 +1108,75 @@ fn add_centered_message(
         .collect()
 }
 
+/// What one menu key or click did, for choosing its cue.
+#[derive(Clone, Copy)]
+struct Outcome {
+    /// The page before the key or click.
+    page: DoomMenuPage,
+    /// Whether the selected row is a slider.
+    slider: bool,
+    /// Whether it changed a setting or opened a page with an action.
+    acted: bool,
+    /// Whether the page or the selection changed.
+    moved: bool,
+}
+
+/// The cue a menu key plays. Source: `M_Responder`.
+fn key_sound(key: KeyCode, outcome: Outcome) -> Option<SoundEffect> {
+    let Outcome { page, acted, moved, .. } = outcome;
+    if page.is_message() {
+        return (acted || moved).then_some(SoundEffect::ExitSwitch);
+    }
+    match key {
+        KeyCode::Escape => Some(SoundEffect::ExitSwitch),
+        KeyCode::Backspace => (acted || moved).then_some(SoundEffect::Switch),
+        KeyCode::ArrowUp | KeyCode::ArrowDown => {
+            moved.then_some(SoundEffect::PlatformStop)
+        }
+        KeyCode::ArrowLeft | KeyCode::ArrowRight => {
+            // A slider steps; a toggle sounds like Enter does on it.
+            if outcome.slider {
+                acted.then_some(SoundEffect::StoneMove)
+            } else {
+                acted.then_some(SoundEffect::Pistol)
+            }
+        }
+        KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
+            activate_sound(outcome)
+        }
+        // Letter jumps play the cursor cue, as the original does.
+        KeyCode::KeyN
+        | KeyCode::KeyO
+        | KeyCode::KeyR
+        | KeyCode::KeyQ
+        | KeyCode::KeyI
+        | KeyCode::KeyH
+        | KeyCode::KeyU
+        | KeyCode::KeyK
+        | KeyCode::KeyT => moved.then_some(SoundEffect::PlatformStop),
+        _ => None,
+    }
+}
+
+/// The cue a click plays, as Enter's does for the row it hits.
+fn click_sound(outcome: Outcome) -> Option<SoundEffect> {
+    if outcome.page.is_message() {
+        (outcome.acted || outcome.moved).then_some(SoundEffect::ExitSwitch)
+    } else {
+        activate_sound(outcome)
+    }
+}
+
+/// Enter on a slider steps it, as a switch; on any other row it plays the
+/// pistol cue. Source: `M_Responder`, `KEY_ENTER`.
+fn activate_sound(outcome: Outcome) -> Option<SoundEffect> {
+    if outcome.slider {
+        outcome.acted.then_some(SoundEffect::StoneMove)
+    } else {
+        (outcome.acted || outcome.moved).then_some(SoundEffect::Pistol)
+    }
+}
+
 /// A menu message is answered by Y, or dismissed by N, Space or Escape; other
 /// keys are ignored. Source: `M_Responder`.
 fn message_answer(key: KeyCode) -> Option<bool> {
@@ -1186,5 +1290,77 @@ mod tests {
         assert_eq!((menu.page, menu.help_page), (DoomMenuPage::ReadThis, 1));
         menu.click([10.0, 10.0]);
         assert_eq!(menu.page, DoomMenuPage::Main);
+    }
+
+    fn controller() -> MenuController {
+        let pictures = ScreenPictures::default();
+        MenuController::new(
+            &pictures,
+            vec![1],
+            MapNamingScheme::Episodes,
+            320.0,
+        )
+    }
+
+    #[test]
+    fn answering_a_message_dismisses_it_with_the_exit_switch() {
+        let mut menu = controller();
+        menu.open(MenuKind::Doom);
+        menu.take_sounds();
+        menu.key(KeyCode::KeyQ);
+        assert_eq!(menu.take_sounds(), [SoundEffect::PlatformStop]);
+        menu.key(KeyCode::KeyX);
+        assert!(menu.take_sounds().is_empty());
+        menu.key(KeyCode::KeyN);
+        assert_eq!(menu.take_sounds(), [SoundEffect::ExitSwitch]);
+    }
+
+    #[test]
+    fn backspace_goes_to_the_previous_menu_with_the_switch_cue() {
+        let mut menu = controller();
+        menu.open(MenuKind::Doom);
+        menu.key(KeyCode::KeyO);
+        menu.take_sounds();
+        menu.key(KeyCode::Backspace);
+        assert_eq!(menu.take_sounds(), [SoundEffect::Switch]);
+        menu.key(KeyCode::Backspace);
+        assert!(menu.take_sounds().is_empty());
+    }
+
+    #[test]
+    fn slider_steps_and_enter_on_a_slider_play_the_stone_move_cue() {
+        let mut menu = controller();
+        menu.open_shortcut(MenuShortcut::SoundVolume);
+        menu.take_sounds();
+        assert!(menu.key(KeyCode::ArrowRight).is_some());
+        assert_eq!(menu.take_sounds(), [SoundEffect::StoneMove]);
+        assert!(menu.key(KeyCode::Enter).is_some());
+        assert_eq!(menu.take_sounds(), [SoundEffect::StoneMove]);
+    }
+
+    #[test]
+    fn quit_confirmation_plays_the_exit_switch_then_a_mission_quit_sound() {
+        let mut menu = controller();
+        menu.open_shortcut(MenuShortcut::Quit);
+        menu.take_sounds();
+        assert_eq!(menu.key(KeyCode::KeyY), Some(MenuAction::Quit));
+        assert_eq!(
+            menu.take_sounds(),
+            [
+                SoundEffect::ExitSwitch,
+                SoundEffect::Monster(quit_sounds(GameMission::Doom)[0]),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_quit_sound_follows_the_menu_tic_count() {
+        let mut menu = controller();
+        menu.doom.quit_clock = 4.0 / 35.0;
+        assert_eq!(menu.doom.quit_sound(), SoundEffect::Monster("DSDMPAIN"));
+        menu.doom.quit_clock = 1.0;
+        assert_eq!(menu.doom.quit_sound(), SoundEffect::Monster("DSPLDETH"));
+        menu.doom.quit_clock = 3.0;
+        assert_eq!(menu.doom.quit_sound(), SoundEffect::Monster("DSPOPAIN"));
     }
 }

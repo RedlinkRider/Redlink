@@ -15,6 +15,7 @@ mod hud;
 mod loading;
 mod map_progression;
 mod menu;
+mod presentation_sounds;
 mod screen;
 mod session;
 mod settings;
