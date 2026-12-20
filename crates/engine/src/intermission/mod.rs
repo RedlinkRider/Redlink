@@ -221,7 +221,10 @@ impl Intermission {
             Stage::NextLocation => self.tic_next_location(button),
             Stage::NoState => self.tic_no_state(),
             Stage::Finale(finale) => {
-                let changed = finale.tic(button);
+                let (changed, finale_sound) = finale.tic(button);
+                if finale_sound.is_some() {
+                    *sound = finale_sound;
+                }
                 self.over = finale.over();
                 changed
             }

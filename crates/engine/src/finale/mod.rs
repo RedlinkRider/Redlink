@@ -101,15 +101,22 @@ impl Finale {
 
     /// Runs one tic and returns whether the page changed. Source:
     /// `F_Ticker`.
-    pub(crate) fn tic(&mut self, button: bool) -> bool {
+    pub(crate) fn tic(
+        &mut self,
+        button: bool,
+    ) -> (bool, Option<redlink_definitions::SoundEffect>) {
         self.stage_tics += 1;
         if matches!(self.stage, Stage::Text) && self.text_ends(button) {
-            return self.leave_text();
+            return (self.leave_text(), None);
         }
         match &mut self.stage {
-            Stage::Text | Stage::BunnyScroll => true,
-            Stage::Cast(cast) => (button && cast.kill()) | cast.tic(),
-            Stage::Art | Stage::TheEnd => false,
+            Stage::Text | Stage::BunnyScroll => (true, None),
+            Stage::Cast(cast) => {
+                let death = button.then(|| cast.kill()).flatten();
+                let (changed, sound) = cast.tic();
+                (changed || death.is_some(), death.or(sound))
+            }
+            Stage::Art | Stage::TheEnd => (false, None),
         }
     }
 

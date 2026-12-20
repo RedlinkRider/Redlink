@@ -44,8 +44,8 @@ separate origin from weapon fire. A blocked Use on an ordinary closed line plays
 linedef midpoint. Door motion cues play at the center of the sector bounds
 when opening or closing starts. Floor and ceiling movement, platform starts
 and stops, and silent crusher reversals also play at the sector bounds center.
-Moving stone cues use Doom's eight-tic cadence. Boss Brain actions play their classic awake, pain, death, spit, and spawn-cube cues. Active monsters occasionally play their class sound, and successful teleports sound at both ends. Projectiles play their class's launch cue after spawn and their impact cue at explosion; sky removal stays silent. Menu navigation and intermission
-tallies play centered cues through the effects bus. Native playback uses saved master, music, and effects volumes.
+Moving stone cues use Doom's eight-tic cadence. Boss Brain actions play their classic awake, pain, death, spit, and spawn-cube cues. Active monsters occasionally play their class sound, and successful teleports sound at both ends. Projectiles play their class's launch cue after spawn and their impact cue at explosion; sky removal stays silent. Menu navigation, intermission tallies, and cast-member sight and death
+cues play centered through the effects bus. Native playback uses saved master, music, and effects volumes.
 Open Sound Volume from Options or press F4 to adjust them.
 
 Native device output uses CPAL 0.18.2 with default features disabled. CPAL is Apache-2.0 and

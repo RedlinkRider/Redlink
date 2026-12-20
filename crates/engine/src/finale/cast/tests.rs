@@ -34,8 +34,11 @@ fn a_member_walks_twelve_states_then_attacks_and_walks_again() {
 fn a_killed_member_dies_once_then_the_next_walks_on() {
     let mut cast =
         CastCall::new(GameMission::DoomII).unwrap_or_else(|| unreachable!());
-    assert!(cast.kill());
-    assert!(!cast.kill());
+    assert_eq!(
+        cast.kill(),
+        Some(redlink_definitions::SoundEffect::Monster("DSPODTH1"))
+    );
+    assert_eq!(cast.kill(), None);
     assert_eq!(label(&cast), StateLabel::Death);
     // The zombieman falls in 4 states of 5 tics, then lies for 15.
     run_tics(&mut cast, 4 * 5 + 15 - 1);
@@ -43,5 +46,21 @@ fn a_killed_member_dies_once_then_the_next_walks_on() {
     run_tics(&mut cast, 1);
     assert_eq!(cast.name(), "SHOTGUN GUY");
     assert_eq!(label(&cast), StateLabel::See);
-    assert!(cast.kill());
+    assert_eq!(
+        cast.kill(),
+        Some(redlink_definitions::SoundEffect::Monster("DSPODTH2"))
+    );
+}
+
+#[test]
+fn a_new_cast_member_plays_its_sight_sound() {
+    let mut cast =
+        CastCall::new(GameMission::DoomII).unwrap_or_else(|| unreachable!());
+    cast.kill();
+    let sound = (0..100).find_map(|_| cast.tic().1);
+    assert_eq!(cast.name(), "SHOTGUN GUY");
+    assert_eq!(
+        sound,
+        Some(redlink_definitions::SoundEffect::Monster("DSPOSIT2"))
+    );
 }

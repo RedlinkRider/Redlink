@@ -58,31 +58,38 @@ impl CastCall {
     }
 
     /// Runs one tic and returns whether the picture or name changed.
-    pub(crate) fn tic(&mut self) -> bool {
+    pub(crate) fn tic(
+        &mut self,
+    ) -> (bool, Option<redlink_definitions::SoundEffect>) {
         let before = (self.member, self.state);
+        let member = self.member;
         self.tics -= 1;
         if self.tics <= 0 {
             self.change_state();
         }
-        before != (self.member, self.state)
+        let sound = if self.member != member {
+            CAST_CALL.get(self.member).and_then(|member| {
+                member.class.definition().class.sight_sound()
+            })
+        } else {
+            None
+        };
+        (before != (self.member, self.state), sound)
     }
 
     /// Kills the shown member, unless it is already dying.
-    pub(crate) fn kill(&mut self) -> bool {
+    pub(crate) fn kill(&mut self) -> Option<redlink_definitions::SoundEffect> {
         if self.dying {
-            return false;
+            return None;
         }
         let definition = self.state.definition();
-        let Some(death) = ActorState::enter(definition, StateLabel::Death, 0)
-        else {
-            return false;
-        };
+        let death = ActorState::enter(definition, StateLabel::Death, 0)?;
         self.dying = true;
         self.state = death;
         self.tics = death.tics();
         self.frames = 0;
         self.attacking = false;
-        true
+        definition.class.death_sound()
     }
 
     fn change_state(&mut self) {
