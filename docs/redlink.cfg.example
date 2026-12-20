@@ -129,3 +129,5 @@ compat_shots_pass_through_planes 0
 compat_hall_of_mirrors 1
 # Keep the classic cap on Lost Souls spawned by pain elementals.
 compat_lost_soul_limit 1
+# Removing an actor stops its sound at once, as classic Doom does.
+compat_sounds_cut_on_removal 0

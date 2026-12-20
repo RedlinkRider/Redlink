@@ -41,7 +41,7 @@ effects from the mounted resources and sends them to the mixer. Monster wake,
 pain, and death cues use the actor position at emission and the current player
 pose. The native app recomputes each positional cue's gains once per frame while the world
 advances, from the source's current position (an actor, or a sector's bounds center) and the
-listener's pose. A cue whose actor is gone keeps the last position it had. A cue past 1200 map
+listener's pose. A cue whose actor is gone keeps the last position it had, unless the `sounds_cut_on_removal` compatibility flag is on; then it stops at once, as classic `P_RemoveMobj` does. A cue past 1200 map
 units is stopped and dropped, and a cue is dropped when its decoded length has elapsed. Menus and
 the screen melt leave the gains as they were.
 Successful item, key, weapon, and power-up pickups play centered cues with no origin. A blocked Use on an ordinary closed line plays the no-way cue. Switch presses and resets play at their

@@ -224,7 +224,7 @@ fn compatibility_options_return_typed_toggle_actions() {
             Some(MenuAction::ToggleCompatibility(*option))
         );
     }
-    assert_eq!(COMPATIBILITY.len(), 9);
+    assert_eq!(COMPATIBILITY.len(), 10);
     assert_eq!(
         COMPATIBILITY.iter().map(|entry| entry.label()).collect::<Vec<_>>(),
         vec![
@@ -237,6 +237,7 @@ fn compatibility_options_return_typed_toggle_actions() {
             "Positive Movement Splitting",
             "Monster Telefrags on MAP30",
             "Lost Soul Limit",
+            "Sounds Cut on Removal",
         ]
     );
 }
@@ -281,7 +282,7 @@ fn compatibility_descriptions_are_neutral_and_follow_selection() {
         assert!(!description.is_empty());
         description
     });
-    assert_eq!(descriptions.count(), 9);
+    assert_eq!(descriptions.count(), 10);
 
     let mut menu = menu();
     open_compatibility(&mut menu);

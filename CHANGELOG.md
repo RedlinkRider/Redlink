@@ -51,6 +51,8 @@
 
 ### Features
 
+- Add a compatibility switch that stops a removed actor's sound at once, as classic Doom does.
+
 - Play BFG charge, super shotgun reload, and chainsaw raise and idle sounds.
 
 - Play cast-member sight, attack, and death sounds during the Doom II monster roster.

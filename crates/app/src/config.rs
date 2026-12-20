@@ -44,7 +44,7 @@ impl Default for Config {
 type FlagField = fn(&mut CompatibilityFlags) -> &mut bool;
 
 /// Every compatibility flag by its file name.
-const COMPATIBILITY_FLAGS: [(&str, FlagField); 14] = [
+const COMPATIBILITY_FLAGS: [(&str, FlagField); 15] = [
     ("compat_hitscan_thing_diagonal", |f| &mut f.hitscan_thing_diagonal),
     ("compat_blockmap_hitscan_miss", |f| &mut f.blockmap_hitscan_miss),
     ("compat_blocklink_misses", |f| &mut f.blocklink_misses),
@@ -63,6 +63,7 @@ const COMPATIBILITY_FLAGS: [(&str, FlagField); 14] = [
     ("compat_shots_pass_through_planes", |f| &mut f.shots_pass_through_planes),
     ("compat_hall_of_mirrors", |f| &mut f.hall_of_mirrors),
     ("compat_lost_soul_limit", |f| &mut f.lost_soul_limit),
+    ("compat_sounds_cut_on_removal", |f| &mut f.sounds_cut_on_removal),
 ];
 
 impl Config {
@@ -427,6 +428,7 @@ mod tests {
                 shots_pass_through_planes: true,
                 hall_of_mirrors: true,
                 lost_soul_limit: true,
+                sounds_cut_on_removal: true,
             }
         );
     }

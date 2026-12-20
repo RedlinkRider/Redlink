@@ -129,6 +129,7 @@ pub(crate) enum CompatibilityOption {
     PositiveMovesSplitOnly,
     MonsterTelefragsMap30,
     LostSoulLimit,
+    SoundsCutOnRemoval,
 }
 
 impl CompatibilityOption {
@@ -159,6 +160,7 @@ impl CompatibilityOption {
                 &mut flags.monsters_telefrag_on_map30
             }
             Option::LostSoulLimit => &mut flags.lost_soul_limit,
+            Option::SoundsCutOnRemoval => &mut flags.sounds_cut_on_removal,
             Option::GhostMonsters => return None,
         })
     }
@@ -203,6 +205,10 @@ const COMPATIBILITY: &[Entry] = &[
     Entry::Setting(
         "Lost Soul Limit",
         Setting::Compatibility(CompatibilityOption::LostSoulLimit),
+    ),
+    Entry::Setting(
+        "Sounds Cut on Removal",
+        Setting::Compatibility(CompatibilityOption::SoundsCutOnRemoval),
     ),
 ];
 
@@ -1064,6 +1070,9 @@ fn compatibility_description(option: CompatibilityOption) -> &'static str {
         }
         Option::LostSoulLimit => {
             "Pain elementals stop spawning Lost Souls when the map already holds more than twenty."
+        }
+        Option::SoundsCutOnRemoval => {
+            "Removing an actor stops its sound at once. Off, the sound plays on from the actor's last position."
         }
         Option::SlideAgainstExtendedLines
         | Option::CorpsesSlideOffSteps

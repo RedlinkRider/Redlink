@@ -142,10 +142,14 @@ pub struct CompatibilityFlags {
     pub hall_of_mirrors: bool,
     /// Pain elementals stop spawning Lost Souls while the map holds more than twenty.
     pub lost_soul_limit: bool,
+    /// Removing an actor stops its sound at once, as the original does.
+    /// Off, the sound plays out from the actor's last position.
+    pub sounds_cut_on_removal: bool,
 }
 
 impl CompatibilityFlags {
-    /// The default flags corresponding to original Doom 1.9 rules.
+    /// The default flags: original Doom 1.9 rules, except where a flag's
+    /// documentation says otherwise.
     pub const DEFAULT: Self = Self {
         hitscan_thing_diagonal: false,
         blockmap_hitscan_miss: true,
@@ -161,6 +165,7 @@ impl CompatibilityFlags {
         shots_pass_through_planes: false,
         hall_of_mirrors: true,
         lost_soul_limit: true,
+        sounds_cut_on_removal: false,
     };
 }
 

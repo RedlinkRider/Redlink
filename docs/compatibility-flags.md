@@ -18,6 +18,7 @@ switch explains the behavior it controls. Changes apply to the running game and 
 | Hall of mirrors | the reverse of Helion's `ClearScreen` |
 | Positive movement splitting | DSDA-Doom `comp_moveblock` |
 | MAP30 monster telefrags | MBF21 `comp_telefrag` shares the enabled behavior. Redlink's off setting disables monster telefrags entirely. |
+| Sounds cut on removal | GZDoom `compat_soundcutoff` |
 
 The F12 debug menu exposes ghost monsters, extended slide lines, corpse
 sliding, and shots through floors and ceilings. Both menus share the ghost
@@ -44,6 +45,7 @@ monster state.
 | `shots_pass_through_planes` | off | yes |
 | `hall_of_mirrors` | on | yes |
 | `lost_soul_limit` | on | yes |
+| `sounds_cut_on_removal` | off | yes |
 
 ## `hitscan_thing_diagonal`
 
@@ -211,3 +213,13 @@ monster state.
   Turning it off removes the count check. Actors still use the same storage
   limits as other monsters.
 - **Boom equivalent:** `comp_pain`.
+
+## `sounds_cut_on_removal`
+
+- **Vanilla:** removing an actor calls `S_StopSound` on it (`P_RemoveMobj`), so
+  its sound stops at once.
+- **Helion:** a sound whose actor is removed plays out from the actor's last
+  position.
+- **Redlink:** off by default, as in Helion. On, a positional sound stops when
+  its actor is removed. Sector and anonymous sounds are unaffected.
+- **GZDoom equivalent:** `compat_soundcutoff`.

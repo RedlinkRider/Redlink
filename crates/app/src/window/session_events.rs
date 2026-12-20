@@ -298,11 +298,17 @@ impl WindowSession {
         ) && let Some(listener) = self.session.sound_listener()
         {
             let session = &self.session;
-            self.audio.update_positional(now, listener, |origin| {
-                session
-                    .sound_origin_position(origin)
-                    .map(|point| [point.x, point.y])
-            });
+            let cut_on_removal = self.compatibility.sounds_cut_on_removal;
+            self.audio.update_positional(
+                now,
+                listener,
+                cut_on_removal,
+                |origin| {
+                    session
+                        .sound_origin_position(origin)
+                        .map(|point| [point.x, point.y])
+                },
+            );
         }
         self.advance_wipe(elapsed);
         let status = self.renderer.draw(|| {

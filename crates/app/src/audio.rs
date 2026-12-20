@@ -50,6 +50,8 @@ struct PositionalSound {
     position: [f64; 2],
     /// Gains last sent to the mixer, so an unchanged gain is not sent again.
     gain: [f32; 2],
+    /// Whether the origin is an actor, whose removal can cut the sound.
+    from_actor: bool,
     ends: Instant,
 }
 
@@ -84,12 +86,14 @@ impl PositionalSounds {
     /// Recomputes each tracked gain for `listener` (position and facing).
     ///
     /// A sound past its end is dropped without a mixer change. An origin
-    /// without a position keeps its last one. A gain out of hearing range
-    /// stops the sound and drops it.
+    /// without a position keeps its last one, unless `cut_on_removal` is set
+    /// and it is an actor, which stops the sound and drops it. A gain out of
+    /// hearing range stops the sound and drops it.
     fn update(
         &mut self,
         now: Instant,
         listener: ([f64; 2], f64),
+        cut_on_removal: bool,
         position_of: impl Fn(redlink_engine::SoundOrigin) -> Option<[f64; 2]>,
         mut apply: impl FnMut(PositionalUpdate),
     ) {
@@ -97,8 +101,13 @@ impl PositionalSounds {
             if sound.ends <= now {
                 return false;
             }
-            if let Some(position) = position_of(sound.origin) {
-                sound.position = position;
+            match position_of(sound.origin) {
+                Some(position) => sound.position = position,
+                None if cut_on_removal && sound.from_actor => {
+                    apply(PositionalUpdate::Stop(sound.key));
+                    return false;
+                }
+                None => {}
             }
             match spatial_gains(listener.0, listener.1, sound.position) {
                 Some(gain) => {
@@ -230,6 +239,7 @@ impl AudioManager {
             origin,
             position,
             gain,
+            from_actor: matches!(origin, redlink_engine::SoundOrigin::Actor(_)),
             ends: now + length,
         });
     }
@@ -237,11 +247,13 @@ impl AudioManager {
     /// Recomputes the gains of tracked positional effects for the listener.
     ///
     /// `position_of` gives the current position of an origin, or `None` to
-    /// keep its last one. Call it once per frame while the world advances.
+    /// keep its last one; with `cut_on_removal`, a removed actor's sound
+    /// stops instead. Call it once per frame while the world advances.
     pub(crate) fn update_positional(
         &mut self,
         now: Instant,
         listener: ([f64; 2], f64),
+        cut_on_removal: bool,
         position_of: impl Fn(redlink_engine::SoundOrigin) -> Option<[f64; 2]>,
     ) {
         let Self { output, positional, .. } = self;
@@ -249,15 +261,23 @@ impl AudioManager {
             positional.sounds.clear();
             return;
         };
-        positional.update(now, listener, position_of, |update| {
-            let result = match update {
-                PositionalUpdate::Gain(key, gain) => output.set_gain(key, gain),
-                PositionalUpdate::Stop(key) => output.stop(key),
-            };
-            if let Err(error) = result {
-                debug!(%error, "could not update positional sound");
-            }
-        });
+        positional.update(
+            now,
+            listener,
+            cut_on_removal,
+            position_of,
+            |update| {
+                let result = match update {
+                    PositionalUpdate::Gain(key, gain) => {
+                        output.set_gain(key, gain)
+                    }
+                    PositionalUpdate::Stop(key) => output.stop(key),
+                };
+                if let Err(error) = result {
+                    debug!(%error, "could not update positional sound");
+                }
+            },
+        );
     }
 
     pub(crate) fn new(disabled: bool, no_music: bool, no_sfx: bool) -> Self {
@@ -535,6 +555,7 @@ mod tests {
             origin,
             position: [x, 0.0],
             gain: [0.0; 2],
+            from_actor: false,
             ends,
         }
     }
@@ -547,7 +568,7 @@ mod tests {
         position_of: impl Fn(EngineOrigin) -> Option<[f64; 2]>,
     ) -> Vec<PositionalUpdate> {
         let mut updates = Vec::new();
-        sounds.update(now, ([0.0, 0.0], 0.0), position_of, |update| {
+        sounds.update(now, ([0.0, 0.0], 0.0), false, position_of, |update| {
             updates.push(update);
         });
         updates
@@ -592,6 +613,52 @@ mod tests {
         assert_eq!(moved.len(), 1);
         assert!(removed.is_empty(), "the gain stays at the last position");
         assert_eq!(sounds.sounds[0].position, [300.0, 0.0]);
+    }
+
+    #[test]
+    fn cut_on_removal_stops_a_removed_actor_sound() {
+        let now = Instant::now();
+        let ends = now + Duration::from_secs(10);
+        let mut sounds = PositionalSounds::default();
+        let actor = PositionalSound {
+            from_actor: true,
+            ..sound(7, EngineOrigin::Anonymous, 300.0, ends)
+        };
+        sounds.track(actor);
+        let mut updates = Vec::new();
+        sounds.update(
+            now,
+            ([0.0, 0.0], 0.0),
+            true,
+            |_| None,
+            |update| {
+                updates.push(update);
+            },
+        );
+        assert_eq!(updates, [PositionalUpdate::Stop(SoundOrigin::new(7))]);
+        assert!(sounds.sounds.is_empty());
+    }
+
+    #[test]
+    fn cut_on_removal_spares_origins_that_are_not_actors() {
+        let now = Instant::now();
+        let ends = now + Duration::from_secs(10);
+        let mut sounds = PositionalSounds::default();
+        sounds.track(sound(7, EngineOrigin::Anonymous, 300.0, ends));
+        sounds.track(sound(8, EngineOrigin::Player, 300.0, ends));
+        pass(&mut sounds, now, |_| Some([300.0, 0.0]));
+        let mut updates = Vec::new();
+        sounds.update(
+            now,
+            ([0.0, 0.0], 0.0),
+            true,
+            |_| None,
+            |update| {
+                updates.push(update);
+            },
+        );
+        assert!(updates.is_empty());
+        assert_eq!(sounds.sounds.len(), 2);
     }
 
     #[test]
