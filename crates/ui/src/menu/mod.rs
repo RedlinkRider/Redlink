@@ -2,31 +2,31 @@
 
 mod main_menu;
 
-pub(super) use main_menu::{
+pub use main_menu::{
     MainMenu, MainMenuContents, MainMenuItem, MenuMessage, MenuPage,
-    picture_names,
+    main_menu_picture_names,
 };
 
-use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
+use crate::{ScreenFont, ScreenPicture, ScreenPictures};
 use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
 
 /// Distance between the rows of a classic menu. Source: `LINEHEIGHT`.
-pub(super) const ITEM_STEP: f32 = 16.0;
+pub const ITEM_STEP: f32 = 16.0;
 const SKULL_FRAME_SECONDS: f32 = 8.0 / 35.0;
 /// Where the skull stands from the left end and top of the selected row.
 const SKULL_OFFSET: [f32; 2] = [-32.0, -5.0];
 
 /// The skull beside the selected row, which blinks its eyes. Source:
 /// `M_Drawer`, `skullName`.
-pub(super) struct SkullCursor {
+pub struct SkullCursor {
     frames: [Option<ScreenPicture>; 2],
     frame: usize,
     elapsed: f32,
 }
 
 impl SkullCursor {
-    pub(super) fn new(pictures: &ScreenPictures) -> Self {
+    pub fn new(pictures: &ScreenPictures) -> Self {
         Self {
             frames: ["M_SKULL1", "M_SKULL2"]
                 .map(|name| picture(pictures, name)),
@@ -35,7 +35,7 @@ impl SkullCursor {
         }
     }
 
-    pub(super) fn advance(&mut self, elapsed: f32) {
+    pub fn advance(&mut self, elapsed: f32) {
         self.elapsed += elapsed.max(0.0);
         while self.elapsed >= SKULL_FRAME_SECONDS {
             self.elapsed -= SKULL_FRAME_SECONDS;
@@ -45,12 +45,7 @@ impl SkullCursor {
 
     /// Draws the skull beside row `selected` of the menu at `origin`, or `>`
     /// without its picture.
-    pub(super) fn draw(
-        &self,
-        page: &mut Page<'_>,
-        origin: [f32; 2],
-        selected: usize,
-    ) {
+    pub fn draw(&self, page: &mut Page<'_>, origin: [f32; 2], selected: usize) {
         let position = [
             origin[0] + SKULL_OFFSET[0],
             origin[1] + SKULL_OFFSET[1] + selected as f32 * ITEM_STEP,
@@ -93,14 +88,14 @@ impl Label {
 
 /// A page being drawn: pictures go straight to the output, and text over them
 /// at the end.
-pub(super) struct Page<'a> {
+pub struct Page<'a> {
     font: &'a ScreenFont,
     output: &'a mut Vec<ScreenSprite>,
     text: Vec<ScreenSprite>,
 }
 
 impl<'a> Page<'a> {
-    pub(super) const fn new(
+    pub const fn new(
         font: &'a ScreenFont,
         output: &'a mut Vec<ScreenSprite>,
     ) -> Self {
@@ -108,7 +103,7 @@ impl<'a> Page<'a> {
     }
 
     /// Draws `picture` and returns whether there was one.
-    pub(super) fn picture(
+    pub fn picture(
         &mut self,
         picture: Option<ScreenPicture>,
         origin: [f32; 2],
@@ -116,15 +111,15 @@ impl<'a> Page<'a> {
         append_picture(picture, origin, self.output)
     }
 
-    pub(super) const fn output(&mut self) -> &mut Vec<ScreenSprite> {
+    pub const fn output(&mut self) -> &mut Vec<ScreenSprite> {
         self.output
     }
 
-    pub(super) fn text(&mut self, text: &str, position: [f32; 2]) {
+    pub fn text(&mut self, text: &str, position: [f32; 2]) {
         self.text.extend(self.font.layout(text, position));
     }
 
-    pub(super) fn finish(self) {
+    pub fn finish(self) {
         self.output.extend(self.text);
     }
 }
@@ -135,12 +130,12 @@ fn picture(pictures: &ScreenPictures, name: &str) -> Option<ScreenPicture> {
 
 /// Whether `point` is on the row from `top` down `height`, wherever it is
 /// across the screen.
-pub(super) fn row_hit(point: [f32; 2], top: f32, height: f32) -> bool {
+pub fn row_hit(point: [f32; 2], top: f32, height: f32) -> bool {
     point[1] >= top && point[1] < top + height
 }
 
 /// Draws `picture` at `origin` and returns whether there was one.
-pub(super) fn append_picture(
+pub fn append_picture(
     picture: Option<ScreenPicture>,
     origin: [f32; 2],
     output: &mut Vec<ScreenSprite>,
@@ -153,6 +148,6 @@ pub(super) fn append_picture(
 }
 
 /// Whether `point` is on the answer line of a menu message.
-pub(super) fn message_hit(point: [f32; 2]) -> bool {
+pub fn message_hit(point: [f32; 2]) -> bool {
     (96.0..224.0).contains(&point[0]) && (108.0..126.0).contains(&point[1])
 }

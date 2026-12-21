@@ -2,7 +2,6 @@
 
 mod debug;
 mod options;
-mod pages;
 
 pub(super) use options::{next_gamma, next_screen_blocks};
 
@@ -11,10 +10,6 @@ pub(super) use options::CompatibilityOption;
 use options::OptionsMenu;
 #[cfg(test)]
 pub(super) use options::listed_keys;
-use pages::{
-    MainMenu, MainMenuContents, MainMenuItem, MenuMessage, MenuPage,
-    SkullCursor, message_hit,
-};
 use redlink_definitions::menu_text::{
     MAIN_ITEM_LABELS, end_game_message, nightmare_message, quit_messages,
     quit_sounds, unavailable_episode_message,
@@ -26,6 +21,10 @@ use redlink_engine::SkillLevel;
 use redlink_input::Action;
 use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
+use redlink_ui::{
+    MainMenu, MainMenuContents, MainMenuItem, MenuMessage, MenuPage,
+    SkullCursor, message_hit,
+};
 use winit::keyboard::KeyCode;
 
 use crate::accessibility::AccessibilityOption;
@@ -53,7 +52,7 @@ const DOOM_II_HELP_PAGES: [(&str, [f32; 2]); 1] = [("HELP", [330.0, 165.0])];
 const QUIT_CYCLE: f32 = 8.0 / 35.0;
 /// All optional WAD pictures used by the Doom menu and its cursor.
 pub(super) fn picture_names(profile: IwadProfile) -> Vec<LumpName> {
-    let names = pages::picture_names()
+    let names = redlink_ui::main_menu_picture_names()
         .chain(MAIN_ITEM_NAMES)
         .chain(["M_LSLEFT", "M_LSCNTR", "M_LSRGHT"])
         .chain(["HELP", "HELP1", "HELP2"])
@@ -1168,7 +1167,7 @@ mod tests {
         menu.cursor_moved([-40.0, 63.0 + 1.0]);
         assert_eq!(menu.click([-40.0, 63.0 + 1.0]), None);
         assert_eq!(menu.page, DoomMenuPage::Skill);
-        menu.cursor_moved([400.0, 63.0 + 4.0 * pages::ITEM_STEP + 1.0]);
+        menu.cursor_moved([400.0, 63.0 + 4.0 * redlink_ui::ITEM_STEP + 1.0]);
         assert_eq!(menu.skill_selected, 4);
     }
 

@@ -16,7 +16,6 @@ use winit::keyboard::KeyCode;
 
 use classic::ClassicOptions;
 
-use super::pages::{append_picture, row_hit};
 use super::{DoomMenu, DoomMenuPage, MenuAction};
 use crate::accessibility::{Accessibility, AccessibilityOption};
 use crate::bindings::Bindings;
@@ -30,6 +29,7 @@ use crate::settings::{
     player_name,
 };
 use crate::ui::{ScreenUi, ScreenUiId};
+use redlink_ui::{append_picture, row_hit};
 
 const LIST_LEFT: f32 = 68.0;
 const VALUE_RIGHT: f32 = 249.0;

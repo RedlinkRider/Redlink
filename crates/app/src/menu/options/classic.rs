@@ -6,9 +6,9 @@ use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
 
 use super::super::DoomMenu;
-use super::super::pages::{ITEM_STEP, Page, append_picture};
 use super::{OptionsMenu, SCREEN_BLOCKS, SCROLLBAR_THUMB};
 use crate::screen::{ScreenPicture, ScreenPictures};
+use redlink_ui::{ITEM_STEP, Page, append_picture};
 
 /// Each row's picture and hotkey; the empty rows hold the classic sliders.
 const ROWS: [Option<(&str, KeyCode)>; 8] = [

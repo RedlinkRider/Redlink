@@ -4,7 +4,7 @@
 use redlink_render::ScreenSprite;
 
 use super::{ITEM_STEP, Label, Page, SkullCursor, picture};
-use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
+use crate::{ScreenFont, ScreenPicture, ScreenPictures};
 
 const MAIN_LEFT: f32 = 97.0;
 const LOGO: [f32; 2] = [94.0, 2.0];
@@ -19,7 +19,7 @@ const MESSAGE_WIDTH: f32 = 272.0;
 
 /// The pictures the pages may draw, beside the main menu's items and the help
 /// pages.
-pub(in crate::menu) fn picture_names() -> impl Iterator<Item = &'static str> {
+pub fn main_menu_picture_names() -> impl Iterator<Item = &'static str> {
     ["M_DOOM", "M_SKULL1", "M_SKULL2", "M_NEWG", "M_SKILL", "M_EPISOD"]
         .into_iter()
         .chain(SKILL_PICTURES)
@@ -27,29 +27,29 @@ pub(in crate::menu) fn picture_names() -> impl Iterator<Item = &'static str> {
 
 /// One row of the main menu: its picture, and the text without it.
 #[derive(Clone, Copy, Debug)]
-pub(in crate::menu) struct MainMenuItem {
-    pub(in crate::menu) picture: &'static str,
-    pub(in crate::menu) label: &'static str,
+pub struct MainMenuItem {
+    pub picture: &'static str,
+    pub label: &'static str,
 }
 
 /// What the game being played puts on the pages.
 #[derive(Clone, Debug)]
-pub(in crate::menu) struct MainMenuContents<'a> {
+pub struct MainMenuContents<'a> {
     /// The rows of the main menu, from `top` down.
-    pub(in crate::menu) items: Vec<MainMenuItem>,
-    pub(in crate::menu) top: f32,
+    pub items: Vec<MainMenuItem>,
+    pub top: f32,
     /// Each help page and where its menu puts the skull cursor. A page
     /// without its picture is left out.
-    pub(in crate::menu) help_pages: &'a [(&'a str, [f32; 2])],
-    pub(in crate::menu) nightmare_message: &'a str,
-    pub(in crate::menu) end_game_message: &'a str,
-    pub(in crate::menu) unavailable_message: &'a str,
-    pub(in crate::menu) quit_messages: &'a [String],
+    pub help_pages: &'a [(&'a str, [f32; 2])],
+    pub nightmare_message: &'a str,
+    pub end_game_message: &'a str,
+    pub unavailable_message: &'a str,
+    pub quit_messages: &'a [String],
 }
 
 /// The page shown, with the selected row.
 #[derive(Clone, Copy, Debug)]
-pub(in crate::menu) enum MenuPage<'a> {
+pub enum MenuPage<'a> {
     Main {
         selected: usize,
     },
@@ -67,7 +67,7 @@ pub(in crate::menu) enum MenuPage<'a> {
 
 /// A message the player answers or dismisses.
 #[derive(Clone, Copy, Debug)]
-pub(in crate::menu) enum MenuMessage {
+pub enum MenuMessage {
     Nightmare,
     EndGame,
     EpisodeUnavailable,
@@ -79,7 +79,7 @@ pub(in crate::menu) enum MenuMessage {
 type Lines = Vec<(String, [f32; 2])>;
 
 /// The original menu's pictures and texts.
-pub(in crate::menu) struct MainMenu {
+pub struct MainMenu {
     font: ScreenFont,
     logo: Label,
     items: Vec<Label>,
@@ -97,7 +97,7 @@ pub(in crate::menu) struct MainMenu {
 }
 
 impl MainMenu {
-    pub(in crate::menu) fn new(
+    pub fn new(
         pictures: &ScreenPictures,
         font: ScreenFont,
         contents: &MainMenuContents<'_>,
@@ -145,13 +145,13 @@ impl MainMenu {
     }
 
     /// How many help pages the WAD has.
-    pub(in crate::menu) const fn help_page_count(&self) -> usize {
+    pub const fn help_page_count(&self) -> usize {
         self.help_pages.len()
     }
 
     /// Draws `page` in the original's 320 by 200 layout. Only a help page
     /// reaches past it, across the viewport.
-    pub(in crate::menu) fn append_sprites(
+    pub fn append_sprites(
         &self,
         page: MenuPage<'_>,
         skull: &SkullCursor,
@@ -235,16 +235,12 @@ impl MainMenu {
     }
 
     /// The top of a main menu row.
-    pub(in crate::menu) fn item_y(&self, row: usize) -> f32 {
+    pub fn item_y(&self, row: usize) -> f32 {
         self.top + row as f32 * ITEM_STEP
     }
 
     /// The row of `page` under `point`.
-    pub(in crate::menu) fn row_at(
-        &self,
-        page: MenuPage<'_>,
-        point: [f32; 2],
-    ) -> Option<usize> {
+    pub fn row_at(&self, page: MenuPage<'_>, point: [f32; 2]) -> Option<usize> {
         match page {
             MenuPage::Main { .. } => {
                 self.items.iter().enumerate().position(|(row, item)| {

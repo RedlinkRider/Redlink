@@ -6,11 +6,11 @@ This document defines the ownership boundary for Doom's screen UI and the staged
 ## Responsibilities
 
 `redlink-ui` owns reusable screen presentation: bitmap-font layout, positioned text and pictures, timed animations, the
-layout helpers for a screen's items, both HUDs and the developer menu. It consumes resolved WAD resources and presentation
-snapshots, then produces `ScreenSprite` batches for `redlink-render`. The app fills `HudValues` and `FaceInput` from
-the player each frame.
+layout helpers for a screen's items, both HUDs, the main menu and the developer menu. It consumes resolved WAD resources and
+presentation snapshots, then produces `ScreenSprite` batches for `redlink-render`. Each frame the app fills `HudValues`
+and `FaceInput` from the player, and tells the main menu which `MenuPage` to draw.
 
-The main and Options menus, the loading screen, the intermission and finale pages and the message lines are
+The Options menu, the loading screen, the intermission and finale pages and the message lines are
 composed with these pieces in the app for now. They are meant to move here; see [Scope and
 migration](#scope-and-migration).
 
@@ -48,7 +48,7 @@ presentation reusable and allows both sides to be checked without a window.
 `redlink-ui` holds `ScreenFont`, which lays out and wraps text, uploaded screen-picture handles, which place themselves
 by their draw offsets or as a full-screen page, `ScreenUi`, its builder and the layout helpers. The developer menu's
 presentation, keyboard-neutral selection, and hit testing also live there; the app translates platform keys and UI
-actions at the boundary. The app retains resource resolution and session glue behind thin adapters. Moving the Doom main
+actions at the boundary. The app retains resource resolution and session glue behind thin adapters. Moving the Options
 menu, loading screens, and intermission composition remains planned for focused follow-up changes. Window lifecycle
 and session transitions remain in the app.
 
