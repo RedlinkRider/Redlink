@@ -35,6 +35,11 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] After obtaining the chainsaw, it's impossible to switch back to hand.
 - [ ] Gravity is applied on explosion effects coming from the IoS.
 - [ ] Sprite distance from ground still doesn't fit everywhere (berserk pack, invulnerability, etc)
+- [ ] OPL music plays one octave too low. `frequency_values` in `crates/audio/src/opl.rs` gives note 69 440 Hz where
+  DMX, as Chocolate Doom's `FrequencyForVoice` reproduces it, gives about 880 Hz.
+- [ ] OPL notes fade less with velocity and volume than in DMX: Chocolate Doom's `SetVoiceVolume` attenuates about
+  twice as much in decibels, ignores the carrier's own level, and takes the quieter of the patch and note levels for an
+  additive modulator. See `adjust_level`.
 
 ## Next: playable vertical slice
 

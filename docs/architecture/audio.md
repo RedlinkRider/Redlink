@@ -140,7 +140,9 @@ programs melodic and percussion GENMIDI patches as ordinary two-operator voices.
 patches use both GENMIDI voices. Fixed-note patches use their fixed note without applying the
 voice base-note offset. The second voice applies the instrument's fractional fine-tuning value.
 
-Pitch and attenuation values are calculated mathematically. No external frequency or attenuation
+Pitch and attenuation values are calculated mathematically. Two differences from DMX, judged by
+Chocolate Doom's reproduction of it, are known bugs in the [TODO](../TODO.md#bugs): notes sound one
+octave too low, and quiet notes are not attenuated enough. No external frequency or attenuation
 tables are embedded, and no GENMIDI or sound assets are bundled. These calculations are not yet
 claimed to reproduce the original DMX frequency quantization or voice allocation order. Synthetic
 waveform checks cover note lifecycle and controller behavior. On 2026-12-18, three-second renders
