@@ -27,7 +27,6 @@ pub use position::{
     PositionCheck, PositionQueryInput, PositionQueryResult, check_position,
     query_position,
 };
-use position::{blocking_actor_normal, blocking_thing_normal};
 pub use powers::PlayerPowers;
 pub use trace::{ActorTraceHit, ActorTracePoint, trace_actors};
 pub(crate) use trace::{
@@ -169,8 +168,8 @@ impl PlayerBody {
     ///
     /// # Errors
     ///
-    /// Returns [`PlayerSpawnError`] if the start is missing, outside the
-    /// level or obstructed.
+    /// Returns [`PlayerSpawnError`] if the start is missing or outside the
+    /// level.
     pub fn spawn(level: &RuntimeLevel) -> Result<Self, PlayerSpawnError> {
         Self::spawn_for_player(level, DoomPlayerNumber::One)
     }
@@ -179,8 +178,8 @@ impl PlayerBody {
     ///
     /// # Errors
     ///
-    /// Returns [`PlayerSpawnError`] if the start is missing, outside the
-    /// level or obstructed.
+    /// Returns [`PlayerSpawnError`] if the start is missing or outside the
+    /// level.
     pub fn spawn_for_player(
         level: &RuntimeLevel,
         player_number: DoomPlayerNumber,
@@ -197,8 +196,8 @@ impl PlayerBody {
     ///
     /// # Errors
     ///
-    /// Returns [`PlayerSpawnError`] if the start is missing, outside the
-    /// level or obstructed.
+    /// Returns [`PlayerSpawnError`] if the start is missing or outside the
+    /// level.
     pub fn spawn_with_inventory(
         level: &RuntimeLevel,
         inventory: PlayerInventory,
@@ -215,8 +214,8 @@ impl PlayerBody {
     ///
     /// # Errors
     ///
-    /// Returns [`PlayerSpawnError`] if the start is missing, outside the
-    /// level or obstructed.
+    /// Returns [`PlayerSpawnError`] if the start is missing or outside the
+    /// level.
     pub fn spawn_with_inventory_for_player(
         level: &RuntimeLevel,
         mut inventory: PlayerInventory,
@@ -231,11 +230,6 @@ impl PlayerBody {
         let bounds =
             level.sector(sector).ok_or(PlayerSpawnError::OutsideLevel)?;
         let feet_z = bounds.floor_height + start.height;
-        let check = check_position(level, start.position)
-            .ok_or(PlayerSpawnError::OutsideLevel)?;
-        if !spawn_fits(level, check, start.position, feet_z) {
-            return Err(PlayerSpawnError::InsufficientClearance);
-        }
         inventory.set_missing_weapons(level.missing_weapons());
         let weapon = PlayerWeapon::bring_up(&mut inventory);
         Ok(Self {
@@ -480,20 +474,6 @@ impl PlayerBody {
 
 /// Whether the opening at a player start admits a body standing at `feet_z`
 /// and no solid thing or actor is in its way.
-fn spawn_fits(
-    level: &RuntimeLevel,
-    opening: PositionCheck,
-    position: MapPoint,
-    feet_z: f64,
-) -> bool {
-    let still = PlayerVector::ZERO;
-    opening.fits()
-        && opening.floor_z <= feet_z
-        && opening.ceiling_z - feet_z >= PLAYER_HEIGHT
-        && blocking_thing_normal(level, position, feet_z, still).is_none()
-        && blocking_actor_normal(level, position, feet_z, still, None).is_none()
-}
-
 fn add_point(point: MapPoint, vector: PlayerVector) -> MapPoint {
     MapPoint { x: point.x + vector.x, y: point.y + vector.y }
 }
@@ -510,9 +490,6 @@ pub enum PlayerSpawnError {
     /// The start could not be located in the level geometry.
     #[error("the player start is outside the level")]
     OutsideLevel,
-    /// A wall or insufficient vertical space obstructs the player.
-    #[error("the player does not fit at the start position")]
-    InsufficientClearance,
 }
 
 #[cfg(test)]

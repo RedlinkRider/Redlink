@@ -278,7 +278,7 @@ query; they must not make `MapScene` gameplay state.
 
 Headless tests cover BSP point lookup orientation and validation, mutable sector state, line and thing collision-grid
 queries and overflow fallback, blocking and nonblocking Thing movement, infinitely tall things, large-coordinate
-precision, spawn clearance, flush contact, nearest-blocker reporting, blocking reasons, portal bounds, raised-floor
+precision, starts without room, flush contact, nearest-blocker reporting, blocking reasons, portal bounds, raised-floor
 headroom interaction, classic and full-speed wall sliding, sliding around a segment end, exact-width doorways, step and
 ceiling constraint selection, concave corners, ledge departure, gravity and landing, long-frame anti-tunnelling,
 grounded acceleration and release friction, strafe direction, eye height, elapsed-time clamping, non-finite inputs,

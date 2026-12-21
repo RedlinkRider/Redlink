@@ -9,6 +9,7 @@
 - Pass those switch texture pairs to `RuntimeLevel::start` and `RuntimeLevel::from_map_data`.
 - Pass the compatibility profile to `RuntimeLevel::start`, and the level from `LoadedMap` to
   `RuntimeLevel::start_profile`.
+- Remove `PlayerSpawnError::InsufficientClearance`: a start without room no longer fails.
 
 ### Features
 
@@ -22,6 +23,8 @@
   E1M2.
 - Load maps that name undefined wall textures, such as `hg.wad` MAP05. Those walls count as having
   no texture, and the log names each one.
+- Start maps whose player start is too low or too narrow for the player, such as `hg.wad` MAP06.
+  The player can be stuck there, as in the original, until something moves or `IDCLIP` is on.
 
 ## v0.10.0
 

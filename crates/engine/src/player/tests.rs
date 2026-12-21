@@ -1,6 +1,5 @@
 use redlink_definitions::actors::StateLabel;
 
-use super::position::BLOCKING_LINE;
 use super::*;
 use crate::BeholdPower;
 
@@ -18,11 +17,9 @@ fn spawn_errors_keep_their_type_when_propagated() {
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Err(error)?
     }
-    for error in [
-        PlayerSpawnError::MissingStart,
-        PlayerSpawnError::OutsideLevel,
-        PlayerSpawnError::InsufficientClearance,
-    ] {
+    for error in
+        [PlayerSpawnError::MissingStart, PlayerSpawnError::OutsideLevel]
+    {
         let reported = propagate(error).unwrap_err();
         assert_eq!(reported.downcast_ref::<PlayerSpawnError>(), Some(&error));
         assert_ne!(reported.to_string(), format!("{error:?}"));
@@ -97,36 +94,12 @@ impl PlayerBody {
 }
 
 #[test]
-fn spawn_rejects_insufficient_opening() {
-    let line = (p(0., -100.), p(0., 100.), Some(0), Some(1), 0);
-    assert_eq!(
-        PlayerBody::spawn(&levels(&[(0., 128.), (0., 55.)], &[line])),
-        Err(PlayerSpawnError::InsufficientClearance)
-    );
-}
-
-#[test]
-fn spawn_rejects_one_sided_and_explicitly_blocking_boundaries() {
-    assert_eq!(
-        PlayerBody::spawn(&level(&[(
-            p(0., -100.),
-            p(0., 100.),
-            Some(0),
-            None,
-            0
-        )])),
-        Err(PlayerSpawnError::InsufficientClearance)
-    );
-    assert_eq!(
-        PlayerBody::spawn(&level(&[(
-            p(0., -100.),
-            p(0., 100.),
-            Some(0),
-            Some(0),
-            BLOCKING_LINE,
-        )])),
-        Err(PlayerSpawnError::InsufficientClearance)
-    );
+fn a_player_spawns_where_there_is_no_room() {
+    let low = (p(0., -100.), p(0., 100.), Some(0), Some(1), 0);
+    let wall = (p(0., -100.), p(0., 100.), Some(0), None, 0);
+    for map in [levels(&[(0., 128.), (0., 55.)], &[low]), level(&[wall])] {
+        assert!(PlayerBody::spawn(&map).is_ok());
+    }
 }
 
 #[test]
