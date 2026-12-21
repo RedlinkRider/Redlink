@@ -22,8 +22,8 @@ fn ledge_clears_grounded_and_friction_on_release_is_airborne() {
 
 #[test]
 fn active_commands_handle_ledge_departures_and_landings_across_partitions() {
-    let portal = (p(20., -100.), p(20., 100.), Some(0), Some(1), 0);
-    let ledge_map = levels(&[(0., 128.), (-64., 128.)], &[portal]);
+    let two_sided = (p(20., -100.), p(20., 100.), Some(0), Some(1), 0);
+    let ledge_map = levels(&[(0., 128.), (-64., 128.)], &[two_sided]);
     let command = PlayerCommand { forward: 1.0, ..Default::default() };
     let ledge_run = |partitions: &[f64], repeats: usize| {
         let mut body = PlayerBody::spawn(&ledge_map).unwrap();
@@ -333,8 +333,8 @@ fn nonfinite_command_and_body_updates_are_unchanged() {
 
 #[test]
 fn crossings_follow_accepted_movement_in_travel_order() {
-    let portal = |x| (p(x, -100.), p(x, 100.), Some(0), Some(0), 0);
-    let mut map = level(&[portal(5.), portal(3.), portal(3.)]);
+    let two_sided = |x| (p(x, -100.), p(x, 100.), Some(0), Some(0), 0);
+    let mut map = level(&[two_sided(5.), two_sided(3.), two_sided(3.)]);
     for line in 0..3 {
         map.set_test_line_special(line, 2);
     }
@@ -353,9 +353,9 @@ fn crossings_follow_accepted_movement_in_travel_order() {
 
 #[test]
 fn crossings_follow_a_slide_instead_of_the_rejected_move() {
-    let portal = (p(-100., 3.), p(100., 3.), Some(0), Some(0), 0);
+    let two_sided = (p(-100., 3.), p(100., 3.), Some(0), Some(0), 0);
     let behind_wall = (p(4., -100.), p(4., 100.), Some(0), Some(0), 0);
-    let mut map = level(&[wall(17.), portal, behind_wall]);
+    let mut map = level(&[wall(17.), two_sided, behind_wall]);
     for line in 0..3 {
         map.set_test_line_special(line, 2);
     }
@@ -377,8 +377,8 @@ fn crossings_follow_a_slide_instead_of_the_rejected_move() {
 
 #[test]
 fn crossing_callback_can_abort_the_remaining_motion() {
-    let portal = |x| (p(x, -100.), p(x, 100.), Some(0), Some(0), 0);
-    let mut map = level(&[portal(0.5), portal(1.)]);
+    let two_sided = |x| (p(x, -100.), p(x, 100.), Some(0), Some(0), 0);
+    let mut map = level(&[two_sided(0.5), two_sided(1.)]);
     for line in 0..2 {
         map.set_test_line_special(line, 2);
     }

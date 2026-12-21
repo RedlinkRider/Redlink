@@ -208,7 +208,7 @@ the effective floor and ceiling over every touched two-sided line, the nearest b
 lines that imposed floor or ceiling constraints. Equally near blocking lines resolve to the lowest line index. The
 lowest nearby floor, which monsters use to refuse drop-offs, comes from `query_position`.
 
-One-sided lines, explicitly blocking lines, closed portals and openings below body height reject movement. For each
+One-sided lines, explicitly blocking lines, closed openings and openings below body height reject movement. For each
 traversable two-sided contact, the effective floor is the highest opening bottom and the effective ceiling is the lowest
 opening top. This handles bodies spanning several sectors without making the renderer responsible for collision.
 
@@ -291,7 +291,7 @@ query; they must not make `MapScene` gameplay state.
 
 Headless tests cover BSP point lookup orientation and validation, mutable sector state, line and thing collision-grid
 queries and overflow fallback, blocking and nonblocking Thing movement, infinitely tall things, large-coordinate
-precision, starts without room, flush contact, nearest-blocker reporting, blocking reasons, portal bounds, raised-floor
+precision, starts without room, flush contact, nearest-blocker reporting, blocking reasons, line bounds, raised-floor
 headroom interaction, classic and full-speed wall sliding, sliding around a segment end, exact-width doorways, step and
 ceiling constraint selection, concave corners, ledge departure, gravity and landing, long-frame anti-tunnelling,
 grounded acceleration and release friction, strafe direction, eye height, elapsed-time clamping, non-finite inputs,
@@ -320,7 +320,7 @@ that dependence on the frame rate.
 
 Classic Doom/DoomGeneric `p_map.c` and `p_user.c` are behavior references for clearance, stepping, thrust and player
 view separation. NeuroDoom's Rust physics decomposition is a compact structural reference; room4doom is an edge-case
-reference for portal clearance and changing sector bounds. Crustywad informs the policy that malformed optional
+reference for opening clearance and changing sector bounds. Crustywad informs the policy that malformed optional
 `BLOCKMAP` data is not an authority for runtime collision.
 
 These sources are consulted for observed behavior and design only. Redlink implements its own Rust APIs and tests.

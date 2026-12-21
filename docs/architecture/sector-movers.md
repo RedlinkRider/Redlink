@@ -259,7 +259,7 @@ on render-frame timing.
 
 Classic special 58 raises each idle tagged floor by 24 map units at 35 units per second. The floor uses the same fixed
 steps and render height table as doors. A successful step carries a body standing on the effective floor, including
-where the body overlaps a portal. A step that would leave less than standing clearance is undone. Classic profiles share
+where the body overlaps a two-sided line. A step that would leave less than standing clearance is undone. Classic profiles share
 a mover slot per sector. Boom and later profiles allow a floor and door to own separate planes.
 
 Height-based floor actions also raise to the lowest adjoining ceiling (capped by the sector ceiling), raise to the next

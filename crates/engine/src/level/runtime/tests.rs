@@ -479,7 +479,7 @@ fn grid_matches_all_linedef_collision_oracle_at_boundaries_and_fixtures() {
         None,
         0,
     );
-    let portal = (
+    let two_sided = (
         MapPoint { x: -64.0, y: -100.0 },
         MapPoint { x: -64.0, y: 100.0 },
         Some(0),
@@ -488,7 +488,7 @@ fn grid_matches_all_linedef_collision_oracle_at_boundaries_and_fixtures() {
     );
     let level = RuntimeLevel::test_level(
         &[(0.0, 128.0), (24.0, 80.0)],
-        &[boundary_wall, portal],
+        &[boundary_wall, two_sided],
         MapPoint { x: 0.0, y: 0.0 },
     );
     for point in [

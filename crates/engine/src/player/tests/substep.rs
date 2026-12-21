@@ -174,12 +174,13 @@ fn flush_contact_is_not_a_collision() {
 fn nearest_blocking_line_is_reported_with_complete_bounds() {
     let far_wall = wall(12.);
     let near_wall = (p(-100., 4.), p(100., 4.), Some(0), None, 0);
-    let portal = (p(-100., -8.), p(100., -8.), Some(0), Some(1), 0);
-    let map = levels(&[(0., 128.), (16., 96.)], &[far_wall, near_wall, portal]);
+    let two_sided = (p(-100., -8.), p(100., -8.), Some(0), Some(1), 0);
+    let map =
+        levels(&[(0., 128.), (16., 96.)], &[far_wall, near_wall, two_sided]);
     let check = check_position(&map, p(0., 0.)).unwrap();
     assert_eq!(check.blocking_line, Some(1));
     assert_eq!(check.blocking_reason, Some(PositionBlockReason::OneSided));
-    // The portal is listed after both walls and still contributes.
+    // The two-sided line is listed after both walls and still contributes.
     assert_eq!((check.floor_z, check.ceiling_z), (16., 96.));
     assert_eq!(check.floor_constraint_line, Some(2));
     assert_eq!(check.ceiling_constraint_line, Some(2));
@@ -238,9 +239,9 @@ fn a_box_keeps_further_from_a_diagonal_wall_than_its_radius() {
 
 #[test]
 fn unreachable_step_is_the_constraint_even_under_a_passable_low_ceiling() {
-    // The body already touches a passable low-ceiling portal (north) and
-    // then reaches a 160-unit step (east). It must slide north along
-    // the step instead of treating the ceiling portal as the obstacle.
+    // The body already touches a passable two-sided line under a low ceiling
+    // (north) and then reaches a 160-unit step (east). It must slide north
+    // along the step instead of treating the low ceiling as the obstacle.
     let low_ceiling = (p(768., 480.), p(896., 480.), Some(0), Some(1), 0);
     let tall_step = (p(896., 480.), p(896., 448.), Some(0), Some(2), 0);
     let step_below = (p(896., 448.), p(896., 384.), Some(0), Some(2), 0);
