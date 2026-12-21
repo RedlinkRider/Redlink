@@ -111,6 +111,7 @@ pub(super) enum MenuAction {
     ToggleScreenMelt,
     ToggleVsync,
     ToggleStretchSky,
+    ToggleDynamicSky,
     #[cfg(feature = "devtools")]
     ToggleDev(DevOption),
     ChangeAccessibility {
@@ -263,6 +264,7 @@ impl MenuController {
         let options = &mut self.doom.options;
         options.shown_text = settings.shown_text;
         options.stretch_sky = settings.stretch_sky;
+        options.dynamic_sky = settings.dynamic_sky;
         options.accessibility = settings.accessibility;
         options.dev = settings.dev;
         options.player_name.clone_from(&settings.player_name);

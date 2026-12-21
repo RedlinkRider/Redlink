@@ -45,9 +45,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 ## Next: movement and visual polish
 
-- [ ] Optionally fit skies taller than 128 rows vertically, as Helion's
-  default "Dynamic" sky mode does. Its "Vanilla" mode places them as the
-  original does, which Redlink does now.
 - [ ] Make the sky cheaper to shade: use a representative scene to isolate
   angle maths, texture reads and edge-fade costs, then evaluate drawing the
   sky last with fixed camera input and an otherwise idle machine.

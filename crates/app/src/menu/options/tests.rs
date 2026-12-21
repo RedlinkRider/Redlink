@@ -130,6 +130,7 @@ fn settings_appear_once_in_each_of_their_categories() {
         ("Display Options", Setting::ScreenMelt),
         ("Video Settings", Setting::Vsync),
         ("Display Options", Setting::StretchSky),
+        ("Display Options", Setting::DynamicSky),
         ("HUD Settings", Setting::HudSize),
         ("HUD Settings", Setting::Messages),
         ("HUD Settings", Setting::ShowText(TextOption::Fps)),

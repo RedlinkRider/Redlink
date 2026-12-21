@@ -262,6 +262,9 @@ pub(crate) struct RedlinkSettings {
     pub vsync: bool,
     /// Whether the sky is stretched to the height of the view.
     pub stretch_sky: bool,
+    /// Whether skies taller than 128 rows are placed as in Helion's Dynamic
+    /// sky mode.
+    pub dynamic_sky: bool,
     pub shown_text: ShownText,
     pub accessibility: Accessibility,
     pub dev: DevSettings,
@@ -280,6 +283,7 @@ impl Default for RedlinkSettings {
             bindings: Bindings::default(),
             vsync: true,
             stretch_sky: false,
+            dynamic_sky: false,
             shown_text: ShownText::default(),
             accessibility: Accessibility::default(),
             dev: DevSettings::default(),

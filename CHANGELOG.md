@@ -23,8 +23,9 @@
 - Use on a double click of the mouse button held in `PlayerCommand::mouse_forward_held` or
   `mouse_strafe_held`, as the original does.
 
-- Place the bottom 128 rows of a taller sky where a classic sky lies with `Renderer::set_dynamic_sky`,
-  as Helion's Dynamic sky mode does.
+- Show tall skies from add-on WADs with their skyline on the horizon and the rest above it, as
+  Helion does, with Options > Display Options > Dynamic Sky, or `Renderer::set_dynamic_sky` in the
+  library.
 
 ### Fixed bugs
 

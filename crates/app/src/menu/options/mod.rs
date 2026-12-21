@@ -103,6 +103,7 @@ enum Setting {
     ScreenMelt,
     Vsync,
     StretchSky,
+    DynamicSky,
     #[cfg(not(target_arch = "wasm32"))]
     WindowSize,
     Gamma,
@@ -220,6 +221,7 @@ const SHOW_MESSAGES: Entry = Entry::Setting("Messages", Setting::Messages);
 const SCREEN_MELT: Entry = Entry::Setting("Screen Melt", Setting::ScreenMelt);
 const VSYNC: Entry = Entry::Setting("Vertical Sync", Setting::Vsync);
 const STRETCH_SKY: Entry = Entry::Setting("Stretch Sky", Setting::StretchSky);
+const DYNAMIC_SKY: Entry = Entry::Setting("Dynamic Sky", Setting::DynamicSky);
 #[cfg(not(target_arch = "wasm32"))]
 const WINDOW_SIZE: Entry = Entry::Setting("Window Size", Setting::WindowSize);
 const GAMMA: Entry = Entry::Setting("Gamma Correction", Setting::Gamma);
@@ -234,9 +236,10 @@ const INVERT_MOUSE: Entry =
     Entry::Setting("Invert Mouse", Setting::InvertMouse);
 #[cfg(not(target_arch = "wasm32"))]
 const DISPLAY_OPTIONS: &[Entry] =
-    &[FIELD_OF_VIEW, WINDOW_SIZE, SCREEN_MELT, STRETCH_SKY];
+    &[FIELD_OF_VIEW, WINDOW_SIZE, SCREEN_MELT, STRETCH_SKY, DYNAMIC_SKY];
 #[cfg(target_arch = "wasm32")]
-const DISPLAY_OPTIONS: &[Entry] = &[FIELD_OF_VIEW, SCREEN_MELT, STRETCH_SKY];
+const DISPLAY_OPTIONS: &[Entry] =
+    &[FIELD_OF_VIEW, SCREEN_MELT, STRETCH_SKY, DYNAMIC_SKY];
 const SHOW_FPS: Entry =
     Entry::Setting("Show FPS", Setting::ShowText(TextOption::Fps));
 const SHOW_MAP_STATS: Entry =
@@ -325,6 +328,7 @@ pub(super) struct OptionsMenu {
     pub(super) screen_melt: bool,
     pub(super) vsync: bool,
     pub(super) stretch_sky: bool,
+    pub(super) dynamic_sky: bool,
     pub(super) gamma: u8,
     pub(super) shown_text: ShownText,
     pub(super) accessibility: Accessibility,
@@ -431,6 +435,7 @@ impl OptionsMenu {
             screen_melt: true,
             vsync: true,
             stretch_sky: false,
+            dynamic_sky: false,
             gamma: 0,
             shown_text: settings.shown_text,
             accessibility: settings.accessibility,
@@ -543,6 +548,9 @@ impl OptionsMenu {
                 (self.screen_melt, MenuAction::ToggleScreenMelt)
             }
             Setting::Vsync => (self.vsync, MenuAction::ToggleVsync),
+            Setting::DynamicSky => {
+                (self.dynamic_sky, MenuAction::ToggleDynamicSky)
+            }
             Setting::StretchSky => {
                 (self.stretch_sky, MenuAction::ToggleStretchSky)
             }

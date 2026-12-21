@@ -557,6 +557,11 @@ impl WindowSession {
                 });
                 self.set_vsync(self.redlink_settings.vsync);
             }
+            MenuAction::ToggleDynamicSky => {
+                self.change_redlink_settings(|settings| {
+                    settings.dynamic_sky = !settings.dynamic_sky;
+                });
+            }
             MenuAction::ToggleStretchSky => {
                 self.change_redlink_settings(|settings| {
                     settings.stretch_sky = !settings.stretch_sky;

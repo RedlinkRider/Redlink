@@ -141,11 +141,12 @@ fragment (`redlink_render::classic_sky_texel` is the CPU reference):
   a view sees sky that low. A level view has no fade. Pitching the view brings in a cap, and the fade grows with the
   rows of cap in view, up to the same 28 rows (`redlink_render::stretched_sky_fade_rows`).
 
-* A Dynamic sky (`Renderer::set_dynamic_sky`, off by default) is Helion's default sky mode. It leaves the scale alone
-  and moves a texture taller than 128 rows down, so its bottom 128 rows lie where a classic sky does and the rows above
-  them show higher up (`redlink_render::dynamic_sky_offset`). Off, row 0 is at the top edge of a level view whatever the
-  texture's height, so a tall sky's skyline lies below the horizon. Skies up to 128 rows look the same either way.
-  Helion also hides the topmost rows of a tall sky under its cap; Redlink shows them all. A stretched sky overrides it.
+* Options > Display Options > Dynamic Sky (`redlink_dynamic_sky`, off by default) is Helion's default sky mode. It
+  leaves the scale alone and moves a texture taller than 128 rows down, so its bottom 128 rows lie where a classic sky
+  does and the rows above them show higher up (`redlink_render::dynamic_sky_offset`). Off, row 0 is at the top edge of a
+  level view whatever the texture's height, so a tall sky's skyline lies below the horizon. Skies up to 128 rows look
+  the same either way. Helion also hides the topmost rows of a tall sky under its cap; Redlink shows them all. A
+  stretched sky overrides it.
 
 Sky surfaces write depth, so they hide what lies beyond them. The classic renderer hides geometry behind the sky in some
 places and not in others, and Redlink places its sky surfaces to match:
