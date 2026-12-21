@@ -25,6 +25,9 @@ not renderer mesh construction or window event handling.
   key is released before then. Additional tics in the same update do not repeat it. Free-flight keeps mouse yaw.
 * Options > Mouse Controls > Lookstrafe sends horizontal mouse motion to side movement even when the strafe key
   is released, as in UZDoom. It is off by default and works with either Mouselook setting.
+* Options > Mouse Controls > Double Click to Use makes a double click of the mouse button bound to forward or strafe a
+  use (`G_BuildTiccmd`). The app passes the held buttons in `PlayerCommand` and `World` counts the clicks once per tic,
+  for a dead player too. The original always does this; Redlink leaves it off by default. Keys never count.
 * The engine owns gameplay state and `PlayerCommand`. The dependency-free `redlink-input` crate represents
   device-independent actions, held state, and per-update camera input. The app maps winit events to actions and builds
   player commands from the sampled input. The renderer consumes a view derived from the player state.

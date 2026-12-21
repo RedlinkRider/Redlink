@@ -61,14 +61,22 @@ impl WindowInput {
             self.gameplay
                 .set_action(action, pressed || self.action_is_held(action));
         }
+        self.gameplay.set_mouse_movement(
+            self.mouse_holds(Action::Forward),
+            self.mouse_holds(Action::Strafe),
+        );
     }
 
     fn action_is_held(&self, action: Action) -> bool {
         self.bindings.keys_for(action).any(|key| self.held_keys.contains(&key))
-            || self
-                .bindings
-                .mouse_buttons_for(action)
-                .any(|button| self.held_buttons.contains(&button))
+            || self.mouse_holds(action)
+    }
+
+    /// Whether a held mouse button is bound to `action`.
+    fn mouse_holds(&self, action: Action) -> bool {
+        self.bindings
+            .mouse_buttons_for(action)
+            .any(|button| self.held_buttons.contains(&button))
     }
 }
 

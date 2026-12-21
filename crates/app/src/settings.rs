@@ -106,6 +106,9 @@ pub(crate) struct Settings {
     /// Whether vertical mouse motion looks up and down.
     pub mouselook: bool,
     pub lookstrafe: bool,
+    /// Whether a double click of the mouse button for forward or strafe
+    /// uses. Chocolate Doom: `dclick_use`.
+    pub double_click_use: bool,
     /// Whether moving the mouse forward looks down instead of up.
     pub invert_mouse: bool,
 }
@@ -119,6 +122,7 @@ impl Default for Settings {
             mouse_sensitivity: 5,
             mouselook: true,
             lookstrafe: false,
+            double_click_use: false,
             invert_mouse: false,
         }
     }

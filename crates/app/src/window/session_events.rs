@@ -511,6 +511,11 @@ impl WindowSession {
             MenuAction::ToggleAlwaysRun => self.change_settings(|settings| {
                 settings.always_run = !settings.always_run;
             }),
+            MenuAction::ToggleDoubleClickUse => {
+                self.change_settings(|settings| {
+                    settings.double_click_use = !settings.double_click_use;
+                });
+            }
             MenuAction::ToggleLookstrafe => self.change_settings(|settings| {
                 settings.lookstrafe = !settings.lookstrafe;
             }),

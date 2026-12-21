@@ -72,6 +72,7 @@ pub(super) struct RuntimeController {
     always_run: bool,
     mouselook: bool,
     lookstrafe: bool,
+    double_click_use: bool,
     /// How much the view bobs, from 0 to 1.
     view_bob: f64,
     /// Whether flickering sectors are drawn in their changing light.
@@ -171,6 +172,7 @@ impl RuntimeController {
             always_run: false,
             mouselook: true,
             lookstrafe: false,
+            double_click_use: false,
             view_bob: 1.0,
             flickering_lights: true,
         })
@@ -238,6 +240,12 @@ impl RuntimeController {
         self.lookstrafe = enabled;
     }
 
+    /// Sets whether a double click of the forward or strafe mouse button is
+    /// a use.
+    pub(super) fn set_double_click_use(&mut self, enabled: bool) {
+        self.double_click_use = enabled;
+    }
+
     pub(super) fn sample_mouse(&self, input: &mut InputState) -> CameraInput {
         if self.views.player_active() {
             input.take_player_input(self.lookstrafe)
@@ -288,6 +296,7 @@ impl RuntimeController {
             let elapsed = f64::from(elapsed_seconds);
             let player_active = self.views.player_active();
             let alive_before_step = world.body().is_alive();
+            let clicks = player_active && self.double_click_use;
             let command = if player_active && alive_before_step {
                 PlayerCommand {
                     yaw_delta_radians: f64::from(input.yaw),
@@ -299,6 +308,11 @@ impl RuntimeController {
                 }
             } else {
                 PlayerCommand::default()
+            };
+            let command = PlayerCommand {
+                mouse_forward_held: clicks && held.mouse_forward,
+                mouse_strafe_held: clicks && held.mouse_strafe,
+                ..command
             };
             world
                 .body_mut()

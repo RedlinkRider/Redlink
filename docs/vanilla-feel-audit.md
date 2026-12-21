@@ -17,7 +17,7 @@ owner decision to differ).
 | Mouse turning in the tic command | mouse yaw goes straight to the view | decided (Helion model) |
 | Vertical mouse movement moves forward | mouselook uses it for pitch, and ignores it when off | decided |
 | Mouse movement strafes while the strafe key is held | pending mouse delta applies once to player side movement | match |
-| Double-clicking a mouse button uses | not supported | deviation, parked in the TODO |
+| Double-clicking the forward or strafe mouse button uses | `DoubleClick`, behind the setting `dclick_use` | match when on; off by default (owner decision) |
 
 ## `P_PlayerThink` and `P_MovePlayer`
 

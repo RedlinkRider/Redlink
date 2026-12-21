@@ -97,6 +97,7 @@ enum Setting {
     AlwaysRun,
     Mouselook,
     Lookstrafe,
+    DoubleClickUse,
     InvertMouse,
     Messages,
     ScreenMelt,
@@ -226,6 +227,8 @@ const HUD_SIZE: Entry = Entry::Setting("HUD Size", Setting::HudSize);
 const MOUSE_SPEED: Entry =
     Entry::Setting("Mouse Sensitivity", Setting::MouseSensitivity);
 const LOOKSTRAFE: Entry = Entry::Setting("Lookstrafe", Setting::Lookstrafe);
+const DOUBLE_CLICK_USE: Entry =
+    Entry::Setting("Double Click to Use", Setting::DoubleClickUse);
 const MOUSELOOK: Entry = Entry::Setting("Mouselook", Setting::Mouselook);
 const INVERT_MOUSE: Entry =
     Entry::Setting("Invert Mouse", Setting::InvertMouse);
@@ -264,7 +267,7 @@ const CATEGORIES: &[Entry] = &[
     Entry::Category(keybindings::LABEL, keybindings::ROWS),
     Entry::Category(
         "Mouse Controls",
-        &[MOUSE_SPEED, MOUSELOOK, LOOKSTRAFE, INVERT_MOUSE],
+        &[MOUSE_SPEED, MOUSELOOK, LOOKSTRAFE, INVERT_MOUSE, DOUBLE_CLICK_USE],
     ),
     Entry::Category("Controller Setup", &[Entry::ComingSoon]),
     Entry::Category("Gameplay", &[ALWAYS_RUN]),
@@ -317,6 +320,7 @@ pub(super) struct OptionsMenu {
     pub(super) always_run: bool,
     pub(super) mouselook: bool,
     pub(super) lookstrafe: bool,
+    pub(super) double_click_use: bool,
     pub(super) invert_mouse: bool,
     pub(super) screen_melt: bool,
     pub(super) vsync: bool,
@@ -422,6 +426,7 @@ impl OptionsMenu {
             always_run: false,
             mouselook: true,
             lookstrafe: false,
+            double_click_use: false,
             invert_mouse: false,
             screen_melt: true,
             vsync: true,
@@ -522,6 +527,9 @@ impl OptionsMenu {
         Some(match setting {
             Setting::AlwaysRun => {
                 (self.always_run, MenuAction::ToggleAlwaysRun)
+            }
+            Setting::DoubleClickUse => {
+                (self.double_click_use, MenuAction::ToggleDoubleClickUse)
             }
             Setting::Lookstrafe => {
                 (self.lookstrafe, MenuAction::ToggleLookstrafe)

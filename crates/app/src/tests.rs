@@ -9,7 +9,7 @@ use crate::screen::ScreenPictures;
 use crate::window::input::WindowInput;
 use glam::Vec3;
 use redlink_definitions::MapNamingScheme;
-use redlink_input::{CameraInput, HeldMovement};
+use redlink_input::{Action, CameraInput, HeldMovement};
 use redlink_resources::ResourceStore;
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
@@ -602,6 +602,24 @@ fn the_left_mouse_button_attacks_only_while_the_mouse_is_captured() {
     input.mouse_captured = false;
     input.set_mouse_button(MouseButton::Left, false, true);
     assert!(!input.gameplay.attack_held());
+}
+
+#[test]
+fn only_mouse_buttons_count_for_a_double_click() {
+    let mut input = WindowInput::default();
+    input.mouse_captured = true;
+    input.bindings.rebind_mouse_button(Action::Forward, MouseButton::Right);
+    input.set_key(KeyCode::KeyW, true);
+    let held = input.gameplay.held_movement();
+    assert!(held.forward && !held.mouse_forward && !held.mouse_strafe);
+
+    input.set_mouse_button(MouseButton::Right, true, true);
+    let held = input.gameplay.held_movement();
+    assert!(held.mouse_forward && !held.mouse_strafe);
+
+    input.set_mouse_button(MouseButton::Right, false, true);
+    let held = input.gameplay.held_movement();
+    assert!(held.forward && !held.mouse_forward);
 }
 
 #[test]

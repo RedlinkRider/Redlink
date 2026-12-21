@@ -52,6 +52,10 @@ pub struct HeldMovement {
     pub turn_right: bool,
     pub run: bool,
     pub strafe: bool,
+    /// Whether a mouse button holds forward; a key does not count.
+    pub mouse_forward: bool,
+    /// Whether a mouse button holds strafe; a key does not count.
+    pub mouse_strafe: bool,
 }
 
 /// Held actions and pending input between session updates.
@@ -65,6 +69,8 @@ pub struct InputState {
     turn_right: bool,
     run: bool,
     strafe: bool,
+    mouse_forward: bool,
+    mouse_strafe: bool,
     up: bool,
     down: bool,
     use_requested: bool,
@@ -102,6 +108,13 @@ impl InputState {
             }
             Action::WeaponSlot(_) => {}
         }
+    }
+
+    /// Records whether mouse buttons hold forward and strafe, for double
+    /// clicks. [`Self::set_action`] still moves the player.
+    pub fn set_mouse_movement(&mut self, forward: bool, strafe: bool) {
+        self.mouse_forward = forward;
+        self.mouse_strafe = strafe;
     }
 
     /// Accumulates relative mouse motion in device units.
@@ -143,6 +156,8 @@ impl InputState {
             turn_right: self.turn_right,
             run: self.run,
             strafe: self.strafe,
+            mouse_forward: self.mouse_forward,
+            mouse_strafe: self.mouse_strafe,
         }
     }
 

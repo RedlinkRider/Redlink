@@ -469,6 +469,7 @@ impl Session {
             runtime.set_always_run(settings.always_run);
             runtime.set_mouselook(settings.mouselook);
             runtime.set_lookstrafe(settings.lookstrafe);
+            runtime.set_double_click_use(settings.double_click_use);
             runtime.set_view_bob(redlink.accessibility.view_bob_scale());
             runtime
                 .set_flickering_lights(redlink.accessibility.flickering_lights);
@@ -481,6 +482,7 @@ impl Session {
             menu.show_screen_melt(settings.screen_melt);
             menu.show_mouselook(settings.mouselook);
             menu.show_lookstrafe(settings.lookstrafe);
+            menu.show_double_click_use(settings.double_click_use);
             menu.show_invert_mouse(settings.invert_mouse);
             menu.show_vsync(redlink.vsync);
             menu.show_field_of_view(redlink.field_of_view_degrees);
