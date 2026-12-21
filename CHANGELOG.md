@@ -20,6 +20,8 @@
 
 - Stop lines without a switch texture from clicking when used or shot, such as the shot door on
   E1M2.
+- Load maps that name undefined wall textures, such as `hg.wad` MAP05. Those walls count as having
+  no texture, and the log names each one.
 
 ## v0.10.0
 

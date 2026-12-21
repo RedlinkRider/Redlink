@@ -208,6 +208,9 @@ Y, Z), the lower-tier camera at (796, −1760, −431) faced linedef 2504 along 
 183,340 to zero in the lower view and from 159,547 to one in the upper view. Software-renderer pixel equivalence remains
 untested.
 
+A texture name that nothing defines counts as no texture, as in Helion, and the log names it once per map. Maps made for
+other ports store colors there for their own line specials, such as `#00FF00E` in `hg.wad` MAP05.
+
 ### Unpegged steps between two skies
 
 Between two sky ceilings, the original (`R_StoreWallRange`) takes the back sector's ceiling for the front one, to draw no

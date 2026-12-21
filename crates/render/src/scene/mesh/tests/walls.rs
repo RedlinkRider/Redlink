@@ -418,6 +418,26 @@ fn resolving_initial_heights_reproduces_initial_vertices() {
     assert_eq!(scene.vertices[0].resolve(&[], 41.0), None);
 }
 
+#[test]
+fn walls_with_undefined_textures_are_built_without_one() {
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("scene.wad", simple_map()).unwrap();
+    let id = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    let map = resources.decode_map(id).unwrap();
+    assert!(map.sidedefs().any(|side| side.middle.is_some()));
+    let scene = build_map_scene(
+        &map,
+        &ResourceStore::new().decode_wall_textures().unwrap(),
+        &FlatCatalog::default(),
+        &BTreeSet::new(),
+        &TextureRules::classic(),
+        &std::collections::BTreeMap::new(),
+        &BTreeSet::new(),
+    )
+    .unwrap();
+    assert!(scene.materials.is_empty());
+}
+
 /// Vertices of a two-sided line between sector 0 and sector 1 whose front
 /// side carries the fixture's 64-unit-high texture as its middle, upper and
 /// lower texture.

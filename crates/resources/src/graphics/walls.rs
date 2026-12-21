@@ -320,7 +320,14 @@ impl ResourceStore {
             .filter(|name| !definitions.textures.contains_key(name))
             .filter(|name| seen.insert(*name))
             .filter_map(|name| {
-                let id = self.find_latest_patch(name)?;
+                let Some(id) = self.find_latest_patch(name) else {
+                    warn!(
+                        map = map.name(),
+                        texture = %name,
+                        "no such wall texture; drawing the walls without one"
+                    );
+                    return None;
+                };
                 let slot = definitions.patches.slot(id);
                 Some(DirectPatch { name, id, slot })
             })

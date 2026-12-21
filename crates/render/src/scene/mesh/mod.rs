@@ -523,7 +523,10 @@ pub fn build_map_scene(
         return Err(SceneError::UnsupportedMapFormat(map.format()));
     }
     let vertices: Vec<_> = map.vertices().collect();
-    let sidedefs: Vec<_> = map.sidedefs().collect();
+    let sidedefs: Vec<_> = map
+        .sidedefs()
+        .map(|side| without_undefined_textures(side, textures))
+        .collect();
     let sectors: Vec<_> = map.sectors().collect();
     let sky_tops = sky_group_tops(
         &sectors,
@@ -591,6 +594,22 @@ pub fn build_map_scene(
         floor_materials,
         diagnostics,
     })
+}
+
+/// Takes a texture name nothing defines for no texture, as Helion does. Maps
+/// store other things there, such as the colors of some ports' line specials.
+fn without_undefined_textures(
+    side: MapSidedef,
+    textures: &WallTextureCatalog,
+) -> MapSidedef {
+    let defined =
+        |name: Option<LumpName>| name.filter(|&n| textures.get(n).is_some());
+    MapSidedef {
+        upper: defined(side.upper),
+        lower: defined(side.lower),
+        middle: defined(side.middle),
+        ..side
+    }
 }
 
 /// Appends the walls of every linedef and returns the switch surfaces among
