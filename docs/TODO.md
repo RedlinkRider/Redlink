@@ -46,20 +46,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] The "Entering" page puts the next level's name at row 34. The original (`WI_drawEL`) puts it at 2 plus 5/4 of the
   name's height, 17 in Doom. Both pages should also drop the fraction, as its integer division does.
 
-## Next: engine crate shape
-
-Findings from the engine-as-a-library review. Do these after Phase B of the
-parity plan unless a step is needed sooner.
-
-- [ ] Finish the [public API audit](rust-api-guidelines.md#public-api-audit) for
-  definitions, resources, engine, render and scene.
-  - [ ] Give each remaining public operation a tested example or a link to a
-    shared example that exercises it.
-  - [ ] Finish reviewing public contracts for naming, trait implementations,
-    invariants, failure behavior and ownership costs. Record intentional
-    exceptions and verify target-specific APIs where applicable.
-
-
 ## Later: app modules and crate boundaries
 
 - [ ] Review the responsibility of each non-test Rust module. `redlink`,

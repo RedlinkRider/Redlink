@@ -140,6 +140,13 @@ cargo test --locked --doc -p redlink-resources
 cargo run --locked -p redlink-samples --example read_map -- DOOM1.WAD E1M1
 ```
 
+The renderer's interface differs in the browser. Build its documentation there
+too, since links to native operations break:
+
+```sh
+cargo doc --locked --no-deps -p redlink-render --target wasm32-unknown-unknown
+```
+
 ### Caller workflows
 
 * **Definitions.** Trace [map records](../crates/definitions/src/map/mod.rs) from
@@ -167,9 +174,18 @@ cargo run --locked -p redlink-samples --example read_map -- DOOM1.WAD E1M1
 
 ## Public API audit
 
-The review covers the five library crates. Their doctests demonstrate common
-caller workflows. Some individual public operations still need a working example
-or a link to one.
+The review covers the five library crates. Every public operation has an example
+or links to one that calls it, and every one that can fail names its errors. Give
+a new operation the same, and prefer extending a shared example to writing
+another. Engine examples play in the small room of
+`crates/engine/tests/support/room.rs`.
+
+These are intentional exceptions:
+
+* Examples that need a WAD, a window or a graphics adapter are compiled but not
+  run by the tests.
+* `Renderer::new_web` exists only in browser builds, which run no doctests. See
+  [the app](../crates/app/src/web/graphics.rs), which also tries the second backend.
 
 | Library | Contracts reviewed | Remaining review |
 | --- | --- | --- |

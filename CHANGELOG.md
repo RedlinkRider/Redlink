@@ -35,6 +35,9 @@
   level start with its rules and size. Given twice, it also lists changed settings and the numbers
   in a map that have no effect.
 
+- Find an example for every operation of the definitions, resources, engine, render and scene
+  libraries in their API documentation, and the errors of every one that can fail.
+
 ### Fixed bugs
 
 - Stop lines without a switch texture from clicking when used or shot, such as the shot door on
