@@ -1,4 +1,5 @@
 use super::*;
+use rtrb::RingBuffer;
 
 fn wad(lumps: &[(&str, &[u8])]) -> Vec<u8> {
     let mut bytes = b"PWAD".to_vec();
