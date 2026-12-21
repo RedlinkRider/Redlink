@@ -21,6 +21,19 @@ pub(crate) fn crossings(
 }
 
 /// Finds all linedefs crossed in travel order, including nonspecial contacts.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{LineCrossing, MapPoint, line_crossings};
+///
+/// let level = room::level()?;
+/// let (from, to) = (MapPoint { x: 0.0, y: 0.0 }, MapPoint { x: 256.0, y: 0.0 });
+/// let crossed: Vec<_> = line_crossings(&level, from, to).collect();
+/// // The door, then the wall behind it.
+/// let front = |line| LineCrossing { line, from_front: true };
+/// assert_eq!(crossed, [front(2), front(5)]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 pub fn line_crossings(
     level: &RuntimeLevel,
     from: MapPoint,

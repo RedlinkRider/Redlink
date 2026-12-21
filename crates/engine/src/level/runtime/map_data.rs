@@ -21,8 +21,14 @@ impl RuntimeLevel {
     /// Builds the level from `map`, interpreting specials under `profile`.
     /// `texture_height` gives a wall texture's height by name; no name means
     /// the first texture, the original's texture 0. `switch_pairs` are the
-    /// switch textures; list only pairs whose two textures exist, since a
-    /// press clicks on every line that shows one.
+    /// switch textures; list only pairs whose two textures exist, since a press
+    /// clicks on every line that shows one.
+    /// See the [example](crate::LevelOptions).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RuntimeMapError`] for a map or profile the engine does not
+    /// support, and for the first record that refers to a missing one.
     pub fn from_map_data(
         map: &MapData,
         profile: CompatibilityProfile,

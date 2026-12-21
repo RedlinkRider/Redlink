@@ -51,13 +51,15 @@ pub struct ActorId {
 }
 
 impl ActorId {
-    /// Packed level-local sound origin, reserving the low half for other origins.
+    /// Packed level-local sound origin, reserving the low half for other
+    /// origins. See the [example](crate::RuntimeActor).
     #[must_use]
     pub fn sound_origin_key(self) -> u64 {
         (1 << 63) | ((self.slot as u64) << 32) | u64::from(self.generation)
     }
 
     /// Arena slot for diagnostics and stable ordering within one generation.
+    /// See the [example](crate::RuntimeActor).
     #[must_use]
     pub const fn index(self) -> usize {
         self.slot
@@ -111,6 +113,40 @@ impl RuntimeActorSpawn {
 }
 
 /// Engine-owned dynamic actor collision body and lifecycle identity.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{MapPoint, SoundOrigin};
+///
+/// let mut level = room::level()?;
+/// let imp = level.actors().next().ok_or("no imp")?;
+/// assert_eq!(imp.type_id(), Some(3001));
+/// assert_eq!(imp.map_thing().map(|thing| thing.index()), Some(1));
+/// assert_eq!((imp.radius(), imp.height(), imp.health()), (20.0, 56.0, 60));
+/// assert!(imp.is_solid() && imp.is_shootable() && imp.grounded());
+/// assert!(!imp.is_dropped());
+/// println!("faces {} and hunts {:?}", imp.angle_degrees(), imp.target());
+///
+/// // The ID outlives the borrow, and later finds the actor again.
+/// let id = imp.id();
+/// let place = MapPoint { x: -64.0, y: 0.0 };
+/// assert!(level.set_actor_pose(id, place, 0.0));
+/// let imp = level.actor(id).ok_or("no imp")?;
+/// assert_eq!((imp.position(), imp.feet_z()), (place, 0.0));
+/// assert_eq!(imp.interpolated_pose(1.0), (place, 0.0));
+/// assert_eq!(level.sound_origin_position(SoundOrigin::Actor(id)), Some(place));
+///
+/// assert_eq!(level.damage_actor(id, 60, None), Some(60));
+/// assert!(level.actor(id).is_some_and(|imp| !imp.is_alive()));
+/// assert_eq!(level.kill_totals(), (1, 1));
+///
+/// // After removal the ID finds nothing.
+/// let removed = level.remove_actor(id).ok_or("no imp")?;
+/// assert_eq!(removed.id(), id);
+/// assert!(level.actor(id).is_none());
+/// println!("slot {}, sound key {:#x}", id.index(), id.sound_origin_key());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RuntimeActor {
     id: ActorId,
@@ -181,19 +217,19 @@ impl RuntimeActor {
         }
     }
 
-    /// Stable identity until this actor is removed.
+    /// Stable identity until this actor is removed. See the [example](Self).
     #[must_use]
     pub const fn id(&self) -> ActorId {
         self.id
     }
 
-    /// Horizontal map position.
+    /// Horizontal map position. See the [example](Self).
     #[must_use]
     pub const fn position(&self) -> MapPoint {
         self.position
     }
 
-    /// Feet height in map units.
+    /// Feet height in map units. See the [example](Self).
     #[must_use]
     pub const fn feet_z(&self) -> f64 {
         self.feet_z
@@ -201,6 +237,7 @@ impl RuntimeActor {
 
     /// Position and feet height between the previous tic and this one, for
     /// drawing; `alpha` 0 is the previous tic and 1 the current one.
+    /// See the [example](Self).
     #[must_use]
     pub fn interpolated_pose(&self, alpha: f64) -> (MapPoint, f64) {
         let (position, feet_z) = self.previous_pose;
@@ -214,33 +251,34 @@ impl RuntimeActor {
         )
     }
 
-    /// Collision radius in map units.
+    /// Collision radius in map units. See the [example](Self).
     #[must_use]
     pub const fn radius(&self) -> f64 {
         self.radius
     }
 
-    /// Collision height in map units.
+    /// Collision height in map units. See the [example](Self).
     #[must_use]
     pub const fn height(&self) -> f64 {
         self.height
     }
 
-    /// Whether this actor blocks other occupants. A dying monster blocks
-    /// until its `Fall` action.
+    /// Whether this actor blocks other occupants. A dying monster blocks until
+    /// its `Fall` action. See the [example](Self).
     #[must_use]
     pub const fn is_solid(&self) -> bool {
         self.solid
     }
 
     /// Current hit points; zero means this actor is dead.
+    /// See the [example](Self).
     #[must_use]
     pub const fn health(&self) -> u16 {
         self.health
     }
 
-    /// Whether attacks can hurt this actor: a living one whose class, if
-    /// any, is shootable.
+    /// Whether attacks can hurt this actor: a living one whose class, if any,
+    /// is shootable. See the [example](Self).
     #[must_use]
     pub fn is_shootable(&self) -> bool {
         self.health > 0
@@ -252,50 +290,53 @@ impl RuntimeActor {
         self.state.is_none_or(|state| !state.definition().flags.no_blood)
     }
 
-    /// Whether this actor is alive.
+    /// Whether this actor is alive. See the [example](Self).
     #[must_use]
     pub const fn is_alive(&self) -> bool {
         self.health > 0
     }
 
-    /// Whether this actor stands on its current floor plane, or at rest on
-    /// the highest floor its radius reaches.
+    /// Whether this actor stands on its current floor plane, or at rest on the
+    /// highest floor its radius reaches. See the [example](Self).
     #[must_use]
     pub const fn grounded(&self) -> bool {
         self.grounded
     }
 
     /// Source map thing when spawned from a monster placement.
+    /// See the [example](Self).
     #[must_use]
     pub const fn map_thing(&self) -> Option<super::RuntimeThingId> {
         self.map_thing
     }
 
-    /// Doom editor number for a map-defined actor.
+    /// Doom editor number for a map-defined actor. See the [example](Self).
     #[must_use]
     pub const fn type_id(&self) -> Option<u16> {
         self.type_id
     }
 
-    /// Facing angle in Doom map coordinates.
+    /// Facing angle in Doom map coordinates. See the [example](Self).
     #[must_use]
     pub const fn angle_degrees(&self) -> u16 {
         self.angle_degrees
     }
 
-    /// Current state for an actor with a definition.
+    /// Current state for an actor with a definition. See the
+    /// [example](ActorState).
     #[must_use]
     pub const fn state(&self) -> Option<&ActorState> {
         self.state.as_ref()
     }
 
-    /// What this actor is chasing, once it has woken.
+    /// What this actor is chasing, once it has woken. See the [example](Self).
     #[must_use]
     pub const fn target(&self) -> Option<ActorTarget> {
         self.target
     }
 
     /// Whether this is an item a killed monster dropped.
+    /// See the [example](Self).
     #[must_use]
     pub const fn is_dropped(&self) -> bool {
         self.dropped
@@ -585,19 +626,22 @@ impl RuntimeLevel {
         std::mem::take(&mut self.events.monster_line_crossings)
     }
 
-    /// Removes an actor immediately. Returns `None` for a stale ID and
-    /// leaves any new occupant of the slot untouched.
+    /// Removes an actor immediately. Returns `None` for a stale ID and leaves
+    /// any new occupant of the slot untouched.
+    /// See the [example](crate::RuntimeActor).
     pub fn remove_actor(&mut self, id: ActorId) -> Option<RuntimeActor> {
         self.actors.remove(id)
     }
 
     /// Returns the actor matching `id`, or `None` for a stale identity.
+    /// See the [example](crate::RuntimeActor).
     #[must_use]
     pub fn actor(&self, id: ActorId) -> Option<&RuntimeActor> {
         self.actors.get(id)
     }
 
     /// Iterates live dynamic actors in arena order.
+    /// See the [example](crate::RuntimeActor).
     pub fn actors(&self) -> impl Iterator<Item = &RuntimeActor> {
         self.actors.iter()
     }
@@ -617,8 +661,9 @@ impl RuntimeLevel {
     }
 
     /// Updates an actor's map position and feet height if the destination is
-    /// finite and belongs to a map sector. Collision resolution is performed
-    /// by the position-query and movement operations, not this storage setter.
+    /// finite and belongs to a map sector. Collision resolution is performed by
+    /// the position-query and movement operations, not this storage setter.
+    /// See the [example](crate::RuntimeActor).
     pub fn set_actor_pose(
         &mut self,
         id: ActorId,

@@ -121,7 +121,14 @@ impl RuntimeLevel {
             .collect()
     }
 
-    /// Finds the sector containing a finite horizontal point through the BSP.
+    /// Finds the sector containing a finite horizontal point through the BSP. A
+    /// point outside the map gets the sector the BSP leads to.
+    /// See the [example](Self).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RuntimeLookupError`] for a point that is not finite, or a
+    /// BSP without a sector there.
     pub fn point_sector(
         &self,
         point: MapPoint,

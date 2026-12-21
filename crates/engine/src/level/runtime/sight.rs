@@ -19,6 +19,18 @@ impl RuntimeLevel {
     /// `P_CheckSight` decides: the map's REJECT table first, then a trace
     /// from the looker's eye, three quarters up its height, that every
     /// crossed line's opening narrows.
+    ///
+    /// ```
+    /// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+    /// use redlink_engine::{MapPoint, SightBody};
+    ///
+    /// let level = room::level()?;
+    /// let at = |x| SightBody { position: MapPoint { x, y: 0.0 }, feet_z: 0.0, height: 56.0 };
+    /// assert!(level.check_sight(at(-96.0), at(0.0)));
+    /// // The closed door is in the way.
+    /// assert!(!level.check_sight(at(0.0), at(160.0)));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn check_sight(&self, looker: SightBody, target: SightBody) -> bool {
         if self.rejected(looker.position, target.position) {

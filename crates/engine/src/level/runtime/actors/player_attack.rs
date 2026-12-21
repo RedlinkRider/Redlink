@@ -142,9 +142,9 @@ impl RuntimeLevel {
         Some(saw_turn(angle_degrees, toward))
     }
 
-    /// How many gameplay random numbers the level has drawn, across new
-    /// games. Developer tools compare it to see that a change draws the
-    /// same numbers.
+    /// How many gameplay random numbers the level has drawn, across new games.
+    /// Developer tools compare it to see that a change draws the same numbers.
+    /// See the [example](crate::LevelOptions).
     #[must_use]
     pub const fn random_draws(&self) -> u64 {
         self.random.draws()

@@ -365,8 +365,8 @@ impl LineSpecial {
         Self { raw, trigger: None, action: LineAction::Unknown }
     }
 
-    /// Whether the line carries any special, defined or not. Classic use
-    /// traces stop at such lines.
+    /// Whether the line carries any special, defined or not. Classic use traces
+    /// stop at such lines. See the [example](crate::RuntimeLevel).
     #[must_use]
     pub const fn is_special(&self) -> bool {
         self.raw != 0

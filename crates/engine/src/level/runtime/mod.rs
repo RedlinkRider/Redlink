@@ -78,7 +78,7 @@ impl MapPoint {
 pub struct RuntimeSectorId(usize);
 
 impl RuntimeSectorId {
-    /// Sector index in decoded map order.
+    /// Sector index in decoded map order. See the [example](RuntimeLevel).
     #[must_use]
     pub const fn index(self) -> usize {
         self.0
@@ -90,7 +90,7 @@ impl RuntimeSectorId {
 pub struct RuntimeThingId(usize);
 
 impl RuntimeThingId {
-    /// Thing index in decoded map order.
+    /// Thing index in decoded map order. See the [example](RuntimeLevel).
     #[must_use]
     pub const fn index(self) -> usize {
         self.0
@@ -116,6 +116,7 @@ pub enum SkillLevel {
 
 impl SkillLevel {
     /// Converts the classic command-line skill number, defaulting to Normal.
+    /// See the [example](crate::LevelOptions).
     #[must_use]
     pub const fn from_number(number: u8) -> Self {
         match number {
@@ -128,6 +129,7 @@ impl SkillLevel {
     }
 
     /// Classic command-line skill number for this selection.
+    /// See the [example](crate::LevelOptions).
     #[must_use]
     pub const fn number(self) -> u8 {
         self as u8
@@ -260,6 +262,7 @@ impl RuntimeLine {
     }
 
     /// Whether no opening can exist because the line has only one side.
+    /// See the [example](RuntimeLevel).
     #[must_use]
     pub const fn is_one_sided(&self) -> bool {
         self.front.is_none() || self.back.is_none()
@@ -366,6 +369,42 @@ struct RuntimeNode {
 ///
 /// Rendering retains its own scene data. This type is deliberately small and
 /// exposes only map-space geometry needed by simulation and collision.
+///
+/// Lines, sectors and things keep the numbers they have in the map:
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{CompatLevel, DoomPlayerNumber, RuntimeLevel};
+///
+/// let map = room::map();
+/// let profile = RuntimeLevel::start_profile(&map, CompatLevel::Doom19);
+/// let level = RuntimeLevel::start(&map, profile, &|_| None, &[], Default::default(), None)?;
+/// assert_eq!((level.profile(), level.map_format()), (profile, Some(map.format)));
+///
+/// let start = level.player_start(DoomPlayerNumber::One).ok_or("no start")?;
+/// assert_eq!(level.point_sector(start.position)?, start.sector);
+/// let room = level.sector(start.sector).ok_or("no sector")?;
+/// assert_eq!((room.floor_height, room.ceiling_height), (0.0, 128.0));
+///
+/// // Every line but the door is a wall.
+/// assert_eq!(level.lines().filter(|line| line.is_one_sided()).count(), 6);
+/// let door = level.line(2).ok_or("no line")?;
+/// assert!(door.special.is_special());
+/// let behind = door.back.ok_or("no sector")?;
+/// assert_eq!(behind.index(), 1);
+/// assert!(level.tagged_sectors(7).eq([behind]));
+/// assert!(level.subsector_lines(1).eq([2, 4, 5, 6]));
+/// assert_eq!(level.floor_flat(behind.index()), None);
+/// assert_eq!(level.sectors().len(), 2);
+///
+/// for thing in level.things() {
+///     assert_eq!(level.thing(thing.id), Some(thing));
+///     let spawned = level.thing_spawned(thing.id);
+///     println!("{}: number {}, {spawned}", thing.id.index(), thing.type_id);
+/// }
+/// println!("the blockmap starts at {:?}", level.blockmap_origin());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Clone, Debug)]
 pub struct RuntimeLevel {
     lines: Vec<RuntimeLine>,
@@ -617,12 +656,14 @@ pub enum RuntimeLookupError {
 
 impl RuntimeLevel {
     /// Rules this level's specials were translated under.
+    /// See the [example](Self).
     #[must_use]
     pub const fn profile(&self) -> CompatibilityProfile {
         self.profile
     }
 
     /// Switches this level's engine quirks while it runs.
+    /// See the [example](crate::LevelOptions).
     pub const fn set_compatibility_flags(
         &mut self,
         flags: crate::compat::CompatibilityFlags,
@@ -640,23 +681,25 @@ impl RuntimeLevel {
         self.profile.flags.classic_wall_sliding = enabled;
     }
 
-    /// Iterates over linedefs in map order.
+    /// Iterates over linedefs in map order. See the [example](Self).
     pub fn lines(&self) -> impl ExactSizeIterator<Item = &RuntimeLine> {
         self.lines.iter()
     }
 
-    /// Iterates all map things in decoded map order.
+    /// Iterates all map things in decoded map order. See the [example](Self).
     pub fn things(&self) -> impl ExactSizeIterator<Item = &RuntimeThing> {
         self.things.iter()
     }
 
     /// Skill used by gameplay rules to filter classic Doom map things.
+    /// See the [example](crate::LevelOptions).
     #[must_use]
     pub const fn skill(&self) -> SkillLevel {
         self.skill
     }
 
     /// Whether classic Doom monsters are spawned when starting a level.
+    /// See the [example](crate::LevelOptions).
     #[must_use]
     pub const fn monsters_enabled(&self) -> bool {
         self.monsters_enabled
@@ -664,6 +707,7 @@ impl RuntimeLevel {
 
     #[must_use]
     /// Options used when this level started.
+    /// See the [example](crate::LevelOptions).
     pub const fn options(&self) -> LevelOptions {
         LevelOptions {
             skill: self.skill,
@@ -678,24 +722,28 @@ impl RuntimeLevel {
     }
 
     /// Whether arch-viles raise crushed corpses as ghost monsters.
+    /// See the [example](crate::LevelOptions).
     #[must_use]
     pub const fn ghost_monsters(&self) -> bool {
         self.ghost_monsters
     }
 
-    /// Selects whether arch-viles raise crushed corpses as ghost monsters,
-    /// as the original does, or with their full size, as Boom does.
+    /// Selects whether arch-viles raise crushed corpses as ghost monsters, as
+    /// the original does, or with their full size, as Boom does.
+    /// See the [example](crate::LevelOptions).
     pub const fn set_ghost_monsters(&mut self, enabled: bool) {
         self.ghost_monsters = enabled;
     }
 
     /// Weapons the game lacks, which the player never selects.
+    /// See the [example](crate::LevelOptions).
     #[must_use]
     pub const fn missing_weapons(&self) -> &'static [WeaponType] {
         self.missing_weapons
     }
 
     /// Sets the weapons the game lacks, as its edition lists them.
+    /// See the [example](crate::LevelOptions).
     pub const fn set_missing_weapons(
         &mut self,
         weapons: &'static [WeaponType],
@@ -726,12 +774,13 @@ impl RuntimeLevel {
     }
 
     /// Selects whether classic Doom monsters are spawned on new attempts.
+    /// See the [example](crate::LevelOptions).
     pub fn set_monsters_enabled(&mut self, enabled: bool) {
         self.monsters_enabled = enabled;
     }
 
     /// Secret sectors found and secret sectors in the level, as classic
-    /// `secretcount` and `totalsecret`.
+    /// `secretcount` and `totalsecret`. See the [example](crate::LevelOptions).
     #[must_use]
     pub fn secret_totals(&self) -> (u32, u32) {
         let total = self
@@ -743,7 +792,7 @@ impl RuntimeLevel {
     }
 
     /// Items picked up and items in the level, as classic `itemcount` and
-    /// `totalitems`.
+    /// `totalitems`. See the [example](crate::LevelOptions).
     #[must_use]
     pub fn item_totals(&self) -> (u32, u32) {
         self.things()
@@ -773,6 +822,7 @@ impl RuntimeLevel {
     }
 
     /// Starts a fresh level attempt at `skill`, restoring every map thing.
+    /// See the [example](crate::LevelOptions).
     pub fn start_new_game(&mut self, skill: SkillLevel) {
         self.skill = skill;
         self.random.restart();
@@ -833,7 +883,7 @@ impl RuntimeLevel {
     }
 
     /// Whether this map thing exists in a single-player game at the selected
-    /// Doom skill.
+    /// Doom skill. See the [example](Self).
     #[must_use]
     pub fn thing_spawned(&self, id: RuntimeThingId) -> bool {
         let Some(thing) = self.thing(id) else { return false };
@@ -848,20 +898,40 @@ impl RuntimeLevel {
                     != 0)
     }
 
-    /// The record encoding of the map this level was built from; a level
-    /// built in a test has none.
+    /// The record encoding of the map this level was built from; a level built
+    /// in a test has none. See the [example](Self).
     #[must_use]
     pub const fn map_format(&self) -> Option<MapFormat> {
         self.map_format
     }
 
     /// Returns a map thing by its stable decoded-order identity.
+    /// See the [example](Self).
     #[must_use]
     pub fn thing(&self, id: RuntimeThingId) -> Option<&RuntimeThing> {
         self.things.get(id.0)
     }
 
     /// Whether a nonrepeatable map Thing has been collected from this level.
+    ///
+    /// ```
+    /// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+    /// use redlink_engine::{MapPoint, PlayerCommand};
+    ///
+    /// let mut world = room::world()?;
+    /// let stimpack = world.level().things().last().ok_or("no thing")?.id;
+    /// let revision = world.level().thing_pickup_revision();
+    ///
+    /// world.body_mut().apply_damage(20);
+    /// assert!(world.teleport_player(MapPoint { x: 0.0, y: -48.0 }, 270));
+    /// for _ in 0..35 {
+    ///     let command = PlayerCommand { forward: 1.0, ..Default::default() };
+    ///     world.tick(command, false);
+    /// }
+    /// assert!(world.level().thing_collected(stimpack));
+    /// assert_ne!(world.level().thing_pickup_revision(), revision);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn thing_collected(&self, id: RuntimeThingId) -> bool {
         self.collected_things.contains(&id)
@@ -869,6 +939,7 @@ impl RuntimeLevel {
 
     /// Changes only when a map Thing is collected; render adapters can avoid
     /// rebuilding static sprite instances on ordinary frames.
+    /// See the [example](Self::thing_collected).
     #[must_use]
     pub const fn thing_pickup_revision(&self) -> u64 {
         self.thing_pickup_revision
@@ -893,12 +964,14 @@ impl RuntimeLevel {
     }
 
     /// Returns the live floor flat by decoded sector index.
+    /// See the [example](Self).
     #[must_use]
     pub fn floor_flat(&self, index: usize) -> Option<LumpName> {
         self.sectors.get(index)?.floor_flat
     }
 
     /// Returns one linedef by its stable index in [`Self::lines`] order.
+    /// See the [example](Self).
     #[must_use]
     pub fn line(&self, index: usize) -> Option<&RuntimeLine> {
         self.lines.get(index)
@@ -918,8 +991,8 @@ impl RuntimeLevel {
         }
     }
 
-    /// Sectors a tagged action on a line with `tag` selects, in sector
-    /// order, following the profile's zero-tag rule.
+    /// Sectors a tagged action on a line with `tag` selects, in sector order,
+    /// following the profile's zero-tag rule. See the [example](Self).
     pub fn tagged_sectors(
         &self,
         tag: i32,
@@ -952,12 +1025,13 @@ impl RuntimeLevel {
     }
 
     #[must_use]
-    /// Looks up a runtime sector by its identifier.
+    /// Looks up a runtime sector by its identifier. See the [example](Self).
     pub fn sector(&self, id: RuntimeSectorId) -> Option<&RuntimeSector> {
         self.sectors.get(id.0)
     }
 
     /// Iterates mutable sector state in sector index order.
+    /// See the [example](Self).
     pub fn sectors(&self) -> impl ExactSizeIterator<Item = &RuntimeSector> {
         self.sectors.iter()
     }
@@ -991,7 +1065,7 @@ impl RuntimeLevel {
     }
 
     /// Linedefs of a subsector's segs, in seg order; empty for an unknown
-    /// subsector.
+    /// subsector. See the [example](Self).
     pub fn subsector_lines(
         &self,
         subsector: usize,
@@ -1005,6 +1079,7 @@ impl RuntimeLevel {
     }
 
     /// Returns the last map placement for the selected Doom player slot.
+    /// See the [example](Self).
     #[must_use]
     pub fn player_start(
         &self,
@@ -1018,8 +1093,9 @@ impl RuntimeLevel {
 mod tests;
 
 impl RuntimeLevel {
-    /// Drains pending sounds in tic order. The queue retains up
-    /// to 32 sounds between drains and drops further sounds when full.
+    /// Drains pending sounds in tic order. The queue retains up to 32 sounds
+    /// between drains and drops further sounds when full.
+    /// See the [example](crate::World).
     pub fn take_sound_events(
         &mut self,
     ) -> impl Iterator<Item = SoundEvent> + use<> {
@@ -1032,7 +1108,7 @@ impl RuntimeLevel {
     /// An actor gives its position while the actor exists; a stale ID gives
     /// `None`. A sector gives the center of its bounds. The player and
     /// anonymous sounds have no position here, so the caller keeps the last
-    /// position it knew.
+    /// position it knew. See the [example](crate::World).
     #[must_use]
     pub fn sound_origin_position(
         &self,

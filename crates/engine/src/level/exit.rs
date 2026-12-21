@@ -20,6 +20,22 @@ pub struct MapExitRoute {
 impl MapExitRoute {
     /// The route for leaving `current` through `exit`. `map_exists` tells
     /// whether the loaded archives hold a map.
+    ///
+    /// ```
+    /// use redlink_definitions::MapNamingScheme;
+    /// use redlink_engine::{ExitKind, MapExitRoute};
+    ///
+    /// let (map, next) = ("MAP15".parse()?, "MAP31".parse()?);
+    /// let route = MapExitRoute::new(
+    ///     MapNamingScheme::Numbered,
+    ///     map,
+    ///     ExitKind::Secret,
+    ///     |map| map == next,
+    /// );
+    /// assert_eq!(route.destination, Some(next));
+    /// assert!(route.secret_exit);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn new(
         naming_scheme: MapNamingScheme,

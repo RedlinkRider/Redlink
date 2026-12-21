@@ -6,6 +6,22 @@ use redlink_definitions::actors::{
 };
 
 /// The state an actor is in and the tics left in it.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
+///
+/// let level = room::level()?;
+/// let imp = level.actors().next().ok_or("no imp")?;
+/// let state = imp.state().ok_or("no state")?;
+/// assert_eq!(state.definition().class, ActorClass::DoomImp);
+/// assert_eq!((state.label(), state.index()), (StateLabel::Spawn, 0));
+/// assert_eq!(state.sprite_frame(), Some(("TROO", 'A')));
+/// assert_eq!(state.action(), Some(ActionFunction::Look));
+/// assert!(!state.is_bright());
+/// println!("{} tics left", state.tics());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ActorState {
     definition: &'static ActorDefinition,
@@ -66,29 +82,32 @@ impl ActorState {
 
     #[must_use]
     /// Actor definition whose state sequences this state follows.
+    /// See the [example](Self).
     pub const fn definition(&self) -> &'static ActorDefinition {
         self.definition
     }
 
     #[must_use]
     /// State label whose sequence contains the current state.
+    /// See the [example](Self).
     pub const fn label(&self) -> StateLabel {
         self.label
     }
 
     /// Position of this state within its label's sequence.
+    /// See the [example](Self).
     #[must_use]
     pub const fn index(&self) -> u8 {
         self.index
     }
 
-    /// Tics left in this state; `-1` lasts forever.
+    /// Tics left in this state; `-1` lasts forever. See the [example](Self).
     #[must_use]
     pub const fn tics(&self) -> i16 {
         self.tics
     }
 
-    /// Sprite name and frame letter of this state.
+    /// Sprite name and frame letter of this state. See the [example](Self).
     #[must_use]
     pub fn sprite_frame(&self) -> Option<(&'static str, char)> {
         let sequence = sequence(self.definition, self.label)?;
@@ -96,8 +115,8 @@ impl ActorState {
             .map(|(state, frame)| (state.sprite, frame))
     }
 
-    /// Whether this state is drawn at full brightness, ignoring sector
-    /// light.
+    /// Whether this state is drawn at full brightness, ignoring sector light.
+    /// See the [example](Self).
     #[must_use]
     pub fn is_bright(&self) -> bool {
         sequence(self.definition, self.label)
@@ -105,7 +124,7 @@ impl ActorState {
             .is_some_and(|(state, _)| state.bright)
     }
 
-    /// Action function this state runs on entry.
+    /// Action function this state runs on entry. See the [example](Self).
     #[must_use]
     pub fn action(&self) -> Option<ActionFunction> {
         let sequence = sequence(self.definition, self.label)?;

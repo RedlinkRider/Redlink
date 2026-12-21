@@ -8,6 +8,44 @@ use crate::compat::{
 };
 
 /// How a level starts.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{CompatLevel, LevelOptions, RuntimeLevel, SkillLevel, WeaponType};
+///
+/// let map = room::map();
+/// let profile = RuntimeLevel::start_profile(&map, CompatLevel::Doom19);
+/// // Built but not started, a level has no monsters yet.
+/// let built = RuntimeLevel::from_map_data(&map, profile, &|_| None, &[])?;
+/// assert_eq!(built.actors().count(), 0);
+///
+/// let skill = SkillLevel::from_number(4);
+/// assert_eq!((skill, skill.number()), (SkillLevel::Hard, 4));
+/// let options = LevelOptions { skill, no_monsters: true, ..Default::default() };
+/// let mut level = RuntimeLevel::start(&map, profile, &|_| None, &[], options, None)?;
+/// assert_eq!((level.options(), level.skill()), (options, skill));
+/// assert!(!level.monsters_enabled());
+/// // Found or killed so far, and how many there are.
+/// assert_eq!(level.kill_totals(), (0, 0));
+/// assert_eq!(level.item_totals(), (0, 1));
+/// assert_eq!(level.secret_totals(), (0, 1));
+///
+/// // The same level again, now with its imp.
+/// level.set_monsters_enabled(true);
+/// level.start_new_game(SkillLevel::Medium);
+/// assert_eq!(level.kill_totals(), (0, 1));
+/// println!("{} random numbers drawn", level.random_draws());
+///
+/// // These rules can change during play.
+/// level.set_ghost_monsters(false);
+/// assert!(!level.ghost_monsters());
+/// level.set_missing_weapons(&[WeaponType::SuperShotgun]);
+/// assert_eq!(level.missing_weapons(), [WeaponType::SuperShotgun]);
+/// let mut flags = level.profile().flags;
+/// flags.infinitely_tall_things = false;
+/// level.set_compatibility_flags(flags);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LevelOptions {
     /// Difficulty used to filter things and apply skill-specific rules.
@@ -22,10 +60,14 @@ pub struct LevelOptions {
 
 impl RuntimeLevel {
     /// Builds the level from `map` under `profile`, usually the one from
-    /// [`Self::start_profile`], and starts it as a new game. `texture_height` gives a wall texture's
-    /// height by name and `switch_pairs` the switch textures, as for
-    /// [`RuntimeLevel::from_map_data`]; `iwad` names the weapons and things
-    /// the base game lacks.
+    /// [`Self::start_profile`], and starts it as a new game. `texture_height`
+    /// gives a wall texture's height by name and `switch_pairs` the switch
+    /// textures, as for [`Self::from_map_data`]; `iwad` names the weapons and
+    /// things the base game lacks. See the [example](Self).
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`Self::from_map_data`] does.
     pub fn start(
         map: &MapData,
         profile: CompatibilityProfile,

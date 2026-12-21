@@ -27,8 +27,8 @@ pub(super) struct DamageSource {
 }
 
 impl RuntimeLevel {
-    /// Monsters killed and monsters counted for the intermission, as
-    /// classic `killcount` and `totalkills`.
+    /// Monsters killed and monsters counted for the intermission, as classic
+    /// `killcount` and `totalkills`. See the [example](crate::LevelOptions).
     #[must_use]
     pub fn kill_totals(&self) -> (u32, u32) {
         let total = self
@@ -43,10 +43,11 @@ impl RuntimeLevel {
         (self.kills, u32::try_from(total).unwrap_or(u32::MAX))
     }
 
-    /// Classic `P_DamageMobj` against an actor by the player's attack:
-    /// takes `amount` from a living shootable actor's health and returns
-    /// the health lost. With `attacker`, the player's body, the damage
-    /// thrusts the actor away and may make it target the player.
+    /// Classic `P_DamageMobj` against an actor by the player's attack: takes
+    /// `amount` from a living shootable actor's health and returns the health
+    /// lost. With `attacker`, the player's body, the damage thrusts the actor
+    /// away and may make it target the player.
+    /// See the [example](crate::RuntimeActor).
     pub fn damage_actor(
         &mut self,
         id: ActorId,
