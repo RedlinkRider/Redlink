@@ -1,72 +1,72 @@
 /// Semantic sound effects emitted by gameplay.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SoundEffect {
-    /// Pistol attack cue.
+    /// Pistol attack sound.
     Pistol,
-    /// Shotgun attack cue.
+    /// Shotgun attack sound.
     Shotgun,
-    /// SuperShotgun attack cue.
+    /// SuperShotgun attack sound.
     SuperShotgun,
-    /// Rocket attack cue.
+    /// Rocket attack sound.
     Rocket,
-    /// Plasma attack cue.
+    /// Plasma attack sound.
     Plasma,
-    /// Punch attack cue.
+    /// Punch attack sound.
     Punch,
-    /// SawHit attack cue.
+    /// SawHit attack sound.
     SawHit,
-    /// SawMiss attack cue.
+    /// SawMiss attack sound.
     SawMiss,
-    /// BFG charge cue.
+    /// BFG charge sound.
     BfgWindup,
-    /// Super shotgun opening cue.
+    /// Super shotgun opening sound.
     SuperShotgunOpen,
-    /// Super shotgun loading cue.
+    /// Super shotgun loading sound.
     SuperShotgunLoad,
-    /// Super shotgun closing cue.
+    /// Super shotgun closing sound.
     SuperShotgunClose,
-    /// Chainsaw raise cue.
+    /// Chainsaw raise sound.
     SawRaise,
-    /// Chainsaw ready cue.
+    /// Chainsaw ready sound.
     SawIdle,
     /// Actor sight, pain, or death sound identified by its classic lump name.
     Monster(&'static str),
-    /// Regular item, key or dropped-item pickup cue.
+    /// Regular item, key or dropped-item pickup sound.
     ItemPickup,
-    /// Weapon pickup cue.
+    /// Weapon pickup sound.
     WeaponPickup,
-    /// Power-up pickup cue.
+    /// Power-up pickup sound.
     PowerPickup,
     /// Teleporter activation.
     Teleport,
-    /// Switch press or reset cue.
+    /// Switch press or reset sound.
     Switch,
-    /// Exit switch press cue.
+    /// Exit switch press sound.
     ExitSwitch,
-    /// Door opening cue.
+    /// Door opening sound.
     DoorOpen,
-    /// Door closing cue.
+    /// Door closing sound.
     DoorClose,
-    /// Blazing door opening cue.
+    /// Blazing door opening sound.
     BlazingDoorOpen,
-    /// Blazing door closing cue.
+    /// Blazing door closing sound.
     BlazingDoorClose,
-    /// Stone floor or ceiling moving cue.
+    /// Stone floor or ceiling moving sound.
     StoneMove,
-    /// Platform starting or reversing cue.
+    /// Platform starting or reversing sound.
     PlatformStart,
     /// Floor, platform, or silent crusher reaching its destination.
     PlatformStop,
-    /// Player pain cue.
+    /// Player pain sound.
     PlayerPain,
-    /// Player death cue.
+    /// Player death sound.
     PlayerDeath,
-    /// Player death cue for a death below minus 50 health in a commercial
+    /// Player death sound for a death below minus 50 health in a commercial
     /// game, which Doom and its sequels play as `DSPDIEHI`.
     PlayerDeathHigh,
-    /// Barrel explosion and intermission tally completion cue.
+    /// Barrel explosion and intermission tally completion sound.
     Explosion,
-    /// Shotgun cock and intermission advance cue.
+    /// Shotgun cock and intermission advance sound.
     ShotgunCock,
     /// Failed use against a solid wall.
     NoWay,
@@ -82,7 +82,7 @@ pub enum SoundEffect {
 /// less important group, the oldest first.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum SoundPriority {
-    /// Menu, intermission and finale cues, which never give way to play.
+    /// Menu, intermission and finale sounds, which never give way to play.
     Interface,
     /// The player's own weapons, pain, death and feedback.
     Player,

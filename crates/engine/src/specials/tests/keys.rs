@@ -124,12 +124,12 @@ fn every_classic_color_locked_door_rejects_a_missing_key() {
             }
         );
         assert_eq!(movers.active_count(), 0);
-        let cues: Vec<_> = level
+        let sounds: Vec<_> = level
             .take_sound_events()
             .map(|event| (event.effect, event.position, event.origin))
             .collect();
         assert_eq!(
-            cues,
+            sounds,
             [(
                 redlink_definitions::SoundEffect::Grunt,
                 None,

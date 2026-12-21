@@ -160,8 +160,8 @@ impl CastCall {
     }
 }
 
-// Doom's F_CastTicker cues mapped to each Redlink attack sequence.
-// Helion also plays the player's cue when entering the attack.
+// Doom's F_CastTicker sounds mapped to each Redlink attack sequence.
+// Helion also plays the player's sound when entering the attack.
 fn attack_sound(state: ActorState) -> Option<SoundEffect> {
     use StateLabel::{Melee, Missile};
 

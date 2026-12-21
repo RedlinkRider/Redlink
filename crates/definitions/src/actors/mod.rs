@@ -215,15 +215,15 @@ impl ActorClass {
         }
     }
 
-    /// Classic digital sight cue, if this actor has one.
+    /// Classic digital sight sound, if this actor has one.
     #[must_use]
     pub fn sight_sound(self) -> Option<crate::SoundEffect> {
         let [sight, _, _] = self.sounds();
         sight.map(crate::SoundEffect::Monster)
     }
 
-    /// Lumps of the classic sight cue that `A_Look` picks from at random,
-    /// indexed by a gameplay random byte modulo the count. Empty when the cue is fixed.
+    /// Lumps of the classic sight sound that `A_Look` picks from at random,
+    /// indexed by a gameplay random byte modulo the count. Empty when the sound is fixed.
     #[must_use]
     pub const fn sight_variants(self) -> &'static [&'static str] {
         match self {
@@ -235,8 +235,8 @@ impl ActorClass {
         }
     }
 
-    /// Lumps of the classic death cue that `A_Scream` picks from at random,
-    /// indexed by a gameplay random byte modulo the count. Empty when the cue is fixed.
+    /// Lumps of the classic death sound that `A_Scream` picks from at random,
+    /// indexed by a gameplay random byte modulo the count. Empty when the sound is fixed.
     #[must_use]
     pub const fn death_variants(self) -> &'static [&'static str] {
         match self {
@@ -248,21 +248,21 @@ impl ActorClass {
         }
     }
 
-    /// Whether the sight and death cues play centered at full volume, as
+    /// Whether the sight and death sounds play centered at full volume, as
     /// `A_Look` and `A_Scream` do for the Spider Mastermind and Cyberdemon.
     #[must_use]
-    pub const fn cues_at_full_volume(self) -> bool {
+    pub const fn sounds_at_full_volume(self) -> bool {
         matches!(self, Self::SpiderMastermind | Self::Cyberdemon)
     }
 
-    /// Classic digital pain cue, if this actor has one.
+    /// Classic digital pain sound, if this actor has one.
     #[must_use]
     pub fn pain_sound(self) -> Option<crate::SoundEffect> {
         let [_, pain, _] = self.sounds();
         pain.map(crate::SoundEffect::Monster)
     }
 
-    /// Classic digital death cue, if this actor has one.
+    /// Classic digital death sound, if this actor has one.
     #[must_use]
     pub fn death_sound(self) -> Option<crate::SoundEffect> {
         let [_, _, death] = self.sounds();
@@ -719,7 +719,7 @@ pub enum ActionFunction {
     FireCrackle,
     /// Play the Icon of Sin brain's scream.
     BrainScream,
-    /// Play the Icon of Sin brain pain cue.
+    /// Play the Icon of Sin brain pain sound.
     BrainPain,
     /// Explode the Icon of Sin brain.
     BrainExplode,

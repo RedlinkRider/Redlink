@@ -156,7 +156,7 @@ pub(super) struct MenuGame {
 /// Owns the classic menu and the separately keyed developer menu.
 pub(super) struct MenuController {
     active: Option<MenuKind>,
-    /// Cues from the last keys and clicks, drained each frame.
+    /// Sounds from the last keys and clicks, drained each frame.
     sounds: PresentationSounds,
     doom: DoomMenu,
     debug: DebugMenu,
@@ -1115,7 +1115,7 @@ fn add_centered_message(
         .collect()
 }
 
-/// What one menu key or click did, for choosing its cue.
+/// What one menu key or click did, for choosing its sound.
 #[derive(Clone, Copy)]
 struct Outcome {
     /// The page before the key or click.
@@ -1128,7 +1128,7 @@ struct Outcome {
     moved: bool,
 }
 
-/// The cue a menu key plays. Source: `M_Responder`.
+/// The sound a menu key plays. Source: `M_Responder`.
 fn key_sound(key: KeyCode, outcome: Outcome) -> Option<SoundEffect> {
     let Outcome { page, acted, moved, .. } = outcome;
     if page.is_message() {
@@ -1151,7 +1151,7 @@ fn key_sound(key: KeyCode, outcome: Outcome) -> Option<SoundEffect> {
         KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
             activate_sound(outcome)
         }
-        // Letter jumps play the cursor cue, as the original does.
+        // Letter jumps play the cursor sound, as the original does.
         KeyCode::KeyN
         | KeyCode::KeyO
         | KeyCode::KeyR
@@ -1165,7 +1165,7 @@ fn key_sound(key: KeyCode, outcome: Outcome) -> Option<SoundEffect> {
     }
 }
 
-/// The cue a click plays, as Enter's does for the row it hits.
+/// The sound a click plays, as Enter's does for the row it hits.
 fn click_sound(outcome: Outcome) -> Option<SoundEffect> {
     if outcome.page.is_message() {
         (outcome.acted || outcome.moved).then_some(SoundEffect::ExitSwitch)
@@ -1175,7 +1175,7 @@ fn click_sound(outcome: Outcome) -> Option<SoundEffect> {
 }
 
 /// Enter on a slider steps it, as a switch; on any other row it plays the
-/// pistol cue. Source: `M_Responder`, `KEY_ENTER`.
+/// pistol sound. Source: `M_Responder`, `KEY_ENTER`.
 fn activate_sound(outcome: Outcome) -> Option<SoundEffect> {
     if outcome.slider {
         outcome.acted.then_some(SoundEffect::StoneMove)
@@ -1323,7 +1323,7 @@ mod tests {
     }
 
     #[test]
-    fn backspace_goes_to_the_previous_menu_with_the_switch_cue() {
+    fn backspace_goes_to_the_previous_menu_with_the_switch_sound() {
         let mut menu = controller();
         menu.open(MenuKind::Doom);
         menu.key(KeyCode::KeyO);
@@ -1335,7 +1335,7 @@ mod tests {
     }
 
     #[test]
-    fn slider_steps_and_enter_on_a_slider_play_the_stone_move_cue() {
+    fn slider_steps_and_enter_on_a_slider_play_the_stone_move_sound() {
         let mut menu = controller();
         menu.open_shortcut(MenuShortcut::SoundVolume);
         menu.take_sounds();

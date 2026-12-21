@@ -290,7 +290,7 @@ fn every_monster_a_spawn_shot_brings_is_listed_for_its_pictures() {
 }
 
 #[test]
-fn a_spawn_cube_travels_with_its_own_cue_and_its_fog_plays_teleport() {
+fn a_spawn_cube_travels_with_its_own_sound_and_its_fog_plays_teleport() {
     let (mut level, eye, [first, _]) = spit_room();
     level.brain_awake();
     level.brain_spit(eye, None);
@@ -320,7 +320,7 @@ fn a_spawn_cube_travels_with_its_own_cue_and_its_fog_plays_teleport() {
 }
 
 #[test]
-fn a_spawn_shot_launch_plays_its_positional_spit_cue() {
+fn a_spawn_shot_launch_plays_its_positional_spit_sound() {
     let (mut level, eye, _) = spit_room();
     level.brain_awake();
     level.brain_spit(eye, None);

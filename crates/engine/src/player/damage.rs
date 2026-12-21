@@ -14,37 +14,37 @@ const SUIT_LEAK_CHANCE: u8 = 5;
 /// Damage that god mode and invulnerability cannot stop. Source:
 /// `P_DamageMobj`.
 const UNBLOCKABLE_DAMAGE: u16 = 1000;
-/// Tics from a normal death blow to the death cue, which plays as the second
+/// Tics from a normal death blow to the death sound, which plays as the second
 /// death state starts. The first state's tics are not shortened by a random
 /// draw here. Source: `S_PLAY_DIE1` and `A_PlayerScream`.
-const DEATH_CUE_TICS: u8 = 10;
-/// Tics from a gib death blow to its cue, which plays as the second gib state
+const DEATH_SOUND_TICS: u8 = 10;
+/// Tics from a gib death blow to its sound, which plays as the second gib state
 /// starts. Source: `S_PLAY_XDIE1` and `A_XScream`.
-const GIB_CUE_TICS: u8 = 5;
+const GIB_SOUND_TICS: u8 = 5;
 /// Health below which the player gibs: minus the spawn health of 100.
 /// Source: `P_KillMobj`.
 const GIB_HEALTH: i32 = -100;
-/// Health below which a commercial game plays the high death cue. Source:
+/// Health below which a commercial game plays the high death sound. Source:
 /// `A_PlayerScream`.
-const HIGH_DEATH_CUE_HEALTH: i32 = -50;
+const HIGH_DEATH_SOUND_HEALTH: i32 = -50;
 
-/// A player death cue waiting for its death state to start.
+/// A player death sound waiting for its death state to start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct DeathCue {
-    /// Level tics left before the cue plays.
+pub(crate) struct DeathSound {
+    /// Level tics left before the sound plays.
     tics_left: u8,
-    /// Health after the death blow, which picks the high cue.
+    /// Health after the death blow, which picks the high sound.
     health: i32,
-    /// Whether the blow gibbed the player, which picks the gib cue.
+    /// Whether the blow gibbed the player, which picks the gib sound.
     gib: bool,
 }
 
-impl DeathCue {
-    /// The cue for this death in a game that is commercial or not.
+impl DeathSound {
+    /// The sound for this death in a game that is commercial or not.
     fn sound(self, commercial: bool) -> SoundEffect {
         if self.gib {
             SoundEffect::Monster("DSSLOP")
-        } else if commercial && self.health < HIGH_DEATH_CUE_HEALTH {
+        } else if commercial && self.health < HIGH_DEATH_SOUND_HEALTH {
             SoundEffect::PlayerDeathHigh
         } else {
             SoundEffect::PlayerDeath
@@ -79,7 +79,7 @@ impl PlayerBody {
         let health = self.inventory.health;
         let (lost, taken) = self.inventory.apply_damage(amount);
         if lost > 0 {
-            self.record_damage_cue(health, taken);
+            self.record_damage_sound(health, taken);
         }
         let count = u16::from(self.damage_count).saturating_add(taken);
         self.damage_count =
@@ -87,9 +87,9 @@ impl PlayerBody {
         lost
     }
 
-    /// Queues the cue for damage that took health: pain while the player
-    /// lives, else the death cue. Source: `P_DamageMobj`.
-    fn record_damage_cue(&mut self, health: u16, taken: u16) {
+    /// Queues the sound for damage that took health: pain while the player
+    /// lives, else the death sound. Source: `P_DamageMobj`.
+    fn record_damage_sound(&mut self, health: u16, taken: u16) {
         // Pain is always queued: classic rolls P_Random against painchance
         // 255, which fails only on a draw of 255, and that roll is not drawn.
         let after = i32::from(health) - i32::from(taken);
@@ -98,24 +98,25 @@ impl PlayerBody {
             return;
         }
         let gib = after < GIB_HEALTH;
-        let tics = if gib { GIB_CUE_TICS } else { DEATH_CUE_TICS };
-        self.death_cue = Some(DeathCue { tics_left: tics, health: after, gib });
+        let tics = if gib { GIB_SOUND_TICS } else { DEATH_SOUND_TICS };
+        self.death_sound =
+            Some(DeathSound { tics_left: tics, health: after, gib });
     }
 
-    /// Takes the player cue due this world tic: a pain queued by damage, or a
-    /// death cue whose second death state starts. Call once per world tic the
+    /// Takes the player sound due this world tic: a pain queued by damage, or a
+    /// death sound whose second death state starts. Call once per world tic the
     /// player is stepped.
     pub(crate) fn take_damage_sound(
         &mut self,
         level: &RuntimeLevel,
     ) -> Option<SoundEffect> {
-        if let Some(cue) = self.death_cue.as_mut() {
-            if cue.tics_left == 0 {
-                let sound = cue.sound(level.is_commercial());
-                self.death_cue = None;
+        if let Some(death) = self.death_sound.as_mut() {
+            if death.tics_left == 0 {
+                let sound = death.sound(level.is_commercial());
+                self.death_sound = None;
                 return Some(sound);
             }
-            cue.tics_left -= 1;
+            death.tics_left -= 1;
         }
         self.pending_sound.take()
     }

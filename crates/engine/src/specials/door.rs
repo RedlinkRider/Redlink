@@ -393,7 +393,7 @@ impl SectorMovers {
     }
 }
 
-/// Plays a door cue at its sector's sound position.
+/// Plays a door sound at its sector's sound position.
 fn emit_door_sound(
     level: &mut RuntimeLevel,
     sector: RuntimeSectorId,

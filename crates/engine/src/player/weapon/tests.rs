@@ -365,13 +365,13 @@ fn the_super_shotgun_blasts_every_51_tics_using_two_shells() {
 #[test]
 fn super_shotgun_reload_plays_open_load_and_close_in_order() {
     let (mut weapon, mut inventory) = ready_with(WeaponType::SuperShotgun);
-    let mut cues = Vec::new();
+    let mut sounds = Vec::new();
     for tic in 0..55 {
         step(&mut weapon, tic == 0, true, &mut inventory);
-        cues.extend(weapon.take_sound());
+        sounds.extend(weapon.take_sound());
     }
     assert_eq!(
-        cues,
+        sounds,
         [
             SoundEffect::SuperShotgunOpen,
             SoundEffect::SuperShotgunLoad,
@@ -483,20 +483,20 @@ fn a_ready_weapon_sways_with_the_bob_and_is_drawn_between_tics() {
 }
 
 #[test]
-fn a_chaingun_refire_frame_without_bullets_still_plays_the_pistol_cue_once() {
+fn a_chaingun_refire_frame_without_bullets_still_plays_the_pistol_sound_once() {
     let (mut weapon, mut inventory) = ready_with(WeaponType::Chaingun);
     let bullets = inventory.ammo(AmmoType::Bullets);
     inventory.use_ammo(AmmoType::Bullets, bullets - 1);
     let mut shots = 0;
-    let mut cues = Vec::new();
+    let mut sounds = Vec::new();
     for _ in 0..12 {
         if let Some(WeaponAttack::GunShots { .. }) =
             step(&mut weapon, true, true, &mut inventory)
         {
             shots += 1;
         }
-        cues.extend(weapon.take_sound());
+        sounds.extend(weapon.take_sound());
     }
     assert_eq!(shots, 1);
-    assert_eq!(cues, [SoundEffect::Pistol]);
+    assert_eq!(sounds, [SoundEffect::Pistol]);
 }

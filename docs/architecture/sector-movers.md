@@ -239,7 +239,7 @@ random table, so the sequence differs from the original while the distribution o
 
 Classic crusher specials translate to typed ceiling or floor actions. Ceiling crushers 6, 25, 49, 73, 77 and 141 lower
 to eight units above the floor and cycle back to their starting height; 6 and 77 move at twice the normal 35 units per
-second. The silent crusher, 141, plays its stop cue at each reversal. A normal-speed crusher slows to one eighth once it
+second. The silent crusher, 141, plays its stop sound at each reversal. A normal-speed crusher slows to one eighth once it
 squeezes a body and gets its speed back at the bottom; 6 and
 77 never slow. 57 and 74 stop a ceiling, and a later crusher action with the same tag lets it go on the way it went.
 Floor crushers 55, 56, 65 and 94 stop eight units below the lowest neighboring ceiling. While a living player or actor

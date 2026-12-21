@@ -427,7 +427,7 @@ pub struct RuntimeLevel {
     /// Weapons the game lacks, which the player never selects.
     missing_weapons: &'static [WeaponType],
     /// The game this map belongs to, which picks commercial rules such as
-    /// the high death cue.
+    /// the high death sound.
     mission: GameMission,
     /// Editor numbers of things the game lacks, which are not placed.
     pub(super) missing_things: &'static [u16],
@@ -1012,7 +1012,7 @@ mod tests;
 
 impl RuntimeLevel {
     /// Drains pending sounds in tic order. The queue retains up
-    /// to 32 cues between drains and drops further cues when full.
+    /// to 32 sounds between drains and drops further sounds when full.
     pub fn take_sound_events(
         &mut self,
     ) -> impl Iterator<Item = SoundEvent> + use<> {

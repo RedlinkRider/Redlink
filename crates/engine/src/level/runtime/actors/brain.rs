@@ -111,7 +111,7 @@ impl RuntimeLevel {
     }
 
     /// `SpawnFly`: when the countdown ends, remove the shot before
-    /// spawning teleport fog, with its cue, and a random monster at its
+    /// spawning teleport fog, with its sound, and a random monster at its
     /// target.
     pub(super) fn spawn_fly(&mut self, id: ActorId, player: Option<SightBody>) {
         let Some(shot) = self.actors.get_mut(id) else { return };

@@ -210,7 +210,7 @@ pub enum CeilingAction {
     CrushAndRaise,
     /// As [`Self::CrushAndRaise`] at twice its speed.
     FastCrushAndRaise,
-    /// As [`Self::CrushAndRaise`] with a cue only at each reversal.
+    /// As [`Self::CrushAndRaise`] with a sound only at each reversal.
     SilentCrushAndRaise,
     /// Stop active crushers in tagged sectors.
     Stop,

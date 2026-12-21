@@ -115,7 +115,7 @@ fn approximate_distance_follows_the_classic_octagon() {
 }
 
 #[test]
-fn hoof_metal_and_spider_steps_emit_their_actor_position_cues() {
+fn hoof_metal_and_spider_steps_emit_their_actor_position_sounds() {
     let (mut level, id) = room_with_zombieman();
     let position = level.actor(id).unwrap().position();
     for (action, lump) in [
@@ -146,7 +146,7 @@ fn monster_room(
 }
 
 /// The monster sound lumps played since the last call.
-fn monster_cues(level: &mut RuntimeLevel) -> Vec<&'static str> {
+fn monster_sounds(level: &mut RuntimeLevel) -> Vec<&'static str> {
     level
         .take_sound_events()
         .filter_map(|event| match event.effect {
@@ -157,35 +157,35 @@ fn monster_cues(level: &mut RuntimeLevel) -> Vec<&'static str> {
 }
 
 #[test]
-fn a_demon_bites_silently_and_its_melee_entry_plays_the_attack_cue() {
+fn a_demon_bites_silently_and_its_melee_entry_plays_the_attack_sound() {
     let (mut level, demon) = monster_room(DEMON, Some(ActorTarget::Player));
     let near = Some(player_at(40.0, 0.0));
     level.call_action(demon, ActionFunction::SargAttack, near);
-    assert!(monster_cues(&mut level).is_empty());
+    assert!(monster_sounds(&mut level).is_empty());
     level.call_action(demon, ActionFunction::Chase, near);
     assert_eq!(label(&level, demon), StateLabel::Melee);
-    assert_eq!(monster_cues(&mut level), ["DSSGTATK"]);
+    assert_eq!(monster_sounds(&mut level), ["DSSGTATK"]);
 }
 
 #[test]
-fn an_imp_claws_with_its_cue_in_melee_range_and_throws_silently() {
+fn an_imp_claws_with_its_sound_in_melee_range_and_throws_silently() {
     let (mut level, imp) = monster_room(IMP, Some(ActorTarget::Player));
     level.call_action(
         imp,
         ActionFunction::TroopAttack,
         Some(player_at(300.0, 0.0)),
     );
-    assert!(!monster_cues(&mut level).contains(&"DSCLAW"));
+    assert!(!monster_sounds(&mut level).contains(&"DSCLAW"));
     level.call_action(
         imp,
         ActionFunction::TroopAttack,
         Some(player_at(40.0, 0.0)),
     );
-    assert_eq!(monster_cues(&mut level), ["DSCLAW"]);
+    assert_eq!(monster_sounds(&mut level), ["DSCLAW"]);
 }
 
 #[test]
-fn gunners_spiders_and_the_attacks_with_a_target_play_their_cues() {
+fn gunners_spiders_and_the_attacks_with_a_target_play_their_sounds() {
     for (type_id, action, lump) in [
         (ZOMBIEMAN, ActionFunction::PosAttack, "DSPISTOL"),
         (CHAINGUNNER, ActionFunction::CPosAttack, "DSSHOTGN"),
@@ -196,12 +196,12 @@ fn gunners_spiders_and_the_attacks_with_a_target_play_their_cues() {
     ] {
         let (mut level, id) = monster_room(type_id, Some(ActorTarget::Player));
         level.call_action(id, action, Some(player_at(300.0, 0.0)));
-        assert_eq!(monster_cues(&mut level), [lump], "{action:?}");
+        assert_eq!(monster_sounds(&mut level), [lump], "{action:?}");
     }
 }
 
 #[test]
-fn attacks_without_a_target_play_no_cue() {
+fn attacks_without_a_target_play_no_sound() {
     for (type_id, action) in [
         (ZOMBIEMAN, ActionFunction::PosAttack),
         (CHAINGUNNER, ActionFunction::CPosAttack),
@@ -210,28 +210,28 @@ fn attacks_without_a_target_play_no_cue() {
     ] {
         let (mut level, id) = monster_room(type_id, None);
         level.call_action(id, action, Some(player_at(300.0, 0.0)));
-        assert!(monster_cues(&mut level).is_empty(), "{action:?}");
+        assert!(monster_sounds(&mut level).is_empty(), "{action:?}");
     }
 }
 
 #[test]
-fn an_exploding_barrel_screams_its_death_cue() {
+fn an_exploding_barrel_screams_its_death_sound() {
     let (mut level, barrel) = monster_room(BARREL, None);
     level.call_action(barrel, ActionFunction::Scream, None);
-    assert_eq!(monster_cues(&mut level), ["DSBAREXP"]);
+    assert_eq!(monster_sounds(&mut level), ["DSBAREXP"]);
 }
 
 #[test]
-fn a_gunner_wakes_with_one_of_its_three_sight_cues_drawn_from_the_rng() {
+fn a_gunner_wakes_with_one_of_its_three_sight_sounds_drawn_from_the_rng() {
     let (mut level, id) = monster_room(ZOMBIEMAN, None);
     let mut lumps = Vec::new();
     for _ in 0..30 {
-        level.cue_sound(
+        level.effect_sound(
             id,
             ActorClass::sight_variants,
             ActorClass::sight_sound,
         );
-        lumps.extend(monster_cues(&mut level));
+        lumps.extend(monster_sounds(&mut level));
     }
     assert_eq!(lumps.len(), 30);
     for lump in ["DSPOSIT1", "DSPOSIT2", "DSPOSIT3"] {
@@ -240,20 +240,20 @@ fn a_gunner_wakes_with_one_of_its_three_sight_cues_drawn_from_the_rng() {
 }
 
 #[test]
-fn a_gunner_draws_one_random_number_for_its_sight_cue() {
+fn a_gunner_draws_one_random_number_for_its_sight_sound() {
     let (mut level, id) = monster_room(ZOMBIEMAN, None);
     let draws = level.random_draws();
-    level.cue_sound(id, ActorClass::sight_variants, ActorClass::sight_sound);
+    level.effect_sound(id, ActorClass::sight_variants, ActorClass::sight_sound);
     assert_eq!(level.random_draws(), draws + 1);
 }
 
 #[test]
-fn a_gunner_dies_with_one_of_its_three_death_cues() {
+fn a_gunner_dies_with_one_of_its_three_death_sounds() {
     let (mut level, id) = monster_room(CHAINGUNNER, None);
     let mut lumps = Vec::new();
     for _ in 0..30 {
         level.call_action(id, ActionFunction::Scream, None);
-        lumps.extend(monster_cues(&mut level));
+        lumps.extend(monster_sounds(&mut level));
     }
     assert_eq!(lumps.len(), 30);
     for lump in ["DSPODTH1", "DSPODTH2", "DSPODTH3"] {
@@ -262,21 +262,25 @@ fn a_gunner_dies_with_one_of_its_three_death_cues() {
 }
 
 #[test]
-fn a_demon_wakes_with_its_fixed_sight_cue_and_draws_no_random_number() {
+fn a_demon_wakes_with_its_fixed_sight_sound_and_draws_no_random_number() {
     let (mut level, demon) = monster_room(DEMON, None);
     let draws = level.random_draws();
-    level.cue_sound(demon, ActorClass::sight_variants, ActorClass::sight_sound);
+    level.effect_sound(
+        demon,
+        ActorClass::sight_variants,
+        ActorClass::sight_sound,
+    );
     assert_eq!(level.random_draws(), draws);
-    assert_eq!(monster_cues(&mut level), ["DSSGTSIT"]);
+    assert_eq!(monster_sounds(&mut level), ["DSSGTSIT"]);
 }
 
 #[test]
-fn an_imp_dies_with_one_of_its_two_death_cues() {
+fn an_imp_dies_with_one_of_its_two_death_sounds() {
     for _ in 0..10 {
         let (mut level, imp) = monster_room(IMP, None);
         level.call_action(imp, ActionFunction::Scream, None);
-        let cues = monster_cues(&mut level);
-        assert!(matches!(cues.as_slice(), ["DSBGDTH1"] | ["DSBGDTH2"]));
+        let sounds = monster_sounds(&mut level);
+        assert!(matches!(sounds.as_slice(), ["DSBGDTH1"] | ["DSBGDTH2"]));
     }
 }
 
@@ -289,14 +293,14 @@ fn the_cyberdemon_wakes_and_dies_at_full_volume() {
         Some(player_at(300.0, 0.0)),
     );
     level.call_action(cyberdemon, ActionFunction::Scream, None);
-    let cues: Vec<_> = level
+    let sounds: Vec<_> = level
         .take_sound_events()
         .filter(|event| event.effect.digital_lump().starts_with("DSCYB"))
         .collect();
-    let lumps: Vec<_> = cues.iter().map(|event| event.effect).collect();
+    let lumps: Vec<_> = sounds.iter().map(|event| event.effect).collect();
     assert_eq!(
         lumps,
         [SoundEffect::Monster("DSCYBSIT"), SoundEffect::Monster("DSCYBDTH")]
     );
-    assert!(cues.iter().all(|event| event.position.is_none()));
+    assert!(sounds.iter().all(|event| event.position.is_none()));
 }

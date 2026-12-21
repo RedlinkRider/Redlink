@@ -76,7 +76,7 @@ fn the_attack_hurts_and_launches_the_player_then_the_fire_explodes() {
 }
 
 #[test]
-fn vile_start_and_fire_actions_emit_their_positional_cues() {
+fn vile_start_and_fire_actions_emit_their_positional_sounds() {
     use redlink_definitions::actors::ActionFunction;
     let (mut level, vile) = room(ActorTarget::Player);
     let position = level.actor(vile).unwrap().position();
@@ -297,7 +297,7 @@ fn a_corpse_raised_whole_is_found_in_every_block_its_box_reaches() {
 }
 
 #[test]
-fn a_raised_corpse_plays_the_resurrection_cue_at_its_position() {
+fn a_raised_corpse_plays_the_resurrection_sound_at_its_position() {
     let (mut level, vile) = room(ActorTarget::Player);
     level.actors.get_mut(vile).unwrap().target = None;
     let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);

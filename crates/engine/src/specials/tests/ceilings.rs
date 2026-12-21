@@ -407,7 +407,7 @@ fn a_crusher_draws_blood_from_monsters_and_players_but_not_from_barrels() {
 }
 
 #[test]
-fn ceiling_crusher_damage_plays_the_pain_cue_on_each_hit() {
+fn ceiling_crusher_damage_plays_the_pain_sound_on_each_hit() {
     let mut level = RuntimeLevel::test_level(
         &[(0., 64.)],
         &[(p(100., -64.), p(100., 64.), Some(0), None, 0)],

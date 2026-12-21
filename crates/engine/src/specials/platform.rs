@@ -98,12 +98,12 @@ impl SectorMovers {
                 }
             }
             self.platforms.insert(sector, platform);
-            let cue = if platform.cycle == Cycle::RaiseAndChange {
+            let sound = if platform.cycle == Cycle::RaiseAndChange {
                 SoundEffect::StoneMove
             } else {
                 SoundEffect::PlatformStart
             };
-            level.emit_sector_sound(sector, cue);
+            level.emit_sector_sound(sector, sound);
             count += 1;
         }
         count

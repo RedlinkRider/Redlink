@@ -21,7 +21,7 @@ impl RuntimeLevel {
             ActionFunction::Pain => {
                 self.actor_sound(id, ActorClass::pain_sound)
             }
-            ActionFunction::Scream => self.cue_sound(
+            ActionFunction::Scream => self.effect_sound(
                 id,
                 ActorClass::death_variants,
                 ActorClass::death_sound,
@@ -200,7 +200,7 @@ impl RuntimeLevel {
         if self.hears_player(id, player)
             || self.look_for_player(id, player, false)
         {
-            self.cue_sound(
+            self.effect_sound(
                 id,
                 ActorClass::sight_variants,
                 ActorClass::sight_sound,
@@ -216,10 +216,10 @@ impl RuntimeLevel {
         });
     }
 
-    /// Plays the sight or death cue of actor `id` as classic `A_Look` and
+    /// Plays the sight or death sound of actor `id` as classic `A_Look` and
     /// `A_Scream` do: a class with variants draws one at random, and the
     /// Spider Mastermind and Cyberdemon play theirs centered at full volume.
-    fn cue_sound(
+    fn effect_sound(
         &mut self,
         id: ActorId,
         variants: fn(ActorClass) -> &'static [&'static str],
@@ -244,7 +244,7 @@ impl RuntimeLevel {
             }
         };
         let Some(effect) = effect else { return };
-        if class.cues_at_full_volume() {
+        if class.sounds_at_full_volume() {
             self.emit_centered_sound(effect);
         } else {
             self.actor_sound(id, |_| Some(effect));

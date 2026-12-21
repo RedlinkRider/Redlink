@@ -10,6 +10,7 @@
 - Pass the compatibility profile to `RuntimeLevel::start`, and the level from `LoadedMap` to
   `RuntimeLevel::start_profile`.
 - Remove `PlayerSpawnError::InsufficientClearance`: a start without room no longer fails.
+- Rename `ActorClass::cues_at_full_volume` to `sounds_at_full_volume`.
 
 ### Features
 

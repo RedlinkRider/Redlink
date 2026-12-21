@@ -155,10 +155,10 @@ pub struct PlayerBody {
     /// Where the monster that last hurt the player stood. Source:
     /// `attacker`.
     attacker: Option<MapPoint>,
-    /// The pain cue queued by damage, drained once per world tic.
+    /// The pain sound queued by damage, drained once per world tic.
     pending_sound: Option<SoundEffect>,
-    /// The death cue waiting for its death state to start.
-    death_cue: Option<damage::DeathCue>,
+    /// The death sound waiting for its death state to start.
+    death_sound: Option<damage::DeathSound>,
     weapon: Option<PlayerWeapon>,
     /// Whether attack is held now.
     attack_held: bool,
@@ -268,7 +268,7 @@ impl PlayerBody {
             bonus_count: 0,
             attacker: None,
             pending_sound: None,
-            death_cue: None,
+            death_sound: None,
             weapon,
             attack_held: false,
             attack_pressed: false,

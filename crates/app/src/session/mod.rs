@@ -81,7 +81,7 @@ pub(super) struct Session {
     screen_text: Option<ScreenUi>,
     /// Doom-font main menu, drawn after the world and automap.
     menu: Option<MenuController>,
-    /// Interface cues for this frame, such as intermission and menu sounds.
+    /// Interface sounds for this frame, such as intermission and menu sounds.
     presentation_sounds: PresentationSounds,
     loading_message_text: Option<ScreenUiId>,
     messages: GameMessages,
@@ -302,7 +302,7 @@ impl Session {
         }
     }
 
-    /// Queues an interface cue for the next frame.
+    /// Queues an interface sound for the next frame.
     pub(super) fn queue_presentation_sound(
         &mut self,
         effect: redlink_definitions::SoundEffect,

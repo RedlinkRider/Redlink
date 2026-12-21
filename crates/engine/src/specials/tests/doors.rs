@@ -247,7 +247,7 @@ fn a_wall_in_front_blocks_the_use_trace() {
 }
 
 #[test]
-fn door_cues_come_from_their_sector_so_they_replace_each_other() {
+fn door_sounds_come_from_their_sector_so_they_replace_each_other() {
     let mut level = corridor(0., p(-40., 0.), &[]);
     let body = PlayerBody::spawn(&level).unwrap();
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
@@ -255,10 +255,10 @@ fn door_cues_come_from_their_sector_so_they_replace_each_other() {
     let sector = door_sector(&level);
     movers.use_line(&mut level, &body);
     run_steps(&mut movers, &mut level, None, 45);
-    let cues: Vec<_> = level.take_sound_events().collect();
-    assert_eq!(cues.len(), 1);
-    assert_eq!(cues[0].origin, SoundOrigin::Sector(sector));
-    assert!(cues[0].position.is_some());
+    let sounds: Vec<_> = level.take_sound_events().collect();
+    assert_eq!(sounds.len(), 1);
+    assert_eq!(sounds[0].origin, SoundOrigin::Sector(sector));
+    assert!(sounds[0].position.is_some());
 }
 
 #[test]

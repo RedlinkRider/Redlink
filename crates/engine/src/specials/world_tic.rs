@@ -224,7 +224,7 @@ fn hit_player(level: &mut RuntimeLevel, player: Option<&mut PlayerBody>) {
     }
 }
 
-/// Emits the player's damage cue due this tic, after every source of damage
+/// Emits the player's damage sound due this tic, after every source of damage
 /// this tic has run.
 fn emit_player_damage_sound(
     level: &mut RuntimeLevel,
