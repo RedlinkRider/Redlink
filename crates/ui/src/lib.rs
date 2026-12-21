@@ -19,8 +19,8 @@ pub use hud::{
 pub use layout::{ScreenAnchor, ScreenColumn};
 pub use menu::{
     ITEM_STEP, MainMenu, MainMenuContents, MainMenuItem, MenuMessage, MenuPage,
-    Page, SkullCursor, append_picture, main_menu_picture_names, message_hit,
-    row_hit,
+    OptionsContents, OptionsLayout, OptionsPage, OptionsRow, Page, SkullCursor,
+    append_picture, main_menu_picture_names, message_hit, row_hit,
 };
 pub use screen::{ScreenFont, ScreenPicture, ScreenPictures};
 pub use ui::{ScreenAnimationPhase, ScreenUi, ScreenUiBuilder, ScreenUiId};

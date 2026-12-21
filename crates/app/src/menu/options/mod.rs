@@ -5,7 +5,6 @@ mod classic;
 #[cfg(feature = "devtools")]
 mod dev;
 mod keybindings;
-mod page;
 
 #[cfg(test)]
 pub(crate) use keybindings::listed_keys;
@@ -13,10 +12,10 @@ pub(crate) use keybindings::listed_keys;
 use redlink_input::Action;
 use redlink_render::{GAMMA_LEVELS, ScreenSprite};
 use redlink_resources::LumpName;
+use redlink_ui::{OptionsContents, OptionsLayout, OptionsPage, OptionsRow};
 use winit::keyboard::KeyCode;
 
 use classic::ClassicOptions;
-use page::{OptionsContents, OptionsLayout, OptionsPage, OptionsRow};
 
 use super::{DoomMenu, DoomMenuPage, MenuAction};
 use crate::accessibility::{Accessibility, AccessibilityOption};

@@ -1,11 +1,13 @@
 //! What the menu pages draw, from plain values, and which row a point is on.
 
 mod main_menu;
+mod options;
 
 pub use main_menu::{
     MainMenu, MainMenuContents, MainMenuItem, MenuMessage, MenuPage,
     main_menu_picture_names,
 };
+pub use options::{OptionsContents, OptionsLayout, OptionsPage, OptionsRow};
 
 use crate::{ScreenFont, ScreenPicture, ScreenPictures};
 use redlink_render::ScreenSprite;

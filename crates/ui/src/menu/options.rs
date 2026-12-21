@@ -1,12 +1,9 @@
 //! Draws an Options page from plain rows and tells which row, or which part
 //! of the scrollbar, a point is on.
 
+use super::{append_picture, picture, row_hit};
+use crate::{ScreenFont, ScreenPicture, ScreenPictures, ScreenUi, ScreenUiId};
 use redlink_render::{ScreenShade, ScreenSprite};
-use redlink_resources::LumpName;
-use redlink_ui::{
-    ScreenFont, ScreenPicture, ScreenPictures, ScreenUi, ScreenUiId,
-    append_picture, row_hit,
-};
 
 const LIST_LEFT: f32 = 68.0;
 const LIST_RIGHT: f32 = 263.0;
@@ -127,9 +124,6 @@ pub struct OptionsPage {
 
 impl OptionsPage {
     pub fn new(pictures: &ScreenPictures, font: ScreenFont) -> Self {
-        let picture = |name: &str| {
-            LumpName::parse(name).ok().and_then(|name| pictures.get(name))
-        };
         let text_scale = ROW_STEP / (font.cap_height().max(1.0) + 1.0);
         let mut ui = ScreenUi::new(font.clone());
         ui.set_scale([text_scale; 2]);
@@ -146,10 +140,10 @@ impl OptionsPage {
             )
         });
         Self {
-            title: picture(TITLE_PICTURE),
+            title: picture(pictures, TITLE_PICTURE),
             background: pictures.border_picture(),
-            scrollbar_track: picture(SCROLLBAR_TRACK),
-            scrollbar_thumb: picture(SCROLLBAR_THUMB),
+            scrollbar_track: picture(pictures, SCROLLBAR_TRACK),
+            scrollbar_thumb: picture(pictures, SCROLLBAR_THUMB),
             font,
             ui,
             text_scale,
