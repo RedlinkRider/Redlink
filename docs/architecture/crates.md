@@ -61,6 +61,22 @@ app, winit, `redlink-input` or `redlink-ui`; `cargo xtask check` enforces it. Th
 test is not the dependency graph alone: both use the libraries' public APIs only, so those APIs must be good enough for
 a short, readable snippet. An API that forces a workaround is a defect in the library.
 
+### Why the engine is one crate
+
+`redlink-engine` stays one crate, as reviewed on 2026-12-21. Its size alone is no reason to split it:
+
+* **The large modules use each other in both directions.** `level` (about 7,200 lines of production code), `player`
+  (3,200) and `specials` (3,600) form one simulation. Monsters in `level` query positions through `player` and use line
+  specials; the player and the movers change the level. Crates cannot depend on each other in a circle.
+* **What could move is small.** `finale`, `intermission` and `cheats` have about 950 lines together. `automap` (400)
+  reads live sector heights, line specials and the player, so it would depend on everything else.
+* **No caller needs a part alone.** The app, the developer tools, the samples and `redlink-scene` all use the runtime
+  level.
+
+Reopen the question when a caller needs level data without the simulation, or when scripting needs a small and stable
+interface to it. The first step is then to separate the state of the level from the rules that change it, so that
+`player` and `specials` depend on `level` and not the reverse. That step is worth taking without a new crate.
+
 ### Shared scene preparation
 
 The app and developer tools call `redlink-scene` to derive mesh inputs from the loaded level

@@ -73,6 +73,26 @@ and transitions. The engine executes actions and owns the lifetime of runtime ac
   [actor identity and removal](#actor-identity-and-removal). Resolve references on each use
   and invalidate them when the owning level ends.
 
+### Fuzz and other flags on a single actor
+
+Can any monster or thing be drawn as fuzz? The renderer can already do it: `WorldSprite::fuzz` works for every sprite.
+The data cannot say it yet:
+
+* `ActorFlags::shadow` belongs to the actor class, so all actors of a class have it or none. The original copies the
+  class's flags to each actor (`mobj->flags`) and changes them there.
+* Decorations and pickups are map things without an actor, and `redlink-scene` always draws them plain.
+
+When scripting or a patch first needs it, give each actor its own flags:
+
+* `RuntimeActor` gets an `ActorFlags` value, copied from its definition when it spawns, is raised or respawns. Rules and
+  drawing read the actor's flags; the definition only supplies the first value. The separate `solid`, `skull_fly`,
+  `ambush` and `dropped` fields are the same kind of state and can join them.
+* Aiming at a shadow (`target_is_shadow`) and drawing one then follow the same flag, as in the original, where
+  `MF_SHADOW` does both. A player's partial invisibility stays the player's power.
+* A decoration or pickup needs an actor class before it can have flags. Fuzz alone does not justify an actor for every
+  torch; do it when definitions from a mod replace the built-in tables.
+* Measure `dev actor-sim` on a map with thousands of monsters before and after, since every actor grows.
+
 ## Provenance
 
 The values are compatibility facts about classic Doom, written in Redlink's own definitions and cross-checked against id

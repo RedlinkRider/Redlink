@@ -59,13 +59,6 @@ parity plan unless a step is needed sooner.
     invariants, failure behavior and ownership costs. Record intentional
     exceptions and verify target-specific APIs where applicable.
 
-- [ ] Reassess splitting `redlink-engine` into smaller crates (for example
-  world data, simulation and automap) once the `World` type and the narrower
-  API have settled. Check which consumers need independent builds and which
-  interfaces can stay small. In particular, automap line classification
-  reads live sector heights and line specials.
-- [ ] Architectural thinking about potential cross-polinating of components.
-  - [ ] E.g. can Redlink add fuzz effect on any monster? Or any **thing**?
 
 ## Later: app modules and crate boundaries
 
@@ -85,6 +78,8 @@ parity plan unless a step is needed sooner.
   positioning the camera at player one’s start, rendering, and writing the PPM. Explain each
   import group and preserve the standalone read-map introduction. Compare the E1M1 player-start
   image before and after on the same backend.
+- [ ] Redesign the engine's `level`, `player` and `specials` modules so they no longer use each other
+  in both directions. See [why the engine is one crate](architecture/crates.md#why-the-engine-is-one-crate).
 - [ ] Reassess extracting CPU scene construction from `redlink-render` if a
   standalone geometry tool or CI job needs to compile without `wgpu`.
   `build_map_scene` already accepts decoded map and texture data and returns a
@@ -155,6 +150,8 @@ Expand these into smaller tasks only as their prerequisites become active.
 
 - [ ] Exercise DECORATE inheritance, property overrides and state-label resolution with one
   small actor definition. See [actor architecture](architecture/actors.md#preparing-for-mod-defined-behavior).
+  - [ ] Give each actor its own flags, so a single one can be fuzz, for example. The design is in
+    [the same document](architecture/actors.md#fuzz-and-other-flags-on-a-single-actor).
 - [ ] Prepare map metadata handling for UMAPINFO.
 - [ ] With Boom and MBF support: scrolling and animated sky textures, the
   fire sky and MBF's sky-transfer lines (271 and 272), as Helion supports
