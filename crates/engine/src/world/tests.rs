@@ -5,6 +5,8 @@ use crate::{
 };
 use std::f64::consts::{PI, TAU};
 
+mod shot_lines;
+
 const IMP: u16 = 3001;
 const DEMON: u16 = 3002;
 const ZOMBIEMAN: u16 = 3004;

@@ -220,6 +220,14 @@ impl RuntimeLevel {
         self.lines[line].flags = flags;
     }
 
+    /// Exchanges the ends and sides of a test line.
+    #[cfg(test)]
+    pub(crate) fn flip_test_line(&mut self, line: usize) {
+        let line = &mut self.lines[line];
+        std::mem::swap(&mut line.start, &mut line.end);
+        std::mem::swap(&mut line.front, &mut line.back);
+    }
+
     /// Sets a test line's tag.
     #[cfg(test)]
     pub(crate) fn set_test_line_tag(&mut self, line: usize, tag: i32) {

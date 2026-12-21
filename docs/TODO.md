@@ -43,11 +43,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] The "Entering" page puts the next level's name at row 34. The original (`WI_drawEL`) puts it at 2 plus 5/4 of the
   name's height, 17 in Doom. Both pages should also drop the fraction, as its integer division does.
 
-## Next: playable vertical slice
-
-- [ ] Test gun-activated actions 24, 46 and 47 in a playable map, including
-  switch feedback.
-
 ## Next: movement and visual polish
 
 - [ ] Compare walking and running speed against Helion on a real map: same
