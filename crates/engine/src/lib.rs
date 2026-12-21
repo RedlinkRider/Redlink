@@ -62,10 +62,12 @@
 
 mod automap;
 mod cheats;
+mod clock;
 mod compat;
 mod finale;
 mod intermission;
 pub(crate) mod level;
+mod movers;
 mod player;
 mod random;
 mod specials;
@@ -79,6 +81,7 @@ pub use automap::{
     player_arrow, thing_triangles,
 };
 pub use cheats::{BeholdPower, CheatAction, CheatInput};
+pub use clock::SimulationRate;
 pub use compat::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
     compatibility_for_map,
@@ -96,6 +99,10 @@ pub use level::{
     RuntimeThing, RuntimeThingId, SightBody, SkillLevel, SoundEvent,
     SoundOrigin, line_crossings,
 };
+pub use movers::{
+    DoorPhase, PlatformPhase, SectorMovers, USE_RANGE, UseOutcome,
+    changing_floor_surfaces, movable_sectors, scrolling_sides,
+};
 pub use player::{
     ActorTraceHit, ActorTracePoint, AmmoType, MAX_STEP_HEIGHT,
     PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerCommand,
@@ -108,13 +115,8 @@ pub use specials::{
     ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,
     DoorKind, ExitKind, FloorAction, KeyColor, KeyItem, KeyLock, LightAction,
     LightEffect, LineAction, LineActivator, LineSpecial, PlatformAction,
-    PlatformPhase, SectorDamage, SectorSpecial, SectorTarget, StairAction,
-    SuitProtection, TimedDoor, Trigger, decode_line_special,
-    decode_sector_special,
-};
-pub use specials::{
-    DoorPhase, SectorMovers, SimulationRate, USE_RANGE, UseOutcome,
-    changing_floor_surfaces, movable_sectors, scrolling_sides,
+    SectorDamage, SectorSpecial, SectorTarget, StairAction, SuitProtection,
+    TimedDoor, Trigger, decode_line_special, decode_sector_special,
 };
 pub use things::{
     DoomMonsterDefinition, DoomPickupKind, DoomThingAppearance, DoomThingFrame,

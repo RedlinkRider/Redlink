@@ -1,7 +1,7 @@
 //! Who stands in a moving sector: crushing them, checking that they fit and
 //! carrying them along.
 
-use super::SimulationRate;
+use crate::clock::SimulationRate;
 use crate::level::{
     ActorId, MapPoint, RuntimeActor, RuntimeLevel, RuntimeSectorId,
 };

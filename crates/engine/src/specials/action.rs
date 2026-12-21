@@ -218,7 +218,7 @@ pub enum CeilingAction {
 
 impl CeilingAction {
     /// Whether the ceiling goes up and down and damages what it squeezes.
-    pub(super) const fn is_crusher(self) -> bool {
+    pub(crate) const fn is_crusher(self) -> bool {
         matches!(
             self,
             Self::CrushAndRaise

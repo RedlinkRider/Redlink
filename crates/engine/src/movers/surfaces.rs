@@ -2,11 +2,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{
-    Activation, CeilingAction, FloorAction, LineAction, LineActivator,
-    PlatformAction, SectorTarget, Trigger, floor,
-};
+use super::floor;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
+use crate::specials::{
+    Activation, CeilingAction, FloorAction, LineAction, LineActivator,
+    PlatformAction, SectorTarget, Trigger,
+};
 
 /// Sectors an implemented action can move, by sector index.
 ///

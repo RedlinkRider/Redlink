@@ -278,7 +278,7 @@ fn normalized(path: &Path) -> Option<PathBuf> {
     Some(result)
 }
 
-/// Documents may shorten a path to its end, such as `specials/door.rs`.
+/// Documents may shorten a path to its end, such as `movers/door.rs`.
 fn check_name(
     root: &Path,
     file: &Path,

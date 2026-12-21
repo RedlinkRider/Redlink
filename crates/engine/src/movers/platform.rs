@@ -6,10 +6,10 @@ use super::floor::{
     FLOOR_SPEED, FloorMover, PlaneStepResult, next_higher_floor,
 };
 use super::occupants::MoverOccupant;
-use super::{
-    PlatformAction, SectorMovers, SectorSpecial, SimulationRate, stone_move_tic,
-};
+use super::{SectorMovers, stone_move_tic};
+use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
+use crate::specials::{PlatformAction, SectorSpecial};
 
 const PLATFORM_WAIT_SECONDS: f64 = 3.0;
 

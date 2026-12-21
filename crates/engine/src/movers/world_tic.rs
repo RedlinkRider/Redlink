@@ -4,12 +4,10 @@ use redlink_definitions::actors::BossDeathEffect;
 
 use super::door::DoorStatus;
 use super::floor::PlaneStepResult;
-use super::{
-    ExitKind, FloorAction, LineActivator, SectorMovers, doom, plane_heights,
-    stone_move_tic,
-};
+use super::{SectorMovers, plane_heights, stone_move_tic};
 use crate::level::RuntimeLevel;
 use crate::player::{PlayerBody, WeaponAttack};
+use crate::specials::{ExitKind, FloorAction, LineActivator, doom};
 use redlink_definitions::{SoundEffect, actors::WeaponType};
 
 impl SectorMovers {

@@ -4,13 +4,13 @@ use std::collections::BTreeMap;
 
 use redlink_definitions::SoundEffect;
 
-use super::clock::SimulationRate;
 use super::occupants::{MoverOccupant, actors_fit_sector};
-use super::{
-    ActiveDoorUse, DoorAction, DoorKind, LineAction, SectorMovers, TimedDoor,
-    UseOutcome, doom,
-};
+use super::{SectorMovers, UseOutcome};
+use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
+use crate::specials::{
+    ActiveDoorUse, DoorAction, DoorKind, LineAction, TimedDoor, doom,
+};
 
 /// Opened doors stop this far below the lowest neighbouring ceiling.
 const DOOR_LIP: f64 = 4.0;

@@ -7,13 +7,19 @@ reference](../linedef-action-reference.md) lists every action number.
 
 ## Source files
 
-All are in [`crates/engine/src/specials`](../../crates/engine/src/specials).
+What a number means is in [`crates/engine/src/specials`](../../crates/engine/src/specials):
 
 | File | Holds |
 |---|---|
 | `action.rs` | The typed model: triggers, actions, sector specials |
 | `decode.rs`, `doom.rs`, `boom.rs` | Choosing a numbering scheme, and the two schemes |
-| `mod.rs`, `clock.rs` | `SectorMovers`, its state and questions about it; the fixed-step clock |
+
+What happens then is in [`crates/engine/src/movers`](../../crates/engine/src/movers), which takes its fixed steps from
+[`clock.rs`](../../crates/engine/src/clock.rs):
+
+| File | Holds |
+|---|---|
+| `mod.rs` | `SectorMovers`, its state and questions about it |
 | `world_tic.rs` | One world tic, as a list of named parts in order |
 | `use_line.rs`, `activation.rs` | Finding the line a use reaches; use, crossing and shot activation |
 | `door.rs`, `floor.rs`, `ceiling.rs`, `platform.rs` | Starting and stepping each kind of mover |
@@ -370,9 +376,9 @@ message, the gold tint and the keys on the status bar; the pickup sound plays.
 
 ## Compatibility status
 
-The engine tests named below are in `crates/engine/src/specials`: `tests.rs` holds the shared rooms, and `tests/` one
-file each for ceilings, decoding, doors, floors, keys, monsters, switches and teleports. Lights, platforms and switches
-have their own `tests.rs`.
+The engine tests named below are in `crates/engine/src/movers`: `tests.rs` holds the shared rooms, and `tests/` one file
+each for ceilings, doors, floors, keys, monsters, switches and teleports. Lights, platforms and switches have their own
+`tests.rs`, and so does the decoding in `crates/engine/src/specials`.
 
 * **Implemented**: height-based classic floor actions triggered by crossing, switch use or a shot. Engine tests cover
   destination and speed, grounded following at three rates, obstruction and retry, switch completion, and classic versus
@@ -380,7 +386,7 @@ have their own `tests.rs`.
 
 * **Partial**: classic sector light effects (types 1, 2, 3, 4, 8, 12, 13 and 17, and the same effects in Boom
   generalized sector types).
-  * Evidence: `crates/engine/src/specials/light/tests.rs` covers strobe
+  * Evidence: `crates/engine/src/movers/light/tests.rs` covers strobe
     timing at three rates, the black fallback, the random start window, the
     glow trace at the classic rate and its bounds at a finer one, flicker
     durations, fire-flicker values and interval, and frame-partition
@@ -394,7 +400,7 @@ have their own `tests.rs`.
   missing.
 * **Partial**: classic crushers, with the known differences listed under [Crushers](#crushers).
 * **Partial**: classic Doom line-special translation (1–141) and sector types (1–17) under the Doom family.
-  * Evidence: `specials/tests/decode.rs` checks that every classic number
+  * Evidence: `specials/decode/tests.rs` checks that every classic number
     except the unused 78 and 85 is defined; that Doom 1.2 lacks 99–141;
     triggers and monster permissions against the released source; door
     targets, speeds, waits and every key colour; and sector effects.

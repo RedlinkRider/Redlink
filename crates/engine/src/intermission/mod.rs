@@ -7,8 +7,8 @@ mod stats;
 use redlink_definitions::LumpName;
 use redlink_definitions::{GameMission, MapNamingScheme};
 
+use crate::clock::{FixedStepClock, SimulationRate};
 use crate::finale::{Finale, FinalePage};
-use crate::specials::{FixedStepClock, SimulationRate};
 use crate::{MapExitRoute, RuntimeLevel};
 
 pub use episode_map::IntermissionMap;

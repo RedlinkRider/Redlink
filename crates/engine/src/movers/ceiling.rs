@@ -5,11 +5,10 @@ use super::occupants::{
     MoverOccupant, crusher_damage_due, damage_crushed_occupants,
     has_crushed_occupants,
 };
-use super::{
-    CeilingAction, FloorAction, SectorMovers, SimulationRate, UseOutcome,
-    stone_move_tic,
-};
+use super::{SectorMovers, UseOutcome, stone_move_tic};
+use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
+use crate::specials::{CeilingAction, FloorAction};
 use redlink_definitions::SoundEffect;
 
 const CEILING_SPEED: f64 = 35.0;

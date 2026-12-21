@@ -67,10 +67,7 @@ fn anchors_follow_the_rules_of_github() {
 fn code_spans_name_files_by_extension_or_workspace_folder() {
     let name = |span| named_file(span);
 
-    assert_eq!(
-        name("specials/door.rs:40").as_deref(),
-        Some("specials/door.rs")
-    );
+    assert_eq!(name("movers/door.rs:40").as_deref(), Some("movers/door.rs"));
     assert_eq!(name("crates/engine/src").as_deref(), Some("crates/engine/src"));
     assert_eq!(name("p_doors.c"), None);
     assert_eq!(name("<name>/tests.rs"), None);
@@ -98,12 +95,12 @@ fn missing_files_and_headings_are_reported() {
 
 #[test]
 fn a_named_file_may_be_the_end_of_a_path() {
-    let files = [PathBuf::from("crates/engine/src/specials/door.rs")];
+    let files = [PathBuf::from("crates/engine/src/movers/door.rs")];
     let check = |document: &str, name| {
         check_name(&root(), Path::new(document), name, &files)
     };
 
-    assert_eq!(check("docs/TODO.md", "specials/door.rs"), None);
+    assert_eq!(check("docs/TODO.md", "movers/door.rs"), None);
     assert_eq!(check("docs/TODO.md", "/public/docs/assets.md"), None);
     assert!(check("docs/TODO.md", "s/door.rs").is_some());
     assert!(check("docs/TODO.md", "p_spec.rs").is_some());

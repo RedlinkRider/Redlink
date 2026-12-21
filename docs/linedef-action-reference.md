@@ -202,7 +202,7 @@ of the inventory; discrepancies are resolved against the pinned Doom source.
 ## Verification
 
 Translation tests in
-[`decode.rs`](../crates/engine/src/specials/tests/decode.rs) check
+[`decode.rs`](../crates/engine/src/specials/decode/tests.rs) check
 classic number coverage, generation availability, triggers, monster
 permissions, door parameters, sector effects, and generalized decoding. The
 sector-mover architecture document records implemented behavior, measured

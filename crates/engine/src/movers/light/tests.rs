@@ -1,7 +1,7 @@
 use super::*;
 use crate::level::MapPoint;
-use crate::specials::SectorMovers;
-use crate::specials::tests::advance;
+use crate::movers::SectorMovers;
+use crate::movers::tests::advance;
 
 const LIT: usize = 0;
 const NEIGHBOUR: usize = 1;

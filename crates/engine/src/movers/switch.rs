@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::clock::SimulationRate;
+use crate::clock::SimulationRate;
 
 /// A repeatable switch shows its pressed texture for 35 tics.
 const BUTTON_SECONDS: f64 = 1.0;

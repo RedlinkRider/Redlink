@@ -157,7 +157,7 @@ ID represents.
 | --- | --- | --- |
 | WAD lookup, overrides, and decoded records | `redlink-resources` | [Current resource implementation](resources.md#current-implementation) |
 | Movement and collision | `redlink-engine::player` and `level` | [Collision contract](player-movement.md#collision-and-movement-contract) |
-| Special definitions, decoding, and sector behavior | `redlink-engine::specials` | [Typed special translation](sector-movers.md#specials-translate-into-a-typed-semantic-model) · [Compatibility status](sector-movers.md#compatibility-status) |
+| Special definitions and decoding, and sector behavior | `redlink-engine::specials` and `movers` | [Typed special translation](sector-movers.md#specials-translate-into-a-typed-semantic-model) · [Compatibility status](sector-movers.md#compatibility-status) |
 | Shared IWAD identity types and compatibility profiles | `redlink-definitions` | [Game content model](game-content.md) |
 | Compatibility level of a WAD | `ResourceStore::compat_level` | [Compatibility profiles](sector-movers.md#compatibility-profiles) |
 | Game family from decoded map evidence | `redlink-engine::compatibility_for_map` | [Compatibility profiles](sector-movers.md#compatibility-profiles) |
@@ -193,9 +193,10 @@ ID represents.
   tree](../../crates/engine/src/level/runtime/bsp.rs), and
   [actors](../../crates/engine/src/level/runtime/actors/mod.rs) with their
   [storage](../../crates/engine/src/level/runtime/actors/arena.rs).
-- The [specials](../../crates/engine/src/specials/mod.rs) own the sector movers. [One world
-  tic](../../crates/engine/src/specials/world_tic.rs) lists everything that happens in a tic, in order, and
-  [activation](../../crates/engine/src/specials/activation.rs) runs what a line does. The other files are in [Source
+- The [specials](../../crates/engine/src/specials/mod.rs) say what a line or sector number means, and the
+  [movers](../../crates/engine/src/movers/mod.rs) carry it out. [One world
+  tic](../../crates/engine/src/movers/world_tic.rs) lists everything that happens in a tic, in order, and
+  [activation](../../crates/engine/src/movers/activation.rs) runs what a line does. The other files are in [Source
   files](sector-movers.md#source-files).
 - The [map exit routes](../../crates/engine/src/level/exit.rs) name the map and finale that follow an exit; the app
   tells them which maps the loaded archives hold.

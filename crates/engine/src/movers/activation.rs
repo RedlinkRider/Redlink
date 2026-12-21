@@ -3,13 +3,14 @@
 use redlink_definitions::SoundEffect;
 use std::ops::ControlFlow;
 
+use super::SectorMovers;
 use super::use_line::{UseTarget, find_use_target};
-use super::{
-    Activation, ExitKind, KeyLock, LineAction, LineActivator, LineSpecial,
-    PlatformAction, SectorMovers, SectorTarget, Trigger,
-};
 use crate::level::{LineCrossing, RuntimeLevel, RuntimeSectorId};
 use crate::player::PlayerBody;
+use crate::specials::{
+    Activation, ExitKind, KeyLock, LineAction, LineActivator, LineSpecial,
+    PlatformAction, SectorTarget, Trigger,
+};
 
 /// Result of one use action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

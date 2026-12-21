@@ -72,5 +72,4 @@ pub fn decode_sector_special(
 }
 
 #[cfg(test)]
-#[path = "tests/decode.rs"]
 mod tests;

@@ -141,11 +141,11 @@ fn only_classic_boss_maps_have_boss_death_specials() {
 fn sectors_a_boss_death_lowers_keep_their_walls_in_the_scene() {
     let (mut level, _) = e1m8_room(&[point(0., 0.)]);
     level.set_test_sector_tag(0, 666);
-    assert_eq!(crate::specials::movable_sectors(&level), [0].into());
+    assert_eq!(crate::movers::movable_sectors(&level), [0].into());
 
     let (mut level, _) = boss_room("MAP01", &[]);
     level.set_test_sector_tag(0, 666);
-    assert!(crate::specials::movable_sectors(&level).is_empty());
+    assert!(crate::movers::movable_sectors(&level).is_empty());
     level.add_test_monster(point(0., 0.), 72);
-    assert_eq!(crate::specials::movable_sectors(&level), [0].into());
+    assert_eq!(crate::movers::movable_sectors(&level), [0].into());
 }

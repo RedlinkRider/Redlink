@@ -2,15 +2,15 @@
 
 use std::collections::BTreeSet;
 
+use super::SectorMovers;
 use super::ceiling::CRUSHER_CLEARANCE;
 use super::occupants::{
     MoverOccupant, actors_fit_sector, actors_on_floor, carry_actors,
     crusher_damage_due, damage_crushed_occupants, has_crushed_occupants,
 };
-use super::{
-    FloorAction, SectorMovers, SectorSpecial, SimulationRate, StairAction,
-};
+use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
+use crate::specials::{FloorAction, SectorSpecial, StairAction};
 use redlink_definitions::LumpName;
 
 /// Classic floors move one map unit per tic.

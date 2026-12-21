@@ -1,8 +1,9 @@
 use redlink_definitions::SoundEffect;
 
+use crate::clock::SimulationRate;
 use crate::level::{LineCrossing, MapPoint, RuntimeLevel};
+use crate::movers::{PlatformPhase, SectorMovers};
 use crate::player::{PlayerBody, PlayerCommand};
-use crate::specials::{PlatformPhase, SectorMovers, SimulationRate};
 
 fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -98,7 +99,7 @@ fn stopped_platform_retains_ownership_then_resumes_for_its_tag() {
 
 #[test]
 fn resumed_platform_finishes_the_wait_it_was_in() {
-    use crate::specials::PlatformPhase;
+    use crate::movers::PlatformPhase;
     let mut level = fixture();
     let sector = level.sector_id(0).unwrap();
     level.set_test_line_special(0, 87);
@@ -124,7 +125,8 @@ fn resumed_platform_finishes_the_wait_it_was_in() {
 
 #[test]
 fn next_floor_platform_copies_the_front_flat_and_clears_the_special_at_start() {
-    use crate::specials::{SectorSpecial, changing_floor_surfaces};
+    use crate::movers::changing_floor_surfaces;
+    use crate::specials::SectorSpecial;
     use redlink_resources::LumpName;
     let boundaries = [
         (point(-64., -64.), point(-64., 64.), Some(1), Some(0), 4),
