@@ -45,7 +45,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 - [ ] Test gun-activated actions 24, 46 and 47 in a playable map, including
   switch feedback.
-- [ ] Verify door motion and pegging visually against a rendered oracle.
 - [ ] More comment in codes.
 
 ## Next: movement and visual polish

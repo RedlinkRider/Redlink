@@ -425,10 +425,17 @@ have their own `tests.rs`.
   * Walking tests cover crossing from both sides with accepted movement,
     tagged motion, and once-only consumption versus repeatable behavior
     when targets are busy or missing.
-  * Exclusions: sounds and Boom's generalized crossing and shot triggers.
-  * Visual door motion has not been verified against a rendered oracle. The
-    shader is validated by naga, and the app was confirmed to start E1M1
-    without wgpu validation errors.
+  * A headless render test (`crates/render/src/tests/door_pegging.rs`) draws
+    generated doors closed, partly open, open and with a lowered floor. It
+    compares every texture row of the upper, lower and track walls, with each
+    pegging flag on and off, with rows worked out from `R_StoreWallRange`. It
+    passed on Vulkan (NVIDIA). It is skipped where no adapter starts, and does
+    not cover WebGL2 or textures of another height than 128.
+  * E1M1's door at line 151 was also inspected closed, opening, open and
+    closing with `redlink dev snapshot` (DOOM1.WAD, view 1395,-2470, angle
+    -15, `--use 151 --tics` 1, 18, 45 and 205) on 2026-12-21: the texture
+    moves with the door's lower edge and the tracks stay in place.
+  * Exclusions: Boom's generalized crossing and shot triggers.
 * **Unsupported**: Heretic, Hexen, Strife and UDMF special numbering. Their specials translate to `Unknown`.
 
 ## Level exits, intermission and finale
