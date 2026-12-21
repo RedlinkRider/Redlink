@@ -97,6 +97,12 @@ pub struct PlayerCommand {
     pub pitch_radians: f64,
     /// The movement keys held, built into classic tic commands.
     pub input: TicInput,
+    /// Whether the mouse button for moving forward is held; a double click
+    /// of it is a use. Leave it false for a key, or to turn that off.
+    pub mouse_forward_held: bool,
+    /// Whether the mouse button for strafing is held, as
+    /// [`Self::mouse_forward_held`]. Source: `mousebstrafe`.
+    pub mouse_strafe_held: bool,
 }
 
 /// A physically simulated player body. Coordinates are Doom map coordinates.

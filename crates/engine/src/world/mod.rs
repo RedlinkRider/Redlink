@@ -5,6 +5,9 @@ mod tic;
 
 pub use tic::TicOutcome;
 
+use tic::MouseButtons;
+
+use crate::tic_command::DoubleClick;
 use crate::{
     MapPoint, PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers,
     SimulationRate,
@@ -21,6 +24,9 @@ pub struct World {
     paused: bool,
     /// A use asked for since the last tic, kept for the next one.
     pending_use: bool,
+    /// Clicks of the forward and the strafe mouse button.
+    forward_clicks: DoubleClick,
+    strafe_clicks: DoubleClick,
 }
 
 impl World {
@@ -29,14 +35,23 @@ impl World {
     #[must_use]
     pub fn new(mut level: RuntimeLevel, body: PlayerBody) -> Self {
         let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
-        Self { level, movers, body, paused: false, pending_use: false }
+        Self {
+            level,
+            movers,
+            body,
+            paused: false,
+            pending_use: false,
+            forward_clicks: DoubleClick::default(),
+            strafe_clicks: DoubleClick::default(),
+        }
     }
 
     /// Advances the world by the whole tics that fit in `elapsed_seconds`
     /// and the time left over from earlier frames. The player turns and aims
     /// at once; each tic then moves the player with `command` and runs the
     /// world tic. A use waits for the next tic and restarts the level for a
-    /// dead player. A paused world does nothing.
+    /// dead player. A double click of a mouse button in `command` is a use
+    /// too. A paused world does nothing.
     ///
     /// The clock accepts at most 0.25 seconds per call. Nonpositive or
     /// non-finite times add no tics. Finite times still apply frame input,
@@ -52,6 +67,7 @@ impl World {
             return TicOutcome::default();
         }
         self.pending_use |= use_requested;
+        let buttons = MouseButtons::held_in(&command);
         let command = if elapsed_seconds.is_finite() {
             self.body.frame_input(command)
         } else {
@@ -59,7 +75,7 @@ impl World {
         };
         let mut outcome = TicOutcome::default();
         for _ in 0..self.movers.due_tics(elapsed_seconds) {
-            let tic = self.run_tic(command);
+            let tic = self.run_tic(command, buttons);
             outcome.restart = outcome.restart.or(tic.restart);
             outcome.use_outcome = outcome.use_outcome.or(tic.use_outcome);
             outcome.exit_request = outcome.exit_request.or(tic.exit_request);
@@ -97,8 +113,9 @@ impl World {
             return TicOutcome::default();
         }
         self.pending_use |= use_requested;
+        let buttons = MouseButtons::held_in(&command);
         let command = self.body.frame_input(command);
-        self.run_tic(command)
+        self.run_tic(command, buttons)
     }
 
     /// Runs one diagnostic tic without player input, movement or pickup checks.

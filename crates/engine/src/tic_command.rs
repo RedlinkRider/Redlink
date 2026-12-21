@@ -15,6 +15,9 @@ const MAX_MOVE: i8 = 50;
 /// Tics a turn key must be held before the full turn speed. Source:
 /// `SLOWTURNTICS`.
 const SLOW_TURN_TICS: u32 = 6;
+/// Most idle tics between the changes of a button in a double click.
+/// Source: `dclicktime` in `G_BuildTiccmd`.
+const DOUBLE_CLICK_TICS: u32 = 20;
 
 /// What the player holds down for one tic.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -118,6 +121,48 @@ impl TicCommandBuilder {
             attack: input.attack,
             use_action: input.use_action,
         }
+    }
+}
+
+/// Counts the clicks of one mouse button, once per tic. Source:
+/// `dclickstate`, `dclicks` and `dclicktime` in `G_BuildTiccmd`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct DoubleClick {
+    /// The button's last counted state.
+    held: bool,
+    clicks: u8,
+    /// Tics since the counted state last changed.
+    tics: u32,
+}
+
+impl DoubleClick {
+    /// Counts one tic with the button `held` or not, and returns whether it
+    /// completes a double click.
+    pub(crate) fn tic(&mut self, held: bool) -> bool {
+        if held != self.held && self.tics > 1 {
+            self.held = held;
+            self.clicks += u8::from(held);
+            if self.clicks == 2 {
+                self.clicks = 0;
+                return true;
+            }
+            self.tics = 0;
+        } else {
+            self.tics = self.tics.saturating_add(1);
+            if self.tics > DOUBLE_CLICK_TICS {
+                self.clicks = 0;
+                // QUIRK: a button still held counts as pressed anew on the
+                // next tic, so letting go and pressing once soon after is a
+                // double click, as in `G_BuildTiccmd`.
+                self.held = false;
+            }
+        }
+        false
+    }
+
+    /// Forgets the clicks counted so far.
+    pub(crate) const fn clear(&mut self) {
+        self.clicks = 0;
     }
 }
 

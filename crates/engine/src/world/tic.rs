@@ -22,6 +22,23 @@ pub struct TicOutcome {
     pub messages: Vec<GameMessage>,
 }
 
+/// The mouse buttons whose double click is a use. They count for a dead
+/// player too, whose command is dropped.
+#[derive(Clone, Copy)]
+pub(super) struct MouseButtons {
+    forward: bool,
+    strafe: bool,
+}
+
+impl MouseButtons {
+    pub(super) const fn held_in(command: &PlayerCommand) -> Self {
+        Self {
+            forward: command.mouse_forward_held,
+            strafe: command.mouse_strafe_held,
+        }
+    }
+}
+
 impl World {
     /// One tic: the player moves, collecting items and meeting lines, uses
     /// a line if asked, and then the world tic runs. `command` is none when
@@ -30,8 +47,9 @@ impl World {
     pub(super) fn run_tic(
         &mut self,
         command: Option<PlayerCommand>,
+        buttons: MouseButtons,
     ) -> TicOutcome {
-        let use_requested = std::mem::take(&mut self.pending_use);
+        let use_requested = self.take_use(buttons);
         let alive = self.body.is_alive();
         let restart = (use_requested && !alive).then(|| self.restart());
         if restart == Some(Ok(())) {
@@ -50,6 +68,20 @@ impl World {
         movers.tic(level, Some(body));
         let exit_request = movers.take_exit_request();
         TicOutcome { restart, use_outcome, exit_request, messages }
+    }
+
+    /// Whether this tic uses: asked for since the last one, or by a double
+    /// click. Source: `BT_USE` in `G_BuildTiccmd`.
+    fn take_use(&mut self, buttons: MouseButtons) -> bool {
+        let requested = std::mem::take(&mut self.pending_use);
+        if requested {
+            // QUIRK: a use forgets only the forward button's clicks, as in
+            // `G_BuildTiccmd`.
+            self.forward_clicks.clear();
+        }
+        let forward = self.forward_clicks.tic(buttons.forward);
+        let strafe = self.strafe_clicks.tic(buttons.strafe);
+        requested || forward || strafe
     }
 
     /// Starts the level again with a fresh player. Source: `PST_REBORN`,

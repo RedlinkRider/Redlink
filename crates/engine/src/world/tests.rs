@@ -199,6 +199,69 @@ fn use_restarts_the_level_for_a_dead_player_only() {
     assert_eq!(world.level().kill_totals().0, 0);
 }
 
+/// Whether each of `tics` tics restarted the world for a dead player who
+/// clicks as `held` says, with a use asked for on the tics in `uses`.
+fn restarts(held: impl Fn(u32) -> PlayerCommand, uses: &[u32]) -> Vec<u32> {
+    let mut world = world();
+    world.tick(PlayerCommand::default(), false);
+    world.tick(PlayerCommand::default(), false);
+    let alive = |world: &World| world.body().is_alive();
+    assert!(alive(&world));
+    (0..14)
+        .filter(|tic| {
+            if *tic == 1 {
+                world.body_mut().apply_damage(1000);
+            }
+            let used = uses.contains(tic);
+            world.tick(held(*tic), used).restart == Some(Ok(()))
+        })
+        .collect()
+}
+
+/// Whether the button is held on `tic`: pressed on tics 2 and 8.
+const fn clicking(tic: u32) -> bool {
+    matches!(tic, 2..5 | 8..11)
+}
+
+#[test]
+fn a_double_click_of_either_button_is_a_use_even_for_a_dead_player() {
+    let forward = |tic| PlayerCommand {
+        mouse_forward_held: clicking(tic),
+        ..Default::default()
+    };
+    let strafe = |tic| PlayerCommand {
+        mouse_strafe_held: clicking(tic),
+        ..Default::default()
+    };
+    assert_eq!(restarts(forward, &[]), [8]);
+    assert_eq!(restarts(strafe, &[]), [8]);
+    assert_eq!(restarts(|_| PlayerCommand::default(), &[]), [0_u32; 0]);
+    let one_each = |tic| PlayerCommand {
+        mouse_forward_held: matches!(tic, 2..5),
+        mouse_strafe_held: matches!(tic, 8..11),
+        ..Default::default()
+    };
+    assert_eq!(restarts(one_each, &[]), [0_u32; 0]);
+}
+
+#[test]
+fn a_use_forgets_the_forward_clicks_only() {
+    let use_tics = |button: fn(&mut PlayerCommand) -> &mut bool| {
+        let mut world = world();
+        world.tick(PlayerCommand::default(), false);
+        world.tick(PlayerCommand::default(), false);
+        (2..14)
+            .filter(|tic| {
+                let mut command = PlayerCommand::default();
+                *button(&mut command) = clicking(*tic);
+                world.tick(command, *tic == 6).use_outcome.is_some()
+            })
+            .collect::<Vec<u32>>()
+    };
+    assert_eq!(use_tics(|command| &mut command.mouse_forward_held), [6]);
+    assert_eq!(use_tics(|command| &mut command.mouse_strafe_held), [6, 8]);
+}
+
 #[test]
 fn a_body_sliding_over_an_exit_starts_the_next_level_fresh() {
     const WALK_OVER_EXIT: i32 = 52;
