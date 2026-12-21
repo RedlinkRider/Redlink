@@ -38,6 +38,10 @@
 //! }
 //! ```
 //!
+//! The other examples play in a small room: `room::map` is its map data,
+//! `room::level` a started level and `room::world` a world with a player. Its
+//! source is `tests/support/room.rs` in this crate.
+//!
 //! For callers that already count tics, call [`World::tick`] once per tic.
 //! A [`TicCommandBuilder`] retains turn acceleration across successive inputs.
 //!

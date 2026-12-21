@@ -16,6 +16,40 @@ use crate::{
 /// A running level with its sector movers and player, as Helion's `World`.
 /// Each tic moves the player and then runs the world tic, as the original's
 /// `P_Ticker`; while paused it stands still.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{DoorPhase, MapPoint, PlayerCommand, UseOutcome};
+///
+/// let mut world = room::world()?;
+/// assert!(world.teleport_player(MapPoint { x: 100.0, y: 0.0 }, 0));
+/// let used = world.tick(PlayerCommand::default(), true).use_outcome;
+/// let Some(UseOutcome::DoorStarted { line: 2, sector }) = used else {
+///     return Err("no door in reach".into());
+/// };
+/// assert_eq!(world.movers().door_phase(sector), Some(DoorPhase::Opening));
+///
+/// // Play the sounds after each tic, or they are lost.
+/// let sounds: Vec<_> = world.level_mut().take_sound_events().collect();
+/// for sound in sounds {
+///     let place = world.level().sound_origin_position(sound.origin);
+///     println!("{:?} at {place:?}", sound.effect);
+/// }
+///
+/// let (position, eye_z, yaw) = world.view_pose(1.0);
+/// assert_eq!((position, yaw), (world.body().position(), 0.0));
+/// println!("the eye is at height {eye_z}");
+///
+/// world.set_paused(true);
+/// assert!(world.is_paused());
+/// let tics = world.movers().level_tics();
+/// world.tick(PlayerCommand::default(), false);
+/// assert_eq!(world.movers().level_tics(), tics);
+///
+/// let level = world.into_level();
+/// assert!(level.sector(sector).is_some_and(|door| door.ceiling_height > 0.0));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Clone, Debug)]
 pub struct World {
     level: RuntimeLevel,
@@ -30,8 +64,8 @@ pub struct World {
 }
 
 impl World {
-    /// Runs `level` with `body` as its player, at the classic 35 tics a
-    /// second.
+    /// Runs `level` with `body` as its player, at the classic 35 tics a second.
+    /// See the [example](crate).
     #[must_use]
     pub fn new(mut level: RuntimeLevel, body: PlayerBody) -> Self {
         let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
@@ -123,6 +157,7 @@ impl World {
     /// Weapons, sector damage, actors and movers still run, and movers can
     /// carry the player. A paused world does nothing. Use [`Self::tick`] for
     /// gameplay and compatibility checks, including play with no input.
+    /// See the [example](Self::use_line).
     pub fn tick_without_player_movement(&mut self) {
         if !self.paused {
             self.movers.tic(&mut self.level, Some(&mut self.body));
@@ -130,17 +165,41 @@ impl World {
     }
 
     /// Runs a diagnostic use trace from the player's current position.
+    ///
+    /// This and the operations below try a line's action without playing up
+    /// to it:
+    ///
+    /// ```
+    /// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+    /// use redlink_engine::{LineActivator, LineCrossing, UseOutcome};
+    ///
+    /// let mut world = room::world()?;
+    /// // The door is out of reach from the player start, but opens by its number.
+    /// assert_eq!(world.use_line(), UseOutcome::Nothing);
+    /// let opened = world.use_line_from_front(2);
+    /// assert!(matches!(opened, UseOutcome::DoorStarted { line: 2, .. }));
+    /// world.tick_without_player_movement();
+    ///
+    /// // It is no line to shoot or to walk over.
+    /// assert!(!world.shoot_line(2, LineActivator::Player));
+    /// let crossing = LineCrossing { line: 2, from_front: true };
+    /// world.cross_line(crossing);
+    /// assert!(world.cross_player_line(crossing).is_continue());
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn use_line(&mut self) -> crate::UseOutcome {
         self.movers.use_line(&mut self.level, &self.body)
     }
 
     /// Activates a line from the front without tracing from the player.
+    /// See the [example](Self::use_line).
     pub fn use_line_from_front(&mut self, line: usize) -> crate::UseOutcome {
         self.movers.use_line_from_front(&mut self.level, line, &self.body)
     }
 
-    /// Applies a diagnostic hitscan impact at the given linedef index.
-    /// Returns whether the special accepted the impact.
+    /// Applies a diagnostic hitscan impact at the given linedef index. Returns
+    /// whether the special accepted the impact.
+    /// See the [example](Self::use_line).
     pub fn shoot_line(
         &mut self,
         line: usize,
@@ -150,12 +209,14 @@ impl World {
     }
 
     /// Applies a player crossing without moving or teleporting the body.
+    /// See the [example](Self::use_line).
     pub fn cross_line(&mut self, crossing: crate::LineCrossing) {
         self.movers.cross_line(&mut self.level, crossing);
     }
 
     /// Applies an accepted crossing to the current player, including teleports.
     /// Returns `Break` if a teleport or pending exit ends movement.
+    /// See the [example](Self::use_line).
     pub fn cross_player_line(
         &mut self,
         crossing: crate::LineCrossing,
@@ -164,61 +225,68 @@ impl World {
     }
 
     /// Returns the runtime level with its current geometry and actors.
+    /// See the [example](Self).
     #[must_use]
     pub fn into_level(self) -> RuntimeLevel {
         self.level
     }
 
     /// Stops or resumes play, retaining the fractional time and pending use.
+    /// See the [example](Self).
     pub const fn set_paused(&mut self, paused: bool) {
         self.paused = paused;
     }
 
     #[must_use]
-    /// Whether the caller has paused simulation.
+    /// Whether the caller has paused simulation. See the [example](Self).
     pub const fn is_paused(&self) -> bool {
         self.paused
     }
 
     #[must_use]
     /// Level geometry, things and actors after the last simulation step.
+    /// See the [example](Self).
     pub const fn level(&self) -> &RuntimeLevel {
         &self.level
     }
 
     #[must_use]
     /// Sector movers and their current simulation state.
+    /// See the [example](Self).
     pub const fn movers(&self) -> &SectorMovers {
         &self.movers
     }
 
     #[must_use]
-    /// The player body and its current movement state.
+    /// The player body and its current movement state. See the [example](Self).
     pub const fn body(&self) -> &PlayerBody {
         &self.body
     }
 
     /// Mutably borrows the runtime level for gameplay updates.
+    /// See the [example](Self).
     pub const fn level_mut(&mut self) -> &mut RuntimeLevel {
         &mut self.level
     }
 
     /// Mutably borrows the player body for gameplay updates.
+    /// See the [example](RuntimeLevel::thing_collected).
     pub const fn body_mut(&mut self) -> &mut PlayerBody {
         &mut self.body
     }
 
-    /// The player's position, eye height and yaw to draw now, between the
-    /// last two tics of the world's clock, with the view's bob scaled by
-    /// `bob`.
+    /// The player's position, eye height and yaw to draw now, between the last
+    /// two tics of the world's clock, with the view's bob scaled by `bob`.
+    /// See the [example](Self).
     #[must_use]
     pub fn view_pose(&self, bob: f64) -> (MapPoint, f64, f64) {
         self.body.view_pose_with_bob(bob, self.movers.interpolation_alpha())
     }
 
-    /// Repositions the player for a diagnostic if the body fits.
-    /// The angle is in map degrees and rounds down to a multiple of 45.
-    /// Returns false without moving the player when the position is blocked.
+    /// Repositions the player for a diagnostic if the body fits. The angle is
+    /// in map degrees and rounds down to a multiple of 45. Returns false
+    /// without moving the player when the position is blocked.
+    /// See the [example](Self).
     pub fn teleport_player(
         &mut self,
         position: MapPoint,
